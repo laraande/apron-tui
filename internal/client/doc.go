@@ -78,6 +78,7 @@
 //   - roomrules.go: RoomRules, the session's room rules for tests that
 //     feed a UI events by hand.
 //   - idle.go: the idle report.
+//   - typing.go: the others who type, per room, and the Typing event.
 //   - unread.go, view.go, bell.go, identity.go, users.go, mute.go,
 //     status.go, readlog.go, classify.go: the topics they name.
 //   - bare.go: the bare connection of a page sign-in. wire.go, ws.go: the
@@ -118,7 +119,8 @@
 // the whole thing, sent when it changes: RoomList, the joined rooms
 // (roomlist.go), which comes just before the event that changed them, if
 // any (a new session starts from the rooms the UI shows, SeedRooms);
-// RoomView, the watched room (view.go). Unread is sent per room;
+// RoomView, the watched room (view.go); Typing, who types in it
+// (typing.go). Unread is sent per room;
 // record events (MessageApplied, CheckpointMoved) stay for tail and the
 // bell. The strings in events are raw server data: the UI sanitizes or
 // renders each one before it draws it (D§9.1). In internal/ui, (*Shell).event (internal/ui/events.go) is one switch on
@@ -136,8 +138,9 @@
 //     server with no rooms, and server messages;
 //   - rows… (states.go): the pane's state rows;
 //   - the shell's own fields, among them the status bar's (YourStatus,
-//     Notice's reason, and the state and frame of StateChanged and
-//     ServerChanged), the bell (Notify), the record's room scopes
+//     Notice's reason, the state and frame of StateChanged and
+//     ServerChanged, and Typing, which setTyping of internal/ui/typing.go
+//     takes), the bell (Notify), the record's room scopes
 //     (RoomScope) and the quiet state (Quiet);
 //   - follow… (signin.go): a sign-in started from inside the UI.
 //

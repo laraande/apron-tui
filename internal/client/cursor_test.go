@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
@@ -1124,16 +1125,36 @@ func FuzzActivity(f *testing.F) {
 	f.Add(`{"room_id":"a","from":{"user_id":"ada"},"read_message_id":"99999999999999999999"}`)
 	f.Add(`[]`)
 	f.Add("")
+	// M3.9b1, C16: typing, in each shape.
+	f.Add(`{"room_id":"a","from":{"user_id":"bob","name":"Bob"},"typing":8}`)
+	f.Add(`{"room_id":"a","from":{"user_id":"bob","name":{}},"typing":1e999}`)
+	f.Add(`{"room_id":"a","from":{"user_id":"bob"},"typing":-0.0}`)
+	f.Add(`{"room_id":"a","from":{"user_id":"ada"},"typing":8}`)
 	f.Fuzz(func(t *testing.T, params string) {
 		st := &sessionState{userID: "ada", store: store.New(store.Config{})}
 		st.store.ApplyMessage([]byte(from("10", "a", "bob")))
-		l := &loop{s: &Session{}, st: st, store: st.store, server: &proto.Server{Capabilities: []string{"activity"}}}
+		l := &loop{s: &Session{}, st: st, store: st.store, state: Live, server: &proto.Server{Capabilities: []string{"activity"}}}
 		l.s.log = slog.New(slog.DiscardHandler)
 		l.activity(proto.Frame{Method: proto.MethodActivity, Params: []byte(params)})
 		for room, c := range st.cursors {
 			if room != "a" || c.top <= 0 {
 				t.Fatalf("kept %q %+v from %q", room, c, params)
 			}
+		}
+		n := 0
+		for room, list := range st.typing.rooms {
+			n += len(list)
+			if room != "a" || len(list) > MaxTypingRoom {
+				t.Fatalf("%q: %d typists from %q", room, len(list), params)
+			}
+			for _, ty := range list {
+				if ty.uid == "" || ty.uid == "ada" || len(ty.uid) > MaxTypistIDBytes || time.Until(ty.until) > MaxTypingTime {
+					t.Fatalf("typist %+v from %q", ty, params)
+				}
+			}
+		}
+		if n != st.typing.n || n > MaxTyping {
+			t.Fatalf("%d typists, counted %d, from %q", n, st.typing.n, params)
 		}
 	})
 }

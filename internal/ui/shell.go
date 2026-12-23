@@ -220,6 +220,11 @@ type server struct {
 	keep, hi store.LogID
 	up       bool
 
+	// typing is who types in the watched room, as its session last sent
+	// it (typing.go, slice M3.9b1).
+	typing     client.Typing
+	typingKept typingKept
+
 	// idle is what its session was last handed of the terminal
 	// (unread.go, slice M3.9a); nil before.
 	idle *idleHanded
@@ -891,6 +896,9 @@ func (m *Shell) watchCurrent() {
 		}
 		if s.watching != want {
 			s.watching, s.keep, s.hi, s.up = want, 0, 0, false
+			// M3.9b1 B8: the last watch's typists go; the session sends
+			// this one's at once.
+			s.setTyping(client.Typing{})
 			if s.session != nil {
 				s.session.Watch(want)
 			}

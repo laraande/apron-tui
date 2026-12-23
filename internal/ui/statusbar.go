@@ -12,8 +12,9 @@ import (
 // status draws the status bar: the badge (always leftmost), then by
 // priority the connection state and the server, and the key hint on the
 // right. What does not fit is dropped from the right; the hint goes first
-// (§8.1). The outbox's count is with the pause (slice M2.3a); the typing
-// line comes later (M3). While a question is open, askStatus draws it
+// (§8.1). The outbox's count is with the pause (slice M2.3a); who types
+// comes last on the left, in what the rest leaves (slice M3.9b1,
+// typing.go). While a question is open, askStatus draws it
 // instead; otherwise it works in three steps: what stands on the left
 // (statusLeft), the hints of the mode on top (statusHints), and fitting
 // them into the width (fitStatus). A server's notice without a room
@@ -50,6 +51,7 @@ func (m *Shell) status(w int) line {
 	l, ok := m.fitStatus(w, top, badge, left, hints, hintSt)
 	if note && !ok {
 		left.note = sanitize.Safe{}
+		left.typing = nil // B10: not beside a bar that dropped a notice
 		hints, hintSt = m.statusHints(top, false)
 		l, _ = m.fitStatus(w, top, badge, left, hints, hintSt)
 	}
@@ -95,6 +97,8 @@ type statusParts struct {
 	// and the tail, while the server is not live.
 	note    sanitize.Safe
 	noteEnd bool
+	// typing is who types, in its forms longest first (slice M3.9b1).
+	typing []sanitize.Safe
 }
 
 // heldShortHint is the held hint's short form (N120, B9).
@@ -169,6 +173,7 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 	// name, never dropped before them; a notice is cut first.
 	// With dnd before it (slice M2.2h5, decision 6A), and the outbox's
 	// count before both (slice M2.3b2, decision 3A).
+	left.typing = m.typingForms()
 	left.paused = m.countLine()
 	if q := m.quietText(); q != "" {
 		if len(left.paused) > 0 {
@@ -501,8 +506,11 @@ func barParts(left statusParts, items []sanitize.Safe, sepW int) []barPart {
 // the reason are cut to the room left or left out, `Ctrl+T now` is dropped
 // before the reason is cut, and a notice without a room (slice M2.4e2,
 // B6) is cut first and dropped first: it is drawn only where nothing
-// before it was dropped or cut, but the reason of `reconnected`. ok reports
-// whether the notice, if any, was drawn.
+// before it was dropped or cut, but the reason of `reconnected`. Who types
+// (slice M3.9b1, B10) is placed after all of them, in the room they and
+// the hint leave, and only where none was dropped, cut or took its short
+// form: it changes nothing of the rest. ok reports whether the notice, if
+// any, was drawn.
 func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []string, hintSt style) (l line, ok bool) {
 	g := m.glyphs()
 	items := slices.Clone(left.items)
@@ -524,6 +532,8 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 		}
 	}
 	parts := barParts(left, items, sepW)
+	// trimmed: a part was dropped, cut or took its short form.
+	trimmed := false
 	var hint string
 	withHint := false
 	fitHint := func() {
@@ -580,22 +590,24 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 		switch p.kind {
 		case partItem:
 			if itemsGone || i >= maxItems || used+p.lead+p.width > w {
-				itemsGone, whole = true, false
+				itemsGone, whole, trimmed = true, false, true
 				continue
 			}
 		case partPaused:
 			used -= pausedW // held for it until now
 		case partWhy, partReason:
 			if itemsGone {
+				trimmed = true
 				continue
 			}
 		case partTail:
 			if itemsGone || reasonShort {
-				whole = false
+				whole, trimmed = false, true
 				continue
 			}
 		case partNote:
 			if !whole {
+				trimmed = true
 				continue
 			}
 			if withHint {
@@ -606,12 +618,14 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 		if room < p.least {
 			// The reason of `reconnected` never costs the notice.
 			whole = whole && p.kind == partWhy
+			trimmed = true
 			reasonShort = reasonShort || p.kind == partReason
 			continue
 		}
 		text := p.text
 		if p.kind == partWhy || p.kind == partReason || p.kind == partNote {
 			text = sanitize.Fit(text, min(room, p.width))
+			trimmed = trimmed || room < p.width
 			if p.kind == partReason && room < p.width {
 				whole, reasonShort = false, true
 			}
@@ -647,6 +661,27 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 	l = line{badge}
 	for _, s := range slots {
 		l = append(l, s...)
+	}
+	if left.cut && len(items) > 0 {
+		// The notice or the held hint: cut to the room, or short.
+		was := items[0].String()
+		trimmed = trimmed || was != left.items[0].String() || left.held && was == heldShortHint(g).String()
+	}
+	if len(left.typing) > 0 && !trimmed {
+		sep := glyph(g.sep, stFaint)
+		if len(l) == 1 {
+			sep = glyph(" ", stPlain)
+		}
+		room := w - l.width() - sep.text.Width()
+		if withHint {
+			room -= 2 + sanitize.Line(hint).Width()
+		}
+		for _, f := range left.typing {
+			if f.Width() <= room {
+				l = append(l, sep, sp(f, stFaint))
+				break
+			}
+		}
 	}
 	if withHint {
 		gap := w - l.width() - sanitize.Line(hint).Width()

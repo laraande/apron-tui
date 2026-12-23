@@ -20,6 +20,7 @@ func (l *loop) messageFrame(raw jsontext.Value) {
 		l.s.log.Debug("dropped invalid message", "reason", err.Error())
 		return
 	}
+	l.typingMessage(&m) // M3.9b1 B4: as it arrives, buffered or not
 	// A room that waits for a row (waiting) takes no live message: it
 	// recovers from its saved position when it gets one. A message moved
 	// into it still applies, for the room it left (N66).

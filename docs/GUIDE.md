@@ -156,6 +156,33 @@ comes back, it says `reconnected 14:02 (1012 service restart)`, with why it
 dropped. An error the server sends that answers nothing you asked is its
 reason, `server error: <message>`, until the next connection starts.
 
+While others type in the room or thread you have open, the last part of the
+left side says who: `Ada is typing…`, `Ada and Bob are typing…`, or `4 people
+are typing…`. A server whose server frame lists no `activity` shows none. It
+goes when they stop, when their message arrives, when the time their client
+gave runs out (at most 30 seconds), or when the connection drops; also when
+their account is removed, when you leave the room or change account, or when
+the server stops listing `activity`. It shows only the room or thread in view
+(not the room's while you are in a thread, or a thread's while you are in the
+room), and never your own, from any of your devices.
+
+A name is cut short. The `@user_id` stands in for a name that shows nothing,
+that starts with `~`, `@` or `#`, or that someone else has too: as the name or
+the ID of another member or of another who is typing, or as the name of
+someone who wrote in the room. That can be the same person: one who wrote as
+a guest and then registered shows as the `@user_id` while the old messages are
+loaded. The ID is marked `[≈]` (`[~=]` with `--ascii`) where it could pass for
+another one.
+
+The line takes only the room the rest leaves, in shorter words where it must
+(`Ada typing…`, `2 typing…`, `typing…`), then goes. On a narrow screen the key
+hint may be gone already, or be in its short form, while it shows; it is not
+shown where any other part had to be shortened, cut or dropped. It is hidden
+under the help, the Preferences, the server panel, a message shown as text,
+the room switcher, the `M` picker, the input history and a question; menus,
+the completion list and the reaction picker keep it. apron-tui does not yet
+tell others that you are typing.
+
 ### Modes
 
 `INSERT` (typing in the input), `SELECT` (selection mode, for moving through

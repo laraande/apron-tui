@@ -459,18 +459,21 @@ lost data, a crash or a stall: the §9.10 list).
   without a member list (`extra`). So in a room with no member list,
   mallory and eve both named Alice and both senders there, a message in
   another pane that lists mallory draws `@mallory (Alice)` while eve has
-  not posted in that pane.
+  not posted in that pane. The status bar's typing part has the same gap
+  (`PeopleIndex.NameTaken`, slice M3.9b1; NOTES N187): there mallory
+  shows as `Alice is typing…`.
 - **Where seen:** the code review of M3.3a3 (2026-12-20), by reading
-  the code; not seen in use.
+  the code; not seen in use. The typing part: the code reviews of M3.9b1
+  (2026-12-22), by reading the code.
 - **Severity:** low: needs two senders with one name, no member list,
   and a pane where only one of them wrote; the author line still tells
   them apart.
 - **Fix:** fix lane: count the collision keys of `extra`'s names (the
-  users the index holds no person for) in the build, beside `twins`,
-  and have `NameShared` read both; a test where the other Alice is a
-  sender only. The build's cost grows by one key per such sender
-  (DESIGN §4.6), which M3.3a3's brief left to the user (its Stop and
-  ask).
+  users the index holds no person for) in the build, beside `twins`, and
+  have `NameShared` and `NameTaken` read both; for each, a test where the
+  other Alice is a sender only. The build's cost grows by one key per such
+  sender (DESIGN §4.6), which M3.3a3's brief left to the user (its Stop
+  and ask).
 
 ### A link whose label is an image misjudges a mention beside it
 
@@ -761,6 +764,54 @@ lost data, a crash or a stall: the §9.10 list).
   found in the cleaned text as punycode and keep it not openable, and
   give a URL that runs into an escape the same treatment, in every
   format, the pane and the v view.
+
+### A name that is another user's user_id is shown with no ID
+
+- **Kind:** bug
+- **What goes wrong:** the rule is that a name is told apart when it has
+  the collision key of another known user's name or of their `user_id`
+  (docs/DESIGN.md §4.3). Only the first half is checked. With `alice`
+  known under the name `Alice Smith`, mallory sets her name to `alice`:
+  her messages are headed `alice`, not `alice (@mallory)`; a mention of
+  her reads `@mallory (alice)`; and `/invite` and `/remove` with her exact
+  ID name her `alice` alone in their texts. The checks are the pane's owners
+  (`paneData.ownNames`, read by `twin`, `nameOwned` and the `v` view),
+  `PeopleIndex.NameShared` and `PeopleIndex.Twin`. The status bar's typing
+  part does compare IDs, among the people of the index and the typists
+  (`PeopleIndex.NameTaken`), but takes the pane's authors from the owners.
+- **Where seen:** the code review of M3.9b1 (2026-12-22), by reading the
+  code; not seen in use.
+- **Severity:** medium: anyone who can choose their name can pass for the
+  user whose ID it is, in the pane too; the `v` view does not show it
+  either.
+- **Fix:** fix lane: put each owner's `user_id` key beside their name's in
+  `ownNames` (and in `reactorOwners`), and have `NameShared` and `Twin`
+  read the index's `ids` as `NameTaken` does; a user's own ID never
+  counts. A test for each: the author line, the mention, the `v` view and
+  the `/invite` question.
+
+### One account's earlier and current user_id count as two people
+
+- **Kind:** bug
+- **What goes wrong:** the pane tells its authors apart by `user_id`
+  (`paneData.ownNames`), and an account that got another ID, such as a
+  guest who registered (`guest_1234`, then `ada`, both named Ada), is
+  there under both. While the pane holds messages under both, their
+  author lines read `Ada (@guest_1234)` and `Ada (@ada)`. While it holds
+  one under the earlier ID, a mention of her in message text is `@ada`
+  without ` (Ada)`, and the status bar says `@ada is typing…` instead of
+  `Ada is typing…`. Nobody else is named Ada.
+- **Where seen:** the re-check of M3.9b1 (2026-12-22), for the status
+  bar; the author line and mentions by a probe. Not seen in use. The user
+  accepted it for the status bar until this is fixed (NOTES N187).
+- **Severity:** low: the ID shown is right, only longer or less friendly
+  than needed, and it ends when the old messages are no longer loaded.
+- **Fix:** fix lane: the client tells the UI which of a view's authors are
+  earlier IDs of one account (`keptUsers.newest`), with the `RoomView`,
+  and `ownNames` counts each under the newest one (`reactorOwners` for the
+  `v` view too). Tests: the author line, the mention and the typing part
+  with both IDs, and two different accounts with one name, still told
+  apart.
 
 ## Before the first release
 

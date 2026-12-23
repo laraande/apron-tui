@@ -190,7 +190,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N91 | When a thread is opened, and which H its first recovery takes | upstream | M2 | `TestN91_OpenThreadHeadIncludesLiveRecords`, `TestN91_OpenThreadAfterTrim`, `TestN91_OpenedThreadSentTracked`, `TestN91_OpenedUntilLeftOrAccountChange`, `TestN91_CursorPassingThreadDoesNotOpenIt` | open, interim |
 | N92 | What bounds a room while its pane is scrolled back | ours | M2 | `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`, `TestN92_TrimmedDirectRoomSaysNotKept`, `TestN92_MiddleTrimCount`, `TestN92_MiddleTrimBytes`, `TestN92_MiddleTrimKeepsViewPart`, `TestN92_MiddleTrimKeepsI1`, `TestN92_MiddleTrimSegmentCap`, `TestN92_MiddleTrimWaitsForLoad`, `TestN92_FailedRoomKeepsInterim`, `TestN92_MiddleTrimThroughSession`, `TestN92_MiddleTrimWaitsForPageLoad`, `TestN92_PaneStaysAfterMiddleTrim` | open, interim; target built (M2.4c): on a server with `history` a covered room loses its middle, the view kept; the interim rule stays for direct and failed rooms and a server without `history` |
 | N93 | Where a server error without a request is shown | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorLogged`, `TestN93_ErrorNotInNoticeSlot`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection`, `TestN93_StateReasonBeforeServerError`, `TestN93_SignedOutBeforeServerError` | open, interim |
-| N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_RemovedAccountHistoryDropped` | open, interim |
+| N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_RemovedAccountHistoryDropped`, `TestTypingIgnored`, `TestTypingForgotten` | open, interim |
 | N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported`, `TestRetryQueueFullLeavesRowRetryable`, `TestRetryFailureRowAfterSessionEnds`, `TestN95_RetryAfterSessionEnds` | open, interim |
 | N96 | Where the read cursor starts without a server cursor (the saved one starts it, 2026-12-12) | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerAndMark`, `TestN96_SavedReadStartsCount`, `TestN96_SavedStartRaisedToOwnMessage`, `TestN96_SavedReadThreadOpened`, `TestN96_SavedReadWasDirect`, `TestN96_SavedReadFailedRecovery`, `TestN96_SavedReadFailedThenRetryRingsNothing`, `TestN96_SavedReadNeverBelowThisProcessReads`, `TestN96_SavedReadNotForJoinOrReconnect`, `TestN96_SavedReadRestartAndAccountChange`, `TestN96_UISessionGetsSavedReads`, `TestReadLogSavedCursor`, `TestSavedReadsOfAnotherUserIDNotTaken`, `TestSessionSavesReads`, `TestSessionSavesReadAtEnd`, `TestFillForUnread`, `TestFillStopsAtGap`, `TestN96_DirectRoomEditOfOlderMessageIsRead`, `TestN96_DirectStartMovedOlderMessageIsRead`, `TestN96_ThreadMadeWhileRunningMovedInIsRead`, `TestN96_WatermarkIsFixedWhenTaken`, `TestN96_WatermarkWithoutLatestStartsAtZero`, `TestN96_MovedInAboveWatermarkCounts`, `TestN96_WatermarkForgottenOnLeave`, `TestN96_WatermarkForgottenOnRestart`, `TestN96_WatermarkAfterAccountChange`, `TestN96_WatermarkDroppedWithEvictedRoom`, `TestN96_JoinedThreadWatermarkFromRecord`, `TestN96_DroppedRoomKeptAgainReadsAsFirstListed`, `TestN96_RelistedRoomReadsAsFirstListed`, and N127's tests, `TestServerCursorStartsCount`, `TestServerCursorStates`, `TestServerCursorEndsJoin`, `TestServerCursorRingsAfterFailedRecovery` | open, interim; as the web client; revisit after feedback; M3.8a1: the server's cursor, when one came, starts the count too, the later of the two |
 | N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback; M2.4b: held back at rows not loaded (N120), and marked read on purpose by `/read` and `m` |
@@ -263,7 +263,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N165 | Whether a room record's `latest_log_id` covers every record sent before the reply | upstream | M3 | `TestN165_HeadReachesEveryRecordSeen`, `TestRoomListWaitingRoomPrintsNothingThenOnce`, `TestRoomListSeededRoomCutDropsItsBuffer`, `TestRoomListWatchedRowlessRoomStartsPastLiveRecords`, `TestRoomListWatchedHeldThreadRecoversPastLiveRecords`, `TestN3_WaitingRoomBelowItsPositionRestarts`, `TestN3_CutLiveRoomAdoptedWithStaleRecordIsNotRestarted`, `TestN3_CutRoomBufferedRecordStaleRecordIsNotRestarted`, `TestN3_WaitingRoomRestartPagesWhatItDropped`, `TestN3_CutRoomKeepsTipReconnectToResetLogRestarts` | open, interim; clarification needed; found in fix joined-rooms-cap, 2026-12-19 |
 | N166 | Whether `@property` in a code span stays out of mentions for the code span or because no such user (§3.5.5) | upstream | M3 | `TestN166_CodeSpanTokenCounts` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: code spans count (the user's B5) |
 | N167 | How a composer fills a command's mentions for users outside the room or unknown to the client (§4.1) | upstream | M3 | `TestN167_CommandSendsEveryToken` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: a command carries every A.3 token, not `@&`, not in a URL; aprond's `/webhook remove @bot` acts on the caller without a mention |
-| N168 | A complete user object with no `name` field: the name cleared, or absent so the sender's `from` name shows (§3.3.1) | upstream | M3 | `TestN168_CompleteObjectWithoutNameFallsBack`, `TestN168_YourAbsentNameStaysCleared`, `TestN168_AbsentUserHasNoPeopleName`, `TestN168_AbsentCarriedByRenameAndOldIDs`, `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures` | open, interim; answered by the user, 2026-12-20 (M3.3a3, B10): follow §3.3.1 and `users.json`, for another user's message the pane shows the recorded name when the kept name is absent; you, the people index and room titles take none; a cleared name (`""`, a merge) does not; found by M3.3a3 when `users.json` first ran, 2026-12-19; `TestSessionFixtures` leaves out only `users.dana` (N150, N87) |
+| N168 | A complete user object with no `name` field: the name cleared, or absent so the sender's `from` name shows (§3.3.1) | upstream | M3 | `TestN168_CompleteObjectWithoutNameFallsBack`, `TestN168_YourAbsentNameStaysCleared`, `TestN168_AbsentUserHasNoPeopleName`, `TestN168_AbsentCarriedByRenameAndOldIDs`, `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures`, `TestN168_TypingNameStandsIn` | open, interim; answered by the user, 2026-12-20 (M3.3a3, B10): follow §3.3.1 and `users.json`, for another user's message the pane shows the recorded name when the kept name is absent; you, the people index and room titles take none; a cleared name (`""`, a merge) does not; found by M3.3a3 when `users.json` first ran, 2026-12-19; `TestSessionFixtures` leaves out only `users.dana` (N150, N87) |
 | N169 | A reply whose target was deleted while it was written: sent as is, or refused (§3.5.4: `reply_to.message_id` MUST refer to an existing message; is a tombstone one?) | upstream | M3 | `TestN169_ReplyToDeletedStillSends` | open, interim; the user, 2026-12-20 (M3.4a1, B14): the reply is sent as is, a refusal fails the row with the server's message (DESIGN §5.4) and `e` brings it back with its reply; not yet seen on apron-go/11 or the demo |
 | N170 | A folded message hides its embed labels and `(edited)` past its tenth body line (§3.5.2; N7) | ours | M3 | `TestN170_FoldHidesLabelsAndEdited` | open, interim; found in the M3.4a2 spec review, 2026-12-20; interim: hidden until unfolded or shown with `v`, the marker counts them; decided by the user, 2026-12-20: kept, the marker names nothing more |
 | N171 | An edit or a move of a message that is a tombstone: a save on one may bring it back (§4.13); the client refuses | ours | M3 | `TestN171_SaveOfDeletedFailsChanged`, `TestN171_ReactionOfDeletedFailsChanged`, `TestEditFailureRows`, `TestDeleteRefusals`, `TestDeleteRechecks`, `TestDeleteYes`, `TestDeleteBlocksEdit`, `TestMoveRefusals`, `TestMoveRechecks`, `TestMoveFailureRows` | open, interim; the user, 2026-12-20 (M3.5a1, B4): the save fails `changed meanwhile` and is not sent; a delete of a tombstone holds; M3.5a3: `d` on a tombstone, and `y` after one arrived, say `already deleted` and send nothing, and `e` waits out a pending delete (`still deleting this message`) and refuses after a failed one that may have been written (`may be deleted already — x discards the delete first`); M3.5a4: `M` on a tombstone, and Enter in the picker after one arrived, say `can't move a deleted message` and send nothing, and a move that failed `changed meanwhile` is `failed: deleted meanwhile` with `x discard` only; M3.6a1 (B5): a reaction to a tombstone fails `changed meanwhile`, not sent |
@@ -276,12 +276,16 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N178 | Whether a reaction's broadcast comes before or after its result (§4.7) | upstream | M3 | `TestN178_ResultBeforeBroadcast`, `TestN178_ThreeQuickPicks`, `TestN178_RecordBeforeResult`, `TestN178_EchoOfLaterSet`, `TestN178_UnansweredNotMine`, `TestN178_ListYieldsToCutSet`, `TestN178_OtherClientAfterEchoes` | open, interim; the user, 2026-12-20 (M3.6a1, B7), the list 2026-12-21: per message, the sets my reactions wrote and got their result for that no record has shown yet; a record equal to one is its echo, equal to none another client's (the list cleared, the store's set wins); my set is the list's newest, else the store's; the list ends with the connection; not observed on apron-go/11 or the demo (the spec's example and `reactions.json` put the broadcast first) |
 | N179 | A reaction carries the whole set, and a client cannot read its own: one built from a set held stale undoes another client's change (§4.7) | upstream | M3 | `TestN179_ReactionOnOldEditedMessage`, `TestN179_ReactionAboveGap`, `TestN179_SetBehind` (and those in the entry) | open, interim; the user, 2026-12-21: refused where history can be loaded and my set may be behind; else built from the set as held; not observed on apron-go/11 or the demo |
 | N180 | The reaction picker where the brief and the mockup are silent: on a pane too short for its box, the keys that still work in it, and a recent line wider than the box (D§8.6, UX-16) | ours | M3 | `TestN180_QuitAndRedrawWorkInReact`, `TestN180_ShortPaneNoBox`, `TestN180_NarrowRecentLine`, `TestN180_SearchRows`, `TestN180_SearchShrinks`, `TestN180_NewerJoinsQuoted` | open, interim; decided by the user, 2026-12-21 (M3.6a2; found at its build and by its code review): Ctrl+C and Ctrl+L work in the REACT mode; on a pane under four rows no box is drawn, the keys work and the hint says them; where the recent line is wider than the box, its spaces go; with the `:` search (M3.6a3) a short pane gives up the list, then the recent line, then refuses `:`, and a joined emoji or flag newer than the emoji table is listed in quotes |
-| N181 | `activity` from a server that does not list it (§4, §4.6) | upstream | M3 | `TestN181_ActivityWithoutCapabilityIgnored` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.8a1, B10): ignored, as a `room_update` without `rooms` (N161); not seen on a real server |
-| N182 | A read cursor for a room the user has not joined (§3.4, §4.2.1, §4.6) | upstream | M3 | `TestN182_ServerCursorOfRoomNotJoinedIgnored` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B10): ignored on a server with `rooms`; aprond sends yours for those rooms too (read from its code, not observed) |
-| N183 | A read cursor with no `from` (§4.6) | upstream | M3 | `TestN183_ServerCursorWithoutFromIgnored` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B6): ignored; observed: aprond sends `from` (N14) |
+| N181 | `activity` from a server that does not list it (§4, §4.6) | upstream | M3 | `TestN181_ActivityWithoutCapabilityIgnored`, `TestTypingIgnored`, `TestTypingForgotten` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.8a1, B10): ignored, as a `room_update` without `rooms` (N161); not seen on a real server |
+| N182 | A read cursor for a room the user has not joined (§3.4, §4.2.1, §4.6) | upstream | M3 | `TestN182_ServerCursorOfRoomNotJoinedIgnored`, `TestTypingIgnored` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B10): ignored on a server with `rooms`; aprond sends yours for those rooms too (read from its code, not observed) |
+| N183 | A read cursor with no `from` (§4.6) | upstream | M3 | `TestN183_ServerCursorWithoutFromIgnored`, `TestTypingIgnored` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B6): ignored; observed: aprond sends `from` (N14) |
 | N184 | A read cursor that names no message the room holds, past its newest one included (§4.6) | upstream | M3 | `TestN184_ServerCursorOfUnknownMessageTaken` | open, interim; the user's choice, 2026-12-22 (M3.8a1, B9): taken and saved as it is; aprond refuses one that names no message of the room (read from its code, not observed) |
 | N185 | A read cursor of a user whose chosen status is `invisible` (§4.5.1, §4.6) | upstream | M3 | `TestN185_InvisibleSendsNoCursor` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.8a2, B4): none is sent; `ext:settings` makes it the server's part, open is a server without it; aprond (`b9ca7aa`) relays a cursor to the whole room without looking at the status, and lists `ext:settings` only with a private-room limit: with one, it departs from the extension (read from its code, not observed) |
 | N186 | What a connection that starts unattended reports as `idle` (§4.5.3) | upstream | M3 | `TestN186_FocusOutAtSignInCountsFromLastInput` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9a, B3): the seconds since the last input, also where only focus is out; not observed on a real server |
+| N187 | The status bar names a typist whose name another user has by `@user_id` alone (§3.3.1: `Name (@user_id)`) | ours | M3 | `TestN187_SharedNameShownByID`, `TestN187_OwnEarlierIDInThePaneShownByID` | open, interim; the user's choice, 2026-12-22 (M3.9b1, B2), confirmed that day with the MUST known: the ID alone; found to depart from §3.3.1's MUST by the slice's spec review, 2026-12-22 |
+| N188 | Which `message` is the "new message" that ends its author's typing (§4.6) | upstream | M3 | `TestN188_OnlyAnOriginalMessageEndsTyping` | open, interim; the user's choice, 2026-12-22 (M3.9b1, B4): one whose `log_id` is its `message_id`; no edit, deletion, move or notice |
+| N189 | Whether a message in another room or thread ends its author's typing (§4.6) | upstream | M3 | `TestN189_MessageEndsTypingInItsRoomOnly` | open, interim; the user's choice, 2026-12-22 (M3.9b1, B4): no, only one in the same room or thread |
+| N190 | A `typing` that is negative, no number, or a fraction (§4.6) | upstream | M3 | `TestN190_TypingThatIsNoTimeCountsAsAbsent` | open, interim; the user's choice, 2026-12-22 (M3.9b1, B3): negative or no number counts as absent; a fraction counts |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -3020,6 +3024,10 @@ new account without a trace (found in the M2.2e spec review).
 - Code: `internal/store/forget.go` (`NewConnection`, `Unremove`),
   `internal/client` (`applyServer`, `userNotice`).
 - Tests: `TestN94_RemovedUserIDReused`.
+- M3.9b1 (2026-12-22): a `typing` from a removed user is ignored until the
+  server names them again, and the removal ends one kept. Code:
+  `takeTyping`, `keptTypists` (`internal/client/typing.go`),
+  `Store.Removed`. Tests: `TestTypingIgnored`, `TestTypingForgotten`.
 - M2.3e (2026-12-09): when the session ends because the server removed
   the account (§3.3.3: clients forget the user's records), the UI drops
   that account's input history on the server, so a new account given
@@ -5410,6 +5418,91 @@ Open, interim. Not seen on a real server; found by reading.
 - Code and test: `idleStep` in `internal/client/idle.go`;
   `TestN186_FocusOutAtSignInCountsFromLastInput`.
 
+### N187. A typist with a shared name, shown by the ID alone (§3.3.1)
+
+- Facts: §3.3.1 says clients "SHOULD show a user as `Name (@user_id)` where
+  there is space" and "MUST do this when they know another `user_id` with
+  the same name". The status bar's typing part (§4.6) cuts a name to 16
+  cells, and has room for little more.
+- Question (ours): does the ID alone, which tells the two apart but leaves
+  the name out, do for this one place?
+- Interim; the user's choice, 2026-12-22 (M3.9b1, brief B2): yes,
+  `@mallory is typing…`. The user confirmed it that day, with the MUST
+  known. The pane keeps `Name (@user_id)` (N86).
+- Which users count here, also the user's choice, 2026-12-22: the people of
+  the index and the room's other typists, by their name or their `user_id`,
+  and the authors the pane tells apart, by their name (their `user_id`:
+  docs/BACKLOG.md, "A name that is another user's user_id is shown with no
+  ID"). A user the index knows only as a sender, who wrote nothing the pane
+  holds, does not count (docs/BACKLOG.md, "A mention's name ignores a user
+  the people index knows only as a sender").
+- A typist whose `user_id` changed (a guest who registered: `guest_1234`,
+  then `ada`, both named Ada) counts as someone else with the name while
+  the pane holds a message of theirs under the earlier ID: the bar says
+  `@ada is typing…` until it holds none. The author line and mentions treat
+  the two IDs as two people too. Found by the slice's re-check; the user
+  accepted it, 2026-12-22, and one bug covers the three (docs/BACKLOG.md,
+  "One account's earlier and current user_id count as two people").
+- Cost: the bar doesn't say whose ID it is; the pane does, for one who has
+  written there.
+- Found to depart from the MUST by the slice's spec review, 2026-12-22.
+- Code and test: `typistName` in `internal/ui/typing.go`;
+  `TestN187_SharedNameShownByID`,
+  `TestN187_OwnEarlierIDInThePaneShownByID`.
+
+### N188. Which message ends its author's typing (§4.6)
+
+- Facts: §4.6 shows a user as typing "until a new message from the user
+  arrives", and does not say what is new. A `message` notification also
+  carries edits, deletions and moves (§4.4), each a snapshot with a later
+  `log_id`; a `message_id` equals the `log_id` of its creation. One without
+  a `message_id` is a transient notice (§3.5.3).
+- Question: which of these end the author's typing, and does a message
+  that arrives a second time, or late?
+- Interim; the user's choice, 2026-12-22 (M3.9b1, brief B4): one whose
+  `log_id` equals its `message_id`. The same message delivered again ends
+  it, and so does an original that arrives after its edit. An edit, a
+  deletion, a move and a notice end nothing.
+- Cost: a message delivered again while its author types the next one
+  hides them until their client's next `typing`.
+- What would settle it: the spec saying which `message` is new here (the
+  user raises it).
+- Related: N189, N66.
+- Code and test: `typingMessage` in `internal/client/typing.go`;
+  `TestN188_OnlyAnOriginalMessageEndsTyping`.
+
+### N189. A message in another room than the typing (§4.6)
+
+- Facts: `typing` comes with a `room_id`, and a thread is a room of its
+  own. "Until a new message from the user arrives" (§4.6) names no room.
+- Question: does a new message in one room or thread end its author's
+  typing in the others?
+- Interim; the user's choice, 2026-12-22 (M3.9b1, brief B4): no, only in
+  the message's own room or thread. A user can type in one from one device
+  while they post in another.
+- What would settle it: the spec saying "a new message in that room" (the
+  user raises it).
+- Related: N188.
+- Code and test: `typingMessage` in `internal/client/typing.go`;
+  `TestN189_MessageEndsTypingInItsRoomOnly`.
+
+### N190. A `typing` that is no whole number of seconds (§4.6)
+
+- Facts: §4.6 gives `typing` in seconds, with `8` and `0` as examples, and
+  says absent fields change nothing. It gives neither a type nor a range.
+- Question: what does a client do with a negative value, one that is no
+  number, or a fraction?
+- Interim; the user's choice, 2026-12-22 (M3.9b1, brief B3): one that is
+  negative or no number counts as absent: it starts and ends nothing, and
+  the `read_message_id` beside it is still taken. A fraction counts, as
+  that part of a second.
+- What would settle it: the spec giving the type and range (the user
+  raises it).
+- Related: N188.
+- Code and test: `TypingSeconds` in `internal/proto/types.go`, `takeTyping`
+  in `internal/client/typing.go`;
+  `TestN190_TypingThatIsNoTimeCountsAsAbsent`.
+
 ## Closed
 
 ### N107. Whether coming back from the editor counts as attention — closed
@@ -5687,15 +5780,18 @@ does not. `users.json` has carol listed without a name and a message whose
   messages must not name you another way (interim). The people index and
   the room titles know no name for an absent user (no name is known; a
   `members[]` object is the one the complete object replaced, N136), and
-  nothing there takes a sender's `from`: only the pane falls back, for
-  other users.
+  nothing there takes a sender's `from`: only the pane falls back, and
+  the status bar's typing part (M3.9b1), on the name in the latest
+  `activity`'s `from`, both for other users.
 - Code and tests: `internal/client/users.go` (`replace`, `keptUser.absent`,
-  `namesOf`), `internal/client/names.go` (`nameOf`);
+  `namesOf`), `internal/client/names.go` (`nameOf`),
+  `internal/client/typing.go` (`sendTyping`);
   `TestN168_CompleteObjectWithoutNameFallsBack`,
   `TestN168_YourAbsentNameStaysCleared`,
   `TestN168_AbsentUserHasNoPeopleName`,
   `TestN168_AbsentCarriedByRenameAndOldIDs`,
-  `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures`.
+  `TestN168_MergeNamesAbsentUser`, `TestN168_TypingNameStandsIn`,
+  `TestSessionFixtures`.
 
 ### N169. A reply to a message deleted meanwhile (§3.5.4)
 
@@ -6165,7 +6261,9 @@ Open, interim. Not seen on a real server; found by reading.
   needed from upstream (the user raises it).
 - Related: N161, N14.
 - Code and test: `activity` in `internal/client/cursor.go`;
-  `TestN181_ActivityWithoutCapabilityIgnored`.
+  `TestN181_ActivityWithoutCapabilityIgnored`. Its `typing` is ignored
+  with it, and the typists kept go when a server frame no longer lists
+  `activity` (slice M3.9b1: `TestTypingIgnored`, `TestTypingForgotten`).
 
 ### N182. A read cursor for a room the user has not joined (§3.4, §4.2.1, §4.6)
 
@@ -6185,7 +6283,8 @@ Open, interim. Not seen on a real server; found by reading.
   room not joined ("still syncs across their own connections").
 - Related: N14, N96.
 - Code and test: `activity` in `internal/client/cursor.go`;
-  `TestN182_ServerCursorOfRoomNotJoinedIgnored`.
+  `TestN182_ServerCursorOfRoomNotJoinedIgnored`. `typing` is taken for the
+  same rooms (`takesActivity`, slice M3.9b1: `TestTypingIgnored`).
 
 ### N183. A read cursor with no `from` (§4.6)
 
@@ -6202,7 +6301,9 @@ Open, interim. Not seen on a real server; found by reading.
 - Observed: aprond sends `from` (N14).
 - Related: N14, N70.
 - Code and test: `activity` in `internal/client/cursor.go`;
-  `TestN183_ServerCursorWithoutFromIgnored`.
+  `TestN183_ServerCursorWithoutFromIgnored`. A `typing` without `from` or
+  `user_id` names nobody and is ignored (slice M3.9b1:
+  `TestTypingIgnored`).
 
 ### N184. A read cursor that names no message the room holds (§4.6)
 

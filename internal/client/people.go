@@ -34,6 +34,8 @@ type PeopleIndex struct {
 	p []indexed // sorted by user_id
 	// twins counts the people by collision key.
 	twins map[string]int
+	// ids counts them by their user_id's collision key (NameTaken).
+	ids map[string]int
 	// rooms are the members of each room visited, for the mentions of the
 	// input (slice M3.3a1, B1, B2); nil when none.
 	rooms map[string]*roomSet
@@ -43,9 +45,9 @@ type PeopleIndex struct {
 	// not (the senders of a room with no complete list, and the members
 	// past maxPeople, M3.3a2 B4): their kept names, "" when none is known.
 	extra map[string]string
-	// alike gives, for each collision key held by two users or more, the
-	// first two user_ids with it in byte order, over p and extra (M3.3a2
-	// B8).
+	// alike gives, for each user_id's collision key, the first two user_ids
+	// with it in byte order, the second "" when only one has it, over p and
+	// extra (M3.3a2 B8, M3.9b1 B2).
 	alike map[string][2]string
 }
 
@@ -179,21 +181,70 @@ func (x *PeopleIndex) NameShared(uid string) bool {
 	return n > 0
 }
 
+// NameTaken reports whether a user of the index other than uid has the
+// collision key of name, shown for uid, as their name or as their user_id
+// (docs/DESIGN.md §4.3, N86), among its people: for a name the index may
+// not keep for uid (slice M3.9b1, B2). It is O(log n).
+func (x *PeopleIndex) NameTaken(name, uid string) bool {
+	if x == nil {
+		return false
+	}
+	k := sanitize.NameKey(name, uid)
+	n := x.twins[k]
+	ids := x.ids[k]
+	if p, ok := x.ByID(uid); ok {
+		if sanitize.NameKey(p.Name, uid) == k {
+			n--
+		}
+		if ids > 0 && sanitize.Key(uid) == k {
+			ids--
+		}
+	}
+	return n > 0 || ids > 0
+}
+
 // LookAlike is the first user_id, in byte order, other than uid with the
 // same collision key as uid (docs/DESIGN.md §4.3, V-S-3), among the people
-// of the index and the senders of its rooms; "" when none. It is O(1).
+// of the index and the senders of its rooms; "" when none. An ID the index
+// does not hold has one only where two that it holds share the key: message
+// text writes @Alice for alice unmarked (HeldLike). It is O(1).
 func (x *PeopleIndex) LookAlike(uid string) string {
 	if x == nil {
 		return ""
 	}
-	two, ok := x.alike[sanitize.Key(uid)]
-	if !ok {
+	two := x.alike[sanitize.Key(uid)]
+	if two[1] == "" {
 		return ""
 	}
 	if two[0] != uid {
 		return two[0]
 	}
 	return two[1]
+}
+
+// HeldLike is LookAlike for a user the index may not hold yet (slice
+// M3.9b1, B2): theirs also looks like the only user_id held with its key.
+func (x *PeopleIndex) HeldLike(uid string) string {
+	if x == nil {
+		return ""
+	}
+	if two := x.alike[sanitize.Key(uid)]; two[0] != uid {
+		return two[0]
+	}
+	return x.LookAlike(uid)
+}
+
+// Holds reports whether uid, exactly, is a user LookAlike and HeldLike
+// compare with: a person of the index, or a sender of its rooms.
+func (x *PeopleIndex) Holds(uid string) bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.extra[uid]
+	if !ok {
+		_, ok = x.ByID(uid)
+	}
+	return ok
 }
 
 type indexed struct {
@@ -403,33 +454,28 @@ func buildPeopleIn(src peopleSrc, maxPeople, maxVisits int) *PeopleIndex {
 		rs.ids = slices.Compact(rs.ids)
 	}
 	slices.SortFunc(list, func(a, b indexed) int { return strings.Compare(a.UserID, b.UserID) })
-	x := &PeopleIndex{p: list, twins: make(map[string]int, len(list)), rooms: sets, full: full, extra: extra}
-	keys := map[string][2]string{}
-	note := func(uid string) {
+	x := &PeopleIndex{p: list, twins: make(map[string]int, len(list)), ids: make(map[string]int, len(list)), rooms: sets, full: full, extra: extra}
+	x.alike = make(map[string][2]string, len(list))
+	note := func(uid string) (key string) {
 		k := sanitize.Key(uid)
-		two, ok := keys[k]
+		two, ok := x.alike[k]
 		switch {
 		case !ok:
-			keys[k] = [2]string{uid, ""}
+			x.alike[k] = [2]string{uid, ""}
 		case uid < two[0]:
-			keys[k] = [2]string{uid, two[0]}
+			x.alike[k] = [2]string{uid, two[0]}
 		case two[1] == "" || uid < two[1]:
-			keys[k] = [2]string{two[0], uid}
+			x.alike[k] = [2]string{two[0], uid}
 		}
+		return k
 	}
 	for _, e := range x.p {
 		x.twins[sanitize.NameKey(e.Name, e.UserID)]++
-		note(e.UserID)
+		x.ids[note(e.UserID)]++
 	}
 	for uid := range extra {
 		if _, ok := x.ByID(uid); !ok {
 			note(uid)
-		}
-	}
-	x.alike = map[string][2]string{}
-	for k, two := range keys {
-		if two[1] != "" {
-			x.alike[k] = two
 		}
 	}
 	return x

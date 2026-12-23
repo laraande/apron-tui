@@ -180,6 +180,8 @@ type sessionState struct {
 	side sidebar
 	// people is what rebuilds the people index (people.go).
 	people peopleState
+	// typing are the others who type, of this connection (typing.go).
+	typing typingState
 }
 
 // loop is the state of one connection.
@@ -257,6 +259,10 @@ type loop struct {
 	// peopleTimer is the wait before the next rebuild of the people index;
 	// nil when none runs (people.go).
 	peopleTimer *time.Timer
+	// typingDue fires at typingAt, when the next typist's time is up; nil
+	// when none waits (typing.go).
+	typingDue *time.Timer
+	typingAt  time.Time
 	// obDue fires at the next outbox mark, obAt (outboxstep.go); nil when
 	// none. obGen counts the armings, so that a stale due message is told
 	// apart.
@@ -478,6 +484,7 @@ func (l *loop) run() error {
 				l.viewChanged()
 			}
 			l.s.syncUnread(l.st, l.emit)
+			l.typingStep()
 			l.cursorStep()
 			l.outboxStep()
 			l.relistPump()
@@ -488,6 +495,7 @@ func (l *loop) run() error {
 			l.evict()
 			l.viewChanged()
 			l.s.syncUnread(l.st, l.emit)
+			l.typingStep()
 			l.cursorStep()
 			l.outboxStep()
 			l.relistPump()
@@ -502,6 +510,7 @@ func (l *loop) run() error {
 			l.relistPump()
 			if l.s.takeNew() {
 				l.s.sendView(l.st, l.emit, true)
+				l.s.sendTyping(l.st, l.emit, true) // M3.9b1 B8
 				// A Read made with the Watch comes with the same poke
 				// (found by the code review: it waited for a frame).
 				l.s.syncUnread(l.st, l.emit)
@@ -517,6 +526,7 @@ func (l *loop) run() error {
 				l.viewChanged()
 			}
 			l.s.syncUnread(l.st, l.emit)
+			l.typingStep() // a dropped room takes its typists
 			l.cursorStep()
 			l.peopleStep() // a dropped room takes its members (B8)
 		}
@@ -557,6 +567,7 @@ func (l *loop) handle(m any) error {
 		l.outboxDue(m) // outboxStep follows
 	case cursorDueMsg: // cursorStep follows
 	case idleDueMsg: // idleStep follows
+	case typingDueMsg: // typingStep follows
 	case peopleDueMsg:
 		l.peopleTimer = nil
 	case viewDueMsg:
@@ -755,6 +766,9 @@ func (l *loop) stopTimers() {
 	l.stopRelists()
 	if l.peopleTimer != nil {
 		l.peopleTimer.Stop()
+	}
+	if l.typingDue != nil {
+		l.typingDue.Stop()
 	}
 }
 

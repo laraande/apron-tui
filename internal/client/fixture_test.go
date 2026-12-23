@@ -64,7 +64,7 @@ var fixtureSkips = map[string]string{
 	"reconnect-history.json":        "docs/DESIGN.md §6.8 row 1; its identity, listing, and checkpoint assertions are TestReconnectHistoryOurOrder",
 	"history-boundaries.json":       "docs/DESIGN.md §6.8 row 3: overtaken and floor past C load the newest page",
 	"history-recovery-failure.json": "docs/DESIGN.md §6.8 row 4: after a failure, resume from the unchanged C",
-	"core-session.json":             "typing (M3.x) and notices state; without rooms, the visible set from messages",
+	"core-session.json":             "notices state; without rooms, the visible set from messages; TestCoreSessionTyping runs its typing steps",
 	"request-errors.json":           "docs/DESIGN.md §6.8 row 6: a failed entry holds its queue, and its command goes to a server without command (N146); TestRequestErrorsSends runs the rest, the edit included",
 	"sign-in.json":                  "docs/DESIGN.md §6.8 row 1: the listing goes after the auth result, and the fixture expects it behind auth; TestSignInOurOrder runs the rest, but for what M4 keeps of a user",
 	"status-seen.json":              "status, seen, and users state: M4",
