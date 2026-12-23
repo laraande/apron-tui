@@ -61,6 +61,12 @@ not held, it is the queue's room.
 - **F1** A queued or unconfirmed save is checked, built and written only
   when both its queue's room and the message's room are ready. Until then
   it waits and holds its queue, as it does for its queue's room today.
+  A move or a delete that the snapshot held shows done waits only for its
+  queue's room, and is then done, as today (the user, 2026-12-23, after the
+  reviews): nothing is left to send, and a new room whose recovery fails
+  would hold the old one's queue for it. So a queued move is dropped as done
+  when another connection made the same move, also if it then moved the
+  message on.
 - **F2** When the recovery of the message's room failed, the save waits as
   N143 says for the queue's room: until a later recovery of that room
   completes (the user, 2026-12-23). An unconfirmed one that waited while
@@ -74,10 +80,12 @@ not held, it is the queue's room.
   `x discard`. No new words.
 - **F5** Posts, commands, reactions and the other writes wait as today.
 - **F6** `R` on a save with no reply yet, whose message has a newer
-  snapshot than it was built from: while the message's room is not ready,
-  or its recovery failed, the save stays as it is, its request still
-  waiting for its reply, which ends it as any reply does. Once the room is
-  ready it is checked and built again, as today.
+  snapshot than it was built from: while either room is not ready, or its
+  recovery failed, the save stays as it is, its request still waiting for
+  its reply, which ends it as any reply does. Once both are ready it is
+  checked and built again, as today; when its message is no longer held by
+  then, it fails `Unavailable`. A wait on a failed recovery counts for the
+  60 s as F2's does.
 
 A save whose queue's room A is live, by the phase of the message's room B
 (A and B differ):
@@ -90,12 +98,19 @@ A save whose queue's room A is live, by the phase of the message's room B
 | any of these, no `edit` | as today: done or `NoEdit` (`lost`) | waits, then the same (F1) | done or `NoEdit` (F1) | `NoEdit` (F3) |
 | no reply yet, then `R` | as today: written again, or checked when a newer snapshot came (`stepRewrite`) | written again as today; with a newer snapshot it stays until B is ready (F6) | as today (`stepRewrite`) | written again as today; with a newer snapshot it stays until B recovers (F6) |
 
-With A pending or recovering, every save waits, as today. With A failed:
+With A pending or recovering, every save waits, as today; after `R` on one
+with no reply yet, only when a newer snapshot came (F6), else it is written
+again as today. With A failed:
 
 | Save | B pending or recovering | B live or not tracked | B failed |
 |---|---|---|---|
 | with `edit` | waits, and the wait counts for the 60 s (F2) | as today: waits (`stepHold`) | waits (F2) |
 | no `edit` | waits, then `NoEdit` (F3) | as today: `NoEdit` (`lost`) | `NoEdit` (F3) |
+| no reply yet, then `R` | written again as today; with a newer snapshot it stays until both are ready (F6) | the same (F6) | the same (F6) |
+
+A move or a delete that the snapshot held shows done goes by A's phase
+alone in both tables (F1): done once A is ready, also without `edit`; with
+A failed it waits, or is `NoEdit` without `edit`.
 
 What can happen while it waits for B:
 
@@ -106,7 +121,7 @@ What can happen while it waits for B:
 | B's recovery shows the message moved on to C | it waits for C (F1) |
 | B's recovery shows the message deleted | an edit or move fails `Changed`, a delete is done, as today (`check`) |
 | A must recover again | it waits for both (F1) |
-| B is left, or gone from the listing | its messages are dropped, so the save fails `Unavailable`, as today (`ResetRoom`, `check`) |
+| B is left, or gone from the listing | its messages are dropped, so the save fails `Unavailable`, as today (`ResetRoom`, `check`), also one that waits after `R` (F6) |
 | B is no longer tracked but keeps its messages (`untrackAll`) | checked and sent, as today (`ready`) |
 | the first write's reply comes, after `R` | it ends the save, as any reply does (F6) |
 | the message is no longer held | the queue's room alone counts; it fails `Unavailable`, as today (`check`) |
@@ -126,8 +141,10 @@ never for another room's queue.
 - `internal/client/saves.go`: `saveWrite` implements it; `lost` (F3).
 - `internal/client/outboxstep.go`: `stepReady` (F1), `stepHold` (F2),
   `stepRewrite` (F6).
-- `internal/client/saves_moved_test.go`: the reproducing tests and those
-  the checklist adds.
+- `internal/client/outboxreply.go`: `retryAfter`, whose answer says the
+  write did not run, so the 60 s do not count for it (F6).
+- `internal/client/saves_moved_test.go`: the reproducing tests;
+  `internal/client/saves_moved_more_test.go`: those the checklist adds.
 - docs/DESIGN.md section 5.4: the saves paragraph and "A room whose
   recovery failed" say which two rooms a save waits for.
 - NOTES.md N143: its text, Tests list and Tracker row.
@@ -153,6 +170,10 @@ Built by hand in the planner's session, not by the workflow (the user,
 | C11 | A post in the queue of a ready room goes out while another room recovers, as today | F5 | test |
 | C12 | A queued save that waits for the message's room is still `Queued` with no failure, which the row shows as `saving…` | F4 | test |
 | C13 | N143's text, Tests list and Tracker row name `TestN143_MovedSaveWaitsOnFailedRecovery` | F2 | notes N143 |
+| C14 | A move and a delete that the snapshot held shows done end once their queue's room is ready, with the message's room failed, also without `edit`, and the post behind goes out | F1 | test |
+| C15 | A queued delete waits while the message's room recovers, then is written with that room | F1 | test |
+| C16 | A save `R` was pressed on, with a newer snapshot, keeps an error reply while either room recovers or failed, moved or not; past the 60 s of a failed recovery it fails `Expired` | F6 | test |
+| C17 | A save `R` was pressed on whose message's room is left while it waits fails `Unavailable`, not written; one that waited for nothing is written again under the same id, also with its message no longer held | F6 | test |
 
 No `hc` item: nothing on screen changes (F4).
 
