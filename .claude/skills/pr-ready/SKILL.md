@@ -646,7 +646,12 @@ they are what they are, and other guides point here:
   fix-brief, step 4) the same command moves each bug's tests into the
   commit that removes its BACKLOG entry, and `rebase.py` has tested
   the commits as they are after that move. A `fail` that says `bug
-  <n>: no commit ...` means that commit doesn't remove its own entry.
+  <n>: no commit ...` or `bugs <n> and <m>: commit ...` means a fix
+  commit doesn't remove its own entry, and only its own. One that says
+  BACKLOG `has no entry` after a rebase means main closed or renamed
+  it: correct the title in the brief, or take the bug out of the brief
+  and drop its commit (docs/PROCESS.md, "Rebasing a branch", has how a
+  brief changes); ask the user when it isn't plain.
 - On the result, with a clean tree, run `.claude/hooks/mark-ready.sh`
   in the worktree. It runs `make check` and, on a Mac, `GOOS=linux go
   vet ./...` (on a docs-only branch, the docs fast path instead), on

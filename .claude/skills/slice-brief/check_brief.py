@@ -294,9 +294,11 @@ def parse(text):
                 hm = BUG.match(line)
                 if hm:
                     out["bugs"].append({"n": int(hm.group(1)), "title": " ".join(hm.group(2).split()), "tests": [], "paths": []})
-                else:
+                    continue
+                # Any other heading is text in a brief for one bug.
+                if out["bugs"] or re.match(r"^### Bug\b", line):
                     out.setdefault("bad_bugs", []).append(i + 1)
-                continue
+                    continue
             bug = out["bugs"][-1] if out["bugs"] else None
             for t in TEST_NAME.findall(line):
                 if t not in out["tests"]:
@@ -605,8 +607,8 @@ def red_problems(path):
     commit about to be made, as problem lines. Nothing for a slice brief,
     or a brief HEAD already has. The staged tree is committed to no
     branch and checked out in a scratch worktree, so that an unstaged
-    test or fix changes nothing, and fix_lane.py's red_in runs the tests,
-    as it does for rebase.py."""
+    test or fix changes nothing, and fix_lane.py's red_at runs the tests
+    (a batch's one bug at a time), as it does for rebase.py."""
     path = os.path.realpath(path)
     if kind_of(os.path.basename(path)) != "fix":
         return []
@@ -622,6 +624,7 @@ def red_problems(path):
         tests = brief["tests"]
         if not tests:
             return ["--staged: the staged brief's Reproducing test section names no test as `TestX`"]
+        head = fix_lane.git(root, "rev-parse", "HEAD").strip()
         tree = fix_lane.git(root, "write-tree").strip()
         commit = fix_lane.git(root, "-c", "user.name=check_brief", "-c", "user.email=check_brief@example.com",
                               "commit-tree", tree, "-p", "HEAD", "-m", "check_brief.py --staged").strip()
@@ -632,7 +635,7 @@ def red_problems(path):
             except fix_lane.Refused as e:
                 return ["--staged: %s" % e]
         with scratch_checkout(fix_lane, root, commit) as scratch:
-            verdicts, bad, tail = fix_lane.red_in(scratch, tests)
+            verdicts, bad, tail = fix_lane.red_at(scratch, head, commit, tests, brief["bugs"])
     except (fix_lane.Refused, OSError, ValueError) as e:
         return ["--staged: cannot run the reproducing tests: %s" % e]
     problems = ["--staged: `%s` %s%s, and every backticked test in the Reproducing test section must fail at "

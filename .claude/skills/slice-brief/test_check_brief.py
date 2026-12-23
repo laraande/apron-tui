@@ -637,6 +637,14 @@ class Batch(Base):
 
     def test_a_brief_for_one_bug_has_no_headings(self):
         self.assertEqual(check_brief.parse(FIX)["bugs"], [])
+        other = FIX.replace("`TestUIReportsLostStateOnExit` (`cmd", "### `TestUIReportsLostStateOnExit`\n\n(`cmd")
+        self.assertNotEqual(other, FIX)
+        self.assertEqual(self.problems(other, self.NAME), [])
+        self.assertEqual(check_brief.parse(other)["tests"], ["TestUIReportsLostStateOnExit"])
+
+    def test_two_bugs_with_one_title(self):
+        self.assertBatchProblem(BATCH.replace('### Bug 2: "A `"quoted"` name is lost"', '### Bug 2: "`Close` drops the error"'),
+                                "two bugs have the same title")
 
     def test_a_heading_written_another_way(self):
         self.assertBatchProblem(BATCH.replace('### Bug 2: "A `"quoted"` name is lost"', "### Bug 2, names"), "a bug's heading must be")

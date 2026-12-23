@@ -28,15 +28,17 @@ and keeps every later commit's tree as it is: the test lands in the first
 commit after the brief commit (the builder's fix commit) and HEAD's tree
 does not change. A batch (a brief whose Reproducing test section has a
 `### Bug <n>: "<BACKLOG title>"` heading per bug) has one fix commit per
-bug: each bug's test files land in the first commit that removes that
-bug's docs/BACKLOG.md entry, or changes it (one closed in part), and
-every commit before it has them as base does. A file belongs to the bug
-whose test it declares, else to the one whose part of the brief names it
-or its folder, else it goes with the first bug fixed. Then moves the branch to the new head. Prints the new
+bug: each bug's test files land in the commit that removes that bug's
+docs/BACKLOG.md entry (when none does, the first that changes it: one
+closed in part), and every commit before it has them as base does. A file
+belongs to the bug whose test it declares, else to the one whose part of
+the brief names it or, failing that, its nearest folder, else it goes with
+the first bug fixed. Then moves the branch to the new head. Prints the new
 brief commit's SHA. A branch with nothing to move (already moved) is left
 as is, and its brief commit printed. Exit 1 when the branch can't be
 rewritten (a merge, no commit after the brief, a commit before it; in a
-batch a file two bugs share, or a bug whose entry no commit removes).
+batch a file two bugs share, a bug whose entry BACKLOG doesn't have or no
+commit removes, or one commit for two bugs).
 
 Exit 2 on a usage error. Standard library only.
 """
@@ -66,6 +68,11 @@ class UsageError(Exception):
 
 class Refused(Exception):
     pass
+
+
+class BatchRefused(Refused):
+    """The brief or the commits of a batch can't be told apart by bug: the
+    branch's to mend, unlike a git command that failed."""
 
 
 class TimedOut(Refused):
@@ -254,7 +261,7 @@ def red(input_path, scratch, moved_ok=False):
     os.makedirs(os.path.dirname(scratch), exist_ok=True)
     git(wt, "worktree", "add", "-q", "--detach", scratch, pin)
     try:
-        v, bad, tail = red_in(scratch, tests)
+        v, bad, tail = red_at(scratch, inp["base"], pin, tests, brief.get("bugs"))
     finally:
         git(wt, "worktree", "remove", "--force", scratch, check=False)
         shutil.rmtree(scratch, ignore_errors=True)
@@ -269,9 +276,7 @@ HOW = {"fail": "fails", "build": "its package does not build", "pass": "PASSES",
 
 
 def red_in(checkout, tests):
-    """Runs the reproducing tests in a checkout at its HEAD (also rebase.py's,
-    at a rebased brief commit, and check_brief.py --staged's, at the commit
-    about to be made). Returns (verdicts, the tests not red or None
+    """Runs the reproducing tests in a checkout as it is. Returns (verdicts, the tests not red or None
     when all are, the output's tail): red is each failing (one that hangs
     past RED_TIMEOUT too), or its package not building."""
     submodules(checkout)
@@ -283,6 +288,34 @@ def red_in(checkout, tests):
     v = verdicts(output, tests, pkgs)
     bad = [t for t in tests if v[t] not in ("fail", "build")]
     return v, (bad if bad or r.returncode == 0 else None), "\n".join(output.strip().splitlines()[-20:])
+
+
+def red_at(checkout, base, pin, tests, bugs):
+    """red_in for a brief commit pin checked out in a scratch checkout (also
+    rebase.py's, at a rebased brief commit, and check_brief.py --staged's,
+    at the commit about to be made). A batch's bugs run one at a time, with
+    the other bugs' files as base has them: one test that doesn't build
+    would make every test of its package count as red. Resets the
+    checkout to pin after each."""
+    if not bugs:
+        return red_in(checkout, tests)
+    files = bug_files(checkout, base, pin, bugs)
+    v, bad, tails = {}, [], []
+    for g in bugs:
+        for p, n in files.items():
+            if n in (None, g["n"]):
+                continue
+            if git(checkout, "ls-tree", base, "--", p).strip():
+                git(checkout, "checkout", "-q", base, "--", p)
+            elif os.path.lexists(os.path.join(checkout, p)):
+                os.remove(os.path.join(checkout, p))
+        got, not_red, tail = red_in(checkout, g["tests"])
+        git(checkout, "reset", "-q", "--hard", pin)
+        v.update(got)
+        if not_red is not None:
+            bad += not_red
+            tails.append(tail)
+    return v, (bad if tails else None), "\n".join(tails)
 
 
 # ---- move -----------------------------------------------------------------------
@@ -306,8 +339,8 @@ def red_files(wt, base, pin):
 def bug_files(wt, base, pin, bugs):
     """Which bug of a batch (check_brief.py's bugs) each red file at the
     brief commit belongs to: the one whose test it declares, else the one
-    whose part of the brief names it or a folder it is in, else None (a
-    helper no bug names). Refused for a file two bugs share."""
+    whose part of the brief names it or, failing that, its nearest folder,
+    else None (a helper no bug names). Refused for a file two bugs share."""
     out = {}
     for p in red_files(wt, base, pin):
         # A file the brief commit deletes has no text there.
@@ -315,10 +348,11 @@ def bug_files(wt, base, pin, bugs):
         own = [g["n"] for g in bugs if any(re.search(r"(?m)^func %s\(" % re.escape(t), text) for t in g["tests"])]
         what = "holds the tests of"
         if not own:
-            own = [g["n"] for g in bugs if any(p == q or p.startswith(q + "/") for q in g["paths"])]
+            near = {g["n"]: max((len(q) for q in g["paths"] if p == q or p.startswith(q + "/")), default=0) for g in bugs}
+            own = [n for n, size in near.items() if size and size == max(near.values())]
             what = "is named under"
         if len(own) > 1:
-            raise Refused("%s %s bugs %s: each bug of a batch has its red tests in files of its own"
+            raise BatchRefused("%s %s bugs %s: each bug of a batch has its red tests in files of its own"
                           % (p, what, " and ".join(map(str, own))))
         out[p] = own[0] if own else None
     return out
@@ -330,40 +364,51 @@ def bug_entries(wt, commit, bugs):
     entries = dict(check_brief().backlog_entries(git(wt, "show", commit + ":" + BACKLOG, check=False)))
     for g in bugs:
         if g["title"] not in entries:
-            raise Refused("bug %d: docs/BACKLOG.md has no entry \"%s\"" % (g["n"], g["title"]))
+            raise BatchRefused("bug %d: docs/BACKLOG.md has no entry \"%s\" at the brief commit: a wrong title, or main closed or "
+                               "renamed it; the planner corrects the brief, or takes the bug out of it" % (g["n"], g["title"]))
     return {g["n"]: entries[g["title"]] for g in bugs}
 
 
 def bug_commits(wt, pin, later, bugs):
     """The commit of later (the ones after the brief commit, oldest first)
     that fixes each bug, by the bug's number: the first that removes its
-    BACKLOG entry, or changes it (one closed in part). Refused when a bug
-    has none."""
+    BACKLOG entry, else the first that changes it (one closed in part; an
+    earlier bug's commit may reword an entry that a later one removes).
+    Refused when a bug has none, or two bugs have the same one."""
     was = bug_entries(wt, pin, bugs)
     cb = check_brief()
-    out = {}
+    removed, changed = {}, {}
     for c in later:
         if BACKLOG not in git(wt, "diff-tree", "-z", "--no-commit-id", "--name-only", "-r", "--no-renames", c).split("\0"):
             continue
         entries = dict(cb.backlog_entries(git(wt, "show", c + ":" + BACKLOG, check=False)))
         for g in bugs:
-            if g["n"] not in out and entries.get(g["title"]) != was[g["n"]]:
-                out[g["n"]] = c
+            if g["title"] not in entries:
+                removed.setdefault(g["n"], c)
+            elif entries[g["title"]] != was[g["n"]]:
+                changed.setdefault(g["n"], c)
+    out = {**changed, **removed}
     for g in bugs:
         if g["n"] not in out:
-            raise Refused("bug %d: no commit after the brief commit removes or changes its docs/BACKLOG.md entry \"%s\"; "
-                          "each bug's fix commit does that" % (g["n"], g["title"]))
+            raise BatchRefused("bug %d: no commit after the brief commit removes or changes its docs/BACKLOG.md entry \"%s\"; "
+                               "each bug's fix commit does that" % (g["n"], g["title"]))
+        same = [n for n in sorted(out) if out[n] == out[g["n"]]]
+        if len(same) > 1:
+            raise BatchRefused("bugs %s: commit %s removes or changes the docs/BACKLOG.md entry of each; "
+                               "each bug has a fix commit of its own, which removes its own entry"
+                               % (" and ".join(map(str, same)), out[g["n"]][:12]))
     return out
 
 
-def split(wt, base, commits, pin, brief):
+def split(wt, base, commits, pin, brief, sign=True):
     """The commits (oldest first, from base, none a merge) rewritten so that
     each red test of the brief commit pin arrives with the fix: for a
     brief of one bug in the first commit after pin, for a batch in its
     bug's (bug_files, bug_commits; a file of no bug in the first of
     those). A commit before that one has the file as base has it, and
     every other file as it was, so the last commit's tree is unchanged.
-    Moves no ref. Returns (the new commits, [(bug number or None, its
+    Moves no ref. sign: sign them when commit.gpgsign is set (False for
+    commits that are only tested). Returns (the new commits, [(bug number or None, its
     files, the index of the commit they go to)]); no move to make gives
     the commits as they are and an empty list."""
     at = commits.index(pin)
@@ -383,7 +428,7 @@ def split(wt, base, commits, pin, brief):
     else:
         moves = [(None, moved, at + 1)]
     target = {p: i for _, ps, i in moves for p in ps}
-    sign = git(wt, "config", "--bool", "commit.gpgsign", check=False).strip() == "true"
+    sign = sign and git(wt, "config", "--bool", "commit.gpgsign", check=False).strip() == "true"
     index = os.path.join(git(wt, "rev-parse", "--absolute-git-dir").strip(), "fix-lane-index")
     at_base = {}
     for p in moved:

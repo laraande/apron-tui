@@ -813,6 +813,7 @@ class BriefToPr(unittest.TestCase):
         self.assertIn("`### Bug <n>` headings", p)
         self.assertIn("one fix commit per bug", p)
         self.assertIn("removes that bug's docs/BACKLOG.md entry and no other bug's", p)
+        self.assertIn("when one of those does not build, on its whole package", p)
         for label in ("fix checks", "fix"):
             self.assertIn("in a batch, of that bug's fix commit", self.call(out, label)["prompt"], label)
         out = self.run_script(SLICE_ARGS, clean(**{"spec review": NONE}))

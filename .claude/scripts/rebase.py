@@ -461,10 +461,11 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushe
         red_range = commits[commits.index(first):commits.index(touch[-1]) + 1] if carried else []
         tested = [c for c in commits if c not in red_range]
         as_tested = tested
-        if carried and tested and fix_lane.check_brief().parse(git(scratch, "show", "%s:%s" % (touch[-1], briefs[0])))["bugs"]:
+        built = carried and commits[-1] != touch[-1]
+        if built and fix_lane.check_brief().parse(git(scratch, "show", "%s:%s" % (touch[-1], briefs[0])))["bugs"]:
             try:
-                moved, _ = fix_lane.split(scratch, onto, commits, touch[-1], briefs[0])
-            except fix_lane.Refused as e:
+                moved, _ = fix_lane.split(scratch, onto, commits, touch[-1], briefs[0], sign=False)
+            except fix_lane.BatchRefused as e:
                 # The branch's to mend, so a verdict and not exit 2.
                 out.update(verdict="fail", go_test=str(e))
                 return out
@@ -477,11 +478,12 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushe
             return out
         if carried:
             pin = touch[-1]
-            tests = brief_tests(git(scratch, "show", "%s:%s" % (pin, briefs[0])))
+            text = git(scratch, "show", "%s:%s" % (pin, briefs[0]))
+            tests = brief_tests(text)
             if not tests:
                 raise fix_lane.Refused("%s names no reproducing test" % briefs[0])
             git(scratch, "checkout", "-q", "--detach", pin)
-            v, bad, tail = fix_lane.red_in(scratch, tests)
+            v, bad, tail = fix_lane.red_at(scratch, onto, pin, tests, fix_lane.check_brief().parse(text)["bugs"])
             out["red"] = {t: fix_lane.HOW[v[t]] for t in tests}
             for i, c in enumerate(red_range):
                 out["commits"].insert(commits.index(first) + i, {

@@ -55,10 +55,10 @@ needs an API the fix adds fails to build; that counts as red.
 - **A batch** (several bugs in one brief, one fix commit each: step 4,
   "A batch") has each bug's red tests in test files of their own: a new
   file, or one that no other bug's tests change. `fix_lane.py` moves
-  whole files, so it can't split one that two bugs share. See each
-  bug's tests fail with the other bugs' files set aside when one of
-  them doesn't build: a package that doesn't build makes every test in
-  it red, and proves only its own bug.
+  whole files, so it can't split one that two bugs share.
+  `check_brief.py --staged` runs each bug's tests with the other bugs'
+  files set aside: a test that doesn't build makes every test in its
+  package red, and proves only its own bug.
 
 ## 3. Decide with the user
 

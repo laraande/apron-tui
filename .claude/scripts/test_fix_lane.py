@@ -363,6 +363,62 @@ class BatchTest(Repo):
             self.move(pin)
         self.assertEqual(self.rev("HEAD"), head)
 
+    def test_a_reworded_entry_goes_to_the_commit_that_removes_it(self):
+        # Bug 1's commit also rewords bug 2's entry (a cross-reference).
+        pin = self.brief()
+        self.write("pkg/a.go", self.code(2, 1))
+        self.drop("`Two` is one")
+        with open(os.path.join(self.wt, "docs/BACKLOG.md")) as f:
+            text = f.read()
+        self.write("docs/BACKLOG.md", text.replace("- Fix: three.", "- Fix: three, alone."))
+        self.commit("fix(pkg): two")
+        self.fix_three()
+        log, _ = self.move(pin)
+        self.assertIn("pkg/two_test.go", self.files(log[1]))
+        self.assertIn("pkg/three_test.go", self.files(log[2]))
+        self.assertEachPasses(log)
+
+    def test_refuses_one_commit_for_two_bugs(self):
+        # The fix commits leave BACKLOG alone and a closing docs commit
+        # removes both entries: each test would land there.
+        pin = self.brief()
+        self.write("pkg/a.go", self.code(2, 1))
+        self.commit("fix(pkg): two")
+        self.write("pkg/a.go", self.code(2, 3))
+        self.commit("fix(pkg): three")
+        self.drop("`Two` is one")
+        self.drop("`Three` is one")
+        self.commit("docs(backlog): remove")
+        with self.assertRaisesRegex(fix_lane.BatchRefused, "bugs 1 and 2: commit " + self.rev("HEAD")[:12]):
+            self.move(pin)
+
+    def test_the_nearest_named_path_owns_a_file(self):
+        pin = self.brief(BATCH.replace("`TestTwo` fails.", "`TestTwo` fails, with `pkg/testdata/`."))
+        self.fix_two()
+        self.fix_three()
+        log, _ = self.move(pin)
+        self.assertIn("pkg/testdata/any", self.files(log[1]))
+        self.assertIn("pkg/testdata/three", self.files(log[2]))
+
+    def test_refuses_a_file_two_bugs_name(self):
+        pin = self.brief(BATCH.replace("`TestTwo` fails.", "`TestTwo` fails, with `pkg/testdata/three`."))
+        self.fix_two()
+        self.fix_three()
+        with self.assertRaisesRegex(fix_lane.BatchRefused, "pkg/testdata/three is named under bugs 1 and 2"):
+            self.move(pin)
+
+    def test_red_runs_each_bug_without_the_others_files(self):
+        # TestTwo passes, and TestThree's file doesn't build: run together,
+        # the package that doesn't build made both count as red.
+        self.write(BRIEF, BATCH)
+        self.write("pkg/two_test.go", numbered("Two", 1))
+        self.write("pkg/three_test.go", numbered("Three", 3).replace("Three() !=", "NotYet() !="))
+        pin = self.commit("docs(briefs): brief for fix-a")
+        bugs = fix_lane.check_brief().parse(BATCH)["bugs"]
+        v, bad, _ = fix_lane.red_at(self.wt, self.base, pin, ["TestTwo", "TestThree"], bugs)
+        self.assertEqual((v, bad), ({"TestTwo": "pass", "TestThree": "build"}, ["TestTwo"]))
+        self.assertEqual(sh(self.wt, "git", "status", "--porcelain"), "")
+
     def test_refuses_an_entry_backlog_does_not_have(self):
         pin = self.brief(BATCH.replace("`Three` is one", "`Three` is two"))
         self.fix_two()

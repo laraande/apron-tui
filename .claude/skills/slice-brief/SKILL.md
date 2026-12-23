@@ -666,7 +666,8 @@ checklist pass, the reviews and their fixes:
   builder`, no `model` in the call, never a general-purpose agent) in
   the slice's worktree with the worktree's path, the brief's path and
   the draft PR's number (a fix: no number; its first commit is the
-  fix, never a fixup of the brief commit). When it ends, read its
+  fix, in a batch one fix commit per bug, never a fixup of the brief
+  commit). When it ends, read its
   list of checklist items and evidence against the checklist
   (`check_brief.py --json`): an item without evidence goes back to
   the same builder. Then `handoff`, and `pr-ready` whole in a fresh
