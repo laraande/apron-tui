@@ -24,6 +24,10 @@ A fix brief (docs/briefs/fix-<slug>.md, `Kind: fix`; its format is in
 Source of some item, the Reproducing test section names its test(s) as
 `TestX`, and an item with that Source has `test` evidence. The checklist,
 protected-path, line-length and private-data checks are the same.
+A batch (one brief for 2 to 5 bugs, one fix commit each) has a heading
+`### Bug <n>: "<docs/BACKLOG.md title>"` per bug in that section, numbered
+from 1: each names tests of its own, none stands before the first
+heading, and the Symptom names each title too, in double quotes.
 
 --staged also checks what git has staged, right before the brief's commit:
 the brief alone (a fix brief's with its red test, `*_test.go` and
@@ -51,7 +55,9 @@ passes, is skipped or doesn't run: rebase.py refuses the same branch
 (`not_red`), but only after the build and the reviews (#387, #415). A
 package that doesn't build counts as red, as there, and so does a test
 that hangs. The tests run under a plain `go test`: one that is red only
-with a build tag or -race is refused. A later change to the brief is
+with a build tag or -race is refused. For a batch it first refuses what
+fix_lane.py move could not split into one commit per bug: a file with
+the tests of two bugs, or a title BACKLOG doesn't have. A later change to the brief is
 not run: the fix may be in HEAD by then.
 
 --closed checks a built fix branch instead, and nothing else: each
@@ -94,6 +100,10 @@ BEHAVIOR = re.compile(r"^- \*\*(F[0-9]+)\*\* ")
 ANY_BEHAVIOR = re.compile(r"\bF[0-9]+\b")
 # A Go test function named in backticks: `TestUIReportsLostStateOnExit`.
 TEST_NAME = re.compile(r"`(Test[A-Z0-9_]\w*)`")
+# A batch's heading for one bug, with the title of its BACKLOG entry (which
+# may hold double quotes): ### Bug 2: "`tail` suggests `--save`".
+BUG = re.compile(r'^### Bug ([0-9]+): "(.+)"\s*$')
+BATCH_MAX = 5
 EVIDENCE = ["test", "golden", "hc", "notes", "plan", "readme", "design", "by-hand"]
 CHECKLIST_HEADER = ["#", "Item", "Source", "Evidence"]
 
@@ -235,7 +245,7 @@ def parse(text):
     """The brief's parts: title, header fields, sections, checklist, decisions."""
     lines = text.splitlines()
     out = {"title": None, "fields": {}, "sections": [], "body": {}, "items": [], "decisions": [], "behaviors": [],
-           "tests": [], "table_header": None}
+           "tests": [], "bugs": [], "table_header": None}
     sec = None
     fence = False
     for i, line in enumerate(lines):
@@ -280,9 +290,23 @@ def parse(text):
             elif re.match(r"^(?:[-*]|[0-9]+\.)\s", line) and ANY_BEHAVIOR.search(line):
                 out.setdefault("bad_behaviors", []).append(i + 1)
         if sec == "Reproducing test":
+            if line.startswith("### "):
+                hm = BUG.match(line)
+                if hm:
+                    out["bugs"].append({"n": int(hm.group(1)), "title": " ".join(hm.group(2).split()), "tests": [], "paths": []})
+                else:
+                    out.setdefault("bad_bugs", []).append(i + 1)
+                continue
+            bug = out["bugs"][-1] if out["bugs"] else None
             for t in TEST_NAME.findall(line):
                 if t not in out["tests"]:
                     out["tests"].append(t)
+                if bug is None:
+                    out.setdefault("loose_tests", []).append(t)
+                elif t not in bug["tests"]:
+                    bug["tests"].append(t)
+            if bug is not None:
+                bug["paths"] += [p.rstrip("/") for p in re.findall(r"`([^`\s]+/[^`\s]*)`", line)]
         if sec == "Checklist":
             row = cells(line)
             if row is None or is_rule(row):
@@ -430,6 +454,7 @@ def check(path, plan_path, draft=False):
     if fix:
         if not b["tests"]:
             problems.append("the Reproducing test section names no test as `TestX`")
+        problems += batch_problems(b)
         if items and not any("Reproducing test" in i["source"] and "test" in i["kinds"] for i in items):
             problems.append("no item with Source 'Reproducing test' and 'test' evidence: the test fails at the brief commit and passes at HEAD")
     elif items and "plan" not in all_kinds:
@@ -479,6 +504,42 @@ def check(path, plan_path, draft=False):
                 continue
             problems.append("line %d: a %s:// address that is not an example; use chat.example, 192.0.2.1 or localhost (and only github.com, *.github.io or go.dev over https)" % (i, scheme))
     return problems, b
+
+
+def named_in(symptom, title):
+    """Each place the Symptom's text (its lines) names an entry's whole
+    title in double quotes, as matches whose group 1 is the "(in part)"
+    after it, or None."""
+    text = " ".join(" ".join(symptom).split()).replace("\u201c", '"').replace("\u201d", '"')
+    return re.finditer(r'(?="%s"(\s?%s)?)' % (re.escape(title), re.escape(IN_PART)), text)
+
+
+def batch_problems(b):
+    """What is wrong with a fix brief's `### Bug <n>` headings: nothing for
+    a brief without one, which is for one fix commit."""
+    bugs, loose = b["bugs"], b.pop("loose_tests", [])
+    problems = ["line %d: a bug's heading must be '### Bug <n>: \"<its docs/BACKLOG.md title>\"'" % n for n in b.pop("bad_bugs", [])]
+    if not bugs:
+        return problems
+    if [g["n"] for g in bugs] != list(range(1, len(bugs) + 1)):
+        problems.append("the bugs under Reproducing test must be numbered 1, 2, ... in order")
+    if not 2 <= len(bugs) <= BATCH_MAX:
+        problems.append("a batch has 2 to %d bugs, this one %d (a fix for one bug has no '### Bug' heading)" % (BATCH_MAX, len(bugs)))
+    if loose:
+        problems.append("`%s` is named before the first bug's heading: name it under the bug it reproduces" % "`, `".join(loose))
+    owner = {}
+    for g in bugs:
+        if not g["tests"]:
+            problems.append("bug %d names no test as `TestX`" % g["n"])
+        if not any(True for _ in named_in(b["body"].get("Symptom", []), g["title"])):
+            problems.append("bug %d's entry \"%s\" is not named in the Symptom, in double quotes" % (g["n"], g["title"]))
+        for t in g["tests"]:
+            if t in owner:
+                problems.append("`%s` is named under bugs %d and %d: each bug has its own tests" % (t, owner[t], g["n"]))
+            owner.setdefault(t, g["n"])
+    if len({g["title"] for g in bugs}) != len(bugs):
+        problems.append("two bugs have the same title")
+    return problems
 
 
 RED_TEST = re.compile(r"^(?:[^/]+/)*(?:[^/]+_test\.go|testdata/.+)$")
@@ -557,12 +618,19 @@ def red_problems(path):
         new = fix_lane.git(root, "diff", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=A").split("\0")
         if rel not in new:
             return []
-        tests = parse(fix_lane.git(root, "show", ":" + rel))["tests"]
+        brief = parse(fix_lane.git(root, "show", ":" + rel))
+        tests = brief["tests"]
         if not tests:
             return ["--staged: the staged brief's Reproducing test section names no test as `TestX`"]
         tree = fix_lane.git(root, "write-tree").strip()
         commit = fix_lane.git(root, "-c", "user.name=check_brief", "-c", "user.email=check_brief@example.com",
                               "commit-tree", tree, "-p", "HEAD", "-m", "check_brief.py --staged").strip()
+        if brief["bugs"]:
+            try:
+                fix_lane.bug_files(root, "HEAD", commit, brief["bugs"])
+                fix_lane.bug_entries(root, commit, brief["bugs"])
+            except fix_lane.Refused as e:
+                return ["--staged: %s" % e]
         with scratch_checkout(fix_lane, root, commit) as scratch:
             verdicts, bad, tail = fix_lane.red_in(scratch, tests)
     except (fix_lane.Refused, OSError, ValueError) as e:
@@ -658,19 +726,29 @@ def plan_path_problems(path):
     return problems
 
 
-def backlog_titles(text):
+def backlog_entries(text):
     """Every `### ` heading of a BACKLOG text outside code fences, its
-    whitespace runs one space."""
-    titles = []
-    fence = False
+    whitespace runs one space, with the lines up to the next heading of
+    its level or above: (title, lines) pairs in the text's order."""
+    entries = []
+    fence = open_entry = False
     for line in text.splitlines():
         stripped = line.lstrip()
         if stripped.startswith("```") or stripped.startswith("~~~"):
             fence = not fence
+        elif not fence and re.match(r"#{1,3} ", line):
+            open_entry = line.startswith("### ")
+            if open_entry:
+                entries.append((" ".join(line[4:].split()), []))
             continue
-        if not fence and line.startswith("### "):
-            titles.append(" ".join(line[4:].split()))
-    return titles
+        if open_entry:
+            entries[-1][1].append(line)
+    return entries
+
+
+def backlog_titles(text):
+    """The titles of backlog_entries."""
+    return [t for t, _ in backlog_entries(text)]
 
 
 IN_PART = "(in part)"
@@ -686,14 +764,11 @@ def closed_problems(path, backlog_path):
         b = parse(f.read())
     if not FIX_ID.match(os.path.basename(path)[:-3] if path.endswith(".md") else "") or "Symptom" not in b["body"]:
         return ["--closed takes a fix brief (docs/briefs/fix-<slug>.md, with a ## Symptom)"]
-    symptom = " ".join(" ".join(b["body"]["Symptom"]).split())
-    symptom = symptom.replace("\u201c", '"').replace("\u201d", '"')
     with open(backlog_path, encoding="utf-8") as f:
         titles = backlog_titles(f.read())
     problems = []
     for t in titles:
-        named = re.finditer(r'(?="%s"(\s?%s)?)' % (re.escape(t), re.escape(IN_PART)), symptom)
-        if t and t not in problems and any(m.group(1) is None for m in named):
+        if t and t not in problems and any(m.group(1) is None for m in named_in(b["body"]["Symptom"], t)):
             problems.append(t)
     return ["the Symptom names the docs/BACKLOG.md entry \"%s\", which is still listed: "
             "the fix removes the entry it closes" % t for t in problems]

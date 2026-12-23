@@ -803,6 +803,21 @@ class BriefToPr(unittest.TestCase):
             "spec review": NONE, "code review": finding("F1"), "fix": FIXED}))
         self.assertNotIn("never of the brief commit", self.call(out, "fix")["prompt"])
 
+    def test_a_batch_has_one_fix_commit_per_bug(self):
+        # #600, three bugs in one brief: fix_lane.py finds each bug's
+        # commit by the BACKLOG entry it removes.
+        results = clean(checks=[{"__seq": 1}, RED, GREEN], **{
+            "fix checks": FIXED, "code review": finding("F1"), "fix": FIXED})
+        out = self.run_script(FIX_ARGS, results)
+        p = self.call(out, "build")["prompt"]
+        self.assertIn("`### Bug <n>` headings", p)
+        self.assertIn("one fix commit per bug", p)
+        self.assertIn("removes that bug's docs/BACKLOG.md entry and no other bug's", p)
+        for label in ("fix checks", "fix"):
+            self.assertIn("in a batch, of that bug's fix commit", self.call(out, label)["prompt"], label)
+        out = self.run_script(SLICE_ARGS, clean(**{"spec review": NONE}))
+        self.assertNotIn("### Bug", self.call(out, "build")["prompt"])
+
     def test_every_fixer_aims_each_hunk_at_the_commit_that_last_changed_it(self):
         # docs/TOOLING.md, pr-ready of #395: one fixup that also changed
         # lines a later commit added could not fold back past that commit.

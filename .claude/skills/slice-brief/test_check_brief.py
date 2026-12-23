@@ -600,6 +600,63 @@ class FixBrief(Base):
         self.assertEqual(problems, [])
 
 
+BATCH = FIX.replace("On exit `uiState.Close` drops the final write's error.", """Two bugs: "`Close` drops the error" and "A `"quoted"` name
+is lost".""").replace("""`TestUIReportsLostStateOnExit` (`cmd/apron-tui/ui_test.go`) fails at the
+brief commit:
+""", """Each fails at the brief commit.
+
+### Bug 1: "`Close` drops the error"
+
+`TestUIReportsLostStateOnExit` (`cmd/apron-tui/ui_test.go`):
+""").replace("""## Intended behavior
+""", """### Bug 2: "A `"quoted"` name is lost"
+
+`TestQuoted` (`cmd/apron-tui/name_test.go`, `cmd/apron-tui/testdata/name`).
+
+## Intended behavior
+""")
+
+
+class Batch(Base):
+    """A batch: one `### Bug <n>: "<BACKLOG title>"` heading per bug under
+    Reproducing test, each with its own tests."""
+
+    NAME = "fix-state-close-write.md"
+
+    def assertBatchProblem(self, text, fragment):
+        self.assertProblem(text, fragment, name=self.NAME)
+
+    def test_passes_and_parses(self):
+        self.assertEqual(self.problems(BATCH, self.NAME), [])
+        b = check_brief.parse(BATCH)
+        self.assertEqual([(g["n"], g["title"], g["tests"]) for g in b["bugs"]], [
+            (1, "`Close` drops the error", ["TestUIReportsLostStateOnExit"]),
+            (2, 'A `"quoted"` name is lost', ["TestQuoted"])])
+        self.assertIn("cmd/apron-tui/testdata/name", b["bugs"][1]["paths"])
+        self.assertEqual(b["tests"], ["TestUIReportsLostStateOnExit", "TestQuoted"])
+
+    def test_a_brief_for_one_bug_has_no_headings(self):
+        self.assertEqual(check_brief.parse(FIX)["bugs"], [])
+
+    def test_a_heading_written_another_way(self):
+        self.assertBatchProblem(BATCH.replace('### Bug 2: "A `"quoted"` name is lost"', "### Bug 2, names"), "a bug's heading must be")
+        self.assertBatchProblem(BATCH.replace("### Bug 2:", "### Bug 3:"), "must be numbered 1, 2")
+
+    def test_a_batch_is_two_to_five_bugs(self):
+        one = BATCH[:BATCH.index("### Bug 2:")] + BATCH[BATCH.index("## Intended behavior"):]
+        self.assertBatchProblem(one, "a batch has 2 to 5 bugs")
+        more = "".join('### Bug %d: "Entry %d"\n\n`TestE%d`\n\n' % (n, n, n) for n in range(3, 7))
+        self.assertBatchProblem(BATCH.replace("## Intended behavior", more + "## Intended behavior"), "a batch has 2 to 5 bugs")
+
+    def test_each_bug_has_its_own_tests(self):
+        self.assertBatchProblem(BATCH.replace("`TestQuoted` (", "The test ("), "bug 2 names no test")
+        self.assertBatchProblem(BATCH.replace("`TestQuoted` (", "`TestUIReportsLostStateOnExit` ("), "is named under bugs 1 and 2")
+        self.assertBatchProblem(BATCH.replace("Each fails at", "`TestLoose` fails at"), "`TestLoose` is named before the first bug's heading")
+
+    def test_each_title_is_quoted_in_the_symptom(self):
+        self.assertBatchProblem(BATCH.replace('"`Close` drops the error" and', "One and", 1), "bug 1's entry")
+
+
 BACKLOG = """# Backlog
 
 ## Bugs
@@ -1042,6 +1099,45 @@ class StagedRed(StagedRepo):
         self.assertEqual(rc, 1)
         self.assertIn("--staged: cannot run the reproducing tests", err)
         self.assertIn("'go'", err)
+
+
+class StagedBatch(StagedRepo):
+    """--staged for a batch: each bug's red tests in files of their own, and
+    each entry in BACKLOG, so that fix_lane.py move can tell them apart."""
+
+    NAME = "docs/briefs/fix-state-close-write.md"
+    ONE = StagedRed.RED
+    TWO = ONE.replace("TestUIReportsLostStateOnExit", "TestQuoted")
+
+    def setUp(self):
+        super().setUp()
+        self.write("docs/BACKLOG.md", '## Bugs\n\n### `Close` drops the error\n\n### A `"quoted"` name is lost\n')
+        self.git("add", ".")
+        self.commit("backlog")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.write(self.NAME, BATCH)
+
+    def test_a_file_per_bug(self):
+        self.write("one_test.go", self.ONE)
+        self.write("two_test.go", self.TWO)
+        self.git("add", ".")
+        self.assertEqual(self.main(), (0, ""))
+
+    def test_two_bugs_in_one_file(self):
+        self.write("one_test.go", self.ONE + '\nfunc TestQuoted(t *testing.T) { t.Fatal("red") }\n')
+        self.git("add", ".")
+        rc, err = self.main()
+        self.assertEqual(rc, 1)
+        self.assertIn("one_test.go holds the tests of bugs 1 and 2", err)
+
+    def test_an_entry_backlog_does_not_have(self):
+        self.write("one_test.go", self.ONE)
+        self.write("two_test.go", self.TWO)
+        self.write(self.NAME, BATCH.replace("`Close` drops the error", "`Close` drops an error"))
+        self.git("add", ".")
+        rc, err = self.main()
+        self.assertEqual(rc, 1)
+        self.assertIn("docs/BACKLOG.md has no entry", err)
 
 
 class StagedPlanPaths(StagedRepo):

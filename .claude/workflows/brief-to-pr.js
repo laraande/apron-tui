@@ -121,7 +121,7 @@ const FIXUP_TARGET = 'aim it at the newest commit that last changed any of its l
 // Rule 1, as each agent that writes code is told it.
 const NO_STOP = 'This run never ends for a question (docs/PROCESS.md, "The workflow"). Do everything that does not depend on the answer. For what does: if the brief\'s Stop and ask names it, leave that part undone; otherwise take the simplest interim answer, record it (a NOTES.md entry and Tracker row, or a docs/BACKLOG.md entry) and go on from it. Return each question in `questions`: the question, the interim answer or "left undone", and where it is recorded.'
 // docs/PROCESS.md, "Fixes": what a fixer on a fix branch must not do to the brief commit.
-const FIX_LANE = FIX ? ' On this fix branch a change to the reproducing test is a fixup of the fix commit, never of the brief commit, and never a weaker test.' : ''
+const FIX_LANE = FIX ? ' On this fix branch a change to the reproducing test is a fixup of the fix commit (in a batch, of that bug\'s fix commit), never of the brief commit, and never a weaker test.' : ''
 const LIMITS = 'Never push, never rebase or amend, never change the brief or a protected path' + (FIX ? ', never change docs/PLAN.md' : '') + '.'
 // docs/PROCESS.md, "The builder agent and its limits": the user's instructions
 // forbid an attribution line or a session link in a commit (#490's fix commit
@@ -132,7 +132,7 @@ function buildPrompt() {
   return [
     'Build the ' + A.kind + ' from its brief. ' + WHERE,
     FIX
-      ? 'The brief commit holds the red reproducing test. Your first commit is the fix that makes it pass; never a fixup of the brief commit, and never a weaker test.'
+      ? 'The brief commit holds the red reproducing test. Your first commit is the fix that makes it pass; never a fixup of the brief commit, and never a weaker test. When the brief\'s Reproducing test section has `### Bug <n>` headings (a batch), the brief commit holds every bug\'s red tests, and you make one fix commit per bug, in the brief\'s order: each makes that bug\'s tests pass, removes that bug\'s docs/BACKLOG.md entry and no other bug\'s, and holds that bug\'s docs; it changes no test file of a later bug. Until the last of them, `go test` still fails on the later bugs\' tests, and only on those: `.claude/scripts/fix_lane.py` moves each bug\'s tests into the commit that removes its entry.'
       : 'The slice\'s draft PR is #' + A.pr + ': write that number in the PR cell of its docs/PLAN.md row.',
     NO_STOP,
     'An existing test outside the ' + A.kind + ' that pins behavior one of the brief\'s decisions changes is no question: update it and list it in `tests_changed`.',

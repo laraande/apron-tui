@@ -223,14 +223,23 @@ through the fix lane. What differs from a slice:
   test pass. The builder never makes a fixup of the brief commit and
   never weakens the test: a change to the test is a fixup of the fix
   commit.
+- **A batch** is one brief for 2 to 5 small bugs of one area, with one
+  fix commit per bug (#600: 5.3M tokens a bug, against 15.5M and 24.5M
+  for two single fixes of that day). The brief commit holds every
+  bug's red tests, each bug's in files of its own, under a heading that
+  gives its BACKLOG title (fix-brief, step 4); each fix commit removes
+  its own bug's BACKLOG entry, which tells `rebase.py` and
+  `fix_lane.py` whose commit it is. `fix-session`, step 1, has the
+  limits, and picks the bugs.
 - **The branch stays unpushed** until `pr-ready` opens its PR. Its
   claim is its worktree and its brief.
 - **The test moves before the PR opens.** In pr-ready, step 4,
   `rebase.py` checks that each test the brief names still fails at the
   rebased brief commit. Then `fix_lane.py move` rewrites the commits up
   to the brief's without the test and keeps every later commit's tree:
-  the test lands in the fix's commit, every commit passes `go test`,
-  and HEAD's tree does not change.
+  the test lands in the fix's commit (in a batch, each bug's tests in
+  that bug's), every commit passes `go test`, and HEAD's tree does not
+  change.
 - **Reviews** are those of a product PR (pr-ready, "Review table").
 
 ### Rebasing a branch
@@ -307,7 +316,9 @@ through the fix lane. What differs from a slice:
   that change the brief, which ends at the first commit that changes
   no brief. So a brief corrected after the fix, in a commit of its
   own, is not it; such a correction that changes the reproducing test
-  is refused, and is replayed onto the brief commits instead.
+  is refused, and is replayed onto the brief commits instead. In a
+  batch it runs `go test` on each fix commit without the red tests of
+  the bugs fixed after it, as `fix_lane.py move` will leave them.
 - **A conflict** is resolved by hand once, by the planner, with the
   commands `rebase.py` prints as `by_hand` when it stops on one (not on
   a dry run):

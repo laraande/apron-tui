@@ -26,14 +26,22 @@ move (the fold, after autosquash): rewrites the commits from base through
 the brief commit without the test files they add (each set back to base),
 and keeps every later commit's tree as it is: the test lands in the first
 commit after the brief commit (the builder's fix commit) and HEAD's tree
-does not change. Then moves the branch to the new head. Prints the new
+does not change. A batch (a brief whose Reproducing test section has a
+`### Bug <n>: "<BACKLOG title>"` heading per bug) has one fix commit per
+bug: each bug's test files land in the first commit that removes that
+bug's docs/BACKLOG.md entry, or changes it (one closed in part), and
+every commit before it has them as base does. A file belongs to the bug
+whose test it declares, else to the one whose part of the brief names it
+or its folder, else it goes with the first bug fixed. Then moves the branch to the new head. Prints the new
 brief commit's SHA. A branch with nothing to move (already moved) is left
 as is, and its brief commit printed. Exit 1 when the branch can't be
-rewritten (a merge, no commit after the brief, a commit before it).
+rewritten (a merge, no commit after the brief, a commit before it; in a
+batch a file two bugs share, or a bug whose entry no commit removes).
 
 Exit 2 on a usage error. Standard library only.
 """
 
+import importlib.util
 import json
 import os
 import re
@@ -46,6 +54,7 @@ import time
 REV = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._/~^-]*$")
 TEST = re.compile(r"^Test[A-Z0-9_]\w*$")
 ZERO = "0" * 40
+BACKLOG = "docs/BACKLOG.md"
 # go test's own limit for one package's tests, builds not counted: a
 # reproducing test may be red because it hangs.
 RED_TIMEOUT = "120s"
@@ -278,6 +287,151 @@ def red_in(checkout, tests):
 
 # ---- move -----------------------------------------------------------------------
 
+def check_brief():
+    """The check_brief.py module, loaded where a brief or BACKLOG is read
+    (it loads this file for its --staged checks)."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "slice-brief", "check_brief.py")
+    spec = importlib.util.spec_from_file_location("check_brief", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def red_files(wt, base, pin):
+    """The files outside docs/briefs/ that differ from base at the brief commit."""
+    return sorted(p for p in git(wt, "diff", "-z", "--name-only", "--no-renames", base, pin).split("\0")
+                  if p and not p.startswith("docs/briefs/"))
+
+
+def bug_files(wt, base, pin, bugs):
+    """Which bug of a batch (check_brief.py's bugs) each red file at the
+    brief commit belongs to: the one whose test it declares, else the one
+    whose part of the brief names it or a folder it is in, else None (a
+    helper no bug names). Refused for a file two bugs share."""
+    out = {}
+    for p in red_files(wt, base, pin):
+        # A file the brief commit deletes has no text there.
+        text = git(wt, "show", "%s:%s" % (pin, p), check=False) if p.endswith("_test.go") else ""
+        own = [g["n"] for g in bugs if any(re.search(r"(?m)^func %s\(" % re.escape(t), text) for t in g["tests"])]
+        what = "holds the tests of"
+        if not own:
+            own = [g["n"] for g in bugs if any(p == q or p.startswith(q + "/") for q in g["paths"])]
+            what = "is named under"
+        if len(own) > 1:
+            raise Refused("%s %s bugs %s: each bug of a batch has its red tests in files of its own"
+                          % (p, what, " and ".join(map(str, own))))
+        out[p] = own[0] if own else None
+    return out
+
+
+def bug_entries(wt, commit, bugs):
+    """The text of each bug's docs/BACKLOG.md entry at a commit (its lines),
+    by the bug's number. Refused for a bug whose entry isn't there."""
+    entries = dict(check_brief().backlog_entries(git(wt, "show", commit + ":" + BACKLOG, check=False)))
+    for g in bugs:
+        if g["title"] not in entries:
+            raise Refused("bug %d: docs/BACKLOG.md has no entry \"%s\"" % (g["n"], g["title"]))
+    return {g["n"]: entries[g["title"]] for g in bugs}
+
+
+def bug_commits(wt, pin, later, bugs):
+    """The commit of later (the ones after the brief commit, oldest first)
+    that fixes each bug, by the bug's number: the first that removes its
+    BACKLOG entry, or changes it (one closed in part). Refused when a bug
+    has none."""
+    was = bug_entries(wt, pin, bugs)
+    cb = check_brief()
+    out = {}
+    for c in later:
+        if BACKLOG not in git(wt, "diff-tree", "-z", "--no-commit-id", "--name-only", "-r", "--no-renames", c).split("\0"):
+            continue
+        entries = dict(cb.backlog_entries(git(wt, "show", c + ":" + BACKLOG, check=False)))
+        for g in bugs:
+            if g["n"] not in out and entries.get(g["title"]) != was[g["n"]]:
+                out[g["n"]] = c
+    for g in bugs:
+        if g["n"] not in out:
+            raise Refused("bug %d: no commit after the brief commit removes or changes its docs/BACKLOG.md entry \"%s\"; "
+                          "each bug's fix commit does that" % (g["n"], g["title"]))
+    return out
+
+
+def split(wt, base, commits, pin, brief):
+    """The commits (oldest first, from base, none a merge) rewritten so that
+    each red test of the brief commit pin arrives with the fix: for a
+    brief of one bug in the first commit after pin, for a batch in its
+    bug's (bug_files, bug_commits; a file of no bug in the first of
+    those). A commit before that one has the file as base has it, and
+    every other file as it was, so the last commit's tree is unchanged.
+    Moves no ref. Returns (the new commits, [(bug number or None, its
+    files, the index of the commit they go to)]); no move to make gives
+    the commits as they are and an empty list."""
+    at = commits.index(pin)
+    moved = red_files(wt, base, pin)
+    if not moved:
+        return list(commits), []
+    if at + 1 >= len(commits):
+        raise Refused("no commit after the brief commit to carry the test")
+    bugs = check_brief().parse(git(wt, "show", "%s:%s" % (pin, brief)))["bugs"]
+    if bugs:
+        fixed = {n: commits.index(c) for n, c in bug_commits(wt, pin, commits[at + 1:], bugs).items()}
+        first = min(fixed, key=fixed.get)
+        groups = {}
+        for p, n in bug_files(wt, base, pin, bugs).items():
+            groups.setdefault(first if n is None else n, []).append(p)
+        moves = [(n, sorted(groups[n]), fixed[n]) for n in sorted(groups)]
+    else:
+        moves = [(None, moved, at + 1)]
+    target = {p: i for _, ps, i in moves for p in ps}
+    sign = git(wt, "config", "--bool", "commit.gpgsign", check=False).strip() == "true"
+    index = os.path.join(git(wt, "rev-parse", "--absolute-git-dir").strip(), "fix-lane-index")
+    at_base = {}
+    for p in moved:
+        entry = git(wt, "ls-tree", base, "--", p).strip()
+        at_base[p] = entry.split("\t", 1)[0].split() if entry else None
+    parent = base
+    new = []
+    try:
+        for i, c in enumerate(commits):
+            tree = git(wt, "rev-parse", c + "^{tree}").strip()
+            early = [p for p in moved if i < target[p]]
+            if early:
+                ie = {"GIT_INDEX_FILE": index}
+                git(wt, "read-tree", tree, extra_env=ie)
+                # -z: a path as git gave it, unquoted.
+                info = "".join(
+                    ("%s %s\t%s\0" % (e[0], e[2], p)) if e else ("0 %s\t%s\0" % (ZERO, p))
+                    for p, e in ((p, at_base[p]) for p in early))
+                r = subprocess.run(["git", "-C", wt, "update-index", "-z", "--index-info"], input=info, text=True,
+                                   capture_output=True, env=dict(env(), **ie))
+                if r.returncode != 0:
+                    raise Refused("git update-index: " + r.stderr.strip())
+                tree = git(wt, "write-tree", extra_env=ie).strip()
+            # The author and the message exactly, as bytes, from the commit
+            # object (git log may print a signature check first): the
+            # message is after the headers (a signature's lines are
+            # continuation lines, never blank).
+            raw = subprocess.run(["git", "-C", wt, "cat-file", "commit", c], capture_output=True, check=True, env=env()).stdout
+            headers, msg = raw.split(b"\n\n", 1)
+            am = re.search(rb"(?m)^author (.*) <([^>\n]*)> ([0-9]+ [+-][0-9]{4})$", headers)
+            if not am:
+                raise Refused("commit %s: no author header" % c[:12])
+            name, email, date = (x.decode("utf-8", "surrogateescape") for x in am.groups())
+            args = ["commit-tree", tree, "-p", parent] + (["-S"] if sign else [])
+            e = dict(env(), GIT_AUTHOR_NAME=name, GIT_AUTHOR_EMAIL=email, GIT_AUTHOR_DATE=date)
+            r = subprocess.run(["git", "-C", wt] + args, input=msg, capture_output=True, env=e)
+            if r.returncode != 0:
+                raise Refused("git commit-tree: " + r.stderr.decode("utf-8", "replace").strip())
+            parent = r.stdout.decode().strip()
+            new.append(parent)
+    finally:
+        if os.path.exists(index):
+            os.remove(index)
+    if git(wt, "rev-parse", parent + "^{tree}").strip() != git(wt, "rev-parse", commits[-1] + "^{tree}").strip():
+        raise Refused("the rewritten head's tree differs from HEAD's")
+    return new, moves
+
+
 def move(wt, base, pin, brief):
     for r in (base, pin):
         if not REV.match(r):
@@ -305,63 +459,16 @@ def move(wt, base, pin, brief):
     first = git(wt, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "--no-renames", upto[0]).split("\n")
     if brief not in first:
         raise Refused("the branch's first commit %s is not the brief's: a fix branch starts with its brief" % upto[0][:12])
-    moved = sorted(p for p in git(wt, "diff", "-z", "--name-only", "--no-renames", base, pin).split("\0")
-                   if p and not p.startswith("docs/briefs/"))
-    if not moved:
+    new, moves = split(wt, base, commits, pin, brief)
+    if not moves:
         print("nothing to move: the brief commit carries only the brief", file=sys.stderr)
         print(pin)
         return
-    if at + 1 >= len(commits):
-        raise Refused("no commit after the brief commit to carry the test")
-    sign = git(wt, "config", "--bool", "commit.gpgsign", check=False).strip() == "true"
-    index = os.path.join(git(wt, "rev-parse", "--absolute-git-dir").strip(), "fix-lane-index")
-    at_base = {}
-    for p in moved:
-        entry = git(wt, "ls-tree", base, "--", p).strip()
-        at_base[p] = entry.split("\t", 1)[0].split() if entry else None
-    parent = base
-    new = []
-    try:
-        for i, c in enumerate(commits):
-            tree = git(wt, "rev-parse", c + "^{tree}").strip()
-            if i <= at:
-                ie = {"GIT_INDEX_FILE": index}
-                git(wt, "read-tree", tree, extra_env=ie)
-                # -z: a path as git gave it, unquoted.
-                info = "".join(
-                    ("%s %s\t%s\0" % (e[0], e[2], p)) if e else ("0 %s\t%s\0" % (ZERO, p))
-                    for p, e in ((p, at_base[p]) for p in moved))
-                r = subprocess.run(["git", "-C", wt, "update-index", "-z", "--index-info"], input=info, text=True,
-                                   capture_output=True, env=dict(env(), **ie))
-                if r.returncode != 0:
-                    raise Refused("git update-index: " + r.stderr.strip())
-                tree = git(wt, "write-tree", extra_env=ie).strip()
-            # The author and the message exactly, as bytes, from the commit
-            # object (git log may print a signature check first): the
-            # message is after the headers (a signature's lines are
-            # continuation lines, never blank).
-            raw = subprocess.run(["git", "-C", wt, "cat-file", "commit", c], capture_output=True, check=True, env=env()).stdout
-            headers, msg = raw.split(b"\n\n", 1)
-            am = re.search(rb"(?m)^author (.*) <([^>\n]*)> ([0-9]+ [+-][0-9]{4})$", headers)
-            if not am:
-                raise Refused("commit %s: no author header" % c[:12])
-            name, email, date = (x.decode("utf-8", "surrogateescape") for x in am.groups())
-            args = ["commit-tree", tree, "-p", parent] + (["-S"] if sign else [])
-            e = dict(env(), GIT_AUTHOR_NAME=name, GIT_AUTHOR_EMAIL=email, GIT_AUTHOR_DATE=date)
-            r = subprocess.run(["git", "-C", wt] + args, input=msg, capture_output=True, env=e)
-            if r.returncode != 0:
-                raise Refused("git commit-tree: " + r.stderr.decode("utf-8", "replace").strip())
-            parent = r.stdout.decode().strip()
-            new.append(parent)
-    finally:
-        if os.path.exists(index):
-            os.remove(index)
-    if git(wt, "rev-parse", parent + "^{tree}").strip() != git(wt, "rev-parse", head + "^{tree}").strip():
-        raise Refused("the rewritten head's tree differs from HEAD's")
-    git(wt, "update-ref", "-m", "fix_lane.py move: the reproducing test into the fix commit", branch, parent, head)
+    git(wt, "update-ref", "-m", "fix_lane.py move: the reproducing test into the fix commit", branch, new[-1], head)
     if git(wt, "status", "--porcelain").strip():
         raise Refused("the worktree is not clean after the move")
-    print("moved %s into %s" % (", ".join(moved), new[at + 1][:12]), file=sys.stderr)
+    for n, paths, i in moves:
+        print("%smoved %s into %s" % ("" if n is None else "bug %d: " % n, ", ".join(paths), new[i][:12]), file=sys.stderr)
     print(new[at])
 
 
