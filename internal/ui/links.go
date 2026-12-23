@@ -21,12 +21,16 @@ import (
 // column 0 with nothing of ours before or between its characters. It is the
 // VIEW mode of `v`, with m.links set. The list is the one taken when the
 // view opened (B9): it waits for nothing and asks the server nothing.
+// What an Apron link does is apronlink.go's.
 
 // linksState is the open links view.
 type linksState struct {
 	list []linkItem
 	sel  int
-	top  int // the first row on the screen
+	// srv is the server of the message, taken when the view opened: what
+	// an Apron link without `server` means (slice M3.10a3, B5).
+	srv int
+	top int // the first row on the screen
 	// rows are the view laid out for a screen width x h; starts and ends
 	// are each link's rows in them, the blank row between two left out.
 	rows         []linkRow
@@ -45,6 +49,10 @@ type linkItem struct {
 	link    sanitize.Link
 	address sanitize.Safe
 	name    sanitize.Safe
+	// apron, for an Apron link that is read (M3.10a3, B4), is its keys,
+	// and lead where it led when the view opened (B8).
+	apron *apronKeys
+	lead  sanitize.Safe
 }
 
 // linkRow is a row of the view; head marks a row of a link's host line,
@@ -62,8 +70,8 @@ const (
 	enterAgain = time.Second
 	// shellChars are the characters a shell acts on (B8, V-S-7).
 	shellChars = "$`();&|'\"<>\\!"
-	// apronHost is the host of an Apron link's https form (A.4): such a
-	// link is only copied until M3.10a3, as some carry a token (B12).
+	// apronHost is the host of an Apron link's https form (A.4): no
+	// address on it is given to a browser, as some carry a token (B12).
 	apronHost = "link.apron.chat"
 )
 
@@ -79,7 +87,7 @@ func (m *Shell) openLinks() tea.Cmd {
 	if len(list) == 0 {
 		return m.say("no links in this message", stWarn)
 	}
-	m.links = &linksState{list: list}
+	m.links = &linksState{list: list, srv: m.cur.srv}
 	m.push(modeView)
 	return nil
 }
@@ -114,6 +122,14 @@ func (m *Shell) linksOf(it *item) []linkItem {
 		}
 		if list[i].name.String() == "" {
 			list[i].name = sanitize.Ident(f.Title)
+		}
+	}
+	var names apronNames
+	for i := range list {
+		m.apronReads++
+		if k, ok := readApron(list[i].address.String()); ok {
+			list[i].apron = &k
+			list[i].lead = m.apronLead(k, m.cur.srv, &names)
 		}
 	}
 	return list
@@ -175,8 +191,9 @@ func uploads(b *proto.Body) []upload {
 	return out
 }
 
-// apronLink reports an Apron link in its https form (B12). N193: any http
-// or https address on that host counts, whatever its case, port or path.
+// apronLink reports any address on the Apron links' host (B12). N193: any
+// http or https one counts, whatever its case, port or path. Whether it is
+// a link that is read is linkItem.apron's.
 func apronLink(l sanitize.Link) bool {
 	host := l.Host().String()
 	if i := strings.LastIndexByte(host, ':'); i >= 0 && !strings.HasSuffix(host, "]") {
@@ -185,8 +202,8 @@ func apronLink(l sanitize.Link) bool {
 	return strings.TrimSuffix(host, ".") == apronHost
 }
 
-// mayOpen reports whether l is one for a browser: a web address that is no
-// Apron link (B8, B11, B12).
+// mayOpen reports whether l is one for a browser: a web address that is not
+// on the Apron links' host (B8, B11, B12).
 func mayOpen(l sanitize.Link) bool { return l.CanOpen() && !apronLink(l) }
 
 // opensHere reports whether Enter starts a browser on l: there is one on
@@ -198,7 +215,16 @@ func (m *Shell) opensHere(l sanitize.Link) bool {
 // linkHints is the view's key hint, longest first (B14).
 func (m *Shell) linkHints(g glyphs) []string {
 	full := "Enter copy" + g.sep + "q close"
-	if m.opensHere(m.links.list[m.links.sel].link) {
+	it := m.links.list[m.links.sel]
+	follows := false
+	if it.apron != nil {
+		where, _ := m.apronWhere(*it.apron, m.links.srv)
+		follows = where == apronGo
+	}
+	switch {
+	case follows:
+		full = "Enter go" + g.sep + "y copy" + g.sep + "q close"
+	case m.opensHere(it.link):
 		full = "Enter open" + g.sep + "y copy" + g.sep + "q close"
 	}
 	return []string{full, "q close"}
@@ -254,6 +280,9 @@ func (m *Shell) layoutLinks(w int) {
 // is wrapped, never cut; a file's name follows it, cut where the row has no
 // room for it whole, and left out where it has no cell (B6).
 func hostRows(it linkItem, w int, g glyphs) []line {
+	if it.apron != nil {
+		return []line{apronRow(it, w, g)}
+	}
 	var rows []line
 	switch l := it.link; {
 	case l.CanOpen():
@@ -269,18 +298,35 @@ func hostRows(it linkItem, w int, g glyphs) []line {
 	default:
 		rows = line{glyph("not a web link", stBold)}.split(w)
 	}
-	name := it.name
-	if name.String() == "" {
-		return rows
-	}
 	last := len(rows) - 1
-	sep := glyph(g.sep, stFaint)
-	room := w - rows[last].width() - sep.text.Width()
-	if name.Width() > room && room <= sanitize.StringWidth(g.ell) {
-		return rows
-	}
-	rows[last] = append(rows[last], sep, sp(cutCells(name, room, g.ell), stFaint))
+	rows[last] = withName(rows[last], it.name, w, g)
 	return rows
+}
+
+// apronRow is the host line of an Apron link that is read: `Apron link`,
+// then where it leads, cut where the row has no room, then a file's name
+// where there is room (M3.10a3, B8).
+func apronRow(it linkItem, w int, g glyphs) line {
+	row := line{glyph("Apron link", stBold)}
+	sep := glyph(g.sep, stFaint)
+	if room := w - row.width() - sep.text.Width(); room > sanitize.StringWidth(g.ell) {
+		row = append(row, sep, sp(cutCells(it.lead, room, g.ell), stFaint))
+	}
+	return withName(row, it.name, w, g)
+}
+
+// withName is the host line row with a file's name after it, cut where
+// the row has no room for it whole, and left out where it has no cell.
+func withName(row line, name sanitize.Safe, w int, g glyphs) line {
+	if name.String() == "" {
+		return row
+	}
+	sep := glyph(g.sep, stFaint)
+	room := w - row.width() - sep.text.Width()
+	if name.Width() > room && room <= sanitize.StringWidth(g.ell) {
+		return row
+	}
+	return append(row, sep, sp(cutCells(name, room, g.ell), stFaint))
 }
 
 // pieces cuts an address into rows of at most w cells between its
@@ -361,8 +407,9 @@ func reversed(l line, noColor bool) line {
 
 // linksKey handles a key while the view is open (B10): j/k and Up/Down
 // select, g/G the first and last, Space/b and PgDn/PgUp scroll a page,
-// Enter copies and opens, y copies; Esc, q or o close it; Ctrl+C, Ctrl+L
-// and Ctrl+T work as anywhere. Every other key does nothing.
+// Enter copies and opens, or follows an Apron link, y copies; Esc, q or o
+// close it; Ctrl+C, Ctrl+L and Ctrl+T work as anywhere. Every other key
+// does nothing.
 func (m *Shell) linksKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	if k == "ctrl+j" && !m.enhanced && m.returnLF() {
 		k = "enter" // Return, where it sends \n
@@ -409,8 +456,8 @@ func (m *Shell) linksKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 }
 
 // enterLink is Enter: it copies the selected address and, where it opens
-// here, starts a browser on it; nothing within enterAgain of the Enter
-// before it on the same link (B11).
+// here, starts a browser on it, or follows an Apron link (enterApron);
+// nothing within enterAgain of the Enter before it on the same link (B11).
 func (m *Shell) enterLink() tea.Cmd {
 	s, now := m.links, m.clock()
 	again := s.entered && s.enterSel == s.sel && now.Sub(s.enteredAt) < enterAgain
@@ -423,7 +470,23 @@ func (m *Shell) enterLink() tea.Cmd {
 		}
 		return nil
 	}
+	if a := s.list[s.sel].apron; a != nil {
+		return m.enterApron(a)
+	}
 	return m.copyLink(true)
+}
+
+// copySequence is the OSC 52 sequence of the selected address; over the
+// limit it says so, and the command that does is returned instead.
+func (m *Shell) copySequence() (string, tea.Cmd) {
+	s := m.links
+	seq, err := notify.Sequence(s.list[s.sel].address.String())
+	if err != nil {
+		said := m.say("too large to copy; select it here", stWarn)
+		s.said = m.notice
+		return "", said
+	}
+	return seq, nil
 }
 
 // copyLink writes the selected address, as drawn, to the clipboard, and
@@ -432,11 +495,9 @@ func (m *Shell) enterLink() tea.Cmd {
 func (m *Shell) copyLink(open bool) tea.Cmd {
 	s := m.links
 	l, address := s.list[s.sel].link, s.list[s.sel].address.String()
-	seq, err := notify.Sequence(address)
-	if err != nil {
-		said := m.say("too large to copy; select it here", stWarn)
-		s.said = m.notice
-		return said
+	seq, tooLarge := m.copySequence()
+	if tooLarge != nil {
+		return tooLarge
 	}
 	var said tea.Cmd
 	switch {

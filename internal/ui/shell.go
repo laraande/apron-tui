@@ -646,6 +646,15 @@ type Shell struct {
 	mouseOff bool
 	pressed  *mousePress
 
+	// The Apron links of the links view (apronlink.go, slice M3.10a3):
+	// the wait for a link's message; the Enter that followed a link, until
+	// another input (B12); and for the tests, the addresses read as links
+	// and the lookups of where one leads.
+	msgWait      *msgWait
+	goEnter      time.Time
+	apronReads   int
+	apronLookups int
+
 	// The welcome screen, shown when servers.toml lists no server.
 	welcome bool
 	addr    []rune // the address typed on the welcome screen
@@ -756,7 +765,8 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.watchCurrent()
 	m.placePending()
 	m.settle()
-	m.ahead() // the load ahead, where the pane settled (M2.4a3)
+	cmd = tea.Batch(cmd, m.lookForMessage()) // the message an Apron link names
+	m.ahead()                                // the load ahead, where the pane settled (M2.4a3)
 	m.scrolled()
 	m.readCurrent()
 	m.saveActive()
@@ -811,10 +821,15 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	case tea.KeyPressMsg:
 		return m.key(msg)
 	case tea.MouseClickMsg, tea.MouseReleaseMsg, tea.MouseMotionMsg, tea.MouseWheelMsg:
+		switch msg.(type) {
+		case tea.MouseClickMsg, tea.MouseWheelMsg:
+			m.inputAfterLink() // M3.10a3, B11
+		}
 		return m.mouse(msg.(tea.MouseMsg)) // mouse.go, slice M2.4g
 	case signInDone:
 		return m.signedIn(msg)
 	case tea.PasteMsg:
+		m.inputAfterLink() // M3.10a3, B11
 		if m.welcome && m.top() != modeConfirm {
 			// The first line only: an address has none after it. While the
 			// N79 question is open the paste is left out (below), as typed

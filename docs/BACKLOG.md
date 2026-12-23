@@ -1121,8 +1121,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   link starts with `http://` or `https://`, so it is never read as an
   option. A link without `CanOpen()` (another scheme, no host,
   `[suspicious link]`) is only copied, never opened. An Apron link (A.4)
-  keeps its §9.3 rule: `Enter` offers to switch room, and it is not
-  passed to `$BROWSER` (a `token` from message content never reaches a
+  keeps its §9.3 rule: `Enter` goes to its room or copies it, and it is
+  not passed to `$BROWSER` (a `token` from message content never reaches a
   sign-in). The process gets no tty and does not block the UI; it is
   waited on in the background, and the status says it was started, then
   an error if it exits non-zero, without the URL. A terminal browser
@@ -1383,25 +1383,20 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 
 - **Kind:** chore
 - **What:** #149's reviews left four small items. The spec one, the
-  `already listed` text, is fixed (fix-already-listed-host); these
-  three are left:
+  `already listed` text, is fixed (fix-already-listed-host), and the
+  invite link has its own entry ("An invite link in `/add-server`");
+  these two are left:
   - NOTES N116 has no sentence that a link's `server=` must ask before
     it adds a server.
   - The `Ctrl+J` guard in `confirmKey` and its test
     `TestAddServerCRLFDoesNotAnswer` never run as meant: since #145
     every question that Return opens ignores keys for its first 500 ms,
     so the test reaches the guard only with an impossible timing.
-  - `/add-server` refuses a pasted invite link
-    (`https://link.apron.chat/#server=…`, `apron:?server=…`) as "not an
-    address".
 - **Proposal:** the N116 sentence; the guard and its test dropped,
-  with a `\r\n` case in `TestN79_AddServerQuestionsSettle`. The
-  invite link goes with the link work (M3 `o`), as #149 decided; split
-  it into its own entry then.
+  with a `\r\n` case in `TestN79_AddServerQuestionsSettle`.
 - **Why later:** no M2.4 slice took it; it waits to be picked.
-- **Done when:** N116 has the sentence, the guard and its test are
-  gone with the `\r\n` case in their place, and the invite link is
-  built or has its own entry.
+- **Done when:** N116 has the sentence, and the guard and its test are
+  gone with the `\r\n` case in their place.
 
 ### Property tests for the wrap helpers
 
@@ -1843,6 +1838,28 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   2026-12-21).
 - **Done when:** the new private thread has the parent's members, and a
   member that could not be added is said.
+
+### An invite link in `/add-server`
+
+- **Kind:** enhancement
+- **What:** `/add-server` refuses a pasted invite link
+  (`https://link.apron.chat/#server=…&token=…`, `apron:?server=…`) as
+  "not an address". The web client takes one, and asks before it signs
+  in. The links view (`o`) only copies a link with a token (slice
+  M3.10a3), so today the server's address has to be picked out of it by
+  hand, and the invite itself can't be used. Left by #149's reviews;
+  its own entry since M3.10a3 (the user, 2026-12-23).
+- **Proposal:** `/add-server` reads the link's first `server` as the
+  address, and its `token` as an invite or a sign-in token (spec A.4,
+  4.11.2, B.3), after the question it asks for any new server. The token
+  is never shown, logged or kept in the input history.
+- **Why later:** it changes the sign-in, not the links view; it waits to
+  be picked.
+- **Done when:** a pasted invite link asks, then signs in on a yes and
+  does nothing on a no; one with no `token` acts as its address; one
+  whose `server` is no address is refused with the reason; a test checks
+  that the token is in no log, notice or history; docs/COMMANDS.md says
+  so.
 
 ## When the phone can reach the Pi
 

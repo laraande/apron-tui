@@ -1,0 +1,25 @@
+[1;7mApron link[m[2;7m - [m[2;7m#ops in Example Chat[m           
+apron:?room=ops                             
+                                            
+[1mApron link[m[2m - [m[2m#ops in Example Chat, a message[m
+apron:?server=wss://chat.example/&room=ops&m
+essage=1724803200042                        
+[2mcontains shell characters: don't paste it[m   
+[2minto a shell[m                                
+                                            
+[1mApron link[m[2m - [m[2mother.example/ws, not one of...[m
+apron:?server=wss://other.example/ws&room=ge
+neral                                       
+[2mcontains shell characters: don't paste it[m   
+[2minto a shell[m                                
+                                            
+[1mApron link[m[2m - [m[2minvite or sign-in link[m         
+https://link.apron.chat/#room=ops&token=abc 
+[2mcontains shell characters: don't paste it[m   
+[2minto a shell[m                                
+                                            
+[1mApron link[m[2m - [m[2mcan't be read[m                  
+apron:?room=ops&x=%zz                       
+[2mcontains shell characters: don't paste it[m   
+[1;47;30m VIEW [m live[2m - [mExample Chat           [2mq close[m
+-- no cursor

@@ -1,0 +1,56 @@
+# M3.10a3 (PR #597): Apron links in the `o` view, against aprond. You made
+# #design; bob posted three messages, each with one link: to the room
+# general (#General), to a room you are not in, and to #General with a
+# message it does not hold. From #design, `o` shows `Apron link`, where it
+# leads and `Enter go`; Enter puts #General in view in SELECT and says
+# `that message is not loaded`. A link to a room you are not in says
+# `you are not in` and stays in the view.
+#
+# It presses Enter ONLY ON APRON LINKS, which start no browser.
+# This WRITES TO THE CLIPBOARD of the terminal it runs in (OSC 52), where
+# the terminal passes it: a link that is only copied replaces what you had
+# there.
+
+me    email me@hc.test
+user  bob   guest Bob
+room  design by me with bob say "start of design"
+post  bob design "to general https://link.apron.chat/#room=general"
+post  bob design "elsewhere https://link.apron.chat/#room=nope"
+post  bob design "old https://link.apron.chat/#room=general&message=1"
+
+check "a link with a message goes to its room and says it is not loaded"
+  start
+  see   "old https://link.apron.chat/#room=general&message=1"
+  key   esc
+  key   o
+  see   "Apron link"
+  see   "a message"
+  see   "Enter go"
+  key   enter
+  see   "that message is not loaded"
+  see   "SELECT"
+  see-not "VIEW"
+
+check "a link to a room you are not in is only copied"
+  key   ctrl+p
+  see   "elsewhere https://link.apron.chat/#room=nope"
+  key   k
+  key   o
+  see   "Apron link"
+  see   "#nope"
+  see-not "Enter go"
+  key   enter
+  see   "you are not in #nope"
+  see   "VIEW"
+
+check "a link to a room you are in goes there at once"
+  key   q
+  key   k
+  key   o
+  see   "#General in Hand check"
+  see   "Enter go"
+  key   enter
+  see   "SELECT"
+  see-not "VIEW"
+  see-not "old https://link.apron.chat/"
+  see-not "not loaded"

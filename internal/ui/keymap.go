@@ -45,6 +45,12 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	case k == "ctrl+j" && m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow:
 		return nil // the \n of a \r\n
 	}
+	// M3.10a3, B12: a held Enter that followed an Apron link does nothing
+	// in SELECT, and keeps the bar's text; any other key ends that.
+	if m.heldAfterLink(k) {
+		return nil
+	}
+	m.inputAfterLink() // B11: the wait for a link's message ends at a key
 	// A notice goes at the next key (slice M2.2h3); on the welcome screen
 	// too (Ctrl+Y's). The \n dropped above is no key of its own: what the
 	// Return said stays.
