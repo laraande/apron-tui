@@ -432,11 +432,13 @@ func TestTailerReconnectLines(t *testing.T) {
 	tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}, now: at, loc: time.UTC}
 	tl.event(client.ServerChanged{Server: proto.Server{Apron: 11, Title: "X", Capabilities: []string{"rooms", "history"}}})
 	tl.event(client.SignedIn{You: proto.User{UserID: "ada"}})
+	tl.event(client.RoomsListed{})
 	tl.event(client.StateChanged{State: client.Live})
 	tl.event(client.StateChanged{State: client.Backoff, Reason: "connection lost (reset)", Delay: 4200 * time.Millisecond})
 	tl.event(client.StateChanged{State: client.Backoff, Reason: "busy\x1b[2J", Delay: 30 * time.Second, RetryAfter: 30 * time.Second})
 	tl.event(client.StateChanged{State: client.Backoff, Reason: "x", Delay: 300 * time.Millisecond})
 	tl.event(client.SignedIn{You: proto.User{UserID: "ada"}, Previous: "ada"})
+	tl.event(client.RoomsListed{})
 	tl.event(client.StateChanged{State: client.Live})
 	tl.event(client.SignedIn{You: proto.User{UserID: "guest_2"}, Previous: "ada", NewIdentity: true})
 	want := "tail: X (wss://x/)\n" +
@@ -1304,7 +1306,8 @@ func TestN44_ListingRefusedLineCases(t *testing.T) {
 		for _, ev := range []client.Event{live, backoff, live} {
 			tl.event(ev)
 		}
-		if got := eb.String(); strings.Contains(got, "refused the room list") {
+		// The reconnect line of a refused list prints there (N62).
+		if got := eb.String(); strings.Contains(got, "prints only if it is a room id") {
 			t.Errorf("refused-listing line with no '#room':\n%s", got)
 		}
 	})

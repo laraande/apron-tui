@@ -119,6 +119,115 @@ func TestTailerReconnectNoRoomList(t *testing.T) {
 	}
 }
 
+// N62: a server with rooms that refuses the room list recovers nothing:
+// tail says so after a reconnect, and with --resume that it prints from
+// now, as on a server without a room list. Found by the code review of
+// fix-tail-title-listing-refused.
+func TestN62_TailRefusedListSaysNotLoaded(t *testing.T) {
+	const missed = "tail: this server refused the room list; messages sent while disconnected are not loaded\n"
+	const resume = "tail: this server refused the room list; --resume prints from now\n"
+	const noHistory = "tail: this server keeps no history; messages sent while disconnected are lost\n"
+	const resuming = "tail: resuming 1 room from the positions saved by --resume=default\n"
+	live := client.StateChanged{State: client.Live}
+	listing := client.StateChanged{State: client.Listing}
+	backoff := client.StateChanged{State: client.Backoff, Reason: "lost"}
+	listed := client.RoomsListed{Joined: []client.Room{{ID: "a"}}}
+	partial := client.RoomsListed{Joined: []client.Room{{ID: "a"}}, Partial: true}
+	for _, tc := range []struct {
+		name      string
+		noHistory bool
+		resume    bool
+		evs       []client.Event
+		want      string
+	}{
+		{"first connection", false, false, []client.Event{listing, live}, ""},
+		{"each reconnect", false, false, []client.Event{listing, live, backoff, listing, live, backoff, listing, live}, missed + missed},
+		{"listed, then refused at the reconnect", false, false, []client.Event{listing, listed, live, backoff, listing, live}, missed},
+		{"refused, then listed at the reconnect", false, false, []client.Event{listing, live, backoff, listing, listed, live}, ""},
+		{"a partial listing is no room list", false, false, []client.Event{listing, live, backoff, partial, listing, live}, missed},
+		{"no history", true, false, []client.Event{listing, live, backoff, listing, live}, noHistory},
+		{"resume, no history", true, true, []client.Event{listing, live, backoff, listing, live}, resume + noHistory},
+		{"resume, once", false, true, []client.Event{listing, live, backoff, listing, live}, resume + missed},
+		{"resume, listed later", false, true, []client.Event{listing, live, backoff, listing, listed, live}, resume + resuming},
+		{"resume, listed before", false, true, []client.Event{listing, listed, live, backoff, listing, live}, resuming + missed},
+		{"resume, refused again on the same connection", false, true, []client.Event{listing, live, listing, live}, resume},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var eb syncBuf
+			tl := &tailer{e: out.New(&eb), addr: "wss://x/", titles: map[string]string{}, now: time.Now, loc: time.UTC,
+				user: "ada", roomsCap: true, history: !tc.noHistory}
+			if tc.resume {
+				tl.res = &resumer{name: "default", c0: map[string]map[string]proto.LogID{"ada": {"a": 5}}, told: map[string]bool{}}
+			}
+			for _, ev := range tc.evs {
+				tl.event(ev)
+			}
+			var got strings.Builder
+			for line := range strings.Lines(eb.String()) {
+				if !strings.HasPrefix(line, "tail: live at") && !strings.HasPrefix(line, "tail: reconnecting") {
+					got.WriteString(line)
+				}
+			}
+			if got.String() != tc.want {
+				t.Errorf("got\n%s\nwant\n%s", got.String(), tc.want)
+			}
+		})
+	}
+}
+
+// N62: the same lines over a real session, where room_list is answered
+// unsupported (§1.1, §4.2.1): at a reconnect after a full listing, and with
+// --resume from the first connection on.
+func TestN62_TailRefusedListOverServer(t *testing.T) {
+	const missed = "tail: this server refused the room list; messages sent while disconnected are not loaded\n"
+	const resume = "tail: this server refused the room list; --resume prints from now\n"
+	signIn := func(c *fakeserver.Conn, refuse bool) {
+		c.SendServer(tailServer)
+		c.Reply(c.Expect("auth").ID, `{"you":{"user_id":"ada"}}`)
+		rl := c.Expect("room_list")
+		if refuse {
+			c.ReplyError(rl.ID, -32601, "no")
+			return
+		}
+		c.Reply(rl.ID, `{"joined":[]}`)
+	}
+	for _, tc := range []struct {
+		name        string
+		args        []string
+		refuseFirst bool
+		wantResume  int
+	}{
+		{"listed, then refused at the reconnect", nil, false, 0},
+		{"resume, refused twice", []string{"--resume"}, true, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			r := startTailWith(t, tailOpts{env: map[string]string{"APRON_TOKEN": "tok"}}, append(tc.args, srv.URL)...)
+			c := srv.Accept()
+			signIn(c, tc.refuseFirst)
+			waitFor(t, r.stderr, "tail: live")
+			if tc.wantResume > 0 {
+				waitFor(t, r.stderr, resume)
+			}
+			if got := r.stderr.String(); strings.Contains(got, missed) {
+				t.Errorf("the reconnect line on a first connection:\n%s", got)
+			}
+			c.Close()
+			signIn(srv.Accept(), true)
+			waitFor(t, r.stderr, missed)
+			r.cancel()
+			r.wait(t)
+			got := r.stderr.String()
+			if n := strings.Count(got, missed); n != 1 {
+				t.Errorf("reconnect line %d times, want 1:\n%s", n, got)
+			}
+			if n := strings.Count(got, resume); n != tc.wantResume {
+				t.Errorf("--resume line %d times, want %d:\n%s", n, tc.wantResume, got)
+			}
+		})
+	}
+}
+
 // N6: the rooms of a history page without room_id are not a full listing:
 // a room missing from a later one is not reported as left. Found by the
 // code review.

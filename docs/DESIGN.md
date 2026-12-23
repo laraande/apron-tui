@@ -4551,7 +4551,8 @@ something can be stored, N53), otherwise how to store a token.
   error (N68); so is a guest that the server gives no token, even with
   `--save` (D1): `tail` says so and saves nothing. A server without `history` or without `rooms` has no
   positions to start from: `tail` says so and prints from now (`rooms`:
-  N6, M2.1d).
+  N6, M2.1d). So it does on a server that refuses the room list (N62), where
+  no new position is saved either: no room is tracked.
 - Within one run, a reconnect recovers as D§6 says, so nothing is skipped:
   the changes made while it was disconnected print after `live`, in `log_id`
   order, then the live ones. A page may be compacted (§4.3.4): a message
@@ -4577,7 +4578,12 @@ something can be stored, N53), otherwise how to store a token.
   `tail: reconnecting in 4s at 14:31:35: connection lost (reset)`. A new
   identity after a reconnect (a guest, D1) is printed; the same one is not.
   After a reconnect without `history`, `tail` says that missed messages are
-  lost; a `#room` the new identity has not joined is named.
+  lost; a `#room` the new identity has not joined is named. On a server with
+  `rooms` that refuses the room list (N62), nothing recovers: after each
+  reconnect with no full listing `tail` says `this server refused the room
+  list; messages sent while disconnected are not loaded` (without `history`,
+  the line above instead), and with `--resume`, with or without `history`, it
+  says once `this server refused the room list; --resume prints from now`.
   `tail` ends when the session does (D§5.5): exit 1, or 2 for a usage
   error; and itself, with exit 2, when a `#room` title it had not found
   turns out to name several rooms (N44).

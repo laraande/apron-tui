@@ -759,6 +759,9 @@ func (t *tailer) state(ev client.StateChanged) {
 			case !t.roomsCap:
 				// N6: without a room list, no room recovers.
 				t.e.Printf("tail: this server has no room list; messages sent while disconnected are not loaded")
+			case !t.fullList:
+				// N62: room_list was refused: no room recovers.
+				t.e.Printf("tail: this server refused the room list; messages sent while disconnected are not loaded")
 			}
 		}
 		t.backoff = false

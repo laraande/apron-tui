@@ -64,7 +64,8 @@ type resumer struct {
 	// toldLeftOut: a save that left rooms out was said (F5).
 	toldLeftOut bool
 	told        map[string]bool // user_ids whose start was reported
-	// toldNoList: "no room list" was said (resumeLive).
+	// toldNoList: "no room list" or "refused the room list" was said
+	// (resumeLive).
 	toldNoList bool
 }
 
@@ -319,16 +320,21 @@ func (t *tailer) accountRemoved() {
 	t.flush()
 }
 
-// resumeLive says, once, that a server without a room list gives no
-// positions to start from (N6, docs/DESIGN.md §6.7).
+// resumeLive says, once, that without a room list no positions are
+// started from: the server has none (N6, docs/DESIGN.md §6.7), or it
+// refused it (N62).
 func (t *tailer) resumeLive() {
 	r := t.res
-	if r == nil || r.c0 == nil || t.roomsCap || r.told[t.user] || r.toldNoList {
+	if r == nil || r.c0 == nil || t.roomsCap && t.fullList || r.told[t.user] || r.toldNoList {
 		return
 	}
 	// Not told[t.user]: a later server frame may add rooms (N19), and the
 	// listing then says where each room starts.
 	r.toldNoList = true
+	if t.roomsCap {
+		t.e.Printf("tail: this server refused the room list; --resume prints from now")
+		return
+	}
 	t.e.Printf("tail: this server has no room list; --resume prints from now")
 }
 

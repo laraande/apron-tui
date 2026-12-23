@@ -487,28 +487,6 @@ lost data, a crash or a stall: the §9.10 list).
   reference is read anywhere later in the text; until then, as
   documented.
 
-### `tail` doesn't say what a refused room list leaves unrecovered
-
-- **Kind:** bug
-- **What goes wrong:** where `room_list` is answered `unsupported`
-  (N62), the client goes live tracking no room (`untrackAll`), so
-  nothing recovers. But tail's status lines decide from the
-  capabilities alone: on a reconnect it says `messages sent while
-  disconnected are lost` or `are not loaded` only without `history` or
-  `rooms` (`tailer.state`), and `--resume` says where rooms start only
-  without `rooms` (`resumeLive`, `cmd/apron-tui/resume.go`) or at a full
-  listing (`resumeListed`), which never comes there. So messages sent
-  while disconnected, and with `--resume` those from before the run,
-  never print, without a word.
-- **Where seen:** the code review of fix-tail-title-listing-refused
-  (fix/tail-title-listing-refused), 2026-12-20, by reading the code;
-  main is silent here too.
-- **Severity:** low: no known server refuses `room_list`.
-- **Fix:** fix lane: at a Live with no full listing on a server with
-  `rooms`, say the reconnect line and the `--resume prints from now`
-  line as without `rooms`, with words for a refused list the brief
-  agrees, and a test each.
-
 ### A page load after a closed session goes to that session
 
 - **Kind:** bug
