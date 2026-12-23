@@ -743,8 +743,10 @@ one slice (the user, 2026-12-23). M3.12 waits until b is
 merged (the user, 2026-12-22, after a1). Right after b comes
 docs/BACKLOG.md's "Open a link in the browser of the device you are
 looking from" (the user, 2026-12-22), and then, before M3.12, its "Show
-the title of a `#room_id` you have not joined, and follow it" (the user,
-2026-12-23).
+the title of a `#room_id` you have not joined, and follow it" and "Show
+an Apron link in a message as a short label" (the user, 2026-12-23).
+Right after M3.12a comes its "Quote the message an Apron link leads to"
+(the user, 2026-12-23).
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
