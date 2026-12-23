@@ -11,7 +11,9 @@ base of BASE and HEAD. Otherwise every entry of the working tree's file
 is checked, not only the added ones: each pull request or commit an
 entry links must have landed on BASE from its week's Monday to the
 Sunday after. An entry before the first week heading, or one that links
-nothing, is reported too.
+nothing, is reported too, as are a list item not written as an entry
+(`- **Kind:** ...`), a section heading that is no `## Week of <Monday>`,
+and a week that is not older than the one above it.
 
 When a change landed is its commit's committer date on BASE's
 first-parent line; the pull request's number comes from the subject,
@@ -36,6 +38,7 @@ import sys
 HISTORY = "HISTORY.md"
 WEEK = re.compile(r"^## Week of (\d{4}-\d{2}-\d{2})\s*$")
 ENTRY = re.compile(r"^- \*\*")
+ITEM = re.compile(r"^\s*[-*+] ")
 # The links that end an entry; one to another repository is no evidence.
 LINK = re.compile(r"\]\(https://github\.com/laraande/apron-tui/(?:pull/(\d+)|commit/([0-9a-f]{7,40}))\)")
 MERGED = re.compile(r"^Merge pull request #(\d+) |\(#(\d+)\)$")
@@ -68,24 +71,32 @@ def problems(text, prs, commits):
     """The (line number, message) of each entry of text that is not in its changes' week."""
     out = []
     week = None
+    above = None  # the last good week heading
     in_comment = False  # the rules at the top, whose examples look like entries
     for i, line in enumerate(text.split("\n"), 1):
         if in_comment or line.startswith("<!--"):
             in_comment = "-->" not in line
             continue
-        m = WEEK.match(line)
-        if m:
+        if line.startswith("## "):
+            m = WEEK.match(line)
             try:
-                week = datetime.date.fromisoformat(m.group(1))
+                week = datetime.date.fromisoformat(m.group(1)) if m else None
             except ValueError:
                 week = None
             if week is None or week.weekday() != 0:
-                out.append((i, "the week of %s does not start on a Monday" % m.group(1)))
+                week = None
+                out.append((i, "a section heading is `## Week of YYYY-MM-DD`, a Monday"))
+                continue
+            if above and week >= above:
+                out.append((i, "the week of %s is not older than the one above it, %s" % (week, above)))
+            above = week
             continue
         if not ENTRY.match(line):
+            if ITEM.match(line):
+                out.append((i, "a list item that is not written as an entry, `- **Kind:** ...`"))
             continue
         if week is None:
-            out.append((i, "an entry under no week"))
+            out.append((i, "an entry under no valid week heading"))
             continue
         links = LINK.findall(line)
         if not links:

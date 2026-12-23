@@ -67,11 +67,26 @@ class ProblemsTest(unittest.TestCase):
         self.assertIn("links no pull request", self.check("## Week of 2026-12-21", row)[0][1])
 
     def test_entry_under_no_week(self):
-        self.assertIn("no week", self.check(entry(1))[0][1])
+        self.assertIn("no valid week", self.check(entry(1))[0][1])
 
     def test_week_that_starts_on_no_monday(self):
         self.assertIn("Monday", self.check("## Week of 2026-12-22")[0][1])
         self.assertIn("Monday", self.check("## Week of 2026-13-45")[0][1])
+
+    def test_a_malformed_heading_is_not_the_week_above(self):
+        for bad in ("## Week of Dec 7", "## Week of 2026-12-14:", "## Other"):
+            got = self.check("## Week of 2026-12-21", bad, entry(1))
+            self.assertEqual([n for n, _ in got], [2, 3], bad)
+
+    def test_weeks_newest_first_and_once(self):
+        got = self.check("## Week of 2026-12-14", "## Week of 2026-12-21", "## Week of 2026-12-21")
+        self.assertEqual([n for n, _ in got], [2, 3])
+        self.assertIn("not older", got[0][1])
+
+    def test_an_item_not_written_as_an_entry(self):
+        for bad in ("* **Fixed:** x", "- Fixed: x", "  - **Fixed:** x"):
+            got = self.check("## Week of 2026-12-21", bad)
+            self.assertEqual([n for n, _ in got], [2], bad)
 
     def test_the_rules_comment_is_skipped(self):
         self.assertEqual(self.check("<!--", entry(9), "## Week of 2026-12-22", "-->", "## Week of 2026-12-21", entry(1)), [])
