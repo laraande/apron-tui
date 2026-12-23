@@ -566,28 +566,6 @@ lost data, a crash or a stall: the §9.10 list).
   give a URL that runs into an escape the same treatment, in every
   format, the pane and the v view.
 
-### Steady typing goes over a server's typing limit
-
-- **Kind:** bug
-- **What goes wrong:** while you write a message, the server posts a
-  private notice in the room: "Typing updates are limited to 10 per
-  minute, so others may not see you typing for a moment." apron-tui
-  sends a start at most every 6 s while the text changes (`typingAgain`,
-  `internal/client/typingsend.go`), so 10 a minute, and a stop when the
-  draft ends. A draft cleared and started again sends a stop and a start
-  each time, with no limit of its own.
-- **Where seen:** 2026-12-23, on the public demo server, writing one
-  reply. Likely, from the code and the notice's text; `reads.log` has no
-  typing lines, and how the server counts is not known.
-- **Severity:** low: a notice you did nothing to cause, and others may
-  not see you typing for a moment. Any long message can bring it.
-- **Fix:** fix lane (fix-brief): send less often, with a longer time in
-  each start: for example `typing: 15`, again after 12 s, is 5 a minute.
-  Also limit the starts in any minute, so that clearing and retyping
-  stays under 10 with the stops. If a stop is lost, others see you
-  typing for up to 15 s instead of 8. Changes B1 to B3 and B7 of
-  docs/briefs/M3.9b2.md, and docs/DESIGN.md §8.9 "Send typing".
-
 ### A sender named only in their messages does not count by name
 
 - **Kind:** bug

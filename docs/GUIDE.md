@@ -191,8 +191,10 @@ the completion list and the reaction picker keep it.
 
 While you write a message or a reply, apron-tui tells the server, where it
 takes this, so others in the room may see that you are typing. It stops when
-you send, clear the draft or change rooms, and by itself within 8 seconds
-after you pause. Commands, edits, thread titles and searches are not
+you send, clear the draft or change rooms, and by itself within 15 seconds
+after you pause. apron-tui sends a server at most 8 of these updates a
+minute, so after several short messages in a row others may not see you
+typing for a while. Commands, edits, thread titles and searches are not
 reported, and nothing is while your status is invisible. There is no setting
 to turn it off.
 

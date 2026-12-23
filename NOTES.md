@@ -291,6 +291,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N193 | Which addresses are an Apron link's `https` form (A.4, §5.4) | upstream | M3 | `TestN193_AnyAddressOnTheApronHostIsOnlyCopied`, `TestN193_OnlyTheSpecFormIsFollowed`, `TestN193_EnvBrowserNeverGetsTheApronHost` | open, interim; the user's choices: no `http` or `https` address whose host is `link.apron.chat` is opened in a browser (2026-12-22, M3.10a2), nor through `$BROWSER` (M3.10c); only the spec's form is followed (2026-12-23, M3.10a3) |
 | N194 | An `upload` embed's `url` that is on another origin, or relative (§4.8, §4.8.4) | upstream | M3 | `TestN194_UploadAddressListedAsSent` | open, interim (M3.10a2, B5): `o` lists it, whatever its origin, not resolved (B16: in one that is no web address, what the terminal can't draw as sent is percent-encoded); a relative one is only copied; aprond (`b9ca7aa`) sends an absolute one (read from its code, not observed) |
 | N195 | An Apron link whose keys don't decode, whose first `server` is no address, or whose first `room` is no `room_id` or holds U+2800 (A.4, §2.4, §5.4) | upstream | M3 | `TestN195_UnreadableLinkIsNotFollowed` | open, interim (M3.10a3, B5; the `room` part is the user's choice, 2026-12-23): not followed, only copied, and said to be unreadable; no later `server` or `room` is tried; so a real room whose ID holds U+2800, which §2.4 allows, can't be followed; an ID without blanks is still shown as a name |
+| N196 | How often a client may send `typing`, and how a server says that it was too often (§1.1, §4.6) | upstream | M3 | `TestN196_TypingUpdatesAreCappedPerSession` | open, interim; clarification needed; the user's choice, 2026-12-23 (docs/briefs/fix-typing-send-limit.md, F1 to F4): `typing: 15`, again after 12 s, and at most 8 updates in 60 s for each session; observed: a private notice in the room, "Typing updates are limited to 10 per minute, so others may not see you typing for a moment.", the public demo, 2026-12-23; aprond (`b9ca7aa`) drops what is over its own limit without a word (read from its code, not observed) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -5809,6 +5810,36 @@ Open, interim. Not seen on a real server; found by reading.
 - What would settle it: the spec saying what an invalid link is.
 - Code and test: `readApron` in `internal/ui/apronlink.go`;
   `TestN195_UnreadableLinkIsNotFollowed`.
+
+### N196. How often a client may send `typing` (§1.1, §4.6)
+
+- Facts: §4.6 has a client send `activity` when its activity changes, and
+  show a user as typing for up to the `typing` seconds. It names no time
+  after which a client repeats it, and no limit on how often it is sent.
+  §1.1's `retry_after` answers a request by its `id`; `activity` is a
+  notification, and an error without an `id` doesn't say what it is for.
+- Question: how often may a client send `typing`, how does a server that
+  limits it say so, and what does the limit count (stops too; by
+  connection, user or address)?
+- Observed 2026-12-23, on the public demo: after steady typing, with a start
+  every 6 s, a private notice in the room: "Typing updates are limited to 10
+  per minute, so others may not see you typing for a moment." How it counts
+  is not known.
+- Read from aprond's code (`b9ca7aa`, `admitActionLocked`), not observed: it
+  counts each `typing`, a stop too, by user, together with reactions, joins
+  and profile edits: 120 at once, then 2 a second. One over that is dropped,
+  and nothing is said.
+- Interim; the user's choice, 2026-12-23
+  (docs/briefs/fix-typing-send-limit.md, F1 to F4): a start is `typing: 15`,
+  sent again at the first change 12 s after it. At most 8 updates, starts
+  and stops together, go in any 60 s, for all rooms of the session, over its
+  reconnects and account changes. A start goes only where its stop fits too;
+  one held back is dropped. A new session starts at 0.
+- What would settle it: the spec giving a rate, or a way for a server to
+  name its limit (the user raises it).
+- Related: N61, N119.
+- Code and test: `typingSendStep` in `internal/client/typingsend.go`;
+  `TestN196_TypingUpdatesAreCappedPerSession`.
 
 ## Closed
 
