@@ -62,7 +62,9 @@ idle_after = "15m"
 
 The times are such as `"30s"` or `"10m"`, at most `"24h"`. A setting this
 version does not know is ignored, and named in the Preferences, in case of
-a typo. `NO_COLOR` in the environment, not a setting, turns colour off.
+a typo. `NO_COLOR` in the environment, not a setting, turns colour off, and
+`BROWSER` there names a program that `Enter` runs on a link ([the `BROWSER`
+variable](GUIDE.md#the-browser-variable)).
 
 ## Files
 

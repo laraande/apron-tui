@@ -133,8 +133,10 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 		}
 	}
 	opts.Accounts = acc.accounts()
-	if env.openBrowser != nil && browserLocal(env.getenv, env.goos) {
-		// docs/DESIGN.md §9.3: only where a browser is on this machine.
+	// docs/DESIGN.md §9.3: $BROWSER in place of the local browser.
+	opts.EnvBrowser = envBrowser(env.getenv("BROWSER"))
+	if opts.EnvBrowser == nil && env.openBrowser != nil && browserLocal(env.getenv, env.goos) {
+		// Only where a browser is on this machine.
 		opts.Browser = &env.openBrowser
 	}
 	// A signal after the one that ends the UI is dropped until the UI has

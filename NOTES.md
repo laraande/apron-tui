@@ -288,7 +288,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N190 | A `typing` that is negative, no number, or a fraction (§4.6) | upstream | M3 | `TestN190_TypingThatIsNoTimeCountsAsAbsent` | open, interim; the user's choice, 2026-12-22 (M3.9b1, B3): negative or no number counts as absent; a fraction counts |
 | N191 | A client's `typing` while its user's chosen status is `invisible` (§4.5.1, §4.6) | upstream | M3 | `TestN191_InvisibleSendsNoTyping` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9b2, B5): none is sent, and a told room gets a `0`; aprond (`3b08304`) relays it without looking at the status (read from its code, not observed) |
 | N192 | A `typing` for the default room without a `room_id`, on a server without `rooms` (§3.5.1, §4.6) | upstream | M3 | `TestN192_ServersOwnRowSendsNoTyping` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9b2, B12): nothing is sent |
-| N193 | Which addresses are an Apron link's `https` form (A.4, §5.4) | upstream | M3 | `TestN193_AnyAddressOnTheApronHostIsOnlyCopied`, `TestN193_OnlyTheSpecFormIsFollowed` | open, interim; the user's choices: no `http` or `https` address whose host is `link.apron.chat` is opened in a browser (2026-12-22, M3.10a2); only the spec's form is followed (2026-12-23, M3.10a3) |
+| N193 | Which addresses are an Apron link's `https` form (A.4, §5.4) | upstream | M3 | `TestN193_AnyAddressOnTheApronHostIsOnlyCopied`, `TestN193_OnlyTheSpecFormIsFollowed`, `TestN193_EnvBrowserNeverGetsTheApronHost` | open, interim; the user's choices: no `http` or `https` address whose host is `link.apron.chat` is opened in a browser (2026-12-22, M3.10a2), nor through `$BROWSER` (M3.10c); only the spec's form is followed (2026-12-23, M3.10a3) |
 | N194 | An `upload` embed's `url` that is on another origin, or relative (§4.8, §4.8.4) | upstream | M3 | `TestN194_UploadAddressListedAsSent` | open, interim (M3.10a2, B5): `o` lists it, whatever its origin, not resolved (B16: in one that is no web address, what the terminal can't draw as sent is percent-encoded); a relative one is only copied; aprond (`b9ca7aa`) sends an absolute one (read from its code, not observed) |
 | N195 | An Apron link whose keys don't decode, whose first `server` is no address, or whose first `room` is no `room_id` or holds U+2800 (A.4, §2.4, §5.4) | upstream | M3 | `TestN195_UnreadableLinkIsNotFollowed` | open, interim (M3.10a3, B5; the `room` part is the user's choice, 2026-12-23): not followed, only copied, and said to be unreadable; no later `server` or `room` is tried; so a real room whose ID holds U+2800, which §2.4 allows, can't be followed; an ID without blanks is still shown as a name |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
@@ -5741,7 +5741,8 @@ Open, interim. Not seen on a real server; found by reading.
 - Interim; the user's choice, 2026-12-22 (M3.10a2, brief B12: "one whose
   host is `link.apron.chat`"): any `http` or `https` address on that host,
   whatever its case, port or path, is never given to a browser, so no token
-  in it reaches one.
+  in it reaches one. Nor is it given to the program `$BROWSER` names
+  (M3.10c, brief B3), which may open it on another device.
 - What is followed (the user, 2026-12-23; M3.10a3, brief B4): only the
   spec's form, `https://link.apron.chat/#` and the keys, capitals in the
   scheme and host aside, also with no slash before the `#`, and
@@ -5750,10 +5751,11 @@ Open, interim. Not seen on a real server; found by reading.
   is only copied.
 - What would settle it: the spec saying how the form is recognized (the
   user raises it).
-- Code and test: `apronLink` in `internal/ui/links.go` and `readApron` in
-  `internal/ui/apronlink.go`;
+- Code and test: `apronLink` and `mayOpen` in `internal/ui/links.go` and
+  `readApron` in `internal/ui/apronlink.go`;
   `TestN193_AnyAddressOnTheApronHostIsOnlyCopied`,
-  `TestN193_OnlyTheSpecFormIsFollowed`.
+  `TestN193_OnlyTheSpecFormIsFollowed`,
+  `TestN193_EnvBrowserNeverGetsTheApronHost`.
 
 ### N194. An upload's `url` on another origin, or relative (§4.8, §4.8.4)
 

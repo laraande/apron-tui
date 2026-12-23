@@ -879,13 +879,23 @@ func startBrowser(url string) error {
 	if runtime.GOOS == "darwin" {
 		name = "open"
 	}
-	cmd := exec.Command(name, url)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	if err := cmd.Start(); err != nil {
+	cmd, err := startDetached(name, url)
+	if err != nil {
 		return err
 	}
 	go func() { _ = cmd.Wait() }() // reap the browser opener; its exit status is not needed
 	return nil
+}
+
+// startDetached starts name with args: no shell, its input and output
+// /dev/null, in a session of its own. The caller waits for it.
+func startDetached(name string, args ...string) (*exec.Cmd, error) {
+	cmd := exec.Command(name, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	return cmd, nil
 }
 
 // countdown formats a remaining time as m:ss.
