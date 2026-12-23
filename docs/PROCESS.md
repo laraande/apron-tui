@@ -419,7 +419,9 @@ they are what they are.
   noted in the PR, not filed, and a fix PR files at most one low bug,
   for its own lines (BACKLOG, the Bugs intro). Until M3 is done
   `fix-session` offers only bugs seen in use or rated medium or high,
-  and asks before starting any other.
+  and asks before starting any other. The one exception is a batch
+  ("Fixes", above), which may be of low bugs alone: on 2026-12-23 all
+  25 open entries were low and none was seen in use.
 - **A hostile server's cost may be a known gap.** docs/DESIGN.md
   §9.10 lists the costs that wait for the milestone that closes them;
   filing each as a bug would bury the real ones.
