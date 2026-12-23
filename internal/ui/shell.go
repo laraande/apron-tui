@@ -127,6 +127,10 @@ type Options struct {
 	// (links.go); nil where none is on this machine (docs/DESIGN.md §9.3).
 	// A pointer keeps Options comparable.
 	Browser *func(url string) error
+	// EnvBrowser is $BROWSER, when it is set: Enter runs it in place of
+	// Browser, wherever the browser is (docs/DESIGN.md §9.3; browser.go).
+	// A pointer keeps Options comparable.
+	EnvBrowser *EnvBrowser
 }
 
 // mode is one entry of the mode stack (docs/DESIGN.md §8.2, UX-4).
@@ -387,6 +391,10 @@ type Shell struct {
 	// searched, the layouts and the rows converted (tests bound the work).
 	links                                *linksState
 	linkSearches, linkLayouts, linkDrawn int
+	// browserRuns numbers the runs of $BROWSER, and browserWait is how long
+	// each is watched (browser.go).
+	browserRuns int
+	browserWait time.Duration
 	// reactSearches counts the times the picker's rows were worked out: at
 	// a change of the query, never in a draw; reactSteps, the reactions,
 	// names and own keys those visited (tests bound the work).
@@ -704,7 +712,7 @@ type Shell struct {
 // NewShell returns the shell for servers; with none, it opens on the
 // welcome screen (docs/DESIGN.md §7.1, UX-1).
 func NewShell(servers []Server, o Options) *Shell {
-	m := &Shell{opts: o, stack: []mode{modeInput}, welcome: len(servers) == 0, mouseOff: o.MouseOff}
+	m := &Shell{opts: o, stack: []mode{modeInput}, welcome: len(servers) == 0, mouseOff: o.MouseOff, browserWait: browserWatch}
 	for _, s := range servers {
 		m.addServer(s)
 	}
@@ -841,6 +849,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		return m.mouse(msg.(tea.MouseMsg)) // mouse.go, slice M2.4g
 	case signInDone:
 		return m.signedIn(msg)
+	case browserEnded:
+		return m.browserFailed(msg)
 	case tea.PasteMsg:
 		m.inputAfterLink() // M3.10a3, B11
 		if m.welcome && m.top() != modeConfirm {

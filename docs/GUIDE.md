@@ -914,17 +914,18 @@ on rows about the room. The list stays as it was when you opened it.
 | `j`/`k`, the arrows | The next or previous link |
 | `g`/`G` | The first or last link |
 | `Space`/`b`, `PgDn`/`PgUp` | Scroll a page |
-| `Enter` | Copy the address, and open it in a browser if one is here; on an [Apron link](#apron-links), go to its room |
+| `Enter` | Copy the address, and open it with [`$BROWSER`](#the-browser-variable) or in a browser if one is here; on an [Apron link](#apron-links), go to its room |
 | `y` | Copy the address |
 | `Esc`, `q`, `o` | Close |
 
-`Enter` starts a browser only when one is on the machine apron-tui runs on: on
-a Mac outside SSH, or with a display (`DISPLAY` or `WAYLAND_DISPLAY`). On a
-headless server, such as a Raspberry Pi over SSH, it only copies. It only ever
-opens `http` and `https` addresses; a `[suspicious link]`, any other kind of
-address and anything on `link.apron.chat` (which may hold a sign-in token)
-never reach a browser. Holding `Enter` opens one page: a second `Enter` on the
-same link within a second does nothing.
+Without `$BROWSER` (below), `Enter` starts a browser only when one is on the
+machine apron-tui runs on: on a Mac outside SSH, or with a display (`DISPLAY`
+or `WAYLAND_DISPLAY`). On a headless server, such as a Raspberry Pi over SSH,
+it only copies. Both `$BROWSER` and the local browser only ever get `http` and
+`https` addresses; a `[suspicious link]`, any other kind of address and
+anything on `link.apron.chat` (which may hold a sign-in token) never reach
+them. Holding `Enter` opens one page: a second `Enter` on the same link within
+a second does nothing.
 
 An address that holds characters a shell acts on, such as `$`, `(`, `&` or a
 quote, has a line under it saying so: paste it into a browser, not a shell.
@@ -939,6 +940,39 @@ arrived: if nothing did, select the address with your terminal; the mouse is
 yours while the list is open. Nor can it tell whether a browser it started
 showed the page: if none opens, paste the address into a browser yourself. An
 address over 100 KiB is not copied. In tmux, set `set -g set-clipboard on`.
+
+#### The `BROWSER` variable
+
+When `BROWSER` is set (to more than spaces) in the environment apron-tui
+starts in, `Enter` runs it instead of a local browser, also on a headless
+server; it never starts the local one too, and not in its place when it fails.
+It is one command, with arguments if you like, split at spaces, and the address
+is added last: `BROWSER='rex open'`. No shell reads it, so `~`, `$HOME`,
+`NAME=value` and `&` are taken as written. Quotes and `%s` are not supported,
+and a colon-separated list is read as one program's name, which can't be
+started. A terminal browser such as `w3m` or `lynx` does not work: the program
+gets no terminal.
+
+rex (1.0.0 and later) sets `BROWSER=rex-open` in new terminals on a Linux
+server, so a link you open on a Raspberry Pi comes up on the device you are
+looking from. It leaves a `BROWSER` that is already set as it is, and sets none
+with `REX_BROWSER=off` in the server's environment. rex does not set it on a
+Mac: if you view an apron-tui that runs on a Mac from another device, set
+`BROWSER='rex open'` there, or `Enter` opens the page on the Mac.
+
+The bar says `copied, and started $BROWSER`, `copied; could not start
+$BROWSER`, or, for a value with quotes or `%s`, `copied; $BROWSER can't hold
+quotes or %s` (in a narrow window `copied; $BROWSER: no quotes or %s`). If the
+program ends within 15 seconds with a failure, the bar says `$BROWSER failed
+(exit 3): the page may not have opened` (in a narrow window `$BROWSER failed
+(exit 3)`; without the number when a signal ended it), also when you have
+closed the list. It does not say so during a sign-in, whose result it shows
+instead, or beside a question in the bar that leaves no room for it. Quitting
+apron-tui does not end the program.
+
+Signing in does not run `BROWSER`: it starts the system's opener or nothing.
+On Linux that opener, `xdg-open`, may read `BROWSER` itself where it finds no
+desktop environment.
 
 ### Apron links
 

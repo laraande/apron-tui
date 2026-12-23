@@ -719,9 +719,10 @@ func (m *Shell) heldHint(top mode) bool {
 // badge. A notice meanwhile (a paste left out), or else the away hint
 // (the M2.2f mockup's decision 3A, in every mode), takes the keys' place
 // and is worth more than them: the short question is tried with it
-// before it goes. A short form that is not whole even without the badge is
-// cut at its end, but one that can be made narrower (confirmState.narrow)
-// is made to fit.
+// before it goes. A notice or a hint with a shorter form is shortened
+// before the question is. A question's short form that is not whole even
+// without the badge is cut at its end, but one that can be made narrower
+// (confirmState.narrow) is made to fit.
 func (m *Shell) askStatus(w int, badge seg) line {
 	g := m.glyphs()
 	c := m.confirm
@@ -732,6 +733,9 @@ func (m *Shell) askStatus(w int, badge seg) line {
 	var says []seg // in place of the keys: a notice, or the away hint, longest first
 	if n := m.notice; n != nil {
 		says = []seg{sp(n.text, n.st)}
+		if n.short.Width() > 0 {
+			says = append(says, sp(n.short, n.st)) // M3.10c, B7
+		}
 	} else if a := m.away(); a != "" {
 		for _, h := range []string{a + g.sep + "not marking read" + g.sep + "any key", a + g.sep + "any key", a} {
 			says = append(says, glyph(h, stWarn))

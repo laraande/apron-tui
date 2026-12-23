@@ -1023,61 +1023,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   context with their bindings, runs one on `Enter`, has golden tests like
   the switcher's, and docs/GUIDE.md and the help list its key.
 
-### Open a link in the browser of the device you are looking from
-
-- **Kind:** feature
-- **What:** in the `o` view (M3), `Enter` copies the URL through OSC 52,
-  and starts a browser only when one is local (docs/DESIGN.md §9.3,
-  §8.6). The view draws each URL from column 0 with mouse capture off, so
-  ⌘-click in rex on the Mac may already open it (the M3 hand check
-  tries it); a tap on the phone and a key that opens it are what is
-  missing. rex 1.0.0 (Server & CLI) installs a `rex-open` command, and on
-  a Linux server sets `BROWSER=rex-open` in new terminals unless
-  `BROWSER` is already set (not on macOS servers; `REX_BROWSER=off` turns
-  it off), so a program on the Pi opens a page in the browser of the Mac
-  viewing it. Asked 2026-12-06, after a URL in the pane could not be
-  clicked, and a double-click selected only part of it.
-  Asked again 2026-12-23 by someone in chat: does `Enter` open the
-  browser of the host, or of the machine you connect from?
-- **A Mac as the host:** when apron-tui runs on a Mac and is viewed from
-  another device through rex, `Enter` can open the page on the host Mac,
-  where nobody sees it: the check for a local browser (`browserLocal`)
-  only rules out a Mac when `SSH_CONNECTION` is set. rex doesn't set
-  `BROWSER` on a macOS server, so the proposal below fixes this only for
-  a user who sets `BROWSER=rex-open` there. Found by reading the code,
-  not tried. To decide at the start: only say so in docs/GUIDE.md, or
-  also handle a Mac host inside rex without `BROWSER`.
-- **Proposal:** in the `o` view, `Enter` on a link with `CanOpen()` runs
-  `$BROWSER` when it is set, in place of the local browser start (never
-  both), with `Text()` as its one argument and no shell, as the local
-  browser is started (S-L4); the OSC 52 copy stays. `Text()` of such a
-  link starts with `http://` or `https://`, so it is never read as an
-  option. A link without `CanOpen()` (another scheme, no host,
-  `[suspicious link]`) is only copied, never opened. An Apron link (A.4)
-  keeps its §9.3 rule: `Enter` goes to its room or copies it, and it is
-  not passed to `$BROWSER` (a `token` from message content never reaches a
-  sign-in). The process gets no tty and does not block the UI; it is
-  waited on in the background, and the status says it was started, then
-  an error if it exits non-zero, without the URL. A terminal browser
-  (`w3m`, `lynx`) in `BROWSER` would draw over the UI: whether it is
-  refused or run with the UI suspended is decided then, as is which forms
-  of `BROWSER` are read (one command; the colon-separated list; a `%s`,
-  replaced inside one argument after splitting, never in a string a
-  shell reads).
-- **Why later:** it builds on `o` (M3); the user chose to wait for M3
-  (2026-12-06).
-- **Done when:** a test with a fake `BROWSER` gets exactly the URL as one
-  argument, also a URL with `;`, `$(…)` or `'` in it; with `BROWSER` set,
-  a `javascript:` or `file:` link, a `[suspicious link]`, a destination
-  such as `--flag`, and an Apron link start nothing; with `BROWSER` unset,
-  §9.3 is unchanged (the copy, and a local browser when there is one);
-  with both, only `BROWSER` runs; docs/GUIDE.md, DESIGN §9.3
-  (Opening) and the
-  §8.6 `o` row say so; by hand in rex on the Pi, `o` and `Enter` open the
-  page on the Mac, also one with `$(…)` in its query (`rex-open` is not
-  ours); the choice for a Mac host is made, and docs/GUIDE.md says what
-  `Enter` does there.
-
 ### Clickable URLs in the pane (the user decides)
 
 - **Kind:** feature
@@ -1821,8 +1766,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   decide at the start: whether to ask the server about an
   unknown ID (until it confirms one, it is not styled as a room), and
   what `Enter` copies, the ID or an Apron link.
-- **When:** docs/PLAN.md puts it after "Open a link in the browser of
-  the device you are looking from" and before M3.12. It builds on M3.10b
+- **When:** docs/PLAN.md puts it after M3.10c (`$BROWSER` in the `o`
+  view) and before M3.12. It builds on M3.10b
   (`#room_id` with its title) and M3.10a3 (Apron links in the `o` view).
 - **Done when:** a `#room_id` of a listed room you have not joined shows
   its title; an unknown one stays as written; `o` lists a known one and
@@ -1850,8 +1795,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   - Whether a label names the server when it is not the message's own.
   - What a link with a text of its own shows (markdown), so that the
     text can't pass for a label.
-- **When:** docs/PLAN.md puts it after "Open a link in the browser of
-  the device you are looking from" and before M3.12. Best built with
+- **When:** docs/PLAN.md puts it after M3.10c (`$BROWSER` in the `o`
+  view) and before M3.12. Best built with
   "Show the title of a `#room_id` you have not joined, and follow it",
   which draws rooms in text the same way.
 - **Done when:** a link to a room in the sidebar, and to a message in it,
@@ -1883,6 +1828,25 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** a link to a held message shows its quote, which follows
   an edit and a delete; one not held shows none and sends nothing; the
   quoted text and names are sanitized; docs/GUIDE.md says so.
+
+### `xdg-open` may read `$BROWSER` for the sign-in
+
+- **Kind:** enhancement
+- **What:** the sign-in starts the system's opener, not `$BROWSER`
+  (M3.10c), because the redirect to 127.0.0.1 would not come back from
+  another device. On Linux `xdg-open` itself can fall back to `$BROWSER`
+  where it finds no desktop environment, so with `DISPLAY` set and
+  `BROWSER=rex-open` the sign-in page may open elsewhere. Found by
+  knowing `xdg-open`, not tried. The interim leaves the opener's
+  environment as it is, and docs/COMMANDS.md says it may.
+- **Proposal:** if it happens, start the sign-in's opener without
+  `BROWSER` in its environment.
+- **Why later:** it needs a Linux desktop without a desktop environment;
+  pasting the redirected address still signs in.
+- **Done when:** it was tried on a Linux host with `DISPLAY` set, no
+  desktop environment and `BROWSER=rex-open`; then either the sign-in's
+  opener starts without `BROWSER`, with a test, or docs/COMMANDS.md
+  gives the result in place of its "may".
 
 ## When the phone can reach the Pi
 

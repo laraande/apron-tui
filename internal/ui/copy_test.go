@@ -29,7 +29,9 @@ const (
 // rawsOf is every tea.Raw output of cmd. A tea.Tick, such as the notice's,
 // is not run: it writes nothing and would sleep.
 func rawsOf(cmd tea.Cmd) []string {
-	if cmd == nil || strings.Contains(runtime.FuncForPC(reflect.ValueOf(cmd).Pointer()).Name(), "bubbletea/v2.Tick") {
+	// A tick and the watch of a run of $BROWSER write nothing, and wait.
+	if cmd == nil || strings.Contains(runtime.FuncForPC(reflect.ValueOf(cmd).Pointer()).Name(), "bubbletea/v2.Tick") ||
+		strings.Contains(runtime.FuncForPC(reflect.ValueOf(cmd).Pointer()).Name(), "ui.watchRun.") {
 		return nil
 	}
 	switch msg := cmd().(type) {

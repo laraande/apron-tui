@@ -41,6 +41,9 @@ type linksState struct {
 	enterSel  int
 	enteredAt time.Time
 	said      *barNotice
+	// run is the number of the run of $BROWSER the latest Enter started, 0
+	// for none, and after a y (browser.go).
+	run int
 }
 
 // linkItem is one link, its address as drawn and copied (addressOf) and, for
@@ -206,9 +209,13 @@ func apronLink(l sanitize.Link) bool {
 // on the Apron links' host (B8, B11, B12).
 func mayOpen(l sanitize.Link) bool { return l.CanOpen() && !apronLink(l) }
 
-// opensHere reports whether Enter starts a browser on l: there is one on
-// this machine, and l may be opened (B11).
+// opensHere reports whether Enter starts a browser on l: $BROWSER is set
+// and supported, or there is a browser on this machine, and l may be opened
+// (B11; slice M3.10c, B1, B3, B10).
 func (m *Shell) opensHere(l sanitize.Link) bool {
+	if b := m.opts.EnvBrowser; b != nil {
+		return !b.Unsupported && mayOpen(l)
+	}
 	return m.opts.Browser != nil && mayOpen(l)
 }
 
@@ -470,6 +477,7 @@ func (m *Shell) enterLink() tea.Cmd {
 		}
 		return nil
 	}
+	s.run = 0
 	if a := s.list[s.sel].apron; a != nil {
 		return m.enterApron(a)
 	}
@@ -491,16 +499,20 @@ func (m *Shell) copySequence() (string, tea.Cmd) {
 
 // copyLink writes the selected address, as drawn, to the clipboard, and
 // with open starts the browser on the same string where it opens here
-// (B11, B13; S-M4).
+// (B11, B13; S-M4). $BROWSER, when set, is run in place of the local
+// browser (slice M3.10c, B1).
 func (m *Shell) copyLink(open bool) tea.Cmd {
 	s := m.links
+	s.run = 0
 	l, address := s.list[s.sel].link, s.list[s.sel].address.String()
 	seq, tooLarge := m.copySequence()
 	if tooLarge != nil {
 		return tooLarge
 	}
-	var said tea.Cmd
-	switch {
+	var said, watch tea.Cmd
+	switch b := m.opts.EnvBrowser; {
+	case open && b != nil && mayOpen(l):
+		said, watch = m.runBrowser(b, address)
 	case open && m.opensHere(l):
 		if (*m.opts.Browser)(address) != nil {
 			said = m.say("copied; could not start a browser", stWarn)
@@ -513,5 +525,5 @@ func (m *Shell) copyLink(open bool) tea.Cmd {
 		m.notice.short = sanitize.Line(start + "no paste? select it")
 	}
 	s.said = m.notice
-	return tea.Batch(tea.Raw(seq), said)
+	return tea.Batch(tea.Raw(seq), said, watch)
 }

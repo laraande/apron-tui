@@ -108,6 +108,11 @@ ssh -L 41234:127.0.0.1:41234 pi        # on the machine with the browser
 ./apron-tui login --callback-port 41234 chat.example/ws   # on the Pi
 ```
 
+`login` does not use `$BROWSER`, which may open pages on another device that
+the redirect would not come back from: it starts the system's opener (`open`,
+`xdg-open`) or nothing. `xdg-open` has rules of its own, and may read
+`$BROWSER` itself where it finds no desktop environment.
+
 Logging in as another user than the one stored for the server asks before it
 replaces that account (`--replace` replaces without asking, and is needed
 without a terminal; `login` says so before it prints the link). An account
