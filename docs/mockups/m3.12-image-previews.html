@@ -72,8 +72,8 @@ a{color:inherit;text-decoration-color:var(--acc)}
 <body>
 <div class="band"><div class="wrap">
 <h1>Image previews in the message pane</h1>
-<p class="lede">Today a shared picture is only a card with a link. With this, <kbd>p</kbd> on the message shows the server's small preview under the card. Step through it below; the switches under the terminals change the three decisions that show most, and the slider changes the width.</p>
-<p class="lede"><b>Already agreed (2026-12-22):</b> kitty graphics where the terminal has them (sharp in rex, on the Mac and the phone) and half-blocks elsewhere; a preview loads on a key, never by itself; only the server's own preview is fetched, over https and without credentials, never the file; WebP is read too.</p>
+<p class="lede">Today a shared picture is only its name. First it gets a card; then <kbd>p</kbd> on the message shows the server's small preview under the card. Step through it below; the switches under the terminals change the three decisions that show most, and the slider changes the width.</p>
+<p class="lede"><b>Already agreed (2026-12-22):</b> kitty graphics where the terminal has them (sharp in rex, on the Mac and the phone) and half-blocks where there are no graphics at all; a preview loads on a key, never by itself; only the server's own preview is fetched, over https (plain http only from a server on your own machine) and without credentials, never the file; WebP is read too.</p>
 
 <div class="stepbar">
   <button class="nav" id="back" type="button">← Back</button>
@@ -99,7 +99,7 @@ a{color:inherit;text-decoration-color:var(--acc)}
 <p class="rec">Agreed: <b>A</b>, at most 40 columns and 12 rows, never wider than the pane. Messages around it stay in view, also on a phone.</p>
 <p class="alt">B: as wide as the pane, at most 20 rows. The spec's example preview is 320 pixels wide, so much larger than A it only gets blurry.</p></li>
 <li><b>In a terminal without graphics.</b>
-<p class="rec">Agreed: <b>A</b>, half-blocks: the gist of a photo, not faces or text. <kbd>o</kbd> still has the link to the real file.</p>
+<p class="rec">Agreed: <b>A</b>, half-blocks: the gist of a photo, not faces or text. The link to the real file comes with the links view, <kbd>o</kbd>, which is built next.</p>
 <p class="alt">B: no preview there, and no hint.</p></li>
 <li><b>Several pictures in one message.</b>
 <p class="rec">Agreed: <b>A</b>, <kbd>p</kbd> opens or closes all of them, one under the other (step 6).</p>
@@ -112,7 +112,7 @@ a{color:inherit;text-decoration-color:var(--acc)}
 </ol>
 <h2>What it does not do</h2>
 <ul class="plain">
-<li>A card without a preview, or with one on another server, looks as it does today: no hint, and <kbd>p</kbd> says there is no preview.</li>
+<li>A card without a preview, or with one on another server, has no hint, and <kbd>p</kbd> says there is no preview.</li>
 <li>The sender's bytes never reach the terminal: apron-tui reads the picture and draws its own. One that claims too many pixels is refused before it is read.</li>
 <li>No animation, no avatars, no saving to disk.</li>
 </ul>
@@ -165,7 +165,7 @@ function box(name,W){
 const off=()=>pick.term==="B"&&pick.half==="B";
 
 function card(f,W,on,o){
-  const L=[],hint=off()||f.none?"o: link":(o.state==="fail"?"p: try again":o.open?"p: close":"p: preview")+" · o: link";
+  const L=[],hint=off()||f.none?"":o.state==="fail"?"p: try again":o.open?"p: close":"p: preview";
   const g=[on?"▶ ":"▏ ",on?"b":"f"],row=l=>L.push([g,...l]);
   row([["▤ ","f"],[cut(f.t,Math.max(8,W-wid(hint)-7)),"b"],["  "+hint,"f"]]);
   if(o.open&&!f.none&&!off()){
@@ -195,7 +195,7 @@ function screen(W,o){
     const cur=i===4;L.push([...fit([[side[i]||"",cur?"sl":i===1?"f":i===0?"b":""]],SB,cur?"sl":""),[" │ ","f"],...rows[i]])}
   L.push([[SB?"─".repeat(SB)+"─┴"+"─".repeat(W-SB-2):"─".repeat(W),"f"]]);
   L.push(fit([["› ","f"]],W));
-  const bar=[[" SELECT ","bs"],[" live",""]],h=[" p preview · o links · j/k move · ? help · i back","p preview · ? help · i back"].find(x=>wid(x)+15<=W)||"";
+  const bar=[[" SELECT ","bs"],[" live",""]],pv=off()||o.pdf?"":"p preview · ",h=[pv+"j/k move · ? help · i back",pv+"? help · i back"].find(x=>wid(x)+15<=W)||"";
   if(h)bar.push([" ".repeat(W-13-wid(h)),""],[h,"f"]);
   L.push(fit(bar,W));
   return L}
@@ -212,14 +212,14 @@ const MSGS=o=>[
  {who:"Bob",at:"10:06",text:"ha, nice"},
  {who:"Lars",at:"10:07",text:"back in five"}];
 const STEPS=[
- {k:"The card",q:"Ada shared a picture; her message is selected.",o:{},n:"As today, with one more hint: <code>p: preview</code>. Nothing has been fetched."},
+ {k:"The card",q:"Ada shared a picture; her message is selected.",o:{},n:"The card is new too: today there is only a line, <code>upload: beach-dog.jpg</code>. Nothing has been fetched."},
  {k:"Loading",q:"You press p.",o:{open:1,state:"load"},n:"The preview is fetched now, from the chat server only. The rest stays usable."},
- {k:"The preview",q:"It arrives.",o:{open:1},n:"Switch the terminal below to see the half-blocks. Messages under it move down; the selected one stays in view."},
- {k:"Fine detail",q:"A screenshot instead of a photo.",o:{open:1,dash:1},n:"Sharp with graphics. With half-blocks only the shape is left: <kbd>o</kbd> has the link to the file."},
+ {k:"The preview",q:"It arrives.",o:{open:1},n:"Switch the terminal below to see the half-blocks. The room is at its newest messages, so those stay and the ones above move up."},
+ {k:"Fine detail",q:"A screenshot instead of a photo.",o:{open:1,dash:1},n:"Sharp with graphics. With half-blocks only the shape is left."},
  {k:"Scrolling",q:"You scroll; the picture is partly out of view.",o:{open:1,two:1,up:6},n:"It is cut at the pane's edge as text is, and never drawn over the input, the sidebar or a dialog. Tried in rex with a test program."},
  {k:"Two pictures",q:"One message with two pictures.",o:{open:1,two:1},n:"One <kbd>p</kbd> opens both (decision 4)."},
  {k:"It fails",q:"The server doesn’t send it.",o:{open:1,state:"fail",why:"the server says 404"},n:"Other reasons: <code>too large</code>, <code>not a picture I can read</code>, <code>no answer</code>."},
- {k:"No preview",q:"A file without a preview.",o:{pdf:1},n:"The card as it is today, without the <kbd>p</kbd> hint."}];
+ {k:"No preview",q:"A file without a preview.",o:{pdf:1},n:"The card alone, without the <kbd>p</kbd> hint."}];
 
 let cur=0;
 function draw(){
