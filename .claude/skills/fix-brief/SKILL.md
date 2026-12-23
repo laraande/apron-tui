@@ -175,6 +175,9 @@ as they are):
   in a code block is not read.
 - **Intended behavior**: `- **F1** ...`, one per behavior the code must
   have; each is the Source of some item.
+- **NOTES.md**: the builder keeps each entry the fix touches current
+  (its text, Tests list and Tracker row), whether the brief names it or
+  not.
 - **Checklist**: an item with Source `Reproducing test` and `test`
   evidence (fails at the brief commit, passes at HEAD); when a
   reproducing test pins a spec question (`TestNxx_...`; a new

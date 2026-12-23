@@ -418,18 +418,22 @@ Rules for the parts:
     and for a key that does something new where it already worked.
 - **Stop and ask** names choices that are the user's, never the
   bookkeeping around them: the builder leaves undone what it names, and
-  the user gets a question for it. So it (and Code) never holds back:
+  the user gets a question for it. So it, Code and the Checklist never
+  hold back:
   - a NOTES.md entry the build touches: the builder updates its text,
     its Tests list and its Tracker row, whether the brief names the
-    entry or not;
+    entry or not (a changed interim answer the brief doesn't decide is
+    a question);
   - a new NOTES.md entry: the builder adds it with an interim answer,
     and the user is asked about it once, with the run's other questions
     (pr-ready, "After a workflow run"). Never write "or a new NOTES
     entry" here;
   - a file the Code section expects to stay unchanged: say so as an
-    expectation ("no change expected in `outboxstep.go`"). The builder
-    changes it when an item needs it and says so at the end. When the
-    file must not change, a Decision or Out of scope says so and why.
+    expectation ("no change expected in `outboxstep.go`"), with no
+    checklist item that demands it. The builder changes it when its
+    work needs it and says so at the end. When the file must not
+    change, a Decision (in a fix, Intended behavior) or Out of scope
+    says so and why, and an item may then check it.
 
   Two of the four questions of M3.6a1's run came only from such limits.
 - **Nothing private**: no tokens, credentials, claude.ai links, session
