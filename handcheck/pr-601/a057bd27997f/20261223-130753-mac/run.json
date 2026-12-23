@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 601,
+  "head": "a057bd27997f0d12b3c37c6b04af1574f0a3cea6",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "960819491112d683ad4751a315b6474e2bb9b399",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-23T13:07:53-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.10b.hc",
+      "sha256": "7fadec6a32bb4d987e105c2258fc1562a89d4b0bddb0f4b5603b7226ee6bb746",
+      "checks": [
+        {
+          "label": "a #room_id in a message shows the room's title",
+          "result": "pass"
+        },
+        {
+          "label": "L on the message copies a link to it",
+          "result": "pass"
+        },
+        {
+          "label": "L in the sidebar cursor copies a link to the room",
+          "result": "pass"
+        },
+        {
+          "label": "L on the server's heading copies a link to the server",
+          "result": "pass"
+        },
+        {
+          "label": "/log opens the server panel",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=601",
+  "published_by": "laraande"
+}
