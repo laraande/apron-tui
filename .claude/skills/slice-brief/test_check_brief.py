@@ -940,6 +940,16 @@ class StagedRepo(unittest.TestCase):
         self.assertEqual(self.git("worktree", "list", "--porcelain").count("worktree "), 1)
         return rc, err.getvalue()
 
+    def hide_go(self):
+        """A PATH without go, until the test ends."""
+        bin_dir = os.path.join(self.tmp.name, "bin")
+        os.makedirs(bin_dir)
+        # What `git submodule`, a shell script, needs: all but go.
+        for tool in ("git", "sh", "basename", "sed", "uname"):
+            os.symlink(shutil.which(tool), os.path.join(bin_dir, tool))
+        self.addCleanup(os.environ.__setitem__, "PATH", os.environ["PATH"])
+        os.environ["PATH"] = bin_dir
+
 
 class StagedRed(StagedRepo):
     """--staged runs the tests a new fix brief names: each must fail at the
@@ -1027,14 +1037,7 @@ class StagedRed(StagedRepo):
         self.write(self.NAME, FIX)
         self.write("x_test.go", self.RED)
         self.git("add", self.NAME, "x_test.go")
-        bin_dir = os.path.join(self.tmp.name, "bin")
-        os.makedirs(bin_dir)
-        # What `git submodule`, a shell script, needs: all but go.
-        for tool in ("git", "sh", "basename", "sed", "uname"):
-            os.symlink(shutil.which(tool), os.path.join(bin_dir, tool))
-        path = os.environ["PATH"]
-        self.addCleanup(os.environ.__setitem__, "PATH", path)
-        os.environ["PATH"] = bin_dir
+        self.hide_go()
         rc, err = self.main()
         self.assertEqual(rc, 1)
         self.assertIn("--staged: cannot run the reproducing tests", err)
@@ -1104,6 +1107,45 @@ class StagedPlanPaths(StagedRepo):
         self.assertEqual(len(got), 1, got)
         self.assertIn("commit %s" % sha, got[0])
 
+    def test_a_backlog_commit(self):
+        self.write("docs/BACKLOG.md", "Mockup `docs/mockups/m9.9-x.html`.\n")
+        self.git("add", "docs/BACKLOG.md")
+        self.commit("docs(backlog): entry")
+        got = self.problems()
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("docs/BACKLOG.md:1: `docs/mockups/m9.9-x.html` does not exist", got[0])
+
+    def test_an_unpushed_merge(self):
+        # The merge's own PLAN names a path neither side named.
+        start = self.git("rev-parse", "HEAD").strip()
+        self.plan("z\n")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        side = self.git("rev-parse", "HEAD").strip()
+        self.git("checkout", "-q", "--detach", start)
+        self.plan("y\n")
+        self.write("docs/PLAN.md", "x\n" + self.ROW)
+        self.git("add", "docs/PLAN.md")
+        tree = self.git("write-tree").strip()
+        merge = self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit-tree", tree,
+                         "-p", "HEAD", "-p", side, "-m", "merge").strip()
+        self.git("reset", "-q", "--hard", merge)
+        got = self.problems()
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("commit %s" % merge[:7], got[0])
+
+    def test_no_origin_main_is_left_to_the_line_check(self):
+        self.plan("x\n" + self.ROW)
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        self.assertEqual(self.problems(), [])
+
+    def test_no_go_is_a_problem_line(self):
+        self.plan("x\ny\n")
+        self.hide_go()
+        got = self.problems()
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("--staged: cannot check the paths docs/PLAN.md and docs/BACKLOG.md name", got[0])
+        self.assertIn("'go'", got[0])
+
     def test_a_pushed_plan_commit_passes(self):
         # Nothing before the brief's commit can mend it.
         self.plan("x\n" + self.ROW)
@@ -1135,6 +1177,7 @@ class StagedPlanPaths(StagedRepo):
             skill = f.read()
         bullet = skill[skill.index("- Commit it on the slice's branch"):skill.index("- **Claim it**")]
         self.assertRegex(bullet, r"names\s+no\s+path\s+its\s+own\s+commit\s+lacks")
+        self.assertRegex(bullet, r"leave\s+its\s+path\s+out\s+of\s+the\s+row")
 
 
 if __name__ == "__main__":

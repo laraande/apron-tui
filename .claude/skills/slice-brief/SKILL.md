@@ -318,7 +318,7 @@ DESIGN references, so the builder doesn't need to re-derive it.
 | C1 | `Ctrl+R` in input mode opens the popup over the sent messages | UX-12; B1 | test TestHistorySearch; golden TestHistoryGolden/open |
 | C2 | The popup is in the help overlay | row | test TestHelpListsWorkingBindings |
 | C3 | ... | DESIGN §8.3 | hc m2.3e.hc |
-| C4 | The PLAN row is `in review`, with the draft PR's number, the criteria closed, and its scope matches the Decisions | row | plan |
+| C4 | The PLAN row is `in review`, with the brief's path, the draft PR's number, the criteria closed, and its scope matches the Decisions | row | plan |
 
 ## Stop and ask
 
@@ -393,7 +393,8 @@ Rules for the parts:
   - A `design` item's text names the slice and its brief; DESIGN never
     cites a range of the brief's decisions (`B1–B11` goes stale when B12
     is added). A single id next to the rule it set is fine.
-  - Always: a `plan` item (the slice's PLAN row: `in review` and the
+  - Always: a `plan` item (the slice's PLAN row: `in review`, the
+    brief's path (the PLAN commit left it out, step 4) and the
     criteria closed, and its scope matching the Decisions as built, a
     decision that narrows, widens or moves part of the scope changing
     the row's text (a part moved to another slice goes into that row
@@ -523,14 +524,15 @@ Rules for the parts:
   The PLAN edit names no path its own commit lacks, since each commit
   is tested alone. This slice's brief is one, as the next commit adds
   it: leave its path out of the row, and the builder writes it with
-  `in review` (docs/PLAN.md, "Slice status"). A file another open pull
-  request adds (its mockup) is marked `*(planned)*` right after the
-  path, or left out.
-  Stage the brief alone and run
+  `in review` (docs/PLAN.md, "Slice status"). Leave out a file another
+  open pull request adds (its mockup) too, until that one has merged: a
+  `*(planned)*` mark would fail the same test once the file is there.
+  Run `git fetch origin`: the check reads what is pushed from the local
+  refs. Stage the brief alone and run
   `check_brief.py --staged docs/briefs/<row-id>.md` right before the
   commit; it refuses anything else staged, a PLAN line the branch
-  adds over 80 columns, and an unpushed PLAN commit that names a path
-  it lacks (fix the PLAN commit first: it is not pushed).
+  adds over 80 columns, and an unpushed PLAN or BACKLOG commit where a
+  doc names a path it lacks (fix that commit first: it is not pushed).
 - **Claim it** (CONTRIBUTING.md, "Saying you're on it"): right after
   the brief commit, while it is the branch's last commit, push the
   branch without `-u` and open the draft PR, before the build (the push

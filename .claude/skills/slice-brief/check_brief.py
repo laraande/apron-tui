@@ -35,12 +35,15 @@ once the brief is built, a long line turns the run's checks red, which
 stopped one run before its reviews (M3.1b1, #366). Without an
 origin/main ref it refuses: it cannot tell which lines the branch adds.
 And it runs archtest's TestDocPathsExist at each commit the branch has
-not pushed that changes docs/PLAN.md, in a scratch worktree, and refuses
-one whose PLAN names a repo path the commit lacks: the brief itself,
-which the next commit adds (#566), or another pull request's mockup
-(#535). The run's final check tests each commit alone, when that commit
-is pushed as the claim and can't be mended; one already pushed is
-therefore not checked here.
+not pushed, merges included, that changes docs/PLAN.md or
+docs/BACKLOG.md (what a claim holds beside the brief), in a scratch
+worktree, and refuses one where a doc names a repo path the commit
+lacks: the brief itself, which the next commit adds (#566), or another
+pull request's mockup (#535). The run's final check tests each commit
+alone, when that commit is pushed as the claim and can't be mended; one
+already pushed is therefore not checked here. What is pushed is read
+from the local origin refs, without a fetch: run `git fetch origin`
+first when they may be old.
 Last, when nothing else is wrong and a fix brief is new (not in HEAD
 yet), it runs each `TestX` its Reproducing test section names, on the
 tree the commit would hold, in a scratch worktree, and refuses one that
@@ -612,12 +615,15 @@ def plan_line_problems(root, env, base="origin/main"):
 
 
 PATHS_TEST = "TestDocPathsExist"
+# What a claim's commits change beside the brief (slice-brief, step 4).
+CLAIM_DOCS = (PLAN_PATH, "docs/BACKLOG.md")
 
 
 def plan_path_problems(path):
-    """--staged: archtest's TestDocPathsExist at each commit of HEAD that
-    changes docs/PLAN.md and is on no branch of origin (as they are
-    locally, no fetch), as problem lines: the paths PLAN names that the
+    """--staged: archtest's TestDocPathsExist at each commit of HEAD, merges
+    included, that changes one of CLAIM_DOCS and is on no branch of origin
+    (as they are locally, no fetch: `git fetch origin` refreshes them), as
+    problem lines: the test's own, one per path a doc names that the
     commit lacks, or the end of go test's output when the test did not
     pass for another reason. The test itself runs, not a copy of its rule.
     Nothing without an origin/main ref: plan_line_problems refuses that."""
@@ -628,8 +634,8 @@ def plan_path_problems(path):
         if not fix_lane.git(root, "rev-parse", "--verify", "-q", "origin/main", check=False).strip():
             return []
         # --full-history: no commit is left out because a merge dropped its change.
-        commits = fix_lane.git(root, "rev-list", "--reverse", "--no-merges", "--full-history", "HEAD",
-                               "--not", "--remotes=origin", "--", ":(top)" + PLAN_PATH).split()
+        commits = fix_lane.git(root, "rev-list", "--reverse", "--full-history", "HEAD", "--not",
+                               "--remotes=origin", "--", *(":(top)" + p for p in CLAIM_DOCS)).split()
         for commit in commits:
             with scratch_checkout(fix_lane, root, commit) as scratch:
                 r = subprocess.run(["go", "test", "-count=1", "-v", "-timeout", fix_lane.RED_TIMEOUT,
@@ -640,14 +646,15 @@ def plan_path_problems(path):
             if r.returncode == 0 and "--- PASS: %s " % PATHS_TEST in output:
                 continue
             at = "--staged: commit %s: " % commit[:9]
-            found = re.findall(r"(?m)\b(%s:\d+: .*)$" % re.escape(PLAN_PATH), output)
+            found = re.findall(r"(?m)(?<=\s)(\S+\.md:\d+: .*)$", output)
             problems += [at + line + " (each commit must pass alone: mend this one before the "
-                         "brief's commit; the brief's own path comes later, with `in review`)" for line in found]
+                         "brief's commit, unless `git fetch origin` shows it is pushed; the brief's "
+                         "own path comes later, with `in review`)" for line in found]
             if not found:
                 problems.append(at + "%s did not pass; the end of go test's output:\n%s"
                                 % (PATHS_TEST, "\n".join(output.strip().splitlines()[-20:])))
     except (fix_lane.Refused, OSError) as e:
-        return problems + ["--staged: cannot check the paths %s names: %s" % (PLAN_PATH, e)]
+        return problems + ["--staged: cannot check the paths %s name: %s" % (" and ".join(CLAIM_DOCS), e)]
     return problems
 
 
