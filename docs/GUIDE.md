@@ -41,6 +41,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Long messages](#long-messages)
   - [Viewing a message as text](#viewing-a-message-as-text)
   - [Copying a message: `y`](#copying-a-message-y)
+  - [The links of a message: `o`](#the-links-of-a-message-o)
 - [Writing](#writing)
   - [Typing and sending](#typing-and-sending)
   - [Unsent messages](#unsent-messages)
@@ -194,7 +195,7 @@ to turn it off.
 `INSERT` (typing in the input), `SELECT` (selection mode, for moving through
 messages once they are there), `ROOMS` (the sidebar cursor), `SWITCH` (the
 room switcher), and the overlays `HELP`, `PREFS`, `SERVER` (the server panel)
-and `VIEW` (a message as text). `EDIT` (editing your message: see
+and `VIEW` (a message as text, or its links). `EDIT` (editing your message: see
 [Editing](#editing)), `REACT` (the reaction picker: see
 [Reactions](#reactions)) and `THREAD` (typing a new thread's title: see [A
 thread from a message](#a-thread-from-a-message-t)). `Esc` switches between
@@ -249,8 +250,8 @@ you press it again or quit (to copy one message, `y` is usually enough: see
 [Copying a message](#copying-a-message-y)); the status bar says `mouse off ·
 Ctrl+Y turns it back on`, then `mouse on`, and its hint ends with `Ctrl+Y
 select text`, or `mouse off · Ctrl+Y` while it is off (where the bar is wide
-enough). The view (`v`) and the server panel give the mouse to the terminal
-while they are open, and `Ctrl+Y` does nothing there or while a yes/no
+enough). The views (`v`, `o`) and the server panel give the mouse to the
+terminal while they are open, and `Ctrl+Y` does nothing there or while a yes/no
 question is open.
 
 Taps and the wheel do nothing on the welcome screen, on a terminal too small,
@@ -822,7 +823,60 @@ window, `copied — no paste? press v`). If nothing was copied, press `v` and
 select the text there with your terminal. It says only `copied` when `v` would
 not open on the message any more: it is gone or deleted, or you left its room,
 by the time you answer the question. In tmux, set `set -g set-clipboard on` in
-`~/.tmux.conf`.
+`~/.tmux.conf`. To copy one web address from a message, use
+[`o`](#the-links-of-a-message-o).
+
+### The links of a message: `o`
+
+`o` on a selected message or notice lists its links, each as a line with its
+host (such as `github.com`) and then the whole address from the first column,
+with nothing in front of it, so that a drag or your terminal's own link
+detection (⌘-click on a Mac, where the terminal has it) gets exactly the
+address. The host line of the selected link is in reverse video.
+
+It lists the web addresses in the message's text, also those in code, each
+once, then the address of each shared file, with the file's name on the host
+line. A link that isn't a web address says `not a web link`, and one with a
+user name in it (`https://chat.example@evil.example/`) is marked `[suspicious
+link]`. In an address that isn't a web address, what your terminal can't draw
+as sent (flags, joined emoji, some Hindi or Thai letters) may show as
+`%F0%9F…`: it is copied that way too. Email addresses, the quoted message's
+links, files still uploading, a `www.` address used as another link's text and
+an address on the line that opens a code block are not listed. With nothing to
+list, the bar says `no links in this message`.
+`o` does nothing on your unsent or just-sent messages, on a command's line, or
+on rows about the room. The list stays as it was when you opened it.
+
+| Key | What it does |
+|---|---|
+| `j`/`k`, the arrows | The next or previous link |
+| `g`/`G` | The first or last link |
+| `Space`/`b`, `PgDn`/`PgUp` | Scroll a page |
+| `Enter` | Copy the address, and open it in a browser if one is here |
+| `y` | Copy the address |
+| `Esc`, `q`, `o` | Close |
+
+`Enter` starts a browser only when one is on the machine apron-tui runs on: on
+a Mac outside SSH, or with a display (`DISPLAY` or `WAYLAND_DISPLAY`). On a
+headless server, such as a Raspberry Pi over SSH, it only copies. It only ever
+opens `http` and `https` addresses; a `[suspicious link]`, any other kind of
+address and an Apron link (`https://link.apron.chat/...`, which may hold a
+sign-in token) are only copied. Holding `Enter` opens one page: a second
+`Enter` on the same link within a second does nothing.
+
+An address that holds characters a shell acts on, such as `$`, `(`, `&` or a
+quote, has a line under it saying so: paste it into a browser, not a shell.
+For an address that apron-tui never opens (a `[suspicious link]`, one that
+isn't a web address, an Apron link), the line only says not to paste it into a
+shell.
+
+The bar says `copied — if nothing was copied, select it here` (in a narrow
+window, `copied — no paste? select it`), `copied, and opened in a browser`, or
+`copied; could not start a browser`. apron-tui can't tell whether the copy
+arrived: if nothing did, select the address with your terminal; the mouse is
+yours while the list is open. Nor can it tell whether a browser it started
+showed the page: if none opens, paste the address into a browser yourself. An
+address over 100 KiB is not copied. In tmux, set `set -g set-clipboard on`.
 
 ## Writing
 
@@ -1414,8 +1468,8 @@ escape-time 10` in `~/.tmux.conf` shortens it); `Up` in an empty input enters
 selection mode without the wait, unless `up_edits_last` is set. The other way
 round, `Esc` then a key typed quickly can arrive as `Alt` and that key: in the
 input, apron-tui takes an `Alt` key it has no use for as `Esc`, then the key.
-For [`y`](#copying-a-message-y) and the sign-in link to reach your clipboard,
-tmux needs `set -g set-clipboard on`.
+For [`y`](#copying-a-message-y), [`o`](#the-links-of-a-message-o) and the
+sign-in link to reach your clipboard, tmux needs `set -g set-clipboard on`.
 
 ### zellij
 

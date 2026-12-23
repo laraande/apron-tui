@@ -283,6 +283,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return m.replyKey(), true
 	case actCopy:
 		return m.copyKey(), true // copy.go, slice M3.10a1
+	case actLinks:
+		return m.openLinks(), true // links.go, slice M3.10a2
 	case actCancelReply:
 		// Esc's own step (escape): the table row is for the help.
 		m.dropReply()

@@ -118,6 +118,8 @@ const (
 	actThread
 	// Copy the selected row's text (slice M3.10a1): y.
 	actCopy
+	// The links view (slice M3.10a2): o.
+	actLinks
 )
 
 // scope is where a key has its binding.
@@ -388,6 +390,9 @@ var bindings = []row{
 	// The view overlay (slice M2.4f2, B6, B8): v on a selected message,
 	// notice or tombstone; its keys are its own (viewKey).
 	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View as plain text"},
+	// The links view (slice M3.10a2, B15): o on a selected message or
+	// notice; its keys are its own (linksKey).
+	{act: actLinks, name: "Links", keys: []binding{always("o", inSelection)}, works: true, help: "List the links"},
 	// Your name (slice M3.1b3, B1): the outbox's first write that sets
 	// state.
 	{act: actNick, name: "Your name", commands: []string{"/nick"}, works: true, help: "Set your name: /nick <name>", fallback: falls(fallNone, "/nick")},

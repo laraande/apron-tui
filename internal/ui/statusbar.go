@@ -257,6 +257,9 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 		// P2).
 		return []string{"Tab next server" + g.sep + "Esc close", "Esc close"}
 	case modeView:
+		if m.links != nil {
+			return m.linkHints(g) // slice M3.10a2, B14
+		}
 		return []string{"q close"} // slice M2.4f2, B9
 	case modeReact:
 		return m.reactHints(g)

@@ -1039,7 +1039,7 @@ inside a segment (N37).
 | Sent rows of one room | 50 | The oldest is dropped. | `ui.maxSent` | `TestSentRowsBounded` |
 | Key log of `apron-tui keys` | 500 events | The oldest is dropped. | `ui.maxLog` | `TestKeysScreenFits` |
 | A terminal recording file, as the terminal-matrix tests read it (`apron-tui keys --record` writes one without this check) | 64 KiB | `ui.ParseRecording` refuses it: `recording too large`. | `ui.maxRecording` | `TestParseRecordingErrors` |
-| An OSC 52 copy: of the sign-in link, or of what `y` copies | 100 KiB | Nothing is sent; `Copy` and `Sequence` return `ErrTooLarge`, and `y` says `too large to copy; press v`, or `too large to copy` where `v` does not open (D§8.6). | `notify.MaxCopy` | `TestCopyTooLarge`, `TestCopyLimit` |
+| An OSC 52 copy: of the sign-in link, of what `y` copies, or of an address in the `o` view | 100 KiB | Nothing is sent; `Copy` and `Sequence` return `ErrTooLarge`, and `y` says `too large to copy; press v`, or `too large to copy` where `v` does not open; the `o` view says `too large to copy; select it here` and starts no browser (D§8.6). | `notify.MaxCopy` | `TestCopyTooLarge`, `TestCopyLimit`, `TestLinksLimit` |
 | The sign-in paste | 8192 bytes | Refused: `this address is too long` (§4.12.2, D§7.3). | `auth.MaxPaste` | `TestPasteReaderLimit` |
 | Input history, all rooms together, in memory | `input_history_mib` MiB (default 5) | The oldest entries go, from whichever room holds them; a text larger than the whole limit is not saved. | `ui.defaultHistory` | `TestHistoryLimit` |
 | `input_history_mib` | 64 (default 5) | A larger value, or one that is not a whole number, keeps the file from loading, with an error that names the file and the key. It is the one limit with a config key; the store's limits are the `store.Limits` struct, set in code. | `config.MaxInputHistoryMiB` | `TestLoadInputHistoryMiB` |
@@ -3397,7 +3397,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
 | Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
 | Menu (mute, status, pause) | (as below it) | `m` on a room or `s` on a server's heading in the sidebar cursor, `p` in the Preferences | `Esc`, `q`, a choice, `Ctrl+K` (sending nothing; the switcher opens over the cursor, or in the Preferences' place) | Only `Ctrl+C`, `Ctrl+Y`, `Ctrl+L`, `Ctrl+T` and `Ctrl+K` work as anywhere: `Ctrl+L` redraws and `Ctrl+T` reconnects, the menu staying open; the other anywhere keys do nothing (D§8.14) |
-| View | `VIEW` | `v` in selection, `o` | `Esc`, `q`; `v` closes the `v` view | Plain text, no mouse capture (D§8.6). Covers the screen above the status bar, whose hint is `q close`; nothing opens over it but a question (Confirm: `Ctrl+C`'s quit question when posts wait in the outbox, a sign-in question), and only `Ctrl+C`, `Ctrl+L` and `Ctrl+T` work as anywhere (slice M2.4f2, B8, B9) |
+| View | `VIEW` | `v` in selection, `o` | `Esc`, `q`; `v` closes the `v` view, `o` the `o` view | Plain text, no mouse capture (D§8.6). Covers the screen above the status bar, whose hint is `q close`, or for `o` `Enter open · y copy · q close` on a link Enter opens here and else `Enter copy · q close` (`q close` where that has no room; slice M3.10a2); nothing opens over it but a question (Confirm: `Ctrl+C`'s quit question when posts wait in the outbox, a sign-in question), and only `Ctrl+C`, `Ctrl+L` and `Ctrl+T` work as anywhere (slice M2.4f2, B8, B9) |
 | Expanded embed | `EMBED` | Enter on a terminal embed | `Esc`, `q` | D§8.10 |
 
 **One rule for `Esc`**, in this order:
@@ -3474,6 +3474,7 @@ A test walks the binding table and fails if an action has only extras.
 | Server panel | `S` in selection mode and in the sidebar cursor; in it `Tab` the next server (D§8.13) | `F3`; in it `Shift+Tab` the previous server |
 | Copy | `y` in selection mode, on a selected message, notice or row of yours (D§8.6, slice M3.10a1) | - |
 | View | `v` in selection mode, on a selected message, notice or tombstone (D§8.6); in it `j`/`k`, `Up`/`Down`, `Space`/`b`, `g`/`G` scroll | In it `PgUp`/`PgDn` |
+| Links | `o` in selection mode, on a selected message or notice (D§8.6, slice M3.10a2); in it `j`/`k`, `Up`/`Down` select, `g`/`G` first and last, `Space`/`b` scroll, `Enter` copies and opens, `y` copies, `o` closes | In it `PgUp`/`PgDn` |
 | Open or close image previews | `p` in selection mode, on a message with a file card that has a preview (D§8.10; planned, M3.12c) | - |
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
 | Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
@@ -3723,7 +3724,8 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   one, or Esc then Return, 8.2) holds a `\r` too, and on the welcome
   screen signs in as Return does (Esc does nothing there). A `\n` that
   `return_key = "lf"` turns into Return (in the input, a question,
-  selection mode, the welcome screen, where it signs in) is no `\r`.
+  selection mode, the links view, the welcome screen, where it signs in) is
+  no `\r`.
 - The prompts of `login` (address, scheme choice, token, the paste) accept
   any of the three as "done".
 
@@ -4013,7 +4015,7 @@ a middle trim keeps (D§4.6).
 | `+` | React | The picker; then `reactions {message_id, emojis}` with my complete new set (§4.7). Built in M3.6a2 (`docs/briefs/M3.6a2.md`; the write is M3.6a1's, §5.4): `+` opens the REACT mode, a box drawn with the one box above the input, `react to <author>` with `Esc close`, my recent emojis on `1`–`5` (first 👍 ❤️ 😂 🎉 👀, a pick moves to the front, one list for the run and every server, never saved), the hint `1–5 pick · : search · Esc close` (no `: search` where `:` is refused), and a dim ` : search` row under the recent emojis. A digit sends the emoji as an add, or as a remove when it is in my set as it will be (the held set with the message's pending reactions applied in order, `client.MySet.WillBe`; marked `[👍]`), and closes the picker; the selection stays on the message. On the recent line every other key, and a tap, does nothing, but `:`, which starts the search, and `Ctrl+C` and `Ctrl+L`, which work as anywhere (N180). The search (built in M3.6a3, `docs/briefs/M3.6a3.md`): the recent line turns dim and a query line under it starts with `:`; its first row is the emoji with a name in gemoji's table (M3.1c3's) equal to the text, on the message or not, so custom keys can't hide it; then come the message's own reactions, then the table's names, in each group the names that start with the text before those that only hold it, own ones in the reactions row's order, the table's in byte order, one row per emoji, at most 8; case is ignored, one closing `:` changes nothing, and a key that draws as nothing or only as blanks is left out. A bare `:` lists the message's own reactions, or `type an emoji's name` with none; nothing found says `no match`. A row is the emoji and its `:name:`, or the text of a key the table lacks, in double quotes unless it is one emoji (👍🏽) or a plain `:name:` (ASCII letters, digits, `_`, `+`, `-`), so that a key whose text is `💯 :100:` can't pass for 💯's row (B5; the quotes are only drawn); it is marked in brackets when it is in my set as it will be, with a dim `on this message` on an own one; a narrow box cuts the name, to no less than 8 cells, before that note goes, a cut key keeping its closing quote. The rows are worked out when the query changes and hold still until it changes again, the marks staying live. `Up`, `Ctrl+P`, `Shift+Tab` and `Down`, `Ctrl+N`, `Tab` move the `▶`, around the ends; `Enter` (and `Ctrl+J` where the completion popup takes it as `Enter`) picks, with the same checks and the same send as a digit; `Backspace` or `Ctrl+H` deletes a character, on a bare `:` returning to the recent line; any other text joins the query, up to 64 characters; a paste joins it by its first line and never picks, and on the recent line one that starts with `:` starts the search. A picked emoji the table has moves to the front of the recent list, a key it lacks does not. The hint is `Enter pick · ↑↓ move · Esc close`, or `Esc close` with no row to pick or no room for the box; the cursor stands at the query's end. Opening the picker makes the room in view your choice, so that a room list that arrives can't move the view under it. Where the emojis are wider than the box, the spaces between them go, and on a pane under four rows no box is drawn, the keys working (N180). On a pane of 6 rows or more the search's box holds the dim recent line, the query and as many rows as fit, scrolled to the `▶`; on 5, the query and one row; on 4 or fewer `:` is refused (`no room to search here`), and a pane that shrinks under 5 while searching keeps the query, draws no box and refuses `Enter` with the same words; on 4 the box holds the recent line alone (N180). The picker closes when its room leaves the list. Refused, in this order and changing nothing else: `can't react to a deleted message`, `not connected yet`, `this server doesn't allow reactions`, `can't react: this message has more reactions than the client keeps`, `can't react: later history isn't loaded` (`can't react: history not loaded` where the status bar can't hold the long text whole; N179, D§5.4; loading the history lifts it, but at the memory limit, where the earlier messages row loads nothing, and for a message moved with my set held, not empty, from its old room, which that room's later history or a new record of my set lifts; the selection hint has no `+ react` meanwhile); nothing on any row that is no message; a second reaction while one is pending is allowed. The pick checks again and closes either way (`nothing sent: you are signed in as another account now`, `<server> is not signed in: nothing sent`). A pending reaction is a dim row under the message, `adding 👍…` or `removing 👍…` (a key cut to 64 cells; ` (offline)` while queued and the server is not live; ` — it may have been added already` after a failure that may have sent it; `adding 👍: no reply yet` with `R retry · x discard` once stalled; the outbox's `rate limited — sending again …`, and `waiting for the message above` with `R retry the one above · x discard`), with `x discard` and never `e`; the reactions row changes only with the server's record. A failure says `failed: <the server's words> (<code>)`, the outbox's words, or `can't react: later history isn't loaded` (N179; `; it may have been added already` after a write that may have run), with `R retry · x discard`, or with `x discard` only: `can't react: this message has more reactions than the client keeps`, `failed: this server doesn't allow reactions now` (`; it may have been added already`), `failed: deleted meanwhile`, and one made as another user than you now, which also takes `R` from its queue's failed and held rows. A reaction whose message the pane lacks is a row at the bottom, `adding 👍 to a message no longer loaded…`, with `x discard`; failed, rate limited or held, it says so after ` — `. Closing the picker puts the pane back where it was, if the box had scrolled it, except when the reaction is sent. | `reactions` | The help's "React to the message" is listed only while the focused room's server lists `reactions`, and the selection hint's `+ react` (after `r reply`) likewise; the key is refused with `this server doesn't allow reactions` |
 | `t` | Start a thread | Opens the thread title (D§8.2), prefilled from the message's first line that has text, without the marks markdown adds, the `[suspicious link]` warning, or a `␛` or `◌` the sanitizer added, through `sanitize.IdentWhole` (D§9.1), cut at a whole word within 64 columns (empty for a message with no text). Enter does what `/thread <title>` does (D§8.7): `room_set {parent_room_id, title}`, then switch to the new room (§4.2.4), and saves that line to the history. The new thread's input replies to the message (N12; slice M3.7a4, `docs/briefs/M3.7a4.md`), so that its first post is the link: the message as the room holds it at Enter (none if deleted then), parked in the thread from the create's result on, also when it does not open by itself, never under text, a reply, an edit or a title there, and, for a thread asked for as private, only once its row is private (N124). Refused, in this order: `finish or Esc the edit first` (or `thread title first`), `not sent yet: no thread can start from it`, `can't start a thread from a deleted message`, `<server> has no rooms`, `<server> is not signed in: nothing sent`. Built in slice M3.7a2 (`docs/briefs/M3.7a2.md`). | `rooms` | The help's "Start a thread from the message" is listed only while the focused room's server lists `rooms`; the key says `<server> has no rooms` |
 | `y` | Copy | Copies **the text as drawn** (D§9.3), through the client's own OSC 52 (`notify.Sequence`). Built in slice M3.10a1 (`docs/briefs/M3.10a1.md`). On a message or notice, its text only (D§9.3 "Copying"), a folded one whole; on a row of yours (an unsent post in any state, a sent row, a waiting command, an ended command's echo, an edit's save row) the text as typed, with the second `/` of a post typed as `//x` put back. A delete's or a move's row under its message and a reaction's row say `no text to copy`, as does a row whose text is empty; at the room's bottom a delete's or a move's row copies the message's text it draws. A deleted message says `can't copy a deleted message`; gap, earlier-messages and failure rows, and no row selected, do nothing. Then: `copied — if nothing was copied, press v`, or `copied — no paste? press v` where the status bar has no room for that whole; only `copied` on a row where `v` does not open, and when the message is gone or deleted, or its room left the view, by the time `y` answers the question. More than one line asks first: `copy 12 lines? y/N`; it drops keys for its first 500 ms, `Ctrl+C` aside, then any key but `y` or `Y` says `not copied`, and `y` copies the text as it was when first asked. More than 100 KiB is refused before any question: `too large to copy; press v` (`too large to copy` where `v` does not open). It works in every connection state, asks the server nothing, and leaves the selection and SELECT as they were. The help lists it for every server. | - | - |
-| `o` | Links and embed URLs | Opens the view with every URL of the message in full (D§9.3). Enter on one copies it through OSC 52, and also starts a browser when one is local. An Apron link (A.4) for this server offers to switch room; it never connects, joins, or sends by itself (D§9.3). | - | - |
+| `o` | Links and embed URLs | Opens the view of the selected message's links (D§9.3). Built in slice M3.10a2 (`docs/briefs/M3.10a2.md`). On a message or notice, the server's or the client's own, a folded one with all its links, in every connection state; on an unsent, sent, command, save, reaction, gap, earlier-messages or failure row, and with no row selected, it does nothing. It lists each link of the text once, in the order drawn (those in code too), then each `upload` embed's `url` (D§8.10); with none, and on a deleted message, `no links in this message`. The list is the one taken when the view opened. It is the VIEW mode (D§8.2): no frame, no mouse capture, the pane not marked read. Each link is a line with its host in bold (a `[suspicious link]`'s host and mark in the warning color; `not a web link` otherwise), a shared file's `title` dim after the separator (cut, or left out, where there is no room; the host wraps and is never cut), then the address whole from column 0, then the shell-characters line (below); a blank row between links. The selected link's host line is in reverse video, the first at open. `j`/`Down`, `k`/`Up` and `g`/`G` select, stopping at the ends, and bring all of the link into view (its host line to the top when taller); `Space`/`PgDn` and `b`/`PgUp` scroll a page, then selecting the nearest link with a row in view if the selected one has none; a resize brings it back. `Enter` copies the address through OSC 52 and, when a browser is local, opens it; `y` only copies; an `Enter` within a second of the `Enter` before it on the same link does nothing. The view stays open; `Esc`, `q` or `o` closes it. The status bar says `copied — if nothing was copied, select it here` (`copied — no paste? select it` where that has no room), `copied, and opened in a browser`, `copied; could not start a browser`, or, over 100 KiB, `too large to copy; select it here`. Following an Apron link (A.4) comes with M3.10a3; until then one of the host `link.apron.chat` is only copied. It never connects, joins, or sends by itself (D§9.3). The help lists it for every server. | - | - |
 | `p` | Open or close the image previews | D§8.10 (planned, M3.12c). Fetches by D§9.5's rules | - | - |
 | `v` | View | A plain overlay with the message as drawn, whole (a folded one too, D§8.5 "Long messages"), without mouse capture, so that the terminal's own selection works. Under it, who reacted: `🎉 bob, sam · 👀 carol`, names as D§4.3 says (M2.2d mockup). Characters that the sanitizer removed from the message's text are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6); names, the reply quote and the labels are drawn without them. Built in slice M2.4f2 (`docs/briefs/M2.4f2.md`): no gutter or frame, from column 0, the message drawn by `render` as in the pane. The first line is the author as the pane names them (told apart from the message's reactors too, N86), then the day in the day separator's words and the time, dim: `Bob  Today 14:02`, `Yesterday 09:15`, `Wednesday 2 December 14:02`. A placeholder is in reverse video, with or without color, so that it is told from the same text typed; ASCII `<U+202E>`, `<ESC>`; an escape sequence shows its ESC as `⟨ESC⟩` and the rest as text. Who reacted comes after a blank line, the reactions in the pane's order, each reactor named as an author is (the kept name, else the `user_id`; `Name (@user_id)` when the name matches the name or the `user_id` of another of the reactors and authors), `+3 more` for those counted but not kept (N37), wrapped at `, ` and ` · `; no line without reactions. Open on a notice or tombstone too, not on an unsent or state row; it follows the message's latest snapshot, its scroll kept, and keeps its last copy once the message leaves the view. | - | - |
 | `Enter` | Act on the row | Expand a terminal embed; fold or unfold a long message (a message or server notice over 30 drawn lines: D§8.5 "Long messages"; slice M3.4a2); load a gap (D§6.4 `LoadGap`) | - | - |
@@ -4035,18 +4037,30 @@ a middle trim keeps (D§4.6).
   marked, and choosing it removes it (the request sends the complete set,
   §4.7).
 - **OSC 52** is the only clipboard path, and the client writes it only on a
-  key press (`y`, `o`, sign-in). `notify` writes the payload base64-encoded,
-  so it cannot end the sequence, and refuses more than 100 KiB of text with
-  `too large to copy; press v` (`too large to copy` on a row where `v` does
-  not open: the `y` row). It may not arrive: tmux needs
+  key press (`y`, `Enter` or `y` in the `o` view, sign-in). `notify` writes
+  the payload base64-encoded, so it cannot end the sequence, and refuses more
+  than 100 KiB of text: `y` says `too large to copy; press v` (`too large to
+  copy` on a row where `v` does not open: the `y` row), and the `o` view `too
+  large to copy; select it here`. It may not arrive: tmux needs
   `set-clipboard`, and rex is to be checked in M3 (decision 7). So the view
   overlay always exists as the fallback.
 - **The `o` view** draws each URL from column 0 on rows of its own, with no
   frame, gutter, or prefix, and with mouse capture off, so that a drag or the
   terminal's own link detection gets exactly the URL. A URL that holds
-  characters a shell acts on (`$`, a backtick, `(`, `;`, `&`, `|`, quotes)
-  gets the line `contains shell characters: paste it into a browser, not a
-  shell` (V-S-7).
+  characters a shell acts on (`$`, a backtick, `(`, `)`, `;`, `&`, `|`,
+  quotes, `<`, `>`, a backslash, `!`) gets the line `contains shell
+  characters: paste it into a browser, not a shell`. One that can't be
+  opened, and an Apron link, which may hold a sign-in token, gets `contains
+  shell characters: don't paste it into a shell`, whether or not a browser is
+  on this machine (V-S-7; built in slice M3.10a2, `docs/briefs/M3.10a2.md`).
+  A web address is printable ASCII, so what is drawn is what is copied. One
+  that is no web address can hold characters that a terminal without mode
+  2027 would get as a stand-in (D§9.1): flags, joined emoji and some letters
+  of scripts such as Hindi or Thai among them. There their non-ASCII bytes
+  are percent-encoded when the view opens, and that string is drawn, copied,
+  measured against the 100 KiB and checked for shell characters. Its other
+  characters stay as sent, and so does all of it with the mode; the mode
+  reported while the view is open changes nothing in the list.
 - `r`/`R` and `g`/`G` differ only by case. A phone keyboard that capitalizes
   by itself would turn reply into retry; `R` and `G` act only on rows where
   they mean something (`R` does nothing on an ordinary message), and the M1
@@ -4388,7 +4402,7 @@ Mentions (§3.5.5, A.3; decision 8):
 
 | Kind | Rendering | Protocol | Capability | Fallback |
 |---|---|---|---|---|
-| `upload` | A file card (planned, slice M3.12a; until then the label `upload: <title>`): `title` (else `og.title`, else `file`: `title` is optional, §4.8.4), the hint `o: link` (the card's link to `url`, §4.8.4; slice M3.10a2 builds `o`), and from `og` the `description` and the media type of `og.video` or `og.audio` when present (§4.8.1; `og` has no size). The type of `og.image` is not shown: it is the preview's (a `before.png` may have a WebP thumbnail), not the file's. Pending (no `url`): `uploading…`. The file is never fetched, and its preview not yet (D§9.5; planned, M3.12, below): `o` lists `url` to copy or open (D§8.6). An upload that failed is not in the snapshot (§4.8.3), so nothing is drawn for it. | §4.8.4 | (incoming needs none) | - |
+| `upload` | A file card (planned, slice M3.12a; until then the label `upload: <title>`): `title` (else `og.title`, else `file`: `title` is optional, §4.8.4), the hint `o: link` (the card's link to `url`, §4.8.4; slice M3.10a2 built `o`), and from `og` the `description` and the media type of `og.video` or `og.audio` when present (§4.8.1; `og` has no size). The type of `og.image` is not shown: it is the preview's (a `before.png` may have a WebP thumbnail), not the file's. Pending (no `url`): `uploading…`. The file is never fetched, and its preview not yet (D§9.5; planned, M3.12, below): `o` lists `url` to copy or open (D§8.6; built in slice M3.10a2, `docs/briefs/M3.10a2.md`). An upload that failed is not in the snapshot (§4.8.3), so nothing is drawn for it. | §4.8.4 | (incoming needs none) | - |
 | `append` | `body.text` followed by the text from `GET url`, as one text in the body's format; U+0008 removes the code point before it, U+000C removes all text from `url` before it; no card (§4.8.5). Without `url`: "waiting for writer". When the GET ends or fails, keep what is shown until the closing snapshot. At most 256 KiB is shown; only the part after the last finished block is parsed again on each update (S-M9). | §4.8.5 | (incoming needs none) | - |
 | `terminal` | `output`, or the bytes of `GET url`, through the VT emulator: a region inside **our own border**, the last rows that have text, sized as in D§8.1; `Enter` opens the expanded view (§4.8.6). Past its budget: a card `output too complex to show` (D§9.4). | §4.8.6 | (incoming needs none) | - |
 | other | From `og` (`title`, `description`, `site_name`) if present; else a card with the kind name, `title`, and `url` (§3.5.2). No media is loaded (§4.8.1). | §3.5.2 | - | - |
@@ -5369,7 +5383,8 @@ the client's table, and every flag (rex draws one 4 cells wide there, the
 renderer counts 2), as a stand-in of the same width (`sanitize.StandIns`):
 a flag's letters (`US`), else the cluster's first code point, padded with
 spaces (`👨‍👩‍👧` → `👨`, `❤️` → `❤ `). The layout does not change, and no row
-moves a rule. Measured in rex: docs/TERMINALS.md.
+moves a rule. Measured in rex: docs/TERMINALS.md. An address in the `o` view
+never gets one: its bytes are percent-encoded there instead (D§8.6).
 
 Where it is applied:
 
@@ -5447,7 +5462,8 @@ acts on their type only (`FuzzStatusReply`).
 ### 9.3 URLs and links
 
 Decision 7, with S-M4 and S-M10. **What is shown is exactly what is opened or
-copied.** `sanitize.URL` produces that one string:
+copied.** `sanitize.URL` produces that one string (the `o` view may
+percent-encode an address that is no web address further, D§8.6):
 
 1. Parse with `net/url`. Accept only `http` and `https` for opening. Anything
    else is shown as text and cannot be opened.
@@ -5468,10 +5484,35 @@ copied.** `sanitize.URL` produces that one string:
 In messages a link is `text <url>`, or the URL once when the text equals it.
 In the `o` view each URL has its ASCII host on a line of its own, emphasized.
 
-**Opening.** On a host without a local browser, which is the normal case
-here, `o` shows the URL and copies it through the client's own OSC 52. A local
-browser is started with `exec.Command`, the URL as one argument, and no shell
-(S-L4).
+**The list** (slice M3.10a2, `docs/briefs/M3.10a2.md`, `render.Links`). A link
+of the text is what the pane draws as a URL: a markdown link's destination, an
+image's, an autolink and a URL in running text, with `http://` before a
+`www.`. Addresses in code spans and code blocks are listed too, by the rule
+for running text. An `http` or `https` URL right after an escape sequence is
+listed and opened like any other, though after one that ends in a letter, a
+digit or `_`, such as a CSI, the pane draws it as plain text (D§9.1); after
+any other it draws it as a URL. In an address that is no web address, what
+the draw would replace with a stand-in is percent-encoded (D§8.6). Not
+listed: an email address, a link reference that nothing uses, a table's cells
+past the header's, the reply quote's links, a label that equals its URL and so
+is not drawn, a `www.` address inside a link's label (the pane draws it as the
+label's text), an address on a code block's fence line, after the language,
+and a destination of white space only.
+Then comes the `url` of each `upload` embed (§4.8.4), in the embeds' order and
+whatever its origin (N194); one without a `url`, or with a blank one, and
+every other embed are left out until M4. Two links are the same when their
+`Text()` is; a file whose address the text has too is listed once, at the
+text's place, with the file's name.
+
+**Opening.** `o` shows the URLs and copies nothing by itself. On a host
+without a local browser, which is the normal case here, `Enter` in its view
+copies the selected one through the client's own OSC 52, as `y` does. A local
+browser (a display, or macOS outside SSH, as the sign-in decides) is started
+with `exec.Command`, the URL as one argument, no shell (S-L4), and in a
+session of its own, on `Enter` only, and only for an address that can be
+opened. An Apron link in its `https` form (any `http` or `https` address on
+the host `link.apron.chat`, N193) is only copied until M3.10a3, since some
+carry a sign-in token.
 
 **Copying** (`y`) copies the text as drawn: after rendering and sanitizing,
 without our gutter. Built in slice M3.10a1 (`docs/briefs/M3.10a1.md`,
@@ -5499,7 +5540,8 @@ N75) is copied as written, marks included.
 A copy of more than one line asks first, because pasted into a shell it runs
 line by line (S-M10).
 
-**Apron links** (A.4, §5.4; S-L9):
+**Apron links** (A.4, §5.4; S-L9). Following them comes with M3.10a3; until
+then the `o` view only copies them:
 
 - The keys after `https://link.apron.chat/#` or `apron:?` are parsed as
   `application/x-www-form-urlencoded`. The **first** value of a repeated key
@@ -5942,7 +5984,7 @@ listed cost worse updates its Worst case, and its review reports it.
 
 | Limit | Where | Worst case | Fix | Found |
 |---|---|---|---|---|
-| A record may be as large as the read limit (16 MiB, N13). Message bodies are rendered and wrapped whole (only our own draft is capped); a terminal `output` is kept whole. | `internal/ui` view build | Each view build over one such body costs about 16 times the 1 MiB worst case, more on the Pi. | A display cap on a message's body text (cut, with a marker, as for other long server strings), with a golden. | Code and spec reviews of the read-limit PR, 2026-12-15 |
+| A record may be as large as the read limit (16 MiB, N13). Message bodies are rendered and wrapped whole (only our own draft is capped); a terminal `output` is kept whole. | `internal/ui` view build | Each view build over one such body costs about 16 times the 1 MiB worst case, more on the Pi. `o` on it (slice M3.10a2: `linksOf`, `layoutLinks`, `internal/ui/links.go`; `render.Links`) renders the text once more on the UI goroutine, or parses every `upload` embed of the frame, and keeps each distinct link and its rows while the view is open, laying them all out again at each change of width: about 1.5 million links and 4.5 million rows for a body of short addresses, hundreds of MB by estimate (not measured). A draw or a key costs only the rows on screen (`TestLinksWork`). | A display cap on a message's body text (cut, with a marker, as for other long server strings), with a golden; and a cap on the links listed. | Code and spec reviews of the read-limit PR, 2026-12-15; the `o` view: those of slice M3.10a2, 2026-12-23 |
 | The server panel builds and fits every row of its page on each draw: the description (no cap) and every capability name. | `panelRows`, `internal/ui` | A 16 MiB description rebuilds about 8M rows per key while the panel is open; about 2M capability names are sanitized, sorted and wrapped per key: many seconds per key on the Pi. | Cache the fitted description rows and the capabilities' text by frame and width, or build only the visible rows; a test of the work per draw (rows built, names sanitized), not time. | M2.4e3 spec review (P1), 2026-12-13 |
 | One message can keep 1 000 reaction sets (`Limits.ReactionSets`) of 256 distinct emojis each (N37); `Reactions()` builds and sorts the totals on each view build. | `internal/store/reactions.go` | Up to 256 000 totals per view build of that message, from about 2–3 MB of records; and, on each message row, your own set (at most 256 emojis) copied and hashed once more per view build (M3.6a2). While the reaction picker's `:` search is open on it, each change of the query (a key, a Backspace, a paste) also reads every total and cleans whole, up to four times, each key gemoji's table lacks (`showsText`, the text to match, `oddKey`), on the UI goroutine (`reactSearch`, `internal/ui/react.go`, M3.6a3): typing stalls until the picker closes. Each draw while searching calls `emojiMarked` for up to 8 rows, and each call strips U+FE0F from the row's raw key and from every key of your set (up to 256). | A cap on distinct emojis per message (§4.7 lets servers limit them too), or totals cached until the message's sets change; a test of the work in counted steps. | Reviews of fix-reactions-many-emojis-stall, 2026-12-16 |
 | A server command's name in the `/` popup has no length cap (the hint and description are cut at 200 characters); each draw sanitizes the name of every kept row (up to 200), not only the 8 shown. `Enter` on such a name inserts nothing and closes the popup with no word (BACKLOG "A completion past the draft's limit closes the popup with no word"). | `internal/ui` completion | Each key sanitizes up to a whole 256 KiB frame. | The user decides the rule first: a name over a limit (200 characters, say) is not listed, or is a `[≈]` row that inserts nothing; or the name column's text is built once per answer, as the hint is. A long-name case in `TestCompletionServerCap`, and a line in N149. | M3.1c4 spec review, 2026-12-17 |

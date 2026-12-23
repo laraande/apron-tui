@@ -60,6 +60,7 @@ func (m *Shell) openView(who bool) {
 	if it == nil || !it.viewable() {
 		return
 	}
+	m.links = nil // the VIEW mode is `v`'s here, not `o`'s
 	m.viewer = viewState{ref: m.cur, key: it.key}
 	m.snapView(m.panes[m.cur], it)
 	m.push(modeView)
@@ -258,6 +259,10 @@ func wrapPieces(ps []viewPiece, w int) []line {
 // overlayView draws the overlay over the shell's lines (B9): every row
 // above the status bar, from where it is scrolled.
 func (m *Shell) overlayView(out []line, w, h int) {
+	if m.links != nil {
+		m.overlayLinks(out, w, h) // `o`'s list (links.go)
+		return
+	}
 	lines := m.viewLines(w)
 	page := h - 1
 	m.viewer.top = min(m.viewer.top, max(len(lines)-page, 0)) // B7: cut to the new end
@@ -276,6 +281,9 @@ func (m *Shell) overlayView(out []line, w, h int) {
 // key does nothing, and nothing opens over it but a question (Ctrl+C's,
 // with posts in the outbox; a sign-in question).
 func (m *Shell) viewKey(msg tea.KeyPressMsg, k string) tea.Cmd {
+	if m.links != nil {
+		return m.linksKey(msg, k)
+	}
 	page := max(m.height-1, 1)
 	scroll := 0
 	switch k {

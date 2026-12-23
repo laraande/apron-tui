@@ -1,5 +1,7 @@
 package render
 
+import "github.com/laraande/apron-tui/internal/sanitize"
+
 // Options says how to render.
 type Options struct {
 	// Width is the number of cells of each line, the gutter included. Less
@@ -35,6 +37,10 @@ type Options struct {
 	// men is the mentions of the message drawn (Body sets it; View, the
 	// reply quote and Markdown draw none, B6).
 	men *mentionCtx
+	// links, when not nil, takes each URL drawn, as sanitize.URL gives it
+	// (Links). noCodeLinks leaves out those in code, for Links' tests.
+	links       *[]sanitize.Link
+	noCodeLinks bool
 }
 
 // minWidth is the narrowest width rendered: the gutter and minContent.

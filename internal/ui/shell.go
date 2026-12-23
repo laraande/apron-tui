@@ -122,6 +122,10 @@ type Options struct {
 	// signals.go; found by the d2 fix PR's code review). A pointer keeps
 	// Options comparable.
 	Restored *func()
+	// Browser starts a browser on an address, for Enter in the links view
+	// (links.go); nil where none is on this machine (docs/DESIGN.md §9.3).
+	// A pointer keeps Options comparable.
+	Browser *func(url string) error
 }
 
 // mode is one entry of the mode stack (docs/DESIGN.md §8.2, UX-4).
@@ -365,6 +369,11 @@ type Shell struct {
 	react       *reactState
 	reactRecent []string
 	reactSend   func(i int, msg store.LogID, room string, adds, removes []string) (uint64, error)
+	// links is the links view while `o` opened VIEW, else nil or stale
+	// (links.go). linkSearches, linkLayouts and linkDrawn count the texts
+	// searched, the layouts and the rows converted (tests bound the work).
+	links                                *linksState
+	linkSearches, linkLayouts, linkDrawn int
 	// reactSearches counts the times the picker's rows were worked out: at
 	// a change of the query, never in a draw; reactSteps, the reactions,
 	// names and own keys those visited (tests bound the work).
