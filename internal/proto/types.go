@@ -184,6 +184,13 @@ type ReadCursor struct {
 	ReadMessageID string `json:"read_message_id"`
 }
 
+// TypingNotice is the params of the activity notification a client sends
+// while its user writes: Typing is in seconds, 0 to stop (§4.6).
+type TypingNotice struct {
+	RoomID string `json:"room_id"`
+	Typing int    `json:"typing"`
+}
+
 // ReadCursors reports whether s takes read cursors: false only when it
 // lists ext:settings and server.ext.settings.read_cursors is false (§4.6,
 // §4.13). A missing or malformed value counts as true.

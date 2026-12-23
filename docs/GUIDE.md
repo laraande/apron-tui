@@ -180,8 +180,14 @@ hint may be gone already, or be in its short form, while it shows; it is not
 shown where any other part had to be shortened, cut or dropped. It is hidden
 under the help, the Preferences, the server panel, a message shown as text,
 the room switcher, the `M` picker, the input history and a question; menus,
-the completion list and the reaction picker keep it. apron-tui does not yet
-tell others that you are typing.
+the completion list and the reaction picker keep it.
+
+While you write a message or a reply, apron-tui tells the server, where it
+takes this, so others in the room may see that you are typing. It stops when
+you send, clear the draft or change rooms, and by itself within 8 seconds
+after you pause. Commands, edits, thread titles and searches are not
+reported, and nothing is while your status is invisible. There is no setting
+to turn it off.
 
 ### Modes
 

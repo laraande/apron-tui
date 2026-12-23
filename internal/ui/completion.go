@@ -700,7 +700,7 @@ func (m *Shell) compChoose(start int, name string) {
 	}
 	d := make([]rune, 0, start+len(add)+len(m.draft)-p)
 	d = append(append(append(d, m.draft[:start]...), add...), m.draft[p:]...)
-	m.draft = d
+	m.draft, m.wrote = d, true
 	m.setPos(start + len(add))
 }
 

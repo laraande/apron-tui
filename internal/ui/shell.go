@@ -582,8 +582,14 @@ type Shell struct {
 	// was not handled yet (a fast double e queues two editors, which run
 	// one after the other); above 0, nothing is handed to the sessions'
 	// idle reports (unread.go). setIdle takes what would be, in tests.
-	handovers  int
-	setIdle    func(i int, lastInput time.Time, idle, focusOut bool)
+	handovers int
+	setIdle   func(i int, lastInput time.Time, idle, focusOut bool)
+	// wrote: the update wrote into the draft; typing is what of the
+	// message draft was last handed to the sessions, and setTyping takes
+	// that, in tests (typingsend.go, slice M3.9b2).
+	wrote      bool
+	typing     typingDraft
+	setTyping  func(i int, room string)
 	focusOutAt time.Time
 	lastInput  time.Time
 	chosen     bool
@@ -748,6 +754,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.settleInput()
 	m.compSync()
 	m.reportIdle()
+	m.reportTyping()
 	if t := m.attendTimer(); t != nil {
 		cmd = tea.Batch(cmd, t)
 	}

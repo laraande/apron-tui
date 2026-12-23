@@ -188,6 +188,13 @@ type Session struct {
 	idleMu   sync.Mutex
 	idleIn   idleInput
 	idlePoke chan struct{}
+	// What the UI last said of the message draft (SetTyping,
+	// typingsend.go), a poke when it says it, and how often a connection
+	// went live.
+	typingMu   sync.Mutex
+	typingIn   typingDraft
+	typingPoke chan struct{}
+	liveGen    atomic.Uint64
 }
 
 // ReconnectNow ends a Backoff wait at once (docs/DESIGN.md §5.5,
@@ -221,7 +228,7 @@ func New(cfg Config) (*Session, error) {
 		// docs/DESIGN.md §7.4: ws:// and wss:// are different addresses.
 		return nil, errors.New("client: the credentials belong to another server address")
 	}
-	return &Session{cfg: cfg, log: l, events: make(chan Event, 64), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), rand: rand.Float64}, nil
+	return &Session{cfg: cfg, log: l, events: make(chan Event, 64), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), rand: rand.Float64}, nil
 }
 
 // SeedRooms gives the session the rooms the sidebar shows, as the RoomList
@@ -373,6 +380,8 @@ func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 			f(nil)
 			// A page load held meanwhile shows (B3).
 			s.sendView(s.st, func(e Event) { s.emit(ctx, e) }, false)
+		case <-s.typingPoke:
+			s.takeDraft(false) // M3.9b2 B6: never kept for the next connection
 		case <-s.obPoke:
 			// Between connections a post only waits (docs/DESIGN.md §5.4).
 			s.emitOutbox(func(e Event) { s.emit(ctx, e) })

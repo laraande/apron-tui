@@ -205,6 +205,8 @@ type loop struct {
 	idle    idleReport
 	idleDue *time.Timer
 	idleAt  time.Time
+	// told is what the server was last told of your typing (typingsend.go).
+	told typingTold
 	// updateIgnored: a room_update was ignored on this connection (N161).
 	updateIgnored bool
 	// rl is this connection's one-room relists (relist.go). relisted: the
@@ -490,6 +492,7 @@ func (l *loop) run() error {
 			l.relistPump()
 			l.peopleStep()
 			l.idleStep()
+			l.typingSendStep()
 		case f := <-l.s.cmds:
 			f(l)
 			l.evict()
@@ -501,6 +504,9 @@ func (l *loop) run() error {
 			l.relistPump()
 			l.peopleStep()
 			l.idleStep()
+			l.typingSendStep()
+		case <-l.s.typingPoke:
+			l.typingSendStep()
 		case <-l.s.obPoke:
 			l.outboxStep()
 		case <-l.s.idlePoke:
@@ -529,6 +535,7 @@ func (l *loop) run() error {
 			l.typingStep() // a dropped room takes its typists
 			l.cursorStep()
 			l.peopleStep() // a dropped room takes its members (B8)
+			l.typingSendStep()
 		}
 	}
 }

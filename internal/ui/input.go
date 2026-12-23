@@ -131,6 +131,7 @@ func (m *Shell) insert(s string) tea.Cmd {
 		d := make([]rune, 0, len(m.draft)+len(add))
 		d = append(append(append(d, m.draft[:p]...), add...), m.draft[p:]...)
 		m.draft = d
+		m.wrote = true
 	}
 	if cut {
 		return m.sayErr(fmt.Sprintf("the input holds at most %d KiB: the rest was left out", maxDraft/1024))
@@ -183,7 +184,7 @@ func (m *Shell) deleteBack() {
 	m.left()
 	q := m.pos()
 	m.draft = append(m.draft[:q:q], m.draft[p:]...)
-	m.back = end
+	m.back, m.wrote = end, true
 }
 
 // lineAt is the start and end (before its \n) of the draft's line that
@@ -248,6 +249,7 @@ func (m *Shell) deleteLine() {
 	case a > 0:
 		a-- // the last line: the \n before it
 	}
+	m.wrote = m.wrote || b > a
 	m.draft = append(m.draft[:a:a], m.draft[b:]...)
 	m.setPos(a)
 }
@@ -298,6 +300,13 @@ func isCommand(text string) bool {
 	return strings.HasPrefix(text, "/") && !strings.HasPrefix(text, "//")
 }
 
+// draftKind reports whether Enter takes d as nothing or as a command:
+// sendDraft and messageDraft (typingsend.go) go by it.
+func draftKind(d []rune) (blank, command bool) {
+	blank = !slices.ContainsFunc(d, func(r rune) bool { return !unicode.IsSpace(r) })
+	return blank, isCommand(string(d[:min(len(d), 2)]))
+}
+
 // sendDraft sends the draft to the current room through the outbox, runs
 // it when it is a command, or says why not and keeps it.
 func (m *Shell) sendDraft() tea.Cmd {
@@ -308,7 +317,8 @@ func (m *Shell) sendDraft() tea.Cmd {
 		return m.createFromTitle() // M3.7a2, B8: a / line is a title (B6)
 	}
 	text := strings.TrimRight(string(m.draft), "\n")
-	if strings.TrimSpace(text) == "" {
+	blank, command := draftKind(m.draft)
+	if blank {
 		if i := m.signInTarget(); i >= 0 && len(m.draft) == 0 {
 			// No room at all, and a server signed out: the pane says
 			// Enter signs in (signin.go).
@@ -316,7 +326,7 @@ func (m *Shell) sendDraft() tea.Cmd {
 		}
 		return nil
 	}
-	if isCommand(text) {
+	if command {
 		cmd := m.command(text)
 		if len(m.draft) == 0 {
 			// A local command ran: the line the client took ends the
@@ -612,6 +622,9 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 	if m.cur == m.draftAt {
 		return false, nil
 	}
+	// A draft that moves with the view is not written there (M3.9b2, B4),
+	// the one joined below included.
+	defer func() { m.wrote = false }()
 	if m.drafts == nil {
 		m.drafts = map[roomRef]draftState{}
 	}

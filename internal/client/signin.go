@@ -203,5 +203,6 @@ func (l *loop) goLive() {
 			l.untrackAll()
 		}
 	}
+	l.s.liveGen.Add(1) // M3.9b2 B6: a change made before is dropped
 	l.setState(Live, "")
 }
