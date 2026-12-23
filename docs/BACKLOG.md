@@ -1834,17 +1834,25 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   Asked 2026-12-23, after another user pointed to a thread that way on
   the public demo server. A `#room_id` names a room as an Apron link
   does (spec A.4), on the server the message is on, but the `o` view
-  lists only the links.
+  lists only the links. The web client (apron-web `7b1b25e`, read from
+  its code) looks each `#room_id` up among the rooms and threads it has
+  listed, joined or not, and draws a known one as a chip much like an
+  Apron link's. A click opens the room, one not joined without joining
+  it where it can be read so, else by joining it.
 - **Proposal:** when the client already holds the title, as for the
-  rooms the switcher lists as not joined, show it as M3.10b does. The
+  rooms the switcher lists as not joined and the threads it lists, show
+  it as M3.10b does. It asks for those lists only at some moments (`/join`
+  and the switcher), so an ID may be unknown until then. The
   `o` view lists each `#room_id` it knows as a room, and `Enter` does
   what it does on an Apron link to that room (docs/DESIGN.md §9.3): it
   goes to a room you are in, else it copies and says why; it never
-  joins. To decide at the start: whether to ask the server about an
+  joins. Reading a room without joining it is an entry of its own. To
+  decide at the start: whether to ask the server about an
   unknown ID (until it confirms one, it is not styled as a room), and
   what `Enter` copies, the ID or an Apron link.
-- **Why later:** it builds on M3.10b (`#room_id` with its title) and on
-  M3.10a3 (Apron links in the `o` view).
+- **When:** docs/PLAN.md puts it after "Open a link in the browser of
+  the device you are looking from" and before M3.12. It builds on M3.10b
+  (`#room_id` with its title) and M3.10a3 (Apron links in the `o` view).
 - **Done when:** a `#room_id` of a listed room you have not joined shows
   its title; an unknown one stays as written; `o` lists a known one and
   `Enter` on it acts as on an Apron link to the same room; docs/GUIDE.md

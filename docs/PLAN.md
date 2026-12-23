@@ -742,7 +742,9 @@ message, a2 lists its links, a3 follows Apron links. No mockups. b is
 sized, and its decisions made, at its start. M3.12 waits until b is
 merged (the user, 2026-12-22, after a1). Right after b comes
 docs/BACKLOG.md's "Open a link in the browser of the device you are
-looking from" (the user, 2026-12-22).
+looking from" (the user, 2026-12-22), and then, before M3.12, its "Show
+the title of a `#room_id` you have not joined, and follow it" (the user,
+2026-12-23).
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
