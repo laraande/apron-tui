@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 597,
+  "head": "5ffa183c1514760e41203a3154f8b9f861ac2ab7",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "0b74429c9c601c2998a1935f293336451d2a4b1c",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-23T10:31:25-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.10a3.hc",
+      "sha256": "ce56003c95f713f654038c61ebadbe71d48dea08abb306119f0f7334e5aa166c",
+      "checks": [
+        {
+          "label": "a link with a message goes to its room and says it is not loaded",
+          "result": "pass"
+        },
+        {
+          "label": "a link to a room you are not in is only copied",
+          "result": "pass"
+        },
+        {
+          "label": "a link to a room you are in goes there at once",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=597",
+  "published_by": "laraande"
+}
