@@ -299,40 +299,63 @@ func (s *Store) Busy(addr string) (bool, error) {
 // removal and the directory's), its Signed may still save, and that file
 // goes with the directory.
 //
-// hadAccount reports whether a token may have been stored: an account file
-// was removed, whether or not it could be read or parsed (one that was
-// there may have held a token still valid on the server), or Remove was
-// forced past a holder of the lock, which may have saved one in that
-// window. Unforced, it is told from the removal itself, under the lock, so
-// a sign-in that saves just before is counted. hadAccount may be true with
-// an error, when the rest of the directory could not be removed.
-func (s *Store) Remove(addr string, force bool) (hadAccount bool, err error) {
+// The result says what account was removed (Removed). When Remove holds the lock, it
+// is told from the file just before its removal and from the removal itself,
+// so a sign-in that saves just before is counted. Forced past a holder of
+// the lock, it is RemovedToken whatever the file holds, or with no file,
+// unless the file could not be removed. It may be other than
+// RemovedNoAccount with an error, when the rest of the directory could not
+// be removed.
+func (s *Store) Remove(addr string, force bool) (Removed, error) {
 	dir, err := persist.CheckServerDir(s.stateDir, addr)
 	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
+		return RemovedNoAccount, nil
 	}
 	if err != nil {
-		return false, err
+		return RemovedNoAccount, err
 	}
 	l, ok, err := persist.TryLock(filepath.Join(dir, LockFile))
 	if err != nil {
-		return false, err
+		return RemovedNoAccount, err
 	}
 	defer l.Unlock()
 	if !ok && !force {
-		return false, ErrLockBusy
+		return RemovedNoAccount, ErrLockBusy
 	}
-	// Forced past a sign-in: it may save before the directory goes.
-	hadAccount = !ok
+	// Forced past a sign-in: it may save a token before the directory goes,
+	// whatever the account file holds now.
+	removed, file := RemovedNoAccount, RemovedToken
+	if !ok {
+		removed = RemovedToken
+	} else if a, found, err := load(dir, addr); err == nil && found && Replaceable(a) {
+		// A file that does not read may hold a token: the removal goes on.
+		file = RemovedGuest
+	}
 	// The account goes first: a crash part way leaves no token behind.
 	switch err := os.Remove(filepath.Join(dir, AccountFile)); {
 	case err == nil:
-		hadAccount = true
+		removed = file
 	case !errors.Is(err, fs.ErrNotExist):
-		return false, err
+		return RemovedNoAccount, err
 	}
-	return hadAccount, os.RemoveAll(dir)
+	return removed, os.RemoveAll(dir)
 }
+
+// Removed is what Store.Remove removed of an account.
+type Removed int
+
+const (
+	// RemovedNoAccount: no account file was removed.
+	RemovedNoAccount Removed = iota
+	// RemovedGuest: the account file of a guest without a token
+	// (Replaceable) was removed, so no token was stored.
+	RemovedGuest
+	// RemovedToken: a token may have been stored. An account file with one
+	// was removed, or one that could not be read or parsed or names another
+	// address (it may hold a token still valid on the server); or Remove was
+	// forced past a holder of the lock, which may have saved one.
+	RemovedToken
+)
 
 // Credentials is where a session's account comes from and where the result
 // of each sign-in goes (docs/DESIGN.md §7.6). One value serves every

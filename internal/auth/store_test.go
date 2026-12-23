@@ -553,22 +553,27 @@ func TestRemove(t *testing.T) {
 	}
 }
 
-// Remove reports whether it removed an account file, whether or not the
-// file reads: logout picks its words from it, under the lock.
+// Remove reports what account it removed: none, a guest without a token, or
+// one that may have held a token, as a file that does not read may. logout
+// picks its words from it.
 func TestRemoveReportsAccount(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		file []byte // account.json written over a saved one; nil: saved as is
 		dir  bool   // only the server's directory, no account file
 		none bool   // nothing stored
-		want bool
+		mode os.FileMode
+		want Removed
 	}{
 		{name: "nothing stored", none: true},
 		{name: "state without account", dir: true},
-		{name: "account", want: true},
-		{name: "garbage", file: []byte("\x00garbage"), want: true},
-		{name: "newer version", file: []byte(`{"version":2,"address":"wss://chat.example/","scheme":"token","token":"t"}`), want: true},
-		{name: "another address", file: []byte(`{"version":1,"address":"wss://other.example/","scheme":"token","token":"t"}`), want: true},
+		{name: "account", want: RemovedToken},
+		{name: "guest without a token", file: []byte(`{"version":1,"address":"wss://chat.example/","scheme":"guest"}`), want: RemovedGuest},
+		{name: "guest with a token", file: []byte(`{"version":1,"address":"wss://chat.example/","scheme":"guest","token":"t"}`), want: RemovedToken},
+		{name: "unreadable guest", file: []byte(`{"version":1,"address":"wss://chat.example/","scheme":"guest"}`), mode: 0o644, want: RemovedToken},
+		{name: "garbage", file: []byte("\x00garbage"), want: RemovedToken},
+		{name: "newer version", file: []byte(`{"version":2,"address":"wss://chat.example/","scheme":"guest"}`), want: RemovedToken},
+		{name: "another address", file: []byte(`{"version":1,"address":"wss://other.example/","scheme":"guest"}`), want: RemovedToken},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, sd := newStore(t)
@@ -585,6 +590,11 @@ func TestRemoveReportsAccount(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
+				if tc.mode != 0 {
+					if err := os.Chmod(accountPath(sd), tc.mode); err != nil {
+						t.Fatal(err)
+					}
+				}
 			}
 			got, err := s.Remove(addr, false)
 			if err != nil || got != tc.want {
@@ -595,6 +605,12 @@ func TestRemoveReportsAccount(t *testing.T) {
 			}
 		})
 	}
+	// Forced with the lock free, the account file still decides.
+	s, _ := newStore(t)
+	save(t, s, Account{Scheme: "guest"})
+	if got, err := s.Remove(addr, true); got != RemovedGuest || err != nil {
+		t.Errorf("Remove forced, lock free, guest = %v, %v; want RemovedGuest, nil", got, err)
+	}
 	// Busy without force removes nothing and reports no account.
 	s, sd := newStore(t)
 	save(t, s, Account{Scheme: "token", Token: "t1"})
@@ -603,12 +619,12 @@ func TestRemoveReportsAccount(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	defer l.Unlock()
-	if got, err := s.Remove(addr, false); got || !errors.Is(err, ErrLockBusy) {
+	if got, err := s.Remove(addr, false); got != RemovedNoAccount || !errors.Is(err, ErrLockBusy) {
 		t.Errorf("Remove while busy = %v, %v", got, err)
 	}
 	// Forced while busy, it removes the account file and says so.
-	if got, err := s.Remove(addr, true); !got || err != nil {
-		t.Errorf("Remove forced while busy = %v, %v; want true, nil", got, err)
+	if got, err := s.Remove(addr, true); got != RemovedToken || err != nil {
+		t.Errorf("Remove forced while busy = %v, %v; want RemovedToken, nil", got, err)
 	}
 	if has(t, s) {
 		t.Error("force did not remove")
@@ -625,8 +641,20 @@ func TestRemoveReportsAccount(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	defer l2.Unlock()
-	if got, err := s.Remove(addr, true); !got || err != nil {
-		t.Errorf("Remove forced past a sign-in, no account = %v, %v; want true, nil", got, err)
+	if got, err := s.Remove(addr, true); got != RemovedToken || err != nil {
+		t.Errorf("Remove forced past a sign-in, no account = %v, %v; want RemovedToken, nil", got, err)
+	}
+	// Forced past a sign-in, a guest without a token counts as a token too:
+	// that sign-in may save one.
+	s, sd = newStore(t)
+	save(t, s, Account{Scheme: "guest"})
+	l3, ok, err := persist.TryLock(filepath.Join(filepath.Dir(accountPath(sd)), LockFile))
+	if !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	defer l3.Unlock()
+	if got, err := s.Remove(addr, true); got != RemovedToken || err != nil {
+		t.Errorf("Remove forced past a sign-in, guest = %v, %v; want RemovedToken, nil", got, err)
 	}
 }
 

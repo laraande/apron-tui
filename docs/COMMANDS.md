@@ -321,11 +321,15 @@ a device token does not expire; sending `/invite-device <name>` again, with
 the same name, replaces it. That does not remove a passkey or session that
 someone added while signed in with the old token. When only local state was
 stored (as `tail --token-stdin --resume` leaves it), it says that no account
-or token was stored, unless it went past another process's sign-in (below),
-which may have saved a token: then it names the token. When it removes the
-token but cannot remove the rest of the state, it prints the token lines,
-then the error, and keeps the server in `servers.toml`; run it again once
-the error is fixed. Its lines show the address without its query
+or token was stored; it says neither this nor the following when it went past
+another process's sign-in (below), which may have saved a token: then it
+names the token. For a guest account stored without a token, it says that no
+token was stored. When it removes the token but cannot remove the rest of the
+state, it prints the token lines, then the error, and keeps the server in
+`servers.toml`; run it again once the error is fixed. When the rest cannot
+be removed and there was no token (only local state, or a guest account
+without a token), it prints the error alone; the guest account may be gone
+already. Its lines show the address without its query
 ([Server addresses](#server-addresses)).
 
 While another apron-tui process is signing in to that server, `logout` asks

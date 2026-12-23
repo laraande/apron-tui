@@ -25,8 +25,10 @@ This is local only: the server is not told, and the token stays valid there.
 To end it, use what the server offers (on apron-go, a device token does not
 expire; sending /invite-device again with the same name replaces it). When
 only local state was stored (as tail --token-stdin --resume leaves it), it
-says that no account or token was stored, unless it went past another
-process's sign-in, which may have saved one.
+says that no account or token was stored; it says neither this nor the
+following when it went past another process's sign-in, which may have saved
+a token. For a guest account stored without a token, it says that no token
+was stored.
 
 flags:
 `
@@ -115,18 +117,18 @@ func logoutWith(ctx context.Context, env logoutEnv, args []string, o, e *out.Pri
 		e.Printf("logout: %s", sanitize.Line(err.Error()))
 		return 1
 	}
-	// Whether a token may have been stored decides which words are true.
-	// Without force, Remove tells it under the lock, so a sign-in saving
-	// meanwhile counts; forced past a busy lock, a sign-in may still save
-	// after the account file's removal, so Remove reports one.
-	hadAccount := false
+	// What account was removed decides which words are true. Remove tells
+	// it under the lock, so a sign-in saving meanwhile counts; forced past a
+	// busy lock, a sign-in may still save after the account file's removal,
+	// so Remove reports a token.
+	removed := auth.RemovedNoAccount
 	if had {
-		if hadAccount, err = store.Remove(addr, force); errors.Is(err, auth.ErrLockBusy) {
+		if removed, err = store.Remove(addr, force); errors.Is(err, auth.ErrLockBusy) {
 			// A sign-in started after the check above.
 			e.Printf("logout: another apron-tui process is signing in to %s; run again, or with --yes", addrLabel(addr))
 			return 1
 		} else if err != nil {
-			if hadAccount {
+			if removed == auth.RemovedToken {
 				// N10: the token is gone though the rest of the state
 				// stays; the line about the server must not be lost.
 				printTokenRemoved(o, addr)
@@ -140,12 +142,15 @@ func logoutWith(ctx context.Context, env logoutEnv, args []string, o, e *out.Pri
 		e.Printf("logout: nothing is stored for %s", addrLabel(addr))
 		return 1
 	}
-	if had && !hadAccount {
-		o.Printf("Removed the local state for %s; no account or token was stored for it.", addrLabel(addr))
-	} else if had {
-		// Said also when servers.toml could not be changed: the token is gone.
+	// Said also when servers.toml could not be changed: what was stored is gone.
+	switch {
+	case had && removed == auth.RemovedToken:
 		printTokenRemoved(o, addr)
-	} else if listed {
+	case had && removed == auth.RemovedGuest:
+		o.Printf("Removed the local guest account and state for %s; no token was stored for it.", addrLabel(addr))
+	case had:
+		o.Printf("Removed the local state for %s; no account or token was stored for it.", addrLabel(addr))
+	case listed:
 		o.Printf("Removed %s from the server list; no token or state was stored for it.", addrLabel(addr))
 	}
 	if lerr != nil {
@@ -155,7 +160,7 @@ func logoutWith(ctx context.Context, env logoutEnv, args []string, o, e *out.Pri
 	return 0
 }
 
-// printTokenRemoved says an account file was removed. N10: the spec has no
+// printTokenRemoved says an account that may have held a token was removed. N10: the spec has no
 // sign-out; say what was not done.
 func printTokenRemoved(o *out.Printer, addr string) {
 	o.Printf("Removed the local token and state for %s.", addrLabel(addr))

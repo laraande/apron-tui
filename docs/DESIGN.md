@@ -3034,12 +3034,20 @@ never sent over `ws://`, also not with `--insecure`.
 `apron-tui logout <addr>` deletes the stored account and the state directory
 of that address, and removes the address from the server list. It is local
 only (decision 10; the spec has no sign-out, N10). When it removed an
-account file, read or not (one it cannot parse may still hold a token valid
-on the server), it prints:
+account file that may have held a token (one with a token, or one it cannot
+read or parse, of a newer version or naming another address, which may still
+hold a token valid on the server), it prints:
 
 ```text
 Removed the local token and state for wss://chat.example/ws.
 The server was not told: the token stays valid there. To end it, use what the server offers.
+```
+
+When the account file is this address's and is a guest without a token
+(D§7.6), it prints one line instead, with nothing about the server:
+
+```text
+Removed the local guest account and state for wss://chat.example/ws; no token was stored for it.
 ```
 
 When the state directory held no account file (`tail --token-stdin
@@ -3055,14 +3063,19 @@ both terminals it refuses, and `--yes` goes on. A UI or `tail` that is
 connected but not signing in holds no lock and is not asked about; its next
 sign-in finds no account and ends signed out. While it removes, `logout`
 holds the lock itself, so no sign-in saves into the directory meanwhile;
-whether it removed an account file, which picks the lines above, is told
-under that lock. With `--yes` past a running sign-in it removes without
-the lock: that sign-in may save after the account file's removal, and
-its file goes with the rest of the directory, so `logout` prints the two
-token lines then too. When the account file is removed but the rest of
-the directory is not, it prints the two token lines, then the error, and
-exits 1, keeping the server's entry in servers.toml; run again, it finds
-state only and prints the one state line.
+the account file is read, just before its removal, under that lock, and
+what was removed picks the lines above. With `--yes` past a running
+sign-in it removes without the lock: that sign-in may save after the
+account file's removal, and its file goes with the rest of the directory,
+so `logout` prints the two token lines then, whatever the file held, or
+with none. When the account file can't be removed, it prints the error
+alone and exits 1, with or without the lock. When the account file is
+removed but the rest of the directory is not, it prints the two token
+lines, then the error, and exits 1, keeping the server's entry in
+servers.toml; run again, it finds state only and prints the one state
+line. For a guest without a token, with the lock free, it
+then prints the error alone: no token was removed, and the state did not
+all go.
 
 ### 7.6 Account and token store
 
