@@ -253,7 +253,10 @@ What the run returned says where to start:
      ("Rebasing a branch") calls the rebase clean, as step 4 says.
   7. Step 5. Reviews is written from the run's `reviews` and `fixes`
      (which row, each finding and what was done, the nit counts),
-     Deferred from the fixes' `deferred` and from `questions`.
+     Deferred from the fixes' `deferred` and from `questions`. A file
+     the builder changed that the brief expected to stay unchanged (the
+     `summary` of `build` and of each fix) is named in the description
+     with its why, and to the user when the PR opens: it is no question.
   8. **Open questions decide how the PR opens.** With `questions`
      empty: ready (`gh pr create`; a slice's draft claim, `gh pr edit`
      and `gh pr ready`, after step 5's push and wait). With any: a

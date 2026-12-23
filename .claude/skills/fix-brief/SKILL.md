@@ -159,9 +159,9 @@ test reach the code under test. The builder may tighten it, never weaken it.
   returns the question.
 ````
 
-Rules for the parts (slice-brief's rules for the checklist, the
-protected paths, the 80-column lines and "nothing private" hold as they
-are):
+Rules for the parts (slice-brief's rules for the checklist, Stop and
+ask, the protected paths, the 80-column lines and "nothing private" hold
+as they are):
 
 - **Header lines**: `Agreed:` (`pending`, then the date) and `Kind: fix`.
   No `Mockup:`.

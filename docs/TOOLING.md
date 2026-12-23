@@ -263,15 +263,6 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   session id; handoff and the session skills skip a worktree locked by
   a live session; stale locks reported; the hook warns on a malformed
   name of ours. Parked: Now is full; un-parks on a second hit.
-- **A brief's Stop and ask holds back bookkeeping.** Of the #535 run's
-  4 questions, 2 came only from its limits: two outbox files the brief
-  said stay unchanged, and "no NOTES entry other than N171 and N178",
-  which kept the builder from updating N37's Tests list (hits: 1).
-  Sketch: slice-brief lets the builder update the Tests list and
-  Tracker row of an entry it touches, and add a new entry with an
-  interim answer that pr-ready asks about once, in a batch; a file the
-  brief keeps unchanged becomes a line in the run's notes, not a
-  question. Parked: Now is full; un-parks on a second hit.
 - **brief-to-pr's token count leaves out cache reads.** Its
   `totalTokens` said 1.1M for the #535 run, whose 12 agent transcripts
   hold 25.8M; the session-usage notes and the cost comparisons copied

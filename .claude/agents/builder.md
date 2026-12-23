@@ -65,7 +65,20 @@ slice that pins behavior one of the brief's decisions changes is not a
 question: update the test to the decided behavior and list it at the
 end (the test, the decision, what changed).
 
+Bookkeeping is not a question either:
+
+- Update the text, the Tests list and the Tracker row of each NOTES.md
+  entry your change touches, whether the brief names the entry or not.
+- A file the brief's Code section expects to stay unchanged may change
+  when a checklist item can't be met without it: make the smallest
+  change that meets the item, and list the file and why at the end (in
+  a workflow run, in `summary`). This never covers a protected path, in
+  a fix `docs/PLAN.md`, or what a Decision, Out of scope or Stop and ask
+  rules out.
+
 ## The end
 
 End with: each checklist item and its evidence; the existing tests you
-changed; any stale guide claim you could not fix; your open questions.
+changed; each file you changed that the brief expected to stay
+unchanged, and why; any stale guide claim you could not fix; your open
+questions.
