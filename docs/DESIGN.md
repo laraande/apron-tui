@@ -1562,7 +1562,9 @@ Rules:
   sends it again with the same `id`, once that answer's delay is over
   (agreed in the M2.3b1 spec review: sending sooner goes against it). An identity change fails it, as
   below, and does not mark it `MayBePosted` when each write of it was
-  answered so. Its row (agreed for M2.3b1): `rate limited — sending again in
+  answered so; the wait still holds when its own user is back, also when
+  the `retry_after` came after the change (fix-rename-lost-reply-words).
+  Its row (agreed for M2.3b1): `rate limited — sending again in
   1m 20s · x discard`, in seconds under a minute and as a clock time
   past ten minutes (`sending again at 14:05`); `R` is not offered while
   it waits, since sending sooner goes against the server's delay. The
@@ -1586,7 +1588,8 @@ Rules:
   way, and the row says it is the same account (N114). When the entry's
   own user signs in again, it goes back to where it was (agreed in the
   M2.3b1 spec review): queued when it was never written, else
-  unconfirmed, for the 60 s rule to decide at that sign-in. One that had
+  unconfirmed, for the 60 s rule to decide at that sign-in, and written
+  only once a `retry_after` wait it has is over. One that had
   failed for its own user before the change (any cause: refused, expired,
   changed meanwhile and the others) is failed again with that failure,
   its own through any number of other users, and is not sent until `R`;
