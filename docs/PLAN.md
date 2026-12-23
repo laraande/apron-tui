@@ -571,7 +571,9 @@ focused room's server lists `edit` (hidden before its server frame);
 `d` and `M` the same.
 **Changes:** 2026-12-20 (the user, at a1's brief): item 4's
 `ext:settings` half moved to M3.8a (now a2), where the client first reads
-`server.ext.settings`.
+`server.ext.settings`. 2026-12-22 (the user, in fix-edit-empty-hint):
+Enter with no text says `empty — d in SELECT mode deletes it`, since `d`
+in the EDIT mode types a `d`.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|

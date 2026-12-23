@@ -828,8 +828,10 @@ bar above the input says `✎ editing your message (Esc cancels)`.
 What you had typed, and its reply, are set aside and come back after `Enter`
 or `Esc`; the edit stays with the room's draft when you switch rooms and back.
 `Enter` saves the new text (unchanged, it saves nothing; empty, it says `empty
-— press d to delete`), and `Esc` cancels. While you edit, a line that starts
-with `/` is text, not a command.
+— d in SELECT mode deletes it`), and `Esc` cancels. To delete the message
+instead, press `Esc` until the badge says `SELECT` (the first one cancels the
+edit; a reply that came back is cancelled too), move to the message, and press
+`d`. While you edit, a line that starts with `/` is text, not a command.
 
 Until the server has the new text, a dim `saving…` row is under the message,
 which keeps its old text; if the message changed meanwhile, the row says

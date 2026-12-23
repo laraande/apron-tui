@@ -660,23 +660,6 @@ lost data, a crash or a stall: the §9.10 list).
   the popup with no bottom border) (`internal/ui/mute.go`,
   `completion.go`), goldens at 44x4.
 
-### The EDIT mode's empty-text hint names a key it can't take
-
-- **Kind:** bug
-- **What goes wrong:** Enter in the EDIT mode with no text says `empty —
-  press d to delete` (M3.5a2, B7; `saveEdit`, `internal/ui/edit.go`),
-  but `d` there types a `d`: the delete (M3.5a3) is `d` in selection
-  mode, and `d` on the message being edited refuses with `finish or Esc
-  the edit first`.
-- **Where seen:** the second code review of M3.5a3 (2026-12-20,
-  finding 5), by reading `internal/ui/edit.go`.
-- **Severity:** low: the hint misleads; nothing is lost, and `Esc` then
-  `d` in selection mode deletes the message.
-- **Fix:** fix lane: say `empty — Esc, then d deletes it` (the user,
-  2026-12-21; it replaces M3.5a2's agreed words, in docs/PLAN.md and
-  its brief), in the code, `TestEditUnchangedAndEmpty`'s check and
-  DESIGN's Edit mode row.
-
 ### Kept users have no byte cap
 
 - **Kind:** bug

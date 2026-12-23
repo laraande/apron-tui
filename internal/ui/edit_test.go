@@ -349,8 +349,40 @@ func TestEditUnchangedAndEmpty(t *testing.T) {
 	m, _, l = editShell(Options{}, 100, 30)
 	editOnAda(m)
 	keys(m, "ctrl+u", "enter")
-	if !m.editing() || len(l.calls) != 0 || noteText(m) != "empty — press d to delete" {
+	if !m.editing() || len(l.calls) != 0 || noteText(m) != "empty — d in SELECT mode deletes it" {
 		t.Errorf("empty: editing %v, calls %v, note %q", m.editing(), l.calls, noteText(m))
+	}
+	// The phone's 44 columns show the hint whole when the bar holds
+	// nothing else.
+	m, _, _ = editShell(Options{}, 44, 30)
+	editOnAda(m)
+	keys(m, "ctrl+u", "enter")
+	rows := strings.Split(plainScreen(m), "\n")
+	if got := strings.TrimSpace(rows[len(rows)-1]); got != "EDIT  empty — d in SELECT mode deletes it" {
+		t.Errorf("status bar at 44 columns: %q", got)
+	}
+	m, _, _ = editShell(Options{ASCII: true}, 100, 30)
+	editOnAda(m)
+	keys(m, "ctrl+u", "enter")
+	if noteText(m) != "empty - d in SELECT mode deletes it" {
+		t.Errorf("ascii: note %q", noteText(m))
+	}
+}
+
+// What the empty hint names: `d` in selection mode asks once Esc has
+// ended the edit; with the edit still open (Up) it says to end it.
+func TestEditEmptyHintNamesD(t *testing.T) {
+	m, _, _ := editShell(Options{}, 100, 30)
+	editOnAda(m)
+	keys(m, "ctrl+u", "enter", "up", "k", "d")
+	if m.top() != modeSelection || noteText(m) != "finish or Esc the edit first" {
+		t.Errorf("edit open: mode %v, note %q", m.top(), noteText(m))
+	}
+	m, _, _ = editShell(Options{}, 100, 30)
+	editOnAda(m)
+	keys(m, "ctrl+u", "enter", "esc", "esc", "k", "d")
+	if s := plainScreen(m); m.editing() || !strings.Contains(s, "Delete this message? y/N") {
+		t.Errorf("edit ended: editing %v\n%s", m.editing(), s)
 	}
 }
 
