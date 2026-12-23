@@ -258,7 +258,7 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 
 	runCtx, stop := context.WithCancel(ctx)
 	defer stop()
-	t := &tailer{o: o, e: e, addr: addr, cfgDir: dir, creds: creds, save: *save, storedToken: storedToken, want: room, json: *asJSON, now: env.now, loc: env.loc, stop: stop, watch: s.Watch, titles: map[string]string{}, res: res}
+	t := &tailer{o: o, e: e, addr: addr, cfgDir: dir, creds: creds, save: *save, storedToken: storedToken, oneRun: given != nil && !*save, want: room, json: *asJSON, now: env.now, loc: env.loc, stop: stop, watch: s.Watch, titles: map[string]string{}, res: res}
 	done := make(chan error, 1)
 	go func() { done <- s.Run(runCtx) }()
 	tick := time.NewTicker(saveEvery)
@@ -319,13 +319,16 @@ type tailer struct {
 	// storedToken: the account came from the store and signs in by token;
 	// a denied then says how to store a new one.
 	storedToken bool
-	listed      bool // the server is in servers.toml, or adding it failed
-	json        bool
-	now         func() time.Time
-	loc         *time.Location
-	stop        func()            // ends the session, for an ambiguous #room
-	watch       func(room string) // Session.Watch; nil in a test
-	code        int               // exit code set by the tailer itself; 0 if none
+	// oneRun: the account was given for this run alone (no --save): only
+	// then does --save store a new token (N49).
+	oneRun bool
+	listed bool // the server is in servers.toml, or adding it failed
+	json   bool
+	now    func() time.Time
+	loc    *time.Location
+	stop   func()            // ends the session, for an ambiguous #room
+	watch  func(room string) // Session.Watch; nil in a test
+	code   int               // exit code set by the tailer itself; 0 if none
 
 	want   string            // #room as given; "" prints every room
 	roomID string            // the room_id want resolved to, once listed
@@ -411,7 +414,11 @@ func (t *tailer) event(ev client.Event) {
 		t.e.Printf("tail: server: %s", sanitize.Line(ev.Text))
 	case client.Warning:
 		t.e.Printf("tail: warning: %s", sanitize.Line(ev.Text))
-		if ev.Unsaved {
+		// Any refused or failed save leaves the session ephemeral too (a
+		// newer account file, another user's, a lost lock: auth's
+		// Grant.Signed). --save is no way out there: only an account given
+		// without it gets the hint.
+		if ev.Unsaved && t.oneRun {
 			t.e.Printf("tail: --save stores it for later runs")
 		}
 		if ev.OtherUser != "" {

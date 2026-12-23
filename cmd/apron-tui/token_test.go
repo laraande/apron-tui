@@ -1036,6 +1036,65 @@ func TestLogoutCreatesNoConfigDir(t *testing.T) {
 	}
 }
 
+// N49, docs/DESIGN.md §7.6, §7.7: after a refused save (a newer account
+// file, another user's account, a lock lost to a logout) the credentials
+// are kept for this run only. The next rotation warns again, without the
+// --save hint. Found by the code review of
+// fix/stored-signin-newer-account.
+func TestN49_RefusedSaveNoSaveHint(t *testing.T) {
+	const unsaved = "tail: warning: the new token could not be saved"
+	// newer: a newer build writes the file while the sign-in is in flight.
+	newer := func(path string) error { return persist.WritePrivate(path, []byte(`{"version":2}`)) }
+	// loggedOut: a logout removes the directory, and its lock, meanwhile.
+	loggedOut := func(path string) error { return os.RemoveAll(filepath.Dir(path)) }
+	ada := auth.Account{Scheme: "token", Token: "t1", UserID: "ada"}
+	for _, tc := range []struct {
+		name     string
+		stored   auth.Account
+		given    bool                    // --token-stdin --save; else the stored account
+		inFlight func(path string) error // run before the auth reply; may be nil
+		warning  string                  // of the refused save
+	}{
+		{"stored token", ada, false, newer, unsaved},
+		{"stored guest", auth.Account{Scheme: "guest", UserID: "ada"}, false, newer, unsaved},
+		{"--save", ada, true, newer, unsaved},
+		{"stored token, lock lost", ada, false, loggedOut, unsaved},
+		{"--save, lock lost", ada, true, loggedOut, unsaved},
+		{"--save over another user's account", auth.Account{Scheme: "token", Token: "b1", UserID: "bob"}, true, nil,
+			"tail: warning: not saved: the stored account of this server is bob's"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			sd, path := storeAccount(t, srv.URL, tc.stored)
+			opts, args := tailOpts{stateDir: sd}, []string{srv.URL}
+			if tc.given {
+				opts.stdin, args = "t1\n", []string{"--token-stdin", "--save", srv.URL}
+			}
+			r := startTailWith(t, opts, args...)
+			c := srv.Accept()
+			c.SendServer(`{"apron":11,"auth":["token"],"signup":["guest"],"capabilities":["rooms"],"title":"Fake Chat"}`)
+			a := c.Expect("auth")
+			if tc.inFlight != nil {
+				if err := tc.inFlight(path); err != nil {
+					t.Fatal(err)
+				}
+			}
+			c.Reply(a.ID, `{"you":{"user_id":"ada","name":"ada"},"token":"t2"}`)
+			c.Reply(c.Expect("room_list").ID, `{"joined":[]}`)
+			waitFor(t, r.stderr, tc.warning)
+			waitFor(t, r.stderr, "tail: live")
+			c.Close()
+			signInToken(t, srv.Accept(), "t2", "ada", "t3")
+			waitFor(t, r.stderr, "tail: warning: the server issued a new token; it is kept for this run only\n")
+			r.cancel()
+			r.wait(t)
+			if got := r.stderr.String(); strings.Contains(got, "--save stores it") {
+				t.Errorf("the --save hint after a refused save:\n%s", got)
+			}
+		})
+	}
+}
+
 // N11, N49: apron-go/10 sends the token it was given back in every result
 // (observed 2026-12-02). That is not a new token: no warning.
 func TestN49_EphemeralSameTokenNoWarning(t *testing.T) {

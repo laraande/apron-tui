@@ -284,24 +284,6 @@ lost data, a crash or a stall: the §9.10 list).
   and the frame queue's worst case in docs/DESIGN.md §4.6; a test with the
   fake server.
 
-### `tail` suggests `--save` after a save refused for a newer file
-
-- **Kind:** bug
-- **What goes wrong:** after a stored sign-in's save is refused for a
-  newer `account.json` (`ErrNewerFile`, or a lost lock), the
-  credentials are ephemeral. The server's next rotation then takes the
-  N49 branch of `internal/client/signin.go` and sets `Unsaved`, and
-  plain `tail` prints "--save stores it for later runs"; but
-  `tail --save` refuses a newer file (DESIGN 7.7), so the hint names a
-  step that is refused in that case.
-- **Where seen:** the code review of fix/stored-signin-newer-account,
-  2026-12-18, by reading the code.
-- **Severity:** low: a newer file written during one sign-in's round
-  trip, then a second rotation in the same run.
-- **Fix:** fix lane: set `Unsaved` only for credentials ephemeral from
-  the start (a token given for one run), or leave out the `--save` hint
-  once a save was refused.
-
 ### A `status` notification after a frame without `status` mutes again
 
 - **Kind:** bug
