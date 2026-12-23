@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 591,
+  "head": "8f206fc2d1a7e6c8adc5c29b4b7a4ab04abd147a",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "48b0f2f6abf8d50d243f6fcc26a2bb1f39ffb135",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-23T07:42:08-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.10a2.hc",
+      "sha256": "2f0ec214650bd5cdfc5c3213e6ab3c7fa29550a197e3607f5036ec619382d232",
+      "checks": [
+        {
+          "label": "o lists both links, the first host selected",
+          "result": "pass"
+        },
+        {
+          "label": "j selects the second",
+          "result": "pass"
+        },
+        {
+          "label": "y copies and says so, the view still open",
+          "result": "pass"
+        },
+        {
+          "label": "q closes the view",
+          "result": "pass"
+        },
+        {
+          "label": "o on a message without links says so",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=591",
+  "published_by": "laraande"
+}
