@@ -2792,9 +2792,14 @@ underline, strikethrough). A long welcome is not cut (text over
   a login connection sends a token `auth` before a finish (D§7.3 step 9); a
   redial for the finish signs in with the stored token again first. The token
   auth runs under the token lock, and a token the server rotates is stored
-  (S-M5). A stored token that is denied ends the run, with how to make a new
-  account instead (`logout`, then `login --register`). A finish that signs in
-  another user than the stored one changes nothing and exits 1.
+  (S-M5). When the reply to that auth holds a new token and its save fails,
+  for another reason than a lost lock, the line that ends the run is followed
+  by one that says so: the stored token may no longer work. (A failed save
+  after the passkey sign-in or the finish, and a stored account that became
+  another user's, print their error alone.) A stored token that is denied
+  ends the run, with how to make a new account instead (`logout`, then
+  `login --register`). A finish that signs in another user than the stored
+  one changes nothing and exits 1.
   Before the link, `login` says `Adding a passkey to @ada (the stored
   account).`; `--name` is not sent on an addition (N48), and an addition's
   finish result is read as N57 says. `Added a passkey to @ada.` ends a run
@@ -3170,13 +3175,13 @@ upgrade or a downgrade, and when an old `tail` still runs beside a new
   save (a sync wrote it during the round trip) is not written over: a
   session warns that the new token could not be saved, keeps it in memory
   for this run and stays signed in; `login --register` stops with this
-  error. It never overwrites or deletes the file on
-  its own: not on a sign-in, not on `tail --save` (checked before
-  connecting, and again under the token lock), not on a change to the
-  server list. It never suggests `logout` for such a file, because
-  `logout` deletes it. `logout` asked for by the user still removes a
-  newer `account.json`; with a newer `servers.toml` it stops before
-  removing anything.
+  error, and says so when its sign-in with the stored token lost a new
+  token (D§7.2). It never overwrites or deletes the file on its own: not on
+  a sign-in, not on `tail --save` (checked before connecting, and again
+  under the token lock), not on a change to the server list. It never
+  suggests `logout` for such a file, because `logout` deletes it. `logout`
+  asked for by the user still removes a newer `account.json`; with a newer
+  `servers.toml` it stops before removing anything.
 - **A version changes only for a key that an older build would misread.**
   A key that an older build can ignore is added without one, as `passkey`
   was (D§7.6). An older build writes such a key back unchanged beside the

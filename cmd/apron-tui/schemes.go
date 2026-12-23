@@ -303,7 +303,8 @@ func promptToken(ctx context.Context, keys <-chan []byte, e *out.Printer, newlin
 // it (docs/DESIGN.md §7.2 "Adding a passkey to an account"; §4.10.1: the
 // code of an addition works only on a connection signed in to that
 // account). The token lock is held while the token is used, and a token
-// the server rotates is stored (S-M5).
+// the server rotates is stored (S-M5). A new token that cannot be saved is
+// noted in s.tokenLost, for signIn to name.
 func (s *pageSignIn) signInStored(ctx context.Context, b *client.Bare) error {
 	g, err := auth.Stored(s.store, s.addr).Acquire(ctx)
 	if err != nil {
@@ -338,7 +339,19 @@ func (s *pageSignIn) signInStored(ctx context.Context, b *client.Bare) error {
 		return errors.New("the stored account is now @" + sanitize.Ident(ar.You.UserID).String() + ", not @" + sanitize.Ident(s.adding).String() + "; nothing was added")
 	}
 	s.adding = ar.You.UserID
-	return g.Signed(ar.You.UserID, ar.Token, offers(b.Server(), "token"))
+	offered := offers(b.Server(), "token")
+	err = g.Signed(ar.You.UserID, ar.Token, offered)
+	// docs/briefs/fix-register-unsaved-token.md, F1 to F3: a token that is
+	// new (N49: apron-go repeats the one sent) and that Signed would keep
+	// (N47) is lost with a failed save, and the server may reject the one
+	// sent (§3.2.1). After a lost lock the stored account was removed or
+	// replaced, so nothing is said of it.
+	s.tokenLost = err != nil && !errors.Is(err, auth.ErrLockLost) &&
+		offered && ar.Token != "" && ar.Token != a.Token
+	if s.env.afterStoredSave != nil {
+		s.env.afterStoredSave()
+	}
+	return err
 }
 
 // addsPasskey reports whether this run adds a passkey to the stored

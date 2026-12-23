@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -755,6 +756,271 @@ func TestLoginRegisterStoredNewerFileMeanwhile(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(path); string(b) != newer {
 		t.Errorf("the newer file was changed: %s", b)
+	}
+}
+
+// docs/briefs/fix-register-unsaved-token.md: a token the server rotated in
+// the stored sign-in's reply, which could not be saved, is lost at exit
+// (§3.2.1: the server may reject the one it replaced), so login says so
+// after its error: at the first sign-in, and at the one a redial makes.
+func TestLoginRegisterSaysRotatedTokenLost(t *testing.T) {
+	const newer = `{"version": 2, "scheme": "token", "token": "st_ADA", "user_id": "ada"}`
+	for _, redial := range []bool{false, true} {
+		name := "first sign-in"
+		if redial {
+			name = "redial"
+		}
+		t.Run(name, func(t *testing.T) {
+			srv := fakeserver.Start(t)
+			lost := "The server issued a new token, which could not be saved; the stored one may no longer work. If it is refused, sign in again with apron-tui login " + srv.URL + "; if the token was the only way back into the account, the account cannot be signed in to again.\n"
+			sd, path := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+			r := startLogin(t, loginOpts{stateDir: sd}, "--register", srv.URL)
+			c := srv.Accept()
+			c.SendServer(passkeyServer)
+			f, _ := expectAuth(t, c)
+			if redial {
+				c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+				f, _ = expectAuth(t, c)
+				c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`"}}`)
+				q := r.link(t, 1)
+				c.Close()
+				r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+				c = srv.Accept()
+				c.SendServer(passkeyServer)
+				f, _ = expectAuth(t, c)
+			}
+			// The auth was sent under the token lock, after the store was
+			// read: only the save meets this file.
+			if err := persist.WritePrivate(path, []byte(newer)); err != nil {
+				t.Fatal(err)
+			}
+			c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`)
+			code := r.wait(t)
+			got := r.stderr.String()
+			_, after, ok := strings.Cut(got, "newer apron-tui (version 2); update apron-tui")
+			if code != 1 || !ok {
+				t.Fatalf("exit %d, want 1 and the newer-file error:\n%s", code, got)
+			}
+			if !strings.Contains(after, "\n"+lost) {
+				t.Errorf("no line after the error that the new token was lost:\n%s", got)
+			}
+			if all := r.stdout.String() + got; strings.Contains(all, "st_ADA") {
+				t.Errorf("a token was printed:\n%s", all)
+			}
+		})
+	}
+}
+
+// lostTokenLine is what login says after the line that ends a run which
+// lost a new token (docs/briefs/fix-register-unsaved-token.md, F1), with
+// addr as a command to copy shows it.
+func lostTokenLine(addr string) string {
+	return "The server issued a new token, which could not be saved; the stored one may no longer work. If it is refused, sign in again with apron-tui login " + addr + "; if the token was the only way back into the account, the account cannot be signed in to again.\n"
+}
+
+// printedLines is what r wrote to stderr, with raw mode's line ends and the
+// bracketed paste's end taken out.
+func printedLines(r *loginRun) string {
+	return strings.ReplaceAll(strings.ReplaceAll(r.stderr.String(), "\x1b[?2004l", ""), "\r\n", "\n")
+}
+
+// registerStored starts login --register on ada's stored token account and
+// returns at the stored sign-in's auth: the first one's, or with redial the
+// one on the new connection for the finish. The auth was sent under the
+// token lock, after the store was read, so what the caller changes now is
+// met by the save. The address is the server's url with query, "" for none.
+func registerStored(t *testing.T, opts loginOpts, query string, redial bool) (r *loginRun, c *fakeserver.Conn, f fakeserver.Frame, path, url string) {
+	t.Helper()
+	srv := fakeserver.Start(t)
+	opts.stateDir, path = storeAccount(t, srv.URL+query, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada"})
+	r = startLogin(t, opts, "--register", srv.URL+query)
+	c = srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ = expectAuth(t, c)
+	if redial {
+		c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+		f, _ = expectAuth(t, c)
+		c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`"}}`)
+		q := r.link(t, 1)
+		c.Close()
+		r.term.typeKeys(t, "?code=C&state="+q.Get("state")+"\r")
+		c = srv.Accept()
+		c.SendServer(passkeyServer)
+		f, _ = expectAuth(t, c)
+	}
+	return r, c, f, path, srv.URL
+}
+
+// writeNewer puts an account file of a newer apron-tui at path, which a
+// save does not write over (docs/DESIGN.md §7.7).
+func writeNewer(t *testing.T, path string) {
+	t.Helper()
+	const newer = `{"version": 2, "scheme": "token", "token": "st_ADA", "user_id": "ada"}`
+	if err := persist.WritePrivate(path, []byte(newer)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// docs/briefs/fix-register-unsaved-token.md, F1: a write that fails for
+// another reason than a newer file loses the new token too.
+func TestLoginRegisterSaysRotatedTokenLostOnWriteError(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a read-only directory")
+	}
+	r, c, f, path, url := registerStored(t, loginOpts{}, "", false)
+	dir := filepath.Dir(path)
+	restoreMode(t, dir, 0o700)
+	mustChmod(t, dir, 0o500)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`)
+	code := r.wait(t)
+	got := printedLines(r)
+	_, after, ok := strings.Cut(got, "login: ")
+	if code != 1 || !ok || !strings.Contains(after, "permission denied") || !strings.HasSuffix(after, "\n"+lostTokenLine(url)) {
+		t.Errorf("exit %d, want the write's error, then the line:\n%s", code, got)
+	}
+	if all := r.stdout.String() + got; strings.Contains(all, "st_ADA") {
+		t.Errorf("a token was printed:\n%s", all)
+	}
+}
+
+// docs/briefs/fix-register-unsaved-token.md, F2: with no new token a failed
+// save prints its error alone: the reply holds none, or repeats the one sent
+// (N49), or the server offered token no more when the reply was read (N47).
+// Each reply names another user than the stored one, so that the save gets
+// as far as the newer file.
+func TestLoginRegisterNoNewTokenNoLostLine(t *testing.T) {
+	for _, tt := range []struct {
+		name, server, reply string
+	}{
+		{"no token", "", `{"you":{"user_id":"bob"}}`},
+		{"the token sent", "", `{"you":{"user_id":"bob"},"token":"st_ADA"}`},
+		{"token not offered", `{"apron":10,"auth":["webauthn"]}`, `{"you":{"user_id":"bob"},"token":"st_ADA2"}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r, c, f, path, _ := registerStored(t, loginOpts{}, "", false)
+			writeNewer(t, path)
+			if tt.server != "" {
+				c.SendServer(tt.server)
+			}
+			c.Reply(f.ID, tt.reply)
+			code := r.wait(t)
+			got := printedLines(r)
+			if code != 1 || !strings.HasSuffix(got, "newer apron-tui (version 2); update apron-tui to use it\n") {
+				t.Errorf("exit %d, want the newer-file error last:\n%s", code, got)
+			}
+			if all := r.stdout.String() + got; strings.Contains(all, "st_ADA") {
+				t.Errorf("a token was printed:\n%s", all)
+			}
+		})
+	}
+}
+
+// docs/briefs/fix-register-unsaved-token.md, F3: after a lost lock the
+// stored account was removed or replaced, so nothing is said of it.
+func TestLoginRegisterLostLockNoLostLine(t *testing.T) {
+	r, c, f, path, _ := registerStored(t, loginOpts{}, "", false)
+	if err := os.RemoveAll(filepath.Dir(path)); err != nil {
+		t.Fatal(err)
+	}
+	c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`)
+	code := r.wait(t)
+	got := printedLines(r)
+	if code != 1 || !strings.HasSuffix(got, "login: "+auth.ErrLockLost.Error()+"\n") {
+		t.Errorf("exit %d, want the lost lock's error last:\n%s", code, got)
+	}
+	if all := r.stdout.String() + got; strings.Contains(all, "st_ADA") {
+		t.Errorf("a token was printed:\n%s", all)
+	}
+}
+
+// docs/briefs/fix-register-unsaved-token.md, F4: a run cancelled as the save
+// failed says that the new token was lost after "sign-in cancelled"; with no
+// new token it says nothing more. The cancel, a signal or a cancel key,
+// comes once the save was tried.
+func TestLoginRegisterCancelledSaysRotatedTokenLost(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		key    bool // a cancel key, not a signal
+		redial bool
+		reply  string
+		lost   bool
+	}{
+		{"first sign-in", false, false, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`, true},
+		{"redial", false, true, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`, true},
+		{"no new token", false, false, `{"you":{"user_id":"bob"}}`, false},
+		{"first sign-in, key", true, false, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`, true},
+		{"redial, key", true, true, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`, true},
+		{"no new token, key", true, false, `{"you":{"user_id":"bob"}}`, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var r *loginRun
+			var armed atomic.Bool
+			opts := loginOpts{afterStoredSave: func() {
+				switch {
+				case !armed.Load():
+				case !tt.key:
+					r.cancel() // SIGINT
+				default:
+					// The guard still reads the keys: it takes this one
+					// before the save's error is returned.
+					if _, err := r.term.w.Write([]byte("\x03")); err != nil {
+						t.Error(err)
+						return
+					}
+					select {
+					case <-r.read:
+					case <-time.After(10 * time.Second):
+						t.Error("no guard read the key")
+					}
+				}
+			}}
+			r, c, f, path, url := registerStored(t, opts, "", tt.redial)
+			writeNewer(t, path)
+			armed.Store(true) // the save that fails, not one before it
+			c.Reply(f.ID, tt.reply)
+			code := r.wait(t)
+			got := printedLines(r)
+			want := "sign-in cancelled\n"
+			if tt.lost {
+				want += lostTokenLine(url)
+			}
+			if code != 1 || !r.outcome.cancelled || !strings.HasSuffix(got, want) {
+				t.Errorf("exit %d, outcome %+v, want %q last:\n%s", code, r.outcome, want, got)
+			}
+			if all := r.stdout.String() + got; strings.Contains(all, "st_ADA") {
+				t.Errorf("a token was printed:\n%s", all)
+			}
+		})
+	}
+}
+
+// docs/briefs/fix-register-unsaved-token.md, F1: an address with a query
+// shows ?… in its place, and the hidden-query note, once, is the run's last
+// line.
+func TestLoginRegisterLostTokenHidesAddressQuery(t *testing.T) {
+	for _, redial := range []bool{false, true} {
+		name := "first sign-in"
+		if redial {
+			name = "redial"
+		}
+		t.Run(name, func(t *testing.T) {
+			r, c, f, path, url := registerStored(t, loginOpts{}, "?key="+addrSecret, redial)
+			writeNewer(t, path)
+			c.Reply(f.ID, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`)
+			code := r.wait(t)
+			got := printedLines(r)
+			if code != 1 || !strings.HasSuffix(got, "\n"+lostTokenLine(url+"?…")+queryNote+"\n") {
+				t.Errorf("exit %d, want the line, then the note last:\n%s", code, got)
+			}
+			if n := strings.Count(got, queryNote); n != 1 {
+				t.Errorf("the note shows %d times, want once:\n%s", n, got)
+			}
+			all := r.stdout.String() + r.stderr.String()
+			noSecret(t, "login --register", all)
+			if strings.Contains(all, "st_ADA") {
+				t.Errorf("a token was printed:\n%s", all)
+			}
+		})
 	}
 }
 

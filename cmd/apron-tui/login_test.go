@@ -110,6 +110,7 @@ type loginOpts struct {
 	// afterFinish, afterLock and lockWaiting are loginEnv's hooks.
 	afterFinish, afterLock, lockWaiting func()
 	afterLockWait                       func(keys <-chan []byte)
+	afterStoredSave                     func() // loginEnv's hook
 }
 
 func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
@@ -154,6 +155,7 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	}
 	env.afterFinish, env.afterLock, env.lockWaiting = opts.afterFinish, opts.afterLock, opts.lockWaiting
 	env.afterLockWait = opts.afterLockWait
+	env.afterStoredSave = opts.afterStoredSave
 	if opts.noTTY {
 		env.tty = nil
 	}
