@@ -404,10 +404,7 @@ func (m *Shell) itemOf(id store.LogID) *item {
 // the save leaves the outbox and its text goes into the input before the
 // draft, as editRow does an unsent post's.
 func (m *Shell) saveToDraft(e client.OutboxEntry) tea.Cmd {
-	back := cleanDraftText(e.Save.Text)
-	if len(back) > 0 && back[0] == '/' {
-		back = append([]rune{'/'}, back...) // message text: Enter posts it as one (as editRow does)
-	}
+	back := []rune(typedPost(string(cleanDraftText(e.Save.Text)))) // message text: Enter posts it as one
 	join := back
 	if len(m.draft) > 0 {
 		join = append(append(slices.Clip(back), '\n'), m.draft...)

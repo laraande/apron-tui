@@ -1,0 +1,16 @@
+Example Chat            │                                                                           
+chat.example            │                                                                           
+1 🔒 ada, bob           │                                                                           
+2 #design-reviews       │                                                                           
+3 #general              │                                                                           
+4 #ops                  │                                                                           
+5  ↳ deploy friday      │                                                                           
+6  ↳ pager rota         │                                                                           
+7 #random             … │                                                                           
+                        │ ───────────────────────────────── Today ──────────────────────────────────
+Home Lab                │ Bob  14:30                                                                
+home.example            │ ▶ one                                                                     
+↓ 5 more                │ ▶ two                                                                     
+────────────────────────┴───────────────────────────────────────────────────────────────────────────
+›                                                                                                   
+ SELECT  copy 2 lines? y/N                                                              y yes · n no

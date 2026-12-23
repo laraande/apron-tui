@@ -718,13 +718,12 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 		return m.saveAgain(o.e, nil) // M3.5a2, B11, B12
 	}
 	// S-M11: text back into the input goes through Block.
-	text := o.e.Post.Text
+	var back []rune
 	if isCommandEntry(o.e) {
-		text = o.e.Command.Text // as typed (B3)
-	}
-	back := []rune(cleanTyped(sanitize.Block(text).String()))
-	if len(back) > 0 && back[0] == '/' && !isCommandEntry(o.e) {
-		back = append([]rune{'/'}, back...) // typed as //x: Enter sends it as a message again
+		back = cleanDraftText(o.e.Command.Text) // as typed (B3)
+	} else {
+		// Cleaned first, so that no character it removes hides the /.
+		back = []rune(typedPost(string(cleanDraftText(o.e.Post.Text))))
 	}
 	join := back
 	if len(m.draft) > 0 {

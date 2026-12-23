@@ -27,6 +27,11 @@ type Options struct {
 	// esc is the escape sequences that stand as markers in markdown
 	// (markEscapes, escapes.go).
 	esc *escMarks
+	// markEsc puts each ␛ that sanitize.Block leaves for a removed escape
+	// sequence in a span of its own, marked attrEsc, so that CopyText can
+	// leave it out (slice M3.10a1); the text drawn is the same. Without
+	// Placeholders only.
+	markEsc bool
 	// men is the mentions of the message drawn (Body sets it; View, the
 	// reply quote and Markdown draw none, B6).
 	men *mentionCtx

@@ -95,10 +95,10 @@ and adds something the user can run or check.
 | **M3.6** | Reactions: the `+` picker — sliced | React to a message | done |
 | **M3.7** | Threads: `t`, `/thread` — sliced | Start a thread and post in it | done |
 | **M3.8** | Read cursor sync through `activity` — sliced | Read on the web; the count clears here | done |
-| **M3.9** | Presence: idle status and typing — sliced | Others see you idle and typing | in progress |
-| **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log`, `/server` — sliced | Copy a message link | next |
+| **M3.9** | Presence: idle status and typing — sliced | Others see you idle and typing | done |
+| **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log`, `/server` — sliced | Copy a message link | in progress |
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | next |
-| **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built before M3.10 | See a shared picture in the message pane | next |
+| **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10a1, before the rest of M3.10 | See a shared picture in the message pane | next |
 | **M4.x** | One PR each: `/upload`; append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
@@ -437,7 +437,7 @@ the workflow's tooling (#366), so the result holds however it counts.
 
 Agreed 2026-12-16 (the user), after the M2 review (done, #361), as
 one increment with rows a to o; on 2026-12-18 rows e to o became the
-increments M3.2 to M3.11 (the user; "Planned: M3.10 to M3.12"), so M3.1
+increments M3.2 to M3.11 (the user; "Planned: M3.11 to M3.12"), so M3.1
 holds a to d. Item numbers are those of "Design coverage", M3. Each slice
 is one PR, in the table's order; a chore of docs/BACKLOG.md named in a
 row's scope is its own PR, merged before that slice starts. The
@@ -681,6 +681,28 @@ line); other users' cursors are not logged there.
 | **a1** cursor received | Your own `read_message_id` from an `activity` notification moves `R` forward and is saved (DESIGN §4.5, spec 4.6); counting starts at the later of the saved cursor and the server's, in rooms and threads: a cursor that comes before the room's first recovery ends starts the count, a later one only moves `R` forward and is saved, also past the newest message; a live message rings all the same; in the room in view the count clears and the divider stays; a mention an edit added to a read message stays until drawn here; a thread's `◦` clears when the cursor reaches its newest change; other users' ignored, and one under an earlier user_id of the account; counts survive a reconnect and a restart; `reads.log` lines | item 11 (the cursor received) [P-n6 (cursors), N14] | done; brief `docs/briefs/M3.8a1.md`; closes item 11 (the cursor received) [P-n6 (cursors), N14] | #570 |
 | **a2** cursor sent | After a1. `activity {room_id, read_message_id}` for what you read here (a view, `/read`, `/read all`, `m`), on a live connection, with `activity` and unless `server.ext.settings.read_cursors` is false, which is read only with `ext:settings` (moved from M3.5a1), and not while `invisible` (N185); the first at once, then at most one per room per second, 20 per second in all; a failed room's reads by viewing held (N122); again after a reconnect or a restart only where the server is behind; a quit does not wait; `/read` stays local and the editor's return sends nothing (N116, N107); the guide's privacy note; `reads.log` lines | item 11 (the cursor sent); item 4 (`ext:settings` ignored without it) [P-m7] | done; brief `docs/briefs/M3.8a2.md`; closes item 11 (the cursor sent) [P-n6 (cursors), N14], item 4 (`ext:settings`) [P-m7] | #574 |
 
+### M3.9: presence: idle and typing
+
+Agreed 2026-12-22 (the user), at the increment's start: two slices, one
+PR each, in the table's order: a tells the server when you are idle, b
+sends and shows typing. a has no mockup, b starts with one. b was split
+on 2026-12-22, once its mockup was agreed: b1 shows, b2 sends.
+Decisions agreed with the slice list (2026-12-22), for a: only
+`idle_after` without input reports idle, not the loss of focus alone,
+but a new connection that starts with nobody attending is reported at
+once (spec 4.5.3); reported while your status is `invisible` too;
+no new idle report is sent while the editor of the Preferences is open
+(one owed from before still goes), and its return counts as input, and
+so for a sign-in from inside the UI; a report refused with `retry_after`
+is sent after the wait, as things are then; nothing new on screen, and
+no setting: the guide says it.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a** idle status | First commit: refactor #3 (`fitStatus` as a list of parts). With `status`: `status {idle: <seconds since the last input>}` after `idle_after` without input (losing focus alone is not reported), `idle: false` at the next; at once on a new connection that starts unattended; after a `retry_after`, the state as it is then, and after another error or no answer only the next change; no new report while an editor or a sign-in holds the terminal, whose return counts as input, sends `idle: false` only where the server was told idle, and reads nothing (N107); also while `invisible`; `tail` sends none yet; the guide says that others see it. No mockup | item 16 [N107]; item 19 (`status.json`'s idle cases) | done; brief `docs/briefs/M3.9a.md`; closes item 16 [N107], item 19 (`status.json`'s idle cases) | #578 |
+| **b1** who is typing | After a, and after the hand-check runner has a step that makes a user type (its own PR). `activity`'s `typing` from others in the room or thread in view, never your own echo, as the last part of the status bar's left side, in the room the rest and the key hint leave, as the agreed mockup draws it; a name another user has too is shown as the ID, as is an empty one and one that starts with `~`, `@` or `#`; kept: 50 a room, 1 000 a connection | item 1 (the "Show typing" row of DESIGN §8.9); [P-n6] (typing echo); [UX-N-d]; item 19 (`core-session.json`'s typing) | done; brief `docs/briefs/M3.9b1.md`; closes item 1 (the "Show typing" row of DESIGN §8.9), [P-n6], [UX-N-d], item 19 (`core-session.json`'s typing) | #581 |
+| **b2** your own typing | After b1. Typing sent for a new message or a reply (spec 4.6): a start when the draft's text changes, again at a change 6 s or more later, and a stop as soon as it is no longer a message draft of that room (sent, cleared, made a command, set aside, another room); not for a command, an edit, a thread's title or a search, nor while your status is `invisible` (N191); a change that cannot be sent is dropped; nothing on quitting; always sent, no setting (the mockup's 7 and 8) | item 1 (the "Send typing" row of DESIGN §8.9) | done; brief `docs/briefs/M3.9b2.md`; closes item 1 (the "Send typing" row of DESIGN §8.9) | #587 |
+
 ### Other work
 
 | PR | What landed |
@@ -712,46 +734,32 @@ line); other users' cursors are not logged there.
 | #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 | #361 | The M2 review, agreed 2026-12-05, done 2026-12-16: the 2026-12-15 repo health review, the design review (`docs/reviews/design-m2.md`), the refactors #324, #325, #328, #331 and #332, the code review's fixes (#340 to #357), and design decision 1 (#361); its chore "The outbox takes every write" merged as #365 |
 
-## Now: M3.9, presence: idle and typing
+## Now: M3.10, copy and links
 
-Agreed 2026-12-22 (the user), at the increment's start: two slices, one
-PR each, in the table's order: a tells the server when you are idle, b
-sends and shows typing. a has no mockup, b starts with one. b was split
-on 2026-12-22, once its mockup was agreed: b1 shows, b2 sends.
-Decisions agreed with the slice list (2026-12-22), for a: only
-`idle_after` without input reports idle, not the loss of focus alone,
-but a new connection that starts with nobody attending is reported at
-once (spec 4.5.3); reported while your status is `invisible` too;
-no new idle report is sent while the editor of the Preferences is open
-(one owed from before still goes), and its return counts as input, and
-so for a sign-in from inside the UI; a report refused with `retry_after`
-is sent after the wait, as things are then; nothing new on screen, and
-no setting: the guide says it.
+Agreed 2026-12-22 (the user), at the increment's start: M3.10a split
+into three slices, one PR each, in the table's order: a1 copies a
+message, a2 lists its links, a3 follows Apron links. No mockups. b is
+sized, and its decisions made, at its start. M3.12 is built after a1,
+before a2 (the user).
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a** idle status | First commit: refactor #3 (`fitStatus` as a list of parts). With `status`: `status {idle: <seconds since the last input>}` after `idle_after` without input (losing focus alone is not reported), `idle: false` at the next; at once on a new connection that starts unattended; after a `retry_after`, the state as it is then, and after another error or no answer only the next change; no new report while an editor or a sign-in holds the terminal, whose return counts as input, sends `idle: false` only where the server was told idle, and reads nothing (N107); also while `invisible`; `tail` sends none yet; the guide says that others see it. No mockup | item 16 [N107]; item 19 (`status.json`'s idle cases) | done; brief `docs/briefs/M3.9a.md`; closes item 16 [N107], item 19 (`status.json`'s idle cases) | #578 |
-| **b1** who is typing | After a, and after the hand-check runner has a step that makes a user type (its own PR). `activity`'s `typing` from others in the room or thread in view, never your own echo, as the last part of the status bar's left side, in the room the rest and the key hint leave, as the agreed mockup draws it; a name another user has too is shown as the ID, as is an empty one and one that starts with `~`, `@` or `#`; kept: 50 a room, 1 000 a connection | item 1 (the "Show typing" row of DESIGN §8.9); [P-n6] (typing echo); [UX-N-d]; item 19 (`core-session.json`'s typing) | done; brief `docs/briefs/M3.9b1.md`; closes item 1 (the "Show typing" row of DESIGN §8.9), [P-n6], [UX-N-d], item 19 (`core-session.json`'s typing) | #581 |
-| **b2** your own typing | After b1. Typing sent for a new message or a reply (spec 4.6): a start when the draft's text changes, again at a change 6 s or more later, and a stop as soon as it is no longer a message draft of that room (sent, cleared, made a command, set aside, another room); not for a command, an edit, a thread's title or a search, nor while your status is `invisible` (N191); a change that cannot be sent is dropped; nothing on quitting; always sent, no setting (the mockup's 7 and 8) | item 1 (the "Send typing" row of DESIGN §8.9) | in review; brief `docs/briefs/M3.9b2.md`; closes item 1 (the "Send typing" row of DESIGN §8.9) | #587 |
+| **a1** copy | `y` in selection mode copies the message's text as drawn (DESIGN §8.6, §9.3), whole, its lines not wrapped, without the marks around code, a table as one line per row, and asks before more than one line; on an unsent row (from M2.3b2), a sent row, a command's row and an edit's save row it copies the text as typed; the 100 KiB limit | item 8 (the copy limit, for `y`) [V-S-7]; item 10 (`y` copies drawn text) [S-M10]; item 20 (OSC 52 from `y`, by hand) | in review; brief `docs/briefs/M3.10a1.md`; closes item 8 (`y`'s limit) [V-S-7], item 10 (`y`) [S-M10], item 20 (`y`) | #588 |
+| **a2** links view | After a1. `o` opens the view of a message's links: a URL from column 0, the shell-characters warning, the 100 KiB limit, what it lists is what it copies; a local browser is started when there is one (DESIGN §9.3); the hint `o: link` on the file card (D§8.10) | item 8 (the `o` view) [V-S-7, V-UX-9]; item 10 (`o` lists what it copies) [S-M4]; item 20 (OSC 52 from `o`, by hand) | planned | |
+| **a3** Apron links | After a2. Apron links in the `o` view (spec A.4): the first `server`, a switch to a room you are in, none with `token` offers a join | item 10 (Apron links) [S-L9] | planned | |
+| **b** links | `L` copies a message link in selection mode and a room link on the sidebar cursor (spec A.4, N125); `/log`, `/server`; `#room_id` in text shows the room's title (spec A.3). No mockup | item 17 | planned | |
 
-## Planned: M3.10 to M3.12
+## Planned: M3.11 to M3.12
 
-M3.10 and M3.11, the rest of M3, were agreed 2026-12-16 as rows of M3.1
-and made increments of their own on 2026-12-18 (the user); M3.12 came from
-docs/BACKLOG.md on 2026-12-22 (the user). One feature each, built in this
-order, but M3.12 first. Each row is the increment's agreed
+M3.11 was agreed 2026-12-16 as a row of M3.1 and made an increment of its
+own on 2026-12-18 (the user); M3.12 came from docs/BACKLOG.md on 2026-12-22
+(the user). One feature each; M3.12 is built first, before the rest of
+M3.10. Each row is the increment's agreed
 scope; its slice list is proposed at its start, and its table moves under
 `## Now:` then; each row keeps its id, and only its label is shortened
 to its letter (`**a**`). Until then a row is labeled with its full id
 (`**M3.5a**`), which `check_brief.py` reads and the Pages index leaves
 out. Item numbers are those of "Design coverage", M3.
-
-### M3.10: copy and links
-
-| Slice | Scope | §12 criteria | Status | PR |
-|---|---|---|---|---|
-| **M3.10a** copy and links view | `y` copies the drawn text and asks before more than one line; the `o` view (a URL from column 0, the shell-characters warning, the 100 KiB limit, what it lists is what it copies); Apron links (first `server`, none with `token` offers a join); `y` on a failed outbox row (from M2.3b2); the hint `o: link` on the file card (D§8.10). No mockup | item 8 [V-S-7, V-UX-9]; item 10 [S-M10, S-M4, S-L9]; item 20 (OSC 52 by hand) | planned | |
-| **M3.10b** links | `L` copies a message link in selection mode and a room link on the sidebar cursor (spec A.4, N125); `/log`, `/server`; `#room_id` in text shows the room's title (spec A.3). No mockup | item 17 | planned | |
 
 ### M3.11: window title
 
@@ -762,8 +770,9 @@ out. Item numbers are those of "Design coverage", M3.
 ### M3.12: image previews
 
 Pulled forward from docs/BACKLOG.md on 2026-12-22 (the user): built before
-M3.10. The file card it hangs from was M4's, and moved here the same day (the
-user); the card gets its `o: link` hint in M3.10a, which builds `o`. Agreed
+the rest of M3.10. The file card it hangs from was M4's, and moved here the
+same day (the user); the card gets its `o: link` hint in M3.10a2, which
+builds `o`. Agreed
 with it: kitty graphics where the terminal has them, half-blocks
 elsewhere (sixel or iTerm2 images where Bubble Tea finds them); loaded with
 `p`, never by itself (an "always show" setting may come later); at most 40
@@ -901,7 +910,11 @@ places lists each part.
 13. `you.user_id` changes [P-M4, P-M2]: done #35. Failed outbox: done #118 (`TestN114_OtherUserWrittenMayHaveBeenSent`, `TestOutboxGolden/other`).
 14. Account removed: own [N71]: done #35. Another user's messages → one row [N71, N74]: done #68 (`TestN74_OtherAccountRemoved`, `TestN74_RemovedAccountRows`).
 15. `room_update.left` during recovery [P-m9]: done #31.
-16. Outbox [decision 4, P-M2, UX-5, P-m8, V-UX-7, V-UX-12]: done #115 (the client) and #118 (the rows, R, x, e, the count, `no reply`: `TestOutboxGolden`, `TestOutboxKeys`, `TestOutboxCount`, `TestN113_RateLimitedRow`, `TestN115_SentRowUntilMessage`); `y` on a failed row comes with `y` copy (M3.x).
+16. Outbox [decision 4, P-M2, UX-5, P-m8, V-UX-7, V-UX-12]: done #115 (the
+    client) and #118 (the rows, R, x, e, the count, `no reply`:
+    `TestOutboxGolden`, `TestOutboxKeys`, `TestOutboxCount`,
+    `TestN113_RateLimitedRow`, `TestN115_SentRowUntilMessage`); `y` on a
+    failed row: M3.10a1 (#588).
 17. `tail --resume` prints each message once: done #33.
 18. Conformance `token.shape.latest` without the note: done #29.
 19. Works without `history` and without `rooms`: done #12, #29, #35 (client
@@ -969,7 +982,7 @@ places lists each part.
 
 Each done part is tagged with its PR, as in M2's list; the slice each
 open part goes to is in brackets (the slice lists of "Done", "Now" and
-"Planned: M3.10 to M3.12"):
+"Planned: M3.11 to M3.12"):
 
 1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow
    is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b2,
@@ -992,13 +1005,13 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
    with a `run`).
    (M3.1b2 `/help`, `/keys`; M3.6a3 `:100`) `/help`, `/keys`: done #368;
    `:100`: done #549.
-8. `o` view and copy limits [V-S-7, V-UX-9]. (M3.10a)
+8. `o` view and copy limits [V-S-7, V-UX-9]. (M3.10a1 `y`'s limit; a2 the view)
 9. No bidi controls into the input; `⟨U+202E⟩` in the view [S-M11, decision 6].
    (M3.1c2 completion; M3.5a2 edit load; M3.7a2 thread prefill) Completion: done
    #373; edit load: done #504; the view: done #293 (`TestViewGolden`);
    thread prefill: done #562.
 10. `y` copies drawn text; `o` lists what it copies; Apron links [S-M10, S-M4,
-    S-L9]. (M3.10a)
+    S-L9]. (M3.10a1 `y`; a2 `o`; a3 Apron links)
 11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14];
     the thread mark from `T`: item 13. (M3.8a1, a2) Received: done #570;
     sent: done #574.
@@ -1032,8 +1045,8 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
     `rooms.json` and createRoom: done #419; `membership.json`'s members: done
     #465; `users.json`: done #480; `message-saves.json`, `ext-merge.json`,
     `ext-without-capability.json` and editMessage: done #494.
-20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.10a OSC 52; M3.1c1 `Esc`
-    delay) `Esc` delay: done #372.
+20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.10a1, a2 OSC 52;
+    M3.1c1 `Esc` delay) `Esc` delay: done #372.
 21. The upload card and image previews (D§8.10, D§9.5; added 2026-12-22, the
     user; the card from M4's 6a). (M3.12a card; M3.12b fetch and decode;
     M3.12c the rest)

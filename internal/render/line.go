@@ -25,12 +25,13 @@ const (
 	attrNotice                   // a notice's text (design §8.5)
 	attrHole                     // a placeholder for what sanitize removed (Options.Placeholders)
 	attrShown                    // shown, not kept: a placeholder, an escape's rest, an added ◌ (Options.Placeholders)
-	attrEsc                      // a placeholder where sanitize.Block leaves ␛ (Options.Placeholders)
+	attrEsc                      // a placeholder where sanitize.Block leaves ␛ (Options.Placeholders), or that ␛ (Options.markEsc)
 	attrMention                  // a mention: @<user_id> of body.mentions (slice M3.3a3)
 	attrYou                      // with attrMention: a mention of you
 	attrRole                     // an @&role token
 	attrAlike                    // our [≈] mark before a look-alike ID
 	attrName                     // our (Name) after a mention
+	attrTick                     // our ` around a code span, in CopyText's render alone
 )
 
 // span is a run of text with one set of attributes. Its text is either
@@ -58,7 +59,7 @@ func (l Line) Width() int {
 }
 
 // Text is the line as drawn, without styles. It includes the gutter and the
-// markers; the copy path (`y`, M3) will drop those.
+// markers; the copy path (`y`) takes its text from CopyText (slice M3.10a1).
 func (l Line) Text() string {
 	var b strings.Builder
 	for _, s := range l.spans {

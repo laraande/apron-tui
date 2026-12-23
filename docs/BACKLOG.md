@@ -720,9 +720,12 @@ lost data, a crash or a stall: the §9.10 list).
   so `sanitize.URL` (`internal/sanitize/url.go`) returns the text as
   written; in the first, a URL that runs into an escape is read as no URL
   (docs/DESIGN.md §9.1). main does the same before
-  fix-markdown-hides-nothing.
+  fix-markdown-hides-nothing. `y` (M3.10a1) copies what the pane draws:
+  it keeps the `␛` of a removed escape inside a URL, so the copy of
+  `https://b` ESC `[mаnk.example/` (Cyrillic а) is
+  `https://b␛аnk.example/`, no whole URL on the look-alike host.
 - **Where seen:** the reviews of fix-markdown-hides-nothing
-  (2026-12-21), by probes. Not seen in use.
+  (2026-12-21) and of M3.10a1 (2026-12-22), by probes. Not seen in use.
 - **Severity:** low: a hostile sender can make a link look like another
   site's, but nothing opens.
 - **Fix:** fix lane: in `sanitize.URL`'s text fallback, show the host
