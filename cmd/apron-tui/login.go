@@ -94,6 +94,10 @@ type loginEnv struct {
 	// afterFinish is a test hook: called when a page sign-in's finish has
 	// been answered, while its guard still reads the keys; nil: none.
 	afterFinish func()
+	// afterStoredSave is a test hook: called when signInStored has tried
+	// to save the stored sign-in's result and noted a lost token; nil:
+	// none.
+	afterStoredSave func()
 	// afterLock is a test hook: called when the token lock has been taken
 	// while the reader of its wait still runs; nil: none.
 	afterLock func()
@@ -331,10 +335,23 @@ func (s *pageSignIn) signIn(ctx context.Context, dir string) signInOutcome {
 	}
 	res, err := s.run(ctx)
 	if err != nil {
-		if errors.Is(err, errCancelled) || ctx.Err() != nil {
-			return s.cancelled()
+		if s.tokenLost {
+			// The terminal is given back first: the run's last lines end
+			// as any other output's do.
+			stop()
 		}
-		return s.fail("%s", sanitize.Line(err.Error()))
+		var o signInOutcome
+		if errors.Is(err, errCancelled) || ctx.Err() != nil {
+			o = s.cancelled()
+		} else {
+			o = s.fail("%s", sanitize.Line(err.Error()))
+		}
+		if s.tokenLost {
+			// docs/briefs/fix-register-unsaved-token.md, F1 and F4.
+			s.e.Printf("The server issued a new token, which could not be saved; the stored one may no longer work. If it is refused, sign in again with apron-tui login %s; if the token was the only way back into the account, the account cannot be signed in to again.", cmdAddr(s.addr))
+			noteQuery(s.e, s.addr) // the command is not in the outcome
+		}
+		return o
 	}
 	o := finishLogin(ctx, s, dir, res)
 	o.notes = s.notes

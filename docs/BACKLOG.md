@@ -284,29 +284,6 @@ lost data, a crash or a stall: the §9.10 list).
   and the frame queue's worst case in docs/DESIGN.md §4.6; a test with the
   fake server.
 
-### `login --register` drops a rotated token it could not save
-
-- **Kind:** bug
-- **What goes wrong:** `signInStored` (`cmd/apron-tui/schemes.go`,
-  `login --register` with a stored token account) returns `Signed`'s
-  error when a newer `account.json` appeared during the round trip
-  (`ErrNewerFile`) or a `logout --yes` removed the lock
-  (`ErrLockLost`). The credentials it made are local, so a token the
-  server rotated in that reply is lost, and the server may refuse the
-  stored one it replaced (spec 3.2.1). The printed error names only the
-  newer file or the removal, not the lost token.
-- **Where seen:** the code review of fix/stored-signin-newer-account,
-  2026-12-18, by reading the code. Before that fix the token was saved
-  over the newer file.
-- **Severity:** low: it needs a writer that ignores the token lock
-  within one sign-in's round trip.
-- **Fix:** fix lane: when the reply held a token, add after today's
-  error (the user's words, 2026-12-21): `The server issued a new token,
-  which could not be saved; the stored one may no longer work. If it is
-  refused, sign in again with apron-tui login.` The token itself is
-  never printed.
-  `TestLoginRegisterStoredNewerFileMeanwhile` pins today's output.
-
 ### `tail` suggests `--save` after a save refused for a newer file
 
 - **Kind:** bug
