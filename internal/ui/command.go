@@ -234,9 +234,6 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 		words := failed
 		// Read before dropOut, which forgets it: its answer goes on the entry.
 		note := s.cmds[e.Key]
-		if !note.unsaved {
-			words += "; it is in the input history"
-		}
 		if _, ok := m.discardPost(i, e.Key); ok {
 			m.dropOut(i, e.Key)
 		} else {
@@ -292,22 +289,17 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 				line = "/create " + m.leaveName(i, e.Room, note)
 			}
 			m.joinFailed(i, e.Key)
+			words = m.lostReplyWords(e, failed)
 		case isChangeEntry(e):
 			// M3.2a3, B12: as typed; no log entry, and a failure of the
 			// server's version words itself.
 			line = m.changeLine(e)
 			words = m.changeFailedWords(s, e, failed)
-			if !note.unsaved {
-				words += "; it is in the input history"
-			}
 		case isMemberEntry(e):
 			// M3.2a4, B10: as typed, the ID cut; no log entry, and a
 			// failure of the server's version words itself.
 			line = m.memberLine(e, note.member)
 			words = m.memberFailedWords(s, e, failed)
-			if !note.unsaved {
-				words += "; it is in the input history"
-			}
 		default:
 			// M3.1b4, B2: a command with no room that fails gets its entry
 			// now; B4: a name write gets none.
@@ -318,6 +310,9 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 			m.logCommand(i, note, e.Command, m.glyphs().dash+end, stWarn)
 		}
 		delete(s.cmds, e.Key)
+		if !note.unsaved {
+			words += "; it is in the input history"
+		}
 		sep := " failed: "
 		if stall {
 			sep = ": "
@@ -325,6 +320,21 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 		cmds = append(cmds, m.say(m.oneLine(line)+sep+words, stWarn))
 	}
 	return cmds
+}
+
+// lostReplyWords are failed, the reason rowless entry e failed, with `it
+// may have <did> already` first when a write of it may have run with no
+// usable answer (N4, N114): the status bar cuts a long line at its end.
+// Any other failure's words are returned as they are, NoRoomsCapability's
+// too, which say it last (N146).
+func (m *Shell) lostReplyWords(e client.OutboxEntry, failed string) string {
+	if f := e.Failure; f != nil && e.MayBePosted {
+		switch f.Cause {
+		case client.Expired, client.InvalidReply, client.OtherUser:
+			return "it may have " + m.did(e) + " already: " + strings.TrimPrefix(failed, "may not have been sent: ")
+		}
+	}
+	return failed
 }
 
 // stalledWords and stalledLog end a rowless entry that got no answer for

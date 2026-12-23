@@ -494,7 +494,8 @@ func (l *loop) armOutbox() {
 			note(e.written.Add(NoReplyAfter))
 		case e.state == Sending && !e.stalled:
 			note(e.written.Add(StalledAfter))
-		case e.state == Queued && e.retryAt.After(now):
+		case (e.state == Queued || e.state == Unconfirmed) && e.retryAt.After(now):
+			// Unconfirmed: failed as another user's in the wait, and back.
 			note(e.retryAt)
 		}
 	}

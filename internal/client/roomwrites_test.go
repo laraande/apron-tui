@@ -793,6 +793,36 @@ func TestUpdateRoomRetryAfterThenHolds(t *testing.T) {
 	})
 }
 
+// N113, N114: as above, the retry_after coming after the user_id changed:
+// none of the change's writes ran, so with its user back and the room's
+// record holding it, it already holds.
+func TestN113_LateRetryAfterThenHolds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		k, _ := h.s.UpdateRoom("general", RoomFields{Title: sp("Ops")})
+		synctest.Wait()
+		id := c.Take("room_set", "").ID
+		identityTo(t, c, "guest_2", "guest_1")
+		c.Send(`{"id":"` + id + `","error":{"code":-32002,"message":"Slow down","data":{"retry_after":5}}}`)
+		if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != OtherUser {
+			t.Fatalf("as guest_2: %+v", e)
+		}
+		identityTo(t, c, "guest_1", "guest_2")
+		c.Notify("room_update", `{"updated":[{"room_id":"general","log_id":"102","title":"Ops"}]}`)
+		time.Sleep(5 * time.Second)
+		noWrite(t, c, "room_set", "its record holds it")
+		h.outbox()
+		if len(h.roomSets) != 1 || h.roomSets[0].Key != k || !h.roomSets[0].Holds || h.roomSets[0].Err != nil {
+			t.Fatalf("roomSets %+v", h.roomSets)
+		}
+		h.cancel()
+		h.runEnded()
+	})
+}
+
 // B2 (found by the spec review): a record the session no longer keeps
 // current is not read as holding: live without this connection's listing
 // (N62), the rows may be the last connection's; after a leave, the record

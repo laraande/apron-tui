@@ -155,7 +155,7 @@ func (m *Shell) editRefusal(it *item) string {
 	}
 	// M3.5a3 (B11): a delete of it that is pending, as `d` refuses one
 	// being edited (B1), or failed after a write with no usable answer
-	// (Expired, InvalidReply, OtherUser once written: MayBePosted). An
+	// (Expired, InvalidReply, OtherUser when it may have run: MayBePosted). An
 	// edit behind a pending one could only fail; after one whose answer
 	// was lost, it could save over a tombstone the client never got
 	// (N171), until the delete is discarded.

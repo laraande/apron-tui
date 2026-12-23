@@ -603,6 +603,9 @@ func TestThreadEndTexts(t *testing.T) {
 	}{
 		{client.Failure{Cause: client.RateLimited}, false, "/thread Deploy failed: rate limited three times in a row; it is in the input history"},
 		{client.Failure{Cause: client.NoRoomsCapability}, true, "/thread Deploy failed: this server has no rooms now; it may have been created already; it is in the input history"},
+		{client.Failure{Cause: client.Expired}, true, "/thread Deploy failed: it may have been created already: no answer before the connection dropped; it is in the input history"},
+		{client.Failure{Cause: client.InvalidReply}, true, "/thread Deploy failed: it may have been created already: the server's answer was not understood; it is in the input history"},
+		{client.Failure{Cause: client.OtherUser, SameAccount: true}, true, "/thread Deploy failed: it may have been created already: your account's user id changed; it is in the input history"},
 	} {
 		m, s, rec := threadQueued(t, "general")
 		e := failedWith(threadEntry(501, "general", "Deploy", false, client.Failed), tc.f, tc.maybe)

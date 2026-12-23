@@ -547,17 +547,12 @@ func (m *Shell) personWords(idx *client.PeopleIndex, id, shownID string) string 
 
 // memberFailedWords are the words of failed member entry e of server s
 // (B10): the usual ones, but a write that lacked rooms on a frame that has
-// them was refused for the server's version (N158), and one the client
-// marks MayBePosted (a lost reply, or another user's sign-in once
-// written) may have done it already. failWords says so itself for
-// NoCommands and NoRoomsCapability.
+// them was refused for the server's version (N158), and one with a lost
+// reply says first that it may have been done already (lostReplyWords).
+// failWords says so itself for NoCommands and NoRoomsCapability.
 func (m *Shell) memberFailedWords(s *server, e client.OutboxEntry, failed string) string {
-	f := e.Failure
-	switch {
-	case f != nil && f.Cause == client.NoRoomsCapability && s.hasRooms:
+	if f := e.Failure; f != nil && f.Cause == client.NoRoomsCapability && s.hasRooms {
 		return s.name().String() + " is too old for that now; it may have " + m.did(e) + " already"
-	case e.MayBePosted && (f == nil || f.Cause != client.NoRoomsCapability && f.Cause != client.NoCommands):
-		return failed + "; it may have " + m.did(e) + " already"
 	}
-	return failed
+	return m.lostReplyWords(e, failed)
 }

@@ -1389,7 +1389,7 @@ func TestOutboxRestoredWriteThenR(t *testing.T) {
 // after it, keeps that refusal as its own failure (found by the code
 // review of the fix), so it is not written again with the same id when
 // its user comes back, by any way back. A retry_after answer is no
-// refusal (N113): it goes back as before.
+// refusal (N113): it goes back, and is written once its wait is over.
 func TestN114_RefusedInFlightStaysFailedAcrossIdentityRoundTrip(t *testing.T) {
 	for back, signIn := range roundTripWays {
 		for _, same := range []bool{false, true} {
@@ -1423,10 +1423,11 @@ func refusedInFlight(t *testing.T, signIn func(*loop, string), same bool, pe *pr
 	signIn(l, "a")
 	s.ob.mu.Lock()
 	todo := l.writable(time.Now())
+	later := l.writable(time.Now().Add(2 * MinRetryAfter))
 	s.ob.mu.Unlock()
 	if pe.Code == proto.CodeRetryAfter {
-		if e.state != Unconfirmed || e.fail != nil || len(todo) != 1 {
-			t.Errorf("back as a: %v %+v, %d writable, want unconfirmed, written again", e.state, e.fail, len(todo))
+		if e.state != Unconfirmed || e.fail != nil || len(todo) != 0 || len(later) != 1 {
+			t.Errorf("back as a: %v %+v, %d writable, %d after the wait, want unconfirmed, written again then", e.state, e.fail, len(todo), len(later))
 		}
 		return
 	}
@@ -1705,13 +1706,290 @@ func TestOutboxFailedKeptThroughOtherUsers(t *testing.T) {
 // been posted (MayBePosted); one never written was not.
 func TestN114_OtherUserMayBePosted(t *testing.T) {
 	ob := &outbox{user: "guest_2"}
-	written := &entry{key: 1, user: "guest_1", state: Unconfirmed, written: time.Now()}
+	written := &entry{key: 1, user: "guest_1", state: Unconfirmed, written: time.Now(), writes: 1}
 	never := &entry{key: 2, user: "guest_1", state: Queued}
 	ob.otherUser(written, false)
 	ob.otherUser(never, false)
 	if !written.view(false).MayBePosted || never.view(false).MayBePosted {
 		t.Errorf("written %v, never %v", written.maybe, never.maybe)
 	}
+}
+
+// maybeWrites are the kinds of write the tests of MayBePosted below take:
+// creating and state-setting room writes, a post, a save and a reaction.
+var maybeWrites = []struct {
+	name, method, server string
+	write                func(t *testing.T, h *harness) (uint64, error)
+}{
+	{"create", "room_set", editServer, func(_ *testing.T, h *harness) (uint64, error) {
+		return h.s.CreateRoom(NewRoom{RoomFields: RoomFields{Title: sp("Vault")}})
+	}},
+	{"rename", "room_set", editServer, func(_ *testing.T, h *harness) (uint64, error) {
+		return h.s.UpdateRoom("general", RoomFields{Title: sp("Ops")})
+	}},
+	{"post", "message", editServer, func(_ *testing.T, h *harness) (uint64, error) {
+		return h.s.Send(Post{RoomID: "general", Text: "hi"})
+	}},
+	{"save", "message", editServer, func(t *testing.T, h *harness) (uint64, error) {
+		return h.s.EditMessage(baseOf(t, h, 102), "mine", nil)
+	}},
+	{"reaction", "reactions", reactServer, func(_ *testing.T, h *harness) (uint64, error) {
+		return h.s.React(102, "general", []string{"x"}, nil)
+	}},
+}
+
+// N113, N114: a write answered only with retry_after did not run, so one
+// failed by an identity change is not marked MayBePosted; one with a write
+// that got no answer is. Another user signs in on the next connection, or
+// the account's user_id changes on this one, during the wait or with the
+// write still in flight (its retry_after then comes after the change).
+func TestN113_RateLimitedNotMaybeForOtherUser(t *testing.T) {
+	const wait = `,"error":{"code":-32002,"message":"Slow down","data":{"retry_after":5}}}`
+	for _, w := range maybeWrites {
+		for _, tc := range []struct {
+			name  string
+			steps string // of the write: w taken, r answered retry_after, s its wait over
+			how   string
+			maybe bool
+		}{
+			{"refused, sign-in", "wr", "sign-in", false},
+			{"refused twice, sign-in", "wrswr", "sign-in", false},
+			{"refused, user_id", "wr", "user_id", false},
+			{"refused after the change", "w", "in flight", false},
+			{"no answer", "w", "sign-in", true},
+			{"refused, then no answer", "wrsw", "sign-in", true},
+			{"refused, then refused after the change", "wrsw", "in flight", false},
+		} {
+			t.Run(w.name+"/"+tc.name, func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					srv := fakeserver.StartMem(t)
+					h := start(t, srv, nil)
+					c := srv.Accept()
+					signInUser(t, c, w.server, "guest_1", generalList)
+					h.waitState(Live)
+					recoverFirst(t, c)
+					recoverFirst(t, c)
+					c.Notify("message", richSnap("102", "102", "general", "original"))
+					synctest.Wait()
+					k, err := w.write(t, h)
+					if err != nil {
+						t.Fatal(err)
+					}
+					id := ""
+					for _, s := range tc.steps {
+						synctest.Wait()
+						switch s {
+						case 'w':
+							id = c.Take(w.method, "").ID
+						case 'r':
+							c.Send(`{"id":"` + id + `"` + wait)
+							if e := h.entryOf(k); e.State != Queued || e.RetryAt.IsZero() {
+								t.Fatalf("after retry_after: %+v", e)
+							}
+						case 's':
+							time.Sleep(5 * time.Second)
+						}
+					}
+					same := tc.how != "sign-in"
+					if same {
+						c.Notify("user", `{"you":{"user_id":"guest_2"},"old":{"user_id":"guest_1"}}`)
+						synctest.Wait()
+					} else {
+						c.Close()
+						h.outbox()
+						c = h.srv.Accept()
+						signInUser(t, c, w.server, "guest_2", generalList)
+						h.waitState(Live)
+					}
+					if tc.how == "in flight" {
+						if e := h.entryOf(k); e.State != Sending {
+							t.Fatalf("in flight: %+v", e)
+						}
+						c.Send(`{"id":"` + id + `"` + wait)
+					}
+					e := h.entryOf(k)
+					if e.State != Failed || e.Failure == nil || e.Failure.Cause != OtherUser || e.Failure.SameAccount != same {
+						t.Fatalf("after the change: %+v %+v", e, e.Failure)
+					}
+					if e.MayBePosted != tc.maybe {
+						t.Errorf("MayBePosted %v, want %v", e.MayBePosted, tc.maybe)
+					}
+					h.cancel()
+					h.runEnded()
+				})
+			})
+		}
+	}
+}
+
+// identityTo gives the account on c the user_id uid (§3.3.3), and answers
+// the listing and the recoveries that follow.
+func identityTo(t *testing.T, c *fakeserver.Conn, uid, old string) {
+	t.Helper()
+	c.Notify("user", `{"you":{"user_id":"`+uid+`"},"old":{"user_id":"`+old+`"}}`)
+	c.Reply(c.Take("room_list", "").ID, generalNew)
+	answerHistory(t, c)
+}
+
+// N113: a retry_after holds across an identity change whether it came
+// before the change or after it, to a post still in flight: back with its
+// user inside the wait, the post is written again when the wait ends, with
+// its id, by the outbox's own timer, also when that is past the 60 s rule's
+// window (N4 runs at the sign-in); back past that window it expires. By
+// both ways back.
+func TestN113_WaitHoldsAcrossIdentityChange(t *testing.T) {
+	for _, order := range []string{"before", "after"} {
+		for _, back := range []string{"user_id", "sign-in"} {
+			for _, tc := range []struct {
+				wait, away int // seconds
+				expired    bool
+			}{{50, 10, false}, {100, 10, false}, {100, 70, true}} {
+				t.Run(fmt.Sprintf("%s the change/back by %s/%d s, back at %d s", order, back, tc.wait, tc.away), func(t *testing.T) {
+					synctest.Test(t, func(t *testing.T) {
+						srv := fakeserver.StartMem(t)
+						h := start(t, srv, nil)
+						c := srv.Accept()
+						liveRooms(h, c, "guest_1")
+						k := send(t, h, "general", "limited")
+						id := takePost(t, c, "limited").ID
+						refuse := func() {
+							c.Send(fmt.Sprintf(`{"id":"%s","error":{"code":-32002,"message":"Slow down","data":{"retry_after":%d}}}`, id, tc.wait))
+							synctest.Wait()
+						}
+						if order == "before" {
+							refuse()
+						}
+						identityTo(t, c, "guest_2", "guest_1")
+						if order == "after" {
+							refuse()
+						}
+						ends := time.Now().Add(time.Duration(tc.wait) * time.Second)
+						if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != OtherUser || !e.RetryAt.Equal(ends) {
+							t.Fatalf("as guest_2: %+v, want the wait until %v", e, ends)
+						}
+						time.Sleep(time.Duration(tc.away) * time.Second)
+						if back == "user_id" {
+							identityTo(t, c, "guest_1", "guest_2")
+						} else {
+							c = reconnectAs(h, c, "guest_1")
+							answerHistory(t, c)
+						}
+						if tc.expired {
+							if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != Expired {
+								t.Fatalf("back past the window: %+v", e)
+							}
+							noPost(t, c, "expired")
+						} else {
+							noPost(t, c, "back, inside the wait")
+							time.Sleep(time.Until(ends) - time.Millisecond)
+							noPost(t, c, "just before the wait ends")
+							time.Sleep(time.Millisecond)
+							if f := takePost(t, c, "limited"); f.ID != id {
+								t.Errorf("id %s, want %s", f.ID, id)
+							}
+						}
+						h.cancel()
+						h.runEnded()
+					})
+				})
+			}
+		}
+	}
+}
+
+// N113, N114: R as the new user drops the old user's wait, also one whose
+// retry_after came after the change: sent at once, with a new id.
+func TestN113_RetryAsNewUserDropsLateWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		k := send(t, h, "general", "limited")
+		id := takePost(t, c, "limited").ID
+		identityTo(t, c, "guest_2", "guest_1")
+		c.Send(`{"id":"` + id + `","error":{"code":-32002,"message":"Slow down","data":{"retry_after":50}}}`)
+		if e := h.entryOf(k); e.State != Failed || e.RetryAt.IsZero() {
+			t.Fatalf("as guest_2: %+v", e)
+		}
+		h.s.RetrySend(k)
+		if f := takePost(t, c, "limited"); f.ID == id {
+			t.Error("sent as guest_2 with guest_1's id")
+		}
+		h.cancel()
+		h.runEnded()
+	})
+}
+
+// N113: a retry_after after the identity change counts as one in a row:
+// the third fails the post for its own user, shown when that user is back,
+// and R then waits out its delay.
+func TestN113_ThirdRetryAfterLateFails(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		k := send(t, h, "general", "limited")
+		refuse := func(id string) {
+			c.Send(`{"id":"` + id + `","error":{"code":-32002,"message":"Slow down","data":{"retry_after":5}}}`)
+			synctest.Wait()
+		}
+		for range MaxRetryAfters - 1 {
+			refuse(takePost(t, c, "limited").ID)
+			time.Sleep(5 * time.Second)
+		}
+		id := takePost(t, c, "limited").ID
+		identityTo(t, c, "guest_2", "guest_1")
+		refuse(id)
+		ends := time.Now().Add(5 * time.Second)
+		if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != OtherUser || e.MayBePosted {
+			t.Fatalf("as guest_2: %+v", e)
+		}
+		identityTo(t, c, "guest_1", "guest_2")
+		if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != RateLimited || !e.RetryAt.Equal(ends) || e.MayBePosted {
+			t.Fatalf("back: %+v, want rate limited until %v", e, ends)
+		}
+		h.s.RetrySend(k)
+		noPost(t, c, "R inside the delay")
+		time.Sleep(time.Until(ends))
+		if f := takePost(t, c, "limited"); f.ID != id {
+			t.Errorf("id %s, want %s", f.ID, id)
+		}
+		h.cancel()
+		h.runEnded()
+	})
+}
+
+// N114: a post the server refused, queued again by R while offline and not
+// written since, is not marked by another user's sign-in, though its count
+// of writes outlives R.
+func TestN114_RefusedThenQueuedNotMaybe(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		liveRooms(h, c, "guest_1")
+		k := send(t, h, "general", "refused")
+		c.ReplyError(takePost(t, c, "refused").ID, proto.CodeDenied, "No")
+		if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != Rejected {
+			t.Fatalf("refused: %+v", e)
+		}
+		c.Close()
+		h.outbox()
+		h.s.RetrySend(k)
+		if e := h.entryOf(k); e.State != Queued {
+			t.Fatalf("R: %+v", e)
+		}
+		c = h.srv.Accept()
+		signInUser(t, c, guestServer, "guest_2", generalNew)
+		h.waitState(Live)
+		if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != OtherUser || e.MayBePosted {
+			t.Fatalf("after the sign-in: %+v", e)
+		}
+		h.cancel()
+		h.runEnded()
+	})
 }
 
 // C11 (slice M3.3a1, B6): a post queued offline keeps the mentions it was
