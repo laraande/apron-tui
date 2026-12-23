@@ -7,7 +7,9 @@
 # (commit_trailers.py, both paths) and the check that no NOTES.md number
 # the branch adds is taken on main or in a ready pull request, or
 # stands on two entries (notes_numbers.py, both paths; it asks origin and gh only when the
-# branch adds one) with a clean tree,
+# branch adds one) and the check that a changed HISTORY.md has each
+# entry in the week its change landed (history_weeks.py, both paths)
+# with a clean tree,
 # so the pr-gate hook lets `gh pr create` and `gh pr ready` through.
 # make check's output (its stderr merged into stdout) is kept in
 # claude-mark-ready.log in the git dir (`git rev-parse --git-path`),
@@ -34,6 +36,9 @@ python3 -I -B .claude/hooks/commit_trailers.py origin/main
 # Two branches each take the next free number of their own NOTES.md.
 echo "mark-ready: no NOTES.md number of the branch is taken elsewhere or used twice"
 python3 -I -B .claude/scripts/notes_numbers.py check
+# The nightly job put four entries a week too low, and nothing said so (#593).
+echo "mark-ready: a changed HISTORY.md has each entry in the week it landed"
+python3 -I -B .claude/hooks/history_weeks.py origin/main
 # A docs-only branch (.github/scripts/docs-only.sh against origin/main:
 # `true`, then the test commands of the planning files it changes) runs
 # what CI's docs job runs; anything else, or a classifier error, runs

@@ -103,8 +103,9 @@ CONTRIBUTING.md and README.md, are not docs-only), the checks are
 miss a new file), the commands on the lines after `true` (what CI's
 `docs` job runs), `python3 -I -B
 .claude/hooks/md_line_length.py origin/main`, `python3 -I -B
-.claude/hooks/commit_trailers.py origin/main` and `python3 -I -B
-.claude/scripts/notes_numbers.py check` (none of the three in CI), as
+.claude/hooks/commit_trailers.py origin/main`, `python3 -I -B
+.claude/scripts/notes_numbers.py check` and `python3 -I -B
+.claude/hooks/history_weeks.py origin/main` (none of the four in CI), as
 `mark-ready.sh` runs them; skip `make check` and the coverage (`make
 conform` finds no sign-in change and runs nothing). A docs PR that
 touches a `full` file gets the full checks.
