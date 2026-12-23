@@ -9,6 +9,7 @@ scratch directory.
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -467,6 +468,44 @@ class PrGateApiTest(unittest.TestCase):
         ):
             with self.subTest(cmd=cmd):
                 self.assertEqual(pr.commands(cmd), want)
+
+    # A line's first character has nothing before it on its line: a # there
+    # starts a comment, whatever it holds, a ' there a plain quote (its \\
+    # is text), and a $' an ANSI-C one. Each reaches the last line's echo.
+    FIRST_COLUMN = (
+        "# it's checked\necho RUN",
+        "echo a\n# don't\necho RUN",
+        "# say \"x\necho RUN",
+        "# a ` b\necho RUN",
+        "# a $( b\necho RUN",
+        "# a <<EOF\necho RUN",
+        "(echo a)\n# don't\necho RUN",
+        "echo $(echo a\n# don't\n)\necho RUN",
+        "x=(\n'a\\' ' <<EOF #'\n)\necho RUN\nEOF",
+        "x=(\n$'a\\' <<EOF #'\n)\necho RUN\nEOF",
+    )
+
+    def test_reads_a_comment_or_quote_in_the_first_column(self):
+        pr = load("pr_gate", "pr-gate.py")
+        for cmd in self.FIRST_COLUMN:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(pr.normalize(cmd), cmd)
+        for cmd in ("# it's checked\ngh pr ready --help", "echo a\n# a ` b\ngh pr view 1"):
+            with self.subTest(cmd=cmd):
+                self.assertAllowed(cmd)
+        # a ) joined to the # by a backslash line break is right before it
+        with self.assertRaises(ValueError):
+            pr.normalize("(echo a)\\\n# don't\necho RUN")
+
+    def test_shells_read_the_first_column_so(self):
+        shells = [s for s in ("bash", "zsh") if shutil.which(s)]
+        self.assertIn("bash", shells)
+        for shell in shells:
+            for cmd in self.FIRST_COLUMN:
+                with self.subTest(shell=shell, cmd=cmd):
+                    # the leftover EOF line is a command not found
+                    r = subprocess.run([shell, "-c", cmd], capture_output=True, text=True)
+                    self.assertIn("RUN", r.stdout.split(), r.stderr)
 
     def test_walks_each_reading_from_the_start(self):
         # the cut and whole readings differ on line 1 (\\#x, or "#1" in

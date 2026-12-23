@@ -150,7 +150,9 @@ def strip_heredocs(cmd):
     while n < len(lines):
         line, kept, ends, i, at_opener, inside = lines[n], [], [], 0, None, []
         stack0, join, unread = list(stack), False, None
-        dollar = closed = -1  # where a $ starts an expansion; a ( group ends
+        # where a $ starts an expansion; a ( group ends (-2: nowhere, as -1
+        # would be right before the line's first character)
+        dollar = closed = -2
         while i < len(line):
             ch, top = line[i], stack[-1] if stack else ""
             if top == "'":
@@ -188,7 +190,7 @@ def strip_heredocs(cmd):
             elif ch == ")":
                 if top in ("$(", "<(", "("):
                     closes_group(stack.pop(), stack, inside)
-                    closed = i if top != "$(" else -1
+                    closed = i if top != "$(" else -2
             elif ch == "#" and closed == i - 1:
                 # after a group's ): a comment in some shells and forms
                 # (a subshell, f(), zsh's x=(a)), a word in others (bash's
