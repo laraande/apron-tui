@@ -520,10 +520,17 @@ Rules for the parts:
   `python3 -I -B .claude/scripts/maintain.py plan --rev HEAD` (it reads
   the commit's PLAN, so run it again after the commit: it prints
   `none` and exits 0 when no merged row is left `in review`).
+  The PLAN edit names no path its own commit lacks, since each commit
+  is tested alone. This slice's brief is one, as the next commit adds
+  it: leave its path out of the row, and the builder writes it with
+  `in review` (docs/PLAN.md, "Slice status"). A file another open pull
+  request adds (its mockup) is marked `*(planned)*` right after the
+  path, or left out.
   Stage the brief alone and run
   `check_brief.py --staged docs/briefs/<row-id>.md` right before the
-  commit; it refuses anything else staged, and a PLAN line the branch
-  adds over 80 columns (fix the PLAN commit first: it is not pushed).
+  commit; it refuses anything else staged, a PLAN line the branch
+  adds over 80 columns, and an unpushed PLAN commit that names a path
+  it lacks (fix the PLAN commit first: it is not pushed).
 - **Claim it** (CONTRIBUTING.md, "Saying you're on it"): right after
   the brief commit, while it is the branch's last commit, push the
   branch without `-u` and open the draft PR, before the build (the push

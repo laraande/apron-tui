@@ -903,14 +903,9 @@ class Staged(unittest.TestCase):
         self.assertIn("would also change docs/PLAN.md", err.getvalue())
 
 
-class StagedRed(unittest.TestCase):
-    """--staged runs the tests a new fix brief names: each must fail at the
-    brief's commit. #387 and #415 named a passing test in backticks, and
-    rebase.py refused the branch only after the build and the reviews."""
-
-    NAME = "docs/briefs/fix-state-close-write.md"
-    BOTH = FIX.replace("`TestUIReportsLostStateOnExit` (`cmd", "`TestUIReportsLostStateOnExit` and `TestOther`\n(`cmd")
-    RED = 'package x\n\nimport "testing"\n\nfunc TestUIReportsLostStateOnExit(t *testing.T) { t.Fatal("red") }\n'
+class StagedRepo(unittest.TestCase):
+    """A Go module in a repository of its own, for the --staged checks that
+    run go test in a scratch checkout."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -944,6 +939,16 @@ class StagedRed(unittest.TestCase):
         # The scratch checkout is gone, whatever the result.
         self.assertEqual(self.git("worktree", "list", "--porcelain").count("worktree "), 1)
         return rc, err.getvalue()
+
+
+class StagedRed(StagedRepo):
+    """--staged runs the tests a new fix brief names: each must fail at the
+    brief's commit. #387 and #415 named a passing test in backticks, and
+    rebase.py refused the branch only after the build and the reviews."""
+
+    NAME = "docs/briefs/fix-state-close-write.md"
+    BOTH = FIX.replace("`TestUIReportsLostStateOnExit` (`cmd", "`TestUIReportsLostStateOnExit` and `TestOther`\n(`cmd")
+    RED = 'package x\n\nimport "testing"\n\nfunc TestUIReportsLostStateOnExit(t *testing.T) { t.Fatal("red") }\n'
 
     def staged(self, brief, test):
         self.write(self.NAME, brief)
@@ -1034,6 +1039,102 @@ class StagedRed(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("--staged: cannot run the reproducing tests", err)
         self.assertIn("'go'", err)
+
+
+class StagedPlanPaths(StagedRepo):
+    """--staged runs archtest's TestDocPathsExist at each PLAN commit the
+    branch has not pushed. #535's PLAN commit named a mockup of an unmerged
+    PR, #566's its own brief, which the next commit adds: the workflow's
+    final check, which tests each commit alone, went red on both after the
+    reviews, when the commit was pushed already."""
+
+    NAME = "docs/briefs/M9.9a.md"
+    ROW = "| **a** x | in progress (m9/x); brief `docs/briefs/M9.9a.md` | |\n"
+
+    def setUp(self):
+        super().setUp()
+        with open(os.path.join(REPO, "go.mod"), encoding="utf-8") as f:
+            version = re.search(r"(?m)^go .*$", f.read()).group(0)
+        self.write("go.mod", "module example.com/x\n\n%s\n" % version)
+        for rel in ("CLAUDE.md", "docs/health/README.md", "docs/a.md"):
+            self.write(rel, "x\n")
+        # The real test, so that its rule and its output are what is read.
+        for name in ("docpaths_test.go", "rawcontrols_test.go"):
+            with open(os.path.join(REPO, "internal", "archtest", name), encoding="utf-8") as f:
+                self.write("internal/archtest/" + name, f.read())
+        self.git("add", ".")
+        self.commit("main")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+
+    def plan(self, text):
+        self.write("docs/PLAN.md", text)
+        self.git("add", "docs/PLAN.md")
+        self.commit("docs(plan): row")
+        return self.git("rev-parse", "--short", "HEAD").strip()
+
+    def problems(self):
+        self.write(self.NAME, "x\n")
+        self.git("add", self.NAME)
+        got = check_brief.plan_path_problems(os.path.join(self.repo, self.NAME))
+        self.assertEqual(self.git("worktree", "list", "--porcelain").count("worktree "), 1)
+        return got
+
+    def test_the_brief_the_next_commit_adds(self):
+        sha = self.plan("x\n" + self.ROW)
+        got = self.problems()
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("commit %s" % sha, got[0])
+        self.assertIn("docs/PLAN.md:2: `docs/briefs/M9.9a.md` does not exist", got[0])
+
+    def test_a_mockup_of_an_unmerged_pr(self):
+        self.plan("Mockup `docs/mockups/m9.9-x.html`.\n")
+        got = self.problems()
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("docs/PLAN.md:1: `docs/mockups/m9.9-x.html` does not exist", got[0])
+
+    def test_paths_that_exist_or_are_planned(self):
+        self.plan("See `docs/a.md` and `docs/mockups/m9.9-x.html` *(planned)*.\n")
+        self.assertEqual(self.problems(), [])
+
+    def test_an_earlier_plan_commit(self):
+        # Mended by a later commit, it is still red alone.
+        sha = self.plan("x\n" + self.ROW)
+        self.plan("x\ny\n")
+        got = self.problems()
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("commit %s" % sha, got[0])
+
+    def test_a_pushed_plan_commit_passes(self):
+        # Nothing before the brief's commit can mend it.
+        self.plan("x\n" + self.ROW)
+        self.git("update-ref", "refs/remotes/origin/m9/x", "HEAD")
+        self.assertEqual(self.problems(), [])
+
+    def test_an_uncommitted_plan_edit_is_not_read(self):
+        self.write("docs/PLAN.md", "x\n" + self.ROW)
+        self.assertEqual(self.problems(), [])
+
+    def test_a_test_that_did_not_run_is_a_problem(self):
+        self.git("rm", "-q", "internal/archtest/docpaths_test.go")
+        self.commit("test: gone")
+        self.plan("x\ny\n")
+        got = self.problems()
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("TestDocPathsExist did not pass", got[0])
+
+    def test_main_staged(self):
+        self.plan("x\n" + self.ROW)
+        self.write(self.NAME, "x\n")
+        self.git("add", self.NAME)
+        rc, err = self.main()
+        self.assertEqual(rc, 1)
+        self.assertIn("docs/PLAN.md:2: `docs/briefs/M9.9a.md` does not exist", err)
+
+    def test_the_skill_keeps_the_briefs_path_out_of_the_plan_commit(self):
+        with open(os.path.join(HERE, "SKILL.md"), encoding="utf-8") as f:
+            skill = f.read()
+        bullet = skill[skill.index("- Commit it on the slice's branch"):skill.index("- **Claim it**")]
+        self.assertRegex(bullet, r"names\s+no\s+path\s+its\s+own\s+commit\s+lacks")
 
 
 if __name__ == "__main__":
