@@ -1,14 +1,14 @@
 {
  "date": "2026-12-23",
- "commit": "61ab82a8bd42993d3ebcf6d3d5894888d1501caa",
+ "commit": "f9c03d7c6ad4d705d0f4b84a2f03134d910024c1",
  "lines": {
   "ci": 1480,
-  "docs": 57978,
+  "docs": 58090,
   "integration": 1669,
-  "production": 48594,
+  "production": 48607,
   "testdata": 15700,
   "testinfra": 2708,
-  "tests": 117645,
+  "tests": 117863,
   "tooling": 19331,
   "website": 19237
  },
@@ -25,8 +25,8 @@
   },
   {
    "path": "cmd/apron-tui",
-   "code": 4793,
-   "tests": 12944
+   "code": 4806,
+   "tests": 13162
   },
   {
    "path": "internal/render",
@@ -174,7 +174,7 @@
    "at": "internal/render/markdown.go:242"
   },
   {
-   "score": 56,
+   "score": 57,
    "pkg": "main",
    "func": "tailWith",
    "at": "cmd/apron-tui/tail.go:91"
@@ -263,7 +263,7 @@
   },
   {
    "file": "cmd/apron-tui/tail.go",
-   "lines": 1034
+   "lines": 1056
   },
   {
    "file": "internal/ui/input.go",
