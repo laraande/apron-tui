@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -430,6 +431,9 @@ func typingSeconds(a []string) (int, error) {
 		return 8, nil
 	}
 	n, err := strconv.ParseUint(a[2], 10, 31)
+	if errors.Is(err, strconv.ErrRange) {
+		return 0, fmt.Errorf("%s is too many seconds (at most %d)", a[2], math.MaxInt32)
+	}
 	if err != nil {
 		return 0, fmt.Errorf("%q is not a whole number of seconds from 0 (0 stops it)", a[2])
 	}
