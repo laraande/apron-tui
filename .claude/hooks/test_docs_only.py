@@ -478,6 +478,7 @@ class MarkReadyTest(unittest.TestCase):
         files[".claude/hooks/mark-ready.sh"] = read(MARK_READY)
         files[".claude/hooks/md_line_length.py"] = read(os.path.join(HERE, "md_line_length.py"))
         files[".claude/hooks/commit_trailers.py"] = read(os.path.join(HERE, "commit_trailers.py"))
+        files[".claude/hooks/history_weeks.py"] = read(os.path.join(HERE, "history_weeks.py"))
         for name in ("notes_numbers.py", "printsafe.py"):
             files[".claude/scripts/" + name] = read(os.path.join(HERE, "..", "scripts", name))
         self.repo = Repo(root, {})
@@ -634,6 +635,19 @@ class MarkReadyTest(unittest.TestCase):
         r, calls, _ = self.mark()
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(calls[0], "make GOOS= check")
+
+    def test_history_entry_in_the_wrong_week_marks_nothing(self):
+        # Both paths: a docs-only branch, then one with code.
+        self.repo.write({"HISTORY.md": "## Week of 2026-12-22\n"})
+        self.repo.commit("history")
+        for files in ([], ["main.go"]):
+            if files:
+                self.repo.change(files=files)
+            r, calls, marked = self.mark()
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("HISTORY.md:1: ", r.stdout)
+            self.assertEqual(calls, [])
+            self.assertIsNone(marked)
 
     def test_no_origin_main_marks_nothing(self):
         # The line-length check needs the base to know the added lines.
