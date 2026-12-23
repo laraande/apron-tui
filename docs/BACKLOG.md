@@ -1397,7 +1397,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   "Type these 2 keys: 7p"; `s` (your status on a server's heading,
   M2.2h5): step `text7`, "Type these 2 keys: 8s"; and `S` (the server
   panel, M2.4e1) and `M` (the move's picker, M3.5a4): step `text8`,
-  "Type these 3 keys: 9SM". The new extras
+  "Type these 3 keys: 9SM"; and `L` (copy a link, M3.10b): step `text9`,
+  "Type these 2 keys: 0L". The new extras
   `F2` and `F3` have their steps `f2` and `f3` too.
 - **Proposal:** record rex (macOS app), Ghostty and Terminal.app again with
   `apron-tui keys --record`, then make the step required and remove `i`

@@ -42,6 +42,7 @@ var assumedKeys = map[string]string{
 	"s": "a plain ASCII letter, like j and k (your status on a server's heading, M2.2h5)",
 	"S": "a plain ASCII letter, like R, which every recording delivers (the server panel, M2.4e1)",
 	"M": "a plain ASCII letter, like R, which every recording delivers (the move's picker, M3.5a4)",
+	"L": "a plain ASCII letter, like R, which every recording delivers (copying a link, M3.10b)",
 }
 
 // TestBindingTable is the test of decision 9 (UX-3, docs/DESIGN.md §8.3):
@@ -185,7 +186,7 @@ func TestBindingRowsAsDesigned(t *testing.T) {
 		}
 	}
 	want := []string{"Send", "Newline", "Room switcher", "Next room", "Previous room", "Room by number", "Member list",
-		"Selection mode", "Back to the input", "Scroll the pane", "Sidebar cursor", "Retry", "Discard", "Edit and resend", "Delete", "Move", "Thread from a message", "React", "Help", "Preferences", "Edit config.toml", "Reload config.toml", "Pause notifications", "Mute a room", "Your status", "Server panel", "Reply", "Cancel the reply", "Copy", "View", "Links", "Your name", "Join a room", "Make a room", "Make a private room", "Start a thread", "Leave the room", "Rename the room", "Set the topic", "Add someone", "Remove someone", "Reconnect now", "Mouse capture on/off",
+		"Selection mode", "Back to the input", "Scroll the pane", "Sidebar cursor", "Retry", "Discard", "Edit and resend", "Delete", "Move", "Thread from a message", "React", "Help", "Preferences", "Edit config.toml", "Reload config.toml", "Pause notifications", "Mute a room", "Your status", "Server panel", "Reply", "Cancel the reply", "Copy", "Copy a link", "View", "Links", "Your name", "Join a room", "Make a room", "Make a private room", "Start a thread", "Leave the room", "Rename the room", "Set the topic", "Add someone", "Remove someone", "Reconnect now", "Mouse capture on/off",
 		"Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Input history", "Complete", "Delete backward", "Edit the input", "Return key", "Add a server", "Redraw", "Quit"}
 	if !slices.Equal(names, want) {
 		t.Errorf("rows:\n got %q\nwant %q", names, want)

@@ -120,6 +120,8 @@ const (
 	actCopy
 	// The links view (slice M3.10a2): o.
 	actLinks
+	// Copy a link (slice M3.10b): L.
+	actCopyLink
 )
 
 // scope is where a key has its binding.
@@ -265,6 +267,7 @@ func init() {
 		actMarkRead:      (*Shell).markLine,
 		actReconnect:     (*Shell).reconnectLine,
 		actMouse:         (*Shell).mouseLine,
+		actServerPanel:   (*Shell).logCommandLine,
 		actHelp:          (*Shell).helpLine,
 		actQuit:          (*Shell).quitLine,
 		actNick:          (*Shell).nickLine,
@@ -377,8 +380,9 @@ var bindings = []row{
 	{act: actStatus, name: "Your status", keys: []binding{always("s", inRooms)}, commands: []string{"/status"}, works: true, help: "Your status, on a server's heading", fallback: falls(fallStatus, "/status")},
 	// The server panel (slice M2.4e1, B1, B2): S where a capital letter
 	// is not typed, F3 anywhere as F2 opens the Preferences; Tab and
-	// Shift+Tab in it. /log and /server come with the commands (M3).
-	{act: actServerPanel, name: "Server panel", keys: []binding{always("S", inSelection), always("S", inRooms), extra("f3", anywhere)}, works: true, help: "Server panel"},
+	// Shift+Tab in it. /log opens it too, never sent (slice M3.10b, B8,
+	// B10); there is no local /server (DESIGN §8.15).
+	{act: actServerPanel, name: "Server panel", keys: []binding{always("S", inSelection), always("S", inRooms), extra("f3", anywhere)}, commands: []string{"/log"}, works: true, help: "Server panel", fallback: falls(fallNone, "/log")},
 	{act: actServerStep, name: "Server panel", keys: []binding{always("tab", inServer), extra("shift+tab", inServer)}, works: true, help: "Next or previous server"},
 	// Reply to a message (slice M3.4a1, B2, B15): r on a selected message
 	// of the room; Esc in the input drops the reply and keeps the text.
@@ -387,6 +391,9 @@ var bindings = []row{
 	// Copy the text of the selected row (slice M3.10a1, B11): y, for every
 	// server.
 	{act: actCopy, name: "Copy", keys: []binding{always("y", inSelection)}, works: true, help: "Copy the text"},
+	// Copy an Apron link (A.4; slice M3.10b, B1, B3): L, to the selected
+	// message, or to the room or server under the sidebar cursor.
+	{act: actCopyLink, name: "Copy a link", keys: []binding{always("L", inSelection), always("L", inRooms)}, works: true},
 	// The view overlay (slice M2.4f2, B6, B8): v on a selected message,
 	// notice or tombstone; its keys are its own (viewKey).
 	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View as plain text"},

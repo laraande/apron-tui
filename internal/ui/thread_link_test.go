@@ -291,7 +291,7 @@ func TestThreadLinkCommands(t *testing.T) {
 		"/nick": "/nick larry", "/join": "/join general", "/create": "/create Ops room",
 		"/create-private": "/create-private Ops room", "/thread": "/thread Next", "/leave": "/leave",
 		"/rename": "/rename Other", "/topic": "/topic words", "/invite": "/invite @bob",
-		"/remove": "/remove @bob", "/mute": "/mute", "/unmute": "/unmute", "/status": "/status dnd",
+		"/remove": "/remove @bob", "/log": "/log", "/mute": "/mute", "/unmute": "/unmute", "/status": "/status dnd",
 	}
 	setup := func(t *testing.T, word string, reply bool) *Shell {
 		t.Helper()

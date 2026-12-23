@@ -39,8 +39,10 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Away and idle](#away-and-idle)
   - [Earlier messages and gaps](#earlier-messages-and-gaps)
   - [Long messages](#long-messages)
+  - [Rooms named in text](#rooms-named-in-text)
   - [Viewing a message as text](#viewing-a-message-as-text)
   - [Copying a message: `y`](#copying-a-message-y)
+  - [Copying a link: `L`](#copying-a-link-l)
   - [The links of a message: `o`](#the-links-of-a-message-o)
   - [Apron links](#apron-links)
 - [Writing](#writing)
@@ -326,7 +328,8 @@ not read (with nothing unread, on the bottom row, which can be a post of yours
 not sent yet), so `j`/`k` go on moving through messages; `→` (or `l`) goes
 back to the messages without switching; `Esc` (or `i`) goes back to typing.
 `Shift+↑`/`Shift+↓` and `PgUp`/`PgDn` scroll the messages as in selection
-mode, the `▶` staying on its room.
+mode, the `▶` staying on its room. `L` copies a link to the room under the
+`▶`, or to the server on its heading ([Copying a link](#copying-a-link-l)).
 
 When rooms are cut off, the sidebar says how many: `↑ 3 more`, `↓ 5 more`.
 Under 60 columns, with no sidebar, `←` opens the switcher, and its `Enter`
@@ -768,6 +771,28 @@ you haven't moved since, and otherwise keeps the header where it is, or puts
 it at the top if it had scrolled off. It stays unfolded until you fold it or
 quit apron-tui, and `v` shows it whole either way.
 
+### Rooms named in text
+
+Where a message or notice writes `#<room_id>` for a room or thread in your
+sidebar, on the same server, it is drawn in cyan with the room's title after it,
+dim: `#r_82 (Operations)`. The title is cut at 24 columns, and left out when the
+room has none, when it is the same as the ID, when it starts with `~`, `@` or
+`#`, or when another room of that server's sidebar has a title or ID that looks
+the same. Whole titles are compared, before the cut, and only titles and IDs,
+not the name a private room without a title gets from its people. A lock or a
+muted mark at its start is not shown.
+
+A room you are not in, and any other `#word`, is drawn as written. So is a `#`
+right after a letter from A to Z or a digit (`tag#ops`), an ID with more of an
+ID after it (`#ops.x`), an ID with a mention, a role or an unmentioned
+look-alike `@id` in it (`#ops.@bob`), and an ID that holds anything but letters
+from A to Z, digits and `_ . + @ : -`, or that starts or ends with one of these
+signs other than `_`. So are the tokens in code, web addresses, the quote above
+a reply and the `v` view.
+
+`y` copies the ID alone, without the title. Without color the ID looks as
+written. The titles follow the sidebar when a room is renamed, joined or left.
+
 ### Viewing a message as text
 
 `v` on a selected message, notice or deleted message shows it alone and whole
@@ -829,6 +854,35 @@ not open on the message any more: it is gone or deleted, or you left its room,
 by the time you answer the question. In tmux, set `set -g set-clipboard on` in
 `~/.tmux.conf`. To copy one web address from a message, use
 [`o`](#the-links-of-a-message-o).
+
+### Copying a link: `L`
+
+`L` puts an [Apron link](#apron-links) on your clipboard. In selection mode it
+links to the selected message, in the room or thread in view, and the bar says
+`copied a link to this message`. In the [sidebar cursor](#the-sidebar-cursor)
+it links to the room or thread under the `▶` (`copied a link to #ops`), and on
+a server's heading to the server itself. apron-tui does not follow a link to a
+server alone: it says `that link names no room`.
+
+On your own row that is about a message that has an ID (just sent, an edit, a
+delete, a move, a reaction), `L` links to that message, in its own room: also
+when that room has left your sidebar, and when the message has moved since. If
+apron-tui was not told of the move, the link names the room it was in before.
+On an unsent message it says `not sent yet: no link`, on a command's line `a
+command has no link`, and on a notice `a notice has no link`; on rows about the
+room it does nothing. It works in every connection state, and sends the server
+nothing.
+
+A link looks like
+`https://link.apron.chat/#server=wss://chat.example/ws&room=general&message=…`.
+It holds the server's address and never a token. If the address has a query
+(`?…`), which may hold a secret, the link leaves it out and the bar says
+`copied a link to #ops, without the address's ?…`: whoever needs the query
+must get it from you another way.
+
+apron-tui copies through the terminal (OSC 52) and can't tell whether it
+arrived, and the link is not shown: paste it to check. In tmux, set
+`set -g set-clipboard on`. A link over 100 KiB is not copied.
 
 ### The links of a message: `o`
 
@@ -894,6 +948,12 @@ only one that names a room you are in. Its host line in the `o` list says
 no room` or `can't be read`. (An address on `link.apron.chat` written any
 other way, say with `http` or a port, shows its host as a web address does,
 but is only copied, never opened in a browser.)
+
+The server a link names is the one in your list with exactly that address.
+When there is none, and the link's address has no query (`L` leaves it out),
+it is one whose address is the same but for a query: of several, the server
+the message is on, else the first that has the room in your sidebar, else the
+first.
 
 `Enter` goes there when it leads to a room you are in, on any server in your
 list: the list closes and the room is in view with a message selected, and
@@ -1133,9 +1193,10 @@ A line that starts with `/` is a command (not while you edit a message: see
 <address>` ([Adding a server](#adding-a-server)), `/read` and `/read all`
 ([Unread messages](#unread-messages)), `/reconnect` (as `Ctrl+T`: [Other
 keys](#other-keys)), `/mouse` (as `Ctrl+Y`: [Mouse](#mouse)), `/keys` (the
-help, as `?` or `F1`), `/quit` (as `Ctrl+C`, with its question when messages
-are unsent), `/nick` ([Your name](#your-name-nick)), `/status`, `/mute` and
-`/unmute` ([Notifications and status](#notifications-and-status); on a server
+help, as `?` or `F1`), `/log` (opens the [server panel](#server-panel-f3), as
+`F3`), `/quit` (as `Ctrl+C`, with its question when messages are unsent),
+`/nick` ([Your name](#your-name-nick)), `/status`, `/mute` and `/unmute`
+([Notifications and status](#notifications-and-status); on a server
 whose server frame lists no `status` but that takes commands, these three go
 to the server as commands instead), `/join`, `/leave`, `/create`,
 `/create-private`, `/thread`, `/rename`, `/topic`, `/invite` and `/remove`
@@ -1266,14 +1327,14 @@ then nothing is asked until the server offers them again, and a dim `asking
 an earlier connection is shown (shown alone, as for `/emb`, `Enter` sends the
 line as typed).
 
-A server command whose first word is one apron-tui always runs itself
-(`/keys`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`, `/nick`),
+A server command whose first word is one apron-tui always runs itself (`/keys`,
+`/log`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`, `/nick`),
 `/upload`, `/notify` or `/set return` is not listed; `/help`, `/status`,
-`/mute`, `/unmute`, `/join`, `/create`, `/create-private`, `/thread`,
-`/leave`, `/rename`, `/topic`, `/invite` and `/remove` show once, as
-apron-tui's; other forms, such as `/set` and `/help topics`, are listed. A
-name with characters that cannot be typed safely is marked `[≈]` (`[~=]` with
-`--ascii`) and `Enter` on it inserts nothing.
+`/mute`, `/unmute`, `/join`, `/create`, `/create-private`, `/thread`, `/leave`,
+`/rename`, `/topic`, `/invite` and `/remove` show once, as apron-tui's; other
+forms, such as `/set` and `/help topics`, are listed. A name with characters
+that cannot be typed safely is marked `[≈]` (`[~=]` with `--ascii`) and `Enter`
+on it inserts nothing.
 
 `Enter` on the start of a listed name (`/emb`) puts the whole name in the
 draft and sends nothing; the name in full sends it, unless it also starts one
@@ -1485,26 +1546,29 @@ a restart. `Esc` or `q` closes it.
 
 `F3` (or `S` in selection mode and the sidebar cursor; not over the help, the
 Preferences, the switcher, the input history, a y/N question or a menu) shows
-one server: its address (without the query), title, description when the
-server sends one with text to show (its markdown drawn as in a message; an
-HTML tag shows as its text), protocol and state, and since when it is live,
-the account you are signed in with (`token · @you`, `guest · @you`, or `guest
-· @you · new each connection` for a guest the server gave no token; `signed
-out`, or `not yet` until you are signed in; never a token), the server's
-capabilities, and the server's state directory (`servers/<key>/`: its account
-and saved state; its logs are in `logs/<key>/`); then its log, newest last,
-each line with its local time: connecting, the server's answer, whom you are
-signed in as, the room list, live, and after a reconnect how long it took; why
-a connection ended, in the same words as `--debug`'s `debug.log` (`the server
-closed the connection (1012 service restart …)` for a restart, `connection
-lost (reset)` for a drop) and when the next try comes; a sign-out or
-disconnect and why; a change of account, and a guest's new identity on a new
-connection; the capabilities the server added or removed; warnings; a room
-whose history could not be recovered; the server's notices without a room; its
-errors, `server error: <message>`; and each command sent to the server once it
-ends, with its room and how it ended (`#general › /kick @bob — Only moderators
-can kick`), and under it the first 3 lines of the server's private answer that
-came while it waited (the answer still shows in its room).
+one server (`/log` in the input opens it too, on the current room's server;
+`Esc` goes back to typing; `/log` with anything after it is refused, and is
+never sent to the server, while `/server` goes to the server as before): its
+address (without the query), title, description when the server sends one with
+text to show (its markdown drawn as in a message; an HTML tag shows as its
+text), protocol and state, and since when it is live, the account you are signed
+in with (`token · @you`, `guest · @you`, or `guest · @you · new each connection`
+for a guest the server gave no token; `signed out`, or `not yet` until you are
+signed in; never a token), the server's capabilities, and the server's state
+directory (`servers/<key>/`: its account and saved state; its logs are in
+`logs/<key>/`); then its log, newest last, each line with its local time:
+connecting, the server's answer, whom you are signed in as, the room list, live,
+and after a reconnect how long it took; why a connection ended, in the same
+words as `--debug`'s `debug.log` (`the server closed the connection (1012
+service restart …)` for a restart, `connection lost (reset)` for a drop) and
+when the next try comes; a sign-out or disconnect and why; a change of account,
+and a guest's new identity on a new connection; the capabilities the server
+added or removed; warnings; a room whose history could not be recovered; the
+server's notices without a room; its errors, `server error: <message>`; and each
+command sent to the server once it ends, with its room and how it ended
+(`#general › /kick @bob — Only moderators can kick`), and under it the first 3
+lines of the server's private answer that came while it waited (the answer still
+shows in its room).
 
 The log keeps a server's last 500 lines while apron-tui runs, in memory only.
 It opens on the server of the sidebar cursor's row, else the current room's,

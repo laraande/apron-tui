@@ -22,7 +22,8 @@ import (
 //  4. the notices without a room (notices… and heardOn, notices.go);
 //  5. the pane's state rows (rows… and pend, states.go);
 //  6. the shell's own fields: the status bar's (connState, serverFrame,
-//     below, and the fields set in the case), the bell (bellEvent,
+//     below, and the fields set in the case), the rooms of the messages
+//     your rows are about (outMessage, outbox.go), the bell (bellEvent,
 //     bell.go), the record's room scopes (noteScope, record.go) and the
 //     quiet state;
 //  7. the in-UI sign-in's follow-up (follow…, signin.go).
@@ -122,6 +123,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	case client.MessageApplied:
 		m.paneNotice(i, ev)
 		m.noticesMessage(i, ev)
+		m.outMessage(i, ev)
 	case client.Unread:
 		s.unreadEvent(ev)
 	case client.RoomView:
@@ -208,6 +210,7 @@ func (m *Shell) sideRooms(i int, roomless, changed bool) {
 	if changed {
 		m.servers[i].namePeople()
 		m.reorder()
+		m.noteTitles(i)
 	}
 	if r, ok := m.firstRoom(i); roomless && ok {
 		m.history.moveRoomless(m.servers[i].addr, r.id)

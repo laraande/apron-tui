@@ -90,6 +90,8 @@ var keySteps = []keyStep{
 	// S (the server panel, M2.4e1) and M (the move's picker, M3.5a4),
 	// assumed like i.
 	{"text8", "Type these 3 keys: 9SM", stepText, []string{"9SM"}, false},
+	// L (copying a link, M3.10b), assumed like i.
+	{"text9", "Type these 2 keys: 0L", stepText, []string{"0L"}, false},
 	// Extras (§8.3 "Extra, where the terminal reports it").
 	{"shift+enter", "Press Shift+Return", stepKey, []string{"shift+enter"}, false},
 	{"alt+enter", "Press Alt+Return (Option+Return on a Mac)", stepKey, []string{"alt+enter"}, false},

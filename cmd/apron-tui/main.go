@@ -5,9 +5,9 @@
 // there is no command. Every byte this command
 // writes goes through internal/out, except the out-of-band sequences of
 // internal/notify (the OSC 52 copy of the sign-in link, and in the UI of what
-// `y` copies), which carry no text of the server's but base64, and the screen
-// of keys, which internal/ui draws from sanitize.Safe (docs/DESIGN.md §2,
-// V-S-5).
+// `y`, `L` and the `o` view copy), which carry no text of the server's but
+// base64, and the screen of keys, which internal/ui draws from sanitize.Safe
+// (docs/DESIGN.md §2, V-S-5).
 package main
 
 import (

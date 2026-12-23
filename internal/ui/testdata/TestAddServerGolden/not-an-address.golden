@@ -6,7 +6,7 @@
 [2m4 [m#ops                  [2m│[m [2m▏ [mdeploy is done; anyone seeing errors?                                   
 [2m5 [m[2m ↳ [mdeploy friday      [2m│[m                                                                           
 [2m6 [m[2m ↳ [mpager rota         [2m│[m [1;31mBob[m  [2m14:25[m                                                                
-[2m↓ 6 more[m                [2m│[m [2m▏ [mall quiet on #ops                                                       
+[2m↓ 6 more[m                [2m│[m [2m▏ [mall quiet on [36m#ops[m                                                       
 [2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
 [1m› [m/add-server http://chat2.example                                                                  
 [1;44;30m INSERT [m [33mnot an address: an address starts with wss:// (or ws:// for a local server)[m                

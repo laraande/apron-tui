@@ -437,7 +437,7 @@ How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
   added, as `@user_id (Name)`, only when the name is unique under the collision
   key. A `#room_id` is shown as written, with the title added under the same
   rule. `@&role` is shown as written in a role style, never as a user (A.3).
-  Built for `@` (slice M3.3a3, `docs/briefs/M3.3a3.md`; `#room_id` is M3.10b):
+  Built for `@` (slice M3.3a3, `docs/briefs/M3.3a3.md`; `#room_id` below):
   a user in the message's latest `body.mentions` is styled where the text
   writes `@<user_id>` with exactly the ID's code points (the `@` not after an
   ASCII letter or digit; an ID A.3 can write must be the whole A.3 token, so
@@ -477,6 +477,29 @@ How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
   first index a mention is styled with no name and no look-alike mark of the
   index's (an ID `IdentUnchanged` refuses is marked still). An author's own
   look-alike mark is not built (docs/BACKLOG.md); the member list's is M4.
+- Built for `#room_id` (slice M3.10b, `docs/briefs/M3.10b.md`): in a message's
+  or notice's text, `#<room_id>` of a room or thread in the sidebar, on the
+  pane's own server, is cyan, not bold (as written without color). An unsent
+  post is such a text; a command's row, waiting or ended, has no room style and
+  no title. A room not joined and any other `#word` are drawn as written. The
+  token is the `@` one's (A.3; N147): the `#` not after an ASCII letter or
+  digit, the longest run of A.3's characters ending with a letter, a digit or
+  `_`, not in a URL or an escape sequence, and the whole run the room's exact
+  ID; where a mention, a role or a look-alike `@id` lies inside the run, that is
+  drawn and the room is not. The title follows as ` (Title)`, dim, cut at 24
+  cells, under the rule for a mention's name: not when the room has none or one
+  that shows nothing, when it is the ID ignoring case, when it starts with `~`,
+  `@` or `#`, or when another room of that server's sidebar has its collision
+  key as title or as ID (the whole titles are compared, before the cut, so two
+  may look the same once cut, and only titles and IDs: not the name the sidebar
+  gives an untitled private room from its people, N85); locks and muted marks at
+  its start are dropped first, and a private room gets no lock; a thread shows
+  its own title alone. It is drawn where mentions are (not in code, a URL, the
+  reply quote, the view, `tail` or `pipe`), and `y` copies the ID alone. The
+  titles are worked out once for each change of a server's rooms' IDs or titles,
+  cleaning only those of the rooms that changed; such a change draws again the
+  messages whose text holds a `#` (in markdown also an `&`), an unread count
+  none, and each distinct ID is looked up once per render.
 
 ### 4.4 Rooms, coverage, and the message pane
 
@@ -1043,7 +1066,7 @@ inside a segment (N37).
 | Sent rows of one room | 50 | The oldest is dropped. | `ui.maxSent` | `TestSentRowsBounded` |
 | Key log of `apron-tui keys` | 500 events | The oldest is dropped. | `ui.maxLog` | `TestKeysScreenFits` |
 | A terminal recording file, as the terminal-matrix tests read it (`apron-tui keys --record` writes one without this check) | 64 KiB | `ui.ParseRecording` refuses it: `recording too large`. | `ui.maxRecording` | `TestParseRecordingErrors` |
-| An OSC 52 copy: of the sign-in link, of what `y` copies, or of an address in the `o` view | 100 KiB | Nothing is sent; `Copy` and `Sequence` return `ErrTooLarge`, and `y` says `too large to copy; press v`, or `too large to copy` where `v` does not open; the `o` view says `too large to copy; select it here` and starts no browser (D§8.6). | `notify.MaxCopy` | `TestCopyTooLarge`, `TestCopyLimit`, `TestLinksLimit` |
+| An OSC 52 copy: of the sign-in link, of what `y` copies, of a link that `L` copies, or of an address in the `o` view | 100 KiB | Nothing is sent; `Copy` and `Sequence` return `ErrTooLarge`, and `y` says `too large to copy; press v`, or `too large to copy` where `v` does not open; `L` says `too large to copy`; the `o` view says `too large to copy; select it here` and starts no browser (D§8.6). | `notify.MaxCopy` | `TestCopyTooLarge`, `TestCopyLimit`, `TestCopyLinkTooLarge`, `TestLinksLimit` |
 | The sign-in paste | 8192 bytes | Refused: `this address is too long` (§4.12.2, D§7.3). | `auth.MaxPaste` | `TestPasteReaderLimit` |
 | Input history, all rooms together, in memory | `input_history_mib` MiB (default 5) | The oldest entries go, from whichever room holds them; a text larger than the whole limit is not saved. | `ui.defaultHistory` | `TestHistoryLimit` |
 | `input_history_mib` | 64 (default 5) | A larger value, or one that is not a whole number, keeps the file from loading, with an error that names the file and the key. It is the one limit with a config key; the store's limits are the `store.Limits` struct, set in code. | `config.MaxInputHistoryMiB` | `TestLoadInputHistoryMiB` |
@@ -3421,7 +3444,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
 | Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters; the scroll keys (`PgUp`/`PgDn`, `Shift+Up`/`Down`) do nothing under it, whichever mode opened it |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
-| Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
+| Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor, `/log` | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
 | Menu (mute, status, pause) | (as below it) | `m` on a room or `s` on a server's heading in the sidebar cursor, `p` in the Preferences | `Esc`, `q`, a choice, `Ctrl+K` (sending nothing; the switcher opens over the cursor, or in the Preferences' place) | Only `Ctrl+C`, `Ctrl+Y`, `Ctrl+L`, `Ctrl+T` and `Ctrl+K` work as anywhere: `Ctrl+L` redraws and `Ctrl+T` reconnects, the menu staying open; the other anywhere keys do nothing (D§8.14) |
 | View | `VIEW` | `v` in selection, `o` | `Esc`, `q`; `v` closes the `v` view, `o` the `o` view | Plain text, no mouse capture (D§8.6). Covers the screen above the status bar, whose hint is `q close`, or for `o` `Enter go · y copy · q close` on an Apron link Enter follows (slice M3.10a3), `Enter open · y copy · q close` on a link Enter opens here and else `Enter copy · q close` (`q close` where that has no room; slice M3.10a2); nothing opens over it but a question (Confirm: `Ctrl+C`'s quit question when posts wait in the outbox, a sign-in question), and only `Ctrl+C`, `Ctrl+L` and `Ctrl+T` work as anywhere (slice M2.4f2, B8, B9) |
 | Expanded embed | `EMBED` | Enter on a terminal embed | `Esc`, `q` | D§8.10 |
@@ -3497,7 +3520,8 @@ A test walks the binding table and fails if an action has only extras.
 | Pause notifications | `p` in the Preferences (D§8.14) | - |
 | Mute a room | `m` in the sidebar cursor (D§8.4), `/mute`, `/unmute` | - |
 | Your status | `s` on a server's heading in the sidebar cursor (D§8.4), `/status` | - |
-| Server panel | `S` in selection mode and in the sidebar cursor; in it `Tab` the next server (D§8.13) | `F3`; in it `Shift+Tab` the previous server |
+| Server panel | `S` in selection mode and in the sidebar cursor, `/log` (slice M3.10b); in it `Tab` the next server (D§8.13) | `F3`; in it `Shift+Tab` the previous server |
+| Copy a link | `L` in selection mode, on a message or a row of yours about one, and in the sidebar cursor, on a room, a thread or a server's heading (D§8.6, D§8.4, slice M3.10b) | - |
 | Copy | `y` in selection mode, on a selected message, notice or row of yours (D§8.6, slice M3.10a1) | - |
 | View | `v` in selection mode, on a selected message, notice or tombstone (D§8.6); in it `j`/`k`, `Up`/`Down`, `Space`/`b`, `g`/`G` scroll | In it `PgUp`/`PgDn` |
 | Links | `o` in selection mode, on a selected message or notice (D§8.6, slice M3.10a2); in it `j`/`k`, `Up`/`Down` select, `g`/`G` first and last, `Space`/`b` scroll, `Enter` copies and opens, `y` copies, `o` closes | In it `PgUp`/`PgDn` |
@@ -3935,6 +3959,10 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   whose `Enter` also lands in selection mode, and a
   terminal narrowed under 60 columns while the cursor is out goes back to
   selection mode. The badge is `ROOMS`, in cyan.
+  `L` copies a link (A.4; D§9.3 "Apron links") to the room or thread under the
+  cursor (`copied a link to #ops`, a thread's name with its room), or to the
+  server on its heading (`copied a link to Chat Example`); the cursor stays
+  (slice M3.10b, `docs/briefs/M3.10b.md`).
 - **Scrolling.** With more rows than fit, the sidebar keeps its focus row
   in view: the cursor's in `ROOMS`, else the current room's. It moves from
   where it was only as far as that row needs. Where rooms are cut off, the
@@ -4042,6 +4070,7 @@ a middle trim keeps (D§4.6).
 | `+` | React | The picker; then `reactions {message_id, emojis}` with my complete new set (§4.7). Built in M3.6a2 (`docs/briefs/M3.6a2.md`; the write is M3.6a1's, §5.4): `+` opens the REACT mode, a box drawn with the one box above the input, `react to <author>` with `Esc close`, my recent emojis on `1`–`5` (first 👍 ❤️ 😂 🎉 👀, a pick moves to the front, one list for the run and every server, never saved), the hint `1–5 pick · : search · Esc close` (no `: search` where `:` is refused), and a dim ` : search` row under the recent emojis. A digit sends the emoji as an add, or as a remove when it is in my set as it will be (the held set with the message's pending reactions applied in order, `client.MySet.WillBe`; marked `[👍]`), and closes the picker; the selection stays on the message. On the recent line every other key, and a tap, does nothing, but `:`, which starts the search, and `Ctrl+C` and `Ctrl+L`, which work as anywhere (N180). The search (built in M3.6a3, `docs/briefs/M3.6a3.md`): the recent line turns dim and a query line under it starts with `:`; its first row is the emoji with a name in gemoji's table (M3.1c3's) equal to the text, on the message or not, so custom keys can't hide it; then come the message's own reactions, then the table's names, in each group the names that start with the text before those that only hold it, own ones in the reactions row's order, the table's in byte order, one row per emoji, at most 8; case is ignored, one closing `:` changes nothing, and a key that draws as nothing or only as blanks is left out. A bare `:` lists the message's own reactions, or `type an emoji's name` with none; nothing found says `no match`. A row is the emoji and its `:name:`, or the text of a key the table lacks, in double quotes unless it is one emoji (👍🏽) or a plain `:name:` (ASCII letters, digits, `_`, `+`, `-`), so that a key whose text is `💯 :100:` can't pass for 💯's row (B5; the quotes are only drawn); it is marked in brackets when it is in my set as it will be, with a dim `on this message` on an own one; a narrow box cuts the name, to no less than 8 cells, before that note goes, a cut key keeping its closing quote. The rows are worked out when the query changes and hold still until it changes again, the marks staying live. `Up`, `Ctrl+P`, `Shift+Tab` and `Down`, `Ctrl+N`, `Tab` move the `▶`, around the ends; `Enter` (and `Ctrl+J` where the completion popup takes it as `Enter`) picks, with the same checks and the same send as a digit; `Backspace` or `Ctrl+H` deletes a character, on a bare `:` returning to the recent line; any other text joins the query, up to 64 characters; a paste joins it by its first line and never picks, and on the recent line one that starts with `:` starts the search. A picked emoji the table has moves to the front of the recent list, a key it lacks does not. The hint is `Enter pick · ↑↓ move · Esc close`, or `Esc close` with no row to pick or no room for the box; the cursor stands at the query's end. Opening the picker makes the room in view your choice, so that a room list that arrives can't move the view under it. Where the emojis are wider than the box, the spaces between them go, and on a pane under four rows no box is drawn, the keys working (N180). On a pane of 6 rows or more the search's box holds the dim recent line, the query and as many rows as fit, scrolled to the `▶`; on 5, the query and one row; on 4 or fewer `:` is refused (`no room to search here`), and a pane that shrinks under 5 while searching keeps the query, draws no box and refuses `Enter` with the same words; on 4 the box holds the recent line alone (N180). The picker closes when its room leaves the list. Refused, in this order and changing nothing else: `can't react to a deleted message`, `not connected yet`, `this server doesn't allow reactions`, `can't react: this message has more reactions than the client keeps`, `can't react: later history isn't loaded` (`can't react: history not loaded` where the status bar can't hold the long text whole; N179, D§5.4; loading the history lifts it, but at the memory limit, where the earlier messages row loads nothing, and for a message moved with my set held, not empty, from its old room, which that room's later history or a new record of my set lifts; the selection hint has no `+ react` meanwhile); nothing on any row that is no message; a second reaction while one is pending is allowed. The pick checks again and closes either way (`nothing sent: you are signed in as another account now`, `<server> is not signed in: nothing sent`). A pending reaction is a dim row under the message, `adding 👍…` or `removing 👍…` (a key cut to 64 cells; ` (offline)` while queued and the server is not live; ` — it may have been added already` after a failure that may have sent it; `adding 👍: no reply yet` with `R retry · x discard` once stalled; the outbox's `rate limited — sending again …`, and `waiting for the message above` with `R retry the one above · x discard`), with `x discard` and never `e`; the reactions row changes only with the server's record. A failure says `failed: <the server's words> (<code>)`, the outbox's words, or `can't react: later history isn't loaded` (N179; `; it may have been added already` after a write that may have run), with `R retry · x discard`, or with `x discard` only: `can't react: this message has more reactions than the client keeps`, `failed: this server doesn't allow reactions now` (`; it may have been added already`), `failed: deleted meanwhile`, and one made as another user than you now, which also takes `R` from its queue's failed and held rows. A reaction whose message the pane lacks is a row at the bottom, `adding 👍 to a message no longer loaded…`, with `x discard`; failed, rate limited or held, it says so after ` — `. Closing the picker puts the pane back where it was, if the box had scrolled it, except when the reaction is sent. | `reactions` | The help's "React to the message" is listed only while the focused room's server lists `reactions`, and the selection hint's `+ react` (after `r reply`) likewise; the key is refused with `this server doesn't allow reactions` |
 | `t` | Start a thread | Opens the thread title (D§8.2), prefilled from the message's first line that has text, without the marks markdown adds, the `[suspicious link]` warning, or a `␛` or `◌` the sanitizer added, through `sanitize.IdentWhole` (D§9.1), cut at a whole word within 64 columns (empty for a message with no text). Enter does what `/thread <title>` does (D§8.7): `room_set {parent_room_id, title}`, then switch to the new room (§4.2.4), and saves that line to the history. The new thread's input replies to the message (N12; slice M3.7a4, `docs/briefs/M3.7a4.md`), so that its first post is the link: the message as the room holds it at Enter (none if deleted then), parked in the thread from the create's result on, also when it does not open by itself, never under text, a reply, an edit or a title there, and, for a thread asked for as private, only once its row is private (N124). Refused, in this order: `finish or Esc the edit first` (or `thread title first`), `not sent yet: no thread can start from it`, `can't start a thread from a deleted message`, `<server> has no rooms`, `<server> is not signed in: nothing sent`. Built in slice M3.7a2 (`docs/briefs/M3.7a2.md`). | `rooms` | The help's "Start a thread from the message" is listed only while the focused room's server lists `rooms`; the key says `<server> has no rooms` |
 | `y` | Copy | Copies **the text as drawn** (D§9.3), through the client's own OSC 52 (`notify.Sequence`). Built in slice M3.10a1 (`docs/briefs/M3.10a1.md`). On a message or notice, its text only (D§9.3 "Copying"), a folded one whole; on a row of yours (an unsent post in any state, a sent row, a waiting command, an ended command's echo, an edit's save row) the text as typed, with the second `/` of a post typed as `//x` put back. A delete's or a move's row under its message and a reaction's row say `no text to copy`, as does a row whose text is empty; at the room's bottom a delete's or a move's row copies the message's text it draws. A deleted message says `can't copy a deleted message`; gap, earlier-messages and failure rows, and no row selected, do nothing. Then: `copied — if nothing was copied, press v`, or `copied — no paste? press v` where the status bar has no room for that whole; only `copied` on a row where `v` does not open, and when the message is gone or deleted, or its room left the view, by the time `y` answers the question. More than one line asks first: `copy 12 lines? y/N`; it drops keys for its first 500 ms, `Ctrl+C` aside, then any key but `y` or `Y` says `not copied`, and `y` copies the text as it was when first asked. More than 100 KiB is refused before any question: `too large to copy; press v` (`too large to copy` where `v` does not open). It works in every connection state, asks the server nothing, and leaves the selection and SELECT as they were. The help lists it for every server. | - | - |
+| `L` | Copy a link | Copies an Apron link (A.4; D§9.3 "Apron links") to the selected message, in the room in view, a thread by its own ID: `copied a link to this message`, also for a system identity's and a deleted message. A sent row, and a row of yours about a message that has an ID (an edit, a delete, a move, a reaction), link to that message; where the room in view does not hold the message (it moved, or its room left the sidebar), the link names the room it is in now, as the session's records said since you made the row, else the one it was in then. An unsent post says `not sent yet: no link`, a command's row `a command has no link`, a notice `a notice has no link`, all three in the warning color; gap, earlier-messages and failure rows, and no row selected, do nothing. Where the server's address has a query, the link leaves it out and the bar says `copied a link to this message, without the address's ?…` in the warning color (`copied, without the address's ?…` where that has no room; N125). It works in every connection state, asks the server nothing; a link over 100 KiB says `too large to copy`; a terminal that did not take the copy gets no hint, and the link is not shown (slice M3.10b, `docs/briefs/M3.10b.md`). | - | - |
 | `o` | Links and embed URLs | Opens the view of the selected message's links (D§9.3). Built in slice M3.10a2 (`docs/briefs/M3.10a2.md`). On a message or notice, the server's or the client's own, a folded one with all its links, in every connection state; on an unsent, sent, command, save, reaction, gap, earlier-messages or failure row, and with no row selected, it does nothing. It lists each link of the text once, in the order drawn (those in code too), then each `upload` embed's `url` (D§8.10); with none, and on a deleted message, `no links in this message`. The list is the one taken when the view opened. It is the VIEW mode (D§8.2): no frame, no mouse capture, the pane not marked read. Each link is a line with its host in bold (a `[suspicious link]`'s host and mark in the warning color; `not a web link` otherwise), a shared file's `title` dim after the separator (cut, or left out, where there is no room; the host wraps and is never cut), then the address whole from column 0, then the shell-characters line (below); a blank row between links. The selected link's host line is in reverse video, the first at open. `j`/`Down`, `k`/`Up` and `g`/`G` select, stopping at the ends, and bring all of the link into view (its host line to the top when taller); `Space`/`PgDn` and `b`/`PgUp` scroll a page, then selecting the nearest link with a row in view if the selected one has none; a resize brings it back. `Enter` copies the address through OSC 52 and, when a browser is local, opens it, except on an Apron link (below) and on any other address on the host `link.apron.chat`, which is only copied (D§9.3); `y` only copies; an `Enter` within a second of the `Enter` before it on the same link does nothing. The view stays open; `Esc`, `q` or `o` closes it. The status bar says `copied — if nothing was copied, select it here` (`copied — no paste? select it` where that has no room), `copied, and opened in a browser`, `copied; could not start a browser`, or, over 100 KiB, `too large to copy; select it here`. An Apron link that is read (D§9.3; slice M3.10a3, `docs/briefs/M3.10a3.md`) has the host line `Apron link` in bold, then dim where it led when the view opened, cut where there is no room (`#ops in Chat Example`, with `, a message`; `other.example/ws, not one of your servers`; `invite or sign-in link`; `names no room`; `can't be read`), a shared file's `title` after it where there is room. On one that leads to a room you are in, the hint is `Enter go · y copy · q close` and `Enter` closes the view and shows that room in SELECT, copying nothing (the room already in view says `already in #ops`, or nothing when the link names a message); it ends the wait of `/join` or `/add-server` to open its room. A named message is selected, placed as the first unread message is, once the pane holds it, until the next key, paste, click or wheel; `that message is not loaded` is said once, as a warning, when the room is caught up as far as it goes or its server is down (at once for one that is no `message_id`). After an `Enter` that followed a link, each `Enter` within a second of the one before does nothing in SELECT, until another key, a paste, a click or the wheel. On any other Apron link `Enter` copies it and says `copied; ` and why, in the warning color: `an invite or sign-in link is not followed here`, `that link names no room`, `that link can't be read`, `not one of your servers: /add-server <address>`, `<server> is not signed in`, `is still loading its rooms`, `is not connected`, `has no rooms`, or `you are not in #ops: /join it first` (`you are not in #ops on <server>` when the room in view is elsewhere). It never connects, joins, or sends by itself (D§9.3). The help lists it for every server. | - | - |
 | `p` | Open or close the image previews | D§8.10 (planned, M3.12c). Fetches by D§9.5's rules | - | - |
 | `v` | View | A plain overlay with the message as drawn, whole (a folded one too, D§8.5 "Long messages"), without mouse capture, so that the terminal's own selection works. Under it, who reacted: `🎉 bob, sam · 👀 carol`, names as D§4.3 says (M2.2d mockup). Characters that the sanitizer removed from the message's text are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6); names, the reply quote and the labels are drawn without them. Built in slice M2.4f2 (`docs/briefs/M2.4f2.md`): no gutter or frame, from column 0, the message drawn by `render` as in the pane. The first line is the author as the pane names them (told apart from the message's reactors too, N86), then the day in the day separator's words and the time, dim: `Bob  Today 14:02`, `Yesterday 09:15`, `Wednesday 2 December 14:02`. A placeholder is in reverse video, with or without color, so that it is told from the same text typed; ASCII `<U+202E>`, `<ESC>`; an escape sequence shows its ESC as `⟨ESC⟩` and the rest as text. Who reacted comes after a blank line, the reactions in the pane's order, each reactor named as an author is (the kept name, else the `user_id`; `Name (@user_id)` when the name matches the name or the `user_id` of another of the reactors and authors), `+3 more` for those counted but not kept (N37), wrapped at `, ` and ` · `; no line without reactions. Open on a notice or tombstone too, not on an unsent or state row; it follows the message's latest snapshot, its scroll kept, and keeps its last copy once the message leaves the view. | - | - |
@@ -4064,13 +4093,14 @@ a middle trim keeps (D§4.6).
   marked, and choosing it removes it (the request sends the complete set,
   §4.7).
 - **OSC 52** is the only clipboard path, and the client writes it only on a
-  key press (`y`, `Enter` or `y` in the `o` view, sign-in). `notify` writes
-  the payload base64-encoded, so it cannot end the sequence, and refuses more
-  than 100 KiB of text: `y` says `too large to copy; press v` (`too large to
-  copy` on a row where `v` does not open: the `y` row), and the `o` view `too
-  large to copy; select it here`. It may not arrive: tmux needs
-  `set-clipboard`, and rex is to be checked in M3 (decision 7). So the view
-  overlay always exists as the fallback.
+  key press (`y`, `L`, `Enter` or `y` in the `o` view, sign-in). `notify`
+  writes the payload base64-encoded, so it cannot end the sequence, and
+  refuses more than 100 KiB of text: `y` says `too large to copy; press v`
+  (`too large to copy` on a row where `v` does not open: the `y` row), `L`
+  `too large to copy`, and the `o` view `too large to copy; select it here`.
+  It may not arrive: tmux needs `set-clipboard`, and rex is to be checked in
+  M3 (decision 7). So the view overlay always exists as the fallback, but for
+  the link `L` copies, which is not shown.
 - **The `o` view** draws each URL from column 0 on rows of its own, with no
   frame, gutter, or prefix, and with mouse capture off, so that a drag or the
   terminal's own link detection gets exactly the URL. A URL that holds
@@ -4155,6 +4185,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/mute [time]`, `/unmute` | `status {room_id, mute}` (§4.5.3) for the room or thread in view, on the `m` menu's path (slice M3.1b3, B7-B9): `muting #general on <server>…`. The time is a positive whole number of seconds (`90`) or of hours and minutes (`30m`, `2h`, `1h30m`); none mutes until unmuted; anything else says `/mute [30m, 2h or seconds]`, the draft kept. In a thread muted with its room (N104) `/unmute` unmutes the room, and `/mute` says `<thread> is muted with <room>: /unmute unmutes the room`, nothing sent. `/unmute` of a room that is not muted says `<room> is not muted; nothing sent`, the line saved. With no room in the pane: `no room here: p in Preferences pauses every server`. | `status` | As `/status` (B10). A request of the same kind that waits: `<server>: asking…`, nothing sent, the draft kept and not saved (B11). |
 | `/members`, `/set return cr\|lf` | Local; `/set return` is local, and every other `/set` line goes to the server as a `command` (N116; slice M3.1b2, B12). Its usage warning is `/set return cr\|lf`. | - | - |
 | `/keys` | Local: opens the help overlay (D§8.2; slice M3.1b2, B11). Saved to the input history, the draft cleared. With anything after it, `/keys takes nothing after it`, the draft kept. | - | **Never sent as a `command`**: so a server's own `/keys` cannot be reached from the input; `//keys` sends a message. |
+| `/log` | Local: opens the server panel on the current room's server, else the first, as `F3` does (D§8.13; slice M3.10b, brief docs/briefs/M3.10b.md, B8 to B10). Saved to the input history, the draft cleared; `Esc` goes back to the input. With anything after it, `/log takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, whatever the server's capabilities (N116): so a server's own `/log` cannot be reached from the input; `//log` sends a message. `/server` stays the server's (D§8.15). |
 | `/quit` | Local: what `Ctrl+C` does, with its question when entries wait (D§5.4; slice M3.1b2, B11). Saved, the draft cleared. With anything after it, `/quit takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, as `/keys`. |
 | `/mouse` | Local: what `Ctrl+Y` does, mouse capture off or on until apron-tui quits, with a notice (D§8.1; slice M2.4g, brief docs/briefs/M2.4g.md) | - | **Never sent as a `command`**, now or after M3 (N116): so a server's own `/mouse` cannot be reached from the input; `//mouse` sends a message. It is saved to the input history, the draft cleared. With anything after it, it says `/mouse takes nothing after it`, the draft kept. |
 | `/reconnect` | Local: what `Ctrl+T` does, every server that waits to reconnect connects at once (D§5.5; slice M2.4d, brief docs/briefs/M2.4d.md) | - | **Never sent as a `command`**, now or after M3: so a server's own `/reconnect` cannot be reached from the input; `//reconnect` sends a message. When no server waits to reconnect it says `no server is waiting to reconnect`, the draft kept and not saved; when one does it runs, saved to the input history, the draft cleared, with no notice (the status bar's state changes). With anything after it, it says `/reconnect takes nothing after it`, the draft kept. `Ctrl+T` says nothing when no server waits. On the welcome screen the input takes an address, so there `/reconnect` is one. |
@@ -4166,7 +4197,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 
 The commands the client runs itself in this table, so far `/read`,
 `/set return`, `/mouse`, `/reconnect`, `/add-server`, `/keys`, `/quit`,
-`/nick`, and `/status`, `/mute` and `/unmute` unless the server's
+`/log`, `/nick`, and `/status`, `/mute` and `/unmute` unless the server's
 frame is known to lack `status` and the server has `command` (B10),
 and `/leave`, `/join`, `/create`, `/create-private`, `/rename`,
 `/topic`, `/invite`, `/remove` and `/thread` unless the frame is known
@@ -4183,7 +4214,10 @@ the server as a `command` is not checked this way: it keeps its line
 breaks, and loses only the spaces and line breaks at its end (slice
 M3.1b2, B4; N144). The names of the table's other rows go to the server
 as a `command` until their slices make them local:
-`/members` and `/log` (B14; `/server` stays the server's, D§8.15;
+`/members` (B14). `/log` is local from slice M3.10b and opens the server panel
+(D§8.13); it is never sent, `/log` with anything after it says `/log takes
+nothing after it` and keeps the draft, and `//log` sends a message
+(`/server` stays the server's, D§8.15;
 `/leave` is local from slice M3.1d2, `/join` from slice M3.1d3,
 `/create` and `/create-private` from slice M3.2a2, `/rename` and
 `/topic` from slice M3.2a3, `/invite` and `/remove` from slice
@@ -4198,8 +4232,8 @@ with `command` it goes to the server, which lists its own.
 **Commands from a server.** The tables above are for what the user
 types. A command that comes from a server, as a button of an `actions`
 embed (C.3), never runs a client-side command (such as `/add-server`,
-`/set return`, `/read`, `/reconnect`, `/mouse` or `/upload`): it goes to the
-server as a `command` request, where it reaches the server's own
+`/set return`, `/read`, `/reconnect`, `/mouse`, `/log` or `/upload`): it goes
+to the server as a `command` request, where it reaches the server's own
 command of that name. One
 that matches a spec request (`/join`, `/leave`, ...) still goes as that
 request (C.3, §4.1). No code handles `actions` embeds before M3/M4;
@@ -4685,9 +4719,9 @@ the connection dropped, or why. The details are settled on the M2.4
 mockup; this is what it must cover.
 
 - **One overlay per server**, opened by a key (`F3` anywhere, `S` in
-  selection mode and the sidebar cursor; a `/log` command can
-  open it too (never a local `/server`, D§8.15) from M3, added then to
-  the local commands of D§8.7).
+  selection mode and the sidebar cursor; `/log` opens it too, on the
+  current room's server, else the first (never a local `/server`,
+  D§8.15); slice M3.10b, `docs/briefs/M3.10b.md`; D§8.7).
   Its top shows the server: address (without its
   query, which may carry a secret, as in `debug.log`, D§9.6; the CLI's
   lines and the UI's ws:// questions show it so too, and a command
@@ -5600,6 +5634,17 @@ says why.
   without them, such as `ops_on_Example_Chat`, is still shown as a name.
 - A link without `server` means the server of the message it is in. Two
   addresses are the same server when `auth.Normalize` gives the same string.
+  But a `server` with no query also means a listed server whose address is the
+  same without its query, when none is equal to it (N125): of several, the
+  server the link's message is on, else the first in the list with the room in
+  its sidebar, else the first. A `server` with a query that differs matches
+  none. (`/add-server` still tells two addresses apart by their query.)
+- `L` writes the `https` form (slice M3.10b, `docs/briefs/M3.10b.md`): the keys
+  `server`, `room`, `message` in that order, as
+  `application/x-www-form-urlencoded` with `:` and `/` left as they are. The
+  `server` is the address as `auth.Normalize` keeps it, a `ws://` one too,
+  without its query and its `?`, which may hold a secret; never a `token`
+  (N125).
 - A link to a room you are in, on any listed server and in any connection
   state, goes there at once, as the switcher does; a `message` it names is
   selected once the room's pane holds it, until your next key, paste, click or
@@ -6054,6 +6099,7 @@ listed cost worse updates its Worst case, and its review reports it.
 | An unterminated control string (a `U+009D` or `ESC ]` with no BEL or ST after it) is scanned to the end of the text each time one starts, so `sanitize.Block` and `sanitize.EscapeRanges` (M3.3a3 adds two passes for each scanned text run of a message: the mention scan's and the URL split's; markdown adds one more over its whole source, before it parses: the marker pass, over a reference view of the source (`controlView`: no longer than the source, as a reference is at least four bytes and reads as at most two), and the source is at most `MaxMarkdownBytes` with its line ends normalized (twice that with `Options.Placeholders`, which keeps each `\r\n`), so no worse than one more linear pass on a text without such strings, the scan for sequences (`escapeSpans`), on a source that holds a control reference, linear steps over it whatever the backslashes and unterminated strings in it (`TestMarkdownEscapeSpansLinearWork`): it finds each control string's end with cursors that only move on, over the view and, once a string's terminator is a backslash-escaped reference, over one more view with those references unread, and a string cut at a line end is settled when the scan reaches its reference; a source without one is `sanitize.EscapeRanges`, quadratic as here; each sequence becomes a marker of at most 10 bytes, so goldmark parses at most ten times `MaxMarkdownBytes`, 80 KiB, a loose bound: copies of one sequence share a marker, so a text of lone ESCs parses seven times, 56 KiB) are quadratic in a text of repeated ones. | `stringLen`, `internal/sanitize/escape.go`; in markdown, `escapeSpans` (`internal/render/escapes.go`) only on a source without control references | About 1 s each for 120 KB of repeated `\u009d\n` on the Mac, several times that on the Pi, in each view build of such a message. | Remember the offset from which no terminator exists and stop rescanning. | Re-check of slice M3.3a3, 2026-12-20. |
 | A thread's full name (`#room › thread`) cuts the room's part by cells only (`threadUnder`), while `sanitize.Ident` also cuts the whole at 2 048 bytes. Not a cost in CPU or memory: a row by the user's decision, 2026-12-21. | `threadUnder`, `internal/ui/rooms.go` | A room title of about 2 000 bytes or more in few cells (Hangul clusters of many leading jamo, say) can push part or all of the thread's title out of the name: the thread then reads as its room in the header, the switcher and `/leave`'s question, and in `/thread`'s texts. The text stays sanitized and within 64 cells; what is sent goes to the right room. | Cut the room's part by bytes too, leaving room for the thread's; a case of such a title in `TestFullNameKeepsThread`. | Re-check of slice M3.7a1, 2026-12-21; older than the slice |
 | `addOwners` takes `sanitize.Key` of the whole `user_id` of each user whose names are told apart (fix `fix/name-is-another-id`, N86), and a `user_id` has no length cap. | `addOwners`, `internal/ui/rooms.go`, on the UI goroutine: for each author and quoted author once per pane build (`ownNames`), each reactor once per draw of the `v` view (`reactorOwners`), and each member of the rooms named after their people (`namePeople`) | One ID of 4 MiB costs about 45 ms per pane build on the Mac, one near the read limit (16 MiB, N13) about four times that, several times more on the Pi; the same again for each such user, and on each draw while the `v` view shows one as a reactor. | Take the key from a bounded prefix of the ID (`sanitize.Ident` shows 64 cells of it), or keep each user's key between builds; a test of the bytes cleaned per build, not time. | Second code review of `fix/name-is-another-id`, 2026-12-22 |
+| Each change of a room's title or of the set of rooms draws again every message on screen, and those the layout reads above it, whose text holds a `#` (in markdown also an `&`), and compares the titles of all the server's rooms, once for each room list (slice M3.10b, `docs/briefs/M3.10b.md`, B15); nothing limits how often, while the people index is published at most once a second. | `noteTitles` (`titleGen`), `internal/ui/roomtitles.go`, on the UI goroutine | A server that keeps renaming a room: each `room_update`, about 100 bytes, costs a render of those messages (up to about 20 ms each on the Mac for hostile markdown of `render.MaxMarkdownBytes`) and steps linear in the rooms (`Limits.Rooms`, 5 000), so typing lags while the stream lasts; it ends when the updates stop. Not measured. | Work the titles out at most once a second, as the people index, the last change kept for the second's end; a test of the renders per burst of renames, not time. | Second code review of slice M3.10b, 2026-12-23 |
 
 ---
 
@@ -6526,11 +6572,13 @@ Recovery is built and proven headless first, then the shell on top.
   the wait; another error changes nothing. Without `status`, nothing is sent.
 - A key copies a link to the room or to a message in its `https` form
   (spec A.4). Its `server` is the address without its query, which may
-  carry a secret (D§8.13; interim, N125), and it never holds a `token`. `/log`
+  carry a secret (D§8.13; N125), and it never holds a `token`; a followed link
+  without a query finds the listed server that has one (D§9.3). `/log`
   opens the server panel (D§8.15) (D§8.13). A `#room_id` in message text
-  (spec A.3, informative) that matches a known room shows the room's
-  sanitized title; an unknown one shows as written, and only A.3's grammar
-  makes one (`tag#ops` is not).
+  (spec A.3, informative) of a room or thread in the sidebar shows its
+  sanitized title (D§4.3); any other shows as written, and only A.3's grammar
+  makes one (`tag#ops` is not). (Built in slice M3.10b,
+  `docs/briefs/M3.10b.md`.)
 - With `title_unread = true`, the window title shows the unread count
   (D§8.1, UX-N-f).
 - An `upload` shows its card: `uploading…` without `url`, then title and

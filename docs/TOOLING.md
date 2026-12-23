@@ -47,6 +47,13 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
+### `key` with a capital letter sends the small one
+
+`rex send-key L` sends `l`, so a `key M` or `key L` step fails without
+saying why (#526, wf_8c2cbee1-d96; M3.10b, #601; hits: 2). Fix: the
+runner sends `shift+l` for `L` or refuses it, and the README's `key` row
+says so. Size: S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
@@ -136,12 +143,6 @@ is restored.
   wf_c9482ddc-6a3, #426, caught by the reviews; hits: 1). Parked: the
   check was rewritten to match its own line; un-parks on a second
   scenario that passes without its fix.
-- **`key M` doesn't send an uppercase letter.** The `key` step goes
-  through rex's send-key, which doesn't deliver `M`, so M3.5a4's
-  picker never opened and the run took a fix round to find why (run
-  wf_8c2cbee1-d96, #526; hits: 1). Parked: the scenario uses `type "M"`;
-  un-parks on a second scenario that hits it, or the README's `key`
-  row could say to `type` uppercase letters.
 - **Two hand-check scenarios are out of date on `main`.** `m3.1c1.hc`
   and `m2.2h5.hc` no longer pass against the screens of the base of
   fix/one-box-overlays (2026-12-21), so its brief's C8 left them out

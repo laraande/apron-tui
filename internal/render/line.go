@@ -31,6 +31,7 @@ const (
 	attrRole                     // an @&role token
 	attrAlike                    // our [≈] mark before a look-alike ID
 	attrName                     // our (Name) after a mention
+	attrRoom                     // a `#room_id` that names a room (slice M3.10b)
 	attrTick                     // our ` around a code span, in CopyText's render alone
 )
 
@@ -120,6 +121,8 @@ func styleFor(a attr, noColor bool) ansi.Style {
 	case a&attrRole != 0:
 		st = st.ForegroundColor(ansi.Magenta)
 	case a&attrName != 0:
+	case a&attrRoom != 0:
+		st = st.ForegroundColor(ansi.Cyan)
 	case a&attrWarn != 0:
 		st = st.ForegroundColor(ansi.Red)
 	case a&attrNotice != 0 && a&(attrMark|attrURL|attrCode) == 0:
