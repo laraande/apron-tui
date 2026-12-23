@@ -1045,6 +1045,16 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   it off), so a program on the Pi opens a page in the browser of the Mac
   viewing it. Asked 2026-12-06, after a URL in the pane could not be
   clicked, and a double-click selected only part of it.
+  Asked again 2026-12-23 by someone in chat: does `Enter` open the
+  browser of the host, or of the machine you connect from?
+- **A Mac as the host:** when apron-tui runs on a Mac and is viewed from
+  another device through rex, `Enter` can open the page on the host Mac,
+  where nobody sees it: the check for a local browser (`browserLocal`)
+  only rules out a Mac when `SSH_CONNECTION` is set. rex doesn't set
+  `BROWSER` on a macOS server, so the proposal below fixes this only for
+  a user who sets `BROWSER=rex-open` there. Found by reading the code,
+  not tried. To decide at the start: only say so in docs/GUIDE.md, or
+  also handle a Mac host inside rex without `BROWSER`.
 - **Proposal:** in the `o` view, `Enter` on a link with `CanOpen()` runs
   `$BROWSER` when it is set, in place of the local browser start (never
   both), with `Text()` as its one argument and no shell, as the local
@@ -1073,7 +1083,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   (Opening) and the
   §8.6 `o` row say so; by hand in rex on the Pi, `o` and `Enter` open the
   page on the Mac, also one with `$(…)` in its query (`rex-open` is not
-  ours).
+  ours); the choice for a Mac host is made, and docs/GUIDE.md says what
+  `Enter` does there.
 
 ### Clickable URLs in the pane (the user decides)
 
