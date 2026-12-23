@@ -1307,6 +1307,10 @@ whole name typed (`/quit`), `Enter` sends the line as it does with no list.
 Once closed with `Esc`, it stays closed while you go on typing that word;
 `Tab` opens it again on a word it completes, and does nothing elsewhere.
 
+In any of these lists, a choice that doesn't fit in what is left of the input
+(it holds 256 Ki characters) is not put in: the list stays open, and the bar
+says `the input is full; not inserted`.
+
 No list opens for `//`, a draft with a line break, a paste (which closes an
 open one), or when no name starts with what you typed: `Enter` then sends the
 line as before. A paste the terminal does not mark (see [Pasting](#pasting))

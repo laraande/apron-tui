@@ -350,7 +350,8 @@ func TestEmojiChoose(t *testing.T) {
 	if want := strings.SplitN(rows[1], " ", 2)[0] + " "; string(m.draft) != want {
 		t.Errorf("draft %q, want %q", string(m.draft), want)
 	}
-	// A choice that would pass the draft's limit inserts nothing.
+	// A choice that would pass the draft's limit inserts nothing and says
+	// so; the popup stays open.
 	// `:m` is one name and two runes (M and a variation selector): the
 	// choice is one rune longer than the text it replaces.
 	if e := gemojiTable()[slices.IndexFunc(gemojiTable(), func(g gemojiName) bool { return g.name == "m" })].emoji; len([]rune(e)) != 2 {
@@ -364,6 +365,9 @@ func TestEmojiChoose(t *testing.T) {
 	cpress(m, "enter")
 	if len(m.draft) != n {
 		t.Errorf("a choice past the limit changed the draft")
+	}
+	if m.notice == nil || m.notice.text.String() != tooFull || !m.compShown() {
+		t.Errorf("a choice past the limit: notice %+v, shown %v", m.notice, m.compShown())
 	}
 }
 

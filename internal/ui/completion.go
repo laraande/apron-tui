@@ -666,7 +666,10 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 		} else if name == prefix {
 			return nil, false // typed in full: Enter sends, as with no popup
 		}
-		m.compChoose(set.start, name)
+		if !m.compChoose(set.start, name) {
+			// The popup stays open on it, as on a row marked bad.
+			return m.sayErr("the input is full; not inserted"), true
+		}
 		// Held closed (B7), so that the next Enter sends what was
 		// chosen: `/read ` would list /read all (found by the code
 		// review). Tab opens it again (B6).
@@ -691,17 +694,19 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 // compChoose puts name, and one space, in place of the text from the
 // trigger at start to the cursor; the cursor goes after the space, the
 // text after it stays (B5; c2, B6). The draft is a new array (insert's
-// rule). A choice that would pass the draft's limit inserts nothing.
-func (m *Shell) compChoose(start int, name string) {
+// rule). It reports whether it did: a choice that would pass the draft's
+// limit inserts nothing.
+func (m *Shell) compChoose(start int, name string) bool {
 	p := m.pos()
 	add := []rune(name + " ")
 	if len(m.draft)-(p-start)+len(add) > maxDraft {
-		return
+		return false
 	}
 	d := make([]rune, 0, start+len(add)+len(m.draft)-p)
 	d = append(append(append(d, m.draft[:start]...), add...), m.draft[p:]...)
 	m.draft, m.wrote = d, true
 	m.setPos(start + len(add))
+	return true
 }
 
 // compLayout is where the popup goes on a w × h screen: the box with its
