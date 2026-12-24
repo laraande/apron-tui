@@ -5,7 +5,8 @@
 // pull requests and workflow runs and the notes in docs/journal, with a
 // page per month in journal/ that has each of its days in full; and
 // plan.html, every increment of docs/PLAN.md with its status, pull
-// requests and mockups; and mockups/index.html, the list of every mockup,
+// requests and mockups; and tech-tree/index.html, the same plan as a
+// map of capabilities and what each needs (techtree.json); and mockups/index.html, the list of every mockup,
 // when there are any, with the ones open pull requests propose; and on
 // main, health.html, the repo's health from the days' numbers the site
 // keeps in data/health and the reviews of -health (docs/health), with a
@@ -211,6 +212,21 @@ func run(args []string) error {
 		month     *Month
 	}
 	files := []file{{page: "journal", out: "index.html"}, {page: "plan", out: "plan.html"}}
+	// The tech tree, unless the plan names something techtree.json does
+	// not: the tests on the real plan catch that before a merge, and here
+	// it costs this page only.
+	if err := os.RemoveAll(filepath.Join(dir, "tech-tree")); err != nil {
+		return err
+	}
+	tech, err := loadTech(techData)
+	if err != nil {
+		return err
+	}
+	if pg.Tree, err = buildTree(plan, tech); err != nil {
+		fmt.Fprintf(os.Stderr, "::warning::no tech tree page: %s\n", strings.ReplaceAll(err.Error(), "\n", "; "))
+	} else {
+		files = append(files, file{page: "techtree", out: filepath.Join("tech-tree", "index.html")})
+	}
 	if len(pg.Mockups) > 0 || len(pg.Proposed) > 0 {
 		files = append(files, file{page: "mockups", out: filepath.Join("mockups", mockupsIndex)})
 	}

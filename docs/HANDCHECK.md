@@ -72,11 +72,12 @@ pull request shows it in up to three places:
    Pages serves (classic build, root folder). `pages-publish.sh` and
    `tools/pages-index` own `mockups/`, `pr-preview/`, `data/` (with
    `roi-push.sh`, which writes `data/roi/`), `health/` and the front
-   pages (`index.html`, `plan.html`, `health.html`, `roi.html`), and no
-   run deletes a top-level folder it doesn't own, so `handcheck/` stays
-   when the pull request closes (a folder under `pr-preview/pr-<n>/` would
-   be deleted with the preview). A merged pull request keeps the record of
-   how it was checked. Every published run is kept.
+   pages (`index.html`, `plan.html`, `tech-tree/`, `health.html`,
+   `roi.html`), and no run deletes a top-level folder it doesn't own, so
+   `handcheck/` stays when the pull request closes (a folder under
+   `pr-preview/pr-<n>/` would be deleted with the preview). A merged pull
+   request keeps the record of how it was checked. Every published run is
+   kept.
 3. **A check run** (later, with the GitHub App), one per runner:
    `handcheck (mac)` or `handcheck (pi)`, linking to the page. Only Apps
    can create check runs, only the App that created one can update it,

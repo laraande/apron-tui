@@ -1,0 +1,63 @@
+{{/* The tech tree's icons, drawn for it: 24 by 24, in lines. A node of
+     techtree.json names one without its "i-". */}}
+{{- define "techicons"}}<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-scroll" viewBox="0 0 24 24"><path d="M7 4h11a2 2 0 0 1 2 2v1h-4M7 4a2 2 0 0 0-2 2v11h11v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1h2M16 7v10M8 9h5M8 13h5"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 2.5V12c0 4.5-3.5 7.5-8 9-4.5-1.5-8-4.5-8-9V5.5zM12 3v18M4 11h16"/></symbol>
+<symbol id="i-chest" viewBox="0 0 24 24"><path d="M3 10c0-3 2-5 4-5h10c2 0 4 2 4 5v9H3zM3 11h7M14 11h7M10 9h4v5h-4zM7 5v14M17 5v14"/></symbol>
+<symbol id="i-bridge" viewBox="0 0 24 24"><path d="M2 9h20M2 19V9c3 0 4 4 4 10M22 19V9c-3 0-4 4-4 10M6 19c0-4 2.5-6 6-6s6 2 6 6M2 9V6M22 9V6M12 9V5"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12c3-5 6.5-7 10-7s7 2 10 7c-3 5-6.5 7-10 7s-7-2-10-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="8" r="4.5"/><circle cx="7.5" cy="8" r="1.5"/><path d="M11 11l9 9M16 16l3-3M19 19l2-2"/></symbol>
+<symbol id="i-fingerprint" viewBox="0 0 24 24"><path d="M5 9a7.5 7.5 0 0 1 14 0M4 14v-2M20 12v3M7 18c1-2 1-4 1-6a4 4 0 0 1 8 0c0 3 0 5-1 8M12 12c0 4-.5 6-2 9"/></symbol>
+<symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+<symbol id="i-cycle" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-5-6 5zM9 8h6"/></symbol>
+<symbol id="i-hall" viewBox="0 0 24 24"><path d="M3 9l9-6 9 6zM3 21h18M5 9v9M10 9v9M14 9v9M19 9v9M4 18h16"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 5l2.5 7-2.5 7-2.5-7zM9.5 12h5M3 12h2M19 12h2"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14M6 8h3M6 12h3M15 8h3M15 12h3"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 3v2M5 17c2-2 2-4 2-7a5 5 0 0 1 10 0c0 3 0 5 2 7zM10 20h4"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M19 5l-2.8 2.8M7.8 16.2L5 19"/></symbol>
+<symbol id="i-quill" viewBox="0 0 24 24"><path d="M4 20C6 11 11 5 20 3c0 8-5 13-13 13M4 20l8-9M11 16l6-6"/></symbol>
+<symbol id="i-pages" viewBox="0 0 24 24"><path d="M8 3h12v14H8zM8 7H4v14h12v-4M11 7h6M11 11h6"/></symbol>
+<symbol id="i-gate" viewBox="0 0 24 24"><path d="M3 21V8h3V5h3v3h6V5h3v3h3v13zM8 21v-6a4 4 0 0 1 8 0v6M12 11v10M8 16h8"/></symbol>
+<symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M5 3h14M5 21h14M7 3c0 5 3 6 5 9-2 3-5 4-5 9M17 3c0 5-3 6-5 9 2 3 5 4 5 9M9 18h6"/></symbol>
+<symbol id="i-tower" viewBox="0 0 24 24"><path d="M6 21l1-11h10l1 11zM5 10V4h3v2h2.5V4h3v2H16V4h3v6zM10.5 21v-4h3v4M12 12v2"/></symbol>
+<symbol id="i-hand" viewBox="0 0 24 24"><path d="M9 12V4.5a1.5 1.5 0 0 1 3 0V11l5 1.2c1.5.4 2 1.3 1.8 2.8L18 21h-8l-5-6c1-1.5 2.5-1 4 .5z"/></symbol>
+<symbol id="i-slash" viewBox="0 0 24 24"><path d="M12 2l10 10-10 10L2 12zM14.5 7l-5 10"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.6 6 6.4.5-4.9 4.2 1.5 6.3L12 16.6 6.4 20l1.5-6.3L3 9.5 9.4 9z"/></symbol>
+<symbol id="i-door" viewBox="0 0 24 24"><path d="M5 21V9a7 7 0 0 1 14 0v12zM3 21h18M12 2v19M9.5 13v2M14.5 13v2"/></symbol>
+<symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 7l4.5 5L12 5l4.5 7L21 7l-2 11H5zM5 21h14"/></symbol>
+<symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M15.5 8.5V13c0 3 5.5 3 5.5-1a9 9 0 1 0-4 7.5"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24"><path d="M10 5l-7 6 7 6v-4c5 0 8 1 11 6 0-7-4-10-11-10z"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4M4 20l5-1"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20C5 15 3 12 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 12 19 15 12 20z"/></symbol>
+<symbol id="i-branch" viewBox="0 0 24 24"><path d="M12 22V9M12 16c-4 0-6-2-6-6M12 13c4 0 6-2 6-6M12 9c-2-2-2-4 0-6 2 2 2 4 0 6zM6 10c-2-1-3-3-2-5 2 1 3 3 2 5zM18 7c-1-2 0-4 2-5 1 2 0 4-2 5z"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 22V3M5 4c5-2 8 3 14 0v9c-6 3-9-2-14 0M3 22h4"/></symbol>
+<symbol id="i-candle" viewBox="0 0 24 24"><path d="M12 2c3 3 2.5 6 0 6s-3-3 0-6zM9 10h6v9H9zM5 19h14v2H5zM12 8v2"/></symbol>
+<symbol id="i-chain" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 1 0-6l3-3a4.2 4.2 0 0 1 6 6l-2 2M14 10a4 4 0 0 1 0 6l-3 3a4.2 4.2 0 0 1-6-6l2-2"/></symbol>
+<symbol id="i-pennant" viewBox="0 0 24 24"><path d="M4 22V2M4 4l17 5-17 5M8 9h4"/></symbol>
+<symbol id="i-letter" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 5l9 8 9-8"/><circle cx="12" cy="14.5" r="2.5"/></symbol>
+<symbol id="i-picture" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM6 7h12v10H6zM6 16l4-5 3 3 2-2 3 4"/></symbol>
+<symbol id="i-cart" viewBox="0 0 24 24"><path d="M2 7h3l2 9h12l2-7H6"/><circle cx="9" cy="19" r="2"/><circle cx="17" cy="19" r="2"/><path d="M13 9V2M10 5l3-3 3 3"/></symbol>
+<symbol id="i-stream" viewBox="0 0 24 24"><path d="M3 6c3-2 6 2 9 0s6 2 9 0M3 12c3-2 6 2 9 0s6 2 9 0M3 18c3-2 6 2 9 0"/></symbol>
+<symbol id="i-screen" viewBox="0 0 24 24"><path d="M3 4h18v13H3zM8 21h8M12 17v4M6 8l3 2.5L6 13M11 13h5"/></symbol>
+<symbol id="i-horn" viewBox="0 0 24 24"><path d="M3 9v5l4 1L20 20V3L7 8zM7 8v7M8 15l1 5h3l-1-4"/></symbol>
+<symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-5 3-7 7-7s7 2 7 7zM15 5a3.5 3.5 0 0 1 0 6.5M17 13.5c3 .5 5 2.5 5 6.5h-3"/></symbol>
+<symbol id="i-pipe" viewBox="0 0 24 24"><path d="M2 5h3v8H2zM5 7h9a4 4 0 0 1 4 4v5M5 11h7a2 2 0 0 1 2 2v3M12 16h8v3h-8zM16 21v1"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 20L20 4M13 4h7v7M4 15v5h5M7 12v5h5"/></symbol>
+<symbol id="i-qr" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v3h-2M14 21h3M21 20v1M6.5 6.5h.01M17.5 6.5h.01M6.5 17.5h.01"/></symbol>
+<symbol id="i-swords" viewBox="0 0 24 24"><path d="M3 3l12 12M21 3L9 15M3 3v3M21 3v3M12.5 17.5l5-5M6.5 12.5l5 5M16 16l4 4M8 16l-4 4"/></symbol>
+<symbol id="i-anvil" viewBox="0 0 24 24"><path d="M7 7h14c0 4-3 5-6 5v3l3 4H6l3-4v-3C5 12 3 10 2 7zM5 21h14M12 2v2M8 3l1 1.5M16 3l-1 1.5"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/><path d="M11 14l3-3"/></symbol>
+<symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v6.5M12 14.5V21M3 12h6.5M14.5 12H21M5.6 5.6l4.6 4.6M13.8 13.8l4.6 4.6M18.4 5.6l-4.6 4.6M10.2 13.8l-4.6 4.6"/></symbol>
+<symbol id="i-castle" viewBox="0 0 24 24"><path d="M2 21V10h2v2h2v-2h2V6h2v2h1V3l4 1.5L12 6v2h2V6h2v4h2v2h2v-2h2v11zM10 21v-4a2 2 0 0 1 4 0v4M8 10v2M16 10v2"/></symbol>
+<symbol id="i-helm" viewBox="0 0 24 24"><path d="M5 20V11a7 7 0 0 1 14 0v9l-5 1v-6h-4v6zM5 12h5v2h4v-2h5M12 4v8M12 4c0-2 3-3 5-1"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
+<symbol id="i-blocks" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM13 4h8v9h-8zM13 16h8v4h-8zM5 8h3M5 11h3"/></symbol>
+<symbol id="i-hut" viewBox="0 0 24 24"><path d="M2 12l10-8 10 8M5 10v10h14V10M10 20v-6h4v6M16 7V4h2v4"/></symbol>
+<symbol id="i-ship" viewBox="0 0 24 24"><path d="M3 16h18l-3 5H6zM12 2v14M12 4c4 1 6 4 6 9h-6M12 6c-3 1-5 3-5 7h5"/></symbol>
+<symbol id="s-researched" viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></symbol>
+<symbol id="s-researching" viewBox="0 0 24 24"><path d="M5 3h14M5 21h14M7 3c0 5 3 6 5 9-2 3-5 4-5 9M17 3c0 5-3 6-5 9 2 3 5 4 5 9"/></symbol>
+<symbol id="s-available" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+<symbol id="s-locked" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v2"/></symbol>
+<symbol id="s-deferred" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+</defs></svg>{{end}}

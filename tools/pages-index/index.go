@@ -493,6 +493,8 @@ func funcs(repo, ref string) template.FuncMap {
 		"thousands":   thousands,
 		"reviewLabel": reviewLabel,
 		"class":       statusClass,
+		"title":       func(s string) string { return strings.ToUpper(s[:1]) + s[1:] },
+		"join":        joinAnd,
 		"dur":         duration,
 		"byjobs":      byJobs,
 		"prurl":       func(n int) string { return fmt.Sprintf("https://github.com/%s/pull/%d", repo, n) },
@@ -521,6 +523,7 @@ type Page struct {
 	Preview  int    // the pull request this page previews; 0 for main
 	Ref      string // the branch the plan page's brief links point at; main when empty
 	Plan     *Plan
+	Tree     *Tree // the tech tree; nil when the plan and techtree.json do not fit
 	Journal  *Journal
 	Zone     string // where the journal's days start
 	Loose    []string
@@ -548,7 +551,7 @@ func reviewLabel(r *Review) string {
 	return strings.TrimPrefix(r.Title, "Repo health review: ")
 }
 
-// render draws page name ("journal", "plan", "mockups", "health", "roi",
+// render draws page name ("journal", "plan", "techtree", "mockups", "health", "roi",
 // "review" or "month") of p.
 func render(name string, p Page) ([]byte, error) {
 	p.Crumbs = trail(p.Preview, name, "")

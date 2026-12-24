@@ -10,7 +10,12 @@ are not part of apron-tui.
   of the last days that opens, and a line a month for the older ones; a
   page a month under `journal/` keeps every day in full); the plan,
   from `docs/PLAN.md` (what is in progress, next and done, a line an
-  increment that opens); the list of every mockup in `docs/mockups`; and
+  increment that opens); the tech tree (`tech-tree/`), the same plan as a
+  map of what a user can do and what each part needs: its states, slices
+  and pull requests come from `docs/PLAN.md`, and what the plan lacks (a
+  short name, the benefit, the icon, the lane, the prerequisites) from
+  `techtree.json`, whose tests fail when an increment or slice has no
+  node there; the list of every mockup in `docs/mockups`; and
   on `main`, the repo's health page (`health.html`, from the numbers
   `repo-health` measures each day, kept on the site under
   `data/health/`) with a page for each review in `docs/health`, and
