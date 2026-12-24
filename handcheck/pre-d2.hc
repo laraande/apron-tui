@@ -39,6 +39,8 @@ check "quick mutes past the server's limit: its wait in the new words"
   key   m 2 j m 2 j m 2 k k
   key   m 2 j m 2 j m 2 k k
   key   m 2 j m 2 j m 2 k k
-  key   m 2 j m 2 j m 2 k k
+  # No key after the last mute: a key clears the notice, and the answer can
+  # come before it.
+  key   m 2 j m 2 j m 2
   see   "Too many status changes; slow down; try again in 1s. Nothing changed."
   see-not "1 s. Nothing changed."
