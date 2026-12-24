@@ -418,26 +418,6 @@ lost data, a crash or a stall: the §9.10 list).
   Closed or a sign-out with words to be agreed, and in `TestGateWalk`;
   a test for each of the cases above.
 
-### A late answer of a discarded command shows under the room's next one
-
-- **Kind:** bug
-- **What goes wrong:** a command with a room that stalls and is ended
-  with `x` (or `e`) can still run on the server, which then sends its
-  `~private` notice. If the room's next command is written by then,
-  the notice is linked to it (N145) and shows under its echo and log
-  entry. In #ops, `/kick @bob` stalls (`no reply yet`), `x` ends it,
-  and `/topic-x` is sent: the late `/kick` notice shows under
-  `/topic-x`. fix-stalled-command-no-row closed this only for a
-  command with no room (`roomlessHeld`).
-- **Where seen:** the second code review of fix-stalled-command-no-row
-  (fix/stalled-command-no-row), 2026-12-20; on `main` before it; not
-  seen in use.
-- **Severity:** low: it needs a server that answers after 30 s and a
-  next command in the same room before that answer.
-- **Fix:** fix lane: a hold per room, set on `x` or `e` of a written
-  command and cleared when the server answers that room's next
-  command, as `roomlessHeld` does with no room; a `TestN145_...` test.
-
 ### A menu or the completion popup at 4 rows shows no choice
 
 - **Kind:** bug

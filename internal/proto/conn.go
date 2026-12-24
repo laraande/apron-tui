@@ -87,6 +87,7 @@ type Call struct {
 	Method string
 
 	frame  []byte
+	writes int // times written, each owed a reply; guarded by Conn.mu
 	done   chan struct{}
 	result jsontext.Value
 	err    error
@@ -125,8 +126,9 @@ func (c *Call) Wait(ctx context.Context) (jsontext.Value, error) {
 // Start writes a request and returns its Call. With an empty id it makes a
 // new random one. A retry passes the id of the earlier attempt with the same
 // method and params (§1.2); while that attempt is pending, the same Call is
-// returned and the frame is written again, and whichever reply comes first
-// resolves it. The same id with a different frame is ErrIDInUse.
+// returned and the frame is written again. The first reply resolves it; after
+// an error reply a new call of the id waits for the other one (N198, resolve).
+// The same id with a different frame is ErrIDInUse.
 func (c *Conn) Start(ctx context.Context, id, method string, params any) (*Call, error) {
 	if id == "" {
 		id = NewRequestID()
@@ -152,6 +154,7 @@ func (c *Conn) Start(ctx context.Context, id, method string, params any) (*Call,
 		// Registered before the write, so a reply that races it is matched.
 		c.pending[id] = call
 	}
+	call.writes++
 	c.mu.Unlock()
 
 	if err := c.write(ctx, frame); err != nil {
@@ -269,10 +272,17 @@ func logID(id string) string {
 	return strings.ToValidUTF8(id[:max], "") + "…"
 }
 
+// resolve ends the pending call id with its reply. After a result nothing
+// more is expected; an error answers one write only, so while the request
+// was written more often a new call waits for the next reply (§1.1, §1.2;
+// N198).
 func (c *Conn) resolve(id string, result jsontext.Value, err error) bool {
 	c.mu.Lock()
 	call := c.pending[id]
 	delete(c.pending, id)
+	if call != nil && err != nil && call.writes > 1 {
+		c.pending[id] = &Call{ID: id, Method: call.Method, frame: call.frame, writes: call.writes - 1, done: make(chan struct{})}
+	}
 	c.mu.Unlock()
 	if call == nil {
 		return false

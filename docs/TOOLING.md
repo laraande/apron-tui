@@ -143,11 +143,14 @@ is restored.
   wf_c9482ddc-6a3, #426, caught by the reviews; hits: 1). Parked: the
   check was rewritten to match its own line; un-parks on a second
   scenario that passes without its fix.
-- **Two hand-check scenarios are out of date on `main`.** `m3.1c1.hc`
+- **Three hand-check scenarios are out of date on `main`.** `m3.1c1.hc`
   and `m2.2h5.hc` no longer pass against the screens of the base of
-  fix/one-box-overlays (2026-12-21), so its brief's C8 left them out
-  (hits: 1). Parked: Now is full; un-parks when a PR changes the `/`
-  popup or the status menu, which then updates its scenario.
+  fix/one-box-overlays (2026-12-21), so its brief's C8 left them out;
+  the second check of `m3.1b4.hc` fails since Enter after `/kick @bob`
+  sends `/kick @guest_1` (met building fix/late-command-answer,
+  2026-12-23; hits: 2). Parked: Now was full; un-parks when a PR changes
+  the `/` or `@` popup or the status menu, which then updates its
+  scenario.
 
 ### Gate and hook parsing bugs
 

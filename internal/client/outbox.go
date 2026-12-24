@@ -277,11 +277,18 @@ type OutboxEntry struct {
 	// MayBePosted: it failed after a write with no usable answer (N4:
 	// Expired, InvalidReply, or OtherUser with a write not answered
 	// retry_after, N113), so the server may have posted it; R, which sends
-	// it again with its id where it can, keeps the mark. The one exception: R on an entry failed as OtherUser
+	// it again with its id where it can, keeps the mark. Set also, in any
+	// state, once a write of it was answered retry_after while an earlier
+	// one had no answer (R on a stalled one, N113). The one exception: R on an entry failed as OtherUser
 	// over a failure of its own takes that failure's mark, so a post the
 	// server refused loses the mark another user's sign-in gave it. Its text
 	// sent as a new post (e) may post it twice.
 	MayBePosted bool
+	// OpenWrite: a write of it on the current connection, or one being
+	// written, got no answer, so one may still come, whatever State is: a
+	// retry_after answers one of two writes. A reply of no known shape is
+	// no answer. False once the connection ended (N145).
+	OpenWrite bool
 }
 
 // OutboxChanged is the whole outbox, in the order the entries were made,
@@ -625,9 +632,14 @@ type entry struct {
 	// notRun counts the writes answered retry_after, which did not run
 	// (N113); writes == notRun: none of its writes ran.
 	notRun int
+	// unanswered are its writes with no answer, oldest first: what
+	// OpenWrite and N113's mark read (outboxunanswered.go).
+	unanswered []sentWrite
 	// maybe: it failed with no usable answer after a write (Expired,
 	// InvalidReply, Changed once written, or OtherUser once written with a
-	// write that may have run: ran, N113), so it may have been posted or
+	// write that may have run: ran, N113), or one of its writes was
+	// answered retry_after while an earlier one had no answer
+	// (retryAfter), so it may have been posted or
 	// applied; R keeps it, except that R on an OtherUser failure that kept
 	// a failure of its own (own) takes ownMaybe.
 	maybe bool
@@ -889,6 +901,7 @@ func (s *Session) RetrySend(key uint64) {
 			// Answered or given up: the 60 s rule runs again from its next
 			// write.
 			q.written, q.writtenWall, q.late, q.held = time.Time{}, time.Time{}, false, false
+			q.sentAgain()
 		}
 	case e.state == Sending && e.stalled && e.user != ob.user:
 		// In flight across an identity change: written again it would be
@@ -965,7 +978,7 @@ func (ob *outbox) find(key uint64) *entry {
 }
 
 func (e *entry) view(held bool) OutboxEntry {
-	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, HeardSince: e.heard, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe}
+	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, HeardSince: e.heard, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe, OpenWrite: e.openWrite()}
 	if w, ok := opt[viewingWrite](e.w); ok {
 		w.view(&v)
 	}

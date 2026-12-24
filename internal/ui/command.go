@@ -119,6 +119,11 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 		// client's own error, N146) says nothing of them.
 		s.roomlessHeld = false
 	}
+	if key, ok := s.roomHeld[d.Command.RoomID]; ok && d.Key > key && !ownError(d.Err) {
+		// N145: likewise for a room, once a command sent after the one x
+		// or e ended is answered; an older one's end says nothing of it.
+		delete(s.roomHeld, d.Command.RoomID)
+	}
 	words := ""
 	if d.Err != nil {
 		words = m.errWords(d.Err)
@@ -196,7 +201,8 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 // that died silently the entry waits for the dead-link check, then is sent
 // again under its id after the reconnect (N4). One said and dropped is
 // not said again; one the session ended meanwhile is not said. N145: the
-// link from roomless notices to a dropped command ends at the drop; N142:
+// link from roomless notices to a dropped command ends at the drop, and
+// holdLink says whether the next one's is held; N142:
 // a dropped name write no longer
 // waits, so a /nick of the name held is "already" so.
 func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
@@ -234,7 +240,8 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 		words := failed
 		// Read before dropOut, which forgets it: its answer goes on the entry.
 		note := s.cmds[e.Key]
-		if _, ok := m.discardPost(i, e.Key); ok {
+		if d, ok := m.discardPost(i, e.Key); ok {
+			m.holdLink(i, d) // N145: its answer may still come
 			m.dropOut(i, e.Key)
 		} else {
 			// The session holds it no more and the shell never said it
@@ -247,20 +254,6 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 			s.saidDropped = map[uint64]bool{}
 		}
 		s.saidDropped[e.Key] = true
-		if isCommandEntry(e) && e.Command.RoomID == "" {
-			// N145: a roomless command dropped at its stall, or failed
-			// after a write with no answer of the server's, frees the
-			// roomless queue while its answer may still come; until the
-			// server answers the next roomless command, no roomless
-			// notice is taken as a command's answer. One never written,
-			// or failed with the server's answer (Err: rejected, too
-			// large, or three retry_after, N113), leaves the hold as it
-			// is: nothing late can come for it.
-			answered := e.Failure != nil && e.Failure.Err != nil
-			if stall || e.MayBePosted || !e.Written.IsZero() && !answered {
-				s.roomlessHeld = true
-			}
-		}
 		line := e.Command.Text
 		switch {
 		case isNickEntry(e):

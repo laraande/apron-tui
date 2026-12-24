@@ -1087,7 +1087,9 @@ with what it waits for where a message has its time: `sending…`, `queued
 (offline)` while the connection is down (it is sent when apron-tui is
 connected again), `rate limited — sending again in 45s`, `waiting for the
 message above`, `no reply yet`. If the server refuses it, the row turns red
-and says why (`failed: …`), and the text stays.
+and says why (`failed: …`), and the text stays. With `queued — it may have
+been posted already`, an earlier try got no answer, so the server may have
+it: look at the room before you send its text again.
 
 `↑` in an empty input selects the newest of them (with `up_edits_last` in
 [Settings](CONFIGURATION.md#settings), it puts that one's text back into the
@@ -1650,8 +1652,13 @@ added or removed; warnings; a room whose history could not be recovered; the
 server's notices without a room; its errors, `server error: <message>`; and each
 command sent to the server once it ends, with its room and how it ended
 (`#general › /kick @bob — Only moderators can kick`), and under it the first 3
-lines of the server's private answer that came while it waited (the answer still
-shows in its room).
+lines of the server's private answer that came while it waited (the
+answer still shows in its room). After `x` or `e` on a command the server
+can still answer on this connection, private answers in its room go under
+no command's line until a later command there has ended with the server's
+result or error (`rate limited` ends none), the connection ends or you
+sign in again: apron-tui can't tell a late answer from the next one's. The
+same goes for commands with no room, after one is dropped with no reply.
 
 The log keeps a server's last 500 lines while apron-tui runs, in memory only.
 It opens on the server of the sidebar cursor's row, else the current room's,
