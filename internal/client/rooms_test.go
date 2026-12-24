@@ -264,15 +264,15 @@ func TestN85_MembersFollowMemberships(t *testing.T) {
 
 // N85: the kept current name wins over the one a membership recorded
 // (§3.3.1); a user notification about another member renames the room,
-// also under a new user_id; memberships in a catch-up page re-send it
-// (found by the code review).
+// also under a new user_id; memberships in a catch-up page re-send a room
+// whose record lists no members (found by the code review).
 func TestN85_NamesFollowUsers(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, h, c := liveAt100(t, nil)
 		c.Notify("room_update", `{"joined":[{"room_id":"r1","log_id":"1006","latest_log_id":"1006","history_log_id":"1006","private":true,"members":[{"user_id":"ada"},{"user_id":"ken","name":"Ken L"}]}],"users":[{"user_id":"ken","name":"Ken"}]}`)
-		hr := c.Take("history", "")
+		room := "r1"
 		others := func() []Person {
-			r, _ := lastRoom(collect(h), "r1")
+			r, _ := lastRoom(collect(h), room)
 			p := r.People
 			if p == nil {
 				return nil
@@ -290,9 +290,15 @@ func TestN85_NamesFollowUsers(t *testing.T) {
 		if got := others(); !reflect.DeepEqual(got, []Person{{"ken", "Kenji"}}) {
 			t.Errorf("after a new user_id: %+v", got)
 		}
-		c.Reply(hr.ID, `{"rooms":[],"memberships":[{"log_id":"1005","room_id":"r1","members":[{"user":{"user_id":"mal","name":"Mal"},"joined":true}]}],"messages":[],"more":false,"first_log_id":"1005","last_log_id":"1006","latest_log_id":"1006","history_log_id":"1"}`)
-		if got := others(); len(got) == 0 {
-			t.Errorf("no re-send after a page's memberships")
+		room = "r2"
+		c.Notify("room_update", `{"joined":[{"room_id":"r2","log_id":"1006","latest_log_id":"1010","history_log_id":"1","private":true}]}`)
+		hr := c.Take("history", `{"room_id":"r2"}`)
+		if got := others(); len(got) != 0 {
+			t.Errorf("r2 before its page: %+v", got)
+		}
+		c.Reply(hr.ID, `{"rooms":[],"memberships":[{"log_id":"1008","room_id":"r2","members":[{"user":{"user_id":"mal","name":"Mal"},"joined":true}]}],"messages":[],"more":false,"first_log_id":"1005","last_log_id":"1010","latest_log_id":"1010","history_log_id":"1"}`)
+		if got := others(); !reflect.DeepEqual(got, []Person{{"mal", "Mal"}}) {
+			t.Errorf("after a page's memberships: %+v", got)
 		}
 	})
 }

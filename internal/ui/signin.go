@@ -391,15 +391,14 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	if srv.Session == nil {
 		return nil
 	}
-	// M3.1a B3: a new session's RoomList sends only the marks it sets,
-	// and none before it has a room, so the old marks go now, the same
-	// user's too (found by the second code review).
+	// M3.1a B3: a new session sends only the marks it sets, and none
+	// before it has a room, so the old marks go now, the same user's too (found by the second code review).
 	for _, r := range s.rooms {
 		r.changed = false
 	}
 	// The new session goes on from the rooms shown, as one session does
-	// across a reconnect: its RoomList says what changes of them, such as
-	// none left at a sign-out before its listing.
+	// across a reconnect: its RoomList or RoomMarks says what changes of
+	// them, such as none left at a sign-out before its listing.
 	srv.Session.SeedRooms(s.roomList())
 	var cmd tea.Cmd
 	if old != nil {

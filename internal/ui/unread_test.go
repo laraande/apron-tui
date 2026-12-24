@@ -520,8 +520,8 @@ func TestThreadChangedGolden(t *testing.T) {
 
 // M3.1a B6: the mark's rules in the row's decision: ◦ (ASCII ~) only with
 // no other mark, faint (the current row's style on the current row), not
-// a bold name, not counted as unread elsewhere; it goes with a RoomList
-// without it, and stays across a rebuilt row (the next listing).
+// a bold name, not counted as unread elsewhere; it goes with a RoomMarks
+// without it, and stays across a rebuilt row (an update).
 func TestThreadChangedMark(t *testing.T) {
 	servers, ev := roomServers()
 	m := shellWith(Options{}, 100, 22, servers, ev...)
@@ -530,7 +530,6 @@ func TestThreadChangedMark(t *testing.T) {
 		t.Fatal("a mark before any news")
 	}
 	feed(m, roomsMark(0, "o1", true))
-	r = m.roomOf(roomRef{0, "o1"}) // the RoomList rebuilt the row
 	mk, ok := m.markOnly(r, false)
 	if !ok || mk.text.String() != "◦" || mk.st != stFaint {
 		t.Errorf("mark %q %v faint %v", mk.text.String(), ok, mk.st == stFaint)
@@ -554,14 +553,14 @@ func TestThreadChangedMark(t *testing.T) {
 	if mk, _ := m.markOnly(m.roomOf(roomRef{0, "o1"}), false); mk.text.String() != m.glyphs().dot {
 		t.Errorf("with unread: %q", mk.text.String())
 	}
-	// A rebuilt row keeps it: the next listing, or an update.
-	feed(m, roomsPut(0, client.Room{ID: "o1", Title: "deploy friday", Parent: "ops"}))
-	if !m.roomOf(roomRef{0, "o1"}).changed {
-		t.Error("an updated row lost its mark")
+	// A row rebuilt by an update (a new title) keeps it.
+	feed(m, roomsPut(0, client.Room{ID: "o1", Title: "deploy monday", Parent: "ops"}))
+	if r := m.roomOf(roomRef{0, "o1"}); r.title != "deploy monday" || !r.changed {
+		t.Errorf("updated row: title %q, mark %v", r.title, r.changed)
 	}
 	feed(m, roomsMark(0, "o1", false))
 	if m.roomOf(roomRef{0, "o1"}).changed {
-		t.Error("the mark stays after a RoomList without it")
+		t.Error("the mark stays after a RoomMarks without it")
 	}
 }
 

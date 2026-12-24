@@ -273,8 +273,8 @@ func newRoom(c client.Room) *room {
 
 // forgetReads forgets the read state of every room: the session forgot
 // the account's cursors (docs/DESIGN.md §5.7). The rooms' … and marks
-// are the session's: its RoomList before SignedIn or IdentityChanged
-// says them.
+// are the session's: its RoomList or RoomMarks before SignedIn or
+// IdentityChanged says them.
 func (s *server) forgetReads() {
 	for _, r := range s.rooms {
 		r.read = readState{}
@@ -302,8 +302,8 @@ func (s *server) forgetRecovered() {
 // them (docs/DESIGN.md §3); each room keeps its read state, which is the
 // shell's (unread.go). A room whose name and place did not change is
 // kept as it is, its sort key too: a RoomList comes for each room that
-// catches up, and working out every name again for each would cost the
-// square of the rooms at start (found by the second code review).
+// comes or changes, and working out every name again for each would cost
+// the square of the rooms (found by the second code review).
 func (s *server) roomsList(ev client.RoomList) {
 	old := s.rooms
 	s.rooms, s.listed = nil, ev.Listed
@@ -317,6 +317,16 @@ func (s *server) roomsList(ev client.RoomList) {
 		}
 		r.tracked, r.ready, r.failed, r.changed = c.Tracked, c.Ready, c.Failed, c.Changed
 		s.addRoom(r)
+	}
+}
+
+// roomsMarks sets the marks of the rows ev names, and nothing else; a row
+// s does not have is ignored.
+func (s *server) roomsMarks(ev client.RoomMarks) {
+	for _, c := range ev.Rooms {
+		if r := s.rooms[c.ID]; r != nil {
+			r.ready, r.failed, r.changed = c.Ready, c.Failed, c.Changed
+		}
 	}
 }
 
@@ -379,7 +389,7 @@ func (m *Shell) roomsSignedIn(i int, ev client.SignedIn) {
 }
 
 // roomsState applies a new connection state of server i to its rooms.
-// The RoomList before it says what it changed of them.
+// The RoomList or RoomMarks before it says what it changed of them.
 func (m *Shell) roomsState(i int, ev client.StateChanged) {
 	s := &m.servers[i]
 	s.live = ev.State == client.Live

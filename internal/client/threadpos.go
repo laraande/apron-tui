@@ -74,8 +74,8 @@ func (st *sessionState) ownThreadPos(room string, lg store.LogID) {
 
 // syncThreads decides each joined thread's mark, saves the T of a thread
 // that has none yet (B4: its newest known position when first seen), and
-// sends the RoomList whose Changed marks changed. It runs with the unread
-// counts (syncUnread).
+// sends what changed of the rooms: a RoomMarks when only marks did
+// (sidebar.send). It runs with the unread counts (syncUnread).
 func (st *sessionState) syncThreads(emit func(Event)) {
 	if st.store == nil {
 		return

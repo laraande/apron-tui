@@ -37,20 +37,34 @@ func threadLive(t *testing.T, cps map[string]store.LogID, mut ...func(*Config)) 
 	return srv, h, c, saved
 }
 
-// threadMarks is the changes of the threads' marks in the RoomLists so
-// far, as "t=true" (a room that goes has none).
+// threadMarks is the changes of the threads' marks in the RoomLists and
+// RoomMarks so far, as "t=true" (a room that goes has none).
 func threadMarks(h *harness) []string { return markChanges(h, collect(h)) }
 
-// markChanges is the changes of the threads' marks in the RoomLists of
-// evs, as threadMarks gives them.
+// markChanges is the changes of the threads' marks in the RoomLists and
+// RoomMarks of evs, as threadMarks gives them.
 func markChanges(h *harness, evs []Event) []string {
 	var out []string
-	for _, rl := range eventsOf[RoomList](evs) {
+	for _, e := range evs {
 		now := map[string]bool{}
-		for _, r := range rl.Rooms {
-			if r.Changed {
-				now[r.ID] = true
+		switch e := e.(type) {
+		case RoomList:
+			for _, r := range e.Rooms {
+				if r.Changed {
+					now[r.ID] = true
+				}
 			}
+		case RoomMarks:
+			maps.Copy(now, h.changed)
+			for _, r := range e.Rooms {
+				if r.Changed {
+					now[r.ID] = true
+				} else {
+					delete(now, r.ID)
+				}
+			}
+		default:
+			continue
 		}
 		for _, id := range slices.Sorted(maps.Keys(h.changed)) {
 			if !now[id] {

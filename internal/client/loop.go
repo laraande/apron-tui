@@ -149,7 +149,8 @@ type sessionState struct {
 	send cursorSends
 	// threadNewest is the newest position known of each joined thread
 	// that the session may mark "changed" (threadpos.go, M3.1a B3);
-	// threadSent the threads marked, as RoomList sends them (Changed).
+	// threadSent the threads marked, as RoomList and RoomMarks send them
+	// (Changed).
 	// noHistory: the server lacks the history capability, so no thread
 	// is marked (B6).
 	threadNewest map[string]store.LogID
@@ -182,7 +183,7 @@ type sessionState struct {
 	// were last dropped.
 	muteLimitLogged bool
 	// side is the joined rooms the sidebar draws, sent as RoomList
-	// (roomlist.go).
+	// and RoomMarks (roomlist.go).
 	side sidebar
 	// people is what rebuilds the people index (people.go).
 	people peopleState
