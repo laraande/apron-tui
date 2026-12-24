@@ -1168,25 +1168,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** N116 has the sentence, and the guard and its test are
   gone with the `\r\n` case in their place.
 
-### Property tests for the wrap helpers
-
-- **Kind:** chore
-- **What:** the helpers that wrap text to a width have example tests
-  only: `wrapWords` (`internal/config/settings.go`); the `internal/ui`
-  ones have theirs (`TestWrapWordsProperty`). #172 found a word longer
-  than the width pushing a line past it in one such helper. The
-  renderer's wrap is covered: `FuzzBody` checks each line's width.
-- **Proposal:** one property test per helper, over random text and
-  widths: no line wider than the width, except what its doc comment
-  allows (a long word alone on its line), with long words, the smallest
-  width it takes and wide runes among the inputs (docs/review/STANDARDS.md,
-  "Go"). A helper the test breaks gets its fix in the same PR, with the
-  failing case as a table test.
-- **Why later:** no overflow is known in them today; new helpers get
-  the test as they are written (docs/review/STANDARDS.md, "Go"), so these can wait for
-  the slice or fix that next changes their file.
-- **Done when:** each helper listed has a property test that passes.
-
 ### Record the terminals again for `i`, `h`, `l`, `,`, `p`, `s`, `S` and `M`
 
 - **Kind:** chore
