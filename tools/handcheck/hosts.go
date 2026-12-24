@@ -16,10 +16,11 @@ import (
 
 // The address check of the copy a run would publish and of its comment
 // on the pull request (docs/HANDCHECK.md, "Publishing safely"): either
-// may name loopback, the example and test domains, GitHub and the hosts
-// the run's scenarios name; any other host in a URL, an email address or
-// an IPv4 address refuses it, and so does a host from the private-hosts
-// list, however it is spelled.
+// may name loopback, the example and test domains, GitHub, the hosts the
+// run's scenarios name, and link.apron.chat in the Apron links the
+// client writes to one of these (plainApronLinks); any other host in a
+// URL, an email address or an IPv4 address refuses it, and so does a
+// host from the private-hosts list, however it is spelled.
 
 // hostRules are what the address check reads: the hosts the scenarios
 // name, and the private-hosts file.
@@ -85,11 +86,58 @@ func (h hostRules) problems(where, t string) []string {
 		}
 	}
 	for _, n := range dedupe(append(names, joined...)) {
+		if n == apronLinkHost && !h.allowed[n] {
+			if !h.plainApronLinks(t) {
+				out = append(out, where+" holds an Apron link ("+n+") with a token, or not in the form the client writes, so its server can't be checked")
+			}
+			continue
+		}
 		if !h.allowed[n] && !allowedHost(n) {
 			out = append(out, fmt.Sprintf("%s names a host that is not loopback, an example domain or in the scenario: %s", where, n))
 		}
 	}
 	return dedupe(out)
+}
+
+// apronLinkHost is the host of every https Apron link (spec A.4). It
+// names no server: the link's server= key does.
+const apronLinkHost = "link.apron.chat"
+
+var (
+	// What follows apronLinkHost in a link the client writes (spec A.4;
+	// writeApron in internal/ui): the server, then a room and a message.
+	// The server's host is the group; an escape in it, or no scheme, does
+	// not match.
+	plainApronRE = regexp.MustCompile(`^/#server=wss?://([a-z0-9.-]+)(?::[0-9]+)?(?:/[a-z0-9._~/-]*)?(?:&room=[^\s&=;#?<>"]*)?(?:&message=[^\s&=;#?<>"]*)?`)
+	// A token that is shown (not replaced by …), wherever it is: a row of
+	// other text may stand between a link and its token= key.
+	shownTokenRE = regexp.MustCompile(`token=[^\s…]`)
+	// A row's end with the borders and the indent around it.
+	rowJoinRE = regexp.MustCompile(`[\s\x{2500}-\x{257f}|]*\n[\s\x{2500}-\x{257f}|]*`)
+)
+
+// plainApronLinks reports whether each https Apron link in t is one the
+// client writes, to a server a report may name, and t shows no token. A
+// link in any other form is not looked into: it refuses the report.
+func (h hostRules) plainApronLinks(t string) bool {
+	t = rowJoinRE.ReplaceAllString(normText(t), "")
+	if shownTokenRE.MatchString(t) {
+		return false
+	}
+	_, rest, found := strings.Cut(t, apronLinkHost)
+	for found {
+		m := plainApronRE.FindStringSubmatch(rest)
+		if m == nil || !h.allowed[m[1]] && !allowedHost(m[1]) {
+			return false
+		}
+		// Checked apart from the pattern, which would match one character
+		// less to end before a key it doesn't know.
+		if after := rest[len(m[0]):]; after != "" && strings.Contains("&=;#?%@:", after[:1]) {
+			return false
+		}
+		_, rest, found = strings.Cut(rest, apronLinkHost)
+	}
+	return true
 }
 
 // privateHostsFile is where the hosts that must never be published are

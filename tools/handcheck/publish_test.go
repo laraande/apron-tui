@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"html"
 	"net/netip"
 	"os"
 	"os/exec"
@@ -307,6 +308,66 @@ func TestPublishAllowedHostCutAtRowEnd(t *testing.T) {
 	}
 	if len(p.reasons) > 0 {
 		t.Errorf("reasons %q, want none", p.reasons)
+	}
+}
+
+// A report may show the Apron links the client writes (spec A.4) to a
+// server a report may name. In any other form their host refuses the
+// report, since the server or a token in it may not be read.
+func TestPublishApronLinks(t *testing.T) {
+	const unread = "holds an Apron link"
+	for _, tc := range []struct {
+		name, raw, want string // want "" is publishable
+	}{
+		{"room", "https://link.apron.chat/#server=ws://127.0.0.1:53692/ws&amp;room=general", ""},
+		{"server only", "https://link.apron.chat/#server=ws://localhost:8080/ws", ""},
+		{"message, then a row of text", "https://link.apron.chat/#server=wss://chat.example/ws&amp;room=a%20b&amp;message=17\n(copied)", ""},
+		{"cut in its host", "https://link.apr   \non.chat/#server=ws://127.0.0.1:1/ws&amp;room=general", ""},
+		{"cut before the server's host, indented", "https://link.apron.chat/#server=ws:\n    //127.0.0.1:1/ws", ""},
+		{"another server", "https://link.apron.chat/#server=wss://evil.example.io/ws", "in the scenario: evil.example.io"},
+		{"private server", "https://link.apron.chat/#server=wss://chat2.secret.example.org/ws", "a host from"},
+		{"another server, cut and indented", "https://link.apron.chat/#server=wss:\n    //evil.example.io/ws", unread},
+		{"another server beside a border", "https://link.apron.chat/#server=wss: │\n│ //evil.example.io/ws", unread},
+		{"encoded server", "https://link.apron.chat/#server=wss%3A%2F%2Fevil.example.io%2Fws", unread},
+		{"encoded private server", "https://link.apron.chat/#server=wss%3A%2F%2Fchat2%2Esecret%2Eexample%2Eorg/ws", unread},
+		{"server without a scheme", "https://link.apron.chat/#server=evil.example.io/ws", unread},
+		{"second server", "https://link.apron.chat/#server=ws://127.0.0.1/ws&amp;server=evil.example.io", unread},
+		{"a sign-in's state", "https://link.apron.chat/#server=ws://127.0.0.1/ws&amp;state=q8Rz", unread},
+		{"no server", "https://link.apron.chat/#room=general", unread},
+		{"host alone", "https://link.apron.chat", unread},
+		{"token", "https://link.apron.chat/#server=ws://127.0.0.1:1/ws&amp;token=inv_Qm7x", unread},
+		{"token after the room", "https://link.apron.chat/#server=ws://127.0.0.1:1/ws&amp;room=a&amp;token=inv_Qm7x", unread},
+		{"token on the next row, indented", "https://link.apron.chat/#server=ws://127.0.0.1:1/ws\n    &amp;token=inv_Qm7x", unread},
+		{"token on the next row, beside other text", "https://link.apron.chat/#server=ws://127.0.0.1:1/ws\n #design │ &amp;token=inv_Qm7x", unread},
+		{"one good link, one not", "https://link.apron.chat/#server=ws://127.0.0.1:1/ws https://link.apron.chat/#server=evil.example.io", unread},
+		{"parent domain", "https://apron.chat/", "in the scenario: apron.chat"},
+		{"host under it", "https://x.link.apron.chat/", "in the scenario: x.link.apron.chat"},
+		{"host it starts", "https://link.apron.chat.evil.io/", "in the scenario: link.apron.chat.evil.io"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			h := hostRules{private: []string{"chat2.secret.example.org"}}
+			got := strings.Join(h.problems("a screen", html.UnescapeString(tc.raw)), "\n")
+			if tc.want == "" && got != "" || !strings.Contains(got, tc.want) {
+				t.Errorf("problems %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// The same through the publish path: the page's text and the screens'.
+func TestPublishApronLinkInAReport(t *testing.T) {
+	const link = "https://link.apron.chat/#server=ws://127.0.0.1:53692/ws&amp;room=general"
+	for raw, want := range map[string]string{link: "", link + "&amp;token=inv_Qm7x": "holds an Apron link"} {
+		f := newPubFixture(t)
+		f.rep.Checks[1].Steps[0].raw = raw
+		p, err := buildPublish(f.o, []*report{f.rep}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(p.reasons, "\n"); want == "" && got != "" || !strings.Contains(got, want) {
+			t.Errorf("%s: reasons %q, want %q", raw, p.reasons, want)
+		}
 	}
 }
 
