@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 612,
+  "head": "0a8fb9d16c7ee38bdf10af70d585c940459203eb",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "ff010af3b5707ba67da931ee2b9e248330f098c1",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-23T18:04:36-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.10d.hc",
+      "sha256": "50678454a31080c3fb01adc601279a4a00995d48b27c78f5e516d6901a56bb6d",
+      "checks": [
+        {
+          "label": "a room you left, listed by Ctrl+K, shows its title after its ID",
+          "result": "pass"
+        },
+        {
+          "label": "o lists the room as not joined, and Enter says how to join",
+          "result": "pass"
+        },
+        {
+          "label": "joined, Enter on it goes there",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=612",
+  "published_by": "laraande"
+}
