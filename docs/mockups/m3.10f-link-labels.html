@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: a walkthrough of short labels for Apron links, the open decisions switchable; same system as the M3.12 page
+/* VOICE work: a walkthrough of short labels for Apron links, the decisions switchable, the agreed ones marked; same system as the M3.12 page
    LAYOUT the step; the two terminals (the second with a width slider); the options; Back and Next; then every decision */
 :root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -73,8 +73,8 @@ a{color:inherit;text-decoration-color:var(--acc)}
 <body>
 <div class="band"><div class="wrap">
 <h1>Short labels for Apron links</h1>
-<p class="lede">An Apron link in a message is drawn as its whole address today, two or three rows on a phone. Where it leads to a room you are in, it becomes a short label. Step through it below; the switches under the terminals change the four open decisions, and the slider changes the width.</p>
-<p class="lede"><b>Already agreed (2026-12-23):</b> a label only for a link apron-tui itself follows; the server's name is added when it is another server; a link's own text stays before the label; no ⌘-click on a label; copying (<kbd>y</kbd>), the view (<kbd>v</kbd>), the links view (<kbd>o</kbd>), code and <code>tail</code> keep the address.</p>
+<p class="lede">An Apron link in a message is drawn as its whole address today, two or three rows on a phone. Where it leads to a room you are in, it becomes a short label. Step through it below; the switches under the terminals change the four decisions, and the slider changes the width.</p>
+<p class="lede"><b>Agreed before this page (2026-12-23):</b> a label only for a link apron-tui itself follows; the server's name is added when it is another server; a link's own text stays before the label; no ⌘-click on a label; copying (<kbd>y</kbd>), the view (<kbd>v</kbd>), the links view (<kbd>o</kbd>), code and <code>tail</code> keep the address.</p>
 
 <div class="stepbar">
   <button class="nav" id="back" type="button">← Back</button>
@@ -90,23 +90,23 @@ a{color:inherit;text-decoration-color:var(--acc)}
 <div class="opts" id="opts"></div>
 
 <section class="sum">
-<h2>To decide</h2>
-<p class="lede">Four are open, <b>A</b> recommended in each. All four are switches above.</p>
+<h2>Agreed: the four decisions</h2>
+<p class="lede">Agreed 2026-12-23: <b>A</b> in each. The others stay to compare; all four are switches above.</p>
 <ol class="dec">
 <li><b>Where a long label is cut.</b>
-<p class="rec">Recommended: <b>A</b>, each name in it (room, thread, server) is cut at 24 cells, as a room's title in text is now, and the label wraps between words like any text (step 6). Every part stays visible, the server too.</p>
+<p class="rec">Agreed: <b>A</b>, each name in it (room, thread, server) is cut at 24 cells, as a room's title in text is now, and the label wraps between words like any text (step 6). Every part stays visible, the server too.</p>
 <p class="alt">B: the label never takes more than one row and is cut at its end. On a phone the server's name is the first to go, and it is the part that says the link leaves this server.</p></li>
 <li><b>The arrow in ASCII mode.</b>
-<p class="rec">Recommended: <b>A</b>, a word: <code>link: #ops</code>. It reads the same alone and in brackets, <code>text &lt;link: #ops&gt;</code>.</p>
+<p class="rec">Agreed: <b>A</b>, a word: <code>link: #ops</code>. It reads the same alone and in brackets, <code>text &lt;link: #ops&gt;</code>.</p>
 <p class="alt">B: <code>-&gt; #ops</code>, shorter, but in brackets it is <code>text &lt;-&gt; #ops&gt;</code>, which looks like a two-way arrow (step 5 in ASCII). The sidebar also uses <code>-&gt;</code> for a thread.</p></li>
 <li><b>Two rooms with one title.</b>
-<p class="rec">Recommended: <b>A</b>, the room's ID follows the title, only where two titles are the same or look the same, the rule that already decides when a title is left out after a <code>#room_id</code>: <code>↗ #deploys (deploys-2)</code> (step 7). An ID over 24 cells is cut in its middle, so that its end still tells.</p>
+<p class="rec">Agreed: <b>A</b>, the room's ID follows the title, only where two titles are the same or look the same, the rule that already decides when a title is left out after a <code>#room_id</code>: <code>↗ #deploys (deploys-2)</code> (step 7). An ID over 24 cells is cut in its middle, so that its end still tells.</p>
 <p class="alt">B: such a link stays the whole address. C: the title alone, so the two look the same and only <kbd>o</kbd> tells them apart.</p></li>
 <li><b>The reply quote.</b>
-<p class="rec">Recommended: <b>A</b>, the label, in the quote's own dim style (step 8). A quote is one line, and an address fills it without saying anything.</p>
+<p class="rec">Agreed: <b>A</b>, the label, in the quote's own dim style (step 8). A quote is one line, and an address fills it without saying anything.</p>
 <p class="alt">B: the address, cut at the edge, as now. A <code>#room_id</code> in a quote gets no title today, and that stays so either way. The line above the input while you write a reply shows what the quote will. The title a new thread takes from a message keeps the address, since it is sent to the server.</p></li>
 </ol>
-<h2>Also on this page</h2>
+<h2>Also agreed</h2>
 <ul class="plain">
 <li>A link to a thread names its room first, <code>↗ #ops › Friday’s deploy</code>, as the links view does (step 3).</li>
 <li>Two servers with one name: the address's host is added, <code>on Example Chat (chat.example)</code>, with its path when the hosts are the same too. Not drawn here.</li>
@@ -235,7 +235,7 @@ function draw(){
   document.querySelectorAll("#opts button").forEach(b=>b.setAttribute("aria-pressed",String(pick[b.dataset.k]===b.dataset.v)));
 }
 $("dots").innerHTML=STEPS.map((_,i)=>'<button type="button" data-i="'+i+'" aria-label="Step '+(i+1)+'">'+(i+1)+"</button>").join("");
-$("opts").innerHTML=OPTS.map(([k,t,vs])=>"<fieldset><legend>"+esc(t)+"</legend>"+vs.map(([v,l],i)=>'<button type="button" data-k="'+k+'" data-v="'+v+'">'+(k==="ascii"?"":v+" · ")+esc(l)+(i||k==="ascii"?"":" (recommended)")+"</button>").join("")+"</fieldset>").join("");
+$("opts").innerHTML=OPTS.map(([k,t,vs])=>"<fieldset><legend>"+esc(t)+"</legend>"+vs.map(([v,l],i)=>'<button type="button" data-k="'+k+'" data-v="'+v+'">'+(k==="ascii"?"":v+" · ")+esc(l)+(i||k==="ascii"?"":" (agreed)")+"</button>").join("")+"</fieldset>").join("");
 const go=i=>{cur=Math.min(STEPS.length-1,Math.max(0,i));draw()};
 $("back").addEventListener("click",()=>go(cur-1));
 $("next").addEventListener("click",()=>go(cur+1));
