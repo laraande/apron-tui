@@ -4247,8 +4247,9 @@ ended and signed out. The words of each refusal stay with its row below. Not
 in the table, each deciding for itself: `/join`'s lookup of a name (it asks
 for the listing outside Live by its own rules, in its row below), `Ctrl+T`
 and `/reconnect` (Backoff only), the sign-in (`Enter` on a signed-out row,
-`/add-server`) and the loads of a page (D§6.4; BACKLOG, "A page load after a
-closed session goes to that session").
+`/add-server`) and the loads of a page (D§6.4: a session ends `Closed` only
+before its first sign-in, when it has no room in view, so no page can be
+asked of it).
 
 How a lost, ended or replaced session, or a change of its account, ends seven
 waits of the UI is one list in `internal/ui/sessionwaits.go`: for each wait
