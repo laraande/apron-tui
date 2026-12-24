@@ -294,8 +294,8 @@ func TestReplyRacesWrite(t *testing.T) {
 }
 
 // §1.2: a retry keeps the id, method, and params. Writing it again while the
-// first attempt is pending shares the call; the first reply resolves it and
-// the second is dropped.
+// first attempt is pending shares the call; a result resolves it and the
+// second one is dropped.
 func TestRetrySameID(t *testing.T) {
 	hs := start(t)
 	params := Message{RoomID: "r", Body: &Body{Text: Some("hi")}}
@@ -330,6 +330,39 @@ func TestRetrySameID(t *testing.T) {
 	}
 	if _, err := hs.c.Start(ctx5(t), "op2", MethodReactions, params); !errors.Is(err, ErrIDInUse) {
 		t.Errorf("err = %v, want ErrIDInUse", err)
+	}
+}
+
+// N198 (§1.2): an error answers one write of a request written twice under its
+// id: the other's reply still reaches the handler, and no third one does.
+func TestN198_ErrorThenOtherReply(t *testing.T) {
+	p := newPipe()
+	h := &orderHandler{got: make(chan struct{}, 64)}
+	c := NewConn(p, h, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { _ = c.Run(ctx) }()
+	defer c.Close()
+	for range 2 {
+		if _, err := c.Start(ctx5(t), "a1", "command", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p.send(`{"id":"a1","error":{"code":-32002,"message":"slow"}}`)
+	p.send(`{"id":"a1","error":{"code":-32002,"message":"slow"}}`)
+	p.send(`{"id":"a1","error":{"code":-32002,"message":"slow"}}`)
+	p.send(`{"method":"pong"}`)
+	for range 3 {
+		select {
+		case <-h.got:
+		case <-time.After(5 * time.Second):
+			t.Fatal("timeout")
+		}
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if got := strings.Join(h.seq, ","); got != "r:a1:true,r:a1:true,n:pong" {
+		t.Errorf("order = %s", got)
 	}
 }
 

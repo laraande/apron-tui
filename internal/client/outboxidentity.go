@@ -10,6 +10,9 @@ func (s *Session) outboxLost() {
 	defer ob.mu.Unlock()
 	for _, e := range ob.entries {
 		e.pending = false // the call went with the connection
+		if e.connEnded() {
+			ob.dirty = true
+		}
 		if e.state == Sending {
 			e.state = Unconfirmed
 			e.sendEnded()

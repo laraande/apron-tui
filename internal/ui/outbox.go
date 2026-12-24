@@ -762,6 +762,47 @@ func (m *Shell) discardPost(i int, key uint64) (client.OutboxEntry, bool) {
 	return client.OutboxEntry{}, false
 }
 
+// mayWords say what may still happen, or may have happened, to entry e, of
+// any kind, once x or e ended it: `it may still run` for one written with
+// no answer, `it may have run` for one that may have been carried out
+// before (N4); "" for one that was not. They say nothing of N145's holds.
+func (m *Shell) mayWords(e client.OutboxEntry) string {
+	switch {
+	case e.State == client.Sending || e.State == client.Unconfirmed:
+		return "it may still " + m.do1(e)
+	case e.MayBePosted:
+		return "it may have " + m.did(e)
+	}
+	return ""
+}
+
+// holdLink is what the end of entry e of server i by x, e or a drop does to
+// the link from notices to commands: when e is a command whose answer may
+// still come on this connection (OpenWrite), no notice of its room, or with
+// no room, is linked until the server answers a later one (commandDone) or
+// the connection ends (sessionWaits). Any other leaves a hold as it is
+// (N145).
+func (m *Shell) holdLink(i int, e client.OutboxEntry) {
+	if !isCommandEntry(e) || !e.OpenWrite {
+		return
+	}
+	s, room := &m.servers[i], e.Command.RoomID
+	if room == "" {
+		s.roomlessHeld = true
+		return
+	}
+	if s.roomHeld == nil {
+		s.roomHeld = map[string]uint64{}
+	}
+	s.roomHeld[room] = max(s.roomHeld[room], e.Key)
+}
+
+// dropHolds ends N145's holds of server i: its connection ended, or a new
+// session takes its place, and no late answer comes.
+func (m *Shell) dropHolds(i int) {
+	m.servers[i].roomlessHeld, m.servers[i].roomHeld = false, nil
+}
+
 // discardRow is x: the post goes at once, without asking (the mockup's
 // smaller choices), and the status bar says so until the next key; one
 // written with no answer may still be posted.
@@ -771,13 +812,11 @@ func (m *Shell) discardRow(o *outRow) tea.Cmd {
 		return nil
 	}
 	words := "discarded"
-	switch {
-	case e.State == client.Sending || e.State == client.Unconfirmed:
-		words += "; it may still " + m.do1(e)
-	case e.MayBePosted:
-		words += "; it may have " + m.did(e)
+	if may := m.mayWords(e); may != "" {
+		words += "; " + may
 	}
 	m.logEnded(m.cur.srv, e, m.glyphs().dash+words)
+	m.holdLink(m.cur.srv, e)
 	m.dropOut(m.cur.srv, e.Key)
 	return m.say(words, stWarn)
 }
@@ -815,14 +854,12 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 	if !ok {
 		return nil
 	}
-	end := "back in the input"
-	switch {
-	case e.State == client.Sending || e.State == client.Unconfirmed:
-		end += "; it may still " + m.do1(e)
-	case e.MayBePosted:
-		end += "; it may have " + m.did(e)
+	end, may := "back in the input", m.mayWords(e)
+	if may != "" {
+		end += "; " + may
 	}
 	m.logEnded(m.cur.srv, e, m.glyphs().dash+end)
+	m.holdLink(m.cur.srv, e)
 	m.dropOut(m.cur.srv, e.Key)
 	m.draft, m.inTop = join, 0
 	m.setPos(len(back))
@@ -831,11 +868,11 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 	if e.State == client.Sending || e.State == client.Unconfirmed {
 		// Written since the row was drawn: the call is forgotten, and the
 		// server may still post it.
-		return m.say("back in the input; it may still "+m.do1(e)+": check the room before sending it again", stWarn)
+		return m.say(end+": check the room before sending it again", stWarn)
 	}
-	if e.MayBePosted {
+	if may != "" {
 		// N4: the failure left it unknown whether the room has it.
-		return m.say("it may have "+m.did(e)+": check the room before sending it again", stWarn)
+		return m.say(may+": check the room before sending it again", stWarn)
 	}
 	return nil
 }

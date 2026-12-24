@@ -471,6 +471,7 @@ func (l *loop) write(e *entry) {
 		params = e.built
 	}
 	e.state, e.rewrite = Sending, false
+	e.sent(id) // before the write: it may be discarded meanwhile
 	ob.mu.Unlock()
 
 	_, err := l.request(id, method, params)
@@ -486,6 +487,7 @@ func (l *loop) write(e *entry) {
 		e.noReply, e.stalled, e.heard, e.retryAt, e.rewrite, e.late, e.held, e.pending = false, false, false, time.Time{}, false, false, false, false
 	case errors.Is(err, proto.ErrClosed):
 		// Never written: it is as it was, and goes on the next connection.
+		e.answered(id)
 		e.state = prev
 		if e.intent() && e.written.IsZero() {
 			// No server saw this id: built again from the state then
