@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 614,
+  "head": "72f81f65af9ce6d960157522c239e9fd4071b49a",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "4e5c4d1ec986cc55ee6ccf6dca643441141eb2a3",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-23T16:40:08-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-late-command-answer.hc",
+      "sha256": "0618955618eb614734287813484c6bbd41fbcea08e4c969cf4a7f9b9f2b365f0",
+      "checks": [
+        {
+          "label": "the first /help's answer shows under its line in the log",
+          "result": "pass"
+        },
+        {
+          "label": "after an answered command, the next /help's answer does too",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=614",
+  "published_by": "laraande"
+}
