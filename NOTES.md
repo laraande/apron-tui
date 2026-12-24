@@ -289,7 +289,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N191 | A client's `typing` while its user's chosen status is `invisible` (§4.5.1, §4.6) | upstream | M3 | `TestN191_InvisibleSendsNoTyping` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9b2, B5): none is sent, and a told room gets a `0`; aprond (`3b08304`) relays it without looking at the status (read from its code, not observed) |
 | N192 | A `typing` for the default room without a `room_id`, on a server without `rooms` (§3.5.1, §4.6) | upstream | M3 | `TestN192_ServersOwnRowSendsNoTyping` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9b2, B12): nothing is sent |
 | N193 | Which addresses are an Apron link's `https` form (A.4, §5.4) | upstream | M3 | `TestN193_AnyAddressOnTheApronHostIsOnlyCopied`, `TestN193_OnlyTheSpecFormIsFollowed`, `TestN193_EnvBrowserNeverGetsTheApronHost` | open, interim; the user's choices: no `http` or `https` address whose host is `link.apron.chat` is opened in a browser (2026-12-22, M3.10a2), nor through `$BROWSER` (M3.10c); only the spec's form is followed (2026-12-23, M3.10a3) |
-| N194 | An `upload` embed's `url` that is on another origin, or relative (§4.8, §4.8.4) | upstream | M3 | `TestN194_UploadAddressListedAsSent` | open, interim (M3.10a2, B5): `o` lists it, whatever its origin, not resolved (B16: in one that is no web address, what the terminal can't draw as sent is percent-encoded); a relative one is only copied; aprond (`b9ca7aa`) sends an absolute one (read from its code, not observed) |
+| N194 | An `upload` embed's `url` that is on another origin, or relative (§4.8, §4.8.4) | upstream | M3 | `TestN194_UploadAddressListedAsSent` | open, interim (M3.10a2, B5): `o` lists it, whatever its origin, not resolved (B16: in one that is no web address, what the terminal can't draw as sent is percent-encoded, and a host outside ASCII is shown in ASCII); a relative one is only copied; aprond (`b9ca7aa`) sends an absolute one (read from its code, not observed) |
 | N195 | An Apron link whose keys don't decode, whose first `server` is no address, or whose first `room` is no `room_id` or holds U+2800 (A.4, §2.4, §5.4) | upstream | M3 | `TestN195_UnreadableLinkIsNotFollowed` | open, interim (M3.10a3, B5; the `room` part is the user's choice, 2026-12-23): not followed, only copied, and said to be unreadable; no later `server` or `room` is tried; so a real room whose ID holds U+2800, which §2.4 allows, can't be followed; an ID without blanks is still shown as a name |
 | N196 | How often a client may send `typing`, and how a server says that it was too often (§1.1, §4.6) | upstream | M3 | `TestN196_TypingUpdatesAreCappedPerSession` | open, interim; clarification needed; the user's choice, 2026-12-23 (docs/briefs/fix-typing-send-limit.md, F1 to F4): `typing: 15`, again after 12 s, and at most 8 updates in 60 s for each session; observed: a private notice in the room, "Typing updates are limited to 10 per minute, so others may not see you typing for a moment.", the public demo, 2026-12-23; aprond (`b9ca7aa`) drops what is over its own limit without a word (read from its code, not observed) |
 | N197 | Which rooms not joined are "known", and for how long (A.3, §4.2.1, §4.2.3) | upstream | M3 | `TestN197_KnownRoomStays`, `TestN197_AskOrders`, `TestN197_AskAnswerOlder` | open, interim (M3.10d, B2, the user's choice, 2026-12-23, and B5; M3.10e): one that any list of rooms or threads not joined named since the sign-in, or the server answered an ask about, up to 500 of earlier ones, with its last title, also after it was deleted or made private; `updated` gives a known room its new title (the user, 2026-12-23) and teaches no other; an ask's answer older than a record held does not undo it (§2.3; the user, 2026-12-23), a list's still counts as it arrives |
@@ -5838,7 +5838,8 @@ Open, interim. Not seen on a real server; found by reading.
 - What would settle it: the spec saying how the form is recognized (the
   user raises it).
 - Code and test: `apronLink` and `mayOpen` in `internal/ui/links.go` and
-  `readApron` in `internal/ui/apronlink.go`;
+  `readApron` in `internal/ui/apronlink.go`, which finds the form by
+  `sanitize.CutApron` (`internal/sanitize/hosts.go`);
   `TestN193_AnyAddressOnTheApronHostIsOnlyCopied`,
   `TestN193_OnlyTheSpecFormIsFollowed`,
   `TestN193_EnvBrowserNeverGetsTheApronHost`.
@@ -5860,7 +5861,9 @@ Open, interim. Not seen on a real server; found by reading.
   its origin, under a line with its host, and fetches nothing. A relative
   one, such as `/f/abc`, is `not a web link` and is only copied, not
   resolved. In an address that is no web address, what a terminal without
-  mode 2027 can't draw as sent is percent-encoded (brief B16). An empty
+  mode 2027 can't draw as sent is percent-encoded (brief B16), and each host
+  outside ASCII, with its userinfo, is listed and copied in ASCII, not as sent
+  (fix-unopenable-url-host; docs/DESIGN.md §9.3, step 1). An empty
   `url`, or one of white space only, counts as a pending upload's.
 - Read from aprond's code (`b9ca7aa`, `fileURL`), not observed: its `url`
   is its base address and a path, so absolute.

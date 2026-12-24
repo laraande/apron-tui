@@ -233,7 +233,8 @@ func TestOpenEscapeInDestination(t *testing.T) {
 // drawn as any bare URL in text: a look-alike host (a Cyrillic а) as
 // punycode, though linkify takes a URL that runs into the sequence and all
 // that follows it as one (docs/DESIGN.md §9.1, §9.3). The URL that runs
-// into the sequence is no URL, as before.
+// into the sequence is no URL, but its host shows as punycode too
+// (fix-unopenable-url-host, F4).
 func TestURLAfterEscape(t *testing.T) {
 	wide := func(s string, markdown, ph bool) []Line {
 		return Body(Message{Text: s, Markdown: markdown}, Options{Width: 200, Placeholders: ph})
@@ -285,7 +286,7 @@ func TestURLAfterEscape(t *testing.T) {
 		{"https://e.example/\x1b]0;t\n" + evil + " b", "▏ https://e.example/␛\n▏ " + safe + " b\n", "▏ https://e.example/⟨ESC⟩]0;t\n▏ " + safe + " b\n"},
 		{"https://e.example/\x1b]0;t\x07" + evil + " b", "▏ https://e.example/␛" + safe + " b\n", "▏ https://e.example/⟨ESC⟩]0;t⟨U+0007⟩" + safe + " b\n"},
 		{"https://e.example/\x1b[31m" + evil + " b", "▏ https://e.example/␛" + safe + " b\n", "▏ https://e.example/⟨ESC⟩[31m" + safe + " b\n"},
-		{"\x1b[31m" + evil + "\x1b[m " + evil, "▏ ␛" + evil + "␛ " + safe + "\n", ""}, // the first runs into a sequence
+		{"\x1b[31m" + evil + "\x1b[m " + evil, "▏ ␛" + safe + "␛ " + safe + "\n", "▏ ⟨ESC⟩[31m" + safe + "⟨ESC⟩[m " + safe + "\n"}, // the first runs into a sequence
 	} {
 		for _, ph := range []bool{false, true} {
 			want := tc.pane
@@ -578,6 +579,33 @@ func suspicious(after []span) bool {
 	return len(after) > 1 && after[0].text == " " && after[1].attr&attrWarn != 0 && after[1].text == "[suspicious link]"
 }
 
+// shows reports whether drawn shows p, probe or probeID, as itself or in the
+// ASCII form of a host: `@name` before a character outside ASCII is drawn as
+// `@xn--name-…` in a URL that is only text (docs/DESIGN.md §9.3). A label's own
+// ASCII characters come first in punycode, as they are, so the ID itself is
+// always found as written.
+func shows(drawn, p string) bool {
+	return strings.Contains(drawn, p) || p == probe && strings.Contains(drawn, "@xn--"+probeID)
+}
+
+// TestShowsHostName: a name counts as shown in the ASCII form of the host or
+// userinfo that holds it, and in nothing else.
+func TestShowsHostName(t *testing.T) {
+	for in, want := range map[string]bool{
+		"[](//a" + probe + "\u00e9)":                   true,
+		"[](//\u00e9" + probe + "-b!\u00e9)":           true,
+		"[](//\u00e9@x" + probe + "@a)":                true, // the userinfo holds an @
+		"00://0" + probe + "\u05e6!\x1b00":             true, // more after the host
+		"[](//a@b\u00e9)":                              false,
+		"[](//a@b\u00e9 \"" + probe + "\")":            false, // a title is not drawn
+		"[](//a@b\u00e9 \"" + probe + "\") " + probeID: false,
+	} {
+		if drawn := screen(in, true); !strings.Contains(drawn, "xn--") || shows(drawn, probe) != want {
+			t.Errorf("%q: drew %q, shows the name: %v", in, drawn, !want)
+		}
+	}
+}
+
 // FuzzMarkdownHidesNothing: markdown hides nothing that plain text shows,
 // and shows nothing that plain text hides
 // (docs/briefs/fix-markdown-hides-nothing.md, F4). The mention probe goes
@@ -591,8 +619,9 @@ func suspicious(after []span) bool {
 // One more only for text that markdown shows: the URL of a link that opens,
 // or is marked [suspicious link], though it holds a control character
 // (drawnEncoded; the user's decision, 2026-12-21). A mention whose @ a URL's
-// user part writes as %40 is drawn, so it counts as shown. Text that is
-// drawn as written, having too many table cells, is left out.
+// user part writes as %40 is drawn, so it counts as shown, and so is a name in
+// a host that is drawn in ASCII (shows; the user's decision, 2026-12-23). Text
+// that is drawn as written, having too many table cells, is left out.
 func FuzzMarkdownHidesNothing(f *testing.F) {
 	for _, s := range []string{
 		"x &#27;]0;&#7; y", "x \x1b]0;\x07 y", "&#x9d;title\nmore \\&#7; end &#x9d;\\&#7; *a*",
@@ -618,6 +647,9 @@ func FuzzMarkdownHidesNothing(f *testing.F) {
 			f.Add(s, uint16(p))
 		}
 	}
+	// A name in a host that is drawn as punycode.
+	f.Add("[]( \x1b0//\u07d3\u0653\u07d3\u0653\u07d3\u0653\u07d3\u0653\u07d3\u0653\u07d3\u0653\u07d3\u0653\u07d3\u0653\u07d3)", uint16(36))
+	f.Add("00://&#000000;000\u05e6!\x1b00", uint16(17))
 	f.Fuzz(func(t *testing.T, s string, pos uint16) {
 		p := int(pos)
 		if p > len(s) || len(s) > 2000 || !utf8.ValidString(s[:p]) || !utf8.ValidString(s[p:]) || strings.Contains(s, probeID) {
@@ -640,7 +672,7 @@ func FuzzMarkdownHidesNothing(f *testing.F) {
 			if p == probe && strings.Contains(md, "%40"+probeID) {
 				continue // the mention in a URL's user part, all there
 			}
-			if strings.Contains(plain, p) && !strings.Contains(md, p) && strings.Contains(open, p) {
+			if strings.Contains(plain, p) && !shows(md, p) && shows(open, p) {
 				t.Errorf("markdown hides what plain text shows: %q\nmarkdown %q\nplain    %q", s, md, plain)
 				break
 			}

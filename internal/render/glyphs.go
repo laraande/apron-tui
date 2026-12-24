@@ -24,6 +24,9 @@ type Options struct {
 	// held is what stands in for a lone \r and a NUL in markdown with
 	// Placeholders (hold, escapes.go).
 	held held
+	// refCR: the text is markdown's, where a \r that hold did not replace
+	// comes from a reference (textSpansNear).
+	refCR bool
 	// esc is the escape sequences that stand as markers in markdown
 	// (markEscapes, escapes.go).
 	esc *escMarks

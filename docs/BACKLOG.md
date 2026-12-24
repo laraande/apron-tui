@@ -451,34 +451,6 @@ lost data, a crash or a stall: the §9.10 list).
   mark per user and message, with a bound and a watermark past it), so
   the reaction fails `SetCut`; then N37's Cost line and DESIGN §5.4.
 
-### A URL that cannot be opened can show a look-alike host as written
-
-- **Kind:** bug
-- **What goes wrong:** a host with a look-alike letter, such as
-  `exаmple.com` with a Cyrillic а (U+0430), is shown as written instead
-  of as punycode in three forms, none of which can be opened. A bare URL
-  that runs into an escape sequence (`https://exаmple.com/` then ESC
-  `[m`). In markdown, a link or image destination that starts with one
-  (`[a](&#27;[31mhttps://exаmple.com/)` draws
-  `a <https://exаmple.com/>`). A URL that holds another control
-  character, such as a BEL: the pane shows no sign that anything was
-  removed. In the last two, `url.Parse` refuses the control character,
-  so `sanitize.URL` (`internal/sanitize/url.go`) returns the text as
-  written; in the first, a URL that runs into an escape is read as no URL
-  (docs/DESIGN.md §9.1). main does the same before
-  fix-markdown-hides-nothing. `y` (M3.10a1) copies what the pane draws:
-  it keeps the `␛` of a removed escape inside a URL, so the copy of
-  `https://b` ESC `[mаnk.example/` (Cyrillic а) is
-  `https://b␛аnk.example/`, no whole URL on the look-alike host.
-- **Where seen:** the reviews of fix-markdown-hides-nothing
-  (2026-12-21) and of M3.10a1 (2026-12-22), by probes. Not seen in use.
-- **Severity:** low: a hostile sender can make a link look like another
-  site's, but nothing opens.
-- **Fix:** fix lane: in `sanitize.URL`'s text fallback, show the host
-  found in the cleaned text as punycode and keep it not openable, and
-  give a URL that runs into an escape the same treatment, in every
-  format, the pane and the v view.
-
 ### A sender named only in their messages does not count by name
 
 - **Kind:** bug
@@ -501,6 +473,26 @@ lost data, a crash or a stall: the §9.10 list).
   name cleared keeps none), at no more than the one collision key per
   sender and build of today; tests for a mention, the typing part, `/invite`
   and `/remove`.
+
+### A host that IDNA maps to a space, `?`, `/` or `@` shows two ways
+
+- **Kind:** bug
+- **What goes wrong:** an `http` or `https` URL whose host has a
+  character that IDNA maps to one that ends or splits a host can be
+  opened, and is drawn with that character percent-encoded, while its
+  `Host()`, the bold host line of the `o` view, holds it as it is. So
+  `https://a／b.example/` (U+FF0F) is drawn as `https://a%2Fb.example/`
+  with the host line `a/b.example`, which reads as the host `a`; `⁇`
+  (U+2047) gives `a??b`, `＠` (U+FF20) `a@b`, and U+02DC a space
+  (`http://xn--%20-1bb` for `http://˜`). `FuzzURL` fails on such an
+  input.
+- **Where seen:** the `FuzzURL` run and the code review of
+  fix-unopenable-url-host (2026-12-23); main does the same. Not seen in
+  use.
+- **Severity:** low: only a hostile sender writes such a host.
+- **Fix:** fix lane: in `sanitize.URL`, take a mapped host that holds a
+  character that ends or splits a host as a conversion that failed, so
+  that it is shown as text.
 
 ## Before the first release
 
