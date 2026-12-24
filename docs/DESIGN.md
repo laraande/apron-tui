@@ -233,19 +233,23 @@ in the package comment of `internal/client` (`client/doc.go`). New commands
 and events are named there as they land.
 
 Events carry snapshots, never pointers into live state. `RoomList` is the
-joined rooms of a server, sent whole when they change, just before the event
-that changed them, if any (a `room_update`, a thread opened, a thread's
-changed mark and a private room's people change them with no other event):
-the sidebar is drawn from it (each row: the room, whether it is tracked,
-ready and failed, and a thread's changed mark). A new session for the server
-(a sign-in from the UI) is seeded with the rooms the sidebar shows
-(`SeedRooms`), and goes on from them as one session does across a reconnect.
-`Unread` comes per room, with its read cursor and counts. The UI names the
-room its pane shows with `Watch`: that room's `RoomView` (rows of messages,
-gaps, pending posts and local notices, D§4.4) comes at once, also between
-connections, then after each change, and its recovery goes first in the
-queue. The session loop coalesces `RoomView` events to at most about 30 per
-second per session.
+joined rooms of a server, the sidebar is drawn from it (each row: the room,
+whether it is tracked, and its marks: ready, failed, and a thread's changed
+mark). It is sent whole when a row came, went or changed other than in its
+marks, or whether a full listing came changed. When only marks changed,
+`RoomMarks` is sent instead, with the marks of just the rows whose marks did.
+Either comes just before the event that changed the rooms, if any. Among the
+changes with no other event are a `room_update`, a thread opened, a joined
+room without a row that gets one when it is watched or yours, a thread's
+changed mark, a private room's people, and a recovery that fails again, which
+is not reported. A new session for the server (a sign-in from the UI) is
+seeded with the rooms the sidebar shows (`SeedRooms`), and goes on from them
+as one session does across a reconnect. `Unread` comes per room, with its read
+cursor and counts. The UI names the room its pane shows with `Watch`: that
+room's `RoomView` (rows of messages, gaps, pending posts and local notices,
+D§4.4) comes at once, also between connections, then after each change, and
+its recovery goes first in the queue. The session loop coalesces `RoomView`
+events to at most about 30 per second per session.
 
 All strings in events are raw server data. The UI converts each one through
 `sanitize` or `render` before it draws it (D§9.1).
@@ -254,9 +258,9 @@ Work that can be slow never runs on the Bubble Tea goroutine: terminal
 emulation (D§9.4) and markdown rendering of large texts run in workers with a
 budget, and deliver finished lines or grids as messages.
 
-A `RoomList` row's `Changed` (M3.1a) says that a joined thread that is not
-open has news past its saved position `T` (D§6.4 "Threads"); the sidebar's
-`◦` follows it.
+A `RoomList` row's or `RoomMarks` entry's `Changed` (M3.1a) says that a
+joined thread that is not open has news past its saved position `T` (D§6.4
+"Threads"); the sidebar's `◦` follows it.
 
 `NotJoined` (slice M3.1d1, brief docs/briefs/M3.1d1.md) is the rooms the
 account has not joined, a snapshot of its own beside `RoomList`, sent whole
@@ -1015,8 +1019,9 @@ Per room, `R` is my read cursor, a `message_id`:
   falls to the tip and floor rule above. The "no history" row
   and the memory row are display only (D§4.4). Only a
   mention count draws the `+`; a lower bound with nothing unread held draws no
-  mark (N98). Until a tracked room has recovered once, the sidebar shows `…`
-  in place of a count.
+  mark (N98). Until a tracked room has recovered once since the account
+  signed in and since it became tracked, or its recovery failed, the sidebar
+  shows `…` in place of a count.
 - **Where a room opens.** With unread messages, the pane opens with the "new
   messages" divider in its upper third, not at the bottom, so that the unread
   part is read in order and a gap below it is met from above (D§6.4
@@ -1951,7 +1956,7 @@ of every `server` frame with the previous one and acts on the difference
 | Change | Action |
 |---|---|
 | `rooms` appears | Send `room_list`; recover the rooms it lists. |
-| `history` appears | Every room that is now **tracked** (D§6.3) becomes `pending`; every other room stays `direct`. Send `room_list` again (the records now carry `log_id`, `latest_log_id`, `history_log_id`, §4.3.3), then recover the tracked rooms. A listing already in flight may predate the frame: it is not applied, and `room_list` goes again at once (N73). A room already `live` whose listed head is past `C` recovers. Without `rooms`: the `history` request without `room_id` of D§6.7 (N6). |
+| `history` appears | Every room that is now **tracked** (D§6.3) becomes `pending`; every other room stays `direct`. Send `room_list` again (the records now carry `log_id`, `latest_log_id`, `history_log_id`, §4.3.3), then recover the tracked rooms. A listing already in flight may predate the frame: it is not applied, and `room_list` goes again at once (N73). A room already `live` whose listed head is past `C` recovers. A room that was direct and is tracked again shows `…` until its recovery ends, except one held back after an oversized page (N13), which shows as failed until it is retried. Without `rooms`: the `history` request without `room_id` of D§6.7 (N6). |
 | `history` disappears | Every room becomes `direct`, and buffers are applied. No more `history` requests; a reply to one in flight is ignored. What is shown stays (D§4.4). |
 | `rooms` disappears | Keep the rooms that are shown. No more `room_list`. |
 | `activity` disappears | Who is typing goes at once (D§8.9). |
@@ -2459,8 +2464,8 @@ it"):
   of your message after a listing (spec §4.4 keeps `from`, so live it
   reads as yours; N140). §4.2.3 says messages in a thread do not cause
   `updated`, so these are the only signals. The session sends the mark
-  as a `RoomRow`'s `Changed` in `RoomList` (D§3), when it appears and when
-  it goes. Only a joined
+  as a `RoomRow`'s `Changed` in `RoomList`, or in a `RoomMarks` (D§3), when
+  it appears and when it goes. Only a joined
   thread has it, on a server with `rooms` and `history`.
 - A thread with no saved `T` (a first run of this build, or one never
   opened) takes its newest known position when first seen as its `T`, and
@@ -4046,11 +4051,12 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   in its place when one mentions me, `(2+)` for a lower bound; the name
   bold. On the current room's row the mark keeps its weight in the row's
   reverse video. The switcher's rows carry the same marks. A room the session tracks shows `…` at
-  the row's end until it has recovered once, or its recovery failed (the
-  failed mark comes with M2.2e and f) (D§4.5). The session says which rooms
-  it tracks; the UI does not work it out. Under 60 columns there
-  is no sidebar: the header names the room and its server (from 8 rows;
-  the compact layout has no header).
+  the row's end until it has recovered once since the account signed in and
+  since it became tracked, or its recovery failed (the failed mark
+  comes with M2.2e and f) (D§4.5). The session says which rooms it tracks;
+  the UI does not work it out. Under 60 columns there is no sidebar: the
+  header names the room and its server (from 8 rows; the compact layout has
+  no header).
 - **Sidebar cursor** (the M2.2d4 mockup's agreed options). In selection
   mode, `Left` or `h` pushes the `ROOMS` mode with a cursor on the current
   room: `▶` (ASCII `*`) in place of its row's number, the row tinted where

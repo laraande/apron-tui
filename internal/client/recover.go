@@ -726,7 +726,8 @@ func (l *loop) failWith(r *recovery, ev RoomRecovery) {
 }
 
 // reportFailed marks the room failed and reports ev, once until a recovery
-// completes. failWith and halveLate (a timed-out request at a close on an
+// completes; the row is marked each time, since a row that became tracked
+// again dropped its marks. failWith and halveLate (a timed-out request at a close on an
 // oversized frame, N13) share it; it leaves the phase and the recovery to
 // the caller.
 func (l *loop) reportFailed(room string, t *track, ev RoomRecovery) {
@@ -735,12 +736,12 @@ func (l *loop) reportFailed(room string, t *track, ev RoomRecovery) {
 	l.store.SetRecovering(room, false)
 	l.store.SetFailed(room, true)
 	l.s.log.Info("recovery failed", "room_id", room, "reason", ev.Reason)
+	l.st.side.recoveryFailed(room)
+	l.sendRooms()
 	if !again || ev.NoRetry || (t.delayed && ev.RetryIn == 0) {
 		// Reported once until a recovery completes; each room record frame
 		// tries again, and a repeat goes to the debug log only. A failure
 		// after a reported delay is reported too.
-		l.st.side.recoveryFailed(room)
-		l.sendRooms()
 		l.emit(ev)
 	}
 	if ev.RetryIn == 0 {

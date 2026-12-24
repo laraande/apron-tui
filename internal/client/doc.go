@@ -48,7 +48,8 @@
 //   - events.go: the events.
 //   - roomlist.go: the joined rooms as the sidebar draws them, sent whole
 //     as RoomList when they change: listings, room_update, rooms learned
-//     from messages, the ready and failed marks, a thread's changed mark.
+//     from messages; a change of marks alone (ready, failed, a thread's
+//     changed mark) as RoomMarks.
 //   - notjoined.go: the rooms not joined, kept as the NotJoined snapshot
 //     beside RoomList (its state lives in the sidebar of roomlist.go), and
 //     one room's threads not joined, kept as the RoomThreads snapshot.
@@ -121,7 +122,9 @@
 // pointers into the loop's state. What the UI draws comes as a snapshot of
 // the whole thing, sent when it changes: RoomList, the joined rooms
 // (roomlist.go), which comes just before the event that changed them, if
-// any (a new session starts from the rooms the UI shows, SeedRooms);
+// any (a new session starts from the rooms the UI shows, SeedRooms); when
+// only their marks changed, RoomMarks, with the rows that did, comes there
+// in its place;
 // RoomView, the watched room (view.go); Typing, who types in it
 // (typing.go). Unread is sent per room;
 // record events (MessageApplied, CheckpointMoved) stay for tail and the
@@ -135,7 +138,9 @@
 //   - room… (mostly rooms.go): the sidebar's rooms, put in place whole
 //     from RoomList (roomsList), then sideRooms (internal/ui/events.go)
 //     orders them again, and moves a room-less server's input history to
-//     its first room (N6); the read state of each room (Unread, unread.go);
+//     its first room (N6); the marks of the rows a RoomMarks names
+//     (roomsMarks), with no sideRooms after it, as no order, name or label
+//     changes; the read state of each room (Unread, unread.go);
 //   - pane… (pane.go): the message pane;
 //   - notices… (notices.go): the connection count and the notices of a
 //     server with no rooms, and server messages;

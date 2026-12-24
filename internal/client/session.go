@@ -238,9 +238,9 @@ func New(cfg Config) (*Session, error) {
 
 // SeedRooms gives the session the rooms the sidebar shows, as the RoomList
 // last drawn (Listed included): the session goes on from them as one
-// session does across a reconnect, and its first RoomList says what
-// changed of them, such as an empty one at a sign-out before the first
-// listing (docs/DESIGN.md §3). Call it before Run, from the goroutine
+// session does across a reconnect, and its first RoomList or RoomMarks says
+// what changed of them, such as an empty list at a sign-out before the
+// first listing (docs/DESIGN.md §3). Call it before Run, from the goroutine
 // that starts Run: it is not safe while Run starts. Once Run has started
 // it does nothing.
 func (s *Session) SeedRooms(rl RoomList) {
@@ -280,6 +280,7 @@ func (s *Session) Run(ctx context.Context) error {
 	defer close(s.events)
 	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted, rlog: s.cfg.ReadLog, savedState: savedState{saved: s.cfg.Saved, ctx: ctx}}
 	st.side.max, st.side.log = s.cfg.Limits.Rooms, s.log
+	st.side.held = func(room string) bool { t := st.tracks[room]; return t != nil && t.tooLarge }
 	// M3.8a2 B12: what is unsent when the session ends, after saveTaken.
 	defer func() {
 		if ctx.Err() != nil {

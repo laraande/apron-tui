@@ -7,8 +7,8 @@ import (
 	"github.com/laraande/apron-tui/internal/proto"
 )
 
-// RoomRules sends, before each event, the RoomList the session sends
-// before it (the loop's hook for that event), and none when the rooms
+// RoomRules sends, before each event, the RoomList or RoomMarks the session
+// sends before it (the loop's hook for that event), and none when the rooms
 // did not change.
 func TestRoomRulesApply(t *testing.T) {
 	var rr RoomRules
@@ -16,7 +16,7 @@ func TestRoomRulesApply(t *testing.T) {
 	for _, step := range []struct {
 		name   string
 		ev     Event
-		want   []string // nil: no RoomList
+		want   []string // nil: nothing sent
 		listed bool
 	}{
 		{"seeded, no change", StateChanged{State: Connecting}, nil, false},
@@ -27,17 +27,17 @@ func TestRoomRulesApply(t *testing.T) {
 		{"first refused: live", StateChanged{State: Live}, []string{"s:r"}, false},
 		{"reconnect", StateChanged{State: Connecting}, nil, false},
 		{"listing", StateChanged{State: Listing}, nil, false},
-		{"full listing", RoomsListed{Joined: []Room{{ID: "s", Tracked: true}, {ID: "a", Tracked: true}, {ID: "t", Parent: "a"}}}, []string{"a:t", "s:tr", "t:"}, true},
-		{"recovered", RoomRecovered{RoomID: "a"}, []string{"a:tr", "s:tr", "t:"}, true},
+		{"full listing", RoomsListed{Joined: []Room{{ID: "s", Tracked: true}, {ID: "a", Tracked: true}, {ID: "t", Parent: "a"}}}, []string{"a:t", "s:t", "t:"}, true},
+		{"recovered", RoomRecovered{RoomID: "a"}, []string{"marks", "a:r"}, false},
 		{"recovery live", RoomRecovery{RoomID: "s", Phase: PhaseLive}, nil, false},
-		{"recovery failed", RoomRecovery{RoomID: "s", Phase: PhaseFailed}, []string{"a:tr", "s:trf", "t:"}, true},
+		{"recovery failed", RoomRecovery{RoomID: "s", Phase: PhaseFailed}, []string{"marks", "s:rf"}, false},
 		{"live, listed", StateChanged{State: Live}, nil, false},
 		{"message, listed", MessageApplied{Message: proto.Message{RoomID: "m"}, Change: ChangeNew}, nil, false},
 		{"same user", SignedIn{You: proto.User{UserID: "u"}, Previous: "u"}, nil, false},
 		{"same account", IdentityChanged{SameAccount: true}, nil, false},
-		{"another user", SignedIn{You: proto.User{UserID: "v"}, Previous: "u"}, []string{"a:t", "s:trf", "t:"}, true},
-		{"recovered again", RoomRecovered{RoomID: "a"}, []string{"a:tr", "s:trf", "t:"}, true},
-		{"another account", IdentityChanged{}, []string{"a:t", "s:trf", "t:"}, true},
+		{"another user", SignedIn{You: proto.User{UserID: "v"}, Previous: "u"}, []string{"marks", "a:"}, false},
+		{"recovered again", RoomRecovered{RoomID: "a"}, []string{"marks", "a:r"}, false},
+		{"another account", IdentityChanged{}, []string{"marks", "a:"}, false},
 		// N62, N84: a listing again on the live connection, refused as
 		// unsupported (loop.go, listID): live without a listing.
 		{"listing again", StateChanged{State: Listing}, nil, false},
@@ -53,14 +53,22 @@ func TestRoomRulesApply(t *testing.T) {
 		{"empty listing", RoomsListed{}, []string{}, true},
 		{"signed out again", StateChanged{State: SignedOut}, []string{}, false},
 	} {
-		rl, ok := rr.Apply(step.ev)
+		ev, ok := rr.Apply(step.ev)
+		var got []string
+		listed := false
+		switch ev := ev.(type) {
+		case RoomList:
+			got, listed = rowsOf(ev), ev.Listed
+		case RoomMarks:
+			got = append([]string{"marks"}, marksOf(ev)...)
+		}
 		switch {
 		case step.want == nil && ok:
-			t.Errorf("%s: sent %v", step.name, rowsOf(rl))
+			t.Errorf("%s: sent %v", step.name, got)
 		case step.want != nil && !ok:
 			t.Errorf("%s: sent none", step.name)
-		case ok && (!slices.Equal(rowsOf(rl), step.want) || rl.Listed != step.listed):
-			t.Errorf("%s: rows %v listed %v, want %v listed %v", step.name, rowsOf(rl), rl.Listed, step.want, step.listed)
+		case ok && (!slices.Equal(got, step.want) || listed != step.listed):
+			t.Errorf("%s: rows %v listed %v, want %v listed %v", step.name, got, listed, step.want, step.listed)
 		}
 	}
 }

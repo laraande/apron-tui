@@ -205,7 +205,7 @@ func TestRoomTitleRedraws(t *testing.T) {
 	_, _, hash, none := bodies()
 	gen := m.servers[0].titleGen
 	feed(m, serverMsg{0, client.Unread{RoomID: "r_82", Count: 4}})
-	rows[1].Ready = true // a room caught up sends a RoomList too
+	rows[1].Ready = true // a RoomList that changes a mark and no name
 	feed(m, serverMsg{0, client.RoomList{Listed: true, Rooms: rows}})
 	plainScreen(m)
 	plainScreen(m)

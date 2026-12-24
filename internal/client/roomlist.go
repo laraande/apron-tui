@@ -2,6 +2,7 @@ package client
 
 import (
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 
@@ -11,12 +12,14 @@ import (
 
 // The joined rooms of the session's server as the sidebar draws them
 // (docs/DESIGN.md §3, §8.4): the session keeps them and sends them whole,
-// as a RoomList, each time they change. Every function here runs on the
-// loop goroutine, or on Run's between connections.
+// as a RoomList, each time they change; a change of their marks alone goes
+// as a RoomMarks. Every function here runs on the loop goroutine, or on
+// Run's between connections.
 
 // RoomList is the joined rooms of the session's server, whole
-// (docs/DESIGN.md §3): sent when they change, just before the event that
-// changed them, if any; the sidebar is drawn from it.
+// (docs/DESIGN.md §3): sent when a row came, went or changed other than in
+// its marks, or Listed changed, just before the event that changed them,
+// if any; the sidebar is drawn from it.
 type RoomList struct {
 	Rooms []RoomRow // sorted by room_id
 	// Listed: a full listing came on this connection (§4.2.1). Until it
@@ -24,15 +27,17 @@ type RoomList struct {
 	Listed bool
 }
 
-// RoomRow is one room of a RoomList.
+// RoomRow is one room of a RoomList. Ready, Failed and Changed are its
+// marks.
 type RoomRow struct {
 	Room
 	// Ready: a Tracked room recovered once since the account signed
-	// in, or its recovery failed: what it shows is caught up as far as
-	// it goes. Until then the sidebar shows … in place of a count
-	// (docs/DESIGN.md §4.5). It matters only for a Tracked row: a
-	// direct room shows no … whatever Ready says (it keeps the Ready of
-	// a time it was tracked).
+	// in and since it last became tracked, or its recovery failed: what
+	// it shows is caught up as far as it goes. Until then the sidebar
+	// shows … in place of a count (docs/DESIGN.md §4.5). It matters only
+	// for a Tracked row: a direct room shows no … whatever Ready says (it
+	// keeps the Ready of a time it was tracked, which a row that is
+	// tracked again drops, sidebar.row).
 	Ready bool
 	// Failed: its last recovery failed. A failure is reported once until
 	// a recovery completes, so another account does not bring its …
@@ -47,10 +52,32 @@ type RoomRow struct {
 
 func (RoomList) event() {}
 
+// RoomMarks is the marks of the rows whose marks changed since the last
+// RoomList or RoomMarks, or since the rooms seeded (Session.SeedRooms), when
+// nothing else of the rooms did, sorted by room_id (docs/DESIGN.md §3). A
+// receiver applies each one, in order, to the rows it holds: what an earlier
+// one said is not repeated. It is sent where the RoomList would be, so that
+// n rooms catching up do not send n lists of n rows.
+type RoomMarks struct {
+	Rooms []RoomMark
+}
+
+// RoomMark is the marks of one room of a RoomMarks, as RoomRow has them.
+type RoomMark struct {
+	ID                     string
+	Ready, Failed, Changed bool
+}
+
+func (RoomMarks) event() {}
+
 // sidebar is what the session keeps to send RoomList: the rooms, and the
 // state their rules read.
 type sidebar struct {
 	rows map[string]*RoomRow
+	// held says that a tracked room is not recovered on its own (N13,
+	// track.tooLarge): its row is ready and failed, as nothing will end a
+	// …. Nil in RoomRules, which has no tracks.
+	held func(room string) bool
 	// listed: a full listing came on this connection; live: the
 	// connection is Live; hasRooms: the latest server frame has rooms.
 	// hasRooms follows every server frame, as the UI's rule did
@@ -58,11 +85,18 @@ type sidebar struct {
 	// signed in (serverChanged, authResult), since it decides the
 	// account's marks (N127).
 	listed, live, hasRooms bool
-	// sent is the RoomList last sent. dirty: the rooms may differ from
-	// it; each change sets it, so that send costs nothing when nothing
-	// changed (a history page applies many messages; the Pi budget).
-	sent  RoomList
-	dirty bool
+	// sent is what the receiver holds: the RoomList last sent, with the
+	// marks of each RoomMarks since. Its rows are the sidebar's own, never
+	// an event's. dirty: a row or listed may differ from it; marked: the
+	// rows whose marks may. Only a change sets either, so that send costs
+	// nothing when nothing changed (a history page applies many messages;
+	// the Pi budget).
+	sent   RoomList
+	dirty  bool
+	marked map[string]bool
+	// visited counts the rows the last send looked at: a send of marks
+	// looks at the marked ones alone.
+	visited int
 	// nj is the rooms not joined (notjoined.go); the hooks below that
 	// empty the sidebar empty it too (slice M3.1d1, B5).
 	nj notJoined
@@ -418,17 +452,49 @@ func (sb *sidebar) learn(r Room) bool {
 	return true
 }
 
-// put sets the row of r, keeping its marks when it has one.
+// put sets the row of r, in place of the one it has.
 func (sb *sidebar) put(r Room) {
 	if sb.rows == nil {
 		sb.rows = map[string]*RoomRow{}
 	}
-	row := &RoomRow{Room: r}
-	if o := sb.rows[r.ID]; o != nil {
-		row.Ready, row.Failed, row.Changed = o.Ready, o.Failed, o.Changed
-	}
+	sb.replace(r, sb.rows[r.ID])
+}
+
+// replace sets the row of r in place of old (nil for none), with the marks
+// row gives it, and notes for send what differs: a row that says the same
+// again, as each history page with memberships brings it, notes nothing.
+func (sb *sidebar) replace(r Room, old *RoomRow) {
+	row := sb.row(r, old)
 	sb.rows[r.ID] = row
-	sb.dirty = true
+	switch {
+	case old == nil || !sameRoom(r, old.Room):
+		sb.dirty = true
+	case row.Ready != old.Ready || row.Failed != old.Failed || row.Changed != old.Changed:
+		sb.noteMarks(r.ID)
+	}
+}
+
+// row is r as a row, with the marks of old, the row it replaces (nil for
+// none). A row that goes from direct to tracked catches up anew, so it
+// keeps no Ready and no Failed. A tracked room that is held back (N13) has
+// both.
+//
+// N19: on a server whose frame before sign-in lacks history and whose whole
+// frame has it, each reconnect makes the rows direct and tracked again, so
+// each tracked room's row shows … until its recovery ends (by completing or
+// failing); a room held back under N13 shows none.
+func (sb *sidebar) row(r Room, old *RoomRow) *RoomRow {
+	row := &RoomRow{Room: r}
+	if old != nil {
+		row.Changed = old.Changed
+		if old.Tracked || !r.Tracked {
+			row.Ready, row.Failed = old.Ready, old.Failed
+		}
+	}
+	if r.Tracked && sb.held != nil && sb.held(r.ID) {
+		row.Ready, row.Failed = true, true
+	}
+	return row
 }
 
 // seed puts in place the rooms a RoomList holds, as the one last sent
@@ -441,12 +507,12 @@ func (sb *sidebar) seed(rl RoomList) {
 	sb.sent = RoomList{Listed: rl.Listed, Rooms: slices.Clone(rl.Rooms)}
 	slices.SortFunc(sb.sent.Rooms, func(a, b RoomRow) int { return strings.Compare(a.ID, b.ID) })
 	// The rows are what was sent: nothing to send until one changes.
-	sb.dirty = false
+	sb.dirty, sb.marked = false, nil
 }
 
 // listing applies a listing of the joined rooms. A full one replaces the
-// rooms (docs/DESIGN.md §5.2 step 6); a room that recovered once keeps
-// its marks. A partial one (N6: rooms found without rooms; more may
+// rooms (docs/DESIGN.md §5.2 step 6); a room keeps its marks as row
+// says. A partial one (N6: rooms found without rooms; more may
 // come) adds the rooms it names, up to the room limit (learn), and
 // returns those the sidebar holds after it.
 func (sb *sidebar) listing(joined []Room, partial bool) []Room {
@@ -460,15 +526,14 @@ func (sb *sidebar) listing(joined []Room, partial bool) []Room {
 		return kept
 	}
 	old := sb.rows
-	sb.rows, sb.listed, sb.dirty = map[string]*RoomRow{}, true, true
+	sb.dirty = sb.dirty || !sb.listed
+	sb.rows, sb.listed = map[string]*RoomRow{}, true
 	for _, r := range joined {
 		sb.offerGone(r.ID)
-		row := &RoomRow{Room: r}
-		if o := old[r.ID]; o != nil {
-			row.Ready, row.Failed, row.Changed = o.Ready, o.Failed, o.Changed
-		}
-		sb.rows[r.ID] = row
+		sb.replace(r, old[r.ID])
 	}
+	// A row that came set dirty (replace), so with as many rows none went.
+	sb.dirty = sb.dirty || len(sb.rows) != len(old)
 	return joined
 }
 
@@ -498,11 +563,27 @@ func (sb *sidebar) update(joined, updated []Room, left []string) {
 	}
 }
 
+// mark sets the marks of a row, and notes it for send when they change.
+func (sb *sidebar) mark(r *RoomRow, ready, failed, changed bool) {
+	if r.Ready == ready && r.Failed == failed && r.Changed == changed {
+		return
+	}
+	r.Ready, r.Failed, r.Changed = ready, failed, changed
+	sb.noteMarks(r.ID)
+}
+
+// noteMarks notes for send that the marks of a row changed.
+func (sb *sidebar) noteMarks(id string) {
+	if sb.marked == nil {
+		sb.marked = map[string]bool{}
+	}
+	sb.marked[id] = true
+}
+
 // recovered marks a room recovered: it is ready, and no longer failed.
 func (sb *sidebar) recovered(id string) {
 	if r := sb.rows[id]; r != nil {
-		r.Ready, r.Failed = true, false
-		sb.dirty = true
+		sb.mark(r, true, false, r.Changed)
 	}
 }
 
@@ -510,8 +591,7 @@ func (sb *sidebar) recovered(id string) {
 // its failed mark comes with the pane's state rows and the counts.
 func (sb *sidebar) recoveryFailed(id string) {
 	if r := sb.rows[id]; r != nil {
-		r.Ready, r.Failed = true, true
-		sb.dirty = true
+		sb.mark(r, true, true, r.Changed)
 	}
 }
 
@@ -536,9 +616,10 @@ func (sb *sidebar) message(ch Change, room, title string) {
 // now, so none shows ….
 func (sb *sidebar) untrackAll() {
 	for _, r := range sb.rows {
-		r.Tracked = false
+		if r.Tracked {
+			r.Tracked, sb.dirty = false, true
+		}
 	}
-	sb.dirty = true
 }
 
 // server applies a server frame. A later one can remove history (P-M3):
@@ -562,9 +643,8 @@ func (sb *sidebar) server(srv *proto.Server) {
 // longer this account's own, and its dropped rooms were its own listing's.
 func (sb *sidebar) newAccount() {
 	for _, r := range sb.rows {
-		r.Ready, r.Changed = r.Failed, false
+		sb.mark(r, r.Failed, r.Failed, false)
 	}
-	sb.dirty = true
 	sb.forgetOffers(LostAccount) // B5: another user_id
 	sb.own = nil
 	sb.clearDropped()
@@ -572,7 +652,7 @@ func (sb *sidebar) newAccount() {
 
 // state applies a new connection state.
 func (sb *sidebar) state(st State) {
-	sb.live, sb.dirty = st == Live, true
+	sb.live = st == Live
 	switch st {
 	case Live:
 		if !sb.listed {
@@ -582,6 +662,7 @@ func (sb *sidebar) state(st State) {
 		}
 	case Listing:
 	case SignedOut:
+		sb.dirty = sb.dirty || sb.listed || len(sb.rows) > 0
 		sb.listed = false
 		sb.rows = nil
 		sb.warned, sb.joinedWarned = false, false
@@ -590,6 +671,7 @@ func (sb *sidebar) state(st State) {
 		sb.forgetOffers(LostSignedOut)
 	default:
 		// A new connection lists again.
+		sb.dirty = sb.dirty || sb.listed
 		sb.listed = false
 		sb.nj.endWait() // B5: a connection that ends ends the wait
 		sb.threads.endWait()
@@ -601,6 +683,7 @@ func (sb *sidebar) state(st State) {
 // learned from messages; a listing for the previous account no longer
 // says which rooms are joined (N84; the join and leave check reads it).
 func (sb *sidebar) listingRefused() {
+	sb.dirty = sb.dirty || sb.listed
 	sb.listed = false
 	sb.clearDropped() // no listing names a room now
 }
@@ -608,8 +691,7 @@ func (sb *sidebar) listingRefused() {
 // threadChanged sets the ◦ of a thread that is a row.
 func (sb *sidebar) threadChanged(id string, changed bool) {
 	if r := sb.rows[id]; r != nil {
-		r.Changed = changed
-		sb.dirty = true
+		sb.mark(r, r.Ready, r.Failed, changed)
 	}
 }
 
@@ -626,39 +708,75 @@ func (sb *sidebar) forgetOffers(why LostWhy) {
 	sb.threads.clear(why)
 }
 
-// send sends the rooms as a RoomList when they differ from the last one
-// sent, and then the rooms not joined, so that a room_update joined adds
-// the row before the snapshot drops the room. When nothing changed them
-// since (dirty), it does nothing.
+// send sends what changed of the rooms since the last send: the whole
+// RoomList when a row came, went or changed other than in its marks, or
+// Listed did; else a RoomMarks of the rows whose marks did, or nothing.
+// Then the rooms not joined, so that a room_update joined adds the row
+// before the snapshot drops the room. When nothing changed them since
+// (dirty, marked), it builds nothing.
 func (sb *sidebar) send(emit func(Event)) {
 	defer func() {
 		sb.nj.send(emit)
 		sb.threads.send(emit)
 	}()
-	if !sb.dirty {
-		return
+	sb.visited = 0
+	var marks []RoomMark
+	switch {
+	case sb.dirty:
+		now := RoomList{Listed: sb.listed, Rooms: make([]RoomRow, 0, len(sb.rows))}
+		for _, r := range sb.rows {
+			now.Rooms = append(now.Rooms, *r)
+		}
+		slices.SortFunc(now.Rooms, func(a, b RoomRow) int { return strings.Compare(a.ID, b.ID) })
+		sb.visited = len(now.Rooms)
+		if !sameButMarks(now, sb.sent) {
+			sb.sent = RoomList{Listed: now.Listed, Rooms: slices.Clone(now.Rooms)}
+			emit(now)
+			break
+		}
+		for i := range now.Rooms {
+			marks = sb.sendMark(marks, i, &now.Rooms[i])
+		}
+	case len(sb.marked) > 0:
+		for _, id := range slices.Sorted(maps.Keys(sb.marked)) {
+			sb.visited++
+			i, ok := slices.BinarySearchFunc(sb.sent.Rooms, id, func(r RoomRow, id string) int { return strings.Compare(r.ID, id) })
+			if r := sb.rows[id]; r != nil && ok {
+				marks = sb.sendMark(marks, i, r)
+			}
+		}
 	}
-	sb.dirty = false
-	now := RoomList{Listed: sb.listed, Rooms: make([]RoomRow, 0, len(sb.rows))}
-	for _, r := range sb.rows {
-		now.Rooms = append(now.Rooms, *r)
+	sb.dirty, sb.marked = false, nil
+	if len(marks) > 0 {
+		emit(RoomMarks{Rooms: marks})
 	}
-	slices.SortFunc(now.Rooms, func(a, b RoomRow) int { return strings.Compare(a.ID, b.ID) })
-	if sameRoomList(now, sb.sent) {
-		return
-	}
-	sb.sent = now
-	emit(now)
 }
 
-// sameRoomList reports whether a and b say the same: People are compared
-// by what they hold, as each listing makes them anew.
-func sameRoomList(a, b RoomList) bool {
+// sendMark adds r's marks to marks when they differ from those of row i of
+// sent, which is r's, and notes them there.
+func (sb *sidebar) sendMark(marks []RoomMark, i int, r *RoomRow) []RoomMark {
+	was := &sb.sent.Rooms[i]
+	if was.Ready == r.Ready && was.Failed == r.Failed && was.Changed == r.Changed {
+		return marks
+	}
+	was.Ready, was.Failed, was.Changed = r.Ready, r.Failed, r.Changed
+	return append(marks, RoomMark{ID: r.ID, Ready: r.Ready, Failed: r.Failed, Changed: r.Changed})
+}
+
+// sameButMarks reports whether a and b say the same apart from the rows'
+// marks.
+func sameButMarks(a, b RoomList) bool {
 	return a.Listed == b.Listed && slices.EqualFunc(a.Rooms, b.Rooms, func(x, y RoomRow) bool {
-		px, py := x.People, y.People
-		x.People, y.People = nil, nil
-		return x == y && samePeople(px, py)
+		return sameRoom(x.Room, y.Room)
 	})
+}
+
+// sameRoom reports whether a and b say the same: People are compared by
+// what they hold, as each record makes them anew.
+func sameRoom(a, b Room) bool {
+	pa, pb := a.People, b.People
+	a.People, b.People = nil, nil
+	return a == b && samePeople(pa, pb)
 }
 
 func samePeople(a, b *People) bool {
@@ -668,5 +786,5 @@ func samePeople(a, b *People) bool {
 	return a.Known == b.Known && a.More == b.More && slices.Equal(a.Others, b.Others)
 }
 
-// sendRooms sends the rooms when they changed (sidebar.send).
+// sendRooms sends what changed of the rooms (sidebar.send).
 func (l *loop) sendRooms() { l.st.side.send(l.emit) }

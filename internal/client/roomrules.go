@@ -2,20 +2,25 @@ package client
 
 import "slices"
 
-// RoomRules works out the RoomList a session sends before each of its
-// events, with the session's own room rules (roomlist.go), for tests
+// RoomRules works out the RoomList or RoomMarks a session sends before each
+// of its events, with the session's own room rules (roomlist.go), for tests
 // that feed a UI a session's events by hand. The session does not use
 // it: its loop runs the same rules on the frames themselves. The zero
 // value starts with no rooms.
 //
-// It sends only the RoomList: the rooms not joined (NotJoined), which
+// It sends only those two: the rooms not joined (NotJoined), which
 // the session sends after it, are not worked out here. Nor are the
-// RoomLists that no event follows (a room_update, a thread's ◦, among
-// others): a test feeds those itself.
+// RoomLists and RoomMarks that no event follows (a room_update, a thread's
+// ◦, a repeated failure that is not reported, among others): a test feeds
+// those itself.
 //
 // Its room limit is the default one (store.DefaultLimits): past it, the
 // RoomLists of a session whose Limits.Rooms is smaller differ, since
 // that session stops learning rooms sooner (sidebar.learn).
+//
+// Nor does it hold back a room after an oversized page (N13): it has no
+// tracks, so such a room that is tracked again shows …, where the
+// session's shows none.
 type RoomRules struct {
 	sb sidebar
 	// relisting: the connection went Listing and no full listing came
@@ -33,14 +38,14 @@ type RoomRules struct {
 func (rr *RoomRules) Seed(rl RoomList) { rr.sb.seed(rl) }
 
 // Apply applies ev to the rooms, as the session does just before it
-// sends ev, and returns the RoomList it sends first, if the rooms
-// changed. Each event takes the rules the loop runs before it:
+// sends ev, and returns the RoomList or RoomMarks it sends first, if the
+// rooms changed. Each event takes the rules the loop runs before it:
 // StateChanged (setState, and Run's own state changes), ServerChanged
 // (applyServer), SignedIn (authResult), IdentityChanged
 // (changeIdentity), RoomsListed (applyList, probeResult), RoomRecovered
 // (complete), RoomRecovery (failWith) and MessageApplied (applied).
 // Other events change no room.
-func (rr *RoomRules) Apply(ev Event) (RoomList, bool) {
+func (rr *RoomRules) Apply(ev Event) (Event, bool) {
 	sb := &rr.sb
 	switch ev := ev.(type) {
 	case StateChanged:
@@ -77,14 +82,12 @@ func (rr *RoomRules) Apply(ev Event) (RoomList, bool) {
 	case MessageApplied:
 		sb.message(ev.Change, ev.Message.RoomID, ev.RoomTitle)
 	}
-	var (
-		rl   RoomList
-		sent bool
-	)
+	var out Event
 	sb.send(func(e Event) {
-		if l, ok := e.(RoomList); ok {
-			rl, sent = l, true
+		switch e.(type) {
+		case RoomList, RoomMarks:
+			out = e
 		}
 	})
-	return rl, sent
+	return out, out != nil
 }

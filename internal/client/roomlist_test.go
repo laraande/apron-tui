@@ -33,6 +33,24 @@ func rowsOf(rl RoomList) []string {
 	return out
 }
 
+// marksOf is rowsOf for a RoomMarks, which says no tracking.
+func marksOf(rm RoomMarks) []string {
+	var out []string
+	for _, r := range rm.Rooms {
+		f := ""
+		for _, x := range []struct {
+			on bool
+			c  string
+		}{{r.Ready, "r"}, {r.Failed, "f"}, {r.Changed, "c"}} {
+			if x.on {
+				f += x.c
+			}
+		}
+		out = append(out, r.ID+":"+f)
+	}
+	return out
+}
+
 // sent is what sb sends now: its RoomList, or none.
 func sent(sb *sidebar) []RoomList {
 	var out []RoomList
@@ -227,8 +245,9 @@ func TestRoomListAcrossConnections(t *testing.T) {
 		}
 		hr := c.Take("history", `{"room_id":"a","before":"100"}`)
 		c.Reply(hr.ID, page("", "", false, "100", "1"))
-		if rls := eventsOf[RoomList](collect(h)); len(rls) != 1 || !slices.Equal(rowsOf(rls[0]), []string{"a:tr", "t:"}) {
-			t.Errorf("recovered %+v", rls)
+		got := collect(h)
+		if rms := eventsOf[RoomMarks](got); len(eventsOf[RoomList](got)) != 0 || len(rms) != 1 || !slices.Equal(marksOf(rms[0]), []string{"a:r"}) {
+			t.Errorf("recovered %+v", got)
 		}
 		c.Close()
 		evs = collect(h)
@@ -292,15 +311,13 @@ func TestRoomListAnotherAccount(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, h, c := liveAt100(t, nil)
 		c.Notify("user", `{"new":{"user_id":"ada2"},"old":{"user_id":"ada"}}`)
-		if rls := eventsOf[RoomList](collect(h)); len(rls) != 0 {
-			t.Errorf("same account: %+v", rls)
+		if got := collect(h); len(eventsOf[RoomList](got)) != 0 || len(eventsOf[RoomMarks](got)) != 0 {
+			t.Errorf("same account: %+v", got)
 		}
 		c.Notify("user", `{"you":{"user_id":"bob"}}`)
 		evs := collect(h)
-		at := slices.IndexFunc(evs, func(e Event) bool { _, ok := e.(RoomList); return ok })
-		id := slices.IndexFunc(evs, func(e Event) bool { _, ok := e.(IdentityChanged); return ok })
-		if at < 0 || id < at || !slices.Equal(rowsOf(evs[at].(RoomList)), []string{"a:t"}) {
-			t.Errorf("RoomList at %d, IdentityChanged at %d: %v", at, id, evs)
+		if got := marksBefore(evs, func(e Event) bool { _, ok := e.(IdentityChanged); return ok }); !slices.Equal(got, []string{"a:"}) {
+			t.Errorf("marks before IdentityChanged %v: %v", got, evs)
 		}
 	})
 }
@@ -311,9 +328,9 @@ func TestRoomListThreadChanged(t *testing.T) {
 		_, h, c, _ := threadLive(t, map[string]store.LogID{"t": 100})
 		collect(h)
 		c.Notify("message", from("130", "t", "bob"))
-		rls := eventsOf[RoomList](collect(h))
-		if len(rls) != 1 || !strings.Contains(strings.Join(rowsOf(rls[0]), " "), "t:c") {
-			t.Errorf("room lists %+v", rls)
+		got := collect(h)
+		if rms := eventsOf[RoomMarks](got); len(eventsOf[RoomList](got)) != 0 || len(rms) != 1 || !slices.Contains(marksOf(rms[0]), "t:c") {
+			t.Errorf("events %+v", got)
 		}
 	})
 }
@@ -413,6 +430,24 @@ func TestSeedRoomsAfterRun(t *testing.T) {
 	}
 }
 
+// marksBefore is the marks of the RoomMarks of evs before the first event
+// that is, with no RoomList among them.
+func marksBefore(evs []Event, is func(Event) bool) []string {
+	var out []string
+	for _, e := range evs {
+		if is(e) {
+			return out
+		}
+		switch e := e.(type) {
+		case RoomList:
+			return nil
+		case RoomMarks:
+			out = append(out, marksOf(e)...)
+		}
+	}
+	return nil // no event that is
+}
+
 // lastBefore is the last RoomList of evs before the first event that is, or
 // all of them when none is.
 func lastBefore(evs []Event, is func(Event) bool) (RoomList, bool) {
@@ -463,9 +498,10 @@ func TestRoomListReconnectAsAnotherUser(t *testing.T) {
 		c.Reply(a.ID, `{"you":{"user_id":"bob"}}`)
 		c.Take("room_list", "")
 		evs := collect(h)
-		rl, ok := lastBefore(evs, func(e Event) bool { _, ok := e.(SignedIn); return ok })
-		if !ok || !slices.Equal(rowsOf(rl), []string{"a:t"}) {
-			t.Errorf("before SignedIn: %+v (%v)", rl, evs)
+		// The list of the lost connection comes first; the marks follow it.
+		at := max(slices.IndexFunc(evs, func(e Event) bool { _, ok := e.(ServerChanged); return ok }), 0)
+		if got := marksBefore(evs[at:], func(e Event) bool { _, ok := e.(SignedIn); return ok }); !slices.Equal(got, []string{"a:"}) {
+			t.Errorf("marks before SignedIn %v: %+v", got, evs)
 		}
 	})
 }
@@ -496,17 +532,17 @@ func TestRoomListRecoveryFailedThenRecovered(t *testing.T) {
 		hr := c.Take("history", `{"room_id":"a"}`)
 		c.ReplyError(hr.ID, -32603, "db down")
 		evs := collect(h)
-		rl, ok := lastBefore(evs, func(e Event) bool { rr, ok := e.(RoomRecovery); return ok && rr.Phase == PhaseFailed })
-		if !ok || !slices.Equal(rowsOf(rl), []string{"a:trf"}) {
-			t.Errorf("before the failure: %+v (%v)", rl, evs)
+		// The list of the listing comes first; the failure's marks follow it.
+		failed := func(e Event) bool { rr, ok := e.(RoomRecovery); return ok && rr.Phase == PhaseFailed }
+		if at := slices.IndexFunc(evs, failed); at < 1 || !slices.Equal(marksBefore(evs[at-1:], failed), []string{"a:rf"}) {
+			t.Errorf("before the failure: %v", evs)
 		}
 		h.s.Retry("a")
 		hr = c.Take("history", `{"room_id":"a","before":"100"}`)
 		c.Reply(hr.ID, page("", "", false, "100", "1"))
 		evs = collect(h)
-		rl, ok = lastBefore(evs, func(e Event) bool { _, ok := e.(RoomRecovered); return ok })
-		if !ok || !slices.Equal(rowsOf(rl), []string{"a:tr"}) {
-			t.Errorf("before RoomRecovered: %+v (%v)", rl, evs)
+		if got := marksBefore(evs, func(e Event) bool { _, ok := e.(RoomRecovered); return ok }); !slices.Equal(got, []string{"a:r"}) {
+			t.Errorf("before RoomRecovered: %v (%v)", got, evs)
 		}
 	})
 }

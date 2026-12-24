@@ -44,9 +44,10 @@ import (
 // changes nothing on screen: a restarted room's saved cursor is its
 // session's to forget (D-M1), and its view and Unread follow.
 //
-// The sidebar's rooms are the session's RoomList, whole (roomsList): it
-// comes just before the event that changed them, if any, so each case
-// sees the rooms as that event left them.
+// The sidebar's rooms are the session's RoomList, whole (roomsList), with
+// the marks of each RoomMarks since (roomsMarks): each comes just before
+// the event that changed them, if any, so each case sees the rooms as that
+// event left them.
 func (m *Shell) event(msg serverMsg) tea.Cmd {
 	i := msg.i
 	if i < 0 || i >= len(m.servers) {
@@ -123,6 +124,8 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		s.roomsList(ev)
 		m.sideRooms(i, roomless, true)
 		m.prunePanes(i)
+	case client.RoomMarks:
+		s.roomsMarks(ev) // marks alone: no order, name or label changes
 	case client.RoomsListed:
 		m.logListed(i, ev)
 		m.followListed(i, ev)

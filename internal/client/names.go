@@ -10,9 +10,11 @@ import (
 
 // roomOf is room id as the store holds it: its title, parent, and private
 // flag from the room's record, or from raw (the frame's object) when the
-// store refused the record; and whether the session tracks it.
+// store refused the record; and whether the session tracks it, which it
+// does only while the latest server frame has history: a track can outlive
+// a frame without it until the listing.
 func (l *loop) roomOf(id string, raw jsontext.Value) Room {
-	r := Room{ID: id, Tracked: l.tracked(id) != nil}
+	r := Room{ID: id, Tracked: l.tracked(id) != nil && l.server != nil && l.server.HasCapability("history")}
 	if ri, ok := l.store.Room(id); ok && ri.Record != nil {
 		raw = ri.Record
 	}

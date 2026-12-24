@@ -61,12 +61,20 @@ func TestKeyHelper(t *testing.T) {
 }
 
 // feed passes msgs to m in order. A session's event goes after the
-// RoomList its session sends before it, if any (client.RoomRules,
-// roomlist_test.go); a RoomList fed is the rules' rooms from then on; a
-// roomEdit becomes that RoomList alone, if it changed a row.
+// RoomList or RoomMarks its session sends before it, if any
+// (client.RoomRules, roomlist_test.go); after a RoomList or RoomMarks fed,
+// the rooms m shows are the rules' rooms; a roomEdit becomes a RoomList
+// alone, and a threadMark a RoomMarks alone, if it changed a row.
 func feed(m *Shell, msgs ...tea.Msg) tea.Cmd {
 	var cmd tea.Cmd
 	for _, msg := range msgs {
+		if x, ok := msg.(threadMark); ok {
+			ev, ok := x.marks(m)
+			if !ok {
+				continue
+			}
+			msg = serverMsg{x.i, ev}
+		}
 		switch x := msg.(type) {
 		case roomEdit:
 			rl := x.list(m)
@@ -76,10 +84,18 @@ func feed(m *Shell, msgs ...tea.Msg) tea.Cmd {
 			rulesOf(m, x.i).Seed(rl)
 			msg = serverMsg{x.i, rl}
 		case serverMsg:
-			if rl, ok := x.ev.(client.RoomList); ok {
-				rulesOf(m, x.i).Seed(rl)
-			} else if rl, ok := rulesOf(m, x.i).Apply(x.ev); ok {
-				m.Update(serverMsg{x.i, rl})
+			switch ev := x.ev.(type) {
+			case client.RoomList:
+				rulesOf(m, x.i).Seed(ev)
+			case client.RoomMarks:
+				rr := rulesOf(m, x.i)
+				_, cmd = m.Update(msg)
+				rr.Seed(m.servers[x.i].roomList())
+				continue
+			default:
+				if before, ok := rulesOf(m, x.i).Apply(ev); ok {
+					m.Update(serverMsg{x.i, before})
+				}
 			}
 		}
 		_, cmd = m.Update(msg)

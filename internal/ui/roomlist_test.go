@@ -8,11 +8,13 @@ import (
 )
 
 // The tests feed a shell session events by hand. A session sends the
-// sidebar's rooms as a RoomList, just before the event that changed
-// them, if any (internal/client/roomlist.go). feed works that RoomList
-// out with the session's own rules (client.RoomRules), one per server's
-// session; a new session's start from the rooms shown, as connect seeds
-// it. A RoomList a test feeds itself becomes the rules' rooms.
+// sidebar's rooms as a RoomList, or their marks alone as a RoomMarks, just
+// before the event that changed them, if any
+// (internal/client/roomlist.go). feed works that out with the
+// session's own rules (client.RoomRules), one per server's session; a new
+// session's start from the rooms shown, as connect seeds it. After a
+// RoomList or RoomMarks a test feeds itself, the rules' rooms are those
+// shown.
 
 // rules is server i's room rules for the shell's tests.
 type rules struct {
@@ -47,7 +49,7 @@ func rulesOf(m *Shell, i int) *client.RoomRules {
 }
 
 // roomEdit is a change of server i's rows that comes only in a RoomList
-// (a room_update, a thread's ◦, among others: client.RoomRules): feed
+// (a room_update, among others: client.RoomRules): feed
 // sends the rooms m shows, changed by edit, as server i's RoomList, and
 // nothing when the edit changed none, as the session sends none then.
 type roomEdit struct {
@@ -91,12 +93,24 @@ func roomsLeave(i int, ids ...string) roomEdit {
 	}}
 }
 
-// roomsMark sets the ◦ of server i's thread id (client.RoomRow.Changed).
-func roomsMark(i int, id string, changed bool) roomEdit {
-	return roomEdit{i, func(rows map[string]client.RoomRow) {
-		if r, ok := rows[id]; ok {
-			r.Changed = changed
-			rows[id] = r
-		}
-	}}
+// threadMark is a change of the ◦ of server i's thread id
+// (client.RoomMark.Changed): feed sends it as server i's RoomMarks, with the
+// row's other marks as m shows them, and nothing when m has no such row or
+// the ◦ stays, as the session sends none then.
+type threadMark struct {
+	i       int
+	id      string
+	changed bool
+}
+
+// roomsMark sets the ◦ of server i's thread id.
+func roomsMark(i int, id string, changed bool) threadMark { return threadMark{i, id, changed} }
+
+// marks is the RoomMarks of e, and whether the session sends one.
+func (e threadMark) marks(m *Shell) (client.RoomMarks, bool) {
+	r := m.servers[e.i].rooms[e.id]
+	if r == nil || r.changed == e.changed {
+		return client.RoomMarks{}, false
+	}
+	return client.RoomMarks{Rooms: []client.RoomMark{{ID: e.id, Ready: r.ready, Failed: r.failed, Changed: e.changed}}}, true
 }

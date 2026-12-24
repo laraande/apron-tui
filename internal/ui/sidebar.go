@@ -179,10 +179,10 @@ func (m *Shell) sideShape(buf []bool) (room []bool, focus int) {
 }
 
 // roomRow draws row k of the order in w cells: its number (the first nine
-// rows), a thread's arrow, the room's label, and … at the end until it has
-// recovered once. The current room is in reverse video. The sidebar
-// cursor's row has ▶ (ASCII *) in place of its number and, with color, a
-// tint (the M2.2d4 mockup's decision 1).
+// rows), a thread's arrow, the room's label, and … at the end while it is
+// tracked and not ready yet (room.ready). The current room is in reverse
+// video. The sidebar cursor's row has ▶ (ASCII *) in place of its number
+// and, with color, a tint (the M2.2d4 mockup's decision 1).
 func (m *Shell) roomRow(k, w int) line {
 	g := m.glyphs()
 	row := m.order[k]
