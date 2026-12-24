@@ -452,6 +452,11 @@ func (l *loop) startFill(t *track, r *recovery) {
 // checkpoint C0 gave a third target while Positions could go with a
 // PageCap; New refuses both now, D-m3.)
 func (l *loop) fillTarget(room string) (store.LogID, bool) {
+	// M3.10h B1: a room read before the join fetches nothing older to
+	// count.
+	if pos := l.st.readAt[room]; pos > 0 {
+		return max(pos, l.st.cursorTop(room)) + 1, true
+	}
 	if rs := l.st.reads[room]; rs != nil && !rs.direct {
 		return rs.r + 1, true
 	}
@@ -548,6 +553,7 @@ func (l *loop) loadWait(m pageWaitMsg) {
 	if _, ok := l.st.again(p); !ok {
 		t.load = nil
 		l.pump()
+		l.afterLoad(p.room)
 		return
 	}
 	l.writeLoad(p)
@@ -582,6 +588,12 @@ func (l *loop) loadReply(p *pageLoad, res jsontext.Value, err error) {
 		l.failLoad(t, p, PageLoad{Reason: c.reason, Message: c.message})
 		return
 	}
+	if tip, ok := l.tip(p.room); t.readOnly && ok && c.page.Latest < tip.Hi {
+		// A head below the position is another log (N3; M3.10h).
+		l.restartLog(p.room, t)
+		l.beginRead(p.room, t)
+		return
+	}
 	// N13: this page applies, so the load of the same row (and side) that
 	// timed out was not the oversized reply: it is no suspect. Another
 	// row's stays one.
@@ -597,10 +609,12 @@ func (l *loop) loadReply(p *pageLoad, res jsontext.Value, err error) {
 		// Its segment changed meanwhile (a recovery's trim or reset): the
 		// page would cover what it does not continue.
 		l.pump()
+		l.afterLoad(p.room)
 		return
 	}
 	l.applyLoad(p, &c.res, c.page)
 	l.pump()
+	l.afterLoad(p.room)
 }
 
 // applyLoad applies a valid page of p and records its coverage
@@ -662,6 +676,11 @@ func (l *loop) loadRetryAfter(t *track, p *pageLoad, reqID string, d time.Durati
 		l.failLoad(t, p, PageLoad{Reason: "history delayed by the server", RetryIn: d})
 		return
 	}
+	if t.readOnly {
+		// The wait is the room's: a watch of another room or a join before
+		// it ends waits the rest (M3.10h B9; found by the code review).
+		t.delayUntil = later(t.delayUntil, time.Now().Add(d))
+	}
 	p.waitFor(l, d, reqID, pageWaitMsg{p})
 }
 
@@ -694,6 +713,7 @@ func (l *loop) failLoad(t *track, p *pageLoad, f PageLoad) {
 		t.loadFail = &f
 	}
 	l.pump()
+	l.afterLoad(p.room)
 }
 
 // holdLoads runs when a connection ends: each load in flight or waiting is

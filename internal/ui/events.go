@@ -202,6 +202,8 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.threadsEvent(i, ev)
 	case client.RoomsNamed:
 		m.learnTold(i, ev) // M3.10e B5, B12
+	case client.RoomReading:
+		// M3.10h B16: ignored until M3.10i opens a room to read.
 	case client.PeopleIndexed:
 		// M3.3a2, B12: nothing to keep here; the compSync and the draw
 		// that follow every message read the new index, so an open `@`

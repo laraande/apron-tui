@@ -393,6 +393,7 @@ func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 			s.emitOutbox(func(e Event) { s.emit(ctx, e) })
 		case <-s.watchPoke:
 			// Between connections: the next listing tracks it.
+			s.dropStaleRead(nil)
 			s.st.open(s.watched())
 			if s.takeNew() {
 				s.sendView(s.st, func(e Event) { s.emit(ctx, e) }, true)

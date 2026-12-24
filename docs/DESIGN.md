@@ -636,7 +636,7 @@ are three, and a room is always in exactly one:
 | Mode | The room is in it when | Shown | Rows added |
 |---|---|---|---|
 | **Covered** | It has at least one segment, and its last recovery did not fail. | A message whose `message_id` **or** whose winning snapshot's `log_id` lies in a segment. For this test the tip has no upper end, so live records and recovery pages show as they arrive. | Gap, older, start, discarded; "No history" once not tracked (slice M2.4c) |
-| **Direct** | It has no segment and is not tracked: every room on a server without `history`, a room learned from messages (no `rooms`), a room or thread that is not joined. | **Every delivered message homed in the room.** The pane is whatever arrived in this process: session-only scrollback (§4). | "No history", at each reconnect |
+| **Direct** | It has no segment and is not tracked: every room on a server without `history`, a room learned from messages (no `rooms`), a room or thread that is not joined, unless history was read of it (D§6.4 "Reading without joining", slice M3.10h: then covered or failed). | **Every delivered message homed in the room.** The pane is whatever arrived in this process: session-only scrollback (§4). | "No history", at each reconnect |
 | **Failed** | Its last recovery failed (phase `failed`, D§6.5), until a later recovery completes, and it is tracked or has a segment: a failed room untracked with its segments kept (`history` gone, no longer listed, past the Rooms limit) stays failed (slice M2.4c, `docs/briefs/M2.4c.md`, B1). | What the covered rule shows, **plus every delivered message whose winning `log_id` is above `C`**. When there is no tip (the first recovery failed), every delivered message. | A **failure row** at the position of `C` (at the top when there is no tip), and the rows of covered mode below `C` |
 
 - A tracked room that has not finished a first recovery, and has not failed
@@ -1039,6 +1039,16 @@ Per room, `R` is my read cursor, a `message_id`:
   exception: once the pane holds that message, it is selected and in view
   in place of the first unread one, and the pane is not placed again
   (D§9.3 "Apron links"; slice M3.10a3, `docs/briefs/M3.10a3.md`).
+- **A room read without joining** (slice M3.10h, `docs/briefs/M3.10h.md`;
+  D§6.4 "Reading without joining") has no `R`, count, mark or bell while it
+  is not joined, and nothing about it is saved or sent (but on a server
+  without `rooms`, or that refused the list: D§6.4). When it is joined,
+  `R` starts at the position the read had reached at the join, or at the
+  server's cursor when that is later: only what came after counts, no
+  older page is loaded to count, and it rings once. With nothing loaded,
+  or another log at the join, a room counts everything, as any room joined
+  while running. A thread with something loaded starts at its position and
+  rings nothing; with nothing loaded it counts nothing (N96).
 - The "new messages" divider sits after message `R`, at the value `R` had when
   the room was opened or the terminal became attended again; on coming
   back, only if something arrived meanwhile, so a short switch to another
@@ -1060,6 +1070,12 @@ Per room, `R` is my read cursor, a `message_id`:
 | Account (scheme, token, `user_id`) | token only while signing in | yes, 0600 | D§7.6 |
 | Outbox | yes | no | D§5.4. Quitting with unsent entries asks first. |
 | Drafts, input history | yes | no | |
+
+What was loaded of a room read without joining (slice M3.10h,
+`docs/briefs/M3.10h.md`; D§6.4 "Reading without joining") is records in
+memory like any other, under the same limits, and never on disk. Past the
+byte limit, such a room that is not in view goes whole before the room in
+view is cut in the middle.
 
 Notices without a room (slice M2.4e2, brief `docs/briefs/M2.4e2.md`):
 
@@ -1333,7 +1349,8 @@ Three additions to the state:
      (§4.5.3; slice M3.9a, docs/briefs/M3.9a.md, B3).
 6. **List.** With `rooms`: `room_list {filter:"joined", members:true}`. The
    result is a full listing: rooms kept from an earlier connection that are not
-   in `joined` are removed, with their buffers. Then recovery starts (D§6).
+   in `joined` are removed, with their buffers, but for a room only read
+   (D§6.4 "Reading without joining"). Then recovery starts (D§6).
 
 The client waits for the `auth` result before it sends `room_list`. Pipelining
 is allowed (§3.2.2) and saves one round trip, but waiting keeps the `denied`
@@ -1941,8 +1958,9 @@ Rules:
 - **Rooms after a reconnect.** The listing is full (D§5.2 step 6): a room
   kept from an earlier connection that is not in `joined` goes with its
   messages (`ResetRoom`); after a change of identity, every room not in
-  `joined` goes, listed before or not. On a server without `history`, each room gets the
-  "no history" row (D§6.7).
+  `joined` goes, listed before or not. A room only read stays, unless the
+  account is another one (D§6.4 "Reading without joining"). On a server
+  without `history`, each room gets the "no history" row (D§6.7).
 
 ### 5.6 A later `server` frame
 
@@ -1991,8 +2009,10 @@ for the rooms of the new identity" (§3.3.3). One procedure handles all cases
    are not tracked stay `direct`: nothing would ever recover them, so a
    buffer for one would never drain (P-B2, V-P-3). Send a full `room_list`.
    Rooms that the new identity is not in are removed with their messages
-   (`Trim`), because the new identity may not be allowed to see them. The
-   others recover as after a reconnect.
+   (`Trim`), because the new identity may not be allowed to see them; a
+   room only read stays when the account is the same (D§6.4 "Reading
+   without joining"). The others recover as after a reconnect. No recovery
+   that the old identity queued starts before the list.
 5. Tell the user, with a local notice: `now signed in as @ada`.
 
 A `user` notification counts only after this connection's `auth` result
@@ -2220,6 +2240,14 @@ live, but changes of its room record still arrive in `updated`. If it were
 tracked, a rename at `log_id` 800 would move `T` past messages 600 and 700
 that were never delivered. Opening such a thread from the switcher joins it
 first (D§8.4).
+
+A room or thread **read without joining** (slice M3.10h,
+`docs/briefs/M3.10h.md`) is the one exception to "not tracked", and it keeps
+the reason above: it holds a track while it is open to read, but it never
+buffers, and only a page of history moves its position. A live record
+(your join's membership, an `updated` record, a moved message, a post) is
+applied and moves nothing, so a later join still fetches all that came
+after what was read.
 
 - Buffering starts when `auth` is written on a connection (§4.3.5 step 1).
 - Only message and reaction records wait in the buffer. A room record in
@@ -2539,6 +2567,50 @@ not printed again, since nothing resumes it. A message moved into a waiting
 room from a live one applies and prints (the room it left must see it); the
 waiting room prints it again if the store dropped it first, a repeat, never a
 skip (N66).
+
+#### Reading without joining
+
+Slice M3.10h (`docs/briefs/M3.10h.md`; `internal/client/readroom.go`).
+`history` is asked for a room the user has not joined, with no `room_join`
+(N199). Only an ask does it (`ReadRoom`, or `Retry` on the open room), one
+room at a time, the watched one.
+
+- A first read loads the newest page; older pages load on demand. A read
+  again pages forward from the position to the page cap, then loads the
+  newest page with a gap row. After a reconnect the open room is read
+  again.
+- The position is the top of what history brought, and only a page moves
+  it (D§6.3). The head is the reply's `latest_log_id`, never a room
+  record's. A head below the position, in the reply to any request, is
+  another log (N3): the room starts over. A floor past the position, from
+  a reply or from `updated`, clears it with the discarded row; one that
+  comes while a read runs, when that read ends, however it ends.
+- A refusal, an invalid page or no answer keeps what is loaded and reports
+  the failure. It is asked again only by an ask, after a room list (a
+  reconnect's, or a new one on the live connection), or when a
+  `room_update` brings a floor past the position or names it in `left`;
+  one over the read limit only by an ask (N13), as another account, after
+  such a `left`, or once `history` or `rooms` went and came back. A
+  `retry_after` (N65) and a reply over the read limit (N13) go as a joined
+  room's. The wait is the room's, a page load's too: a watch of another
+  room or a join meanwhile waits the rest of it.
+- A join ends the read, keeps what is loaded and recovers the room from
+  the position; a late reply to the read is dropped. A head below the
+  position in the joined record is another log too: the room starts over at
+  the join, unless a record this connection brought, the join's own frame
+  among them, reaches the position: then the head is stale, and the
+  recovery reaches that record (N165).
+- A write for the room (its join too) does not wait for the read, as in
+  any room not joined (D§5.4).
+- Watching another room drops the request and keeps what is loaded.
+  Another account forgets it, and so does leaving the room.
+- The `RoomReading` event tells whether it reads, is up to date, failed or
+  is not available (no `history`, no `rooms`, or the room list refused).
+- Without `rooms`, or with the list refused, no room is joined, so a room
+  read before counts, rings and is saved as any other there (§3.4), with
+  `R` at the position. The next room list ends that. Not in it, the room is
+  only read again, and that `R` is forgotten; joined by that same list, its
+  `R` does not go back below what was read meanwhile.
 
 ### 6.5 Compaction, retention, and errors
 

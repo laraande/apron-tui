@@ -198,7 +198,17 @@ func (l *loop) stepReady(e *entry, now time.Time) outcome {
 // room its message is in now (N143).
 func (l *loop) behindDrop(e *entry) bool {
 	room, _ := stateRoomOf(e, l.st)
-	return l.phase(e.queue()) == PhaseFailed || l.phase(room) == PhaseFailed
+	return l.writePhase(e.queue()) == PhaseFailed || l.writePhase(room) == PhaseFailed
+}
+
+// writePhase is the room's phase for its writes: a room open to read is not
+// joined, so they go as a direct room's, a join of it too (slice M3.10h B8;
+// found by the code review).
+func (l *loop) writePhase(room string) Phase {
+	if t := l.tracked(room); t != nil && t.readOnly {
+		return PhaseDirect
+	}
+	return l.phase(room)
 }
 
 // stepCapability (N146): never written to a connection without the
@@ -441,7 +451,8 @@ func (ob *outbox) endWithout(e *entry, tooOld bool) {
 }
 
 // ready reports a room whose posts may be written: one that is not
-// tracked, or whose recovery completed or failed. A queued post waits for
+// tracked or is open to read (writePhase), or whose recovery completed or
+// failed. A queued post waits for
 // the recovery so that it follows what the room missed; an unconfirmed
 // one, so that the recovered room may show whether it went through
 // (docs/DESIGN.md §5.4). A failed recovery does not hold posts: the 60 s
@@ -449,7 +460,7 @@ func (ob *outbox) endWithout(e *entry, tooOld bool) {
 // state waits there all the same, and the posts behind it (writable,
 // N143). A post without room_id needs only a live connection.
 func (l *loop) ready(room string) bool {
-	switch l.phase(room) {
+	switch l.writePhase(room) {
 	case PhaseDirect, PhaseLive, PhaseFailed:
 		return true
 	}

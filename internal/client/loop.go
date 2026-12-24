@@ -82,6 +82,12 @@ type sessionState struct {
 	// tracks holds the tracked rooms (docs/DESIGN.md §6.3); a room without
 	// one is direct.
 	tracks map[string]*track
+	// reading is the room open to read, "" for none; peeks are the rooms
+	// read, and readAt the position of each at its join, where its R
+	// starts (readroom.go).
+	reading string
+	peeks   map[string]*peek
+	readAt  map[string]store.LogID
 	// limits holds each room's history limit, for its recoveries and its
 	// page loads, halved by a close on an oversized frame while one of the
 	// room's requests was pending (N13, B7). It stays until the process
@@ -139,7 +145,10 @@ type sessionState struct {
 	// noRooms: the server lacks the rooms capability (§3.4: core only,
 	// no record names a room), so a room has no mark (N127).
 	noRooms bool
-	joined  map[string]bool
+	// noList: the server refused the room list (N62), until a list comes:
+	// the rooms are as without rooms (onlyRead).
+	noList bool
+	joined map[string]bool
 	// The saved positions (saved.go).
 	savedState
 	// cursors are the read cursors the server sent, by room (cursor.go).
@@ -234,11 +243,11 @@ type loop struct {
 	// waitLo is the least log_id of those: a start that has no tip pages
 	// forward from it (V-P-4).
 	waitLo map[string]store.LogID
-	// liveTop is, of each joined room, the greatest log_id of a live
-	// record counted on this connection while no recovery buffered it
-	// (untracked, direct or live), or that a recovery's buffer counted:
-	// the floor on H of a later track (N91, N165). Not the store's head, which may
-	// come from an earlier connection (spec 4.3.5 step 1).
+	// liveTop is, of each joined room and room only read, the greatest
+	// log_id of a live record counted on this connection while no recovery
+	// buffered it (untracked, direct or live), or that a recovery's buffer
+	// counted: the floor on H of a later track (N91, N165). Not the store's
+	// head, which may come from an earlier connection (spec 4.3.5 step 1).
 	liveTop map[string]store.LogID
 	// probeID is the history request without room_id that finds the
 	// rooms of a server without rooms (N6); "" when none is in flight.
@@ -485,6 +494,7 @@ func (l *loop) run() error {
 				l.s.log.Debug("ping write failed", "err", err.Error())
 			}
 		case m := <-l.msgs:
+			l.s.dropStaleRead(l)
 			err := l.handle(m)
 			if err != nil {
 				return err
@@ -506,6 +516,7 @@ func (l *loop) run() error {
 			l.idleStep()
 			l.typingSendStep()
 		case f := <-l.s.cmds:
+			l.s.dropStaleRead(l)
 			f(l)
 			l.evict()
 			l.viewChanged()
@@ -528,6 +539,7 @@ func (l *loop) run() error {
 		case <-l.s.idlePoke:
 			l.idleStep()
 		case <-l.s.watchPoke:
+			l.s.dropStaleRead(l)
 			l.openWatched()
 			l.relistPump()
 			if l.s.takeNew() {
@@ -872,6 +884,7 @@ func (l *loop) reply(call *proto.Call) error {
 					l.dropUnlisted()
 					l.st.side.listingRefused()
 					l.listed = false // as a first connection: nothing tracks
+					l.st.noList = true
 					l.goLive()
 					return nil
 				}

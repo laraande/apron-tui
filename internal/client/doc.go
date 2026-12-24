@@ -37,6 +37,8 @@
 //     updates; endConnection, which stops the recoveries when a connection
 //     ends.
 //   - paging.go: older history and gaps the pane asks for.
+//   - readroom.go: a room or thread read without joining it (ReadRoom, the
+//     RoomReading event; docs/DESIGN.md §6.4 "Reading without joining").
 //   - request.go: a history request of a recovery or a page load
 //     (historyCall: its write with the kept id, its timeout, its short
 //     retry_after wait), and what its reply says (classifyHistory, for
@@ -156,6 +158,9 @@
 // (Session.People); its UI case does nothing, as the compSync and draw
 // after every event read the new index.
 //
+// RoomReading (readroom.go) tells how reading a room not joined goes; its
+// UI case does nothing until slice M3.10i.
+//
 // StatusResult, MuteResult, Marked and OutboxChanged each end in one
 // step that returns a command.
 //
@@ -183,7 +188,8 @@
 //     survives a reconnect, and Adopt moves it from a session that has
 //     ended to a new one.
 //   - A queue of functions the loop runs, 16 deep, for one-off asks.
-//     SetMute, SetStatus, Retry, AskCommands, AskNotJoined and AskThreads
+//     SetMute, SetStatus, Retry, ReadRoom, AskCommands, AskNotJoined and
+//     AskThreads
 //     answer false when it is full; LoadOlder, LoadNewer and LoadGap drop the ask
 //     without a word.
 package client

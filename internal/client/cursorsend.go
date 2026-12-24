@@ -147,6 +147,9 @@ func (st *sessionState) notLoaded(room string) bool {
 // known is saved instead, which the mark covers, so that the room opens as
 // read, also after a restart; in this run that position is not sent.
 func (st *sessionState) markHeld(room string, id store.LogID) {
+	if st.onlyRead(room) {
+		return
+	}
 	st.cursorRead(room, id, cursorMark)
 	covered := id
 	if st.notLoaded(room) {

@@ -61,7 +61,7 @@ func (st *sessionState) headThreadPos(room string, lg store.LogID, greatest bool
 // the thread (found by the code and spec reviews of M3.1a, and the
 // re-check of the fixes). An opened thread's T follows its tip (moved).
 func (st *sessionState) ownThreadPos(room string, lg store.LogID) {
-	if lg <= 0 || room == "" || st.store == nil || st.parent(room) == "" || st.opened[room] || st.tracks[room] != nil {
+	if lg <= 0 || room == "" || st.store == nil || st.parent(room) == "" || st.opened[room] || st.tracks[room] != nil || st.onlyRead(room) {
 		return
 	}
 	newest, t := st.threadNewest[room], st.savedCP(room)

@@ -42,8 +42,13 @@ func (l *loop) applyList(res jsontext.Value) error {
 	for _, id := range roomIDs(rl.Joined) { // valid ids only
 		inJoined[id] = true
 	}
+	for _, id := range roomIDs(rl.Joined) {
+		l.endReadJoined(id) // M3.10h
+	}
+	l.listedAgain()
 	for _, id := range before {
-		if !inJoined[id] {
+		// What was read of a room not joined is kept (M3.10h).
+		if !inJoined[id] && !l.st.wasRead(id) {
 			l.store.SetJoined(id, false)
 			l.store.ResetRoom(id)
 		}
@@ -114,6 +119,8 @@ func (l *loop) applyList(res jsontext.Value) error {
 	l.emit(RoomsListed{Joined: listed, NoRow: noRow, Waiting: waiting})
 	l.goLive()
 	l.trackListed(inJoined, kept, wasDropped)
+	l.joinWaits(roomIDs(rl.Joined))
+	l.runRead(false) // M3.10h
 	return nil
 }
 

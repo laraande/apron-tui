@@ -28,7 +28,7 @@ type buffered struct {
 // (pending or recovering), else nil.
 func (l *loop) buffering(room string) *recovery {
 	t := l.tracked(room)
-	if t == nil || (t.phase != PhasePending && t.phase != PhaseRecovering) {
+	if t == nil || t.readOnly || (t.phase != PhasePending && t.phase != PhaseRecovering) {
 		return nil
 	}
 	if t.rec == nil {
@@ -44,6 +44,9 @@ func (l *loop) beginBuffering() {
 	// One auth per connection: a second sign-in on the same connection
 	// (M2.3) must not replace a recovery that holds a slot.
 	for id, t := range l.st.tracks {
+		if t.readOnly {
+			continue // it buffers nothing: read again after the listing
+		}
 		if t.tooLarge {
 			// N13: not requested on its own; its live records apply.
 			t.phase, t.rec = PhaseFailed, nil
@@ -80,6 +83,7 @@ func (l *loop) endConnection() {
 			t.delay = nil
 		}
 		t.rec, t.seen, t.waits, t.minH, t.dropLo = nil, 0, 0, 0, 0
+		t.again = false
 		t.phase = PhasePending
 		if t.tooLarge {
 			t.phase = PhaseFailed // N13: not recovered on its own
@@ -88,6 +92,7 @@ func (l *loop) endConnection() {
 			l.store.SetRecovering(id, false)
 		}
 	}
+	l.st.dropReadWaits()
 	l.queue, l.running = nil, 0
 	clear(l.byReq)
 	l.holdLoads(tooBig)
@@ -116,12 +121,12 @@ func (l *loop) applyBuffer(r *recovery, upTo store.LogID) {
 // (I2b); while buffering it raises the C that completion reaches.
 func (l *loop) counted(room string, lg store.LogID) {
 	t := l.tracked(room)
-	if lg > 0 && room != "" && (t == nil || t.phase == PhaseDirect || t.phase == PhaseLive) && l.store.Joined(room) {
+	if lg > 0 && room != "" && (t == nil || t.readOnly || t.phase == PhaseDirect || t.phase == PhaseLive) {
 		// no recovery buffers it: a later trackJoined floors H at it (N91).
 		l.noteLiveTop(room, lg)
 	}
-	if t == nil || lg == 0 {
-		return
+	if t == nil || t.readOnly || lg == 0 {
+		return // of a room only read, only a page of history moves C (M3.10h)
 	}
 	switch t.phase {
 	case PhaseLive:
@@ -284,6 +289,11 @@ func (l *loop) noteHeads(recs []jsontext.Value, greatest bool) {
 		if proto.Unmarshal(raw, &h) != nil {
 			continue
 		}
+		// A room only read takes no head from an updated record, which
+		// for a thread may be old (§4.2.3; M3.10h).
+		if !greatest && l.st.wasRead(h.RoomID) {
+			continue
+		}
 		if lg, err := proto.ParseLogID(h.Latest); err == nil && lg > 0 {
 			l.heads[h.RoomID] = lg
 			l.st.headThreadPos(h.RoomID, lg, greatest) // M3.1a B3, N3
@@ -319,6 +329,16 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 		if proto.Unmarshal(raw, &h) == nil {
 			lg, _ := proto.ParseLogID(h.LogID)
 			l.counted(h.RoomID, lg)
+		}
+	}
+	// M3.10h: a room joined now ends its read, once the frame's records
+	// counted (N165); a left one is forgotten.
+	leftNow := roomIDs(u.Left)
+	var joinedNow []string
+	for _, id := range roomIDs(u.Joined) {
+		if !slices.Contains(leftNow, id) { // N39
+			l.endReadJoined(id)
+			joinedNow = append(joinedNow, id)
 		}
 	}
 	// N140: a membership record (a join or leave) past T is news.
@@ -373,7 +393,8 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 		// R goes with the room, tracked or not (found by the code
 		// review): a later join counts all it holds.
 		l.st.leftRead(id, "left") // §4.2.3
-		l.st.side.undrop(id)      // left, so not a joined room with no row
+		delete(l.st.peeks, id)
+		l.st.side.undrop(id) // left, so not a joined room with no row
 		l.untrack(id, false)
 		l.store.ResetRoom(id)
 		delete(l.heads, id)
@@ -421,8 +442,13 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 			}
 		}
 	}
+	for _, id := range noRow {
+		// A room read before the join, and refused a row: not tracked.
+		l.untrack(id, true)
+	}
 	l.st.side.update(joined, updated, left)
 	l.sendRooms()
+	l.joinWaits(joinedNow)
 	l.tellRenamed(u.Updated, left) // M3.10e B12
 	for _, r := range joined {
 		// your own or the watched thread brings its parent, which the
@@ -434,7 +460,7 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 	}
 	for _, id := range roomIDs(slices.Concat(u.Joined, u.Updated)) {
 		t := l.tracked(id)
-		if t == nil {
+		if t == nil || t.readOnly { // read again only when asked (M3.10h)
 			continue
 		}
 		switch t.phase {
@@ -450,12 +476,15 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 		}
 	}
 	l.floors()
+	if slices.Contains(left, l.st.reading) {
+		l.runRead(false) // still open: read as new
+	}
 }
 
-// noteLiveTop raises liveTop for a joined room to lg, a record this
-// connection counted for it (N91, N165).
+// noteLiveTop raises liveTop for a joined room, or one read without joining,
+// to lg, a record this connection counted for it (N91, N165).
 func (l *loop) noteLiveTop(room string, lg store.LogID) {
-	if lg == 0 || !l.store.Joined(room) {
+	if lg == 0 || !l.store.Joined(room) && !l.st.wasRead(room) {
 		return
 	}
 	if l.liveTop == nil {

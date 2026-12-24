@@ -142,6 +142,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		// Another account: the read cursors were the previous one's
 		// (found by the code review: only changeIdentity forgot them).
 		l.st.resetReads()
+		l.forgetPeeks() // M3.10h
 		// B3, N13: so were the page loads asked and the recoveries'
 		// requests that timed out.
 		l.forgetRequests(true)
@@ -206,4 +207,7 @@ func (l *loop) goLive() {
 	}
 	l.s.liveGen.Add(1) // M3.9b2 B6: a change made before is dropped
 	l.setState(Live, "")
+	if !l.listed {
+		l.runRead(false) // M3.10h: not available
+	}
 }

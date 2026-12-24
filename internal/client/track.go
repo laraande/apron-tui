@@ -56,6 +56,13 @@ const (
 // connections.
 type track struct {
 	phase Phase
+	// readOnly: the room is not joined and is open to read (readroom.go):
+	// it buffers nothing and only a page of history moves its C. again:
+	// a read asked while a page load ran starts when that ends.
+	readOnly, again bool
+	// delayUntil is when delay, or a short retry_after wait, ends (N65); of
+	// a room open to read, a page load's short wait too.
+	delayUntil time.Time
 	// tipped: the room had a tip once in this process. A room without a
 	// tip now was cleared, and recovers with Config.Rebuild.
 	tipped bool
@@ -304,7 +311,7 @@ func (l *loop) untrack(room string, apply bool) {
 // it, keeping what it holds).
 func (l *loop) trackListed(joined, kept map[string]bool, firstListed func(string) bool) {
 	for _, id := range sortedKeys(l.st.tracks) {
-		if !joined[id] {
+		if !joined[id] && !l.st.tracks[id].readOnly {
 			// The listing reset it (docs/DESIGN.md §5.7 step 4): its
 			// buffer goes with it, as when leaving (P-m9). A room seeded
 			// from a saved position (G7) loses its tip here too.
@@ -371,6 +378,10 @@ func sortedKeys[V any](m map[string]V) []string {
 // connection went live without a listing or without history.
 func (l *loop) untrackAll() {
 	for _, id := range sortedKeys(l.st.tracks) {
+		if l.st.tracks[id].readOnly {
+			l.st.dropReadTrack(l, id) // keeps the server's wait (M3.10h B9)
+			continue
+		}
 		l.untrack(id, true)
 	}
 }

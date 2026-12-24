@@ -95,8 +95,8 @@ type modeState struct {
 const maxMarks = 32
 
 // SetTracked records whether a room is tracked: the server has history and
-// the room is joined (or a joined thread that was opened) (docs/DESIGN.md
-// §6.3). The session owns it: it clears it when the room is left or history
+// the room is joined (or a joined thread that was opened), or is open to
+// read without joining (docs/DESIGN.md §6.3). The session owns it: it clears it when the room is left or history
 // goes away (§5.6). A room that becomes tracked drops its no-history
 // marks: the recovery that follows loads what they stood for, or marks what
 // is missing with its own rows (slice M2.4c B11).
