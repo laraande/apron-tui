@@ -43,6 +43,7 @@ func newMarkdown() goldmark.Markdown {
 			inlines = append(inlines, p)
 		}
 	}
+	inlines = append(inlines, util.Prioritized(newLinkify(), linkifyPriority))
 	p := parser.NewParser(
 		parser.WithBlockParsers(blocks...),
 		parser.WithInlineParsers(inlines...),
@@ -53,21 +54,68 @@ func newMarkdown() goldmark.Markdown {
 	// sanitize.URL gives it (punycode host), like any other URL (design §9.3).
 	return goldmark.New(
 		goldmark.WithParser(p),
-		goldmark.WithExtensions(extension.Table, extension.Strikethrough, extension.NewLinkify(
-			extension.WithLinkifyURLRegexp(bareURL),
-			// How a URL may start before bareURL decides: goldmark's own
-			// list has a scheme in lower case only.
-			extension.WithLinkifyAllowedProtocols([]string{"h", "H", "f", "F"}),
-			extension.WithLinkifyWWWRegexp(bareWWW),
-		)),
+		goldmark.WithExtensions(extension.Table, extension.Strikethrough),
 	)
+}
+
+// linkifyPriority is the priority extension.Linkify gives its parser.
+const linkifyPriority = 999
+
+// linkify is goldmark's linkify parser, with a URL it found ended as one in
+// plain text is (trimURL) where that drops a closing quote or bracket outside
+// ASCII, or a `…`, which linkify leaves on it (design §9.3).
+type linkify struct{ parser.InlineParser }
+
+func newLinkify() parser.InlineParser {
+	return linkify{extension.NewLinkifyParser(
+		extension.WithLinkifyURLRegexp(bareURL),
+		// How a URL may start before bareURL decides: goldmark's own
+		// list has a scheme in lower case only.
+		extension.WithLinkifyAllowedProtocols([]string{"h", "H", "f", "F"}),
+		extension.WithLinkifyWWWRegexp(bareWWW),
+	)}
+}
+
+// optionsKey is the parser context's key for the Options of the text parsed.
+var optionsKey = parser.NewContextKey()
+
+// Parse makes a shortened URL's autolink again, and sets the reader back to
+// its end, so what was dropped is parsed as the markdown it is. A URL that runs
+// into an escape sequence is no URL (markedAutoLink) and stays whole.
+func (p linkify) Parse(parent ast.Node, block text.Reader, pc parser.Context) ast.Node {
+	line, pos := block.Position()
+	n := p.InlineParser.Parse(parent, block, pc)
+	al, ok := n.(*ast.AutoLink)
+	if !ok || al.AutoLinkType != ast.AutoLinkURL {
+		return n
+	}
+	src := block.Source()
+	label := al.Label(src)
+	if o, ok := pc.Get(optionsKey).(Options); ok && o.hasMark(string(label)) {
+		return n
+	}
+	end := trimEnd(string(label), true)
+	// What it drops in ASCII alone, linkify has its own rule for.
+	if !bytes.ContainsFunc(label[end:], func(r rune) bool { return r >= utf8.RuneSelf }) {
+		return n
+	}
+	from := cap(src) - cap(label) // label is src[from:from+len(label)]
+	short := ast.NewAutoLink(al.AutoLinkType, ast.NewTextSegment(text.NewSegment(from, from+end)))
+	short.Protocol = al.Protocol
+	if end < len("www.") {
+		short.Protocol = nil // `www` alone, as in plain text
+	}
+	block.SetPosition(line, pos)
+	block.Advance(from + end - pos.Start)
+	return short
 }
 
 // goldmark's own linkify patterns accept only ASCII hosts, so a bare
 // https://exаmple.com with a Cyrillic а stayed text and was drawn as
 // written. These take any non-space run; sanitize.URL decides what it is,
 // and shows a non-ASCII host as punycode (design §9.3). The linkify parser
-// drops trailing punctuation itself.
+// drops trailing ASCII punctuation itself; linkify, above, the closing marks
+// outside ASCII.
 var (
 	bareURL = regexp.MustCompile(`^` + urlScheme + urlRest)
 	bareWWW = regexp.MustCompile(`^www\.` + urlRest)
@@ -90,7 +138,9 @@ type mdRenderer struct {
 // with first and every other line with rest.
 func markdown(src string, o Options, first, rest []span) []Line {
 	r := &mdRenderer{src: []byte(src), g: o.glyphs(), width: o.width(), o: o}
-	doc := md.Parser().Parse(text.NewReader(r.src))
+	pc := parser.NewContext()
+	pc.Set(optionsKey, o)
+	doc := md.Parser().Parse(text.NewReader(r.src), parser.WithContext(pc))
 	lines := r.blocks(doc, first, rest, false, 0)
 	if len(lines) == 0 {
 		return []Line{blank(first, r.width)}

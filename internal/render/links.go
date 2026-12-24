@@ -607,26 +607,101 @@ func wwwStart(raw string, i int, a attr) bool {
 	return strings.ContainsRune(" \t\n\r(*~", rune(raw[i-1]))
 }
 
+// closingMarks are the marks a URL in running text does not end in, each with
+// the marks that open it (design §9.3): `)` and `]`, and outside ASCII the
+// quotes and brackets listed there and the `…`, which nothing opens. A mark may
+// open one quote and close another: `“` closes a German one, `«` an inward one.
+var closingMarks = map[rune]string{
+	')': "(", ']': "[",
+	'\u201d': "\u201c\u201e", '\u2019': "\u2018\u201a",
+	'\u201c': "\u201e", '\u2018': "\u201a",
+	'\u00bb': "\u00ab", '\u00ab': "\u00bb",
+	'\u203a': "\u2039", '\u2039': "\u203a",
+	'\u301e': "\u301d", '\u301f': "\u301d",
+	'\uff09': "\uff08", '\uff3d': "\uff3b", '\uff5d': "\uff5b", '\uff63': "\uff62",
+	'\u3009': "\u3008", '\u300b': "\u300a", '\u300d': "\u300c", '\u300f': "\u300e", '\u3011': "\u3010",
+	'\u3015': "\u3014", '\u3017': "\u3016", '\u3019': "\u3018", '\u301b': "\u301a",
+	'\u2026': "",
+}
+
+// closingQuotes are the quotes among closingMarks. Swedish and Finnish open and
+// close with the same one (`”Heroes”`).
+const closingQuotes = "\u201d\u2019\u201c\u2018\u00bb\u00ab\u203a\u2039\u301e\u301f"
+
+// noBreakSpaces are the spaces French puts inside its quotes.
+const noBreakSpaces = "\u00a0\u202f"
+
 // trimURL is the length of u without the trailing punctuation that ends a
-// sentence, and without a closing bracket that has no opening one in u, as
-// GFM's autolink extension does. The brackets are counted once, so the work
-// is linear.
-func trimURL(u string) int {
-	opens := map[byte]int{')': strings.Count(u, "("), ']': strings.Count(u, "[")}
-	closes := map[byte]int{')': strings.Count(u, ")"), ']': strings.Count(u, "]")}
+// sentence or closes a quote, and without a closing bracket or quote
+// (closingMarks) that has no opening one in u, as GFM's autolink extension
+// does for `)`; a quote also stays while u, as trimmed so far, holds an even
+// number of it and none of its opening marks. The no-break spaces right before
+// a mark outside ASCII that is dropped go with it (design §9.3). The marks are
+// counted once, so the work is linear.
+func trimURL(u string) int { return trimEnd(u, false) }
+
+// trimEnd is trimURL; with refs, for a URL in markdown's source, a character
+// reference at the end is not cut in two: a named one (`&amp;`) goes whole and
+// a numeric one stays, as linkify has them.
+func trimEnd(u string, refs bool) int {
+	var count map[rune]int // of the punctuation in u[:n], once it is needed
 	n := len(u)
 	for n > 0 {
-		switch c := u[n-1]; c {
-		case '?', '!', '.', ',', ':', '*', '_', '~', ';', '\'', '"':
-			n--
-		case ')', ']':
-			if closes[c] <= opens[c] {
+		r, size := utf8.DecodeLastRuneInString(u[:n])
+		switch r {
+		case '?', '!', '.', ',', ':', '*', '_', '~', '\'', '"':
+		case ';':
+			if !refs {
+				break
+			}
+			// The longest reference has 33 bytes; looking no further back
+			// keeps the work linear.
+			from := max(0, n-34)
+			amp := strings.LastIndexByte(u[from:n], '&')
+			if amp < 0 {
+				break
+			}
+			ref := u[from+amp : n]
+			if _, l := reference([]byte(ref)); l != len(ref) {
+				break // no reference, only the `;` goes
+			}
+			if ref[1] == '#' {
 				return n
 			}
-			closes[c]--
-			n--
+			size = len(ref)
 		default:
-			return n
+			openers, ok := closingMarks[r]
+			if !ok {
+				return n
+			}
+			if openers == "" {
+				break
+			}
+			if count == nil {
+				count = map[rune]int{}
+				for _, c := range u[:n] {
+					if unicode.IsPunct(c) {
+						count[c]++
+					}
+				}
+			}
+			opens := 0
+			for _, c := range openers {
+				opens += count[c]
+			}
+			if count[r] <= opens {
+				return n
+			}
+			if opens == 0 && count[r]%2 == 0 && strings.ContainsRune(closingQuotes, r) {
+				return n // pairs of the same quote
+			}
+		}
+		if count != nil {
+			count[r]--
+		}
+		n -= size
+		if _, ok := closingMarks[r]; ok && r >= utf8.RuneSelf {
+			n = len(strings.TrimRight(u[:n], noBreakSpaces))
 		}
 	}
 	return n

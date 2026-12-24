@@ -5698,6 +5698,24 @@ inline element splits, or separates from its `://`, stays as written
 (`wss://**bаnk**.example`): each run of text is read on its own. A mention that
 runs into a host changed this way is plain text, without its name and its `[≈]`.
 
+A URL's end drops ASCII punctuation (`? ! . , : ; * _ ~ ' "`), a `)` or `]` with
+no opening one in the URL, and outside ASCII a closing quote or bracket
+(`” ’ “ ‘ » « › ‹ 〞 〟 ） ］ ｝ ｣ 〉 》 」 』 】 〕 〗 〙 〛`) or a `…`, in any
+order and number. A quote or bracket stays while the URL holds no more of it
+than of the marks that open it (`/“Heroes”`). A quote outside ASCII also stays
+while the URL holds an even number of it and none of its other opening marks, as
+Swedish and Finnish open and close with the same one (`/”Heroes”`). A `…` never
+stays. A no-break space (U+00A0, U+202F) right before a mark outside ASCII that
+is dropped goes with it, as French writes `« … »`. Where such a mark is dropped,
+markdown ends the URL as plain text does, but a character reference at the end
+is not cut in two. Where none is, markdown's own rule for ASCII holds: it drops
+a whole `&name;` of letters and digits, a real reference or not (`/?a=1&b;`
+gives `/?a=1`), and leaves a `]`, a numeric reference (`&#38;`) and any other
+`;` on the URL. So the two formats can differ where such a `&name;` follows a
+closing mark: `/a”&b;` gives `/a` in markdown, and in plain text `/a”&b`, with
+the `”` percent-encoded. Every other character stays, `。`, `，`, `！` and `？`
+among them.
+
 In messages a link is `text <url>`, or the URL once when the text equals it.
 In the `o` view each URL has its ASCII host on a line of its own, emphasized.
 

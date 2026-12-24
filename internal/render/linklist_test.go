@@ -92,6 +92,10 @@ func FuzzLinks(f *testing.F) {
 		"| a |\n|---|\n| https://a.example | https://b.example |",
 		"https://ex\u0430mple.com/\u202e\x1b[1m https://a@b.example/ [t](<https://x.example/a b>)",
 		"**https://a.example**_ ~~www.b.example~~ &#27;[1mhttps://c.example",
+		// Closing marks, no-break spaces and pairs at a URL's end.
+		"see https://a.example" + strings.Repeat("\uff09", 40) + " https://b.example" + strings.Repeat("\u00a0", 40) + "\u201d",
+		"see https://c.example/" + strings.Repeat("\u201cx\u201d", 40) + "\u201d **see www.d.example/&amp;\u201d**",
+		"see https://a.example/\u201dx\u201d https://b.example/" + strings.Repeat("\u201d", 40),
 	} {
 		f.Add(s, true)
 		f.Add(s, false)
