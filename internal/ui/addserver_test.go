@@ -11,7 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/exp/golden"
 
-	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/testutil/hostile"
@@ -70,7 +70,7 @@ func TestAddServerNew(t *testing.T) {
 	}
 }
 
-// C3: the address is read as the welcome screen reads it (auth.Normalize
+// C3: the address is read as the welcome screen reads it (addr.Normalize
 // of the trimmed text).
 func TestAddServerReadsAddress(t *testing.T) {
 	for _, tc := range []struct{ typed, want string }{
@@ -90,7 +90,7 @@ func TestAddServerReadsAddress(t *testing.T) {
 // C2, C8: no address, more than one word, or one that does not normalize
 // is a warning; nothing runs, and the line stays in the input, unsaved.
 func TestAddServerWarnings(t *testing.T) {
-	_, errScheme := auth.Normalize("http://chat2.example")
+	_, errScheme := addr.Normalize("http://chat2.example")
 	for _, tc := range []struct{ line, want string }{
 		{"/add-server", addUsage},
 		{"/add-server   ", addUsage},
@@ -1099,7 +1099,7 @@ func TestAddServerAlreadyListedSameTitle(t *testing.T) {
 
 // fix-already-listed-host (F3, C4): a titled server's host reaches the
 // notice only through sanitize, also when its address is hostile and does
-// not parse (host's auth.Label fallback): no control, ESC, C1 or bidi
+// not parse (host's addr.Label fallback): no control, ESC, C1 or bidi
 // control survives, and the query is left out.
 func TestAddServerAlreadyListedHostileHost(t *testing.T) {
 	for _, addr := range []string{

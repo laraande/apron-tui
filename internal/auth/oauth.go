@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/url"
 	"strings"
+
+	"github.com/laraande/apron-tui/internal/addr"
 )
 
 // ClientID is this client's OAuth client_id (§4.12.2 "their own
@@ -35,27 +37,27 @@ var (
 // ws:// address on a loopback host. It is worked out from the address that
 // the client dialed, never from anything the server sent (§4.12.2).
 //
-// N8: Normalize has removed a default port, so wss://chat.example:443/ws
+// N8: addr.Normalize has removed a default port, so wss://chat.example:443/ws
 // has the origin https://chat.example. A ws:// address on another host has
 // the origin https://host[:port], as §4.12.1 says for every address.
-func Origin(addr string) (string, error) {
-	addr, err := Normalize(addr)
+func Origin(serverAddr string) (string, error) {
+	norm, err := addr.Normalize(serverAddr)
 	if err != nil {
 		return "", err
 	}
-	u, err := url.Parse(addr)
+	u, err := url.Parse(norm)
 	if err != nil || (u.Scheme != "ws" && u.Scheme != "wss") || u.Host == "" {
-		return "", ErrInvalid
+		return "", addr.ErrInvalid
 	}
 	scheme := "https"
-	if u.Scheme == "ws" && IsLoopback(u.Hostname()) {
+	if u.Scheme == "ws" && addr.IsLoopback(u.Hostname()) {
 		scheme = "http"
 	}
 	// originOf drops the new scheme's default port: ws://host:443 (with
 	// --insecure) has the origin https://host, as iss would carry it.
 	o := originOf(scheme + "://" + u.Host)
 	if o == "" {
-		return "", ErrInvalid
+		return "", addr.ErrInvalid
 	}
 	return o, nil
 }
@@ -70,7 +72,7 @@ func CheckPageURL(raw string) (*url.URL, error) {
 	}
 	switch {
 	case u.Scheme == "https":
-	case u.Scheme == "http" && IsLoopback(u.Hostname()):
+	case u.Scheme == "http" && addr.IsLoopback(u.Hostname()):
 	default:
 		return nil, ErrPageScheme
 	}
@@ -79,7 +81,7 @@ func CheckPageURL(raw string) (*url.URL, error) {
 	}
 	// A host that is not a valid host name (such as chat.$(id).example) is
 	// refused; a valid one is shown and opened in its ASCII, lower-case form.
-	host, err := normalHost(u.Hostname())
+	host, err := addr.Host(u.Hostname())
 	if err != nil {
 		return nil, ErrPageInvalid
 	}

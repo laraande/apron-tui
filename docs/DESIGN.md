@@ -85,7 +85,8 @@ cmd/apron-conform-adapter/   adapter for protocol/tests/conformance/conform_clie
 internal/proto/      frame types, envelope codec, request/response matching, dispatch
 internal/store/      in-memory record store: replay rule, coverage segments, page validation, unread (pure, no I/O)
 internal/client/     session: dial, server frame, auth, ping, reconnect, recovery, outbox
-internal/auth/       account store (token, scheme), address normalization, loopback test, OAuth/PKCE sign-in flow
+internal/addr/       server address helpers: normalization, loopback test, label without the query; a leaf
+internal/auth/       account store (token, scheme), OAuth/PKCE sign-in flow
 internal/persist/    checkpoints and read cursors on disk (XDG state dir)
 internal/safeopen/   opens and reads the config and state files: refuses a file that is not regular without waiting on it, caps the size; a leaf, imported by config and persist only
 internal/config/     config file, server list, flags (XDG config dir); the settings table and the starter config.toml
@@ -110,19 +111,20 @@ module. A package imports only packages below its own line.
 
 ```text
 cmd/apron-tui              ──> ui, client, out, debuglog, config, notify,
-                               render, auth, persist, store, proto, sanitize
-cmd/apron-conform-adapter  ──> client, out, auth, sanitize
-ui                         ──> client, config, notify, render, auth, store, proto, sanitize
-client                     ──> auth, store, proto, sanitize
+                               render, addr, auth, persist, store, proto, sanitize
+cmd/apron-conform-adapter  ──> client, out, addr, auth, sanitize
+ui                         ──> client, config, notify, render, addr, store, proto, sanitize
+client                     ──> addr, auth, store, proto, sanitize
 out                        ──> render, sanitize
-debuglog                   ──> auth, persist, sanitize
+debuglog                   ──> addr, persist, sanitize
 config                     ──> safeopen
 render                     ──> sanitize
-auth                       ──> persist
+auth                       ──> addr, persist
 persist                    ──> safeopen
 store                      ──> proto
-archtest, notify, proto, sanitize, safeopen, testutil/fakeserver,
-testutil/hostile           import nothing of this module
+addr, archtest, notify, proto, sanitize, safeopen,
+testutil/fakeserver, testutil/hostile
+                           import nothing of this module
 
 Planned, no code yet:
 client                     ──> preview (M3.12b), livetext
@@ -134,7 +136,7 @@ notify                     ──> sanitize (M4: the text of OSC 9 and OSC 777)
 
 `client` imports no `persist`: `cmd` hands it what it saves through. `ui` uses
 `proto` for its types, constants and parsing helpers, never a connection
-(below), and `auth` for its address helpers only.
+(below), and never `auth`, which holds the token store.
 
 Rules that tests enforce (`internal/archtest`):
 
@@ -142,8 +144,8 @@ Rules that tests enforce (`internal/archtest`):
   above say (`allowedImports` in `imports_test.go` holds the same lists). A
   new import is a decision: it changes both. So only `cmd` imports `out` and
   `debuglog`.
-- `proto`, `store`, `auth`, `persist`, `client`, `livetext` import no Charm
-  package and nothing from `ui`, `render`, or `vtembed`.
+- `proto`, `store`, `addr`, `auth`, `persist`, `client`, `livetext` import no
+  Charm package and nothing from `ui`, `render`, or `vtembed`.
 - `safeopen` imports nothing of this module, and only `config` and `persist`
   import it: the one place that opens and reads the config and state files
   (§9.6). No non-test file of `config`, `persist` or `auth` calls
@@ -214,8 +216,8 @@ Why the extra packages:
   without HTTP, and the HTTP rules (https only, no credentials) are in one place.
 - `debuglog` is separate from `client` so that the core packages know
   nothing of log files. It imports `persist` (the private-file rules,
-  D§9.6), `sanitize` (each line is escaped after it is redacted) and `auth`
-  (`auth.Label`: the address in the log's first line without its query,
+  D§9.6), `sanitize` (each line is escaped after it is redacted) and `addr`
+  (`addr.Label`: the address in the log's first line without its query,
   which may hold a secret) only, and only `cmd` imports it: `client` takes
   a `*slog.Logger` and a frame callback (`client.Config.Log`, `ReadLog`,
   `Frames`) and does not import it outside its tests.
@@ -2835,7 +2837,7 @@ servers open (N79).
   while no server is listed, so the input takes `/add-server
   <address>`, a command the client runs
   itself (D§8.7, N116) and never sends. The address is read as the
-  welcome screen reads it (`auth.Normalize`); no address, or more than
+  welcome screen reads it (`addr.Normalize`); no address, or more than
   one word, says `/add-server needs an address, for example /add-server
   chat.example`, and one that does not normalize `not an address:
   <reason>`, both warnings. A new address runs the sign-in above, after
@@ -5866,7 +5868,7 @@ says why.
   link's author could put a sentence where the client names a room. An ID
   without them, such as `ops_on_Example_Chat`, is still shown as a name.
 - A link without `server` means the server of the message it is in. Two
-  addresses are the same server when `auth.Normalize` gives the same string.
+  addresses are the same server when `addr.Normalize` gives the same string.
   But a `server` with no query also means a listed server whose address is the
   same without its query, when none is equal to it (N125): of several, the
   server the link's message is on, else the first in the list with the room in
@@ -5875,7 +5877,7 @@ says why.
 - `L` writes the `https` form (slice M3.10b, `docs/briefs/M3.10b.md`): the keys
   `server`, `room`, `message` in that order, as
   `application/x-www-form-urlencoded` with `:` and `/` left as they are. The
-  `server` is the address as `auth.Normalize` keeps it, a `ws://` one too,
+  `server` is the address as `addr.Normalize` keeps it, a `ws://` one too,
   without its query and its `?`, which may hold a secret; never a `token`
   (N125).
 - A link to a room you are in, on any listed server and in any connection
@@ -6528,7 +6530,8 @@ in the pre-filter; the fixtures decide, not this table.
 | `proto` | Frame decode and encode; string ids; unknown keys kept out of the way; `jsonrpc` ignored; error codes; reply matching; id-less errors | Table tests. Every example frame in PROTOCOL.md decodes. |
 | `store` | Replay rule, tombstone tie, numeric ordering, moves, reactions before their message, reaction order, memberships and member lists, embedded `reply_to` snapshots, transient notices; segments, the display rule, `Trim`, page validation in both directions; the three display modes | The 19 shared replay fixtures in `protocol/tests/fixtures/wire/replay/`, each variant with and without `"jsonrpc"`, compared with the projection that the fixture README defines. `tests/fixtures/history.json` for bounds, including `floor-advances-with-old-message-id-retained`. Property tests: any order and any duplication of a record set gives the same state; after any sequence of applies, page loads, and trims, I1 holds. |
 | `client` | Lifecycle, ping, backoff, `denied`/`retry_after`, the outbox state machine, the recovery algorithm, `server` frame changes, identity changes | `fakeserver`: an in-process server over a real WebSocket (`httptest`), driven by a script of `expect request` / `send frame` / `reply` / `disconnect` steps, with a fake clock. Scenarios: every row of D§6.6; overtaken floor; `history_log_id: null`; cap exceeded and gap loaded; failure and retry; timeout; server without `history`; server without `rooms`; a redirect on dial. The shared session fixtures (`wire/session/`) run except for the deviations of D§6.8, each skip with its reason. |
-| `auth` | Address normalization; loopback test; origin for `resource`; PKCE vectors (RFC 7636 appendix B); URL building re-encodes the server's query and overrides ours; `state` mismatch; `iss` mismatch; `access_denied`; pasted URL parsing with wrapped lines, paste markers, all three line endings, an `https` scheme, and a query-only paste; cancel; the listener's 400/404; file modes and ownership; newest token wins; two processes signing in at once against a rotating fakeserver; ephemeral sessions write nothing | Unit tests, and `conform_client.py` below |
+| `addr` | Address normalization (fuzzed: a key normalizes to itself); loopback test; the label hides the query | Unit tests |
+| `auth` | Origin for `resource`; PKCE vectors (RFC 7636 appendix B); URL building re-encodes the server's query and overrides ours; `state` mismatch; `iss` mismatch; `access_denied`; pasted URL parsing with wrapped lines, paste markers, all three line endings, an `https` scheme, and a query-only paste; cancel; the listener's 400/404; file modes and ownership; newest token wins; two processes signing in at once against a rotating fakeserver; ephemeral sessions write nothing | Unit tests, and `conform_client.py` below |
 | `sanitize` | Every class in D§9.1; idempotence; the confusables key; `sanitize.URL` | Table tests and a fuzz test: output never holds a control character, ESC, or a bidi control. A hostile-width corpus. |
 | `render` | Soft break, no HTML, entity-encoded ESC, links, code, lists, width, gutter on every line, reply quote vs block quote | Golden files |
 | `vtembed` | `protocol/tests/fixtures/terminal.json`: every case written **whole** and **one byte at a time**, both screens compared with `expected.screen` (rows without trailing spaces, NFC) and `expected.cells`; the limits of D§9.4 | `MUST` and `SHOULD` cases must pass. `terminal`-level cases are expected to pass; a failure is listed with its reason, not hidden. Extra tests: OSC 52 does nothing; OSC 10–12 change nothing; a device query does not block; `\n` handling under hostile mode changes. The pre-filter's differential fuzz test against a reference `ansi.Parser`, and the screen-equality test (D§9.4). Benchmarks: work per input byte and heap per emulator stay under fixed bounds. |

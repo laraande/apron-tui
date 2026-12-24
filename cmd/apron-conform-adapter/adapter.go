@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/out"
@@ -262,7 +263,7 @@ func (a *adapter) connect(ctx context.Context, raw *string) error {
 	if raw == nil {
 		return errors.New("connect needs a url")
 	}
-	addr, err := auth.Normalize(*raw)
+	addr, err := addr.Normalize(*raw)
 	if err != nil {
 		return err
 	}
@@ -457,7 +458,7 @@ func (a *adapter) redirect(ctx context.Context, raw *string) (func(), error) {
 	}
 	// Only login's listener is loaded: http on a loopback host
 	// (docs/DESIGN.md §9.5). The driver's URL is never fetched elsewhere.
-	if u.Scheme != "http" || !auth.IsLoopback(u.Hostname()) {
+	if u.Scheme != "http" || !addr.IsLoopback(u.Hostname()) {
 		return nil, errors.New("the redirect is not to a loopback http address")
 	}
 	return func() { a.load(ctx, p, u) }, nil

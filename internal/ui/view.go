@@ -7,7 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
@@ -248,7 +248,7 @@ func (s server) label() string {
 	if u, err := url.Parse(s.addr); err == nil && u.Host != "" {
 		return u.Host + strings.TrimRight(u.EscapedPath(), "/")
 	}
-	return auth.Label(s.addr)
+	return addr.Label(s.addr)
 }
 
 // nameIn is s's name in at most cells cells: a title cut at its end; an
@@ -278,7 +278,7 @@ func (s server) host() string {
 	if u, err := url.Parse(s.addr); err == nil && u.Host != "" {
 		return u.Host
 	}
-	return auth.Label(s.addr)
+	return addr.Label(s.addr)
 }
 
 // current is the server the status bar and the header are about: the
@@ -410,7 +410,7 @@ func (m *Shell) welcomeLines(w, h int) ([]line, *tea.Cursor) {
 		}
 	}
 	typed := strings.TrimSpace(string(m.addr))
-	switch norm, err := auth.Normalize(typed); {
+	switch norm, err := addr.Normalize(typed); {
 	case typed == "":
 		under("for example chat.example", stFaint)
 	case err != nil:
@@ -424,7 +424,7 @@ func (m *Shell) welcomeLines(w, h int) ([]line, *tea.Cursor) {
 			}
 			under(sanitize.Line(s).String(), st)
 		}
-	case auth.IsInsecure(norm):
+	case addr.IsInsecure(norm):
 		// N79: the sign-in asks first.
 		under("connects to "+norm+", not encrypted", stWarn)
 	default:

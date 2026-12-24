@@ -85,16 +85,18 @@ func isCharm(path string) bool {
 // Packages under tools/ have no list: TestToolsStandalone lets them import
 // nothing of this module.
 var allowedImports = map[string][]string{
-	"cmd/apron-conform-adapter": {"internal/auth", "internal/client", "internal/out", "internal/sanitize"},
+	"cmd/apron-conform-adapter": {"internal/addr", "internal/auth", "internal/client", "internal/out", "internal/sanitize"},
 	"cmd/apron-tui": {
-		"internal/auth", "internal/client", "internal/config", "internal/debuglog", "internal/notify", "internal/out",
-		"internal/persist", "internal/proto", "internal/render", "internal/sanitize", "internal/store", "internal/ui",
+		"internal/addr", "internal/auth", "internal/client", "internal/config", "internal/debuglog", "internal/notify",
+		"internal/out", "internal/persist", "internal/proto", "internal/render", "internal/sanitize", "internal/store",
+		"internal/ui",
 	},
+	"internal/addr":                nil,
 	"internal/archtest":            nil,
-	"internal/auth":                {"internal/persist"},
-	"internal/client":              {"internal/auth", "internal/proto", "internal/sanitize", "internal/store"},
+	"internal/auth":                {"internal/addr", "internal/persist"},
+	"internal/client":              {"internal/addr", "internal/auth", "internal/proto", "internal/sanitize", "internal/store"},
 	"internal/config":              {"internal/safeopen"},
-	"internal/debuglog":            {"internal/auth", "internal/persist", "internal/sanitize"},
+	"internal/debuglog":            {"internal/addr", "internal/persist", "internal/sanitize"},
 	"internal/notify":              nil,
 	"internal/out":                 {"internal/render", "internal/sanitize"},
 	"internal/persist":             {"internal/safeopen"},
@@ -106,7 +108,7 @@ var allowedImports = map[string][]string{
 	"internal/testutil/fakeserver": nil,
 	"internal/testutil/hostile":    nil,
 	"internal/ui": {
-		"internal/auth", "internal/client", "internal/config", "internal/notify", "internal/proto",
+		"internal/addr", "internal/client", "internal/config", "internal/notify", "internal/proto",
 		"internal/render", "internal/sanitize", "internal/store",
 	},
 }
@@ -194,7 +196,7 @@ func TestImportListsSeeded(t *testing.T) {
 // through others; allowedImports holds what each imports itself.
 func TestImportRules(t *testing.T) {
 	charmOK := map[string]bool{"ui": true, "render": true, "vtembed": true, "notify": true}
-	core := map[string]bool{"proto": true, "store": true, "auth": true, "persist": true, "client": true, "livetext": true}
+	core := map[string]bool{"proto": true, "store": true, "addr": true, "auth": true, "persist": true, "client": true, "livetext": true}
 	noUI := map[string]bool{"ui": true, "render": true, "vtembed": true}
 
 	for _, p := range listPackages(t) {

@@ -54,7 +54,7 @@ func returnsAtOnce(t *testing.T, fifo string, fn func()) {
 // at once too, and writes a regular file over the pipe.
 func TestAccountFileNamedPipe(t *testing.T) {
 	s, sd := newStore(t)
-	if _, err := persist.EnsureServerDir(sd, addr); err != nil {
+	if _, err := persist.EnsureServerDir(sd, testAddr); err != nil {
 		t.Fatal(err)
 	}
 	path := accountPath(sd)
@@ -64,14 +64,14 @@ func TestAccountFileNamedPipe(t *testing.T) {
 	t.Cleanup(func() { release(path) })
 
 	var err error
-	returnsAtOnce(t, path, func() { _, _, err = s.Load(addr) })
+	returnsAtOnce(t, path, func() { _, _, err = s.Load(testAddr) })
 	want := path + " is not a regular file (a named pipe)"
 	if !errors.Is(err, persist.ErrUnsafe) || !strings.Contains(err.Error(), want) {
 		t.Errorf("Load: err %v, want ErrUnsafe with %q", err, want)
 	}
 
 	returnsAtOnce(t, path, func() {
-		h, err := s.Lock(t.Context(), addr)
+		h, err := s.Lock(t.Context(), testAddr)
 		if err != nil {
 			t.Error(err)
 			return
@@ -91,7 +91,7 @@ func TestAccountFileNamedPipe(t *testing.T) {
 	if !fi.Mode().IsRegular() || fi.Mode().Perm() != 0o600 {
 		t.Errorf("after Save: mode %v, want a regular 0600 file", fi.Mode())
 	}
-	a, ok, err := s.Load(addr)
+	a, ok, err := s.Load(testAddr)
 	if err != nil || !ok || a.Token != "t1" {
 		t.Errorf("Load after Save: %+v, %v, %v; want token t1", a, ok, err)
 	}

@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
@@ -504,7 +505,7 @@ func TestUsage(t *testing.T) {
 func TestConnect_DirectoryWithoutAccountHoldsBare(t *testing.T) {
 	srv := fakeserver.Start(t)
 	h := newHarness(t, false)
-	addr, err := auth.Normalize(srv.URL)
+	addr, err := addr.Normalize(srv.URL)
 	if err != nil {
 		t.Fatal(err)
 	}

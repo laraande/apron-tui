@@ -11,7 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/notify"
 	"github.com/laraande/apron-tui/internal/proto"
@@ -676,7 +676,7 @@ func FuzzWriteApron(f *testing.F) {
 	f.Add("ws://[::1]:8080/a b?key=x&y=1", "r&token=1 #+%3A:/", int64(at(4, 14, 30)))
 	f.Add("wss://é.example/é?", "r_82", int64(0))
 	f.Fuzz(func(t *testing.T, raw, room string, id int64) {
-		addr, err := auth.Normalize(raw)
+		addr, err := addr.Normalize(raw)
 		if err != nil || !proto.ValidOpaqueID(room) || strings.ContainsRune(room, '\u2800') {
 			t.Skip() // N195
 		}

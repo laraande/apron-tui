@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/notify"
@@ -631,7 +632,7 @@ func (s *pageSignIn) dial(ctx context.Context) (*client.Bare, error) {
 	if err != nil {
 		var de *client.DialError
 		if errors.As(err, &de) {
-			msg := auth.Label(s.addr) + ": " + de.Reason
+			msg := addr.Label(s.addr) + ": " + de.Reason
 			if de.RetryAfter > 0 {
 				// N43: a server at capacity says when to try again.
 				msg += " (the server asks to wait " + roundDelay(de.RetryAfter) + ")"

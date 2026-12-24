@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -274,6 +275,10 @@ var (
 	ErrNotAddress = errors.New("this is not the address the browser ended on")
 	ErrTooLong    = errors.New("this address is too long")
 )
+
+// schemePrefix matches an explicit scheme (RFC 3986 §3.1). Unlike
+// addr.HasScheme it is matched against the text as it is, not trimmed.
+var schemePrefix = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*://`)
 
 // WrongPartError is a host, port, or path that is present in the paste
 // and differs from redirect_uri. Expected is ours, not pasted text.

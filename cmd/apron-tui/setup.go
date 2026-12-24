@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
@@ -104,7 +105,7 @@ func pickAddress(arg string, cfg config.Config) (string, error) {
 			return "", errors.New("servers.toml lists several servers; name one")
 		}
 	}
-	a, err := auth.Normalize(arg)
+	a, err := addr.Normalize(arg)
 	if err != nil {
 		return "", err
 	}

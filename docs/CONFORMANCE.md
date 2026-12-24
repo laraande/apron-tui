@@ -48,7 +48,7 @@ failure found here costs 75 s instead of a red PR. `make conform` checks the pat
 for you; by hand:
 
 ```sh
-git diff --name-only main...HEAD -- cmd internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/render internal/out internal/debuglog internal/notify internal/safeopen protocol go.mod go.sum
+git diff --name-only main...HEAD -- cmd internal/addr internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/render internal/out internal/debuglog internal/notify internal/safeopen protocol go.mod go.sum
 ```
 
 If it lists any file, run both modes and give each mode's result line in the
@@ -61,7 +61,8 @@ on the list:
 
 - `cmd`: `login`, `tail`, and the sign-in flow in `cmd/apron-tui`
   (`login.go`, `signin.go`, `schemes.go`, `tail.go`), and the adapter itself.
-- `internal/auth`: addresses, the sign-in URL, the redirect, the listener,
+- `internal/addr`: the normalized server address and the loopback test.
+- `internal/auth`: the origin, the sign-in URL, the redirect, the listener,
   the paste parser, the token store.
 - `internal/client`: the connection, `auth`, tokens, `Bare`.
 - `internal/proto`: every frame the driver checks against the schema.

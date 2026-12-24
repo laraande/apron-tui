@@ -1,3 +1,7 @@
+// Package auth holds what sign-in needs: the account and token store
+// (docs/DESIGN.md §7.6, §9.6), and the pieces of a sign-in through a page
+// (§4.10.1, §4.12; docs/DESIGN.md §7.3): PKCE, the page URL, the redirect
+// check, the paste, and the loopback listener.
 package auth
 
 import (
@@ -46,7 +50,7 @@ var (
 
 // Account is what is stored for one server address (docs/DESIGN.md §7.6).
 type Account struct {
-	// Address is the normalized server address (Normalize).
+	// Address is the normalized server address (addr.Normalize).
 	Address string `json:"address"`
 	// Scheme is the scheme of the next sign-in: "token", or "guest" for a
 	// guest without a token (decision D1).

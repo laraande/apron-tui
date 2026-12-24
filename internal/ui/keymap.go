@@ -10,7 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/addr"
 )
 
 // key handles a key press through the binding table.
@@ -399,7 +399,7 @@ func (m *Shell) markCR() {
 // welcomeSignIn runs the sign-in (signin.go) to the address typed, if it
 // works; the line under the field already says why one does not.
 func (m *Shell) welcomeSignIn() tea.Cmd {
-	if a, err := auth.Normalize(strings.TrimSpace(string(m.addr))); err == nil {
+	if a, err := addr.Normalize(strings.TrimSpace(string(m.addr))); err == nil {
 		return m.signIn(-1, a)
 	}
 	return nil

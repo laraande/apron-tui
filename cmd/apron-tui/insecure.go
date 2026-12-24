@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
@@ -27,13 +27,13 @@ func confirmInsecure(ctx context.Context, cmd, addr string, flag bool, t termina
 // the user's yes (asked: the UI asked in its status bar): that yes connects
 // with a plain risk line, which names no flag the user never typed. With
 // both asked and flag, the flag's "(--insecure)" line is printed. Neither
-// does anything for an address that needs no yes (auth.IsInsecure false:
+// does anything for an address that needs no yes (addr.IsInsecure false:
 // wss://, loopback ws://): no line, not insecure.
-func confirmInsecureYes(ctx context.Context, cmd, addr string, flag, asked bool, t terminal, shown bool, e *out.Printer) (insecure bool, code int) {
-	if !auth.IsInsecure(addr) {
+func confirmInsecureYes(ctx context.Context, cmd, address string, flag, asked bool, t terminal, shown bool, e *out.Printer) (insecure bool, code int) {
+	if !addr.IsInsecure(address) {
 		return false, 0
 	}
-	c, a := sanitize.Line(cmd), addrLabel(addr)
+	c, a := sanitize.Line(cmd), addrLabel(address)
 	if asked && !flag {
 		e.Printf("%s: insecure connection to %s: %s", c, a, sanitize.Line(insecureRisk(cmd, false)))
 		return true, 0
@@ -47,7 +47,7 @@ func confirmInsecureYes(ctx context.Context, cmd, addr string, flag, asked bool,
 		return false, 2
 	}
 	e.Printf("ws:// to another machine is not encrypted: %s", sanitize.Line(insecureRisk(cmd, true)))
-	yes, err := askYes(ctx, t, e, sanitize.Line("Insecure connection to "+auth.Label(addr)+". Do you wish to continue? [y/N] "))
+	yes, err := askYes(ctx, t, e, sanitize.Line("Insecure connection to "+addr.Label(address)+". Do you wish to continue? [y/N] "))
 	switch {
 	case err != nil:
 		e.Printf("")

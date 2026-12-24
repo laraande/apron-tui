@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/debuglog"
 	"github.com/laraande/apron-tui/internal/out"
@@ -634,7 +634,7 @@ func TestTailPrintsMissedThreadMessages(t *testing.T) {
 // directory under logs/ in the state directory (docs/DESIGN.md §6.2, §9.6).
 func debugLogPath(t *testing.T, stateDir, url string) string {
 	t.Helper()
-	addr, err := auth.Normalize(url)
+	addr, err := addr.Normalize(url)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -665,7 +665,7 @@ func TestTailDebugLogPerServer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		addr, err := auth.Normalize(srv.URL)
+		addr, err := addr.Normalize(srv.URL)
 		if err != nil {
 			t.Fatal(err)
 		}
