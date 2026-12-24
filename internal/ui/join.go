@@ -74,9 +74,19 @@ func (m *Shell) joinLine(text string, _ []string) tea.Cmd {
 	}
 	w := joinWait{ref: m.cur, text: text, name: name, f: m.startJoinFollow(i)}
 	if cmd, found := m.joinFind(i, w, s.nj); found {
+		// Settled here: an earlier wait of the line would settle it twice.
+		if k := s.waitOf(w); k >= 0 {
+			s.joins = slices.Delete(s.joins, k, k+1)
+		}
 		return cmd
 	}
 	return m.joinAsk(i, w)
+}
+
+// waitOf is the index in s.joins of the wait of w's line, the same text
+// typed in the same room; -1 for none.
+func (s *server) waitOf(w joinWait) int {
+	return slices.IndexFunc(s.joins, func(o joinWait) bool { return o.ref == w.ref && o.text == w.text })
 }
 
 // joinLookup is what a name names on server i, at the first step that has
@@ -206,7 +216,7 @@ func (m *Shell) joinAsk(i int, w joinWait) tea.Cmd {
 		// the bar (slice M3.2a2, B5).
 		f.bar = m.notice
 	}
-	if k := slices.IndexFunc(s.joins, func(o joinWait) bool { return o.ref == w.ref && o.text == w.text }); k >= 0 {
+	if k := s.waitOf(w); k >= 0 {
 		// Enter again on the line that waits (B6 keeps it in the input):
 		// it waits once (found by the M3.1d3 reviews), and the new Enter's
 		// follow is the one that waits (M3.1d4, B1).
