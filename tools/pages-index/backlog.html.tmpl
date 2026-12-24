@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Preview}}Preview of #{{.Preview}}: {{end}}apron-tui backlog</title>
+{{template "style"}}
+{{template "foldstyle"}}
+<style>
+.narrow .n{white-space:normal;text-align:right}
+.entries{list-style:none;margin:0;padding:0;font-size:15px}
+.entries li{padding:7px 0;border-top:1px solid var(--line)}
+.entries small{display:block;font-size:14px;color:var(--mut)}
+.narrow .d>summary .when{flex:1}
+.narrow .tiles{margin:16px 0;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.tile .d{border:0}
+</style>
+</head>
+<body>
+{{- if .Preview}}
+<div class="banner">Preview of <a href="{{.PRURL .Preview}}">pull request #{{.Preview}}</a>: its backlog. <a href="../../">The site from main</a></div>
+{{- end}}
+<div class="wrap narrow">
+{{template "crumbs" .Crumbs}}
+<header class="top"><h1>Backlog</h1><a class="repo" href="{{docurl "docs/BACKLOG.md"}}">On GitHub</a></header>
+{{- with .Backlog}}
+<p class="sum"><b>{{.Total}} entr{{if eq .Total 1}}y{{else}}ies{{end}}</b>, {{.Bugs}} of them bugs
+{{- if .Bugs}} ({{with .AboveLow}}{{.}} rated above low or not rated{{else}}all rated low{{end}}){{end}}.{{with .Trend}} {{.}}{{end}}</p>
+<div class="tiles">
+{{- range .Tiles}}
+ <div class="tile"><div class="k">{{.Name}}</div><div class="v">{{.Value}}</div>
+ {{- if .Delta}}<div class="d{{if .Worse}} up{{end}}">{{.Delta}} since {{$.Backlog.Since}}</div>{{end}}
+ {{- if .Points}}<svg viewBox="-3 0 166 34" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{.Points}}" fill="none" stroke="{{if .Worse}}#ff4f00{{else}}currentColor{{end}}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>{{end}}</div>
+{{- end}}
+</div>
+<main>
+<h2>By section</h2>
+{{- range .Sections}}
+<details class="d"><summary><span class="when">{{inline .Name}} <small>{{len .Entries}}</small></span><span class="n">{{.Mix}}</span></summary><div>
+ <ul class="entries">
+ {{- range .Entries}}
+  <li><a href="{{docurl "docs/BACKLOG.md"}}#{{.Anchor}}">{{inline .Title}}</a>{{if ne .Kind "bug"}} <span class="tag">{{or .Kind "no kind"}}</span>{{end}}{{if .Decide}} <span class="tag now">to decide</span>{{end}}
+  {{- if .Severity}}<small>{{title .Severity}}{{with .Reason}}: {{inline .}}{{end}}</small>{{end}}</li>
+ {{- end}}
+ </ul>
+</div></details>
+{{- end}}
+{{- with .Decide}}
+<h2>Waiting on a decision <small>{{len .}}</small></h2>
+<ul class="entries">{{range .}}<li><a href="{{docurl "docs/BACKLOG.md"}}#{{.Anchor}}">{{inline .Title}}</a></li>{{end}}</ul>
+{{- end}}
+<h2>Outside these counts</h2>
+<ul class="entries">
+{{- with $.Plan}}
+ <li><a href="plan.html">Plan</a>: {{.Done}} of {{len .Increments}} increments done.
+ {{- with .In "now"}} In progress: {{range $i, $x := .}}{{if $i}}, {{end}}<span class="id">{{.ID}}</span> {{inline .Short}}{{end}}.{{end}}
+ {{- with .In "later"}} To come: {{range $i, $x := .}}{{if $i}}, {{end}}<span class="id">{{.ID}}</span>{{end}}.{{end}}</li>
+{{- end}}
+{{- with .Tooling}}
+ <li><a href="{{docurl "docs/TOOLING.md"}}">Tooling backlog</a>: {{len .Now}} to do now, {{.Parked}} parked.
+ {{- range .Now}}<small><a href="{{docurl "docs/TOOLING.md"}}#{{.Anchor}}">{{inline .Title}}</a></small>{{end}}</li>
+{{- end}}
+</ul>
+</main>
+<footer class="about">Counted from <code>docs/BACKLOG.md</code> and <code>docs/TOOLING.md</code> on {{.Date}}; built again every night and when either changes. The trend lines: up to the last 30 days counted.</footer>
+{{- end}}
+</div>
+</body>
+</html>

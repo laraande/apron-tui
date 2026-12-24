@@ -15,7 +15,7 @@
 {{template "crumbs" .Crumbs}}
 <header class="top"><h1>Plan</h1><a class="repo" href="https://github.com/{{.Repo}}">GitHub</a></header>
 {{- with .Plan}}
-<p class="sum"><b>{{.Done}} of {{len .Increments}}</b> increments done{{if $.Tree}} · <a href="tech-tree/">Tech tree</a>{{end}}{{if or $.Mockups $.Proposed}} · <a href="mockups/">All mockups</a>{{end}}</p>
+<p class="sum"><b>{{.Done}} of {{len .Increments}}</b> increments done{{if $.Tree}} · <a href="tech-tree/">Tech tree</a>{{end}}{{if $.Backlog}} · <a href="backlog.html">Backlog</a>{{end}}{{if or $.Mockups $.Proposed}} · <a href="mockups/">All mockups</a>{{end}}</p>
 <div class="bar" aria-hidden="true">{{with .In "done"}}<i class="fix" style="flex-grow:{{len .}}"></i>{{end}}{{with .In "now"}}<i class="plan" style="flex-grow:{{len .}}"></i>{{end}}{{with .In "later"}}<i class="rest" style="flex-grow:{{len .}}"></i>{{end}}</div>
 <main>
 {{- range .In "now"}}

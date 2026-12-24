@@ -15,7 +15,11 @@ are not part of apron-tui.
   and pull requests come from `docs/PLAN.md`, and what the plan lacks (a
   short name, the benefit, the icon, the lane, the prerequisites) from
   `techtree.json`, whose tests fail when an increment or slice has no
-  node there; the list of every mockup in `docs/mockups`; and
+  node there; the backlog (`backlog.html`): what `docs/BACKLOG.md` holds
+  by section and kind, what waits on a decision, the counts of
+  `docs/TOOLING.md`, and the trend, from the counts the tool keeps each
+  day on the site under `data/backlog/` (the days before that are in
+  `backlog-history.json`); the list of every mockup in `docs/mockups`; and
   on `main`, the repo's health page (`health.html`, from the numbers
   `repo-health` measures each day, kept on the site under
   `data/health/`) with a page for each review in `docs/health`, and

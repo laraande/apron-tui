@@ -38,13 +38,19 @@
 #                        measure replaces an earlier one
 #   PAGES_HEALTH_MAIN    set when main's tool draws the health page: it
 #                        gets main's docs/health
+#   PAGES_BACKLOG_MAIN   set when main's tool draws the backlog page: it
+#                        gets main's docs/BACKLOG.md and docs/TOOLING.md,
+#                        and keeps the day's counts in the site's
+#                        data/backlog/<date>.json
 #   PAGES_CHANGES        a preview publish: the pull request's changes to
 #                        docs/mockups (GitHub's pull request files:
 #                        filename, status, previous_filename), kept as
 #                        pr-preview/pr-<n>/mockup-changes.json for the
 #                        site's list of proposed mockups
 #   PAGES_INDEX_PREVIEW  the pull request's build, PAGES_PLAN_PREVIEW its
-#                        PLAN.md, PAGES_NOTES_PREVIEW its docs/journal and
+#                        PLAN.md, PAGES_NOTES_PREVIEW its docs/journal,
+#                        PAGES_BACKLOG_PREVIEW its docs (for BACKLOG.md
+#                        and TOOLING.md) and
 #                        PAGES_REF_PREVIEW its branch (the plan page's
 #                        brief links; main when unset):
 #                        a preview publish writes the preview's own pages
@@ -52,7 +58,7 @@
 #                        front pages)
 #
 # The site's data/ keeps what the pages are drawn from between runs:
-# data/health/ (above), data/ci-jobs.json (above) and data/roi/, the
+# data/health/ (above), data/backlog/ (above), data/ci-jobs.json (above) and data/roi/, the
 # tooling ROI numbers that .github/scripts/roi-push.sh pushes from the
 # maintainer's machine (`make roi`); main's tool draws roi.html from them.
 set -euo pipefail
@@ -198,6 +204,8 @@ for attempt in 1 2 3 4 5; do
 	if [ -n "${PAGES_INDEX_PREVIEW:-}" ] && [ "$cmd" = publish ] && [[ $dir =~ ^pr-preview/pr-([0-9]+)/ ]]; then
 		notes=()
 		[ -n "${PAGES_NOTES_PREVIEW:-}" ] && notes=(-notes "$PAGES_NOTES_PREVIEW")
+		[ -n "${PAGES_BACKLOG_PREVIEW:-}" ] &&
+			notes+=(-backlog "$PAGES_BACKLOG_PREVIEW/BACKLOG.md" -tooling "$PAGES_BACKLOG_PREVIEW/TOOLING.md")
 		[ -n "${PAGES_REF_PREVIEW:-}" ] && notes+=(-ref "$PAGES_REF_PREVIEW")
 		"$PAGES_INDEX_PREVIEW" -site "$site" -plan "$PAGES_PLAN_PREVIEW" -preview "${BASH_REMATCH[1]}" \
 			${journal[@]+"${journal[@]}"} ${notes[@]+"${notes[@]}"} # bash 3.2: an empty array is unset
@@ -221,6 +229,11 @@ for attempt in 1 2 3 4 5; do
 			fi
 		elif [ -f "$work/prs.json" ]; then
 			args=(-prs "$work/prs.json") # the previews' titles
+		fi
+		if [ -n "${PAGES_BACKLOG_MAIN:-}" ]; then
+			git show FETCH_HEAD:docs/BACKLOG.md > "$work/backlog.md"
+			git show FETCH_HEAD:docs/TOOLING.md > "$work/tooling.md"
+			args+=(-backlog "$work/backlog.md" -tooling "$work/tooling.md")
 		fi
 		"$PAGES_INDEX" -site "$site" -plan "$work/plan-main.md" ${args[@]+"${args[@]}"}
 	fi
