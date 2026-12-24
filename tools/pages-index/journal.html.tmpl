@@ -20,6 +20,9 @@
 {{- with .Plan}}
 <a href="plan.html"><span>Plan</span><b>{{.Done}} of {{len .Increments}}</b><small>increments done</small></a>
 {{- end}}
+{{- with .Tree}}
+<a href="tech-tree/"><span>Tech tree</span><b>{{.Done}} of {{len .Nodes}}</b><small>techs researched</small></a>
+{{- end}}
 {{- if .HandChecks}}
 <a href="handcheck/"><span>Hand checks</span><b>Browse</b><small>every published run</small></a>
 {{- end}}

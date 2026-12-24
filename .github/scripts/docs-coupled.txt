@@ -48,6 +48,7 @@ README.md               full
 docs/CONFIGURATION.md   go test ./internal/config
 docs/TERMINALS.md       go test ./internal/ui
 docs/PLAN.md            go test ./tools/pages-index
+docs/BACKLOG.md         go test ./tools/pages-index
 docs/health/*           go test ./tools/pages-index
 docs/journal/*          go test ./tools/pages-index
 # test_proposals.py checks the real ledger, which names the nit patterns

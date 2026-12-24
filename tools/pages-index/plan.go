@@ -26,7 +26,11 @@ type Increment struct {
 	ID, Scope, Status string
 	PRs               []PR
 	Slices            []*Slice
-	Mockups           []string
+	// Planned are its rows under "## Planned: ...", labeled with their
+	// full id (M3.12a) until the increment starts. Only the tech tree
+	// shows them.
+	Planned []*Slice
+	Mockups []string
 }
 
 // Slice is a row of the table under "## Now: <increment>", or of a done
@@ -58,6 +62,7 @@ var (
 	prCell    = regexp.MustCompile(`^#([0-9]+)$`)
 	prRef     = regexp.MustCompile(`#([0-9]+)`)
 	sliceCell = regexp.MustCompile(`^\*\*([a-z][0-9]*)\*\* (.+)$`)
+	planCell  = regexp.MustCompile(`^\*\*(M[0-9]+(?:\.(?:[0-9]+|x))?)([a-z][0-9]*)\*\* (.+)$`)
 	nowHead   = regexp.MustCompile(`^## Now: (M[0-9]+(?:\.(?:[0-9]+|x))?)\b`)
 	doneHead  = regexp.MustCompile(`^### (M[0-9]+(?:\.(?:[0-9]+|x))?)(?::|$)`)
 	incID     = regexp.MustCompile(`\bM[0-9]+(?:\.(?:[0-9]+|x))?[a-z]?[0-9]*\b`)
@@ -163,6 +168,17 @@ func ParsePlan(src string) (*Plan, error) {
 				return nil, err
 			}
 			now.Slices = append(now.Slices, s)
+		case strings.HasPrefix(section, "## Planned:") && planCell.MatchString(cells[0]):
+			m := planCell.FindStringSubmatch(cells[0])
+			inc := byID[m[1]]
+			if inc == nil {
+				return nil, fmt.Errorf("line %d: %s%s belongs to no increment of the table", n, m[1], m[2])
+			}
+			s, err := p.slice(n, append([]string{"**" + m[2] + "** " + m[3]}, cells[1:]...))
+			if err != nil {
+				return nil, err
+			}
+			inc.Planned = append(inc.Planned, s)
 		}
 	}
 	if len(p.Increments) == 0 {

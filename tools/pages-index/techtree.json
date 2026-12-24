@@ -1,0 +1,521 @@
+{
+ "ages": [
+  {"id": "M0", "name": "Age of Foundations"},
+  {"id": "M1", "name": "Age of Keys"},
+  {"id": "M2", "name": "Age of Halls"},
+  {"id": "M3", "name": "Age of Voices"},
+  {"id": "M4", "name": "Age of Heralds"},
+  {"id": "M5", "name": "Age of Engines"},
+  {"id": "M6", "name": "Age of Sieges"},
+  {"id": "M7", "name": "Age of the Small Forge"},
+  {"id": "", "name": "The Uncharted Lands"}
+ ],
+ "lanes": [
+  {"id": "sync", "name": "Protocol and sync"},
+  {"id": "security", "name": "Sign-in and security"},
+  {"id": "reading", "name": "Reading"},
+  {"id": "writing", "name": "Writing"},
+  {"id": "rooms", "name": "Rooms and people"},
+  {"id": "platform", "name": "Terminal and platform"},
+  {"id": "scripting", "name": "Scripting"}
+ ],
+ "ignore": {"M2.5": "tooling: nothing a person using apron-tui would notice"},
+ "nodes": [
+  {
+   "id": "protocol",
+   "name": "Apron protocol",
+   "lane": "sync",
+   "icon": "scroll",
+   "benefit": "apron-tui speaks the same language as every other Apron client and server.",
+   "covers": ["M0.1"]
+  },
+  {
+   "id": "safe-text",
+   "name": "Safe text",
+   "lane": "security",
+   "icon": "shield",
+   "benefit": "Nothing a server or a stranger sends can take over your terminal.",
+   "covers": ["M0.2"]
+  },
+  {
+   "id": "store",
+   "name": "Message store",
+   "lane": "sync",
+   "icon": "chest",
+   "benefit": "Messages stay in order and are never doubled, however they arrive, within a memory limit.",
+   "covers": ["M0.3", "M0.4", "M0.5"],
+   "inferred": ["protocol"]
+  },
+  {
+   "id": "connection",
+   "name": "Live connection",
+   "lane": "sync",
+   "icon": "bridge",
+   "benefit": "Connect to an Apron server, as a guest if it lets you.",
+   "covers": ["M1.1a", "M1.1b"],
+   "inferred": ["protocol"]
+  },
+  {
+   "id": "tail",
+   "name": "Watch with tail",
+   "lane": "scripting",
+   "icon": "eye",
+   "benefit": "See every new message of a server as a line in your shell, or as JSON for a script.",
+   "covers": ["M1.1c"],
+   "inferred": ["safe-text", "connection"]
+  },
+  {
+   "id": "accounts",
+   "name": "Stored accounts",
+   "lane": "security",
+   "icon": "key",
+   "benefit": "Sign in once with a token; the account is kept safely until you log out.",
+   "covers": ["M1.2"],
+   "inferred": ["connection"]
+  },
+  {
+   "id": "passkey",
+   "name": "Passkey sign-in",
+   "lane": "security",
+   "icon": "fingerprint",
+   "benefit": "Sign in with a passkey on your phone or Mac, even when the shell is on another machine.",
+   "covers": ["M1.3"],
+   "inferred": ["accounts"]
+  },
+  {
+   "id": "keys",
+   "name": "Key check",
+   "lane": "platform",
+   "icon": "keyboard",
+   "benefit": "Find out what your terminal really sends for each key you press.",
+   "covers": ["M1.3e"]
+  },
+  {
+   "id": "reconnect",
+   "name": "Reconnect and catch up",
+   "lane": "sync",
+   "icon": "cycle",
+   "benefit": "A dropped connection comes back by itself and fetches what you missed.",
+   "covers": ["M2.1"],
+   "inferred": ["store", "connection"]
+  },
+  {
+   "id": "resume",
+   "name": "Resume tail",
+   "lane": "scripting",
+   "icon": "bookmark",
+   "benefit": "Stop tail and start it again later without losing or repeating a message.",
+   "covers": ["M2.1c"],
+   "inferred": ["tail", "reconnect"]
+  },
+  {
+   "id": "shell",
+   "name": "Full-screen UI",
+   "lane": "platform",
+   "icon": "hall",
+   "benefit": "Run apron-tui for a chat screen that fits your terminal, with help for every key that works.",
+   "covers": ["M2.2b", "M2.2g"],
+   "inferred": ["connection", "keys"]
+  },
+  {
+   "id": "sidebar",
+   "name": "Sidebar and switcher",
+   "lane": "rooms",
+   "icon": "compass",
+   "benefit": "See all your rooms and jump to any of them by typing part of its name.",
+   "covers": ["M2.2c", "M2.2d4", "M2.4h"],
+   "inferred": ["shell"]
+  },
+  {
+   "id": "pane",
+   "name": "Message pane",
+   "lane": "reading",
+   "icon": "book",
+   "benefit": "Read messages with markdown, quotes and reactions, and open one on its own to see all of it.",
+   "covers": ["M2.2a", "M2.2d", "M2.2e", "M2.4f"],
+   "inferred": ["safe-text", "store", "shell"]
+  },
+  {
+   "id": "unread",
+   "name": "Unread marks and alerts",
+   "lane": "reading",
+   "icon": "bell",
+   "benefit": "See which rooms have something new, start at the first unread message, and hear about mentions.",
+   "covers": ["M2.2f", "M2.4b"],
+   "inferred": ["sidebar", "pane"]
+  },
+  {
+   "id": "preferences",
+   "name": "Preferences",
+   "lane": "platform",
+   "icon": "gear",
+   "benefit": "Change settings, mute rooms and set your status without leaving the UI.",
+   "covers": ["M2.2h"],
+   "inferred": ["shell"]
+  },
+  {
+   "id": "send",
+   "name": "Write and send",
+   "lane": "writing",
+   "icon": "quill",
+   "benefit": "Type and send; a message waits its turn while you are offline and is never lost silently.",
+   "covers": ["M2.3a", "M2.3b", "M2.3q"],
+   "inferred": ["reconnect", "pane"]
+  },
+  {
+   "id": "paste",
+   "name": "Paste and history",
+   "lane": "writing",
+   "icon": "pages",
+   "benefit": "Paste many lines without sending them by accident, and find what you sent before.",
+   "covers": ["M2.3c", "M2.3e"],
+   "inferred": ["send"]
+  },
+  {
+   "id": "signin-ui",
+   "name": "Sign in from the UI",
+   "lane": "security",
+   "icon": "gate",
+   "benefit": "Sign in, or add another server, without quitting the chat.",
+   "covers": ["M2.3d", "M2.3f"],
+   "inferred": ["passkey", "shell"]
+  },
+  {
+   "id": "scrollback",
+   "name": "Scroll back",
+   "lane": "reading",
+   "icon": "hourglass",
+   "benefit": "Older messages load as you scroll up, and gaps from time away fill in.",
+   "covers": ["M2.4a", "M2.4c"],
+   "stated": {"pane": "PLAN.md M2.2e: the older row's loading is M2.4"},
+   "inferred": ["reconnect"]
+  },
+  {
+   "id": "server-panel",
+   "name": "Server panel",
+   "lane": "platform",
+   "icon": "tower",
+   "benefit": "See why a server isn't working, and when the next try is.",
+   "covers": ["M2.4d", "M2.4e"],
+   "inferred": ["reconnect", "shell"]
+  },
+  {
+   "id": "mouse",
+   "name": "Mouse and touch",
+   "lane": "platform",
+   "icon": "hand",
+   "benefit": "Scroll with the wheel or a swipe, and tap a message to pick it.",
+   "covers": ["M2.4g"],
+   "stated": {"pane": "PLAN.md M2.2d: the pane records what each row holds, for M2.4's taps"}
+  },
+  {
+   "id": "commands",
+   "name": "Slash commands",
+   "lane": "writing",
+   "icon": "slash",
+   "benefit": "Type / to run a command, here or on the server.",
+   "covers": ["M3.1b"],
+   "stated": {"send": "PLAN.md M3.1b2: after \"The outbox takes every write\""},
+   "inferred": ["server-panel"]
+  },
+  {
+   "id": "completion",
+   "name": "Autocomplete",
+   "lane": "writing",
+   "icon": "star",
+   "benefit": "Commands, rooms and emoji complete as you type.",
+   "covers": ["M3.1c"],
+   "inferred": ["commands"]
+  },
+  {
+   "id": "join",
+   "name": "Join and leave rooms",
+   "lane": "rooms",
+   "icon": "door",
+   "benefit": "Find rooms you are not in, join them, and leave them again.",
+   "covers": ["M3.1d"],
+   "inferred": ["sidebar", "commands"]
+  },
+  {
+   "id": "manage",
+   "name": "Manage rooms",
+   "lane": "rooms",
+   "icon": "crown",
+   "benefit": "Create a room, rename it, set its topic, and invite or remove people.",
+   "covers": ["M3.2"],
+   "inferred": ["commands", "join"]
+  },
+  {
+   "id": "mentions",
+   "name": "Mentions",
+   "lane": "writing",
+   "icon": "at",
+   "benefit": "Type @ to pick someone and get their attention; mentions of you stand out.",
+   "covers": ["M3.3"],
+   "inferred": ["completion"]
+  },
+  {
+   "id": "replies",
+   "name": "Replies",
+   "lane": "writing",
+   "icon": "reply",
+   "benefit": "Answer a certain message, so everyone sees what you mean.",
+   "covers": ["M3.4"],
+   "inferred": ["send"]
+  },
+  {
+   "id": "edit",
+   "name": "Edit, delete, move",
+   "lane": "writing",
+   "icon": "pencil",
+   "benefit": "Fix a message you sent, take it back, or move it to the right room.",
+   "covers": ["M3.5"],
+   "inferred": ["sidebar", "send"]
+  },
+  {
+   "id": "reactions",
+   "name": "Reactions",
+   "lane": "writing",
+   "icon": "heart",
+   "benefit": "Answer a message with an emoji.",
+   "covers": ["M3.6"],
+   "stated": {"completion": "PLAN.md M3.6a3: the search uses M3.1c3's table", "edit": "PLAN.md M3.6: its refactors come after M3.5a4"}
+  },
+  {
+   "id": "threads",
+   "name": "Threads",
+   "lane": "rooms",
+   "icon": "branch",
+   "benefit": "Take a side discussion out of the room, linked to the message it began with.",
+   "covers": ["M3.7"],
+   "stated": {"manage": "PLAN.md M3.2a1: creating a thread, for M3.7a1"},
+   "inferred": ["replies"]
+  },
+  {
+   "id": "read-sync",
+   "name": "Read here, read everywhere",
+   "lane": "sync",
+   "icon": "flag",
+   "benefit": "What you read here is read in your other clients too, also after a restart.",
+   "covers": ["M3.1a", "M3.8"],
+   "inferred": ["reconnect", "unread"]
+  },
+  {
+   "id": "presence",
+   "name": "Idle and typing",
+   "lane": "rooms",
+   "icon": "candle",
+   "benefit": "See who is typing, and let others see when you are away.",
+   "covers": ["M3.9"],
+   "inferred": ["preferences", "send"]
+  },
+  {
+   "id": "links",
+   "name": "Copy and links",
+   "lane": "reading",
+   "icon": "chain",
+   "benefit": "Copy a message, open its links, and share a link to a room or message.",
+   "covers": ["M3.10"],
+   "stated": {"send": "PLAN.md M3.10a1: y on an unsent row, from M2.3b2", "server-panel": "PLAN.md M3.10b: /log opens the server panel"}
+  },
+  {
+   "id": "title",
+   "name": "Unread in the title",
+   "lane": "platform",
+   "icon": "pennant",
+   "benefit": "See the number of unread mentions in your terminal's tab.",
+   "covers": ["M3.11"],
+   "stated": {"unread": "PLAN.md M3.11a: counts what the bell counts", "links": "PLAN.md \"Planned\": built after M3.10"}
+  },
+  {
+   "id": "file-card",
+   "name": "File cards",
+   "lane": "reading",
+   "icon": "letter",
+   "benefit": "See what a shared file is before you open it.",
+   "covers": ["M3.12a"],
+   "stated": {"links": "PLAN.md M3.12: its hint names the o view of M3.10a2"}
+  },
+  {
+   "id": "previews",
+   "name": "Image previews",
+   "lane": "reading",
+   "icon": "picture",
+   "benefit": "Look at a shared picture right in the message pane.",
+   "covers": ["M3.12"],
+   "stated": {"file-card": "PLAN.md M3.12c: after a and b"}
+  },
+  {
+   "id": "upload",
+   "name": "Send files",
+   "lane": "writing",
+   "icon": "cart",
+   "benefit": "Send a picture or a file from the machine apron-tui runs on.",
+   "covers": ["M4.x"],
+   "feature": "`/upload`",
+   "stated": {"commands": "PLAN.md M3.1b2: /upload kept back until M4", "file-card": "PLAN.md \"Next\": the card is M3.12a"},
+   "inferred": ["send"]
+  },
+  {
+   "id": "live-text",
+   "name": "Live text",
+   "lane": "reading",
+   "icon": "stream",
+   "benefit": "Watch a message grow while a bot or a build is still writing it.",
+   "covers": ["M4.x"],
+   "feature": "append embeds",
+   "inferred": ["pane"]
+  },
+  {
+   "id": "live-terminal",
+   "name": "Live terminals",
+   "lane": "reading",
+   "icon": "screen",
+   "benefit": "Watch someone's terminal output, in color, inside a message.",
+   "covers": ["M4.x"],
+   "feature": "terminal embeds",
+   "inferred": ["live-text"]
+  },
+  {
+   "id": "notifications",
+   "name": "Desktop notifications",
+   "lane": "platform",
+   "icon": "horn",
+   "benefit": "Get a notification on your phone or Mac when someone needs you.",
+   "covers": ["M4.x"],
+   "feature": "notifications",
+   "stated": {"preferences": "PLAN.md M2.2h: the setting side of M4's mutes", "commands": "PLAN.md M3.1b2: /notify kept back until M4"}
+  },
+  {
+   "id": "members",
+   "name": "Member list",
+   "lane": "rooms",
+   "icon": "people",
+   "benefit": "See who is in a room, who is around, and what the room is for.",
+   "covers": ["M4.x"],
+   "feature": "member list",
+   "inferred": ["manage", "presence"]
+  },
+  {
+   "id": "pipe",
+   "name": "Stream a command",
+   "lane": "scripting",
+   "icon": "pipe",
+   "benefit": "Show a command's output live in a room while it runs.",
+   "covers": ["M5"],
+   "feature": "`pipe`",
+   "inferred": ["tail", "upload", "live-terminal"]
+  },
+  {
+   "id": "post",
+   "name": "Post from a script",
+   "lane": "scripting",
+   "icon": "arrow",
+   "benefit": "Send a message or a file from a script, with one command.",
+   "covers": ["M5"],
+   "feature": "`send`",
+   "inferred": ["upload"]
+  },
+  {
+   "id": "qr",
+   "name": "QR sign-in",
+   "lane": "security",
+   "icon": "qr",
+   "benefit": "Scan a code with your phone instead of copying a long sign-in link.",
+   "covers": ["M5"],
+   "feature": "`login --qr`",
+   "inferred": ["passkey"]
+  },
+  {
+   "id": "siege",
+   "name": "Hostile server defenses",
+   "lane": "security",
+   "icon": "swords",
+   "benefit": "apron-tui stays quick and within its memory, whatever a server throws at it.",
+   "covers": ["M6"],
+   "stated": {"pipe": "PLAN.md \"Next\": M6 comes first after M5", "post": "PLAN.md \"Next\": M6 comes first after M5", "qr": "PLAN.md \"Next\": M6 comes first after M5"}
+  },
+  {
+   "id": "pi",
+   "name": "Fast on the Pi",
+   "lane": "platform",
+   "icon": "anvil",
+   "benefit": "Everything stays quick on a Raspberry Pi 5, measured there.",
+   "covers": ["M7"],
+   "stated": {"siege": "PLAN.md M7: driven by M6's load mode"}
+  },
+  {
+   "id": "name",
+   "name": "Choose the name",
+   "lane": "platform",
+   "icon": "tag",
+   "benefit": "A short name that is easy to type and to find.",
+   "backlog": ["Name the binary (the user decides)"]
+  },
+  {
+   "id": "release-workflow",
+   "name": "Release workflow",
+   "lane": "platform",
+   "icon": "wheel",
+   "benefit": "Ready-made programs to download that you can check are genuine.",
+   "backlog": ["Release workflow and 0.1.0", "The release archives carry the third-party notices"],
+   "stated": {"name": "BACKLOG.md \"Release workflow and 0.1.0\": after the name is chosen"}
+  },
+  {
+   "id": "release",
+   "name": "Release 0.1.0",
+   "lane": "platform",
+   "icon": "castle",
+   "benefit": "The first release: install apron-tui with one command and use it every day.",
+   "backlog": ["Release workflow and 0.1.0", "Our glyphs with `RUNEWIDTH_EASTASIAN`"],
+   "wonder": true,
+   "stated": {"mouse": "BACKLOG.md \"Before the first release\": once M2 is done (M2.4g was its last slice)", "name": "BACKLOG.md \"Before the first release\": the name comes first", "release-workflow": "BACKLOG.md \"Release workflow and 0.1.0\""}
+  },
+  {
+   "id": "skills",
+   "name": "Agent skills",
+   "lane": "scripting",
+   "icon": "helm",
+   "benefit": "Let an AI agent read and post in the rooms you allow, and no others.",
+   "backlog": ["Agent skills for the CLI"],
+   "stated": {"pipe": "BACKLOG.md \"Agent skills for the CLI\": posting needs M5", "post": "BACKLOG.md \"Agent skills for the CLI\": posting needs M5", "pi": "BACKLOG.md intro: \"After M5\" items come after M7"}
+  },
+  {
+   "id": "versions",
+   "name": "Earlier versions",
+   "lane": "reading",
+   "icon": "layers",
+   "benefit": "See what an edited message said before.",
+   "backlog": ["Earlier versions of an edited message"],
+   "stated": {"pane": "BACKLOG.md \"Earlier versions of an edited message\": shown in the view overlay (#293)", "edit": "BACKLOG.md \"Earlier versions of an edited message\": needs M3.5's edits", "pi": "BACKLOG.md intro: \"After M5\" items come after M7"}
+  },
+  {
+   "id": "rex-blocks",
+   "name": "Rex blocks",
+   "lane": "platform",
+   "icon": "blocks",
+   "benefit": "Let Rex lay out the sidebar, the messages and a thread as panes of their own.",
+   "backlog": ["Run as Rex blocks"],
+   "stated": {"pi": "BACKLOG.md intro: \"After M5\" items come after M7"},
+   "inferred": ["threads"]
+  },
+  {
+   "id": "lxterminal",
+   "name": "LXTerminal",
+   "lane": "platform",
+   "icon": "hut",
+   "benefit": "Use apron-tui in the Raspberry Pi desktop's own terminal.",
+   "backlog": ["LXTerminal compatibility"],
+   "deferred": true,
+   "inferred": ["shell"]
+  },
+  {
+   "id": "distribution",
+   "name": "Homebrew and apt",
+   "lane": "platform",
+   "icon": "ship",
+   "benefit": "Install and update apron-tui with your system's own package manager.",
+   "stated": {"release": "BACKLOG.md intro: release binaries and a tap come earlier", "pi": "PLAN.md \"Increments\": after M7"}
+  }
+ ]
+}

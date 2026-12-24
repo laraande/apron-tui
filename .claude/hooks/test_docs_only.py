@@ -81,7 +81,7 @@ BASE_FILES = {
     "NOTES.md": "notes\n",
     "README.md": "readme\n",
     "CLAUDE.md": "claude\n",
-    "docs/BACKLOG.md": "backlog\n",
+    "docs/DESIGN.md": "design\n",
     "docs/TERMINALS.md": "terminals\n",
     "docs/chain/nits.md": "nits\n",
 }
@@ -111,7 +111,7 @@ class DocsOnlyTest(unittest.TestCase):
         self.assertEqual(self.classify().split("\n"), ["true", *commands], change)
 
     def test_docs_only_changes(self):
-        self.assertDocsOnly(True, files=["docs/BACKLOG.md", "docs/new.md", "docs/sub/x.md"], remove=["NOTES.md"])
+        self.assertDocsOnly(True, files=["docs/DESIGN.md", "docs/new.md", "docs/sub/x.md"], remove=["NOTES.md"])
 
     def test_lookalikes_of_coupled_paths_are_docs(self):
         # The patterns are whole paths: README.md is the top one only.
@@ -119,7 +119,7 @@ class DocsOnlyTest(unittest.TestCase):
                                          "docs/health.md", "docs/TERMINALS.md.md", "notestdata/a.md"])
 
     def test_code_and_mixed_changes_are_not(self):
-        self.assertDocsOnly(False, files=["docs/BACKLOG.md", "main.go"])
+        self.assertDocsOnly(False, files=["docs/DESIGN.md", "main.go"])
 
     def test_non_md_docs_are_not(self):
         for path in ("docs/mockups/x.html", "docs/x.MD", "docs/x.mdx", "docs/md", "protocol"):
@@ -146,6 +146,7 @@ class DocsOnlyTest(unittest.TestCase):
     def test_planning_files_run_the_tests_that_read_them(self):
         cmds = list_commands()
         for path, pattern in (("docs/PLAN.md", "docs/PLAN.md"), ("docs/TERMINALS.md", "docs/TERMINALS.md"),
+                              ("docs/BACKLOG.md", "docs/BACKLOG.md"),
                               ("docs/health/2026-12-04-m2.2.md", "docs/health/*"), ("docs/journal/x.md", "docs/journal/*"),
                               ("docs/chain/nits.md", "docs/chain/*"), ("docs/chain/proposals.md", "docs/chain/*"),
                               ("docs/review/STANDARDS.md", "docs/review/*"), ("docs/review/nits/fix/x.md", "docs/review/*"),
@@ -153,7 +154,7 @@ class DocsOnlyTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.setUp()
                 self.assertNotIn(cmds[pattern], ("", "full"))
-                self.assertRuns([cmds[pattern]], files=[path, "docs/BACKLOG.md"])
+                self.assertRuns([cmds[pattern]], files=[path, "docs/DESIGN.md"])
 
     def test_deleting_a_planning_file_runs_its_tests(self):
         self.assertRuns([list_commands()["docs/TERMINALS.md"]], remove=["docs/TERMINALS.md"])
@@ -165,9 +166,9 @@ class DocsOnlyTest(unittest.TestCase):
         # Without --no-renames, a.go -> a.md would list only a.md.
         self.assertDocsOnly(False, rename=[("a.go", "docs/a.md")])
         self.setUp()
-        self.assertDocsOnly(False, rename=[("docs/BACKLOG.md", "docs/BACKLOG.go")])
+        self.assertDocsOnly(False, rename=[("docs/DESIGN.md", "docs/DESIGN.go")])
         self.setUp()
-        self.assertDocsOnly(True, rename=[("docs/BACKLOG.md", "docs/OLD.md")])
+        self.assertDocsOnly(True, rename=[("docs/DESIGN.md", "docs/OLD.md")])
 
     def test_control_characters_in_a_name_are_not(self):
         self.assertDocsOnly(False, files=["docs/a\nb.md"])
@@ -178,7 +179,7 @@ class DocsOnlyTest(unittest.TestCase):
     def test_only_the_branchs_own_changes_count(self):
         # main moves on with code after the branch point: BASE...HEAD
         # diffs from the merge base, so the branch is still docs-only.
-        self.repo.change(files=["docs/BACKLOG.md"])
+        self.repo.change(files=["docs/DESIGN.md"])
         self.repo.git("switch", "-q", "main")
         self.repo.change(files=["main.go"])
         main = self.repo.rev("HEAD")
@@ -237,7 +238,7 @@ class DocsOnlyTest(unittest.TestCase):
         d = os.path.join(self.tmp.name, "bin")
         os.mkdir(d)
         shutil.copy(DOCS_ONLY, d)
-        self.repo.change(files=["docs/BACKLOG.md"])
+        self.repo.change(files=["docs/DESIGN.md"])
         r = subprocess.run([os.path.join(d, "docs-only.sh"), self.repo.base, "HEAD"],
                            cwd=self.repo.root, env=self.repo.env, capture_output=True, text=True)
         self.assertEqual((r.returncode, r.stdout), (2, ""))
@@ -416,7 +417,7 @@ class ClassifyStepTest(unittest.TestCase):
         self.repo.commit("list")
         self.repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
         self.repo.git("switch", "-q", "-C", "work")
-        self.repo.change(files=["docs/TERMINALS.md", "docs/chain/nits.md", "docs/BACKLOG.md"])
+        self.repo.change(files=["docs/TERMINALS.md", "docs/chain/nits.md", "docs/DESIGN.md"])
         self.assertEqual(self.classify(outputs=True),
                          {"docs_only": "true", "tests": "go test ./internal/ui && echo 'a b'\nmake hooktest"})
         self.repo.change(files=["main.go"])
@@ -428,7 +429,7 @@ class ClassifyStepTest(unittest.TestCase):
         self.assertEqual(changes_job("ci.yml"), changes_job("codeql.yml"))
 
     def test_docs_only_pull_request(self):
-        self.repo.change(files=["docs/BACKLOG.md"])
+        self.repo.change(files=["docs/DESIGN.md"])
         self.assertEqual(self.classify(), ["true"])
         self.assertEqual(self.classify(event="push"), ["false"])
 
@@ -447,11 +448,11 @@ class ClassifyStepTest(unittest.TestCase):
         # code branch is docs, but from main it carries the code (and a
         # later retarget to main would not run the workflow again).
         self.repo.change(files=["main.go"])
-        self.repo.change(files=["docs/BACKLOG.md"])
+        self.repo.change(files=["docs/DESIGN.md"])
         self.assertEqual(self.classify(), ["false"])
 
     def test_no_classifier_on_the_default_branch(self):
-        self.repo.change(files=["docs/BACKLOG.md"])
+        self.repo.change(files=["docs/DESIGN.md"])
         self.repo.git("switch", "-q", "main")
         self.repo.git("rm", "-q", "-r", ".github")
         self.repo.commit("drop")
@@ -510,7 +511,7 @@ class MarkReadyTest(unittest.TestCase):
         return r, calls, marked
 
     def test_docs_only_branch_runs_archtest_only(self):
-        self.repo.change(files=["docs/BACKLOG.md"])
+        self.repo.change(files=["docs/DESIGN.md"])
         r, calls, marked = self.mark()
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(calls, ["go GOOS= test -count=1 ./internal/archtest"])
@@ -548,7 +549,7 @@ class MarkReadyTest(unittest.TestCase):
         self.assertIsNone(marked)
 
     def test_other_branch_runs_make_check(self):
-        self.repo.change(files=["docs/BACKLOG.md", "main.go"])
+        self.repo.change(files=["docs/DESIGN.md", "main.go"])
         r, calls, marked = self.mark()
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(calls[0], "make GOOS= check")
@@ -631,7 +632,7 @@ class MarkReadyTest(unittest.TestCase):
 
     def test_classifier_error_runs_make_check(self):
         # No docs-coupled.txt: docs-only.sh exits 2, so mark-ready falls back.
-        self.repo.change(files=["docs/BACKLOG.md"], remove=[".github/scripts/docs-coupled.txt"])
+        self.repo.change(files=["docs/DESIGN.md"], remove=[".github/scripts/docs-coupled.txt"])
         r, calls, _ = self.mark()
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(calls[0], "make GOOS= check")
@@ -651,7 +652,7 @@ class MarkReadyTest(unittest.TestCase):
 
     def test_no_origin_main_marks_nothing(self):
         # The line-length check needs the base to know the added lines.
-        self.repo.change(files=["docs/BACKLOG.md"])
+        self.repo.change(files=["docs/DESIGN.md"])
         self.repo.git("update-ref", "-d", "refs/remotes/origin/main")
         r, calls, marked = self.mark()
         self.assertNotEqual(r.returncode, 0)
@@ -674,7 +675,7 @@ class MarkReadyTest(unittest.TestCase):
 
     def test_a_long_added_md_line_marks_nothing_on_either_path(self):
         long = "word " * 20 + "\n"
-        for files in ({"docs/BACKLOG.md": long}, {"docs/BACKLOG.md": long, "main.go": "package x\n"}):
+        for files in ({"docs/DESIGN.md": long}, {"docs/DESIGN.md": long, "main.go": "package x\n"}):
             with self.subTest(files=sorted(files)):
                 self.repo.git("reset", "-q", "--hard", "origin/main")
                 if os.path.exists(self.log):
@@ -683,7 +684,7 @@ class MarkReadyTest(unittest.TestCase):
                 self.repo.commit("long")
                 r, calls, marked = self.mark()
                 self.assertNotEqual(r.returncode, 0)
-                self.assertIn("docs/BACKLOG.md:1: 100 columns", r.stdout)
+                self.assertIn("docs/DESIGN.md:1: 100 columns", r.stdout)
                 self.assertEqual(calls, [])
                 self.assertIsNone(marked)
 
@@ -692,7 +693,7 @@ class MarkReadyTest(unittest.TestCase):
         # co-author line in a commit message.
         lines = ("Claude-Session: https://claude.ai/code/session_01",
                  "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>")
-        trees = ({"docs/BACKLOG.md": "x\n"}, {"docs/BACKLOG.md": "x\n", "main.go": "package x\n"})
+        trees = ({"docs/DESIGN.md": "x\n"}, {"docs/DESIGN.md": "x\n", "main.go": "package x\n"})
         for files, line in [(f, ln) for f in trees for ln in lines]:
             with self.subTest(files=sorted(files), line=line):
                 self.repo.git("reset", "-q", "--hard", "origin/main")
@@ -707,7 +708,7 @@ class MarkReadyTest(unittest.TestCase):
                 self.assertIsNone(marked)
 
     def test_failing_archtest_marks_nothing(self):
-        self.repo.change(files=["docs/BACKLOG.md"])
+        self.repo.change(files=["docs/DESIGN.md"])
         r, _, marked = self.mark(FAIL_GO="1")
         self.assertNotEqual(r.returncode, 0)
         self.assertIsNone(marked)
