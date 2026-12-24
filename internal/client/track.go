@@ -139,17 +139,7 @@ func (l *loop) phase(room string) Phase {
 }
 
 // isThread reports whether the room's record has a parent_room_id.
-func (l *loop) isThread(room string) bool {
-	ri, ok := l.store.Room(room)
-	if !ok || ri.Record == nil {
-		return false
-	}
-	var r struct {
-		Parent string `json:"parent_room_id"`
-	}
-	_ = proto.Unmarshal(ri.Record, &r) // best effort: a record of the wrong shape leaves the field empty
-	return r.Parent != ""
-}
+func (l *loop) isThread(room string) bool { return l.st.parent(room) != "" }
 
 // trackable: the server has history and the room is a joined top-level
 // room, or a joined thread the UI opened (docs/DESIGN.md §6.3). Other

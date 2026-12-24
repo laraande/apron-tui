@@ -1,6 +1,7 @@
 package client
 
 import (
+	"encoding/json/jsontext"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -684,4 +685,33 @@ func TestN103_TimedMuteEndsLocally(t *testing.T) {
 			t.Errorf("mute: false: %+v", sc["p"])
 		}
 	})
+}
+
+// A thread whose record has a private of the wrong type is still a thread of
+// its room, for the bell (parent, private) as for tracking (isThread).
+func TestThreadWithMalformedPrivate(t *testing.T) {
+	st := &sessionState{store: store.New(store.Config{})}
+	l := &loop{st: st, store: st.store}
+	for _, r := range []string{
+		`{"room_id":"p","log_id":"4","private":true}`,
+		`{"room_id":"t","log_id":"5","parent_room_id":"p","private":"yes"}`,
+		`{"private":"yes","room_id":"u","log_id":"5","parent_room_id":"p"}`,
+		`{"room_id":"n","log_id":"6","parent_room_id":7}`,
+	} {
+		st.store.ApplyRoom(jsontext.Value(r), store.FromFrame)
+	}
+	for _, tt := range []struct {
+		room, parent string
+		private      bool
+	}{{"p", "", true}, {"t", "p", true}, {"u", "p", true}, {"n", "", false}, {"unknown", "", false}} {
+		if got := st.parent(tt.room); got != tt.parent {
+			t.Errorf("parent(%q) = %q, want %q", tt.room, got, tt.parent)
+		}
+		if got := st.private(tt.room); got != tt.private {
+			t.Errorf("private(%q) = %v, want %v", tt.room, got, tt.private)
+		}
+		if got := l.isThread(tt.room); got != (tt.parent != "") {
+			t.Errorf("isThread(%q) = %v", tt.room, got)
+		}
+	}
 }

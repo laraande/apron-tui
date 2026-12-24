@@ -272,9 +272,10 @@ func (st *sessionState) record(room string) (private bool, parent string) {
 		Private bool   `json:"private"`
 		Parent  string `json:"parent_room_id"`
 	}
-	if proto.Unmarshal(ri.Record, &rec) != nil {
-		return false, ""
-	}
+	// Best effort, as roomOf reads it: from a member of the wrong type on, the
+	// fields stay empty. The store sorts a record's members, so a private of
+	// the wrong type leaves the parent read.
+	_ = proto.Unmarshal(ri.Record, &rec)
 	return rec.Private, rec.Parent
 }
 
