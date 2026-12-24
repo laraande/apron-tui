@@ -116,8 +116,14 @@ address already listed is that server's: a signed-out server, or one shown as
 `not connected: <reason>` (such as an account file of a newer version), signs
 in again; one you said no to as insecure is asked about again; and any other
 says `<server> is already listed` and shows its first room, a titled server
-named by its title and host (`Home Lab (home.example) is already listed`). The
-line is never sent to a server, also once commands come.
+named by its title and host (`Home Lab (home.example) is already listed`).
+Where the notice does not fit the status bar, the title is cut to keep the
+host, or left out, as is the path of a server without a title, so that the
+notice shows the host alone (`home.example is already listed`); a host too
+long by itself keeps its end (`…attacker.net is already listed`). On a very
+narrow terminal the end of the words is cut too, and while a question is open
+the notice shows only if it fits whole. The line is never sent to a server,
+also once commands come.
 
 ### Insecure servers
 

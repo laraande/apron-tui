@@ -36,8 +36,12 @@ type barNotice struct {
 	// short, when not empty, is drawn in text's place where text does not
 	// fit whole.
 	short sanitize.Safe
-	st    style
-	at    time.Time
+	// narrow, when not nil, gives a narrower text for room cells, where
+	// text does not fit whole. What is still too wide fitStatus cuts; the
+	// welcome screen's bar and an open question's (askStatus) don't use it.
+	narrow func(room int) sanitize.Safe
+	st     style
+	at     time.Time
 	// asks are the requests an "asking…" notice is for (room "" for a
 	// pause): a result without the status clears it, and only it;
 	// asksStatus the servers whose status request it is for (slice

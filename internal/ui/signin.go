@@ -541,7 +541,17 @@ func (m *Shell) addServerLine(text string, f []string) tea.Cmd {
 	if r, ok := m.firstRoom(i); ok {
 		m.goTo(r)
 	}
-	return m.say(s.nameWithHost()+" is already listed", stPlain)
+	return m.sayListed(s.title, s.addr)
+}
+
+// sayListed says that the server with this title and address is already
+// listed: fitted to the bar each time it is drawn, and naming the server as
+// it is now, whatever it changes later.
+func (m *Shell) sayListed(title, addr string) tea.Cmd {
+	s := server{title: title, addr: addr}
+	cmd := m.say(s.listedNotice(sanitize.MaxLineWidth).String(), stPlain)
+	m.notice.narrow = s.listedNotice
+	return cmd
 }
 
 // addDone is an /add-server line that succeeded (B5): it leaves the

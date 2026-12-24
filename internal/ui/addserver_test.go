@@ -1108,7 +1108,7 @@ func TestAddServerAlreadyListedHostileHost(t *testing.T) {
 		"\x1b[2J\u202dhome.example?token=secret",
 	} {
 		s := server{title: "Lab\x1b[31m\u202e", addr: addr}
-		got := s.nameWithHost()
+		got := s.nameWithHost(maxHost).String()
 		if !strings.HasPrefix(got, "Lab (") || !strings.HasSuffix(got, ")") {
 			t.Errorf("%q: name %q, want Lab (<host>)", addr, got)
 		}

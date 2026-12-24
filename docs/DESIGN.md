@@ -2775,8 +2775,12 @@ servers open (N79).
   (`…: connect? y/N`) now, a yes connecting it with its stored account
   (with none left, its sign-in runs); connecting, live, waiting to
   retry, or closed for good → `<server> is already listed` (a titled
-  server as `<title> (<host>)`, N78), and the view moves to its first
-  room. The line stays in the input after a
+  server as `<title> (<host>)`, N78; where that does not fit the bar, the
+  title is cut, then left out, as is an untitled server's path, so the
+  host shows, and a host too long alone keeps its end; in less room than
+  8 cells of the host and the words take, the words are cut, and beside
+  an open question the notice shows whole or not at all), and the view
+  moves to its first room. The line stays in the input after a
   failure, a no, a cancel and a warning; on success (signed in, a yes,
   or `already listed`) it leaves the input and is saved in the room's
   input history as typed. Signed in, but the server cannot start
