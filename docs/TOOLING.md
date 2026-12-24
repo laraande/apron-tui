@@ -47,13 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### `key` with a capital letter sends the small one
-
-`rex send-key L` sends `l`, so a `key M` or `key L` step fails without
-saying why (#526, wf_8c2cbee1-d96; M3.10b, #601; hits: 2). Fix: the
-runner sends `shift+l` for `L` or refuses it, and the README's `key` row
-says so. Size: S.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.
