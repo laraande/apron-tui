@@ -289,7 +289,7 @@ scenario.
 | `servers-entry ADDRESS` | adds a `[[server]]` with `address = ADDRESS`, as written, to the end of apron-tui's `servers.toml` in the run's config folder: before `me`, it comes before the account's own address (login keeps it, adds its own after); a running apron-tui reads it at its next `start`. For an entry apron-tui refuses, such as `servers-entry "https://x.example/ws?key=s"`; no control characters |
 | `start` | starts apron-tui in a pane (a pane whose apron-tui has exited is replaced) |
 | `quit` | presses the quit keys and waits for apron-tui to exit; fails if it had exited already, or exits with an error |
-| `key KEY...` | presses keys: rex names such as `ctrl+k`, `enter`, `esc`, `up`, `g` |
+| `key KEY...` | presses keys: rex names such as `ctrl+k`, `enter`, `esc`, `up`, `g`. A capital letter alone is typed as one: `L` is `shift+l`. With a modifier the case doesn't count: `ctrl+K` is `ctrl+k` |
 | `type TEXT` | types text as it is, in one write: `type "a\nb\n"` is what a terminal without bracketed paste sends for a paste |
 | `see TEXT` | the pane shows TEXT on one row: text that wraps at the pane's width never matches |
 | `see TEXT above OTHER` | both shown, a line with TEXT above a line with OTHER |

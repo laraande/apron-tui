@@ -188,8 +188,17 @@ func (d *rexDriver) resize(block string, cols, rows int) error {
 	return err
 }
 
+// keys presses keys in the block. rex reads a key name without its case, so
+// a capital letter alone (L) is sent as shift+l; the rest goes as written.
 func (d *rexDriver) keys(block string, keys []string) error {
-	_, err := d.r.run(append([]string{"send-key", "-s", d.session, "-b", block, "--"}, keys...)...)
+	args := []string{"send-key", "-s", d.session, "-b", block, "--"}
+	for _, k := range keys {
+		if len(k) == 1 && k[0] >= 'A' && k[0] <= 'Z' {
+			k = "shift+" + strings.ToLower(k)
+		}
+		args = append(args, k)
+	}
+	_, err := d.r.run(args...)
 	return err
 }
 

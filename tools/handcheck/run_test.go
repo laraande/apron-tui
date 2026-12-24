@@ -652,6 +652,49 @@ func TestRexArgumentsAfterDashes(t *testing.T) {
 	}
 }
 
+// rex reads a key name without its case, so a capital letter alone would
+// arrive as the small one: the runner presses it with shift.
+func TestKeyCapitalLetterIsShifted(t *testing.T) {
+	for _, c := range []struct{ line, want string }{
+		{"key L", "shift+l"},
+		{"key A Z", "shift+a shift+z"},
+		{"key G v", "shift+g v"},
+		// Everything else goes to rex as written.
+		{"key l", "l"},
+		{"key shift+l shift+L", "shift+l shift+L"},
+		{"key ctrl+K alt+L", "ctrl+K alt+L"},
+		{"key enter F5 [KeyQ] 1 É", "enter F5 [KeyQ] 1 É"},
+	} {
+		f := &fakeRex{screens: []string{""}}
+		r := newTestRunner(t, f)
+		r.panes["1"] = "c1"
+		s := mustParse(t, c.line)[0]
+		written := strings.Join(s.args, " ")
+		if err := r.do(s); err != nil {
+			t.Fatalf("%s: %v", c.line, err)
+		}
+		if got, want := f.saw("send-key"), "send-key -s s -b c1 -- "+c.want; len(got) != 1 || got[0] != want {
+			t.Errorf("%s: sent %q, want %q", c.line, got, want)
+		}
+		if got := strings.Join(s.args, " "); got != written {
+			t.Errorf("%s: the step's own keys became %q", c.line, got)
+		}
+	}
+}
+
+func TestQuitKeysCapitalLetterIsShifted(t *testing.T) {
+	f := &fakeRex{screens: []string{""}, exitOnKeys: true}
+	r := newTestRunner(t, f)
+	r.panes["1"] = "c1"
+	r.c.vals["quit-keys"] = []string{"Q"}
+	if err := r.do(mustParse(t, "quit")[0]); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.saw("send-key"); len(got) != 1 || !strings.HasSuffix(got[0], " -- shift+q") {
+		t.Errorf("quit keys: %q", got)
+	}
+}
+
 func TestAboveMatchesAnyPair(t *testing.T) {
 	f := &fakeRex{screens: []string{"posted later (in the sidebar)\nnew messages\nposted later"}}
 	r := newTestRunner(t, f)
