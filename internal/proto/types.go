@@ -245,8 +245,14 @@ type Message struct {
 func (m *Message) Transient() bool { return m.MessageID == "" }
 
 // Body is a message body (§3.5). Members this client does not know are kept
-// in Unknown and written back unchanged, so a save keeps them (wire
-// fixtures, "What a conforming client sends").
+// in Unknown and written back with their values, so a save keeps them (wire
+// fixtures, "What a conforming client sends"). Unknown and Embeds keep the
+// bytes as received, and decoding allows what no request may hold (N29): a
+// lone surrogate escape, invalid UTF-8, a repeated member name. With one of
+// these in Unknown or Embeds, json.Marshal fails rather than change or drop
+// the member, so no edit or move is built from the body (readSnap in
+// internal/client). In the other members decoding has replaced them already
+// (N29), and the body encodes.
 type Body struct {
 	Text     Opt[string]           `json:"text,omitzero"`
 	Format   Opt[string]           `json:"format,omitzero"`

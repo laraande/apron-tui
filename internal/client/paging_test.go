@@ -408,6 +408,37 @@ func TestN65_PageLoadRetryAfter(t *testing.T) {
 	})
 }
 
+// B2, B3, N65: a load whose segment goes during its short retry_after wait
+// (the server discarded the history it continues) is dropped when the wait
+// ends: nothing is sent, and the room takes the next ask.
+func TestN65_PageLoadSegmentGoneInWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := gapRoom(t, nil)
+		h.s.LoadGap("a", 501, FromAbove)
+		hr := c.Take("history", `{"room_id":"a","after":"501","before":"800"}`)
+		c.Send(`{"id":"` + hr.ID + `","error":{"code":-32002,"message":"slow down","data":{"retry_after":5}}}`)
+		c.Notify("room_update", `{"updated":[`+roomRec("a", "1000", "700")+`]}`)
+		wantSegs(t, h, "a", "[801 1000]")
+		if p := phaseOf(h, "a"); p != PhaseLive {
+			t.Fatalf("phase %v, want live: the wait ends another way", p)
+		}
+		onLoop(h, func(*loop) {
+			if p := h.s.st.tracks["a"].load; p == nil || !p.waiting {
+				t.Errorf("load %+v, want it still waiting", p)
+			}
+		})
+		time.Sleep(5 * time.Second)
+		noRequest(t, c, "history")
+		if v := lastView(t, h, "a"); v.Load != nil {
+			t.Errorf("load after the wait %+v", v.Load)
+		}
+		h.s.LoadOlder("a", 801)
+		hr = c.Take("history", `{"room_id":"a","before":"800"}`)
+		c.Reply(hr.ID, page("700", "800", false, "1000", "700"))
+		wantSegs(t, h, "a", "[700 1000]")
+	})
+}
+
 // C21, B2, N65: after a load failed on a long retry_after, or on the
 // fourth in a row, the room remembers when the wait ends. An ask before
 // then is held, a newer one replaces it, and it is sent when the wait

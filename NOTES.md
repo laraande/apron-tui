@@ -125,7 +125,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N26 | Bounding control-function counts | upstream | M4 | — | open, interim |
 | N27 | Server frames with `method` + `id`, `"id": null`, or a bad `result` | ours | M0 | `TestN27_MethodWithIDIsNotification`, `TestN27_NullIDIsAbsent`, `TestN27_InvalidReplyFailsPendingCall` | open, interim |
 | N28 | Leading zeros in `log_id` | ours | M0 | `TestN28_LeadingZeroRejected` | open, interim |
-| N29 | Duplicate names, invalid UTF-8 in frames | ours | M0 | `TestN29_DuplicateNames`, `TestN29_InvalidStringsBecomeReplacementChar`, `TestN29_JSONInvalidStringsBecomeReplacementChar`, `TestN29_RoomRecordWithOddStringIsKept`, `TestN29_OddRoomRecordWithoutLogID`, `TestN29_RoomTitleWithLoneSurrogate`, `TestN29_SidebarDrawsOddTitle` | open, interim |
+| N29 | Duplicate names, invalid UTF-8 in frames | ours | M0 | `TestN29_DuplicateNames`, `TestN29_InvalidStringsBecomeReplacementChar`, `TestN29_JSONInvalidStringsBecomeReplacementChar`, `TestN29_RoomRecordWithOddStringIsKept`, `TestN29_OddRoomRecordWithoutLogID`, `TestN29_RoomTitleWithLoneSurrogate`, `TestN29_SidebarDrawsOddTitle`, `TestN29_BodyUnknownWrittenBackOrRefused` | open, interim |
 | N30 | What "the same name" means | ours | M0 | `TestN30_SameDisplayedNameSharesKey`, `TestN30_StandInFormSharesKey` | open, interim |
 | N31 | Which form of an emoji that differs only in U+FE0F is shown | ours | M0 | `TestN31_EmojiFormFromEarliestSet` | open, interim |
 | N32 | A snapshot with `log_id` below its `message_id` | ours | M0 | `TestN32_SnapshotBelowMessageIDDropped` | open, interim |
@@ -161,7 +161,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList`, `TestN62_UnsupportedListingUntracksRooms`, `TestN62_JoinLeaveSentWithoutListing`, `TestN62_LearnedCapCountsListedRows`, `TestN62_RelistRefusedKeepsTheListing`, `TestN62_TailRefusedListSaysNotLoaded`, `TestN62_TailRefusedListOverServer` | open, interim; live without a listing, a join or leave is sent unchecked (M3.1d1, found by its second code review); a one-room relist (N164) answered `unsupported` or `denied` leaves the listing as it is and stops relists on that connection |
 | N63 | Where `tail` starts a room without a saved position | ours | M2 | `TestN63_StartAtHeadNoRequest`, `TestVP4_OverflowAtHeadPagesDropped` | open, interim |
 | N64 | Order of live records across kinds | upstream | M2 | `TestReactionsAndMembershipsMoveC` | open, interim |
-| N65 | `retry_after` on `history` during a recovery or a page load | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`, `TestVP4_OverflowDuringWaitTakesNewID`, `TestN65_PageLoadRetryAfter`, `TestN65_PageLoadErrorEndsRow`, `TestN65_HeldPageLoadTakesNewID`, `TestN65_PageLoadHeldUntilWaitEnds`, `TestN65_AskHeldThroughWaitShowsAsLoad` | open, interim; M2.4a1: a held page load takes a new `id`; an ask during the wait of a failed load is held until the wait ends; M2.4a2: that held ask shows in the room's view as the load, with when it is sent, rather than the failure; M2.4a3: after a page load failed, only Enter or a move onto its row asks again, never the load ahead (`TestN65_LoadAheadNeverRetriesFailedRow`, `TestAheadAfterFailure`) |
+| N65 | `retry_after` on `history` during a recovery or a page load | ours | M2 | `TestN65_ShortRetryAfterWaitsAndRepeats`, `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`, `TestVP4_OverflowDuringWaitTakesNewID`, `TestN65_PageLoadRetryAfter`, `TestN65_PageLoadErrorEndsRow`, `TestN65_HeldPageLoadTakesNewID`, `TestN65_PageLoadHeldUntilWaitEnds`, `TestN65_AskHeldThroughWaitShowsAsLoad`, `TestN65_LongWaitEndsWithConnectionAndIdentity`, `TestN65_PageLoadSegmentGoneInWait` | open, interim; M2.4a1: a held page load takes a new `id`; an ask during the wait of a failed load is held until the wait ends; M2.4a2: that held ask shows in the room's view as the load, with when it is sent, rather than the failure; M2.4a3: after a page load failed, only Enter or a move onto its row asks again, never the load ahead (`TestN65_LoadAheadNeverRetriesFailedRow`, `TestAheadAfterFailure`) |
 | N66 | Live delivery of a move | upstream | M2 | `TestN66_MoveIntoBufferingRoomApplies`, `TestN66_MovedIntoWaitingRoomPrints` | open, interim |
 | N67 | Whether a checkpoint may advance page by page during a forward fill | upstream | M2 | `TestN67_CheckpointMovesPageByPage`, `TestResumeProperty` | open, interim |
 | N68 | What `tail --resume` saves with `--room`, and for an account that is not stored | ours | M2 | `TestN68_TokenResumesAcrossRestart`, `TestN68_RoomSavesOnlyThatRoom`, `TestN68_GuestAndNameUsage`, `TestN68_TokenlessGuestSavesNothing`, `TestN68_GuestWithTokenSaves` | open, interim |
@@ -1137,7 +1137,10 @@ unrecoverable.
   `error`) makes the frame invalid, so no two readers disagree on what it
   is. Below the envelope, a repeated name takes its last value, and invalid
   UTF-8 or a lone surrogate becomes U+FFFD when decoded into a string. Raw
-  values (`params`, `ext`, embeds) keep the original bytes. A room record
+  values (`params`, `ext`, embeds, the body members this client does not
+  know, a repeated one twice) keep the original bytes, and a body that
+  holds such a value there does not encode, so no edit or move is built
+  from it. A room record
   with such a string is kept, not dropped: the store writes it out again
   with the same options, so an odd string is stored as U+FFFD (in its
   `ext` too, which is re-encoded, not kept byte for byte) and a repeated
@@ -2123,8 +2126,10 @@ for up to an hour (the clamp, Design §5.5).
   buffer, marks the room failed with the delay (`tail`: `the server delayed
   the messages sent while disconnected; catching up in 30s`), shows live
   records, ignores frames and Retry until the wait is over, then recovers
-  from `C`. A fourth `retry_after` in a row on one connection fails the
-  room. A failure after a reported delay is reported too.
+  from `C`. A long wait ends early with its connection (N95) and at an
+  identity change (Design §5.7): the room then recovers at once. A fourth
+  `retry_after` in a row on one connection fails the room. A failure after a
+  reported delay is reported too.
 - M2.1d2: a buffer overflow during a short wait (Design §6.3) restarts the
   recovery when the wait is over, with a new request under a new `id`: the
   old `id` belongs to other params (§1.2).
@@ -2154,7 +2159,9 @@ for up to an hour (the clamp, Design §5.5).
   `TestVP4_OverflowDuringWaitTakesNewID`, `TestN65_PageLoadRetryAfter`,
   `TestN65_PageLoadErrorEndsRow`, `TestN65_HeldPageLoadTakesNewID`,
   `TestN65_PageLoadHeldUntilWaitEnds`, `TestN65_AskHeldThroughWaitShowsAsLoad`,
-  `TestN65_LoadAheadNeverRetriesFailedRow`.
+  `TestN65_LoadAheadNeverRetriesFailedRow`,
+  `TestN65_LongWaitEndsWithConnectionAndIdentity`,
+  `TestN65_PageLoadSegmentGoneInWait`.
 - M2.4a2 (the user's decision B8, 2026-12-10): during the wait after a
   page load of the room failed on `retry_after`, the user's or step 7's,
   an ask held until the wait ends shows in the room's view as that load,

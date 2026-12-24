@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"regexp"
 	"runtime"
 	"strings"
@@ -154,6 +155,68 @@ func TestReactionsGolden(t *testing.T) {
 		t.Error("no reactions drew a row")
 	}
 	golden.RequireEqual(t, b.String())
+}
+
+// The reactions row wraps to the width (docs/review/STANDARDS.md, "Go"):
+// over random totals, with keys wider than the width and wide ones, from
+// widths below the smallest it takes up, no line is wider than the width,
+// every total shows once and in order, whole on one line unless it is wider
+// than a line, and no line ends early: the next total would not have fit.
+func TestReactionsWidthProperty(t *testing.T) {
+	r := rand.New(rand.NewPCG(4, 7))
+	keys := []string{"👍", "👩\u200d💻", "👍🏽", "日本語", "e\u0301", "x", ":partyparrot:",
+		strings.Repeat("x", 60), strings.Repeat("語", 30)}
+	for range 5000 {
+		var rs []Reaction
+		var want []string
+		for range r.IntN(12) {
+			e := Reaction{Emoji: sanitize.Ident(keys[r.IntN(len(keys))]), Count: 1 + r.IntN(2000), Mine: r.IntN(3) == 0}
+			rs = append(rs, e)
+			s := fmt.Sprintf("%s %d", e.Emoji, e.Count)
+			if e.Mine {
+				s = "[" + s + "]"
+			}
+			want = append(want, s)
+		}
+		notKept := max(0, r.IntN(200)-100)
+		if notKept > 0 {
+			want = append(want, fmt.Sprintf("+%d more", notKept))
+		}
+		o := goldenModes[r.IntN(len(goldenModes))].o
+		o.Width = r.IntN(50)
+		g := o.glyphs()
+		room := o.width() - sanitize.StringWidth(g.gutter)
+		i := 0
+		for n, l := range Reactions(rs, notKept, o) {
+			checkLine(t, l, o)
+			row := strings.TrimPrefix(l.Text(), g.gutter)
+			if n > 0 && i < len(want) {
+				before := strings.TrimPrefix(Reactions(rs, notKept, o)[n-1].Text(), g.gutter)
+				if sanitize.StringWidth(before)+2+sanitize.StringWidth(want[i]) <= room {
+					t.Fatalf("width %d: %q fits after %q", o.Width, want[i], before)
+				}
+			}
+			items := strings.Split(row, "  ")
+			for k, got := range items {
+				if i == len(want) {
+					t.Fatalf("width %d: %q is no total", o.Width, got)
+				}
+				if sanitize.StringWidth(want[i]) > room {
+					head, cut := strings.CutSuffix(got, g.ellipsis)
+					// It fills the line, but for half of a wide character.
+					if !cut || k > 0 || len(items) > 1 || !strings.HasPrefix(want[i], head) || sanitize.StringWidth(got) < room-1 {
+						t.Fatalf("width %d: %q, want %q cut, on its own line", o.Width, got, want[i])
+					}
+				} else if got != want[i] {
+					t.Fatalf("width %d: %q, want %q", o.Width, got, want[i])
+				}
+				i++
+			}
+		}
+		if i != len(want) {
+			t.Fatalf("width %d: %d totals drawn, want %d", o.Width, i, len(want))
+		}
+	}
 }
 
 // Spans gives the line's runs as Safe text with their styles, so the UI can

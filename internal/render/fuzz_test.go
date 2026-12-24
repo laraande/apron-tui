@@ -15,10 +15,13 @@ import (
 // lines with placeholders, without the gutter.
 func FuzzBody(f *testing.F) {
 	for _, c := range goldenCases {
-		f.Add(c.msg.Text, uint8(40))
+		f.Add(c.msg.Text, uint8(40), uint8(0))
+		f.Add(c.msg.Text, uint8(20), uint8(partEdited|partNotice|partLabel))
+		f.Add(c.msg.Text, uint8(9), uint8(partEdited|partLabel|partDeleted))
+		f.Add(c.msg.Text, uint8(30), uint8(partNotice|partLabel))
 	}
-	f.Add("&#27;[2J\x1b]8;;https://e.example\x07x\x1b]8;;\x07", uint8(12))
-	f.Add("**e**\u0301 *\u200d*\u200c**\u0301x** `x`\u0301 &#27;**\u0301** \u0085**\u0301**", uint8(20))
+	f.Add("&#27;[2J\x1b]8;;https://e.example\x07x\x1b]8;;\x07", uint8(12), uint8(0))
+	f.Add("**e**\u0301 *\u200d*\u200c**\u0301x** `x`\u0301 &#27;**\u0301** \u0085**\u0301**", uint8(20), uint8(0))
 	for _, c := range []string{
 		"x \x1b]0;*@bob*\x07 y", "x \x1b]0;[@bob](https://e.example/)\x07 y",
 		"see https://x.example/\u009d0;title\u009c ok", "see https://x.example/\x1b]0;title\x07 ok",
@@ -44,18 +47,29 @@ func FuzzBody(f *testing.F) {
 		"[a](https://e.example/#&#x9d;t&#13;y) [a](https://e.example/#&#x9d;%zz&#13;y)",
 		"[x](https://e.example/&#x9d;t&#10;b\\&#7;c&#x9d;\\&#7;d)",
 	} {
-		f.Add(c, uint8(30))
+		f.Add(c, uint8(30), uint8(0))
 	}
-	f.Add("| a | b |\n|---|---|\n| 1 | 2 |", uint8(5))
-	f.Add("> - > - > 1. ```\ncode\n```", uint8(7))
-	f.Fuzz(func(t *testing.T, text string, width uint8) {
+	f.Add("| a | b |\n|---|---|\n| 1 | 2 |", uint8(5), uint8(0))
+	f.Add("> - > - > 1. ```\ncode\n```", uint8(7), uint8(0))
+	f.Add("ten cells.", uint8(20), uint8(partEdited)) // one cell too long for " (edited)"
+	f.Add("nine cell", uint8(20), uint8(partEdited))  // just fits
+	f.Add("0\n", uint8(18), uint8(partEdited))        // at the end of the blank last line
+	f.Add("x", uint8(8), uint8(partEdited))           // no line holds "(edited)"
+	f.Add("x", uint8(9), uint8(partEdited|partNotice|partLabel))
+	f.Fuzz(func(t *testing.T, text string, width, parts uint8) {
 		used := usedRunes(text)
 		for _, mode := range goldenModes {
 			o := mode.o
 			o.Width = int(width)
 			for _, markdown := range []bool{true, false} {
-				m := Message{Text: text, Markdown: markdown, Reply: &Reply{Author: sanitize.Ident("x"), Text: text, Markdown: markdown}}
-				for _, l := range Body(m, o) {
+				m := Message{Text: text, Markdown: markdown, Reply: &Reply{Author: sanitize.Ident("x"), Text: text, Markdown: markdown},
+					Edited: parts&partEdited != 0, Notice: parts&partNotice != 0, Deleted: parts&partDeleted != 0}
+				if parts&partLabel != 0 {
+					m.Labels = []sanitize.Safe{sanitize.Ident(text), sanitize.Ident("image: cat.png")}
+				}
+				lines := Body(m, o)
+				checkParts(t, m, lines, o)
+				for _, l := range lines {
 					checkLine(t, l, o)
 					checkSpans(t, l)
 					checkPrivateUse(t, l, used)
@@ -79,6 +93,68 @@ func FuzzBody(f *testing.F) {
 			}
 		}
 	})
+}
+
+// The parts of a message that FuzzBody draws around the text, as bits.
+const (
+	partEdited = 1 << iota
+	partNotice
+	partLabel
+	partDeleted
+)
+
+// checkParts: a tombstone is "message deleted" and nothing else (§4.4);
+// "(edited)" ends the last line of any other edited message, cut only where
+// no line holds it; the last label is the last thing before it; and the
+// text and the labels, not the quote or "(edited)", have a notice's style
+// when the message is a notice, and only then.
+func checkParts(t *testing.T, m Message, lines []Line, o Options) {
+	t.Helper()
+	g := o.glyphs()
+	var all strings.Builder
+	for _, l := range lines {
+		all.WriteString(strings.TrimPrefix(l.Text(), g.gutter))
+	}
+	drawn := strings.ReplaceAll(all.String(), " ", "")
+	if m.Deleted {
+		if want := strings.ReplaceAll(deletedText, " ", ""); drawn != want {
+			t.Errorf("tombstone drawn as %q", all.String())
+		}
+		return
+	}
+	for i, l := range lines {
+		if l.spans[0].attr&attrReply != 0 || m.Edited && i == len(lines)-1 {
+			continue
+		}
+		for _, s := range l.spans {
+			if s.attr&attrGutter == 0 && (s.attr&attrNotice != 0) != m.Notice {
+				t.Errorf("notice %v, and %q in %q has the other style", m.Notice, s.text, l.Text())
+			}
+		}
+	}
+	if m.Edited {
+		mark := editedMark
+		if room := o.width() - sanitize.StringWidth(g.gutter); sanitize.StringWidth(mark) > room {
+			mark = mark[:room-sanitize.StringWidth(g.ellipsis)] + g.ellipsis
+		}
+		rest, ok := strings.CutSuffix(drawn, mark)
+		if !ok {
+			t.Errorf("edited message ends %q, want %q", lines[len(lines)-1].Text(), mark)
+		}
+		drawn = rest
+		// A line added for it (the gutter and the mark, no space between, as
+		// on the text's own blank last line) only where the last had no room.
+		if n := len(lines); n > 1 && len(lines[n-1].spans) == 2 && lines[n-1].spans[1].text == editedMark {
+			before := lines[n-2]
+			quote := before.spans[0].attr&attrReply != 0
+			if !quote && before.Width()+1+sanitize.StringWidth(editedMark) <= o.width() {
+				t.Errorf("%q is on a line of its own, and fits after %q", editedMark, before.Text())
+			}
+		}
+	}
+	if len(m.Labels) > 0 && !strings.HasSuffix(drawn, "[image:cat.png]") {
+		t.Errorf("the last label is not at the end of %q", all.String())
+	}
 }
 
 // checkPrivateUse: the line holds no private-use character that the text
