@@ -189,22 +189,25 @@ shows a pane takes over its size and sends it focus, and apron-tui marks
 rooms read by focus, so watching changes what is checked. Read the
 report instead. At the end the runner prints `report: file://…`, a page
 (in `~/Library/Caches/handcheck/reports/`, the newest 20 kept) with each
-check, its steps, the screen each `see`, `see-not` and `row` was judged
-on, in its colors, the screen of any step in a pane that failed, and the
-server's log. Open the window after the run to look at the panes as they ended.
+check, its steps, the screen each `see`, `see-not`, `seen` and `row` was
+judged on, in its colors, the screen of any step in a pane that failed,
+and the server's log. Open the window after the run to look at the panes
+as they ended.
 
-At the top of the page is the run's **recording**: the client panes, side
-by side, after each step that sends input and at each change seen while a
-check waits, a frame at a time. Step through it with the buttons, the
-step list beside it, or (after a click on a frame) the arrow keys; ▶
-plays it a frame a second from the frame shown (0.5×, 1×, 2×), and pause
-leaves you there; `Home` and `End` go to the ends. ◆ marks a frame a
-check was judged on, and each check links to its frames. A run with a
-failed check opens at the first failed check's last frame. A scenario
-keeps up to 600 frames and 8 MiB of them; past that, each step keeps its
-last frame, the frames between are thinned, and the page says how many
-were left out. The page runs no script but the playback (its Content Security
-Policy allows only that one), and works without it.
+At the top of the page is the run's **recording**: the client panes,
+side by side, after each step that sends input and at each change seen
+while a check waits, a frame at a time. A `seen` that held on an earlier
+screen shows it again, with the time of that screen. Step through it
+with the buttons, the step list beside it, or (after a click on a frame)
+the arrow keys; ▶ plays it a frame a second from the frame shown (0.5×,
+1×, 2×), and pause leaves you there; `Home` and `End` go to the ends. ◆
+marks a frame a check was judged on, and each check links to its frames.
+A run with a failed check opens at the first failed check's last frame.
+A scenario keeps up to 600 frames and 8 MiB of them; past that, each
+step keeps its last frame, the frames between are thinned, and the page
+says how many were left out. The page runs no script but the playback
+(its Content Security Policy allows only that one), and works without
+it.
 
 ## What a run starts from
 
@@ -285,7 +288,7 @@ scenario.
 | `post USER ROOM TEXT [mention NAME...]` | USER posts in the room (joining it first if needed), mentioning the names (`me` too) in `body.mentions`. `post me ROOM TEXT` posts as you from the runner's own connection (after `me email`): your own message, sent from another client |
 | `read USER ROOM [to TEXT]` | USER reads the room to its newest message, or to the newest one that says exactly TEXT (among its last 100). `read me ROOM` is you reading it in another client, such as the web client (after `me email`): apron-tui gets your read position from the server |
 | `cursor USER ROOM at TEXT`, `cursor USER ROOM none` | the last read position of USER's own that the server sent the runner's connection for ROOM is the newest message saying exactly TEXT (among its last 100), or none came; it must still hold a second later. `cursor me ROOM …` (after `me email`) is what your other client learns of what you read in apron-tui; a `read me ROOM` step counts too, since the server sends it back |
-| `typing USER ROOM [SECONDS]` | USER is typing in the room for SECONDS (a whole number; 8 without it), or stops with `0`. It is sent once and not refreshed, and USER doesn't join the room. The server answers nothing, so only a `see` after it shows that it arrived; a `see-not` passes too when the server dropped it, so it proves something only after a `see` has shown the typing (it stopped, or ran out). `typing me ROOM` (after `me email`) is you typing in another client; if apron-tui rightly shows nothing, the runner can't tell whether it arrived |
+| `typing USER ROOM [SECONDS]` | USER is typing in the room for SECONDS (a whole number; 8 without it), or stops with `0`. It is sent once and not refreshed, and USER doesn't join the room. The server answers nothing, so only a `see` or `seen` after it shows that it arrived; a `see-not` passes too when the server dropped it, so it proves something only after a `see` or `seen` has shown the typing (it stopped, or ran out). `typing me ROOM` (after `me email`) is you typing in another client; if apron-tui rightly shows nothing, the runner can't tell whether it arrived |
 | `servers-entry ADDRESS` | adds a `[[server]]` with `address = ADDRESS`, as written, to the end of apron-tui's `servers.toml` in the run's config folder: before `me`, it comes before the account's own address (login keeps it, adds its own after); a running apron-tui reads it at its next `start`. For an entry apron-tui refuses, such as `servers-entry "https://x.example/ws?key=s"`; no control characters |
 | `start` | starts apron-tui in a pane (a pane whose apron-tui has exited is replaced) |
 | `quit` | presses the quit keys and waits for apron-tui to exit; fails if it had exited already, or exits with an error |
@@ -295,14 +298,15 @@ scenario.
 | `see TEXT above OTHER` | both shown, a line with TEXT above a line with OTHER |
 | `see TEXT in COLOR` | TEXT shown in red, green, yellow, blue, magenta, cyan, or `reverse` or `bold` (from rex's HTML capture) |
 | `see-not TEXT` | the pane does not show TEXT on one row, and still does not a second later |
+| `seen TEXT` | a screen of the pane showed TEXT on one row, though it may not any more: the one the check began with, or one captured since; else waits for it, as `see`. For a text a later step may clear, such as a status-bar notice, which ends at the next key. A text left from the check before counts, as with `see`; one from before the pane's last `start` doesn't. The runner captures the first change after each `start`, `quit`, `key` and `type`, and a pane's changes while a check waits on it, not every screen: use `seen` where the text comes more than once, else `see` with no key before it |
 | `row TEXT has MARK`, `row TEXT lacks MARK` | the line holding TEXT, up to the next `│`, has or lacks MARK: a sidebar row without the pane beside it |
 | `status TEXT`, `status none` | the terminal holds apron-tui's program status record (OSC 7501, id `unread`, as `rex block call program_status` shows it): done, from apron-tui, saying TEXT; or none (waits to be sure, as `see-not`) |
 | `pause` | waits for Enter, to look at the panes |
 
-`start`, `quit`, `key`, `type`, `see`, `see-not`, `row` and `status` act on pane 1;
-add `on 2` (up to 4) for another apron-tui: `start on 2` opens it below
-the one before. A check waits for the screen up to the timeout (and a
-second more), so scenarios need no sleeps.
+`start`, `quit`, `key`, `type`, `see`, `see-not`, `seen`, `row` and `status`
+act on pane 1; add `on 2` (up to 4) for another apron-tui: `start on 2`
+opens it below the one before. A check waits for the screen up to the
+timeout (and a second more), so scenarios need no sleeps.
 
 An email sign-in (`me email`, `user NAME email`) that aprond refuses as
 rate-limited, as it does a second email to one address within 30 s, is

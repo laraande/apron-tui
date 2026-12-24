@@ -51,12 +51,14 @@ type runner struct {
 	inputWait time.Duration       // how long a step that sends input waits for the screen to change
 	sleep     func(time.Duration) // how a sign-in waits out a server's retry_after (nil: time.Sleep)
 
-	panes   map[string]string // pane → block
-	actors  map[string]*actor
-	rooms   map[string]string          // title → room id
-	members map[string]map[string]bool // room id → actor names in it
-	meKind  string
-	meID    string
+	panes map[string]string // pane → block
+	// startedAt is, by pane, the last frame ID before its latest start.
+	startedAt map[string]int
+	actors    map[string]*actor
+	rooms     map[string]string          // title → room id
+	members   map[string]map[string]bool // room id → actor names in it
+	meKind    string
+	meID      string
 
 	secrets    []string // every sign-in code and token the run handled: never published
 	serverRepo string
@@ -413,7 +415,7 @@ func (r *runner) do(s step) error {
 		return r.rex.keys(block, s.args)
 	case "type":
 		return r.rex.send(block, s.args[0])
-	case "see", "see-not", "row", "status":
+	case "see", "see-not", "seen", "row", "status":
 		return r.expect(block, s)
 	}
 	return fmt.Errorf("unknown command")
@@ -894,6 +896,12 @@ func (r *runner) doStart(pane string) error {
 		return err
 	}
 	r.panes[pane] = b
+	if r.rec != nil {
+		if r.startedAt == nil {
+			r.startedAt = map[string]int{}
+		}
+		r.startedAt[pane] = r.rec.nextID
+	}
 	// The size applies when no rex app owns the pane; otherwise the app's
 	// size stands, and the checks do not depend on it.
 	_ = r.rex.resize(b, r.cols, r.rows) // best effort, see above
@@ -945,6 +953,14 @@ const settle = time.Second
 // expect polls the pane's screen until the check holds or time runs out.
 func (r *runner) expect(block string, s step) error {
 	r.judged = ""
+	if s.cmd == "seen" {
+		if f := r.shown(s.pane, s.args[0]); f != nil {
+			f = r.rec.again(r, s, *f)
+			r.judged, r.stepFrame = f.raw[s.pane], f.ID
+			return nil
+		}
+		// Not yet: wait for it, as see does.
+	}
 	// A negative check also needs settle after it first holds.
 	end := time.Now().Add(r.timeout + settle)
 	var since time.Time // when a negative check first held
@@ -972,6 +988,9 @@ func (r *runner) expect(block string, s step) error {
 			if s.cmd == "status" {
 				return fmt.Errorf("not so within %s; the terminal's records were: %s", r.timeout+settle, r.records)
 			}
+			if s.cmd == "seen" {
+				return fmt.Errorf("on no screen captured since the check began, nor within %s; the screen was:\n%s", r.timeout+settle, indent(last))
+			}
 			return fmt.Errorf("not so within %s; the screen was:\n%s", r.timeout+settle, indent(last))
 		}
 		time.Sleep(150 * time.Millisecond)
@@ -980,7 +999,7 @@ func (r *runner) expect(block string, s step) error {
 
 // judgedCmds are the checks judged on the pane: its screen, or the
 // terminal's record for it (status).
-var judgedCmds = map[string]bool{"see": true, "see-not": true, "row": true, "status": true}
+var judgedCmds = map[string]bool{"see": true, "see-not": true, "seen": true, "row": true, "status": true}
 
 // statusID is the id of apron-tui's record in the terminal (OSC 7501;
 // internal/ui's StatusID, not imported: tools stay apart).
@@ -1011,6 +1030,15 @@ func (r *runner) statusHolds(block, want string) (ok, negative bool, err error) 
 	return want == "none", want == "none", nil
 }
 
+// runsText is a capture's text.
+func runsText(runs []styled) string {
+	var b strings.Builder
+	for _, run := range runs {
+		b.WriteString(run.text)
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
 // holds evaluates a check once. negative is true for checks that must
 // stay true (see-not, row … lacks).
 func (r *runner) holds(block string, s step) (ok, negative bool, screen string, err error) {
@@ -1026,11 +1054,7 @@ func (r *runner) holds(block string, s step) (ok, negative bool, screen string, 
 		return ok, negative, "", err
 	}
 	runs := parseRuns(h)
-	var tb strings.Builder
-	for _, run := range runs {
-		tb.WriteString(run.text)
-	}
-	screen = strings.TrimRight(tb.String(), "\n")
+	screen = runsText(runs)
 	lines := strings.Split(screen, "\n")
 	a := s.args
 	switch s.cmd {
@@ -1049,7 +1073,7 @@ func (r *runner) holds(block string, s step) (ok, negative bool, screen string, 
 		}
 		return !has, true, screen, nil
 	}
-	// see TEXT [above TEXT] [in COLOR]
+	// see TEXT [above TEXT] [in COLOR], seen TEXT
 	i := lineOf(lines, a[0])
 	if i < 0 {
 		return false, false, screen, nil

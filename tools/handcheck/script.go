@@ -39,7 +39,7 @@ func (s step) String() string {
 // clientCmds take `on N` and act on a client pane.
 var clientCmds = map[string]bool{
 	"start": true, "quit": true, "key": true, "type": true,
-	"see": true, "see-not": true, "row": true, "status": true,
+	"see": true, "see-not": true, "seen": true, "row": true, "status": true,
 }
 
 // parseFile reads a scenario, with its includes, into steps.
@@ -395,6 +395,10 @@ func validate(s step) error {
 	case "see-not":
 		if len(a) != 1 {
 			return fmt.Errorf("see-not TEXT")
+		}
+	case "seen":
+		if len(a) != 1 {
+			return fmt.Errorf("seen TEXT")
 		}
 	case "row":
 		if len(a) != 3 || (a[1] != "has" && a[1] != "lacks") {
