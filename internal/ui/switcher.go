@@ -146,7 +146,7 @@ func (m *Shell) switchJoined(q []rune) []match {
 	if len(q) == 0 {
 		seen := map[roomRef]bool{m.cur: true}
 		add := func(ref roomRef) {
-			if row, ok := m.rowOfRef(ref); ok && !seen[ref] {
+			if row, ok := m.rowOfRef(ref); ok && !row.open && !seen[ref] {
 				seen[ref] = true
 				out = append(out, match{row: row})
 			}
@@ -157,12 +157,17 @@ func (m *Shell) switchJoined(q []rune) []match {
 		for _, row := range m.order {
 			add(row.ref)
 		}
-		if row, ok := m.rowOfRef(m.cur); ok {
+		// The room open to read is listed with those not joined (M3.10i,
+		// B2), so it is not among these.
+		if row, ok := m.rowOfRef(m.cur); ok && !row.open {
 			out = append(out, match{row: row})
 		}
 		return out
 	}
 	for i, row := range m.order {
+		if row.open {
+			continue
+		}
 		cs, at := clustersOf(m.fullName(row))
 		hit, span, first := shortest(cs, at, q)
 		if hit == nil {
@@ -247,7 +252,26 @@ func (m *Shell) offeredThreadNames(i int, parent string) func(client.NotJoinedRo
 // B6): at most client.MaxNotJoined are matched. skip holds the sidebar's
 // rows, and the threads listed above (M3.7a3, B10).
 func (m *Shell) groupRooms(i int, q []rune, skip map[roomRef]bool) []match {
-	return m.offered(i, m.servers[i].nj.Rooms, q, skip, m.listedName)
+	list := m.servers[i].nj.Rooms
+	// M3.10i B2: the room open to read is listed also when the listing,
+	// which may be partial, lacks it.
+	if p := m.peek; p != nil && p.ref.srv == i && m.roomOf(p.ref) == nil {
+		if !slices.ContainsFunc(list, func(r client.NotJoinedRoom) bool { return r.ID == p.ref.id }) {
+			list = append([]client.NotJoinedRoom{{ID: p.ref.id, Title: p.room.title, Private: p.room.private}}, list...)
+		}
+	}
+	return m.offered(i, list, q, skip, m.withOpenName(i, m.listedName))
+}
+
+// withOpenName is name, but for the room of server i open to read its name
+// elsewhere on the screen: the list may hold an older title (M3.10i).
+func (m *Shell) withOpenName(i int, name func(client.NotJoinedRoom) sanitize.Safe) func(client.NotJoinedRoom) sanitize.Safe {
+	return func(r client.NotJoinedRoom) sanitize.Safe {
+		if m.peeking(roomRef{i, r.ID}) {
+			return m.openRoomName()
+		}
+		return name(r)
+	}
 }
 
 // offered is the rooms of list, of server i, that are not in skip and match
@@ -296,7 +320,9 @@ func (m *Shell) switchList() (stops []match, items []swItem) {
 		if inSidebar == nil {
 			inSidebar = make(map[roomRef]bool, len(m.order))
 			for _, row := range m.order {
-				inSidebar[row.ref] = true
+				if !row.open {
+					inSidebar[row.ref] = true
+				}
 			}
 		}
 		return inSidebar
@@ -309,7 +335,7 @@ func (m *Shell) switchList() (stops []match, items []swItem) {
 		i, parent := m.switchThreads.srv, m.switchThreads.id
 		kept := m.servers[i].threads.List
 		skip := sidebarRows()
-		th.rooms = m.offered(i, kept.Rooms, q, skip, m.offeredThreadNames(i, parent))
+		th.rooms = m.offered(i, kept.Rooms, q, skip, m.withOpenName(i, m.offeredThreadNames(i, parent)))
 		// B10: one listed among the rooms too shows once, here.
 		for _, r := range kept.Rooms[:min(len(kept.Rooms), client.MaxNotJoined)] {
 			skip[roomRef{i, r.ID}] = true
@@ -450,7 +476,7 @@ func (m *Shell) asksThreads(i int, parent string) bool {
 // for them when it lists rooms not joined.
 func (m *Shell) askThreadsOfView() {
 	m.switchThreads, m.threadsUnsent = roomRef{}, false
-	r := m.roomOf(m.cur)
+	r := m.viewRoom(m.cur)
 	if r == nil {
 		return
 	}
@@ -525,7 +551,7 @@ func (m *Shell) switchKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 			return m.moveEnter(mt) // M3.5a4, B4
 		}
 		if mt.listed {
-			return m.switchJoin(mt)
+			return m.openToRead(mt)
 		}
 		// A switch keeps the mode it came from (M2.4h B1): opened over
 		// the cursor, the room opens in selection mode as the cursor's
@@ -591,30 +617,10 @@ func (m *Shell) switchChosen(stops []match) (switchKey, bool) {
 func (m *Shell) switchGone(stops []match, want switchKey, ok bool) tea.Cmd {
 	if i := want.ref.srv; ok && want.listed && i >= 0 && i < len(m.servers) && m.refused(&m.servers[i], gaJoin) {
 		m.pop()
-		return m.switchJoin(match{row: sideRow{ref: want.ref}, listed: true})
+		return m.openToRead(match{row: sideRow{ref: want.ref}, listed: true})
 	}
 	m.moveSwitchSel(stops, 0)
 	return nil
-}
-
-// switchJoin is Enter on a room not joined (B9, B10): the join goes through
-// the outbox as /join's does, with no line (nothing in the input history,
-// the draft as it is), the switcher and the sidebar cursor close, and
-// d4's follow opens the room (joinfollow.go).
-func (m *Shell) switchJoin(mt match) tea.Cmd {
-	if m.top() == modeRooms {
-		m.pop() // as Enter on a joined room (cursorGo)
-	}
-	i := mt.row.ref.srv
-	if i < 0 || i >= len(m.servers) || m.refused(&m.servers[i], gaJoin) {
-		name := "no server to send to"
-		if i >= 0 && i < len(m.servers) {
-			name = m.servers[i].name().String() + " is not signed in"
-		}
-		return m.sayErr(name + ": nothing sent")
-	}
-	w := joinWait{ref: m.cur, noLine: true, f: m.startJoinFollow(i)}
-	return m.queueJoin(i, mt.row.ref.id, mt.name, w)
 }
 
 // switchHeight is the rows the box is sized for: the list with nothing
@@ -648,7 +654,13 @@ func (m *Shell) switchHeight(n int) int {
 	if group > 0 {
 		group++ // the heading
 	}
-	return max(len(m.order)+group, n)
+	rows := len(m.order)
+	for _, row := range m.order {
+		if row.open {
+			rows-- // listed with those not joined
+		}
+	}
+	return max(rows+group, n)
 }
 
 // switchGeom is where the switcher goes on a w × h screen: a box near the

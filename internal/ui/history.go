@@ -203,7 +203,7 @@ func (m *Shell) histKeyAs(ref roomRef, user string) (histKey, bool) {
 		return histKey{}, false
 	}
 	room := ref.id
-	if m.roomOf(ref) == nil {
+	if m.viewRoom(ref) == nil {
 		room = "" // the server's own row, as sendDraft sends it
 	}
 	return histKey{m.servers[ref.srv].addr, user, room}, true

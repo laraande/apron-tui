@@ -100,7 +100,7 @@ func (s *server) has(c string) bool { return s.hasStatusKnown && slices.Contains
 // view (B1): a notice and the state rows are none.
 func (m *Shell) selEditable() *item {
 	it := m.selItem()
-	if it == nil || !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
+	if it == nil || m.reading() || !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
 		return nil
 	}
 	return it
@@ -246,7 +246,7 @@ func (m *Shell) openEdit(it *item, saves []client.OutboxEntry) tea.Cmd {
 // the input's `↑ retry or discard` hint points at, Up enters selection
 // mode as now, saying nothing.
 func (m *Shell) upEdit() (tea.Cmd, bool) {
-	if !m.opts.UpEditsLast || m.edit != nil || m.welcome || m.top() != modeInput {
+	if !m.opts.UpEditsLast || m.edit != nil || m.welcome || m.reading() || m.top() != modeInput {
 		return nil, false
 	}
 	if m.outAttention() {

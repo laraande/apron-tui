@@ -63,8 +63,12 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.paneState(i, ev)
 		m.noticesState(i, ev)
 		m.rowsState(i, ev)
+		m.peekState(i, ev.State) // before connState changes the state
 		m.connState(i, ev)
 		m.noteLabels() // M3.10f, B10
+		if ev.State == client.SignedOut {
+			m.dropPeekOf(i) // M3.10i, B4
+		}
 		switch cause, ends := stateCause(ev.State); {
 		case ends:
 			out = m.endWaits(i, cause)
@@ -92,6 +96,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		if ev.AnotherAccount() {
 			out = m.endWaits(i, causeAnotherAccount)
 			m.forgetLearned(i) // M3.10d, B4
+			m.dropPeekOf(i)    // M3.10i, B4
 		}
 		m.roomsSignedIn(i, ev)
 		m.sideRooms(i, roomless, true)
@@ -111,6 +116,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		out = m.endWaits(i, cause)
 		if cause == causeAnotherAccount {
 			m.forgetLearned(i) // M3.10d, B4
+			m.dropPeekOf(i)    // M3.10i, B4
 		}
 		m.roomsIdentity(i, ev)
 		m.sideRooms(i, roomless, true)
@@ -129,6 +135,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	case client.RoomsListed:
 		m.logListed(i, ev)
 		m.followListed(i, ev)
+		m.forgetUnlisted(i, ev)
 	case client.RoomRecovery:
 		m.logRecovery(i, ev)
 		m.rowsRecovery(i, ev)
@@ -203,7 +210,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	case client.RoomsNamed:
 		m.learnTold(i, ev) // M3.10e B5, B12
 	case client.RoomReading:
-		// M3.10h B16: ignored until M3.10i opens a room to read.
+		return m.roomReading(i, ev)
 	case client.PeopleIndexed:
 		// M3.3a2, B12: nothing to keep here; the compSync and the draw
 		// that follow every message read the new index, so an open `@`

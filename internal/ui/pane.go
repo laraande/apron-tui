@@ -369,7 +369,7 @@ func (m *Shell) dirtyPanes(i int) {
 // prunePanes drops the panes of server i's rooms that left the sidebar.
 func (m *Shell) prunePanes(i int) {
 	for ref := range m.panes {
-		if ref.srv == i && m.roomOf(ref) == nil {
+		if ref.srv == i && m.viewRoom(ref) == nil {
 			delete(m.panes, ref)
 		}
 	}
@@ -652,7 +652,7 @@ func (m *Shell) layoutPane() *paneData {
 // hasPane reports whether the current room has a pane: it is a room, or a
 // server's own placeholder that holds posts without a room (outbox.go).
 func (m *Shell) hasPane() bool {
-	return m.roomOf(m.cur) != nil || (m.cur.id == "" && len(m.postsAt(m.cur)) > 0)
+	return m.viewRoom(m.cur) != nil || (m.cur.id == "" && len(m.postsAt(m.cur)) > 0)
 }
 
 // layout is the current room's layout at width w (docs/DESIGN.md §8.1,

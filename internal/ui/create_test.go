@@ -10,7 +10,6 @@ import (
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
-	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/testutil/hostile"
 )
 
@@ -767,12 +766,12 @@ func TestCreateResultKeepsTypedLineText(t *testing.T) {
 	if want := "looking for #zed" + m.glyphs().ell; noteText(m) != want {
 		t.Errorf("/join looking for the listing: bar %q, want %q", noteText(m), want)
 	}
-	// The switcher's Enter on a room not joined: its `joining #Lab…` stays.
+	// A /join of a room not joined: its `joining #Lab…` stays.
 	m, _, _ = createQueued(t, "/create vault", false)
 	m.joinRoom = func(int, string) (uint64, error) { return 601, nil }
-	m.switchJoin(match{row: sideRow{ref: roomRef{0, "lab"}}, listed: true, name: sanitize.Ident("#Lab")})
+	m.queueJoin(0, "lab", typedName("Lab"), joinWait{ref: m.cur, f: m.startJoinFollow(0)})
 	feed(m, createEnd(501, "vault", nil))
 	if want := "joining #Lab" + m.glyphs().ell; noteText(m) != want {
-		t.Errorf("switcher Enter: bar %q, want %q", noteText(m), want)
+		t.Errorf("/join: bar %q, want %q", noteText(m), want)
 	}
 }

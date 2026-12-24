@@ -2231,3 +2231,58 @@ func TestReadRoomUpdatedWithListRefused(t *testing.T) {
 		})
 	})
 }
+
+// M3.10i B13: a completed read says whether it brought a message newer
+// than any held when it began, which `nothing new` needs.
+func TestReadRoomSaysNewer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := asked(t, nil)
+		done := func(reply string, params string, want bool) {
+			t.Helper()
+			hr := c.Take("history", params)
+			c.Reply(hr.ID, reply)
+			rs, _ := readOut(h)
+			last := rs[len(rs)-1]
+			if last.State != ReadUpToDate || last.Newer != want {
+				t.Fatalf("got %+v, want up to date with Newer %v", last, want)
+			}
+		}
+		done(newest("90", "100", true, "90", "100"), `{"room_id":"r"}`, true)
+		h.s.ReadRoom("r")
+		done(page("", "", false, "100", "1"), `{"room_id":"r","after":"101"}`, false)
+		h.s.ReadRoom("r")
+		done(page("110", "110", false, "110", "1", m("110", "110", "r")), `{"room_id":"r","after":"101"}`, true)
+	})
+}
+
+// M3.10i B13, N3: a read that found another log says that it brought
+// messages, though their ids are below those held before.
+func TestReadRoomSaysNewerAfterRestart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := readTo100(t, nil)
+		h.s.ReadRoom("r")
+		hr := c.Take("history", `{"room_id":"r","after":"101"}`)
+		c.Reply(hr.ID, page("", "", false, "5", "1"))
+		hr = c.Take("history", `{"room_id":"r"}`)
+		c.Reply(hr.ID, newest("4", "5", false, "4", "5"))
+		rs, _ := readOut(h)
+		if last := rs[len(rs)-1]; last.State != ReadUpToDate || !last.Newer {
+			t.Errorf("got %+v, want up to date with Newer", last)
+		}
+	})
+}
+
+// N199 (M3.10i B13): a read that brought only a change of an older message
+// (a new log_id, spec 4.4) reports no newer message.
+func TestN199_ReadRoomEditIsNotNewer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := readTo100(t, nil)
+		h.s.ReadRoom("r")
+		hr := c.Take("history", `{"room_id":"r","after":"101"}`)
+		c.Reply(hr.ID, page("110", "110", false, "110", "1", m("90", "110", "r")))
+		rs, _ := readOut(h)
+		if last := rs[len(rs)-1]; last.State != ReadUpToDate || last.Newer {
+			t.Errorf("got %+v, want up to date without Newer", last)
+		}
+	})
+}

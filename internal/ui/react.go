@@ -114,7 +114,7 @@ func (m *Shell) recentFront(e string) {
 // An outbox row, a notice, a state row and nothing selected give nil.
 func (m *Shell) selReactable() *item {
 	it := m.selItem()
-	if it == nil || !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
+	if it == nil || m.reading() || !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
 		return nil
 	}
 	return it

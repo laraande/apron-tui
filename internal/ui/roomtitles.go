@@ -230,6 +230,7 @@ func (m *Shell) learnList(i, k int, ev client.NotJoined, parent string) {
 	}
 	l.trim()
 	m.noteTitles(i)
+	m.peekLearned(i)
 }
 
 // learnTold takes what an ask's answer or a room_update's updated told of
@@ -274,6 +275,7 @@ func (m *Shell) learnTold(i int, ev client.RoomsNamed) {
 	}
 	l.trim()
 	m.noteTitles(i)
+	m.peekLearned(i)
 }
 
 // listed reports a room that a list in place names.

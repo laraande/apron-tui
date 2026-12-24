@@ -104,7 +104,7 @@ func (m *Shell) dropPaste() tea.Cmd {
 		// to, as the draft does (swapDraft, F2), and counts as choosing
 		// it, as a paste that asks there would (F1), so the room stays
 		// in view while it asks and the question closes when it goes.
-		if m.roomOf(m.cur) != nil {
+		if m.viewRoom(m.cur) != nil {
 			c.room = m.cur
 			if c.pasteOf != nil {
 				c.pasteOf.room = m.cur

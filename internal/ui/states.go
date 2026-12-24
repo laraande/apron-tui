@@ -99,7 +99,7 @@ func (p *paneData) dropFailure() {
 // rowsRecovery shows a room's failed recovery.
 func (m *Shell) rowsRecovery(i int, ev client.RoomRecovery) {
 	ref := roomRef{i, ev.RoomID}
-	if m.roomOf(ref) != nil {
+	if m.viewRoom(ref) != nil {
 		p := m.paneOf(ref)
 		p.dropFailure()
 		if ev.Phase == client.PhaseFailed {
@@ -134,7 +134,7 @@ func (m *Shell) rowsSignedIn(i int, ev client.SignedIn) {
 		// each of its rooms says so once.
 		text := "you are now @" + ev.You.UserID + " · messages sent as @" + ev.Previous + " can no longer be edited from here"
 		for _, r := range m.order {
-			if r.ref.srv == i {
+			if r.ref.srv == i && !r.open {
 				m.addOwn(r.ref, text, false, false)
 			}
 		}
@@ -194,7 +194,7 @@ func (m *Shell) pend(n pendNote) {
 // the current room when it is that server's, or for one that is not
 // connected, in any room (decision 5).
 func (m *Shell) placePending() {
-	if len(m.pending) == 0 || m.roomOf(m.cur) == nil {
+	if len(m.pending) == 0 || m.viewRoom(m.cur) == nil {
 		return
 	}
 	keep := m.pending[:0]
@@ -586,6 +586,19 @@ func (m *Shell) loadingLines(w, n int) []line {
 		out[i] = line{}.fit(w)
 	}
 	t := "loading" + m.glyphs().ell
+	if m.reading() && m.peek.unavailable {
+		// M3.10i B11: no read will come.
+		var rows []line
+		for _, l := range wrapWords(unavailableText, max(w-4, 1)) {
+			rows = append(rows, line{glyph(strings.Repeat(" ", max((w-sanitize.Line(l).Width())/2, 0)), stPlain), glyph(l, stFaint)})
+		}
+		for i, l := range rows {
+			if at := max((n-len(rows))/2, 0) + i; at < n {
+				out[at] = l.fit(w)
+			}
+		}
+		return out
+	}
 	l := line{glyph(strings.Repeat(" ", max((w-len([]rune(t)))/2, 0)), stPlain), glyph(t, stFaint)}
 	out[max((n-1)/2, 0)] = l.fit(w)
 	return out

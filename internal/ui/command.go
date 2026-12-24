@@ -39,7 +39,8 @@ type cmdNote struct {
 	member  *memberNote // an /invite or /remove (slice M3.2a4)
 	private bool        // asked for as private: a /create-private's, or a /thread's (M3.7a1)
 	quiet   bool        // a join whose room opened before its answer: no `joined` (M3.1d4, B10)
-	noLine  bool        // a join the switcher's Enter queued: no line was typed (M3.1d5, B14)
+	join    string      // the room_id a join is of (slice M3.10i, B18)
+	open    bool        // sent from a room open to read (slice M3.10i)
 	// room is how the log names its room, taken when the command was
 	// queued (M3.1b4, B1); answer is what the server said while it was
 	// written (B5, B6, B8).
@@ -66,7 +67,7 @@ func (m *Shell) noteCommand(i int, key uint64, c client.Command, saved bool) {
 	if s.cmds == nil {
 		s.cmds = map[uint64]cmdNote{}
 	}
-	n := cmdNote{unsaved: !saved, room: m.logRoom(i, c.RoomID)}
+	n := cmdNote{unsaved: !saved, room: m.logRoom(i, c.RoomID), open: m.peeking(roomRef{i, c.RoomID})}
 	if c.RoomID != "" { // B9: no echo without a room
 		m.seq++
 		n.key = itemKey{m.noticeAfter(m.paneOf(m.postRoom(i, c.RoomID))), m.seq, 0}
@@ -135,8 +136,9 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 		m.logCommand(i, note, d.Command, "", stPlain)
 	}
 	ref := m.postRoom(i, d.Command.RoomID)
-	if d.Command.RoomID == "" || m.roomOf(ref) == nil {
-		// B9: it has no row and no echo.
+	if d.Command.RoomID == "" || m.viewRoom(ref) == nil || note.open && ref.id != d.Command.RoomID {
+		// B9: it has no row and no echo; nor has one sent from a room open to
+		// read that was closed since (M3.10i), which another room would show.
 		text := m.glyphs().prompt + m.oneLine(d.Command.Text)
 		if d.Err != nil {
 			return m.say(text+m.glyphs().dash+words, stWarn)
@@ -167,9 +169,10 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 		// M3.4a1 (B12, spec 4.1): its reply_to comes back with it, as `e`
 		// brings back a post's; an empty draft that replies to a message
 		// meanwhile, another one or one the command had no reply to, is
-		// left as it is.
+		// left as it is. A reply hidden in a room open to read is none
+		// (M3.10i, B10).
 		r := m.entryReply(i, client.OutboxEntry{Key: d.Key, Method: proto.MethodCommand, Command: d.Command})
-		if *reply == nil || r != nil && (*reply).id == r.id {
+		if *reply == nil || m.reading() || r != nil && (*reply).id == r.id {
 			*draft, *back = []rune(cleanTyped(sanitize.Block(d.Command.Text).String())), 0
 			if !m.titling() {
 				m.inTop = 0
@@ -265,9 +268,6 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 		case isJoinEntry(e):
 			// M3.1d3, B9: as a leave's.
 			line = "/join " + m.leaveName(i, e.Room, note)
-			if note.noLine {
-				line = "join " + m.leaveName(i, e.Room, note) // M3.1d5, B14
-			}
 			m.joinFailed(i, e.Key) // M3.1d4, B9
 		case isCreateEntry(e):
 			// M3.2a2, B5: the title as typed; no log entry. A create with
