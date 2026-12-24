@@ -535,7 +535,10 @@ Rules for the parts:
   this slice's row set to `in progress (<branch>)`; what the brief
   brings (a split's new row and its criteria, step 1, and a change to
   a BACKLOG entry the slice takes, which `rebase.py --pushed-brief`
-  accepts in a claim commit); and every
+  accepts in a claim commit; so is `tools/pages-index/techtree.json`,
+  the tech tree's data: a new increment or slice row that no node
+  there covers turns `go test ./tools/pages-index` red, so its node
+  goes in the same commit); and every
   merged slice's row still `in review` set to `done`. Find those with
   `git fetch origin` and
   `python3 -I -B .claude/scripts/maintain.py plan --rev HEAD` (it reads

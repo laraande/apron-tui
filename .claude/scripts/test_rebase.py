@@ -741,6 +741,22 @@ class RebaseTest(unittest.TestCase):
                          % (brief, self.rev("HEAD~1")))
         self.assertClean()
 
+    def test_a_claim_that_updates_the_tech_tree_data_rebases(self):
+        # A claim that adds a plan's first slice rows changes the tech
+        # tree's data in the same commit, or its go test is red (#619).
+        sh(self.wt, "git", "reset", "-q", "--hard", "main")
+        self.write("docs/PLAN.md", "| e3 |\n")
+        self.write("tools/pages-index/techtree.json", "{}\n")
+        plan = self.commit("docs(plan): e3 row")
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("feat(pkg): b")
+        self.push_to_origin(plan)
+        self.on_main("README", "one\ntwo\nthree\nfour\n")
+        code, got, err = self.run_it("--pushed-brief", "yes", fetch=True)
+        self.assertEqual(code, 0, err)
+        self.assertEqual((got["verdict"], got["remote_head"]), ("ok", plan))
+        self.assertClean()
+
     def test_a_dropped_unpushed_backlog_commit_after_the_claim_rebases(self):
         # A builder's docs(backlog) commit after the pushed claim, which
         # main also made: the rebase drops it, but origin's commits and
@@ -973,7 +989,7 @@ class RebaseTest(unittest.TestCase):
         old = self.rev("HEAD")
         code, _, err = self.run_it("--pushed-brief", "yes", fetch=True)
         self.assertEqual(code, 2, err)
-        self.assertIn("not only the claim (PLAN, BACKLOG and brief edits)", err)
+        self.assertIn("not only the claim (PLAN, BACKLOG, techtree.json and brief edits)", err)
         self.assertEqual(self.rev("HEAD"), old)
         self.assertClean()
 

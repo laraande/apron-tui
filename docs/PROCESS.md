@@ -284,8 +284,9 @@ through the fix lane. What differs from a slice:
   the flag is needed whenever origin holds them. `rebase.py` asks
   origin fresh and goes on only when origin holds nothing but the
   branch's leading pre-build commits (each changes `docs/PLAN.md`,
-  `docs/BACKLOG.md` or slice briefs and nothing else; no merge, no
-  fixup, nothing HEAD lacks). It refuses a fix branch, and a rebase
+  `docs/BACKLOG.md`, `tools/pages-index/techtree.json` or slice briefs
+  and nothing else; no merge, no fixup, nothing HEAD lacks). It
+  refuses a fix branch, and a rebase
   that drops one of those commits or folds other files into one. A
   claim that renames a BACKLOG entry, when main has changed BACKLOG
   too, stops as `changed`: the merge driver knows an entry by its

@@ -20,8 +20,10 @@ refused: once pushed, merge main in, and only if it conflicts
 The one exception, with --pushed-brief yes: a slice claimed as a draft
 PR (pushed without -u), whose origin head, fetched fresh, holds only
 the branch's leading pre-build commits: each changes docs/PLAN.md,
-docs/BACKLOG.md or slice briefs and nothing else, and none is a merge
-or a fixup!, squash! or amend! commit. Merging main in can't get past
+docs/BACKLOG.md, tools/pages-index/techtree.json (the tech tree's data,
+whose tests need new slice rows in it) or slice briefs and nothing
+else, and none is a merge or a fixup!, squash! or amend! commit.
+Merging main in can't get past
 a conflict in one of those: the fold must still rewrite the commits origin holds
 (M2.4e3). The rebase runs as below, and once it has moved the branch,
 the JSON's push is the command that puts the rebased counterparts of
@@ -122,6 +124,7 @@ import fold  # noqa: E402
 
 PLAN = "docs/PLAN.md"
 BACKLOG = "docs/BACKLOG.md"
+TECHTREE = "tools/pages-index/techtree.json"
 FIX_BRIEF = re.compile(r"^docs/briefs/fix-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 BRIEF = re.compile(r"^docs/briefs/[^/]+\.md$")
 
@@ -287,14 +290,15 @@ def names_in(wt, commit):
 def pre_build(wt, commit):
     """Whether a commit is one the planner makes before a slice's build:
     it changes docs/PLAN.md, docs/BACKLOG.md (the claim may rename or
-    decide an entry the slice takes; any BACKLOG-only commit counts) or
-    slice briefs and nothing else. Not a merge,
+    decide an entry the slice takes; any BACKLOG-only commit counts),
+    the tech tree's data (its tests need new slice rows in it) or slice
+    briefs and nothing else. Not a merge,
     not an empty commit, and not a fix brief (whose commit carries code,
     its red test)."""
     if len(git(wt, "rev-list", "--parents", "-n", "1", commit).split()) > 2:
         return False
     names = names_in(wt, commit)
-    return bool(names) and all(n in (PLAN, BACKLOG) or (BRIEF.match(n) and not FIX_BRIEF.match(n)) for n in names)
+    return bool(names) and all(n in (PLAN, BACKLOG, TECHTREE) or (BRIEF.match(n) and not FIX_BRIEF.match(n)) for n in names)
 
 
 def leading_pre_build(wt, commits):
@@ -333,7 +337,7 @@ def pushed_part(wt, branch, head, onto):
                                    "rebase by hand" % (branch, c[:12]))
     pre = leading_pre_build(wt, git(wt, "rev-list", "--reverse", "%s..%s" % (base, head)).split())
     if len(public) > len(pre):
-        raise fix_lane.Refused("origin's %s holds a built commit (%s), not only the claim (PLAN, BACKLOG and brief edits): "
+        raise fix_lane.Refused("origin's %s holds a built commit (%s), not only the claim (PLAN, BACKLOG, techtree.json and brief edits): "
                                "merge main in only if it conflicts" % (branch, public[len(pre)][:12]))
     return r, len(public)
 
@@ -351,7 +355,7 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushe
     pushed = ("the branch was pushed (claimed, or its PR open): merge main in only if it conflicts "
               "(git merge origin/main; after one that touched docs/BACKLOG.md, "
               "python3 -I -B .claude/scripts/backlog_merge.py check)")
-    pushed_hint = ("; if origin holds only its claim (PLAN, BACKLOG and brief edits; a slice claimed as a draft PR, nothing "
+    pushed_hint = ("; if origin holds only its claim (PLAN, BACKLOG, techtree.json and brief edits; a slice claimed as a draft PR, nothing "
                    "built pushed), --pushed-brief yes")
     if pushed_brief and not fetch:
         raise UsageError("--pushed-brief yes asks origin fresh: not with --no-fetch")
@@ -418,7 +422,7 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushe
                 raise fix_lane.Refused("the rebase dropped or merged a pushed pre-build commit (main made the same "
                                        "change?): which commit stands for origin's head is unclear; rebase by hand")
             if len(commits) < n_public or not all(pre_build(scratch, c) for c in commits[:n_public]):
-                raise fix_lane.Refused("after the fold, origin's commits are not only the claim (PLAN, BACKLOG and brief edits) "
+                raise fix_lane.Refused("after the fold, origin's commits are not only the claim (PLAN, BACKLOG, techtree.json and brief edits) "
                                        "(a fixup brought other files into one): rebase by hand")
             push = "git push --force-with-lease=%s:%s origin %s:%s" % (
                 shlex.quote("refs/heads/" + branch), remote_head, commits[n_public - 1], shlex.quote("refs/heads/" + branch))
