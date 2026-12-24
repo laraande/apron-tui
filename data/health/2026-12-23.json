@@ -1,22 +1,22 @@
 {
  "date": "2026-12-23",
- "commit": "62799247841c339d9fdb38fd343f65b3903b67f5",
+ "commit": "b252d89587268fe500b81af83f05caa594d09985",
  "lines": {
   "ci": 1484,
-  "docs": 60569,
+  "docs": 60819,
   "integration": 1733,
-  "production": 50021,
+  "production": 50476,
   "testdata": 15858,
   "testinfra": 2708,
-  "tests": 124196,
+  "tests": 125326,
   "tooling": 20592,
-  "website": 19732
+  "website": 19982
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 22408,
-   "tests": 54788
+   "code": 22395,
+   "tests": 54841
   },
   {
    "path": "internal/client",
@@ -30,8 +30,8 @@
   },
   {
    "path": "internal/render",
-   "code": 2804,
-   "tests": 3706
+   "code": 2961,
+   "tests": 4437
   },
   {
    "path": "internal/store",
@@ -39,14 +39,14 @@
    "tests": 4048
   },
   {
+   "path": "internal/sanitize",
+   "code": 1280,
+   "tests": 1594
+  },
+  {
    "path": "internal/auth",
    "code": 1229,
    "tests": 2677
-  },
-  {
-   "path": "internal/sanitize",
-   "code": 969,
-   "tests": 1248
   },
   {
    "path": "internal/proto",
@@ -112,8 +112,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 2903,
- "avg_cyclo": 5.27,
+ "funcs": 2931,
+ "avg_cyclo": 5.28,
  "hot": [
   {
    "score": 106,
@@ -167,7 +167,7 @@
    "score": 58,
    "pkg": "render",
    "func": "(*mdRenderer).table",
-   "at": "internal/render/markdown.go:242"
+   "at": "internal/render/markdown.go:245"
   },
   {
    "score": 57,
@@ -228,6 +228,12 @@
    "pkg": "render",
    "func": "scanEscapes",
    "at": "internal/render/escapes.go:274"
+  },
+  {
+   "score": 44,
+   "pkg": "render",
+   "func": "(*mdRenderer).inline",
+   "at": "internal/render/markdown.go:646"
   },
   {
    "score": 44,
