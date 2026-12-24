@@ -1,27 +1,27 @@
 {
  "date": "2026-12-23",
- "commit": "3f4dc0c739ac74a0be8f5489e012daae93f7ed90",
+ "commit": "0e7a69ea2f88560a87467525e78284b65187ca7e",
  "lines": {
   "ci": 1480,
-  "docs": 59273,
+  "docs": 60281,
   "integration": 1669,
-  "production": 49155,
-  "testdata": 15745,
+  "production": 49598,
+  "testdata": 15858,
   "testinfra": 2708,
-  "tests": 120637,
-  "tooling": 19331,
+  "tests": 122997,
+  "tooling": 19416,
   "website": 19237
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 21924,
-   "tests": 52867
+   "code": 22252,
+   "tests": 54401
   },
   {
    "path": "internal/client",
-   "code": 11717,
-   "tests": 35396
+   "code": 11810,
+   "tests": 36167
   },
   {
    "path": "cmd/apron-tui",
@@ -30,8 +30,8 @@
   },
   {
    "path": "internal/render",
-   "code": 2758,
-   "tests": 3626
+   "code": 2775,
+   "tests": 3651
   },
   {
    "path": "internal/store",
@@ -50,8 +50,8 @@
   },
   {
    "path": "internal/proto",
-   "code": 863,
-   "tests": 1742
+   "code": 868,
+   "tests": 1772
   },
   {
    "path": "internal/persist",
@@ -100,10 +100,6 @@
    "internal/ui/mouse.go:409,416"
   ],
   [
-   "internal/client/reaction.go:302,307",
-   "internal/client/saves.go:346,351"
-  ],
-  [
    "cmd/apron-tui/signals.go:54,66",
    "cmd/apron-tui/signals.go:73,85"
   ],
@@ -116,8 +112,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 2857,
- "avg_cyclo": 5.26,
+ "funcs": 2883,
+ "avg_cyclo": 5.25,
  "hot": [
   {
    "score": 106,
@@ -126,10 +122,10 @@
    "at": "internal/ui/prefs.go:242"
   },
   {
-   "score": 90,
+   "score": 93,
    "pkg": "ui",
    "func": "(*Shell).fitStatus",
-   "at": "internal/ui/statusbar.go:517"
+   "at": "internal/ui/statusbar.go:520"
   },
   {
    "score": 70,
@@ -200,12 +196,6 @@
   {
    "score": 51,
    "pkg": "ui",
-   "func": "(*Shell).commandsFailed",
-   "at": "internal/ui/command.go:202"
-  },
-  {
-   "score": 51,
-   "pkg": "ui",
    "func": "(*Shell).do",
    "at": "internal/ui/keymap.go:144"
   },
@@ -250,6 +240,12 @@
    "pkg": "ui",
    "func": "(*Shell).helpRows",
    "at": "internal/ui/help.go:222"
+  },
+  {
+   "score": 42,
+   "pkg": "ui",
+   "func": "(*Shell).commandsFailed",
+   "at": "internal/ui/command.go:208"
   }
  ],
  "biggest": [
@@ -266,16 +262,16 @@
    "lines": 1056
   },
   {
+   "file": "internal/ui/outbox.go",
+   "lines": 1047
+  },
+  {
    "file": "internal/ui/input.go",
    "lines": 1033
   },
   {
-   "file": "internal/client/unread.go",
-   "lines": 1015
-  },
-  {
-   "file": "internal/ui/outbox.go",
-   "lines": 1010
+   "file": "internal/client/outbox.go",
+   "lines": 1030
   }
  ]
 }
