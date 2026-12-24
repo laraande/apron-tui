@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview of #635: apron-tui backlog</title>
+<style>
+ 
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20);--ok:light-dark(#1d7a3a,#6cc88a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(24px,4vw,48px) max(5vw,16px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:8px}
+.top h1{margin:0}
+.repo{font-size:15px;font-weight:500}
+.lede{color:var(--mut);margin:0 0 28px;max-width:70ch}
+.banner{background:var(--acc);color:#fff;padding:10px max(5vw,16px);font-weight:500}
+.banner a{text-decoration-color:#fff}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:40px;align-items:start}
+@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.id{font:600 15px ui-monospace,Menlo,monospace}
+.tag{font-size:13px;border-radius:99px;padding:0 9px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.tag.done{border-color:var(--ok);color:var(--ok)}
+.tag.now{background:var(--acc);border-color:var(--acc);color:#fff}
+.tag.warn{border-color:light-dark(#9a3412,#fdba74);color:light-dark(#9a3412,#fdba74)}
+.wrap>h2{font-size:19px;margin:24px 0 6px}
+.key{font-size:14px;color:var(--mut);margin:-16px 0 24px}
+.mock{font-size:14px;font-weight:500}
+.links{display:block;font-size:14px}
+.slices{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.slices>li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.slices .name{font-weight:500}
+.mocks{max-width:820px}
+aside section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:18px}
+aside h2{font-size:17px;margin:0 0 8px}
+aside ul{margin:0;padding-left:18px}
+aside p{margin:0;color:var(--mut);font-size:14px}
+code{font:.9em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+details{margin-top:6px;font-size:14px}
+summary{cursor:pointer;color:var(--mut)}
+.nav{font-size:15px;margin:-16px 0 24px}
+.crumbs{font-size:14px;color:var(--mut);margin:0 0 14px}
+.crumbs .sep{margin:0 8px}
+.crumbs [aria-current]{color:var(--ink);font-weight:600}
+.day{border-top:2px solid var(--ink);padding:12px 0 18px}
+.day h2{font-size:19px;margin:0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.day dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:10px 0 0}
+.day dt{color:var(--mut);font-size:14px;padding-top:2px}
+.day dd{margin:0}
+.day dd ul{margin:0;padding-left:18px}
+.chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 8px}
+.chips li{border:1px solid var(--line);border-radius:6px;padding:0 7px;font-size:14px}
+.chips li.off{border-style:dashed;border-color:var(--mut)}
+.quiet{color:var(--mut);margin:8px 0 0}
+.ok{color:var(--ok)}
+.bad{color:light-dark(#b3261e,#ff8a80)}
+.note{border-left:3px solid var(--acc);padding:6px 12px;margin-top:12px;background:light-dark(#fff,#202226);border-radius:0 6px 6px 0}
+.note h3{font-size:16px;margin:0}
+.note h4{font-size:14px;margin:10px 0 2px}
+.note p,.note ul{margin:4px 0 0}
+.note small{color:var(--mut)}
+.months{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 18px;font-size:14px}
+.months a[rel=prev]{margin-left:auto}
+.day h2 a.self{color:inherit;text-decoration:none}
+.day h2 a.self:hover{text-decoration:underline}
+.day:target{background:var(--card);box-shadow:-12px 0 0 var(--card),12px 0 0 var(--card)}
+.tag.off{border-style:dashed}
+main>h2,.mocks>section>h2{font-size:19px;margin:26px 0 8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--mut)}
+.tile .k{font-size:13px}
+.tile .v{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;color:var(--ink)}
+.tile .d{font-size:13px;font-variant-numeric:tabular-nums}
+.tile .d.up{color:light-dark(#9a3412,#fdba74)}
+.tile svg{display:block;width:100%;height:34px;margin-top:4px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:500}
+td.n,th.n{text-align:right}
+.barcell{width:38%}
+.hbar{display:flex;height:10px;border-radius:3px;overflow:hidden;background:var(--line)}
+.hbar span{display:block;height:100%}
+.hbar .p,.key .p{background:var(--ink)}.hbar .t,.key .t{background:var(--mut)}
+table+.key,.quiet+.key{margin-top:8px}  
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+.changes{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.changes li{border-left:3px solid var(--acc);background:light-dark(#fff,#202226);padding:5px 10px;border-radius:0 6px 6px 0;font-size:14px}
+.about{color:var(--mut);font-size:15px;margin:-16px 0 20px}
+.verdict{border:2px solid var(--ink);border-radius:10px;padding:2px 16px 12px;margin:18px 0}
+.rec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:10px}
+.rec header{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.rec h3{margin:0;font-size:17px}
+.rec .num{font:600 15px ui-monospace,Menlo,monospace;color:var(--mut)}
+.rec dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:8px 0 0;font-size:15px}
+.rec dt{color:var(--mut);font-size:14px;padding-top:1px}
+.rec dd{margin:0}
+.scroll{overflow-x:auto}
+.roi table th small{font-weight:400}
+.miss{font-style:normal;color:light-dark(#9a3412,#fdba74);background:light-dark(#f8e6dc,#2a1f19);border-radius:4px;padding:0 4px}
+td.miss{padding:5px 8px}
+.roi h3{font-size:16px;margin:18px 0 4px}
+.roi .key{margin:8px 0 18px}
+.roi-chart{display:block;width:100%;max-width:760px;height:auto;font:11px system-ui,sans-serif;fill:var(--mut)}
+.roi-chart line{stroke:var(--line)}
+.roi-chart .hit{fill:transparent}
+.roi-chart g:hover .hit{fill:var(--line);fill-opacity:.4}
+.roi-product{fill:var(--acc);background:var(--acc)}
+.roi-tooling{fill:var(--mut);background:var(--mut)}
+.roi-docs{fill:light-dark(#c3c6cb,#53575e);background:light-dark(#c3c6cb,#53575e)}
+.roi-green{fill:light-dark(#5f9a6e,#5c9c6c);background:light-dark(#5f9a6e,#5c9c6c)}
+.roi-decision{fill:light-dark(#9da1a9,#6b6f77);background:light-dark(#9da1a9,#6b6f77)}
+.roi-chain{fill:light-dark(#b8665f,#c27a72);background:light-dark(#b8665f,#c27a72)}
+.how{padding-left:18px;max-width:80ch}
+.how li{margin:4px 0}
+</style>
+<style>
+.wrap{max-width:1120px;padding:20px max(4vw,16px) 48px}
+.top{flex-wrap:nowrap;margin-bottom:14px}
+.top h1{font-size:28px}
+.reports{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:22px}
+.reports a{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-decoration:none;display:flex;flex-direction:column}
+.reports a:hover{border-color:var(--acc)}
+.reports span{font-size:15px;font-weight:600}
+.reports b{font-size:21px;line-height:1.3;font-variant-numeric:tabular-nums}
+.reports small{font-size:13px;line-height:1.3;color:var(--mut)}
+.cols{grid-template-columns:minmax(0,1fr) 300px;gap:32px}
+.cols>main{grid-column:1;grid-row:1}
+.cols>aside{grid-column:2;grid-row:1}
+main>h2{font-size:19px;margin:0 0 6px}
+h2 small{font-size:15px;font-weight:400;color:var(--mut);margin-left:6px}
+.steps{list-style:none;padding:0;font-size:15px}
+aside .steps{padding:0}
+.steps>li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid var(--line)}
+.steps>li>span{min-width:0}
+.steps .st{flex:none;color:var(--mut);white-space:nowrap}
+.steps .st.now{color:light-dark(#b23c00,#ff7a3d);font-weight:600}
+.open{list-style:none;padding:0;font-size:15px}
+aside .open{padding:0;margin-top:10px}
+.next h2{margin-top:16px}
+.next .steps>li{justify-content:flex-start}
+.next .id{min-width:3em;flex:none}
+.today{border:2px solid var(--acc);border-radius:12px;background:var(--card);padding:14px 16px 4px;margin-bottom:26px}
+.today h2{font-size:19px;margin:0 0 6px}
+.sum{margin:0 0 8px}
+.sum b{font-size:21px}
+.bar{display:flex;gap:2px;height:8px;margin-bottom:8px}
+.bar i{border-radius:2px}
+.bar .plan{background:var(--acc)}.bar .fix{background:var(--mut)}.bar .rest{background:var(--line)}
+.d,.g{margin:0;border-top:1px solid var(--line);font-size:15px}
+.d>summary,.g>summary{color:inherit;list-style:none;display:flex;align-items:center;gap:10px;min-height:44px}
+.d>summary::-webkit-details-marker,.g>summary::-webkit-details-marker{display:none}
+.d>summary::after,.g>summary::after{content:"";width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(-45deg);flex:none;margin:0 4px 0 2px}
+.d[open]>summary::after,.g[open]>summary::after{transform:rotate(45deg)}
+summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.g>summary>span:first-child{flex:1}
+.g>summary .n,.d>summary .n{white-space:nowrap;color:var(--mut);font-variant-numeric:tabular-nums}
+.g>div{padding-bottom:12px}
+.g p{margin:4px 0}
+.g div>ul{margin:0;padding-left:18px}
+.g .list{list-style:none;padding:0;display:grid;gap:7px}
+.list li{padding-left:3.2em;text-indent:-3.2em}
+.list a{display:inline-block;min-width:3.2em;text-indent:0;color:var(--mut);font-variant-numeric:tabular-nums}
+.d>div{padding:0 0 10px 14px}
+.when{font-weight:600;min-width:6.2em;flex:none}
+.what{flex:1;color:var(--mut)}
+.narrow{max-width:820px}
+.narrow .bar{margin-bottom:18px}
+.narrow main>h2{margin:26px 0 6px}
+.narrow .what{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.narrow .when{min-width:3.4em}
+.narrow .steps{margin:8px 0}
+.narrow .steps>li{justify-content:flex-start;padding:7px 0}
+.narrow .steps .id{min-width:2em}
+.narrow .steps .st{margin-left:auto}
+.sl a{margin-left:6px}
+.sl ul{margin:4px 0;padding-left:18px}
+.scope{margin:4px 0 8px;color:var(--mut);font-size:15px}
+.old{list-style:none;padding:0;margin:0;font-size:14px}
+.old li{padding:6px 0;border-top:1px solid var(--line)}
+.more{font-size:14px;margin:8px 0}
+.about{font-size:14px;margin:28px 0 0;max-width:70ch}
+@media(max-width:900px){.cols{display:block}.next{display:none}}
+@media(max-width:560px){
+.reports{grid-template-columns:repeat(3,minmax(0,1fr))}
+.reports b,.reports small{display:none}
+.reports a{padding:6px;min-height:46px;align-items:center;justify-content:center;text-align:center}
+.reports span{font-size:14px}
+.d>summary{gap:6px}.when{min-width:5.4em}.what{font-size:14px}
+}
+</style>
+<style>
+.narrow .n{white-space:normal;text-align:right}
+.entries{list-style:none;margin:0;padding:0;font-size:15px}
+.entries li{padding:7px 0;border-top:1px solid var(--line)}
+.entries small{display:block;font-size:14px;color:var(--mut)}
+.narrow .d>summary .when{flex:1}
+.narrow .tiles{margin:16px 0;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.tile .d{border:0}
+</style>
+</head>
+<body>
+<div class="banner">Preview of <a href="https://github.com/laraande/apron-tui/pull/635">pull request #635</a>: its backlog. <a href="../../">The site from main</a></div>
+<div class="wrap narrow">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../../">apron-tui</a><span class="sep" aria-hidden="true">›</span><a href="./">PR #635 preview</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Backlog</span></nav>
+<header class="top"><h1>Backlog</h1><a class="repo" href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md">On GitHub</a></header>
+<p class="sum"><b>86 entries</b>, 20 of them bugs (all rated low). Since 17 Dec, bugs fell from 47 to 20 and everything else grew from 56 to 66.</p>
+<div class="tiles">
+ <div class="tile"><div class="k">All entries</div><div class="v">86</div><div class="d">−17 since 17 Dec</div><svg viewBox="-3 0 166 34" preserveAspectRatio="none" aria-hidden="true"><polyline points="0.0,18.6 12.3,16.0 24.6,6.5 36.9,30.0 49.2,11.0 61.5,9.7 73.8,4.0 86.2,5.9 98.5,8.4 110.8,6.5 123.1,4.6 135.4,7.2 147.7,13.5 160.0,14.8" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>
+ <div class="tile"><div class="k">Bugs</div><div class="v">20</div><div class="d">−27 since 17 Dec</div><svg viewBox="-3 0 166 34" preserveAspectRatio="none" aria-hidden="true"><polyline points="0.0,27.6 12.3,30.0 24.6,19.8 36.9,29.2 49.2,8.7 61.5,9.5 73.8,4.0 86.2,9.5 98.5,13.5 110.8,13.5 123.1,14.2 135.4,15.8 147.7,26.1 160.0,25.3" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>
+ <div class="tile"><div class="k">Features and enhancements</div><div class="v">51</div><div class="d">&#43;15 since 17 Dec</div><svg viewBox="-3 0 166 34" preserveAspectRatio="none" aria-hidden="true"><polyline points="0.0,30.0 12.3,30.0 24.6,28.8 36.9,24.1 49.2,24.1 61.5,24.1 73.8,22.9 86.2,17.0 98.5,15.8 110.8,14.6 123.1,7.5 135.4,8.7 147.7,4.0 160.0,5.2" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>
+ <div class="tile"><div class="k">Chores</div><div class="v">15</div><div class="d">−5 since 17 Dec</div><svg viewBox="-3 0 166 34" preserveAspectRatio="none" aria-hidden="true"><polyline points="0.0,11.2 12.3,4.9 24.6,4.0 36.9,30.0 49.2,26.4 61.5,23.7 73.8,22.8 86.2,23.7 98.5,23.7 110.8,21.9 123.1,23.7 135.4,24.6 147.7,25.5 160.0,27.3" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>
+</div>
+<main>
+<h2>By section</h2>
+<details class="d"><summary><span class="when">Bugs <small>19</small></span><span class="n">all low</span></summary><div>
+ <ul class="entries">
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#each-rooms-first-count-at-start-walks-the-room-for-your-newest-message">Each room&#39;s first count at start walks the room for your newest message</a><small>Low: a slower start with many rooms, most of all on the Pi; counts are right</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#an-edited-mention-can-be-read-from-a-view-of-a-log-that-has-gone">An edited mention can be read from a view of a log that has gone</a><small>Low: rare, and one mention shows as read that was not</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#the--popup-works-out-its-rows-several-times-per-update">The <code>#</code> popup works out its rows several times per update</a><small>Low: with 10,000 rooms it is about 80,000 room visits per key, which may lag on the Pi</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-roomlist-for-each-room-that-catches-up">A RoomList for each room that catches up</a><small>Low: it costs only with hundreds of rooms (memory while blocked, start time on the Raspberry Pi)</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-room-tracked-again-keeps-its-old-ready-mark">A room tracked again keeps its old ready mark</a><small>Low: the history capability rarely comes and goes</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-room-not-joined-can-show-another-member-count-once-joined">A room not joined can show another member count once joined</a><small>Low: only a server that sends such lists; the count shows in the switcher&#39;s group of rooms not joined since M3.1d5 (#412), which did not take the fix</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-gap-load-from-below-dropped-when-the-memory-limit-arrives-during-its-wait">A gap load from below dropped when the memory limit arrives during its wait</a><small>Low: it needs the limit to arrive within a short wait or a reconnect; asking the row again loads it from above</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#the-recovery-buffer-and-the-frame-queue-have-no-byte-bound">The recovery buffer and the frame queue have no byte bound</a><small>Low: needs a server sending records near the read limit during a recovery; worst on the Pi</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-status-notification-after-a-frame-without-status-mutes-again">A <code>status</code> notification after a frame without <code>status</code> mutes again</a><small>Low: needs a server to drop <code>status</code> mid-connection, then either a request in flight (a mute, or a rename) or a broken server sending a mute or status with none in flight</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#past-the-dropped-room-record-each-own-join-or-watch-lists-again">Past the dropped-room record, each own join or watch lists again</a><small>Low: only an account with more joined rooms than the room limit and 64 more; each join, create or watch the user makes costs one small request for a room the server may not list, and the room still gets its row or the Warning says why not</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-link-whose-label-is-an-image-misjudges-a-mention-beside-it">A link whose label is an image misjudges a mention beside it</a><small>Low: a mention drawn plain in a rare markdown shape</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#join-before-live-finds-a-room-in-the-last-connections-listing"><code>/join</code> before Live finds a room in the last connection&#39;s listing</a><small>Low: it needs a stale listing entry whose ID is the name of a room joined elsewhere, during the seconds before Live</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-mention-typed-inside-a-reference-spelled-escape-rings-unseen">A mention typed inside a reference-spelled escape rings unseen</a><small>Low: the sender has to type the escape on purpose, and a hostile client can already send any <code>mentions</code> list whatever the body shows</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-reference-escape-cut-at-a-line-break-can-show-what-its-raw-form-hides">A reference escape cut at a line break can show what its raw form hides</a><small>Low: needs a hostile sender; it shows text the raw form hides, and nothing hidden parses as markdown</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-menu-or-the-completion-popup-at-4-rows-shows-no-choice">A menu or the completion popup at 4 rows shows no choice</a><small>Low: 4-row screens are rare; the menu&#39;s keys (1-9, Esc) still work, and at 5 rows both show a row</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#kept-users-have-no-byte-cap">Kept users have no byte cap</a><small>Low: only a hostile or broken server can make the names large, and the count cap still bounds the number of users</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-reaction-set-dropped-later-from-the-store-reads-as-held">A reaction set dropped later from the store reads as held</a><small>Low: it needs a message whose set was dropped from memory and then a reaction on it</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-sender-named-only-in-their-messages-does-not-count-by-name">A sender named only in their messages does not count by name</a><small>Low: needs a server that sends no member list for a room, and two users with one name; author lines still tell them apart where both wrote</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#an-apron-links-line-names-a-room-by-a-title-that-looks-like-anothers">An Apron link&#39;s line names a room by a title that looks like another&#39;s</a><small>Low: the line says <code>not joined</code> first, and <code>Enter</code> goes nowhere</small></li>
+ </ul>
+</div></details>
+<details class="d"><summary><span class="when">Before the first release <small>4</small></span><span class="n">3 chores, 1 enhancement</span></summary><div>
+ <ul class="entries">
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#name-the-binary-the-user-decides">Name the binary</a> <span class="tag">chore</span> <span class="tag now">to decide</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#release-workflow-and-010">Release workflow and 0.1.0</a> <span class="tag">chore</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#our-glyphs-with-runewidth_eastasian">Our glyphs with <code>RUNEWIDTH_EASTASIAN</code></a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#the-release-archives-carry-the-third-party-notices">The release archives carry the third-party notices</a> <span class="tag">chore</span></li>
+ </ul>
+</div></details>
+<details class="d"><summary><span class="when">Any time <small>48</small></span><span class="n">21 enhancements, 19 features, 8 chores</span></summary><div>
+ <ul class="entries">
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#reconnect-soon-after-the-network-comes-back">Reconnect soon after the network comes back</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#prune-unused-entries-of-the-tail-file">Prune unused entries of the tail file</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#one-key-reader-and-a-step-table-for-the-sign-in">One key reader and a step table for the sign-in</a> <span class="tag">chore</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#end-to-end-sign-in-tests-with-a-browser">End-to-end sign-in tests with a browser</a> <span class="tag">chore</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#tmux-as-a-tested-terminal">tmux as a tested terminal</a> <span class="tag">chore</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#gutter-style-as-a-setting">Gutter style as a setting</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-blank-row-between-the-messages-of-a-group">A blank row between the messages of a group</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#markdown-over-8-kib-formatted">Markdown over 8 KiB, formatted</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#width-of-thai-and-indic-clusters-and-the-other-terminals">Width of Thai and Indic clusters, and the other terminals</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#room-order-in-the-sidebar">Room order in the sidebar</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#rooms-you-have-not-joined-in-the-sidebar">Rooms you have not joined, in the sidebar</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#key-profiles-readlineemacs-and-vim">Key profiles: readline/Emacs and vim</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#command-palette">Command palette</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#clickable-urls-in-the-pane-the-user-decides">Clickable URLs in the pane</a> <span class="tag">feature</span> <span class="tag now">to decide</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#apron-tui-servers-the-server-list-on-the-command-line"><code>apron-tui servers</code>: the server list on the command line</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#start-on-the-defaults-when-configtoml-does-not-load">Start on the defaults when <code>config.toml</code> does not load</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#browser-settings-for-the-sign-in-from-inside-the-ui">Browser settings for the sign-in from inside the UI</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-schema-for-configtoml-for-editors">A schema for <code>config.toml</code>, for editors</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#apron-tui-config-init---print"><code>apron-tui config init --print</code></a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#change-settings-on-the-preferences-screen-the-user-decides">Change settings on the Preferences screen</a> <span class="tag">feature</span> <span class="tag now">to decide</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#memory-limits-settings-and-seeing-them-work">Memory limits: settings, and seeing them work</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#named-steps-in-four-long-functions">Named steps in four long functions</a> <span class="tag">chore</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#wrap-the-input-at-word-breaks">Wrap the input at word breaks</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#the-held-hint-while-not-connected-the-user-decides">The held hint while not connected</a> <span class="tag">enhancement</span> <span class="tag now">to decide</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#follow-ups-from-add-server-149">Follow-ups from <code>/add-server</code> (#149)</a> <span class="tag">chore</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#record-the-terminals-again-for-i-h-l--p-s-s-and-m">Record the terminals again for <code>i</code>, <code>h</code>, <code>l</code>, <code>,</code>, <code>p</code>, <code>s</code>, <code>S</code> and <code>M</code></a> <span class="tag">chore</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#tail-shows-recorded-names-not-the-kept-ones"><code>tail</code> shows recorded names, not the kept ones</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#taps-in-the-room-switcher">Taps in the room switcher</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-tap-in-the-input-puts-the-cursor-at-the-tapped-column">A tap in the input puts the cursor at the tapped column</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#outbox-writes-in-the-ui-and-their-results">Outbox writes in the UI and their results</a> <span class="tag">chore</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#tests-the-m2-code-review-found-missing">Tests the M2 code review found missing</a> <span class="tag">chore</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#the--lists-rows-with-their-hints-and-their-own-texts">The <code>/</code> list&#39;s rows with their hints and their own texts</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#read-a-room-before-joining">Read a room before joining</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#showing-a-rooms-topic">Showing a room&#39;s topic</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#membership-changes-as-rows-in-the-pane">Membership changes as rows in the pane</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-hint-for-the-familiar-command-words">A hint for the familiar command words</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#private-threads">Private threads</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#say-in-the-app-that-a-server-lists-more-rooms-than-apron-tui-keeps">Say in the app that a server lists more rooms than apron-tui keeps</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#the-look-alike-mark-on-an-authors-id">The look-alike mark on an author&#39;s ID</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#an-edit-keeps-the-characters-it-did-not-change">An edit keeps the characters it did not change</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#the-reactions-queue-from-my-sets-record">The reaction&#39;s queue from my set&#39;s record</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#skin-tones-for-reactions">Skin tones for reactions</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#open-the-thread-a-message-already-has">Open the thread a message already has</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#go-to-a-quoted-message-in-another-room">Go to a quoted message in another room</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#add-a-private-rooms-members-to-its-new-threads">Add a private room&#39;s members to its new threads</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#an-invite-link-in-add-server">An invite link in <code>/add-server</code></a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#quote-the-message-an-apron-link-leads-to">Quote the message an Apron link leads to</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#xdg-open-may-read-browser-for-the-sign-in"><code>xdg-open</code> may read <code>$BROWSER</code> for the sign-in</a> <span class="tag">enhancement</span></li>
+ </ul>
+</div></details>
+<details class="d"><summary><span class="when">When the phone can reach the Pi <small>1</small></span><span class="n">1 chore</span></summary><div>
+ <ul class="entries">
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#phone-checks-of-apron-tui-keys">Phone checks of <code>apron-tui keys</code></a> <span class="tag">chore</span></li>
+ </ul>
+</div></details>
+<details class="d"><summary><span class="when">After M5 <small>12</small></span><span class="n">8 features, 3 chores, 1 enhancement</span></summary><div>
+ <ul class="entries">
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#ghostty-compatibility">Ghostty compatibility</a> <span class="tag">chore</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#lxterminal-compatibility">LXTerminal compatibility</a> <span class="tag">chore</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#agent-skills-for-the-cli">Agent skills for the CLI</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#bug-reports-from-an-apron-room">Bug reports from an Apron room</a> <span class="tag">chore</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#save-an-attachment-to-disk-the-user-decides">Save an attachment to disk</a> <span class="tag">feature</span> <span class="tag now">to decide</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#set-the-avatar-from-a-file">Set the avatar from a file</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#a-status-message-in-your-own-words">A status message in your own words</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#earlier-versions-of-an-edited-message">Earlier versions of an edited message</a> <span class="tag">feature</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#quieter-tail-no-updated-line-that-repeats-the-last-one">Quieter <code>tail</code>: no <code>(updated)</code> line that repeats the last one</a> <span class="tag">enhancement</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#usage-metrics-with-opentelemetry-the-user-decides">Usage metrics with OpenTelemetry</a> <span class="tag">feature</span> <span class="tag now">to decide</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#crash-and-invariant-reports-with-sentry-the-user-decides">Crash and invariant reports with Sentry</a> <span class="tag">feature</span> <span class="tag now">to decide</span></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#run-as-rex-blocks">Run as Rex blocks</a> <span class="tag">feature</span></li>
+ </ul>
+</div></details>
+<details class="d"><summary><span class="when">Servers without <code>rooms</code> <small>2</small></span><span class="n">1 bug, 1 enhancement</span></summary><div>
+ <ul class="entries">
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#the-capability-log-line-flaps-on-a-server-without-rooms">The capability log line flaps on a server without <code>rooms</code></a><small>Low: no server known to us sends such frames; two warning lines per connection when one does</small></li>
+  <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#resume-rooms-on-a-server-without-rooms">Resume rooms on a server without <code>rooms</code></a> <span class="tag">enhancement</span></li>
+ </ul>
+</div></details>
+<h2>Waiting on a decision <small>7</small></h2>
+<ul class="entries"><li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#name-the-binary-the-user-decides">Name the binary</a></li><li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#clickable-urls-in-the-pane-the-user-decides">Clickable URLs in the pane</a></li><li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#change-settings-on-the-preferences-screen-the-user-decides">Change settings on the Preferences screen</a></li><li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#the-held-hint-while-not-connected-the-user-decides">The held hint while not connected</a></li><li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#save-an-attachment-to-disk-the-user-decides">Save an attachment to disk</a></li><li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#usage-metrics-with-opentelemetry-the-user-decides">Usage metrics with OpenTelemetry</a></li><li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/BACKLOG.md#crash-and-invariant-reports-with-sentry-the-user-decides">Crash and invariant reports with Sentry</a></li></ul>
+<h2>Outside these counts</h2>
+<ul class="entries">
+ <li><a href="plan.html">Plan</a>: 22 of 29 increments done. In progress: <span class="id">M3.10</span> Copy and links. To come: <span class="id">M3.11</span>, <span class="id">M3.12</span>, <span class="id">M4.x</span>, <span class="id">M5</span>, <span class="id">M6</span>, <span class="id">M7</span>.</li>
+ <li><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/TOOLING.md">Tooling backlog</a>: 2 to do now, 59 parked.<small><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/TOOLING.md#local-checks-pass-with-a-golden-that-holds-the-local-time-zone">Local checks pass with a golden that holds the local time zone</a></small><small><a href="https://github.com/laraande/apron-tui/blob/chore/backlog-page/docs/TOOLING.md#the-quick-mutes-hand-check-fails-about-two-runs-in-three">The quick-mutes hand check fails about two runs in three</a></small></li>
+</ul>
+</main>
+<footer class="about">Counted from <code>docs/BACKLOG.md</code> and <code>docs/TOOLING.md</code> on 2026-12-24; built again every night and when either changes. The trend lines: up to the last 30 days counted.</footer>
+</div>
+</body>
+</html>
