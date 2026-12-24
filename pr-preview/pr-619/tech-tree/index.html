@@ -40,7 +40,7 @@ h1{font:600 28px/1.1 var(--title);letter-spacing:.04em;margin:0;color:var(--gold
 .frame>svg{position:absolute;width:34px;height:34px;z-index:6;color:var(--gold2);fill:#2a180b;stroke:currentColor;stroke-width:1.5;pointer-events:none}
 .frame>svg:nth-of-type(1){left:-14px;top:-14px}.frame>svg:nth-of-type(2){right:-14px;top:-14px;transform:scaleX(-1)}
 .frame>svg:nth-of-type(3){left:-14px;bottom:-14px;transform:scaleY(-1)}.frame>svg:nth-of-type(4){right:-14px;bottom:-14px;transform:scale(-1)}
-.view{position:absolute;inset:0;overflow:auto;scroll-padding:100px 60px 60px 160px;cursor:grab;overscroll-behavior:contain}
+.view{position:absolute;inset:0;overflow:auto;scroll-padding:calc(92px*var(--z,1) + 8px) 60px 60px calc(132px*var(--z,1) + 28px);cursor:grab;overscroll-behavior:contain}
 .view.drag{cursor:grabbing;user-select:none}
 .map{position:relative;width:5533px;height:1656px;background:radial-gradient(ellipse at 30% 20%,#fff6da88,transparent 55%),radial-gradient(ellipse at 80% 75%,#b9966033,transparent 50%),var(--parch)}
 .lane{position:absolute;left:0;width:100%;border-top:1px solid #b59f70}
@@ -232,93 +232,93 @@ header{display:block}h1{margin:10px 0 8px}
 <div class="lane" style="top:1412px;height:244px"></div>
 <div class="lanes" aria-hidden="true"><b style="top:92px;height:136px">Protocol and sync</b><b style="top:228px;height:124px">Sign-in and security</b><b style="top:352px;height:234px">Reading</b><b style="top:586px;height:344px">Writing</b><b style="top:930px;height:138px">Rooms and people</b><b style="top:1068px;height:344px">Terminal and platform</b><b style="top:1412px;height:244px">Scripting</b></div>
 <svg class="wires" width="5533" height="1656" aria-hidden="true">
-<path d="M1087 1487H1103V1429H3829V1505H3853" data-from="tail" data-to="pipe"/>
-<path d="M1324 303H1348V245H3822V293H3853" data-from="passkey" data-to="qr"/>
-<path d="M1568 1157H1592V1311H4554V1353H4585" data-from="shell" data-to="lxterminal"/>
-<path d="M1826 427H1843V369H3334V417H3365" data-from="pane" data-to="live-text"/>
-<path d="M1826 427H1843V369H4554V408H4585" data-from="pane" data-to="versions"/>
-<path d="M2084 427H2101V1092H2596V1144H2626" data-from="unread" data-to="title"/>
-<path d="M1826 1157H1850V1085H3348V1169H3365" data-from="preferences" data-to="notifications"/>
-<path d="M2084 668H2108V479H2345V414H2368" data-from="send" data-to="links"/>
-<path d="M2084 668H2108V602H3334V658H3365" data-from="send" data-to="upload"/>
-<path d="M1826 1260H1864V486H2352V439H2368" data-from="server-panel" data-to="links"/>
-<path d="M2084 1157H2101V1099H5050V1138H5066" data-from="mouse" data-to="release"/>
-<path d="M2572 668H2603V609H3341V686H3365" data-from="commands" data-to="upload"/>
-<path d="M2572 668H2603V1106H3341V1144H3365" data-from="commands" data-to="notifications"/>
-<path d="M3074 1019H3091V947H3334V1006H3365" data-from="manage" data-to="members"/>
-<path d="M2572 881H2596V479H4554V437H4585" data-from="edit" data-to="versions"/>
-<path d="M3318 1019H3334V1208H4554V1247H4585" data-from="threads" data-to="rex-blocks"/>
-<path d="M2572 1019H2610V968H3348V1031H3365" data-from="presence" data-to="members"/>
-<path d="M2572 427H2589V1169H2626" data-from="links" data-to="title"/>
+<path d="M1087 1487H1103V1429H3829V1509H3853" data-from="tail" data-to="pipe"/>
+<path d="M1324 303H1348V245H3822V295H3853" data-from="passkey" data-to="qr"/>
+<path d="M1568 1157H1592V1311H4554V1355H4585" data-from="shell" data-to="lxterminal"/>
+<path d="M1826 427H1843V369H3334V419H3365" data-from="pane" data-to="live-text"/>
+<path d="M1826 427H1843V369H4554V404H4585" data-from="pane" data-to="versions"/>
+<path d="M2084 427H2101V1092H2596V1139H2626" data-from="unread" data-to="title"/>
+<path d="M1826 1157H1850V1085H3348V1174H3365" data-from="preferences" data-to="notifications"/>
+<path d="M2084 668H2108V479H2345V409H2368" data-from="send" data-to="links"/>
+<path d="M2084 668H2108V602H3334V660H3365" data-from="send" data-to="upload"/>
+<path d="M1826 1260H1864V486H2352V444H2368" data-from="server-panel" data-to="links"/>
+<path d="M2084 1157H2101V1099H5050V1134H5066" data-from="mouse" data-to="release"/>
+<path d="M2572 668H2603V609H3341V690H3365" data-from="commands" data-to="upload"/>
+<path d="M2572 668H2603V1106H3341V1139H3365" data-from="commands" data-to="notifications"/>
+<path d="M3074 1019H3091V947H3334V1001H3365" data-from="manage" data-to="members"/>
+<path d="M2572 881H2596V479H4554V435H4585" data-from="edit" data-to="versions"/>
+<path d="M3318 1019H3334V1208H4554V1242H4585" data-from="threads" data-to="rex-blocks"/>
+<path d="M2572 1019H2610V968H3348V1036H3365" data-from="presence" data-to="members"/>
+<path d="M2572 427H2589V1174H2626" data-from="links" data-to="title"/>
 <path d="M2572 427H2589V427H2626" data-from="links" data-to="file-card"/>
 <path d="M2830 427H2847V427H2870" data-from="file-card" data-to="previews"/>
-<path d="M2830 427H2847V616H3348V649H3365" data-from="file-card" data-to="upload"/>
-<path d="M3569 668H3585V1436H3836V1477H3853" data-from="upload" data-to="pipe"/>
-<path d="M3569 668H3585V1539H3836V1587H3853" data-from="upload" data-to="post"/>
+<path d="M2830 427H2847V616H3348V645H3365" data-from="file-card" data-to="upload"/>
+<path d="M3569 668H3585V1436H3836V1479H3853" data-from="upload" data-to="pipe"/>
+<path d="M3569 668H3585V1539H3836V1589H3853" data-from="upload" data-to="post"/>
 <path d="M3569 427H3585V427H3602" data-from="live-text" data-to="live-terminal"/>
-<path d="M3806 427H3822V1468H3853" data-from="live-terminal" data-to="pipe"/>
-<path d="M4057 1487H4074V313H4097" data-from="pipe" data-to="siege"/>
-<path d="M4057 1487H4074V1539H4554V1587H4585" data-from="pipe" data-to="skills"/>
-<path d="M4057 1597H4081V321H4097" data-from="post" data-to="siege"/>
-<path d="M4057 1597H4081V1546H4568V1615H4585" data-from="post" data-to="skills"/>
-<path d="M4057 303H4074V284H4097" data-from="qr" data-to="siege"/>
-<path d="M4301 303H4317V1147H4334" data-from="siege" data-to="pi"/>
-<path d="M4538 1157H4561V1578H4585" data-from="pi" data-to="skills"/>
-<path d="M4538 1157H4561V445H4585" data-from="pi" data-to="versions"/>
-<path d="M4538 1157H4561V1272H4585" data-from="pi" data-to="rex-blocks"/>
-<path d="M4538 1157H4561V1085H5286V1144H5303" data-from="pi" data-to="distribution"/>
+<path d="M3806 427H3822V1464H3853" data-from="live-terminal" data-to="pipe"/>
+<path d="M4057 1487H4074V311H4097" data-from="pipe" data-to="siege"/>
+<path d="M4057 1487H4074V1539H4554V1589H4585" data-from="pipe" data-to="skills"/>
+<path d="M4057 1597H4081V325H4097" data-from="post" data-to="siege"/>
+<path d="M4057 1597H4081V1546H4568V1619H4585" data-from="post" data-to="skills"/>
+<path d="M4057 303H4074V303H4097" data-from="qr" data-to="siege"/>
+<path d="M4301 303H4317V1149H4334" data-from="siege" data-to="pi"/>
+<path d="M4538 1157H4561V1574H4585" data-from="pi" data-to="skills"/>
+<path d="M4538 1157H4561V449H4585" data-from="pi" data-to="versions"/>
+<path d="M4538 1157H4561V1277H4585" data-from="pi" data-to="rex-blocks"/>
+<path d="M4538 1157H4561V1085H5286V1139H5303" data-from="pi" data-to="distribution"/>
 <path d="M4789 1157H4805V1157H4822" data-from="name" data-to="release-workflow"/>
-<path d="M4789 1157H4805V1092H5043V1147H5066" data-from="name" data-to="release"/>
-<path d="M5026 1157H5043V1175H5066" data-from="release-workflow" data-to="release"/>
-<path d="M5270 1157H5286V1169H5303" data-from="release" data-to="distribution"/>
+<path d="M4789 1157H4805V1092H5043V1149H5066" data-from="name" data-to="release"/>
+<path d="M5026 1157H5043V1157H5066" data-from="release-workflow" data-to="release"/>
+<path d="M5270 1157H5286V1157H5303" data-from="release" data-to="distribution"/>
 <path d="M362 179H378V179H395" data-from="protocol" data-to="store" class="gold"/>
-<path d="M362 179H378V121H616V169H639" data-from="protocol" data-to="connection" class="gold"/>
-<path d="M362 303H378V1429H867V1499H883" data-from="safe-text" data-to="tail" class="gold"/>
-<path d="M362 303H378V369H1599V417H1622" data-from="safe-text" data-to="pane" class="gold"/>
-<path d="M599 179H623V128H1348V166H1364" data-from="store" data-to="reconnect" class="gold"/>
-<path d="M599 179H623V376H1606V408H1622" data-from="store" data-to="pane" class="gold"/>
-<path d="M843 179H860V1474H883" data-from="connection" data-to="tail" class="gold"/>
-<path d="M843 179H860V293H883" data-from="connection" data-to="accounts" class="gold"/>
-<path d="M843 179H860V121H1341V191H1364" data-from="connection" data-to="reconnect" class="gold"/>
-<path d="M843 179H860V1085H1341V1144H1364" data-from="connection" data-to="shell" class="gold"/>
-<path d="M1087 1487H1103V1429H1592V1499H1622" data-from="tail" data-to="resume" class="gold"/>
+<path d="M362 179H378V121H616V171H639" data-from="protocol" data-to="connection" class="gold"/>
+<path d="M362 303H378V1429H867V1504H883" data-from="safe-text" data-to="tail" class="gold"/>
+<path d="M362 303H378V369H1599V419H1622" data-from="safe-text" data-to="pane" class="gold"/>
+<path d="M599 179H623V128H1348V161H1364" data-from="store" data-to="reconnect" class="gold"/>
+<path d="M599 179H623V376H1606V404H1622" data-from="store" data-to="pane" class="gold"/>
+<path d="M843 179H860V1469H883" data-from="connection" data-to="tail" class="gold"/>
+<path d="M843 179H860V295H883" data-from="connection" data-to="accounts" class="gold"/>
+<path d="M843 179H860V121H1341V196H1364" data-from="connection" data-to="reconnect" class="gold"/>
+<path d="M843 179H860V1085H1341V1139H1364" data-from="connection" data-to="shell" class="gold"/>
+<path d="M1087 1487H1103V1429H1592V1504H1622" data-from="tail" data-to="resume" class="gold"/>
 <path d="M1087 303H1103V303H1120" data-from="accounts" data-to="passkey" class="gold"/>
-<path d="M1324 303H1348V245H1592V290H1622" data-from="passkey" data-to="signin-ui" class="gold"/>
-<path d="M843 1157H867V1092H1348V1169H1364" data-from="keys" data-to="shell" class="gold"/>
-<path d="M1568 179H1585V1474H1622" data-from="reconnect" data-to="resume" class="gold"/>
-<path d="M1568 179H1585V602H1857V655H1880" data-from="reconnect" data-to="send" class="gold"/>
-<path d="M1568 179H1585V479H1857V524H1880" data-from="reconnect" data-to="scrollback" class="gold"/>
-<path d="M1568 179H1585V1247H1622" data-from="reconnect" data-to="server-panel" class="gold"/>
-<path d="M1568 179H1585V121H2345V166H2368" data-from="reconnect" data-to="read-sync" class="gold"/>
-<path d="M1568 1157H1592V1029H1622" data-from="shell" data-to="sidebar" class="gold"/>
-<path d="M1568 1157H1592V445H1622" data-from="shell" data-to="pane" class="gold"/>
+<path d="M1324 303H1348V245H1592V285H1622" data-from="passkey" data-to="signin-ui" class="gold"/>
+<path d="M843 1157H867V1092H1348V1174H1364" data-from="keys" data-to="shell" class="gold"/>
+<path d="M1568 179H1585V1469H1622" data-from="reconnect" data-to="resume" class="gold"/>
+<path d="M1568 179H1585V602H1857V650H1880" data-from="reconnect" data-to="send" class="gold"/>
+<path d="M1568 179H1585V479H1857V519H1880" data-from="reconnect" data-to="scrollback" class="gold"/>
+<path d="M1568 179H1585V1242H1622" data-from="reconnect" data-to="server-panel" class="gold"/>
+<path d="M1568 179H1585V121H2345V161H2368" data-from="reconnect" data-to="read-sync" class="gold"/>
+<path d="M1568 1157H1592V1027H1622" data-from="shell" data-to="sidebar" class="gold"/>
+<path d="M1568 1157H1592V449H1622" data-from="shell" data-to="pane" class="gold"/>
 <path d="M1568 1157H1592V1157H1622" data-from="shell" data-to="preferences" class="gold"/>
-<path d="M1568 1157H1592V315H1622" data-from="shell" data-to="signin-ui" class="gold"/>
-<path d="M1568 1157H1592V1272H1622" data-from="shell" data-to="server-panel" class="gold"/>
-<path d="M1826 1019H1850V439H1880" data-from="sidebar" data-to="unread" class="gold"/>
-<path d="M1826 1019H1850V947H2596V1031H2626" data-from="sidebar" data-to="join" class="gold"/>
-<path d="M1826 1019H1850V947H2352V893H2368" data-from="sidebar" data-to="edit" class="gold"/>
-<path d="M1826 427H1843V414H1880" data-from="pane" data-to="unread" class="gold"/>
-<path d="M1826 427H1843V680H1880" data-from="pane" data-to="send" class="gold"/>
-<path d="M1826 427H1843V549H1880" data-from="pane" data-to="scrollback" class="gold"/>
-<path d="M1826 427H1843V1147H1880" data-from="pane" data-to="mouse" class="gold"/>
-<path d="M2084 427H2101V252H2345V191H2368" data-from="unread" data-to="read-sync" class="gold"/>
-<path d="M1826 1157H1850V1085H2345V1031H2368" data-from="preferences" data-to="presence" class="gold"/>
+<path d="M1568 1157H1592V320H1622" data-from="shell" data-to="signin-ui" class="gold"/>
+<path d="M1568 1157H1592V1277H1622" data-from="shell" data-to="server-panel" class="gold"/>
+<path d="M1826 1019H1850V444H1880" data-from="sidebar" data-to="unread" class="gold"/>
+<path d="M1826 1019H1850V947H2596V1036H2626" data-from="sidebar" data-to="join" class="gold"/>
+<path d="M1826 1019H1850V947H2352V898H2368" data-from="sidebar" data-to="edit" class="gold"/>
+<path d="M1826 427H1843V427H1880" data-from="pane" data-to="unread" class="gold"/>
+<path d="M1826 427H1843V685H1880" data-from="pane" data-to="send" class="gold"/>
+<path d="M1826 427H1843V554H1880" data-from="pane" data-to="scrollback" class="gold"/>
+<path d="M1826 427H1843V1149H1880" data-from="pane" data-to="mouse" class="gold"/>
+<path d="M2084 427H2101V252H2345V196H2368" data-from="unread" data-to="read-sync" class="gold"/>
+<path d="M1826 1157H1850V1085H2345V1036H2368" data-from="preferences" data-to="presence" class="gold"/>
 <path d="M2084 668H2108V668H2124" data-from="send" data-to="paste" class="gold"/>
-<path d="M2084 668H2108V602H2345V655H2368" data-from="send" data-to="commands" class="gold"/>
-<path d="M2084 668H2108V727H2345V768H2368" data-from="send" data-to="replies" class="gold"/>
-<path d="M2084 668H2108V829H2345V868H2368" data-from="send" data-to="edit" class="gold"/>
-<path d="M2084 668H2108V954H2345V1006H2368" data-from="send" data-to="presence" class="gold"/>
-<path d="M1826 1260H1864V720H2352V680H2368" data-from="server-panel" data-to="commands" class="gold"/>
+<path d="M2084 668H2108V602H2345V650H2368" data-from="send" data-to="commands" class="gold"/>
+<path d="M2084 668H2108V727H2345V770H2368" data-from="send" data-to="replies" class="gold"/>
+<path d="M2084 668H2108V829H2345V863H2368" data-from="send" data-to="edit" class="gold"/>
+<path d="M2084 668H2108V954H2345V1001H2368" data-from="send" data-to="presence" class="gold"/>
+<path d="M1826 1260H1864V720H2352V685H2368" data-from="server-panel" data-to="commands" class="gold"/>
 <path d="M2572 668H2603V668H2626" data-from="commands" data-to="completion" class="gold"/>
-<path d="M2572 668H2603V1006H2626" data-from="commands" data-to="join" class="gold"/>
-<path d="M2572 668H2603V954H2847V1006H2870" data-from="commands" data-to="manage" class="gold"/>
+<path d="M2572 668H2603V1001H2626" data-from="commands" data-to="join" class="gold"/>
+<path d="M2572 668H2603V954H2847V1001H2870" data-from="commands" data-to="manage" class="gold"/>
 <path d="M2830 668H2847V668H2870" data-from="completion" data-to="mentions" class="gold"/>
-<path d="M2830 668H2847V868H2870" data-from="completion" data-to="reactions" class="gold"/>
-<path d="M2830 1019H2847V1031H2870" data-from="join" data-to="manage" class="gold"/>
-<path d="M3074 1019H3091V1031H3114" data-from="manage" data-to="threads" class="gold"/>
-<path d="M2572 778H2610V961H3098V1006H3114" data-from="replies" data-to="threads" class="gold"/>
-<path d="M2572 881H2596V829H2854V893H2870" data-from="edit" data-to="reactions" class="gold"/>
+<path d="M2830 668H2847V863H2870" data-from="completion" data-to="reactions" class="gold"/>
+<path d="M2830 1019H2847V1019H2870" data-from="join" data-to="manage" class="gold"/>
+<path d="M3074 1019H3091V1019H3114" data-from="manage" data-to="threads" class="gold"/>
+<path d="M2572 778H2610V961H3098V1001H3114" data-from="replies" data-to="threads" class="gold"/>
+<path d="M2572 881H2596V829H2854V898H2870" data-from="edit" data-to="reactions" class="gold"/>
 </svg>
 <section class="age t0" id="age-0" aria-labelledby="h-0" data-left="145">
 <h2 id="h-0" style="left:145px;width:474px"><span><i><span class="crest" aria-hidden="true">M0</span><span>Age of Foundations<small>3 of 3 done</small></span></i></span></h2>
@@ -616,7 +616,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M0.3</b> <code>internal/store</code>: replay rule, embedded <code>reply_to</code>, reaction totals, <code>ValidatePage</code> by direction, floor F, coverage segments, <code>Trim</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/7">#7</a></li><li><b>M0.4</b> Display modes (direct, loading, covered, failed) and local rows <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/8">#8</a></li><li><b>M0.5</b> Byte accounting per server and eviction (DESIGN §4.6) <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/10">#10</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="protocol">Apron protocol</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="protocol">Apron protocol</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span></li></ul>
 </template>
@@ -627,7 +627,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M1.1a</b> Address normalization, <code>config</code>, <code>out</code>, debug log with redaction, <code>persist</code> file rules, Linux hardening <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/11">#11</a></li><li><b>M1.1b</b> <code>internal/client</code>: connect, guest sign-in, ping; <code>fakeserver</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/12">#12</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="protocol">Apron protocol</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="protocol">Apron protocol</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="tail">Watch with tail</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="accounts">Stored accounts</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span></li></ul>
 </template>
@@ -638,7 +638,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M1.1c</b> <code>apron-tui tail --guest</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/13">#13</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="safe-text">Safe text</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="connection">Live connection</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="safe-text">Safe text</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="connection">Live connection</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="resume">Resume tail</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -649,7 +649,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M1.2a</b> Account and token store, token sign-in <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/14">#14</a></li><li><b>M1.2b</b> <code>tail</code> with tokens and a stored account; <code>logout</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/15">#15</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="connection">Live connection</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="connection">Live connection</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="passkey">Passkey sign-in</button> <span class="s">(researched)</span></li></ul>
 </template>
@@ -660,7 +660,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M1.3a</b> OAuth/PKCE pieces: paste parser, listener, attempt URL <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/18">#18</a></li><li><b>M1.3b1</b> Building blocks for passkey <code>login</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/19">#19</a></li><li><b>M1.3b2</b> <code>apron-tui login</code> with a passkey <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/20">#20</a></li><li><b>M1.3c</b> <code>login --guest</code>, <code>--token</code>, <code>--register</code>, the scheme question; MIT license <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/21">#21</a></li><li><b>M1.3d</b> Sign-in conformance adapter <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/22">#22</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="accounts">Stored accounts</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="accounts">Stored accounts</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="signin-ui">Sign in from the UI</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="qr">QR sign-in</button> <span class="s">(available)</span></li></ul>
 </template>
@@ -682,7 +682,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M2.1a</b> Reconnect with backoff <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/29">#29</a></li><li><b>M2.1b</b> Per-room recovery in one process <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/31">#31</a></li><li><b>M2.1d2</b> Recovery limits: buffer overflow, page halving, page cap, eviction <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/34">#34</a></li><li><b>M2.1d1</b> Later <code>server</code> frames, identity changes, account removal, history without <code>rooms</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/35">#35</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="store">Message store</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="connection">Live connection</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="store">Message store</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="connection">Live connection</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="resume">Resume tail</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="scrollback">Scroll back</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="server-panel">Server panel</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="read-sync">Read here, read everywhere</button> <span class="s">(researched)</span></li></ul>
 </template>
@@ -693,7 +693,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M2.1c</b> <code>tail --resume</code>, persisted checkpoints <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/33">#33</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="tail">Watch with tail</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="tail">Watch with tail</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <p>Nothing yet.</p>
 </template>
@@ -704,7 +704,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M2.2b</b> welcome + shell <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/47">#47</a> <a href="https://github.com/laraande/apron-tui/pull/51">#51</a></li><li><b>M2.2g</b> help <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/55">#55</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="connection">Live connection</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="keys">Key check</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="connection">Live connection</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="keys">Key check</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="sidebar">Sidebar and switcher</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="preferences">Preferences</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="signin-ui">Sign in from the UI</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="server-panel">Server panel</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="lxterminal">LXTerminal</button> <span class="s">(deferred)</span></li></ul>
 </template>
@@ -715,7 +715,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M2.2c</b> sidebar + switcher <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/57">#57</a></li><li><b>M2.2d4</b> sidebar cursor <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/67">#67</a></li><li><b>M2.4h</b> a switch keeps the mode <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/195">#195</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="unread">Unread marks and alerts</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="join">Join and leave rooms</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="edit">Edit, delete, move</button> <span class="s">(researched)</span></li></ul>
 </template>
@@ -726,7 +726,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M2.2a</b> render <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/40">#40</a></li><li><b>M2.2d</b> message pane <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/61">#61</a> <a href="https://github.com/laraande/apron-tui/pull/60">#60</a> <a href="https://github.com/laraande/apron-tui/pull/66">#66</a></li><li><b>M2.2e</b> pane state rows <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/68">#68</a></li><li><b>M2.4f</b> view overlay <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/286">#286</a> <a href="https://github.com/laraande/apron-tui/pull/293">#293</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="safe-text">Safe text</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="store">Message store</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="safe-text">Safe text</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="store">Message store</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="unread">Unread marks and alerts</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="scrollback">Scroll back</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="mouse">Mouse and touch</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="live-text">Live text</button> <span class="s">(available)</span></li><li><button type="button" class="go" data-go="versions">Earlier versions</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -737,7 +737,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M2.2f</b> unread <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/70">#70</a> <a href="https://github.com/laraande/apron-tui/pull/71">#71</a> <a href="https://github.com/laraande/apron-tui/pull/72">#72</a> <a href="https://github.com/laraande/apron-tui/pull/73">#73</a> <a href="https://github.com/laraande/apron-tui/pull/80">#80</a></li><li><b>M2.4b</b> read cursor at gaps <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/206">#206</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="sidebar">Sidebar and switcher</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="sidebar">Sidebar and switcher</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="read-sync">Read here, read everywhere</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="title">Unread in the title</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -748,7 +748,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M2.2h</b> preferences <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/88">#88</a> <a href="https://github.com/laraande/apron-tui/pull/90">#90</a> <a href="https://github.com/laraande/apron-tui/pull/96">#96</a> <a href="https://github.com/laraande/apron-tui/pull/97">#97</a> <a href="https://github.com/laraande/apron-tui/pull/100">#100</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(available)</span></li></ul>
 </template>
@@ -759,7 +759,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M2.3a</b> input + send <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/116">#116</a></li><li><b>M2.3b</b> outbox <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/115">#115</a> <a href="https://github.com/laraande/apron-tui/pull/118">#118</a></li><li><b>M2.3q</b> questions in the status bar <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/123">#123</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="paste">Paste and history</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="replies">Replies</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="edit">Edit, delete, move</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researching)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -770,7 +770,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M2.3c</b> paste <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/117">#117</a></li><li><b>M2.3e</b> input history <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/142">#142</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <p>Nothing yet.</p>
 </template>
@@ -781,7 +781,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M2.3d</b> sign-in <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/126">#126</a> <a href="https://github.com/laraande/apron-tui/pull/129">#129</a></li><li><b>M2.3f</b> add a server <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/149">#149</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="passkey">Passkey sign-in</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="passkey">Passkey sign-in</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <p>Nothing yet.</p>
 </template>
@@ -792,7 +792,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M2.4a</b> paging <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/157">#157</a> <a href="https://github.com/laraande/apron-tui/pull/172">#172</a> <a href="https://github.com/laraande/apron-tui/pull/187">#187</a></li><li><b>M2.4c</b> memory limits and history loss <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/225">#225</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>PLAN.md M2.2e: the older row&#39;s loading is M2.4</small></li></ul>
+<ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>PLAN.md M2.2e: the older row&#39;s loading is M2.4</small></li></ul>
 <h3>Unlocks</h3>
 <p>Nothing yet.</p>
 </template>
@@ -803,7 +803,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M2.4d</b> reconnect states <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/244">#244</a></li><li><b>M2.4e</b> server panel and log <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/254">#254</a> <a href="https://github.com/laraande/apron-tui/pull/260">#260</a> <a href="https://github.com/laraande/apron-tui/pull/269">#269</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researching)</span></li></ul>
 </template>
@@ -825,7 +825,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M3.1b1</b> command table <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/366">#366</a></li><li><b>M3.1b2</b> server commands <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/368">#368</a></li><li><b>M3.1b3</b> local commands <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/370">#370</a></li><li><b>M3.1b4</b> command log <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/371">#371</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>PLAN.md M3.1b2: after &#34;The outbox takes every write&#34;</small></li><li><button type="button" class="go" data-go="server-panel">Server panel</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>PLAN.md M3.1b2: after &#34;The outbox takes every write&#34;</small></li><li><button type="button" class="go" data-go="server-panel">Server panel</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="completion">Autocomplete</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="join">Join and leave rooms</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(available)</span></li></ul>
 </template>
@@ -836,7 +836,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M3.1c1</b> popup and <code>/</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/372">#372</a></li><li><b>M3.1c2</b> <code>#</code> rooms <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/373">#373</a></li><li><b>M3.1c3</b> <code>:</code> emoji <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/375">#375</a></li><li><b>M3.1c4</b> server commands <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/376">#376</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="mentions">Mentions</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="reactions">Reactions</button> <span class="s">(researched)</span></li></ul>
 </template>
@@ -847,7 +847,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M3.1d1</b> join, leave and rooms not joined <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/384">#384</a></li><li><b>M3.1d2</b> <code>/leave</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/394">#394</a></li><li><b>M3.1d3</b> <code>/join</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/399">#399</a></li><li><b>M3.1d4</b> open once joined <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/407">#407</a></li><li><b>M3.1d5</b> switcher group <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/412">#412</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="sidebar">Sidebar and switcher</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="sidebar">Sidebar and switcher</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span></li></ul>
 </template>
@@ -858,7 +858,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M3.2a1</b> client writes <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/419">#419</a></li><li><b>M3.2a2</b> <code>/create</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/433">#433</a></li><li><b>M3.2a3</b> <code>/rename</code>, <code>/topic</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/440">#440</a></li><li><b>M3.2a4</b> <code>/invite</code>, <code>/remove</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/451">#451</a></li><li><b>M3.2a5</b> lookup by name <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/457">#457</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="join">Join and leave rooms</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="join">Join and leave rooms</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="threads">Threads</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="members">Member list</button> <span class="s">(available)</span></li></ul>
 </template>
@@ -869,7 +869,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M3.3a1</b> send <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/465">#465</a></li><li><b>M3.3a2</b> <code>@</code> popup <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/472">#472</a></li><li><b>M3.3a3</b> in messages <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/480">#480</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="completion">Autocomplete</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="completion">Autocomplete</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <p>Nothing yet.</p>
 </template>
@@ -880,7 +880,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M3.4a1</b> reply <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/482">#482</a></li><li><b>M3.4a2</b> folding <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/488">#488</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="threads">Threads</button> <span class="s">(researched)</span></li></ul>
 </template>
@@ -891,7 +891,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M3.5a1</b> saves <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/494">#494</a></li><li><b>M3.5a2</b> edit <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/504">#504</a></li><li><b>M3.5a3</b> delete <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/519">#519</a></li><li><b>M3.5a4</b> move <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/526">#526</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="sidebar">Sidebar and switcher</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="sidebar">Sidebar and switcher</button> <span class="s">(researched)</span><small>PLAN.md M3.5a4: <code>M</code> opens the switcher as a picker</small></li><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="reactions">Reactions</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="versions">Earlier versions</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -913,7 +913,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M3.7a1</b> <code>/thread</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/556">#556</a></li><li><b>M3.7a2</b> <code>t</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/562">#562</a></li><li><b>M3.7a4</b> thread&#39;s link <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/566">#566</a></li><li><b>M3.7a3</b> switcher&#39;s threads <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/568">#568</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span><small>PLAN.md M3.2a1: creating a thread, for M3.7a1</small></li><li><button type="button" class="go" data-go="replies">Replies</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span><small>PLAN.md M3.2a1: creating a thread, for M3.7a1</small></li><li><button type="button" class="go" data-go="replies">Replies</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="rex-blocks">Rex blocks</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -924,7 +924,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M3.1a</b> checkpoints <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/362">#362</a></li><li><b>M3.8a1</b> cursor received <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/570">#570</a></li><li><b>M3.8a2</b> cursor sent <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/574">#574</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="unread">Unread marks and alerts</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="unread">Unread marks and alerts</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <p>Nothing yet.</p>
 </template>
@@ -935,7 +935,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M3.9a</b> idle status <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/578">#578</a></li><li><b>M3.9b1</b> who is typing <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/581">#581</a></li><li><b>M3.9b2</b> your own typing <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/587">#587</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="preferences">Preferences</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="preferences">Preferences</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="members">Member list</button> <span class="s">(available)</span></li></ul>
 </template>
@@ -994,7 +994,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M4.x</b> <code>/upload</code> <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>PLAN.md M3.1b2: /upload kept back until M4</small></li><li><button type="button" class="go" data-go="file-card">File cards</button> <span class="s">(locked)</span><small>PLAN.md &#34;Next&#34;: the card is M3.12a</small></li></ul>
+<ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>PLAN.md M3.1b2: /upload kept back until M4</small></li><li><button type="button" class="go" data-go="file-card">File cards</button> <span class="s">(locked)</span><small>PLAN.md &#34;Next&#34;: the card is M3.12a</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="post">Post from a script</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -1006,7 +1006,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M4.x</b> append embeds <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="live-terminal">Live terminals</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -1018,7 +1018,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M4.x</b> terminal embeds <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="live-text">Live text</button> <span class="s">(available)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="live-text">Live text</button> <span class="s">(available)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -1042,7 +1042,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M4.x</b> member list <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <p>Nothing yet.</p>
 </template>
@@ -1054,7 +1054,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M5</b> <code>pipe</code> <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="tail">Watch with tail</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(locked)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="live-terminal">Live terminals</button> <span class="s">(locked)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="tail">Watch with tail</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(locked)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="live-terminal">Live terminals</button> <span class="s">(locked)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="siege">Hostile server defenses</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="skills">Agent skills</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -1066,7 +1066,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M5</b> <code>send</code> <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(locked)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(locked)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="siege">Hostile server defenses</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="skills">Agent skills</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -1078,7 +1078,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M5</b> <code>login --qr</code> <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="passkey">Passkey sign-in</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="passkey">Passkey sign-in</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="siege">Hostile server defenses</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -1168,7 +1168,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li>Run as Rex blocks <span class="s">(in the backlog)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="threads">Threads</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li><li><button type="button" class="go" data-go="pi">Fast on the Pi</button> <span class="s">(locked)</span><small>BACKLOG.md intro: &#34;After M5&#34; items come after M7</small></li></ul>
+<ul><li><button type="button" class="go" data-go="threads">Threads</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="pi">Fast on the Pi</button> <span class="s">(locked)</span><small>BACKLOG.md intro: &#34;After M5&#34; items come after M7</small></li></ul>
 <h3>Unlocks</h3>
 <p>Nothing yet.</p>
 </template>
@@ -1179,7 +1179,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li>LXTerminal compatibility <span class="s">(in the backlog)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: the docs do not say it</small></li></ul>
+<ul><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <p>Nothing yet.</p>
 </template>
@@ -1314,6 +1314,7 @@ function sift(){
     c.classList.toggle("off",!ok);
     if(ok){n++;first=first||c}
   });
+  if(first&&cards.some(function(c){return c.tabIndex===0&&c.classList.contains("off")}))tab(first); 
   map.querySelectorAll(".age").forEach(function(a){a.classList.toggle("none",!a.querySelector(".card:not(.off)"))});
   found.textContent=words.length||state?(n===1?"1 tech":n+" techs"):"";
   return first;
@@ -1338,17 +1339,18 @@ document.querySelectorAll("[data-state][aria-pressed]").forEach(function(b){
 
 
 var z=1;
+var W= 5533 ,H= 1656 ;
+function fit(){return Math.min(view.clientWidth/W,view.clientHeight/H)} 
 function zoom(to,x,y){
-  to=Math.min(1.6,Math.max(.2,to));
+  to=Math.min(1.6,Math.max(Math.min(.2,fit()),to));
   if(x===undefined){x=view.clientWidth/2;y=view.clientHeight/2}
   var mx=(view.scrollLeft+x)/z,my=(view.scrollTop+y)/z;
   z=to;map.style.zoom=z;view.style.setProperty("--z",z);
   view.scrollLeft=mx*z-x;view.scrollTop=my*z-y;
 }
-var W= 5533 ,H= 1656 ;
 $("zin").addEventListener("click",function(){zoom(z*1.25)});
 $("zout").addEventListener("click",function(){zoom(z/1.25)});
-$("zfit").addEventListener("click",function(){zoom(Math.min(view.clientWidth/W,view.clientHeight/H));view.scrollLeft=view.scrollTop=0});
+$("zfit").addEventListener("click",function(){zoom(fit());view.scrollLeft=view.scrollTop=0});
 view.addEventListener("wheel",function(e){
   if(!e.ctrlKey&&!e.metaKey||phone.matches)return;
   e.preventDefault();
