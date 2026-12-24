@@ -47,13 +47,14 @@ type Log struct {
 	// runs and PID namespaces.
 	run string
 	// ensure re-creates the log's directory when it went away (removed by
-	// hand while the command runs); nil for Open.
+	// hand while the command runs); never nil.
 	ensure func() error
 	// writes and written count the lines and bytes since the path was last
 	// checked (follow).
 	writes  int
 	written int64
-	// server is the address the first line of each file names; "" for Open.
+	// server is the address the first line of each file names; "" for no
+	// such line (openIn alone, in tests).
 	server string
 }
 
@@ -102,10 +103,8 @@ func OpenServerFile(stateDir, address, name string, max int64) (*Log, error) {
 	return l, nil
 }
 
-// Open opens (or creates) FileName in dir, which is created with mode 0700
+// openIn opens (or creates) name in dir, which is created with mode 0700
 // when it is missing. Both are checked as docs/DESIGN.md §9.6 says.
-func Open(dir string) (*Log, error) { return openIn(dir, FileName, MaxSize) }
-
 func openIn(dir, name string, max int64) (*Log, error) {
 	if err := persist.EnsureDir(dir); err != nil {
 		return nil, err
@@ -266,7 +265,7 @@ func (l *Log) follow() {
 		return
 	}
 	cur, err := os.Stat(l.path)
-	if errors.Is(err, fs.ErrNotExist) && l.ensure != nil {
+	if errors.Is(err, fs.ErrNotExist) {
 		if l.ensure() != nil {
 			return // keep the open file
 		}

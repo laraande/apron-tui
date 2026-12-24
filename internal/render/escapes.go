@@ -25,8 +25,9 @@ type held struct{ cr, nul rune }
 // returns. goldmark would trim a lone \r as white space at a line's start
 // or end, and unescape turns a NUL into U+FFFD; a stand-in passes as text,
 // and o.restore swaps it back before sanitize.BlockShown shows it as its
-// placeholder (B3). s is at most MaxMarkdownBytes, too short to hold all
-// 6400 private-use runes, so one is always free.
+// placeholder (B3). A rune is always free for each: the text s was made
+// from is at most twice MaxMarkdownBytes (its \r\n kept, markEscapes), too
+// short to hold all 6400 private-use runes, and markEscapes adds one.
 func hold(s string, o Options) (string, Options) {
 	lone := strings.Contains(strings.ReplaceAll(s, "\r\n", ""), "\r")
 	if !lone && strings.IndexByte(s, 0) < 0 {

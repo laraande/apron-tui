@@ -198,9 +198,11 @@ type loop struct {
 	wire // the connection: writes, pings, silence (wire.go)
 	msgs chan any
 
-	state   State
-	server  *proto.Server
-	store   *store.Store // st.store, once the first server frame came
+	state  State
+	server *proto.Server
+	// store is st.store: nil until the session's first server frame, set
+	// from the start on the connections after it.
+	store   *store.Store
 	authID  string
 	grant   *auth.Grant // held from the lock to the auth result
 	acquire sync.WaitGroup

@@ -1274,35 +1274,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   M3.5a1 (#494), and `readSnap` (`internal/client/saves.go`) builds no
   save from a body that does not encode again.
 
-### Small cleanups from the M2 code review
-
-- **Kind:** chore
-- **What:** comments that mislead and code with no caller, from the M2
-  code review (2026-12-15):
-  - `proto.Call.Done` has no caller (internal/proto/conn.go): remove it,
-    or use it in `Wait` and `Result`;
-  - two decoders decide whether a room is a thread
-    (`loop.isThread` in client/track.go and `sessionState.parent` in
-    bell.go), against the STANDARDS rule on one shared helper: one
-    calls the other;
-  - `loop.store`'s comment (client/loop.go) says it is set once the
-    first server frame came; from the second connection on it is set
-    from the start;
-  - track.go's header still says it holds the buffers and `Recover`
-    (live.go and recover.go since the split), and doc.go says the probe
-    only logs its reply, but `probeResult` applies it;
-  - debuglog's `ensure` comment says it is nil for `Open`, which is
-    never so, and `Open` has only test callers;
-  - notify's package doc says the bell comes with M4; bell.go holds it
-    and its rate limit;
-  - render's `hold` comment gives a bound on its input that the raw
-    text can pass (up to twice `MaxMarkdownBytes` with `\r\n`); the
-    conclusion still holds today.
-- **Why later:** none changes behavior; each is cheapest with the next
-  PR that touches its file.
-- **Done when:** each is fixed, or dropped with a reason; the entry
-  goes when the last one is.
-
 ### The `/` list's rows with their hints and their own texts
 
 - **Kind:** enhancement

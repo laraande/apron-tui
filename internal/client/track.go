@@ -8,9 +8,10 @@ import (
 	"github.com/laraande/apron-tui/internal/store"
 )
 
-// Per-room recovery (docs/DESIGN.md §6, §4.3.5): phases, buffers, and
-// Recover, driven by the session loop. Every function here runs on the
-// loop goroutine.
+// Tracked rooms (docs/DESIGN.md §6, §4.3.5): which rooms are tracked, their
+// phases, and the saved positions they start from. The buffers are in
+// live.go, the recovery in recover.go. Every function here runs on the loop
+// goroutine.
 
 // Phase is what a room does with a live record (docs/DESIGN.md §6.3).
 type Phase int

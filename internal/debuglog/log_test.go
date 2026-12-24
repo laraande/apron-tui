@@ -41,6 +41,9 @@ var secretFrames = []string{
 	`{"method":"server","params":{"apron":11,"auth":["guest"],"ext":{"settings":{"k":"SECRET-SETTINGS"}}}}`,
 }
 
+// openDir opens FileName in dir, without OpenServer's first line.
+func openDir(dir string) (*Log, error) { return openIn(dir, FileName, MaxSize) }
+
 func readLog(t *testing.T, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(path)
@@ -67,7 +70,7 @@ func checkClean(t *testing.T, log string) {
 }
 
 func TestFrameRedaction(t *testing.T) {
-	l, err := Open(filepath.Join(t.TempDir(), "state"))
+	l, err := openDir(filepath.Join(t.TempDir(), "state"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +124,7 @@ func TestLogHidesQuotedSecrets(t *testing.T) {
 		`bad query token%3DSECRET-3 (request a1)`,
 		`bad header code="SECRET 4" (request a1)`,
 	} {
-		l, err := Open(filepath.Join(t.TempDir(), "state"))
+		l, err := openDir(filepath.Join(t.TempDir(), "state"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -146,7 +149,7 @@ func TestLogHidesQuotedSecrets(t *testing.T) {
 // in one of the known names, in any case. The client's own conn_state and
 // close_code, and an error's code, stay readable.
 func TestLogHidesLongerMemberNames(t *testing.T) {
-	l, err := Open(filepath.Join(t.TempDir(), "state"))
+	l, err := openDir(filepath.Join(t.TempDir(), "state"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +187,7 @@ func TestRedactKeepsShape(t *testing.T) {
 
 func TestRotate(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "state")
-	l, err := Open(dir)
+	l, err := openDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +263,7 @@ func rotatesOnePast(t *testing.T, l *Log, max int64) {
 
 func TestRotateFailureKeepsLogging(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "state")
-	l, err := Open(dir)
+	l, err := openDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +310,7 @@ func FuzzRedact(f *testing.F) {
 // Frame lines carry local time with its offset, as the other lines do, so
 // that the whole log reads in one zone.
 func TestFrameTimeLocal(t *testing.T) {
-	l, err := Open(filepath.Join(t.TempDir(), "state"))
+	l, err := openDir(filepath.Join(t.TempDir(), "state"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +326,7 @@ func TestFrameTimeLocal(t *testing.T) {
 // key: conn_state stays readable, a key named state is redacted as an
 // OAuth state would be.
 func TestLoggerRedactsStateKey(t *testing.T) {
-	l, err := Open(filepath.Join(t.TempDir(), "state"))
+	l, err := openDir(filepath.Join(t.TempDir(), "state"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +340,7 @@ func TestLoggerRedactsStateKey(t *testing.T) {
 
 // Every line carries the run id: frames, notes, and diagnostics.
 func TestRunOnEveryLine(t *testing.T) {
-	l, err := Open(filepath.Join(t.TempDir(), "state"))
+	l, err := openDir(filepath.Join(t.TempDir(), "state"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,12 +386,12 @@ func TestOpenServer(t *testing.T) {
 // this one goes on in the new file, not in the old one.
 func TestFollowsRotationByAnother(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "state")
-	a, err := Open(dir)
+	a, err := openDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	b, err := Open(dir)
+	b, err := openDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,9 +417,9 @@ func TestFollowsRotationByAnother(t *testing.T) {
 // one (which would lose the whole rotated log).
 func TestNoDoubleRotation(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "state")
-	a, _ := Open(dir)
+	a, _ := openDir(dir)
 	defer a.Close()
-	b, _ := Open(dir)
+	b, _ := openDir(dir)
 	defer b.Close()
 	a.max, b.max = 250, 250 // a line is about 110 bytes
 	for range 3 {
@@ -438,9 +441,9 @@ func TestNoDoubleRotation(t *testing.T) {
 // not at a multiple of it.
 func TestSizeCountsOtherWriters(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "state")
-	a, _ := Open(dir)
+	a, _ := openDir(dir)
 	defer a.Close()
-	b, _ := Open(dir)
+	b, _ := openDir(dir)
 	defer b.Close()
 	for range 10 {
 		b.Frame("send", []byte(`{"method":"ping"}`))
