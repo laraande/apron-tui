@@ -365,7 +365,12 @@ func cutLeft(raw string, cells int) sanitize.Safe {
 	if whole := sanitize.IdentTail(raw, maxHost); whole.Width() <= cells {
 		return whole
 	}
-	return sanitize.Line("\u2026" + sanitize.IdentTail(raw, cells-1).String())
+	// Room for the …: 1 cell, or 2 with RUNEWIDTH_EASTASIAN.
+	room := cells - sanitize.StringWidth("\u2026")
+	if room < 0 {
+		return sanitize.Safe{}
+	}
+	return sanitize.Line("\u2026" + sanitize.IdentTail(raw, room).String())
 }
 
 // maxHost bounds an address's cells for cutLeft: a DNS name has at most

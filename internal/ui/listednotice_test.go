@@ -2,6 +2,8 @@ package ui
 
 import (
 	"math/rand/v2"
+	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -260,5 +262,37 @@ func TestAddServerListedNarrowGolden(t *testing.T) {
 			checkGrid(t, m, tc.w, 12)
 			golden.RequireEqual(t, screen(m))
 		})
+	}
+}
+
+// With RUNEWIDTH_EASTASIAN set, the … before a cut host is 2 cells: the cut
+// must leave room for it, or the bar cuts the notice's words, and a short
+// host loses its start. The variable is read at start-up, so this and the
+// property test run in a child.
+func TestHostCutWithEastAsianWidth(t *testing.T) {
+	if os.Getenv("APRON_TEST_EASTASIAN_CHILD") == "1" {
+		if w := sanitize.StringWidth("…"); w != 2 {
+			t.Fatalf("… is %d cells, want 2", w)
+		}
+		for cells, want := range []string{"", "", "…", "…t", "…et", "…net"} {
+			if got := cutLeft("chat.attacker.net", cells); got.String() != want || got.Width() > cells {
+				t.Errorf("cutLeft in %d: %q, %d cells, want %q", cells, got.String(), got.Width(), want)
+			}
+		}
+		long := "wss://chat.example.com." + strings.Repeat("a", 60) + ".attacker.net/"
+		m, _ := alreadyListed(t, "Home Lab", long)
+		if got := noticeAt(m, 80); !strings.HasPrefix(got, "…") || !strings.HasSuffix(got, "a.attacker.net is already listed") {
+			t.Errorf("long host at 80 columns: %q", got)
+		}
+		m, _ = alreadyListed(t, "", "wss://nas/ws")
+		if got := noticeAt(m, 29); !strings.HasPrefix(got, "nas is already ") {
+			t.Errorf("short host at 29 columns: %q", got)
+		}
+		return
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^(TestHostCutWithEastAsianWidth|TestN78_AlreadyListedWidthProperty)$", "-test.v")
+	cmd.Env = append(os.Environ(), "APRON_TEST_EASTASIAN_CHILD=1", "RUNEWIDTH_EASTASIAN=1")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("with RUNEWIDTH_EASTASIAN=1: %v\n%s", err, out)
 	}
 }
