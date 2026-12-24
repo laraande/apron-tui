@@ -35,7 +35,8 @@ import (
 // in one step that returns a command (NotJoined keeps the last listing of
 // the rooms not joined and ends the /join lines that wait for it, join.go).
 // RoomThreads is only kept, for the switcher (switcher.go); no /join line
-// waits for it.
+// waits for it. RoomsNamed adds to and renames the learned rooms
+// (roomtitles.go).
 // An event without a case (CheckpointMoved, UserRemoved, RoomRestarted)
 // changes nothing on screen: a restarted room's saved cursor is its
 // session's to forget (D-M1), and its view and Unread follow.
@@ -191,6 +192,8 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		return m.notJoinedEvent(i, ev)
 	case client.RoomThreads:
 		m.threadsEvent(i, ev)
+	case client.RoomsNamed:
+		m.learnTold(i, ev) // M3.10e B5, B12
 	case client.PeopleIndexed:
 		// M3.3a2, B12: nothing to keep here; the compSync and the draw
 		// that follow every message read the new index, so an open `@`

@@ -94,6 +94,10 @@ type sessionState struct {
 	// stay until the process ends (N6, N13).
 	probeLimit  int
 	probeGaveUp bool
+	// askTooLarge counts the connections that a frame over the read limit,
+	// maybe an ask's answer, ended since an ask was last answered: at
+	// askTooLargeMax this session asks about no more rooms (askrooms.go).
+	askTooLarge int
 	// known is the latest position of each room, by user_id: the saved
 	// C0 of Config.Positions, then each C reported in this process. A
 	// sign-in seeds the user's untracked rooms from it (G7), so an
@@ -304,6 +308,8 @@ type loop struct {
 	// room's threads.
 	njReq      string
 	threadsReq string
+	// asks are the asks for rooms no list has named (askrooms.go).
+	asks asks
 
 	// Recoveries on this connection (recover.go).
 	byReq   map[string]*recovery // history request id -> its recovery
@@ -492,6 +498,7 @@ func (l *loop) run() error {
 			l.cursorStep()
 			l.outboxStep()
 			l.relistPump()
+			l.askStep()
 			l.peopleStep()
 			l.idleStep()
 			l.typingSendStep()
@@ -504,9 +511,13 @@ func (l *loop) run() error {
 			l.cursorStep()
 			l.outboxStep()
 			l.relistPump()
+			l.askStep()
 			l.peopleStep()
 			l.idleStep()
 			l.typingSendStep()
+		case <-l.s.askPoke:
+			l.outboxStep() // a post that is ready goes first (M3.10e B9)
+			l.askStep()
 		case <-l.s.typingPoke:
 			l.typingSendStep()
 		case <-l.s.obPoke:
@@ -667,6 +678,7 @@ func (l *loop) applyServer(srv proto.Server) error {
 	if !srv.HasCapability("rooms") {
 		l.forgetRelists() // N161: no listing names a room now
 		l.relisted = nil
+		l.dropAsks() // M3.10e B8
 	}
 	l.sendRooms()
 	l.emit(ServerChanged{Server: srv, OtherVersion: srv.Apron != 10 && srv.Apron != 11})
@@ -783,7 +795,7 @@ func (l *loop) stopTimers() {
 
 func (l *loop) timeout(id string) error {
 	l.dropTimer(id)
-	if l.idleTimeout(id) || l.muteTimeout(id) || l.statusTimeout(id) || l.commandListTimeout(id) || l.notJoinedTimeout(id) {
+	if l.idleTimeout(id) || l.muteTimeout(id) || l.statusTimeout(id) || l.commandListTimeout(id) || l.notJoinedTimeout(id) || l.askTimeout(id) {
 		return nil
 	}
 	switch id {
@@ -808,7 +820,7 @@ func (l *loop) timeout(id string) error {
 func (l *loop) reply(call *proto.Call) error {
 	l.dropTimer(call.ID)
 	res, err := call.Result()
-	if l.idleReply(call.ID, err) || l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.relistReply(call.ID, res, err) || l.peekReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
+	if l.idleReply(call.ID, err) || l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.askReply(call.ID, res, err) || l.relistReply(call.ID, res, err) || l.peekReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
 		return nil
 	}
 	if l.lateReply(call.ID) {
@@ -959,6 +971,7 @@ func (l *loop) connError(e *proto.Error) error {
 	case proto.CodeDenied:
 		return l.end(SignedOut, e.Message, 0)
 	case proto.CodeRetryAfter:
+		l.asks.stopped = true // M3.10e B7
 		d, ok := e.RetryAfter()
 		// N60: retry_after 0 asks for a reconnect at once (a planned
 		// restart); it is not clamped up to 1 s.

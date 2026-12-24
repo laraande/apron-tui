@@ -69,6 +69,7 @@ func (l *loop) endConnection() {
 			l.halve(l.byReq[id])
 		}
 		l.halveLate() // N13: requests that timed out on this connection
+		l.askTooBig()
 	}
 	for id, t := range l.st.tracks {
 		if t.rec != nil {
@@ -422,6 +423,7 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 	}
 	l.st.side.update(joined, updated, left)
 	l.sendRooms()
+	l.tellRenamed(u.Updated, left) // M3.10e B12
 	for _, r := range joined {
 		// your own or the watched thread brings its parent, which the
 		// private-parent checks read.

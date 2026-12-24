@@ -161,6 +161,10 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 	}
 	if !same {
 		l.st.side.newAccount()
+		// M3.10e B4, B8: the asks that wait were the previous account's,
+		// and its IDs may be asked about again; the count goes on.
+		l.dropAsks()
+		clear(l.asks.sent)
 		l.st.typing.drop() // the previous account's view of who types
 		l.told.room = ""   // M3.9b2 B7: and what it was told of yours
 	}

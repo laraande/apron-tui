@@ -52,7 +52,15 @@ type Mentions struct {
 	// title that follows it, "" for none; nil for no rooms. It is called at
 	// most once for each distinct ID in one render (M3.10b B11, B16).
 	Room func(id string) (title sanitize.Safe, ok bool)
+	// Written, when not nil, takes the first MaxRoomIDs different IDs of
+	// the `#room_id` tokens drawn, rooms or not, in the order drawn
+	// (M3.10e B1, B2); those in code and in the reply quote are none.
+	Written *[]string
 }
+
+// MaxRoomIDs is how many different IDs of one message Written takes
+// (M3.10e B2).
+const MaxRoomIDs = 8
 
 // roomAnswer is Room's answer for one ID.
 type roomAnswer struct {
@@ -190,21 +198,34 @@ func (c *mentionCtx) roomOf(id string) roomAnswer {
 	return v
 }
 
+// written is where the drawn IDs go, nil for nowhere.
+func (c *mentionCtx) written() *[]string {
+	if c == nil || c.m == nil {
+		return nil
+	}
+	return c.m.Written
+}
+
 // hasRooms reports a lookup for `#room_id` tokens.
 func (c *mentionCtx) hasRooms() bool { return c.m != nil && c.m.Room != nil }
 
 // withRooms is marks, sorted and apart, with those of the `#room_id` tokens
-// of rs that name a room. A token that a mention, a role or a look-alike
+// of rs that name a room, and with Written set also of those that name none
+// (markUnknown, drawn as written). A token that a mention, a role or a look-alike
 // lies inside is not drawn as a room (M3.10b B12). offs are the runes' byte
 // offsets.
 func (c *mentionCtx) withRooms(marks []mark, rs []rune, offs []int) []mark {
 	var out []mark
 	k := 0 // the marks before it are in out
 	scanSigil(rs, '#', func(id string, from, to int) {
+		kind := markRoom
 		if !c.roomOf(id).ok {
-			return
+			if c.written() == nil {
+				return
+			}
+			kind = markUnknown
 		}
-		m := mark{from: offs[from], to: offs[to], kind: markRoom, id: id}
+		m := mark{from: offs[from], to: offs[to], kind: kind, id: id}
 		for k < len(marks) && marks[k].to <= m.from {
 			out = append(out, marks[k])
 			k++
@@ -264,6 +285,7 @@ const (
 	markRole                    // an `@&` token
 	markAlike                   // an unlisted A.3 token whose ID is a look-alike
 	markRoom                    // a `#room_id` that names a room
+	markUnknown                 // a `#room_id` that names none, for Written
 )
 
 // mark is a place in the text, in bytes: from the @ or # to the end of the
@@ -448,6 +470,13 @@ func (o Options) segment(prev, raw string, lo, hi int, a attr, marks []mark) ([]
 		m := marks[i]
 		if m.to > hi {
 			continue
+		}
+		if w := o.men.written(); w != nil && (m.kind == markRoom || m.kind == markUnknown) &&
+			len(*w) < MaxRoomIDs && !slices.Contains(*w, m.id) {
+			*w = append(*w, m.id)
+		}
+		if m.kind == markUnknown {
+			continue // drawn as the text around it
 		}
 		plain(m.from)
 		var info MentionInfo

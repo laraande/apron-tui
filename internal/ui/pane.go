@@ -153,6 +153,10 @@ type paneData struct {
 	parses  int
 	keyed   int // the users noteOwner worked out the keys of, for the tests
 	bodies  map[itemKey]paneBody
+	// hash says whether an item's text may write a `#room_id`, as of
+	// revision hashRev-1 (mayWriteRooms, askrooms.go).
+	hash    bool
+	hashRev int
 	// owners are the accounts, each by its newest user_id (account), under
 	// the keys (sanitize.Key) of their shown names and IDs (addOwners), among the view's authors, the quoted
 	// ones, and you: a name whose key has two is told apart (§3.3.1 MUST, N86; found
@@ -185,6 +189,8 @@ type parsedMsg struct {
 type paneBody struct {
 	key   bodyKey
 	lines []render.Line
+	// written are the `#room_id` IDs the text draws (M3.10e B1, B2).
+	written []string
 }
 
 // bodyKey is what a body's lines depend on: the snapshot, the width and
@@ -858,8 +864,13 @@ func (m *Shell) body(p *paneData, it *item, w int) []render.Line {
 	if b, ok := p.bodies[it.key]; ok && b.key == key {
 		return b.lines
 	}
-	lines := render.Body(m.renderMessage(p, it), m.renderOpts(w))
-	p.bodies[it.key] = paneBody{key, lines}
+	rm := m.renderMessage(p, it)
+	var written []string
+	if rm.Mentions != nil {
+		rm.Mentions.Written = &written
+	}
+	lines := render.Body(rm, m.renderOpts(w))
+	p.bodies[it.key] = paneBody{key, lines, written}
 	return lines
 }
 

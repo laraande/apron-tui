@@ -788,8 +788,8 @@ quit apron-tui, and `v` shows it whole either way.
 
 Where a message or notice writes `#<room_id>` for a room or thread in your
 sidebar, on the same server, it is drawn in cyan with the room's title after
-it, dim: `#r_82 (Operations)`. So is a room or thread you are not in once a
-list has named it (below). The title is cut at 24 columns, and left out when
+it, dim: `#r_82 (Operations)`. So is a room or thread you are not in once the
+server has named it (below). The title is cut at 24 columns, and left out when
 the room has none, when it is the same as the ID, when it starts with `~`, `@`
 or `#`, or when another room of that server's sidebar has a title or ID that
 looks the same. Whole titles are compared, before the cut, and only titles and
@@ -797,21 +797,45 @@ IDs, not the name a private room without a title gets from its people. A lock
 or a muted mark at its start is not shown.
 
 A room you are not in is known once a list of rooms or threads not joined has
-named it. apron-tui asks for the rooms at `Ctrl+K`, and at a `/join` with a
-name it does not find; it asks for threads only at `Ctrl+K`, and only for those
-of the room in view (from a thread, of its room). So to see a thread's title,
-press `Ctrl+K` in its room. It asks nothing about an ID it sees in text, so
-until a list names it the ID is as written.
+named it, or the server has answered for its ID. apron-tui asks for the rooms
+at `Ctrl+K`, and at a `/join` with a name it does not find; it asks for threads
+only at `Ctrl+K`, and only for those of the room in view (from a thread, of its
+room).
 
-What these lists name is remembered: the last list of rooms, the last list of a
-room's threads, and up to 500 rooms of earlier lists, until you quit apron-tui,
-sign out or sign in as another account, your session closes or a new one takes
-its place, or the server stops having rooms. A list that no longer names a room
-does not take its title away, so a room renamed, deleted or made private since
-may show its last title until then; a new title shows once a new list names the
-room. A room you joined and left again is as written until a list names it
-again. The title of such a room is also left out when it looks the same as a
-title or ID of a room in your sidebar, or of another one known.
+An ID that no list has named is asked about on its own, with no key press, when
+a message or notice on screen writes it (the folded rest of a message too).
+Asking never joins. It is not asked about from code, a web address, the quote
+above a reply, what you are typing, a command's row, one of apron-tui's own
+notices, or a message of yours that is not sent yet or that the server has not
+sent back. Nothing is asked on a server without rooms, or one that refused the
+list of your rooms. Each connection asks about an ID once (again only when you
+become another account on it), 4 at a time, the topmost first, and 64 in all;
+of one message's text only the first 8 different IDs, counting those already
+known and those in your sidebar; and no ID longer than 256 bytes. The ID is as
+written until the answer, and stays so when the server does not know the room,
+you cannot see it, or no answer comes in 30 seconds, with nothing said. It asks
+no more until the next connection when the server says to slow down, refuses
+such a question as unsupported or denied, or answers about another room; and no
+more until you sign in again or restart apron-tui when two connections in a row
+end on a message too large to read that may have been such an answer, with no
+such question answered in between.
+
+What the lists and these answers name is remembered: the last list of rooms,
+the last list of a room's threads, and up to 500 rooms of earlier lists and
+answers, until you quit apron-tui, sign out or sign in as another account, your
+session closes or a new one takes its place, or the server stops having rooms.
+A list that no longer names a room does not take its title away, so a room
+deleted or made private since may show its last title until then. When a thread
+you know and have not joined is renamed while you are connected, the server
+tells the members of its room, unless the thread is private, and the new title
+shows at once; a title taken away leaves the ID alone. The other renames show
+once a new list names the room: one made while you were disconnected, and one
+of a room you are not in, of a thread in such a room, or of a private thread.
+`Ctrl+K` and `/join` with a title go by the last list, so they have the old
+title until the next one. A room you joined and left again is as written until
+a list names it again, or it is asked about, if it was not yet on this
+connection. The title of a room not joined is also left out when it looks the
+same as a title or ID of a room in your sidebar, or of another one known.
 
 A room that is not known, and any other `#word`, is drawn as written. So is a
 `#` right after a letter from A to Z or a digit (`tag#ops`), an ID with more of
@@ -1057,10 +1081,10 @@ On any other Apron link `Enter` copies the address and says why it did not go:
 
 `/join` with the room's ID also works for a thread and for a title two rooms
 have. The bar names the ID of a [known room](#rooms-named-in-text). It says
-`/join it first` instead when no list has named the room, when the ID holds
-something `/join` could read otherwise, and when the ID is the name of a room
-you are in, which `/join` would go to. Then join a room by its title or from
-`Ctrl+K`, and a thread only from `Ctrl+K` in its room.
+`/join it first` instead when the server has not named the room, when the ID
+holds something `/join` could read otherwise, and when the ID is the name of a
+room you are in, which `/join` would go to. Then join a room by its title or
+from `Ctrl+K`, and a thread only from `Ctrl+K` in its room.
 
 In a narrow window the bar says only `not followed: an invite or sign-in
 link`, `not one of your servers` or `you are not in #ops` for the first three,

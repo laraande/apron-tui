@@ -448,6 +448,8 @@ func (m *Shell) forgetJoins(i int) {
 	s := &m.servers[i]
 	s.joins, s.nj, s.njHad = nil, client.NotJoined{}, false
 	s.threads = client.RoomThreads{}
+	// A new session has been handed nothing (M3.10e).
+	s.askSent, m.asked = nil, askedFrom{}
 	m.forgetLearned(i)
 	m.forgetUnsent(i)
 }

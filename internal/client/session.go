@@ -195,6 +195,11 @@ type Session struct {
 	typingIn   typingDraft
 	typingPoke chan struct{}
 	liveGen    atomic.Uint64
+	// The IDs the UI last asked about (AskRooms, askrooms.go), and a poke
+	// when they change.
+	askMu   sync.Mutex
+	askIDs  []string
+	askPoke chan struct{}
 }
 
 // ReconnectNow ends a Backoff wait at once (docs/DESIGN.md §5.5,
@@ -228,7 +233,7 @@ func New(cfg Config) (*Session, error) {
 		// docs/DESIGN.md §7.4: ws:// and wss:// are different addresses.
 		return nil, errors.New("client: the credentials belong to another server address")
 	}
-	return &Session{cfg: cfg, log: l, events: make(chan Event, 64), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), rand: rand.Float64}, nil
+	return &Session{cfg: cfg, log: l, events: make(chan Event, 64), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), askPoke: make(chan struct{}, 1), rand: rand.Float64}, nil
 }
 
 // SeedRooms gives the session the rooms the sidebar shows, as the RoomList

@@ -1613,32 +1613,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   that the token is in no log, notice or history; docs/COMMANDS.md says
   so.
 
-### Show the title of a `#room_id` you have not joined, and follow it
-
-- **Kind:** feature
-- **What:** M3.10d (docs/briefs/M3.10d.md) shows the title of a
-  `#room_id` of a room or thread not joined once a list the client
-  asked for has named it, and `o` lists it. Left is an ID that no list
-  has named: it stays as written, a bare ID with nothing to say that it
-  is a room. Asked 2026-12-23, after another user pointed to a thread
-  that way on the public demo server. The web client (apron-web
-  `7b1b25e`, read from its code) looks each `#room_id` up only among
-  the rooms and threads it has listed.
-- **Proposal:** slice M3.10e (docs/PLAN.md): for a `#room_id` on screen that no
-  list has named, ask the server about that one room (`room_list` with
-  `room_id`, spec 4.2.1), never joining, within bounds. Reading a room without
-  joining it is an entry of its own. Also in the slice (decided by the user,
-  2026-12-23): the rename of a thread not joined. Now it keeps its old title
-  until a list names it again (NOTES N197). The server tells the members of a
-  room of its threads' changes (`room_update` with `updated`, spec 4.2.3), but
-  the session drops the record of a thread not joined; using it changes
-  `internal/client`.
-- **When:** docs/PLAN.md has it as slice M3.10e, after M3.10d.
-- **Done when:** a `#room_id` on screen that no list named shows its
-  title once the server has answered; an ID the server does not confirm
-  stays as written; a renamed thread not joined shows its new title once the
-  server has told it; docs/GUIDE.md says so.
-
 ### Show an Apron link in a message as a short label
 
 - **Kind:** enhancement
