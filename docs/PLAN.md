@@ -750,6 +750,9 @@ by the user, 2026-12-23). e is a slice of its own because it asks the
 server: a thread not joined is in no list until `Ctrl+K` in its room, so
 d alone leaves most of them a bare ID. Right after M3.12a comes "Quote
 the message an Apron link leads to" (the user, 2026-12-23).
+Before M3.12 come two more requests of docs/BACKLOG.md, "Read a room
+before joining" (from links too) and "Show a room's title before its ID"
+(the user, 2026-12-24); their rows are proposed at their start.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
