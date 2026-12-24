@@ -160,6 +160,11 @@ func (o Options) urlText(l sanitize.Link, raw string, a attr) []span {
 	if o.links != nil {
 		*o.links = append(*o.links, Found{Link: l}) // every URL drawn comes here (Links)
 	}
+	if o.labels.has(l) {
+		// The address stays in the span until relabel: what reads and
+		// measures a link's drawing does so with the address (B5).
+		return []span{{l.Text().String(), a&^attrLink | attrURL | attrLabel}}
+	}
 	if o.Placeholders && !l.CanOpen() && !l.Suspicious() {
 		return rehost(o.line(raw, urlAttr(l, a)), l)
 	}
@@ -432,7 +437,11 @@ func textSpansNear(raw string, a attr, o Options, prev string, before, after run
 		if strings.HasPrefix(u, "www.") {
 			u = "http://" + u
 		}
-		sp := o.url(sanitize.RunURL(u), u, a)
+		uo := o
+		if m.glued {
+			uo.labels = nil // text, not a link: no label either (B2)
+		}
+		sp := uo.url(sanitize.RunURL(u), u, a)
 		if m.glued {
 			for i := range sp {
 				sp[i].attr &^= attrURL

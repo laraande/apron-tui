@@ -12,9 +12,11 @@ import (
 
 // Link is a URL as the client shows it (design §9.3, decision 7). What is
 // drawn is exactly what is opened or copied: Text is the only form of the URL
-// that the API exposes (S-M4). One exception: in the `o` view, an address
+// that the API exposes (S-M4). Two exceptions: in the `o` view, an address
 // that is no web address may be percent-encoded further (internal/ui,
-// addressOf).
+// addressOf); and where a message draws an Apron link that the client follows
+// itself, a short label takes the place of Text (docs/DESIGN.md §9.3, "Short
+// labels").
 type Link struct {
 	text        Safe
 	host        Safe
@@ -24,9 +26,10 @@ type Link struct {
 	in          HostsIn // how the hosts of a URL shown as text were read
 }
 
-// Text is what is drawn, listed by `o`, opened, and copied; in the `o` view,
-// an address that is no web address may be percent-encoded further
-// (internal/ui, addressOf).
+// Text is what is drawn, listed by `o`, opened, and copied, with two
+// exceptions: in the `o` view, an address that is no web address may be
+// percent-encoded further (internal/ui, addressOf), and a message draws an
+// Apron link's short label in its place (docs/DESIGN.md §9.3, "Short labels").
 func (l Link) Text() Safe { return l.text }
 
 // Host is the ASCII host (punycode for a non-ASCII one), with its port, for

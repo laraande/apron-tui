@@ -48,6 +48,9 @@ type replyDraft struct {
 		author string
 		ascii  bool
 		val    replyShown
+		// apron and labels: as paneBody (M3.10f, B10).
+		apron  bool
+		labels int
 	}
 }
 
@@ -181,13 +184,17 @@ func (m *Shell) shownOf(p *paneData, r *replyDraft) replyShown {
 	}
 	author := p.author(tm.From)
 	c := &r.shown
-	if c.ok && c.log == log && !c.gone && c.author == author.String() && c.ascii == m.opts.ASCII {
+	if c.ok && c.log == log && !c.gone && c.author == author.String() && c.ascii == m.opts.ASCII &&
+		(!c.apron || c.labels == m.labels.gen) {
 		return c.val
 	}
 	rq := p.replyOf(tm)
+	var apron bool
+	rq.Link = m.linkLabel(p.srv, &apron)
 	first := render.ReplyFirstLine(*rq, render.Options{ASCII: m.opts.ASCII, NoColor: m.opts.NoColor})
 	v := replyShown{author: author, first: sanitize.Line(first)}
 	c.ok, c.log, c.gone, c.author, c.ascii, c.val = true, log, false, author.String(), m.opts.ASCII, v
+	c.apron, c.labels = apron, m.labels.gen
 	return v
 }
 

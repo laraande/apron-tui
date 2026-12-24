@@ -371,6 +371,20 @@ func cleanTitle(id, raw string) roomTitle {
 // or none when another room has its collision key as title or as ID. It is
 // linear in the rooms.
 func roomTitles(rooms map[string]roomTitle) map[string]sanitize.Safe {
+	shared := sharedKeys(rooms)
+	out := make(map[string]sanitize.Safe, len(rooms))
+	for id, r := range rooms {
+		if shared[r.key] {
+			r.shown = sanitize.Safe{}
+		}
+		out[id] = r.shown
+	}
+	return out
+}
+
+// sharedKeys are the collision keys that two of rooms have, as title or as
+// ID. A link's label follows the same rule (M3.10f, B7).
+func sharedKeys(rooms map[string]roomTitle) map[string]bool {
 	// owner is the room of each collision key; shared, a key of two.
 	owner, shared := make(map[string]string, 2*len(rooms)), map[string]bool{}
 	note := func(k, id string) {
@@ -385,12 +399,5 @@ func roomTitles(rooms map[string]roomTitle) map[string]sanitize.Safe {
 			note(r.key, id)
 		}
 	}
-	out := make(map[string]sanitize.Safe, len(rooms))
-	for id, r := range rooms {
-		if shared[r.key] {
-			r.shown = sanitize.Safe{}
-		}
-		out[id] = r.shown
-	}
-	return out
+	return shared
 }

@@ -30,6 +30,8 @@ type cluster struct {
 	start, end int // byte offsets
 	width      int
 	breakAfter bool // a line may break after this cluster (UAX #14)
+	lead       bool // part of a label's arrow, or `link:` (attrLabel)
+	arrow      bool // the space after it
 	space      bool
 	attr       attr
 }
@@ -131,18 +133,25 @@ func wrapLogical(runs []span, width int, first, rest []span, mode wrapMode) []Li
 	start := 0
 	for start < len(cl) {
 		avail := width - spansWidth(pre)
-		w, cut, lastBreak := 0, len(cl), -1
+		// A label's arrow goes with the first word (M3.10f, B12): a line
+		// breaks between them only where they don't fit in one (arrowCut).
+		w, cut, lastBreak, lastArrow := 0, len(cl), -1, -1
 		for i := start; i < len(cl); i++ {
 			c := cl[i]
 			if w+c.width > avail && i > start && !(mode == wordWrap && c.space) {
 				cut = i
 				if mode == wordWrap && lastBreak >= start {
 					cut = lastBreak + 1
+				} else if mode == wordWrap {
+					cut = arrowCut(cl, start, i, lastArrow, width-spansWidth(fitPrefix(rest, width)))
 				}
 				break
 			}
 			w += c.width
-			if c.breakAfter {
+			switch {
+			case c.breakAfter && c.arrow:
+				lastArrow = i
+			case c.breakAfter:
 				lastBreak = i
 			}
 		}
@@ -156,6 +165,57 @@ func wrapLogical(runs []span, width int, first, rest []span, mode wrapMode) []Li
 		pre = fitPrefix(rest, width)
 	}
 	return out
+}
+
+// arrowCut is where the line from cl[start], which cl[i] does not fit and
+// which has no place to break but maybe after a label's arrow, ends: at i,
+// inside a word, unless that parts the arrow from the first word. Then it
+// ends before the arrow, or after it where the two don't fit in a line
+// together. arrow is the space after the line's last arrow, or -1; next is
+// the cells of the next line. The result is after start, at most i.
+func arrowCut(cl []cluster, start, i, arrow, next int) int {
+	// from is where the arrow that ends before cl[end] starts.
+	from := func(end int) int {
+		for end > start && cl[end-1].lead {
+			end--
+		}
+		return end
+	}
+	if cl[i].lead { // not inside link:
+		if a := from(i); a > start {
+			i = a
+		}
+	}
+	if arrow < start {
+		return i
+	}
+	a := from(arrow)
+	// Whether next has room for the arrow and the label's word, and for what
+	// is glued to the word too; wordEnd is where the word ends.
+	wordFits, allFits, wordEnd := false, false, len(cl)
+	w := 0
+	for _, c := range cl[a : arrow+1] {
+		w += c.width
+	}
+	for k := arrow + 1; k < len(cl) && w+cl[k].width <= next; k++ {
+		w += cl[k].width
+		allFits = k+1 == len(cl) || cl[k].breakAfter || cl[k+1].space
+		if !wordFits && (allFits || cl[k+1].attr&attrLabel == 0 || cl[k+1].lead) {
+			wordFits, wordEnd = true, k+1
+		}
+		if allFits {
+			break
+		}
+	}
+	switch {
+	case a > start && allFits:
+		return a
+	case wordEnd <= i:
+		return i
+	case a > start && wordFits:
+		return a
+	}
+	return arrow + 1
 }
 
 // clusters splits s into grapheme clusters with their widths, break
@@ -178,13 +238,16 @@ func clusters(s string, runs []span) []cluster {
 	var cl []cluster
 	off := 0
 	ri, runEnd := 0, 0
+	lead := false // in a label, before its first space
 	if len(runs) > 0 {
 		runEnd = len(runs[0].text)
+		lead = runs[0].attr&attrLabel != 0
 	}
 	sanitize.Clusters(s, func(c string, w int) bool {
 		for ri < len(runs)-1 && off >= runEnd {
 			ri++
 			runEnd += len(runs[ri].text)
+			lead = runs[ri].attr&attrLabel != 0
 		}
 		a := attr(0)
 		if ri < len(runs) {
@@ -195,9 +258,12 @@ func clusters(s string, runs []span) []cluster {
 			end:        off + len(c),
 			width:      w,
 			breakAfter: breaks[off+len(c)],
+			lead:       lead && c != " ",
+			arrow:      lead && c == " ",
 			space:      c == " ",
 			attr:       a,
 		})
+		lead = lead && c != " "
 		off += len(c)
 		return true
 	})

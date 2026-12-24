@@ -33,6 +33,7 @@ const (
 	attrName                     // our (Name) after a mention
 	attrRoom                     // a `#room_id` that names a room (slice M3.10b)
 	attrTick                     // our ` around a code span, in CopyText's render alone
+	attrLabel                    // with attrURL: an address that a label replaces (relabel)
 )
 
 // span is a run of text with one set of attributes. Its text is either

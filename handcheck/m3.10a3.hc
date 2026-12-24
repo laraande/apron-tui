@@ -4,7 +4,8 @@
 # message it does not hold. From #design, `o` shows `Apron link`, where it
 # leads and `Enter go`; Enter puts #General in view in SELECT and says
 # `that message is not loaded`. A link to a room you are not in says
-# `you are not in` and stays in the view.
+# `you are not in` and stays in the view. Since M3.10f the links to
+# #General are drawn as labels in the messages.
 #
 # It presses Enter ONLY ON APRON LINKS, which start no browser.
 # This WRITES TO THE CLIPBOARD of the terminal it runs in (OSC 52), where
@@ -20,7 +21,7 @@ post  bob design "old https://link.apron.chat/#room=general&message=1"
 
 check "a link with a message goes to its room and says it is not loaded"
   start
-  see   "old https://link.apron.chat/#room=general&message=1"
+  see   "old ↗ Message in #General"
   key   esc
   key   o
   see   "Apron link"
@@ -52,5 +53,5 @@ check "a link to a room you are in goes there at once"
   key   enter
   see   "SELECT"
   see-not "VIEW"
-  see-not "old https://link.apron.chat/"
+  see-not "old ↗"
   see-not "not loaded"
