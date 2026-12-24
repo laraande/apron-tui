@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 618,
+  "head": "e87416643a7e995af081de93e2350cb94e0c9be1",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "60ad7ca5b04eae7df1448649129034cff0c039e7",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-23T20:22:41-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.10e.hc",
+      "sha256": "df84d62f73b956f0748d28a91a90816f2ecbbb15d21cc42b3f619c563616d34e",
+      "checks": [
+        {
+          "label": "a room you left, with no list asked since, is asked about",
+          "result": "pass"
+        },
+        {
+          "label": "the room asked about is listed by o, not joined",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=618",
+  "published_by": "laraande"
+}
