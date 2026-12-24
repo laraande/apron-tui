@@ -1,37 +1,37 @@
 {
  "date": "2026-12-24",
- "commit": "fbd15d59c6de51fcdd5030bef8716256ad499de2",
+ "commit": "8b259f7664d691647b3dece2dc8a8c798ad8c433",
  "lines": {
-  "ci": 1484,
-  "docs": 61573,
+  "ci": 1518,
+  "docs": 61743,
   "integration": 1733,
-  "production": 51180,
+  "production": 51250,
   "testdata": 16039,
-  "testinfra": 2865,
-  "tests": 127130,
-  "tooling": 20592,
-  "website": 20231
+  "testinfra": 2867,
+  "tests": 128113,
+  "tooling": 21238,
+  "website": 20303
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 22853,
-   "tests": 56074
+   "code": 22862,
+   "tests": 56150
   },
   {
    "path": "internal/client",
-   "code": 12048,
-   "tests": 36889
+   "code": 12104,
+   "tests": 37598
   },
   {
    "path": "cmd/apron-tui",
-   "code": 4845,
-   "tests": 13513
+   "code": 4848,
+   "tests": 13515
   },
   {
    "path": "internal/render",
    "code": 3192,
-   "tests": 4980
+   "tests": 5102
   },
   {
    "path": "internal/store",
@@ -45,13 +45,13 @@
   },
   {
    "path": "internal/auth",
-   "code": 1229,
-   "tests": 2677
+   "code": 988,
+   "tests": 2458
   },
   {
    "path": "internal/proto",
-   "code": 868,
-   "tests": 1772
+   "code": 867,
+   "tests": 1842
   },
   {
    "path": "internal/persist",
@@ -60,8 +60,8 @@
   },
   {
    "path": "cmd/apron-conform-adapter",
-   "code": 564,
-   "tests": 1107
+   "code": 565,
+   "tests": 1108
   },
   {
    "path": "internal/config",
@@ -70,8 +70,13 @@
   },
   {
    "path": "internal/debuglog",
-   "code": 479,
-   "tests": 914
+   "code": 478,
+   "tests": 915
+  },
+  {
+   "path": "internal/addr",
+   "code": 244,
+   "tests": 221
   },
   {
    "path": "internal/out",
@@ -112,7 +117,7 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 2967,
+ "funcs": 2973,
  "avg_cyclo": 5.29,
  "hot": [
   {
@@ -131,7 +136,7 @@
    "score": 70,
    "pkg": "main",
    "func": "(*pageSignIn).wait",
-   "at": "cmd/apron-tui/signin.go:726"
+   "at": "cmd/apron-tui/signin.go:727"
   },
   {
    "score": 69,
@@ -155,7 +160,7 @@
    "score": 59,
    "pkg": "client",
    "func": "(*sidebar).capListing",
-   "at": "internal/client/roomlist.go:206"
+   "at": "internal/client/roomlist.go:240"
   },
   {
    "score": 59,
@@ -233,7 +238,7 @@
    "score": 46,
    "pkg": "render",
    "func": "scanEscapes",
-   "at": "internal/render/escapes.go:274"
+   "at": "internal/render/escapes.go:275"
   },
   {
    "score": 44,
@@ -267,7 +272,7 @@
   },
   {
    "file": "cmd/apron-tui/signin.go",
-   "lines": 1096
+   "lines": 1097
   },
   {
    "file": "cmd/apron-tui/tail.go",
