@@ -1,6 +1,7 @@
 package sanitize
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"reflect"
@@ -286,6 +287,38 @@ func TestKey(t *testing.T) {
 	}
 	if Key("\u0430lice") != Key("alice") {
 		t.Error("Cyrillic \u0430lice and alice differ")
+	}
+}
+
+// Letters and symbols drawn like a # or like end punctuation have that mark's
+// key (M3.10g, B2; C31).
+func TestKeyMarks(t *testing.T) {
+	for mark, alike := range map[string]string{
+		"#": "\u266F",
+		".": "\uA4F8\uA4FA\uA4FB",
+		"!": "\u01C3\u2D51",
+		",": "\uA4F9",
+		":": "\uA4FD\u02D0\u02F8\u2236\uA789",
+		"?": "\u0294\u097D\u0241\u0242",
+	} {
+		for _, r := range alike {
+			for _, form := range []string{"%s", "General %s", "General %sOps"} {
+				in, want := fmt.Sprintf(form, string(r)), fmt.Sprintf(form, mark)
+				if got := Key(in); got != Key(want) || Key(got) != got {
+					t.Errorf("%U: Key(%q) = %q, want %q", r, in, got, Key(want))
+				}
+			}
+		}
+	}
+	// A combining dot needs no entry: the stand-in form drops it.
+	if got := Key("General\U0001D16D"); got != Key("General") {
+		t.Errorf("a combining dot: %q", got)
+	}
+	// Not the Arabic zeros: 10 without its zero would be 1.
+	for _, zero := range []string{"\u0660", "\u06F0"} {
+		if got := Key(zero); got != zero {
+			t.Errorf("Key(%q) = %q", zero, got)
+		}
 	}
 }
 

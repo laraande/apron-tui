@@ -196,26 +196,26 @@ var apronStates = []struct {
 	{"not listed, a last /", "apron:?server=wss://other.example/ws/&room=ops", nil,
 		"not one of your servers: /add-server other.example/ws/", "not one of your servers", "other.example/ws/, not one of your servers"},
 	{"signed out", "apron:?room=nope", func(m *Shell) { m.servers[0].state = client.SignedOut },
-		"Example Chat is not signed in", "", "#nope in Example Chat"},
+		"Example Chat is not signed in", "", "#nope"},
 	{"signed out flag", "apron:?room=nope", func(m *Shell) { m.servers[0].signedOut = true },
-		"Example Chat is not signed in", "", "#nope in Example Chat"},
-	{"awaiting the server", "apron:?room=nope", stateSet(client.AwaitServer), "Example Chat is still loading its rooms", "", "#nope in Example Chat"},
-	{"signing in", "apron:?room=nope", stateSet(client.SigningIn), "Example Chat is still loading its rooms", "", "#nope in Example Chat"},
-	{"listing", "apron:?room=nope", stateSet(client.Listing), "Example Chat is still loading its rooms", "", "#nope in Example Chat"},
-	{"idle", "apron:?room=nope", stateSet(client.Idle), "Example Chat is not connected", "", "#nope in Example Chat"},
-	{"connecting", "apron:?room=nope", stateSet(client.Connecting), "Example Chat is not connected", "", "#nope in Example Chat"},
-	{"closed", "apron:?room=nope", stateSet(client.Closed), "Example Chat is not connected", "", "#nope in Example Chat"},
-	{"reconnecting", "apron:?room=nope", stateSet(client.Backoff), "Example Chat is not connected", "", "#nope in Example Chat"},
+		"Example Chat is not signed in", "", "#nope"},
+	{"awaiting the server", "apron:?room=nope", stateSet(client.AwaitServer), "Example Chat is still loading its rooms", "", "#nope"},
+	{"signing in", "apron:?room=nope", stateSet(client.SigningIn), "Example Chat is still loading its rooms", "", "#nope"},
+	{"listing", "apron:?room=nope", stateSet(client.Listing), "Example Chat is still loading its rooms", "", "#nope"},
+	{"idle", "apron:?room=nope", stateSet(client.Idle), "Example Chat is not connected", "", "#nope"},
+	{"connecting", "apron:?room=nope", stateSet(client.Connecting), "Example Chat is not connected", "", "#nope"},
+	{"closed", "apron:?room=nope", stateSet(client.Closed), "Example Chat is not connected", "", "#nope"},
+	{"reconnecting", "apron:?room=nope", stateSet(client.Backoff), "Example Chat is not connected", "", "#nope"},
 	{"no rooms", "apron:?room=nope", func(m *Shell) { m.servers[0].hasRooms = false },
-		"Example Chat has no rooms", "", "#nope in Example Chat"},
-	{"not in, here", "apron:?room=nope", nil, "you are not in #nope: /join it first", "you are not in #nope", "#nope in Example Chat"},
+		"Example Chat has no rooms", "", "#nope"},
+	{"not in, here", "apron:?room=nope", nil, "you are not in #nope: /join it first", "you are not in #nope", "#nope"},
 	{"not in, a title", "apron:?room=r9&message=5", func(m *Shell) {
 		feed(m, serverMsg{0, client.NotJoined{Rooms: []client.NotJoinedRoom{{ID: "r9", Title: "releases"}}}})
-	}, "you are not in #releases: /join r9", "you are not in #releases", "#releases in Example Chat, a message, not joined"},
+	}, "you are not in #releases: /join r9", "you are not in #releases", "not joined · #releases, a message"},
 	{"not in, another server", "apron:?server=wss://home.example/&room=nope", func(m *Shell) { m.servers[1].hasRooms = true },
 		"you are not in #nope on Home Lab", "you are not in #nope", "#nope in Home Lab"},
 	{"not in, no room in view", "apron:?room=nope", func(m *Shell) { m.cur = roomRef{} },
-		"you are not in #nope on Example Chat", "you are not in #nope", "#nope in Example Chat"},
+		"you are not in #nope on Example Chat", "you are not in #nope", "#nope"},
 }
 
 func stateSet(st client.State) func(*Shell) {
@@ -570,8 +570,8 @@ func TestApronLinkGolden(t *testing.T) {
 
 // A file's name comes after where the link leads, where there is room.
 func TestApronLinkFileName(t *testing.T) {
-	for w, want := range map[int]string{100: "Apron link · #ops in Example Chat · notes.txt", 36: "Apron link · #ops in Example Chat", 30: "Apron link · #ops in Example …"} {
-		m := linksOn(t, Options{}, w, 30, embedRec("", file("notes.txt", "apron:?room=ops")))
+	for w, want := range map[int]string{100: "Apron link · #ops · notes-of-the-meeting.txt", 30: "Apron link · #ops · notes-of-…"} {
+		m := linksOn(t, Options{}, w, 30, embedRec("", file("notes-of-the-meeting.txt", "apron:?room=ops")))
 		if head, _ := linkText(t, m, 0); strings.TrimSpace(head[0]) != want {
 			t.Errorf("%d: %q, want %q", w, head, want)
 		}
@@ -1195,7 +1195,7 @@ func TestApronLinkHostile(t *testing.T) {
 					m := apronOn(t, Options{}, w, 30, tc.dest(h))
 					m.servers[0].title = h + "QQ"
 					m.servers[1].title = h + "QQ"
-					m.servers[0].nj = client.NotJoined{Rooms: []client.NotJoinedRoom{{ID: "nope", Title: h + "QQ"}}}
+					feed(m, serverMsg{0, client.NotJoined{Rooms: []client.NotJoinedRoom{{ID: "nope", Title: h + "QQ nj"}}}})
 					m.servers[0].rooms["ops"].title = h + "QQ"
 					if tc.name == validElsewhere {
 						m.servers[1].state, m.servers[1].hasRooms = client.Live, true
@@ -1226,7 +1226,7 @@ func TestApronLinkHostile(t *testing.T) {
 					hostile.Check(t, tc.name, m.View().Content, allowed)
 					if tc.name == validRoom {
 						head, _ := linkText(t, m, 0)
-						if !strings.HasPrefix(strings.Join(head, ""), "Apron link · #QQ in ") {
+						if got := strings.Join(head, ""); got != "Apron link · #QQ" && !strings.HasPrefix(got, "Apron link · not joined · #QQ") {
 							t.Errorf("heading %q", head)
 						}
 						if said := noteText(m); strings.Contains(said, "you are not in") {
@@ -1256,7 +1256,9 @@ func TestApronLinkHostile(t *testing.T) {
 					for _, row := range strings.Split(plainScreen(m), "\n") {
 						joined.WriteString(strings.TrimRight(row, " "))
 					}
-					if m.links != nil && !strings.Contains(joined.String(), "QQ") {
+					// A title is cut where the row ends (M3.10g, B6): a narrow one
+					// may lose its marker.
+					if m.links != nil && !(tc.name == "titles" && w == 30) && !strings.Contains(joined.String(), "QQ") {
 						t.Errorf("no marker:\n%s", plainScreen(m))
 					}
 				})

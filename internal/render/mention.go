@@ -35,6 +35,10 @@ const (
 // maxMentionName is how many cells of a user's name follow a mention.
 const maxMentionName = 24
 
+// MaxRoomTitle is how many cells of a room's title take the place of its
+// `#room_id`, the `#` not counted (M3.10g, B3).
+const MaxRoomTitle = 24
+
 // Mentions is what the pane works out of a message's body.mentions and the
 // people index for render, which imports no client. Its strings are raw
 // server data.
@@ -49,7 +53,7 @@ type Mentions struct {
 	// none.
 	Alike func(id string) bool
 	// Room reports whether the `#id` of the text names a room, and the
-	// title that follows it, "" for none; nil for no rooms. It is called at
+	// title that is drawn in its place, "" for none; nil for no rooms. It is called at
 	// most once for each distinct ID in one render (M3.10b B11, B16).
 	Room func(id string) (title sanitize.Safe, ok bool)
 	// Written, when not nil, takes the first MaxRoomIDs different IDs of
@@ -96,6 +100,9 @@ type mentionCtx struct {
 	// `#` scan moved over, read by TestRoomTokenWork.
 	rooms     map[string]roomAnswer
 	roomSteps int
+	// titled is what relabel draws for each `#room_id` that has a title:
+	// `#` and the title, cut (M3.10g, B1, B3).
+	titled map[string]string
 	// steps counts the trie steps oddAt has taken: the scan's work, read
 	// by TestMentionOddCaps.
 	steps int
@@ -196,6 +203,16 @@ func (c *mentionCtx) roomOf(id string) roomAnswer {
 	v.title, v.ok = c.m.Room(id)
 	c.rooms[id] = v
 	return v
+}
+
+// title notes that the token is drawn as `#` and title, cut.
+func (c *mentionCtx) title(token string, title sanitize.Safe, ellipsis string) {
+	if c.titled == nil {
+		c.titled = map[string]string{}
+	}
+	if _, ok := c.titled[token]; !ok {
+		c.titled[token] = "#" + cut(Line{spans: []span{{title.String(), 0}}}, MaxRoomTitle, ellipsis).Text()
+	}
 }
 
 // written is where the drawn IDs go, nil for nowhere.
@@ -490,8 +507,13 @@ func (o Options) segment(prev, raw string, lo, hi int, a attr, marks []mark) ([]
 			if o.links != nil {
 				*o.links = append(*o.links, Found{Room: m.id}) // Links
 			}
-			info.Name = o.men.roomOf(m.id).title
 			extra = attrRoom
+			// The token stays in the span until relabel: what reads and
+			// measures a label's drawing does so with the ID (M3.10g, B1, B2).
+			if t := o.men.roomOf(m.id).title; t.String() != "" {
+				o.men.title("#"+m.id, t, g.ellipsis)
+				extra |= attrTitle
+			}
 		default:
 			info = o.men.infoOf(m.id)
 			extra = attrMention
@@ -506,6 +528,9 @@ func (o Options) segment(prev, raw string, lo, hi int, a attr, marks []mark) ([]
 		var sp []span
 		sp, prev = o.blockAfter(prev, raw[m.from:m.to], a|extra)
 		out = append(out, sp...)
+		if extra&attrTitle != 0 {
+			prev = "" // the title is drawn there, not the ID
+		}
 		if name := o.mentionName(info.Name); name != "" {
 			out = append(out, span{" (", attrName | attrShown}, span{name, attrName | attrShown}, span{")", attrName | attrShown})
 			prev = ""

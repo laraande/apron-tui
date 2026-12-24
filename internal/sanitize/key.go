@@ -19,8 +19,8 @@ import (
 // removal of what Ident removes, white space (and the blank U+2800) trimmed
 // and collapsed, and a confusable skeleton in the manner of
 // UTS #39 (a small table below: Cyrillic, Greek, and Armenian letters that
-// look like Latin ones, and the Latin look-alikes i, I, l, 1, |, 0, rn, cl),
-// case-folded. False positives cost only a longer label, so the table errs
+// look like Latin ones, the Latin look-alikes i, I, l, 1, |, 0, rn, cl, and
+// letters and symbols that look like # or . ! , : ?), case-folded. False positives cost only a longer label, so the table errs
 // towards mapping.
 func Key(s string) string {
 	// N30: "the same name" is equality as drawn, so the key is computed from
@@ -110,8 +110,8 @@ var confusableUpper = map[rune]rune{
 	'\u03A5': 'y', // Υ GREEK CAPITAL UPSILON
 }
 
-// confusableLower maps, after case folding, letters to the Latin letter or
-// digit they look like. The whole family of i, I, l, 1, and | maps to l: I
+// confusableLower maps, after case folding, letters and symbols to the Latin
+// letter, digit or mark they look like. The whole family of i, I, l, 1, and | maps to l: I
 // looks like l, and folds to i.
 var confusableLower = map[rune]rune{
 	'i':      'l',
@@ -167,4 +167,24 @@ var confusableLower = map[rune]rune{
 	'\u0578': 'n', // ո
 	'\u057D': 'u', // ս
 	'\u0585': 'o', // օ
+	// Letters and symbols drawn like a # or like end punctuation (M3.10g,
+	// B2). Not the Arabic zeros U+0660 and U+06F0, though they look like a
+	// full stop: a room titled with the Arabic number 10 would lose its zero
+	// as end punctuation and read as room 1.
+	'\u266F': '#', // ♯ MUSIC SHARP SIGN
+	'\uA4F8': '.', // ꓸ LISU LETTER TONE MYA TI
+	// Drawn like two marks; one is enough for the rule on a title's end.
+	'\uA4FA': '.', // ꓺ LISU LETTER TONE MYA CYA (like ..)
+	'\uA4FB': '.', // ꓻ LISU LETTER TONE MYA BO (like .,)
+	'\u01C3': '!', // ǃ LATIN LETTER RETROFLEX CLICK
+	'\u2D51': '!', // ⵑ TIFINAGH LETTER TUAREG YANG
+	'\uA4F9': ',', // ꓹ LISU LETTER TONE NA PO
+	'\uA4FD': ':', // ꓽ LISU LETTER TONE MYA JEU
+	'\u02D0': ':', // ː MODIFIER LETTER TRIANGULAR COLON
+	'\u02F8': ':', // ˸ MODIFIER LETTER RAISED COLON
+	'\u2236': ':', // ∶ RATIO
+	'\uA789': ':', // ꞉ MODIFIER LETTER COLON
+	'\u0294': '?', // ʔ LATIN LETTER GLOTTAL STOP
+	'\u0242': '?', // ɂ LATIN SMALL LETTER GLOTTAL STOP (the capital Ɂ U+0241 folds to it)
+	'\u097D': '?', // ॽ DEVANAGARI LETTER GLOTTAL STOP
 }

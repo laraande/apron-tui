@@ -787,14 +787,23 @@ quit apron-tui, and `v` shows it whole either way.
 ### Rooms named in text
 
 Where a message or notice writes `#<room_id>` for a room or thread in your
-sidebar, on the same server, it is drawn in cyan with the room's title after
-it, dim: `#r_82 (Operations)`. So is a room or thread you are not in once the
-server has named it (below). The title is cut at 24 columns, and left out when
-the room has none, when it is the same as the ID, when it starts with `~`, `@`
-or `#`, or when another room of that server's sidebar has a title or ID that
-looks the same. Whole titles are compared, before the cut, and only titles and
-IDs, not the name a private room without a title gets from its people. A lock
-or a muted mark at its start is not shown.
+sidebar, on the same server, it is drawn in cyan as `#` and the room's title,
+in place of the ID: `#Operations`. So is a room or thread you are not in once
+the server has named it (below). The title is cut at 24 columns, the `#` not
+counted, and wraps like other text. Without color it is underlined, in ASCII
+mode too. A lock or a muted mark at its start is not shown.
+
+The ID is drawn as written instead, when the room has no title, when the title
+is the same as the ID, when it starts with `~` or has a `#` or `@` anywhere
+(`C# help`; a `♯` counts as a `#`), or when another room of that server's
+sidebar has a title or ID that looks the same. So are two rooms of the sidebar,
+or two you are not in, whose titles look the same once cut. Punctuation at the
+end of a title doesn't tell it apart: beside a room `General`, one titled
+`General.` is drawn by its ID, and `Help!` and `Help?` both are; a letter drawn
+like such a mark counts as one. Of a room in the sidebar and one you are not
+in, only the one you are not in is drawn by its ID, except for a sidebar room
+whose title reads as the other's ID (below). Only titles and IDs are compared,
+not the name a private room without a title gets from its people.
 
 A room you are not in is known once a list of rooms or threads not joined has
 named it, or the server has answered for its ID. apron-tui asks for the rooms
@@ -835,7 +844,9 @@ of a room you are not in, of a thread in such a room, or of a private thread.
 title until the next one. A room you joined and left again is as written until
 a list names it again, or it is asked about, if it was not yet on this
 connection. The title of a room not joined is also left out when it looks the
-same as a title or ID of a room in your sidebar, or of another one known.
+same as a title or ID of a room in your sidebar, or of another one known. A
+room in your sidebar whose title looks the same as the ID of a known room you
+have not joined is drawn by its own ID as long as that room is known.
 
 A room that is not known, and any other `#word`, is drawn as written. So is a
 `#` right after a letter from A to Z or a digit (`tag#ops`), an ID with more of
@@ -845,8 +856,9 @@ from A to Z, digits and `_ . + @ : -`, or that starts or ends with one of these
 signs other than `_`. So are the tokens in code, web addresses, the quote above
 a reply and the `v` view.
 
-`y` copies the ID alone, without the title. Without color the ID looks as
-written. The title of a room in your sidebar follows when the room is renamed.
+`y` copies the ID as the message writes it, never the title. The `v` view,
+code, a reply's quote, the reply bar and the text an edit loads show the ID
+too. The title of a room in your sidebar follows when the room is renamed.
 [`o`](#the-links-of-a-message-o) lists each `#room_id` drawn this way.
 
 ### Viewing a message as text
@@ -855,8 +867,9 @@ written. The title of a room in your sidebar follows when the room is renamed.
 (a folded message too), as the pane draws it but with no gutter or frame, from
 the first column, so that your terminal's own selection copies the text and
 nothing else. An Apron link has its address there, not its
-[short label](#apron-links). The first line is the author with the day and time
-(`Bob  Today 14:02`).
+[short label](#apron-links), and a room its `#<room_id>`, not its
+[title](#rooms-named-in-text). The first line is the author with the day and
+time (`Bob  Today 14:02`).
 
 Characters that apron-tui removes from a message's text to keep your terminal
 safe show as placeholders in reverse video, `⟨U+202E⟩` and `⟨ESC⟩` (ASCII
@@ -876,7 +889,8 @@ clipboard, as the pane draws it: without the author, the time, the reply
 quote, the file and embed labels, `(edited)` or the reactions. A folded
 message is copied whole. Only the text's own line breaks count: a line the
 pane wraps is one line. An Apron link that the pane draws as a
-[short label](#apron-links) is copied as its address.
+[short label](#apron-links) is copied as its address, and a room drawn by its
+[title](#rooms-named-in-text) as `#<room_id>`.
 
 The marks drawn around code are left out (the ` ``` ` lines of a code block
 and the backticks of inline code), and so is the `␛` drawn where an escape
@@ -966,8 +980,12 @@ line that opens a code block are not listed. With nothing to list, the bar says
 
 A `#room_id` is listed with the [Apron link](#apron-links) to the room as its
 address, the form `L` copies, without the server address's `?…`. Its host line
-is the token, then where it leads: `#r_82 · #Operations in Chat Example, not
-joined`, a thread with its room when that is in your sidebar. `Enter` on it
+is the title, then `not joined` for a room you are not in, then the ID, dim:
+`#Operations · not joined · #r_82`. The title is cut at 24 columns, more in a
+narrow window so that `not joined` stays, and the ID is left out where it does
+not fit whole; the address below holds it. A room drawn by its ID has the ID
+first and its title, if it has one, dim at the end: `#r_82 · not joined ·
+#~ops`. The line names no server and no thread's room. `Enter` on it
 does what it does on that Apron link, on the message's own server: it goes to a
 room you are in, and else copies the address and says why. It never joins. A
 link in the text with the same address to the same room is one entry with it.
@@ -1093,10 +1111,12 @@ It also keeps it:
 A label follows a rename, a join or a leave at once.
 
 In the `o` list, `Enter` follows only an Apron link that names a room you are
-in. Its host line there says `Apron link` and where it leads, such as `#ops in
-Chat Example, a message` (with `, not joined` at the end for a [known
-room](#rooms-named-in-text) you are not in), `other.example/ws, not one of your
-servers`, `invite or sign-in link`, `names no room` or `can't be read`. (An
+in. Its host line there says `Apron link`, then `not joined` for a [known
+room](#rooms-named-in-text) you are not in, then where it leads, such as `#ops,
+a message` (with ` in <server>` when that is not the message's own server; in a
+narrow window the room's name is cut before the server's),
+`other.example/ws, not one of your servers`, `invite or sign-in link`, `names
+no room` or `can't be read`. (An
 address on `link.apron.chat` written any other way, say with `http` or a port,
 shows its host as a web address does, but is only copied, never opened in a
 browser.)

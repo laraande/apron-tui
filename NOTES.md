@@ -5960,7 +5960,11 @@ Open, interim. Not seen on a real server; found by reading.
   or threads not joined named since the sign-in, or that the server answered
   an ask about (`room_list` with `room_id`, only from `not_joined`), is known;
   those of earlier lists and asks up to 500. A list that no longer names it
-  does not take the title away.
+  does not take the title away. A known room is drawn in a message as `#` and
+  its title in place of the ID, where the title can name one room (slice
+  M3.10g, docs/briefs/M3.10g.md; DESIGN 4.3), else by its ID. While a room is
+  known, a sidebar room whose title reads as its ID is drawn by its own ID (the
+  user, 2026-12-24).
 - What an ask teaches: the title, the private flag and a thread's room of the
   asked ID; nothing when the server does not confirm it (N164), nor from a
   record with an invalid `log_id`, as `updated` with one renames nothing.

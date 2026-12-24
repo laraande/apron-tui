@@ -1,8 +1,8 @@
 # M3.10b (PR #601): links to copy, /log, and room titles in text, against
 # aprond. aprond's first room, `#General` (ID `general`), is renamed to
 # Operations, so that its title differs from its ID. A message that says
-# `see #general and #nope` shows `#general (Operations)` and nothing after
-# `#nope`; `L` on it says `copied a link to this message`; in the sidebar
+# `see #general and #nope` shows `#Operations` in place of the ID (since
+# M3.10g) and `#nope` as written; `L` on it says `copied a link to this message`; in the sidebar
 # cursor it says `copied a link to #Operations`, and on the heading the
 # server's name; `/log` opens the server panel.
 #
@@ -20,8 +20,8 @@ check "a #room_id in a message shows the room's title"
   see   "renamed #General to #Operations"
   type  "see #general and #nope"
   key   enter
-  see   "see #general (Operations) and #nope"
-  see-not "#nope ("
+  see   "see #Operations and #nope"
+  see-not "see #general"
 
 check "L on the message copies a link to it"
   key   esc

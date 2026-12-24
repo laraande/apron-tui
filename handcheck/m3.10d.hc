@@ -1,9 +1,9 @@
 # M3.10d (PR #612): rooms you are not in, named in text and in the `o`
 # view, against aprond. You rename aprond's first room, `#General` (ID
 # `general`), to Operations and leave it; Ctrl+K in #design then lists
-# it. A message there, `see #general and #nope`, shows `#general
-# (Operations)` and nothing after `#nope`. `o` on it shows `#Operations`
-# with `not joined`, and Enter says `/join general` and stays in the view.
+# it. A message there, `see #general and #nope`, shows `#Operations` in
+# place of the ID (since M3.10g) and `#nope` as written. `o` on it shows
+# `#Operations` with `not joined`, and Enter says `/join general` and stays in the view.
 # After `/join general`, Enter in `o` goes there.
 #
 # This WRITES TO THE CLIPBOARD of the terminal it runs in (OSC 52), where
@@ -13,7 +13,7 @@ me    email me@hc.test
 user  bob   guest Bob
 room  design by me with bob say "start of design"
 
-check "a room you left, listed by Ctrl+K, shows its title after its ID"
+check "a room you left, listed by Ctrl+K, is shown by its title"
   start
   see   "#General"
   key   ctrl+k
@@ -35,13 +35,13 @@ check "a room you left, listed by Ctrl+K, shows its title after its ID"
   key   esc
   type  "see #general and #nope"
   key   enter
-  see   "see #general (Operations) and #nope"
-  see-not "#nope ("
+  see   "see #Operations and #nope"
+  see-not "see #general"
 
 check "o lists the room as not joined, and Enter says how to join"
   key   esc
   key   o
-  see   "#general · #Operations in Hand check, not joined"
+  see   "#Operations · not joined · #general"
   see   "Enter copy"
   key   enter
   see   "you are not in #Operations: /join general"
@@ -57,11 +57,11 @@ check "joined, Enter on it goes there"
   key   ctrl+k
   type  "design"
   key   enter
-  see   "see #general (Operations)"
+  see   "see #Operations and"
   key   esc
   key   o
   see   "Enter go"
   key   enter
   see   "SELECT"
   see-not "VIEW"
-  see-not "see #general"
+  see-not "see #Operations and"

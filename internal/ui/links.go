@@ -55,13 +55,20 @@ type linkItem struct {
 	address sanitize.Safe
 	name    sanitize.Safe
 	// apron, for an Apron link that is read (M3.10a3, B4), is its keys,
-	// and lead where it led when the view opened (B8).
+	// and lead and more where it led when the view opened (B8; M3.10g, B9).
 	apron *apronKeys
 	lead  sanitize.Safe
+	more  leadMore
 	// token is `#<room_id>` for a `#room_id`'s entry, whose apron holds the
 	// room and no server; dropped says the address left a query out.
 	token   sanitize.Safe
 	dropped bool
+	// notJoined: the room is one you are not in, when the view opened.
+	notJoined bool
+	// For a `#room_id`'s entry, when the view opened: title is what the
+	// message draws in place of the ID, "" for the ID; other is then the
+	// room's title, "" for none (M3.10g, B5, B7).
+	title, other sanitize.Safe
 }
 
 // linkRow is a row of the view; head marks a row of a link's host line,
@@ -158,12 +165,7 @@ func (m *Shell) linksOf(it *item) []linkItem {
 	var names apronNames
 	for i := range list {
 		if it := &list[i]; it.apron != nil {
-			without := ""
-			if it.dropped {
-				without = ", without the address's ?" + m.glyphs().ell
-			}
-			it.lead = m.apronLead(*it.apron, srv, &names, without)
-			continue
+			continue // a `#room_id`'s, worked out in roomItem
 		}
 		if sanitize.HostChanged(list[i].link) {
 			continue // not the address as written: an ｌink.apron.chat
@@ -171,7 +173,7 @@ func (m *Shell) linksOf(it *item) []linkItem {
 		m.apronReads++
 		if k, ok := readApron(list[i].address.String()); ok {
 			list[i].apron = &k
-			list[i].lead = m.apronLead(k, srv, &names, "")
+			list[i].lead, list[i].more, list[i].notJoined = m.apronLead(k, srv, &names)
 		}
 	}
 	return list
@@ -181,8 +183,13 @@ func (m *Shell) linksOf(it *item) []linkItem {
 // address is the Apron link `L` writes for the room (M3.10d, B9, B13).
 func (m *Shell) roomItem(srv int, id string) linkItem {
 	link, dropped := writeApron(m.servers[srv].addr, id, "")
-	return linkItem{link: sanitize.URL(link), address: sanitize.Block(link),
-		apron: &apronKeys{room: id}, token: sanitize.Line("#" + id), dropped: dropped}
+	it := linkItem{link: sanitize.URL(link), address: sanitize.Block(link),
+		apron: &apronKeys{room: id}, token: sanitize.Line("#" + id), dropped: dropped,
+		notJoined: m.roomOf(roomRef{srv, id}) == nil}
+	if it.title, _ = m.shownTitle(srv, id); it.title.String() == "" {
+		it.other = m.otherTitle(srv, id)
+	}
+	return it
 }
 
 // leadsTo reports whether address is an Apron link of a message of ref's
@@ -349,7 +356,10 @@ func (m *Shell) layoutLinks(w int) {
 // is wrapped, never cut; a file's name follows it, cut where the row has no
 // room for it whole, and left out where it has no cell (B6).
 func hostRows(it linkItem, w int, g glyphs) []line {
-	if it.apron != nil {
+	switch {
+	case it.token.String() != "":
+		return []line{roomRow(it, w, g)}
+	case it.apron != nil:
 		return []line{apronRow(it, w, g)}
 	}
 	var rows []line
@@ -373,18 +383,73 @@ func hostRows(it linkItem, w int, g glyphs) []line {
 }
 
 // apronRow is the host line of an Apron link that is read: `Apron link`,
-// or a `#room_id`'s token, then where it leads, cut where the row has no
-// room, then a file's name where there is room (M3.10a3, B8).
+// `not joined` for a room you are not in, then where it leads, cut as
+// leadMore.cut does, then a file's name where there is room (M3.10a3, B8;
+// M3.10g, B9).
 func apronRow(it linkItem, w int, g glyphs) line {
-	row := line{glyph("Apron link", stBold)}
-	if it.token.String() != "" {
-		row = line{sp(cutCells(it.token, w, g.ell), stBold)}
-	}
+	row := withNotJoined(line{glyph("Apron link", stBold)}, it, w, g)
 	sep := glyph(g.sep, stFaint)
 	if room := w - row.width() - sep.text.Width(); room > sanitize.StringWidth(g.ell) {
-		row = append(row, sep, sp(cutCells(it.lead, room, g.ell), stFaint))
+		row = append(row, sep, sp(it.more.cut(it.lead, room, g), stFaint))
 	}
 	return withName(row, it.name, w, g)
+}
+
+// minRoomName is the fewest cells a title or ID is cut to so that `not
+// joined` stays whole (M3.10g, B6, B7), and a room's name, `#` counted, so
+// that another server's does (B9).
+const minRoomName = 8
+
+// roomRow is the host line of a `#room_id` (M3.10g, B5 to B8): the room's
+// title, `not joined` and the ID where the message draws the title, else the
+// ID, `not joined` and the title; then a file's name, and that the address
+// left a query out, where there is room.
+func roomRow(it linkItem, w int, g glyphs) line {
+	// The cells of the name after `#` that leave room for `not joined`.
+	room := w - 1
+	if it.notJoined {
+		room -= sanitize.StringWidth(g.sep + "not joined")
+	}
+	id := strings.TrimPrefix(it.token.String(), "#")
+	titled := it.title.String() != ""
+	name := sanitize.Line(id)
+	if titled {
+		name, room = it.title, min(room, render.MaxRoomTitle)
+	}
+	room = min(max(room, minRoomName), w-1)
+	row := line{glyph("#"+cutCells(name, room, g.ell).String(), stBold)}
+	row = withNotJoined(row, it, w, g)
+	sep := glyph(g.sep, stFaint)
+	free := w - row.width() - sep.text.Width()
+	switch {
+	case titled:
+		if it.token.Width() <= free {
+			row = append(row, sep, sp(it.token, stFaint))
+		}
+	case it.other.String() != "" && free > 1+sanitize.StringWidth(g.ell):
+		row = append(row, sep, glyph("#"+cutCells(it.other, free-1, g.ell).String(), stFaint))
+	}
+	row = withName(row, it.name, w, g)
+	if it.dropped {
+		left := glyph("without the address's ?"+g.ell, stFaint)
+		if row.width()+sep.text.Width()+left.text.Width() <= w {
+			row = append(row, sep, left)
+		}
+	}
+	return row
+}
+
+// withNotJoined is row with `not joined` after it, not dim, for a room you
+// are not in, cut where the row has no room (M3.10g, B5, B9).
+func withNotJoined(row line, it linkItem, w int, g glyphs) line {
+	if !it.notJoined {
+		return row
+	}
+	sep := glyph(g.sep, stPlain)
+	if room := w - row.width() - sep.text.Width(); room > sanitize.StringWidth(g.ell) {
+		row = append(row, sep, sp(cutCells(sanitize.Line("not joined"), room, g.ell), stPlain))
+	}
+	return row
 }
 
 // withName is the host line row with a file's name after it, cut where

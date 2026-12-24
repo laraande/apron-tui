@@ -67,7 +67,7 @@ func TestAskRoomsOnScreen(t *testing.T) {
 		RoomID: "general", From: &proto.User{UserID: "~private"}, Body: &proto.Body{Text: proto.Some("gone to #t9")}}}})
 	got.wants(t, "r9", "4207", "t9")
 	feed(m, answeredRoom("r9", "Releases", ""), answeredRoom("4207", "Seven", ""), answeredRoom("t9", "Plans", "ops"))
-	shows(t, m, "see #r9 (Releases) and #4207 (Seven)", "gone to #t9 (Plans)")
+	shows(t, m, "see #Releases and #Seven", "gone to #Plans")
 	got.wants(t)
 }
 
@@ -194,7 +194,7 @@ func TestAskRoomsLearned(t *testing.T) {
 	feed(m, answeredRoom("t9", "Plans", "ops"))
 	keys(m, "up", "o")
 	m.View()
-	shows(t, m, "#t9 · #ops › Plans in Example Chat, not joined")
+	shows(t, m, "#Plans · not joined · #t9")
 	keys(m, "q", "esc")
 	rec := &joinRec{}
 	m.joinRoom = func(i int, room string) (uint64, error) {
@@ -220,7 +220,7 @@ func TestAskRoomsLeft(t *testing.T) {
 	feed(m, serverMsg{0, client.RoomList{Listed: true, Rooms: with.Rooms}})
 	got.wants(t)
 	feed(m, serverMsg{0, without})
-	if p := plainScreen(m); strings.Contains(p, "#r9 (") {
+	if p := plainScreen(m); strings.Contains(p, "#Sidebar") {
 		t.Errorf("left:\n%s", p)
 	}
 	got.wants(t, "r9")
@@ -238,15 +238,15 @@ func TestRenamedThreadTitle(t *testing.T) {
 			for _, msg := range learn {
 				feed(m, msg)
 			}
-			shows(t, m, "see #t9 (Plans) and #u9")
+			shows(t, m, "see #Plans and #u9")
 			feed(m, renamedRoom("t9", "Renamed", ""), renamedRoom("u9", "Not known", "ops"))
-			shows(t, m, "see #t9 (Renamed) and #u9")
+			shows(t, m, "see #Renamed and #u9")
 			if strings.Contains(plainScreen(m), "Not known") {
 				t.Errorf("learned from updated:\n%s", plainScreen(m))
 			}
 			keys(m, "up", "o")
 			m.View()
-			shows(t, m, "#ops › Renamed") // the room kept without one named
+			shows(t, m, "#Renamed · not joined · #t9") // the room kept without one named
 			keys(m, "q", "esc")
 			feed(m, renamedRoom("t9", "", ""))
 			shows(t, m, "see #t9 and #u9")
@@ -282,7 +282,7 @@ func TestN197_AskOrders(t *testing.T) {
 			for _, msg := range tc.msgs {
 				feed(m, msg)
 			}
-			shows(t, m, "see #t9 ("+tc.want+")")
+			shows(t, m, "see #"+tc.want)
 		})
 	}
 	// The same updated twice draws nothing again.
@@ -308,13 +308,13 @@ func TestRenameListRows(t *testing.T) {
 	m.askThreads = func(int, string) bool { return true }
 	feed(m, roomsListed(0, nj("r9", "Old")))
 	feed(m, renamedRoom("r9", "New", ""))
-	shows(t, m, "see #r9 (New)")
+	shows(t, m, "see #New")
 	// Only a row writes a title with its #: the query and the pane don't.
 	keys(m, "ctrl+k")
 	keys(m, typed("Old")...)
 	m.View()
 	shows(t, m, "#Old")
-	if strings.Contains(plainScreen(m), "#New") {
+	if strings.Contains(strings.ReplaceAll(plainScreen(m), "see #New", ""), "#New") {
 		t.Errorf("a row took the rename:\n%s", plainScreen(m))
 	}
 	keys(m, "esc")

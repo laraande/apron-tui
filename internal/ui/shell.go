@@ -169,7 +169,7 @@ type server struct {
 	session *client.Session
 	title   string // server.title, raw; "" until the server frame
 	// titles are the sidebar's rooms and threads for `#room_id` in text,
-	// by ID: the title that follows, the zero Safe for none (M3.10b;
+	// by ID: the title drawn in place of the ID, the zero Safe for none (M3.10g;
 	// roomtitles.go). titleSrc are the cleaned titles they were worked
 	// out from, titleGen counts the times they changed, for bodyKey.
 	titles   map[string]sanitize.Safe
@@ -694,8 +694,9 @@ type Shell struct {
 	// (apronlabel.go).
 	labels labelState
 	// titleCleans counts the room titles cleaned for `#room_id` (M3.10d,
-	// B7).
-	titleCleans int
+	// B7), titleSteps the collision keys noted and looked up for them
+	// (M3.10g, B3).
+	titleCleans, titleSteps int
 
 	// The welcome screen, shown when servers.toml lists no server.
 	welcome bool

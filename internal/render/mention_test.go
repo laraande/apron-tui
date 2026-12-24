@@ -306,6 +306,15 @@ func FuzzMentions(f *testing.F) {
 		// M3.10b: with a room lookup, and without one.
 		bare := *men
 		men.Room = func(s string) (sanitize.Safe, bool) { return sanitize.Ident(name), len(s)%3 != 0 }
+		// The same rooms, each titled by its own ID, so that a title in place
+		// of the ID draws the same text (M3.10g).
+		byID := *men
+		byID.Room = func(s string) (sanitize.Safe, bool) {
+			if sanitize.StringWidth(s) > MaxRoomTitle {
+				return sanitize.Safe{}, len(s)%3 != 0
+			}
+			return sanitize.Ident(s), len(s)%3 != 0
+		}
 		// added is the text of m's lines without the spans we added, and
 		// without spaces, which a title's wrapping moves.
 		added := func(m Message, o Options) string {
@@ -326,10 +335,11 @@ func FuzzMentions(f *testing.F) {
 			o.Width = int(width)
 			for _, md := range []bool{true, false} {
 				m := Message{Text: text, Markdown: md, Mentions: men}
-				// A table's columns grow with a title.
+				same := Message{Text: text, Markdown: md, Mentions: &byID}
+				// A table's columns may move with a title.
 				if !md || !strings.Contains(text, "|") {
 					plainly := Message{Text: text, Markdown: md, Mentions: &bare}
-					if got, want := added(m, o), added(plainly, o); got != want {
+					if got, want := added(same, o), added(plainly, o); got != want {
 						t.Fatalf("with rooms %q, without %q (text %q)", got, want, text)
 					}
 				}
@@ -343,7 +353,7 @@ func FuzzMentions(f *testing.F) {
 				big.Width = 1 << 14
 				var styled, listed []string
 				seen := map[string]bool{}
-				for _, s := range withAttr(Body(m, big), attrRoom) {
+				for _, s := range withAttr(Body(same, big), attrRoom) {
 					for id := range strings.SplitSeq(s, "#") {
 						// A mark that joins the last character is drawn
 						// in its style.
@@ -356,7 +366,7 @@ func FuzzMentions(f *testing.F) {
 						}
 					}
 				}
-				for _, f := range Links(m) {
+				for _, f := range Links(same) {
 					if f.Room != "" {
 						listed = append(listed, f.Room)
 					}

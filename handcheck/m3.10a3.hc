@@ -48,7 +48,8 @@ check "a link to a room you are in goes there at once"
   key   q
   key   k
   key   o
-  see   "#General in Hand check"
+  see   "Apron link · #General"
+  see-not "in Hand check"
   see   "Enter go"
   key   enter
   see   "SELECT"
