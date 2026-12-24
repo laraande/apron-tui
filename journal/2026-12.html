@@ -130,17 +130,17 @@ td.miss{padding:5px 8px}
 <article class="day" id="2026-12-24">
  <h2><a class="self" href="#2026-12-24">Thursday 24 December</a></h2>
  <dl>
-  <dt>Merged</dt><dd><ul class="chips"><li title="feat(ui): short labels for Apron links (M3.10f)"><a href="https://github.com/laraande/apron-tui/pull/623">#623</a> <span class="id">M3.10f</span> short labels for Apron links</li><li class="off" title="test(archtest): hold each package to its own import list"><a href="https://github.com/laraande/apron-tui/pull/625">#625</a> hold each package to its own import list</li><li class="off" title="docs(history): entries through 2026-12-24"><a href="https://github.com/laraande/apron-tui/pull/626">#626</a> entries through 2026-12-24</li><li class="off" title="docs(tooling): goldens in the local time zone pass here, fail in CI"><a href="https://github.com/laraande/apron-tui/pull/627">#627</a> goldens in the local time zone pass here, fail in CI</li><li class="off" title="docs(backlog): read a room before joining, and titles before IDs, next"><a href="https://github.com/laraande/apron-tui/pull/628">#628</a> read a room before joining, and titles before IDs, next</li><li title="feat(ui): a room&#39;s title before its ID (M3.10g)"><a href="https://github.com/laraande/apron-tui/pull/629">#629</a> <span class="id">M3.10g</span> a room&#39;s title before its ID</li><li class="off" title="refactor(addr): move the server address helpers out of auth"><a href="https://github.com/laraande/apron-tui/pull/630">#630</a> move the server address helpers out of auth</li></ul></dd>
-  <dt>To plan</dt><dd>2 of 7 in the plan</dd>
-  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="feat(client): read a room without joining (M3.10h)"><a href="https://github.com/laraande/apron-tui/pull/631">#631</a> read a room without joining (M3.10h)</li><li class="off" title="refactor: small cleanups from the M2 code review"><a href="https://github.com/laraande/apron-tui/pull/632">#632</a> small cleanups from the M2 code review</li></ul></dd>
+  <dt>Merged</dt><dd><ul class="chips"><li title="feat(ui): short labels for Apron links (M3.10f)"><a href="https://github.com/laraande/apron-tui/pull/623">#623</a> <span class="id">M3.10f</span> short labels for Apron links</li><li class="off" title="test(archtest): hold each package to its own import list"><a href="https://github.com/laraande/apron-tui/pull/625">#625</a> hold each package to its own import list</li><li class="off" title="docs(history): entries through 2026-12-24"><a href="https://github.com/laraande/apron-tui/pull/626">#626</a> entries through 2026-12-24</li><li class="off" title="docs(tooling): goldens in the local time zone pass here, fail in CI"><a href="https://github.com/laraande/apron-tui/pull/627">#627</a> goldens in the local time zone pass here, fail in CI</li><li class="off" title="docs(backlog): read a room before joining, and titles before IDs, next"><a href="https://github.com/laraande/apron-tui/pull/628">#628</a> read a room before joining, and titles before IDs, next</li><li title="feat(ui): a room&#39;s title before its ID (M3.10g)"><a href="https://github.com/laraande/apron-tui/pull/629">#629</a> <span class="id">M3.10g</span> a room&#39;s title before its ID</li><li class="off" title="refactor(addr): move the server address helpers out of auth"><a href="https://github.com/laraande/apron-tui/pull/630">#630</a> move the server address helpers out of auth</li><li class="off" title="refactor: small cleanups from the M2 code review"><a href="https://github.com/laraande/apron-tui/pull/632">#632</a> small cleanups from the M2 code review</li></ul></dd>
+  <dt>To plan</dt><dd>2 of 8 in the plan</dd>
+  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="feat(client): read a room without joining (M3.10h)"><a href="https://github.com/laraande/apron-tui/pull/631">#631</a> read a room without joining (M3.10h)</li></ul></dd>
   <dt>Reviews</dt><dd><details><summary>what the reviews of 2 merged PRs found</summary>
    <p><a href="https://github.com/laraande/apron-tui/pull/623">#623</a></p><ul><li><b>Code review.</b> Fixed: a link cut in a reply quote was labelled with the wrong room; two threads with long names lost their labels though their IDs differ; labels kept the old signs after the <code>ascii</code> setting changed; two rows of the known-…</li><li><b>Security review.</b> No findings.</li><li><b>Spec review.</b> No must-fix findings.</li><li><b>Re-check and second code review.</b></li><li><b>Last re-check</b>, of the fixes for the above and for the arrow.</li><li><b>After the PR opened</b>, the first CI run failed: seven new screen files held message times in the author&#39;s time zone.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/629">#629</a></p><ul><li><b>Code review</b> (10 findings):</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b> (2 findings): the second code review finding again, fixed; and the other server&#39;s name cut off on a narrow screen, fixed, after the user&#39;s decision, by cutting the room&#39;s name first.</li><li><b>Checklist</b>: one item had no test (the line of a joined room); added.</li><li><b>Re-check of the fixes</b> (the three marked as the user&#39;s decision, built in one round after the reviews): one low finding, look-alike characters that were not in the table (a letter drawn like a full stop, the music sharp).</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>20 runs: 13 passed, <span class="bad">2 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51652240516">main</a>; ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51634201190">main</a>), 4 cancelled, 1 running · median 8 min</dd>
-  <dt>CodeQL</dt><dd>19 runs: 18 passed, 1 running · median 2 min</dd>
-  <dt>Conformance</dt><dd>4 runs: 3 passed, 1 running · median 1 min</dd>
-  <dt>PRs</dt><dd>open to merge: median 3 h 5 min, longest 10 h 23 min (<a href="https://github.com/laraande/apron-tui/pull/623">#623</a>)</dd>
+  <dt>CI</dt><dd>21 runs: 14 passed, <span class="bad">2 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51652240516">main</a>; ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51634201190">main</a>), 4 cancelled, 1 running · median 8 min</dd>
+  <dt>CodeQL</dt><dd>20 runs: 19 passed, 1 running · median 2 min</dd>
+  <dt>Conformance</dt><dd>4 runs: 4 passed · median 1 min</dd>
+  <dt>PRs</dt><dd>open to merge: median 1 h 50 min, longest 10 h 23 min (<a href="https://github.com/laraande/apron-tui/pull/623">#623</a>)</dd>
  </dl>
 </article>
 <article class="day" id="2026-12-23">
@@ -253,7 +253,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/531">#531</a></p><ul><li><b>Code review</b> (high), 14 findings:</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix; six should-fix, all docs:</li></ul>
   </details></dd>
   <dt>CI</dt><dd>146 runs: 120 passed, <span class="bad">2 failed</span> (docs, ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50750824060">m3/react-write</a>; test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50686663941">fix/stale-handcheck-scenarios</a>), 24 cancelled · median 4 min</dd>
-  <dt>CodeQL</dt><dd>145 runs: 145 passed · median 2 min</dd>
+  <dt>CodeQL</dt><dd>146 runs: 146 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>23 runs: 23 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 20 min, longest 20 h 45 min (<a href="https://github.com/laraande/apron-tui/pull/455">#455</a>)</dd>
  </dl>
@@ -406,8 +406,8 @@ td.miss{padding:5px 8px}
   <dt>Reviews</dt><dd><details><summary>what the reviews of 1 merged PR found</summary>
    <p><a href="https://github.com/laraande/apron-tui/pull/254">#254</a></p><ul><li><b>Security review</b> (at cb1c8a66): no findings.</li><li><b>Spec review</b> (at cb1c8a66):</li><li><b>Code review</b> (<code>high</code>, at cb1c8a66; 13 findings, all rated minor):</li><li><b>Re-check of the fixes</b> (cb1c8a66..5e50ea3f): no bugs; two stale</li><li><b>Earlier, in the build</b> (slice-build): 12 findings, some the same</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>123 runs: 115 passed, 8 cancelled · median 3 min</dd>
-  <dt>CodeQL</dt><dd>122 runs: 122 passed · median 2 min</dd>
+  <dt>CI</dt><dd>124 runs: 116 passed, 8 cancelled · median 3 min</dd>
+  <dt>CodeQL</dt><dd>123 runs: 123 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>3 runs: 3 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 8 min, longest 8 h 12 min (<a href="https://github.com/laraande/apron-tui/pull/244">#244</a>)</dd>
  </dl>
