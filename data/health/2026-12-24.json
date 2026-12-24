@@ -1,27 +1,27 @@
 {
  "date": "2026-12-24",
- "commit": "8b259f7664d691647b3dece2dc8a8c798ad8c433",
+ "commit": "acd60bdf7ef807363e262e4cc564fa7a407b8e04",
  "lines": {
   "ci": 1518,
-  "docs": 61743,
-  "integration": 1733,
-  "production": 51250,
+  "docs": 62115,
+  "integration": 1922,
+  "production": 51861,
   "testdata": 16039,
   "testinfra": 2867,
-  "tests": 128113,
+  "tests": 130132,
   "tooling": 21238,
   "website": 20303
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 22862,
+   "code": 22863,
    "tests": 56150
   },
   {
    "path": "internal/client",
-   "code": 12104,
-   "tests": 37598
+   "code": 12714,
+   "tests": 39613
   },
   {
    "path": "cmd/apron-tui",
@@ -31,7 +31,7 @@
   {
    "path": "internal/render",
    "code": 3192,
-   "tests": 5102
+   "tests": 5106
   },
   {
    "path": "internal/store",
@@ -117,8 +117,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 2973,
- "avg_cyclo": 5.29,
+ "funcs": 3005,
+ "avg_cyclo": 5.31,
  "hot": [
   {
    "score": 106,
@@ -142,7 +142,7 @@
    "score": 69,
    "pkg": "client",
    "func": "(*Session).sendCursors",
-   "at": "internal/client/cursorsend.go:381"
+   "at": "internal/client/cursorsend.go:384"
   },
   {
    "score": 63,
@@ -182,6 +182,12 @@
   },
   {
    "score": 56,
+   "pkg": "client",
+   "func": "(*loop).liveRoomUpdate",
+   "at": "internal/client/live.go:311"
+  },
+  {
+   "score": 56,
    "pkg": "store",
    "func": "(*Store).applyDelivery",
    "at": "internal/store/room.go:187"
@@ -193,22 +199,16 @@
    "at": "internal/client/people.go:383"
   },
   {
-   "score": 53,
+   "score": 54,
    "pkg": "client",
    "func": "(*Session).syncUnread",
-   "at": "internal/client/unread.go:815"
+   "at": "internal/client/unread.go:842"
   },
   {
    "score": 51,
    "pkg": "ui",
    "func": "(*Shell).do",
    "at": "internal/ui/keymap.go:144"
-  },
-  {
-   "score": 50,
-   "pkg": "client",
-   "func": "(*loop).liveRoomUpdate",
-   "at": "internal/client/live.go:301"
   },
   {
    "score": 49,
@@ -241,16 +241,16 @@
    "at": "internal/render/escapes.go:275"
   },
   {
+   "score": 45,
+   "pkg": "store",
+   "func": "(*Store).evictSteps",
+   "at": "internal/store/limits.go:384"
+  },
+  {
    "score": 44,
    "pkg": "render",
    "func": "(*mdRenderer).inline",
    "at": "internal/render/markdown.go:696"
-  },
-  {
-   "score": 44,
-   "pkg": "store",
-   "func": "(*Store).evictSteps",
-   "at": "internal/store/limits.go:383"
   },
   {
    "score": 43,
@@ -283,12 +283,12 @@
    "lines": 1047
   },
   {
-   "file": "internal/ui/input.go",
-   "lines": 1033
+   "file": "internal/client/unread.go",
+   "lines": 1042
   },
   {
-   "file": "internal/client/outbox.go",
-   "lines": 1030
+   "file": "internal/ui/input.go",
+   "lines": 1033
   }
  ]
 }
