@@ -150,7 +150,7 @@ func (l *loop) writable(now time.Time) []*entry {
 
 // step is docs/DESIGN.md §5.4 for the head e of its queue, in named steps.
 // A step may change what only the step reads (held, late, built,
-// builtFrom), and what writing e needs: stepRebuild's new id (reqID,
+// builtFrom, outdated), and what writing e needs: stepRebuild's new id (reqID,
 // prevIDs, §1.2), which the replies match on. The entry's failure and
 // removal are writable's; its state too, but for stepRewrite, which makes a
 // stalled save unconfirmed again (outAgain), and on the N146 failure sets
@@ -176,13 +176,29 @@ var queuedSteps = [...]func(*loop, *entry, time.Time) outcome{
 	(*loop).stepCheck, (*loop).stepExpire, (*loop).stepRebuild, (*loop).stepBuild,
 }
 
-// stepReady: no retry_after wait runs, the room is ready, and it is made
-// as the user signed in now.
+// stepReady: no retry_after wait runs, the room is ready, and so is the
+// room a save's message is in now, and it is made as the user signed in
+// now. A wait for one of the two rooms while the other's recovery failed
+// counts for the 60 s as stepHold's does.
 func (l *loop) stepReady(e *entry, now time.Time) outcome {
-	if e.retryAt.After(now) || !l.ready(e.queue()) || e.user != l.s.ob.user {
+	if e.retryAt.After(now) || e.user != l.s.ob.user {
+		return outcome{kind: outSkip}
+	}
+	if room, _ := stateRoomOf(e, l.st); !l.ready(e.queue()) || !l.ready(room) {
+		if l.behindDrop(e) {
+			e.held = e.state == Unconfirmed
+		}
 		return outcome{kind: outSkip}
 	}
 	return outcome{}
+}
+
+// behindDrop reports an entry whose state the store may hold as it was
+// before the drop: the recovery of its queue's room failed, or that of the
+// room its message is in now (N143).
+func (l *loop) behindDrop(e *entry) bool {
+	room, _ := stateRoomOf(e, l.st)
+	return l.phase(e.queue()) == PhaseFailed || l.phase(room) == PhaseFailed
 }
 
 // stepCapability (N146): never written to a connection without the
@@ -220,11 +236,12 @@ func (l *loop) stepSetsState(e *entry, _ time.Time) outcome {
 // reads only the sidebar rows, no history (M3.1d1, B1); nor are the room
 // writes' (M3.2a1, B4): a change's reads the room's record, an add or
 // remove's nothing. Another write's check would read the state from before
-// the drop. It waits, and holds its queue, until a recovery completes. An
-// unconfirmed one that waits past the 60 s expires then, unless its check
-// finds it done or changed (N4; found by the re-check of the fixes).
+// the drop, also when only the room its message moved to failed. It waits,
+// and holds its queue, until a recovery completes. An unconfirmed one that
+// waits past the 60 s expires then, unless its check finds it done or
+// changed (N4; found by the re-check of the fixes).
 func (l *loop) stepHold(e *entry, _ time.Time) outcome {
-	if !readsNoHistory(e.w) && l.phase(e.queue()) == PhaseFailed {
+	if !readsNoHistory(e.w) && l.behindDrop(e) {
 		e.held = e.state == Unconfirmed
 		return outcome{kind: outSkip}
 	}
@@ -290,7 +307,7 @@ func (l *loop) stepRebuild(e *entry, _ time.Time) outcome {
 func (l *loop) stepBuild(e *entry, _ time.Time) outcome {
 	if e.built == nil {
 		e.built = e.w.build(l.st)
-		e.builtFrom = latestOf(e.w, l.st)
+		e.builtFrom, e.outdated = latestOf(e.w, l.st), false
 		if _, err := proto.EncodeRequest(e.reqID, e.w.method(), e.built); err != nil {
 			// P-m8: too large to write; the user decides. Its params go, so
 			// that it is built and measured again before any write (found
@@ -320,7 +337,19 @@ func (l *loop) stepRewrite(e *entry) outcome {
 		e.sendEnded()
 		return failure(e.noCapability(), true)
 	}
-	if e.built != nil && latestOf(e.w, l.st) > e.builtFrom {
+	room, moving := stateRoomOf(e, l.st)
+	if e.built != nil && (e.outdated || latestOf(e.w, l.st) > e.builtFrom) {
+		if moving && (!l.ready(e.queue()) || !l.ready(room) || l.behindDrop(e)) {
+			// A save could not be checked now: its queue's room or its
+			// message's has yet to recover. It stays written, so that an
+			// error reply still ends it (replyError drops one for an
+			// unconfirmed entry), and is looked at again once both are
+			// ready: also when the message is no longer held by then, its
+			// room left, so that its old params are never written.
+			// The wait counts for the 60 s as stepHold's does.
+			e.outdated, e.held = true, e.held || l.behindDrop(e)
+			return outcome{kind: outSkip}
+		}
 		// R on a stalled save whose message has a newer snapshot than the
 		// one it was built from: its old params would undo that change
 		// (§4.4), so it is no rewrite. Taken as an unconfirmed write, it is

@@ -256,18 +256,15 @@ func (w saveWrite) check(st *sessionState) verdict {
 	if !ok {
 		return unavailable
 	}
+	if w.applied(m) {
+		return holds
+	}
 	switch w.kind {
 	case SaveDelete:
-		if m.Deleted {
-			return holds
-		}
 		return sendIt // never changed meanwhile: the newest action wins
 	case SaveMove:
 		if m.Deleted {
 			return changed // N171
-		}
-		if m.RoomID == w.dest {
-			return holds
 		}
 		if _, ok := readSnap(m.Raw); !ok {
 			return unavailable // its body would be sent cut down
@@ -300,6 +297,31 @@ func (w saveWrite) latest(st *sessionState) proto.LogID {
 		return m.Log
 	}
 	return 0
+}
+
+// stateRoom is the room of the latest snapshot held: another connection may
+// have moved the message out of the queue's room, and an edit made after
+// that is logged only where it is now (fix-moved-save-room-check). "" for a
+// move or a delete that the snapshot shows applied, the client's own or
+// another's: nothing is left to write, so it waits for no second room.
+func (w saveWrite) stateRoom(st *sessionState) string {
+	m, _ := st.store.Message(w.id)
+	if w.applied(m) {
+		return ""
+	}
+	return m.RoomID
+}
+
+// applied reports a move or a delete that m, the snapshot held, shows done;
+// false for an edit, whose text check compares.
+func (w saveWrite) applied(m store.Message) bool {
+	switch w.kind {
+	case SaveDelete:
+		return m.Deleted
+	case SaveMove:
+		return !m.Deleted && m.RoomID == w.dest
+	}
+	return false
 }
 
 // resent (R on a failed entry): adds the text of e, when it is an edit
@@ -341,10 +363,11 @@ func (saveWrite) byRuns() bool { return true }
 // lost is a save that lacks the edit capability (B6): never written to a
 // connection without it, and failed as an entry, written before or not.
 // Unless step 1 finds it done, which reads only the store (found by the code
-// review); never on a room whose recovery failed, whose store is from before
-// the drop (N143; found by the second code review).
+// review); never when the recovery of its queue's room or of the room it
+// waits for (stateRoom) failed, where the store is from before the drop
+// (N143; found by the second code review).
 func (w saveWrite) lost(l *loop, e *entry) outcome {
-	if l.phase(e.queue()) != PhaseFailed && w.check(l.st) == holds {
+	if !l.behindDrop(e) && w.check(l.st) == holds {
 		return outcome{kind: outDone}
 	}
 	return outcome{kind: outFail, cause: NoEdit, maybe: e.ran()}

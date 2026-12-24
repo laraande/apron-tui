@@ -159,6 +159,7 @@ func retryAfter(e *entry, pe *proto.Error) {
 	over := e.retries.note(MaxRetryAfters)
 	e.notRun++
 	e.state, e.retryAt = Queued, time.Now().Add(clampedWait(pe))
+	e.held = false // not executed, so nothing of it expires (stepRewrite may have set it)
 	if over {
 		// The third fails it; its delay is kept, and R waits it out
 		// (agreed for M2.3b1, after the spec review).
