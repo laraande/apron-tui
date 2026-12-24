@@ -336,6 +336,7 @@ func (m *Shell) addServer(s Server) int {
 	if s.Ask {
 		m.asks = append(m.asks, i)
 	}
+	m.noteLabels()
 	return i
 }
 

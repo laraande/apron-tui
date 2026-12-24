@@ -1566,39 +1566,13 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   that the token is in no log, notice or history; docs/COMMANDS.md says
   so.
 
-### Show an Apron link in a message as a short label
-
-- **Kind:** enhancement
-- **What:** an Apron link (spec A.4) in a message is drawn as its whole
-  address: a server, a room ID and a message ID, often more than 100
-  characters, and several rows on a phone. Only the `o` view says where
-  it leads. The web client draws a chip, `Message in #ops`. Asked
-  2026-12-23, after the first links copied with `L` (M3.10b).
-- **Proposal:** where the link leads to a room or thread in your sidebar,
-  draw `↗ Message in #ops`, or `↗ #ops` for a link to a room, in the link
-  color, from the lookup the `o` view uses (docs/DESIGN.md §9.3). Any
-  other link stays as written: a server not listed, a room you are not
-  in, a link with a token, one that can't be read. `y`, `v` and `o` keep
-  the address. To decide at the start, on a mockup:
-  - §9.3 says that what is shown is what is opened or copied. A label is
-    an exception, and only for links that this client itself follows.
-  - The terminal can't open a label with a ⌘-click, unless "Clickable
-    URLs in the pane" covers it.
-  - Whether a label names the server when it is not the message's own.
-  - What a link with a text of its own shows (markdown), so that the
-    text can't pass for a label.
-- **When:** docs/PLAN.md has it as slice M3.10f, after M3.10e.
-- **Done when:** a link to a room in the sidebar, and to a message in it,
-  shows its label, and follows a rename; every other link is drawn as
-  written; `y`, `v` and `o` give the address; a hostile room title can't
-  break out of the label; docs/GUIDE.md and DESIGN §9.3 say so.
-
 ### Quote the message an Apron link leads to
 
 - **Kind:** feature
 - **What:** a link to a message doesn't say what the message is about.
   The web client shows a card under the text, with the room, the author,
-  the time and the message. Asked 2026-12-23, with the entry above.
+  the time and the message. Asked 2026-12-23, with the short label
+  (M3.10f).
 - **Proposal:** under the message, a dim quote of two rows: `#ops › Bob ·
   Sat Dec 19 13:31`, then the first line of the text. Only for a message
   the client already holds, in a room you are in; otherwise no quote.

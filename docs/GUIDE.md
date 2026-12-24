@@ -854,8 +854,9 @@ written. The title of a room in your sidebar follows when the room is renamed.
 `v` on a selected message, notice or deleted message shows it alone and whole
 (a folded message too), as the pane draws it but with no gutter or frame, from
 the first column, so that your terminal's own selection copies the text and
-nothing else. The first line is the author with the day and time (`Bob  Today
-14:02`).
+nothing else. An Apron link has its address there, not its
+[short label](#apron-links). The first line is the author with the day and time
+(`Bob  Today 14:02`).
 
 Characters that apron-tui removes from a message's text to keep your terminal
 safe show as placeholders in reverse video, `⟨U+202E⟩` and `⟨ESC⟩` (ASCII
@@ -874,7 +875,8 @@ In selection mode, `y` puts the selected message's or notice's text on your
 clipboard, as the pane draws it: without the author, the time, the reply
 quote, the file and embed labels, `(edited)` or the reactions. A folded
 message is copied whole. Only the text's own line breaks count: a line the
-pane wraps is one line.
+pane wraps is one line. An Apron link that the pane draws as a
+[short label](#apron-links) is copied as its address.
 
 The marks drawn around code are left out (the ` ``` ` lines of a code block
 and the backticks of inline code), and so is the `␛` drawn where an escape
@@ -1042,14 +1044,62 @@ desktop environment.
 
 An Apron link points into an Apron chat server: to a room, a message in one, a
 person or the server itself, or it is an invite. It is written
-`https://link.apron.chat/#server=…&room=…` or `apron:?room=…`. `Enter` follows
-only one that names a room you are in. Its host line in the `o` list says
-`Apron link` and where it leads, such as `#ops in Chat Example, a message`
-(with `, not joined` at the end for a [known room](#rooms-named-in-text) you
-are not in), `other.example/ws, not one of your servers`, `invite or sign-in
-link`, `names no room` or `can't be read`. (An address on `link.apron.chat`
-written any other way, say with `http` or a port, shows its host as a web
-address does, but is only copied, never opened in a browser.)
+`https://link.apron.chat/#server=…&room=…` or `apron:?room=…`.
+
+In a message, a link to a room or thread in your sidebar, on any server in your
+list, or to a message there, is drawn as a short label instead of its address:
+
+| The label | For |
+|---|---|
+| `↗ #ops`, `↗ 🔒 Ada, Bob` | a room, named as in the sidebar |
+| `↗ #ops › Friday's deploy` | a thread, after its room |
+| `↗ Message in #ops` | a message, whether or not it is loaded |
+| `↗ #ops on North Club` | a room on another server than the message's |
+
+In ASCII mode `link:` stands for the arrow. Each name is cut at 24 cells. Where
+two rooms or threads would look alike, the ID follows in parentheses, `↗
+#deploys (deploys-2)`; where two servers have one name, the host follows, `on
+Example Chat (chat.example)`, and its path too when the hosts are the same, `on
+Example Chat (chat.example/two)`. The host also follows a server's title that
+contains the host of another server in your list, also spelled with its own
+letters (`bücher.example` for `xn--bcher-kva.example`), or that has an opening
+parenthesis, so that a server can't pass for another by its title: `on
+chat.example (evil.example)`. Names that differ only after the cut are not told
+apart: `o` shows the address. A link's own text stays before the label, `text
+<↗ #ops>`. The label is also in the quote above a reply and in the bar while
+you write one. It is only drawing: `o` lists the address, and `y` and `v` show
+it, as do code, `tail` and the text of an edit.
+
+A link keeps its address when `Enter` would not go there now:
+
+- a room you are not in, or a server not in your list or signed out;
+- a link with a token, one that can't be read, or one whose host is not written
+  as it is shown.
+
+It also keeps it:
+
+- as a bare `apron:?…` in running text;
+- right after an escape sequence that apron-tui removed from the text (it shows
+  as `␛`), where the address is plain text;
+- when it leads to one of two rooms, or to a room on one of two servers, that
+  still look alike;
+- in the quote and the reply bar of a message over 1024 bytes, of which only
+  the front is read: a link cut there could name another room. The message
+  itself has its labels;
+- in the row of a command that waits, in the title that `t` takes from a
+  message, in a server's description and welcome text, and in apron-tui's own
+  notes.
+
+A label follows a rename, a join or a leave at once.
+
+In the `o` list, `Enter` follows only an Apron link that names a room you are
+in. Its host line there says `Apron link` and where it leads, such as `#ops in
+Chat Example, a message` (with `, not joined` at the end for a [known
+room](#rooms-named-in-text) you are not in), `other.example/ws, not one of your
+servers`, `invite or sign-in link`, `names no room` or `can't be read`. (An
+address on `link.apron.chat` written any other way, say with `http` or a port,
+shows its host as a web address does, but is only copied, never opened in a
+browser.)
 
 The server a link names is the one in your list with exactly that address.
 When there is none, and the link's address has no query (`L` leaves it out),

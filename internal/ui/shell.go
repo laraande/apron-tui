@@ -690,6 +690,9 @@ type Shell struct {
 	goEnter      time.Time
 	apronReads   int
 	apronLookups int
+	// labels are what the short labels of Apron links are made from
+	// (apronlabel.go).
+	labels labelState
 	// titleCleans counts the room titles cleaned for `#room_id` (M3.10d,
 	// B7).
 	titleCleans int

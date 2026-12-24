@@ -191,6 +191,10 @@ type paneBody struct {
 	lines []render.Line
 	// written are the `#room_id` IDs the text draws (M3.10e B1, B2).
 	written []string
+	// apron: the text or the quote has an Apron link, so the lines hold
+	// only while labels is the labels' generation (M3.10f, B10, B13).
+	apron  bool
+	labels int
 }
 
 // bodyKey is what a body's lines depend on: the snapshot, the width and
@@ -861,7 +865,7 @@ func (m *Shell) renderOpts(w int) render.Options {
 // MaxMarkdownBytes), so a message is rendered once per snapshot and width.
 func (m *Shell) body(p *paneData, it *item, w int) []render.Line {
 	key := m.bodyKey(p, it, w)
-	if b, ok := p.bodies[it.key]; ok && b.key == key {
+	if b, ok := p.bodies[it.key]; ok && b.key == key && (!b.apron || b.labels == m.labels.gen) {
 		return b.lines
 	}
 	rm := m.renderMessage(p, it)
@@ -869,8 +873,18 @@ func (m *Shell) body(p *paneData, it *item, w int) []render.Line {
 	if rm.Mentions != nil {
 		rm.Mentions.Written = &written
 	}
+	var apron bool
+	// M3.10f, B2: not a command's row, nor the client's own notes: their
+	// links are a server's words about itself (its title), not a link of
+	// the pane's server to follow.
+	if !it.own && (it.out == nil || !isCommandEntry(it.out.e)) {
+		rm.Link = m.linkLabel(p.srv, &apron)
+		if rm.Reply != nil {
+			rm.Reply.Link = rm.Link
+		}
+	}
 	lines := render.Body(rm, m.renderOpts(w))
-	p.bodies[it.key] = paneBody{key, lines, written}
+	p.bodies[it.key] = paneBody{key, lines, written, apron, m.labels.gen}
 	return lines
 }
 

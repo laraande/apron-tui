@@ -37,6 +37,9 @@ type Message struct {
 	// message that lists none and whose text holds no look-alike. An
 	// `@&role` is drawn as one whatever it holds.
 	Mentions *Mentions
+	// Link gives the label drawn in place of the address of a link in the
+	// text; nil for no labels. Only Body asks it (M3.10f).
+	Link LinkLabel
 	// Labels name the embeds that are not drawn, one line each, as
 	// `[image: cat.png]` (§3.5.2: a labelled fallback).
 	Labels []sanitize.Safe
@@ -54,6 +57,9 @@ type Reply struct {
 	// Text and Markdown are the target's body.
 	Text     string
 	Markdown bool
+	// Link is Message.Link for the links of the target's text, in Body's
+	// quote and ReplyFirstLine; TitleLine keeps the address (M3.10f).
+	Link LinkLabel
 }
 
 // Body renders the body of a message: the reply quote, if any, then the
@@ -64,6 +70,7 @@ type Reply struct {
 func Body(m Message, o Options) []Line {
 	if !o.Placeholders {
 		o.men = newMentionCtx(m.Mentions)
+		o.labels = newLabels(m.Link)
 	}
 	return body(m, o, []span{{o.glyphs().gutter, attrGutter}})
 }
@@ -73,7 +80,8 @@ func Body(m Message, o Options) []Line {
 // selection takes the text alone (the view overlay, design §8.6; slice
 // M2.4f2, brief docs/briefs/M2.4f2.md, B1). The reply quote keeps its ↪
 // in the first column, as text in the reply style (not a gutter span). It
-// is meant for o.Placeholders.
+// is meant for o.Placeholders, and then draws a link's address where Body
+// draws a label (Message.Link).
 func View(m Message, o Options) []Line {
 	lines := body(m, o, nil)
 	if m.Reply != nil && !m.Deleted && len(lines) > 0 && len(lines[0].spans) > 0 {
@@ -95,7 +103,8 @@ const noWrap = 1 << 30
 // whatever m.Mentions holds. Spaces at a line's end and blank lines before
 // and after the text are left out, and so is the ␛ that stands for a
 // removed escape sequence; a ␛ the text writes itself stays
-// (Options.markEsc). Such backticks and ␛ stay where leaving them out would
+// (Options.markEsc), and a link has its address where the pane draws a
+// label (Message.Link). Such backticks and ␛ stay where leaving them out would
 // join the text into a URL (copyLine). It is "" for a tombstone. It never
 // pads, lays out columns or draws a rule to a width, so it stays in
 // proportion to the text. Only o.ASCII matters.
@@ -327,7 +336,7 @@ func bodyText(s string, isMarkdown bool, o Options, prefix []span) []Line {
 		o.refCR = true
 		return markdown(s, o, prefix, prefix)
 	}
-	return wrap(textSpans(s, 0, o), o.width(), prefix, prefix, wordWrap)
+	return wrap(o.relabel(textSpans(s, 0, o)), o.width(), prefix, prefix, wordWrap)
 }
 
 // normalizeEOL turns \r\n and a lone \r into \n (CommonMark 2.1: each ends
@@ -370,6 +379,11 @@ func replyLine(r Reply, o Options) Line {
 		return cut(Line{spans: spans}, o.width(), g.ellipsis)
 	}
 	spans = append(spans, span{r.Author.String() + ": ", attrReply})
+	if o.Placeholders {
+		o.labels = nil // the view keeps the address
+	} else if o.labels == nil {
+		o.labels = newLabels(r.Link) // else the message's, the same lookup
+	}
 	first, more := firstLine(r, o)
 	for _, s := range first.spans {
 		spans = append(spans, span{s.text, attrReply})
@@ -414,6 +428,11 @@ func targetLines(r Reply, o Options) ([]Line, bool) {
 	// The target's row decides markdown by the whole text's length.
 	isMarkdown := parseAsMarkdown(whole, r.Markdown)
 	wide := Options{Width: replyRenderedWidth, ASCII: o.ASCII, NoColor: o.NoColor}
+	if !more {
+		// Of a text that was cut no link has a label: one cut short could
+		// be named as another room (M3.10f, B11).
+		wide.labels = o.labels
+	}
 	return bodyText(src, isMarkdown, wide, nil), more
 }
 
@@ -469,6 +488,7 @@ func ReplyFirstLine(r Reply, o Options) string {
 	if r.Unavailable {
 		return ""
 	}
+	o.labels = newLabels(r.Link)
 	l, more := firstLine(r, o)
 	if more {
 		return l.Text() + o.glyphs().ellipsis

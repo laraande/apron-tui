@@ -174,9 +174,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N75 | Markdown shown as written when it is long | ours | M2 | `TestN75_LongMarkdownShownAsWritten`, `TestN75_HugeTableShownAsWritten` | open, interim |
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | `TestN76_PaneFormatMapping` | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark`, `TestN77_EmphasizedMentionNotStyled` | open, interim |
-| N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd`, `TestLoginHidesAddressQuery`, `TestSignInNotesHideAddressQuery`, `TestAddServerHidesAddressQuery`, `TestAddServerAlreadyListedNamesHost`, `TestAddServerAlreadyListedSameTitle`, `TestAddServerAlreadyListedHostForms`, `TestN78_AlreadyListedKeepsTheHost`, `TestN78_AlreadyListedEdges`, `TestN78_AlreadyListedFittedAtEachDraw`, `TestN78_AlreadyListedHostileAtEachWidth`, `TestN78_AlreadyListedChangesNothingElse`, `TestN78_AlreadyListedWidthProperty`, `TestAddServerListedNarrowGolden` | open, interim (as the web client, the user's call, 2026-12-03) |
+| N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd`, `TestLoginHidesAddressQuery`, `TestSignInNotesHideAddressQuery`, `TestAddServerHidesAddressQuery`, `TestAddServerAlreadyListedNamesHost`, `TestAddServerAlreadyListedSameTitle`, `TestAddServerAlreadyListedHostForms`, `TestN78_AlreadyListedKeepsTheHost`, `TestN78_AlreadyListedEdges`, `TestN78_AlreadyListedFittedAtEachDraw`, `TestN78_AlreadyListedHostileAtEachWidth`, `TestN78_AlreadyListedChangesNothingElse`, `TestN78_AlreadyListedWidthProperty`, `TestAddServerListedNarrowGolden`, `TestN78_LabelNamesServer`, `TestLabelServers`, `FuzzLabelNames` | open, interim (as the web client, the user's call, 2026-12-03) |
 | N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestN79_InvalidEntryListed`, `TestN79_BadEntryShown`, `TestN79_BadEntryDoesNotHideAServer`, `TestN79_BadEntryNeverEqualsNormalized`, `TestN79_QueryOnlyFaultIsHidden`, `TestN79_AddServerNeverMatchesABadRow`, `TestN79_OnlyBadEntriesOpenTheUI`, `TestN79_InvalidEntryTextIsSanitized`, `TestN79_InvalidEntryGolden`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`, `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`, `TestN79_UIConnectAfterYes`, `TestN79_UISignInNamesNoFlag`, `TestN79_UIYesLine`, `TestN79_UIYesDials`, `TestN79_FlagLineWinsOverUIYes`, `TestN79_UIYesHoldsForRun`, `TestN79_UIPasteWhileAskingLeavesAddress`, `TestN79_UIQuestionIgnoresEarlyKeys`, `TestN79_UIQuestionCtrlCQuitsWhileSettling`, `TestN79_UINoAsksAgain`, `TestN79_AddServerInsecureAsks`, `TestN79_AddServerInsecureYesHolds`, `TestN79_AddServerAsksAgain`, `TestN79_AddServerAsksQueuedNow`, `TestN79_AddServerQuestionsSettle`, `TestN79_ProblemBeforeStateReason` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI asks in its status bar (M2.3d2); `/add-server` asks for a new address, and again for a server refused by a no (M2.3f) |
-| N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom`, `TestN80_ThreadMentionsUseDirectParentOnly`, `TestN80_NewThreadParent`, `TestSwitchThreadsAsk`, `TestSwitchThreadsName`, `TestN80_LearnedThreadWithoutItsRoom` | open, interim; the switcher asks for the threads of the room a new thread would go under, and names a thread whose room is not joined by its own name alone (M3.7a3), as the `o` view does (M3.10d); a public thread counts its direct parent's members for a mention, not a grandparent's, and a parent the client does not hold counts no one, M3.3a1, 2026-12-19 (the user's OK) |
+| N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom`, `TestN80_ThreadMentionsUseDirectParentOnly`, `TestN80_NewThreadParent`, `TestSwitchThreadsAsk`, `TestSwitchThreadsName`, `TestN80_LearnedThreadWithoutItsRoom`, `TestLabelRoomNames` | open, interim; the switcher asks for the threads of the room a new thread would go under, and names a thread whose room is not joined by its own name alone (M3.7a3), as the `o` view does (M3.10d) and the short label of an Apron link (M3.10f); a public thread counts its direct parent's members for a mention, not a grandparent's, and a parent the client does not hold counts no one, M3.3a1, 2026-12-19 (the user's OK) |
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/11 and the demo |
 | N83 | Your reactions and messages under an earlier `user_id` of your account | upstream | M2 | `TestN83_OwnReactionsByNewestUserID` | open, interim |
@@ -221,7 +221,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N122 | A failed room marked read past its tip C | ours | M2 | `TestN122_FailedMarkedPastCNotHeld`, `TestN122_FailedReadSentOnRecovery` | closed; decided by the user again, 2026-12-22 (M3.8a2, B5): `/read` and `m` are sent at once, a read by viewing waits for the recovery |
 | N123 | The older row holding a room with nothing missing | ours | M2 | `TestN123_OlderRowHoldsWithNothingMissing` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
 | N124 | A room asked for as private that comes back without `private: true` | upstream | M3 | `TestN124_PublicRoomNotOpened`, `TestN124_CheckAfterFollowEnds`, `TestN124_CheckEnds`, `TestN124_CheckKeepsOtherServersFollow`, `TestN124_PublicThreadNotOpened` | open, interim; found in the plan PR's spec review, 2026-12-11; interim answer: not opened, warned about, not left, M3.2a2, 2026-12-18; unchecked: a result with no valid `room_id` and a lost reply (the sidebar's lock the only sign; kept, the user), found in a2's spec review |
-| N125 | The `server` value of a copied link when the address's query holds a secret | ours | M3 | `TestN125_LinkLeavesTheQueryOut`, `TestN125_LinkFindsServerWithAQuery` | answered (the user, 2026-12-23; M3.10b, B6, B7): copied without the query, and said; a followed link without one finds the listed server that has one; found in the plan PR's spec review, 2026-12-11 |
+| N125 | The `server` value of a copied link when the address's query holds a secret | ours | M3 | `TestN125_LinkLeavesTheQueryOut`, `TestN125_LinkFindsServerWithAQuery`, `TestN125_LabelFindsServerWithAQuery` | answered (the user, 2026-12-23; M3.10b, B6, B7): copied without the query, and said; a followed link without one finds the listed server that has one, and so does its short label (M3.10f); found in the plan PR's spec review, 2026-12-11 |
 | N126 | Learning in advance whether `room_join {user_id}` is supported | upstream | M3 | `TestN126_UnsupportedEndsMemberWrite` (the client's half, M3.2a1), `TestN126_InviteRemoveUnsupported` (the words, M3.2a4) | open; clarification needed; found in the plan PR's spec review, 2026-12-11; observed: aprond (`3b08304`) takes `room_join` and `room_leave` with a `user_id` and answers an unknown user with an error (`Unknown user "nobody"`), not `unsupported` (`handcheck/m3.2a4.hc`), M3.2a4, 2026-12-19 |
 | N127 | Order of a new thread's `updated` and its first moved snapshot | upstream | M2 | `TestN127_RoomWithoutRecordTakesWatermarkAtFirstChange`, `TestN127_NoRoomsServerStartsAtZero`, `TestN127_ProvisionalMarkRetakenOnce`, `TestN127_RecordDoesNotMoveReadBackOrTrackedRoom`, `TestN127_ProvisionalFlagGoesWithMark`, `TestN127_ProvisionalFlagGoesAtAccountChange`, `TestN127_ProvisionalThreadThenJoined`, `TestN127_ProvisionalThreadThenRelisted`, `TestN127_RoomsAppearingEndsNoRoomsFallback`, `TestN127_RoomsDisappearingStartsNoRoomsFallback` | open, interim; clarification needed; found by the spec review of fix-thread-edit-unread, 2026-12-11 |
 | N128 | The divider and your own messages after the saved cursor | ours | M2 | `TestN128_OwnMessageMovesDivider`, `TestN128_OwnMessageMovesDividerBackInView`, `TestN128_OwnMessageAfterViewComes`, `TestN128_OwnMessageAfterViewMovesSelection`, `TestN128_OwnMessageNoCursorOrAtR`, `TestN128_NewestOwnMessageCounts`, `TestN128_OwnMessageBounds`, `TestN128_YouFromTheView`, `TestN128_SwitchInInputDividerAfterOwnMessage`, `TestReadLogDividerOwn` | open, interim; refines N96; found in reads.log, 2026-12-10 |
@@ -290,7 +290,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N192 | A `typing` for the default room without a `room_id`, on a server without `rooms` (§3.5.1, §4.6) | upstream | M3 | `TestN192_ServersOwnRowSendsNoTyping` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9b2, B12): nothing is sent |
 | N193 | Which addresses are an Apron link's `https` form (A.4, §5.4) | upstream | M3 | `TestN193_AnyAddressOnTheApronHostIsOnlyCopied`, `TestN193_OnlyTheSpecFormIsFollowed`, `TestN193_EnvBrowserNeverGetsTheApronHost` | open, interim; the user's choices: no `http` or `https` address whose host is `link.apron.chat` is opened in a browser (2026-12-22, M3.10a2), nor through `$BROWSER` (M3.10c); only the spec's form is followed (2026-12-23, M3.10a3) |
 | N194 | An `upload` embed's `url` that is on another origin, or relative (§4.8, §4.8.4) | upstream | M3 | `TestN194_UploadAddressListedAsSent` | open, interim (M3.10a2, B5): `o` lists it, whatever its origin, not resolved (B16: in one that is no web address, what the terminal can't draw as sent is percent-encoded, and a host outside ASCII is shown in ASCII); a relative one is only copied; aprond (`b9ca7aa`) sends an absolute one (read from its code, not observed) |
-| N195 | An Apron link whose keys don't decode, whose first `server` is no address, or whose first `room` is no `room_id` or holds U+2800 (A.4, §2.4, §5.4) | upstream | M3 | `TestN195_UnreadableLinkIsNotFollowed` | open, interim (M3.10a3, B5; the `room` part is the user's choice, 2026-12-23): not followed, only copied, and said to be unreadable; no later `server` or `room` is tried; so a real room whose ID holds U+2800, which §2.4 allows, can't be followed; an ID without blanks is still shown as a name |
+| N195 | An Apron link whose keys don't decode, whose first `server` is no address, or whose first `room` is no `room_id` or holds U+2800 (A.4, §2.4, §5.4) | upstream | M3 | `TestN195_UnreadableLinkIsNotFollowed`, `TestLabelWhereALinkLeads` | open, interim (M3.10a3, B5; the `room` part is the user's choice, 2026-12-23): not followed, only copied, and said to be unreadable; no later `server` or `room` is tried; so a real room whose ID holds U+2800, which §2.4 allows, can't be followed; an ID without blanks is still shown as a name; in a message such a link keeps its address, with no short label (M3.10f) |
 | N196 | How often a client may send `typing`, and how a server says that it was too often (§1.1, §4.6) | upstream | M3 | `TestN196_TypingUpdatesAreCappedPerSession` | open, interim; clarification needed; the user's choice, 2026-12-23 (docs/briefs/fix-typing-send-limit.md, F1 to F4): `typing: 15`, again after 12 s, and at most 8 updates in 60 s for each session; observed: a private notice in the room, "Typing updates are limited to 10 per minute, so others may not see you typing for a moment.", the public demo, 2026-12-23; aprond (`b9ca7aa`) drops what is over its own limit without a word (read from its code, not observed) |
 | N197 | Which rooms not joined are "known", and for how long (A.3, §4.2.1, §4.2.3) | upstream | M3 | `TestN197_KnownRoomStays`, `TestN197_AskOrders`, `TestN197_AskAnswerOlder` | open, interim (M3.10d, B2, the user's choice, 2026-12-23, and B5; M3.10e): one that any list of rooms or threads not joined named since the sign-in, or the server answered an ask about, up to 500 of earlier ones, with its last title, also after it was deleted or made private; `updated` gives a known room its new title (the user, 2026-12-23) and teaches no other; an ask's answer older than a record held does not undo it (§2.3; the user, 2026-12-23), a list's still counts as it arrives |
 | N198 | Two frames with one `id` on one connection: one reply or two (§1.1, §1.2) | upstream | M3 | `TestN198_ErrorThenOtherReply`, `TestN198_OddReplyThenOtherReply`, `TestN145_OpenWriteOddReplies` | open, interim; clarification needed; a result is final, and after an error one more reply is awaited, never more than frames written (the user, 2026-12-23); observe: what aprond answers to `R` on a stalled write (not observed yet) |
@@ -2492,6 +2492,15 @@ tells them apart.
   header the host has the room before the title. An untitled server's
   host and path show when they fit; else its host alone, cut the same
   way.
+  In the short label of an Apron link (M3.10f, `docs/briefs/M3.10f.md`) a
+  server is its title alone, cut at 24 cells, without its host unless the
+  title could pass for another listed server: it has the same collision key
+  as the other's name, contains the other's host, in ASCII as it is stored
+  or in Unicode (`bücher.example`), or has an opening parenthesis (the user,
+  2026-12-23). Then the host follows in parentheses, with the path when
+  the other's host is the same. The label only says where a link leads:
+  `o` shows the address and the host. An untitled server's host and
+  path, and a host after a title, are cut from the left at 24 cells.
   As in the web client, two addresses that differ only by scheme, query
   or a trailing `/` show the same name; servers.toml rarely lists such a
   pair, and the switcher shows the whole address.
@@ -2522,7 +2531,8 @@ tells them apart.
   `TestN78_AlreadyListedHostileAtEachWidth`,
   `TestN78_AlreadyListedChangesNothingElse`,
   `TestN78_AlreadyListedWidthProperty`,
-  `TestAddServerListedNarrowGolden`.
+  `TestAddServerListedNarrowGolden`; a short label:
+  `TestN78_LabelNamesServer`, `TestLabelServers`, `FuzzLabelNames`.
 
 ### N79. A listed server the UI cannot connect (design §5.2, §7.1, §7.7)
 
@@ -2662,7 +2672,8 @@ parent leaves its threads, nor how to show a thread without its parent.
 - The switcher's threads (M3.7a3): `Ctrl+K` asks for those of the room a
   new thread would go under, by the same walk, an unjoined parent's ID
   included. A thread whose room is not joined shows by its own name alone,
-  as in the `o` view (M3.10d).
+  as in the `o` view (M3.10d) and in the short label of an Apron link
+  (M3.10f).
 - Mentions (M3.3a1, the user's OK, 2026-12-19): a public thread counts
   its direct parent's members for a mention, not a grandparent's; a
   parent the client does not hold counts no one.
@@ -2670,7 +2681,7 @@ parent leaves its threads, nor how to show a thread without its parent.
   `TestN80_ThreadWithoutJoinedParentIsARoom`,
   `TestN80_ThreadMentionsUseDirectParentOnly`, `TestN80_NewThreadParent`,
   `TestSwitchThreadsAsk`, `TestSwitchThreadsName`,
-  `TestN80_LearnedThreadWithoutItsRoom`.
+  `TestN80_LearnedThreadWithoutItsRoom`, `TestLabelRoomNames`.
 
 ### N81. An identity change on a server without `rooms` (§3.3.3, §3.4; design §5.7)
 
@@ -4386,12 +4397,14 @@ the same spec review.
   `server` has no query and equals no listed address means a listed server
   whose address is the same without its query: of several, the server the
   link's message is on, else the first with the room in its sidebar, else
-  the first. A link whose own query differs matches none.
+  the first. A link whose own query differs matches none. The short label
+  of a link names the server found this way (slice M3.10f).
 - Cost: whoever needs the query must get it another way; a server that
   routes by its query alone may be mistaken for another at the same path.
 - Code and tests: `internal/ui/apronlink.go` (`writeApron`,
   `apronServerOf`), `internal/ui/copy.go` (`copyApron`);
-  `TestN125_LinkLeavesTheQueryOut`, `TestN125_LinkFindsServerWithAQuery`.
+  `TestN125_LinkLeavesTheQueryOut`, `TestN125_LinkFindsServerWithAQuery`,
+  `TestN125_LabelFindsServerWithAQuery`.
 
 ### N126. Learning in advance whether `room_join {user_id}` is supported (§4.2.2)
 
@@ -5890,6 +5903,8 @@ Open, interim. Not seen on a real server; found by reading.
   room's name, words with blanks between them would read as the client's own
   in its heading and warning. An empty `room` stays "names no room" (brief
   B7).
+- In a message such a link keeps its address, with no short label (slice
+  M3.10f).
 - What that costs and leaves: a real room whose ID holds U+2800 can't be
   followed, only copied. An ID without blanks, such as
   `ops_on_Example_Chat`, is still shown as a name, and so is one with other
@@ -5897,7 +5912,7 @@ Open, interim. Not seen on a real server; found by reading.
   a room whose ID has an emoji's variation selector.
 - What would settle it: the spec saying what an invalid link is.
 - Code and test: `readApron` in `internal/ui/apronlink.go`;
-  `TestN195_UnreadableLinkIsNotFollowed`.
+  `TestN195_UnreadableLinkIsNotFollowed`, `TestLabelWhereALinkLeads`.
 
 ### N196. How often a client may send `typing` (§1.1, §4.6)
 

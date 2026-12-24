@@ -186,6 +186,12 @@ const (
 // apronWhere is where the link k, of a message of server home, leads now.
 func (m *Shell) apronWhere(k apronKeys, home int) (apronCase, roomRef) {
 	m.apronLookups++
+	return m.apronAt(k, home)
+}
+
+// apronAt is apronWhere without its count, which is the links view's: the
+// labels ask it too (apronlabel.go).
+func (m *Shell) apronAt(k apronKeys, home int) (apronCase, roomRef) {
 	switch {
 	case k.token:
 		return apronToken, roomRef{}

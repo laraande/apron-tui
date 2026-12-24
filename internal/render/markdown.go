@@ -171,11 +171,11 @@ func (r *mdRenderer) block(n ast.Node, first, rest []span, depth int) []Line {
 	switch n := n.(type) {
 	case *ast.Paragraph, *ast.TextBlock:
 		r.prev = ""
-		return wrap(r.inlines(n, 0), r.width, first, rest, wordWrap)
+		return wrap(r.o.relabel(r.inlines(n, 0)), r.width, first, rest, wordWrap)
 	case *ast.Heading:
 		r.prev = "" // the "# " mark comes first
 		runs := []span{{strings.Repeat("#", n.Level) + " ", attrMark | attrHeading}}
-		runs = append(runs, r.inlines(n, attrHeading)...)
+		runs = append(runs, r.o.relabel(r.inlines(n, attrHeading))...)
 		return wrap(runs, r.width, first, rest, wordWrap)
 	case *ast.ThematicBreak:
 		pre := fitPrefix(first, r.width)
@@ -305,7 +305,7 @@ func (r *mdRenderer) table(n *east.Table, first, rest []span) []Line {
 		for cell := row.FirstChild(); cell != nil; cell = cell.NextSibling() {
 			// Tabs are expanded before the cell is measured.
 			r.prev = ""
-			cells = append(cells, expandTabs(r.inlines(cell, a)))
+			cells = append(cells, expandTabs(r.o.relabel(r.inlines(cell, a))))
 		}
 		rows = append(rows, cells)
 	}

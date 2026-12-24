@@ -38,6 +38,9 @@ type Options struct {
 	// men is the mentions of the message drawn (Body sets it; View, the
 	// reply quote and Markdown draw none, B6).
 	men *mentionCtx
+	// labels are the labels drawn in place of addresses (Body, the reply
+	// quote and ReplyFirstLine set it; nothing else does).
+	labels *labels
 	// links, when not nil, takes each URL drawn, as sanitize.URL gives it,
 	// and each `#room_id` drawn as a room, in the order drawn (Links).
 	// noCodeLinks leaves out the URLs in code, for Links' tests.

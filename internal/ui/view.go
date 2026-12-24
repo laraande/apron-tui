@@ -358,19 +358,22 @@ const minTitle = 8
 // or its end after a …. A host's end (its registrable domain) is the part a
 // copycat cannot share, so it is the part kept (N78), however long the host
 // (Ident would cut it at 64 cells, from the end).
-func cutLeft(raw string, cells int) sanitize.Safe {
+func cutLeft(raw string, cells int) sanitize.Safe { return cutLeftWith(raw, cells, "\u2026") }
+
+// cutLeftWith is cutLeft with ell, a mark of ours, in place of the ….
+func cutLeftWith(raw string, cells int, ell string) sanitize.Safe {
 	if cells <= 0 {
 		return sanitize.Safe{}
 	}
 	if whole := sanitize.IdentTail(raw, maxHost); whole.Width() <= cells {
 		return whole
 	}
-	// Room for the …: 1 cell, or 2 with RUNEWIDTH_EASTASIAN.
-	room := cells - sanitize.StringWidth("\u2026")
+	// Room for ell: a … is 1 cell, or 2 with RUNEWIDTH_EASTASIAN.
+	room := cells - sanitize.StringWidth(ell)
 	if room < 0 {
 		return sanitize.Safe{}
 	}
-	return sanitize.Line("\u2026" + sanitize.IdentTail(raw, room).String())
+	return sanitize.Line(ell + sanitize.IdentTail(raw, room).String())
 }
 
 // maxHost bounds an address's cells for cutLeft: a DNS name has at most

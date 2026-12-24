@@ -28,6 +28,9 @@ import (
 //     quiet state;
 //  7. the in-UI sign-in's follow-up (follow…, signin.go).
 //
+// An event that may change what names a room or a server notes the labels
+// (noteLabels, apronlabel.go), by itself or through sideRooms.
+//
 // A StateChanged, SignedIn or IdentityChanged that ends the server's
 // waits does so in one step (endWaits, sessionwaits.go).
 //
@@ -60,6 +63,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.noticesState(i, ev)
 		m.rowsState(i, ev)
 		m.connState(i, ev)
+		m.noteLabels() // M3.10f, B10
 		switch cause, ends := stateCause(ev.State); {
 		case ends:
 			out = m.endWaits(i, cause)
@@ -81,6 +85,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		s.heardOn()
 		m.rowsServer(i, ev)
 		s.serverFrame(ev)
+		m.noteLabels() // M3.10f, B10: the server's title
 	case client.SignedIn:
 		m.logSignedIn(i, ev)
 		if ev.AnotherAccount() {
@@ -219,6 +224,7 @@ func (m *Shell) sideRooms(i int, roomless, changed bool) {
 		m.servers[i].namePeople()
 		m.reorder()
 		m.noteTitles(i)
+		m.noteLabels() // M3.10f, B10
 	}
 	if r, ok := m.firstRoom(i); roomless && ok {
 		m.history.moveRoomless(m.servers[i].addr, r.id)

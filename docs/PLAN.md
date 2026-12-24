@@ -743,14 +743,13 @@ one slice (the user, 2026-12-23). M3.12 waits until b is
 merged (the user, 2026-12-22, after a1). Right after b comes c (the
 user, 2026-12-22; its row agreed 2026-12-23), and then, before M3.12,
 "Show the title of a `#room_id` you have not joined, and follow it" (a
-request of docs/BACKLOG.md until slice e) and docs/BACKLOG.md's "Show an
-Apron link in a message as a short label"
-(the user, 2026-12-23): d and e are the first, f the second, built in
-that order (the rows agreed by the user, 2026-12-23). e is a slice of its
-own because it asks the server: a thread not joined is in no list until
-`Ctrl+K` in its room, so d alone leaves most of them a bare ID. Right
-after M3.12a comes "Quote the message an Apron link leads to" (the user,
-2026-12-23).
+request of docs/BACKLOG.md until slice e) and "Show an Apron link in a
+message as a short label" (one until slice f; the user, 2026-12-23): d
+and e are the first, f the second, built in that order (the rows agreed
+by the user, 2026-12-23). e is a slice of its own because it asks the
+server: a thread not joined is in no list until `Ctrl+K` in its room, so
+d alone leaves most of them a bare ID. Right after M3.12a comes "Quote
+the message an Apron link leads to" (the user, 2026-12-23).
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
@@ -761,7 +760,7 @@ after M3.12a comes "Quote the message an Apron link leads to" (the user,
 | **c** `$BROWSER` | After b. In the `o` view, `Enter` on a web link runs `$BROWSER` when it is set, in place of the local browser, and still copies. The value is one command split at spaces (no quotes or `%s`), the URL its last argument, with no shell and no terminal; a run that fails within 15 s is said in the status bar. Suspicious, non-web and Apron links never reach it, and the sign-in does not use it. No mockup | none of its own; extends S-L4 (DESIGN §9.3) | done; brief `docs/briefs/M3.10c.md`; closes no §12 item | #608 |
 | **d** known rooms | After c. `#room_id` in text shows the title of a room or thread not joined, once a list the client asked for has named it (spec 4.2.1, A.3); titles learned are kept, at most 500 from earlier lists, until sign-out, another account or a server without rooms. The `o` view lists each `#room_id` drawn as a room, joined or not, with the Apron link to it as its address, and `Enter` acts as on that link (DESIGN §9.3): it goes to a room you are in, else copies and says why, never joining. `/join <id>` takes a known room or thread by its ID before the titles of rooms not joined. Nothing new is asked of the server. No mockup | none of its own; extends item 17 | done; brief `docs/briefs/M3.10d.md` | #612 |
 | **e** ask for unknown ones | After d. For a `#room_id` on screen that no list has named, the client asks the server about that one room (`room_list` with `room_id`, spec 4.2.1), without a key press and never joining: each ID once per connection, at most 8 per message, 4 at a time and 64 per connection; as written until the answer, and after a failure, with nothing said; it stops until the next connection when the server says to slow down, refuses the ask as unsupported or denied, or ignores the filter. A known thread not joined that is renamed shows its new title, from `updated` (spec 4.2.3; N197; the user, 2026-12-23). No mockup | none of its own; extends item 17 | done; brief `docs/briefs/M3.10e.md`. About 620 added non-test lines with comments, past the brief's 500, the rename kept in this slice (the user, 2026-12-23) | #618 |
-| **f** short label | After e, on a mockup first. An Apron link to a room or thread in the sidebar, or to a message there, is drawn as `↗ Message in #ops` or `↗ #ops`, with the server's name when it is not the message's own; a link's own text stays before it, `text <↗ #ops>`. Every other link stays as written, and `y`, `v`, `o`, code and `tail` keep the address (an exception to DESIGN §9.3). The mockup, `docs/mockups/m3.10f-link-labels.html`, is agreed: each name cut at 24 cells, `link:` in ASCII mode, the room ID where two labels look alike, the label in the reply quote too (the user, 2026-12-23) | none of its own; extends item 10 [S-L9] | in progress (m3/link-labels-build) | |
+| **f** short label | After e, on a mockup first. An Apron link to a room or thread in the sidebar, or to a message there, is drawn as `↗ Message in #ops` or `↗ #ops`, with the server's name when it is not the message's own; a link's own text stays before it, `text <↗ #ops>`. Every other link stays as written, and `y`, `v`, `o`, code and `tail` keep the address (an exception to DESIGN §9.3). The mockup, `docs/mockups/m3.10f-link-labels.html`, is agreed: each name cut at 24 cells, `link:` in ASCII mode, a thread after its room, the room ID where two labels look alike and the address where they still do, the server's host where two share a name, the label in the reply quote and the reply bar too (the user, 2026-12-23) | none of its own; extends item 10 [S-L9] | in review; brief `docs/briefs/M3.10f.md` | #623 |
 
 ## Planned: M3.11 to M3.12
 
