@@ -100,6 +100,12 @@ A *hold* on a room: no notice of that room is linked to a command.
     sign-in as another user has the marked ones;
   - `rate limited — sending again in 5s` and `failed: rate limited three
     times in a row` stay as they are.
+- **F9** A request written twice on one connection under one id (`R` on a
+  stalled entry) may get two replies. After an error reply `internal/proto`
+  goes on waiting for the other; after a result it does not. A result that
+  comes so ends the entry as done, also one queued again or failed: it is
+  not sent again (the user, 2026-12-23). With two writes open, an error is
+  taken as the newest one's.
 
 One room's states against inputs:
 
@@ -142,13 +148,16 @@ Orders of events:
   field that says so (F1), in `outbox.go`, `outboxstep.go`,
   `outboxreply.go` and `outboxidentity.go`; the mark (F7) in `retryAfter`.
   `ran()` alone does not do: it counts a write that was refused.
+- `internal/proto/conn.go`: `resolve` waits for the other reply (F9).
 - NOTES.md: N145's text says what the hold does for a room and its cost (F2);
   its Tracker row names the new tests. Its two open points this change
-  settles go (the connection, `R` then `retry_after`). N113 says F7.
+  settles go (the connection, `R` then `retry_after`). N113 says F7. A new
+  entry holds F9's question (one reply or two, spec 1.1 and 1.2) and its
+  interim answer.
 - docs/GUIDE.md and docs/DESIGN.md: when a hold ends (F3, F6).
 - docs/BACKLOG.md: the entry named in the Symptom is removed.
 - `handcheck/fix-late-command-answer.hc`, new (C10).
-- Tests: the reproducing tests, and those of C2 to C5, C8, C9 and C11 to C15.
+- Tests: the reproducing tests, and those of C2 to C5, C8, C9 and C11 to C16.
 
 ## Checklist
 
@@ -169,6 +178,7 @@ Orders of events:
 | C13 | The client's field over a real exchange: true once written, false after its answer or the connection's end, true again when written on the next, true after `R` and one `retry_after`, false after the second | F1 | test |
 | C14 | `R` on a stalled post, save, reaction and command, then `retry_after`: marked. One write and `retry_after`, a refused post sent again by `R` then `retry_after`, and one sent again as another user: not marked | F7 | test |
 | C15 | After C14's marked `retry_after`, `x` and `e` on a command and a post show F8's words | F8 | test |
+| C16 | A request written twice: after an error a second reply is taken, after a result none is; a late result ends an entry queued again; a reply of no known shape to one of the two is pinned | F9 | test |
 
 The late answer itself has no scenario: it needs a server that answers after
 30 s, which a local aprond can't give. The tests pin it.
@@ -189,4 +199,5 @@ The late answer itself has no scenario: it needs a server that answers after
 ## Stop and ask
 
 - Any change to words the user sees beyond F8.
-- A change of `internal/client` beyond F1's field and F7's mark.
+- A change of `internal/client` or `internal/proto` beyond F1's field, F7's
+  mark and F9.
