@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/exp/golden"
@@ -49,13 +50,15 @@ type labelSrv struct {
 }
 
 // labelShell is a shell with #general of the first server in view, showing a
-// message with text; each server is live with its rooms.
+// message with text; each server is live with its rooms. The clock is at
+// paneNow, in UTC.
 func labelShell(o Options, w, h int, text string, servers ...labelSrv) *Shell {
 	var s []Server
 	for _, x := range servers {
 		s = append(s, Server{Address: x.addr, Session: &client.Session{}})
 	}
 	m := shellWith(o, w, h, s)
+	m.now, m.loc = func() time.Time { return paneNow }, time.UTC
 	for i, x := range servers {
 		feed(m, serverMsg{i, client.StateChanged{State: client.Live}},
 			serverMsg{i, client.ServerChanged{Server: proto.Server{Title: x.title, Capabilities: []string{"rooms"}}}},
