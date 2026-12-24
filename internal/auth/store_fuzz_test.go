@@ -24,8 +24,8 @@ func FuzzParseAccount(f *testing.F) {
 		f.Add([]byte(seed))
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
-		a, ok, err := parseAccount(b, addr)
-		if ok && (err != nil || !a.valid() || a.Address != addr) {
+		a, ok, err := parseAccount(b, testAddr)
+		if ok && (err != nil || !a.valid() || a.Address != testAddr) {
 			t.Errorf("parseAccount = %+v, %v, %v", a, ok, err)
 		}
 		if !ok {
@@ -37,7 +37,7 @@ func FuzzParseAccount(f *testing.F) {
 		if err := persist.WritePrivate(accountPath(sd), b); err != nil {
 			t.Skip() // not a file the store accepts (size, mode)
 		}
-		h, err := s.Lock(t.Context(), addr)
+		h, err := s.Lock(t.Context(), testAddr)
 		if err != nil {
 			t.Fatal(err)
 		}

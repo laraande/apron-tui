@@ -17,11 +17,11 @@ import (
 	"github.com/laraande/apron-tui/internal/persist"
 )
 
-const addr = "wss://chat.example/"
+const testAddr = "wss://chat.example/"
 
 func busy(t *testing.T, s *Store) bool {
 	t.Helper()
-	b, err := s.Busy(addr)
+	b, err := s.Busy(testAddr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func busy(t *testing.T, s *Store) bool {
 
 func has(t *testing.T, s *Store) bool {
 	t.Helper()
-	b, err := s.Has(addr)
+	b, err := s.Has(testAddr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,13 +44,13 @@ func newStore(t *testing.T) (*Store, string) {
 }
 
 func accountPath(sd string) string {
-	return filepath.Join(persist.ServerDir(sd, addr), AccountFile)
+	return filepath.Join(persist.ServerDir(sd, testAddr), AccountFile)
 }
 
 // save stores a directly, as a finished login would.
 func save(t *testing.T, s *Store, a Account) {
 	t.Helper()
-	h, err := s.Lock(t.Context(), addr)
+	h, err := s.Lock(t.Context(), testAddr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,8 +73,8 @@ func TestAccountFileModes(t *testing.T) {
 			t.Errorf("%s: %v, %v", d, fi.Mode(), err)
 		}
 	}
-	a, ok, err := s.Load(addr)
-	if err != nil || !ok || a != (Account{Address: addr, Scheme: "token", Token: "t1", UserID: "ada"}) {
+	a, ok, err := s.Load(testAddr)
+	if err != nil || !ok || a != (Account{Address: testAddr, Scheme: "token", Token: "t1", UserID: "ada"}) {
 		t.Errorf("Load = %+v, %v, %v", a, ok, err)
 	}
 	b, _ := os.ReadFile(accountPath(sd))
@@ -91,10 +91,10 @@ func TestAccountFileRefused(t *testing.T) {
 	if err := os.Chmod(p, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.Load(addr); !errors.Is(err, persist.ErrUnsafe) {
+	if _, _, err := s.Load(testAddr); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("0644: %v", err)
 	}
-	if _, err := Stored(s, addr).Acquire(t.Context()); !errors.Is(err, persist.ErrUnsafe) {
+	if _, err := Stored(s, testAddr).Acquire(t.Context()); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("Acquire 0644: %v", err)
 	}
 	other := filepath.Join(t.TempDir(), "other.json")
@@ -105,14 +105,14 @@ func TestAccountFileRefused(t *testing.T) {
 	if err := os.Symlink(other, p); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.Load(addr); !errors.Is(err, persist.ErrUnsafe) {
+	if _, _, err := s.Load(testAddr); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("symlink: %v", err)
 	}
 }
 
 func TestAccountFileContent(t *testing.T) {
 	s, sd := newStore(t)
-	if _, ok, err := s.Load(addr); ok || err != nil {
+	if _, ok, err := s.Load(testAddr); ok || err != nil {
 		t.Errorf("empty store: %v, %v", ok, err)
 	}
 	save(t, s, Account{Scheme: "token", Token: "t1"})
@@ -129,7 +129,7 @@ func TestAccountFileContent(t *testing.T) {
 		if err := persist.WritePrivate(p, []byte(content)); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := s.Load(addr); err == nil {
+		if _, _, err := s.Load(testAddr); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
@@ -137,13 +137,13 @@ func TestAccountFileContent(t *testing.T) {
 	if err := persist.WritePrivate(p, []byte(`{"version":1,"address":"wss://other.example/","scheme":"token","token":"x"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := s.Load(addr); ok || err != nil {
+	if _, ok, err := s.Load(testAddr); ok || err != nil {
 		t.Errorf("other address: %v, %v", ok, err)
 	}
 	if err := persist.WritePrivate(p, []byte(`{"version":1,"address":"wss://chat.example/","scheme":"guest","later":true}`)); err != nil {
 		t.Fatal(err)
 	}
-	if a, ok, err := s.Load(addr); !ok || err != nil || a.Scheme != "guest" {
+	if a, ok, err := s.Load(testAddr); !ok || err != nil || a.Scheme != "guest" {
 		t.Errorf("guest with an unknown key: %+v %v %v", a, ok, err)
 	}
 }
@@ -161,7 +161,7 @@ func TestAccountFileNewer(t *testing.T) {
 		if err := persist.WritePrivate(p, []byte(b)); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := s.Load(addr); !errors.Is(err, ErrNewerFile) {
+		if _, _, err := s.Load(testAddr); !errors.Is(err, ErrNewerFile) {
 			t.Errorf("%q: %v, want ErrNewerFile", b, err)
 		}
 	}
@@ -179,7 +179,7 @@ func TestAccountFileNewer(t *testing.T) {
 			t.Errorf("%s: %q suggests logout", what, err)
 		}
 	}
-	_, ok, err := s.Load(addr)
+	_, ok, err := s.Load(testAddr)
 	check("Load", err)
 	if ok {
 		t.Error("Load: ok")
@@ -187,10 +187,10 @@ func TestAccountFileNewer(t *testing.T) {
 	if err != nil && !bytes.Contains([]byte(err.Error()), []byte("version 2")) {
 		t.Errorf("Load: %q does not name the version", err)
 	}
-	_, err = Stored(s, addr).Acquire(t.Context())
+	_, err = Stored(s, testAddr).Acquire(t.Context())
 	check("Stored", err)
 	for _, replace := range []bool{false, true} {
-		g, err := Saving(s, addr, Account{Scheme: "token", Token: "invite"}, replace).Acquire(t.Context())
+		g, err := Saving(s, testAddr, Account{Scheme: "token", Token: "invite"}, replace).Acquire(t.Context())
 		check("Saving", err)
 		if err == nil {
 			if err := g.Signed("ada", "own", true); err != nil {
@@ -206,14 +206,14 @@ func TestAccountFileNewer(t *testing.T) {
 		t.Errorf("the newer file was changed: %s", b)
 	}
 	// logout, asked for by the user, still removes it.
-	if _, err := s.Remove(addr, false); err != nil || has(t, s) {
+	if _, err := s.Remove(testAddr, false); err != nil || has(t, s) {
 		t.Errorf("Remove: %v", err)
 	}
 }
 
 func TestStoredNoAccountReleasesLock(t *testing.T) {
 	s, sd := newStore(t)
-	if _, err := Stored(s, addr).Acquire(t.Context()); !errors.Is(err, ErrNoAccount) {
+	if _, err := Stored(s, testAddr).Acquire(t.Context()); !errors.Is(err, ErrNoAccount) {
 		t.Fatalf("Acquire = %v", err)
 	}
 	if busy(t, s) {
@@ -229,7 +229,7 @@ func TestStoredNoAccountReleasesLock(t *testing.T) {
 func TestStoredSavesRotation(t *testing.T) {
 	s, sd := newStore(t)
 	save(t, s, Account{Scheme: "token", Token: "t1", UserID: "ada"})
-	c := Stored(s, addr)
+	c := Stored(s, testAddr)
 	if c.Ephemeral() {
 		t.Error("stored credentials say ephemeral")
 	}
@@ -257,7 +257,7 @@ func TestStoredSavesRotation(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.Release()
-	if a, _, _ := s.Load(addr); a.Token != "t2" {
+	if a, _, _ := s.Load(testAddr); a.Token != "t2" {
 		t.Errorf("stored %+v, want t2", a)
 	}
 	// Nothing is cached: the next sign-in reads what another process saved.
@@ -274,12 +274,12 @@ func TestStoredSavesRotation(t *testing.T) {
 func TestEphemeralWritesNothing(t *testing.T) {
 	s, sd := newStore(t)
 	_ = s
-	c := Ephemeral(addr, Account{Scheme: "token", Token: "x"})
+	c := Ephemeral(testAddr, Account{Scheme: "token", Token: "x"})
 	if !c.Ephemeral() {
 		t.Error("not ephemeral")
 	}
 	g, err := c.Acquire(t.Context())
-	if err != nil || g.Account() != (Account{Address: addr, Scheme: "token", Token: "x"}) {
+	if err != nil || g.Account() != (Account{Address: testAddr, Scheme: "token", Token: "x"}) {
 		t.Fatalf("%+v, %v", g.Account(), err)
 	}
 	if err := g.Signed("ada", "y", true); err != nil {
@@ -298,13 +298,13 @@ func TestEphemeralWritesNothing(t *testing.T) {
 func TestGuestResult(t *testing.T) {
 	s, _ := newStore(t)
 	// A guest without a token stays a guest (decision D1).
-	c := Saving(s, addr, Account{Scheme: "guest"}, false)
+	c := Saving(s, testAddr, Account{Scheme: "guest"}, false)
 	g, _ := c.Acquire(t.Context())
 	if err := g.Signed("guest_1", "", true); err != nil {
 		t.Fatal(err)
 	}
 	g.Release()
-	if a, ok, _ := s.Load(addr); !ok || a.Scheme != "guest" || a.UserID != "guest_1" || a.Token != "" {
+	if a, ok, _ := s.Load(testAddr); !ok || a.Scheme != "guest" || a.UserID != "guest_1" || a.Token != "" {
 		t.Errorf("stored %+v", a)
 	}
 	// A guest result with a token signs in by token next time (§3.2.1).
@@ -316,14 +316,14 @@ func TestGuestResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.Release()
-	if a, _, _ := s.Load(addr); a.Scheme != "token" || a.Token != "tok" || a.UserID != "guest_2" {
+	if a, _, _ := s.Load(testAddr); a.Scheme != "token" || a.Token != "tok" || a.UserID != "guest_2" {
 		t.Errorf("stored %+v", a)
 	}
 }
 
 func TestSaving(t *testing.T) {
 	s, _ := newStore(t)
-	c := Saving(s, addr, Account{Scheme: "token", Token: "invite"}, false)
+	c := Saving(s, testAddr, Account{Scheme: "token", Token: "invite"}, false)
 	if c.Ephemeral() {
 		t.Error("--save is ephemeral")
 	}
@@ -336,7 +336,7 @@ func TestSaving(t *testing.T) {
 		t.Error(err) // not Fatal: the lock is still held
 	}
 	g.Release()
-	if a, _, _ := s.Load(addr); a.Token != "own" || a.UserID != "ada" {
+	if a, _, _ := s.Load(testAddr); a.Token != "own" || a.UserID != "ada" {
 		t.Errorf("stored %+v", a)
 	}
 	// From now on it reads the store.
@@ -353,7 +353,7 @@ func TestSavingOtherUser(t *testing.T) {
 	s, sd := newStore(t)
 	save(t, s, Account{Scheme: "token", Token: "bobs", UserID: "bob"})
 	before, _ := os.ReadFile(accountPath(sd))
-	c := Saving(s, addr, Account{Scheme: "token", Token: "adas"}, false)
+	c := Saving(s, testAddr, Account{Scheme: "token", Token: "adas"}, false)
 	g, _ := c.Acquire(t.Context())
 	err := g.Signed("ada", "adas2", true)
 	g.Release()
@@ -373,13 +373,13 @@ func TestSavingOtherUser(t *testing.T) {
 	}
 	g.Release()
 
-	c = Saving(s, addr, Account{Scheme: "token", Token: "adas"}, true)
+	c = Saving(s, testAddr, Account{Scheme: "token", Token: "adas"}, true)
 	g, _ = c.Acquire(t.Context())
 	if err := g.Signed("ada", "", true); err != nil {
 		t.Fatal(err)
 	}
 	g.Release()
-	if a, _, _ := s.Load(addr); a.UserID != "ada" || a.Token != "adas" {
+	if a, _, _ := s.Load(testAddr); a.UserID != "ada" || a.Token != "adas" {
 		t.Errorf("with replace: %+v", a)
 	}
 }
@@ -387,7 +387,7 @@ func TestSavingOtherUser(t *testing.T) {
 func TestSaveFailureKeepsTokenInMemory(t *testing.T) {
 	s, sd := newStore(t)
 	save(t, s, Account{Scheme: "token", Token: "t1", UserID: "ada"})
-	c := Stored(s, addr)
+	c := Stored(s, testAddr)
 	g, _ := c.Acquire(t.Context())
 	dir := filepath.Dir(accountPath(sd))
 	if err := os.Chmod(dir, 0o500); err != nil { // no new files
@@ -425,7 +425,7 @@ func TestLockBusy(t *testing.T) {
 	}
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
-		if _, err := Stored(s, addr).Acquire(t.Context()); !errors.Is(err, ErrLockBusy) {
+		if _, err := Stored(s, testAddr).Acquire(t.Context()); !errors.Is(err, ErrLockBusy) {
 			t.Errorf("Acquire = %v", err)
 		}
 		if d := time.Since(start); d < LockWait {
@@ -433,7 +433,7 @@ func TestLockBusy(t *testing.T) {
 		}
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		if _, err := Stored(s, addr).Acquire(ctx); !errors.Is(err, context.Canceled) {
+		if _, err := Stored(s, testAddr).Acquire(ctx); !errors.Is(err, context.Canceled) {
 			t.Errorf("Acquire with a cancelled context = %v", err)
 		}
 	})
@@ -442,13 +442,13 @@ func TestLockBusy(t *testing.T) {
 // N47: a token is kept only when the server offers the token scheme.
 func TestN47_TokenNotOfferedNotKept(t *testing.T) {
 	s, _ := newStore(t)
-	c := Saving(s, addr, Account{Scheme: "guest"}, false)
+	c := Saving(s, testAddr, Account{Scheme: "guest"}, false)
 	g, _ := c.Acquire(t.Context())
 	if err := g.Signed("guest_1", "tok", false); err != nil {
 		t.Fatal(err)
 	}
 	g.Release()
-	if a, _, _ := s.Load(addr); a.Scheme != "guest" || a.Token != "" {
+	if a, _, _ := s.Load(testAddr); a.Scheme != "guest" || a.Token != "" {
 		t.Errorf("stored %+v", a)
 	}
 }
@@ -461,19 +461,19 @@ func TestRemoveWhileBusy(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	defer l.Unlock()
-	if _, err := s.Remove(addr, false); !errors.Is(err, ErrLockBusy) {
+	if _, err := s.Remove(testAddr, false); !errors.Is(err, ErrLockBusy) {
 		t.Errorf("Remove = %v", err)
 	}
 	if !has(t, s) {
 		t.Fatal("removed while busy")
 	}
-	if _, err := s.Remove(addr, true); err != nil {
+	if _, err := s.Remove(testAddr, true); err != nil {
 		t.Fatal(err)
 	}
 	if has(t, s) {
 		t.Error("force did not remove")
 	}
-	if _, err := s.Remove(addr, false); err != nil {
+	if _, err := s.Remove(testAddr, false); err != nil {
 		t.Errorf("Remove of nothing: %v", err)
 	}
 }
@@ -486,10 +486,10 @@ func TestBusyError(t *testing.T) {
 	if err := os.Chmod(p, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Busy(addr); !errors.Is(err, persist.ErrUnsafe) {
+	if _, err := s.Busy(testAddr); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("Busy = %v", err)
 	}
-	if _, err := s.Remove(addr, true); !errors.Is(err, persist.ErrUnsafe) {
+	if _, err := s.Remove(testAddr, true); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("Remove = %v", err)
 	}
 }
@@ -507,16 +507,16 @@ func TestUnlockedPathsCheckDirs(t *testing.T) {
 	if err := os.Symlink(moved, servers); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.Load(addr); !errors.Is(err, persist.ErrUnsafe) {
+	if _, _, err := s.Load(testAddr); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("Load = %v", err)
 	}
-	if _, err := s.Has(addr); !errors.Is(err, persist.ErrUnsafe) {
+	if _, err := s.Has(testAddr); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("Has = %v", err)
 	}
-	if _, err := s.Remove(addr, true); !errors.Is(err, persist.ErrUnsafe) {
+	if _, err := s.Remove(testAddr, true); !errors.Is(err, persist.ErrUnsafe) {
 		t.Errorf("Remove = %v", err)
 	}
-	if _, err := os.Lstat(filepath.Join(moved, persist.ServerKey(addr), AccountFile)); err != nil {
+	if _, err := os.Lstat(filepath.Join(moved, persist.ServerKey(testAddr), AccountFile)); err != nil {
 		t.Errorf("Remove went through the symlink: %v", err)
 	}
 }
@@ -542,7 +542,7 @@ func TestRemove(t *testing.T) {
 	if !has(t, s) {
 		t.Error("Has = false")
 	}
-	if _, err := s.Remove(addr, false); err != nil {
+	if _, err := s.Remove(testAddr, false); err != nil {
 		t.Fatal(err)
 	}
 	if has(t, s) {
@@ -580,7 +580,7 @@ func TestRemoveReportsAccount(t *testing.T) {
 			switch {
 			case tc.none:
 			case tc.dir:
-				if _, err := persist.EnsureServerDir(sd, addr); err != nil {
+				if _, err := persist.EnsureServerDir(sd, testAddr); err != nil {
 					t.Fatal(err)
 				}
 			default:
@@ -596,7 +596,7 @@ func TestRemoveReportsAccount(t *testing.T) {
 					}
 				}
 			}
-			got, err := s.Remove(addr, false)
+			got, err := s.Remove(testAddr, false)
 			if err != nil || got != tc.want {
 				t.Errorf("Remove = %v, %v; want %v, nil", got, err, tc.want)
 			}
@@ -608,7 +608,7 @@ func TestRemoveReportsAccount(t *testing.T) {
 	// Forced with the lock free, the account file still decides.
 	s, _ := newStore(t)
 	save(t, s, Account{Scheme: "guest"})
-	if got, err := s.Remove(addr, true); got != RemovedGuest || err != nil {
+	if got, err := s.Remove(testAddr, true); got != RemovedGuest || err != nil {
 		t.Errorf("Remove forced, lock free, guest = %v, %v; want RemovedGuest, nil", got, err)
 	}
 	// Busy without force removes nothing and reports no account.
@@ -619,11 +619,11 @@ func TestRemoveReportsAccount(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	defer l.Unlock()
-	if got, err := s.Remove(addr, false); got != RemovedNoAccount || !errors.Is(err, ErrLockBusy) {
+	if got, err := s.Remove(testAddr, false); got != RemovedNoAccount || !errors.Is(err, ErrLockBusy) {
 		t.Errorf("Remove while busy = %v, %v", got, err)
 	}
 	// Forced while busy, it removes the account file and says so.
-	if got, err := s.Remove(addr, true); got != RemovedToken || err != nil {
+	if got, err := s.Remove(testAddr, true); got != RemovedToken || err != nil {
 		t.Errorf("Remove forced while busy = %v, %v; want RemovedToken, nil", got, err)
 	}
 	if has(t, s) {
@@ -632,7 +632,7 @@ func TestRemoveReportsAccount(t *testing.T) {
 	// Forced past a sign-in with no account file: that sign-in may save
 	// one before the directory goes, so a token may have been stored.
 	s, sd = newStore(t)
-	dir, err := persist.EnsureServerDir(sd, addr)
+	dir, err := persist.EnsureServerDir(sd, testAddr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -641,7 +641,7 @@ func TestRemoveReportsAccount(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	defer l2.Unlock()
-	if got, err := s.Remove(addr, true); got != RemovedToken || err != nil {
+	if got, err := s.Remove(testAddr, true); got != RemovedToken || err != nil {
 		t.Errorf("Remove forced past a sign-in, no account = %v, %v; want RemovedToken, nil", got, err)
 	}
 	// Forced past a sign-in, a guest without a token counts as a token too:
@@ -653,7 +653,7 @@ func TestRemoveReportsAccount(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	defer l3.Unlock()
-	if got, err := s.Remove(addr, true); got != RemovedToken || err != nil {
+	if got, err := s.Remove(testAddr, true); got != RemovedToken || err != nil {
 		t.Errorf("Remove forced past a sign-in, guest = %v, %v; want RemovedToken, nil", got, err)
 	}
 }
@@ -669,13 +669,13 @@ func TestOtherUserErrorText(t *testing.T) {
 func TestN59_PasskeyKeptForSameUser(t *testing.T) {
 	s, _ := newStore(t)
 	save(t, s, Account{Scheme: "token", Token: "t1", UserID: "ada", Passkey: true})
-	c := Stored(s, addr)
+	c := Stored(s, testAddr)
 	g, _ := c.Acquire(t.Context())
 	if err := g.Signed("ada", "t2", true); err != nil {
 		t.Fatal(err)
 	}
 	g.Release()
-	if a, _, _ := s.Load(addr); !a.Passkey || a.Token != "t2" {
+	if a, _, _ := s.Load(testAddr); !a.Passkey || a.Token != "t2" {
 		t.Errorf("same user: %+v", a)
 	}
 	g, _ = c.Acquire(t.Context())
@@ -683,7 +683,7 @@ func TestN59_PasskeyKeptForSameUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.Release()
-	if a, _, _ := s.Load(addr); a.Passkey || a.UserID != "bob" {
+	if a, _, _ := s.Load(testAddr); a.Passkey || a.UserID != "bob" {
 		t.Errorf("another user: %+v", a)
 	}
 }
@@ -721,11 +721,11 @@ func TestN59_SavingSameUserKeepsPasskey(t *testing.T) {
 					if err := os.WriteFile(p, b[:len(b)/2], 0o600); err != nil {
 						t.Fatal(err)
 					}
-					if _, _, err := s.Load(addr); err == nil {
+					if _, _, err := s.Load(testAddr); err == nil {
 						t.Fatal("the cut file still loads")
 					}
 				}
-				c := Saving(s, addr, Account{Scheme: "token", Token: "t2"}, replace)
+				c := Saving(s, testAddr, Account{Scheme: "token", Token: "t2"}, replace)
 				g, err := c.Acquire(t.Context())
 				if err != nil {
 					t.Fatal(err)
@@ -734,7 +734,7 @@ func TestN59_SavingSameUserKeepsPasskey(t *testing.T) {
 					t.Fatal(err)
 				}
 				g.Release()
-				a, ok, err := s.Load(addr)
+				a, ok, err := s.Load(testAddr)
 				if err != nil || !ok {
 					t.Fatalf("load: %v %v", ok, err)
 				}
@@ -756,7 +756,7 @@ func TestSavingKeepsUnreadableAccount(t *testing.T) {
 			t.Run(fmt.Sprintf("%s replace=%v", how, replace), func(t *testing.T) {
 				s, sd := newStore(t)
 				save(t, s, Account{Scheme: "token", Token: "bobs", UserID: "bob"})
-				c := Saving(s, addr, Account{Scheme: "token", Token: "adas"}, replace)
+				c := Saving(s, testAddr, Account{Scheme: "token", Token: "adas"}, replace)
 				g, err := c.Acquire(t.Context())
 				if err != nil {
 					t.Fatal(err)
@@ -802,7 +802,7 @@ func TestSavingKeepsUnreadableAccount(t *testing.T) {
 				if serr != nil {
 					t.Errorf("Signed = %v", serr)
 				}
-				if a, ok, err := s.Load(addr); !ok || err != nil || a.UserID != "ada" || a.Token != "adas" {
+				if a, ok, err := s.Load(testAddr); !ok || err != nil || a.UserID != "ada" || a.Token != "adas" {
 					t.Errorf("stored %+v %v %v", a, ok, err)
 				}
 				if target != "" {
@@ -831,9 +831,9 @@ func TestSavingReplacesTokenlessGuest(t *testing.T) {
 		want    Account // zero: refused, the stored one kept
 	}{
 		{"token over tokenless guest", Account{Scheme: "guest", UserID: "guest_1", Passkey: true}, Account{Scheme: "token", Token: "adas"}, "ada", "", true,
-			Account{Address: addr, Scheme: "token", Token: "adas", UserID: "ada"}},
+			Account{Address: testAddr, Scheme: "token", Token: "adas", UserID: "ada"}},
 		{"guest over tokenless guest, N47", Account{Scheme: "guest", UserID: "guest_1"}, Account{Scheme: "guest"}, "guest_2", "gtok", false,
-			Account{Address: addr, Scheme: "guest", UserID: "guest_2"}},
+			Account{Address: testAddr, Scheme: "guest", UserID: "guest_2"}},
 		{"token over guest with token", Account{Scheme: "token", Token: "g1", UserID: "guest_1"}, Account{Scheme: "token", Token: "adas"}, "ada", "", true,
 			Account{}},
 	} {
@@ -841,7 +841,7 @@ func TestSavingReplacesTokenlessGuest(t *testing.T) {
 			s, sd := newStore(t)
 			save(t, s, tc.stored)
 			before, _ := os.ReadFile(accountPath(sd))
-			g, err := Saving(s, addr, tc.given, false).Acquire(t.Context())
+			g, err := Saving(s, testAddr, tc.given, false).Acquire(t.Context())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -860,7 +860,7 @@ func TestSavingReplacesTokenlessGuest(t *testing.T) {
 			if serr != nil {
 				t.Errorf("Signed = %v", serr)
 			}
-			if a, ok, err := s.Load(addr); !ok || err != nil || a != tc.want {
+			if a, ok, err := s.Load(testAddr); !ok || err != nil || a != tc.want {
 				t.Errorf("stored %+v %v %v; want %+v", a, ok, err, tc.want)
 			}
 		})
@@ -875,12 +875,12 @@ func TestSavingKeepsNewerAccountUnderLock(t *testing.T) {
 		t.Run(fmt.Sprintf("replace=%v", replace), func(t *testing.T) {
 			s, sd := newStore(t)
 			save(t, s, Account{Scheme: "token", Token: "bobs", UserID: "bob"})
-			c := Saving(s, addr, Account{Scheme: "token", Token: "adas"}, replace)
+			c := Saving(s, testAddr, Account{Scheme: "token", Token: "adas"}, replace)
 			g, err := c.Acquire(t.Context())
 			if err != nil {
 				t.Fatal(err)
 			}
-			newer := []byte(`{"version":2,"address":"` + addr + `","scheme":"later"}`)
+			newer := []byte(`{"version":2,"address":"` + testAddr + `","scheme":"later"}`)
 			if err := persist.WritePrivate(accountPath(sd), newer); err != nil {
 				t.Fatal(err)
 			}
@@ -946,7 +946,7 @@ func TestSaveKeepsUnknownAccountKeys(t *testing.T) {
 			if err := persist.WritePrivate(accountPath(sd), []byte(later)); err != nil {
 				t.Fatal(err)
 			}
-			h, err := s.Lock(t.Context(), addr)
+			h, err := s.Lock(t.Context(), testAddr)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -967,7 +967,7 @@ func TestSaveKeepsUnknownAccountKeys(t *testing.T) {
 			if tc.keep && fmt.Sprint(m["later"]) != "map[x:[1 2]]" {
 				t.Errorf("later changed: %v", m["later"])
 			}
-			if a, ok, err := s.Load(addr); !ok || err != nil || a.Token != "t2" {
+			if a, ok, err := s.Load(testAddr); !ok || err != nil || a.Token != "t2" {
 				t.Errorf("reload: %+v %v %v", a, ok, err)
 			}
 		})
@@ -1093,7 +1093,7 @@ func TestSaveDropsUnknownKeysOverLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	save(t, s, Account{Scheme: "token", Token: "t2", UserID: "ada"})
-	a, ok, err := s.Load(addr)
+	a, ok, err := s.Load(testAddr)
 	if !ok || err != nil || a.Token != "t2" {
 		t.Fatalf("after the save: %+v %v %v", a, ok, err)
 	}
@@ -1109,12 +1109,12 @@ func TestSaveDropsUnknownKeysOverLimit(t *testing.T) {
 func TestStoredSignedKeepsNewerAccountUnderLock(t *testing.T) {
 	s, sd := newStore(t)
 	save(t, s, Account{Scheme: "token", Token: "old", UserID: "ada"})
-	c := Stored(s, addr)
+	c := Stored(s, testAddr)
 	g, err := c.Acquire(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	newer := []byte(`{"version":2,"address":"` + addr + `","scheme":"later"}`)
+	newer := []byte(`{"version":2,"address":"` + testAddr + `","scheme":"later"}`)
 	if err := persist.WritePrivate(accountPath(sd), newer); err != nil {
 		t.Fatal(err)
 	}
@@ -1152,21 +1152,21 @@ func TestSignedRefusesLostLock(t *testing.T) {
 		creds    func(s *Store) *Credentials
 		newLogin bool
 	}{
-		{"stored, a new login meanwhile", func(s *Store) *Credentials { return Stored(s, addr) }, true},
-		{"stored, nothing stored since", func(s *Store) *Credentials { return Stored(s, addr) }, false},
+		{"stored, a new login meanwhile", func(s *Store) *Credentials { return Stored(s, testAddr) }, true},
+		{"stored, nothing stored since", func(s *Store) *Credentials { return Stored(s, testAddr) }, false},
 		{"saving with replace, a new login meanwhile", func(s *Store) *Credentials {
-			return Saving(s, addr, Account{Scheme: "token", Token: "given"}, true)
+			return Saving(s, testAddr, Account{Scheme: "token", Token: "given"}, true)
 		}, true},
 		{"saving with replace, nothing stored since", func(s *Store) *Credentials {
-			return Saving(s, addr, Account{Scheme: "token", Token: "given"}, true)
+			return Saving(s, testAddr, Account{Scheme: "token", Token: "given"}, true)
 		}, false},
 		// Without replace, bob's account would be an other-user refusal:
 		// the lost lock is found before the file is read.
 		{"saving, a new login meanwhile", func(s *Store) *Credentials {
-			return Saving(s, addr, Account{Scheme: "token", Token: "given"}, false)
+			return Saving(s, testAddr, Account{Scheme: "token", Token: "given"}, false)
 		}, true},
 		{"saving, nothing stored since", func(s *Store) *Credentials {
-			return Saving(s, addr, Account{Scheme: "token", Token: "given"}, false)
+			return Saving(s, testAddr, Account{Scheme: "token", Token: "given"}, false)
 		}, false},
 	}
 	for _, tc := range cases {
@@ -1178,7 +1178,7 @@ func TestSignedRefusesLostLock(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.Remove(addr, true); err != nil {
+			if _, err := s.Remove(testAddr, true); err != nil {
 				t.Fatal(err)
 			}
 			var bobs []byte
@@ -1221,12 +1221,12 @@ func TestSignedRefusesLostLock(t *testing.T) {
 func TestStoredSignedUnchangedLeavesNewerFile(t *testing.T) {
 	s, sd := newStore(t)
 	save(t, s, Account{Scheme: "token", Token: "same", UserID: "ada"})
-	c := Stored(s, addr)
+	c := Stored(s, testAddr)
 	g, err := c.Acquire(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	newer := []byte(`{"version":2,"address":"` + addr + `","scheme":"later"}`)
+	newer := []byte(`{"version":2,"address":"` + testAddr + `","scheme":"later"}`)
 	if err := persist.WritePrivate(accountPath(sd), newer); err != nil {
 		t.Fatal(err)
 	}
@@ -1253,13 +1253,13 @@ func TestStoredSignedSavesOverWhatTheRereadMeets(t *testing.T) {
 		{"no file", ""},
 		{"an invalid file", `not json`},
 		{"another address", `{"version":1,"address":"wss://other.example/","scheme":"token","token":"x","user_id":"ada"}`},
-		{"another user", `{"version":1,"address":"` + addr + `","scheme":"token","token":"x","user_id":"bob"}`},
+		{"another user", `{"version":1,"address":"` + testAddr + `","scheme":"token","token":"x","user_id":"bob"}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			s, sd := newStore(t)
 			save(t, s, Account{Scheme: "token", Token: "old", UserID: "ada"})
-			c := Stored(s, addr)
+			c := Stored(s, testAddr)
 			g, err := c.Acquire(t.Context())
 			if err != nil {
 				t.Fatal(err)
@@ -1276,7 +1276,7 @@ func TestStoredSignedSavesOverWhatTheRereadMeets(t *testing.T) {
 			if serr != nil {
 				t.Fatalf("Signed = %v", serr)
 			}
-			a, ok, err := s.Load(addr)
+			a, ok, err := s.Load(testAddr)
 			if err != nil || !ok || a.Token != "rotated" || a.UserID != "ada" {
 				t.Errorf("stored %+v %v %v; want ada's rotated token", a, ok, err)
 			}
@@ -1292,12 +1292,12 @@ func TestStoredSignedSavesOverWhatTheRereadMeets(t *testing.T) {
 func TestStoredSignedKeepsUnknownKeys(t *testing.T) {
 	s, sd := newStore(t)
 	save(t, s, Account{Scheme: "token", Token: "old", UserID: "ada"})
-	c := Stored(s, addr)
+	c := Stored(s, testAddr)
 	g, err := c.Acquire(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	stored := `{"version":1,"address":"` + addr + `","scheme":"token","token":"old","user_id":"ada","later":7}`
+	stored := `{"version":1,"address":"` + testAddr + `","scheme":"token","token":"old","user_id":"ada","later":7}`
 	if err := persist.WritePrivate(accountPath(sd), []byte(stored)); err != nil {
 		t.Fatal(err)
 	}
@@ -1327,13 +1327,13 @@ func TestAccountFilePastLimit(t *testing.T) {
 	if err := persist.WritePrivate(p, pad(accountLimit)); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := s.Load(addr); err != nil || !ok {
+	if _, ok, err := s.Load(testAddr); err != nil || !ok {
 		t.Fatalf("exactly the limit: %v, %v", ok, err)
 	}
 	if err := persist.WritePrivate(p, pad(accountLimit+1)); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.Load(addr); err == nil || !errors.Is(err, persist.ErrTooLarge) || !strings.Contains(err.Error(), p+" is larger than 64 KiB") {
+	if _, _, err := s.Load(testAddr); err == nil || !errors.Is(err, persist.ErrTooLarge) || !strings.Contains(err.Error(), p+" is larger than 64 KiB") {
 		t.Errorf("one past the limit: %v", err)
 	}
 }

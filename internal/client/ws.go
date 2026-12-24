@@ -15,7 +15,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/addr"
 )
 
 // ReadLimit is the largest frame the client reads: §1 asks for at least
@@ -31,19 +31,19 @@ var errRedirect = errors.New("redirect refused")
 
 // checkAddress applies docs/DESIGN.md §9.5 to a normalized address: wss://,
 // or ws:// to a loopback host or with insecure.
-func checkAddress(addr string, insecure bool) (*url.URL, error) {
-	u, err := url.Parse(addr)
+func checkAddress(address string, insecure bool) (*url.URL, error) {
+	u, err := url.Parse(address)
 	if err != nil {
 		return nil, err
 	}
 	switch u.Scheme {
 	case "wss":
 	case "ws":
-		if !insecure && !auth.IsLoopback(u.Hostname()) {
+		if !insecure && !addr.IsLoopback(u.Hostname()) {
 			return nil, errors.New("ws:// is allowed only for a local server; use wss://, or --insecure to send everything in clear text")
 		}
 	default:
-		return nil, auth.ErrScheme
+		return nil, addr.ErrScheme
 	}
 	return u, nil
 }
@@ -61,9 +61,9 @@ func dial(ctx context.Context, cfg *Config, onPong func()) (*websocket.Conn, err
 	tr := &http.Transport{
 		// localhost names go to 127.0.0.1, then ::1, without a resolver
 		// (docs/DESIGN.md §9.5); other hosts are dialed as given.
-		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			var firstErr error
-			for _, a := range auth.LoopbackDialAddrs(addr) {
+			for _, a := range addr.LoopbackDialAddrs(address) {
 				c, err := dialFn(ctx, network, a)
 				if err == nil {
 					return c, nil

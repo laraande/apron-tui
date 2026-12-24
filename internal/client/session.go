@@ -28,7 +28,7 @@ const (
 
 // Config configures a Session.
 type Config struct {
-	// Address is the normalized server address (auth.Normalize).
+	// Address is the normalized server address (addr.Normalize).
 	Address string
 	// Insecure allows ws:// to a host that is not loopback. It never turns
 	// off certificate checks (docs/DESIGN.md §5.2).

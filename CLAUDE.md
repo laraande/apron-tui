@@ -166,6 +166,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - `internal/proto` — frame types, request/response matching, dispatch. No UI imports.
 - `internal/store` — pure record store: replay rule (later snapshot replaces earlier, §2.3), coverage, unread.
 - `internal/client` — connection lifecycle, auth, ping, reconnect, per-room recovery (§4.3.5).
+- `internal/addr` — server address helpers: normalization,
+  loopback test, label without the query (a leaf).
 - `internal/auth` — token store keyed by normalized server address (never title); OAuth/PKCE sign-in.
 - `internal/persist` — checkpoints and read cursors on disk. `internal/config` — config + flags.
   `internal/safeopen` — the one opener and capped reader of config and
@@ -263,8 +265,8 @@ or M4.x feature may be a single slice.
   the NOTES.md tracker).
 - **UI**: teatest / golden snapshots for each new screen state.
 - **Coverage**: report `go test -cover` per package in the PR description;
-  new logic packages (`proto`, `store`, `sanitize`, `auth`, `client`) aim for
-  ≥ 85% statement coverage, and any gap is explained.
+  new logic packages (`proto`, `store`, `sanitize`, `addr`, `auth`, `client`)
+  aim for ≥ 85% statement coverage, and any gap is explained.
 - Every bug fix starts with a failing test that reproduces it.
 - To check that a test fails without its fix: `python3 -I -B
   .claude/scripts/worktree.py scratch <scratch dir> <earlier commit>`,

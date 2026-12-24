@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
@@ -1792,7 +1793,7 @@ func TestLoginAsksOverUnreadable(t *testing.T) {
 	for _, tt := range cases {
 		t.Run(tt.how+" "+strings.TrimSpace(tt.answer), func(t *testing.T) {
 			srv := fakeserver.Start(t)
-			addr, err := auth.Normalize(srv.URL)
+			addr, err := addr.Normalize(srv.URL)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1858,7 +1859,7 @@ func TestLoginRefusesUnreadableWithoutTerminal(t *testing.T) {
 	for _, tt := range cases {
 		t.Run(tt.how+strings.ReplaceAll(strings.Join(tt.args, ""), "-", " "), func(t *testing.T) {
 			srv := fakeserver.Start(t)
-			addr, err := auth.Normalize(srv.URL)
+			addr, err := addr.Normalize(srv.URL)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -2030,7 +2031,7 @@ func TestLoginRegisterRefusesUnreadableOnTerminal(t *testing.T) {
 	for _, args := range [][]string{{"--register"}, {"--register", "--replace"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			srv := fakeserver.Start(t)
-			addr, err := auth.Normalize(srv.URL)
+			addr, err := addr.Normalize(srv.URL)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -2077,7 +2078,7 @@ func TestLoginUnreadableUnderLockWithoutTerminal(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			srv := fakeserver.Start(t)
-			addr, err := auth.Normalize(srv.URL)
+			addr, err := addr.Normalize(srv.URL)
 			if err != nil {
 				t.Fatal(err)
 			}

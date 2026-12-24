@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/out"
@@ -74,9 +74,9 @@ func checkWith(ctx context.Context, env checkEnv, args []string, o, e *out.Print
 		}
 	}
 	for _, p := range pos {
-		a, err := auth.Normalize(p)
+		a, err := addr.Normalize(p)
 		if err != nil {
-			e.Printf("check: %s: %s", sanitize.Line(auth.Label(p)), sanitize.Line(err.Error()))
+			e.Printf("check: %s: %s", sanitize.Line(addr.Label(p)), sanitize.Line(err.Error()))
 			return 2
 		}
 		add(a)
@@ -89,7 +89,7 @@ func checkWith(ctx context.Context, env checkEnv, args []string, o, e *out.Print
 			return 1
 		}
 		for _, s := range cfg.Servers {
-			a, err := auth.Normalize(s.Address)
+			a, err := addr.Normalize(s.Address)
 			if err != nil {
 				// One bad entry does not stop the others (N79).
 				e.Printf("check: servers.toml: %s: %s", sanitize.Line(entryShown(s.Address)), sanitize.Line(err.Error()))
@@ -117,11 +117,11 @@ func checkWith(ctx context.Context, env checkEnv, args []string, o, e *out.Print
 	return code
 }
 
-// checkOne connects to addr, prints its server frame, and closes the
+// checkOne connects to address, prints its server frame, and closes the
 // connection. It sends no auth: a bare connection holds no account
 // (docs/DESIGN.md §7.3).
-func checkOne(ctx context.Context, env checkEnv, addr string, insecureFlag, apart bool, o, e *out.Printer) int {
-	shown := auth.Label(addr)
+func checkOne(ctx context.Context, env checkEnv, address string, insecureFlag, apart bool, o, e *out.Printer) int {
+	shown := addr.Label(address)
 	// N79: a ws:// address of another machine is asked about as in tail:
 	// nothing secret is sent here, but the answers could be forged.
 	// The question names the address without its query too; whether it is
@@ -130,7 +130,7 @@ func checkOne(ctx context.Context, env checkEnv, addr string, insecureFlag, apar
 	if code != 0 {
 		return code
 	}
-	b, err := env.dialBare(ctx, client.Config{Address: addr, Insecure: insecure, Agent: "apron-tui/" + version})
+	b, err := env.dialBare(ctx, client.Config{Address: address, Insecure: insecure, Agent: "apron-tui/" + version})
 	if err != nil {
 		reason := err.Error()
 		var de *client.DialError

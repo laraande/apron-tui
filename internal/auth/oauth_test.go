@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/laraande/apron-tui/internal/addr"
 )
 
 // RFC 7636 appendix B.
@@ -67,7 +69,7 @@ func TestN8_OriginDropsDefaultPort(t *testing.T) {
 		{"wss://b\u00fccher.example/", "https://xn--bcher-kva.example"},
 	}
 	for _, tt := range tests {
-		addr, err := Normalize(tt.addr)
+		addr, err := addr.Normalize(tt.addr)
 		if err != nil {
 			t.Fatalf("Normalize(%q): %v", tt.addr, err)
 		}

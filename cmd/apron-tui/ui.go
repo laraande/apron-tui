@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
@@ -109,7 +110,7 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 		store := auth.NewStore(sd)
 		seen, bad := map[string]bool{}, map[string]bool{}
 		for _, s := range cfg.Servers {
-			addr, err := auth.Normalize(s.Address)
+			addr, err := addr.Normalize(s.Address)
 			if err != nil || strings.TrimSpace(s.Address) == "" {
 				// N79: an entry that is not a valid address is listed,
 				// not connected, with why; the others open. It makes no
@@ -162,7 +163,7 @@ const noAddress = "(no address)"
 // outside its query (N79).
 const hiddenAddress = "(address hidden)"
 
-// badEntry is how an entry of servers.toml that auth.Normalize refused
+// badEntry is how an entry of servers.toml that addr.Normalize refused
 // (err) shows in the UI: the entry without its query and any user name
 // or password (shown as "…@"), and its problem in check's words (check
 // shows the entry the same way). An entry with no address shows as
@@ -182,14 +183,14 @@ func badEntry(raw string, err error) (shown, problem string) {
 
 // entryShown is raw (trimmed) without its query and with "…@" in place
 // of a user name or password, which may be secrets (docs/DESIGN.md
-// §8.13), so that it never equals an address auth.Normalize returns (a
+// §8.13), so that it never equals an address addr.Normalize returns (a
 // valid entry of the same server is its own row, and /add-server never
 // matches a bad one). "" when no host is left and hiddenAddress when
 // the host is not known, or when the cut entry is itself an address
-// auth.Normalize returns (the entry was refused for its query alone). An address
-// without a scheme shows with the wss:// that auth.Normalize would add.
+// addr.Normalize returns (the entry was refused for its query alone). An address
+// without a scheme shows with the wss:// that addr.Normalize would add.
 // It is cut without a URL parser, since the entry may not parse.
-// It does not use auth.Label for the query: the entry may not parse, and
+// It does not use addr.Label for the query: the entry may not parse, and
 // a query before a fragment is cut while the fragment stays, which Label's
 // rules (everything from the first ? of an address that does not parse)
 // do not give.
@@ -206,7 +207,7 @@ func badEntry(raw string, err error) (shown, problem string) {
 // password that a / or # cut short, so the entry is hidden then too.
 func entryShown(raw string) string {
 	raw = strings.TrimSpace(raw)
-	if !auth.HasScheme(raw) {
+	if !addr.HasScheme(raw) {
 		raw = "wss://" + raw
 	}
 	scheme, rest, _ := strings.Cut(raw, "://")
@@ -243,7 +244,7 @@ func entryShown(raw string) string {
 	// is a valid address once the query is cut. Normalize is idempotent,
 	// so its outputs are its fixed points: a shown form it returns
 	// unchanged would be a valid entry's row.
-	if n, err := auth.Normalize(shown); err == nil && n == shown {
+	if n, err := addr.Normalize(shown); err == nil && n == shown {
 		return hiddenAddress
 	}
 	return shown
@@ -289,11 +290,11 @@ func plainHost(rest string) bool {
 // and the read cursors and checkpoints), once its session is made; the
 // shell saves the room in it (ui.State) and the session the rest
 // (Config.Saved, D-M1).
-func uiServer(env uiEnv, sd string, store *auth.Store, addr string, insecure bool, rl *debuglog.Log, open func() (*uiState, string)) ui.Server {
-	srv := ui.Server{Address: addr, Files: tilde(env.home, persist.ServerDir(sd, addr))}
+func uiServer(env uiEnv, sd string, store *auth.Store, address string, insecure bool, rl *debuglog.Log, open func() (*uiState, string)) ui.Server {
+	srv := ui.Server{Address: address, Files: tilde(env.home, persist.ServerDir(sd, address))}
 	// docs/DESIGN.md §7.7: a newer account file is refused before
 	// connecting; for that server only.
-	_, ok, err := store.Load(addr)
+	_, ok, err := store.Load(address)
 	if err != nil {
 		srv.Problem = err.Error()
 		return srv
@@ -304,7 +305,7 @@ func uiServer(env uiEnv, sd string, store *auth.Store, addr string, insecure boo
 	// N79: a ws:// address of another machine is an insecure connection
 	// (§5.2 step 1): the UI asks first, in its status bar, on every run,
 	// and connects it with Accounts.Connect on a yes.
-	if auth.IsInsecure(addr) && !insecure {
+	if addr.IsInsecure(address) && !insecure {
 		srv.Ask = true
 		return srv
 	}
@@ -313,7 +314,7 @@ func uiServer(env uiEnv, sd string, store *auth.Store, addr string, insecure boo
 	var sess atomic.Pointer[client.Session]
 	saved := &laterSaved{}
 	srv.ReadLog = rl.Logger()
-	srv.Session, err = env.newSession(client.Config{Address: addr, Credentials: auth.Stored(store, addr), Insecure: insecure,
+	srv.Session, err = env.newSession(client.Config{Address: address, Credentials: auth.Stored(store, address), Insecure: insecure,
 		Agent: "apron-tui/" + version, Start: client.StartNewest, Rebuild: client.StartNewest, ReadLog: srv.ReadLog,
 		PageCap: func(room string) int { return pageCap(sess.Load(), room) }, Saved: saved})
 	sess.Store(srv.Session)

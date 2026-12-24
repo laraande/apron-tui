@@ -3,15 +3,15 @@ package main
 import (
 	"slices"
 
-	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/config"
 )
 
 // sameServer reports whether a servers.toml entry names the normalized
-// address addr (§1: addresses compare after normalization).
-func sameServer(s config.Server, addr string) bool {
-	n, err := auth.Normalize(s.Address)
-	return err == nil && n == addr
+// address given (§1: addresses compare after normalization).
+func sameServer(s config.Server, address string) bool {
+	n, err := addr.Normalize(s.Address)
+	return err == nil && n == address
 }
 
 // addServer adds addr to servers.toml unless it is listed

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
@@ -215,11 +216,11 @@ func TestN79_InvalidEntryListed(t *testing.T) {
 		t.Fatalf("code %d, stderr %q, UI run %v: want 0, nothing, the UI open", code, stderr, r.called)
 	}
 	want := []struct{ addr, problem string }{
-		{"https://x.example/ws", "servers.toml: https://x.example/ws: " + auth.ErrScheme.Error()},
+		{"https://x.example/ws", "servers.toml: https://x.example/ws: " + addr.ErrScheme.Error()},
 		{"wss://a.example/", ""},
-		{"wss://…@y.example", "servers.toml: wss://…@y.example: " + auth.ErrUserinfo.Error()},
+		{"wss://…@y.example", "servers.toml: wss://…@y.example: " + addr.ErrUserinfo.Error()},
 		{"(no address)", "servers.toml: an entry has no address"},
-		{"wss://…@z.example/ws", "servers.toml: wss://…@z.example/ws: " + auth.ErrInvalid.Error()},
+		{"wss://…@z.example/ws", "servers.toml: wss://…@z.example/ws: " + addr.ErrInvalid.Error()},
 	}
 	if len(r.servers) != len(want) {
 		t.Fatalf("servers %+v, want %d", r.servers, len(want))
@@ -589,7 +590,7 @@ func TestN79_BadEntryShown(t *testing.T) {
 		{"wss://a:b c@z.example/ws?k=S", "wss://…@z.example/ws"},
 		{"  wss://x.example/%zz?k=S  ", "wss://x.example/%zz"},
 		// No scheme, and :// later in the entry: wss:// is added as
-		// auth.Normalize adds it, so the user name and password show as …@.
+		// addr.Normalize adds it, so the user name and password show as …@.
 		{"ann:pw@x.example/ws?r=https://b", "wss://…@x.example/ws"},
 		{"ann@x.example/ws#a://b", "wss://…@x.example/ws#a://b"},
 		// An @ after the host in a query: only the query goes.
@@ -617,7 +618,7 @@ func TestN79_BadEntryShown(t *testing.T) {
 		// Nothing but a query: no address.
 		{"?k=S", "(no address)"},
 	} {
-		_, err := auth.Normalize(tc.raw)
+		_, err := addr.Normalize(tc.raw)
 		if err == nil {
 			t.Errorf("%q: Normalize accepts it", tc.raw)
 			continue
@@ -637,7 +638,7 @@ func TestN79_BadEntryShown(t *testing.T) {
 	}
 }
 
-// N79: a shown bad entry never equals what auth.Normalize returns for
+// N79: a shown bad entry never equals what addr.Normalize returns for
 // the valid spelling of the same server, so a valid entry is its own row
 // and /add-server never matches a bad one.
 func TestN79_BadEntryNeverEqualsNormalized(t *testing.T) {
@@ -653,11 +654,11 @@ func TestN79_BadEntryNeverEqualsNormalized(t *testing.T) {
 		{"wss://[::1]:8080/?\x01", "wss://[::1]:8080/"},
 		{"ws://localhost:8080/ws?t=\x01", "ws://localhost:8080/ws"},
 	} {
-		want, err := auth.Normalize(tc.valid)
+		want, err := addr.Normalize(tc.valid)
 		if err != nil {
 			t.Fatalf("%q: %v", tc.valid, err)
 		}
-		_, nerr := auth.Normalize(tc.bad)
+		_, nerr := addr.Normalize(tc.bad)
 		if nerr == nil {
 			t.Fatalf("%q: Normalize accepts it", tc.bad)
 		}

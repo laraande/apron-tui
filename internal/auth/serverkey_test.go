@@ -3,12 +3,13 @@ package auth
 import (
 	"testing"
 
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/persist"
 )
 
 // docs/DESIGN.md §7.7: the folder of a server's account and state is
 // servers/<key>, with the key made from the normalized address. A change
-// to Normalize, ServerKey, or the names that moves any of these would hide the
+// to addr.Normalize, ServerKey, or the names that moves any of these would hide the
 // accounts people already have: it needs a migration, and this table
 // changes only with one.
 func TestServerKeyGolden(t *testing.T) {
@@ -30,7 +31,7 @@ func TestServerKeyGolden(t *testing.T) {
 		{"ws://[::1]:8080/ws", "ws://[::1]:8080/ws", "4bafc6d81f60af54"},
 		{"wss://b\u00fccher.example/", "wss://xn--bcher-kva.example/", "2730162085bd9c87"},
 	} {
-		norm, err := Normalize(tt.in)
+		norm, err := addr.Normalize(tt.in)
 		if err != nil || norm != tt.norm {
 			t.Errorf("Normalize(%q) = %q, %v; want %q", tt.in, norm, err, tt.norm)
 			continue

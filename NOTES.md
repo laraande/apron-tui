@@ -1392,8 +1392,9 @@ query, and names that a resolver may read as IP addresses (`127.1`,
   an empty query kept as `?`; non-ASCII, space, and control bytes in the
   query percent-encoded; a trailing dot, an underscore, and a host whose
   last label is a number or `0x…` refused. Design §7.6.
-- Code: `internal/auth/addr.go` (`Normalize`). Tests: `TestN40_OneKeyPerServer`, `TestNormalize`,
-  `TestNormalizeRejects`, `FuzzNormalize` (a key normalizes to itself).
+- Code: `internal/addr/addr.go` (`Normalize`). Tests:
+  `TestN40_OneKeyPerServer`, `TestNormalize`, `TestNormalizeRejects`,
+  `FuzzNormalize` (a key normalizes to itself).
 
 ### N41. `server.ping` of 0 or less (§1, §3.1)
 
@@ -2554,7 +2555,7 @@ first stopped the whole UI for any of them.
   for an empty one), with the problem
   `servers.toml: <entry>: <error>` as `check` words it; entries shown
   alike are one row (the user, 2026-12-15). A query inside the kept
-  fragment goes too. A shown entry is never an address `auth.Normalize`
+  fragment goes too. A shown entry is never an address `addr.Normalize`
   returns, so a valid entry of the same server is its own row and
   `/add-server` never matches a bad row (the user, 2026-12-15). An entry
   in which any part may be a user name, password or query (its host is
@@ -2563,7 +2564,7 @@ first stopped the whole UI for any of them.
   answer; the rule's home is `entryShown`, `cmd/apron-tui/ui.go`). An
   entry refused for its query alone (a control character in it) would
   show as the address it is without the
-  query, which `auth.Normalize` returns, so it shows as
+  query, which `addr.Normalize` returns, so it shows as
   `(address hidden)` too. A row shown with `…@` does not parse as a URL
   (Go refuses a non-ASCII user name), so its sidebar name is the whole
   shown entry, not host and path. The `…` is drawn as it is, also under

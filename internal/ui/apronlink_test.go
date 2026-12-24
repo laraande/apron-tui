@@ -13,7 +13,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/exp/golden"
 
-	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
@@ -84,7 +84,7 @@ func TestApronLinkGoes(t *testing.T) {
 	}
 }
 
-// C2 (B1, B5): addresses are compared as auth.Normalize gives them.
+// C2 (B1, B5): addresses are compared as addr.Normalize gives them.
 func TestApronLinkGoesToAnotherServer(t *testing.T) {
 	m := apronOn(t, Options{}, 100, 30, "apron:?server=wss://home.example/&room=rm-4f2a91")
 	went(t, m, keys(m, "enter"), nil, roomRef{1, "rm-4f2a91"})
@@ -121,7 +121,7 @@ func TestApronAddress(t *testing.T) {
 		if got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.addr, got, tc.want)
 		}
-		if n, err := auth.Normalize(got); err != nil || n != tc.addr {
+		if n, err := addr.Normalize(got); err != nil || n != tc.addr {
 			t.Errorf("%s: %q is %q, %v", tc.addr, got, n, err)
 		}
 	}
@@ -511,7 +511,7 @@ func FuzzReadApron(f *testing.F) {
 		}
 		if k.server != "" && !strings.Contains(k.server, "?") {
 			a := apronAddress(k.server, m.glyphs())
-			if n, err := auth.Normalize(a); err != nil || n != k.server {
+			if n, err := addr.Normalize(a); err != nil || n != k.server {
 				t.Fatalf("%q: server %q shown as %q, which is %q, %v", raw, k.server, a, n, err)
 			}
 		}

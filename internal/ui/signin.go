@@ -8,7 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
@@ -109,21 +109,21 @@ const insecureNo = "insecure connection (ws:// to another machine)"
 // screen), asking first about a ws:// address of another machine (N79).
 func (m *Shell) signIn(i int, addr string) tea.Cmd { return m.signInFor(i, addr, nil) }
 
-// signInFor runs the sign-in to addr for server i (-1: a new address), for
+// signInFor runs the sign-in to address for server i (-1: a new address), for
 // the /add-server line add (nil: the welcome screen or a signed-out row).
-func (m *Shell) signInFor(i int, addr string, add *addLine) tea.Cmd {
+func (m *Shell) signInFor(i int, address string, add *addLine) tea.Cmd {
 	if m.signing {
 		return nil
 	}
-	if !auth.IsInsecure(addr) {
-		return m.runSignIn(i, addr, false, add)
+	if !addr.IsInsecure(address) {
+		return m.runSignIn(i, address, false, add)
 	}
-	if (i >= 0 && m.servers[i].insecureYes) || (i < 0 && add != nil && m.insecureYes[addr]) {
+	if (i >= 0 && m.servers[i].insecureYes) || (i < 0 && add != nil && m.insecureYes[address]) {
 		// N79: a yes holds for the run (B4: also for a new address whose
 		// sign-in failed or was cancelled).
-		return m.runSignIn(i, addr, true, add)
+		return m.runSignIn(i, address, true, add)
 	}
-	a := sanitize.Line(auth.Label(addr)).String()
+	a := sanitize.Line(addr.Label(address)).String()
 	m.ask(&confirmState{
 		question: "insecure connection to " + a + ": sign in? y/N",
 		short:    "insecure connection: sign in? y/N",
@@ -135,9 +135,9 @@ func (m *Shell) signInFor(i int, addr string, add *addLine) tea.Cmd {
 				if m.insecureYes == nil {
 					m.insecureYes = map[string]bool{}
 				}
-				m.insecureYes[addr] = true
+				m.insecureYes[address] = true
 			}
-			return m.runSignIn(i, addr, true, add)
+			return m.runSignIn(i, address, true, add)
 		},
 		no: func() tea.Cmd {
 			if fromWelcome(i, add) {
@@ -431,8 +431,8 @@ func (m *Shell) nextAsk() {
 // account: a yes connects it with that account, no sign-in. add is the
 // /add-server line that asks it again (B3, B10); nil: the start's.
 func (m *Shell) askConnect(i int, add *addLine) {
-	addr := m.servers[i].addr
-	a := sanitize.Line(auth.Label(addr)).String()
+	address := m.servers[i].addr
+	a := sanitize.Line(addr.Label(address)).String()
 	m.ask(&confirmState{
 		question: "insecure connection to " + a + ": connect? y/N",
 		short:    "insecure connection: connect? y/N",
@@ -444,11 +444,11 @@ func (m *Shell) askConnect(i int, add *addLine) {
 				// /add-server line says why, as runSignIn does (found by
 				// the M2.3f code and spec reviews).
 				if add != nil {
-					return m.sayErr(noSignInHere(addr))
+					return m.sayErr(noSignInHere(address))
 				}
 				return nil
 			}
-			srv := a.Connect(addr, true)
+			srv := a.Connect(address, true)
 			m.servers[i].insecureYes = true
 			cmd := m.connect(i, srv)
 			if add == nil {
@@ -458,7 +458,7 @@ func (m *Shell) askConnect(i int, add *addLine) {
 				// No stored account any more: the server is signed out,
 				// so its sign-in runs, as B3 says for a signed-out server,
 				// with this yes (found by the M2.3f code review).
-				return tea.Batch(cmd, m.runSignIn(i, addr, true, add))
+				return tea.Batch(cmd, m.runSignIn(i, address, true, add))
 			}
 			if srv.Session == nil {
 				// B5, B6: not connected (the pane says why, connect): a
@@ -495,7 +495,7 @@ func (m *Shell) enterSignsIn(i int) bool {
 const addUsage = "/add-server needs an address, for example /add-server chat.example"
 
 // serverWith is the listed server whose address is addr, normalized
-// (auth.Normalize), or -1.
+// (addr.Normalize), or -1.
 func (m *Shell) serverWith(addr string) int {
 	return slices.IndexFunc(m.servers, func(s server) bool { return s.addr == addr })
 }
@@ -508,7 +508,7 @@ func (m *Shell) addServerLine(text string, f []string) tea.Cmd {
 		return m.say(addUsage, stWarn)
 	}
 	// As the welcome screen reads it (B2).
-	addr, err := auth.Normalize(strings.TrimSpace(f[1]))
+	addr, err := addr.Normalize(strings.TrimSpace(f[1]))
 	if err != nil {
 		return m.say("not an address: "+err.Error(), stWarn)
 	}
@@ -770,14 +770,14 @@ func (m *Shell) signInTarget() int {
 	return -1
 }
 
-// noSignInHere says that the UI cannot sign in to addr, with the command
+// noSignInHere says that the UI cannot sign in to address, with the command
 // that can: its address without its query, "?…" in its place and the
 // note when it had one (docs/DESIGN.md §8.13).
-func noSignInHere(addr string) string {
-	c, hidden := auth.CommandLabel(addr)
+func noSignInHere(address string) string {
+	c, hidden := addr.CommandLabel(address)
 	why := "signing in from here is not available: run apron-tui login " + c
 	if hidden {
-		why += " " + auth.HiddenQueryNote
+		why += " " + addr.HiddenQueryNote
 	}
 	return why
 }

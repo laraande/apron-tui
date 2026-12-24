@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
@@ -83,8 +83,8 @@ func OpenServer(stateDir, addr string) (*Log, error) {
 
 // OpenServerFile is OpenServer for another log of the server's: name in
 // the same directory, rotated at max (ReadsFileName, ReadsMaxSize).
-func OpenServerFile(stateDir, addr, name string, max int64) (*Log, error) {
-	dir, err := persist.EnsureLogDir(stateDir, addr)
+func OpenServerFile(stateDir, address, name string, max int64) (*Log, error) {
+	dir, err := persist.EnsureLogDir(stateDir, address)
 	if err != nil {
 		return nil, err
 	}
@@ -92,10 +92,10 @@ func OpenServerFile(stateDir, addr, name string, max int64) (*Log, error) {
 	if err != nil {
 		return nil, err
 	}
-	l.ensure = func() error { _, err := persist.EnsureLogDir(stateDir, addr); return err }
+	l.ensure = func() error { _, err := persist.EnsureLogDir(stateDir, address); return err }
 	// Without the query: it may carry a secret, and no redaction rule
 	// covers an address.
-	l.server = auth.Label(addr)
+	l.server = addr.Label(address)
 	l.mu.Lock()
 	l.header()
 	l.mu.Unlock()

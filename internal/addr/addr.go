@@ -1,9 +1,8 @@
-// Package auth holds what sign-in needs: server address normalization, the
-// loopback test, the account and token store (docs/DESIGN.md §7.6, §9.5),
-// and the pieces of a sign-in through a page (§4.10.1, §4.12; docs/DESIGN.md
-// §7.3): PKCE, the page URL, the redirect check, the paste, and the
-// loopback listener.
-package auth
+// Package addr holds the server address helpers: normalization (the key of
+// a server), the loopback and ws:// tests, the loopback dial addresses, and
+// an address as a label without its query (docs/DESIGN.md §7.1, §7.6, §8.13,
+// §9.5). It is a leaf: it imports nothing of this module.
+package addr
 
 import (
 	"errors"
@@ -63,7 +62,7 @@ func Normalize(raw string) (string, error) {
 	if u.Fragment != "" || strings.HasSuffix(raw, "#") {
 		return "", ErrFragment
 	}
-	host, err := normalHost(u.Hostname())
+	host, err := Host(u.Hostname())
 	if err != nil {
 		return "", err
 	}
@@ -132,10 +131,10 @@ func escapeQuery(q string) string {
 // label that is too long fails at once and a key normalizes to itself.
 var hostProfile = idna.New(idna.MapForLookup(), idna.BidiRule(), idna.Transitional(false), idna.VerifyDNSLength(true))
 
-// normalHost lower-cases a host name and converts an international one to
-// its ASCII (punycode) form, so that one server has one key. IP literals
-// keep their canonical text.
-func normalHost(h string) (string, error) {
+// Host returns the normalized form of a host name: lower-case, and an
+// international one in its ASCII (punycode) form, so that one server has one
+// key. IP literals keep their canonical text. An invalid name is ErrHost.
+func Host(h string) (string, error) {
 	if h == "" {
 		return "", ErrHost
 	}

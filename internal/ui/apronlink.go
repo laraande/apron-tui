@@ -7,7 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/render"
@@ -24,7 +24,7 @@ import (
 
 // apronKeys is an Apron link's keys as read.
 type apronKeys struct {
-	// server is the first `server` value as auth.Normalize gives it, ""
+	// server is the first `server` value as addr.Normalize gives it, ""
 	// with no such key: the room's server is then the message's.
 	server        string
 	room, message string
@@ -74,9 +74,9 @@ func readApron(address string) (k apronKeys, ok bool) {
 				continue
 			}
 			seenServer = true
-			n, err := "", auth.ErrInvalid
-			if verr == nil && auth.HasScheme(value) {
-				n, err = auth.Normalize(value)
+			n, err := "", addr.ErrInvalid
+			if verr == nil && addr.HasScheme(value) {
+				n, err = addr.Normalize(value)
 			}
 			if err != nil {
 				k.bad = true
@@ -103,7 +103,7 @@ func readApron(address string) (k apronKeys, ok bool) {
 }
 
 // writeApron is the https form of the Apron link (A.4) to the server at
-// addr, normalized (auth.Normalize), its room and a message of it: the
+// addr, normalized (addr.Normalize), its room and a message of it: the
 // keys in the order server, room, message, a "" one left out, as
 // application/x-www-form-urlencoded with : and / left as they are. It
 // never holds a token. N125: the address is written without its query,
@@ -283,12 +283,12 @@ func (m *Shell) apronServer(i int, c *apronNames) sanitize.Safe {
 	return n
 }
 
-// apronAddress is the server address addr, normalized, as `/add-server`
+// apronAddress is the server address, normalized, as `/add-server`
 // takes it: without wss://, and without the / of an address with no other
 // path (`/ws/` and `/ws` are two servers), its query as ?… (B6). The bar
-// has no room for auth.HiddenQueryNote; the link is on the screen, whole.
-func apronAddress(addr string, g glyphs) string {
-	label, query := auth.CommandLabel(addr)
+// has no room for addr.HiddenQueryNote; the link is on the screen, whole.
+func apronAddress(address string, g glyphs) string {
+	label, query := addr.CommandLabel(address)
 	if query {
 		label = strings.TrimSuffix(label, "?…")
 	}

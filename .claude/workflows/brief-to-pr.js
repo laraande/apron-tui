@@ -49,7 +49,7 @@ const SHA = /^[0-9a-f]{40}$/
 // changes made before the reviews count; a NOTES.md answer the review fixer
 // rewords is left to that item 3. Reconnects, history and snapshots in other
 // code have no path: there the planner's `spec` is what calls for the review.
-const SPEC_PATH = /^(?:internal\/(?:proto|client|store|auth|persist|sanitize)\/|protocol$|NOTES\.md$)/
+const SPEC_PATH = /^(?:internal\/(?:proto|client|store|addr|auth|persist|sanitize)\/|protocol$|NOTES\.md$)/
 // The brief's file name by kind (check_brief.py's ROW_ID and FIX_ID).
 const BRIEFS = { slice: /^M[0-9]+\.[0-9]+[a-z][0-9]?\.md$/, fix: /^fix-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/ }
 

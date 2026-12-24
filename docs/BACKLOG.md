@@ -1628,24 +1628,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   opener starts without `BROWSER`, with a test, or docs/COMMANDS.md
   gives the result in place of its "may".
 
-### A package for the server address helpers
-
-- **Kind:** chore
-- **What:** move `internal/auth/addr.go` and its tests to a leaf package of
-  its own, `internal/addr` *(planned)*: `Normalize`, `Label`, `IsLoopback` and
-  the rest use nothing else of `auth`. `ui` and `debuglog` import `auth` for
-  these only, so neither would import `auth`, which holds the token store, any
-  more. `auth`'s own `CheckPageURL` calls the unexported `normalHost`, which
-  needs an exported form. No behavior changes. Agreed with the user
-  2026-12-23.
-- **Why later:** it changes about 50 calls in `ui`, `client`, `cmd` and
-  `debuglog`; M3.10f (#623) changes some of the same `ui` files, so it waits
-  until that is merged.
-- **Done when:** `auth` is gone from the lists of `ui` and `debuglog` in
-  DESIGN §2 and in `internal/archtest/imports_test.go`, each package that
-  calls the helpers (`auth`, `client` and both under `cmd/` too) lists the
-  new one, and the new package imports nothing of this module.
-
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the

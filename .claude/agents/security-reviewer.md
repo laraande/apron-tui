@@ -121,9 +121,9 @@ Something exploitable only from the local network can still be HIGH.
 Method:
 
 1. Repository context: the existing security libraries and patterns
-   (`internal/sanitize`, `internal/auth`, the VT pre-filter), and the
-   project's threat model (a hostile server, other users' messages,
-   pasted URLs).
+   (`internal/sanitize`, `internal/addr`, `internal/auth`, the VT
+   pre-filter), and the project's threat model (a hostile server, other
+   users' messages, pasted URLs).
 2. Comparison: the new code against those patterns; deviations,
    inconsistent implementations, new attack surface.
 3. Assessment: each changed file; trace data from server bytes, user

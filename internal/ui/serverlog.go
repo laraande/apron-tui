@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
@@ -317,5 +317,5 @@ func (m *Shell) logState(i int, ev client.StateChanged) {
 // shownAddr is s's address as the panel and its log show it: without its
 // query, which may carry a secret (B4, B8), through sanitize.
 func (s server) shownAddr() sanitize.Safe {
-	return sanitize.Line(auth.Label(s.addr))
+	return sanitize.Line(addr.Label(s.addr))
 }
