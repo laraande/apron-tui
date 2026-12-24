@@ -304,7 +304,13 @@ func TestURLHostRunMemory(t *testing.T) {
 			}
 			return least
 		}
-		if small, big := bytes(1000), bytes(4000); big > 6*small {
+		small, big := bytes(1000), bytes(4000)
+		// The race detector makes sync.Pool drop items at random, so regexp
+		// may allocate its memory again in all 3 tries: measure again.
+		for i := 0; i < 5 && big > 6*small; i++ {
+			big = min(big, bytes(4000))
+		}
+		if big > 6*small {
 			t.Errorf("%s: %d bytes for 1000, %d for 4000", name, small, big)
 		}
 	}
