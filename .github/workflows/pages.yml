@@ -4,13 +4,16 @@ name: Pages
 # (Settings → Pages: deploy from branch gh-pages, folder /), with front
 # pages built by tools/pages-index: the project journal, from GitHub's
 # pull requests and workflow runs and the notes in docs/journal; the
-# plan, from docs/PLAN.md, and the same plan as a tech tree; and the list of every mockup:
+# plan, from docs/PLAN.md, and the same plan as a tech tree; the backlog,
+# from docs/BACKLOG.md and docs/TOOLING.md; and the list of every mockup, among others:
 #   main          https://<owner>.github.io/<repo>/  (the journal)
 #                 https://<owner>.github.io/<repo>/journal/<yyyy-mm>.html  (a month's days in full;
 #                                     the tool rebuilds journal/ each run)
 #                 https://<owner>.github.io/<repo>/plan.html
 #                 https://<owner>.github.io/<repo>/tech-tree/  (left out while the plan
 #                                     and its techtree.json disagree)
+#                 https://<owner>.github.io/<repo>/backlog.html  (docs/BACKLOG.md and docs/TOOLING.md,
+#                                     counted; the days' counts are kept in data/backlog/)
 #                 https://<owner>.github.io/<repo>/mockups/  (the list, with
 #                                     the mockups open pull requests propose)
 #                 https://<owner>.github.io/<repo>/mockups/<page>.html
@@ -18,9 +21,9 @@ name: Pages
 #                                     nightly numbers in data/health/, and health/<review>.html)
 #                 https://<owner>.github.io/<repo>/roi.html  (tooling ROI, from data/roi/,
 #                                     which `make roi` pushes from the maintainer's machine)
-#   pull request  https://<owner>.github.io/<repo>/pr-preview/pr-<n>/  (its journal and month pages, plan, tech tree and mockups)
-# A pull request gets a comment with its links (the journal, the plan, all
-# mockups, and the mockups it adds, changes or removes), updated on each push; its
+#   pull request  https://<owner>.github.io/<repo>/pr-preview/pr-<n>/  (its journal and month pages, plan, tech tree, backlog and mockups)
+# A pull request gets a comment with its links (the journal, the plan, the
+# backlog, all mockups, and the mockups it adds, changes or removes), updated on each push; its
 # preview is deleted when it closes. Pages copies of mockups are public,
 # like the repository.
 
@@ -30,6 +33,8 @@ on:
     paths:
       - docs/mockups/**
       - docs/PLAN.md
+      - docs/BACKLOG.md
+      - docs/TOOLING.md
       - docs/journal/**
       - docs/health/**
       - tools/pages-index/**
@@ -126,7 +131,7 @@ jobs:
         env:
           # A scheduled run's event has no repository.
           MAIN: ${{ github.event.repository.default_branch || 'main' }}
-          # The plan preview's brief links: in env, not in the script.
+          # The plan preview's brief links and the backlog preview's links: in env, not in the script.
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           # The site's front page is built only by main's tool (from main's
@@ -145,6 +150,10 @@ jobs:
             if git cat-file -e FETCH_HEAD:tools/pages-index/health.go 2>/dev/null; then
               echo "PAGES_HEALTH_MAIN=1" >> "$GITHUB_ENV"
             fi
+            # Until the backlog page is on main, main's tool has no -backlog.
+            if git cat-file -e FETCH_HEAD:tools/pages-index/backlog.go 2>/dev/null; then
+              echo "PAGES_BACKLOG_MAIN=1" >> "$GITHUB_ENV"
+            fi
           fi
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             go build -o "$RUNNER_TEMP/pages-index-pr" ./tools/pages-index
@@ -152,6 +161,7 @@ jobs:
               echo "PAGES_INDEX_PREVIEW=$RUNNER_TEMP/pages-index-pr"
               echo "PAGES_PLAN_PREVIEW=$PWD/docs/PLAN.md"
               echo "PAGES_NOTES_PREVIEW=$PWD/docs/journal"
+              echo "PAGES_BACKLOG_PREVIEW=$PWD/docs"
               echo "PAGES_REF_PREVIEW=$HEAD_REF"
             } >> "$GITHUB_ENV"
           fi
@@ -193,7 +203,7 @@ jobs:
             ((.previous_filename // "") | startswith("docs/mockups/"))))' \
             "$RUNNER_TEMP/files.lines" > "$RUNNER_TEMP/mockup-changes.json"
           echo "PAGES_CHANGES=$RUNNER_TEMP/mockup-changes.json" >> "$GITHUB_ENV"
-          if grep -qE '^(docs/mockups/|docs/PLAN\.md$|docs/journal/|tools/pages-index/|\.github/workflows/pages\.yml$|\.github/scripts/pages-publish\.sh$)' <<<"$files"; then
+          if grep -qE '^(docs/mockups/|docs/PLAN\.md$|docs/(BACKLOG|TOOLING)\.md$|docs/journal/|tools/pages-index/|\.github/workflows/pages\.yml$|\.github/scripts/pages-publish\.sh$)' <<<"$files"; then
             echo "yes=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Publish the preview
@@ -272,13 +282,13 @@ jobs:
           if [ "$ACTION" = closed ]; then
             body="$marker"$'\n'"Preview removed: the pull request is closed."
           elif [ "$TOUCHED" != true ]; then
-            body="$marker"$'\n'"Preview removed: the pull request no longer changes the mockups, the plan, the journal or the Pages files."
+            body="$marker"$'\n'"Preview removed: the pull request no longer changes the mockups, the plan, the backlog, the journal or the Pages files."
           elif [ -z "$(ls -A docs/mockups 2>/dev/null)" ]; then
             # The script removed the preview: there is no page to link.
             body="$marker"$'\n'"No preview: there are no mockups."
             [ -z "$list" ] || body+=$'\n'"$list"
           else
-            body="$marker"$'\n'"**Preview** (Pages may take a minute to update after a push): [the journal]($root/) · [the plan]($root/plan.html)"
+            body="$marker"$'\n'"**Preview** (Pages may take a minute to update after a push): [the journal]($root/) · [the plan]($root/plan.html) · [the backlog]($root/backlog.html)"
             if [ ${#pages[@]} -gt 0 ]; then
               body+=" · [all mockups]($base/)"
             fi

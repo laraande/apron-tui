@@ -23,6 +23,9 @@
 {{- with .Tree}}
 <a href="tech-tree/"><span>Tech tree</span><b>{{.Done}} of {{len .Nodes}}</b><small>techs researched</small></a>
 {{- end}}
+{{- with .Backlog}}
+<a href="backlog.html"><span>Backlog</span><b>{{.Total}}</b><small>entries, {{.Bugs}} bug{{if ne .Bugs 1}}s{{end}}</small></a>
+{{- end}}
 {{- if .HandChecks}}
 <a href="handcheck/"><span>Hand checks</span><b>Browse</b><small>every published run</small></a>
 {{- end}}

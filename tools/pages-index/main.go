@@ -6,7 +6,9 @@
 // page per month in journal/ that has each of its days in full; and
 // plan.html, every increment of docs/PLAN.md with its status, pull
 // requests and mockups; and tech-tree/index.html, the same plan as a
-// map of capabilities and what each needs (techtree.json); and mockups/index.html, the list of every mockup,
+// map of capabilities and what each needs (techtree.json); and backlog.html, what docs/BACKLOG.md and
+// docs/TOOLING.md hold, counted, with the trend of the days' counts, which
+// the site keeps in data/backlog; and mockups/index.html, the list of every mockup,
 // when there are any, with the ones open pull requests propose; and on
 // main, health.html, the repo's health from the days' numbers the site
 // keeps in data/health and the reviews of -health (docs/health), with a
@@ -19,18 +21,18 @@
 // one as a bar after <body> (the files in docs/mockups are left as they
 // are). It is repo tooling, not part of apron-tui.
 //
-//	pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-runs <file>] [-jobs <file>] [-notes <dir>] [-health <dir>] [-zone <name>]
+//	pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-runs <file>] [-jobs <file>] [-notes <dir>] [-health <dir>] [-backlog <BACKLOG.md> [-tooling <TOOLING.md>]] [-zone <name>]
 //	pages-index -site <dir> -plan <PLAN.md> -preview <n> [-ref <branch>] [the same]
 //
-// Without -preview it writes <dir>/index.html, <dir>/plan.html and
-// <dir>/mockups/index.html, with the mockups of <dir>/mockups and the
+// Without -preview it writes the pages above in <dir>, with the mockups of <dir>/mockups and the
 // previews under <dir>/pr-preview: what each open pull request's preview
 // changes in the mockups, from its mockup-changes.json (its pull request's
 // files, written by the workflow), or for a preview without one, its
 // mockups that <dir>/mockups lacks or differs from. A closed pull
 // request's leftover preview proposes nothing, when -prs lists them. With -preview n it writes them in
-// <dir>/pr-preview/pr-n for that pull request's plan, notes and mockups;
-// -ref (default main) is the branch the plan page's brief links point at.
+// <dir>/pr-preview/pr-n for that pull request's plan, backlog, notes and mockups;
+// -ref (default main) is the branch that the plan page's brief links and
+// the backlog page's links point at.
 // The JSON files are GitHub's, cut down by .github/scripts/pages-publish.sh:
 // -prs the pull requests ([{"number":1,"title":"…","state":"open","draft":false,"created_at":"…","merged_at":null,"body":"…"}]),
 // -runs the workflow runs, -jobs the jobs of failed runs by run id.
@@ -86,6 +88,8 @@ func run(args []string) error {
 	jobsFile := fs.String("jobs", "", "JSON of the failed runs' jobs, by run id")
 	notesDir := fs.String("notes", "", "the journal notes (docs/journal)")
 	healthReviews := fs.String("health", "", "the repo health reviews (docs/health)")
+	backlogFile := fs.String("backlog", "", "docs/BACKLOG.md, for the backlog page")
+	toolingFile := fs.String("tooling", "", "docs/TOOLING.md, for its counts on the backlog page")
 	nowFlag := fs.String("now", "", "the time to build for (RFC 3339; default now)")
 	// The journal's days run midnight to midnight here: the project's
 	// working day. GitHub's times are UTC, where an evening's work in the
@@ -95,12 +99,12 @@ func run(args []string) error {
 	repo := fs.String("repo", os.Getenv("GITHUB_REPOSITORY"), "owner/name, for the repository and pull request links")
 	// A preview's plan names its pull request's new brief, which is on
 	// main only after the merge.
-	ref := fs.String("ref", "main", "the branch the plan page's brief links point at (a preview's: its pull request's branch)")
+	ref := fs.String("ref", "main", "the branch the plan page's brief links and the backlog page's links point at (a preview's: its pull request's branch)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if *site == "" || *planFile == "" || fs.NArg() != 0 {
-		return fmt.Errorf("usage: pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-runs <file>] [-jobs <file>] [-notes <dir>] [-preview <n> [-ref <branch>]]")
+		return fmt.Errorf("usage: pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-runs <file>] [-jobs <file>] [-notes <dir>] [-backlog <BACKLOG.md> [-tooling <TOOLING.md>]] [-preview <n> [-ref <branch>]]")
 	}
 	if !repoName.MatchString(*repo) {
 		return fmt.Errorf("-repo %q is not owner/name", *repo)
@@ -226,6 +230,27 @@ func run(args []string) error {
 		fmt.Fprintf(os.Stderr, "::warning::no tech tree page: %s\n", strings.ReplaceAll(err.Error(), "\n", "; "))
 	} else {
 		files = append(files, file{page: "techtree", out: filepath.Join("tech-tree", "index.html")})
+	}
+	// The backlog, likewise: a file whose form changed costs this page only.
+	if err := os.RemoveAll(filepath.Join(dir, "backlog.html")); err != nil {
+		return err
+	}
+	if pg.Backlog, err = loadBacklog(*backlogFile, *toolingFile); err != nil {
+		fmt.Fprintf(os.Stderr, "::warning::no backlog page: %s\n", err)
+	}
+	if pg.Backlog != nil {
+		today := now.In(loc)
+		if *preview == 0 { // a preview shows its counts, and keeps none
+			if err := saveBacklogDay(*site, pg.Backlog.day(today.Format(time.DateOnly))); err != nil {
+				return err
+			}
+		}
+		days, err := loadBacklogDays(*site, backlogHistory)
+		if err != nil {
+			return err
+		}
+		pg.Backlog.addTrend(days, today)
+		files = append(files, file{page: "backlog", out: "backlog.html"})
 	}
 	if len(pg.Mockups) > 0 || len(pg.Proposed) > 0 {
 		files = append(files, file{page: "mockups", out: filepath.Join("mockups", mockupsIndex)})

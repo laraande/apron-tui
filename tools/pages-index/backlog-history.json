@@ -1,0 +1,15 @@
+[
+{"date": "2026-12-11", "entries": 80, "kinds": {"bug": 17, "chore": 33, "enhancement": 14, "feature": 16}},
+{"date": "2026-12-12", "entries": 84, "kinds": {"bug": 14, "chore": 40, "enhancement": 14, "feature": 16}},
+{"date": "2026-12-13", "entries": 99, "kinds": {"bug": 27, "chore": 41, "enhancement": 15, "feature": 16}},
+{"date": "2026-12-14", "entries": 62, "kinds": {"bug": 15, "chore": 12, "enhancement": 17, "feature": 18}},
+{"date": "2026-12-15", "entries": 92, "kinds": {"bug": 41, "chore": 16, "enhancement": 17, "feature": 18}},
+{"date": "2026-12-16", "entries": 94, "kinds": {"bug": 40, "chore": 19, "enhancement": 17, "feature": 18}},
+{"date": "2026-12-17", "entries": 103, "kinds": {"bug": 47, "chore": 20, "enhancement": 18, "feature": 18}},
+{"date": "2026-12-18", "entries": 100, "kinds": {"bug": 40, "chore": 19, "enhancement": 19, "feature": 22}},
+{"date": "2026-12-19", "entries": 96, "kinds": {"bug": 35, "chore": 19, "enhancement": 19, "feature": 23}},
+{"date": "2026-12-20", "entries": 99, "kinds": {"bug": 35, "chore": 21, "enhancement": 20, "feature": 23}},
+{"date": "2026-12-21", "entries": 102, "kinds": {"bug": 34, "chore": 19, "enhancement": 22, "feature": 27}},
+{"date": "2026-12-22", "entries": 98, "kinds": {"bug": 32, "chore": 18, "enhancement": 22, "feature": 26}},
+{"date": "2026-12-23", "entries": 88, "kinds": {"bug": 19, "chore": 17, "enhancement": 25, "feature": 27}}
+]
