@@ -91,19 +91,20 @@ a{color:inherit;text-decoration-color:var(--acc)}
 <div class="opts" id="opts"></div>
 
 <section class="sum">
-<h2>To decide on this page</h2>
+<h2>Agreed: the three choices</h2>
+<p class="lede">Agreed 2026-12-24: <b>A</b> in each. The others stay to compare; all three are switches above.</p>
 <ol class="dec">
-<li><b>The ID in a message.</b> Agreed as A; here to see it once.
-<p class="rec">A: the title alone, <code>#Friday deploy</code> (step 2). The ID follows only where the title can't be trusted to name one room (step 3).</p>
+<li><b>The ID in a message.</b>
+<p class="rec">Agreed: <b>A</b>, the title alone, <code>#Friday deploy</code> (step 2). The ID follows only where the title can't be trusted to name one room (step 3).</p>
 <p class="alt">B: the title, then the ID dim. On a phone the number takes a third of the row.</p></li>
 <li><b>A long title in the links view.</b>
-<p class="rec">Recommended: <b>A</b>, the title is cut at 24 cells, so <code>not joined</code> is always on the first row. The ID is left out where it doesn't fit: the address right below holds it whole (step 6).</p>
+<p class="rec">Agreed: <b>A</b>, the title is cut at 24 cells, so <code>not joined</code> is always on the first row. The ID is left out where it doesn't fit: the address right below holds it whole (step 6).</p>
 <p class="alt">B: the title is never cut and the line wraps, so <code>not joined</code> can land on the second row.</p></li>
 <li><b>The sidebar row of a room you only read.</b>
-<p class="rec">Recommended: <b>A</b>, dim and in italics (step 7). It has no number, as it goes when you leave it. The line above the input says the rest.</p>
+<p class="rec">Agreed: <b>A</b>, dim and in italics (step 7). It has no number, as it goes when you leave it. The line above the input says the rest.</p>
 <p class="alt">B: a <code>+</code> before the name as well. It also shows in a terminal without dim text, but looks like something to press.</p></li>
 </ol>
-<h2>Also proposed</h2>
+<h2>Also agreed</h2>
 <ul class="plain">
 <li>In the links view the server is named only when it isn't the message's own.</li>
 <li>A room in your sidebar follows the same rule: <code>#general</code>, renamed Operations, is drawn <code>#Operations</code>.</li>
@@ -128,8 +129,8 @@ const wid=s=>[...s].length;            // every character here is one cell
 const pick={id:"A",long:"A",side:"A",look:"A"};
 const OPTS=[
  ["id","1 · The ID in a message",[["A","The title alone (agreed)"],["B","The title, then the ID dim"]]],
- ["long","2 · A long title in the links view",[["A","Cut at 24 cells (recommended)"],["B","Whole; the line wraps"]]],
- ["side","3 · The sidebar row",[["A","Dim, in italics (recommended)"],["B","A + before the name too"]]],
+ ["long","2 · A long title in the links view",[["A","Cut at 24 cells (agreed)"],["B","Whole; the line wraps"]]],
+ ["side","3 · The sidebar row",[["A","Dim, in italics (agreed)"],["B","A + before the name too"]]],
  ["look","The terminal",[["A","Color"],["B","No color"],["C","No color, ASCII mode"]]]];
 const UNI={gut:"▏ ",sel:"▶ ",ell:"…",sep:" · ",v:"│",h:"─",tee:"┴",pr:"› ",th:"  ↳ "};
 const ASC={gut:": ",sel:"* ",ell:"...",sep:" - ",v:"|",h:"-",tee:"+",pr:"> ",th:"  -> "};
