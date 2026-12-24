@@ -24,15 +24,15 @@
 //	pages-index -site <dir> -plan <PLAN.md> [-prs <file>] [-runs <file>] [-jobs <file>] [-notes <dir>] [-health <dir>] [-backlog <BACKLOG.md> [-tooling <TOOLING.md>]] [-zone <name>]
 //	pages-index -site <dir> -plan <PLAN.md> -preview <n> [-ref <branch>] [the same]
 //
-// Without -preview it writes <dir>/index.html, <dir>/plan.html and
-// <dir>/mockups/index.html, with the mockups of <dir>/mockups and the
+// Without -preview it writes the pages above in <dir>, with the mockups of <dir>/mockups and the
 // previews under <dir>/pr-preview: what each open pull request's preview
 // changes in the mockups, from its mockup-changes.json (its pull request's
 // files, written by the workflow), or for a preview without one, its
 // mockups that <dir>/mockups lacks or differs from. A closed pull
 // request's leftover preview proposes nothing, when -prs lists them. With -preview n it writes them in
-// <dir>/pr-preview/pr-n for that pull request's plan, notes and mockups;
-// -ref (default main) is the branch the plan page's brief links point at.
+// <dir>/pr-preview/pr-n for that pull request's plan, backlog, notes and mockups;
+// -ref (default main) is the branch that the plan page's brief links and
+// the backlog page's links point at.
 // The JSON files are GitHub's, cut down by .github/scripts/pages-publish.sh:
 // -prs the pull requests ([{"number":1,"title":"…","state":"open","draft":false,"created_at":"…","merged_at":null,"body":"…"}]),
 // -runs the workflow runs, -jobs the jobs of failed runs by run id.
@@ -99,7 +99,7 @@ func run(args []string) error {
 	repo := fs.String("repo", os.Getenv("GITHUB_REPOSITORY"), "owner/name, for the repository and pull request links")
 	// A preview's plan names its pull request's new brief, which is on
 	// main only after the merge.
-	ref := fs.String("ref", "main", "the branch the plan page's brief links point at (a preview's: its pull request's branch)")
+	ref := fs.String("ref", "main", "the branch the plan page's brief links and the backlog page's links point at (a preview's: its pull request's branch)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}

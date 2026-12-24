@@ -62,7 +62,7 @@
 {{- end}}
 </ul>
 </main>
-<footer class="about">Counted from <code>docs/BACKLOG.md</code> and <code>docs/TOOLING.md</code> on {{.Date}}; built again every night and when either changes. The trend lines: up to the last 30 days counted.</footer>
+<footer class="about">Counted from <code>docs/BACKLOG.md</code> and <code>docs/TOOLING.md</code> on {{.Date}}{{if not $.Preview}}; built again every night and when either changes{{end}}. The trend lines: up to the last 30 days counted.</footer>
 {{- end}}
 </div>
 </body>

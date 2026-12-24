@@ -4,7 +4,8 @@ name: Pages
 # (Settings → Pages: deploy from branch gh-pages, folder /), with front
 # pages built by tools/pages-index: the project journal, from GitHub's
 # pull requests and workflow runs and the notes in docs/journal; the
-# plan, from docs/PLAN.md, and the same plan as a tech tree; and the list of every mockup:
+# plan, from docs/PLAN.md, and the same plan as a tech tree; the backlog,
+# from docs/BACKLOG.md and docs/TOOLING.md; and the list of every mockup, among others:
 #   main          https://<owner>.github.io/<repo>/  (the journal)
 #                 https://<owner>.github.io/<repo>/journal/<yyyy-mm>.html  (a month's days in full;
 #                                     the tool rebuilds journal/ each run)
@@ -21,8 +22,8 @@ name: Pages
 #                 https://<owner>.github.io/<repo>/roi.html  (tooling ROI, from data/roi/,
 #                                     which `make roi` pushes from the maintainer's machine)
 #   pull request  https://<owner>.github.io/<repo>/pr-preview/pr-<n>/  (its journal and month pages, plan, tech tree, backlog and mockups)
-# A pull request gets a comment with its links (the journal, the plan, all
-# mockups, and the mockups it adds, changes or removes), updated on each push; its
+# A pull request gets a comment with its links (the journal, the plan, the
+# backlog, all mockups, and the mockups it adds, changes or removes), updated on each push; its
 # preview is deleted when it closes. Pages copies of mockups are public,
 # like the repository.
 
@@ -130,7 +131,7 @@ jobs:
         env:
           # A scheduled run's event has no repository.
           MAIN: ${{ github.event.repository.default_branch || 'main' }}
-          # The plan preview's brief links: in env, not in the script.
+          # The plan preview's brief links and the backlog preview's links: in env, not in the script.
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           # The site's front page is built only by main's tool (from main's

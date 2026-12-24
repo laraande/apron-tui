@@ -3,6 +3,7 @@ package main
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -75,8 +76,12 @@ func (a anchors) next(heading string) string {
 	return s
 }
 
+// errFence is a file whose last ``` fence never closes: what follows it
+// would be left out of the counts.
+var errFence = errors.New("a ``` fence is left open")
+
 // proseLines calls f with each line of src that is not in a ``` fence.
-func proseLines(src string, f func(line string)) {
+func proseLines(src string, f func(line string)) error {
 	fenced := false
 	for line := range strings.SplitSeq(src, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(line), "```") {
@@ -87,6 +92,19 @@ func proseLines(src string, f func(line string)) {
 			f(line)
 		}
 	}
+	if fenced {
+		return errFence
+	}
+	return nil
+}
+
+// headingLine is a heading line's level and text; level 0 is any other line.
+func headingLine(line string) (level int, text string) {
+	level = len(line) - len(strings.TrimLeft(line, "#"))
+	if level == 0 || !strings.HasPrefix(line[level:], " ") {
+		return 0, ""
+	}
+	return level, strings.TrimSpace(line[level:])
 }
 
 // ParseBacklog reads docs/BACKLOG.md. The entries' form is held by
@@ -106,21 +124,24 @@ func ParseBacklog(src string) (*Backlog, error) {
 		}
 		e, severity, inSeverity = nil, nil, false
 	}
-	proseLines(src, func(line string) {
-		if h, ok := strings.CutPrefix(line, "## "); ok {
+	err := proseLines(src, func(line string) {
+		level, h := headingLine(line)
+		anchor := ""
+		if level > 0 {
+			anchor = seen.next(h) // GitHub numbers repeats over every level
+		}
+		switch level {
+		case 0:
+		case 2:
 			end()
-			h = strings.TrimSpace(h)
-			sec = &BacklogSection{Name: h, Anchor: seen.next(h)}
+			sec = &BacklogSection{Name: h, Anchor: anchor}
 			if i := strings.LastIndex(h, " ("); i > 0 && strings.HasSuffix(h, ")") {
 				sec.Name = h[:i]
 			}
 			b.Sections = append(b.Sections, sec)
 			return
-		}
-		if h, ok := strings.CutPrefix(line, "### "); ok {
+		case 3:
 			end()
-			h = strings.TrimSpace(h)
-			anchor := seen.next(h)
 			if sec == nil {
 				return
 			}
@@ -128,9 +149,7 @@ func ParseBacklog(src string) (*Backlog, error) {
 			e.Title, e.Decide = strings.CutSuffix(h, userDecides)
 			sec.Entries = append(sec.Entries, e)
 			return
-		}
-		if h, ok := strings.CutPrefix(line, "# "); ok {
-			seen.next(strings.TrimSpace(h))
+		default:
 			return
 		}
 		if e == nil {
@@ -149,6 +168,9 @@ func ParseBacklog(src string) (*Backlog, error) {
 		}
 		inSeverity = false
 	})
+	if err != nil {
+		return nil, err
+	}
 	end()
 	b.Sections = slices.DeleteFunc(b.Sections, func(s *BacklogSection) bool { return len(s.Entries) == 0 })
 	for _, s := range b.Sections {
@@ -187,10 +209,8 @@ func ParseTooling(src string) (*Tooling, error) {
 	seen := anchors{}
 	section := ""
 	found := 0
-	proseLines(src, func(line string) {
-		level := len(line) - len(strings.TrimLeft(line, "#"))
-		if level > 0 && strings.HasPrefix(line[level:], " ") {
-			h := strings.TrimSpace(line[level:])
+	err := proseLines(src, func(line string) {
+		if level, h := headingLine(line); level > 0 {
 			anchor := seen.next(h)
 			switch {
 			case level == 2:
@@ -207,6 +227,9 @@ func ParseTooling(src string) (*Tooling, error) {
 			t.Parked++
 		}
 	})
+	if err != nil {
+		return nil, err
+	}
 	if found != 2 {
 		return nil, fmt.Errorf("no Now and Parked sections")
 	}
@@ -276,8 +299,8 @@ type BacklogDay struct {
 // backlogDir is where the site keeps the days' counts.
 const backlogDir = "data/backlog"
 
-// backlogHistory is the days before the site kept them, counted from
-// git's history of docs/BACKLOG.md.
+// backlogHistory is days before the site kept them (11 to 23 December
+// 2026), counted from git's history of docs/BACKLOG.md.
 //
 //go:embed backlog-history.json
 var backlogHistory []byte

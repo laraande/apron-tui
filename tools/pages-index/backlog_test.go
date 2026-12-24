@@ -54,6 +54,14 @@ func TestParseBacklog(t *testing.T) {
 	if _, err := ParseBacklog("# Backlog\n\n## Bugs\n"); err == nil {
 		t.Error("a backlog with no entries is no error")
 	}
+	if _, err := ParseBacklog("## Bugs\n\n### One\n\n  ``` starts a line\n\n### Two\n"); err == nil {
+		t.Error("a fence left open, which hides the entries after it, is no error")
+	}
+	// GitHub numbers a repeated anchor over headings of every level.
+	b, err := ParseBacklog("## Bugs\n\n### One\n\n#### Notes\n\n### Notes\n")
+	if err != nil || b.Total != 2 || b.Sections[0].Entries[1].Anchor != "notes-1" {
+		t.Errorf("a deeper heading: %+v %v", b, err)
+	}
 }
 
 func TestBacklogMix(t *testing.T) {
@@ -75,9 +83,14 @@ func TestParseTooling(t *testing.T) {
 	if _, err := ParseTooling("# T\n\n## Now\n"); err == nil {
 		t.Error("a file without Parked is no error")
 	}
+	if _, err := ParseTooling("# T\n\n## Now\n\n## Parked\n\n```\n"); err == nil {
+		t.Error("a fence left open is no error")
+	}
 }
 
-// The real files parse, and each entry has what the page shows of it.
+// The real files parse, and each entry has a kind, as each bug has a
+// severity (internal/archtest holds both). A severity's reason is
+// optional: no rule asks for one, and the page leaves it out.
 func TestRealBacklog(t *testing.T) {
 	b, err := loadBacklog("../../docs/BACKLOG.md", "../../docs/TOOLING.md")
 	if err != nil {
@@ -88,8 +101,8 @@ func TestRealBacklog(t *testing.T) {
 			if e.Kind == "" {
 				t.Errorf("%q has no kind", e.Title)
 			}
-			if e.Kind == "bug" && (!slices.Contains([]string{"low", "medium", "high"}, e.Severity) || e.Reason == "") {
-				t.Errorf("%q: severity %q, reason %q", e.Title, e.Severity, e.Reason)
+			if e.Kind == "bug" && e.Severity == "" {
+				t.Errorf("%q has no severity", e.Title)
 			}
 		}
 	}

@@ -522,7 +522,7 @@ func duration(d time.Duration) string {
 type Page struct {
 	Repo     string
 	Preview  int    // the pull request this page previews; 0 for main
-	Ref      string // the branch the plan page's brief links point at; main when empty
+	Ref      string // the branch the plan page's brief links and the backlog page's links point at; main when empty
 	Plan     *Plan
 	Tree     *Tree    // the tech tree; nil when the plan and techtree.json do not fit
 	Backlog  *Backlog // nil without docs/BACKLOG.md
