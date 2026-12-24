@@ -174,7 +174,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N75 | Markdown shown as written when it is long | ours | M2 | `TestN75_LongMarkdownShownAsWritten`, `TestN75_HugeTableShownAsWritten` | open, interim |
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | `TestN76_PaneFormatMapping` | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark`, `TestN77_EmphasizedMentionNotStyled` | open, interim |
-| N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd`, `TestLoginHidesAddressQuery`, `TestSignInNotesHideAddressQuery`, `TestAddServerHidesAddressQuery`, `TestAddServerAlreadyListedNamesHost`, `TestAddServerAlreadyListedSameTitle`, `TestAddServerAlreadyListedHostForms` | open, interim (as the web client, the user's call, 2026-12-03) |
+| N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd`, `TestLoginHidesAddressQuery`, `TestSignInNotesHideAddressQuery`, `TestAddServerHidesAddressQuery`, `TestAddServerAlreadyListedNamesHost`, `TestAddServerAlreadyListedSameTitle`, `TestAddServerAlreadyListedHostForms`, `TestN78_AlreadyListedKeepsTheHost`, `TestN78_AlreadyListedEdges`, `TestN78_AlreadyListedFittedAtEachDraw`, `TestN78_AlreadyListedHostileAtEachWidth`, `TestN78_AlreadyListedChangesNothingElse`, `TestN78_AlreadyListedWidthProperty`, `TestAddServerListedNarrowGolden` | open, interim (as the web client, the user's call, 2026-12-03) |
 | N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestN79_InvalidEntryListed`, `TestN79_BadEntryShown`, `TestN79_BadEntryDoesNotHideAServer`, `TestN79_BadEntryNeverEqualsNormalized`, `TestN79_QueryOnlyFaultIsHidden`, `TestN79_AddServerNeverMatchesABadRow`, `TestN79_OnlyBadEntriesOpenTheUI`, `TestN79_InvalidEntryTextIsSanitized`, `TestN79_InvalidEntryGolden`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`, `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`, `TestN79_UIConnectAfterYes`, `TestN79_UISignInNamesNoFlag`, `TestN79_UIYesLine`, `TestN79_UIYesDials`, `TestN79_FlagLineWinsOverUIYes`, `TestN79_UIYesHoldsForRun`, `TestN79_UIPasteWhileAskingLeavesAddress`, `TestN79_UIQuestionIgnoresEarlyKeys`, `TestN79_UIQuestionCtrlCQuitsWhileSettling`, `TestN79_UINoAsksAgain`, `TestN79_AddServerInsecureAsks`, `TestN79_AddServerInsecureYesHolds`, `TestN79_AddServerAsksAgain`, `TestN79_AddServerAsksQueuedNow`, `TestN79_AddServerQuestionsSettle`, `TestN79_ProblemBeforeStateReason` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI asks in its status bar (M2.3d2); `/add-server` asks for a new address, and again for a server refused by a no (M2.3f) |
 | N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom`, `TestN80_ThreadMentionsUseDirectParentOnly`, `TestN80_NewThreadParent`, `TestSwitchThreadsAsk`, `TestSwitchThreadsName` | open, interim; the switcher asks for the threads of the room a new thread would go under, and names a thread whose room is not joined by its own name alone (M3.7a3); a public thread counts its direct parent's members for a mention, not a grandparent's, and a parent the client does not hold counts no one, M3.3a1, 2026-12-19 (the user's OK) |
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
@@ -2462,10 +2462,17 @@ tells them apart.
   since a title can be copied: under it in both sidebars (cut with …),
   after it in the header without a sidebar, and in parentheses after it
   in `/add-server`'s `already listed` notice (`<title> (<host>)`;
-  fix-already-listed-host). That notice is cut from its end, as any
-  notice in the status bar, so a long title or a long host can leave
-  only the host's start, the part a copycat can share, or none of it
-  (BACKLOG, Bugs). The whole address
+  fix-already-listed-host). That notice is fitted each time the status
+  bar is drawn, so that the host shows (fix-already-listed-long-title;
+  the title gives way, the user, 2026-12-21): a title that does not fit
+  whole is cut at its end to what the host and the words leave, and left
+  out, with the parentheses, where fewer than 8 cells are left for it
+  (`<host> is already listed`). Only a host that does not fit beside the
+  words alone is cut, from the left, to 8 cells at least; in less room
+  the words are cut. An untitled server is named as in the header: host
+  and path where they fit beside the words, else its host alone. The key
+  hint does not show beside a notice fitted this way, and beside an open
+  question the notice shows whole or not at all. The whole address
   is in the switcher (M2.2c), on the sign-in screen (M2.3; without its
   query since fix-address-secret-query-labels) and in the server
   panel's `Address` row (M2.4e1, without its query), which meets the
@@ -2502,8 +2509,13 @@ tells them apart.
   `TestServerLogUntitled`; the `already listed` notice:
   `TestAddServerAlreadyListedNamesHost`,
   `TestAddServerAlreadyListedSameTitle`,
-  `TestAddServerAlreadyListedHostForms` (the notice's cut from its end
-  is not pinned: the BACKLOG entry changes it).
+  `TestAddServerAlreadyListedHostForms`,
+  `TestN78_AlreadyListedKeepsTheHost`, `TestN78_AlreadyListedEdges`,
+  `TestN78_AlreadyListedFittedAtEachDraw`,
+  `TestN78_AlreadyListedHostileAtEachWidth`,
+  `TestN78_AlreadyListedChangesNothingElse`,
+  `TestN78_AlreadyListedWidthProperty`,
+  `TestAddServerListedNarrowGolden`.
 
 ### N79. A listed server the UI cannot connect (design §5.2, §7.1, §7.7)
 

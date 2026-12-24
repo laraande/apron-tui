@@ -86,8 +86,10 @@ type statusParts struct {
 	cut    bool            // items[0] is a notice or the held hint, cut to the room left
 	held   bool            // the held hint is in items[0] (N120, B9)
 	short  sanitize.Safe   // a notice's shorter form (barNotice)
-	reason sanitize.Safe   // why the server is not connected (N79, B8)
-	tail   sanitize.Safe   // after the reason: `Ctrl+T now` (B1)
+	// narrow is a notice's text for a room (barNotice).
+	narrow func(room int) sanitize.Safe
+	reason sanitize.Safe // why the server is not connected (N79, B8)
+	tail   sanitize.Safe // after the reason: `Ctrl+T now` (B1)
 	// stateWhy is drawn in parentheses after the state: the reason of
 	// `reconnected 14:02` (B5).
 	stateWhy sanitize.Safe
@@ -150,7 +152,7 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 		// In place of the state and the server's name (the M2.2h3
 		// mockup); the reason waits.
 		left.items, left.reason, left.tail, left.stateWhy, left.itemSt, left.cut = []sanitize.Safe{n.text}, sanitize.Safe{}, sanitize.Safe{}, sanitize.Safe{}, n.st, true
-		left.short = n.short
+		left.short, left.narrow = n.short, n.narrow
 	} else if m.heldHint(top) {
 		// N120, B9 (slice M2.4b): why the room is not read, in the
 		// notice's place, while heldHint says so; a notice takes it.
@@ -499,9 +501,10 @@ func barParts(left statusParts, items []sanitize.Safe, sepW int) []barPart {
 
 // fitStatus fits the badge, the left's parts (barParts) and a hint into
 // width w. The held hint, or a notice that has one, takes its short form
-// where the long one is wider than the room the pause leaves, and a
-// notice or the held hint is cut to that room. The longest hint that
-// leaves every part whole (a notice without a room: its least) is drawn;
+// where the long one is wider than the room the pause leaves, a notice
+// that can be made narrower is (barNotice.narrow), with no hint beside
+// it, and a notice or the held hint is cut to that room. The longest hint
+// that leaves every part whole (a notice without a room: its least) is drawn;
 // where none does while the hint is a warning or the mode is selection,
 // the held hint takes its short form and the hints are tried again. Then
 // the parts are placed in the order they are kept: items are dropped from
@@ -529,6 +532,12 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 		}
 		if left.short.Width() > 0 && items[0].Width() > room {
 			items[0] = left.short
+		}
+		if left.narrow != nil && items[0].Width() > room {
+			items[0] = left.narrow(room)
+			// The hint gives way to a notice that is not whole, also
+			// where its narrower form leaves room.
+			hints = nil
 		}
 		if items[0].Width() > room {
 			items[0] = sanitize.Fit(items[0], max(room, 0))

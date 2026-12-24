@@ -194,17 +194,49 @@ func (s server) name() sanitize.Safe {
 }
 
 // nameWithHost is s's name for a message that names one server among
-// others (the "already listed" notice): a title that shows is followed by
-// the host in parentheses (§3.1: the address is shown with the title;
-// N78: the host, with a port that is not the default, not the whole
-// address, so two titled servers on one host under different paths read
-// alike, as in the header); an untitled server's name is its address
-// already, the host not written twice.
-func (s server) nameWithHost() string {
+// others (the "already listed" notice), in at most cells cells: a title
+// that shows is followed by the host in parentheses (§3.1: the address is
+// shown with the title; N78: the host, with a port that is not the
+// default, not the whole address, so two titled servers on one host under
+// different paths read alike, as in the header); an untitled server's name
+// is its address already, the host not written twice (nameIn). The host is
+// the part that tells servers apart, so the title gives way first: one that
+// does not fit whole is cut, and left out where fewer than minTitle cells
+// are left for it. Only a host that does not fit alone is cut, from the
+// left.
+func (s server) nameWithHost(cells int) sanitize.Safe {
 	if !s.titled() {
-		return s.name().String()
+		return s.nameIn(cells)
 	}
-	return s.name().String() + " (" + cutLeft(s.host(), maxHost).String() + ")"
+	name := s.name()
+	host := cutLeft(s.host(), maxHost)
+	room := cells - host.Width() - len(" ()")
+	switch {
+	case name.Width() <= room:
+	case room >= minTitle:
+		// Fit pads where a wide character does not fit its last cell.
+		name = sanitize.Line(strings.TrimRight(sanitize.Fit(name, room).String(), " "))
+	default:
+		return cutLeft(s.host(), cells)
+	}
+	return sanitize.Line(name.String() + " (" + host.String() + ")")
+}
+
+// minHost is the fewest cells the "already listed" notice cuts a host to
+// (a shorter host is whole): in less room the bar cuts the end of the
+// notice's words.
+const minHost = 8
+
+// listedNotice is the "already listed" notice of s for room cells: the server's
+// name gives way to the words (nameWithHost), but for minHost cells of the
+// host.
+func (s server) listedNotice(room int) sanitize.Safe {
+	const words = " is already listed"
+	name := s.nameWithHost(min(room, sanitize.MaxLineWidth) - len(words))
+	if least := cutLeft(s.host(), minHost); name.Width() < least.Width() {
+		name = least
+	}
+	return sanitize.Line(name.String() + words)
 }
 
 // label is s's address as people read it, raw: drawn only through
@@ -318,7 +350,8 @@ func (m *Shell) header(w int) line {
 	return line{sp(s.nameIn(avail-host.Width()), stBold), sep, sp(host, stFaint)}
 }
 
-// minTitle is the fewest cells of a title the header keeps beside a host.
+// minTitle is the fewest cells of a title the header, and the "already
+// listed" notice (nameWithHost), keep beside a host.
 const minTitle = 8
 
 // cutLeft is raw, cleaned as an identifier, in at most cells cells: whole,
