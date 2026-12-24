@@ -71,8 +71,12 @@ A *closing mark* is one of these characters outside ASCII:
   mark is inside the URL: it is dropped only while the URL holds more of
   that mark than of its opening marks together. So
   `https://en.example/“Heroes”` and
-  `https://ja.example/東京（曖昧さ回避）` open as today. A `…` is always
-  dropped.
+  `https://ja.example/東京（曖昧さ回避）` open as today. A closing quote
+  (the table's first seven rows, so no bracket) also stays when the URL
+  holds an even number of it and none of its other opening marks: Swedish
+  and Finnish open and close with the same mark, and
+  `https://sv.example/”Heroes”` opens as today. One more after such a pair
+  is dropped. A `…` is always dropped.
 - **F3** No-break spaces (U+00A0, U+202F) right before a closing mark that
   is dropped are dropped with it: `« https://chat.example/ »` typed the French
   way. One that no dropped closing mark follows stays as today.
@@ -122,6 +126,7 @@ A *closing mark* is one of these characters outside ASCII:
 | C8 | Hostile data: a URL followed by 65536 closing marks, one by 65536 no-break spaces and a `”`, and one with 65536 pairs in its path are trimmed in linear work, as the `trimURL` case of TestPlainTextURLs has it; the new inputs are seeds of FuzzLinks and FuzzMarkdownHidesNothing, and a `-fuzz` run of 1 minute each finds nothing | F1, F2, F3 | test; by-hand the fuzz runs' last lines |
 | C9 | Typed in the client: `https://chat.example` in curly quotes after `“see `, and `“https://chat.example/”`, are drawn as typed, and `o` lists `https://chat.example` and `https://chat.example/`, with no `xn--` and no `%E2` | F1, F4 | hc fix-url-closing-quote.hc |
 | C10 | DESIGN §9.3 says F1 to F3; the BACKLOG entry is gone | F1 | design |
+| C11 | Each quote of the table, twice in a URL's path around a word (`”Heroes”`), stays whole, in both formats, the URL as today; with one more after it, only that one goes; two brackets such as `））` with no opening one both go | F2 | test |
 
 ## Out of scope
 
@@ -132,6 +137,11 @@ A *closing mark* is one of these characters outside ASCII:
   that `trimURL` drops.
 - A character that draws nothing after the closing mark (`”` then U+200B):
   the URL ends with it, as today.
+- Two of the same quote at a URL's end with nothing between them
+  (`https://chat.example/””`): an even number, so both stay. Accepted by
+  the user on 2026-12-23 with the rule for `”Heroes”`.
+- The no-break space French puts before `!`, `?`, `;` and `:`: it stays on
+  the URL, as today.
 - `/‘it’s’`: the apostrophe counts as a closing mark, so the last `’` is
   dropped. Known and accepted, as counting is the rule for `)` too.
 
