@@ -1,22 +1,22 @@
 {
  "date": "2026-12-24",
- "commit": "56780a5ae24856bb12b2956b8e0bb6ccdbea582d",
+ "commit": "fbd15d59c6de51fcdd5030bef8716256ad499de2",
  "lines": {
   "ci": 1484,
-  "docs": 61336,
+  "docs": 61573,
   "integration": 1733,
-  "production": 51003,
+  "production": 51180,
   "testdata": 16039,
   "testinfra": 2865,
-  "tests": 126578,
+  "tests": 127130,
   "tooling": 20592,
-  "website": 19982
+  "website": 20231
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 22710,
-   "tests": 55592
+   "code": 22853,
+   "tests": 56074
   },
   {
    "path": "internal/client",
@@ -30,8 +30,8 @@
   },
   {
    "path": "internal/render",
-   "code": 3173,
-   "tests": 4938
+   "code": 3192,
+   "tests": 4980
   },
   {
    "path": "internal/store",
@@ -40,8 +40,8 @@
   },
   {
    "path": "internal/sanitize",
-   "code": 1280,
-   "tests": 1594
+   "code": 1295,
+   "tests": 1622
   },
   {
    "path": "internal/auth",
@@ -112,7 +112,7 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 2953,
+ "funcs": 2967,
  "avg_cyclo": 5.29,
  "hot": [
   {
@@ -149,7 +149,7 @@
    "score": 60,
    "pkg": "render",
    "func": "(*mentionCtx).scan",
-   "at": "internal/render/mention.go:342"
+   "at": "internal/render/mention.go:359"
   },
   {
    "score": 59,
