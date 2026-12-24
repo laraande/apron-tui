@@ -1227,24 +1227,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   result reaches the upload slice, and a write waiting on a failed
   recovery says so, each with a test.
 
-### Import rules per package
-
-- **Kind:** chore
-- **What:** the M2 design review's decision 7 (docs/reviews/design-m2.md,
-  D-m1, accepted 2026-12-15): correct DESIGN §2's diagram to the real
-  imports (`client` does not import `persist`; `auth` imports `persist`
-  only; `notify` imports nothing of the module; what `ui` and
-  `cmd/apron-tui` import), and give archtest one allow-list per package
-  that mirrors it, so a new import is a decision. Today
-  `internal/archtest/imports_test.go` checks `out`, `config`, `persist`,
-  `auth`, `notify` and `render`, not `store`, `client`, `debuglog` or
-  `ui`, nor that only `cmd` imports `out` and `debuglog`, nor that `ui`
-  never touches a `proto.Conn`.
-- **Why later:** no import breaks a rule today; due before M3 adds
-  packages (`vtembed`, `livetext` in M4 at the latest).
-- **Done when:** the diagram matches `go list`, and the test fails on an
-  import a package's list does not hold.
-
 ### Tests the M2 code review found missing
 
 - **Kind:** chore
@@ -1610,6 +1592,24 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   desktop environment and `BROWSER=rex-open`; then either the sign-in's
   opener starts without `BROWSER`, with a test, or docs/COMMANDS.md
   gives the result in place of its "may".
+
+### A package for the server address helpers
+
+- **Kind:** chore
+- **What:** move `internal/auth/addr.go` and its tests to a leaf package of
+  its own, `internal/addr` *(planned)*: `Normalize`, `Label`, `IsLoopback` and
+  the rest use nothing else of `auth`. `ui` and `debuglog` import `auth` for
+  these only, so neither would import `auth`, which holds the token store, any
+  more. `auth`'s own `CheckPageURL` calls the unexported `normalHost`, which
+  needs an exported form. No behavior changes. Agreed with the user
+  2026-12-23.
+- **Why later:** it changes about 50 calls in `ui`, `client`, `cmd` and
+  `debuglog`; M3.10f (#623) changes some of the same `ui` files, so it waits
+  until that is merged.
+- **Done when:** `auth` is gone from the lists of `ui` and `debuglog` in
+  DESIGN §2 and in `internal/archtest/imports_test.go`, each package that
+  calls the helpers (`auth`, `client` and both under `cmd/` too) lists the
+  new one, and the new package imports nothing of this module.
 
 ## When the phone can reach the Pi
 
