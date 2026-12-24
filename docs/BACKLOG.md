@@ -455,6 +455,27 @@ lost data, a crash or a stall: the §9.10 list).
   sender and build of today; tests for a mention, the typing part, `/invite`
   and `/remove`.
 
+### A joined room's title can read as another room's ID (the user decides)
+
+- **Kind:** bug
+- **What goes wrong:** a room of the sidebar, `r_82`, titled `payroll` is
+  drawn `#payroll` in messages. A known room not joined whose `room_id` is
+  `payroll` is drawn `#payroll` too when it has no title of its own to
+  draw, also when its title is `Payroll`: two rooms, one look, in color
+  and without. Titled `Payroll`, `r_82` differs from `#payroll` in case
+  only. Before slice M3.10g the ID stood first, `#r_82 (payroll)`. The
+  cause is its decision B3: a room not joined never changes how a sidebar
+  room is drawn. `o` tells them apart: the joined one's line has the ID
+  after the title, the other says `not joined`.
+- **Where seen:** 2026-12-24, building M3.10g, and its code and spec
+  reviews, which reproduced it; not seen in use.
+- **Severity:** medium: whoever may rename a room you are in can make its
+  `#room_id` read as another known room.
+- **Fix:** the user decides; the interim is B3 as agreed. Proposed: draw
+  the sidebar room by its ID when its title, whole or cut, has the
+  collision key of a known room's ID (narrows B3 to titles), with a test
+  for each form above, and say so in DESIGN §4.3 and NOTES N197.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -552,6 +573,17 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the four archives of a tagged release.
 
 ## Any time (small, independent of the milestones)
+
+### The separator before "without the address's ?…" (the user decides)
+
+- **Kind:** chore
+- **What:** a `#room_id`'s line in the `o` view ends with `without the
+  address's ?…` where the server's address has a query (slice M3.10g,
+  B8). The mockup does not show it. Before the slice it followed the
+  server's name after `, `; it now stands after the line's other parts
+  with ` · ` (ASCII ` - `) before it, the interim answer.
+- **When:** when the user answers.
+- **Done when:** the user has kept it or chosen another.
 
 ### Reconnect soon after the network comes back
 
@@ -1629,35 +1661,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   DESIGN §2 and in `internal/archtest/imports_test.go`, each package that
   calls the helpers (`auth`, `client` and both under `cmd/` too) lists the
   new one, and the new package imports nothing of this module.
-
-### Show a room's title before its ID
-
-- **Kind:** enhancement
-- **What:** a `#room_id` in a message is drawn with the ID in color and
-  the title dim after it, `#1724803200042 (Friday deploy)`, and the `o`
-  view's line for it starts with the ID in bold. The title is what a
-  person reads, and `Ctrl+K` lists the rooms not joined by title too. On
-  a phone the long ID also pushes `not joined` off that line, so nothing
-  says why `Enter` only copies. Asked 2026-12-24.
-- **Proposal:** the title stands out and the ID is light: in a message
-  `#Friday deploy` in the link color, then the ID dim; in the `o` view
-  the title in bold first, the ID dim and last, and `not joined` where a
-  narrow window does not cut it. To decide at the start, on a mockup:
-  - whether the ID stays in the message or only in the `o` view (the
-    short labels of Apron links leave it out unless two rooms look
-    alike);
-  - how it looks without color, where dim and bright don't differ;
-  - DESIGN §4.3 shows the ID as written, with the title added, because a
-    title is any text a member chose: the rules that leave a title out
-    (one that looks like another room's, or starts with `~`, `@` or `#`)
-    stay, and then the ID is drawn as today.
-- **When:** docs/PLAN.md puts it before M3.12, with "Read a room before
-  joining".
-- **Done when:** a known room's title is the prominent part in a message
-  and in the `o` view, the ID the light one; `not joined` shows at 44
-  columns; `y` still copies the ID as written; a room without a usable
-  title is drawn by its ID; docs/GUIDE.md and DESIGN §4.3 and §9.3 say
-  so.
 
 ## When the phone can reach the Pi
 

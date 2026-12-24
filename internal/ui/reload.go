@@ -256,6 +256,13 @@ func (m *Shell) applyOptions(n Options) tea.Cmd {
 	m.opts.Bell, m.opts.Status, m.opts.NotifyAbout = n.Bell, n.Status, n.NotifyAbout
 	m.opts.Note, m.opts.Prefs = n.Note, n.Prefs
 	m.opts.UpEditsLast = n.UpEditsLast // M3.5a3, B9: applies without a restart
+	if n.ASCII != was.ASCII {
+		// The ellipsis a long room title is cut with changed (M3.10g, B3).
+		for i := range m.servers {
+			m.servers[i].learned.changed = true
+			m.noteTitles(i)
+		}
+	}
 	if n.InputHistory != was.InputHistory {
 		// A lower limit drops the oldest entries at once (history.go, B4).
 		m.opts.InputHistory = n.InputHistory

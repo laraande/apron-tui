@@ -42,11 +42,11 @@ func TestRoomTitleInText(t *testing.T) {
 		// A room of another server's sidebar is not this pane's.
 		feed(m, serverMsg{1, client.RoomList{Listed: true, Rooms: []client.RoomRow{{Room: client.Room{ID: "away", Title: "Elsewhere"}}}}})
 		plain := plainScreen(m)
-		if want := "see #r_82 (Operations), #t1 (Plans), #nope and #away"; !strings.Contains(plain, want) {
+		if want := "see #Operations, #Plans, #nope and #away"; !strings.Contains(plain, want) {
 			t.Errorf("%+v: %q not on screen:\n%s", o, want, plain)
 		}
 		styled := screen(m)
-		if got := strings.Contains(styled, "\x1b[36m#r_82\x1b[m"); got == o.NoColor {
+		if got := strings.Contains(styled, "\x1b[36m#Operations\x1b[m"); got == o.NoColor {
 			t.Errorf("%+v: cyan %v:\n%q", o, got, styled)
 		}
 		if strings.Contains(styled, "\x1b[36m#nope") || strings.Contains(styled, "\x1b[36m#away") {
@@ -88,18 +88,45 @@ func TestRoomTitleRules(t *testing.T) {
 		{"another's ID", map[string]string{"r": "Ops", "ops": "Else"}, ""},
 		{"a look-alike of another's", map[string]string{"r": "Ops", "s": "\u041eps"}, ""},
 		{"its own ID's key twice", map[string]string{"r": "Operations", "s": "Other"}, "Operations"},
+		// M3.10g, C26 (B2): a # or @ anywhere, as the collision key reads it.
+		{"a # after a word", map[string]string{"r": "General #Ops", "s": "Ops"}, ""},
+		{"a # in a word", map[string]string{"r": "C# help"}, ""},
+		{"an @", map[string]string{"r": "ask @bob"}, ""},
+		{"a full-width #", map[string]string{"r": "General \uff03Ops"}, ""},
+		{"a small @", map[string]string{"r": "ask \ufe6bbob"}, ""},
+		{"a # with a mark on it", map[string]string{"r": "General #\u0301Ops"}, ""},
+		{"a # past the cut", map[string]string{"r": weekly + " #Ops"}, ""},
+		// C27 (B2): another's title or ID with punctuation after it.
+		{"another's title and a full stop", map[string]string{"r": "General.", "s": "General"}, ""},
+		{"another's title, which has one", map[string]string{"r": "General", "s": "General."}, "General"},
+		{"both have some", map[string]string{"r": "Help!", "s": "Help?"}, ""},
+		{"several marks and spaces", map[string]string{"r": "General . . ?!", "s": "general"}, ""},
+		{"a full-width mark", map[string]string{"r": "General\uff01", "s": "General"}, ""},
+		{"a mark with an accent on it", map[string]string{"r": "General.\u0301", "s": "General"}, ""},
+		{"another's ID and a full stop", map[string]string{"r": "Ops.", "ops": "Else"}, ""},
+		{"another's ID that ends in _", map[string]string{"r": "ops_!", "ops_": "Else"}, ""},
+		{"a _ is no punctuation", map[string]string{"r": "Ops_", "s": "Ops"}, "Ops_"},
+		{"its own ID and a full stop", map[string]string{"r": "r.", "s": "Other"}, "r."},
+		{"no other", map[string]string{"r": "What now?", "s": "What"}, "What now?"},
+		{"only punctuation", map[string]string{"r": "?!", "s": "..."}, "?!"},
+		{"another's cut form, and the cut's own dots", map[string]string{"r": weekly, "s": "Weekly platform enginee"}, ""},
+		{"a cut title beside it", map[string]string{"r": "Weekly platform enginee", "s": weekly}, "Weekly platform enginee"},
+		{"another's title once cut", map[string]string{"r": "Weekly platform enginee!", "s": weekly}, ""},
 	} {
 		rooms := map[string]roomTitle{}
 		for id, raw := range tc.titles {
-			rooms[id] = cleanTitle(id, raw)
+			c := cleanTitle(id, raw)
+			c.cutAt("…")
+			rooms[id] = c
 		}
-		if got := roomTitles(rooms)["r"].String(); got != tc.want {
+		side, _, _ := roomTitles(rooms, nil)
+		if got := side["r"].String(); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
 		}
 	}
 	m := roomTitleShell(Options{}, 100, 30, "#r", client.RoomRow{Room: client.Room{ID: "general"}},
 		client.RoomRow{Room: client.Room{ID: "r", Title: "\U0001F512 x", Private: false}})
-	if !strings.Contains(plainScreen(m), "#r (x)") {
+	if !strings.Contains(plainScreen(m), "#x") {
 		t.Errorf("a public room titled with a lock:\n%s", plainScreen(m))
 	}
 }
@@ -111,14 +138,14 @@ func TestRoomTitleNotEverywhere(t *testing.T) {
 	keys(m, "up")
 	copies(t, keys(m, "y"), "see #r_82")
 	keys(m, "v")
-	if p := plainScreen(m); strings.Contains(p, "Operations)") {
+	if p := plainScreen(m); strings.Contains(p, "#Operations") {
 		t.Errorf("the view:\n%s", p)
 	}
 	if m.viewer.bkey.rooms != 0 {
 		t.Error("the view draws again when a title changes")
 	}
 	keys(m, "esc", "r")
-	if p := plainScreen(m); !strings.Contains(p, "see #r_82 (Operations)") || strings.Contains(barRow(m), "Operations") {
+	if p := plainScreen(m); !strings.Contains(p, "see #Operations") || strings.Contains(barRow(m), "Operations") {
 		t.Errorf("the bar:\n%s", p)
 	}
 }
@@ -134,10 +161,10 @@ func TestRoomTitleNotInACommand(t *testing.T) {
 	} {
 		m := roomTitleShell(Options{}, 100, 30, "hello")
 		feed(m, outboxOf(e))
-		if p := plainScreen(m); !strings.Contains(p, line) || strings.Contains(p, "Operations)") {
+		if p := plainScreen(m); !strings.Contains(p, line) || strings.Contains(p, "kick #Operations") {
 			t.Errorf("%s:\n%s", name, p)
 		}
-		if strings.Contains(screen(m), "\x1b[36m#r_82") {
+		if strings.Contains(screen(m), "\x1b[36m#r_82") || strings.Contains(screen(m), "\x1b[36m#Operations") {
 			t.Errorf("%s: the room is styled", name)
 		}
 	}
@@ -146,12 +173,12 @@ func TestRoomTitleNotInACommand(t *testing.T) {
 	keys(m, "enter")
 	e := command(101, line, client.Queued)
 	feed(m, outboxOf(e), outboxOf(), doneMsg(done(e, nil)))
-	if p := plainScreen(m); !strings.Contains(p, line) || strings.Contains(p, "Operations)") {
+	if p := plainScreen(m); !strings.Contains(p, line) || strings.Contains(p, "kick #Operations") {
 		t.Errorf("ended:\n%s", p)
 	}
 	m = roomTitleShell(Options{}, 100, 30, "hello")
 	feed(m, outboxOf(post(101, "see #r_82", client.Queued)))
-	if p := plainScreen(m); !strings.Contains(p, "see #r_82 (Operations)") {
+	if p := plainScreen(m); !strings.Contains(p, "see #Operations") {
 		t.Errorf("unsent post:\n%s", p)
 	}
 }
@@ -190,8 +217,8 @@ func TestRoomTitleRedraws(t *testing.T) {
 		rows []client.RoomRow
 		want string
 	}{
-		{"rename", []client.RoomRow{rows[0], {Room: client.Room{ID: "r_82", Title: "Ops"}}}, "see #r_82 (Ops) and #new"},
-		{"join", []client.RoomRow{rows[0], rows[1], {Room: client.Room{ID: "new", Title: "Newest"}}}, "see #r_82 (Operations) and #new (Newest)"},
+		{"rename", []client.RoomRow{rows[0], {Room: client.Room{ID: "r_82", Title: "Ops"}}}, "see #Ops and #new"},
+		{"join", []client.RoomRow{rows[0], rows[1], {Room: client.Room{ID: "new", Title: "Newest"}}}, "see #Operations and #Newest"},
 		{"leave", []client.RoomRow{rows[0]}, "see #r_82 and #new"},
 	} {
 		_, _, hash, none = bodies()
@@ -220,17 +247,17 @@ func TestRoomTitleCleansOnlyTheChanged(t *testing.T) {
 	}
 	feed(m, serverMsg{0, client.RoomList{Listed: true, Rooms: []client.RoomRow{row("general", "General"),
 		row("r_82", "Operations"), row("ops", "Renamed"), row("lab", "Lab room")}}})
-	if p := plainScreen(m); !strings.Contains(p, "#r_82 (Operations+) #ops (Renamed) #lab (Lab room+)") {
+	if p := plainScreen(m); !strings.Contains(p, "#Operations+ #Renamed #Lab room+") {
 		t.Errorf("a rename:\n%s", p)
 	}
 	feed(m, serverMsg{0, client.RoomList{Listed: true, Rooms: []client.RoomRow{row("general", "General"),
 		row("r_82", "Operations"), row("ops", "operations"), row("lab", "Lab room")}}})
-	if p := plainScreen(m); !strings.Contains(p, "#r_82 #ops #lab (Lab room+)") {
+	if p := plainScreen(m); !strings.Contains(p, "#r_82 #ops #Lab room+") {
 		t.Errorf("a rename to another's title:\n%s", p)
 	}
 	feed(m, serverMsg{0, client.RoomList{Listed: true, Rooms: []client.RoomRow{row("general", "General"),
 		row("r_82", "Operations"), row("lab", "Lab room")}}})
-	if p := plainScreen(m); !strings.Contains(p, "#r_82 (Operations+) #ops #lab (Lab room+)") {
+	if p := plainScreen(m); !strings.Contains(p, "#Operations+ #ops #Lab room+") {
 		t.Errorf("a leave:\n%s", p)
 	}
 }

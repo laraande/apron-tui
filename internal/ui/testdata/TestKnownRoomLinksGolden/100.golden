@@ -1,12 +1,12 @@
-[1m#general[m[2m · [m[2m#general in Example Chat[m                                                                 
+[1m#general[m                                                                                            
 https://link.apron.chat/#server=wss://chat.example/&room=general                                    
 [2mcontains shell characters: don't paste it into a shell[m                                              
                                                                                                     
-[1;7m#t9[m[2;7m · [m[2;7m#ops › Plans in Example Chat, not joined[m                                                      
+[1;7m#Plans[m[7m · [m[7mnot joined[m[2;7m · [m[2;7m#t9[m                                                                           
 https://link.apron.chat/#server=wss://chat.example/&room=t9                                         
 [2mcontains shell characters: don't paste it into a shell[m                                              
                                                                                                     
-[1m#r9[m[2m · [m[2m#Releases in Example Chat, not joined[m                                                         
+[1m#Releases[m · not joined[2m · [m[2m#r9[m                                                                        
 https://link.apron.chat/#server=wss://chat.example/&room=r9                                         
 [2mcontains shell characters: don't paste it into a shell[m                                              
                                                                                                     

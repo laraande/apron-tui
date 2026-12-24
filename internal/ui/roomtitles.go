@@ -3,9 +3,11 @@ package ui
 import (
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
@@ -29,21 +31,41 @@ func textHasHash(it *item) bool {
 	return strings.Contains(t, "#") || md && strings.Contains(t, "&")
 }
 
-// roomLookup is the lookup render asks about a `#room_id` of p's messages:
-// the rooms of p's own server's sidebar (B11), then the learned ones
-// (M3.10d, B1).
+// roomLookup is the lookup render asks about a `#room_id` of p's messages.
 func (m *Shell) roomLookup(p *paneData) func(string) (sanitize.Safe, bool) {
 	i := p.srv
-	return func(id string) (sanitize.Safe, bool) {
-		if i < 0 || i >= len(m.servers) {
-			return sanitize.Safe{}, false
-		}
-		t, ok := m.servers[i].titles[id]
-		if !ok {
-			t, ok = m.servers[i].learned.titles[id]
-		}
-		return t, ok
+	return func(id string) (sanitize.Safe, bool) { return m.shownTitle(i, id) }
+}
+
+// shownTitle is the title drawn in place of `#id` on server i, "" for a room
+// drawn by its ID (M3.10g, B1, B2), and whether id names a room at all: the
+// rooms of the server's sidebar (B11), then the learned ones (M3.10d, B1).
+func (m *Shell) shownTitle(i int, id string) (sanitize.Safe, bool) {
+	if i < 0 || i >= len(m.servers) {
+		return sanitize.Safe{}, false
 	}
+	t, ok := m.servers[i].titles[id]
+	if !ok {
+		t, ok = m.servers[i].learned.titles[id]
+	}
+	return t, ok
+}
+
+// otherTitle is the title of a room of server i that is drawn by its ID, for
+// the dim part after it in the `o` view (M3.10g, B7): "" when the room has
+// none, one that shows nothing, or the ID's own ignoring case.
+func (m *Shell) otherTitle(i int, id string) sanitize.Safe {
+	raw := ""
+	if r := m.servers[i].rooms[id]; r != nil {
+		raw = r.title
+	} else if e := m.servers[i].learned.rooms[id]; e != nil {
+		raw = e.title
+	}
+	t := unprefixed(sanitize.Ident(raw).String())
+	if !sanitize.Visible(t) || strings.EqualFold(t, sanitize.Ident(id).String()) {
+		return sanitize.Safe{}
+	}
+	return sanitize.Ident(t)
 }
 
 // noteTitles works out server i's titles again when a room's ID or title
@@ -52,39 +74,45 @@ func (m *Shell) roomLookup(p *paneData) func(string) (sanitize.Safe, bool) {
 // message or draw.
 func (m *Shell) noteTitles(i int) {
 	s := &m.servers[i]
-	side := !s.sameTitles()
+	ell := m.glyphs().ell
+	side := !s.sameTitles(ell)
 	if side {
 		// Only a room that is new or renamed is cleaned: a title and an ID
 		// have no length cap, and cleaning reads all of them.
 		src := make(map[string]roomTitle, len(s.rooms))
 		for id, r := range s.rooms {
 			t, ok := s.titleSrc[id]
-			if !ok || t.raw != r.title {
+			if !ok || t.raw != r.title || t.ell != ell {
 				t = cleanTitle(id, r.title)
+				t.cutAt(ell)
 				m.titleCleans++
 			}
 			src[id] = t
 		}
-		s.titleSrc, s.titles = src, roomTitles(src)
+		s.titleSrc = src
 		s.learned.forgetJoined(s.rooms)
 	}
 	if !side && !s.learned.changed {
 		return
 	}
 	s.learned.changed = false
-	m.titleCleans += s.learned.work(s.titleSrc)
+	known, cleaned := s.learned.cleaned(ell)
+	m.titleCleans += cleaned
+	var steps int
+	s.titles, s.learned.titles, steps = roomTitles(s.titleSrc, known)
+	m.titleSteps += steps
 	s.titleGen++
 	m.dirtyPanes(i)
 }
 
 // sameTitles reports whether the sidebar's rooms and their titles are those
-// the titles were worked out from.
-func (s *server) sameTitles() bool {
+// the titles were worked out from, cut with the ellipsis ell.
+func (s *server) sameTitles(ell string) bool {
 	if len(s.rooms) != len(s.titleSrc) {
 		return false
 	}
 	for id, r := range s.rooms {
-		if t, ok := s.titleSrc[id]; !ok || t.raw != r.title {
+		if t, ok := s.titleSrc[id]; !ok || t.raw != r.title || t.ell != ell {
 			return false
 		}
 	}
@@ -129,7 +157,7 @@ type learnedRooms struct {
 	rooms map[string]*learnedRoom           // of the lists and of earlier
 	// earlier are the rooms no list in place names, the oldest first.
 	earlier []string
-	// titles are what follows each `#room_id` (B6).
+	// titles are drawn in place of each `#room_id` (B6; M3.10g).
 	titles map[string]sanitize.Safe
 	// changed: an ID or a title changed since titles was worked out.
 	changed bool
@@ -295,48 +323,31 @@ func (l *learnedRooms) forgetJoined(joined map[string]*room) {
 	}
 }
 
-// work works out the titles that follow the learned IDs (B6): by the
-// sidebar's rule among themselves, and none with the collision key of a
-// sidebar room's title or ID, whose titles are side. It returns how many
-// it cleaned.
-func (l *learnedRooms) work(side map[string]roomTitle) (cleaned int) {
-	if len(l.rooms) == 0 {
-		l.titles = nil
-		return 0
-	}
-	src := make(map[string]roomTitle, len(l.rooms))
+// cleaned are the learned rooms' titles, cut with the ellipsis ell, and how
+// many of them it cleaned for that.
+func (l *learnedRooms) cleaned(ell string) (src map[string]roomTitle, n int) {
+	src = make(map[string]roomTitle, len(l.rooms))
 	for id, e := range l.rooms {
-		if e.clean == nil || e.clean.raw != e.title {
+		if e.clean == nil || e.clean.raw != e.title || e.clean.ell != ell {
 			t := cleanTitle(id, e.title)
+			t.cutAt(ell)
 			e.clean = &t
-			cleaned++
+			n++
 		}
 		src[id] = *e.clean
 	}
-	taken := make(map[string]bool, 2*len(side))
-	for _, r := range side {
-		taken[r.idKey] = true
-		if r.key != "" {
-			taken[r.key] = true
-		}
-	}
-	l.titles = roomTitles(src)
-	for id, r := range src {
-		if taken[r.key] {
-			l.titles[id] = sanitize.Safe{}
-		}
-	}
-	return cleaned
+	return src, n
 }
 
-// forgetLearned forgets server i's learned rooms (M3.10d, B4).
+// forgetLearned forgets server i's learned rooms (M3.10d, B4). A sidebar
+// room drawn by its ID because of one is drawn by its title again (M3.10g,
+// B3).
 func (m *Shell) forgetLearned(i int) {
 	s := &m.servers[i]
 	drawn := len(s.learned.rooms) > 0
-	s.learned = learnedRooms{}
+	s.learned = learnedRooms{changed: drawn}
 	if drawn {
-		s.titleGen++
-		m.dirtyPanes(i)
+		m.noteTitles(i)
 	}
 }
 
@@ -344,15 +355,53 @@ func (m *Shell) forgetLearned(i int) {
 // rooms' titles and IDs are looked at.
 type roomTitle struct {
 	raw   string
-	shown sanitize.Safe // the zero Safe: none may follow the ID
+	shown sanitize.Safe // the zero Safe: the ID is drawn
 	// key and idKey are the collision keys of the title and of the ID; key
 	// is "" for a title that shows nothing.
 	key, idKey string
+	// cutKey is the collision key of shown as drawn when it is cut, ""
+	// when it is drawn whole; ell is the ellipsis it was cut with (M3.10g,
+	// B3).
+	cutKey, ell string
+	// endKey is the collision key of shown as drawn, without the punctuation
+	// at its end; ended: it had some (M3.10g, B2).
+	endKey string
+	ended  bool
+}
+
+// cutAt works out r's cut form with the ellipsis ell, and its endKey.
+func (r *roomTitle) cutAt(ell string) {
+	r.ell, r.cutKey, r.endKey, r.ended = ell, "", "", false
+	if r.shown.String() == "" {
+		return
+	}
+	drawn := r.key
+	if r.shown.Width() > render.MaxRoomTitle {
+		r.cutKey = sanitize.Key(cutCells(r.shown, render.MaxRoomTitle, ell).String())
+		drawn = r.cutKey
+	}
+	r.endKey = withoutEnd(drawn)
+	r.ended = r.endKey != drawn
+}
+
+// withoutEnd is the collision key k without the punctuation at its end,
+// spaces between it and marks on it too. A `_` is part of the word, as in a
+// `#room_id` (A.3).
+func withoutEnd(k string) string {
+	for {
+		bare := strings.TrimRightFunc(k, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsMark(r) })
+		r, n := utf8.DecodeLastRuneInString(bare)
+		if !unicode.IsPunct(r) || r == '_' {
+			return k
+		}
+		k = strings.TrimRightFunc(bare[:len(bare)-n], unicode.IsSpace)
+	}
 }
 
 // cleanTitle is raw as the title of room id: locks and muted marks at its
 // start dropped, as for a public thread's name, and not shown where
-// nameAfterID refuses it (B13).
+// nameAfterID refuses it (B13) or with a # or @ in it, also one its collision
+// key makes of a look-alike (M3.10g, B2): `#General #Ops` reads as two rooms.
 func cleanTitle(id, raw string) roomTitle {
 	r := roomTitle{raw: raw, idKey: sanitize.Key(id)}
 	t := unprefixed(sanitize.Ident(raw).String())
@@ -360,21 +409,41 @@ func cleanTitle(id, raw string) roomTitle {
 		return r
 	}
 	r.key = sanitize.Key(t)
-	if nameAfterID(t, id) {
+	if nameAfterID(t, id) && !strings.ContainsAny(t, "#@") && !strings.ContainsAny(r.key, "#@") {
 		r.shown = sanitize.Ident(t)
 	}
 	return r
 }
 
-// roomTitles is the title that follows each `#room_id` of rooms, by the
-// rule for a mention's name (B13; docs/DESIGN.md §4.3): the cleaned one,
-// or none when another room has its collision key as title or as ID. It is
-// linear in the rooms.
-func roomTitles(rooms map[string]roomTitle) map[string]sanitize.Safe {
-	shared := sharedKeys(rooms)
+// roomTitles is the title drawn in place of each `#room_id` of the sidebar's
+// rooms, side, and of the learned ones, known: the cleaned one, or none, by
+// the rule for a mention's name (B13; docs/DESIGN.md §4.3) and that of M3.10g
+// (B2, B3), when it could be read as another room:
+//
+//   - among the rooms of either, one whose title, whole or cut, has the
+//     collision key of another's title, whole or cut, or ID, or has it
+//     without the punctuation at its own end;
+//   - a learned room against a sidebar room, also when only the sidebar
+//     room's title has punctuation at its end;
+//   - a sidebar room only against a learned room's ID.
+//
+// It is linear in the rooms; steps counts the keys noted and looked up.
+func roomTitles(side, known map[string]roomTitle) (sideOut, knownOut map[string]sanitize.Safe, steps int) {
+	s, k := newRoomKeys(side), newRoomKeys(known)
+	sideOut = shownTitles(side, func(r roomTitle, id string) bool {
+		return s.alike(r, id, r.ended) || k.isID(r, id)
+	})
+	knownOut = shownTitles(known, func(r roomTitle, id string) bool {
+		return k.alike(r, id, r.ended) || s.alike(r, id, true)
+	})
+	return sideOut, knownOut, s.steps + k.steps
+}
+
+// shownTitles are the titles of rooms, none for one that hidden reports.
+func shownTitles(rooms map[string]roomTitle, hidden func(r roomTitle, id string) bool) map[string]sanitize.Safe {
 	out := make(map[string]sanitize.Safe, len(rooms))
 	for id, r := range rooms {
-		if shared[r.key] {
+		if r.shown.String() != "" && hidden(r, id) {
 			r.shown = sanitize.Safe{}
 		}
 		out[id] = r.shown
@@ -382,21 +451,73 @@ func roomTitles(rooms map[string]roomTitle) map[string]sanitize.Safe {
 	return out
 }
 
+// roomKeys are the collision keys of a set of rooms: of their IDs, of their
+// titles, whole and cut, and of their titles as drawn without the punctuation
+// at the end.
+type roomKeys struct {
+	ids, titles, ends keyOwners
+	steps             int
+}
+
+func newRoomKeys(rooms map[string]roomTitle) *roomKeys {
+	k := &roomKeys{keyOwners{}, keyOwners{}, keyOwners{}, 0}
+	for id, r := range rooms {
+		k.steps += 4
+		k.ids.note(r.idKey, id)
+		k.titles.note(r.key, id)
+		k.titles.note(r.cutKey, id)
+		k.ends.note(r.endKey, id)
+	}
+	return k
+}
+
+// isID reports whether room id's title r, whole, cut or without the
+// punctuation at its end, reads as the ID of another room of k.
+func (k *roomKeys) isID(r roomTitle, id string) bool {
+	k.steps += 3
+	return k.ids.other(r.key, id) || k.ids.other(r.cutKey, id) || k.ids.other(r.endKey, id)
+}
+
+// alike reports whether room id's title r reads as the ID or the title of
+// another room of k; with ends, also where only the punctuation at the end of
+// the two titles differs.
+func (k *roomKeys) alike(r roomTitle, id string, ends bool) bool {
+	k.steps += 3
+	return k.isID(r, id) || k.titles.other(r.key, id) || k.titles.other(r.cutKey, id) ||
+		ends && k.ends.other(r.endKey, id)
+}
+
+// keyOwners is the room of each collision key, "" for a key of two: no room
+// has an empty ID (§2.4).
+type keyOwners map[string]string
+
+func (o keyOwners) note(key, id string) {
+	if key == "" {
+		return
+	}
+	if was, ok := o[key]; ok && was != id {
+		id = ""
+	}
+	o[key] = id
+}
+
+// other reports whether a room other than id has key.
+func (o keyOwners) other(key, id string) bool {
+	owner, ok := o[key]
+	return ok && owner != id
+}
+
 // sharedKeys are the collision keys that two of rooms have, as title or as
 // ID. A link's label follows the same rule (M3.10f, B7).
 func sharedKeys(rooms map[string]roomTitle) map[string]bool {
-	// owner is the room of each collision key; shared, a key of two.
-	owner, shared := make(map[string]string, 2*len(rooms)), map[string]bool{}
-	note := func(k, id string) {
-		if o, ok := owner[k]; ok && o != id {
-			shared[k] = true
-		}
-		owner[k] = id
-	}
+	keys, shared := keyOwners{}, map[string]bool{}
 	for id, r := range rooms {
-		note(r.idKey, id)
-		if r.key != "" {
-			note(r.key, id)
+		keys.note(r.idKey, id)
+		keys.note(r.key, id)
+	}
+	for k, owner := range keys {
+		if owner == "" {
+			shared[k] = true
 		}
 	}
 	return shared

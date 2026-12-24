@@ -99,11 +99,12 @@ func (p *paneData) mentionName(idx *client.PeopleIndex, id string) sanitize.Safe
 	return n
 }
 
-// nameAfterID reports whether name, as shown, may follow id in message text:
-// a user's after a mention, a room's title after a `#room_id` (docs/DESIGN.md
-// §4.3). It may not when it shows nothing, starts with ~, @ or #, or equals
+// nameAfterID reports whether name, as shown, may be drawn for id in message
+// text: a user's after a mention, a room's title in place of a `#room_id`,
+// where the ID is then not on screen (M3.10g; docs/DESIGN.md §4.3). It may
+// not when it shows nothing, starts with ~, @ or #, or equals
 // the ID as shown ignoring case. A name another one shares is the caller's
-// to refuse.
+// to refuse, and so is a room's title with a # or @ inside (cleanTitle).
 func nameAfterID(name, id string) bool {
 	return sanitize.Visible(name) && strings.IndexAny(name, "~@#") != 0 &&
 		!strings.EqualFold(name, sanitize.Ident(id).String())

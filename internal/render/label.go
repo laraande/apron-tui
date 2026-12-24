@@ -54,16 +54,19 @@ func (c *labels) has(l sanitize.Link) bool {
 	return ok
 }
 
-// relabel puts each label in place of its address in spans, which it
-// changes and returns. It runs where spans are measured and wrapped, after
-// everything that reads a link's drawing.
+// relabel puts each label in place of its address in spans, and each room's
+// title in place of its `#room_id` (M3.10g, B1), which it changes and
+// returns. It runs where spans are measured and wrapped, after everything
+// that reads a link's or a token's drawing.
 func (o Options) relabel(spans []span) []span {
-	if o.labels == nil {
-		return spans
-	}
 	for i := range spans {
-		if spans[i].attr&attrLabel != 0 {
+		switch a := spans[i].attr; {
+		case a&attrLabel != 0 && o.labels != nil:
 			spans[i].text = o.labels.text[spans[i].text]
+		case a&attrTitle != 0 && o.men != nil:
+			if t, ok := o.men.titled[spans[i].text]; ok {
+				spans[i].text = t
+			}
 		}
 	}
 	return spans

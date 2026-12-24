@@ -5,10 +5,10 @@
 [7m3 [m[7m#general[m[7m   [m [2m|[m                                                         
 [2m4 [m#ops        [2m|[m                                                         
 [2m5 [m[2m -> [mdeploy… [2m|[m                                                         
-[2m6 [m[2m -> [mpager … [2m|[m [2m------------------------[m[1m Today [m[2m-------------------------[m
-[2m7 [m#random[2m ...[m [2m|[m [1;31mBob[m  [2m14:30[m                                              
-              [2m|[m [2m: [msee [36m#r9[m[2m (Releases)[m and the thread [36m#t9[m[2m (Plans)[m, not    
-[2mv 5 more[m      [2m|[m [2m: [m#nope                                                 
+[2m6 [m[2m -> [mpager … [2m|[m                                                         
+[2m7 [m#random[2m ...[m [2m|[m [2m------------------------[m[1m Today [m[2m-------------------------[m
+              [2m|[m [1;31mBob[m  [2m14:30[m                                              
+[2mv 5 more[m      [2m|[m [2m: [msee [36m#Releases[m and the thread [36m#Plans[m, not #nope        
 [2m--------------+---------------------------------------------------------[m
 [1m> [m                                                                      
 [1;44;30m INSERT [m live[2m - [mExample Chat                   [2mEsc select - Ctrl+K rooms[m

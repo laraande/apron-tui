@@ -34,6 +34,7 @@ const (
 	attrRoom                     // a `#room_id` that names a room (slice M3.10b)
 	attrTick                     // our ` around a code span, in CopyText's render alone
 	attrLabel                    // with attrURL: an address that a label replaces (relabel)
+	attrTitle                    // with attrRoom: a `#room_id` that its title replaces (relabel)
 )
 
 // span is a run of text with one set of attributes. Its text is either
@@ -106,8 +107,9 @@ func styleFor(a attr, noColor bool) ansi.Style {
 		// with or without color (the view overlay, design §8.6).
 		st = st.Reverse(true)
 	}
-	if a&attrLink != 0 || noColor && a&attrURL != 0 {
-		// Without color a URL is underlined, so it still shows (design §8.1).
+	if a&attrLink != 0 || noColor && a&(attrURL|attrTitle) != 0 {
+		// Without color a URL is underlined, so it still shows (design §8.1),
+		// and so is a room's title, which may be several words.
 		st = st.Underline(true)
 	}
 	if noColor {

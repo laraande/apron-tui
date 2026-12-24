@@ -305,30 +305,54 @@ func apronAddress(addr string, g glyphs) string {
 	return label
 }
 
-// apronLead is what the host line of a link says after `Apron link`, or
-// after a `#room_id`: where it leads (B8). without says what the address
-// left out, "" for nothing. A learned room you are not in ends it with
-// `, not joined` (M3.10d, B10, B11).
-func (m *Shell) apronLead(k apronKeys, home int, c *apronNames, without string) sanitize.Safe {
+// leadMore is what follows the room's name on that line: ` in <server>`, "" on
+// the message's own, and `, a message`, "" for a link that names none.
+type leadMore struct {
+	in      sanitize.Safe
+	message string
+}
+
+// cut is the room's name and what follows it in at most w cells (M3.10g,
+// B9). With a server to name, the name is cut first, down to minRoomName
+// cells, and the message gets only cells that both leave; where that is not
+// enough, or without a server, the end is cut.
+func (l leadMore) cut(name sanitize.Safe, w int, g glyphs) sanitize.Safe {
+	if l.in.String() == "" {
+		return cutCells(sanitize.Line(name.String()+l.message), w, g.ell)
+	}
+	if n := w - l.in.Width(); name.Width() > n {
+		name = cutCells(name, max(n, minRoomName), g.ell)
+	}
+	s := name.String() + l.in.String()
+	if left := w - sanitize.StringWidth(s); left >= sanitize.StringWidth(g.ell) {
+		s += cutCells(sanitize.Line(l.message), left, g.ell).String()
+	}
+	return cutCells(sanitize.Line(s), w, g.ell)
+}
+
+// apronLead is what the host line of an Apron link says after `Apron link`:
+// where it leads (B8): the room or what it is instead, then more, and whether
+// that is a learned room you are not in, which the line says before it
+// (M3.10g, B9). The server is named only when it is not home, the message's
+// own.
+func (m *Shell) apronLead(k apronKeys, home int, c *apronNames) (lead sanitize.Safe, more leadMore, notJoined bool) {
 	switch where, ref := m.apronWhere(k, home); where {
 	case apronToken:
-		return sanitize.Line("invite or sign-in link")
+		return sanitize.Line("invite or sign-in link"), more, false
 	case apronNoRoom:
-		return sanitize.Line("names no room")
+		return sanitize.Line("names no room"), more, false
 	case apronUnread:
-		return sanitize.Line("can't be read")
+		return sanitize.Line("can't be read"), more, false
 	case apronNotListed:
-		return sanitize.Line(apronAddress(k.server, m.glyphs()) + ", not one of your servers")
+		return sanitize.Line(apronAddress(k.server, m.glyphs()) + ", not one of your servers"), more, false
 	default:
-		s := m.apronRoom(ref, c).String() + " in " + m.apronServer(ref.srv, c).String()
+		if ref.srv != home {
+			more.in = sanitize.Line(" in " + m.apronServer(ref.srv, c).String())
+		}
 		if k.message != "" {
-			s += ", a message"
+			more.message = ", a message"
 		}
-		s += without
-		if m.roomOf(ref) == nil && m.servers[ref.srv].learned.rooms[ref.id] != nil {
-			s += ", not joined"
-		}
-		return sanitize.Line(s)
+		return m.apronRoom(ref, c), more, m.roomOf(ref) == nil && m.servers[ref.srv].learned.rooms[ref.id] != nil
 	}
 }
 

@@ -30,26 +30,26 @@ func TestN147_HashInTextAfterNonASCIILetter(t *testing.T) {
 		text string
 		want []string // the styled tokens
 	}{
-		{"see #ops now", []string{"#ops"}},
-		{"é#ops", []string{"#ops"}},
+		{"see #ops now", []string{"#Operations"}},
+		{"é#ops", []string{"#Operations"}},
 		{"tag#ops", nil},
 		{"2#ops", nil},
-		{"##ops", []string{"#ops"}},
+		{"##ops", []string{"#Operations"}},
 		{"#opsx", nil},
 		{"#ops.x", nil},
-		{"#ops.", []string{"#ops"}},
-		{"#ops-", []string{"#ops"}},
+		{"#ops.", []string{"#Operations"}},
+		{"#ops-", []string{"#Operations"}},
 		{"#OPS", nil},
 		{"# ops #", nil},
 		{"https://x.example/#ops", nil},
 		{"ftp://x.example/#ops", nil},
-		{"#ops https://x.example/", []string{"#ops"}},
+		{"#ops https://x.example/", []string{"#Operations"}},
 		{"\x1b]0;#ops\x07", nil},
-		{"\x1b[31m#ops", []string{"#ops"}},
-		{"*#ops* and **#ops**", []string{"#ops", "#ops"}},
+		{"\x1b[31m#ops", []string{"#Operations"}},
+		{"*#ops* and **#ops**", []string{"#Operations", "#Operations"}},
 		{"#ops**x**", nil},
 		{"#ops.@bob", nil},
-		{"#ops @bob #quiet", []string{"#ops", "#quiet"}},
+		{"#ops @bob #quiet", []string{"#Operations", "#quiet"}},
 	} {
 		m := Message{Text: tc.text, Markdown: true, Mentions: &Mentions{IDs: []string{"bob"}, Room: rooms(opsRooms, nil)}}
 		got := withAttr(Body(m, Options{Width: 200}), attrRoom)
@@ -87,8 +87,9 @@ func joined(lines []Line) string {
 	return b.String()
 }
 
-// C11, C13 (B11, B13): cyan, not bold, with the title dim and cut; without
-// color as written.
+// C1, C2, C3 (M3.10g, B1, B2; M3.10b C11, C13): a title takes the ID's
+// place, cyan, not bold, and cut; underlined without color, as written
+// where there is no title.
 func TestRoomTokenStyleAndTitle(t *testing.T) {
 	long := "A very long room title that goes on"
 	m := Message{Text: "see #ops, #quiet and #long", Mentions: &Mentions{Room: rooms(map[string]string{"ops": "Operations", "quiet": "", "long": long}, nil)}}
@@ -97,10 +98,14 @@ func TestRoomTokenStyleAndTitle(t *testing.T) {
 		want string
 		sgr  []string
 	}{
-		{Options{Width: 80}, "see #ops (Operations), #quiet and #long (A very long room title …)",
-			[]string{"\x1b[36m#ops\x1b[m", "\x1b[36m#quiet\x1b[m", "\x1b[2m (Operations)\x1b[m"}},
-		{Options{Width: 80, NoColor: true}, "see #ops (Operations), #quiet and #long (A very long room title …)", nil},
-		{Options{Width: 80, ASCII: true}, "see #ops (Operations), #quiet and #long (A very long room titl...)", nil},
+		{Options{Width: 80}, "see #Operations, #quiet and #A very long room title …",
+			[]string{"\x1b[36m#Operations\x1b[m", "\x1b[36m#quiet\x1b[m"}},
+		{Options{Width: 80, NoColor: true}, "see #Operations, #quiet and #A very long room title …",
+			[]string{"\x1b[4m#Operations\x1b[m", "\x1b[4m#A very long room title …\x1b[m", " #quiet and "}},
+		{Options{Width: 80, ASCII: true}, "see #Operations, #quiet and #A very long room titl...",
+			[]string{"\x1b[36m#Operations\x1b[m"}},
+		{Options{Width: 80, ASCII: true, NoColor: true}, "see #Operations, #quiet and #A very long room titl...",
+			[]string{"\x1b[4m#Operations\x1b[m", " #quiet and "}},
 	} {
 		l := Body(m, tc.o)[0]
 		if got := strings.TrimPrefix(l.Text(), tc.o.glyphs().gutter); got != tc.want {
@@ -112,13 +117,45 @@ func TestRoomTokenStyleAndTitle(t *testing.T) {
 				t.Errorf("%q not in %q", s, styled)
 			}
 		}
-		if tc.o.NoColor && strings.Contains(styled, "#ops\x1b[m") {
-			t.Errorf("no color: %q", styled)
-		}
-		if strings.Contains(styled, "\x1b[1;36m#ops") {
-			t.Errorf("bold: %q", styled)
+		if strings.Contains(styled, "\x1b[1;36m#") || strings.Contains(styled, "Operations)") {
+			t.Errorf("bold, or a title after: %q", styled)
 		}
 	}
+}
+
+// C4 (B3): the title wraps between words like text, also in a heading and a
+// table, whose widths are those of the titles.
+func TestRoomTitleWraps(t *testing.T) {
+	m := Message{Text: "see #r9 now", Mentions: &Mentions{Room: rooms(map[string]string{"r9": "Weekly platform engineering review"}, nil)}}
+	var got []string
+	for _, l := range Body(m, Options{Width: 18}) {
+		got = append(got, strings.TrimPrefix(l.Text(), Options{}.glyphs().gutter))
+	}
+	if want := []string{"see #Weekly", "platform", "enginee… now"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+	for _, text := range []string{"# #r9", "| #r9 |\n|---|\n| x |"} {
+		md := Message{Text: text, Markdown: true, Mentions: m.Mentions}
+		if s := joined(Body(md, Options{Width: 60})); !strings.Contains(s, "#Weekly platform enginee…") || strings.Contains(s, "r9") {
+			t.Errorf("%q: %q", text, s)
+		}
+	}
+}
+
+// C7, C8 (B4): what `y` copies is the same whatever the titles are.
+func FuzzRoomTitleCopy(f *testing.F) {
+	f.Add("see #ops and `#ops` [#ops](https://a.example) #quiet\n\n| #ops |\n|---|", "Operations", true)
+	f.Add("> # #ops\n- #ops **#ops**x", "a b c d e f g h i j k l m n o p", true)
+	f.Add("#ops.@bob #0\u06ec", "\x1b]52;c;x\x07", false)
+	f.Fuzz(func(t *testing.T, text, title string, md bool) {
+		lookup := func(string) (sanitize.Safe, bool) { return sanitize.Ident(title), true }
+		for _, o := range []Options{{}, {ASCII: true}} {
+			with := Message{Text: text, Markdown: md, Mentions: &Mentions{Room: lookup}}
+			if got, want := CopyText(with, o), CopyText(Message{Text: text, Markdown: md}, o); got != want {
+				t.Fatalf("copied %q, without titles %q (title %q)", got, want, title)
+			}
+		}
+	})
 }
 
 // C14 (B14): no room style or title in code, a reply quote, the view, or
@@ -133,6 +170,9 @@ func TestRoomTokenNotEverywhere(t *testing.T) {
 		}
 	}
 	m := Message{Text: "#ops", Markdown: true, Mentions: men, Reply: &Reply{Author: sanitize.Ident("ada"), Text: "#ops"}}
+	if quote := Body(m, Options{Width: 80})[0].Text(); !strings.Contains(quote, "ada: #ops") {
+		t.Errorf("the reply quote: %q", quote)
+	}
 	o := Options{Width: 80}
 	lines := Body(m, o)
 	if strings.Count(joined(lines), "Operations") != 1 {

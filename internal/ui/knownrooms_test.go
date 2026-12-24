@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -79,9 +80,9 @@ func TestKnownRoomInText(t *testing.T) {
 	const text = "see #r9, #t9, #nope and #away"
 	for _, o := range []Options{{}, {NoColor: true}, {ASCII: true}} {
 		m := knownShell(o, 100, 30, text, true, bothLists...)
-		shows(t, m, "see #r9 (Releases), #t9 (Plans), #nope and #away")
+		shows(t, m, "see #Releases, #Plans, #nope and #away")
 		styled := screen(m)
-		if got := strings.Contains(styled, "\x1b[36m#r9\x1b[m"); got == o.NoColor {
+		if got := strings.Contains(styled, "\x1b[36m#Releases\x1b[m"); got == o.NoColor {
 			t.Errorf("%+v: cyan %v:\n%q", o, got, styled)
 		}
 		if strings.Contains(styled, "\x1b[36m#nope") || strings.Contains(styled, "\x1b[36m#away") {
@@ -104,22 +105,22 @@ func TestKnownRoomGolden(t *testing.T) {
 func TestN197_KnownRoomStays(t *testing.T) {
 	m := knownShell(Options{}, 100, 30, "#r9 #t9", true, bothLists...)
 	feed(m, threadsListed("general", nj("g1", "Other")))
-	shows(t, m, "#r9 (Releases) #t9 (Plans)")
+	shows(t, m, "#Releases #Plans")
 	feed(m, roomsListed(0))
-	shows(t, m, "#r9 (Releases) #t9 (Plans)")
+	shows(t, m, "#Releases #Plans")
 	feed(m, roomsListed(0, nj("r9", "Renamed")))
-	shows(t, m, "#r9 (Renamed) #t9 (Plans)")
+	shows(t, m, "#Renamed #Plans")
 	// The latest title counts, over a repeat of the older list too.
 	feed(m, threadsListed("ops", nj("r9", "Latest")))
 	feed(m, serverMsg{0, client.NotJoined{Waiting: true, Rooms: []client.NotJoinedRoom{nj("r9", "Renamed")}}})
-	shows(t, m, "#r9 (Latest)")
+	shows(t, m, "#Latest")
 	feed(m, roomsListed(0, nj("r9", "Renamed")))
-	shows(t, m, "#r9 (Renamed)")
+	shows(t, m, "#Renamed")
 	// So does the list sent again without a room joined since: no ask waited.
 	m = knownShell(Options{}, 100, 30, "#r9", true, roomsListed(0, nj("r9", "Old"), nj("r2", "Two")))
 	feed(m, threadsListed("ops", nj("r9", "Latest")))
 	feed(m, roomsListed(0, nj("r9", "Old")))
-	shows(t, m, "#r9 (Latest)")
+	shows(t, m, "#Latest")
 }
 
 // C3 (B2).
@@ -169,18 +170,18 @@ func TestKnownRoomLimit(t *testing.T) {
 // C4 (B3).
 func TestKnownRoomJoinedAndLeft(t *testing.T) {
 	m := knownShell(Options{}, 100, 30, "#r9", true, roomsListed(0, nj("r9", "Releases")))
-	shows(t, m, "#r9 (Releases)")
+	shows(t, m, "#Releases")
 	with := m.servers[0].roomList()
 	without := with
 	with.Rooms = append(slices.Clone(with.Rooms), client.RoomRow{Room: client.Room{ID: "r9", Title: "Sidebar"}})
 	feed(m, serverMsg{0, client.RoomList{Listed: true, Rooms: with.Rooms}})
-	shows(t, m, "#r9 (Sidebar)")
+	shows(t, m, "#Sidebar")
 	feed(m, serverMsg{0, without})
-	if p := plainScreen(m); strings.Contains(p, "#r9 (") || strings.Contains(screen(m), "\x1b[36m#r9") {
+	if p := plainScreen(m); strings.Contains(p, "#Sidebar") || strings.Contains(screen(m), "\x1b[36m#Sidebar") || strings.Contains(screen(m), "\x1b[36m#r9\x1b[m") {
 		t.Errorf("left:\n%s", p)
 	}
 	feed(m, roomsListed(0, nj("r9", "Again")))
-	shows(t, m, "#r9 (Again)")
+	shows(t, m, "#Again")
 }
 
 // C5 (B4).
@@ -245,7 +246,7 @@ func TestKnownRoomTitleRules(t *testing.T) {
 		want   string // of r9
 		styled bool
 	}{
-		{"a title", []client.NotJoinedRoom{nj("r9", "Releases")}, "#r9 (Releases)", true},
+		{"a title", []client.NotJoinedRoom{nj("r9", "Releases")}, "#Releases", true},
 		{"a sidebar title", []client.NotJoinedRoom{nj("r9", "Design-Reviews")}, "#r9", true},
 		{"a sidebar ID", []client.NotJoinedRoom{nj("r9", "o1")}, "#r9", true},
 		{"a look-alike of a sidebar title", []client.NotJoinedRoom{nj("r9", "\u043eps")}, "#r9", true},
@@ -254,6 +255,15 @@ func TestKnownRoomTitleRules(t *testing.T) {
 		{"a look-alike of another known", []client.NotJoinedRoom{nj("r9", "Ops2"), nj("x", "\u041eps2")}, "#r9", true},
 		{"starts with @", []client.NotJoinedRoom{nj("r9", "@bob")}, "#r9", true},
 		{"no title", []client.NotJoinedRoom{nj("r9", "")}, "#r9", true},
+		// M3.10g, C26, C27 (B2, B3).
+		{"a # in it", []client.NotJoinedRoom{nj("r9", "Lab #ops")}, "#r9", true},
+		{"a full-width # in it", []client.NotJoinedRoom{nj("r9", "Lab \uff03ops")}, "#r9", true},
+		{"an @ in it", []client.NotJoinedRoom{nj("r9", "ask @bob")}, "#r9", true},
+		{"a sidebar title and a mark", []client.NotJoinedRoom{nj("r9", "Design-Reviews!")}, "#r9", true},
+		{"a sidebar ID and a mark", []client.NotJoinedRoom{nj("r9", "o1?")}, "#r9", true},
+		{"another known title and a mark", []client.NotJoinedRoom{nj("r9", "Same."), nj("x", "same")}, "#r9", true},
+		{"another known title that has a mark", []client.NotJoinedRoom{nj("r9", "Same"), nj("x", "same.")}, "#Same", true},
+		{"another known ID and a mark", []client.NotJoinedRoom{nj("r9", "xyz!"), nj("xyz", "q")}, "#r9", true},
 	} {
 		m := knownShell(Options{}, 100, 30, "say #r9.", true)
 		before := sidebarTitles(m)
@@ -262,7 +272,7 @@ func TestKnownRoomTitleRules(t *testing.T) {
 		if !strings.Contains(p, "say "+tc.want+".") {
 			t.Errorf("%s: want %q:\n%s", tc.name, tc.want, p)
 		}
-		if !strings.Contains(screen(m), "\x1b[36m#r9\x1b[m") {
+		if !strings.Contains(screen(m), "\x1b[36m"+tc.want+"\x1b[m") {
 			t.Errorf("%s: not styled", tc.name)
 		}
 		if after := sidebarTitles(m); after != before {
@@ -271,7 +281,8 @@ func TestKnownRoomTitleRules(t *testing.T) {
 	}
 }
 
-// C6 (B6): no known room changes how a sidebar room is drawn.
+// C6 (B6): no known room changes how a sidebar room is drawn, but for one
+// whose ID its title reads as: it is then drawn by its ID (M3.10g, C28).
 func TestKnownRoomsLeaveSidebarProperty(t *testing.T) {
 	words := []string{"general", "ops", "o1", "random", "dm", "design", "design-reviews", "deploy friday",
 		"\u043eps", "Ops", "#ops", "x", "y", "", "~z", "r1", "r2", "\U0001F512 ops"}
@@ -279,6 +290,7 @@ func TestKnownRoomsLeaveSidebarProperty(t *testing.T) {
 	for range 200 {
 		m := knownShell(Options{}, 100, 30, "#general #ops #o1 #random #dm #design", true)
 		screenBefore, before := plainScreen(m), sidebarTitles(m)
+		want := maps.Clone(m.servers[0].titles)
 		var rooms []client.NotJoinedRoom
 		for k := range r.IntN(8) {
 			id := words[r.IntN(len(words))]
@@ -288,8 +300,16 @@ func TestKnownRoomsLeaveSidebarProperty(t *testing.T) {
 			rooms = append(rooms, nj(id, words[r.IntN(len(words))]))
 		}
 		feed(m, roomsListed(0, rooms...))
-		if got := sidebarTitles(m); got != before || plainScreen(m) != screenBefore {
-			t.Fatalf("%v: sidebar %q, was %q", rooms, got, before)
+		same := true
+		for id, title := range want {
+			if title.String() != "" && slices.ContainsFunc(rooms, func(r client.NotJoinedRoom) bool {
+				return sanitize.Key(r.ID) == sanitize.Key(title.String())
+			}) {
+				want[id], same = sanitize.Safe{}, false
+			}
+		}
+		if got := m.servers[0].titles; !maps.Equal(got, want) || same && plainScreen(m) != screenBefore {
+			t.Fatalf("%v: sidebar %q, was %q, want %v", rooms, sidebarTitles(m), before, want)
 		}
 	}
 }
@@ -350,7 +370,7 @@ func TestKnownRoomRedrawsAndWork(t *testing.T) {
 		rec{id: at(4, 14, 32), from: "bob", name: "Bob", text: "again #a7 #b1"})
 	v.RoomID = "general"
 	feed(m, serverMsg{0, v})
-	shows(t, m, "#a7 (Changed)")
+	shows(t, m, "#Changed")
 	if got := m.titleCleans - cleans; got != 0 {
 		t.Errorf("a draw and a message cleaned %d", got)
 	}
@@ -422,7 +442,7 @@ func TestKnownRoomAddressAsL(t *testing.T) {
 		if !strings.HasPrefix(rest, chatLink+"r9contains shell characters") {
 			t.Errorf("address %q", rest)
 		}
-		if got := strings.Contains(head, ", without the address's ?…"); got != query {
+		if got := strings.Contains(head, " · without the address's ?…"); got != query {
 			t.Errorf("query %v: %q", query, head)
 		}
 		copies(t, keys(m, "y"), chatLink+"r9")
@@ -447,7 +467,7 @@ func TestKnownRoomAndApronLinkOneEntry(t *testing.T) {
 		if got := listed(m); !slices.Equal(got, []string{"https://a.example", chatLink + "r9", "https://b.example"}) {
 			t.Errorf("%q: %q", text, got)
 		}
-		if head, _ := rowsOfView(t, m, 1); !strings.HasPrefix(head, "#r9 · #Releases in Example Chat") {
+		if head, _ := rowsOfView(t, m, 1); !strings.HasPrefix(head, "#Releases · not joined · #r9") {
 			t.Errorf("%q: %q", text, head)
 		}
 	}
@@ -470,12 +490,12 @@ func TestKnownRoomHostLine(t *testing.T) {
 	for _, w := range []int{100, 44} {
 		m := knownOn(t, Options{}, w, 40, text, bothLists[0], bothLists[1])
 		want := []string{
-			"#general · #general in Example Chat",
-			"#t9 · #ops › Plans in Example Chat, not joined",
-			"#r9 · #Releases in Example Chat, not joined",
-			"Apron link · #Releases in Example Chat, a message, not joined",
-			"Apron link · #nope in Example Chat",
-			"Apron link · #Releases in Example Chat, not joined",
+			"#general",
+			"#Plans · not joined · #t9",
+			"#Releases · not joined · #r9",
+			"Apron link · not joined · #Releases, a message",
+			"Apron link · #nope",
+			"Apron link · not joined · #Releases",
 		}
 		for i, full := range want {
 			head, _ := rowsOfView(t, m, i)
@@ -496,7 +516,7 @@ func TestKnownRoomHostLine(t *testing.T) {
 // name alone, in the host line and in the text after Enter.
 func TestN80_LearnedThreadWithoutItsRoom(t *testing.T) {
 	m := knownOn(t, Options{}, 100, 30, "#t9", threadsListed("gone", nj("t9", "Plans")))
-	if head, _ := rowsOfView(t, m, 0); head != "#t9 · #Plans in Example Chat, not joined" {
+	if head, _ := rowsOfView(t, m, 0); head != "#Plans · not joined · #t9" {
 		t.Errorf("host line %q", head)
 	}
 	keys(m, "enter")
