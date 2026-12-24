@@ -1309,17 +1309,36 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 ### Read a room before joining
 
 - **Kind:** feature
-- **What:** open a room you have not joined and read its messages
-  before you join it, as the web client does: the room shows with a
-  Join action in its header, and joining is a choice, not a side
-  effect of opening it.
-- **Why later:** `/join` (slice M3.1d3) and the switcher's rooms not
-  joined (M3.1d5) join first and open after. Reading needs `history`
-  on a room not joined; whether a server answers it is to be checked
-  against the spec and aprond first, and may need a NOTES entry.
-- **Done when:** a room not joined can be opened read-only from the
-  switcher, with a way to join it from there, and a server that
-  refuses the history says so in the pane.
+- **What:** open a room or thread you have not joined and read its
+  messages before you join it, as the web client does: joining is a
+  choice, not a side effect of opening it. Today `Enter` in the switcher
+  joins first, and `Enter` in the `o` view on an Apron link or a
+  `#room_id` to such a room only copies the address. Asked again
+  2026-12-24, from the `o` view on the phone: a thread's link could not
+  be followed, and nothing on screen said why.
+- **Proposal:** the room opens in the pane, read through its history
+  (spec 4.3), with a line that says it is not joined and how to join.
+  Opening it logs no membership and never joins. `Enter` opens it from
+  the switcher's rooms not joined, from an Apron link on a listed server
+  and from a `#room_id`; a link that names a message selects it as in a
+  joined room. The web client (its source, read 2026-12-24) does so, and
+  posting or reacting there joins the room first; it joins straight from
+  a click on a `#room_id` only when it can't open the room to read. To
+  decide at the start:
+  - whether posting joins first, as there, or is refused until you join;
+  - what a room says that delivers nothing live while it is not joined,
+    and when it is read again;
+  - whether it stands in the sidebar while it is open;
+  - what `Enter` does on a room the client has not been told of.
+- **When:** docs/PLAN.md puts it before M3.12. Whether a server answers
+  `history` for a room not joined is its own policy (spec 4.2). aprond's
+  code answers for any room the user can see (read 2026-12-24, not
+  tried); try it and the demo first. It may need a NOTES entry.
+- **Done when:** a room not joined can be opened to read from the
+  switcher, from an Apron link and from a `#room_id`, with a way to join
+  it from there; opening it sends no `room_join`; a server that refuses
+  the history says so in the pane; a link with a token is still only
+  copied; docs/GUIDE.md and DESIGN §9.3 say so.
 
 ### Showing a room's topic
 
@@ -1610,6 +1629,35 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   DESIGN §2 and in `internal/archtest/imports_test.go`, each package that
   calls the helpers (`auth`, `client` and both under `cmd/` too) lists the
   new one, and the new package imports nothing of this module.
+
+### Show a room's title before its ID
+
+- **Kind:** enhancement
+- **What:** a `#room_id` in a message is drawn with the ID in color and
+  the title dim after it, `#1724803200042 (Friday deploy)`, and the `o`
+  view's line for it starts with the ID in bold. The title is what a
+  person reads, and `Ctrl+K` lists the rooms not joined by title too. On
+  a phone the long ID also pushes `not joined` off that line, so nothing
+  says why `Enter` only copies. Asked 2026-12-24.
+- **Proposal:** the title stands out and the ID is light: in a message
+  `#Friday deploy` in the link color, then the ID dim; in the `o` view
+  the title in bold first, the ID dim and last, and `not joined` where a
+  narrow window does not cut it. To decide at the start, on a mockup:
+  - whether the ID stays in the message or only in the `o` view (the
+    short labels of Apron links leave it out unless two rooms look
+    alike);
+  - how it looks without color, where dim and bright don't differ;
+  - DESIGN §4.3 shows the ID as written, with the title added, because a
+    title is any text a member chose: the rules that leave a title out
+    (one that looks like another room's, or starts with `~`, `@` or `#`)
+    stay, and then the ID is drawn as today.
+- **When:** docs/PLAN.md puts it before M3.12, with "Read a room before
+  joining".
+- **Done when:** a known room's title is the prominent part in a message
+  and in the `o` view, the ID the light one; `not joined` shows at 44
+  columns; `y` still copies the ID as written; a room without a usable
+  title is drawn by its ID; docs/GUIDE.md and DESIGN §4.3 and §9.3 say
+  so.
 
 ## When the phone can reach the Pi
 
