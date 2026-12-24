@@ -8,9 +8,10 @@ import (
 	"github.com/laraande/apron-tui/internal/store"
 )
 
-// Per-room recovery (docs/DESIGN.md §6, §4.3.5): phases, buffers, and
-// Recover, driven by the session loop. Every function here runs on the
-// loop goroutine.
+// Tracked rooms (docs/DESIGN.md §6, §4.3.5): which rooms are tracked, their
+// phases, and the saved positions they start from. The buffers are in
+// live.go, the recovery in recover.go. Every function here runs on the loop
+// goroutine.
 
 // Phase is what a room does with a live record (docs/DESIGN.md §6.3).
 type Phase int
@@ -139,17 +140,7 @@ func (l *loop) phase(room string) Phase {
 }
 
 // isThread reports whether the room's record has a parent_room_id.
-func (l *loop) isThread(room string) bool {
-	ri, ok := l.store.Room(room)
-	if !ok || ri.Record == nil {
-		return false
-	}
-	var r struct {
-		Parent string `json:"parent_room_id"`
-	}
-	_ = proto.Unmarshal(ri.Record, &r) // best effort: a record of the wrong shape leaves the field empty
-	return r.Parent != ""
-}
+func (l *loop) isThread(room string) bool { return l.st.parent(room) != "" }
 
 // trackable: the server has history and the room is a joined top-level
 // room, or a joined thread the UI opened (docs/DESIGN.md §6.3). Other

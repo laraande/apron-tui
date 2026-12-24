@@ -667,7 +667,7 @@ func (l *loop) roomKind(room string) (parent string, private bool) {
 		Parent  string `json:"parent_room_id"`
 		Private bool   `json:"private"`
 	}
-	_ = proto.Unmarshal(ri.Record, &rec) // best effort, as roomRow reads it
+	_ = proto.Unmarshal(ri.Record, &rec) // best effort, as roomOf reads it
 	if !proto.ValidOpaqueID(rec.Parent) || rec.Parent == room {
 		rec.Parent = ""
 	}

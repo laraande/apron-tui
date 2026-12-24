@@ -87,17 +87,14 @@ type Call struct {
 	Method string
 
 	frame  []byte
-	writes int // times written, each owed a reply; guarded by Conn.mu
-	done   chan struct{}
+	writes int           // times written, each owed a reply; guarded by Conn.mu
+	done   chan struct{} // closed when the call has its reply or has failed
 	result jsontext.Value
 	err    error
 }
 
-// Done is closed when the call has its reply or has failed.
-func (c *Call) Done() <-chan struct{} { return c.done }
-
-// Result returns the reply once Done is closed. An error reply is returned
-// as a *Error; use errors.As.
+// Result returns the reply once the call has it or has failed, and an error
+// before that. An error reply is returned as a *Error; use errors.As.
 func (c *Call) Result() (jsontext.Value, error) {
 	select {
 	case <-c.done:

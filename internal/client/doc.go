@@ -41,7 +41,7 @@
 //     (historyCall: its write with the kept id, its timeout, its short
 //     retry_after wait), and what its reply says (classifyHistory, for
 //     historyReply and loadReply alike; the history probe of identity.go
-//     reads its own reply, which it only logs); the clamped retry_after
+//     reads and applies its own reply, probeResult); the clamped retry_after
 //     wait (clampedWait) and the count of them in a row (waitCount), which
 //     the outbox shares; an auth or room-list reply's retry_after, and a
 //     page sign-in's closing notice, take the same wait.

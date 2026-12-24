@@ -187,7 +187,7 @@ func TestBareCloseCode(t *testing.T) {
 // (it was logged as "state", which the log redacts as an OAuth state).
 func TestConnStateReadableInDebugLog(t *testing.T) {
 	srv := fakeserver.Start(t)
-	dl, err := debuglog.Open(filepath.Join(t.TempDir(), "state"))
+	dl, err := debuglog.OpenServer(filepath.Join(t.TempDir(), "state"), "wss://a.example/")
 	if err != nil {
 		t.Fatal(err)
 	}
