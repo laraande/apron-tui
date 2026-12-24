@@ -232,11 +232,16 @@ type apronNames struct {
 	servers map[int]sanitize.Safe
 	// threads names the learned threads of a room.
 	threads map[roomRef]func(*room) sanitize.Safe
+	// titled: a room not in the sidebar keeps a title that the message does
+	// not draw, as /join's texts name it (join.go).
+	titled bool
 }
 
 // apronRoom is room ref's name: as the sidebar's, a thread's with its
 // room; for one not in the sidebar its learned title, a thread's with its
-// room when that is there, else its ID (B6, B8; M3.10d, B10, B11).
+// room when that is there, else its ID (B6, B8; M3.10d, B10, B11). A
+// learned title that the message does not draw in place of the ID (D§4.3)
+// could be read as another room's: the ID is the name then, unless c.titled.
 func (m *Shell) apronRoom(ref roomRef, c *apronNames) sanitize.Safe {
 	if n, ok := c.rooms[ref]; ok {
 		return n
@@ -249,6 +254,9 @@ func (m *Shell) apronRoom(ref roomRef, c *apronNames) sanitize.Safe {
 		r, parent := &room{id: ref.id}, roomRef{srv: ref.srv}
 		if e := m.servers[ref.srv].learned.rooms[ref.id]; e != nil {
 			r.title, r.private, parent.id = e.title, e.private, e.parent
+			if !c.titled && m.titleNotDrawn(ref, e.title) {
+				r.title = ""
+			}
 		}
 		if m.roomOf(parent) == nil {
 			n = r.label(m.glyphs(), false)
@@ -269,6 +277,17 @@ func (m *Shell) apronRoom(ref roomRef, c *apronNames) sanitize.Safe {
 	}
 	c.rooms[ref] = n
 	return n
+}
+
+// titleNotDrawn reports whether a message draws room ref, titled raw, by its
+// ID: not for a title that is the ID ignoring case, but for one of only locks
+// and muted marks too.
+func (m *Shell) titleNotDrawn(ref roomRef, raw string) bool {
+	if t, _ := m.shownTitle(ref.srv, ref.id); t.String() != "" {
+		return false
+	}
+	return m.otherTitle(ref.srv, ref.id).String() != "" ||
+		!sanitize.Visible(unprefixed(sanitize.Ident(raw).String()))
 }
 
 func (m *Shell) apronServer(i int, c *apronNames) sanitize.Safe {

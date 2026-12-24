@@ -5984,7 +5984,8 @@ says why.
   it from its people).
   It names no server and no thread's room, and ` · without the address's ?…`
   comes last, dim, left out where it does not fit whole. A learned title names
-  a room in the `Enter` text of an Apron link too.
+  a room in the `Enter` text of an Apron link too, under the host line's rule
+  (below).
 - The host line of an Apron link that leads to a room is `Apron link` in bold,
   ` · not joined`, not dim, for a known room not joined, then dim where it
   leads: the room (a thread after its room), ` in <server>` only when that is
@@ -5992,6 +5993,21 @@ says why.
   (slice M3.10g). Where the room and ` in <server>` do not both fit, the room
   (a thread with its room, as one) is cut first, down to 8 cells, so that the
   other server stays in view; `, a message` gets only the cells both leave.
+  A known room or thread you are not in is named by its ID, without its title,
+  where a message of its server would not draw that title in place of the ID
+  (D§4.3, such as another room's title or ID, or one that could read as a
+  user; also a title of only locks and muted marks): `#r9`, a private one
+  `🔒 r9`. A thread stays after its room (`#ops › t9`), and stands alone
+  (`#t9`) when that room is not in the sidebar. The ID is drawn as that of a
+  room without a title: a private room, and a thread drawn after its room,
+  lose the locks and muted marks at the ID's start (the address under the line
+  has it whole), and an ID that starts with `#` gets no second one, so it can
+  read as another room's (accepted). A title that is the ID ignoring case is
+  kept, also beside a room with the same title: the address under the line
+  tells them apart, and so does the ID after `/join` where the `Enter` text
+  has one (beside a joined room of that name it says `/join it first`, N44).
+  The `Enter` text names a room as the line does; the texts of `/join` keep
+  the title.
 - For a room you are not in, on the server in view, the `Enter` text names
   `/join <room_id>` where `/join` takes that ID for this very room (slice
   M3.10d, `docs/briefs/M3.10d.md`): the room is known (D§4.3), and no joined

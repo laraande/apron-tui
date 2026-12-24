@@ -1111,15 +1111,18 @@ It also keeps it:
 A label follows a rename, a join or a leave at once.
 
 In the `o` list, `Enter` follows only an Apron link that names a room you are
-in. Its host line there says `Apron link`, then `not joined` for a [known
-room](#rooms-named-in-text) you are not in, then where it leads, such as `#ops,
-a message` (with ` in <server>` when that is not the message's own server; in a
-narrow window the room's name is cut before the server's),
-`other.example/ws, not one of your servers`, `invite or sign-in link`, `names
-no room` or `can't be read`. (An
-address on `link.apron.chat` written any other way, say with `http` or a port,
-shows its host as a web address does, but is only copied, never opened in a
-browser.)
+in. Its host line there says `Apron link`, then `not joined` for a
+[known room](#rooms-named-in-text) you are not in, then where it leads, such as
+`#ops, a message` (with ` in <server>` when that is not the message's own
+server; in a narrow window the room's name is cut before the server's),
+`other.example/ws, not one of your servers`, `invite or sign-in link`,
+`names no room` or `can't be read`. A room you are not in is named by its ID,
+here and in what `Enter` says, where a message draws it
+[by its ID](#rooms-named-in-text), unless its title is the same as the ID but
+for upper and lower case: `#r_82`, `🔒 r_82` for a private room, `#ops › t9` for
+a thread. (An address on `link.apron.chat` written any other way, say with
+`http` or a port, shows its host as a web address does, but is only copied,
+never opened in a browser.)
 
 The server a link names is the one in your list with exactly that address.
 When there is none, and the link's address has no query (`L` leaves it out),

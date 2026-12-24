@@ -413,26 +413,6 @@ lost data, a crash or a stall: the §9.10 list).
   sender and build of today; tests for a mention, the typing part, `/invite`
   and `/remove`.
 
-### An Apron link's line names a room by a title that looks like another's
-
-- **Kind:** bug
-- **What goes wrong:** in the `o` view the line of an Apron link to a
-  known room not joined names it by its title alone, also when that title
-  looks the same as a sidebar room's: with `#General` joined, a link to
-  another room `r9` titled `General` says `Apron link · not joined ·
-  #General`, and `Enter` says `you are not in #General: /join r9`. The
-  message draws `#r9` by its ID in that case, and so does its own line in
-  the view. Only the address under the line, and the ID in the `Enter`
-  text, tell the two apart.
-- **Where seen:** 2026-12-24, the code review of M3.10g, by reading the
-  code; there since slice M3.10d.
-- **Severity:** low: the line says `not joined` first, and `Enter` goes
-  nowhere.
-- **Fix:** fix lane: `apronRoom` (`internal/ui/apronlink.go`) names a
-  learned room by its ID, or adds it, where `learned.titles` has no title
-  to draw for it; tests for the line and the `Enter` text, for a thread
-  under its room too.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
