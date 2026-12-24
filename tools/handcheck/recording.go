@@ -38,8 +38,9 @@ type frame struct {
 	Pos    string        // file:line
 	Step   string
 	Pane   string // the pane the step acts on
-	Judged bool   // a see, see-not or row held on this capture
+	Judged bool   // a see, see-not, seen or row held on this capture
 	Failed bool   // the step failed on this capture
+	Back   bool   // a seen held on an earlier frame: this one repeats its screens and time
 	Err    string
 	Gap    int // frames left out just before this one
 	Panes  []paneShot
@@ -158,6 +159,47 @@ func (r *runner) pin(s step, h string) *frame {
 		}
 	}
 	return r.snap(s, h, true)
+}
+
+// shown is the newest frame whose capture of pane shows text on one row,
+// or nil: of the current check, or the last one before it, which is the
+// screen the check began with. One from before the pane's latest start
+// shows a client that has quit. Frames are samples: a text drawn and
+// cleared between two captures is in none.
+func (r *runner) shown(pane, text string) *frame {
+	if r.rec == nil {
+		return nil
+	}
+	for i := len(r.rec.frames) - 1; i >= 0; i-- {
+		f := &r.rec.frames[i]
+		if f.Back {
+			continue // no capture of its own
+		}
+		if f.ID <= r.startedAt[pane] {
+			return nil
+		}
+		if lineOf(strings.Split(runsText(parseRuns(f.raw[pane])), "\n"), text) >= 0 {
+			return f
+		}
+		if f.Check != len(r.checks)-1 {
+			return nil
+		}
+	}
+	return nil
+}
+
+// again adds a frame for step s, which held on the earlier frame f: its
+// screens and its time.
+func (rec *recorder) again(r *runner, s step, f frame) *frame {
+	rec.nextID++
+	rec.captured++
+	f.ID, f.Check, f.Seq = rec.nextID, len(r.checks)-1, r.seq
+	f.Pos, f.Step, f.Pane = shortPos(s.pos), s.String(), s.pane
+	f.Judged, f.Failed, f.Err, f.Back = true, false, "", true
+	f.Gap, rec.pending = rec.pending, 0
+	rec.frames = append(rec.frames, f)
+	rec.bytes += f.size
+	return &rec.frames[len(rec.frames)-1]
 }
 
 func shortPos(pos string) string {
@@ -298,7 +340,11 @@ func (rec *recorder) view(checks []checkReport, budget int) *recView {
 	for _, f := range fs {
 		v.LeftOut += f.Gap
 	}
-	v.Secs = fmt.Sprintf("%.1f", fs[len(fs)-1].At.Seconds())
+	var end time.Duration
+	for _, f := range fs { // a Back frame has an earlier time
+		end = max(end, f.At)
+	}
+	v.Secs = fmt.Sprintf("%.1f", end.Seconds())
 	num := map[int]int{} // frame ID → its number on the page
 	for i, f := range fs {
 		num[f.ID] = i + 1

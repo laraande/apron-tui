@@ -55,15 +55,6 @@ Hit once (#623, 2026-12-24: seven label goldens; CI's two test jobs
 failed after the PR was marked ready). Sketch: `make check` runs the
 tests with `TZ=UTC`, as CI does. Size S.
 
-### The quick-mutes hand check fails about two runs in three
-
-`handcheck/pre-d2.hc` mutes rooms quickly to meet the server's limit, then
-looks for the "slow down" notice; often the notice is not on the screen.
-Hit once (#632, 2026-12-24: 5 of 15 runs passed, 3 of 7 of them on main),
-and it took 14 more runs to show that the branch was not the cause. Sketch:
-find out whether the limit is not reached or a later answer replaces the
-notice, then make the scenario reach it every time. Size S.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.

@@ -389,6 +389,64 @@ func TestNegativeChecksWaitToBeSure(t *testing.T) {
 	}
 }
 
+// seen TEXT holds when the screen the check began with, or one captured
+// since, showed TEXT, though the screen no longer does. It gets a frame
+// of its own, showing that capture. A screen gone before the check began
+// doesn't count, nor one of another pane, or of a client that has quit.
+func TestSeenLooksBackOverTheCheck(t *testing.T) {
+	play := func(body string, screens ...string) (*runner, []result) {
+		r := newTestRunner(t, &fakeRex{screens: screens})
+		r.timeout, r.inputWait = 0, 100*time.Millisecond
+		return r, r.play(mustParse(t, body))
+	}
+	r, res := play("check \"c\"\n  start\n  key x\n  key y\n  seen \"slow down\"\n", "a", "! slow down", "b")
+	if err := summary(&strings.Builder{}, res); err != nil {
+		t.Fatalf("a notice a later key cleared: %v", res[1].err)
+	}
+	fs := r.rec.frames
+	if len(fs) != 4 || fs[1].Judged || !fs[3].Judged || !strings.HasPrefix(fs[3].Step, "seen") ||
+		fs[3].raw["1"] != fs[1].raw["1"] || fs[3].At != fs[1].At {
+		t.Errorf("frames: %+v", fs)
+	}
+	steps := r.checks[1].Steps
+	if last := steps[len(steps)-1]; !strings.Contains(last.raw, "slow down") || last.FrameID != 4 {
+		t.Errorf("the report shows frame %d: %q", last.FrameID, last.raw)
+	}
+
+	if _, res := play("check \"c\"\n  start\n  seen \"late\"\n", "a", "a", "late"); res[1].err != nil {
+		t.Errorf("a text that comes while it waits: %v", res[1].err)
+	}
+	if _, res := play("check \"c\"\n  start\n  key x\n  seen \"slow down\"\n", "slow", "down"); res[1].err == nil {
+		t.Error("a text no capture showed passed")
+	}
+	if _, res := play("check \"c\"\n  start\n  seen \"slow down\"\n", "a"); res[1].err == nil || !strings.Contains(res[1].err.Error(), "since the check began") {
+		t.Errorf("a failure says what it looked at: %v", res[1].err)
+	}
+	// On the screen as the check began, with a key that redraws nothing or not.
+	two := "check \"one\"\n  start\n  see \"slow down\"\ncheck \"two\"\n"
+	if _, res := play(two+"  key x\n  seen \"slow down\"\n", "slow down", "slow down", "b"); res[2].err != nil {
+		t.Errorf("the screen the check began with: %v", res[2].err)
+	}
+	if _, res := play("check \"one\"\n  start\n  key x\ncheck \"two\"\n  seen \"slow down\"\n", "slow down", "b"); res[2].err == nil {
+		t.Error("a screen gone before the check began counted")
+	}
+	// Nor through the frame an earlier seen left.
+	if _, res := play("check \"one\"\n  start\n  key x\n  seen \"slow down\"\ncheck \"two\"\n  seen \"slow down\"\n", "slow down", "b"); res[1].err != nil || res[2].err == nil {
+		t.Errorf("after an earlier seen: %v, then %v", res[1].err, res[2].err)
+	}
+	f := &fakeRex{screens: []string{"slow down", "b"}, exitOnKeys: true}
+	r = newTestRunner(t, f)
+	r.timeout, r.inputWait = 0, 100*time.Millisecond
+	res = r.play(mustParse(t, "check \"c\"\n  start\n  quit\n  start\n  seen \"slow down\"\n"))
+	if res[1].err == nil || !strings.Contains(res[1].err.Error(), "seen") {
+		t.Errorf("a client that has quit counted, or another step failed: %v", res[1].err)
+	}
+	// Pane 1 starts on "a", pane 2 on "slow down"; both show "b" after.
+	if _, res := play("check \"c\"\n  start\n  start on 2\n  seen \"slow down\"\n", "a", "a", "slow down", "b"); res[1].err == nil {
+		t.Error("another pane's capture counted")
+	}
+}
+
 func TestStartQuitAndPanes(t *testing.T) {
 	f := &fakeRex{screens: []string{""}}
 	r := newTestRunner(t, f)

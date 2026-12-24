@@ -129,6 +129,8 @@ func TestParseFileErrors(t *testing.T) {
 		{"type a b\n", "type TEXT"},
 		{"check\n", "check LABEL"},
 		{"see-not\n", "see-not TEXT"},
+		{"seen\n", "seen TEXT"},
+		{"seen a in red\n", "seen TEXT"},
 		{"server\n", "the server's own flags"},
 		{"server title x\n", "the server's own flags"},
 		{"include\n", "include takes one path"},
