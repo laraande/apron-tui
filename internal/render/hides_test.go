@@ -642,6 +642,8 @@ func FuzzMarkdownHidesNothing(f *testing.F) {
 		"[](http://000000000#&#X90;00000\x1b0)", "[](http://000000@00#&#X90;00000\x1b0)", "[](http://000@0/&#X90;#&#10;)", "[0](https://0000000#00&#X90;0&#10;)", "[0](https://000000000/&#X90;00000\r)",
 		"[x](https://e.example/&#x9d;t&#10;b\\&#7;c&#x9d;\\&#7;d)",
 		"a &#27;]0;t&#13;&#10;b", "a &#27;]0;t\\&#13;b", "a &#27;]0;t&#13;b&#7; c", "a &#x9d;t\\&#13;b\\&#7; c", "a &#27;]0;t&#13;b\r&#27;^u&#13;c",
+		// Closing marks, no-break spaces and pairs at a URL's end.
+		"a https://e.example\u201d\u201d\u00a0\u00a0\u201d b", "**a https://e.example/\u201cx\u201d\u201d** &#27;]0;", "a https://e.example/&amp;\u201d&#38;\u00bb", "a https://e.example/\u201dx\u201d\u201d b",
 	} {
 		for p := 0; p <= len(s); p++ {
 			f.Add(s, uint16(p))

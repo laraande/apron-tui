@@ -455,27 +455,6 @@ lost data, a crash or a stall: the §9.10 list).
   sender and build of today; tests for a mention, the typing part, `/invite`
   and `/remove`.
 
-### A closing quote after a URL is taken as part of its host
-
-- **Kind:** bug
-- **What goes wrong:** an `http` or `https` URL that ends at its host, right
-  before a closing `”`, a `…` or the like, takes that character as part of the
-  host. `“https://example.com”` in curly quotes is drawn, listed and opened as
-  `https://example.xn--com-9o0a`, a host that the sender did not write. The
-  ASCII `"` ends a URL (`urlRest`, `internal/render/links.go`), and `trimURL`
-  drops only ASCII punctuation. With a path (`https://example.com/”`) the
-  quote is percent-encoded at its end. A host that is only shown as text
-  leaves such a character out (docs/DESIGN.md §9.3).
-- **Where seen:** the second code review of fix-unopenable-url-host
-  (2026-12-23), by a probe; main does the same. Not seen in use, but anyone
-  who writes a URL in curly quotes meets it.
-- **Severity:** low: the link leads nowhere, and the address drawn is not the
-  one written.
-- **Fix:** fix lane: have `trimURL` drop closing punctuation outside ASCII
-  too, and goldmark's linkify with it (it trims by itself), with a test for
-  each form in plain text and markdown; what a path may end in is to be
-  agreed.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
