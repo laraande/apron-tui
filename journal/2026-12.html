@@ -127,6 +127,14 @@ td.miss{padding:5px 8px}
  <a href="../">The journal</a>
 </nav>
 <main>
+<article class="day" id="2026-12-24">
+ <h2><a class="self" href="#2026-12-24">Thursday 24 December</a></h2>
+ <dl>
+  <dt>CI</dt><dd>1 run: 0 passed, 1 running</dd>
+  <dt>CodeQL</dt><dd>1 run: 0 passed, 1 running</dd>
+  <dt>Conformance</dt><dd>1 run: 0 passed, 1 running</dd>
+ </dl>
+</article>
 <article class="day" id="2026-12-23">
  <h2><a class="self" href="#2026-12-23">Wednesday 23 December</a></h2>
  <dl>
@@ -154,8 +162,8 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/622">#622</a></p><ul><li><b>First build:</b> code and spec reviews; 9 findings fixed.</li><li><b>Widened build, code review:</b> 12 findings.</li><li><b>Widened build, security review:</b> one low finding, the host split by emphasis.</li><li><b>Widened build, spec review:</b> nothing that breaks the spec.</li><li><b>Re-check of those fixes:</b> 4 findings, put to the maintainer.</li><li><b>After the last re-check, not reviewed:</b> the fixes of those three, the fuzz test change, and the rebase onto <code>main</code>, which conflicted in <code>internal/render/markdown.go</code>, <code>internal/render/message.go</code>, <code>internal/ui/links.go</code> and `docs/DESIGN.…</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/624">#624</a></p><ul><li><b>Code review</b> (6 findings).</li><li><b>Security review</b>: no findings.</li><li><b>Re-check of those fixes</b> (3 low findings).</li><li><b>Second code review</b> (9 findings).</li><li><b>Last re-check</b>, of the fixes to those two: no findings.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>91 runs: 80 passed, <span class="bad">1 failed</span> (ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51395635176">main</a>), 8 cancelled, 2 running · median 6 min</dd>
-  <dt>CodeQL</dt><dd>90 runs: 89 passed, 1 running · median 2 min</dd>
+  <dt>CI</dt><dd>91 runs: 81 passed, <span class="bad">2 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51538640589">#623</a>; ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51395635176">main</a>), 8 cancelled · median 6 min</dd>
+  <dt>CodeQL</dt><dd>90 runs: 90 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>19 runs: 19 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 23 min, longest 8 h 6 min (<a href="https://github.com/laraande/apron-tui/pull/591">#591</a>)</dd>
  </dl>
