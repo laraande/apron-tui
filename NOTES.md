@@ -140,7 +140,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N41 | `server.ping` of 0 or less | ours | M1 | `TestN41_PingZeroIsNoPing`, `TestN41_StoppedPingerKeepsWriteInProgress`, `TestN41_StoppedPingerSendsNoMore` | open, interim |
 | N42 | `auth` result without `you` and without an error | upstream | M1 | `TestN42_AuthResultWithoutIdentitySignsOut`, `TestN42_LoginResultWithoutIdentity`, `TestN42_LoginDirectRefused` | open, interim |
 | N43 | An id-less error before the `server` frame | upstream | M1 | `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`, `TestN43_BareNoticeThenServer`, `TestN43_LoginServerAtCapacity` | open, interim |
-| N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle`, `TestN44_TitleJoinedLaterPrints`, `TestN44_TitleNoMatchSaidOnce`, `TestN44_TitleJoinedTwiceLaterExits`, `TestN44_RoomListResolution`, `TestN44_LaterListings`, `TestN44_RoomListHostile`, `TestN44_AmbiguousTitleSaidOnce`, `TestN44_AmbiguousTitleOnceOverServer`, `TestN44_RoomListChurnKeepsNoTitles`, `TestN44_ResolvedByTitleStatusLinesFollowFilter`, `TestN44_PartialListingNoMatchSilent`, `TestN44_RoomlessPartialListingSaysNoMatchOnce`, `TestN44_ResolvedByTitleResumeSavesOnlyTailed`, `TestN44_TitleRematchedAfterLoss`, `TestN44_TitleLostSaysJoinHintOnce`, `TestN44_TitleLostTwoRoomsExits`, `TestN44_LossKeepsIDMatchAndPartial`, `TestN44_TitleLostAtRoomListOrder`, `TestN44_JoinJoinedNameBeforeListedID`, `TestN44_ListingRefusedSaysNameByID`, `TestN44_ListingRefusedLineCases`, `TestN44_ListingRefusedThenListedResolves`, `TestN44_ListingRefusedLineSanitizesName`, `TestN44_RoomlessThenRefusedSaysBothLines`, `TestN44_RefusedAfterJoinPromise`, `TestN44_RelistRefusedCorrectsPromise` | open, interim; `/join` (M3.1d3, 2026-12-18): the joined rooms first, by ID then by name, then the listing of the rooms not joined, by ID then by title (the user's decision, the slice's B4); two matches at a step say `matches 2 rooms: use the room_id` |
+| N44 | What `#name` names when titles collide | ours | M1 | `TestN44_RoomFilterAmbiguousTitle`, `TestN44_TitleJoinedLaterPrints`, `TestN44_TitleNoMatchSaidOnce`, `TestN44_TitleJoinedTwiceLaterExits`, `TestN44_RoomListResolution`, `TestN44_LaterListings`, `TestN44_RoomListHostile`, `TestN44_AmbiguousTitleSaidOnce`, `TestN44_AmbiguousTitleOnceOverServer`, `TestN44_RoomListChurnKeepsNoTitles`, `TestN44_ResolvedByTitleStatusLinesFollowFilter`, `TestN44_PartialListingNoMatchSilent`, `TestN44_RoomlessPartialListingSaysNoMatchOnce`, `TestN44_ResolvedByTitleResumeSavesOnlyTailed`, `TestN44_TitleRematchedAfterLoss`, `TestN44_TitleLostSaysJoinHintOnce`, `TestN44_TitleLostTwoRoomsExits`, `TestN44_LossKeepsIDMatchAndPartial`, `TestN44_TitleLostAtRoomListOrder`, `TestN44_JoinJoinedNameBeforeListedID`, `TestKnownRoomJoinText`, `TestKnownRoomJoinTextReachesTheRoom`, `TestKnownRoomJoinAfterAWait`, `TestKnownRoomJoinByTitle`, `TestN44_ListingRefusedSaysNameByID`, `TestN44_ListingRefusedLineCases`, `TestN44_ListingRefusedThenListedResolves`, `TestN44_ListingRefusedLineSanitizesName`, `TestN44_RoomlessThenRefusedSaysBothLines`, `TestN44_RefusedAfterJoinPromise`, `TestN44_RelistRefusedCorrectsPromise` | open, interim; `/join` (M3.1d3, 2026-12-18): the joined rooms first, by ID then by name, then the listing of the rooms not joined, by ID then by title (the user's decision, the slice's B4); between the two, a known room or thread not joined by its exact ID (M3.10d, B15, the user's decision, 2026-12-23); two matches at a step say `matches 2 rooms: use the room_id` |
 | N45 | Demo denies a token on a connection without `Origin`? | observe | M1 | `TestN45_TokenSignInSendsNoOrigin`, `TestN45_PasskeyFinishSendsNoOrigin` | observed: the demo (`apron-cloudflare-demo/11`) answers an unknown token with `denied` "This connection sends no Origin; passkeys need a configured origin", 2026-12-01; a valid `/invite-device` token signs in without `Origin` on the demo and on apron-go/10 (2026-12-01). A webauthn begin without `Origin` gets `external` alone (no `public_key`) on both, 2026-12-01. The passkey finish with `code` without `Origin` signs in on a local apron-go/10 (aprond at its last v10 commit), 2026-12-02; on the demo not observed yet (the code sends none: `TestN45_PasskeyFinishSendsNoOrigin`, and on a redialed connection `TestLoginSilentConnectionRedials`, `TestN54_FinishRetriedAfterLostReply`). A local apron-go/11 binds an email sign-in's token to the `Origin` of the connection that signed in, 2026-12-02 |
 | N46 | A stored token when `token` is only in `server.signup` | upstream | M1 | `TestN46_TokenInSignupOnlyIsSent`, `TestN46_LoginTokenInSignupOnly` | open, interim |
 | N47 | A result's `token` when the server offers no `token` scheme | upstream | M1 | `TestN47_TokenFromServerWithoutTokenScheme`, `TestN47_TokenNotOfferedNotKept`, `TestN53_TokenNotOfferedStoresNothing`, `TestN47_GuestTokenNotOfferedKeepsGuest` | open, interim |
@@ -176,7 +176,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark`, `TestN77_EmphasizedMentionNotStyled` | open, interim |
 | N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd`, `TestLoginHidesAddressQuery`, `TestSignInNotesHideAddressQuery`, `TestAddServerHidesAddressQuery`, `TestAddServerAlreadyListedNamesHost`, `TestAddServerAlreadyListedSameTitle`, `TestAddServerAlreadyListedHostForms`, `TestN78_AlreadyListedKeepsTheHost`, `TestN78_AlreadyListedEdges`, `TestN78_AlreadyListedFittedAtEachDraw`, `TestN78_AlreadyListedHostileAtEachWidth`, `TestN78_AlreadyListedChangesNothingElse`, `TestN78_AlreadyListedWidthProperty`, `TestAddServerListedNarrowGolden` | open, interim (as the web client, the user's call, 2026-12-03) |
 | N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestN79_InvalidEntryListed`, `TestN79_BadEntryShown`, `TestN79_BadEntryDoesNotHideAServer`, `TestN79_BadEntryNeverEqualsNormalized`, `TestN79_QueryOnlyFaultIsHidden`, `TestN79_AddServerNeverMatchesABadRow`, `TestN79_OnlyBadEntriesOpenTheUI`, `TestN79_InvalidEntryTextIsSanitized`, `TestN79_InvalidEntryGolden`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`, `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`, `TestN79_UIConnectAfterYes`, `TestN79_UISignInNamesNoFlag`, `TestN79_UIYesLine`, `TestN79_UIYesDials`, `TestN79_FlagLineWinsOverUIYes`, `TestN79_UIYesHoldsForRun`, `TestN79_UIPasteWhileAskingLeavesAddress`, `TestN79_UIQuestionIgnoresEarlyKeys`, `TestN79_UIQuestionCtrlCQuitsWhileSettling`, `TestN79_UINoAsksAgain`, `TestN79_AddServerInsecureAsks`, `TestN79_AddServerInsecureYesHolds`, `TestN79_AddServerAsksAgain`, `TestN79_AddServerAsksQueuedNow`, `TestN79_AddServerQuestionsSettle`, `TestN79_ProblemBeforeStateReason` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI asks in its status bar (M2.3d2); `/add-server` asks for a new address, and again for a server refused by a no (M2.3f) |
-| N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom`, `TestN80_ThreadMentionsUseDirectParentOnly`, `TestN80_NewThreadParent`, `TestSwitchThreadsAsk`, `TestSwitchThreadsName` | open, interim; the switcher asks for the threads of the room a new thread would go under, and names a thread whose room is not joined by its own name alone (M3.7a3); a public thread counts its direct parent's members for a mention, not a grandparent's, and a parent the client does not hold counts no one, M3.3a1, 2026-12-19 (the user's OK) |
+| N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom`, `TestN80_ThreadMentionsUseDirectParentOnly`, `TestN80_NewThreadParent`, `TestSwitchThreadsAsk`, `TestSwitchThreadsName`, `TestN80_LearnedThreadWithoutItsRoom` | open, interim; the switcher asks for the threads of the room a new thread would go under, and names a thread whose room is not joined by its own name alone (M3.7a3), as the `o` view does (M3.10d); a public thread counts its direct parent's members for a mention, not a grandparent's, and a parent the client does not hold counts no one, M3.3a1, 2026-12-19 (the user's OK) |
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/11 and the demo |
 | N83 | Your reactions and messages under an earlier `user_id` of your account | upstream | M2 | `TestN83_OwnReactionsByNewestUserID` | open, interim |
@@ -292,6 +292,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N194 | An `upload` embed's `url` that is on another origin, or relative (§4.8, §4.8.4) | upstream | M3 | `TestN194_UploadAddressListedAsSent` | open, interim (M3.10a2, B5): `o` lists it, whatever its origin, not resolved (B16: in one that is no web address, what the terminal can't draw as sent is percent-encoded); a relative one is only copied; aprond (`b9ca7aa`) sends an absolute one (read from its code, not observed) |
 | N195 | An Apron link whose keys don't decode, whose first `server` is no address, or whose first `room` is no `room_id` or holds U+2800 (A.4, §2.4, §5.4) | upstream | M3 | `TestN195_UnreadableLinkIsNotFollowed` | open, interim (M3.10a3, B5; the `room` part is the user's choice, 2026-12-23): not followed, only copied, and said to be unreadable; no later `server` or `room` is tried; so a real room whose ID holds U+2800, which §2.4 allows, can't be followed; an ID without blanks is still shown as a name |
 | N196 | How often a client may send `typing`, and how a server says that it was too often (§1.1, §4.6) | upstream | M3 | `TestN196_TypingUpdatesAreCappedPerSession` | open, interim; clarification needed; the user's choice, 2026-12-23 (docs/briefs/fix-typing-send-limit.md, F1 to F4): `typing: 15`, again after 12 s, and at most 8 updates in 60 s for each session; observed: a private notice in the room, "Typing updates are limited to 10 per minute, so others may not see you typing for a moment.", the public demo, 2026-12-23; aprond (`b9ca7aa`) drops what is over its own limit without a word (read from its code, not observed) |
+| N197 | Which rooms not joined are "known", and for how long (A.3, §4.2.1, §4.2.3) | upstream | M3 | `TestN197_KnownRoomStays` | open, interim (M3.10d, B2, the user's choice, 2026-12-23, and B5): one that any list of rooms or threads not joined named since the sign-in, up to 500 of earlier lists, with its last title, also after it was deleted or made private; a rename told by `updated` is not taken in; slice M3.10e does it (decided by the user, 2026-12-23) |
 | N198 | Two frames with one `id` on one connection: one reply or two (§1.1, §1.2) | upstream | M3 | `TestN198_ErrorThenOtherReply`, `TestN198_OddReplyThenOtherReply`, `TestN145_OpenWriteOddReplies` | open, interim; clarification needed; a result is final, and after an error one more reply is awaited, never more than frames written (the user, 2026-12-23); observe: what aprond answers to `R` on a stalled write (not observed yet) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
@@ -1509,18 +1510,24 @@ into its output under the same label.
   `TestN44_RoomlessThenRefusedSaysBothLines`,
   `TestN44_RefusedAfterJoinPromise`,
   `TestN44_RelistRefusedCorrectsPromise`.
-- `/join #general` (M3.1d3, 2026-12-18; the user's decision, the
-  slice's B4) looks in two places in order: the joined rooms and
-  threads, by `room_id` then by the name the sidebar shows; then the
-  last listing of the rooms not joined, by `room_id` then by title.
-  An exact `room_id` wins within each place, but a joined room's name
-  comes before a listed room's `room_id`: with a joined room named
-  `general` and a room not joined whose ID is `general`, `/join
-  general` says `already in #general`, and the other room can't be
-  joined by that name. Two matches at one step say `#general matches 2
-  rooms: use the room_id` and send nothing. Code:
-  `internal/ui/join.go` (`joinFind`). Test:
-  `TestN44_JoinJoinedNameBeforeListedID`.
+- `/join #general` (M3.1d3, 2026-12-18; the user's decision, the slice's B4)
+  looks in order: the joined rooms and threads, by `room_id` then by the name
+  the sidebar shows; then the known rooms and threads not joined (N197), by
+  exact `room_id` only (M3.10d, B15; the user's decision, 2026-12-23); then the
+  last listing of the rooms not joined, by `room_id` then by title. So a joined
+  room's name comes before the `room_id` of a room not joined: with a joined
+  room named `general` and a room not joined whose ID is `general`, `/join
+  general` says `already in #general`, and the other room can't be joined by
+  that name. Two matches at one step say `#general matches 2 rooms: use the
+  room_id` and send nothing. A known room's `room_id` comes before any title of
+  a room not joined, so another room titled as that ID is not joined in its
+  place, and no listing is asked for that could bring one. The `o` view names
+  `/join <room_id>` only where this lookup reaches that known room, else `/join
+  it first` (M3.10d, B14). Code: `internal/ui/join.go` (`joinLookup`, which
+  both use, and `joinFind`), `internal/ui/apronlink.go` (`apronWhy`). Tests:
+  `TestN44_JoinJoinedNameBeforeListedID`, `TestKnownRoomJoinText`,
+  `TestKnownRoomJoinTextReachesTheRoom`, `TestKnownRoomJoinAfterAWait`,
+  `TestKnownRoomJoinByTitle`.
 
 ### N45. Does a server deny a token on a connection without `Origin`? (§3.2.1, §4.10, §4.12.4)
 
@@ -2654,14 +2661,16 @@ parent leaves its threads, nor how to show a thread without its parent.
   parents make a cycle, the direct parent of the thread in view.
 - The switcher's threads (M3.7a3): `Ctrl+K` asks for those of the room a
   new thread would go under, by the same walk, an unjoined parent's ID
-  included. A thread whose room is not joined shows by its own name alone.
+  included. A thread whose room is not joined shows by its own name alone,
+  as in the `o` view (M3.10d).
 - Mentions (M3.3a1, the user's OK, 2026-12-19): a public thread counts
   its direct parent's members for a mention, not a grandparent's; a
   parent the client does not hold counts no one.
 - Tests: `TestN80_RoomsListedCarryParentAndPrivate`,
   `TestN80_ThreadWithoutJoinedParentIsARoom`,
   `TestN80_ThreadMentionsUseDirectParentOnly`, `TestN80_NewThreadParent`,
-  `TestSwitchThreadsAsk`, `TestSwitchThreadsName`.
+  `TestSwitchThreadsAsk`, `TestSwitchThreadsName`,
+  `TestN80_LearnedThreadWithoutItsRoom`.
 
 ### N81. An identity change on a server without `rooms` (§3.3.3, §3.4; design §5.7)
 
@@ -5190,8 +5199,9 @@ reference under the first reading and not under the second.
   and `2#ops` do not.
 - Cost: a client that reads "letter" as Unicode would not take `é#ops`
   as a reference; the text still sends as typed, so only what is shown
-  differs: the popup, and in a message's text a room of the sidebar,
-  drawn here in cyan with its title (M3.10b) and there as plain text.
+  differs: the popup, and in a message's text a room of the sidebar or a
+  known one (M3.10d), drawn here in cyan with its title (M3.10b) and there
+  as plain text.
 - What would settle it: A.3 naming the character class.
 - Mentions (M3.3a1, 2026-12-19): the same reading for an `@` before a
   mention token: only an ASCII letter or digit before it stops it, so
@@ -5915,6 +5925,33 @@ Open, interim. Not seen on a real server; found by reading.
 - Related: N61, N119.
 - Code and test: `typingSendStep` in `internal/client/typingsend.go`;
   `TestN196_TypingUpdatesAreCappedPerSession`.
+
+### N197. Which rooms not joined are known, and for how long (A.3, §4.2.1, §4.2.3)
+
+- Facts: A.3 lets a client show a `#id` that refers to a known room with its
+  title, and has unknown IDs render as written; it does not say what "known"
+  is. §4.2.1 lets a server list only the most recently active rooms in
+  `not_joined`, so a room a list leaves out may still be there. Nothing tells
+  a client that a room it has not joined was deleted or made private. §4.2.3
+  sends the new and edited threads of a joined room to its members in
+  `updated`, also to those who did not join the thread.
+- Question: is a room known once a list named it, until when, and how does a
+  client learn that a room not joined is gone?
+- Interim (docs/briefs/M3.10d.md, B2, the user's choice, 2026-12-23, and B5):
+  a room or thread that a list of rooms or threads not joined named since the
+  sign-in is known, with the latest title a list gave it; those of earlier
+  lists up to 500. A list that no longer names it does not take the title
+  away.
+- The consequence: a room deleted or made private since may show its last
+  title until the sign-out.
+- Found by the slice's spec review, 2026-12-23: a renamed thread keeps its old
+  title until `Ctrl+K` in its room, though `updated` told the new one: the
+  session drops an update of a room not joined (`sidebar.update`,
+  `internal/client/roomlist.go`). Decided by the user, 2026-12-23: slice M3.10e
+  takes the rename in (docs/BACKLOG.md).
+- Related: N80, N147.
+- Code and test: `learnList` in `internal/ui/roomtitles.go`;
+  `TestN197_KnownRoomStays`.
 
 ### N198. Two frames with one `id` on one connection: one reply or two (§1.1, §1.2)
 

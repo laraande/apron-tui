@@ -472,6 +472,7 @@ func (m *Shell) threadsEvent(i int, ev client.RoomThreads) {
 		return
 	}
 	m.servers[i].threads = ev
+	m.learnList(i, listedThreads, ev.List, ev.Parent)
 	if ev.Parent == "" {
 		m.forgetUnsent(i)
 	}

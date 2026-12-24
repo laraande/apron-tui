@@ -100,7 +100,7 @@ func (o Options) url(l sanitize.Link, raw string, a attr) []span {
 // removed to show.
 func (o Options) urlText(l sanitize.Link, raw string, a attr) []span {
 	if o.links != nil {
-		*o.links = append(*o.links, l) // every URL drawn comes here (Links)
+		*o.links = append(*o.links, Found{Link: l}) // every URL drawn comes here (Links)
 	}
 	if o.Placeholders && !l.CanOpen() && !l.Suspicious() {
 		return o.line(raw, urlAttr(l, a))

@@ -360,20 +360,22 @@ server by its name, case ignored.
 
 It looks among the rooms you are in first: for one of them it moves the view
 there and says `already in #ops` (when the room came only after `looking for`,
-below, and you typed or moved since, the view stays). Then it looks in the
-last list of rooms you have not joined; when the name is in neither, it asks
-the server for that list once, with `looking for #ops…` in the status bar
-while it waits (the line stays in the input).
+below, and you typed or moved since, the view stays). Then it takes the ID of a
+[known room or thread](#rooms-named-in-text) you are not in, also when another
+room has that ID as its title. Then it looks in the last list of rooms you have
+not joined, by ID and then by title; when none of these has the name, it asks
+the server for that list once, with `looking for #ops…` in the status bar while
+it waits (the line stays in the input).
 
 Once the connection is up but not yet live (connected and waiting for the
 server, signing in or syncing), the line waits with `looking for #ops…` and
 looks once it is live. Before that, a dropped connection or a sign-in as
-another account ends it as it ends a wait for the list (below), a sign-out or
-a closed session says `<server> is not signed in: nothing sent`, and a server
+another account ends it as it ends a wait for the list (below), a sign-out or a
+closed session says `<server> is not signed in: nothing sent`, and a server
 that drops rooms meanwhile says `<server> has no rooms` and sends nothing.
 While the connection is still dialing or waiting to reconnect, the list can't
-be asked for: a name neither has is joined as a room ID, as typed, if it has
-no spaces, and otherwise says `could not look up #my room on <server>: not
+be asked for: a name none of these has is joined as a room ID, as typed, if it
+has no spaces, and otherwise says `could not look up #my room on <server>: not
 connected`.
 
 Two rooms of one name say `#general matches 2 rooms: use the room_id` and send
@@ -785,24 +787,43 @@ quit apron-tui, and `v` shows it whole either way.
 ### Rooms named in text
 
 Where a message or notice writes `#<room_id>` for a room or thread in your
-sidebar, on the same server, it is drawn in cyan with the room's title after it,
-dim: `#r_82 (Operations)`. The title is cut at 24 columns, and left out when the
-room has none, when it is the same as the ID, when it starts with `~`, `@` or
-`#`, or when another room of that server's sidebar has a title or ID that looks
-the same. Whole titles are compared, before the cut, and only titles and IDs,
-not the name a private room without a title gets from its people. A lock or a
-muted mark at its start is not shown.
+sidebar, on the same server, it is drawn in cyan with the room's title after
+it, dim: `#r_82 (Operations)`. So is a room or thread you are not in once a
+list has named it (below). The title is cut at 24 columns, and left out when
+the room has none, when it is the same as the ID, when it starts with `~`, `@`
+or `#`, or when another room of that server's sidebar has a title or ID that
+looks the same. Whole titles are compared, before the cut, and only titles and
+IDs, not the name a private room without a title gets from its people. A lock
+or a muted mark at its start is not shown.
 
-A room you are not in, and any other `#word`, is drawn as written. So is a `#`
-right after a letter from A to Z or a digit (`tag#ops`), an ID with more of an
-ID after it (`#ops.x`), an ID with a mention, a role or an unmentioned
+A room you are not in is known once a list of rooms or threads not joined has
+named it. apron-tui asks for the rooms at `Ctrl+K`, and at a `/join` with a
+name it does not find; it asks for threads only at `Ctrl+K`, and only for those
+of the room in view (from a thread, of its room). So to see a thread's title,
+press `Ctrl+K` in its room. It asks nothing about an ID it sees in text, so
+until a list names it the ID is as written.
+
+What these lists name is remembered: the last list of rooms, the last list of a
+room's threads, and up to 500 rooms of earlier lists, until you quit apron-tui,
+sign out or sign in as another account, your session closes or a new one takes
+its place, or the server stops having rooms. A list that no longer names a room
+does not take its title away, so a room renamed, deleted or made private since
+may show its last title until then; a new title shows once a new list names the
+room. A room you joined and left again is as written until a list names it
+again. The title of such a room is also left out when it looks the same as a
+title or ID of a room in your sidebar, or of another one known.
+
+A room that is not known, and any other `#word`, is drawn as written. So is a
+`#` right after a letter from A to Z or a digit (`tag#ops`), an ID with more of
+an ID after it (`#ops.x`), an ID with a mention, a role or an unmentioned
 look-alike `@id` in it (`#ops.@bob`), and an ID that holds anything but letters
 from A to Z, digits and `_ . + @ : -`, or that starts or ends with one of these
 signs other than `_`. So are the tokens in code, web addresses, the quote above
 a reply and the `v` view.
 
 `y` copies the ID alone, without the title. Without color the ID looks as
-written. The titles follow the sidebar when a room is renamed, joined or left.
+written. The title of a room in your sidebar follows when the room is renamed.
+[`o`](#the-links-of-a-message-o) lists each `#room_id` drawn this way.
 
 ### Viewing a message as text
 
@@ -903,17 +924,28 @@ with nothing in front of it, so that a drag or your terminal's own link
 detection (⌘-click on a Mac, where the terminal has it) gets exactly the
 address. The host line of the selected link is in reverse video.
 
-It lists the web addresses in the message's text, also those in code, each
-once, then the address of each shared file, with the file's name on the host
-line. A link that isn't a web address says `not a web link`, except an
-[Apron link](#apron-links), and one with a user name in it
+It lists the web addresses in the message's text, also those in code, and each
+[`#room_id` drawn as a room](#rooms-named-in-text) (not one in code or in the
+quote above a reply), each once and in the order they are drawn, then the
+address of each shared file, with the file's name on the host line. A link that
+isn't a web address says `not a web link`, except an [Apron
+link](#apron-links), and one with a user name in it
 (`https://chat.example@evil.example/`) is marked `[suspicious link]`. In an
-address that isn't a web address, what your terminal can't draw as sent
-(flags, joined emoji, some Hindi or Thai letters) may show as `%F0%9F…`: it is
-copied that way too. Email addresses, the quoted message's links, files still
+address that isn't a web address, what your terminal can't draw as sent (flags,
+joined emoji, some Hindi or Thai letters) may show as `%F0%9F…`: it is copied
+that way too. Email addresses, the quoted message's links, files still
 uploading, a `www.` address used as another link's text and an address on the
-line that opens a code block are not listed. With nothing to list, the bar
-says `no links in this message`.
+line that opens a code block are not listed. With nothing to list, the bar says
+`no links in this message`.
+
+A `#room_id` is listed with the [Apron link](#apron-links) to the room as its
+address, the form `L` copies, without the server address's `?…`. Its host line
+is the token, then where it leads: `#r_82 · #Operations in Chat Example, not
+joined`, a thread with its room when that is in your sidebar. `Enter` on it
+does what it does on that Apron link, on the message's own server: it goes to a
+room you are in, and else copies the address and says why. It never joins. A
+link in the text with the same address to the same room is one entry with it.
+
 `o` does nothing on your unsent or just-sent messages, on a command's line, or
 on rows about the room. The list stays as it was when you opened it.
 
@@ -922,7 +954,7 @@ on rows about the room. The list stays as it was when you opened it.
 | `j`/`k`, the arrows | The next or previous link |
 | `g`/`G` | The first or last link |
 | `Space`/`b`, `PgDn`/`PgUp` | Scroll a page |
-| `Enter` | Copy the address, and open it with [`$BROWSER`](#the-browser-variable) or in a browser if one is here; on an [Apron link](#apron-links), go to its room |
+| `Enter` | Copy the address, and open it with [`$BROWSER`](#the-browser-variable) or in a browser if one is here; on an [Apron link](#apron-links) or a `#room_id`, go to its room if you are in it |
 | `y` | Copy the address |
 | `Esc`, `q`, `o` | Close |
 
@@ -988,11 +1020,12 @@ An Apron link points into an Apron chat server: to a room, a message in one, a
 person or the server itself, or it is an invite. It is written
 `https://link.apron.chat/#server=…&room=…` or `apron:?room=…`. `Enter` follows
 only one that names a room you are in. Its host line in the `o` list says
-`Apron link` and where it leads, such as `#ops in Chat Example, a message`,
-`other.example/ws, not one of your servers`, `invite or sign-in link`, `names
-no room` or `can't be read`. (An address on `link.apron.chat` written any
-other way, say with `http` or a port, shows its host as a web address does,
-but is only copied, never opened in a browser.)
+`Apron link` and where it leads, such as `#ops in Chat Example, a message`
+(with `, not joined` at the end for a [known room](#rooms-named-in-text) you
+are not in), `other.example/ws, not one of your servers`, `invite or sign-in
+link`, `names no room` or `can't be read`. (An address on `link.apron.chat`
+written any other way, say with `http` or a port, shows its host as a web
+address does, but is only copied, never opened in a browser.)
 
 The server a link names is the one in your list with exactly that address.
 When there is none, and the link's address has no query (`L` leaves it out),
@@ -1017,10 +1050,17 @@ On any other Apron link `Enter` copies the address and says why it did not go:
 |---|---|
 | `an invite or sign-in link is not followed here` | A link with a token is only ever copied |
 | `not one of your servers: /add-server …` | Add the server with that command; where its address ends in `?…`, type what the link's `server` has there |
-| `you are not in #ops: /join it first` (or `on <server>`) | Join the room, then open the link again |
+| `you are not in #ops: /join r_82` (or `on <server>`) | Join the room, then open the link again |
 | `<server> is not signed in`, `is still loading its rooms`, `is not connected` | Sign in or wait |
 | `<server> has no rooms` | Nothing: that server has no rooms to go to |
 | `that link names no room`, `that link can't be read` | Nothing |
+
+`/join` with the room's ID also works for a thread and for a title two rooms
+have. The bar names the ID of a [known room](#rooms-named-in-text). It says
+`/join it first` instead when no list has named the room, when the ID holds
+something `/join` could read otherwise, and when the ID is the name of a room
+you are in, which `/join` would go to. Then join a room by its title or from
+`Ctrl+K`, and a thread only from `Ctrl+K` in its room.
 
 In a narrow window the bar says only `not followed: an invite or sign-in
 link`, `not one of your servers` or `you are not in #ops` for the first three,

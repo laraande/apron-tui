@@ -21,7 +21,9 @@ import (
 // column 0 with nothing of ours before or between its characters. It is the
 // VIEW mode of `v`, with m.links set. The list is the one taken when the
 // view opened (B9): it waits for nothing and asks the server nothing.
-// What an Apron link does is apronlink.go's.
+// What an Apron link does is apronlink.go's. A `#room_id` drawn as a room
+// is listed with the Apron link to it as its address, and does what that
+// does (slice M3.10d, brief docs/briefs/M3.10d.md, B8 to B13).
 
 // linksState is the open links view.
 type linksState struct {
@@ -56,6 +58,10 @@ type linkItem struct {
 	// and lead where it led when the view opened (B8).
 	apron *apronKeys
 	lead  sanitize.Safe
+	// token is `#<room_id>` for a `#room_id`'s entry, whose apron holds the
+	// room and no server; dropped says the address left a query out.
+	token   sanitize.Safe
+	dropped bool
 }
 
 // linkRow is a row of the view; head marks a row of a link's host line,
@@ -106,9 +112,29 @@ func (m *Shell) linksOf(it *item) []linkItem {
 	m.linkSearches++
 	var list []linkItem
 	at := map[string]int{}
-	for _, l := range render.Links(rm) {
-		at[l.Text().String()] = len(list)
-		list = append(list, linkItem{link: l, address: m.addressOf(l)})
+	srv := m.cur.srv
+	for _, f := range render.Links(rm) {
+		if f.Room != "" {
+			item := m.roomItem(srv, f.Room)
+			text := item.address.String()
+			j, ok := at[text]
+			switch {
+			case !ok:
+				at[text] = len(list)
+				list = append(list, item)
+			case m.leadsTo(text, roomRef{srv, f.Room}):
+				list[j] = item // B9: one entry, at the first one's place
+			default:
+				list = append(list, item)
+			}
+			continue
+		}
+		text := f.Text().String()
+		if j, ok := at[text]; ok && list[j].apron != nil && m.leadsTo(text, roomRef{srv, list[j].apron.room}) {
+			continue // B9
+		}
+		at[text] = len(list)
+		list = append(list, linkItem{link: f.Link, address: m.addressOf(f.Link)})
 	}
 	for _, f := range uploads(it.m.Body) {
 		// N194: listed as sent, whatever its origin; an address of white
@@ -129,13 +155,44 @@ func (m *Shell) linksOf(it *item) []linkItem {
 	}
 	var names apronNames
 	for i := range list {
+		if it := &list[i]; it.apron != nil {
+			without := ""
+			if it.dropped {
+				without = ", without the address's ?" + m.glyphs().ell
+			}
+			it.lead = m.apronLead(*it.apron, srv, &names, without)
+			continue
+		}
 		m.apronReads++
 		if k, ok := readApron(list[i].address.String()); ok {
 			list[i].apron = &k
-			list[i].lead = m.apronLead(k, m.cur.srv, &names)
+			list[i].lead = m.apronLead(k, srv, &names, "")
 		}
 	}
 	return list
+}
+
+// roomItem is the entry of a `#room_id` of server srv's message: its
+// address is the Apron link `L` writes for the room (M3.10d, B9, B13).
+func (m *Shell) roomItem(srv int, id string) linkItem {
+	link, dropped := writeApron(m.servers[srv].addr, id, "")
+	return linkItem{link: sanitize.URL(link), address: sanitize.Block(link),
+		apron: &apronKeys{room: id}, token: sanitize.Line("#" + id), dropped: dropped}
+}
+
+// leadsTo reports whether address is an Apron link of a message of ref's
+// server that leads to room ref (M3.10d, B9).
+func (m *Shell) leadsTo(address string, ref roomRef) bool {
+	k, ok := readApron(address)
+	if !ok || k.message != "" {
+		return false
+	}
+	switch where, to := m.apronWhere(k, ref.srv); where {
+	case apronToken, apronNoRoom, apronUnread, apronNotListed:
+		return false
+	default:
+		return to == ref
+	}
 }
 
 // addressOf is l's address as the view draws and copies it. A web address is
@@ -311,10 +368,13 @@ func hostRows(it linkItem, w int, g glyphs) []line {
 }
 
 // apronRow is the host line of an Apron link that is read: `Apron link`,
-// then where it leads, cut where the row has no room, then a file's name
-// where there is room (M3.10a3, B8).
+// or a `#room_id`'s token, then where it leads, cut where the row has no
+// room, then a file's name where there is room (M3.10a3, B8).
 func apronRow(it linkItem, w int, g glyphs) line {
 	row := line{glyph("Apron link", stBold)}
+	if it.token.String() != "" {
+		row = line{sp(cutCells(it.token, w, g.ell), stBold)}
+	}
 	sep := glyph(g.sep, stFaint)
 	if room := w - row.width() - sep.text.Width(); room > sanitize.StringWidth(g.ell) {
 		row = append(row, sep, sp(cutCells(it.lead, room, g.ell), stFaint))

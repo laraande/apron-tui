@@ -210,8 +210,8 @@ var apronStates = []struct {
 		"Example Chat has no rooms", "", "#nope in Example Chat"},
 	{"not in, here", "apron:?room=nope", nil, "you are not in #nope: /join it first", "you are not in #nope", "#nope in Example Chat"},
 	{"not in, a title", "apron:?room=r9&message=5", func(m *Shell) {
-		m.servers[0].nj = client.NotJoined{Rooms: []client.NotJoinedRoom{{ID: "r9", Title: "releases"}}}
-	}, "you are not in #releases: /join it first", "you are not in #releases", "#releases in Example Chat, a message"},
+		feed(m, serverMsg{0, client.NotJoined{Rooms: []client.NotJoinedRoom{{ID: "r9", Title: "releases"}}}})
+	}, "you are not in #releases: /join r9", "you are not in #releases", "#releases in Example Chat, a message, not joined"},
 	{"not in, another server", "apron:?server=wss://home.example/&room=nope", func(m *Shell) { m.servers[1].hasRooms = true },
 		"you are not in #nope on Home Lab", "you are not in #nope", "#nope in Home Lab"},
 	{"not in, no room in view", "apron:?room=nope", func(m *Shell) { m.cur = roomRef{} },
