@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io/fs"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -230,4 +231,45 @@ func TestCreateUnsafeDir(t *testing.T) {
 // in Typing, slice M2.3e).
 func TestTemplateGolden(t *testing.T) {
 	golden.RequireEqual(t, Template("1.2.3"))
+}
+
+// The STANDARDS wrap property for wrapWords, over random text and widths
+// (in bytes): no line longer than the width but a single word longer than
+// it; every word kept, in order; no empty line, unless the text has no
+// word; and no line ended early, when the next word still fit on it. The
+// words are longer than any width, short, and of wide runes; the widths
+// go down to 1 and below.
+func TestWrapWordsProperty(t *testing.T) {
+	parts := []string{"a", "word", "longerwordthananywidthtried", " ", " ", " ", "\n", "漢", "字字", "é", "🙂"}
+	r := rand.New(rand.NewPCG(5, 6))
+	for range 3000 {
+		var b strings.Builder
+		for range r.IntN(30) {
+			b.WriteString(parts[r.IntN(len(parts))])
+		}
+		in, w := b.String(), r.IntN(27)-1
+		lines, want := wrapWords(in, w), strings.Fields(in)
+		var got []string
+		for i, l := range lines {
+			words := strings.Fields(l)
+			if l != strings.Join(words, " ") {
+				t.Fatalf("width %d: %q is not words with one space between (from %q)", w, l, in)
+			}
+			if len(l) > w && len(words) > 1 {
+				t.Fatalf("width %d: %q is %d bytes (from %q)", w, l, len(l), in)
+			}
+			if len(words) == 0 && len(want) > 0 {
+				t.Fatalf("width %d: an empty line in %q (from %q)", w, lines, in)
+			}
+			if i > 0 {
+				if prev := lines[i-1]; len(prev)+1+len(words[0]) <= w {
+					t.Fatalf("width %d: %q ends before %q, which fits (from %q)", w, prev, words[0], in)
+				}
+			}
+			got = append(got, words...)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("width %d: words %q, want %q", w, got, want)
+		}
+	}
 }
