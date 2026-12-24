@@ -913,6 +913,15 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   already. Each terminal of docs/TERMINALS.md is checked for how it
   handles OSC 8; one that does not handle it well is a reason for a
   setting, or for not doing this.
+- **From use (the user, 2026-12-24):** `o` is there now, and the user
+  still often tries to click a link. The leaning is to do this for web
+  addresses, with a setting in `config.toml` (say `terminal_links`),
+  since terminals differ. The terminal has to open them: the browser may
+  be on another device than apron-tui. Tried first, in rex on the Mac
+  and on iOS: whether it opens an OSC 8 link at all, and whether a
+  ⌘-click or a tap reaches the link while apron-tui has the mouse. The
+  setting's default follows from that. A click on an Apron link does not
+  need this: "A click on an Apron link's label goes there", below.
 - **Done when:** goldens show a URL wrapped over three rows with one link
   `id`, a markdown link whose text differs from its URL linked only on
   `<url>`, and a `file:` link and a `[suspicious link]` with no link; a
@@ -1598,6 +1607,33 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   desktop environment and `BROWSER=rex-open`; then either the sign-in's
   opener starts without `BROWSER`, with a test, or docs/COMMANDS.md
   gives the result in place of its "may".
+
+### A click on an Apron link's label goes there
+
+- **Kind:** enhancement
+- **What:** a click or tap on the short label of an Apron link in a
+  message (`↗ #ops`, `↗ Message in #ops`) only selects the message; to
+  go there takes `o`, then `Enter`. The user often clicks one and
+  expects apron-tui to go to the room (2026-12-24).
+- **Proposal:** a click on a label does what `Enter` does on that link
+  in the `o` view, on the first click, as a tap on a reply's `↪` quote
+  does: it goes to the room, on any server in the list, and selects the
+  message the link names once it is loaded. A label is drawn only where
+  `Enter` would go, so the click never joins a room and never opens a
+  browser. A link still drawn as its address (an invite, a room not
+  joined) and a web address keep today's click, which selects the
+  message. No setting of its own: `mouse = false` and `Ctrl+Y` turn
+  clicks off. All the rows of a wrapped label count as the label.
+- **Why later:** M3 comes first. It also changes the rule that a tap
+  never opens a link (docs/DESIGN.md §8.1), and the choice of slice
+  M3.10f that a click on a label selects the message, so the brief
+  settles the new wording with the user.
+- **Done when:** tests show a click on a label going to a room, to a
+  thread, to a message and to a room on another server, also on a
+  wrapped label's second row; a click on an address selecting the
+  message as before; and a room left between the press and the release
+  not gone to. A `handcheck/*.hc` scenario clicks a label, and
+  docs/DESIGN.md and docs/GUIDE.md say the new rule.
 
 ## When the phone can reach the Pi
 
