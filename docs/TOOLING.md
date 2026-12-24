@@ -47,6 +47,14 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
+### Local checks pass with a golden that holds the local time zone
+
+`make check` runs the tests in the Mac's time zone and CI runs them in
+UTC, so a golden drawn with local times passes here and fails there.
+Hit once (#623, 2026-12-24: seven label goldens; CI's two test jobs
+failed after the PR was marked ready). Sketch: `make check` runs the
+tests with `TZ=UTC`, as CI does. Size S.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
@@ -268,6 +276,10 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 - **`make conform` can lose its ports twice in a row.** In the
   fix-debug-quoted-secret run another bind took a port in the first try
   and in the one retry, so the run went red; a rerun passed. In #600 it
-  ran beside `go test ./...`, whose servers took the ports (hits: 2).
-  Parked: the rule never to run the two together (docs/CONFORMANCE.md)
-  covers the second; un-parks on a hit with no other test running.
+  ran beside `go test ./...`, whose servers took the ports. In #623 it
+  failed once with "address already in use" while hand checks and
+  another session's tests ran; which took the port is not known, and a
+  rerun without the hand checks passed (hits: 3).
+  Parked: the rule never to run it beside `go test ./...`
+  (docs/CONFORMANCE.md) covers the second; un-parks on a hit with no
+  other test or hand check running.
