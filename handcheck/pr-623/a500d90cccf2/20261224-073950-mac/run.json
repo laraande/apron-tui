@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 623,
+  "head": "a500d90cccf29b5bfea974fbf9e8de62fe4c09f5",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "a6fe7d9d557e8b1b2ae83ec4dd9e635af406acff",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-24T07:39:50-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.10a3.hc",
+      "sha256": "d7c550146bd0b2eedd30b61c02fb4e4d53403267835503e5c2740ee872980976",
+      "checks": [
+        {
+          "label": "a link with a message goes to its room and says it is not loaded",
+          "result": "pass"
+        },
+        {
+          "label": "a link to a room you are not in is only copied",
+          "result": "pass"
+        },
+        {
+          "label": "a link to a room you are in goes there at once",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.10f.hc",
+      "sha256": "ff91c34b9ac0717acc111b9d732a851848c734958ec145b5ec2595a658c7aaae",
+      "checks": [
+        {
+          "label": "links to a room and to a message in it are labels",
+          "result": "pass"
+        },
+        {
+          "label": "a reply's quote has the label",
+          "result": "pass"
+        },
+        {
+          "label": "o on the message shows the address",
+          "result": "pass"
+        },
+        {
+          "label": "a rename gives the label the new title",
+          "result": "pass"
+        },
+        {
+          "label": "after /leave the address is back",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 2,
+    "paths": 1
+  },
+  "again": "make handcheck PR=623",
+  "published_by": "laraande"
+}
