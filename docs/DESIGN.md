@@ -5645,17 +5645,23 @@ copied.** `sanitize.URL` produces that one string (the `o` view may
 percent-encode an address that is no web address further, D§8.6):
 
 1. Parse with `net/url`. Accept only `http` and `https` for opening. Anything
-   else is shown as text and cannot be opened. The host that such a text names
-   is shown in ASCII when it has a character outside ASCII
-   (`sanitize.TextHost`): what follows the first `://`, up to a `/`, `?`, `#`,
-   `\`, white space or the end, without the userinfo (up to the last `@`) and
-   the port, unless a `?` or `#` comes before the `://` (an Apron link's
-   `server` stays as written). It is as step 3 converts it; where that fails,
-   or gives a character that ends or splits a host (`⁇` gives `??`), it is
-   punycode without IDNA's checks, else percent-encoded. The rest of the text,
-   and an ASCII host, stay as written. The `v` view shows the same host, with
-   what sanitizing removed from it right after it (fix-unopenable-url-host).
-   A mention that runs into a host changed this way is drawn as plain text.
+   else is shown as text and cannot be opened. Each host that such a text
+   names, and the userinfo before it (each part between `:` on its own), is
+   shown in ASCII when it has a character outside ASCII (`sanitize.Hosts`): as
+   step 3 converts it, and where that fails as punycode without IDNA's checks,
+   else percent-encoded. A text names a host right after any `://`; after
+   `http:`, `https:`, `ws:`, `wss:` or `ftp:`, in any case, and any run of `/`
+   and `\`, which a browser reads the same (with none only at the text's
+   start), but not when an ASCII letter, a digit or `_` comes right before the
+   scheme (`news:/x` is a path); and at the text's start after two or more `/`
+   and `\`, and from a `www.`. White space and characters that draw nothing in
+   between are passed over, but for the latter alone between a `//` and a `/`
+   or `\`, or the end: they are a host themselves, as for a browser. A host
+   ends at a `/`, `?`, `#`, `\`, white space or the end; its
+   port stays. An Apron link stays as written, whole: its `server` is an
+   address to join. So do the rest of the text and an ASCII host. The `v` view
+   shows the same hosts, with what sanitizing removed from one right after it
+   (fix-unopenable-url-host).
 2. A URL with userinfo (`https://chat.example@evil.example/`) is shown as
    text, marked `[suspicious link]`, and cannot be opened.
 3. The host is converted with `idna` lookup mapping, without the STD3 rules

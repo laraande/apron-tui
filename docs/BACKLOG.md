@@ -455,25 +455,26 @@ lost data, a crash or a stall: the §9.10 list).
   sender and build of today; tests for a mention, the typing part, `/invite`
   and `/remove`.
 
-### A host that IDNA maps to a space, `?`, `/` or `@` shows two ways
+### A closing quote after a URL is taken as part of its host
 
 - **Kind:** bug
-- **What goes wrong:** an `http` or `https` URL whose host has a
-  character that IDNA maps to one that ends or splits a host can be
-  opened, and is drawn with that character percent-encoded, while its
-  `Host()`, the bold host line of the `o` view, holds it as it is. So
-  `https://a／b.example/` (U+FF0F) is drawn as `https://a%2Fb.example/`
-  with the host line `a/b.example`, which reads as the host `a`; `⁇`
-  (U+2047) gives `a??b`, `＠` (U+FF20) `a@b`, and U+02DC a space
-  (`http://xn--%20-1bb` for `http://˜`). `FuzzURL` fails on such an
-  input.
-- **Where seen:** the `FuzzURL` run and the code review of
-  fix-unopenable-url-host (2026-12-23); main does the same. Not seen in
-  use.
-- **Severity:** low: only a hostile sender writes such a host.
-- **Fix:** fix lane: in `sanitize.URL`, take a mapped host that holds a
-  character that ends or splits a host as a conversion that failed, so
-  that it is shown as text.
+- **What goes wrong:** an `http` or `https` URL that ends at its host, right
+  before a closing `”`, a `…` or the like, takes that character as part of the
+  host. `“https://example.com”` in curly quotes is drawn, listed and opened as
+  `https://example.xn--com-9o0a`, a host that the sender did not write. The
+  ASCII `"` ends a URL (`urlRest`, `internal/render/links.go`), and `trimURL`
+  drops only ASCII punctuation. With a path (`https://example.com/”`) the
+  quote is percent-encoded at its end. A host that is only shown as text
+  leaves such a character out (docs/DESIGN.md §9.3).
+- **Where seen:** the second code review of fix-unopenable-url-host
+  (2026-12-23), by a probe; main does the same. Not seen in use, but anyone
+  who writes a URL in curly quotes meets it.
+- **Severity:** low: the link leads nowhere, and the address drawn is not the
+  one written.
+- **Fix:** fix lane: have `trimURL` drop closing punctuation outside ASCII
+  too, and goldmark's linkify with it (it trims by itself), with a test for
+  each form in plain text and markdown; what a path may end in is to be
+  agreed.
 
 ## Before the first release
 
