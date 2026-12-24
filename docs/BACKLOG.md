@@ -156,24 +156,6 @@ lost data, a crash or a stall: the §9.10 list).
   older one; mark dirty only on a real change. A test with many rooms
   asserting the number of lists sent.
 
-### A room tracked again keeps its old ready mark
-
-- **Kind:** bug
-- **What goes wrong:** a room that was tracked, became direct (a server
-  frame without `history`), and is tracked again (history back, the
-  next listing) keeps the `Ready` it had: the sidebar shows no … while
-  it catches up again. `listing`, `put` and `untrackAll` in
-  `internal/client/roomlist.go` keep the marks on purpose; nothing
-  resets them when the row is tracked again. The UI before the
-  RoomList refactor did the same.
-- **Where seen:** the second code review of the RoomList refactor
-  (PR #380), 2026-12-17; pre-existing.
-- **Severity:** low: the history capability rarely comes and goes.
-- **Fix:** the fix lane: reset `Ready` and `Failed` when a row goes
-  from direct to tracked, with a failing test first. (The questions on
-  losing and regaining the history capability it once waited for were
-  settled in M2.4c: DESIGN §4.4's "No history" row and `store.Mode`.)
-
 ### A room not joined can show another member count once joined
 
 - **Kind:** bug

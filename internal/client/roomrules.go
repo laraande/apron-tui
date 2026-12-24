@@ -16,6 +16,10 @@ import "slices"
 // Its room limit is the default one (store.DefaultLimits): past it, the
 // RoomLists of a session whose Limits.Rooms is smaller differ, since
 // that session stops learning rooms sooner (sidebar.learn).
+//
+// Nor does it hold back a room after an oversized page (N13): it has no
+// tracks, so such a room that is tracked again shows …, where the
+// session's shows none.
 type RoomRules struct {
 	sb sidebar
 	// relisting: the connection went Listing and no full listing came

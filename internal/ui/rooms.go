@@ -26,11 +26,12 @@ type room struct {
 	// desc is the description (slice M3.2a3), raw: only /topic reads it.
 	desc    string
 	private bool
-	// tracked: the session recovers it (client.Room.Tracked). Until it has
-	// recovered once, or its recovery failed (ready, client.RoomRow), the
-	// sidebar shows … in place of a count (docs/DESIGN.md §4.5). Every
-	// other room is direct (§6.3: a thread never opened, a room learned
-	// from a message, any room without history): nothing more to learn.
+	// tracked: the session recovers it (client.Room.Tracked). Until it is
+	// ready (client.RoomRow: recovered once since the account signed in and
+	// since it became tracked, or its recovery failed), the sidebar shows …
+	// in place of a count (docs/DESIGN.md §4.5). Every other room is direct
+	// (§6.3: a thread never opened, a room learned from a message, any room
+	// without history): nothing more to learn.
 	tracked, ready bool
 	// failed: its last recovery failed. The session reports a failure
 	// once, until a recovery completes, so a new identity does not bring

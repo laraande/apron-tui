@@ -280,6 +280,7 @@ func (s *Session) Run(ctx context.Context) error {
 	defer close(s.events)
 	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted, rlog: s.cfg.ReadLog, savedState: savedState{saved: s.cfg.Saved, ctx: ctx}}
 	st.side.max, st.side.log = s.cfg.Limits.Rooms, s.log
+	st.side.held = func(room string) bool { t := st.tracks[room]; return t != nil && t.tooLarge }
 	// M3.8a2 B12: what is unsent when the session ends, after saveTaken.
 	defer func() {
 		if ctx.Err() != nil {

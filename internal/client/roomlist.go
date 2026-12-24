@@ -28,11 +28,12 @@ type RoomList struct {
 type RoomRow struct {
 	Room
 	// Ready: a Tracked room recovered once since the account signed
-	// in, or its recovery failed: what it shows is caught up as far as
-	// it goes. Until then the sidebar shows … in place of a count
-	// (docs/DESIGN.md §4.5). It matters only for a Tracked row: a
-	// direct room shows no … whatever Ready says (it keeps the Ready of
-	// a time it was tracked).
+	// in and since it last became tracked, or its recovery failed: what
+	// it shows is caught up as far as it goes. Until then the sidebar
+	// shows … in place of a count (docs/DESIGN.md §4.5). It matters only
+	// for a Tracked row: a direct room shows no … whatever Ready says (it
+	// keeps the Ready of a time it was tracked, which a row that is
+	// tracked again drops, sidebar.row).
 	Ready bool
 	// Failed: its last recovery failed. A failure is reported once until
 	// a recovery completes, so another account does not bring its …
@@ -51,6 +52,10 @@ func (RoomList) event() {}
 // state their rules read.
 type sidebar struct {
 	rows map[string]*RoomRow
+	// held says that a tracked room is not recovered on its own (N13,
+	// track.tooLarge): its row is ready and failed, as nothing will end a
+	// …. Nil in RoomRules, which has no tracks.
+	held func(room string) bool
 	// listed: a full listing came on this connection; live: the
 	// connection is Live; hasRooms: the latest server frame has rooms.
 	// hasRooms follows every server frame, as the UI's rule did
@@ -418,17 +423,36 @@ func (sb *sidebar) learn(r Room) bool {
 	return true
 }
 
-// put sets the row of r, keeping its marks when it has one.
+// put sets the row of r, with the marks of the one it has (row).
 func (sb *sidebar) put(r Room) {
 	if sb.rows == nil {
 		sb.rows = map[string]*RoomRow{}
 	}
-	row := &RoomRow{Room: r}
-	if o := sb.rows[r.ID]; o != nil {
-		row.Ready, row.Failed, row.Changed = o.Ready, o.Failed, o.Changed
-	}
-	sb.rows[r.ID] = row
+	sb.rows[r.ID] = sb.row(r, sb.rows[r.ID])
 	sb.dirty = true
+}
+
+// row is r as a row, with the marks of old, the row it replaces (nil for
+// none). A row that goes from direct to tracked catches up anew, so it
+// keeps no Ready and no Failed. A tracked room that is held back (N13) has
+// both.
+//
+// N19: on a server whose frame before sign-in lacks history and whose whole
+// frame has it, each reconnect makes the rows direct and tracked again, so
+// each tracked room's row shows … until its recovery ends (by completing or
+// failing); a room held back under N13 shows none.
+func (sb *sidebar) row(r Room, old *RoomRow) *RoomRow {
+	row := &RoomRow{Room: r}
+	if old != nil {
+		row.Changed = old.Changed
+		if old.Tracked || !r.Tracked {
+			row.Ready, row.Failed = old.Ready, old.Failed
+		}
+	}
+	if r.Tracked && sb.held != nil && sb.held(r.ID) {
+		row.Ready, row.Failed = true, true
+	}
+	return row
 }
 
 // seed puts in place the rooms a RoomList holds, as the one last sent
@@ -445,8 +469,8 @@ func (sb *sidebar) seed(rl RoomList) {
 }
 
 // listing applies a listing of the joined rooms. A full one replaces the
-// rooms (docs/DESIGN.md §5.2 step 6); a room that recovered once keeps
-// its marks. A partial one (N6: rooms found without rooms; more may
+// rooms (docs/DESIGN.md §5.2 step 6); a room keeps its marks as row
+// says. A partial one (N6: rooms found without rooms; more may
 // come) adds the rooms it names, up to the room limit (learn), and
 // returns those the sidebar holds after it.
 func (sb *sidebar) listing(joined []Room, partial bool) []Room {
@@ -463,11 +487,7 @@ func (sb *sidebar) listing(joined []Room, partial bool) []Room {
 	sb.rows, sb.listed, sb.dirty = map[string]*RoomRow{}, true, true
 	for _, r := range joined {
 		sb.offerGone(r.ID)
-		row := &RoomRow{Room: r}
-		if o := old[r.ID]; o != nil {
-			row.Ready, row.Failed, row.Changed = o.Ready, o.Failed, o.Changed
-		}
-		sb.rows[r.ID] = row
+		sb.rows[r.ID] = sb.row(r, old[r.ID])
 	}
 	return joined
 }

@@ -1015,8 +1015,9 @@ Per room, `R` is my read cursor, a `message_id`:
   falls to the tip and floor rule above. The "no history" row
   and the memory row are display only (D§4.4). Only a
   mention count draws the `+`; a lower bound with nothing unread held draws no
-  mark (N98). Until a tracked room has recovered once, the sidebar shows `…`
-  in place of a count.
+  mark (N98). Until a tracked room has recovered once since the account
+  signed in and since it became tracked, or its recovery failed, the sidebar
+  shows `…` in place of a count.
 - **Where a room opens.** With unread messages, the pane opens with the "new
   messages" divider in its upper third, not at the bottom, so that the unread
   part is read in order and a gap below it is met from above (D§6.4
@@ -1951,7 +1952,7 @@ of every `server` frame with the previous one and acts on the difference
 | Change | Action |
 |---|---|
 | `rooms` appears | Send `room_list`; recover the rooms it lists. |
-| `history` appears | Every room that is now **tracked** (D§6.3) becomes `pending`; every other room stays `direct`. Send `room_list` again (the records now carry `log_id`, `latest_log_id`, `history_log_id`, §4.3.3), then recover the tracked rooms. A listing already in flight may predate the frame: it is not applied, and `room_list` goes again at once (N73). A room already `live` whose listed head is past `C` recovers. Without `rooms`: the `history` request without `room_id` of D§6.7 (N6). |
+| `history` appears | Every room that is now **tracked** (D§6.3) becomes `pending`; every other room stays `direct`. Send `room_list` again (the records now carry `log_id`, `latest_log_id`, `history_log_id`, §4.3.3), then recover the tracked rooms. A listing already in flight may predate the frame: it is not applied, and `room_list` goes again at once (N73). A room already `live` whose listed head is past `C` recovers. A room that was direct and is tracked again shows `…` until its recovery ends, except one held back after an oversized page (N13), which shows as failed until it is retried. Without `rooms`: the `history` request without `room_id` of D§6.7 (N6). |
 | `history` disappears | Every room becomes `direct`, and buffers are applied. No more `history` requests; a reply to one in flight is ignored. What is shown stays (D§4.4). |
 | `rooms` disappears | Keep the rooms that are shown. No more `room_list`. |
 | `activity` disappears | Who is typing goes at once (D§8.9). |
@@ -4046,11 +4047,12 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   in its place when one mentions me, `(2+)` for a lower bound; the name
   bold. On the current room's row the mark keeps its weight in the row's
   reverse video. The switcher's rows carry the same marks. A room the session tracks shows `…` at
-  the row's end until it has recovered once, or its recovery failed (the
-  failed mark comes with M2.2e and f) (D§4.5). The session says which rooms
-  it tracks; the UI does not work it out. Under 60 columns there
-  is no sidebar: the header names the room and its server (from 8 rows;
-  the compact layout has no header).
+  the row's end until it has recovered once since the account signed in and
+  since it became tracked, or its recovery failed (the failed mark
+  comes with M2.2e and f) (D§4.5). The session says which rooms it tracks;
+  the UI does not work it out. Under 60 columns there is no sidebar: the
+  header names the room and its server (from 8 rows; the compact layout has
+  no header).
 - **Sidebar cursor** (the M2.2d4 mockup's agreed options). In selection
   mode, `Left` or `h` pushes the `ROOMS` mode with a cursor on the current
   room: `▶` (ASCII `*`) in place of its row's number, the row tinted where

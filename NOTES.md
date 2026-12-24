@@ -111,11 +111,11 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly`, `TestLogoutStateWithoutAccount`, `TestLogoutUnreadableAccount`, `TestLogoutAccountGoneStateStays`, `TestLogoutAccountListUnwritable`, `TestLogoutForcedPastSignInStateOnly`, `TestN10_LogoutGuestWithoutToken`, `TestN10_LogoutGuestCases` | open, interim |
 | N11 | Token rotation across processes | upstream | M1 | `TestN11_ConcurrentSignInsRotateNewestStored`, `TestN49_EphemeralSameTokenNoWarning` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) sends the token it was given back unchanged in every token sign-in (no rotation there), 2026-12-02; but a passkey sign-in on a connection signed in with a token ends that token's session and gives a new token (N59), 2026-12-02; the demo not observed |
 | N12 | Thread has no link to a message | upstream | M3 | `TestN12_ThreadOpensReplying` | open, interim |
-| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitFailsWithOthersPending`, `TestN13_OneLimitPerRoom`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadAtMinFailsWithOthersPending`, `TestN13_HalvedLimitCapsCatchUp`, `TestN13_WatchedAtMinGoesFirst`, `TestN13_LoadHalvingReachesRecovery`, `TestN13_TimedOutRecoveryOversizedHalves`, `TestN13_TimedOutPageLoadOversizedHalves`, `TestN13_TimedOutRequestSmallReplyNotHalved`, `TestN13_TimedOutRecoveryAtMinFailsTooLarge`, `TestN13_TimedOutPageLoadAtMinFailsTooLarge`, `TestN13_TimedOutRequestsBounded`, `TestN13_ForgottenRequestNotSuspect`, `TestN13_CompletedRecoveryClearsTimedOutSuspect`, `TestN13_AppliedPageLoadClearsTimedOutSuspect`, `TestN13_OtherRowFailureKeepsReason`, `TestN13_HeldLoadTimedOutAtMinFails`, `TestN13_PendingAndTimedOutReportOnce`, `TestN13_TimedOutThenPendingHalvesOnce`, `TestN13_EvictedRequestNotSuspect`, `TestN13_OtherDropsClearSuspects`, `TestN13_OtherRowPageKeepsTimedOutLoadSuspect`, `TestN13_CompletionWithoutReplyKeepsSuspect` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the same server ended a page past about 4 MB (41 records of 100 KB), 2026-12-15; the friend's server (apron-go/11) and the demo not checked; open, interim |
+| N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitFailsWithOthersPending`, `TestN13_OneLimitPerRoom`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadAtMinFailsWithOthersPending`, `TestN13_HalvedLimitCapsCatchUp`, `TestN13_WatchedAtMinGoesFirst`, `TestN13_LoadHalvingReachesRecovery`, `TestN13_TimedOutRecoveryOversizedHalves`, `TestN13_TimedOutPageLoadOversizedHalves`, `TestN13_TimedOutRequestSmallReplyNotHalved`, `TestN13_TimedOutRecoveryAtMinFailsTooLarge`, `TestN13_TimedOutPageLoadAtMinFailsTooLarge`, `TestN13_TimedOutRequestsBounded`, `TestN13_ForgottenRequestNotSuspect`, `TestN13_CompletedRecoveryClearsTimedOutSuspect`, `TestN13_AppliedPageLoadClearsTimedOutSuspect`, `TestN13_OtherRowFailureKeepsReason`, `TestN13_HeldLoadTimedOutAtMinFails`, `TestN13_PendingAndTimedOutReportOnce`, `TestN13_TimedOutThenPendingHalvesOnce`, `TestN13_EvictedRequestNotSuspect`, `TestN13_OtherDropsClearSuspects`, `TestN13_OtherRowPageKeepsTimedOutLoadSuspect`, `TestN13_CompletionWithoutReplyKeepsSuspect`, `TestN13_HeldRoomTrackedAgainIsFailed` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the same server ended a page past about 4 MB (41 records of 100 KB), 2026-12-15; the friend's server (apron-go/11) and the demo not checked; open, interim |
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice` | open, interim |
 | N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
-| N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom`, `TestServerLogCapabilitiesChanged`, `TestN19_CapabilitiesNotComparedBeforeLive`, `TestN19_RoomlessReducedFrameLogsEachConnection`, `TestServerLogCapabilitiesComparedRaw` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; the friend's server (apron-go/11) not checked yet; documented, not observed: aprond's SERVER.md (apron-server-go `3b08304`) says a server without guests (`--disable-guests`, or a sign-in allowlist) sends a reduced frame before sign-in and the whole one after it |
+| N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom`, `TestServerLogCapabilitiesChanged`, `TestN19_CapabilitiesNotComparedBeforeLive`, `TestN19_RoomlessReducedFrameLogsEachConnection`, `TestServerLogCapabilitiesComparedRaw`, `TestN19_ReducedFirstFrameCatchesUpAgain` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; the friend's server (apron-go/11) not checked yet; documented, not observed: aprond's SERVER.md (apron-server-go `3b08304`) says a server without guests (`--disable-guests`, or a sign-in allowlist) sends a reduced frame before sign-in and the whole one after it |
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
 | N21 | Who expands `@&role` into mentions | upstream | M3 | `TestN21_RoleSentAsText` | open, interim; the input shows `@&role` plain and sends it as text, with a member of that name too, M3.3a1, 2026-12-19 |
 | N22 | `~server` notice for an unjoined room | observe | M2 | `TestN22_UnlistedServerNoticeLogged` | open, interim |
@@ -818,6 +818,10 @@ was too large (the WebSocket library closes the connection).
   `TestN13_OtherDropsClearSuspects`,
   `TestN13_OtherRowPageKeepsTimedOutLoadSuspect`,
   `TestN13_CompletionWithoutReplyKeepsSuspect`.
+- Fix sidebar-row-marks (2026-12-24): the sidebar row of a room held back
+  at 10 is ready and failed, with no `…`, also when the room is tracked
+  again after a server frame without `history`
+  (`TestN13_HeldRoomTrackedAgainIsFailed`).
 
 ### N15. Buffered records at or below H (§4.3.5)
 
@@ -943,6 +947,16 @@ whether any server does it.
   `TestN19_CapabilitiesNotComparedBeforeLive`,
   `TestN19_RoomlessReducedFrameLogsEachConnection`,
   `TestServerLogCapabilitiesComparedRaw`.
+- Fix sidebar-row-marks (the user, 2026-12-24): on a server whose frame
+  before sign-in lacks `history` and whose whole frame after it has it,
+  every plain reconnect shows `…` for each room the session tracks, in
+  place of its unread mark, until that room's recovery ends (by completing
+  or failing); a room held back under N13 shows none. The first frame
+  makes the rooms direct, and the listing tracks them again. Interim: keep
+  it, since the `…` is true: the rooms are catching up. No known server
+  does this: aprond's reduced frame keeps `history` (read from its code,
+  not observed).
+  Test: `TestN19_ReducedFirstFrameCatchesUpAgain`.
 
 ### N20. "It then starts again from that bound" (§4.3.5)
 
