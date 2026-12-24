@@ -935,6 +935,64 @@ func TestN65_LongRetryAfterShowsLiveThenRecovers(t *testing.T) {
 	})
 }
 
+// N65: a long retry_after wait ends with its connection and with its
+// identity: the room recovers at once, and when that fails, the next room
+// record tries again, though the old wait would still run; its end asks
+// nothing.
+func TestN65_LongWaitEndsWithConnectionAndIdentity(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		// next ends the wait's connection or identity, up to the listing.
+		next func(t *testing.T, srv *fakeserver.Server, c *fakeserver.Conn, list string) *fakeserver.Conn
+	}{
+		{"disconnect", func(t *testing.T, srv *fakeserver.Server, c *fakeserver.Conn, list string) *fakeserver.Conn {
+			c.Close()
+			c = srv.Accept()
+			connect(t, c, list, nil)
+			return c
+		}},
+		{"identity change", func(_ *testing.T, _ *fakeserver.Server, c *fakeserver.Conn, list string) *fakeserver.Conn {
+			c.Notify("user", `{"you":{"user_id":"bob"}}`)
+			c.Reply(c.Take("room_list", "").ID, list)
+			return c
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				srv, h, c := liveAt100(t, nil)
+				c.Close()
+				c = srv.Accept()
+				connect(t, c, listing(roomRec("a", "120", "1")), nil)
+				hr := c.Take("history", "")
+				c.Send(`{"id":"` + hr.ID + `","error":{"code":-32002,"message":"busy","data":{"retry_after":300}}}`)
+				if rr := waitFor[RoomRecovery](h); rr.Phase != PhaseFailed || rr.RetryIn != 300*time.Second {
+					t.Fatalf("event %+v", rr)
+				}
+				ends := time.Now().Add(300 * time.Second)
+
+				c = tc.next(t, srv, c, listing(roomRec("a", "120", "1")))
+				hr = c.Take("history", "")
+				c.ReplyError(hr.ID, -32603, "db down")
+				if p := phaseOf(h, "a"); p != PhaseFailed {
+					t.Fatalf("phase %v after the error", p)
+				}
+				c.Notify("room_update", `{"updated":[`+roomRec("a", "130", "1")+`]}`)
+				synctest.Wait()
+				hr, ok := c.TryTake("history", "")
+				if !ok {
+					t.Fatal("the old wait still holds the room")
+				}
+				c.ReplyError(hr.ID, -32603, "db down")
+				if !time.Now().Before(ends) {
+					t.Fatal("the old wait is over: the test shows nothing")
+				}
+				time.Sleep(time.Until(ends) + time.Second)
+				noRequest(t, c, "history")
+			})
+		})
+	}
+}
+
 // N65: after MaxWaits retry_after replies in a row the room fails.
 func TestN65_ManyWaitsFail(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

@@ -4,6 +4,8 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"maps"
+	"reflect"
 	"testing"
 )
 
@@ -77,25 +79,35 @@ func FuzzDecodeFrame(f *testing.F) {
 	})
 }
 
-// FuzzMessageRoundTrip: a message that decodes encodes again, and decodes to
-// the same JSON: present stays present, null stays null, and unknown body
-// members survive (needed for saves, §4.4).
+// FuzzMessageRoundTrip: a message decoded as frames are (N29) encodes again
+// and decodes to the same JSON: present stays present, null stays null, and
+// unknown body members keep their values (needed for saves, §4.4). It fails
+// to encode only when a value kept as raw bytes is not strict JSON (Body).
 func FuzzMessageRoundTrip(f *testing.F) {
 	for _, s := range []string{
 		`{"message_id":"1","log_id":"1","room_id":"r","from":{"user_id":"a","name":null},"body":{"text":"x","format":"markdown","mentions":[],"color":1}}`,
 		`{"message_id":"1","log_id":"2","room_id":"r","from":{"user_id":"a"},"deleted":true,"reply_to":{"message_id":"0"}}`,
 		`{"body":{"embeds":[{"kind":"terminal","output":"\u001b[31m"}],"text":null},"ext":{"__proto__":null}}`,
+		`{"body":{"text":"\ud800","text":"b","zz":{"n": 1.0, "s":"\u0041"}}}`,
+		`{"body":{"text":"a","zz":"\udc00"}}`,
+		`{"body":{"text":"a","zz":{"a":1,"a":2}}}`,
+		`{"body":{"text":"a","zz":1,"zz":2}}`,
+		`{"reply_to":{"body":{"embeds":[{"title":"\ud800"}]}}}`,
+		"{\"body\":{\"text\":\"\xff\",\"zz\":\"\xff\"}}",
 	} {
 		f.Add([]byte(s))
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
 		var m Message
-		if json.Unmarshal(b, &m) != nil {
+		if Unmarshal(b, &m) != nil {
 			return
 		}
 		out, err := json.Marshal(m)
+		if valid := rawValid(&m); (err == nil) != valid {
+			t.Fatalf("marshal: %v, raw values strict JSON: %v", err, valid)
+		}
 		if err != nil {
-			t.Fatalf("marshal: %v", err)
+			return
 		}
 		var m2 Message
 		if err := json.Unmarshal(out, &m2); err != nil {
@@ -109,12 +121,80 @@ func FuzzMessageRoundTrip(f *testing.F) {
 			t.Fatalf("not stable:\n%s\n%s", out, out2)
 		}
 		if m.Body != nil && m.Body.Unknown != nil {
-			var orig, again map[string]jsontext.Value
-			_ = json.Unmarshal(m.Body.Unknown, &orig)
-			_ = json.Unmarshal(m2.Body.Unknown, &again)
-			if len(orig) != len(again) {
-				t.Fatalf("unknown body members lost: %s vs %s", m.Body.Unknown, m2.Body.Unknown)
+			if orig, again := members(t, m.Body.Unknown), members(t, m2.Body.Unknown); !maps.Equal(orig, again) {
+				t.Fatalf("unknown body members changed: %s vs %s", m.Body.Unknown, m2.Body.Unknown)
 			}
 		}
 	})
+}
+
+// rawValid reports whether every value m keeps as raw bytes is strict JSON.
+func rawValid(m *Message) bool {
+	raw := []jsontext.Value{m.Ext}
+	if m.From != nil {
+		raw = append(raw, m.From.Ext)
+	}
+	if m.Body != nil {
+		raw = append(raw, m.Body.Unknown)
+		embeds, _ := m.Body.Embeds.Get()
+		raw = append(raw, embeds...)
+	}
+	for _, v := range raw {
+		if v != nil && !v.IsValid() {
+			return false
+		}
+	}
+	return m.ReplyTo == nil || rawValid(m.ReplyTo)
+}
+
+// members is each member of the object v, its value as this package writes
+// it, so that spacing and escapes compare equal.
+func members(t *testing.T, v jsontext.Value) map[string]string {
+	t.Helper()
+	var raw map[string]jsontext.Value
+	if err := json.Unmarshal(v, &raw); err != nil {
+		t.Fatalf("members of %s: %v", v, err)
+	}
+	out := make(map[string]string, len(raw))
+	for name, val := range raw {
+		b, err := json.Marshal(val)
+		if err != nil {
+			t.Fatalf("member %s: %v", val, err)
+		}
+		out[name] = string(b)
+	}
+	return out
+}
+
+// Body's promise for a member it does not know, on bytes decoded as frames
+// are (N29): written back with its value, or, when no request may hold it,
+// an error rather than a body without it.
+func TestN29_BodyUnknownWrittenBackOrRefused(t *testing.T) {
+	for _, tc := range []struct{ name, body, want string }{
+		{"kept", `{"text":"a","zz":{"n": 1.0,"list":[null]}}`, `{"text":"a","zz":{"n":1.0,"list":[null]}}`},
+		{"surrogate in text only", `{"text":"\ud800","zz":1}`, `{"text":"\ufffd","zz":1}`},
+		{"surrogate", `{"text":"a","zz":"\ud800"}`, ""},
+		{"surrogate in an embed", `{"text":"a","embeds":[{"title":"\ud800"}]}`, ""},
+		{"invalid UTF-8", "{\"text\":\"a\",\"zz\":\"\xff\"}", ""},
+		{"repeated name", `{"text":"a","zz":1,"zz":2}`, ""},
+		{"repeated name in a value", `{"text":"a","zz":{"a":1,"a":2}}`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var b Body
+			if err := Unmarshal([]byte(tc.body), &b); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			out, err := json.Marshal(b)
+			if tc.want == "" {
+				if err == nil {
+					t.Errorf("encodes as %s, want an error", out)
+				}
+				return
+			}
+			var want, got any
+			if err != nil || json.Unmarshal([]byte(tc.want), &want) != nil || json.Unmarshal(out, &got) != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("encodes as %s, %v, want %s", out, err, tc.want)
+			}
+		})
+	}
 }

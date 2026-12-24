@@ -440,6 +440,51 @@ func TestOutboxDiscard(t *testing.T) {
 	})
 }
 
+// x on a post being sent, still without a reply: the next post goes at
+// once, the discarded post's call is forgotten on the connection, and its
+// late result changes nothing (docs/DESIGN.md §5.4).
+func TestOutboxDiscardWhileSending(t *testing.T) {
+	for name, late := range map[string]bool{"forgotten": false, "late result": true} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				srv := fakeserver.StartMem(t)
+				h := start(t, srv, nil)
+				c := srv.Accept()
+				liveRooms(h, c, "guest_1")
+				k1 := send(t, h, "general", "first")
+				k2 := send(t, h, "general", "second")
+				first := takePost(t, c, "first")
+				noPost(t, c, "behind the first")
+				got, ok := h.s.DiscardSend(k1)
+				if !ok || got.Post.Text != "first" || got.State != Sending {
+					t.Fatalf("discarded %+v %v", got, ok)
+				}
+				second := takePost(t, c, "second")
+				if late {
+					c.Reply(first.ID, `{"message_id":"102"}`)
+					if ob := h.outbox(); len(ob) != 1 || ob[0].Key != k2 || ob[0].State != Sending {
+						t.Fatalf("after the late result: %+v", ob)
+					}
+				} else {
+					// The connection refuses another request with the id of a call
+					// it still waits for.
+					onLoop(h, func(l *loop) {
+						if _, err := l.conn.Start(context.Background(), first.ID, "ping", nil); err != nil {
+							t.Errorf("the discarded post's id: %v, want it forgotten", err)
+						}
+					})
+				}
+				c.Reply(second.ID, `{}`)
+				if ob := h.outbox(); len(ob) != 0 {
+					t.Fatalf("after the result: %+v", ob)
+				}
+				h.cancel()
+				h.runEnded()
+			})
+		})
+	}
+}
+
 // Queues are per room, and a post without room_id has its own: a failed
 // head holds only its room (docs/DESIGN.md §5.4).
 func TestOutboxQueuesPerRoom(t *testing.T) {

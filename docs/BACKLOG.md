@@ -1256,33 +1256,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   result reaches the upload slice, and a write waiting on a failed
   recovery says so, each with a test.
 
-### Tests the M2 code review found missing
-
-- **Kind:** chore
-- **What:** tests for branches that have none, from the M2 code review
-  (2026-12-15); each names the code it pins:
-  - `client`: a long `retry_after` wait (`t.delay`) cleared at a
-    disconnect and at an identity change (live.go, identity.go); the
-    N4 expiry in `outboxIdentity` (outboxidentity.go; A, then B, then A
-    past the resend window: `Failed{Expired}`, no second write) and
-    `DiscardSend` of a
-    post being sent (outbox.go); a page load whose segment goes during
-    its short `retry_after` wait (`loadWait`, paging.go);
-  - `render`: the STANDARDS wrap property test for `Reactions`
-    (parts.go); `FuzzBody` never sets `Edited`, a label, `Notice` or
-    `Deleted`, so `addEdited`, the label lines and the tombstone are
-    checked only in goldens at width 40;
-  - `proto`: `FuzzMessageRoundTrip` decodes strictly, so the promise
-    that `Body`'s unknown members are written back unchanged is never
-    tried on leniently decoded bytes, and it fails there (a lone
-    surrogate in an unknown member does not marshal).
-- **Why later:** no failure today; each pins a branch a later change
-  could break without a test noticing.
-- **Done when:** each is in and passes; for `proto`, `Body`'s comment
-  says what happens to such a member: an edit writes a body back since
-  M3.5a1 (#494), and `readSnap` (`internal/client/saves.go`) builds no
-  save from a body that does not encode again.
-
 ### The `/` list's rows with their hints and their own texts
 
 - **Kind:** enhancement
