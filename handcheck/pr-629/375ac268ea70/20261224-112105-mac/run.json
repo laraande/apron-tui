@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 629,
+  "head": "375ac268ea70e0186b479082f291f32c796b9f77",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "56780a5ae24856bb12b2956b8e0bb6ccdbea582d",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-24T11:21:05-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.10a3.hc",
+      "sha256": "4be93cdcce9d5abce5d26c82dec2f1006403ec3535c7747771920d0f3dc91fe8",
+      "checks": [
+        {
+          "label": "a link with a message goes to its room and says it is not loaded",
+          "result": "pass"
+        },
+        {
+          "label": "a link to a room you are not in is only copied",
+          "result": "pass"
+        },
+        {
+          "label": "a link to a room you are in goes there at once",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.10b.hc",
+      "sha256": "f70c0e0c0c223a83e0da387702b115fb116825ae62f2b4f7b0f575d3691772d6",
+      "checks": [
+        {
+          "label": "a #room_id in a message shows the room's title",
+          "result": "pass"
+        },
+        {
+          "label": "L on the message copies a link to it",
+          "result": "pass"
+        },
+        {
+          "label": "L in the sidebar cursor copies a link to the room",
+          "result": "pass"
+        },
+        {
+          "label": "L on the server's heading copies a link to the server",
+          "result": "pass"
+        },
+        {
+          "label": "/log opens the server panel",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.10d.hc",
+      "sha256": "1d288a9d2d5dd1217ba66d2ef163339cd40bf00e3b5efd7923e0f78b95524cd6",
+      "checks": [
+        {
+          "label": "a room you left, listed by Ctrl+K, is shown by its title",
+          "result": "pass"
+        },
+        {
+          "label": "o lists the room as not joined, and Enter says how to join",
+          "result": "pass"
+        },
+        {
+          "label": "joined, Enter on it goes there",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.10e.hc",
+      "sha256": "9b2655cd85309cfe99871c112e12079f5b562e98059454a22c07d58a4c9e98f7",
+      "checks": [
+        {
+          "label": "a room you left, with no list asked since, is asked about",
+          "result": "pass"
+        },
+        {
+          "label": "the room asked about is listed by o, not joined",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.10g.hc",
+      "sha256": "2f2154e6020e71797112ae5f20a9b98cb6aff16dadf521c23f2570dc2f24286e",
+      "checks": [
+        {
+          "label": "a renamed room you are in is named by its title",
+          "result": "pass"
+        },
+        {
+          "label": "o on it names no server and shows the ID last",
+          "result": "pass"
+        },
+        {
+          "label": "once left, o says not joined before the ID",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 5,
+    "paths": 1
+  },
+  "again": "make handcheck PR=629",
+  "published_by": "laraande"
+}
