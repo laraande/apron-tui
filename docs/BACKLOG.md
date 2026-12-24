@@ -372,25 +372,6 @@ lost data, a crash or a stall: the §9.10 list).
   reference is read anywhere later in the text; until then, as
   documented.
 
-### A page load after a closed session goes to that session
-
-- **Kind:** bug
-- **What goes wrong:** after `StateChanged{Closed}` the UI keeps the
-  session and the server's rooms stay in view. The loads of a page
-  still decide from the session alone, outside the session-state table
-  (`internal/ui/gate.go`): Enter on a gap or older row, "Enter to
-  retry" after a failed load, and the load ahead while scrolling
-  (`askPage`, `internal/ui/paging.go`) ask the ended session for a
-  page. No loop reads it: the row stays as it was, with nothing said.
-- **Where seen:** the code and spec reviews of fix/session-state-gate,
-  2026-12-20 (code review finding 2), by reading the code; not seen in
-  use. The brief's Out of scope files such gates here.
-- **Severity:** low: it needs a session that ends for good (`Closed`)
-  with its rooms in view, then a page asked.
-- **Fix:** fix lane: a page-load action in the table, refused after
-  Closed or a sign-out with words to be agreed, and in `TestGateWalk`;
-  a test for each of the cases above.
-
 ### A menu or the completion popup at 4 rows shows no choice
 
 - **Kind:** bug
@@ -451,34 +432,6 @@ lost data, a crash or a stall: the §9.10 list).
   mark per user and message, with a bound and a watermark past it), so
   the reaction fails `SetCut`; then N37's Cost line and DESIGN §5.4.
 
-### A URL that cannot be opened can show a look-alike host as written
-
-- **Kind:** bug
-- **What goes wrong:** a host with a look-alike letter, such as
-  `exаmple.com` with a Cyrillic а (U+0430), is shown as written instead
-  of as punycode in three forms, none of which can be opened. A bare URL
-  that runs into an escape sequence (`https://exаmple.com/` then ESC
-  `[m`). In markdown, a link or image destination that starts with one
-  (`[a](&#27;[31mhttps://exаmple.com/)` draws
-  `a <https://exаmple.com/>`). A URL that holds another control
-  character, such as a BEL: the pane shows no sign that anything was
-  removed. In the last two, `url.Parse` refuses the control character,
-  so `sanitize.URL` (`internal/sanitize/url.go`) returns the text as
-  written; in the first, a URL that runs into an escape is read as no URL
-  (docs/DESIGN.md §9.1). main does the same before
-  fix-markdown-hides-nothing. `y` (M3.10a1) copies what the pane draws:
-  it keeps the `␛` of a removed escape inside a URL, so the copy of
-  `https://b` ESC `[mаnk.example/` (Cyrillic а) is
-  `https://b␛аnk.example/`, no whole URL on the look-alike host.
-- **Where seen:** the reviews of fix-markdown-hides-nothing
-  (2026-12-21) and of M3.10a1 (2026-12-22), by probes. Not seen in use.
-- **Severity:** low: a hostile sender can make a link look like another
-  site's, but nothing opens.
-- **Fix:** fix lane: in `sanitize.URL`'s text fallback, show the host
-  found in the cleaned text as punycode and keep it not openable, and
-  give a URL that runs into an escape the same treatment, in every
-  format, the pane and the v view.
-
 ### A sender named only in their messages does not count by name
 
 - **Kind:** bug
@@ -501,6 +454,27 @@ lost data, a crash or a stall: the §9.10 list).
   name cleared keeps none), at no more than the one collision key per
   sender and build of today; tests for a mention, the typing part, `/invite`
   and `/remove`.
+
+### A closing quote after a URL is taken as part of its host
+
+- **Kind:** bug
+- **What goes wrong:** an `http` or `https` URL that ends at its host, right
+  before a closing `”`, a `…` or the like, takes that character as part of the
+  host. `“https://example.com”` in curly quotes is drawn, listed and opened as
+  `https://example.xn--com-9o0a`, a host that the sender did not write. The
+  ASCII `"` ends a URL (`urlRest`, `internal/render/links.go`), and `trimURL`
+  drops only ASCII punctuation. With a path (`https://example.com/”`) the
+  quote is percent-encoded at its end. A host that is only shown as text
+  leaves such a character out (docs/DESIGN.md §9.3).
+- **Where seen:** the second code review of fix-unopenable-url-host
+  (2026-12-23), by a probe; main does the same. Not seen in use, but anyone
+  who writes a URL in curly quotes meets it.
+- **Severity:** low: the link leads nowhere, and the address drawn is not the
+  one written.
+- **Fix:** fix lane: have `trimURL` drop closing punctuation outside ASCII
+  too, and goldmark's linkify with it (it trims by itself), with a test for
+  each form in plain text and markdown; what a path may end in is to be
+  agreed.
 
 ## Before the first release
 

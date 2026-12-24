@@ -55,6 +55,9 @@ func newMarkdown() goldmark.Markdown {
 		goldmark.WithParser(p),
 		goldmark.WithExtensions(extension.Table, extension.Strikethrough, extension.NewLinkify(
 			extension.WithLinkifyURLRegexp(bareURL),
+			// How a URL may start before bareURL decides: goldmark's own
+			// list has a scheme in lower case only.
+			extension.WithLinkifyAllowedProtocols([]string{"h", "H", "f", "F"}),
 			extension.WithLinkifyWWWRegexp(bareWWW),
 		)),
 	)
@@ -66,8 +69,8 @@ func newMarkdown() goldmark.Markdown {
 // and shows a non-ASCII host as punycode (design §9.3). The linkify parser
 // drops trailing punctuation itself.
 var (
-	bareURL = regexp.MustCompile(`^(?:https?|ftp)://[^\s<>"'` + "`" + `]+`)
-	bareWWW = regexp.MustCompile(`^www\.[^\s<>"'` + "`" + `]+`)
+	bareURL = regexp.MustCompile(`^` + urlScheme + urlRest)
+	bareWWW = regexp.MustCompile(`^www\.` + urlRest)
 )
 
 type mdRenderer struct {
@@ -536,7 +539,7 @@ func (r *mdRenderer) edge(n ast.Node, last bool) (rune, bool) {
 			// What link() draws (linkForm): the label then `<url>`, the URL
 			// alone when the label is the URL, `<url>` for an empty label.
 			// The label's own first character is its children's.
-			label := sanitize.Block(r.o.expand(r.label(n))).String()
+			label := r.label(n)
 			dest := r.o.restoreDest(unescape(n.Destination))
 			if last || linkForm(label, sanitize.URL(dest), dest) != linkLabel {
 				var b strings.Builder
@@ -561,45 +564,68 @@ func (r *mdRenderer) edge(n ast.Node, last bool) (rune, bool) {
 	return 0, false
 }
 
-// label is the text of a link's label, as inline draws its text nodes, code
+// label is a link's label as inline draws it (kept), with its text nodes, code
 // spans and strikethroughs: what edge compares with the URL, as link() does
-// with the drawn label.
+// with the drawn label. Mentions in it are left out, which add nothing to what
+// is kept and are read by edge.
 func (r *mdRenderer) label(n ast.Node) string {
-	var b strings.Builder
+	o := r.o
+	o.links, o.men = nil, nil
+	var b, run strings.Builder
+	prev := ""
+	flush := func() {
+		if run.Len() > 0 {
+			var sp []span
+			sp, prev = textSpansAfter(run.String(), attrLink, o, prev)
+			b.WriteString(kept(sp))
+			run.Reset()
+		}
+	}
+	mark := func(s string) {
+		flush()
+		b.WriteString(s)
+		prev = ""
+	}
 	_ = ast.Walk(n, func(c ast.Node, entering bool) (ast.WalkStatus, error) {
 		if c == n {
 			return ast.WalkContinue, nil
 		}
-		if !entering {
-			// What inline draws after a strikethrough's children.
-			if _, ok := c.(*east.Strikethrough); ok {
-				b.WriteString("~~")
-			}
-			return ast.WalkContinue, nil
-		}
 		switch c := c.(type) {
 		case *east.Strikethrough:
-			b.WriteString("~~")
+			mark("~~") // before its children and after them
+		case *ast.Emphasis:
+			flush() // its text is drawn on its own
 		case *ast.CodeSpan:
-			// The ticks and the code, as inline draws them (link() keeps
-			// both in the label it compares with the URL).
-			b.WriteString("`" + codeText(c, r.src) + "`")
+			if entering {
+				// The ticks and the code, as inline draws them (link() keeps
+				// both in the label it compares with the URL).
+				mark("`" + kept(o.block(codeText(c, r.src), attrCode)) + "`")
+			}
 			return ast.WalkSkipChildren, nil
 		case *ast.Text:
+			if !entering {
+				break
+			}
 			v := c.Segment.Value(r.src)
 			if c.IsRaw() {
-				b.Write(v)
+				run.Write(v)
 			} else {
-				b.WriteString(unescape(v))
+				run.WriteString(unescape(v))
 			}
 			if c.SoftLineBreak() || c.HardLineBreak() {
-				b.WriteByte('\n') // §3.5.2, as inlines draws it
+				mark("\n") // §3.5.2, as inlines draws it
 			}
 		case *ast.String:
-			b.Write(c.Value)
+			if entering {
+				flush()
+				var sp []span
+				sp, prev = o.blockAfter(prev, string(c.Value), attrLink)
+				b.WriteString(kept(sp))
+			}
 		}
 		return ast.WalkContinue, nil
 	})
+	flush()
 	return b.String()
 }
 
@@ -661,9 +687,19 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 			// A label that link() leaves out is not drawn, nor its URLs and
 			// `#room_id` tokens.
 			d := r.o.restoreDest(dest)
-			if linkForm(kept(text), sanitize.URL(d), d) == linkURL {
+			l := sanitize.URL(d)
+			if linkForm(kept(text), l, d) == linkURL {
 				if r.o.links != nil {
+					// But for one with the text of the destination that comes
+					// before it (Links), such as one that opens.
+					in := (*r.o.links)[listed:]
 					*r.o.links = (*r.o.links)[:listed]
+					for _, x := range in {
+						if x.Room == "" && x.Text() == l.Text() && sanitize.Supersedes(x.Link, l) {
+							*r.o.links = append(*r.o.links, x)
+							break
+						}
+					}
 				}
 				if written != nil {
 					*written = (*written)[:drawn]
@@ -681,7 +717,7 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 		// One that holds a marker never comes here: inlines writes its
 		// text into the text run (markedAutoLink).
 		u := r.o.restore(string(n.URL(r.src)))
-		return r.o.url(sanitize.URL(u), u, a)
+		return r.o.url(sanitize.RunURL(u), u, a)
 	case *ast.Image:
 		r.prev = ""
 		defer func() { r.prev = "" }()
@@ -706,7 +742,8 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 // markedAutoLink is the text of a URL autolink that holds a marker, and
 // whether it holds one (F3): a URL that holds an escape sequence is no
 // URL, as in plain text, so inlines writes it into the text run as the
-// text it is, with the brackets of an angle-bracket autolink. edge reads
+// text it is, with the brackets of an angle-bracket autolink; so it does one
+// that runs over a \r in the view (hasMark), which ends the URL. edge reads
 // its ends from the same text.
 func (r *mdRenderer) markedAutoLink(n *ast.AutoLink) (string, bool) {
 	label := n.Label(r.src)

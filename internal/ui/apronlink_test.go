@@ -369,6 +369,50 @@ func TestN193_OnlyTheSpecFormIsFollowed(t *testing.T) {
 	}
 }
 
+// An address that only reads as an Apron link once its host is shown in ASCII
+// (a fullwidth l, U+FF4C) is not followed, as no text-only address with a
+// host of that kind was before; the ASCII one beside it is
+// (fix-unopenable-url-host, F5).
+func TestApronLinkChangedHostNotFollowed(t *testing.T) {
+	const alike, plain = "&#27;[31mhttps://\uff4cink.apron.chat/#room=ops", "https://link.apron.chat/#room=ops"
+	b := &browser{}
+	m := apronOn(t, Options{Browser: b.option()}, 100, 30, alike)
+	if head, _ := linkText(t, m, 0); strings.Contains(strings.Join(head, ""), "Apron link") {
+		t.Errorf("heading %q", head)
+	}
+	if got := listed(m); !slices.Equal(got, []string{plain}) {
+		t.Errorf("listed %q", got)
+	}
+	if _, ok := payloadOf(t, keys(m, "enter")); !ok || m.top() != modeView || len(b.got) != 0 {
+		t.Errorf("copied %v, mode %v, opened %q", ok, m.top(), b.got)
+	}
+	for _, dests := range [][]string{{alike, plain}, {"&#27;[31m" + plain}, {alike, "&#27;[31m" + plain}} {
+		m = apronOn(t, Options{Browser: b.option()}, 100, 30, dests...)
+		if len(m.links.list) != 1 {
+			t.Errorf("%q: %d rows", dests, len(m.links.list))
+		}
+		went(t, m, keys(m, "enter"), b, roomRef{0, "ops"})
+	}
+}
+
+// An Apron link in running text with its scheme and host in capitals is
+// followed; so is one that is the label of a link whose destination only shows
+// the same, in one row (fix-unopenable-url-host, F5, F8, C15, C18).
+func TestApronLinkCapitalsAndLabel(t *testing.T) {
+	const plain = "https://link.apron.chat/#room=ops"
+	for _, text := range []string{
+		"see HTTPS://Link.Apron.Chat/#room=ops",
+		"[" + plain + "](&#27;[31mhttps://\uff4cink.apron.chat/#room=ops)",
+	} {
+		b := &browser{}
+		m := linksOn(t, Options{Browser: b.option()}, 100, 30, mdRec(text))
+		if got := listed(m); !slices.Equal(got, []string{plain}) {
+			t.Errorf("%q: listed %q", text, got)
+		}
+		went(t, m, keys(m, "enter"), b, roomRef{0, "ops"})
+	}
+}
+
 // N195 (B5): which keys count, and which links can't be read; a `room`
 // that is no room_id (§2.4) or holds the blank U+2800 can't either: its
 // author's words, blanks between them, would be shown as a room's name. One

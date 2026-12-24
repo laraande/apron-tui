@@ -1657,8 +1657,10 @@ Rules:
   one before it. `R` on a row that waits behind its queue's head acts on
   that head (V-UX-7: "R on either"). After the session ended (`Closed`),
   `R` sends nothing: the row keeps offering it, and the status bar says
-  `<server> is not signed in: nothing sent` (D§8.5); a signed-out server's
-  rows are out of view until it signs in again. `x`
+  `<server> is not signed in: nothing sent` (D§8.5). That case is only
+  defensive: a session ends so before its first sign-in, with no room in view
+  (D§8.7). A signed-out server's rows are out of view until it signs in
+  again. `x`
   discards one entry and lets the queue move on. A post discarded with no
   reply yet may still be posted, also after the one behind it: the user chose
   not to wait for it.
@@ -4135,8 +4137,9 @@ plain style, live or between connections (not after the session ended,
 below) (N95). After the session ended
 (`Closed`), `R` (on this row and on an outbox row that offers `R`) asks
 nothing: the row keeps offering `R`, and the bar says `<server> is not
-signed in: nothing sent`, in the warning style (the table of D§8.7). A
-signed-out server's rows are out of view until it signs in again.
+signed in: nothing sent`, in the warning style (the table of D§8.7). That
+case is only defensive: no room is in view then (D§8.7). A signed-out
+server's rows are out of view until it signs in again.
 
 ### 8.6 Selection mode
 
@@ -4244,8 +4247,9 @@ ended and signed out. The words of each refusal stay with its row below. Not
 in the table, each deciding for itself: `/join`'s lookup of a name (it asks
 for the listing outside Live by its own rules, in its row below), `Ctrl+T`
 and `/reconnect` (Backoff only), the sign-in (`Enter` on a signed-out row,
-`/add-server`) and the loads of a page (D§6.4; BACKLOG, "A page load after a
-closed session goes to that session").
+`/add-server`) and the loads of a page (D§6.4: a session ends `Closed` only
+before its first sign-in, when it has no room in view, so no page can be
+asked of it).
 
 How a lost, ended or replaced session, or a change of its account, ends seven
 waits of the UI is one list in `internal/ui/sessionwaits.go`: for each wait
@@ -5568,7 +5572,7 @@ Where it is applied:
 | Names, titles, IDs | `sanitize.Ident` |
 | Any other single-line server string | `sanitize.Line` |
 | `plain` message text | `sanitize.Block`, then wrapping; URLs in it through `sanitize.URL` |
-| `markdown` text, `description`, `welcome` | goldmark parse, then the renderer calls `sanitize.Block` on **every leaf it writes** (text, code, link text). Sanitizing only the input is not enough: CommonMark turns `&#27;` into ESC after parsing. Before the parse, each escape sequence of the source (`sanitize.EscapeRanges`, run on a view of the source in which each character reference to a C0 control, DEL or a C1 control is read as that character, except after a backslash) is replaced by a marker that no markdown element can start, end or split (two copies of a sequence are one marker, so a link label that holds one still matches its reference definition when both hold the same bytes; copies that differ, in letter case or white space too, do not match; a space, `)` or `[` inside an escape neither ends nor starts a link: the user's decision, 2026-12-20), and the sequence is put back where a leaf is drawn: so an escape is drawn as in plain text (one `␛`, nothing inside it styled, no mention or link from inside it), and a URL that holds one or runs on into one is no URL (an `http://`, `https://` or `ftp://` URL that starts after an escape is drawn as a URL, whatever came before that escape, so a look-alike host in an `http` or `https` one shows as punycode, D§9.3, though right after an escape that ends in a letter, a digit or `_`, such as a CSI, it is text and cannot be opened; a `www.` one only where GFM starts one, at the text's start or after white space or one of `( * ~`, so right after an escape it stays text as written unless the escape's last character is one of those, as in `ESC[3~`; as in plain text). A link's destination gets the sequence back, as the source wrote it (but for a control string that a `&#13;` or `&#10;` ends, in a destination that is only text: it gets a terminator after its bytes, so that it hides nothing after it), before `sanitize.URL` reads it; a URL that opens, or is marked `[suspicious link]`, though it holds a control character (`net/url` takes a C1 control in the path and any after a `#`) is drawn whole, percent-encoded, so the text inside an escape in it shows where plain text hides it (accepted by the user, 2026-12-21; FuzzMarkdownHidesNothing leaves out that case only). A sequence that is open where it ends (a control string with no terminator, a lone ESC, a CSI or an nF escape with no final byte) hides nothing after it, a control string ending at a carriage return written as a reference (`&#13;`) as it does at a line end, even where what ended it is drawn as something else (a line end in a code span as a space, CommonMark 6.1; a `&#10;` in code or in a URL as written): it is put back as a whole sequence, which draws the same `␛`, in the view overlay too, which shows the source's bytes in its place and the text after it as the pane does (`sanitize.BlockShownAs`). A sequence spelled with control references (`&#27;]0;…&#7;`, alone or mixed with raw bytes) is taken out with the raw ones, wherever it is: so a code span or block holding `&#27;[1m` draws one `␛`, and a bare URL or autolink holding it is no URL; a backslash before the `&` (`\&#27;`) keeps the reference as written, unless the backslash is inside an escape sequence or ends one (ST, the final byte of a CSI or an nF escape such as `ESC ( \`), which makes it part of that sequence and escapes nothing (a backslash-escaped reference is inside a control string only if it comes before where the string ends with it unread, so one on a later line, past a `&#10;` or `&#13;` too, ends no unterminated string before it, unless a later sequence takes in that reference or its backslash, such as a C1 OSC on the next line that the reference ends or a CSI whose final byte is the backslash: the reference is then read for both, and the first string ends at it, as in the raw form; the cut depends only on the reference the string would end at, so an escaped terminator further on that a later sequence reads leaves it standing, and the string's later lines show where the raw form hides them); inside a sequence only control references are read, and any other (`&#65;`, `&amp;`) stays as written, so `&#27;[&#65;bc` draws `␛c` as its raw form does and `[a](https://x.example/&#27;[&#65;bc)` opens `https://x.example/c` (the user's decision, 2026-12-20); a named reference and a reference outside every sequence are left for goldmark. |
+| `markdown` text, `description`, `welcome` | goldmark parse, then the renderer calls `sanitize.Block` on **every leaf it writes** (text, code, link text). Sanitizing only the input is not enough: CommonMark turns `&#27;` into ESC after parsing. Before the parse, each escape sequence of the source (`sanitize.EscapeRanges`, run on a view of the source in which each character reference to a C0 control, DEL or a C1 control is read as that character, except after a backslash) is replaced by a marker that no markdown element can start, end or split (two copies of a sequence are one marker, so a link label that holds one still matches its reference definition when both hold the same bytes; copies that differ, in letter case or white space too, do not match; a space, `)` or `[` inside an escape neither ends nor starts a link: the user's decision, 2026-12-20), and the sequence is put back where a leaf is drawn: so an escape is drawn as in plain text (one `␛`, nothing inside it styled, no mention or link from inside it), and a URL that holds one or runs on into one is no URL (an `http://`, `https://` or `ftp://` URL, in any case, that starts after an escape is drawn as a URL, whatever came before that escape, so a look-alike host in it shows as punycode, D§9.3, though right after an escape that ends in a letter, a digit or `_`, such as a CSI, it is text and cannot be opened; a `www.` one only where GFM starts one, at the text's start or after white space or one of `( * ~`, so right after an escape it stays text as written unless the escape's last character is one of those, as in `ESC[3~`; as in plain text; each host that a bare URL running into a sequence names still shows in ASCII, up to it, D§9.3). A link's destination gets the sequence back, as the source wrote it (but for a control string that a `&#13;` or `&#10;` ends, in a destination that is only text: it gets a terminator after its bytes, so that it hides nothing after it), before `sanitize.URL` reads it; a URL that opens, or is marked `[suspicious link]`, though it holds a control character (`net/url` takes a C1 control in the path and any after a `#`) is drawn whole, percent-encoded, so the text inside an escape in it shows where plain text hides it (accepted by the user, 2026-12-21; FuzzMarkdownHidesNothing leaves out that case only). A sequence that is open where it ends (a control string with no terminator, a lone ESC, a CSI or an nF escape with no final byte) hides nothing after it, a control string ending at a carriage return written as a reference (`&#13;`) as it does at a line end, even where what ended it is drawn as something else (a line end in a code span as a space, CommonMark 6.1; a `&#10;` in code or in a URL as written): it is put back as a whole sequence, which draws the same `␛`, in the view overlay too, which shows the source's bytes in its place and the text after it as the pane does (`sanitize.BlockShownAs`). A sequence spelled with control references (`&#27;]0;…&#7;`, alone or mixed with raw bytes) is taken out with the raw ones, wherever it is: so a code span or block holding `&#27;[1m` draws one `␛`, and a bare URL or autolink holding it is no URL; a backslash before the `&` (`\&#27;`) keeps the reference as written, unless the backslash is inside an escape sequence or ends one (ST, the final byte of a CSI or an nF escape such as `ESC ( \`), which makes it part of that sequence and escapes nothing (a backslash-escaped reference is inside a control string only if it comes before where the string ends with it unread, so one on a later line, past a `&#10;` or `&#13;` too, ends no unterminated string before it, unless a later sequence takes in that reference or its backslash, such as a C1 OSC on the next line that the reference ends or a CSI whose final byte is the backslash: the reference is then read for both, and the first string ends at it, as in the raw form; the cut depends only on the reference the string would end at, so an escaped terminator further on that a later sequence reads leaves it standing, and the string's later lines show where the raw form hides them); inside a sequence only control references are read, and any other (`&#65;`, `&amp;`) stays as written, so `&#27;[&#65;bc` draws `␛c` as its raw form does and `[a](https://x.example/&#27;[&#65;bc)` opens `https://x.example/c` (the user's decision, 2026-12-20); a named reference and a reference outside every sequence are left for goldmark. |
 | Raw HTML in markdown | The HTML block and inline parsers are removed from goldmark, so `<b>` is ordinary text (§3.5.2 "disable raw HTML"). |
 | Links and every other URL | `sanitize.URL` (D§9.3). The client does not write OSC 8 hyperlinks. |
 | Terminal embed bytes | Only into the VT emulator (D§9.4) |
@@ -5641,13 +5645,32 @@ copied.** `sanitize.URL` produces that one string (the `o` view may
 percent-encode an address that is no web address further, D§8.6):
 
 1. Parse with `net/url`. Accept only `http` and `https` for opening. Anything
-   else is shown as text and cannot be opened.
+   else is shown as text and cannot be opened. Each host that such a text
+   names, and the userinfo before it (each part between `:` on its own), is
+   shown in ASCII when it has a character outside ASCII (`sanitize.Hosts`): as
+   step 3 converts it, and where that fails as punycode without IDNA's checks,
+   else percent-encoded. A text names a host right after any `://`; after
+   `http:`, `https:`, `ws:`, `wss:` or `ftp:`, in any case, and any run of `/`
+   and `\`, which a browser reads the same (with none only at the text's
+   start), but not when an ASCII letter, a digit or `_` comes right before the
+   scheme (`news:/x` is a path); and at the text's start after two or more `/`
+   and `\`, and from a `www.`. White space and characters that draw nothing in
+   between are passed over, but for the latter alone between a `//` and a `/`
+   or `\`, or the end: they are a host themselves, as for a browser. A host
+   ends at a `/`, `?`, `#`, `\`, white space or the end; its
+   port stays. An Apron link stays as written, whole: its `server` is an
+   address to join. So do the rest of the text and an ASCII host. The `v` view
+   shows the same hosts, with what sanitizing removed from one right after it
+   (fix-unopenable-url-host).
 2. A URL with userinfo (`https://chat.example@evil.example/`) is shown as
    text, marked `[suspicious link]`, and cannot be opened.
 3. The host is converted with `idna` lookup mapping, without the STD3 rules
    that browsers do not apply either (so `dev_box.internal` opens). A non-ASCII host is
    therefore shown as punycode (`xn--…`). If the conversion fails, the URL is
-   shown as text.
+   shown as text, its host in ASCII by step 1. So it is when the host is not
+   ASCII and becomes one with a character that no browser or `net/url` takes
+   in a host (`⁇` gives `??`, U+02DC a space, `｛` a `{`), or one that IDNA
+   refuses in its turn (`0ℵ`): it would show two ways, or open as another.
 4. The result is re-serialized, and every byte outside printable ASCII is
    percent-encoded (`net/url` leaves the query as it came). That string is
    what is drawn, what `o` lists,
@@ -5655,6 +5678,25 @@ percent-encode an address that is no web address further, D§8.6):
    starts at column 0 on rows of its own, with nothing of ours before or
    between its characters (D§8.6). In the message pane a long URL wraps behind
    the gutter, and is not expected to be detected by the terminal.
+
+**In running text**, plain or markdown, `http://`, `https://` and `ftp://`, in
+any case, start a URL, but not right after an ASCII letter, a digit or `_`
+(`xhttps://`), and so does a small `www.` at the text's start or after white
+space or one of `( * ~`. Outside a URL, the host right after any other `://`
+(`wss://`), and from a `www.` in capitals where a small one starts a URL, is
+shown in ASCII as in step 1, but is no link: plain text, not listed by `o`. So
+are the hosts of a URL that runs into an escape sequence (D§9.1). The other
+forms of step 1 (`//host`, `https:/host`) stay as written there, as
+`// комментарий` is ordinary text, and so does an `apron:?` link, unless a
+letter, a mark, a digit or one of `_ + - . : / \ ? # = & @ %` right before it
+makes it the end of something else (`web+apron:?`). There a host also ends at
+one of `< > " '` and a backtick, as a URL does. What follows the last letter or
+digit of a host that is only shown, with the marks on that (a closing `”`, a
+`…`, a `™`, an emoji), is not part of it and stays as written; a symbol that
+reads as a letter (`ⅿ`, `℮`) is. In markdown, a host that emphasis or another
+inline element splits, or separates from its `://`, stays as written
+(`wss://**bаnk**.example`): each run of text is read on its own. A mention that
+runs into a host changed this way is plain text, without its name and its `[≈]`.
 
 In messages a link is `text <url>`, or the URL once when the text equals it.
 In the `o` view each URL has its ASCII host on a line of its own, emphasized.
@@ -5670,9 +5712,10 @@ any other it draws it as a URL. In an address that is no web address, what
 the draw would replace with a stand-in is percent-encoded (D§8.6). Not
 listed: an email address, a link reference that nothing uses, a table's cells
 past the header's, the reply quote's links, a label that equals its URL and so
-is not drawn, a `www.` address inside a link's label (the pane draws it as the
-label's text), an address on a code block's fence line, after the language,
-and a destination of white space only.
+is not drawn (but for one that opens where the destination is only text:
+then it is the one listed), a `www.` address inside a link's label (the pane
+draws it as the label's text), an address on a code block's fence line, after
+the language, and a destination of white space only.
 Each `#room_id` the pane draws as a room is listed among them, in the order
 drawn and once, with the Apron link to the room as its address (slice M3.10d,
 `docs/briefs/M3.10d.md`; "Apron links" below).
@@ -5680,7 +5723,9 @@ Then comes the `url` of each `upload` embed (§4.8.4), in the embeds' order and
 whatever its origin (N194); one without a `url`, or with a blank one, and
 every other embed are left out until M4. Two links are the same when their
 `Text()` is; a file whose address the text has too is listed once, at the
-text's place, with the file's name.
+text's place, with the file's name. Of two such links the one that opens is
+kept, else one written as its `Text()` before one whose host was changed to it
+(step 1), which can't be followed as an Apron link (`sanitize.Supersedes`).
 
 **Opening.** `o` shows the URLs and copies nothing by itself. Without
 `$BROWSER` (below) and on a host without a local browser, `Enter` in its view
@@ -5726,10 +5771,12 @@ backticks, both, and such a `␛` are copied where leaving them out would join
 the line's text into a URL that runs across one of them, in its scheme, host
 or path, so that a look-alike host the pane draws broken is not copied whole
 (`render.copyLine`). A URL there is one as the pane finds it in text
-(`http://`, `https://`, `ftp://` or `www.`), its capitals ignored and its
-scheme also right after a letter. A mark beside a whole URL is left out. Text
-that was not drawn is not copied: link reference definitions, link titles, a
-table row's cells past the header's, the payload of removed escape sequences.
+(`http://`, `https://` or `ftp://` in any case, or `www.`), and also with a
+`www.` in capitals or a scheme right after a letter. The `␛` of an escape
+removed inside an address with another scheme (`wss://`) is left out. A mark
+beside a whole URL is left out. Text that was not drawn is not copied: link
+reference definitions, link titles, a table row's cells past the header's, the
+payload of removed escape sequences.
 Markdown that is drawn as written (over 8 KiB, or a table with too many cells:
 N75) is copied as written, marks included.
 A copy of more than one line asks first, because pasted into a shell it runs

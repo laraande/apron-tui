@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
@@ -43,9 +45,65 @@ func linkForm(label string, l sanitize.Link, dest string) int {
 		return linkURL
 	case p == "":
 		return linkBracket
+	case p == asDrawn(dest):
+		return linkURL
 	}
 	return linkLabel
 }
+
+// asDrawn is raw, a link's destination, as running text draws it: what the
+// label of a link is drawn as when it is written as its destination is.
+func asDrawn(raw string) string { return kept(textSpans(raw, attrLink, Options{})) }
+
+// rehost is spans, the drawing of the URL l, which is only shown, with the
+// hosts its kept text names in ASCII, as l.Text() has them
+// (sanitize.LinkHosts; design §9.3). What the view shows as removed from a
+// part that changes comes right after it; the ◌ before a mark of that part is
+// left out, the mark being gone.
+func rehost(spans []span, l sanitize.Link) []span {
+	parts := sanitize.LinkHosts(l, kept(spans))
+	if len(parts) == 0 {
+		return spans
+	}
+	out := make([]span, 0, len(spans)+2*len(parts))
+	var held []span // removed from the part, to come after it
+	at := 0         // the kept text before this span
+	for _, s := range spans {
+		if s.attr&attrShown != 0 {
+			switch {
+			case len(parts) == 0 || at < parts[0].From || at == 0:
+				out = append(out, s)
+			case s.text != dottedCircle:
+				held = append(held, s)
+			}
+			continue
+		}
+		end, from := at+len(s.text), at
+		for len(parts) > 0 && parts[0].From < end {
+			p := parts[0]
+			if p.From > from {
+				out = append(out, span{s.text[from-at : p.From-at], s.attr})
+			}
+			if p.From >= at { // it starts in this span
+				out = append(out, span{p.ASCII.String(), s.attr})
+			}
+			if p.To > end {
+				from = end
+				break
+			}
+			out, held, parts = append(out, held...), nil, parts[1:]
+			from = p.To
+		}
+		if from < end {
+			out = append(out, span{s.text[from-at:], s.attr})
+		}
+		at = end
+	}
+	return append(out, held...)
+}
+
+// dottedCircle is the ◌ that sanitize gives a mark as its base.
+const dottedCircle = "\u25CC"
 
 // kept is the text of spans as the pane draws it: without a warning that
 // textSpans drew in a link's label, which is not part of the label, and
@@ -87,9 +145,9 @@ func (o Options) url(l sanitize.Link, raw string, a attr) []span {
 // urlText is the URL l, sanitize.URL(raw), as sanitize.URL gives it. With
 // o.Placeholders, a URL that sanitize.URL can give only as text (it cannot
 // open it: it does not parse, or its host has no ASCII form) is raw drawn
-// by o.line, so that what the sanitizer removes from it shows, its kept
-// text sanitize.URL's (the view overlay; slice M2.4f2, brief
-// docs/briefs/M2.4f2.md, B3). A URL
+// by o.line, so that what the sanitizer removes from it shows, its host
+// changed as sanitize.URL changes it (rehost), its kept text sanitize.URL's
+// (the view overlay; slice M2.4f2, brief docs/briefs/M2.4f2.md, B3). A URL
 // it can open, or marks Suspicious, whose host has a character the
 // sanitizer removes (the host's IDNA mapping drops some of them silently,
 // U+FEFF) is drawn as sanitize.URL gives it, its host as punycode as in
@@ -103,7 +161,7 @@ func (o Options) urlText(l sanitize.Link, raw string, a attr) []span {
 		*o.links = append(*o.links, Found{Link: l}) // every URL drawn comes here (Links)
 	}
 	if o.Placeholders && !l.CanOpen() && !l.Suspicious() {
-		return o.line(raw, urlAttr(l, a))
+		return rehost(o.line(raw, urlAttr(l, a)), l)
 	}
 	text := l.Text().String()
 	if o.Placeholders {
@@ -190,21 +248,46 @@ func warning(l sanitize.Link, a attr) []span {
 
 // textURL finds a URL in running text: plain text, and markdown text that
 // goldmark's linkify did not take (it starts only after a space, `*`, `_`,
-// `~` or `(`). Each match is drawn as sanitize.URL gives it, so a look-alike
-// host shows as punycode in every format (design §9.3); with
+// `~` or `(`). Each match is drawn as sanitize.RunURL gives it, so a
+// look-alike host shows as punycode in every format (design §9.3); with
 // o.Placeholders, with the placeholders of what was removed added (urlText).
 var textURL = regexp.MustCompile(`\b(?:` + urlScheme + `|www\.)` + urlRest)
 
-// The parts of textURL that pasteURL shares: how a URL starts, and what
-// runs to its end.
+// textWWW finds a `www.` in any case: one in capitals starts no URL, but names
+// a host (textURLs).
+var textWWW = regexp.MustCompile(`\b[wW]{3}\.`)
+
+// textApron finds what may be an Apron link's `apron:` form in running text
+// (apronRanges).
+var textApron = regexp.MustCompile(`[aA][pP][rR][oO][nN]:\?` + urlRest)
+
+// apronRanges is where the `apron:` links of text are: as sanitize.CutApron
+// reads one, where nothing before it makes it the end of another address or
+// word (web+apron:?, x-apron:?, /apron:?). They stay as written, their server
+// too (design §9.3).
+func apronRanges(text string) [][]int {
+	var out [][]int
+	for _, m := range textApron.FindAllStringIndex(text, -1) {
+		r, _ := utf8.DecodeLastRuneInString(text[:m[0]])
+		in := m[0] > 0 && (unicode.In(r, unicode.L, unicode.M, unicode.N) || strings.ContainsRune("_+-.:/\\?#=&@%", r))
+		if _, ok := sanitize.CutApron(text[m[0]:m[1]]); ok && !in {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// The parts of textURL that pasteURL and bareURL share: how a URL starts, in
+// any case (no (?i), by which ſ would be an s), and what runs to its end: a
+// form feed too, which sanitize removes as it does a BEL.
 const (
-	urlScheme = `(?:https?|ftp)://`
-	urlRest   = `[^\s<>"'` + "`" + `]+`
+	urlScheme = `(?:[hH][tT][tT][pP][sS]?|[fF][tT][pP])://`
+	urlRest   = `[^\t\n\r <>"'` + "`" + `]+`
 )
 
 // pasteURL is textURL for text that is pasted elsewhere (pasteURLs): another
-// program also takes a scheme in capitals, or right after a letter, as a
-// URL's start, and goldmark's linkify a www. right after a _, which is then
+// program also takes a www. in capitals, or a scheme right after a letter, as
+// a URL's start, and goldmark's linkify a www. right after a _, which is then
 // in the match.
 var pasteURL = regexp.MustCompile(`(?i)(?:` + urlScheme + `|(?:\b|_)www\.)` + urlRest)
 
@@ -222,41 +305,86 @@ func pasteURLs(text string) [][2]int {
 	return out
 }
 
-// urlMatch is a match of textURL, raw[from:to]. glued is one right after an
-// escape sequence whose last byte is a letter, a digit or _ (a CSI's final
-// byte): it is drawn as a URL, so its host shows, but as text, not openable
-// (TestMarkdownEscapeURLs).
+// urlMatch is a URL in running text, raw[from:to], or with host, text there
+// to draw as host: the ASCII form of a look-alike host that is part of no URL.
+// glued is a URL right after an escape sequence whose last byte is a letter, a
+// digit or _ (a CSI's final byte): it is drawn as a URL, so its host shows,
+// but as text, not openable (TestMarkdownEscapeURLs).
 type urlMatch struct {
 	from, to int
+	host     string
 	glued    bool
 }
 
-// textURLs is the matches of textURL in raw outside its escape sequences:
-// sanitize removes each whole (one ␛), and what it held is not drawn. A URL
-// that runs into a sequence is no URL; the text after a sequence is
-// searched afresh, so a URL there is found whatever came before the
-// sequence (design §9.1). Each byte is searched once.
-func textURLs(raw string) []urlMatch {
+// textURLs is the URLs of raw (textURL) outside its escape sequences, and the
+// look-alike hosts outside the URLs (sanitize.Hosts), in order and apart.
+// sanitize removes each sequence whole (one ␛), and what it held is not drawn.
+// A URL that runs into a sequence is no URL, but its hosts are found as a
+// URL's, up to it; the text after a sequence is searched afresh, so a URL
+// there is found whatever came before the sequence (design §9.1). a is the
+// text's attribute (wwwStart). The work is linear in raw.
+func textURLs(raw string, a attr) []urlMatch {
 	var out []urlMatch
-	from := 0
-	find := func(to int, last bool) {
-		for _, m := range textURL.FindAllStringIndex(raw[from:to], -1) {
-			if last || from+m[1] < to {
-				glued := m[0] == 0 && from > 0 && isASCIIIDChar(raw[from-1])
-				out = append(out, urlMatch{from + m[0], from + m[1], glued})
+	run := func(from, to int, last bool) {
+		text := raw[:to]
+		aprons := apronRanges(text[from:])
+		base := from
+		hosts := func(lo, hi int, in sanitize.HostsIn) {
+			for _, h := range sanitize.Hosts(text[lo:hi], in) {
+				for len(aprons) > 0 && base+aprons[0][1] <= lo+h.From {
+					aprons = aprons[1:]
+				}
+				if len(aprons) == 0 || base+aprons[0][0] > lo+h.From {
+					out = append(out, urlMatch{from: lo + h.From, to: lo + h.To, host: h.ASCII.String()})
+				}
 			}
 		}
+		// between finds the hosts of text[lo:hi], which holds no URL.
+		between := func(lo, hi int) {
+			in, at := sanitize.Run, lo
+			for _, w := range textWWW.FindAllStringIndex(text[lo:hi], -1) {
+				if i := lo + w[0]; text[i:i+len("www")] != "www" && wwwStart(raw, i, a) {
+					hosts(at, i, in)
+					in, at = sanitize.WWWInRun, i
+				}
+			}
+			hosts(at, hi, in)
+		}
+		done := from // the hosts before it are found
+		for _, m := range textURL.FindAllStringIndex(text[from:], -1) {
+			lo, hi := base+m[0], base+m[1]
+			if raw[lo] == 'w' && !wwwStart(raw, lo, a) {
+				continue
+			}
+			isURL := last || hi < to
+			if isURL {
+				hi = lo + trimURL(raw[lo:hi])
+			}
+			if hi <= lo {
+				continue
+			}
+			between(done, lo)
+			if isURL {
+				out = append(out, urlMatch{from: lo, to: hi, glued: lo == base && base > 0 && isASCIIIDChar(raw[base-1])})
+			} else {
+				hosts(lo, hi, sanitize.URLInRun)
+			}
+			done = hi
+		}
+		between(done, to)
 	}
+	from := 0
 	for _, e := range sanitize.EscapeRanges(raw) {
-		find(e[0], false)
+		run(from, e[0], false)
 		from = e[1]
 	}
-	find(len(raw), true)
+	run(from, len(raw), true)
 	return out
 }
 
 // textSpans sanitizes raw text (o.block) and draws each URL in it as
-// sanitize.URL gives it. The work is linear in the length of raw.
+// sanitize.RunURL gives it, and each look-alike host outside them in ASCII
+// (textURLs). The work is linear in the length of raw.
 func textSpans(raw string, a attr, o Options) []span {
 	out, _ := textSpansAfter(raw, a, o, "")
 	return out
@@ -273,36 +401,44 @@ func textSpansAfter(raw string, a attr, o Options, prev string) ([]span, string)
 // before and after (0 for none), which the mentions in it are read with
 // (M3.3a3 B2: markdown emphasis draws its text next to its neighbors').
 func textSpansNear(raw string, a attr, o Options, prev string, before, after rune) ([]span, string) {
-	raw = o.restore(raw)
+	raw = o.expand(raw)
+	found := raw // what the URLs are found in, as long as raw
+	if o.refCR {
+		// Before unhold a \r is a reference's (&#13;): no line end, but a
+		// character that is removed, as \x0e is.
+		found = strings.ReplaceAll(raw, "\r", "\x0e")
+	}
+	raw, found = o.unhold(raw), o.unhold(found)
 	marks := o.men.find(raw, before, after) // M3.3a3: mentions and roles, never inside a URL
 	var out []span
 	last := 0
-	for _, m := range textURLs(raw) {
-		if raw[m.from] == 'w' && !wwwStart(raw, m.from, a) {
-			continue
-		}
-		end := m.from + trimURL(raw[m.from:m.to])
-		if end <= m.from {
-			continue
-		}
+	for _, m := range textURLs(found, a) {
 		if m.from > last {
+			// A mention that runs into a URL, or a host that changes, is
+			// plain text (segment): the ID it named is not what is drawn.
 			var sp []span
 			sp, _ = o.segment(prev, raw, last, m.from, a, marks)
 			out = append(out, sp...)
 		}
+		last = m.to
+		if m.host != "" {
+			sp := []span{{m.host, a}}
+			prev = tailCluster(sp, "")
+			out = append(append(out, sp...), o.removedFrom(raw[m.from:m.to], a)...)
+			continue
+		}
 		prev = ""
-		u := raw[m.from:end]
+		u := raw[m.from:m.to]
 		if strings.HasPrefix(u, "www.") {
 			u = "http://" + u
 		}
-		sp := o.url(sanitize.URL(u), u, a)
+		sp := o.url(sanitize.RunURL(u), u, a)
 		if m.glued {
 			for i := range sp {
 				sp[i].attr &^= attrURL
 			}
 		}
 		out = append(out, sp...)
-		last = end
 	}
 	if last < len(raw) {
 		var sp []span
@@ -310,6 +446,22 @@ func textSpansNear(raw string, a attr, o Options, prev string, before, after run
 		out = append(out, sp...)
 	}
 	return out, prev
+}
+
+// removedFrom is what the view shows as removed from raw, part of a host
+// drawn in ASCII; nil without o.Placeholders. The ◌ before a mark is left out,
+// the mark being gone.
+func (o Options) removedFrom(raw string, a attr) []span {
+	if !o.Placeholders {
+		return nil
+	}
+	var out []span
+	for _, s := range o.block(raw, a) {
+		if s.attr&attrShown != 0 && s.text != dottedCircle {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // blockAfter is block for raw that follows prev, the last cluster of the
@@ -443,7 +595,8 @@ func shown(ps []sanitize.Piece, a attr, block bool, skip int) []span {
 // of the text, or after white space or one of ( * ~, as GFM's autolink
 // extension has it (its `_` cannot reach here: \b does not match between _
 // and w), and not in a link's label, which already has its URL. Elsewhere
-// (me@www.example.com, /var/www.old) it is text, and no scheme is added.
+// (me@www.example.com, /var/www.old) it is text, and no scheme is added. The
+// view's text still has its \r, which the pane reads as a line end.
 func wwwStart(raw string, i int, a attr) bool {
 	if a&attrLink != 0 {
 		return false
@@ -451,7 +604,7 @@ func wwwStart(raw string, i int, a attr) bool {
 	if i == 0 {
 		return true
 	}
-	return strings.ContainsRune(" \t\n(*~", rune(raw[i-1]))
+	return strings.ContainsRune(" \t\n\r(*~", rune(raw[i-1]))
 }
 
 // trimURL is the length of u without the trailing punctuation that ends a

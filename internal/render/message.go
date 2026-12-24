@@ -128,7 +128,9 @@ type Found struct {
 // Links is the links of m's text as `o` lists them (docs/DESIGN.md §9.3;
 // slice M3.10a2, brief docs/briefs/M3.10a2.md, B2 to B4): each URL the
 // pane draws, once, in the order drawn, and those in code spans and code
-// blocks, found as in running text. Two are the same when their Text() is.
+// blocks, found as in running text. Two are the same when their Text() is:
+// the one that opens is kept, else the one written that way
+// (sanitize.Supersedes).
 // Each `#room_id` the pane draws as a room (m.Mentions.Room; slice M3.10d,
 // docs/briefs/M3.10d.md, B8) is listed too, once, in the order drawn among
 // the URLs; none in code.
@@ -150,7 +152,7 @@ func links(m Message, noCode bool) []Found {
 	}
 	bodyText(m.Text, m.Markdown, o, nil)
 	var out []Found
-	seen, rooms := map[string]bool{}, map[string]bool{}
+	at, rooms := map[string]int{}, map[string]bool{}
 	for _, f := range drawn {
 		if f.Room != "" {
 			if !rooms[f.Room] {
@@ -159,9 +161,15 @@ func links(m Message, noCode bool) []Found {
 			}
 			continue
 		}
-		if t := f.Text().String(); strings.TrimSpace(t) != "" && !seen[t] {
-			seen[t] = true
+		t := f.Text().String()
+		if strings.TrimSpace(t) == "" {
+			continue
+		}
+		if i, ok := at[t]; !ok {
+			at[t] = len(out)
 			out = append(out, f)
+		} else if sanitize.Supersedes(f.Link, out[i].Link) {
+			out[i] = f
 		}
 	}
 	return out
@@ -316,6 +324,7 @@ func bodyText(s string, isMarkdown bool, o Options, prefix []span) []Line {
 		if o.Placeholders {
 			s, o = hold(s, o)
 		}
+		o.refCR = true
 		return markdown(s, o, prefix, prefix)
 	}
 	return wrap(textSpans(s, 0, o), o.width(), prefix, prefix, wordWrap)

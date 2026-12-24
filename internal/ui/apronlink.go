@@ -47,13 +47,7 @@ type apronKeys struct {
 // its author's words would read as the client's own. An ID without blanks
 // is shown as a room's name, whatever it says.
 func readApron(address string) (k apronKeys, ok bool) {
-	var query string
-	for _, form := range []string{"apron:?", "https://link.apron.chat/#", "https://link.apron.chat#"} {
-		if len(address) >= len(form) && asciiFold(address[:len(form)], form) {
-			query, ok = address[len(form):], true
-			break
-		}
-	}
+	query, ok := sanitize.CutApron(address)
 	if !ok {
 		return apronKeys{}, false
 	}
@@ -169,21 +163,6 @@ func (m *Shell) apronServerOf(addr, room string, home int) int {
 		return held
 	}
 	return first
-}
-
-// asciiFold reports whether s is want, ASCII capitals aside: want is
-// lower-case, and no other letter folds into it.
-func asciiFold(s, want string) bool {
-	for i := range len(want) {
-		c := s[i]
-		if 'A' <= c && c <= 'Z' {
-			c += 'a' - 'A'
-		}
-		if c != want[i] {
-			return false
-		}
-	}
-	return true
 }
 
 // apronCase is what Enter does on a link: the rows of B6's table, in its

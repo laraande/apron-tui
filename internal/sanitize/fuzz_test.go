@@ -1,6 +1,7 @@
 package sanitize
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -205,10 +206,60 @@ func FuzzLoad(f *testing.F) {
 	})
 }
 
+// namedHosts is each host a URL shown as text names, with its userinfo and
+// port, found apart from Hosts so that each checks the other: by the
+// triggers of fix-unopenable-url-host, F6, as patterns.
+func namedHosts(text string) []string {
+	if regexp.MustCompile(`^(?:[aA][pP][rR][oO][nN]:\?|[hH][tT][tT][pP][sS]://[lL][iI][nN][kK]\.[aA][pP][rR][oO][nN]\.[cC][hH][aA][tT]/?#)`).MatchString(text) {
+		return nil
+	}
+	// One white space and one character that draws nothing stand for all.
+	text = strings.Map(func(r rune) rune {
+		if isIgnorable(r) {
+			return '\u200b'
+		}
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		return r
+	}, text)
+	const blank, scheme = `[ \x{200b}]*`, `(?:[hH][tT][tT][pP][sS]?|[wW][sS][sS]?|[fF][tT][pP]):`
+	var out []string
+	for _, trigger := range []string{
+		`:` + blank + `/` + blank + `/` + blank,
+		`\b` + scheme + blank + `(?:[/\\]` + blank + `)+`,
+		`^` + blank + scheme + blank,
+		`^` + blank + `(?:[/\\]` + blank + `){2,}`,
+		`^` + blank + `[wW][wW][wW]\.`,
+	} {
+		for _, m := range regexp.MustCompile(trigger).FindAllStringIndex(text, -1) {
+			out = append(out, regexp.MustCompile(`^[^/?#\\ ]*`).FindString(text[m[1]:]))
+		}
+	}
+	return out
+}
+
 // FuzzURL: Text is safe; an openable URL is printable ASCII, http or https,
-// without userinfo; URL is stable on its own output.
+// without userinfo; URL is stable on its own output; each host a text names,
+// and its userinfo, is ASCII (fix-unopenable-url-host, F2, F6).
 func FuzzURL(f *testing.F) {
 	seeds(f)
+	for _, s := range []string{
+		"\x1b[31mhttps://ex\u0430mple.com/", "https://ex\u0430mple.com/\x07y", "https://ex\u0430mple.com/\x1b[m",
+		"ftp://ex\u0430mple.com/a/\u00e9", "HTTPS://ex\u0430mple.com/\x07", "ftp://chat.example@ex\u0430mple.com:21/",
+		"https://ex\u0430mple.com\\\u00e9", "ftp://ex\u202E\u0430mple.com/", "x https://ex\u0430mple.com/",
+		"https://ex\u0430mple-.com/", "see ftp://a\u2047\uff20b/", "www.ex\u0430mple.com/\x1b[m z",
+		"https:///ex\u0430mple.com/", "https:/ex\u0430mple.com/", "https:ex\u0430mple.com/", `https:\\ex` + "\u0430mple.com/",
+		"//ex\u0430mple.com/", `\\ex` + "\u0430mple.com/", "WWW.ex\u0430mple.com/\u00e9", "https:/\u200b/ex\u0430mple.com/",
+		"https:// ex\u0430mple.com/", "ftp://\u0430/,https://\u0430/", "?https://ex\u0430mple.com/", "ftp://a.example/?u=https://\u0430/",
+		"ftp://\u0430:x@evil.example/", "HTTPS://\u0430/", "wss://\u0430/ irc://\u0430/", "ht\u200btps://\u0430/",
+		"https://a\u02dcb.example/p", "https://a\u3000b.example/p", "https://a\uff0fb.example/p", "https://a\u2100b.example/p",
+		"https://a\u2047b.example/p", "https://a\uff03b.example/p", "https://a\uff20b.example/p", "https://a\uff3cb.example/p",
+		"https://a\uff1ab.example/p", "https://a\uff3bb.example/p", "https://a\uff05b.example/p", "https://a\uff1cb.example/p",
+		"https://a%EF%BC%8Fb.example/p", "http://0\u2135", "http://\ufe5c", "//\u034c:\x8c!http", "x://\uff48ttp:/\uff48ttp:/\u00e9", "ftp://\u00ad/\u00e9", "\u201chttps://ex\u0430mple.com\u201d\x1b[m z",
+	} {
+		f.Add(s)
+	}
 	f.Fuzz(func(t *testing.T, s string) {
 		l := URL(s)
 		text := l.Text().String()
@@ -235,8 +286,19 @@ func FuzzURL(f *testing.F) {
 			if again.Text() != l.Text() || again.CanOpen() != l.CanOpen() || again.Suspicious() != l.Suspicious() {
 				t.Fatalf("URL not stable: %q -> %q -> %q", s, text, again.Text())
 			}
-		} else if l.Host().String() != "" {
-			t.Fatalf("URL(%q): text with host %q", s, l.Host())
+		} else {
+			if l.Host().String() != "" {
+				t.Fatalf("URL(%q): text with host %q", s, l.Host())
+			}
+			for _, h := range namedHosts(text) {
+				if !isASCII(h) {
+					t.Fatalf("URL(%q) = %q: host %q", s, text, h)
+				}
+			}
+			// A text may open when read again, and is then re-serialized.
+			if again := URL(text); !again.CanOpen() && !again.Suspicious() && again.Text() != l.Text() {
+				t.Fatalf("URL not stable: %q -> %q -> %q", s, text, again.Text())
+			}
 		}
 	})
 }

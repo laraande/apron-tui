@@ -148,6 +148,8 @@ func (m *Shell) linksOf(it *item) []linkItem {
 		if !ok {
 			i, at[text] = len(list), len(list)
 			list = append(list, linkItem{link: l, address: m.addressOf(l)})
+		} else if sanitize.Supersedes(l, list[i].link) {
+			list[i].link = l // as render.Links
 		}
 		if list[i].name.String() == "" {
 			list[i].name = sanitize.Ident(f.Title)
@@ -162,6 +164,9 @@ func (m *Shell) linksOf(it *item) []linkItem {
 			}
 			it.lead = m.apronLead(*it.apron, srv, &names, without)
 			continue
+		}
+		if sanitize.HostChanged(list[i].link) {
+			continue // not the address as written: an ｌink.apron.chat
 		}
 		m.apronReads++
 		if k, ok := readApron(list[i].address.String()); ok {

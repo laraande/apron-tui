@@ -113,6 +113,28 @@ func TestLinksUploads(t *testing.T) {
 	}
 }
 
+// A link that is only text, its look-alike host shown as punycode, shares its
+// row with a file or link written as that text, which is the one that opens
+// (fix-unopenable-url-host, F5).
+func TestLinksChangedHostSharesRow(t *testing.T) {
+	const changed, plain = "[x](&#27;[31mhttps://ex\u0430mple.com/)", "https://xn--exmple-4nf.com/"
+	for name, tc := range map[string]struct {
+		r    rec
+		row  string
+		open bool
+	}{
+		"alone":        {mdRec(changed), plain, false},
+		"with a link":  {mdRec(changed + " " + plain), plain, true},
+		"with a file":  {embedRec(changed, file("a.png", plain)), plain + " (a.png)", true},
+		"a file alike": {embedRec(changed, file("a.png", "\x1b[mhttps://ex\u0430mple.com/")), plain + " (a.png)", false},
+	} {
+		m := linksOn(t, Options{}, 100, 30, tc.r)
+		if got := listed(m); !slices.Equal(got, []string{tc.row}) || m.links.list[0].link.CanOpen() != tc.open {
+			t.Errorf("%s: got %q, opens %v", name, got, m.links.list[0].link.CanOpen())
+		}
+	}
+}
+
 // C5 (B2).
 func TestLinksNone(t *testing.T) {
 	tomb := mdRec("https://gone.example")

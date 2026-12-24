@@ -585,9 +585,11 @@ func (o Options) putBack(s string, seq func(n int, after string) string) string 
 	return b.String()
 }
 
-// hasMark reports whether s holds a marker of markEscapes.
+// hasMark reports whether s holds a marker of markEscapes, or hold's stand-in
+// for a \r, which ends a line in the pane.
 func (o Options) hasMark(s string) bool {
-	return o.esc != nil && strings.ContainsRune(s, o.esc.r)
+	return o.esc != nil && strings.ContainsRune(s, o.esc.r) ||
+		o.held.cr != 0 && strings.ContainsRune(s, o.held.cr)
 }
 
 // restore is s, text to draw, with the escape sequences put back (expand)
