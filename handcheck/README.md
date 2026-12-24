@@ -40,8 +40,8 @@ judged on, as text: no paths and no server log (it is public). It is not
 posted if it still names your user or this machine, or a host the
 published copy may not name (below: one from the private-hosts file, or
 one other than loopback, `0.0.0.0` or `::`, the example domains,
-`github.com` and the scenario's), nor while a private-hosts file that
-exists can't be read.
+`github.com`, `link.apron.chat` in a link to one of these, and the
+scenario's), nor while a private-hosts file that exists can't be read.
 
 Each runner keeps one comment per pull request: the first run posts it,
 and later runs (and publishing) edit it, with the latest run's report on
@@ -85,7 +85,9 @@ Before it says `publishable:` and where the copy would go, it:
   `XDG_CONFIG_HOME` set it is `$XDG_CONFIG_HOME/handcheck/private-hosts`,
   and the `publishable:` lines say which file was read); or, in a URL, an email address or an IPv4
   address, a host other than loopback, `0.0.0.0` or `::`, the example
-  and `.test` domains, `github.com` and the hosts the scenario names;
+  and `.test` domains, `github.com`, `link.apron.chat` (in a link the
+  client writes to one of these, without a token) and the hosts the
+  scenario names;
 - refuses a run that can't be repeated: scenarios named with `HC=` (they
   come from this checkout, not the pull request), `-step` or a `pause`
   step, `-size`, `-timeout` or `-scenarios` changed or `-base` other than
