@@ -472,6 +472,7 @@ func (st *sessionState) restartRead(room string) {
 	st.epochOf()
 	st.restarted[room] = st.nextEpoch() // F1: this room's epoch
 	delete(st.marks, room)              // N96: taken again when the room is next first seen (F5)
+	delete(st.readAt, room)             // M3.10h: a position in the old log
 	delete(st.provisional, room)
 	if rs := st.reads[room]; rs != nil && rs.joined {
 		if st.joined == nil {
@@ -492,6 +493,9 @@ func (st *sessionState) restartRead(room string) {
 // you (N99): at or below R, it counts as an unread mention until the room
 // is read; after R, it counts already.
 func (st *sessionState) editMention(room string, id store.LogID) {
+	if st.onlyRead(room) {
+		return
+	}
 	rs := st.reads[room]
 	if rs == nil && st.wasLive && room != "" {
 		// The room's first change is this edit (its records before the
@@ -521,6 +525,7 @@ func (st *sessionState) leftRead(room, why string) {
 	delete(st.marks, room)    // N96: taken again when the room is next first seen
 	delete(st.provisional, room)
 	delete(st.joined, room)
+	delete(st.readAt, room)
 	delete(st.listedRooms, room)
 	// Its scope is dropped too, as the UI drops it: a later join sends it
 	// again (found by the re-check of the M2.2h3 fixes). Its threads'
@@ -538,6 +543,7 @@ func (st *sessionState) dropRead(room string) {
 	delete(st.marks, room)
 	delete(st.provisional, room)
 	delete(st.joined, room)
+	delete(st.readAt, room)
 	delete(st.listedRooms, room)
 	delete(st.bare, room)
 	delete(st.threadNewest, room)
@@ -601,7 +607,8 @@ func (st *sessionState) markRecord(room string) {
 func (st *sessionState) startDirect(room string) *readState {
 	// N127: a server without rooms (§3.4) sends no record that names a
 	// room: its rooms start at 0, as before the watermark.
-	if _, ok := st.marks[room]; !ok && !st.noRooms {
+	pos := st.readTop(room) // M3.10h B1: what a read loaded is read
+	if _, ok := st.marks[room]; !ok && !st.noRooms && pos == 0 {
 		if ri, ok := st.store.Room(room); !ok || ri.Record == nil {
 			if st.provisional == nil {
 				st.provisional = map[string]bool{}
@@ -611,7 +618,7 @@ func (st *sessionState) startDirect(room string) *readState {
 		st.markRoom(room)
 	}
 	// M3.8a1 B12: the later of the watermark and the server's cursor.
-	return st.newRead(room, max(st.marks[room], st.cursorTop(room)), true, "direct-start")
+	return st.newRead(room, max(st.marks[room], st.cursorTop(room), pos), true, "direct-start")
 }
 
 // listed notes a room a listing or a join named for this account.
@@ -660,6 +667,7 @@ func (st *sessionState) resetReads() {
 	clear(st.marks)
 	clear(st.provisional)
 	clear(st.joined)
+	clear(st.readAt)
 	clear(st.listedRooms)
 	clear(st.cursors) // M3.8a1 B13: the previous account's
 	clear(st.send.rooms)
@@ -715,6 +723,25 @@ func (st *sessionState) settle(room string) {
 				nrs.edited[id] = true
 			}
 		}
+	}
+	if pos := st.readAt[room]; pos > 0 {
+		// M3.10h B1: what was loaded before the join counts as read. N96:
+		// R starts at the position at the join, or at the server's cursor
+		// when that is later. A join rings once for what is after it
+		// (N100); a thread rings nothing.
+		delete(st.readAt, room)
+		if rs != nil {
+			pos = max(pos, rs.readTo) // read since, not a watermark
+		}
+		joined := st.joined[room]
+		delete(st.joined, room)
+		server := st.cursorTop(room)
+		nrs := st.newRead(room, max(pos, server), false, "read-before-join")
+		nrs.joinRing = joined
+		t := st.tracks[room]
+		nrs.savedRetry = !joined && t != nil && t.phase == PhaseFailed
+		keep(nrs)
+		return
 	}
 	if st.joined[room] {
 		delete(st.joined, room)
@@ -828,7 +855,7 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 	// a failure reported once is not reported again (found by the spec
 	// review).
 	for room, t := range st.tracks {
-		if t.phase != PhaseLive && t.phase != PhaseFailed || room == "" {
+		if t.readOnly || t.phase != PhaseLive && t.phase != PhaseFailed || room == "" {
 			continue
 		}
 		if rs := st.reads[room]; rs == nil || rs.direct {
@@ -853,8 +880,8 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 	// the room anyway. After settle: a room that settles this turn counts
 	// what it held before, and what came with its recovery is read (N96).
 	st.store.TakeChanged(func(room string, id store.LogID) {
-		if !st.wasLive || room == "" {
-			return // no pane shows the default room
+		if !st.wasLive || room == "" || st.onlyRead(room) {
+			return // no pane shows the default room; a room only read counts nothing
 		}
 		rs := st.reads[room]
 		if rs == nil {

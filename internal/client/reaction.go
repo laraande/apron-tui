@@ -300,7 +300,7 @@ func (reactWrite) byRuns() bool { return true }
 // before or not; unless step 1 finds it done, which reads only the store,
 // and never on a room whose recovery failed (N143).
 func (w reactWrite) lost(l *loop, e *entry) outcome {
-	if l.phase(e.queue()) != PhaseFailed && w.check(l.st) == holds {
+	if l.writePhase(e.queue()) != PhaseFailed && w.check(l.st) == holds {
 		return outcome{kind: outDone}
 	}
 	return outcome{kind: outFail, cause: NoReactions, maybe: e.ran()}

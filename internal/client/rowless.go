@@ -205,6 +205,7 @@ func (l *loop) forgetRoom(dropped, joined []string) {
 		}
 		delete(l.heads, id)
 		delete(l.liveTop, id) // bounded by the rooms the store holds
+		delete(l.st.peeks, id)
 		l.st.dropRead(id)
 		if was[id] {
 			l.st.side.drop(id)

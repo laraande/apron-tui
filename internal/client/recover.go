@@ -56,6 +56,9 @@ type recovery struct {
 	low      store.LogID // the least log_id buffered since the last overflow
 	pages    int         // forward pages of this run, for the cap (I2c)
 	gap      bool        // the cap was reached: the newest page is a new segment
+	// refloored: a read asked for the newest page once more, since the
+	// floor rose after a reply was made (readPage).
+	refloored bool
 	// cap is Config.PageCap of the room when this run started: 20 for the
 	// room in view then, 5 for others (B5, decision 3); 0 for none.
 	cap int
@@ -179,12 +182,18 @@ func (st *sessionState) limit(room string) int {
 
 // Retry runs the recovery of a failed room again, from its unchanged C
 // (docs/DESIGN.md §6.5, the R key). It does nothing for a room in another
-// phase, or between connections: a reconnect recovers every room. It never
+// phase, or between connections: a reconnect recovers every room. The room
+// open to read is asked to be read again instead, as ReadRoom does. It never
 // blocks: it answers false when 16 commands already wait and nothing was
 // queued, and the user presses the key again.
 func (s *Session) Retry(room string) bool {
 	select {
 	case s.cmds <- func(l *loop) {
+		// The room open to read is read again (M3.10h).
+		if room != "" && s.st != nil && s.st.reading == room {
+			s.askRead(l, room)
+			return
+		}
 		// enqueue holds a room the server asked to wait (N65).
 		// Not before this connection's listing: the auth result and the
 		// listing start the recoveries (beginBuffering, trackListed).
@@ -277,9 +286,19 @@ func (l *loop) tip(room string) (store.Segment, bool) {
 	return segs[len(segs)-1], true
 }
 
+// anotherLog reports that a room record's head h, below the position c, is
+// another log's (N3), and not a stale one: no record counted for the room
+// on this connection, seen the greatest, reaches c (N165). A recovery and
+// the join of a room read ask it.
+func anotherLog(h, seen, c store.LogID) bool { return h < c && seen < c }
+
 // recover is Recover(room) of docs/DESIGN.md §6.4, steps 1 to 4; the
 // replies continue it in page.
 func (l *loop) recover(t *track, r *recovery) {
+	if t.readOnly {
+		l.readRecover(t, r)
+		return
+	}
 	room := r.room
 	t.phase = PhaseRecovering
 	l.store.SetRecovering(room, true)
@@ -311,7 +330,7 @@ func (l *loop) recover(t *track, r *recovery) {
 	// is fine. It applies only to an H that a frame gave.
 	// A minH below C is no overflow's: it reaches C or more (V-P-4), so
 	// a waiting room's dropped record that lies below C does not stop it.
-	if ok && framed && t.minH < tip.Hi && r.h < tip.Hi {
+	if ok && framed && anotherLog(r.h, t.minH, tip.Hi) {
 		l.store.ResetRoom(room)
 		l.st.restartRead(room)          // another log: R was the old one's
 		l.st.dropLoad(l, room, t)       // B3: its rows went
@@ -450,16 +469,21 @@ func (l *loop) historyReply(r *recovery, res jsontext.Value, err error) {
 		return
 	}
 	c := classifyHistory(r.req, res, err)
-	switch c.kind {
-	case historyRetry:
+	t := l.st.tracks[r.room]
+	switch {
+	case c.kind == historyRetry:
 		l.retryAfter(r, reqID, c.wait)
-	case historyFailed:
+	case c.kind == historyFailed && t.readOnly:
+		l.readRefused(t, r, c.reason, c.message)
+	case c.kind == historyFailed:
 		reason := c.reason
 		if c.message != "" {
 			reason += ": " + c.message
 		}
 		l.release(r)
 		l.fail(r, reason)
+	case t.readOnly:
+		l.readPage(t, r, &c.res, c.page)
 	default:
 		l.page(r, &c.res, c.page)
 	}
@@ -477,16 +501,13 @@ func (l *loop) retryAfter(r *recovery, reqID string, d time.Duration) {
 		l.fail(r, fmt.Sprintf("the server asked to wait %d times in a row", MaxWaits+1))
 		return
 	}
+	t.delayUntil = time.Now().Add(d)
 	if d > ShortWait {
-		h := handler{ch: l.msgs, done: l.ctx.Done()}
 		room := r.room
 		l.failWith(r, RoomRecovery{RoomID: room, Phase: PhaseFailed,
 			Reason: "history delayed by the server", RetryIn: d})
 		t.delayed = true
-		if t.delay != nil {
-			t.delay.Stop()
-		}
-		t.delay = time.AfterFunc(d, func() { h.post(delayOverMsg{room, t}) })
+		l.armDelay(room, t, d)
 		return
 	}
 	// The slot goes to another room meanwhile.
@@ -501,7 +522,12 @@ func (l *loop) delayOver(m delayOverMsg) {
 		return
 	}
 	m.t.delay = nil
-	if m.t.phase == PhaseFailed {
+	// Pending: a room joined during a short wait (endReadJoined).
+	if m.t.phase == PhaseFailed || m.t.phase == PhasePending {
+		if m.t.readOnly {
+			l.store.SetFailed(m.room, false)
+			l.emit(RoomReading{RoomID: m.room, State: ReadReading})
+		}
 		l.enqueue(m.room)
 		l.pump()
 	}
@@ -675,7 +701,7 @@ func (l *loop) complete(t *track, r *recovery) {
 // record that was not delivered (I3).
 func (l *loop) moved(room string) {
 	t := l.tracked(room)
-	if t == nil || l.ctx.Err() != nil {
+	if t == nil || t.readOnly || l.ctx.Err() != nil {
 		return
 	}
 	tip, ok := l.tip(room)
@@ -731,6 +757,10 @@ func (l *loop) failWith(r *recovery, ev RoomRecovery) {
 // oversized frame, N13) share it; it leaves the phase and the recovery to
 // the caller.
 func (l *loop) reportFailed(room string, t *track, ev RoomRecovery) {
+	if t.readOnly {
+		l.readFailed(room, t, ev.Reason, "", ev.RetryIn)
+		return
+	}
 	again := t.failed && !t.retried
 	t.failed, t.retried = true, false
 	l.store.SetRecovering(room, false)
@@ -758,6 +788,8 @@ func (l *loop) floors() {
 		ri, _ := l.store.Room(id)
 		t := l.tracked(id)
 		switch {
+		case l.st.wasRead(id):
+			l.readFloor(id)
 		case t != nil && (t.phase == PhasePending || t.phase == PhaseRecovering):
 		case t != nil && t.phase == PhaseLive:
 			// A room frame cannot get here with F > C + 1: its F is at most

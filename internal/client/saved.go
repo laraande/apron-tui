@@ -274,7 +274,7 @@ func sortedReads(reads map[readKey]readAsk) []readKey {
 // another room before the Read applies, and the Read still holds (found by
 // the re-check).
 func (st *sessionState) applyRead(k readKey, a readAsk) {
-	if !st.readsAs(k.user) || a.epoch != st.epoch(k.room) {
+	if !st.readsAs(k.user) || a.epoch != st.epoch(k.room) || st.onlyRead(k.room) {
 		return
 	}
 	id := a.id

@@ -63,6 +63,9 @@ func (l *loop) serverChanged(prev, srv *proto.Server) error {
 	if hadR && !hasR {
 		l.dropUnlisted()
 	}
+	if hadH && !hasH || hadR && !hasR {
+		l.runRead(false) // M3.10h: not available, told once
+	}
 	return nil
 }
 
@@ -204,6 +207,15 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 	// recoveries' requests that timed out are the previous identity's for
 	// any change (N13).
 	l.forgetRequests(!same)
+	l.st.dropReadWaits() // M3.10h: a change of user_id drops them
+	// Nothing queued recovers as the new identity before the listing; so
+	// before forgetPeeks, which frees the read's slot: a recovery run there
+	// saved the previous account's position for the new one (found by the
+	// second code review).
+	l.queue = nil
+	if !same {
+		l.forgetPeeks() // M3.10h
+	}
 	copied := false
 	if same && l.st.known != nil && l.ctx.Err() == nil {
 		// Step 1, N70: the new user_id takes the old one's positions,
@@ -247,13 +259,24 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 		if !copied {
 			t.reported = 0
 		}
+		if t.readOnly {
+			// Read again after the listing (M3.10h). A page load running
+			// is held until that read completes: its reply would not be
+			// applied, and the read waits for it (found by the code
+			// review).
+			if t.load != nil && !t.load.held() {
+				l.stopLoad(t.load)
+			}
+			t.rec, t.phase = nil, PhasePending
+			l.store.SetRecovering(id, false)
+			continue
+		}
 		t.rec, t.phase = &recovery{room: id}, PhasePending
 		if t.tooLarge {
 			t.rec, t.phase = nil, PhaseFailed // N13: not recovered on its own
 		}
 		l.store.SetRecovering(id, false)
 	}
-	l.queue = nil
 	l.seed()
 	// A full room_list; the rooms the new identity is not in go
 	// (applyList, step 4).

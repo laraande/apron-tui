@@ -247,7 +247,8 @@ type EvictReport struct {
 //     view is trimmed to what SetView's keep needs; 4. reaction sets of
 //     messages that are not loaded and that lie in no segment go, then the
 //     messages of rooms in direct mode that are not in view (session
-//     scrollback; a room that is not joined goes entirely); 5. the room in
+//     scrollback; a room that is not joined goes entirely, also one that
+//     holds segments, read without joining); 5. the room in
 //     view scrolled back: its middle (trimMiddle), else as at the bottom
 //     (N92). The steps stop
 //     at 9/10 of the budget, so the next frames do not start again. When a
@@ -393,8 +394,8 @@ func (s *Store) evictSteps(rep *EvictReport, over func() bool) {
 		}
 	}
 	// 2. Room records and member state of rooms that are not joined. A
-	// tracked room is joined (docs/DESIGN.md §6.3); a stale flag must not
-	// cost it its record.
+	// tracked room is joined, or open to read (docs/DESIGN.md §6.3); a
+	// stale flag must not cost it its record.
 	for _, id := range s.lru(func(id string, r *room) bool {
 		return !r.joined && !r.mode.tracked && !s.inView(id) && (r.rec != nil || r.listSet || len(r.mships) > 0)
 	}) {
@@ -441,9 +442,11 @@ func (s *Store) evictSteps(rep *EvictReport, over func() bool) {
 		}
 	}
 	// Then direct-mode rooms not in view: their scrollback is session-only,
-	// and with no segment there is no I1 to keep.
+	// and with no segment there is no I1 to keep. A room not joined that
+	// holds segments, read without joining, goes whole too: a read asks
+	// for it again (slice M3.10h).
 	for _, id := range s.lru(func(id string, r *room) bool {
-		return !s.inView(id) && !r.mode.tracked && len(r.cov) == 0 && len(s.homed[id]) > 0
+		return !s.inView(id) && !r.mode.tracked && (len(r.cov) == 0 || !r.joined) && len(s.homed[id]) > 0
 	}) {
 		if !over() {
 			return

@@ -58,7 +58,7 @@ func (Notify) event() {}
 // Records from recoveries and buffers never ring one by one.
 func (l *loop) liveApply(m *proto.Message, raw jsontext.Value) {
 	c := l.applyDecoded(m, raw)
-	if c == nil || l.store == nil || m.RoomID == "" {
+	if c == nil || l.store == nil || m.RoomID == "" || l.st.onlyRead(m.RoomID) {
 		// The default room: no pane or mark shows it (found by the code
 		// and spec reviews).
 		return
