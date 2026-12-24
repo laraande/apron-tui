@@ -54,14 +54,6 @@ saying why (#526, wf_8c2cbee1-d96; M3.10b, #601; hits: 2). Fix: the
 runner sends `shift+l` for `L` or refuses it, and the README's `key` row
 says so. Size: S.
 
-### The tech tree's M4 and M5 nodes, once those are sliced
-
-The Pages site's tech tree (the user's request, 2026-12-23, not a hit)
-draws M4.x and M5 as eight nodes that share two PLAN rows. The PR that
-adds their slice tables fails `TestRealTree` until each of those nodes
-in `tools/pages-index/techtree.json` covers its slices instead of a
-`feature`. Fix: do it in that PR. Size: S.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.

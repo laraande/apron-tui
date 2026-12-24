@@ -18,6 +18,8 @@ func TestTrail(t *testing.T) {
 	}{
 		{0, "journal", "", "apron-tui"},
 		{0, "plan", "", "apron-tui(./) › Plan"},
+		{0, "techtree", "", "apron-tui(../) › Tech tree"},
+		{57, "techtree", "", "apron-tui(../../../) › PR #57 preview(../) › Tech tree"},
 		{0, "mockups", "", "apron-tui(../) › Mockups"},
 		{0, "mockup", "M2.2c sidebar", "apron-tui(../) › Mockups(./) › M2.2c sidebar"},
 		{57, "journal", "", "apron-tui(../../) › PR #57 preview"},

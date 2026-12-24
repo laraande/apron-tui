@@ -45,7 +45,7 @@ h1{font:600 28px/1.1 var(--title);letter-spacing:.04em;margin:0;color:var(--gold
 .frame>svg{position:absolute;width:34px;height:34px;z-index:6;color:var(--gold2);fill:#2a180b;stroke:currentColor;stroke-width:1.5;pointer-events:none}
 .frame>svg:nth-of-type(1){left:-14px;top:-14px}.frame>svg:nth-of-type(2){right:-14px;top:-14px;transform:scaleX(-1)}
 .frame>svg:nth-of-type(3){left:-14px;bottom:-14px;transform:scaleY(-1)}.frame>svg:nth-of-type(4){right:-14px;bottom:-14px;transform:scale(-1)}
-.view{position:absolute;inset:0;overflow:auto;scroll-padding:100px 60px 60px 160px;cursor:grab;overscroll-behavior:contain}
+.view{position:absolute;inset:0;overflow:auto;scroll-padding:calc(92px*var(--z,1) + 8px) 60px 60px calc(132px*var(--z,1) + 28px);cursor:grab;overscroll-behavior:contain}
 .view.drag{cursor:grabbing;user-select:none}
 .map{position:relative;width:{{.Tree.Width}}px;height:{{.Tree.Height}}px;background:radial-gradient(ellipse at 30% 20%,#fff6da88,transparent 55%),radial-gradient(ellipse at 80% 75%,#b9966033,transparent 50%),var(--parch)}
 .lane{position:absolute;left:0;width:100%;border-top:1px solid #b59f70}
@@ -187,7 +187,7 @@ header{display:block}h1{margin:10px 0 8px}
 {{- range .Nodes}}
 <button type="button" class="card {{.State}}{{if .Wonder}} wonder{{end}}" id="n-{{.ID}}" style="left:{{.X}}px;top:{{.Y}}px" tabindex="-1" aria-haspopup="dialog" data-id="{{.ID}}" data-state="{{.State}}" data-needs="{{.NeedIDs}}" data-unlocks="{{.UnlockIDs}}" data-find="{{.Find}}">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-{{.Icon}}"/></svg></span>
-<span><b>{{.Name}}</b><span class="ln">{{.LaneName}}</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-{{.State}}"/></svg>{{title .State}}{{if eq .State "researching"}} {{.UnitsDone}} of {{len .Units}}{{end}}</span></span>
+<span><b>{{.Name}}</b><span class="ln">{{.LaneName}}</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-{{.State}}"/></svg>{{title .State}}{{if eq .State "researching"}} {{.UnitsDone}} of {{.UnitsAll}}{{end}}</span></span>
 {{- if eq .State "researching"}}<span class="pb" aria-hidden="true"><span style="width:{{.Percent}}%"></span></span>{{end}}
 </button>
 {{- end}}
@@ -203,7 +203,7 @@ header{display:block}h1{margin:10px 0 8px}
 {{- range .Nodes}}
 <template id="t-{{.ID}}">
 <h2 id="ptitle">{{.Name}}</h2>
-<p class="where"><b>{{title .State}}</b>{{if .Units}}{{if .Covers}}, {{.UnitsDone}} of {{len .Units}} part{{if ne (len .Units) 1}}s{{end}} done{{end}}{{end}} · {{.Age.Name}}{{with .Age.ID}} ({{.}}){{end}} · {{.LaneName}}</p>
+<p class="where"><b>{{title .State}}</b>{{if .Units}}{{if .Covers}}, {{.UnitsDone}} of {{.UnitsAll}} part{{if ne .UnitsAll 1}}s{{end}} done{{end}}{{end}} · {{.Age.Name}}{{with .Age.ID}} ({{.}}){{end}} · {{.LaneName}}</p>
 <p class="say">{{.Benefit}}</p>
 {{- if and .Before (or (eq .State "available") (eq .State "locked"))}}
 <p>The plan builds {{join .Before}} first.</p>
@@ -214,7 +214,7 @@ header{display:block}h1{margin:10px 0 8px}
 {{- end}}
 <h3>Needs</h3>
 {{- if .Needs}}
-<ul>{{range .Needs}}<li><button type="button" class="go" data-go="{{.ID}}">{{.Name}}</button> <span class="s">({{.State}})</span><small>{{with .Source}}{{inline .}}{{else}}Inferred: the docs do not say it{{end}}</small></li>{{end}}</ul>
+<ul>{{range .Needs}}<li><button type="button" class="go" data-go="{{.ID}}">{{.Name}}</button> <span class="s">({{.State}})</span><small>{{with .Source}}{{inline .}}{{else}}Inferred: our reading of the plan{{end}}</small></li>{{end}}</ul>
 {{- else}}
 <p>Nothing.</p>
 {{- end}}
@@ -349,6 +349,7 @@ function sift(){
     c.classList.toggle("off",!ok);
     if(ok){n++;first=first||c}
   });
+  if(first&&cards.some(function(c){return c.tabIndex===0&&c.classList.contains("off")}))tab(first); // a hidden card holds no tab stop
   map.querySelectorAll(".age").forEach(function(a){a.classList.toggle("none",!a.querySelector(".card:not(.off)"))});
   found.textContent=words.length||state?(n===1?"1 tech":n+" techs"):"";
   return first;
@@ -373,17 +374,18 @@ document.querySelectorAll("[data-state][aria-pressed]").forEach(function(b){
 
 // Zoom, around a point of the view (its middle by default).
 var z=1;
+var W={{.Tree.Width}},H={{.Tree.Height}};
+function fit(){return Math.min(view.clientWidth/W,view.clientHeight/H)} // the whole map
 function zoom(to,x,y){
-  to=Math.min(1.6,Math.max(.2,to));
+  to=Math.min(1.6,Math.max(Math.min(.2,fit()),to));
   if(x===undefined){x=view.clientWidth/2;y=view.clientHeight/2}
   var mx=(view.scrollLeft+x)/z,my=(view.scrollTop+y)/z;
   z=to;map.style.zoom=z;view.style.setProperty("--z",z);
   view.scrollLeft=mx*z-x;view.scrollTop=my*z-y;
 }
-var W={{.Tree.Width}},H={{.Tree.Height}};
 $("zin").addEventListener("click",function(){zoom(z*1.25)});
 $("zout").addEventListener("click",function(){zoom(z/1.25)});
-$("zfit").addEventListener("click",function(){zoom(Math.min(view.clientWidth/W,view.clientHeight/H));view.scrollLeft=view.scrollTop=0});
+$("zfit").addEventListener("click",function(){zoom(fit());view.scrollLeft=view.scrollTop=0});
 view.addEventListener("wheel",function(e){
   if(!e.ctrlKey&&!e.metaKey||phone.matches)return;
   e.preventDefault();

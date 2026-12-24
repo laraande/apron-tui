@@ -172,11 +172,13 @@ func (t *Tree) layout(order []*Tech) {
 		needs := slices.Clone(x.Needs)
 		slices.SortStableFunc(needs, func(a, b TechNeed) int { return a.row - b.row })
 		for i, n := range needs {
-			off := techCardH * (i + 1) / (len(needs) + 1)
-			if off > mid-8 && off < mid+8 && (n.row != x.row || n.col != x.col-1) {
-				if off = mid - 10; n.row > x.row {
-					off = mid + 10
-				}
+			// Spread over the card but for the 16 px around its middle.
+			off := (techCardH - 16) * (i + 1) / (len(needs) + 1)
+			switch {
+			case n.row == x.row && n.col == x.col-1:
+				off = mid // straight
+			case off > mid-8 || off == mid-8 && n.row > x.row:
+				off += 16
 			}
 			ends[[2]*Tech{n.Tech, x}] = rowY[x.row] + off
 		}

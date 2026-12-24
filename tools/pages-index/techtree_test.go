@@ -163,6 +163,52 @@ func TestTreeStates(t *testing.T) {
 	}
 }
 
+// A deferred slice is no part left to do: the others decide the state.
+func TestTreeDeferredSlice(t *testing.T) {
+	for _, c := range []struct{ a1, a2, want string }{
+		{"done", "deferred", "researched 1/1"},
+		{"in review", "deferred", "researching 0/1"},
+		{"planned", "deferred", "available 0/1"},
+		{"deferred", "deferred", "deferred 0/2"},
+	} {
+		plan := strings.NewReplacer("| done | #4", "| "+c.a1+" | #4", "| in review | #5", "| "+c.a2+" | #5").Replace(techPlan)
+		tree, err := smallTree(t, plan, techJSON)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range tree.Nodes {
+			if got := fmt.Sprintf("%s %d/%d", x.State, x.UnitsDone, x.UnitsAll); x.ID == "a" && got != c.want {
+				t.Errorf("a1 %s, a2 %s: got %s, want %s", c.a1, c.a2, got, c.want)
+			}
+		}
+	}
+}
+
+// An increment without slices, one of whose parts has merged: that part is
+// done, and the increment is still a part of the techs that share it.
+func TestTreeMergedPart(t *testing.T) {
+	merged := func(id string) string {
+		plan := strings.Replace(techPlan, "a list | x | next |", "a list | x | in progress |", 1)
+		return strings.Replace(plan, "| #3 |", "### M4\n| #6 | "+id+" | the upload | c |\n| #3 |", 1)
+	}
+	own := strings.Replace(techJSON, `"covers":["M4.x"],"feature":"`+"`/upload`"+`"`, `"covers":["M4.xa"]`, 1)
+	for name, c := range map[string]struct{ plan, data, up, list string }{
+		"a part of its own": {merged("M4.xa"), own, "researched 1/1 [6]", "researching 0/1 []"},
+		"the whole's id":    {merged("M4.x"), techJSON, "researching 0/1 [6]", "researching 0/1 [6]"},
+	} {
+		tree, err := smallTree(t, c.plan, c.data)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		for _, x := range tree.Nodes {
+			want := map[string]string{"up": c.up, "list": c.list}[x.ID]
+			if got := fmt.Sprintf("%s %d/%d %v", x.State, x.UnitsDone, x.UnitsAll, x.Units[0].PRs); want != "" && got != want {
+				t.Errorf("%s: %s is %s, want %s", name, x.ID, got, want)
+			}
+		}
+	}
+}
+
 // Each way the plan and the data can part is an error that names it.
 func TestTreeErrors(t *testing.T) {
 	for name, c := range map[string]struct{ plan, data, new, want string }{
@@ -209,7 +255,8 @@ func TestTreeErrors(t *testing.T) {
 	}
 }
 
-// The rows under "## Planned:" are read, and one of no increment is not.
+// The rows under "## Planned:" are read, and one that cannot be is an
+// error of the tech tree, the only page that shows them.
 func TestPlannedRows(t *testing.T) {
 	p, err := ParsePlan(techPlan)
 	if err != nil {
@@ -219,8 +266,13 @@ func TestPlannedRows(t *testing.T) {
 	if len(inc.Planned) != 2 || inc.Planned[1].Letter != "b" || inc.Planned[1].Name != "q" || len(inc.Slices) != 0 {
 		t.Errorf("M3.1: %+v", inc)
 	}
-	if _, err := ParsePlan(techPlan + "| **M8.1a** x | s | c | planned | |\n"); err == nil || !strings.Contains(err.Error(), "M8.1a") {
-		t.Errorf("a planned row of no increment: %v", err)
+	for row, want := range map[string]string{
+		"| **M8.1a** x | s | c | planned | |\n": "M8.1a",
+		"| **M3.1c** x | s |\n":                 "want 5",
+	} {
+		if _, err := smallTree(t, techPlan+row, techJSON); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("the planned row %q: %v", row, err)
+		}
 	}
 }
 
@@ -338,7 +390,7 @@ func TestTreeLayoutRandom(t *testing.T) {
 			}
 			x := &Tech{TechNode: &TechNode{ID: "n" + strconv.Itoa(i)}, Age: a, lane: r.IntN(len(tree.Lanes))}
 			for _, y := range tree.Nodes {
-				if y.Age.N <= a.N && len(x.Needs) < 4 && r.IntN(6) == 0 {
+				if y.Age.N <= a.N && len(x.Needs) < 9 && r.IntN(4) == 0 {
 					x.Needs = append(x.Needs, TechNeed{Tech: y})
 					y.Unlocks = append(y.Unlocks, x)
 				}

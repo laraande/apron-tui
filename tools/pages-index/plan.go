@@ -19,6 +19,9 @@ type Plan struct {
 	// start as the state, for the first), and the test on the real plan
 	// fails on them.
 	Warnings []string
+	// PlannedErrs are the rows under "## Planned:" that cannot be read:
+	// only the tech tree shows those rows, so only it fails for them.
+	PlannedErrs []error
 }
 
 // Increment is a row of the Increments table.
@@ -172,11 +175,13 @@ func ParsePlan(src string) (*Plan, error) {
 			m := planCell.FindStringSubmatch(cells[0])
 			inc := byID[m[1]]
 			if inc == nil {
-				return nil, fmt.Errorf("line %d: %s%s belongs to no increment of the table", n, m[1], m[2])
+				p.PlannedErrs = append(p.PlannedErrs, fmt.Errorf("line %d: %s%s belongs to no increment of the table", n, m[1], m[2]))
+				continue
 			}
 			s, err := p.slice(n, append([]string{"**" + m[2] + "** " + m[3]}, cells[1:]...))
 			if err != nil {
-				return nil, err
+				p.PlannedErrs = append(p.PlannedErrs, err)
+				continue
 			}
 			inc.Planned = append(inc.Planned, s)
 		}

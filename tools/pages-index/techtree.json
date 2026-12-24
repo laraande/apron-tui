@@ -270,7 +270,8 @@
    "icon": "pencil",
    "benefit": "Fix a message you sent, take it back, or move it to the right room.",
    "covers": ["M3.5"],
-   "inferred": ["sidebar", "send"]
+   "stated": {"sidebar": "PLAN.md M3.5a4: `M` opens the switcher as a picker"},
+   "inferred": ["send"]
   },
   {
    "id": "reactions",

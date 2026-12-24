@@ -104,6 +104,7 @@ type Tech struct {
 	LaneName    string
 	Units       []TechUnit
 	UnitsDone   int
+	UnitsAll    int // the parts that count: not the deferred, unless all are
 	Needs       []TechNeed
 	Unlocks     []*Tech
 	Before      []string // the unfinished increments the plan builds first
@@ -137,7 +138,7 @@ func (t *Tech) Percent() int {
 	if len(t.Units) == 0 {
 		return 0
 	}
-	return t.UnitsDone * 100 / len(t.Units)
+	return t.UnitsDone * 100 / t.UnitsAll
 }
 
 // IDs are the ids of ts, for a data attribute.
@@ -193,7 +194,8 @@ func covers(ref, id string) bool {
 }
 
 // units are the parts of inc: its slices (those under "## Planned:" before
-// it starts), else its merged parts, else the increment itself.
+// it starts), else its merged parts, each done, and until it is done the
+// increment itself, for what is still to come.
 func units(inc *Increment) []TechUnit {
 	var out []TechUnit
 	list := inc.Slices
@@ -214,20 +216,25 @@ func units(inc *Increment) []TechUnit {
 			out[i].PRs = append(out[i].PRs, pr.Num)
 			continue
 		}
-		out = append(out, TechUnit{ID: pr.Inc, Name: pr.What, Status: inc.Status, PRs: []int{pr.Num}})
+		out = append(out, TechUnit{ID: pr.Inc, Name: pr.What, Status: "done", PRs: []int{pr.Num}})
 	}
-	if len(out) == 0 {
-		out = []TechUnit{{ID: inc.ID, Name: inc.Text(), Status: inc.Status}}
+	if len(out) > 0 && statusClass(inc.Status) == "done" {
+		return out
 	}
-	return out
+	rest := TechUnit{ID: inc.ID, Name: inc.Text(), Status: inc.Status}
+	if i := slices.IndexFunc(out, func(u TechUnit) bool { return u.ID == inc.ID }); i >= 0 {
+		rest.PRs = out[i].PRs // merged under the increment's own id
+		out = slices.Delete(out, i, i+1)
+	}
+	return append(out, rest)
 }
 
 // buildTree joins the plan and the data, checks the graph, works out each
 // tech's state and lays the map out. It returns every problem it finds:
 // an increment or a slice with no node, a prerequisite that names no node
-// or a later age, a cycle.
+// or a later age, a cycle, a row under "## Planned:" that cannot be read.
 func buildTree(p *Plan, d *TechData) (*Tree, error) {
-	var errs []error
+	errs := slices.Clone(p.PlannedErrs)
 	bad := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
 	t := &Tree{}
 	ageOf := map[string]*TechAge{}
@@ -426,7 +433,7 @@ func topo(nodes []*Tech) (order []*Tech, cycle string) {
 
 // setState works out x's state, its prerequisites' being known.
 func (x *Tech) setState() {
-	started, deferred := false, len(x.Covers) > 0
+	started, deferred := false, 0
 	for _, u := range x.Units {
 		switch statusClass(u.Status) {
 		case "done":
@@ -435,14 +442,21 @@ func (x *Tech) setState() {
 		case "now":
 			started = true
 		}
-		deferred = deferred && strings.EqualFold(u.Status, "deferred")
+		if strings.EqualFold(u.Status, "deferred") {
+			deferred++
+		}
+	}
+	x.UnitsAll = len(x.Units)
+	if deferred < x.UnitsAll {
+		x.UnitsAll -= deferred
+		deferred = 0
 	}
 	switch {
-	case len(x.Units) > 0 && x.UnitsDone == len(x.Units):
+	case x.UnitsAll > 0 && x.UnitsDone == x.UnitsAll:
 		x.State = Researched
 	case started:
 		x.State = Researching
-	case deferred || x.Deferred:
+	case deferred > 0 || x.Deferred:
 		x.State = Deferred
 	case slices.ContainsFunc(x.Needs, func(n TechNeed) bool { return n.State != Researched }):
 		x.State = Locked
