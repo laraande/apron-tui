@@ -644,20 +644,30 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 		defer func() { r.prev = "" }()
 		return append(append([]span{mark}, r.inlines(n, a|attrStrike)...), mark)
 	case *ast.Link:
-		var listed int
+		var listed, drawn int
 		if r.o.links != nil {
 			listed = len(*r.o.links)
+		}
+		written := r.o.men.written()
+		if written != nil {
+			drawn = len(*written)
 		}
 		text := r.inlines(n, a|attrLink)
 		if len(n.Destination) > 0 {
 			r.prev = "" // the URL or its bracket follows
 		}
 		dest := unescape(n.Destination)
-		if r.o.links != nil && dest != "" {
-			// A label that link() leaves out is not drawn, nor its URLs.
+		if (r.o.links != nil || written != nil) && dest != "" {
+			// A label that link() leaves out is not drawn, nor its URLs and
+			// `#room_id` tokens.
 			d := r.o.restoreDest(dest)
 			if linkForm(kept(text), sanitize.URL(d), d) == linkURL {
-				*r.o.links = (*r.o.links)[:listed]
+				if r.o.links != nil {
+					*r.o.links = (*r.o.links)[:listed]
+				}
+				if written != nil {
+					*written = (*written)[:drawn]
+				}
 			}
 		}
 		return link(text, dest, a, r.o)

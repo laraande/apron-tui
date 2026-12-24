@@ -52,6 +52,8 @@
 //   - notjoined.go: the rooms not joined, kept as the NotJoined snapshot
 //     beside RoomList (its state lives in the sidebar of roomlist.go), and
 //     one room's threads not joined, kept as the RoomThreads snapshot.
+//   - askrooms.go: the asks for a room the UI names by its ID alone, and
+//     the RoomsNamed event, which also tells of a rename (`updated`).
 //   - relist.go: the relist of one joined room the store dropped past the
 //     room limit. rowless.go: the joined rooms with no row.
 //   - outbox.go: the outbox's types, the write interface and its optional
@@ -159,8 +161,8 @@
 //
 //   - A mailbox: the method sets a field under a mutex and pokes the loop,
 //     which takes the field when it next runs. Watch and Scrolled
-//     (view.go) and SetIdle (idle.go) keep the latest call; Read
-//     (unread.go) the highest id per room and epoch (a newer epoch's
+//     (view.go), SetIdle (idle.go) and AskRooms (askrooms.go) keep the
+//     latest call; Read (unread.go) the highest id per room and epoch (a newer epoch's
 //     replaces an older one's). ReadEdited keeps up to 64 ids per room and
 //     drops later ones without a word. MarkRead keeps up to 16 asks, each
 //     answered with Marked (Dropped when the room's epoch or the account

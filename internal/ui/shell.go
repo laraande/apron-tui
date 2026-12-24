@@ -175,8 +175,12 @@ type server struct {
 	titles   map[string]sanitize.Safe
 	titleSrc map[string]roomTitle
 	titleGen int
-	// learned are the rooms not joined that lists named (M3.10d).
-	learned     learnedRooms
+	// learned are the rooms not joined that lists (M3.10d) and answers to asks
+	// (M3.10e) named.
+	learned learnedRooms
+	// askSent are the IDs last handed to the session to ask about
+	// (M3.10e).
+	askSent     []string
 	state       client.State
 	signedOut   bool   // no stored account, or the session ended signed out
 	problem     string // why it is not connected (Server.Problem), raw
@@ -477,6 +481,13 @@ type Shell struct {
 	// its result (endFollow), said at the end of the same update (B5).
 	createdSay   string
 	askNotJoined func(i int) bool
+	// askRooms stands in for the session's AskRooms (slice M3.10e).
+	askRooms func(i int, ids []string)
+	// asked is what of the screen the IDs to ask about were last taken
+	// from (askrooms.go).
+	asked askedFrom
+	// askScans counts the looks for unknown IDs, for the work-bound test.
+	askScans int
 	// askThreads stands in for the session's AskThreads (slice M3.7a3).
 	askThreads func(i int, parent string) bool
 	discard    func(i int, key uint64) (client.OutboxEntry, bool)
@@ -800,6 +811,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.saveActive()
 	m.settleInput()
 	m.compSync()
+	m.handRooms() // the unknown `#room_id`s now on screen (M3.10e)
 	m.reportIdle()
 	m.reportTyping()
 	if t := m.attendTimer(); t != nil {

@@ -259,7 +259,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N161 | Whether a `room_update` from a server without `rooms` is applied | upstream | M3 | `TestN161_RoomUpdateWithoutRoomsIgnored`, `TestN161_LaterServerFrameDropsRooms`, `TestN161_RelistNotSentAfterRoomsWent`, `TestRoomListFullListingSupersedesRelists` | open, interim; clarification needed; the user's choice, 2026-12-19 (fix ui-rooms-learned-cap) |
 | N162 | A thread joined while its parent is not joined | upstream | M3 | `TestN162_ThreadUnderRowlessParentGetsNoRow`, `TestN162_OnePredicateWithFlag` | open, interim; clarification needed; found in fix joined-rooms-cap, 2026-12-19 |
 | N163 | What an id'd `retry_after` or `denied` means for a repeat request on a live connection | upstream | M3 | `TestN163_RetryAfterRefusesThatRequestOnly`, `TestN163_DeniedRelistRefusesRelistsOnly` | open, interim; clarification needed; found in fix joined-rooms-cap, 2026-12-19 |
-| N164 | The `room_id` filter of `room_list`: a server that ignores it, a room the user cannot see, `filter` with it | upstream | M3 | `TestN164_FilterIgnoredIsNoListing`, `TestN164_RoomNotNamedIsNoLongerJoined`, `TestRoomListInvalidParamsKeepsPositionAndCursor`, `TestRoomListRelistReplyTable` | open, interim; observe: aprond honors `room_id` and answers a room the user cannot see with `invalid_params` (`aprond/rooms.go`, `listRooms`, read 2026-12-19); clarification needed; found in fix joined-rooms-cap, 2026-12-19 |
+| N164 | The `room_id` filter of `room_list`: a server that ignores it, a room the user cannot see, `filter` with it | upstream | M3 | `TestN164_FilterIgnoredIsNoListing`, `TestN164_RoomNotNamedIsNoLongerJoined`, `TestRoomListInvalidParamsKeepsPositionAndCursor`, `TestRoomListRelistReplyTable`, `TestN164_AskStops`, `TestN164_AskAnswerTooLarge` | open, interim; observe: aprond honors `room_id` and answers a room the user cannot see with `invalid_params` (`aprond/rooms.go`, `listRooms`, read 2026-12-19); the asks for a title (M3.10e) stop for the session after two ends in a row on a frame too large (the user, 2026-12-23); clarification needed; found in fix joined-rooms-cap, 2026-12-19 |
 | N165 | Whether a room record's `latest_log_id` covers every record sent before the reply | upstream | M3 | `TestN165_HeadReachesEveryRecordSeen`, `TestRoomListWaitingRoomPrintsNothingThenOnce`, `TestRoomListSeededRoomCutDropsItsBuffer`, `TestRoomListWatchedRowlessRoomStartsPastLiveRecords`, `TestRoomListWatchedHeldThreadRecoversPastLiveRecords`, `TestN3_WaitingRoomBelowItsPositionRestarts`, `TestN3_CutLiveRoomAdoptedWithStaleRecordIsNotRestarted`, `TestN3_CutRoomBufferedRecordStaleRecordIsNotRestarted`, `TestN3_WaitingRoomRestartPagesWhatItDropped`, `TestN3_CutRoomKeepsTipReconnectToResetLogRestarts` | open, interim; clarification needed; found in fix joined-rooms-cap, 2026-12-19 |
 | N166 | Whether `@property` in a code span stays out of mentions for the code span or because no such user (§3.5.5) | upstream | M3 | `TestN166_CodeSpanTokenCounts` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: code spans count (the user's B5) |
 | N167 | How a composer fills a command's mentions for users outside the room or unknown to the client (§4.1) | upstream | M3 | `TestN167_CommandSendsEveryToken` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: a command carries every A.3 token, not `@&`, not in a URL; aprond's `/webhook remove @bot` acts on the caller without a mention |
@@ -292,7 +292,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N194 | An `upload` embed's `url` that is on another origin, or relative (§4.8, §4.8.4) | upstream | M3 | `TestN194_UploadAddressListedAsSent` | open, interim (M3.10a2, B5): `o` lists it, whatever its origin, not resolved (B16: in one that is no web address, what the terminal can't draw as sent is percent-encoded); a relative one is only copied; aprond (`b9ca7aa`) sends an absolute one (read from its code, not observed) |
 | N195 | An Apron link whose keys don't decode, whose first `server` is no address, or whose first `room` is no `room_id` or holds U+2800 (A.4, §2.4, §5.4) | upstream | M3 | `TestN195_UnreadableLinkIsNotFollowed` | open, interim (M3.10a3, B5; the `room` part is the user's choice, 2026-12-23): not followed, only copied, and said to be unreadable; no later `server` or `room` is tried; so a real room whose ID holds U+2800, which §2.4 allows, can't be followed; an ID without blanks is still shown as a name |
 | N196 | How often a client may send `typing`, and how a server says that it was too often (§1.1, §4.6) | upstream | M3 | `TestN196_TypingUpdatesAreCappedPerSession` | open, interim; clarification needed; the user's choice, 2026-12-23 (docs/briefs/fix-typing-send-limit.md, F1 to F4): `typing: 15`, again after 12 s, and at most 8 updates in 60 s for each session; observed: a private notice in the room, "Typing updates are limited to 10 per minute, so others may not see you typing for a moment.", the public demo, 2026-12-23; aprond (`b9ca7aa`) drops what is over its own limit without a word (read from its code, not observed) |
-| N197 | Which rooms not joined are "known", and for how long (A.3, §4.2.1, §4.2.3) | upstream | M3 | `TestN197_KnownRoomStays` | open, interim (M3.10d, B2, the user's choice, 2026-12-23, and B5): one that any list of rooms or threads not joined named since the sign-in, up to 500 of earlier lists, with its last title, also after it was deleted or made private; a rename told by `updated` is not taken in; slice M3.10e does it (decided by the user, 2026-12-23) |
+| N197 | Which rooms not joined are "known", and for how long (A.3, §4.2.1, §4.2.3) | upstream | M3 | `TestN197_KnownRoomStays`, `TestN197_AskOrders`, `TestN197_AskAnswerOlder` | open, interim (M3.10d, B2, the user's choice, 2026-12-23, and B5; M3.10e): one that any list of rooms or threads not joined named since the sign-in, or the server answered an ask about, up to 500 of earlier ones, with its last title, also after it was deleted or made private; `updated` gives a known room its new title (the user, 2026-12-23) and teaches no other; an ask's answer older than a record held does not undo it (§2.3; the user, 2026-12-23), a list's still counts as it arrives |
 | N198 | Two frames with one `id` on one connection: one reply or two (§1.1, §1.2) | upstream | M3 | `TestN198_ErrorThenOtherReply`, `TestN198_OddReplyThenOtherReply`, `TestN145_OpenWriteOddReplies` | open, interim; clarification needed; a result is final, and after an error one more reply is awaited, never more than frames written (the user, 2026-12-23); observe: what aprond answers to `R` on a stalled write (not observed yet) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
@@ -5937,21 +5937,42 @@ Open, interim. Not seen on a real server; found by reading.
   `updated`, also to those who did not join the thread.
 - Question: is a room known once a list named it, until when, and how does a
   client learn that a room not joined is gone?
-- Interim (docs/briefs/M3.10d.md, B2, the user's choice, 2026-12-23, and B5):
-  a room or thread that a list of rooms or threads not joined named since the
-  sign-in is known, with the latest title a list gave it; those of earlier
-  lists up to 500. A list that no longer names it does not take the title
-  away.
-- The consequence: a room deleted or made private since may show its last
-  title until the sign-out.
-- Found by the slice's spec review, 2026-12-23: a renamed thread keeps its old
-  title until `Ctrl+K` in its room, though `updated` told the new one: the
-  session drops an update of a room not joined (`sidebar.update`,
-  `internal/client/roomlist.go`). Decided by the user, 2026-12-23: slice M3.10e
-  takes the rename in (docs/BACKLOG.md).
-- Related: N80, N147.
-- Code and test: `learnList` in `internal/ui/roomtitles.go`;
-  `TestN197_KnownRoomStays`.
+- Interim (docs/briefs/M3.10d.md, B2, the user's choice, 2026-12-23, and B5;
+  docs/briefs/M3.10e.md, B5, B12, B13): a room or thread that a list of rooms
+  or threads not joined named since the sign-in, or that the server answered
+  an ask about (`room_list` with `room_id`, only from `not_joined`), is known;
+  those of earlier lists and asks up to 500. A list that no longer names it
+  does not take the title away.
+- What an ask teaches: the title, the private flag and a thread's room of the
+  asked ID; nothing when the server does not confirm it (N164), nor from a
+  record with an invalid `log_id`, as `updated` with one renames nothing.
+- What `updated` teaches (spec 4.2.3; the user, 2026-12-23): the new title of a
+  room already known and outside the sidebar, at once; a title taken away
+  leaves the ID. It teaches no unknown room. The latest to arrive counts, and a
+  list's event sent again does not take a rename back.
+- The older of two records (§2.3: the greatest `log_id` counts, whatever the
+  arrival order; the user, 2026-12-23): an ask's answer or an `updated` with an
+  older `log_id` than the record the store holds for the room does not undo it,
+  and the newer record's title is told, also for a room not known before the
+  answer. One without a `log_id` counts as it arrives (N2).
+- What still departs from §2.3: a list's answer counts as it arrives, also with
+  an older `log_id` than an `updated` before it, as its records are not
+  compared with the store's. Nor is the record of a list's or an ask's answer
+  stored, so an older `updated`, or an ask's older answer, that comes after it
+  counts. Each needs a server that sends an older record after a newer one; not
+  observed.
+- What stays old: a room deleted or made private since may show its last title
+  until the sign-out. A rename shows only once a new list names the room when
+  no `updated` reaches you: one made while the connection was down, of a
+  top-level room not joined, of a thread of a room not joined, or of a private
+  thread not joined (§4.2.3: a thread's changes go to the members of the
+  parent, but not a private thread's). `Ctrl+K` rows and `/join` with a title
+  go by the last list.
+- Related: N80, N147, N164.
+- Code and tests: `learnList` and `learnTold` in `internal/ui/roomtitles.go`,
+  `askAnswer`, `tellRenamed` and `newestRecord` in
+  `internal/client/askrooms.go`; `TestN197_KnownRoomStays`,
+  `TestN197_AskOrders`, `TestN197_AskAnswerOlder`.
 
 ### N198. Two frames with one `id` on one connection: one reply or two (§1.1, §1.2)
 
@@ -6125,6 +6146,21 @@ demo and apron-go/11 not tried.
   cannot see (`aprond/rooms.go`, `listRooms`). With `filter: "joined"` it
   would leave `not_joined` out; the client sends none, so either answer is
   read.
+- Asks for a `#room_id` no list has named (slice M3.10e,
+  docs/briefs/M3.10e.md): `{room_id}` alone, with no `members` or `filter`. The
+  reply is read the same way, but nothing is applied: only the asked `room_id`
+  in `not_joined`, and not in `joined`, counts, and a record without a valid
+  `room_id` names no room. No further ask goes out until the next connection
+  after `retry_after` (to an ask, or without an `id`), `unsupported`, `denied`,
+  or a reply that names another room, as a server that ignores the filter would
+  answer. `invalid_params` and a timeout end that one ask alone, and nothing is
+  said. An answer over the read limit (N13), as such a server with very many
+  rooms may send, ends the connection, and so does another frame of that size,
+  as a large page of history. So the next connection asks again, and after a
+  second such end in a row, with no reply to an ask in between (an error or a
+  late reply is one), the session asks no more until a new sign-in from the UI
+  or a restart, as each connection would end the same way (found by the slice's
+  code review; the user, 2026-12-23).
 - What would settle it: the spec saying what a server does that ignores
   the filter. Clarification needed from upstream (the user raises it).
 - Related: N62, N161, N163.
@@ -6132,7 +6168,9 @@ demo and apron-go/11 not tried.
   `TestN164_FilterIgnoredIsNoListing`,
   `TestN164_RoomNotNamedIsNoLongerJoined`,
   `TestRoomListInvalidParamsKeepsPositionAndCursor`,
-  `TestRoomListRelistReplyTable`.
+  `TestRoomListRelistReplyTable`; the asks in
+  `internal/client/askrooms.go`, `TestN164_AskStops`,
+  `TestN164_AskAnswerTooLarge`, `TestAskRoomsAnswers`.
 
 ### N165. Whether a room record's `latest_log_id` covers every record sent before the reply (§4.2.1, §4.3.5)
 

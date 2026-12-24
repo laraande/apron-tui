@@ -182,7 +182,7 @@ func (m *Shell) viewLines(w int) []line {
 		// N1: what the sanitizer removed, the bidi controls among it,
 		// shows here as placeholders (decision 6, B3).
 		o.Placeholders = true
-		v.body = paneBody{key, render.View(v.msg, o)}
+		v.body = paneBody{key: key, lines: render.View(v.msg, o)}
 		v.drawn = v.drawn[:0]
 		for _, rl := range v.body.lines {
 			v.drawn = append(v.drawn, fromRender(rl, m.opts.NoColor))

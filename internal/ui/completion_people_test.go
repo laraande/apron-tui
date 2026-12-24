@@ -39,9 +39,11 @@ func atShell(o Options, w, h int, idx *client.PeopleIndex) (*Shell, *outbox) {
 	return m, s
 }
 
-// publish makes idx the people index the shell reads.
+// publish is the session publishing idx: the index, and the event that says
+// so, which the pane is drawn again for.
 func publish(m *Shell, idx *client.PeopleIndex) {
 	m.people = func(int) *client.PeopleIndex { return idx }
+	feed(m, serverMsg{0, client.PeopleIndexed{}})
 }
 
 func generalIndex(ps ...client.Person) *client.PeopleIndex {

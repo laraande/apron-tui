@@ -13,7 +13,8 @@ import (
 // docs/briefs/M3.10b.md, B11 to B16; docs/DESIGN.md §4.3): what the pane
 // gives render for a `#room_id` that names a room or thread of its server's
 // sidebar, or one not joined that a list has named (slice M3.10d, brief
-// docs/briefs/M3.10d.md, B1 to B7). Titles and IDs are server bytes; they
+// docs/briefs/M3.10d.md, B1 to B7) or an ask's answer has (slice M3.10e,
+// brief docs/briefs/M3.10e.md). Titles and IDs are server bytes; they
 // reach the screen through sanitize and render only.
 
 // textHasHash reports a text that may hold a `#room_id`: one with a `#`,
@@ -95,7 +96,8 @@ func (s *server) sameTitles() bool {
 const (
 	maxEarlierRooms = 500
 	// maxLearnedTitle is how many bytes of a learned title are kept, and
-	// maxLearnedID the longest ID learned (docs/DESIGN.md §4.6): neither
+	// maxLearnedID the longest ID learned, of a room and of the room of a
+	// thread that an answer or `updated` names (docs/DESIGN.md §4.6): none
 	// has a length cap, and an earlier room is held after its frame's list
 	// is gone.
 	maxLearnedTitle = 4096
@@ -109,8 +111,9 @@ const (
 	listKinds
 )
 
-// learnedRoom is one of them: the raw title and the private flag of the
-// latest list that named it, a thread's room, and the cleaned title.
+// learnedRoom is one of them: the raw title and the private flag that the
+// latest list, ask's answer or `updated` gave it (M3.10e B13), a thread's
+// room, and the cleaned title.
 type learnedRoom struct {
 	title   string
 	private bool
@@ -137,8 +140,9 @@ type learnedRooms struct {
 // is sent again without a room joined since comes with the rooms of the last
 // answer, so a repeat changes nothing.
 //
-// N197: a room a list named is known with its last title until another list
-// names it, also when it was renamed, deleted or made private since.
+// N197: a room a list named is known with its last title until another list,
+// an ask's answer or a rename in `updated` (learnTold) gives a new one, also
+// when it was deleted or made private since.
 func (m *Shell) learnList(i, k int, ev client.NotJoined, parent string) {
 	s := &m.servers[i]
 	l := &s.learned
@@ -196,6 +200,66 @@ func (m *Shell) learnList(i, k int, ev client.NotJoined, parent string) {
 			l.earlier = append(l.earlier, r.ID)
 		}
 	}
+	l.trim()
+	m.noteTitles(i)
+}
+
+// learnTold takes what an ask's answer or a room_update's updated told of
+// rooms not joined of server i (slice M3.10e, docs/briefs/M3.10e.md, B5,
+// B12): an answer (ev.Teach) makes its room known, among the rooms of
+// earlier lists as the latest; an update only renames a known one. The
+// latest to arrive counts (B13; the session has compared an answer with a
+// newer record it holds): the lists in place keep the titles they came with,
+// so a list only sent again takes no rename back.
+//
+// N197: what an ask and `updated` teach.
+func (m *Shell) learnTold(i int, ev client.RoomsNamed) {
+	s := &m.servers[i]
+	l := &s.learned
+	for _, r := range ev.Rooms {
+		if s.rooms[r.ID] != nil || len(r.ID) > maxLearnedID {
+			continue
+		}
+		e := l.rooms[r.ID]
+		if e == nil && !ev.Teach {
+			continue
+		}
+		if ev.Teach && !l.listed(r.ID) {
+			l.earlier = slices.DeleteFunc(l.earlier, func(id string) bool { return id == r.ID })
+			l.earlier = append(l.earlier, r.ID)
+		}
+		title := learnedTitle(r.Title)
+		if e == nil {
+			if l.rooms == nil {
+				l.rooms = map[string]*learnedRoom{}
+			}
+			e = &learnedRoom{}
+			l.rooms[r.ID] = e
+			l.changed = true
+		} else if e.title != title {
+			l.changed = true
+		}
+		e.title, e.private = title, r.Private
+		if r.Parent != "" && len(r.Parent) <= maxLearnedID {
+			e.parent = r.Parent
+		}
+	}
+	l.trim()
+	m.noteTitles(i)
+}
+
+// listed reports a room that a list in place names.
+func (l *learnedRooms) listed(id string) bool {
+	for _, list := range l.lists {
+		if slices.ContainsFunc(list, func(r client.NotJoinedRoom) bool { return r.ID == id }) {
+			return true
+		}
+	}
+	return false
+}
+
+// trim forgets the oldest rooms of earlier lists past maxEarlierRooms.
+func (l *learnedRooms) trim() {
 	if n := len(l.earlier) - maxEarlierRooms; n > 0 {
 		for _, id := range l.earlier[:n] {
 			delete(l.rooms, id)
@@ -203,7 +267,6 @@ func (m *Shell) learnList(i, k int, ev client.NotJoined, parent string) {
 		l.earlier = slices.Delete(l.earlier, 0, n)
 		l.changed = true
 	}
-	m.noteTitles(i)
 }
 
 // learnedTitle is t cut to maxLearnedTitle bytes, at a rune's start.

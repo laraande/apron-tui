@@ -276,6 +276,36 @@ another room drops them and the ask that waits. The UI asks when the
 switcher opens, for the room `/thread` would use; no `/join` line waits
 for it.
 
+`RoomsNamed` (slice M3.10e, `docs/briefs/M3.10e.md`; N197, N164) names rooms
+not joined, each with its `room_id`, title, private flag and thread's room. It
+is an event of what was just heard, not a snapshot. `AskRooms(ids)` takes the
+IDs the UI wants a title for, all of them each time they change, without
+blocking. While `Live`, with a full room list answered and `rooms`, the session
+loop asks `room_list {room_id}` for each in turn, with no `filter`, `members`
+or join (spec 4.2.1), beside the other listings and never ahead of a write:
+each ID once per connection, 4 waiting at once, 64 in all (D§4.6), 30 s each.
+It asks none that is a sidebar room, over 256 bytes or not a valid ID. An
+answer is not applied to the store: only the asked room in `not_joined`, and
+not in `joined`, is told, with `Teach` set. When the store holds a record of
+the room with a greater `log_id`, as from an `updated` that came first, that
+one is told in its place (spec 2.3); an answer with an invalid `log_id` tells
+nothing, and one without a `log_id` counts as it arrives. A failure says
+nothing and is not retried. A `retry_after` (on an ask or without an `id`),
+`unsupported`, `denied`, or an answer that names another room stops the asking
+until the next connection; asks already sent still take their answers. A frame
+over the read limit (N13) that ends the connection while an ask's answer may
+still come (the ask waits, or it timed out or was dropped and its reply has not
+come) may have been that answer or another frame, such as a page of history.
+The next connection asks again; a second such end in a row, with no reply to an
+ask in between, stops the asking for the session, as the next ask would end
+that connection too. A post that is ready is written before the asks. A lost
+connection, a sign-out, a session's end, another `user_id` (which also forgets
+which IDs were asked) and a `server` frame without `rooms` drop the waiting
+ones. The same event, with `Teach` unset, carries each record of a
+`room_update`'s `updated` for a room that is not in the sidebar and was not
+left by the same frame, when the store took it (spec 4.2.3); the UI takes its
+title only for a room it already knows.
+
 `tail` and `pipe` use the same `client.Session` without `ui`.
 
 ---
@@ -507,32 +537,39 @@ How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
   which each server keeps the latest 500 (D§4.6). Where several lists named it,
   the latest title counts; a list that no longer names it does not take the
   title away (spec 4.2.1: servers may list only the most recently active
-  rooms), and a rename shows only once a list names it again (N197; slice
-  M3.10e takes in a thread's from `updated`). Joining forgets it. All are
-  forgotten at sign-out, session close, another account, a replaced session and
-  a `server` frame without `rooms`, and kept while the connection is down and
-  over an N70 rename. Its title follows the rule below, and is also left out
-  when its collision key is that of the title or ID of any sidebar room or of
-  another known one; it never changes how a sidebar room is drawn. Any other
-  `#word`, and a room not known, are drawn as written. The token is the `@`
-  one's (A.3; N147): the `#` not after an ASCII letter or digit, the longest
-  run of A.3's characters ending with a letter, a digit or `_`, not in a URL or
-  an escape sequence, and the whole run the room's exact ID; where a mention, a
-  role or a look-alike `@id` lies inside the run, that is drawn and the room is
-  not. The title follows as ` (Title)`, dim, cut at 24 cells, under the rule
-  for a mention's name: not when the room has none or one that shows nothing,
-  when it is the ID ignoring case, when it starts with `~`, `@` or `#`, or when
-  another room of that server's sidebar has its collision key as title or as ID
-  (the whole titles are compared, before the cut, so two may look the same once
-  cut, and only titles and IDs: not the name the sidebar gives an untitled
-  private room from its people, N85); locks and muted marks at its start are
-  dropped first, and a private room gets no lock; a thread shows its own title
-  alone. It is drawn where mentions are (not in code, a URL, the reply quote,
-  the view, `tail` or `pipe`), and `y` copies the ID alone. The titles are
-  worked out once for each change of a server's rooms' IDs or titles, cleaning
-  only those of the rooms that changed; such a change draws again the messages
-  whose text holds a `#` (in markdown also an `&`), an unread count none, and
-  each distinct ID is looked up once per render.
+  rooms). A room that an ask's answer names is known too (slice M3.10e,
+  `docs/briefs/M3.10e.md`; N197; D§3). `updated` (spec 4.2.3) gives a known
+  room outside the sidebar its new title, and makes no room known. The latest
+  to arrive counts, but an ask's answer does not undo a newer record (D§3); a
+  list's event sent again takes nothing back. Joining a known room forgets it.
+  All known rooms are forgotten at sign-out, session close, another account, a
+  replaced session and a `server` frame without `rooms`, and kept while the
+  connection is down and over an N70 rename. The title of a known room follows
+  the rule below, and is also left out when its collision key is that of the
+  title or ID of any sidebar room or of another known one; it never changes how
+  a sidebar room is drawn. Any other `#word`, and a room not known, are drawn
+  as written. The token is the `@` one's (A.3; N147): the `#` not after an
+  ASCII letter or digit, the longest run of A.3's characters ending with a
+  letter, a digit or `_`, not in a URL or an escape sequence, and the whole run
+  the room's exact ID; where a mention, a role or a look-alike `@id` lies
+  inside the run, that is drawn and the room is not. The title follows as
+  ` (Title)`, dim, cut at 24 cells, under the rule for a mention's name: not
+  when the room has none or one that shows nothing, when it is the ID ignoring
+  case, when it starts with `~`, `@` or `#`, or when another room of that
+  server's sidebar has its collision key as title or as ID (the whole titles
+  are compared, before the cut, so two may look the same once cut, and only
+  titles and IDs: not the name the sidebar gives an untitled private room from
+  its people, N85); locks and muted marks at its start are dropped first, and a
+  private room gets no lock; a thread shows its own title alone. It is drawn
+  where mentions are (not in code, a URL, the reply quote, the view, `tail` or
+  `pipe`), and `y` copies the ID alone. The titles are worked out once for each
+  change of a server's rooms' IDs or titles, cleaning only those of the rooms
+  that changed; such a change draws again the messages whose text holds a `#`
+  (in markdown also an `&`), an unread count none, and each distinct ID is
+  looked up once per render. The IDs asked about are those the pane draws in
+  the text of the messages and notices on screen that are in neither the
+  sidebar nor the known rooms, the first 8 different ones of each text
+  (`ui.handRooms`, D§4.6).
 
 ### 4.4 Rooms, coverage, and the message pane
 
@@ -1091,7 +1128,8 @@ inside a segment (N37).
 | Earlier `user_id`s linked to one kept user (N87) | 64 | A further one is not linked: it keeps the name it has, without the account's later renames. | `client.maxOldIDs` | `TestKeptUsersOldIDPastBoundLeavesEarlierAccount` |
 | A token read by `--token-stdin` | 16 KiB | Refused: `the token is too long`. | `apron-tui.maxToken` | `TestReadTokenAtLimit`, `TestTailTokenFlagErrors` |
 | The draft | 256 Ki runes (so up to 1 MiB of UTF-8) | Typed or pasted text past it is cut, and the status bar says `the input holds at most 256 KiB: the rest was left out`. A completion that would pass it inserts nothing, keeps the popup open and says `the input is full; not inserted`. Loading a message to edit is refused (`too long to edit here`), and so is putting a failed post or a saved edit back (`no room in the input for it: x discards it`). A recalled history entry is cut, with no message (D§8.7). | `ui.maxDraft` | `TestPasteCutSaysSo`, `TestCompletionPastLimitSaysSo` |
-| Rooms not joined learned for `#room_id` (M3.10d, docs/briefs/M3.10d.md): those of earlier lists, beside the two lists in place | 500 rooms per server, each title cut to 4 096 bytes, an ID of at most 4 096 | The oldest is forgotten; a longer title is cut at a rune's start, and a room with a longer ID is not learned. | `ui.maxEarlierRooms`, `ui.maxLearnedTitle`, `ui.maxLearnedID` | `TestKnownRoomLimit` |
+| Asks for the title of a `#room_id` no list has named (M3.10e, docs/briefs/M3.10e.md) | each ID once per connection, 4 waiting, 64 per connection; the first 8 different IDs of one text; an ID of at most 256 bytes | Stays as written; the rest wait for a free place or the next connection, an ID past 8 or 256 bytes is not asked about. | `client.askSlots`, `client.askMax`, `render.MaxRoomIDs`, `client.MaxAskID` | `TestAskRooms`, `TestAskRoomsLongID`, `TestAskRoomsPerMessage` |
+| Rooms not joined learned for `#room_id` (M3.10d, docs/briefs/M3.10d.md): those of earlier lists and answers to asks (M3.10e), beside the two lists in place | 500 rooms per server, each title cut to 4 096 bytes, an ID of at most 4 096, and so the ID of a thread's room that an answer or `updated` names | The oldest is forgotten; a longer title is cut at a rune's start, a room with a longer ID is not learned, and a longer ID of a thread's room is taken as none. | `ui.maxEarlierRooms`, `ui.maxLearnedTitle`, `ui.maxLearnedID` | `TestKnownRoomLimit`, `TestAskedRoomsLimit`, `TestLearnedParentLimit` |
 | Rooms not joined, listed for `/join` and the switcher; a room's threads not joined, listed for the switcher (M3.7a3, docs/briefs/M3.7a3.md) | 500 each | `NotJoined.More` counts the rest; only the kept records are read in full. | `client.MaxNotJoined` | `TestNotJoinedCap`, `TestNotJoinedThreadsParse`, `TestSwitchThreadsBound` |
 | Timed-out room requests of one connection | 64 | The oldest is forgotten (N13, D§6.5). | `client.MaxLate` | `TestN13_TimedOutRequestsBounded` |
 | One-room relists waiting for a free slot | 64 rooms (four in flight) | A further ask is dropped and logged at debug level (`one-room relist dropped: too many wait`); one room asked twice is one request (D§5.3 "A relist of one room"). | `client.relistQueueMax`, `client.relistSlots` | `TestRoomListRelistSlotsAndQueue` |
@@ -6201,7 +6239,7 @@ listed cost worse updates its Worst case, and its review reports it.
 | An unterminated control string (a `U+009D` or `ESC ]` with no BEL or ST after it) is scanned to the end of the text each time one starts, so `sanitize.Block` and `sanitize.EscapeRanges` (M3.3a3 adds two passes for each scanned text run of a message: the mention scan's and the URL split's; markdown adds one more over its whole source, before it parses: the marker pass, over a reference view of the source (`controlView`: no longer than the source, as a reference is at least four bytes and reads as at most two), and the source is at most `MaxMarkdownBytes` with its line ends normalized (twice that with `Options.Placeholders`, which keeps each `\r\n`), so no worse than one more linear pass on a text without such strings, the scan for sequences (`escapeSpans`), on a source that holds a control reference, linear steps over it whatever the backslashes and unterminated strings in it (`TestMarkdownEscapeSpansLinearWork`): it finds each control string's end with cursors that only move on, over the view and, once a string's terminator is a backslash-escaped reference, over one more view with those references unread, and a string cut at a line end is settled when the scan reaches its reference; a source without one is `sanitize.EscapeRanges`, quadratic as here; each sequence becomes a marker of at most 10 bytes, so goldmark parses at most ten times `MaxMarkdownBytes`, 80 KiB, a loose bound: copies of one sequence share a marker, so a text of lone ESCs parses seven times, 56 KiB) are quadratic in a text of repeated ones. | `stringLen`, `internal/sanitize/escape.go`; in markdown, `escapeSpans` (`internal/render/escapes.go`) only on a source without control references | About 1 s each for 120 KB of repeated `\u009d\n` on the Mac, several times that on the Pi, in each view build of such a message. | Remember the offset from which no terminator exists and stop rescanning. | Re-check of slice M3.3a3, 2026-12-20. |
 | A thread's full name (`#room › thread`) cuts the room's part by cells only (`threadUnder`), while `sanitize.Ident` also cuts the whole at 2 048 bytes. Not a cost in CPU or memory: a row by the user's decision, 2026-12-21. | `threadUnder`, `internal/ui/rooms.go` | A room title of about 2 000 bytes or more in few cells (Hangul clusters of many leading jamo, say) can push part or all of the thread's title out of the name: the thread then reads as its room in the header, the switcher and `/leave`'s question, and in `/thread`'s texts. The text stays sanitized and within 64 cells; what is sent goes to the right room. | Cut the room's part by bytes too, leaving room for the thread's; a case of such a title in `TestFullNameKeepsThread`. | Re-check of slice M3.7a1, 2026-12-21; older than the slice |
 | `addOwners` takes `sanitize.Key` of the whole `user_id` of each user whose names are told apart (fix `fix/name-is-another-id`, N86), and a `user_id` has no length cap. | `addOwners`, `internal/ui/rooms.go`, on the UI goroutine: for each author and quoted author once per pane build (`ownNames`), each reactor once per draw of the `v` view (`reactorOwners`), and each member of the rooms named after their people (`namePeople`) | One ID of 4 MiB costs about 45 ms per pane build on the Mac, one near the read limit (16 MiB, N13) about four times that, several times more on the Pi; the same again for each such user, and on each draw while the `v` view shows one as a reactor. | Take the key from a bounded prefix of the ID (`sanitize.Ident` shows 64 cells of it), or keep each user's key between builds; a test of the bytes cleaned per build, not time. | Second code review of `fix/name-is-another-id`, 2026-12-22 |
-| Each change of a room's title or of the set of rooms draws again every message on screen, and those the layout reads above it, whose text holds a `#` (in markdown also an `&`), and compares the titles of all the server's rooms, once for each room list (slice M3.10b, `docs/briefs/M3.10b.md`, B15), with the up to 1 500 learned rooms not joined worked out again with them (M3.10d, `docs/briefs/M3.10d.md`); nothing limits how often, while the people index is published at most once a second. | `noteTitles` (`titleGen`), `internal/ui/roomtitles.go`, on the UI goroutine | A server that keeps renaming a room: each `room_update`, about 100 bytes, costs a render of those messages (up to about 20 ms each on the Mac for hostile markdown of `render.MaxMarkdownBytes`) and steps linear in the rooms (`Limits.Rooms`, 5 000, and the up to 1 500 learned ones), so typing lags while the stream lasts; it ends when the updates stop. Not measured. | Work the titles out at most once a second, as the people index, the last change kept for the second's end; a test of the renders per burst of renames, not time. | Second code review of slice M3.10b, 2026-12-23 |
+| Each change of a room's title or of the set of rooms draws again every message on screen, and those the layout reads above it, whose text holds a `#` (in markdown also an `&`), and compares the titles of all the server's rooms, once for each room list (slice M3.10b, `docs/briefs/M3.10b.md`, B15), with the up to 1 500 learned rooms not joined worked out again with them (M3.10d, `docs/briefs/M3.10d.md`; an answer to an ask and a new title in `updated`, M3.10e, do the same); nothing limits how often, while the people index is published at most once a second. | `noteTitles` (`titleGen`), `internal/ui/roomtitles.go`, on the UI goroutine | A server that keeps renaming a room: each `room_update`, about 100 bytes, costs a render of those messages (up to about 20 ms each on the Mac for hostile markdown of `render.MaxMarkdownBytes`) and steps linear in the rooms (`Limits.Rooms`, 5 000, and the up to 1 500 learned ones), so typing lags while the stream lasts; it ends when the updates stop. Not measured. | Work the titles out at most once a second, as the people index, the last change kept for the second's end; a test of the renders per burst of renames, not time. | Second code review of slice M3.10b, 2026-12-23 |
 | An ID that an account changed from stays linked to that account's newest one when another account has it and only posts: no `user` notification, live join or sign-in named it (N94). Not a cost in CPU or memory: a row by the user's decision, 2026-12-23. | `keptUsers.exists`, `internal/client/users.go` | The pane counts the two accounts as one person: with the same name, both show as plain `Ada`, against spec 3.3.1, until the server names the ID or apron-tui is started again. It needs a server that gives a `user_id` to a second account; aprond never does. | None yet: a message under the old ID can also be the first account's own, delivered just after the change. To end the link at a message, tell the two apart, as by a `log_id` well past the change's. | Second code review of `fix/shared-names-count`, 2026-12-23 |
 
 ---
@@ -6673,16 +6711,17 @@ Recovery is built and proven headless first, then the shell on top.
   attended; one that opens while nobody attends sends the idle report at
   once. A report refused with `retry_after` is followed by the state after
   the wait; another error changes nothing. Without `status`, nothing is sent.
-- A key copies a link to the room or to a message in its `https` form
-  (spec A.4). Its `server` is the address without its query, which may
-  carry a secret (D§8.13; N125), and it never holds a `token`; a followed link
-  without a query finds the listed server that has one (D§9.3). `/log`
-  opens the server panel (D§8.15) (D§8.13). A `#room_id` in message text
-  (spec A.3, informative) of a room or thread in the sidebar, or of one not
-  joined that a list has named, shows its sanitized title (D§4.3); any other
-  shows as written, and only A.3's grammar makes one (`tag#ops` is not).
-  (Built in slices M3.10b, `docs/briefs/M3.10b.md`, and M3.10d, the rooms not
-  joined, `docs/briefs/M3.10d.md`.)
+- A key copies a link to the room or to a message in its `https` form (spec
+  A.4). Its `server` is the address without its query, which may carry a secret
+  (D§8.13; N125), and it never holds a `token`; a followed link without a query
+  finds the listed server that has one (D§9.3). `/log` opens the server panel
+  (D§8.15) (D§8.13). A `#room_id` in message text (spec A.3, informative) of a
+  room or thread in the sidebar, or of one not joined that a list or an ask has
+  named (D§3), shows its sanitized title (D§4.3); any other shows as written,
+  and only A.3's grammar makes one (`tag#ops` is not). (Built in slices M3.10b,
+  `docs/briefs/M3.10b.md`, M3.10d, the rooms not joined,
+  `docs/briefs/M3.10d.md`, and M3.10e, the ask and the rename,
+  `docs/briefs/M3.10e.md`.)
 - With `title_unread = true`, the window title shows the unread count
   (D§8.1, UX-N-f).
 - An `upload` shows its card: `uploading…` without `url`, then title and
