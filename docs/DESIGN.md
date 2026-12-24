@@ -105,30 +105,43 @@ tools/pages-index/   repo tooling, not part of apron-tui: the GitHub Pages front
 lint/                a module of its own that pins golangci-lint (`make lint`, config in .golangci.yml); outside tools/, which is standard library only
 ```
 
-Dependency direction (an arrow means "imports"; nothing imports upward):
+Dependency direction: what each package's non-test files import of this
+module. A package imports only packages below its own line.
 
 ```text
-cmd ──> ui ──> client ──> proto
- │       │       ├──> store ──> proto
- │       │       ├──> auth ──> proto
- │       │       │     └──> persist ──> safeopen
- │       │       ├──> persist ──> safeopen
- │       │       ├──> preview ──> safeget   (planned, M3.12b)
- │       │       └──> livetext ──> safeget   (planned)
- │       ├──> render ──> sanitize
- │       ├──> vtembed ──> sanitize
- │       ├──> notify ──> sanitize
- │       └──> config ──> safeopen   (the settings table of the Preferences, M2.2h6)
- ├──> out ──> sanitize
- │    └──> render ──> sanitize
- ├──> debuglog ──> persist ──> safeopen
- │    └──> sanitize
- ├──> render ──> sanitize   (the sign-in's welcome, D§7.2)
- └──> config ──> safeopen
+cmd/apron-tui              ──> ui, client, out, debuglog, config, notify,
+                               render, auth, persist, store, proto, sanitize
+cmd/apron-conform-adapter  ──> client, out, auth, sanitize
+ui                         ──> client, config, notify, render, auth, store, proto, sanitize
+client                     ──> auth, store, proto, sanitize
+out                        ──> render, sanitize
+debuglog                   ──> auth, persist, sanitize
+config                     ──> safeopen
+render                     ──> sanitize
+auth                       ──> persist
+persist                    ──> safeopen
+store                      ──> proto
+archtest, notify, proto, sanitize, safeopen, testutil/fakeserver,
+testutil/hostile           import nothing of this module
+
+Planned, no code yet:
+client                     ──> preview (M3.12b), livetext
+ui                         ──> vtembed
+preview (M3.12b), livetext ──> safeget
+vtembed                    ──> sanitize
+notify                     ──> sanitize (M4: the text of OSC 9 and OSC 777)
 ```
 
-Rules that tests enforce (an import-graph test in `internal/`):
+`client` imports no `persist`: `cmd` hands it what it saves through. `ui` uses
+`proto` for its types, constants and parsing helpers, never a connection
+(below), and `auth` for its address helpers only.
 
+Rules that tests enforce (`internal/archtest`):
+
+- Each package under `cmd/` and `internal/` imports exactly what the lists
+  above say (`allowedImports` in `imports_test.go` holds the same lists). A
+  new import is a decision: it changes both. So only `cmd` imports `out` and
+  `debuglog`.
 - `proto`, `store`, `auth`, `persist`, `client`, `livetext` import no Charm
   package and nothing from `ui`, `render`, or `vtembed`.
 - `safeopen` imports nothing of this module, and only `config` and `persist`
@@ -156,8 +169,9 @@ Rules that tests enforce (an import-graph test in `internal/`):
   literals only, golangci-lint's bidichk only the bidi controls). Such a character is written as an escape. Golden
   files hold real escape sequences on purpose and are not checked;
   zero-width characters are allowed (emoji need ZWJ).
-- `ui` never touches a `proto.Conn`. It talks to `client` through commands and
-  events (D§3).
+- `ui` never touches a `proto.Conn` (no non-test file of it names the type or
+  its constructor, or dot-imports `proto`). It talks to `client` through
+  commands and events (D§3).
 - Only `sanitize` can construct `sanitize.Safe`, the type that `render` and the
   `ui` drawing helpers accept (D§9.1). **This covers drawing only.** The Bubbles
   input widgets take plain strings, so every path that puts text into an input
@@ -200,11 +214,11 @@ Why the extra packages:
   without HTTP, and the HTTP rules (https only, no credentials) are in one place.
 - `debuglog` is separate from `client` so that the core packages know
   nothing of log files. It imports `persist` (the private-file rules,
-  D§9.6) and `sanitize` (each line is escaped after it is redacted) only,
-  and only `cmd` imports it: `client` takes a `*slog.Logger` and a frame
-  callback (`client.Config.Log`, `ReadLog`, `Frames`) and does not import
-  it outside its tests. The import test checks that the package exists,
-  not yet these two rules (docs/reviews/design-m2.md, finding D-m1).
+  D§9.6), `sanitize` (each line is escaped after it is redacted) and `auth`
+  (`auth.Label`: the address in the log's first line without its query,
+  which may hold a secret) only, and only `cmd` imports it: `client` takes
+  a `*slog.Logger` and a frame callback (`client.Config.Log`, `ReadLog`,
+  `Frames`) and does not import it outside its tests.
 
 ---
 
