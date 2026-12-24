@@ -125,10 +125,11 @@ or `link.apron.chat` after `https://`, then `/#` or `#`.
   `file:///`, and `mailto:`.
 - **F7** An `http` or `https` URL whose host, not ASCII as written, maps
   to one that holds a character no browser takes in a host (a control
-  character, a space, or one of `# % / : < > ? @ [ \ ] ^ |`) is taken
-  as one whose conversion failed: text only, its host as F2's punycode,
-  not openable, no `[suspicious link]`. A host written in ASCII, an IP
-  address and every other host open as today.
+  character, a space, or one of `# % / : < > ? @ [ \ ] ^ |`), a `{`, a
+  `}` or a backtick, or to one that IDNA refuses when it reads it again
+  (`0ℵ`), is taken as one whose conversion failed: text only, its host as
+  F2's punycode, not openable, no `[suspicious link]`. A host
+  written in ASCII, an IP address and every other host open as today.
 - **F8** In running text, plain or markdown:
   - `http://`, `https://` and `ftp://` in any case start a URL, as in
     lower case today: drawn, listed and opened alike. So
@@ -188,7 +189,7 @@ or `link.apron.chat` after `https://`, then `/#` or `#`.
 | C5 | The kept text of the `v` view equals the pane's for every input of `TestUnopenableURLHost` and TestURLOddForms, and for one with a port and characters removed from the host and from the userinfo | F3 | test |
 | C6 | A URL that runs into an escape is not listed by `Links`, with an ASCII host and with a look-alike one, also with userinfo | F4 | test |
 | C7 | `me@www.exаmple.com` before an escape, and a look-alike host in a code span, are drawn as today | F4, F5 | test |
-| C8 | Every other test and golden passes unchanged, among them TestURL, TestViewURLPlaceholders, TestMarkdownEscapeURLs, TestMentionURLInEscape, FuzzLinks and FuzzMarkdownHidesNothing | F5 | test |
+| C8 | Every other test and golden passes unchanged, among them TestURL, TestViewURLPlaceholders, TestMarkdownEscapeURLs, TestMentionURLInEscape and FuzzLinks; FuzzMarkdownHidesNothing changes only as Stop and ask says | F5 | test |
 | C9 | Typed in the client: `[a](&#27;[31mhttps://exаmple.com/)` and `ftp://exаmple.com/` show `xn--exmple-4nf.com` in the pane and in the `v` view; `HTTPS://bаnk.example/` and `wss://bаnk.example/` (a Cyrillic а) show `xn--bnk-6cd.example` in the pane, and `o` lists the first alone | F1, F3, F8 | hc fix-unopenable-url-host.hc |
 | C10 | The work stays linear: a message of many URLs that each run into an escape, one of many `wss://` hosts, one URL that names many hosts, and one with a host of 256 KiB; the tests count the work or say that they bound the memory only | F1, F4, F8 | test |
 | C11 | DESIGN §9.1, §9.3 and §8.7 say what Code lists; the BACKLOG entries that Code names are gone, the new one is there | F1 | design |
@@ -216,6 +217,10 @@ or `link.apron.chat` after `https://`, then `/#` or `#`.
 ## Stop and ask
 
 - A test or golden that is on main, other than the last case of
-  `TestURLAfterEscape`, has to change.
+  `TestURLAfterEscape` and the change to FuzzMarkdownHidesNothing below,
+  has to change.
 - FuzzMarkdownHidesNothing or FuzzLinks finds a difference that this fix
-  makes: return the input, don't exempt it in the test.
+  makes: return the input, don't exempt it in the test. Decided on
+  2026-12-23: FuzzMarkdownHidesNothing takes a name that stands in a host
+  or userinfo F1 changes (`//a@name…`) as shown when its ASCII form is;
+  the input found is a seed.
