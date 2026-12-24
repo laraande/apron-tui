@@ -455,26 +455,25 @@ lost data, a crash or a stall: the §9.10 list).
   sender and build of today; tests for a mention, the typing part, `/invite`
   and `/remove`.
 
-### A joined room's title can read as another room's ID (the user decides)
+### An Apron link's line names a room by a title that looks like another's
 
 - **Kind:** bug
-- **What goes wrong:** a room of the sidebar, `r_82`, titled `payroll` is
-  drawn `#payroll` in messages. A known room not joined whose `room_id` is
-  `payroll` is drawn `#payroll` too when it has no title of its own to
-  draw, also when its title is `Payroll`: two rooms, one look, in color
-  and without. Titled `Payroll`, `r_82` differs from `#payroll` in case
-  only. Before slice M3.10g the ID stood first, `#r_82 (payroll)`. The
-  cause is its decision B3: a room not joined never changes how a sidebar
-  room is drawn. `o` tells them apart: the joined one's line has the ID
-  after the title, the other says `not joined`.
-- **Where seen:** 2026-12-24, building M3.10g, and its code and spec
-  reviews, which reproduced it; not seen in use.
-- **Severity:** medium: whoever may rename a room you are in can make its
-  `#room_id` read as another known room.
-- **Fix:** the user decides; the interim is B3 as agreed. Proposed: draw
-  the sidebar room by its ID when its title, whole or cut, has the
-  collision key of a known room's ID (narrows B3 to titles), with a test
-  for each form above, and say so in DESIGN §4.3 and NOTES N197.
+- **What goes wrong:** in the `o` view the line of an Apron link to a
+  known room not joined names it by its title alone, also when that title
+  looks the same as a sidebar room's: with `#General` joined, a link to
+  another room `r9` titled `General` says `Apron link · not joined ·
+  #General`, and `Enter` says `you are not in #General: /join r9`. The
+  message draws `#r9` by its ID in that case, and so does its own line in
+  the view. Only the address under the line, and the ID in the `Enter`
+  text, tell the two apart.
+- **Where seen:** 2026-12-24, the code review of M3.10g, by reading the
+  code; there since slice M3.10d.
+- **Severity:** low: the line says `not joined` first, and `Enter` goes
+  nowhere.
+- **Fix:** fix lane: `apronRoom` (`internal/ui/apronlink.go`) names a
+  learned room by its ID, or adds it, where `learned.titles` has no title
+  to draw for it; tests for the line and the `Enter` text, for a thread
+  under its room too.
 
 ## Before the first release
 
@@ -573,17 +572,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   the four archives of a tagged release.
 
 ## Any time (small, independent of the milestones)
-
-### The separator before "without the address's ?…" (the user decides)
-
-- **Kind:** chore
-- **What:** a `#room_id`'s line in the `o` view ends with `without the
-  address's ?…` where the server's address has a query (slice M3.10g,
-  B8). The mockup does not show it. Before the slice it followed the
-  server's name after `, `; it now stands after the line's other parts
-  with ` · ` (ASCII ` - `) before it, the interim answer.
-- **When:** when the user answers.
-- **Done when:** the user has kept it or chosen another.
 
 ### Reconnect soon after the network comes back
 
@@ -1355,17 +1343,13 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   and from a `#room_id`; a link that names a message selects it as in a
   joined room. The web client (its source, read 2026-12-24) does so, and
   posting or reacting there joins the room first; it joins straight from
-  a click on a `#room_id` only when it can't open the room to read. To
-  decide at the start:
-  - whether posting joins first, as there, or is refused until you join;
-  - what a room says that delivers nothing live while it is not joined,
-    and when it is read again;
-  - whether it stands in the sidebar while it is open;
-  - what `Enter` does on a room the client has not been told of.
-- **When:** docs/PLAN.md puts it before M3.12. Whether a server answers
-  `history` for a room not joined is its own policy (spec 4.2). aprond's
-  code answers for any room the user can see (read 2026-12-24, not
-  tried); try it and the demo first. It may need a NOTES entry.
+  a click on a `#room_id` only when it can't open the room to read. The
+  choices are made (2026-12-24): docs/PLAN.md, M3.10, slices h to k, says
+  what each slice does.
+- **When:** before M3.12, in slices M3.10h to k. Whether a server answers
+  `history` for a room not joined is its own policy (spec 4.2); aprond and
+  the public demo do (tried 2026-12-24, docs/PLAN.md). It may need a NOTES
+  entry.
 - **Done when:** a room not joined can be opened to read from the
   switcher, from an Apron link and from a `#room_id`, with a way to join
   it from there; opening it sends no `room_join`; a server that refuses
