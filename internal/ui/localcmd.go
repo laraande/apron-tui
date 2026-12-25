@@ -466,8 +466,22 @@ func (m *Shell) membershipDone(i int, d client.MembershipDone) tea.Cmd {
 	if d.Err != nil {
 		return m.say("could not "+verb+" "+name+": "+m.errWords(d.Err), stWarn)
 	}
+	if !d.Join {
+		delete(s.unlisted, d.Room)
+	}
 	if d.Join {
-		if mine || note.quiet {
+		if s.rooms[d.Room] == nil {
+			// M3.10i, B20: confirmed, with no row yet.
+			if s.unlisted == nil {
+				s.unlisted = map[string]bool{}
+			}
+			s.unlisted[d.Room] = true
+		}
+		if p := m.peek; p != nil && p.ref == (roomRef{i, d.Room}) {
+			m.dropJoining(p)
+		}
+		// M3.10i, B19: nothing is said of the room in view.
+		if mine || note.quiet || m.cur == (roomRef{i, d.Room}) {
 			return nil // B10: its room opens, or is a row already
 		}
 		return m.say("joined "+name, stFaint)

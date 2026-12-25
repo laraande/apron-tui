@@ -500,6 +500,12 @@ func (p *paneData) divAt(you string) int {
 func (m *Shell) open(w, n int) {
 	r := m.roomOf(m.cur)
 	p := m.panes[m.cur]
+	if m.reading() && p != nil {
+		// M3.10i B1: the newest, no unread divider; a join later does not
+		// place the view again.
+		m.pv.opened = true
+		return
+	}
 	if r == nil || p == nil || !r.read.known {
 		return
 	}

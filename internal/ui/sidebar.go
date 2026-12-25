@@ -186,9 +186,9 @@ func (m *Shell) sideShape(buf []bool) (room []bool, focus int) {
 func (m *Shell) roomRow(k, w int) line {
 	g := m.glyphs()
 	row := m.order[k]
-	r := m.roomOf(row.ref)
+	r := m.viewRoom(row.ref)
 	num := "  "
-	if n := numberAt(k); n > 0 {
+	if n := m.numberOf(k); n > 0 {
 		num = string(rune('0'+n)) + " "
 	}
 	isCursor := m.cursorOn(row.ref)
@@ -228,6 +228,10 @@ func (m *Shell) roomRow(k, w int) line {
 			}
 		}
 	}
+	if row.open {
+		// M3.10i B14: dim and italic.
+		name = stOpen
+	}
 	room := max(w-head.width()-tail.width(), 0)
 	l := head.cat(line{sp(label, name)}.fit(room)).cat(tail).fit(w)
 	switch {
@@ -235,9 +239,12 @@ func (m *Shell) roomRow(k, w int) line {
 		// Reverse video; what is bold stays bold in it, so the mark does
 		// not vanish into the bar.
 		for i := range l {
-			if l[i].st == stBold || l[i].st == stCurBold {
+			switch l[i].st {
+			case stBold, stCurBold:
 				l[i].st = stCurBold
-			} else {
+			case stOpen:
+				l[i].st = stOpenCur
+			default:
 				l[i].st = stCurrent
 			}
 		}

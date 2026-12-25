@@ -83,8 +83,11 @@ const (
 	// The pane's state rows (slice M2.2e).
 	stWarn // the failure and removed-account rows: the warning color
 	// Unread marks (slice M2.2f1).
-	stMention     // a mention count: bold, in the mention color (yellow)
-	stCurBold     // a mark or name on the current room's row: bold, reverse video
+	stMention // a mention count: bold, in the mention color (yellow)
+	stCurBold // a mark or name on the current room's row: bold, reverse video
+	// The name of the room open to read (slice M3.10i).
+	stOpen        // its sidebar row: dim, italic
+	stOpenCur     // the same on the current room's bar
 	stDivider     // the divider's rule: red
 	stDividerText // the divider's words: bold, red
 	// The Preferences (slice M2.2h1).
@@ -223,6 +226,10 @@ func styleOf(st style, noColor bool) ansi.Style {
 		return a.ForegroundColor(paneColors[st-stAuthor0])
 	case stMark:
 		return a.Bold()
+	case stOpen:
+		return a.Faint().Italic(true)
+	case stOpenCur:
+		return a.Reverse(true).Faint().Italic(true)
 	case stMarkRev, stCursorCur, stCurBold:
 		return a.Bold().Reverse(true)
 	case stPing:

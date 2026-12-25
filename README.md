@@ -71,7 +71,7 @@ single letters act on the selected one.
 
 | Key | What it does |
 |---|---|
-| `Ctrl+K` | Find a room, or join one |
+| `Ctrl+K` | Find a room, or read one you haven't joined |
 | `Ctrl+N` / `Ctrl+P` | Next or previous room |
 | `Ctrl+J` | New line in your message |
 | `/` `#` `@` `:` | Complete a command, room, person or emoji |

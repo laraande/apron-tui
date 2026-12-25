@@ -259,6 +259,9 @@ type server struct {
 	// /join lines that wait for a listing (join.go, slice M3.1d3).
 	nj    client.NotJoined
 	joins []joinWait
+	// unlisted are the rooms a join was confirmed for that have no row
+	// yet (slice M3.10i, B20).
+	unlisted map[string]bool
 	// njHad: an answer came on this session, so a new ask's wait shows
 	// the last one (slice M3.1d5, B5).
 	njHad bool
@@ -641,8 +644,13 @@ type Shell struct {
 	wasInView  bool
 	viewRef    roomRef
 	tickAt     time.Time
-	ticking    bool      // Init ran: the shell runs, and ticks
-	noteDue    time.Time // when the noteTickMsg on its way is due (notices.go)
+	ticking    bool // Init ran: the shell runs, and ticks
+	// peek is the room open to read, not joined; nil for none
+	// (openread.go). askRead stands in for a session's ReadRoom in tests.
+	peek    *openRead
+	askRead func(i int, room string) bool
+
+	noteDue time.Time // when the noteTickMsg on its way is due (notices.go)
 
 	// The bell (bell.go): the rate rule, a ring this update owes, and how
 	// many rang (for tests).
@@ -787,6 +795,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	cmd = tea.Batch(cmd, m.checkCreated()) // before the open: a public room is not opened
 	m.followJoined()
+	m.syncPeek() // before the sidebar's cursor and window settle
 	m.settleRooms()
 	cmd = tea.Batch(cmd, m.dropPaste())
 	if swapped, c := m.swapDraft(); swapped {
@@ -806,6 +815,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.chosen = false
 	}
 	m.watchCurrent()
+	cmd = tea.Batch(cmd, m.askPeek())
 	m.placePending()
 	m.settle()
 	cmd = tea.Batch(cmd, m.lookForMessage()) // the message an Apron link names
@@ -964,7 +974,7 @@ func (m *Shell) watchCurrent() {
 		s := &m.servers[i]
 		want := ""
 		switch {
-		case m.cur.srv == i && m.roomOf(m.cur) != nil:
+		case m.cur.srv == i && m.viewRoom(m.cur) != nil:
 			want = m.cur.id
 		case !m.moved && m.restore.srv == i && m.restore.id != "" && !s.listed:
 			// The last run's room, named before the listing so that it

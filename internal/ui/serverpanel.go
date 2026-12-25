@@ -58,7 +58,7 @@ func (m *Shell) openServer() {
 	switch {
 	case m.top() == modeRooms && m.cursor.srv >= 0 && m.cursor.srv < len(m.servers):
 		i = m.cursor.srv
-	case m.roomOf(m.cur) != nil:
+	case m.viewRoom(m.cur) != nil:
 		i = m.cur.srv
 	}
 	m.push(modeServer)

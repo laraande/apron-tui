@@ -376,26 +376,33 @@ func TestSwitchNJGolden(t *testing.T) {
 	}
 }
 
-// C13 (B9): Enter on a room not joined queues room_join to its server,
-// closes the switcher, says `joining #Lab…`, and the room opens.
-func TestSwitchNJEnterJoinsAndOpens(t *testing.T) {
-	m, rec := njShell(t, 100, 30, []client.NotJoinedRoom{njRoom("lab", "Lab", 2)})
+// down puts the switcher's ▶ on the first room not joined.
+func openFirstNotJoined(m *Shell) {
 	keys(m, "ctrl+k")
 	for range len(m.order) {
 		keys(m, "down")
 	}
 	keys(m, "enter")
-	if fmt.Sprint(rec.rooms) != "[{0 lab}]" || m.top() == modeSwitch || noteText(m) != "joining #Lab"+m.glyphs().ell {
-		t.Fatalf("joins %v, mode %v, bar %q", rec.rooms, m.top(), noteText(m))
+}
+
+// M3.10i B1: Enter on a room not joined closes the switcher and opens it to
+// read, asking for its history and joining nothing; a bare /join then joins
+// it, and it is opened.
+func TestSwitchNJEnterJoinsAndOpens(t *testing.T) {
+	m, rec := njShell(t, 100, 30, []client.NotJoinedRoom{njRoom("lab", "Lab", 2)})
+	openFirstNotJoined(m)
+	if len(rec.rooms) != 0 || fmt.Sprint(rec.reads) != "[{0 lab}]" || m.top() != modeInput || noteText(m) != "" || m.cur != (roomRef{0, "lab"}) {
+		t.Fatalf("joins %v, reads %v, mode %v, view %v, bar %q", rec.rooms, rec.reads, m.top(), m.cur, noteText(m))
 	}
-	if m.jf == nil || !m.jf.keyed {
-		t.Fatalf("follow %+v", m.jf)
+	joinLineRun(m, "/join")
+	if fmt.Sprint(rec.rooms) != "[{0 lab}]" || noteText(m) != "joining #Lab"+m.glyphs().ell {
+		t.Fatalf("joins %v, bar %q", rec.rooms, noteText(m))
 	}
 	feed(m, outboxOf(joinEntry(401, "lab", client.Queued)), roomsPut(0, client.Room{ID: "lab", Title: "Lab"}), joinEnd(401, "lab", nil), outboxOf())
 	opened(t, m)
 }
 
-// C14 (B9): opened from the sidebar cursor, the cursor closes too, and the
+// M3.10i B1: opened from the sidebar cursor, the cursor closes too, and the
 // room opens in the mode on top.
 func TestSwitchNJEnterFromCursor(t *testing.T) {
 	m, rec := njShell(t, 100, 30, []client.NotJoinedRoom{njRoom("lab", "Lab", 2)})
@@ -403,22 +410,14 @@ func TestSwitchNJEnterFromCursor(t *testing.T) {
 	if !m.inRooms() {
 		t.Fatal("no sidebar cursor")
 	}
-	keys(m, "ctrl+k")
-	for range len(m.order) {
-		keys(m, "down")
-	}
-	keys(m, "enter")
-	if m.inRooms() || m.top() != modeSelection || len(rec.rooms) != 1 {
-		t.Fatalf("cursor %v, mode %v, joins %v", m.inRooms(), m.top(), rec.rooms)
-	}
-	feed(m, roomsPut(0, client.Room{ID: "lab", Title: "Lab"}), joinEnd(401, "lab", nil), outboxOf())
-	if m.cur != (roomRef{0, "lab"}) || m.top() != modeSelection {
-		t.Errorf("view %v, mode %v", m.cur, m.top())
+	openFirstNotJoined(m)
+	if m.inRooms() || m.top() != modeSelection || len(rec.rooms) != 0 || len(rec.reads) != 1 || m.cur != (roomRef{0, "lab"}) {
+		t.Fatalf("cursor %v, mode %v, joins %v, reads %v", m.inRooms(), m.top(), rec.rooms, rec.reads)
 	}
 }
 
-// C15 (B10): no history entry, the draft as it is, an older follow
-// replaced.
+// M3.10i B1: no history entry, the draft stays with the room left, and an
+// older follow ends.
 func TestSwitchNJEnterIsNoLine(t *testing.T) {
 	m, rec := njShell(t, 100, 30, []client.NotJoinedRoom{njRoom("lab", "Lab", 2)})
 	keys(m, typed("half a thought")...)
@@ -432,24 +431,21 @@ func TestSwitchNJEnterIsNoLine(t *testing.T) {
 		keys(m, "down")
 	}
 	keys(m, "enter")
-	if string(m.draft) != "half a thought" || m.jf == old || len(rec.rooms) != 1 {
-		t.Errorf("draft %q, follow replaced %v, joins %v", string(m.draft), m.jf != old, rec.rooms)
+	if len(m.draft) != 0 || m.jf != nil || len(rec.rooms) != 0 || string(m.drafts[roomRef{0, "general"}].text) != "half a thought" {
+		t.Errorf("draft %q, follow %v, joins %v", string(m.draft), m.jf, rec.rooms)
 	}
 	if k, ok := m.histKeyOf(roomRef{0, "general"}); ok {
 		if h := m.history.list(k); len(h) != 0 {
 			t.Errorf("history %q", h)
 		}
 	}
-	if n := m.servers[0].cmds[401]; !n.unsaved {
-		t.Errorf("note %+v: it says the line is in the history", n)
-	}
 }
 
-// C16 (B11): signed out by Enter: nothing sent, and the view stays; the
-// session ends signed out as it does (the listing lost, then the state),
-// so the room has left the list by then. With nothing typed, with a query
-// that only the room not joined matches, and with the room still listed
-// and a session that cannot send (Closed).
+// M3.10i (B11 of d5): signed out by Enter: nothing is asked, and the view
+// stays; the session ends signed out as it does (the listing lost, then the
+// state), so the room has left the list by then. With nothing typed, with a
+// query that only the room not joined matches, and with the room still
+// listed and a session that cannot send (Closed).
 func TestSwitchNJEnterSignedOut(t *testing.T) {
 	signOut := []tea.Msg{serverMsg{0, client.NotJoined{Lost: client.LostSignedOut}}, serverMsg{0, client.StateChanged{State: client.SignedOut, Reason: "denied"}}}
 	for _, tc := range []struct {
@@ -480,31 +476,24 @@ func TestSwitchNJEnterSignedOut(t *testing.T) {
 			feed(m, tc.end...)
 			cur := m.cur
 			keys(m, "enter")
-			if len(rec.rooms) != 0 || m.cur != cur || m.top() == modeSwitch || noteText(m) != "! Example Chat is not signed in: nothing sent" {
+			if len(rec.rooms) != 0 || len(rec.reads) != 0 || m.cur != cur || m.top() == modeSwitch || noteText(m) != "! Example Chat is not signed in: nothing sent" {
 				t.Errorf("joins %v, view %v, mode %v, bar %q", rec.rooms, m.cur, m.top(), noteText(m))
 			}
 		})
 	}
 }
 
-// C16 (B11): the connection ending after Enter: the join waits in the
-// outbox and counts in `N unsent`.
+// M3.10i B4: the connection ending after Enter: the room stays in view, and
+// nothing is queued.
 func TestSwitchNJEnterThenOffline(t *testing.T) {
 	m, rec := njShell(t, 100, 30, []client.NotJoinedRoom{njRoom("lab", "Lab", 2)})
-	keys(m, "ctrl+k")
-	for range len(m.order) {
-		keys(m, "down")
+	openFirstNotJoined(m)
+	feed(m, serverMsg{0, client.StateChanged{State: client.Backoff}})
+	if len(rec.rooms) != 0 || m.cur != (roomRef{0, "lab"}) || !m.openLineShown() {
+		t.Fatalf("joins %v, view %v", rec.rooms, m.cur)
 	}
-	keys(m, "enter")
-	feed(m, outboxOf(joinEntry(401, "lab", client.Queued)), serverMsg{0, client.StateChanged{State: client.Backoff}})
-	if fmt.Sprint(rec.rooms) != "[{0 lab}]" {
-		t.Fatalf("joins %v", rec.rooms)
-	}
-	if bar := linePlain(m.status(100)); !strings.Contains(bar, "1 unsent") {
+	if bar := linePlain(m.status(100)); strings.Contains(bar, "unsent") {
 		t.Errorf("bar %q", bar)
-	}
-	if m.jf == nil || !m.jf.keyed {
-		t.Errorf("follow %+v", m.jf)
 	}
 }
 
@@ -611,20 +600,16 @@ func TestSwitchNJHostile(t *testing.T) {
 	}
 }
 
-// B14: a join a switcher Enter queued that fails in the outbox names no
-// typed line: `join #Lab failed: …`, without the `/`, and nothing about
-// the input history.
+// M3.10i B18: a join of the room open to read that fails in the outbox is
+// named as any typed /join line is.
 func TestSwitchNJEnterJoinFailed(t *testing.T) {
 	m, _ := njShell(t, 100, 30, []client.NotJoinedRoom{njRoom("lab", "Lab", 2)})
-	keys(m, "ctrl+k")
-	for range len(m.order) {
-		keys(m, "down")
-	}
-	keys(m, "enter")
+	openFirstNotJoined(m)
+	joinLineRun(m, "/join")
 	e := joinEntry(401, "lab", client.Failed)
 	e.Failure = &client.Failure{Cause: client.RateLimited}
 	feed(m, outboxOf(joinEntry(401, "lab", client.Queued)), outboxOf(e))
-	want := "join #Lab failed: rate limited three times in a row"
+	want := "/join #Lab failed: rate limited three times in a row; it is in the input history"
 	if noteText(m) != want || m.notice.st != stWarn {
 		t.Errorf("bar %q, want %q", noteText(m), want)
 	}

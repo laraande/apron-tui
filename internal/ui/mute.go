@@ -214,6 +214,9 @@ func (m *Shell) openMute() tea.Cmd {
 		return m.say("m mutes a room; p in Preferences pauses", stFaint)
 	}
 	ref := m.cursor
+	if m.peeking(ref) {
+		return m.peekRefusal(gaMute) // M3.10i B7
+	}
 	r := m.roomOf(ref)
 	if r == nil {
 		return nil
@@ -401,7 +404,7 @@ func (m *Shell) roomName(i int, room string) sanitize.Safe {
 		if row.thread {
 			return m.fullName(row)
 		}
-		return m.roomOf(ref).label(m.glyphs(), false)
+		return m.viewRoom(ref).label(m.glyphs(), false)
 	}
 	return sanitize.Ident(room)
 }

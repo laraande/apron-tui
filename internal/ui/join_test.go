@@ -19,6 +19,9 @@ type joinRec struct {
 	rooms []roomRef
 	asks  []int
 	noAsk bool // the ask could not be made
+	// reads are the ReadRoom asks (M3.10i); noRead: the queue is full.
+	reads  []roomRef
+	noRead bool
 }
 
 // joinShell is outShell with JoinRoom and AskNotJoined recorded: server 0
@@ -27,6 +30,10 @@ type joinRec struct {
 func joinShell(o Options, w, h int) (*Shell, *outbox, *joinRec) {
 	m, s := outShell(o, w, h)
 	rec := &joinRec{}
+	m.askRead = func(i int, room string) bool {
+		rec.reads = append(rec.reads, roomRef{i, room})
+		return !rec.noRead
+	}
 	m.joinRoom = func(i int, room string) (uint64, error) {
 		rec.rooms = append(rec.rooms, roomRef{i, room})
 		return uint64(400 + len(rec.rooms)), nil
@@ -148,10 +155,20 @@ func TestJoinName(t *testing.T) {
 		}
 	}
 	for _, line := range []string{"/join", "/join #", "/join   #"} {
+		// M3.10i B18: bare in a joined room, it is in already; with no
+		// room in view, it takes a name.
 		m, _, rec := joinShell(Options{}, 100, 30)
 		joinLineRun(m, line)
+		if noteText(m) != "already in #general" || len(rec.rooms) != 0 || len(m.draft) != 0 {
+			t.Errorf("%q: bar %q, joins %v", line, noteText(m), rec.rooms)
+		}
+		m, _, rec = joinShell(Options{}, 100, 30)
+		feed(m, roomsLeave(0, "general"), roomsLeave(0, "random"), roomsLeave(0, "ops"))
+		m.cur = roomRef{}
+		feed(m, struct{}{}) // the draft follows the view
+		joinLineRun(m, line)
 		if noteText(m) != "/join takes a room name" || m.notice.st != stWarn {
-			t.Errorf("%q: bar %q", line, noteText(m))
+			t.Errorf("%q with no room: bar %q", line, noteText(m))
 		}
 		joinKept(t, m, rec, line)
 	}
@@ -193,6 +210,8 @@ func TestJoinGates(t *testing.T) {
 	t.Run("no name, before the others", func(t *testing.T) {
 		m, _, rec := joinShell(Options{}, 100, 30)
 		m.servers[0].session, m.joinRoom = nil, nil // step 2 before step 4
+		m.cur = roomRef{}                           // M3.10i B18: no room in view
+		feed(m, struct{}{})
 		joinLineRun(m, "/join")
 		if noteText(m) != "/join takes a room name" {
 			t.Errorf("bar %q", noteText(m))
@@ -458,7 +477,7 @@ func TestJoinNoMatchAfterAnswer(t *testing.T) {
 	joinLineRun(m, "/join no such")
 	askBegins(m)
 	feed(m, listing(0))
-	if noteText(m) != "no room #no such on Example Chat; Ctrl+K lists rooms to join" || m.notice.st != stWarn {
+	if noteText(m) != "no room #no such on Example Chat; Ctrl+K lists the others" || m.notice.st != stWarn {
 		t.Errorf("bar %q", noteText(m))
 	}
 	joinKept(t, m, rec, "/join no such")
@@ -896,7 +915,7 @@ func TestN153_PartialListingNoRoom(t *testing.T) {
 	joinLineRun(m, "/join no such")
 	askBegins(m)
 	feed(m, serverMsg{0, client.NotJoined{Rooms: []client.NotJoinedRoom{{ID: "lab", Title: "Lab", Members: -1}}, More: 40}})
-	if noteText(m) != "no room #no such on Example Chat; Ctrl+K lists rooms to join" || m.notice.st != stWarn {
+	if noteText(m) != "no room #no such on Example Chat; Ctrl+K lists the others" || m.notice.st != stWarn {
 		t.Errorf("bar %q (%v)", noteText(m), m.notice.st)
 	}
 	joinKept(t, m, rec, "/join no such")
@@ -1222,6 +1241,6 @@ func TestJoinWaitsForLiveCases(t *testing.T) {
 		check("at Live", noteText(m), "looking for "+typed+m.glyphs().ell)
 		askBegins(m)
 		feed(m, listing(0))
-		check("no room", noteText(m), "no room "+typed+" on Example Chat; Ctrl+K lists rooms to join")
+		check("no room", noteText(m), "no room "+typed+" on Example Chat; Ctrl+K lists the others")
 	})
 }

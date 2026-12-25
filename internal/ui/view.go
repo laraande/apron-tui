@@ -166,6 +166,8 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 	}
 	if bar > 0 {
 		switch {
+		case m.openLineShown():
+			out = append(out, m.openLine(w)) // M3.10i, B10
 		case m.editing():
 			out = append(out, m.editBar(w)) // M3.5a2, B4
 		case m.titling():
@@ -293,7 +295,7 @@ func (m *Shell) current() *server {
 // currentIndex is the index of the server current returns: the current
 // room's, else 0. The status bar's notice hints use it (slice M2.4e2, B8).
 func (m *Shell) currentIndex() int {
-	if m.roomOf(m.cur) != nil {
+	if m.viewRoom(m.cur) != nil {
 		return m.cur.srv
 	}
 	return 0

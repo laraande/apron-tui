@@ -1,0 +1,15 @@
+[2mchat.example[m            [2m│[m                                                                           
+[2m1 [m🔒 ada, bob           [2m│[m                                                                           
+[2m2 [m#design-reviews       [2m│[m                                                                           
+[2m3 [m#general              [2m│[m                                                                           
+[2m4 [m#ops                  [2m│[m                                                                           
+[2m5 [m[2m ↳ [mdeploy friday      [2m│[m                                                                           
+[2m6 [m[2m ↳ [mpager rota         [2m│[m                                                                           
+[2m7 [m#random            [2m …[m [2m│[m [2m─────────────────────────────────[m[1m Today [m[2m──────────────────────────────────[m
+[7m  [m[7;2;3m#Lab[m[7m                 [m [2m│[m [1;31mBob[m  [2m15:00[m                                                                
+[2m↓ 5 more[m                [2m│[m [2m▏ [mdeploy 42 is out                                                        
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[1;33mnot joined[m: new messages don't show[2m · /join[m                                                         
+[1m› [m                                                                                                  
+[1;44;30m INSERT [m live[2m · [mExample Chat                          [2mEsc select · Ctrl+K rooms · Ctrl+Y select text[m
+-- cursor 2,12

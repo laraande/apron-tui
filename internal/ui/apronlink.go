@@ -219,7 +219,7 @@ func (m *Shell) apronAt(k apronKeys, home int) (apronCase, roomRef) {
 	case !s.hasRooms:
 		return apronNoRooms, ref
 	}
-	if m.roomOf(m.cur) != nil && m.cur.srv == ref.srv {
+	if m.viewRoom(m.cur) != nil && m.cur.srv == ref.srv {
 		return apronNotInHere, ref
 	}
 	return apronNotInThere, ref
@@ -247,7 +247,7 @@ func (m *Shell) apronRoom(ref roomRef, c *apronNames) sanitize.Safe {
 		return n
 	}
 	var n sanitize.Safe
-	if r := m.roomOf(ref); r != nil {
+	if r := m.viewRoom(ref); r != nil {
 		p := m.roomOf(roomRef{ref.srv, r.parent})
 		n = m.nameOf(ref.srv, r, p != nil && p.parent == "") // N80
 	} else {

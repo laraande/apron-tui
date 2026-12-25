@@ -33,9 +33,6 @@ type joinWait struct {
 	// this line too; an event from before the ask does not.
 	begun bool
 	f     *joinFollow // the follow it started (B1, joinfollow.go)
-	// noLine: the switcher's Enter (slice M3.1d5, B10): no line was
-	// typed, so no history entry and no draft to clear.
-	noLine bool
 	// forLive: the line was typed while the connection was up but not
 	// live, so it asked nothing and waits for Live (fix-join-leave-signed-out,
 	// F1, spec 4.2.1); notJoinedEvent leaves it to joinsState at Live and
@@ -62,15 +59,21 @@ func (m *Shell) joinLine(text string, _ []string) tea.Cmd {
 		return m.say(m.servers[i].name().String()+" has no rooms", stWarn)
 	}
 	name := joinName(text)
-	if name == "" {
+	if name == "" && (!ok || m.viewRoom(m.cur) == nil) {
 		return m.say("/join takes a room name", stWarn)
 	}
 	if !ok {
 		return m.sayErr("no server to send to: nothing sent")
 	}
+	if name == "" && !m.reading() {
+		return m.joinHere(i, text, true) // nothing to send (M3.10i, B18)
+	}
 	s := &m.servers[i]
 	if m.refused(s, gaJoin) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
+	}
+	if name == "" || m.namesOpenRoom(i, name) {
+		return m.joinHere(i, text, name == "")
 	}
 	w := joinWait{ref: m.cur, text: text, name: name, f: m.startJoinFollow(i)}
 	if cmd, found := m.joinFind(i, w, s.nj); found {
@@ -81,6 +84,52 @@ func (m *Shell) joinLine(text string, _ []string) tea.Cmd {
 		return cmd
 	}
 	return m.joinAsk(i, w)
+}
+
+// namesOpenRoom reports name the ID or the title of the room of server i
+// open to read, which no joined room's comes before (slice M3.10i, B18;
+// N44).
+func (m *Shell) namesOpenRoom(i int, name string) bool {
+	if !m.reading() || m.cur.srv != i || len(m.joinedMatches(i, name)) > 0 {
+		return false
+	}
+	t := sanitize.Ident(m.peek.room.title)
+	return name == m.cur.id || t.Width() > 0 && nameIs(t.String(), name)
+}
+
+// joinHere is /join of the room in view (slice M3.10i, B18): bare, or with
+// the open room's name or ID. A room open to read is joined by its ID, with
+// no lookup, also when no list knows it any more; a joined one is already
+// in.
+func (m *Shell) joinHere(i int, text string, bare bool) tea.Cmd {
+	ref := m.cur
+	w := joinWait{ref: ref, text: text}
+	name := m.roomName(i, ref.id)
+	switch {
+	case !m.reading() || bare && m.notListed(ref):
+		m.joinAccepted(w)
+		return m.say("already in "+name.String(), stFaint)
+	case m.joinWaiting(i, ref.id):
+		m.joinAccepted(w)
+		cmd := m.say("joining "+name.String()+m.glyphs().ell, stPlain)
+		m.peek.joining = m.notice
+		return cmd
+	}
+	w.f = m.startJoinFollow(i)
+	cmd := m.queueJoin(i, ref.id, name, w)
+	m.peek.joining = w.f.bar // nil for one not queued
+	return cmd
+}
+
+// joinWaiting reports a join of room of server i queued and not answered.
+func (m *Shell) joinWaiting(i int, room string) bool {
+	s := &m.servers[i]
+	for key, n := range s.cmds {
+		if n.join == room && !slices.ContainsFunc(s.outbox, func(e client.OutboxEntry) bool { return e.Key == key && e.State == client.Failed }) {
+			return true
+		}
+	}
+	return false
 }
 
 // waitOf is the index in s.joins of the wait of w's line, the same text
@@ -143,12 +192,12 @@ func (m *Shell) joinFind(i int, w joinWait, nj client.NotJoined) (cmd tea.Cmd, f
 // step 1): the room_id exactly, else the name the sidebar shows, case
 // ignored, its leading # or lock ignored.
 func (m *Shell) joinedMatches(i int, name string) []roomRef {
-	if m.index(roomRef{i, name}) >= 0 {
+	if m.roomOf(roomRef{i, name}) != nil {
 		return []roomRef{{i, name}}
 	}
 	var out []roomRef
 	for _, row := range m.order {
-		if row.ref.srv != i {
+		if row.ref.srv != i || row.open {
 			continue
 		}
 		if nameIs(unlocked(m.roomOf(row.ref).label(m.glyphs(), row.thread).String()), name) {
@@ -427,7 +476,7 @@ func (m *Shell) joinEnded(i int, w joinWait, ev client.NotJoined) tea.Cmd {
 	// 4.2.1), and there is no lookup by title: the interim answer is that
 	// a name it lacks is no room; a room_id still joins by its ID.
 	// B12 (slice M3.1d5): the hint, for this text only.
-	return m.say("no room "+typedName(w.name).String()+" on "+s.name().String()+"; Ctrl+K lists rooms to join", stWarn)
+	return m.say("no room "+typedName(w.name).String()+" on "+s.name().String()+"; Ctrl+K lists the others", stWarn)
 }
 
 // dropJoins ends server i's waits when its session is replaced
@@ -493,7 +542,7 @@ func (m *Shell) queueJoin(i int, room string, name sanitize.Safe, w joinWait) te
 	if s.cmds == nil {
 		s.cmds = map[uint64]cmdNote{}
 	}
-	s.cmds[key] = cmdNote{unsaved: !saved, room: name, noLine: w.noLine}
+	s.cmds[key] = cmdNote{unsaved: !saved, room: name, join: room}
 	cmd := m.say("joining "+name.String()+m.glyphs().ell, stPlain)
 	if f := w.f; f != nil && f == m.jf {
 		f.bar = m.notice
@@ -506,9 +555,6 @@ func (m *Shell) queueJoin(i int, room string, name sanitize.Safe, w joinWait) te
 // draft edited meanwhile is left as it is. It reports whether the history
 // saved the line.
 func (m *Shell) joinAccepted(w joinWait) bool {
-	if w.noLine {
-		return false
-	}
 	same := func(d []rune) bool { return strings.TrimRightFunc(string(d), unicode.IsSpace) == w.text }
 	switch {
 	case m.draftAt == w.ref && m.edit != nil:
@@ -524,7 +570,7 @@ func (m *Shell) joinAccepted(w joinWait) bool {
 		return m.accepted(w.text)
 	case m.draftAt != w.ref:
 		if d, ok := m.drafts[w.ref]; ok && same(d.text) {
-			m.clearParked(w.ref)
+			m.clearLine(w.ref)
 		}
 	}
 	k, ok := m.histKeyOf(w.ref)

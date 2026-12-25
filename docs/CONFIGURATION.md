@@ -49,8 +49,9 @@ idle_after = "15m"
   at its unread line), and `e` edits a message of yours. `true`: `Up`
   there edits your newest message in the room (or thread) instead, as `e`
   does, or your newest unsent message; with none, where `e` would refuse,
-  or while the status bar says `↑ retry or discard`, it selects as before.
-  `r` in the Preferences applies a change.
+  while the status bar says `↑ retry or discard`, or in a room you read
+  without joining, it selects as before. `r` in the Preferences applies a
+  change.
 - `ascii`: `true` draws ASCII glyphs, `false` line and other symbols,
   whatever the locale. Unset, the locale decides: ASCII when it is not
   UTF-8.

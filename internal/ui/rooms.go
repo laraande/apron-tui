@@ -317,6 +317,7 @@ func (s *server) roomsList(ev client.RoomList) {
 		}
 		r.tracked, r.ready, r.failed, r.changed = c.Tracked, c.Ready, c.Failed, c.Changed
 		s.addRoom(r)
+		delete(s.unlisted, c.ID) // M3.10i B20: it has its row now
 	}
 }
 
@@ -423,6 +424,7 @@ func (s *server) addRoom(r *room) {
 type sideRow struct {
 	ref    roomRef
 	thread bool // listed under its parent
+	open   bool // open to read, not joined (openread.go)
 }
 
 // reorder builds the order of every server's rooms (docs/DESIGN.md §8.4),
@@ -454,11 +456,12 @@ func (m *Shell) reorder() {
 				m.order = append(m.order, sideRow{ref: roomRef{i, k.id}, thread: true})
 			}
 		}
+		m.orderOpen(i)
 	}
 	// Until the user moves, the current room is the first row, whichever
 	// server lists first; a current room that goes makes the first row
 	// current (docs/DESIGN.md §8.4).
-	if !m.moved || m.roomOf(m.cur) == nil {
+	if !m.moved || m.viewRoom(m.cur) == nil {
 		m.cur = roomRef{}
 		switch {
 		case !m.moved && m.roomOf(m.restore) != nil:
@@ -468,6 +471,49 @@ func (m *Shell) reorder() {
 			m.cur = m.order[0].ref
 		}
 	}
+}
+
+// orderOpen puts the row of the room open to read into server i's rows,
+// the last of the order (slice M3.10i, B14): a thread under its joined
+// room, after that room's joined threads; any other after the server's
+// last joined row. A room you joined meanwhile is no open room any more.
+func (m *Shell) orderOpen(i int) {
+	p := m.peek
+	if p == nil || p.ref.srv != i {
+		return
+	}
+	s := &m.servers[i]
+	if s.rooms[p.ref.id] != nil {
+		m.dropReadNote(p)
+		m.dropJoining(p)
+		m.peek = nil // joined: its row, its pane and draft stay
+		return
+	}
+	row := sideRow{ref: p.ref, open: true}
+	at := len(m.order)
+	if parent := s.rooms[p.room.parent]; p.room.parent != "" && parent != nil && parent.parent == "" {
+		row.thread = true
+		if k := m.index(roomRef{i, parent.id}); k >= 0 {
+			for at = k + 1; at < len(m.order) && m.order[at].thread; at++ {
+			}
+		}
+	}
+	m.order = slices.Insert(m.order, at, row)
+}
+
+// numberOf is the number of row k of the order: its place among the joined
+// rows, 1–9 for the first nine; 0 for none, as the row open to read.
+func (m *Shell) numberOf(k int) int {
+	if m.order[k].open {
+		return 0
+	}
+	n := k
+	for _, r := range m.order[:k] {
+		if r.open {
+			n--
+		}
+	}
+	return numberAt(n)
 }
 
 // roomOf is the room ref names; nil when there is none.
@@ -495,7 +541,7 @@ func numberAt(k int) int {
 // goTo makes ref the current room, remembering the room it leaves: the
 // user moved.
 func (m *Shell) goTo(ref roomRef) {
-	if m.roomOf(ref) == nil {
+	if m.viewRoom(ref) == nil {
 		return
 	}
 	m.moved = true
@@ -530,7 +576,7 @@ func (m *Shell) step(d int) {
 // fullName is a room's name outside the sidebar: a thread with its room,
 // #room › thread, cut as threadUnder says.
 func (m *Shell) fullName(row sideRow) sanitize.Safe {
-	return m.nameOf(row.ref.srv, m.roomOf(row.ref), row.thread)
+	return m.nameOf(row.ref.srv, m.viewRoom(row.ref), row.thread)
 }
 
 // nameOf is room r of server i's name as fullName draws it, a thread's
