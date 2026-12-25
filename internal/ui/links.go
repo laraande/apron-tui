@@ -288,33 +288,81 @@ func (m *Shell) opensHere(l sanitize.Link) bool {
 	return m.opts.Browser != nil && mayOpen(l)
 }
 
+// enterDoes is what Enter does on the selected link: the bar's hint and the
+// line above it both say it (docs/briefs/fix-links-enter-clue.md).
+type enterDoes int
+
+const (
+	enterCopies  enterDoes = iota
+	enterOpens             // starts a browser
+	enterGoes              // to a room you are in
+	enterRereads           // the room open to read, in view
+	enterReads             // opens the room to read, or asks about it
+)
+
+// linkEnter is what Enter does on the selected link now.
+func (m *Shell) linkEnter() enterDoes {
+	it := m.links.list[m.links.sel]
+	if it.apron != nil {
+		where, _ := m.apronWhere(*it.apron, m.links.srv)
+		switch {
+		case m.asked1():
+			return enterReads // M3.10j2, B1: also while the rooms load again
+		case where == apronGo:
+			return enterGoes
+		case where == apronAgain:
+			return enterRereads // M3.10j1, B10
+		case where == apronRead, where == apronAsk:
+			return enterReads // M3.10j1, B1; M3.10j2, B1
+		}
+	}
+	if m.opensHere(it.link) {
+		return enterOpens
+	}
+	return enterCopies
+}
+
 // linkHints is the view's key hint, longest first (B14).
 func (m *Shell) linkHints(g glyphs) []string {
 	full := "Enter copy" + g.sep + "q close"
-	it := m.links.list[m.links.sel]
-	does := "" // what Enter does on an Apron link it follows
-	if it.apron != nil {
-		switch where, _ := m.apronWhere(*it.apron, m.links.srv); where {
-		case apronGo:
-			does = "go"
-		case apronRead, apronAgain, apronAsk:
-			does = "read" // M3.10j1, B1, B10; M3.10j2, B1
-		}
-		if m.asked1() {
-			does = "read" // M3.10j2, B1: also while the rooms load again
-		}
+	does := ""
+	switch m.linkEnter() {
+	case enterGoes:
+		does = "go"
+	case enterReads, enterRereads:
+		does = "read"
+	case enterOpens:
+		does = "open"
 	}
-	switch {
-	case does != "":
+	if does != "" {
 		full = "Enter " + does + g.sep + "y copy" + g.sep + "q close"
-	case m.opensHere(it.link):
-		full = "Enter open" + g.sep + "y copy" + g.sep + "q close"
 	}
 	return []string{full, "q close"}
 }
 
-// linkPage is the rows of the view: every row above the status bar.
-func (m *Shell) linkPage() int { return max(m.height-1, 1) }
+// linkClue is the line above the status bar: what Enter does on the
+// selected link (fix-links-enter-clue, F2). It starts one cell in, as the
+// bar does, so that no terminal reads it as the end of an address above it.
+// It is blank while the bar asks a question, which Enter then answers.
+func (m *Shell) linkClue() line {
+	if m.asking() {
+		return nil
+	}
+	text := " Enter copies it"
+	switch m.linkEnter() {
+	case enterGoes, enterRereads:
+		text = " Enter goes to the room"
+	case enterReads:
+		text = " Enter opens it to read"
+	case enterOpens:
+		text = " Enter opens it in a browser"
+	}
+	return line{glyph(text, stFaint)}
+}
+
+// linkPage is the rows of the list: every row above the line that says what
+// Enter does, which is above the status bar.
+func (m *Shell) linkPage() int { return max(m.height-2, 1) }
 
 // syncLinks lays the view out for the screen's width, once per width, and
 // after a resize brings the selected link back into view (B10).
@@ -521,12 +569,13 @@ func (s *linksState) scrollPage(n, page int) {
 	}
 }
 
-// overlayLinks draws the view over the shell's lines: every row above the
-// status bar, only the rows on the screen converted.
+// overlayLinks draws the view over the shell's lines: the list, only its rows
+// on the screen converted, and right above the status bar what Enter does.
 func (m *Shell) overlayLinks(out []line, w, h int) {
 	m.syncLinks()
 	s := m.links
-	for i := range h - 1 {
+	out[h-2] = m.linkClue().fit(w)
+	for i := range h - 2 {
 		var l line
 		if at := s.top + i; at < len(s.rows) {
 			m.linkDrawn++

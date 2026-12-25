@@ -26,7 +26,7 @@ check "a link with a message goes to its room and says it is not loaded"
   key   o
   see   "Apron link"
   see   "a message"
-  see   "Enter go"
+  see   "Enter go ·"
   key   enter
   see   "that message is not loaded"
   see   "SELECT"
@@ -51,7 +51,7 @@ check "a link to a room you are in goes there at once"
   key   o
   see   "Apron link · #General"
   see-not "in Hand check"
-  see   "Enter go"
+  see   "Enter go ·"
   key   enter
   see   "SELECT"
   see-not "VIEW"

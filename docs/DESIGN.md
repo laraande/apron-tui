@@ -4391,6 +4391,15 @@ a middle trim keeps (D§4.6).
   asks the server about the ID and opens the room at the answer (slice
   M3.10j2, `docs/briefs/M3.10j2.md`). Any other link it copies, and says why
   (the `o` row above; D§9.3 "Apron links").
+  Right above the status bar one row, dim and one cell in, says what `Enter`
+  does on the selected link, at every size the view is drawn at (D§8.1) and
+  whatever the bar shows, except a question, which `Enter` then answers: the
+  row is blank until it is answered. Its words are `Enter goes to the room`
+  (one you are in, or the one open to read in view), `Enter opens it to read`
+  (also during the ask about a room and the server's wait), `Enter opens it in
+  a browser` or `Enter copies it`. They follow what is true now, as the hint
+  does; the list has the rows above
+  (`docs/briefs/fix-links-enter-clue.md`).
 - `r`/`R` and `g`/`G` differ only by case. A phone keyboard that capitalizes
   by itself would turn reply into retry; `R` and `G` act only on rows where
   they mean something (`R` does nothing on an ordinary message), and the M1

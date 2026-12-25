@@ -1067,6 +1067,13 @@ on rows about the room. The list stays as it was when you opened it.
 | `y` | Copy the address |
 | `Esc`, `q`, `o` | Close |
 
+The line above the status bar says what `Enter` does on the selected link:
+`Enter goes to the room` (also when that room is already [open to
+read](#apron-links)), `Enter opens it to read`, `Enter opens it in a browser`
+or `Enter copies it`. If it then can't, as while a server asks to wait, the
+status bar says why once you press it. While the bar asks a question the line
+is blank: `Enter` answers the question.
+
 Without `$BROWSER` (below), `Enter` starts a browser only when one is on the
 machine apron-tui runs on: on a Mac outside SSH, or with a display (`DISPLAY`
 or `WAYLAND_DISPLAY`). On a headless server, such as a Raspberry Pi over SSH,
