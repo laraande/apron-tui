@@ -1,14 +1,14 @@
 {
  "date": "2026-12-25",
- "commit": "ec440a79c0d2236b8ee73dc4c2acb514ac1a5fc2",
+ "commit": "c437c2b311c8d879b0a22bfbc55f73cdba2da113",
  "lines": {
-  "ci": 1518,
-  "docs": 63029,
+  "ci": 1519,
+  "docs": 63041,
   "integration": 1922,
-  "production": 52514,
+  "production": 52607,
   "testdata": 16138,
-  "testinfra": 2867,
-  "tests": 133024,
+  "testinfra": 2872,
+  "tests": 133188,
   "tooling": 21350,
   "website": 20303
  },
@@ -24,19 +24,24 @@
    "tests": 39659
   },
   {
-   "path": "cmd/apron-tui",
-   "code": 4848,
-   "tests": 13517
-  },
-  {
    "path": "internal/render",
    "code": 3202,
    "tests": 5188
   },
   {
+   "path": "cmd/apron-tui",
+   "code": 3110,
+   "tests": 13233
+  },
+  {
    "path": "internal/store",
    "code": 2176,
    "tests": 4048
+  },
+  {
+   "path": "internal/signin",
+   "code": 1831,
+   "tests": 448
   },
   {
    "path": "internal/sanitize",
@@ -114,7 +119,7 @@
    "cmd/apron-tui/signals.go:73,85"
   ],
   [
-   "cmd/apron-tui/logout.go:52,58",
+   "cmd/apron-tui/logout.go:53,59",
    "cmd/apron-tui/tail.go:82,89"
   ],
   [
@@ -122,8 +127,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3049,
- "avg_cyclo": 5.32,
+ "funcs": 3055,
+ "avg_cyclo": 5.31,
  "hot": [
   {
    "score": 106,
@@ -139,9 +144,9 @@
   },
   {
    "score": 70,
-   "pkg": "main",
+   "pkg": "signin",
    "func": "(*pageSignIn).wait",
-   "at": "cmd/apron-tui/signin.go:727"
+   "at": "internal/signin/signin.go:731"
   },
   {
    "score": 69,
@@ -264,8 +269,8 @@
    "lines": 1259
   },
   {
-   "file": "cmd/apron-tui/signin.go",
-   "lines": 1097
+   "file": "internal/signin/signin.go",
+   "lines": 1101
   },
   {
    "file": "internal/ui/outbox.go",
@@ -277,7 +282,7 @@
   },
   {
    "file": "cmd/apron-tui/tail.go",
-   "lines": 1056
+   "lines": 1050
   },
   {
    "file": "internal/client/unread.go",
