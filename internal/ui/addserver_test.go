@@ -96,6 +96,10 @@ func TestAddServerWarnings(t *testing.T) {
 		{"/add-server   ", addUsage},
 		{"/add-server a.example b.example", addUsage},
 		{"/add-server http://chat2.example", "not an address: " + errScheme.Error()},
+		// An Apron link in either form (A.4): no sign-in to a host named
+		// apron, and its token goes nowhere.
+		{"/add-server apron:?server=wss://chat2.example/ws&token=abc", "not an address: " + errScheme.Error()},
+		{"/add-server https://link.apron.chat/#server=wss://chat2.example/ws&token=abc", "not an address: " + errScheme.Error()},
 	} {
 		m, s, fa := addShell(t, SignInOutcome{User: ada()})
 		if cmd := addLineCmd(m, tc.line); cmd == nil {
@@ -868,33 +872,11 @@ func TestAddServerAskAgainYesSignedOut(t *testing.T) {
 	}
 }
 
-// C7 (B4; review C3): where return_key = "lf" and Return arrives as
-// \r\n, the \r runs the line and the \n right after it is the same press:
-// it does not answer the question the line opened. A \n later is Return,
-// and answers no.
-func TestAddServerCRLFDoesNotAnswer(t *testing.T) {
-	m, _, fa := addShell(t, SignInOutcome{User: ada()})
-	m.returnSet = returnLF
-	at := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
-	m.now = func() time.Time { return at }
-	keys(m, typed("/add-server ws://lab.example/ws")...)
-	keys(m, "enter")
-	// Past the question's first 500 ms (#145), so that the \r\n guard,
-	// not the settling, is what keeps the \n from answering it.
-	keys(settled(m), "ctrl+j")
-	if !m.asking() || m.notice != nil {
-		t.Fatalf("the \\n of \\r\\n answered: asking %v, notice %+v", m.asking(), m.notice)
-	}
-	step(m, time.Second)
-	keys(m, "ctrl+j")
-	if m.asking() || m.notice == nil || m.notice.text.String() != "not connected: "+insecureNo || len(fa.runs) != 0 {
-		t.Errorf("a later \\n: asking %v, notice %+v, runs %d", m.asking(), m.notice, len(fa.runs))
-	}
-}
-
 // C5, C7 (B4, as amended to follow #145): /add-server's N79 questions,
 // sign in? for a new address and connect? asked again, ignore keys for
-// their first 500 ms, as every N79 question does (B8 of M2.3d2).
+// their first 500 ms, as every N79 question does (B8 of M2.3d2). So where
+// return_key = "lf" and Return arrives as \r\n, its \n answers nothing,
+// even one later than crlfWindow, which key does not drop.
 func TestN79_AddServerQuestionsSettle(t *testing.T) {
 	m, fa := insecureShell(t)
 	m.nextAsk()
@@ -924,6 +906,21 @@ func TestN79_AddServerQuestionsSettle(t *testing.T) {
 	keys(m, "n")
 	if m.asking() || m.notice == nil || m.notice.text.String() != "not connected: "+insecureNo {
 		t.Errorf("sign in? after 500 ms: asking %v, notice %+v", m.asking(), m.notice)
+	}
+
+	m, _, fa = addShell(t, SignInOutcome{User: ada()})
+	m.returnSet = returnLF
+	addLineCmd(m, "/add-server ws://lab3.example/ws")
+	m.View()
+	step(m, 100*time.Millisecond) // past crlfWindow, as on a slow Pi
+	keys(m, "ctrl+j")
+	if !m.asking() || m.notice != nil {
+		t.Fatalf("the \\n of \\r\\n answered: asking %v, notice %+v", m.asking(), m.notice)
+	}
+	step(m, 400*time.Millisecond)
+	keys(m, "ctrl+j") // a Return of its own: no
+	if m.asking() || m.notice == nil || m.notice.text.String() != "not connected: "+insecureNo || len(fa.runs) != 0 {
+		t.Errorf("a later \\n: asking %v, notice %+v, runs %d", m.asking(), m.notice, len(fa.runs))
 	}
 }
 

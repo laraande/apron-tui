@@ -1087,25 +1087,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   and name, cut first; (c) show it in the hints' slot on the right.
 - **Done when:** the user picks one; DESIGN §4.5 and the test follow.
 
-### Follow-ups from `/add-server` (#149)
-
-- **Kind:** chore
-- **What:** #149's reviews left four small items. The spec one, the
-  `already listed` text, is fixed (fix-already-listed-host), and the
-  invite link has its own entry ("An invite link in `/add-server`");
-  these two are left:
-  - NOTES N116 has no sentence that a link's `server=` must ask before
-    it adds a server.
-  - The `Ctrl+J` guard in `confirmKey` and its test
-    `TestAddServerCRLFDoesNotAnswer` never run as meant: since #145
-    every question that Return opens ignores keys for its first 500 ms,
-    so the test reaches the guard only with an impossible timing.
-- **Proposal:** the N116 sentence; the guard and its test dropped,
-  with a `\r\n` case in `TestN79_AddServerQuestionsSettle`.
-- **Why later:** no M2.4 slice took it; it waits to be picked.
-- **Done when:** N116 has the sentence, and the guard and its test are
-  gone with the `\r\n` case in their place.
-
 ### Record the terminals again for `i`, `h`, `l`, `,`, `p`, `s`, `S` and `M`
 
 - **Kind:** chore
@@ -1482,12 +1463,14 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   its own entry since M3.10a3 (the user, 2026-12-23).
 - **Proposal:** `/add-server` reads the link's first `server` as the
   address, and its `token` as an invite or a sign-in token (spec A.4,
-  4.11.2, B.3), after the question it asks for any new server. The token
+  4.11.2, B.3), after a new question that names the server, for `wss://`
+  too (NOTES N116; today only `ws://` to another machine asks). The token
   is never shown, logged or kept in the input history.
 - **Why later:** it changes the sign-in, not the links view; it waits to
   be picked.
 - **Done when:** a pasted invite link asks, then signs in on a yes and
-  does nothing on a no; one with no `token` acts as its address; one
+  does nothing on a no; one with no `token` asks too, then acts as its
+  address; one
   whose `server` is no address is refused with the reason; a test checks
   that the token is in no log, notice or history; docs/COMMANDS.md says
   so.

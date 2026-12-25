@@ -66,6 +66,21 @@ func TestNormalizeSameKey(t *testing.T) {
 	}
 }
 
+// A host named apron stays an address: only apron:? starts a link (A.4).
+func TestNormalizeHostNamedApron(t *testing.T) {
+	for in, want := range map[string]string{
+		"apron":                           "wss://apron/",
+		"apron:8080":                      "wss://apron:8080/",
+		"apron/ws?server=x":               "wss://apron/ws?server=x",
+		"ws://apron:?server=x":            "ws://apron/?server=x",
+		"chat.example/?l=apron:?server=x": "wss://chat.example/?l=apron:?server=x",
+	} {
+		if got, err := Normalize(in); got != want || err != nil {
+			t.Errorf("Normalize(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+}
+
 func TestNormalizeRejects(t *testing.T) {
 	tests := []struct {
 		in   string
@@ -73,6 +88,10 @@ func TestNormalizeRejects(t *testing.T) {
 	}{
 		{"https://chat.example/", ErrScheme},
 		{"ftp://chat.example/", ErrScheme},
+		// An Apron link (A.4) is no address: not a host named apron.
+		{"apron:?server=wss://chat.example/ws", ErrScheme},
+		{" APRON:?room=ops&token=abc", ErrScheme},
+		{"apron:?", ErrScheme},
 		{"wss://user:pw@chat.example/", ErrUserinfo},
 		{"wss://chat.example/#x", ErrFragment},
 		{"wss://chat.example/#", ErrFragment},
@@ -153,7 +172,7 @@ func TestLoopbackDialAddrs(t *testing.T) {
 }
 
 func FuzzNormalize(f *testing.F) {
-	for _, s := range []string{"wss://chat.example/ws", "chat.example", "ws://[::1]:80/a/../b", "wss://x/%7e?q#f"} {
+	for _, s := range []string{"wss://chat.example/ws", "chat.example", "ws://[::1]:80/a/../b", "wss://x/%7e?q#f", "apron:?server=wss://x/&token=y"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {

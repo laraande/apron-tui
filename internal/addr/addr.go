@@ -29,6 +29,9 @@ var (
 // schemePrefix matches an explicit scheme (RFC 3986 §3.1).
 var schemePrefix = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*://`)
 
+// apronLink starts an Apron link in its short form (A.4).
+const apronLink = "apron:?"
+
 // HasScheme reports whether raw (trimmed) starts with a scheme and ://,
 // as Normalize decides it: without one, Normalize adds wss://.
 func HasScheme(raw string) bool {
@@ -42,9 +45,14 @@ func HasScheme(raw string) bool {
 // store, the state directory. Never the title (§1, §5.3).
 //
 // A bare host name, such as "chat.example", becomes "wss://chat.example/"
-// (docs/DESIGN.md §7.1). Only ws and wss are accepted.
+// (docs/DESIGN.md §7.1). Only ws and wss are accepted. An Apron link in its
+// apron:? form (A.4) is refused as its https form is, not read as a host
+// named apron with no port; apron:8080 is that host.
 func Normalize(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
+	if len(raw) >= len(apronLink) && strings.EqualFold(raw[:len(apronLink)], apronLink) {
+		return "", ErrScheme
+	}
 	if !HasScheme(raw) {
 		raw = "wss://" + raw
 	}
