@@ -1335,11 +1335,11 @@ segment.
   `SetCut` (found by the M3.6a1 code reviews, 2026-12-21).
   Cost: a reaction on a message whose set of mine was dropped later is
   built from my set as held and can remove emojis of mine dropped from
-  memory (a BACKLOG bug, "A reaction set dropped later from the store
-  reads as held"). Where history can be loaded, N179 refuses it while the
-  set may be behind, as after a trim. What is left: a server without
-  `history`, a room not tracked or with no segment (`ResetRoom`), and a set
-  dropped with its range still loaded (`ForgetUser`).
+  memory. Where history can be loaded, N179 refuses it while the set may
+  be behind, as after a trim. What is left: a server without `history`, a
+  room not tracked or with no segment (`ResetRoom`), and a set dropped with
+  its range still loaded (`ForgetUser`). Accepted as a known gap (the user,
+  2026-12-25): it is rare, and not seen in use.
 - Interim: accept all six. The UI marks the reaction totals past the set
   cap and the member list as incomplete; a set cut at the emoji cap is not
   marked (decided 2026-12-16). The rest of I1 (messages, coverage) is

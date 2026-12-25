@@ -371,25 +371,6 @@ lost data, a crash or a stall: the §9.10 list).
   order of docs/DESIGN.md's limits table; then name the constants and
   tests in its two `(planned)` rows and reword the V-S-6 row.
 
-### A reaction set dropped later from the store reads as held
-
-- **Kind:** bug
-- **What goes wrong:** the store marks a reaction set only when it cuts
-  or counts it as its record is applied. A set that `Trim`, `Evict`, a
-  trim of the middle, `ResetRoom` or `ForgetUser` drops later is not
-  marked, so my set on that message reads as held (empty when none is
-  kept), and a reaction sends it as my complete set. It can remove, on
-  the server, emojis of mine that were dropped from memory. NOTES N37
-  holds the interim.
-- **Where seen:** 2026-12-21, the reviews of M3.6a1. The user scoped
-  the slice down: tracking later drops needed stubs and coverage proofs,
-  and each attempt to bound them broke again.
-- **Severity:** low: it needs a message whose set was dropped from
-  memory and then a reaction on it.
-- **Fix:** through the fix lane: mark each set dropped as not known (a
-  mark per user and message, with a bound and a watermark past it), so
-  the reaction fails `SetCut`; then N37's Cost line and DESIGN §5.4.
-
 ### A sender named only in their messages does not count by name
 
 - **Kind:** bug
