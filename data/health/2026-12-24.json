@@ -1,27 +1,27 @@
 {
  "date": "2026-12-24",
- "commit": "9efc94af14ad6300bd80d9e394fe9ac3a70f1a16",
+ "commit": "3e1d1b6a959375853c52c46e32e8d0d89b2f7212",
  "lines": {
   "ci": 1518,
-  "docs": 62107,
+  "docs": 62489,
   "integration": 1922,
-  "production": 51861,
-  "testdata": 16039,
+  "production": 52415,
+  "testdata": 16113,
   "testinfra": 2867,
-  "tests": 130132,
+  "tests": 131653,
   "tooling": 21350,
   "website": 20303
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 22863,
-   "tests": 56150
+   "code": 23408,
+   "tests": 57625
   },
   {
    "path": "internal/client",
-   "code": 12714,
-   "tests": 39613
+   "code": 12723,
+   "tests": 39659
   },
   {
    "path": "cmd/apron-tui",
@@ -101,8 +101,13 @@
  ],
  "clones": [
   [
-   "internal/ui/input.go:579,586",
-   "internal/ui/mouse.go:409,416"
+   "internal/ui/input.go:592,599",
+   "internal/ui/mouse.go:412,419"
+  ],
+  [
+   "internal/ui/edit.go:101,107",
+   "internal/ui/react.go:115,121",
+   "internal/ui/reply.go:250,256"
   ],
   [
    "cmd/apron-tui/signals.go:54,66",
@@ -117,8 +122,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3005,
- "avg_cyclo": 5.31,
+ "funcs": 3040,
+ "avg_cyclo": 5.32,
  "hot": [
   {
    "score": 106,
@@ -130,7 +135,7 @@
    "score": 93,
    "pkg": "ui",
    "func": "(*Shell).fitStatus",
-   "at": "internal/ui/statusbar.go:520"
+   "at": "internal/ui/statusbar.go:531"
   },
   {
    "score": 70,
@@ -145,10 +150,10 @@
    "at": "internal/client/cursorsend.go:384"
   },
   {
-   "score": 63,
+   "score": 67,
    "pkg": "ui",
    "func": "(*Shell).switchList",
-   "at": "internal/ui/switcher.go:279"
+   "at": "internal/ui/switcher.go:303"
   },
   {
    "score": 60,
@@ -205,7 +210,7 @@
    "at": "internal/client/unread.go:842"
   },
   {
-   "score": 51,
+   "score": 52,
    "pkg": "ui",
    "func": "(*Shell).do",
    "at": "internal/ui/keymap.go:144"
@@ -257,12 +262,6 @@
    "pkg": "ui",
    "func": "(*Shell).helpRows",
    "at": "internal/ui/help.go:222"
-  },
-  {
-   "score": 42,
-   "pkg": "ui",
-   "func": "(*Shell).commandsFailed",
-   "at": "internal/ui/command.go:208"
   }
  ],
  "biggest": [
@@ -275,6 +274,10 @@
    "lines": 1097
   },
   {
+   "file": "internal/ui/input.go",
+   "lines": 1060
+  },
+  {
    "file": "cmd/apron-tui/tail.go",
    "lines": 1056
   },
@@ -285,10 +288,6 @@
   {
    "file": "internal/client/unread.go",
    "lines": 1042
-  },
-  {
-   "file": "internal/ui/input.go",
-   "lines": 1033
   }
  ]
 }
