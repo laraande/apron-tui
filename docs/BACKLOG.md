@@ -413,24 +413,6 @@ lost data, a crash or a stall: the §9.10 list).
   sender and build of today; tests for a mention, the typing part, `/invite`
   and `/remove`.
 
-### A command waiting for its answer shows in another room once its own closes
-
-- **Kind:** bug
-- **What goes wrong:** type `/help` in a room open to read, then go to
-  another room before the server answers: until the answer comes, the
-  server's first joined room shows the `/help` line as `sending…`, as if it
-  had been typed there. `/status` does the same on a server without the
-  `status` capability. The answer itself goes to the status bar.
-- **Where seen:** 2026-12-24, the last re-check of M3.10i, with a throwaway
-  test; the code that places the row is older, and M3.10i makes it easy to
-  reach.
-- **Severity:** low: it lasts until the answer, a moment except on a slow
-  link, and sends nothing more.
-- **Fix:** fix lane: `postsAt` (`internal/ui/outbox.go`) skips a command
-  still waiting whose `cmdNote` says it was sent from an open room since
-  closed; one that failed keeps its row, so that `R` and `x` reach it. Add
-  the waiting entry to `TestOpenToReadHelpAfterSwitch`.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and

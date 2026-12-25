@@ -91,6 +91,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	s := &m.servers[i]
 	prev := s.outbox
 	s.outbox = ev.Entries
+	s.noteNeedy()
 	moved := m.movesDone(i, prev) // before their bases and names are pruned
 	for k := range s.discarded {
 		if !slices.ContainsFunc(s.outbox, func(e client.OutboxEntry) bool { return e.Key == k }) {
@@ -350,7 +351,8 @@ func entryMessage(e client.OutboxEntry) proto.Message {
 // postsAt are the outbox entries that show in ref's pane, in the order
 // sent. A command with no room has no row (B9), nor has a name write
 // (slice M3.1b3, B1), a leave (slice M3.1d2, B3), a join (M3.1d3, B7), or
-// a room_set, add or remove (M3.2a2, B10).
+// a room_set, add or remove (M3.2a2, B10). Nor has one that closedWaiting
+// reports.
 func (m *Shell) postsAt(ref roomRef) []client.OutboxEntry {
 	if ref.srv < 0 || ref.srv >= len(m.servers) {
 		return nil
@@ -360,11 +362,37 @@ func (m *Shell) postsAt(ref roomRef) []client.OutboxEntry {
 		if isNickEntry(e) || isLeaveEntry(e) || isJoinEntry(e) || isRoomSetEntry(e) || isMemberEntry(e) || isCommandEntry(e) && e.Command.RoomID == "" {
 			continue
 		}
-		if m.postRoom(ref.srv, entryRoom(e)) == ref {
+		if m.postRoom(ref.srv, entryRoom(e)) == ref && !m.closedWaiting(ref.srv, e) {
 			out = append(out, e)
 		}
 	}
 	return out
+}
+
+// noteNeedy records each command that failed, or had no reply for 30 s: it
+// needs you, and from then on has a row wherever postRoom puts it, so that R
+// does not take the row away from under the selection.
+func (s *server) noteNeedy() {
+	for _, e := range s.outbox {
+		if n, ok := s.cmds[e.Key]; ok && (e.State == client.Failed || e.Stalled) {
+			n.needed = true
+			s.cmds[e.Key] = n
+		}
+	}
+}
+
+// closedWaiting reports e, of server i, a command sent from a room open to
+// read that is closed now (not joined either) and that has never needed you:
+// no other room shows it, where it would read as typed there.
+func (m *Shell) closedWaiting(i int, e client.OutboxEntry) bool {
+	n := m.servers[i].cmds[e.Key]
+	return !n.needed && m.openRoomClosed(i, n, entryRoom(e))
+}
+
+// openRoomClosed reports that the command n notes, of server i to room, was
+// sent from a room open to read that is closed now and not joined.
+func (m *Shell) openRoomClosed(i int, n cmdNote, room string) bool {
+	return n.open && m.viewRoom(roomRef{i, room}) == nil
 }
 
 // bottomPostsAt are postsAt's entries whose rows are at the room's bottom,

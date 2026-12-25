@@ -1400,8 +1400,8 @@ deviations from the fixtures' profile (D§6.8).
       what the client already knows;
   - a write keeps its waiter. Its row shows `no reply yet` with retry and
     discard. A late result still resolves it, so `pipe` still gets its
-    `write_url`. A write with no row is dropped at 30 s instead, its late
-    result forgotten (§5.4, the `sending` row).
+    `write_url`. A write that never has a row is dropped at 30 s instead, its
+    late result forgotten (§5.4, the `sending` row).
 
 - **A relist of one room** (docs/briefs/fix-joined-rooms-cap.md; spec 4.2.1's
   `room_id` filter). A joined room the store dropped past the room limit
@@ -1495,7 +1495,7 @@ its frame was **written** to a socket, if ever.
 | State | Meaning | What the user sees | What happens next |
 |---|---|---|---|
 | `queued` | Never written: the connection is down, or the room is not ready (for a save, also the room its message is in now). | `queued (offline)` | Sent after the next sign-in **as the same user**, whatever the wait. A frame that was never written cannot be a duplicate. |
-| `sending` | Written, no result yet. | `sending…` | The result resolves it. After 30 s: `no reply yet — R retry · x discard`. An entry with no row (a command with no room, a name write, a leave, a join, a create, a change of a room, an add or remove) has no `R` or `x`: at 30 s, once the server has been heard (a frame or a pong) since it was written, it is discarded, its request forgotten, and the status bar says `<line>: dropped, no reply in 30 s; the server may still do it` (fix-stalled-command-no-row). Heard says only that the link was alive after the write: one that dies silently just after a frame still drops the entry. With nothing heard since the write the link may have died silently: it is not dropped, but stays `sending` until the server is heard or the dead-link check (§5.2 step 3) ends the connection, when it becomes `unconfirmed` and is sent again with its `id` after the reconnect, as a post is. `R` then writes the same frame again, with the same `id` (§1.2); whichever result comes first resolves the entry. A save whose message has a newer snapshot since is checked and built again under a new `id` instead (saves, below). |
+| `sending` | Written, no result yet. | `sending…` | The result resolves it. After 30 s: `no reply yet — R retry · x discard`. An entry that never has a row (a command with no room, a name write, a leave, a join, a create, a change of a room, an add or remove) has no `R` or `x`: at 30 s, once the server has been heard (a frame or a pong) since it was written, it is discarded, its request forgotten, and the status bar says `<line>: dropped, no reply in 30 s; the server may still do it` (fix-stalled-command-no-row). Heard says only that the link was alive after the write: one that dies silently just after a frame still drops the entry. With nothing heard since the write the link may have died silently: it is not dropped, but stays `sending` until the server is heard or the dead-link check (§5.2 step 3) ends the connection, when it becomes `unconfirmed` and is sent again with its `id` after the reconnect, as a post is. `R` then writes the same frame again, with the same `id` (§1.2); whichever result comes first resolves the entry. A save whose message has a newer snapshot since is checked and built again under a new `id` instead (saves, below). |
 | `unconfirmed` | Written; the connection dropped before the result. | `sending…` | If the next sign-in as the same user is within **60 s of the write**: sent again with the **same `id`, method, and params** (§1.2), after the room's recovery completed; a save whose message has a newer snapshot is built again under a new `id` (saves, below). Otherwise it becomes `failed`. |
 | `failed` | An error result (other than `retry_after`), a third `retry_after`, an expired retry, or an identity change. | `failed: <reason> — R retry · x discard · e edit and resend · y copy` | Nothing, until the user acts. The text is never lost. |
 
@@ -1783,10 +1783,16 @@ Rules:
   bottom of its room's pane, after the last message, in the order sent
   (a post to a room that is gone, or without a room, in its server's
   first room; on a server without rooms before it has one, in the
-  server's placeholder pane). Its header is your name, as the pane
-  names your messages (N86: your kept name, with `(@user_id)` when
-  another author there has it, as name or `user_id`), and, where a
-  message has its time, the state's words (decision 1A): the table's
+  server's placeholder pane). The exception is a command sent from a
+  room open to read (slice M3.10i) that is closed now and not joined:
+  it has no row in another room or the placeholder while it waits,
+  until it first fails or, still connected, has no reply 30 s after it
+  was sent, from when it shows there until it ends, or its own room is
+  open again or joined and shows it. Its header is your name, as the
+  pane names your messages (N86: your kept name, with `(@user_id)` when
+  another author there has
+  it, as name or `user_id`), and, where a message has its time, the
+  state's words (decision 1A): the table's
   `queued (offline)` (`queued` while the connection is up and it waits
   for its room or the post ahead), `sending…`, `no reply yet`, `rate
   limited — sending again in 1m 20s`, `waiting for the message above`;
@@ -1870,10 +1876,11 @@ Rules:
     (D§8.2) the draft it set aside takes the input's place in this rule: the
     line never goes into the title. A command written as another user, refused
     after the connection changed user (Identity, above), does not go back:
-    Enter would run it as the new user. The
-    server's answer
-    is a `~private` notice in the room (spec A.1), shown as notices are
-    and never stored.
+    Enter would run it as the new user. A command sent from a room open
+    to read (slice M3.10i) that is closed at its end, and not joined, has no
+    echo: the status bar says its result or error, as for a command with no
+    room (B9). The server's answer is a `~private` notice in the room (spec
+    A.1), shown as notices are and never stored.
   - **A command with no room** (B9) has no row and no echo: the status
     bar says `› /kick @bob` while it waits, and its result the same way;
     its error says `› /kick @bob — Only moderators can kick` as a
