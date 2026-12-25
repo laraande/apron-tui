@@ -199,7 +199,9 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 - **Docs that tests read, generated or checked as docs.** No hit; un-parks
   when an edit to a coupled doc breaks a test in CI.
 - **`make check` closer to CI's checks.** Found by the 2026-12-11 docs
-  review; un-parks when a branch passes `make check` and fails CI.
+  review. Hit once (#623: goldens in local time; `make check` now runs
+  the race tests in UTC); un-parks when another branch passes `make
+  check` and fails CI.
 - **`apron-tui` hard-coded in `tools/`.** Matters with a second repository;
   un-parks when a tool is used for one.
 - **Check that agent instructions carry the right amount of detail.** No
