@@ -47,13 +47,7 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### Local checks pass with a golden that holds the local time zone
-
-`make check` runs the tests in the Mac's time zone and CI runs them in
-UTC, so a golden drawn with local times passes here and fails there.
-Hit once (#623, 2026-12-24: seven label goldens; CI's two test jobs
-failed after the PR was marked ready). Sketch: `make check` runs the
-tests with `TZ=UTC`, as CI does. Size S.
+No entries.
 
 ## Parked
 

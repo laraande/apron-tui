@@ -21,7 +21,7 @@ build:
 
 help:
 	@echo "make, make build          ./apron-tui for this machine (go build -o apron-tui ./cmd/apron-tui)"
-	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race, archtest uncached, golangci-lint, govulncheck, hooktest; and, not in CI, the .md line length"
+	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race (in UTC), archtest uncached, golangci-lint, govulncheck, hooktest; and, not in CI, the .md line length"
 	@echo "make lint                 golangci-lint, at the version in lint/go.mod, with .golangci.yml"
 	@echo "make hooktest             the tests of the Claude Code hooks and skill scripts in .claude/"
 	@echo "make conform              sign-in conformance, if this branch changes sign-in code against main (needs uv)"
@@ -41,6 +41,10 @@ help:
 	@echo "make roi                  the maintainer's machine: measure the last 28 days for the site's tooling ROI page and push the numbers to gh-pages"
 	@echo "make pi                   the Raspberry Pi build: ./apron-tui-linux-arm64"
 
+# The Go tests run in UTC, as on CI's runners: a golden drawn with local
+# times would pass here and fail there. The test cache doesn't track TZ, so
+# -timeout (the default is 10m) is there to keep this run from reusing a
+# local-time pass of a plain go test -race ./...
 # archtest runs again uncached: it lists the files it scans with git
 # ls-files, which the test cache does not track, so the -race run's cached
 # pass can miss a new non-Go file.
@@ -50,7 +54,7 @@ check:
 	go mod tidy
 	git diff --exit-code go.mod go.sum
 	go vet ./...
-	go test -race ./...
+	TZ=UTC go test -race -timeout=11m ./...
 	go test -count=1 ./internal/archtest
 	$(MAKE) --no-print-directory lint
 	go run $(GOVULNCHECK) ./...

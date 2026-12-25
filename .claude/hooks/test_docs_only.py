@@ -715,7 +715,8 @@ class MarkReadyTest(unittest.TestCase):
 
 
 class MakeCheckTest(unittest.TestCase):
-    """make check runs archtest uncached, as a cached pass can miss a new file."""
+    """make check runs archtest uncached, as a cached pass can miss a new file,
+    and the Go tests in UTC, as CI does."""
 
     def recipe(self, target):
         lines, inside = [], False
@@ -731,6 +732,12 @@ class MakeCheckTest(unittest.TestCase):
 
     def test_check_runs_archtest_uncached(self):
         self.assertIn("go test -count=1 ./internal/archtest", self.recipe("check"))
+
+    def test_check_runs_the_go_tests_in_utc(self):
+        # TZ alone is not enough: the test cache doesn't track it, so a pass
+        # from a plain `go test -race ./...` in local time would be reused.
+        # A -timeout no other command here uses keeps the two apart.
+        self.assertIn("TZ=UTC go test -race -timeout=11m ./...", self.recipe("check"))
 
 
 if __name__ == "__main__":

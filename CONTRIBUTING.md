@@ -137,8 +137,9 @@ go test -race ./...
 make check        # most of CI's checks (make help lists the targets)
 ```
 
-`make check` runs gofmt, `go mod tidy`, `go vet`, `go test -race`, the
-architecture tests again without the test cache (`go test -count=1
+`make check` runs gofmt, `go mod tidy`, `go vet`, `go test -race` (in
+UTC, as CI does, so a golden that holds your local time fails here too),
+the architecture tests again without the test cache (`go test -count=1
 ./internal/archtest`: they scan files the cache doesn't track),
 golangci-lint, govulncheck and the hook tests, and checks that the `.md`
 lines the branch adds since `origin/main` (committed, or edits to
