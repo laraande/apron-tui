@@ -34,6 +34,8 @@ type recovery struct {
 	// buf holds the live message and reaction records that arrived while
 	// the room was pending or recovering, in arrival order.
 	buf []buffered
+	// bytes is the raw size of buf, counted in sessionState.buffered.
+	bytes int
 	// top is the greatest log_id of a live record of the room counted
 	// while buffering, including the room records and memberships that
 	// applied at once (docs/DESIGN.md §6.3): C reaches it at completion.

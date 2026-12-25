@@ -41,6 +41,9 @@ type (
 type handler struct {
 	ch   chan<- any
 	done <-chan struct{}
+	// queued counts the bytes of the server's messages; nil for the
+	// session's own, which post only.
+	queued *queueBytes
 }
 
 func (h handler) post(m any) bool {
@@ -52,9 +55,19 @@ func (h handler) post(m any) bool {
 	}
 }
 
-func (h handler) Notification(f proto.Frame) { h.post(frameMsg{f}) }
-func (h handler) ConnError(e *proto.Error)   { h.post(connErrMsg{e}) }
-func (h handler) Reply(c *proto.Call)        { h.post(replyMsg{c}) }
+// postFrame is post for a message of the server's, on the reader's
+// goroutine: it waits for the frame's bytes first, then for a place, so the
+// connection is not read meanwhile. Both waits end with the connection.
+func (h handler) postFrame(m any) {
+	if h.queued != nil && !h.queued.take(frameSize(m), h.done) {
+		return
+	}
+	h.post(m)
+}
+
+func (h handler) Notification(f proto.Frame) { h.postFrame(frameMsg{f}) }
+func (h handler) ConnError(e *proto.Error)   { h.postFrame(connErrMsg{e}) }
+func (h handler) Reply(c *proto.Call)        { h.postFrame(replyMsg{c}) }
 
 // sessionState is what a session keeps across connections
 // (docs/DESIGN.md §5.5 "keep the store").
@@ -82,6 +95,10 @@ type sessionState struct {
 	// tracks holds the tracked rooms (docs/DESIGN.md §6.3); a room without
 	// one is direct.
 	tracks map[string]*track
+	// buffered is the raw size of what all recovery buffers hold
+	// (BufferBytesMax). bufferWalk counts the rooms visited to find the
+	// largest, for tests that bound the work.
+	buffered, bufferWalk int
 	// reading is the room open to read, "" for none; peeks are the rooms
 	// read, and readAt the position of each at its join, where its R
 	// starts (readroom.go).
@@ -207,6 +224,8 @@ type loop struct {
 	ctx  context.Context
 	wire // the connection: writes, pings, silence (wire.go)
 	msgs chan any
+	// queued is the bytes of the server's messages in msgs (queue.go).
+	queued *queueBytes
 
 	state  State
 	server *proto.Server
@@ -455,7 +474,7 @@ func (l *loop) run() error {
 		return l.end(Closed, "connection failed", 0)
 	}
 	l.connAt = time.Now()
-	l.open(l.ctx, ws, l.s.cfg.Frames, handler{ch: l.msgs, done: l.ctx.Done()}, l.s.log)
+	l.open(l.ctx, ws, l.s.cfg.Frames, handler{ch: l.msgs, done: l.ctx.Done(), queued: l.queued}, l.s.log)
 	defer l.conn.Close()
 	go func() {
 		err := l.conn.Run(l.ctx)
@@ -494,6 +513,7 @@ func (l *loop) run() error {
 				l.s.log.Debug("ping write failed", "err", err.Error())
 			}
 		case m := <-l.msgs:
+			l.queued.give(frameSize(m))
 			l.s.dropStaleRead(l)
 			err := l.handle(m)
 			if err != nil {
