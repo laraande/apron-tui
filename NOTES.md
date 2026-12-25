@@ -1727,7 +1727,7 @@ put a one-time value in the query of `url`.
   shows its own error on the page, and the user can cancel and run `login`
   again.
 - Possible refinement: begin again when the bare connection is still alive.
-- Code: `internal/signin/signin.go` (`wait`). Test:
+- Code: `internal/signin/signin.go` (`attempt`). Test:
   `TestN52_NewAttemptReusesPageURL`.
 
 ### N53. A passkey sign-in on a server that does not list `token` (§3.2.1, §4.10)
