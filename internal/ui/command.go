@@ -41,6 +41,7 @@ type cmdNote struct {
 	quiet   bool        // a join whose room opened before its answer: no `joined` (M3.1d4, B10)
 	join    string      // the room_id a join is of (slice M3.10i, B18)
 	open    bool        // sent from a room open to read (slice M3.10i)
+	needed  bool        // it failed or stalled: it keeps its row (noteNeedy)
 	// room is how the log names its room, taken when the command was
 	// queued (M3.1b4, B1); answer is what the server said while it was
 	// written (B5, B6, B8).
@@ -136,9 +137,10 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 		m.logCommand(i, note, d.Command, "", stPlain)
 	}
 	ref := m.postRoom(i, d.Command.RoomID)
-	if d.Command.RoomID == "" || m.viewRoom(ref) == nil || note.open && ref.id != d.Command.RoomID {
-		// B9: it has no row and no echo; nor has one sent from a room open to
-		// read that was closed since (M3.10i), which another room would show.
+	if d.Command.RoomID == "" || m.viewRoom(ref) == nil || m.openRoomClosed(i, note, d.Command.RoomID) {
+		// B9: it has no row and no echo. One sent from a room open to read
+		// that was closed since (M3.10i) has no echo either: another room
+		// would show it. When that one has a row: closedWaiting.
 		text := m.glyphs().prompt + m.oneLine(d.Command.Text)
 		if d.Err != nil {
 			return m.say(text+m.glyphs().dash+words, stWarn)

@@ -439,9 +439,9 @@ will post twice. (apron-server-go deduplicates, but forgets across a restart.)
   lost), the entry is done and nothing is sent. So a lost result is not
   reported as a conflict, and the retry does not depend on the server's
   memory of the `id`.
-- A write with no row (a command with no room, a name write, a join, a
-  leave, a room change) stalled at 30 s with the server heard since its
-  write is dropped then instead of kept for this retry
+- A write that never has a row (a command with no room, a name write, a
+  join, a leave, a room change) stalled at 30 s with the server heard
+  since its write is dropped then instead of kept for this retry
   (fix-stalled-command-no-row, `TestN4_StalledRowlessResentAfterDrop`
   pins the kept case: nothing heard).
 

@@ -365,7 +365,7 @@ While it is open:
   `/create`, `/create-private`, `/nick`, `/status`, `/read all`, `/help` and
   apron-tui's own commands (`/set return`, `/mouse`) work as usual.
 - Nothing is marked read, no typing is sent, and nothing is counted or rings.
-- A post of yours still unsent from when you were in the room shows there: `x`
+- A post or a command of yours still unsent for the room shows there: `x`
   discards it. `R` reads the room again instead of retrying it.
 - `Up` in the empty input goes to selection mode, also with `up_edits_last`
   set ([Settings](CONFIGURATION.md#settings)).
@@ -1472,8 +1472,22 @@ command /nosuch; try /help` from aprond). When you are still in that room and
 the input is empty, the error also puts the command back in the input (while
 you type a thread's title, it looks at the text set aside instead, and puts
 the command there); otherwise it is in the input history (`Alt+Up`), unless
-you typed it before the sign-in finished. A command with no room in view has
-no row: the status bar says `› /help` while it waits.
+you typed it before the sign-in finished.
+
+A command sent from a [room open to read](#reading-without-joining)
+has no row while that room is closed and not joined, so that it does not read
+as typed in another room; the status bar still counts it. If it fails, or has
+no reply 30 seconds after it was sent while you are still connected, its row
+shows in the first of the server's rooms you have joined, until it ends or its
+own room is open again or joined. Offline, one that has done neither shows
+only in the count. If you have joined none of that server's rooms, the row
+shows only if it is the first server's command and you have no room joined or
+open on any server. Opening its own room again shows it. When the server has
+run the command and its room is still closed, no dim line is left: the status
+bar says `› /help`, with the error if there was one.
+
+A command with no room in view has no row: the status bar says `› /help`
+while it waits.
 
 With no answer 30 seconds after it was sent, once the server has been heard
 from since it was sent, it is dropped, as are `/join`, `/leave`, `/create`,
