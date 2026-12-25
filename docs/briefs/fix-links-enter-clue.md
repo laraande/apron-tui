@@ -46,7 +46,8 @@ The helper clueRow also fails when any other row of the screen above says
 - **F1** The `o` view has one row of its own right above the status bar, at
   every size the view is drawn at (30x4 and up), which says what `Enter` does
   on the selected link. It is dim, starts one cell in, and is there whatever
-  the bar shows (`away`, a notice, a hint). The list has one row fewer: it
+  the bar shows (`away`, a notice, a hint), except a question: `Enter` then
+  answers that, so the row stays but is blank. The list has one row fewer: it
   scrolls and pages by the rows it has, and no row of it is hidden behind the
   line. `j` and `k` move no row because of it. The longest text takes 28 cells
   with its space, so it is never cut or wrapped.
@@ -81,7 +82,8 @@ The helper clueRow also fails when any other row of the screen above says
   No other existing test changes.
 - docs/DESIGN.md §8.6, "The `o` view": the line, its place and its words.
 - docs/GUIDE.md, "The links of a message": the line.
-- A new scenario, `handcheck/fix-links-enter-clue.hc`.
+- A new scenario, `handcheck/fix-links-enter-clue.hc`. `m3.10a3.hc` and
+  `m3.10d.hc` look for the bar's `Enter go ·`, as the line holds `Enter go`.
 
 ## Checklist
 
@@ -98,6 +100,7 @@ The helper clueRow also fails when any other row of the screen above says
 | C9 | The bar's hints are as before: the tests that pin them pass unchanged | F4 | test TestApronOpenHint; test TestApronLinkHint |
 | C10 | DESIGN 8.6 and the GUIDE's `o` section describe the line | F1, F2 | design; readme |
 | C11 | In rex: `o` on a link to a room you are in, one to a known room you left and one with a token shows each line's words, and `Enter` does what they say | F1, F2 | hc fix-links-enter-clue.hc |
+| C12 | Under a y/N question the row is blank, and its words are back once `Enter` has answered | F1 | test TestLinksEnterClueQuestion |
 
 ## Out of scope
 
