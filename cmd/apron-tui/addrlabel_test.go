@@ -401,8 +401,8 @@ func TestLoginHintsHideAddressQuery(t *testing.T) {
 		}
 		noSecret(t, "login", e)
 		// The command is the outcome's reason, so the note goes with it.
-		if got := noteTexts(r.outcome); r.outcome.reason.String() != reason || !slices.Equal(got, []string{queryNote}) {
-			t.Errorf("reason %q, notes %q", r.outcome.reason.String(), got)
+		if got := noteTexts(r.outcome); r.outcome.Reason.String() != reason || !slices.Equal(got, []string{queryNote}) {
+			t.Errorf("reason %q, notes %q", r.outcome.Reason.String(), got)
 		}
 	})
 

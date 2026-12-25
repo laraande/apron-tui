@@ -18,6 +18,7 @@ import (
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/signin"
 )
 
 const checkUsage = `usage: apron-tui check [flags] [<address> ...]
@@ -35,14 +36,14 @@ flags:
 
 // checkEnv is what runCheck needs from outside, so tests can replace it.
 type checkEnv struct {
-	term      terminal // asked on for an insecure connection (N79); nil: none
-	errTTY    bool     // stderr is a terminal, where the question shows
+	term      signin.Terminal // asked on for an insecure connection (N79); nil: none
+	errTTY    bool            // stderr is a terminal, where the question shows
 	configDir func() (string, error)
 	dialBare  func(context.Context, client.Config) (*client.Bare, error)
 }
 
 func runCheck(ctx context.Context, args []string, o, e *out.Printer, stderr io.Writer) int {
-	env := checkEnv{term: stdTerminal{os.Stdin}, configDir: config.Dir, dialBare: client.DialBare}
+	env := checkEnv{term: signin.StdTerminal{F: os.Stdin}, configDir: config.Dir, dialBare: client.DialBare}
 	// N79: the insecure question shows on stderr, so it must be a terminal.
 	if f, ok := stderr.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
 		env.errTTY = true

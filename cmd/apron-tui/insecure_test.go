@@ -13,6 +13,7 @@ import (
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/out"
+	"github.com/laraande/apron-tui/internal/signin"
 )
 
 // answerTerm is a terminal that gives answer to the first read, then ends.
@@ -51,13 +52,13 @@ var errStopHere = errors.New("stop here")
 
 // tailInsecure runs tail with term and returns its exit code, its stderr,
 // and the configs it started sessions with (none: it did not connect).
-func tailInsecure(t *testing.T, term terminal, args ...string) (int, string, []client.Config) {
+func tailInsecure(t *testing.T, term signin.Terminal, args ...string) (int, string, []client.Config) {
 	t.Helper()
 	return tailInsecureErr(t, term, true, args...)
 }
 
 // tailInsecureErr is tailInsecure with errTTY: whether stderr is a terminal.
-func tailInsecureErr(t *testing.T, term terminal, errTTY bool, args ...string) (int, string, []client.Config) {
+func tailInsecureErr(t *testing.T, term signin.Terminal, errTTY bool, args ...string) (int, string, []client.Config) {
 	t.Helper()
 	var cfgs []client.Config
 	stderr := &syncBuf{}
@@ -129,7 +130,7 @@ func TestN79_TailAsksBeforeInsecure(t *testing.T) {
 func TestN79_TailInsecureWithoutAsking(t *testing.T) {
 	for _, tt := range []struct {
 		name     string
-		term     terminal
+		term     signin.Terminal
 		args     []string
 		code     int
 		insecure bool   // a session started, with Insecure
@@ -190,18 +191,20 @@ func TestN79_LoginAsksBeforeInsecure(t *testing.T) {
 		var dialed []client.Config
 		stderr := &syncBuf{}
 		env := loginEnv{
-			getenv:    func(string) string { return "" },
-			term:      tt.term,
-			tty:       &syncBuf{},
+			Env: signin.Env{
+				Getenv: func(string) string { return "" },
+				Term:   tt.term,
+				TTY:    &syncBuf{},
+				DialBare: func(_ context.Context, c client.Config) (*client.Bare, error) {
+					dialed = append(dialed, c)
+					return nil, errStopHere
+				},
+				Listen: auth.Listen,
+				GOOS:   "linux",
+				Wait:   time.Second,
+			},
 			configDir: func() (string, error) { return filepath.Join(t.TempDir(), "config"), nil },
 			stateDir:  func() (string, error) { return filepath.Join(t.TempDir(), "state"), nil },
-			dialBare: func(_ context.Context, c client.Config) (*client.Bare, error) {
-				dialed = append(dialed, c)
-				return nil, errStopHere
-			},
-			listen: auth.Listen,
-			goos:   "linux",
-			wait:   time.Second,
 		}
 		code := loginWith(t.Context(), env, tt.args, out.New(&syncBuf{}), out.New(stderr))
 		s := stderr.String()
@@ -237,17 +240,19 @@ func TestN79_CommandsNotAskedUnseen(t *testing.T) {
 	dialed := 0
 	stderrBuf := &syncBuf{}
 	env := loginEnv{
-		getenv:    func(string) string { return "" },
-		term:      term, // tty nil: stderr is not a terminal
+		Env: signin.Env{
+			Getenv: func(string) string { return "" },
+			Term:   term, // tty nil: stderr is not a terminal
+			DialBare: func(context.Context, client.Config) (*client.Bare, error) {
+				dialed++
+				return nil, errStopHere
+			},
+			Listen: auth.Listen,
+			GOOS:   "linux",
+			Wait:   time.Second,
+		},
 		configDir: func() (string, error) { return filepath.Join(t.TempDir(), "config"), nil },
 		stateDir:  func() (string, error) { return filepath.Join(t.TempDir(), "state"), nil },
-		dialBare: func(context.Context, client.Config) (*client.Bare, error) {
-			dialed++
-			return nil, errStopHere
-		},
-		listen: auth.Listen,
-		goos:   "linux",
-		wait:   time.Second,
 	}
 	code = loginWith(t.Context(), env, []string{"--guest", "ws://chat.example/"}, out.New(&syncBuf{}), out.New(stderrBuf))
 	if code != 2 || dialed != 0 || term.reads.Load() != 0 {
@@ -311,18 +316,20 @@ func TestN79_UIYesDials(t *testing.T) {
 		term := &answerTerm{answer: "n\n", tty: true}
 		stderr := &syncBuf{}
 		env := loginEnv{
-			getenv:    func(string) string { return "" },
-			term:      term,
-			tty:       &syncBuf{},
-			configDir: func() (string, error) { return filepath.Join(t.TempDir(), "config"), nil },
-			stateDir:  func() (string, error) { return filepath.Join(t.TempDir(), "state"), nil },
-			dialBare: func(_ context.Context, c client.Config) (*client.Bare, error) {
-				dialed = append(dialed, c)
-				return nil, errStopHere
+			Env: signin.Env{
+				Getenv: func(string) string { return "" },
+				Term:   term,
+				TTY:    &syncBuf{},
+				DialBare: func(_ context.Context, c client.Config) (*client.Bare, error) {
+					dialed = append(dialed, c)
+					return nil, errStopHere
+				},
+				Listen: auth.Listen,
+				GOOS:   "linux",
+				Wait:   time.Second,
 			},
-			listen:      auth.Listen,
-			goos:        "linux",
-			wait:        time.Second,
+			configDir:   func() (string, error) { return filepath.Join(t.TempDir(), "config"), nil },
+			stateDir:    func() (string, error) { return filepath.Join(t.TempDir(), "state"), nil },
 			insecureYes: true,
 		}
 		loginWith(t.Context(), env, []string{"--guest", tt.addr}, out.New(&syncBuf{}), out.New(stderr))

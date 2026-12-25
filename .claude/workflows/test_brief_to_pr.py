@@ -305,7 +305,7 @@ class BriefToPr(unittest.TestCase):
         # a package the column names (#350, #357: auth, persist), is the
         # `protocol` submodule, or is NOTES.md.
         for path in ("internal/persist/state.go", "internal/auth/store_test.go",
-                     "internal/addr/addr.go",
+                     "internal/addr/addr.go", "internal/signin/run.go",
                      "internal/proto/frame.go", "internal/client/loop.go",
                      "internal/store/replay.go", "internal/sanitize/text.go",
                      "protocol", "NOTES.md"):

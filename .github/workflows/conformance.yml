@@ -26,6 +26,7 @@ on:
       - "internal/debuglog/**"
       - "internal/notify/**"
       - "internal/safeopen/**"
+      - "internal/signin/**"
       - "protocol" # the submodule: a new driver after an update
       - "go.mod"
       - "go.sum"

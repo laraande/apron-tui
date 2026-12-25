@@ -514,7 +514,13 @@ func TestStateKeepsSignedInUserRooms(t *testing.T) {
 			sd := stateDirFor(t)
 			store := auth.NewStore(sd)
 			acc := auth.Account{Scheme: "token", Token: "tok", UserID: "ada"}
-			if err := saveAccount(t.Context(), store, srv.URL, acc, func(string, error, string) bool { return false }); err != nil {
+			h, err := store.Lock(t.Context(), srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = h.Save(acc)
+			h.Unlock()
+			if err != nil {
 				t.Fatal(err)
 			}
 			st, note := openState(sd, srv.URL)

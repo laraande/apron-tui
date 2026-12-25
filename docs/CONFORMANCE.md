@@ -48,7 +48,7 @@ failure found here costs 75 s instead of a red PR. `make conform` checks the pat
 for you; by hand:
 
 ```sh
-git diff --name-only main...HEAD -- cmd internal/addr internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/render internal/out internal/debuglog internal/notify internal/safeopen protocol go.mod go.sum
+git diff --name-only main...HEAD -- cmd internal/addr internal/auth internal/client internal/proto internal/store internal/persist internal/config internal/sanitize internal/render internal/out internal/debuglog internal/notify internal/safeopen internal/signin protocol go.mod go.sum
 ```
 
 If it lists any file, run both modes and give each mode's result line in the
@@ -59,8 +59,8 @@ when they differ, and `TestSigninPathsCoverSignin` when sign-in imports a
 package of this module that the list leaves out. Why each path is
 on the list:
 
-- `cmd`: `login`, `tail`, and the sign-in flow in `cmd/apron-tui`
-  (`login.go`, `signin.go`, `schemes.go`, `tail.go`), and the adapter itself.
+- `cmd`: `login`'s flags and set-up and `tail` in `cmd/apron-tui`
+  (`login.go`, `tail.go`), and the adapter itself.
 - `internal/addr`: the normalized server address and the loopback test.
 - `internal/auth`: the origin, the sign-in URL, the redirect, the listener,
   the paste parser, the token store.
@@ -77,6 +77,8 @@ on the list:
   `--debug` frame log, and the sign-in flow copies its link with OSC 52.
 - `internal/safeopen`: the bounded, regular-file open that `internal/persist`
   and `internal/config` read the token store and config through.
+- `internal/signin`: the sign-in flow: the link, the redirect or its paste,
+  the finish, storing the account.
 - `protocol`: the driver itself, after `git submodule update --remote protocol`
   (it may have new tests).
 - `go.mod`, `go.sum`: the WebSocket library and the rest of the dependencies.
@@ -105,7 +107,7 @@ Use the Go test's flags as written:
 
 - `-count=1`: Go caches test results, and the cache does not see changes to
   `apron-tui` (built separately) or to the driver. Without it, a rerun after
-  editing `login.go` or updating the submodule can print a cached `ok` without
+  editing the sign-in or updating the submodule can print a cached `ok` without
   running anything.
 - `-v`: the driver's report, with its `13 pass, …` line, is shown only with
   `-v`. A PR quotes that line for each mode (`listener` and `paste`).

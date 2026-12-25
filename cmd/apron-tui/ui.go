@@ -22,6 +22,7 @@ import (
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/signin"
 	"github.com/laraande/apron-tui/internal/ui"
 )
 
@@ -35,7 +36,7 @@ type uiEnv struct {
 	home       func() (string, error) // the home directory, shown as ~
 	newSession func(client.Config) (*client.Session, error)
 	run        func(ctx context.Context, in *os.File, out io.Writer, servers []ui.Server, o ui.Options) error
-	// goos and openBrowser are for Enter in the links view (browserLocal,
+	// goos and openBrowser are for Enter in the links view (signin.BrowserLocal,
 	// startBrowser).
 	goos        string
 	openBrowser func(url string) error
@@ -47,7 +48,7 @@ type uiEnv struct {
 func uiLoginEnv(env uiEnv) func(io.Writer) loginEnv {
 	return func(w io.Writer) loginEnv {
 		l := defaultLoginEnv(w)
-		l.getenv, l.configDir, l.stateDir = env.getenv, env.configDir, env.stateDir
+		l.Getenv, l.configDir, l.stateDir = env.getenv, env.configDir, env.stateDir
 		return l
 	}
 }
@@ -136,7 +137,7 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 	opts.Accounts = acc.accounts()
 	// docs/DESIGN.md §9.3: $BROWSER in place of the local browser.
 	opts.EnvBrowser = envBrowser(env.getenv("BROWSER"))
-	if opts.EnvBrowser == nil && env.openBrowser != nil && browserLocal(env.getenv, env.goos) {
+	if opts.EnvBrowser == nil && env.openBrowser != nil && signin.BrowserLocal(env.getenv, env.goos) {
 		// Only where a browser is on this machine.
 		opts.Browser = &env.openBrowser
 	}

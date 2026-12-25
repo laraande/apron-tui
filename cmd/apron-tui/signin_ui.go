@@ -8,6 +8,7 @@ import (
 	"github.com/laraande/apron-tui/internal/debuglog"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/signin"
 	"github.com/laraande/apron-tui/internal/ui"
 )
 
@@ -23,7 +24,7 @@ type uiAccounts struct {
 	login func(w io.Writer) loginEnv
 	// term is the terminal login reads; nil: the UI's stdin. Tests set
 	// it to answer login's questions.
-	term terminal
+	term signin.Terminal
 	// states are the servers' saved states opened in this run, by
 	// address: one each, closed when the UI ends (uiWith).
 	states map[string]*uiState
@@ -103,7 +104,7 @@ type uiSignIn struct {
 	addr     string
 	insecure bool // the user said yes to the N79 question
 	w        io.Writer
-	out      signInOutcome
+	out      signin.Outcome
 	// ctx is the sign-in's; a SIGINT cancels it, until Outcome calls
 	// undo.
 	ctx    context.Context
@@ -143,13 +144,13 @@ func (c *uiSignIn) Run() error {
 	}
 	p.Printf("Signing in to %s%sCtrl+C cancels", addrLabel(c.addr), sanitize.Line(sep))
 	env := c.a.login(w)
-	env.term = c.a.term
-	env.sessionGuest = true // B12, N118
-	if env.term == nil {
-		env.term = stdTerminal{c.a.env.stdin}
+	env.Term = c.a.term
+	env.SessionGuest = true // B12, N118
+	if env.Term == nil {
+		env.Term = signin.StdTerminal{F: c.a.env.stdin}
 	}
-	getenv := env.getenv
-	env.getenv = func(k string) string {
+	getenv := env.Getenv
+	env.Getenv = func(k string) string {
 		if k == "APRON_TOKEN" {
 			// The welcome screen says a sign-in shows a link: a token
 			// in the environment is not used behind the user's back.
@@ -172,15 +173,15 @@ func (c *uiSignIn) Outcome() ui.SignInOutcome {
 		c.undo = nil
 		c.cancel()
 	}
-	o := ui.SignInOutcome{Cancelled: c.out.cancelled, Reason: c.out.reason.String()}
+	o := ui.SignInOutcome{Cancelled: c.out.Cancelled, Reason: c.out.Reason.String()}
 	// B12: a guest the session makes has no user_id yet.
-	if c.out.code == 0 && (c.out.user.UserID != "" || c.out.guest) {
-		u := c.out.user
-		o.User, o.Guest = &u, c.out.guest
+	if c.out.Code == 0 && (c.out.User.UserID != "" || c.out.Guest) {
+		u := c.out.User
+		o.User, o.Guest = &u, c.out.Guest
 	}
 	// No reason of its own: the UI shows tea.Exec's error, or says the
 	// sign-in failed.
-	for _, n := range c.out.notes {
+	for _, n := range c.out.Notes {
 		o.Notes = append(o.Notes, n.String())
 	}
 	return o

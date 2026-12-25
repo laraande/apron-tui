@@ -137,7 +137,8 @@ func sorted(s []string) []string {
 
 // TestSigninPathsCoverSignin checks that SIGNIN_PATHS names every package
 // sign-in depends on, so that a change to one runs the conformance tests.
-// Sign-in is cmd/apron-conform-adapter, internal/auth, internal/client, and
+// Sign-in is cmd/apron-conform-adapter, internal/auth, internal/client,
+// internal/signin (login.go imports it), and
 // the files of cmd/apron-tui that do not import internal/ui (login, tail,
 // check, and the code they share; keys and the UI's entry point are left
 // out, as is everything only the UI imports). Their packages and everything

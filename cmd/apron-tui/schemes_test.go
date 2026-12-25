@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -13,7 +12,6 @@ import (
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/persist"
-	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
@@ -984,7 +982,7 @@ func TestLoginRegisterCancelledSaysRotatedTokenLost(t *testing.T) {
 			if tt.lost {
 				want += lostTokenLine(url)
 			}
-			if code != 1 || !r.outcome.cancelled || !strings.HasSuffix(got, want) {
+			if code != 1 || !r.outcome.Cancelled || !strings.HasSuffix(got, want) {
 				t.Errorf("exit %d, outcome %+v, want %q last:\n%s", code, r.outcome, want, got)
 			}
 			if all := r.stdout.String() + got; strings.Contains(all, "st_ADA") {
@@ -1313,28 +1311,6 @@ func TestN59_AddReauthenticateOnce(t *testing.T) {
 	}
 }
 
-// N59: a passkey sign-in stores that the account has a passkey; a token or
-// guest sign-in does not.
-func TestN59_PasskeySignInRemembered(t *testing.T) {
-	for _, c := range []struct {
-		res  signInResult
-		want bool
-	}{
-		{signInResult{m: methodPage, pg: page{"webauthn", "login"}, token: "t", you: proto.User{UserID: "ada"}, server: passkeyServerFrame()}, true},
-		{signInResult{m: methodPage, pg: page{"webauthn", "register"}, token: "t", you: proto.User{UserID: "ada"}, server: passkeyServerFrame()}, true},
-		{signInResult{m: methodPage, pg: page{scheme: "external"}, token: "t", you: proto.User{UserID: "ada"}, server: passkeyServerFrame()}, false},
-		{signInResult{m: methodToken, given: "t", you: proto.User{UserID: "ada"}, server: passkeyServerFrame()}, false},
-	} {
-		if a, _ := accountFor(c.res); a.Passkey != c.want {
-			t.Errorf("%+v: passkey %v, want %v", c.res.pg, a.Passkey, c.want)
-		}
-	}
-}
-
-func passkeyServerFrame() proto.Server {
-	return proto.Server{Apron: 10, Auth: []string{"webauthn", "token"}}
-}
-
 // N59, §3.2.1 (S-M5): the passkey sign-in's token is stored at once, with
 // the note, so a registration that then fails leaves the newest token.
 func TestN59_SignInTokenStoredBeforeRegister(t *testing.T) {
@@ -1454,33 +1430,6 @@ func TestN59_LoginTokenSameUserKeepsNote(t *testing.T) {
 	}
 	if a, _ := storedAccount(t, sd, srv.URL); a.Token != "st_DEV" || !a.Passkey {
 		t.Errorf("stored %+v", a)
-	}
-}
-
-// N59: a token for the account is never dropped silently. An account
-// removed meanwhile is stored again with it; one that belongs to another
-// user now is an error, and is left as it is.
-func TestN59_NotePasskeyAccountChanged(t *testing.T) {
-	const addr = "wss://chat.example/"
-	sd := filepath.Join(t.TempDir(), "state")
-	store := auth.NewStore(sd)
-	if err := notePasskey(t.Context(), store, addr, "ada", "st_NEW", true); err != nil {
-		t.Fatal(err)
-	}
-	if a, _ := storedAccount(t, sd, addr); a.Token != "st_NEW" || a.UserID != "ada" || !a.Passkey {
-		t.Errorf("removed: stored %+v", a)
-	}
-	sd, _ = storeAccount(t, addr, auth.Account{Scheme: "token", Token: "st_BOB", UserID: "bob"})
-	store = auth.NewStore(sd)
-	var oe *auth.OtherUserError
-	if err := notePasskey(t.Context(), store, addr, "ada", "st_NEW", true); !errors.As(err, &oe) {
-		t.Errorf("other user: %v", err)
-	}
-	if err := notePasskey(t.Context(), store, addr, "ada", "", true); err != nil {
-		t.Errorf("other user, no token: %v", err)
-	}
-	if a, _ := storedAccount(t, sd, addr); a.Token != "st_BOB" || a.Passkey {
-		t.Errorf("other user: stored %+v", a)
 	}
 }
 

@@ -28,7 +28,7 @@
   ],
   "product_types": ["feat", "fix", "refactor", "test"],
   "product_scopes": [
-    "ui", "client", "store", "proto", "addr", "auth", "login", "tail",
+    "ui", "client", "store", "proto", "addr", "auth", "signin", "login", "tail",
     "render", "sanitize", "keys", "check", "config", "persist", "debuglog", "notify",
     "out", "fakeserver", "hostile", "conform", "apron-tui"
   ],

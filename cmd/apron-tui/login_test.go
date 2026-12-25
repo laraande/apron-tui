@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -21,6 +20,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
+
 	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
@@ -29,6 +29,7 @@ import (
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/signin"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 	"github.com/laraande/apron-tui/internal/testutil/hostile"
 )
@@ -76,12 +77,12 @@ type loginRun struct {
 	stdout, stderr, tty *syncBuf
 	term                *fakeTerm
 	code                chan int
-	outcome             signInOutcome // set before code is sent
+	outcome             signin.Outcome // set before code is sent
 	cancel              context.CancelFunc
 	cfgDir, stateDir    string
 	browser             *syncBuf // URLs passed to openBrowser
 	// read has a token for each key a guard or a lock wait's reader read
-	// (loginEnv.keyRead).
+	// (Env.KeyRead).
 	read chan struct{}
 }
 
@@ -98,7 +99,7 @@ func (r *loginRun) awaitKey(t *testing.T) {
 type loginOpts struct {
 	env      map[string]string
 	noTTY    bool          // stdin is not a terminal
-	wait     time.Duration // 0: loginWait
+	wait     time.Duration // 0: signin.Wait
 	stateDir string
 	cfgDir   string
 	goos     string
@@ -126,45 +127,47 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	}
 	wait := opts.wait
 	if wait == 0 {
-		wait = loginWait
+		wait = signin.Wait
 	}
 	env := loginEnv{
-		getenv:    func(k string) string { return opts.env[k] },
-		term:      r.term,
-		tty:       r.tty,
+		Env: signin.Env{
+			Getenv:   func(k string) string { return opts.env[k] },
+			Term:     r.term,
+			TTY:      r.tty,
+			DialBare: client.DialBare,
+			Listen:   auth.Listen,
+			OpenBrowser: func(u string) error {
+				if _, err := r.browser.Write([]byte(u + "\n")); err != nil {
+					return err
+				}
+				return nil
+			},
+			GOOS: opts.goos,
+			Wait: wait,
+		},
 		configDir: func() (string, error) { return r.cfgDir, nil },
 		stateDir:  func() (string, error) { return r.stateDir, nil },
-		dialBare:  client.DialBare,
-		listen:    auth.Listen,
-		openBrowser: func(u string) error {
-			if _, err := r.browser.Write([]byte(u + "\n")); err != nil {
-				return err
-			}
-			return nil
-		},
-		goos: opts.goos,
-		wait: wait,
 	}
 	if opts.dialBare != nil {
-		env.dialBare = opts.dialBare
+		env.DialBare = opts.dialBare
 	}
-	env.keyRead = func() {
+	env.KeyRead = func() {
 		select {
 		case r.read <- struct{}{}:
 		default:
 		}
 	}
-	env.afterFinish, env.afterLock, env.lockWaiting = opts.afterFinish, opts.afterLock, opts.lockWaiting
-	env.afterLockWait = opts.afterLockWait
-	env.afterStoredSave = opts.afterStoredSave
+	env.AfterFinish, env.AfterLock, env.LockWaiting = opts.afterFinish, opts.afterLock, opts.lockWaiting
+	env.AfterLockWait = opts.afterLockWait
+	env.AfterStoredSave = opts.afterStoredSave
 	if opts.noTTY {
-		env.tty = nil
+		env.TTY = nil
 	}
 	if opts.width > 0 {
-		env.width = func() (int, error) { return opts.width, nil }
+		env.Width = func() (int, error) { return opts.width, nil }
 	}
 	if opts.silent {
-		env.silent = func(*client.Bare) bool { return true }
+		env.Silent = func(*client.Bare) bool { return true }
 	}
 	parent := opts.ctx
 	if parent == nil {
@@ -174,13 +177,18 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	r.cancel = cancel
 	go func() {
 		r.outcome = loginOutcome(ctx, env, args, out.New(r.stdout), out.New(r.stderr))
-		r.code <- r.outcome.code
+		r.code <- r.outcome.Code
 	}()
 	t.Cleanup(func() {
 		cancel()
 		r.term.w.Close()
 	})
 	return r
+}
+
+// offersScheme reports whether scheme is in server.auth or server.signup.
+func offersScheme(srv proto.Server, scheme string) bool {
+	return slices.Contains(srv.Auth, scheme) || slices.Contains(srv.SignupSchemes(), scheme)
 }
 
 // pickPage answers the scheme question (V-UX-11) with Enter, which takes
@@ -195,16 +203,17 @@ func (r *loginRun) pickPage(t *testing.T, server string) {
 		t.Fatal(err)
 	}
 	n := 0
-	if len(pages(srv)) > 0 {
+	page := offersScheme(srv, "webauthn") || offersScheme(srv, "external")
+	if page {
 		n++
 	}
-	if offers(srv, "guest") {
+	if offersScheme(srv, "guest") {
 		n++
 	}
-	if offers(srv, "token") {
+	if offersScheme(srv, "token") {
 		n++
 	}
-	if n < 2 || len(pages(srv)) == 0 {
+	if n < 2 || !page {
 		return
 	}
 	waitFor(t, r.stderr, "Enter = ")
@@ -331,7 +340,7 @@ func TestLoginPastedRedirect(t *testing.T) {
 		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
 	}
 	// The outcome the UI shows (slice M2.3d): who signed in.
-	if o := r.outcome; o.user.UserID != "ada" || o.cancelled || o.reason.String() != "" {
+	if o := r.outcome; o.User.UserID != "ada" || o.Cancelled || o.Reason.String() != "" {
 		t.Errorf("outcome %+v", o)
 	}
 	a, ok := storedAccount(t, r.stateDir, srv.URL)
@@ -449,7 +458,7 @@ func TestLoginCancelKeys(t *testing.T) {
 			if !strings.Contains(r.stderr.String(), "sign-in cancelled") {
 				t.Errorf("output:\n%s", r.stderr.String())
 			}
-			if !r.outcome.cancelled || r.outcome.user.UserID != "" {
+			if !r.outcome.Cancelled || r.outcome.User.UserID != "" {
 				t.Errorf("outcome %+v", r.outcome)
 			}
 			c.ExpectClosed()
@@ -892,7 +901,7 @@ func TestN53_NoTokenStoresNothing(t *testing.T) {
 		t.Errorf("exit %d:\n%s", code, r.stderr.String())
 	}
 	// The UI shows the same reason, without "login: " (slice M2.3d).
-	if o := r.outcome; o.cancelled || !strings.Contains(o.reason.String(), "the server gave no token to sign back in with") || strings.HasPrefix(o.reason.String(), "login:") {
+	if o := r.outcome; o.Cancelled || !strings.Contains(o.Reason.String(), "the server gave no token to sign back in with") || strings.HasPrefix(o.Reason.String(), "login:") {
 		t.Errorf("outcome %+v", o)
 	}
 	checkNothingStored(t, r, srv.URL)
@@ -1207,49 +1216,6 @@ func TestLoginArgs(t *testing.T) {
 		r := startLogin(t, loginOpts{}, tt.args...)
 		if code := r.wait(t); code != tt.code || !strings.Contains(r.stderr.String(), tt.msg) {
 			t.Errorf("%q: exit %d:\n%s", tt.args, code, r.stderr.String())
-		}
-	}
-}
-
-// saveAccount asks again when the stored account changes to yet another
-// user while the question is open.
-func TestSaveAccountAsksAgain(t *testing.T) {
-	addr := "wss://chat.example/"
-	sd, _ := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "B", UserID: "bob"})
-	store := auth.NewStore(sd)
-	var asked []string
-	var mu sync.Mutex
-	err := saveAccount(t.Context(), store, addr, auth.Account{Scheme: "token", Token: "A", UserID: "ada"}, func(stored string, _ error, _ string) bool {
-		mu.Lock()
-		asked = append(asked, stored)
-		mu.Unlock()
-		if stored == "bob" {
-			// Another process stores carol meanwhile.
-			h, _ := store.Lock(t.Context(), addr)
-			if err := h.Save(auth.Account{Scheme: "token", Token: "C", UserID: "carol"}); err != nil {
-				t.Error(err)
-			}
-			h.Unlock()
-		}
-		return true
-	})
-	if err != nil || strings.Join(asked, ",") != "bob,carol" {
-		t.Errorf("err %v, asked %v", err, asked)
-	}
-	if a, _, _ := store.Load(addr); a.UserID != "ada" {
-		t.Errorf("stored %q", a.UserID)
-	}
-}
-
-func TestCountdown(t *testing.T) {
-	for d, want := range map[time.Duration]string{
-		10 * time.Minute:               "10:00",
-		9*time.Minute + 58*time.Second: "9:58",
-		5 * time.Second:                "0:05",
-		-time.Second:                   "0:00",
-	} {
-		if got := countdown(d); got != want {
-			t.Errorf("countdown(%v) = %q, want %q", d, got, want)
 		}
 	}
 }
@@ -1606,31 +1572,6 @@ func TestLoginShowsLabel(t *testing.T) {
 	r.wait(t)
 }
 
-// After the code was sent, an error that leaves its fate unknown says to
-// run login again (N54).
-func TestFinishError(t *testing.T) {
-	for _, tt := range []struct {
-		err     error
-		retried bool
-		want    string
-	}{
-		{&proto.Error{Code: -32001, Message: "bad code"}, false, "the server refused the sign-in: bad code"},
-		{&proto.Error{Code: -32001, Message: "bad code"}, true, "the server refused the sign-in: bad code (the connection was lost after the code was sent, and the server may have used the code then; run apron-tui login again)"},
-		{client.ErrLost, true, "the connection was lost after the code was sent; run apron-tui login again"},
-		{client.ErrNoReply, false, "no reply to sign-in from the server, and the server may have used the code; run apron-tui login again"},
-		{client.ErrLost, false, "the connection was lost after the code was sent; run apron-tui login again"},
-		{context.Canceled, false, "context canceled"},
-	} {
-		if got := finishError(tt.err, tt.retried).Error(); got != tt.want {
-			t.Errorf("%v, %v: %q", tt.err, tt.retried, got)
-		}
-	}
-	// N57: an addition names what to check before trying again.
-	if got := finishErrorFor(client.ErrLost, true, "check X").Error(); got != "the connection was lost after the code was sent; check X" {
-		t.Errorf("addition: %q", got)
-	}
-}
-
 // N54: when the redial after a lost finish fails, the message still says
 // the code went out.
 func TestN54_RedialFailsAfterLostReply(t *testing.T) {
@@ -1669,25 +1610,6 @@ func TestLoginCancelledWhileSaving(t *testing.T) {
 	r.cancel()
 	if code := r.wait(t); code != 1 || !strings.Contains(r.stderr.String(), "sign-in cancelled") || strings.Contains(r.stderr.String(), "could not be stored") {
 		t.Errorf("exit %d:\n%s", code, r.stderr.String())
-	}
-}
-
-// The replace prompt is cut by terminal columns: wide characters count
-// two.
-func TestShortIdentWidth(t *testing.T) {
-	for _, tt := range []struct {
-		id   string
-		want string
-	}{
-		{"ada", "ada"},
-		{"abcdefghijklmn", "abcdefghijklmn"},
-		{"abcdefghijklmno", "abcdefghijklm…"},
-		{"漢字漢字漢字漢字漢字", "漢字漢字漢字…"},
-	} {
-		got := shortIdent(tt.id, 14)
-		if got != tt.want || sanitize.StringWidth(got) > 14 {
-			t.Errorf("%q: %q (%d columns)", tt.id, got, sanitize.StringWidth(got))
-		}
 	}
 }
 
@@ -1880,62 +1802,6 @@ func TestLoginRefusesUnreadableWithoutTerminal(t *testing.T) {
 	}
 }
 
-// Under the token lock, saveAccount treats an account file that does not
-// read as it treats another user's account: kept without a yes (an error,
-// the file unchanged), written over with one; a newer file never. The
-// file is broken after the check before connecting, so saveAccount is
-// the code that meets it. The builder may change the ask callback's
-// signature (the question names the read error), keeping these cases.
-func TestSaveAccountUnreadableUnderLock(t *testing.T) {
-	addr := "wss://chat.example/"
-	ada := auth.Account{Scheme: "token", Token: "A", UserID: "ada"}
-	for _, how := range unreadableCases {
-		for _, answer := range []string{"none", "no", "yes"} {
-			t.Run(how+" "+answer, func(t *testing.T) {
-				sd, path := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "B", UserID: "bob"})
-				store := auth.NewStore(sd)
-				unreadableAccount(t, path, how)
-				before, _ := os.ReadFile(path)
-				asked := 0
-				var ask func(string, error, string) bool
-				if answer != "none" {
-					ask = func(string, error, string) bool { asked++; return answer == "yes" }
-				}
-				err := saveAccount(t.Context(), store, addr, ada, ask)
-				if answer == "yes" {
-					if a, _, lerr := store.Load(addr); err != nil || asked != 1 || lerr != nil || a.UserID != "ada" {
-						t.Errorf("err %v, asked %d, stored %+v %v", err, asked, a, lerr)
-					}
-					return
-				}
-				if err == nil {
-					t.Error("saved without a yes")
-				}
-				if answer == "no" && asked != 1 {
-					t.Errorf("asked %d times", asked)
-				}
-				if after, _ := os.ReadFile(path); string(after) != string(before) {
-					t.Error("the account file changed")
-				}
-			})
-		}
-	}
-	t.Run("newer", func(t *testing.T) {
-		sd, path := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "B", UserID: "bob"})
-		if err := persist.WritePrivate(path, []byte(`{"version":2}`)); err != nil {
-			t.Fatal(err)
-		}
-		asked := 0
-		err := saveAccount(t.Context(), auth.NewStore(sd), addr, ada, func(string, error, string) bool { asked++; return true })
-		if !errors.Is(err, auth.ErrNewerFile) || asked != 0 {
-			t.Errorf("err %v, asked %d", err, asked)
-		}
-		if b, _ := os.ReadFile(path); string(b) != `{"version":2}` {
-			t.Errorf("the newer file changed: %s", b)
-		}
-	})
-}
-
 // An unsafe server directory is refused before connecting, with or
 // without --replace and on a terminal or not, with today's words: neither
 // --replace nor logout helps (F1, loadAccount's dirErr).
@@ -2005,7 +1871,7 @@ func TestLoginUnreadableQuestionInterrupted(t *testing.T) {
 			r.cancel()
 			code := r.wait(t)
 			e := r.stderr.String()
-			if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "the account file was kept") {
+			if code != 1 || !r.outcome.Cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "the account file was kept") {
 				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 			}
 			if lost := strings.Contains(e, "login: the token of @ada was not stored"); lost != tt.lost {
@@ -2268,7 +2134,7 @@ func TestLoginReplaceQuestionCancelKeys(t *testing.T) {
 			r.term.typeKeys(t, tt.key)
 			code := r.wait(t)
 			e := r.stderr.String()
-			if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "was kept") {
+			if code != 1 || !r.outcome.Cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "was kept") {
 				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 			}
 			if lost := strings.Contains(e, "login: the token of @ada was not stored"); lost != tt.lost {
@@ -2299,7 +2165,7 @@ func TestLoginReplaceQuestionKeysEndIsNo(t *testing.T) {
 	r.term.w.Close()
 	code := r.wait(t)
 	e := r.stderr.String()
-	if code != 1 || r.outcome.cancelled || !strings.Contains(e, "was kept") || strings.Contains(e, "sign-in cancelled") {
+	if code != 1 || r.outcome.Cancelled || !strings.Contains(e, "was kept") || strings.Contains(e, "sign-in cancelled") {
 		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 	}
 	if after, _ := os.ReadFile(path); string(after) != string(before) {
@@ -2382,7 +2248,7 @@ func TestLoginReplaceCancelKeyDuringLockWait(t *testing.T) {
 				}
 			}
 			e := r.stderr.String()
-			if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "Replace it with") != tt.lost || strings.Contains(e, "was kept") {
+			if code != 1 || !r.outcome.Cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "Replace it with") != tt.lost || strings.Contains(e, "was kept") {
 				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 			}
 			if lost := strings.Contains(e, "login: the token of @ada was not stored"); lost != tt.lost {
@@ -2423,43 +2289,11 @@ func TestLoginReplaceTypedAheadYesIsDropped(t *testing.T) {
 	r.term.typeKeys(t, "n")
 	code := r.wait(t)
 	e := r.stderr.String()
-	if code != 1 || r.outcome.cancelled || !strings.Contains(e, "the stored account of @bob was kept") {
+	if code != 1 || r.outcome.Cancelled || !strings.Contains(e, "the stored account of @bob was kept") {
 		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 	}
 	if after, _ := os.ReadFile(path); string(after) != string(before) {
 		t.Error("the account file changed")
-	}
-}
-
-// A unit test of guard and askReplace for the case direct keeps a
-// sign-in after a cancel key (the server signed in before the guard read
-// it, so the sign-in is kept and keyCancel reset): the user presses the
-// key again, as nothing seemed to happen, after the guard has ended. The
-// replace question's drain does not read that key as a cancel, and the
-// question is asked (found by the fix's re-check and second review).
-func TestLoginGuardLeftoverCancelKeyIsNotReplaceCancel(t *testing.T) {
-	for _, k := range []string{"\x03", "\x04", "\x1b"} {
-		t.Run(fmt.Sprintf("%q", k), func(t *testing.T) {
-			keys := make(chan []byte, 16)
-			e := &syncBuf{}
-			s := &pageSignIn{raw: true, keys: keys, e: out.New(e)}
-			gctx, end := s.guard(t.Context())
-			keys <- []byte("\x03")
-			<-gctx.Done()
-			end()
-			if !s.keyCancel.Load() {
-				t.Fatal("the guard did not take the cancel key")
-			}
-			s.keyCancel.Store(false) // direct: the sign-in is kept
-			keys <- []byte(k)        // pressed again, after the guard ended
-			got := make(chan bool, 1)
-			go func() { got <- s.askReplace(t.Context(), "bob", nil, "ada") }()
-			waitFor(t, e, "Replace it with @ada? [y/N] ")
-			keys <- []byte("n")
-			if yes := <-got; yes || s.replaceCancel {
-				t.Errorf("yes %v, cancelled %v, want a plain no:\n%s", yes, s.replaceCancel, e.String())
-			}
-		})
 	}
 }
 
@@ -2521,7 +2355,7 @@ func TestLoginReplaceNoSecondQuestion(t *testing.T) {
 			h.Unlock()
 			code := r.wait(t)
 			e := r.stderr.String()
-			if code != 1 || r.outcome.cancelled {
+			if code != 1 || r.outcome.Cancelled {
 				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 			}
 			if n := strings.Count(e, "Replace it with"); n != 1 {
@@ -2584,7 +2418,7 @@ func TestLoginCancelKeyDuringRedial(t *testing.T) {
 			c2.SendServer(passkeyServer)
 			code := r.wait(t)
 			e := r.stderr.String()
-			if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") {
+			if code != 1 || !r.outcome.Cancelled || !strings.Contains(e, "sign-in cancelled") {
 				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 			}
 			if strings.Contains(e, "Signing in...") || strings.Contains(e, "already signed in") {
@@ -2623,7 +2457,7 @@ func TestN54_PageFinishKeptAfterCancelKey(t *testing.T) {
 			finish(t, c, q, "C", adaResult)
 			code := r.wait(t)
 			e := r.stderr.String()
-			if code != 0 || r.outcome.cancelled || strings.Count(e, kept) != 1 {
+			if code != 0 || r.outcome.Cancelled || strings.Count(e, kept) != 1 {
 				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 			}
 			if a, ok := storedAccount(t, r.stateDir, srv.URL); !ok || a.UserID != "ada" {
@@ -2663,7 +2497,7 @@ func TestN54_PageFinishKeptAfterCancelKey(t *testing.T) {
 		r.term.typeKeys(t, "http://127\x03")
 		code := r.wait(t)
 		e := r.stderr.String()
-		if code != 1 || !r.outcome.cancelled || strings.Count(e, kept) != 1 {
+		if code != 1 || !r.outcome.Cancelled || strings.Count(e, kept) != 1 {
 			t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 		}
 		if a, _ := storedAccount(t, sd, srv.URL); a.Token != "st_ADA2" {
@@ -2715,7 +2549,7 @@ func TestLoginCancelKeyEndsLockWait(t *testing.T) {
 			r.term.typeKeys(t, tt.key)
 			code := r.wait(t) // the lock is still held
 			e := r.stderr.String()
-			if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "Replace it with") || strings.Contains(e, "was kept") {
+			if code != 1 || !r.outcome.Cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "Replace it with") || strings.Contains(e, "was kept") {
 				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 			}
 			if strings.Contains(e, "was not stored") {
@@ -2789,16 +2623,16 @@ func TestN55_CancelKeyDuringLockWaitKeepsNewToken(t *testing.T) {
 				a, ok := storedAccount(t, sd, srv.URL)
 				switch then {
 				case "y", "same user":
-					if code != 0 || r.outcome.cancelled || !ok || a.UserID != "ada" || a.Token != "st_ADA_TOKEN" {
+					if code != 0 || r.outcome.Cancelled || !ok || a.UserID != "ada" || a.Token != "st_ADA_TOKEN" {
 						t.Errorf("exit %d, stored %+v %v:\n%s", code, a, ok, e)
 					}
 					return
 				case "n":
-					if code != 1 || r.outcome.cancelled || !strings.Contains(e, "was kept") {
+					if code != 1 || r.outcome.Cancelled || !strings.Contains(e, "was kept") {
 						t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 					}
 				default:
-					if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") {
+					if code != 1 || !r.outcome.Cancelled || !strings.Contains(e, "sign-in cancelled") {
 						t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 					}
 				}
@@ -2824,7 +2658,7 @@ func TestLoginEscThenEnterCancels(t *testing.T) {
 		c.SendServer(guestServer)
 		waitFor(t, r.stderr, "Enter = passkey > ")
 		r.term.typeKeys(t, "\x1b\r")
-		if code := r.wait(t); code != 1 || !r.outcome.cancelled {
+		if code := r.wait(t); code != 1 || !r.outcome.Cancelled {
 			t.Errorf("exit %d:\n%s", code, r.stderr.String())
 		}
 		c.ExpectClosed()
@@ -2842,7 +2676,7 @@ func TestLoginEscThenEnterCancels(t *testing.T) {
 		r.term.typeKeys(t, "\x1b\r")
 		code := r.wait(t)
 		e := r.stderr.String()
-		if code != 1 || !r.outcome.cancelled || strings.Contains(e, "was kept") {
+		if code != 1 || !r.outcome.Cancelled || strings.Contains(e, "was kept") {
 			t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 		}
 		if after, _ := os.ReadFile(path); string(after) != string(before) {
@@ -2895,7 +2729,7 @@ func TestLoginRepeatCancelKeyAfterKeptSignInIsDropped(t *testing.T) {
 			r.term.typeKeys(t, "n")
 			code := r.wait(t)
 			e := r.stderr.String()
-			if code != 1 || r.outcome.cancelled || !strings.Contains(e, "the stored account of @bob was kept") {
+			if code != 1 || r.outcome.Cancelled || !strings.Contains(e, "the stored account of @bob was kept") {
 				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 			}
 			if after, _ := os.ReadFile(path); string(after) != string(before) {
@@ -2933,7 +2767,7 @@ func TestLoginSignalAfterYesWithSecondQuestionCancels(t *testing.T) {
 	h.Unlock()
 	code := r.wait(t)
 	e := r.stderr.String()
-	if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "not stored: the stored") || !strings.Contains(e, "login: the token of @ada was not stored") {
+	if code != 1 || !r.outcome.Cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "not stored: the stored") || !strings.Contains(e, "login: the token of @ada was not stored") {
 		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 	}
 }
@@ -2961,7 +2795,7 @@ func TestLoginNoQuestionExpectedNotAskedLater(t *testing.T) {
 	h.Unlock()
 	code := r.wait(t)
 	e := r.stderr.String()
-	if code != 1 || r.outcome.cancelled || strings.Contains(e, "Replace it with") || !strings.Contains(e, "login: not stored: the stored account of this server is @bob's. --replace replaces it.") {
+	if code != 1 || r.outcome.Cancelled || strings.Contains(e, "Replace it with") || !strings.Contains(e, "login: not stored: the stored account of this server is @bob's. --replace replaces it.") {
 		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 	}
 }
@@ -2984,7 +2818,7 @@ func TestLoginCancelKeyAsLockIsTaken(t *testing.T) {
 	finish(t, c, q, "C", adaResult)
 	code := r.wait(t)
 	e := r.stderr.String()
-	if code != 1 || !r.outcome.cancelled || strings.Contains(e, "Replace it with") {
+	if code != 1 || !r.outcome.Cancelled || strings.Contains(e, "Replace it with") {
 		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 	}
 	if after, _ := os.ReadFile(path); string(after) != string(before) {
@@ -3021,7 +2855,7 @@ func TestLoginKeysEndDuringLockWaitThenQuestionIsNo(t *testing.T) {
 	h.Unlock()
 	code := r.wait(t)
 	e := r.stderr.String()
-	if code != 1 || r.outcome.cancelled || !strings.Contains(e, "the stored account of @bob was kept") {
+	if code != 1 || r.outcome.Cancelled || !strings.Contains(e, "the stored account of @bob was kept") {
 		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 	}
 	if after, _ := os.ReadFile(path); string(after) != string(before) {
@@ -3051,7 +2885,7 @@ func TestLoginRegisterFinishKeptAfterCancelKey(t *testing.T) {
 	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
 	code := r.wait(t)
 	e := r.stderr.String()
-	if code != 0 || r.outcome.cancelled || strings.Count(e, "The server had already signed in when the key was pressed: the sign-in is kept.") != 1 || !strings.Contains(e, "Added a passkey to @ada.") {
+	if code != 0 || r.outcome.Cancelled || strings.Count(e, "The server had already signed in when the key was pressed: the sign-in is kept.") != 1 || !strings.Contains(e, "Added a passkey to @ada.") {
 		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 	}
 	if a, _ := storedAccount(t, sd, srv.URL); !a.Passkey || a.Token != "st_ADA" {
@@ -3118,7 +2952,7 @@ func TestN59_RegisterCancelKeyDuringLockWait(t *testing.T) {
 		h.Unlock()
 		code := r.wait(t)
 		e := r.stderr.String()
-		if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Count(e, saving) != 1 || strings.Contains(e, "Now the new passkey") || strings.Contains(e, "could not be updated") {
+		if code != 1 || !r.outcome.Cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Count(e, saving) != 1 || strings.Contains(e, "Now the new passkey") || strings.Contains(e, "could not be updated") {
 			t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 		}
 		if a, _ := storedAccount(t, sd, addr); a.Token != "st_ADA2" || !a.Passkey {
@@ -3161,7 +2995,7 @@ func TestN59_RegisterCancelKeyDuringLockWait(t *testing.T) {
 		c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
 		code := r.wait(t)
 		e := r.stderr.String()
-		if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "could not be updated") || strings.Contains(e, "Now the new passkey") {
+		if code != 1 || !r.outcome.Cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "could not be updated") || strings.Contains(e, "Now the new passkey") {
 			t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 		}
 		if after, _ := os.ReadFile(path); string(after) != string(before) {
@@ -3198,28 +3032,13 @@ func TestN59_RegisterCancelKeyDuringLockWait(t *testing.T) {
 			h.Unlock()
 			code := r.wait(t)
 			e := r.stderr.String()
-			if code != 0 || r.outcome.cancelled || strings.Count(e, tc.line) != 1 || !strings.Contains(e, "Added a passkey to @ada.") {
+			if code != 0 || r.outcome.Cancelled || strings.Count(e, tc.line) != 1 || !strings.Contains(e, "Added a passkey to @ada.") {
 				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 			}
 			if a, _ := storedAccount(t, sd, srv.URL); !a.Passkey || a.Token != tc.token {
 				t.Errorf("stored %+v", a)
 			}
 		})
-	}
-}
-
-// isCancelKey is the one rule of every raw-mode prompt's cancel key, the
-// pasted-redirect reader's among them (auth.EscEndsLone).
-func TestIsCancelKey(t *testing.T) {
-	for _, k := range []string{"\x03", "\x04", "\x1b", "\x1b\r", "\x1b\x1b", "\x1b\x7f", "y\x03"} {
-		if !isCancelKey([]byte(k)) {
-			t.Errorf("%q does not cancel", k)
-		}
-	}
-	for _, k := range []string{"\x1b[A", "y\x1b[A", "\x1bOA", "\x1bb", "\x1b[200~abc\x1b[201~", "\x1b[200~a\x1b\rb\x1b[201~", "y", "\r"} {
-		if isCancelKey([]byte(k)) {
-			t.Errorf("%q cancels", k)
-		}
 	}
 }
 
@@ -3248,7 +3067,7 @@ func TestLoginNoQuestionExpectedUnreadableNotAskedLater(t *testing.T) {
 	h.Unlock()
 	code := r.wait(t)
 	e := r.stderr.String()
-	if code != 1 || r.outcome.cancelled || strings.Contains(e, "Replace it with") || !strings.Contains(e, "login: not stored: ") || !strings.Contains(e, "login: --replace writes over it, or apron-tui logout ") {
+	if code != 1 || r.outcome.Cancelled || strings.Contains(e, "Replace it with") || !strings.Contains(e, "login: not stored: ") || !strings.Contains(e, "login: --replace writes over it, or apron-tui logout ") {
 		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 	}
 }
@@ -3276,7 +3095,7 @@ func TestLoginSignalAfterYesWithUnreadableFileCancels(t *testing.T) {
 	h.Unlock()
 	code := r.wait(t)
 	e := r.stderr.String()
-	if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "not stored: ") || !strings.Contains(e, "login: the token of @ada was not stored") {
+	if code != 1 || !r.outcome.Cancelled || !strings.Contains(e, "sign-in cancelled") || strings.Contains(e, "not stored: ") || !strings.Contains(e, "login: the token of @ada was not stored") {
 		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 	}
 }
@@ -3317,7 +3136,7 @@ func TestN55_CancelKeyBeforeQuestionKeepsNewToken(t *testing.T) {
 				}
 				return
 			}
-			if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "login: the token of @ada was not stored") || a.UserID != "bob" {
+			if code != 1 || !r.outcome.Cancelled || !strings.Contains(e, "login: the token of @ada was not stored") || a.UserID != "bob" {
 				t.Errorf("exit %d, outcome %+v, stored %+v:\n%s", code, r.outcome, a, e)
 			}
 		})
@@ -3363,7 +3182,7 @@ func TestLoginOnlyFirstRepeatCancelKeyIsDropped(t *testing.T) {
 	r.term.typeKeys(t, "\x03") // a new press: cancels
 	code := r.wait(t)          // the lock is still held
 	e := r.stderr.String()
-	if code != 1 || !r.outcome.cancelled || strings.Contains(e, "Replace it with") {
+	if code != 1 || !r.outcome.Cancelled || strings.Contains(e, "Replace it with") {
 		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 	}
 }
@@ -3452,10 +3271,10 @@ func TestN59_RegisterSignalDuringLockWait(t *testing.T) {
 				t.Errorf("output:\n%s", e)
 			}
 			if point == "before the link" {
-				if code != 1 || !r.outcome.cancelled || !strings.Contains(e, "sign-in cancelled") {
+				if code != 1 || !r.outcome.Cancelled || !strings.Contains(e, "sign-in cancelled") {
 					t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 				}
-			} else if code != 0 || r.outcome.cancelled {
+			} else if code != 0 || r.outcome.Cancelled {
 				t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, e)
 			}
 		})

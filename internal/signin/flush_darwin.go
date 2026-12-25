@@ -1,4 +1,4 @@
-package main
+package signin
 
 import "golang.org/x/sys/unix"
 

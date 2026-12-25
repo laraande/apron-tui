@@ -86,7 +86,8 @@ internal/proto/      frame types, envelope codec, request/response matching, dis
 internal/store/      in-memory record store: replay rule, coverage segments, page validation, unread (pure, no I/O)
 internal/client/     session: dial, server frame, auth, ping, reconnect, recovery, outbox
 internal/addr/       server address helpers: normalization, loopback test, label without the query; a leaf
-internal/auth/       account store (token, scheme), OAuth/PKCE sign-in flow
+internal/auth/       account store (token, scheme), OAuth/PKCE sign-in helpers: URL, listener, redirect and paste parsers
+internal/signin/     the sign-in flow of login and the UI: prompts, keys, the page, storing the account; cmd keeps the flags
 internal/persist/    checkpoints and read cursors on disk (XDG state dir)
 internal/safeopen/   opens and reads the config and state files: refuses a file that is not regular without waiting on it, caps the size; a leaf, imported by config and persist only
 internal/config/     config file, server list, flags (XDG config dir); the settings table and the starter config.toml
@@ -110,10 +111,11 @@ Dependency direction: what each package's non-test files import of this
 module. A package imports only packages below its own line.
 
 ```text
-cmd/apron-tui              ──> ui, client, out, debuglog, config, notify,
-                               render, addr, auth, persist, store, proto, sanitize
+cmd/apron-tui              ──> ui, signin, client, out, debuglog, config,
+                               addr, auth, persist, store, proto, sanitize
 cmd/apron-conform-adapter  ──> client, out, addr, auth, sanitize
 ui                         ──> client, config, notify, render, addr, store, proto, sanitize
+signin                     ──> client, out, notify, render, addr, auth, proto, sanitize
 client                     ──> addr, auth, store, proto, sanitize
 out                        ──> render, sanitize
 debuglog                   ──> addr, persist, sanitize
@@ -142,8 +144,8 @@ Rules that tests enforce (`internal/archtest`):
 
 - Each package under `cmd/` and `internal/` imports exactly what the lists
   above say (`allowedImports` in `imports_test.go` holds the same lists). A
-  new import is a decision: it changes both. So only `cmd` imports `out` and
-  `debuglog`.
+  new import is a decision: it changes both. So only `cmd` and
+  `signin` import `out`, and only `cmd` imports `debuglog`.
 - `proto`, `store`, `addr`, `auth`, `persist`, `client`, `livetext` import no
   Charm package and nothing from `ui`, `render`, or `vtembed`.
 - `safeopen` imports nothing of this module, and only `config` and `persist`
@@ -182,8 +184,8 @@ Rules that tests enforce (`internal/archtest`):
   `pipe`; `keys`) print server data (`title`, `labels`, `welcome`, room
   titles, error messages, message text) only through `out`, whose functions
   take `sanitize.Safe` (and `render.Line`, below). A test fails when a file
-  under `cmd/` writes to `os.Stdout` or `os.Stderr` in any other way
-  (V-S-5). The one exception is
+  under `cmd/` or of `signin` writes to `os.Stdout` or `os.Stderr` in any
+  other way (V-S-5). The one exception is
   `notify`'s out-of-band sequences, such as the OSC 52 copy of the sign-in
   link: they carry text only base64-encoded, so nothing in it can end the
   sequence or reach the screen.
@@ -201,6 +203,11 @@ Rules that tests enforce (`internal/archtest`):
 
 Why the extra packages:
 
+- `signin` is separate from `cmd` so that the sign-in, which `login` and the
+  UI both run, has one entry (`signin.Run`) and imports only what is listed.
+  `cmd` hands it the signal hold and the `servers.toml` update, and keeps the
+  flags; most of its tests start from `login`'s flags, so they are in
+  `cmd/apron-tui`.
 - `store` is separate from `client` because the replay rule and coverage
   arithmetic are the part most likely to lose or duplicate messages. As a pure
   package it runs the shared replay fixtures and `history.json` directly.
@@ -6800,11 +6807,11 @@ criterion closes.
   refused with its path; a symlink to a file of the user's own is accepted
   [V-S-7]. On Linux, `PR_GET_DUMPABLE` is 0 after start in every command
   [S-L5].
-- No file under `cmd/` writes to stdout or stderr except through `out`;
-  `tail` and `login` against a fakeserver whose title, labels, welcome, room
-  titles, and errors hold escape sequences print none of them: only our own
-  (`login`'s prompt and bracketed paste, and `render`'s SGR in the welcome,
-  D§7.2) [V-S-5].
+- No file under `cmd/` or of `signin` writes to stdout or stderr except
+  through `out`; `tail` and `login` against a fakeserver whose title, labels,
+  welcome, room titles, and errors hold escape sequences print none of them:
+  only our own (`login`'s prompt and bracketed paste, and `render`'s SGR in
+  the welcome, D§7.2) [V-S-5].
 - `server.ping: 0.01` gives pings 5 s apart; `retry_after: 0` waits 1 s
   [S-L6].
 - `--debug` log test: no token, code, verifier, `write_url`, full `url`,

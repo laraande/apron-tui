@@ -8,6 +8,7 @@ import (
 	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/signin"
 )
 
 // confirmInsecure decides whether cmd may connect addr, before anything is
@@ -19,7 +20,7 @@ import (
 // without both, the answer is no. It returns the Insecure value for
 // client.Config and, when cmd must stop, its exit code (2: nobody can be
 // asked, 1: the user said no or the run was cancelled).
-func confirmInsecure(ctx context.Context, cmd, addr string, flag bool, t terminal, shown bool, e *out.Printer) (insecure bool, code int) {
+func confirmInsecure(ctx context.Context, cmd, addr string, flag bool, t signin.Terminal, shown bool, e *out.Printer) (insecure bool, code int) {
 	return confirmInsecureYes(ctx, cmd, addr, flag, false, t, shown, e)
 }
 
@@ -29,7 +30,7 @@ func confirmInsecure(ctx context.Context, cmd, addr string, flag bool, t termina
 // both asked and flag, the flag's "(--insecure)" line is printed. Neither
 // does anything for an address that needs no yes (addr.IsInsecure false:
 // wss://, loopback ws://): no line, not insecure.
-func confirmInsecureYes(ctx context.Context, cmd, address string, flag, asked bool, t terminal, shown bool, e *out.Printer) (insecure bool, code int) {
+func confirmInsecureYes(ctx context.Context, cmd, address string, flag, asked bool, t signin.Terminal, shown bool, e *out.Printer) (insecure bool, code int) {
 	if !addr.IsInsecure(address) {
 		return false, 0
 	}
@@ -78,8 +79,6 @@ func insecureRisk(cmd string, long bool) string {
 // inputFlusher is a terminal that can drop input typed before a question.
 type inputFlusher interface{ FlushInput() error }
 
-func (t stdTerminal) FlushInput() error { return flushInput(int(t.f.Fd())) }
-
 // maxAnswer bounds the answer line that is kept; a longer one is a no.
 const maxAnswer = 64
 
@@ -89,11 +88,11 @@ const maxAnswer = 64
 // in any case, is yes; anything else, Enter alone included, is no, and so
 // is input that ends without Enter. Input typed before the prompt is
 // dropped first: it is not the answer. err is ctx's when it ends first.
-func askYes(ctx context.Context, t terminal, e *out.Printer, prompt sanitize.Safe) (bool, error) {
+func askYes(ctx context.Context, t signin.Terminal, e *out.Printer, prompt sanitize.Safe) (bool, error) {
 	if f, ok := t.(inputFlusher); ok {
 		_ = f.FlushInput() // best effort: without it a typed-ahead line answers
 	}
-	cr, err := stoppable(t)
+	cr, err := signin.Stoppable(t)
 	if err != nil {
 		return false, err
 	}
@@ -107,7 +106,7 @@ func askYes(ctx context.Context, t terminal, e *out.Printer, prompt sanitize.Saf
 	case <-ctx.Done():
 		// The read is stopped and waited for, so it takes no later key
 		// (docs/DESIGN.md §7.1); one that cannot be stopped (see
-		// stoppable: a fake in tests, a file) ends at its next read.
+		// signin.Stoppable: a fake in tests, a file) ends at its next read.
 		if cr.Cancel() {
 			<-got
 			cr.Close()

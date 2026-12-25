@@ -168,7 +168,10 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - `internal/client` — connection lifecycle, auth, ping, reconnect, per-room recovery (§4.3.5).
 - `internal/addr` — server address helpers: normalization,
   loopback test, label without the query (a leaf).
-- `internal/auth` — token store keyed by normalized server address (never title); OAuth/PKCE sign-in.
+- `internal/auth` — token store keyed by normalized server address
+  (never title); OAuth/PKCE helpers.
+- `internal/signin` — the sign-in flow of `login` and the UI: prompts,
+  keys, the page, storing the account. `cmd` keeps the flags.
 - `internal/persist` — checkpoints and read cursors on disk. `internal/config` — config + flags.
   `internal/safeopen` — the one opener and capped reader of config and
   state files (a leaf).

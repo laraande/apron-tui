@@ -15,6 +15,7 @@ import (
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/persist"
+	"github.com/laraande/apron-tui/internal/signin"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
@@ -109,7 +110,7 @@ func TestTailTokenPromptRawModeFails(t *testing.T) {
 
 // busyLogout stores an account for addr, holds its token lock as a running
 // sign-in would, and returns logout's environment and the account file.
-func busyLogout(t *testing.T, addr string, term terminal, errTTY bool) (logoutEnv, string) {
+func busyLogout(t *testing.T, addr string, term signin.Terminal, errTTY bool) (logoutEnv, string) {
 	t.Helper()
 	sd, path := storeAccount(t, addr, auth.Account{Scheme: "token", Token: "t"})
 	l, ok, err := persist.TryLock(filepath.Join(filepath.Dir(path), auth.LockFile))
@@ -128,7 +129,7 @@ func busyLogout(t *testing.T, addr string, term terminal, errTTY bool) (logoutEn
 
 // ttyPipe is a pipe that counts as a terminal, for the check that logout
 // asks only on one.
-type ttyPipe struct{ stdTerminal }
+type ttyPipe struct{ signin.StdTerminal }
 
 func (ttyPipe) IsTerminal() bool         { return true }
 func (ttyPipe) MakeRaw() (func(), error) { return func() {}, nil }
@@ -158,7 +159,7 @@ func TestLogoutQuestionCancelled(t *testing.T) {
 		t.Error("the account was removed after a cancel")
 	}
 	mustWrite(t, w, "y\n")
-	if s := readNext(t, term.f); s != "y\n" {
+	if s := readNext(t, term.F); s != "y\n" {
 		t.Errorf("the next reader got %q", s)
 	}
 }
