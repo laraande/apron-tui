@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 642,
+  "head": "271233a6e3be41b4c0350fd0d2eb1b45e66f3856",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "7f8f48f097febec0b4d0d543e4676e9086f1f429",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-24T16:24:05-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/apron-link-line-room-id.hc",
+      "sha256": "1ab89a5afe2eea9db33e1b97492239b02ce6a4aa2c79e35e1ce6cc5a8fcc132f",
+      "checks": [
+        {
+          "label": "rename #General and leave it",
+          "result": "pass"
+        },
+        {
+          "label": "give #design the same title",
+          "result": "pass"
+        },
+        {
+          "label": "o and Enter name the room you left by its ID",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=642",
+  "published_by": "laraande"
+}
