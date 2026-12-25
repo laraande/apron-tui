@@ -60,6 +60,10 @@ type track struct {
 	// it buffers nothing and only a page of history moves its C. again:
 	// a read asked while a page load ran starts when that ends.
 	readOnly, again bool
+	// readFrom is the newest message_id held when the running read began,
+	// while counting (RoomReading.Newer).
+	counting bool
+	readFrom store.LogID
 	// delayUntil is when delay, or a short retry_after wait, ends (N65); of
 	// a room open to read, a page load's short wait too.
 	delayUntil time.Time

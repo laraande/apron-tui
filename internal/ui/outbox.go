@@ -219,7 +219,7 @@ func (m *Shell) countLine() line {
 // firstRoom is server i's first room in the sidebar.
 func (m *Shell) firstRoom(i int) (roomRef, bool) {
 	for _, r := range m.order {
-		if r.ref.srv == i {
+		if r.ref.srv == i && !r.open {
 			return r.ref, true
 		}
 	}
@@ -231,7 +231,7 @@ func (m *Shell) firstRoom(i int) (roomRef, bool) {
 // room (a server without rooms has the one it learned); with none, the
 // server's own placeholder pane.
 func (m *Shell) postRoom(i int, room string) roomRef {
-	if r := (roomRef{i, room}); m.roomOf(r) != nil {
+	if r := (roomRef{i, room}); m.viewRoom(r) != nil {
 		return r
 	}
 	if r, ok := m.firstRoom(i); ok {

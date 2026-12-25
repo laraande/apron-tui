@@ -310,24 +310,68 @@ room listings, rooms appear as their messages arrive, named by their id.
 mode (or `Alt+1`–`Alt+9`, where the terminal sends it) go to that row.
 `Ctrl+K` opens the switcher: type part of a room's name, move with `↑`/`↓` (or
 `Ctrl+P`/`Ctrl+N`), and `Enter` goes there. With nothing typed it starts on
-the room you were in before, so `Ctrl+K` `Enter` flips between two rooms.
+the room you were in before, so `Ctrl+K` `Enter` flips between two rooms. A
+room you read without joining is not one of them: from it, `Ctrl+K` `Enter`
+goes back to the room you were in before you opened it, and not to it again.
 
 On each connected server with rooms, the rooms you have not joined are listed
 under the joined ones after a dim `not joined` heading, with their member
-count when the server sends one: `Enter` on one joins it and opens it, unless
-you type or move to another room first (a join the server never takes says
-`join #ops failed: <why>`). `Esc` or `Ctrl+K` closes it.
+count when the server sends one: `Enter` on one opens it to read, and joins
+nothing ([Reading without joining](#reading-without-joining)). `Esc` or
+`Ctrl+K` closes it.
 
 The threads you have not joined of the room you are in (from a thread, of
 its room) are listed first under `not joined`, as `#General › Deploy`, or as
-`#Deploy` when you are not in the room; `Enter` joins one and opens it in the
-same way. Until the server answers, the list says `asking for threads…`, or
+`#Deploy` when you are not in the room; `Enter` opens one to read in the same
+way. Until the server answers, the list says `asking for threads…`, or
 shows the last answer for that room if apron-tui still has it. When the server
 gives no list, it says `threads not available: <why>`. Past 500, `and N more
 threads` shows while nothing is typed. The list may leave threads out: a
 server may name only the most recently active ones, and private threads are
 listed only if the server shows them to you. Threads of other rooms are not
 listed.
+
+### Reading without joining
+
+`Enter` in the switcher on a room or thread you have not joined shows it
+without joining it: you appear in no member list, and nothing else changes for
+anyone. It opens at its newest message, in the mode you were in, and the draft
+of the room you left stays there. Earlier messages load as in any room.
+
+While it is open:
+
+- The line `not joined: new messages don't show · /join` is above the input
+  (`not joined · /join` in a narrow window; none under 8 rows). New messages
+  don't arrive by themselves: `R` in selection mode reads the room again, and
+  says `nothing new` when no newer message came (an older one may have
+  changed).
+- The sidebar has a dim, italic row for it, without a number: under its room
+  for a thread of a room you are in, else after the server's rooms.
+  `Ctrl+N`/`Ctrl+P` and the sidebar cursor reach it; the number keys skip it.
+- `/join` joins it. Anything that would change the room or its messages is
+  refused with `! not joined, nothing sent · /join first`, and what you typed
+  stays in the input: a message, `/thread`, `/rename`, `/topic`, `/invite`,
+  `/remove`, `/leave`, `/mute`, `/unmute`, `/read`, a server's command, and in
+  selection mode `r`, `t`, `e`, `d`, `M`, `+` and `m`. Two cases say something
+  else: when the server confirmed your `/join` but has not listed the room yet,
+  `! #ops is not listed yet, nothing sent`; when you are signed out or the
+  session has ended, that you are not signed in or not connected.
+- Reading, copying (`y`, `L`), the `v` and `o` views, `/join <name>`,
+  `/create`, `/create-private`, `/nick`, `/status`, `/read all`, `/help` and
+  apron-tui's own commands (`/set return`, `/mouse`) work as usual.
+- Nothing is marked read, no typing is sent, and nothing is counted or rings.
+- A post of yours still unsent from when you were in the room shows there: `x`
+  discards it. `R` reads the room again instead of retrying it.
+- `Up` in the empty input goes to selection mode, also with `up_edits_last`
+  set ([Settings](CONFIGURATION.md#settings)).
+
+It goes away when you open another room; open it again and what was loaded is
+there, with what is newer read. It stays through a reconnect, is not the room
+apron-tui starts in next time, and closes when you sign out or sign in as
+another account. When it can't be read, the status bar says
+`can't read #ops: <why> · R tries again` (or that the server asks to wait, or
+that the server can't show rooms you haven't joined), and what was loaded
+stays.
 
 ### The sidebar cursor
 
@@ -349,14 +393,18 @@ also opens the room in selection mode.
 ### Where you were
 
 Apron-tui starts in the room you were in when it last quit, and loads that
-room first. If you have left that room, it starts in the first room of the
-sidebar. A second apron-tui on the same server works, but saves neither the
-room nor what you have read, and says so.
+room first. If that was a room you were
+[reading without joining](#reading-without-joining), it starts in the joined
+room you were in before it. If you have left the room, it starts in the first
+room of the sidebar. A second apron-tui on the same server works, but saves
+neither the room nor what you have read, and says so.
 
 ### Joining a room: `/join`
 
 `/join ops` (or `/join #ops`, or a room's ID) joins a room of the current
-server by its name, case ignored.
+server by its name, case ignored. `/join` with no name joins the room you are
+[reading without joining](#reading-without-joining); in a room you are in it
+says `already in #ops`, and with no room in view `/join takes a room name`.
 
 It looks among the rooms you are in first: for one of them it moves the view
 there and says `already in #ops` (when the room came only after `looking for`,
@@ -399,15 +447,15 @@ spaces that no room has is joined as a room ID, as typed, and the server says
 whether it has one (`could not join #opps: <why>`); the list of rooms you have
 not joined may be cut short without saying so, so a room it lacks, a thread
 you have not joined among them, is joined by its ID. `/join` does not look
-for a thread by its title: join one from the switcher (`Ctrl+K`, in its
-room), or by its ID.
+for a thread by its title: open one from the switcher (`Ctrl+K`, in its
+room) and `/join` there, or use its ID.
 
 If you signed in as another account while it waited for the list, nothing is
 queued, a valid ID included, and the bar says `could not look up #ops on
 <server>: you are signed in as another account now`. A name with spaces that
-no room has says `no room #no such on <server>; Ctrl+K lists rooms to join`;
+no room has says `no room #no such on <server>; Ctrl+K lists the others`;
 when the list could not be had, `could not look up #no such on <server>:
-<why>`, with no hint. `/join` alone says `/join takes a room name`. A server
+<why>`, with no hint. A server
 whose session ended before any sign-in says `<server> is not signed in:
 nothing sent`.
 
@@ -1153,8 +1201,8 @@ On any other Apron link `Enter` copies the address and says why it did not go:
 have. The bar names the ID of a [known room](#rooms-named-in-text). It says
 `/join it first` instead when the server has not named the room, when the ID
 holds something `/join` could read otherwise, and when the ID is the name of a
-room you are in, which `/join` would go to. Then join a room by its title or
-from `Ctrl+K`, and a thread only from `Ctrl+K` in its room.
+room you are in, which `/join` would go to. Then join a room by its title, or
+open it from `Ctrl+K` (a thread from `Ctrl+K` in its room) and `/join` there.
 
 In a narrow window the bar says only `not followed: an invite or sign-in
 link`, `not one of your servers` or `you are not in #ops` for the first three,

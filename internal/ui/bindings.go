@@ -323,7 +323,7 @@ var bindings = []row{
 	// ("ctrl+j"); return_key decides what \n does (input.go).
 	{act: actSend, name: "Send", keys: []binding{always("enter", inInput)}, works: true},
 	{act: actNewline, name: "Newline", keys: []binding{always("ctrl+j", inInput), extra("alt+enter", inInput), extra("shift+enter", inInput)}, works: true, help: "New line"},
-	{act: actSwitcher, name: "Room switcher", keys: []binding{always("ctrl+k", anywhere)}, works: true, help: "Go to or join a room"},
+	{act: actSwitcher, name: "Room switcher", keys: []binding{always("ctrl+k", anywhere)}, works: true, help: "Go to a room, or read it"},
 	{act: actNextRoom, name: "Next room", keys: []binding{always("ctrl+n", anywhere)}, works: true},
 	{act: actPrevRoom, name: "Previous room", keys: []binding{always("ctrl+p", anywhere)}, works: true},
 	{act: actRoomByNumber, name: "Room by number", keys: digits(), works: true},
@@ -347,8 +347,9 @@ var bindings = []row{
 	{act: actCursorGo, name: "Sidebar cursor", keys: []binding{always("enter", inRooms)}, works: true, help: "Go there, or sign in to it"},
 	{act: actCursorBack, name: "Sidebar cursor", keys: []binding{always("right", inRooms), always("l", inRooms)}, works: true, help: "Back to the messages"},
 	// R acts only on a selected row that offers it: a phone keyboard may
-	// capitalize r (docs/DESIGN.md §8.6; slice M2.2e).
-	{act: actRetry, name: "Retry", keys: []binding{always("R", inSelection)}, works: true, help: "Retry failure or unsent"},
+	// capitalize r (docs/DESIGN.md §8.6; slice M2.2e). In a room open to
+	// read it reads the room again, on any row or none (slice M3.10i).
+	{act: actRetry, name: "Retry", keys: []binding{always("R", inSelection)}, works: true, help: "Retry, or read again"},
 	// x and e on an unsent message (slice M2.3b2): elsewhere they do
 	// nothing; e on your own message edits it (slice M3.5a2).
 	{act: actDiscard, name: "Discard", keys: []binding{always("x", inSelection)}, works: true, help: "Discard unsent message"},

@@ -152,13 +152,17 @@ func TestSwitchThreadsName(t *testing.T) {
 		t.Fatalf("matches %+v", ms)
 	}
 	keys(m, "enter")
+	if len(rec.rooms) != 0 || fmt.Sprint(rec.reads) != "[{0 dep}]" {
+		t.Fatalf("joins %v, reads %v", rec.rooms, rec.reads)
+	}
+	joinLineRun(m, "/join")
 	if fmt.Sprint(rec.rooms) != "[{0 dep}]" || noteText(m) != "joining #general › Deploy"+m.glyphs().ell {
 		t.Fatalf("joins %v, bar %q", rec.rooms, noteText(m))
 	}
 	e := joinEntry(401, "dep", client.Failed)
 	e.Failure = &client.Failure{Cause: client.RateLimited}
 	feed(m, outboxOf(joinEntry(401, "dep", client.Queued)), outboxOf(e))
-	if want := "join #general › Deploy failed: rate limited three times in a row"; noteText(m) != want {
+	if want := "/join #general › Deploy failed: rate limited three times in a row; it is in the input history"; noteText(m) != want {
 		t.Errorf("bar %q, want %q", noteText(m), want)
 	}
 
@@ -601,7 +605,8 @@ func TestSwitchThreadsOnce(t *testing.T) {
 	}
 }
 
-// C13, C14 (B11): Enter joins the thread as a room.
+// M3.10i B1, B18: Enter opens the thread to read; a bare /join then joins
+// it as a room. The draft of the room left is its own.
 func TestSwitchThreadsEnter(t *testing.T) {
 	open := func(t *testing.T, parent string) (*Shell, *joinRec) {
 		m, rec, _ := thShell(t, 100, 30)
@@ -620,16 +625,14 @@ func TestSwitchThreadsEnter(t *testing.T) {
 		return m, rec
 	}
 	for _, parent := range []string{"general", "gone"} {
-		t.Run("joins and opens, room "+parent, func(t *testing.T) {
+		t.Run("opens then joins, room "+parent, func(t *testing.T) {
 			m, rec := open(t, parent)
 			from := m.cur
 			keys(m, "enter")
-			if fmt.Sprint(rec.rooms) != "[{0 lab}]" || m.top() == modeSwitch || len(m.historyHere()) != 0 {
-				t.Fatalf("joins %v, mode %v, history %q", rec.rooms, m.top(), m.historyHere())
+			if len(rec.rooms) != 0 || fmt.Sprint(rec.reads) != "[{0 lab}]" || m.top() == modeSwitch || len(m.historyHere()) != 0 || len(m.draft) != 0 {
+				t.Fatalf("joins %v, reads %v, mode %v", rec.rooms, rec.reads, m.top())
 			}
-			if string(m.draft) != "half" {
-				t.Errorf("draft %q after Enter", string(m.draft))
-			}
+			joinLineRun(m, "/join")
 			feed(m, outboxOf(joinEntry(401, "lab", client.Queued)), roomsPut(0, client.Room{ID: "lab", Title: "Lab", Parent: parent}), joinEnd(401, "lab", nil), outboxOf())
 			opened(t, m)
 			m.goTo(from) // the draft is its room's
@@ -658,9 +661,9 @@ func TestSwitchThreadsEnter(t *testing.T) {
 	t.Run("the connection lost after", func(t *testing.T) {
 		m, rec := open(t, "general")
 		keys(m, "enter")
-		feed(m, outboxOf(joinEntry(401, "lab", client.Queued)), serverMsg{0, client.StateChanged{State: client.Backoff}})
-		if fmt.Sprint(rec.rooms) != "[{0 lab}]" || !strings.Contains(linePlain(m.status(100)), "1 unsent") {
-			t.Errorf("joins %v, bar %q", rec.rooms, linePlain(m.status(100)))
+		feed(m, serverMsg{0, client.StateChanged{State: client.Backoff}})
+		if len(rec.rooms) != 0 || m.cur != (roomRef{0, "lab"}) || !m.openLineShown() {
+			t.Errorf("joins %v, view %v", rec.rooms, m.cur)
 		}
 	})
 }

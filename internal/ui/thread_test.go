@@ -528,11 +528,11 @@ func TestThreadFollowEnds(t *testing.T) {
 	for _, state := range []int{queued, answered, overlay} {
 		m = setup(t, state, "f1")
 		m.joinRoom = func(int, string) (uint64, error) { return 601, nil }
-		m.switchJoin(match{row: sideRow{ref: roomRef{0, "lab"}}, listed: true, name: typedName("Lab")})
+		m.queueJoin(0, "lab", typedName("Lab"), joinWait{ref: m.cur, f: m.startJoinFollow(0)})
 		// `created` is said at the end of an update (createdSay): run one.
 		feed(m, struct{}{})
 		if want := "joining #Lab" + m.glyphs().ell; m.jf == nil || m.jf.create || noteText(m) != want {
-			t.Errorf("switcher, state %d: follow %+v, bar %q, want %q", state, m.jf, noteText(m), want)
+			t.Errorf("/join, state %d: follow %+v, bar %q, want %q", state, m.jf, noteText(m), want)
 		}
 	}
 }

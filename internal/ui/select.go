@@ -548,6 +548,9 @@ func (m *Shell) paneLines(w, n int) []line {
 		return m.loadingLines(w, n)
 	}
 	c, top, pad, newer := m.paneWindow(w, n)
+	if pad > 0 && m.openEmpty() {
+		copy(out, m.loadingLines(w, pad)) // M3.10i B11: above the notices there
+	}
 	vis := c.rows[top:min(top+n, len(c.rows))]
 	selIdx := -1
 	if items := m.items(); m.selecting() && m.pv.hasSel && len(items) > 0 {

@@ -158,6 +158,9 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 			}
 		}()
 	}
+	if cmd, done := m.peekKey(a); done {
+		return cmd, true
+	}
 	switch a {
 	case actQuit:
 		// With posts in the outbox it asks first (outbox.go).
@@ -224,8 +227,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 			// A heading is not a room (the M2.2h5 mockup).
 			return m.say("s sets your status here", stFaint), true
 		}
-		for i := range min(9, len(m.order)) {
-			if n := int(k[len(k)-1]) - '0'; numberAt(i) == n {
+		for i := range m.order {
+			if n := int(k[len(k)-1]) - '0'; m.numberOf(i) == n {
 				// The mode stays; from the cursor, selection mode, as its
 				// Enter (M2.4h B1).
 				m.cursorGo(m.order[i].ref)

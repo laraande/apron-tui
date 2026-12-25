@@ -332,9 +332,12 @@ func (m *Shell) sendDraft() tea.Cmd {
 			// A local command ran: the line the client took ends the
 			// reply (M3.4a1, B4), but not a thread's link (M3.7a4, B4).
 			// A refused one keeps its text.
-			m.reply = keptByCommand(m.reply)
+			m.reply = m.keptByLine(m.draftAt, m.reply)
 		}
 		return cmd
+	}
+	if m.reading() {
+		return m.peekRefusal(gaMessage) // M3.10i B7: the draft stays
 	}
 	// The history saves it as typed: //x as //x (history.go, B1).
 	typed := text
@@ -397,7 +400,7 @@ func (m *Shell) accepted(typed string) bool {
 	m.draft, m.back, m.inTop = nil, 0, 0
 	// A line the client took ends the reply (M3.4a1, B4), but not a thread's
 	// link (M3.7a4, B4): a post's and a server command's callers end that.
-	m.reply = keptByCommand(m.reply)
+	m.reply = m.keptByLine(m.draftAt, m.reply)
 	return saved
 }
 
@@ -419,7 +422,14 @@ func (m *Shell) accepted(typed string) bool {
 func (m *Shell) command(text string) tea.Cmd {
 	f := strings.Fields(text)
 	name := f[0]
-	if r := m.localRow(name, f); r != nil {
+	r := m.localRow(name, f)
+	if m.reading() {
+		// M3.10i B7, B8: what writes is refused.
+		if cmd, done := m.peekCommand(strings.TrimRightFunc(text, unicode.IsSpace), name, f, r); done {
+			return cmd
+		}
+	}
+	if r != nil {
 		// A local command is one line (M3.1b1, B3, B4): spaces and line
 		// breaks at the end do not count, and its run gets the line
 		// without them, so the history saves one line. U+2028 and U+2029
@@ -513,7 +523,7 @@ const noCommandsText = "this server has no commands (// sends it as a message)"
 // kept and not saved (B7).
 func (m *Shell) serverCommand(line string) tea.Cmd {
 	i, room := m.cur.srv, m.cur.id
-	if m.roomOf(m.cur) == nil {
+	if m.viewRoom(m.cur) == nil {
 		room = "" // no room in the pane: no room_id (B9)
 	}
 	if i < 0 || i >= len(m.servers) {
@@ -542,9 +552,12 @@ func (m *Shell) serverCommand(line string) tea.Cmd {
 	if err != nil {
 		return m.sayErr("not sent: " + err.Error())
 	}
-	m.noteReply(i, key, m.reply)
+	reply := m.reply
 	saved := m.accepted(line) // B2: saved when queued, also if it fails later
-	m.reply = nil             // the command carries its reply, a thread's link too
+	if !m.reading() {
+		m.noteReply(i, key, reply)
+		m.reply = nil // the command carries its reply, a thread's link too
+	}
 	m.noteCommand(i, key, c, saved)
 	if room == "" {
 		// B9: no row and no echo; the bar says it waits.
@@ -606,11 +619,26 @@ func (m *Shell) setReturn(v string) tea.Cmd {
 		m.returnSet = returnLF
 		text = "Return sends now, until apron-tui quits. To keep it, add to config.toml:\n  return_key = \"lf\""
 	}
-	if m.roomOf(m.cur) == nil {
+	if m.viewRoom(m.cur) == nil {
 		return m.say("return_key = \""+v+"\" until apron-tui quits; add it to config.toml to keep it", stPlain)
 	}
 	m.addOwn(m.cur, text, false, false)
 	return nil
+}
+
+// endGoneEdit ends the edit or thread title m holds of the room ref, which
+// is no joined room any more: the draft it set aside comes back, and the
+// status bar says what is lost (M3.5a2, B5; M3.7a2, B11).
+func (m *Shell) endGoneEdit(ref roomRef) tea.Cmd {
+	var cmd tea.Cmd
+	switch {
+	case m.edit.thread:
+		cmd = m.say(titleUnused(m.edit.room), stWarn)
+	case strings.TrimRight(string(m.draft), "\n") != strings.TrimRight(m.edit.loaded, "\n"):
+		cmd = m.say("your edit in "+m.roomName(ref.srv, ref.id).String()+" ended, not saved", stWarn)
+	}
+	m.endEdit()
+	return cmd
 }
 
 // swapDraft keeps each room's draft (docs/DESIGN.md §8.2: the draft is per
@@ -628,7 +656,7 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 	if m.drafts == nil {
 		m.drafts = map[roomRef]draftState{}
 	}
-	if len(m.draft) > 0 && m.draftAt.id == "" && m.roomOf(m.cur) != nil {
+	if len(m.draft) > 0 && m.draftAt.id == "" && m.viewRoom(m.cur) != nil {
 		// Text typed where there was no room goes with the view to the
 		// room that becomes current (N6; brief fix-room-change-draft,
 		// F2). A draft already parked in that room (one left there when
@@ -677,13 +705,7 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 		// queued from that room (leaveAccepted). Changes it held are not
 		// kept, and the status bar says so, as above (found by the second
 		// code review).
-		switch {
-		case m.edit.thread:
-			cmd = m.say(titleUnused(m.edit.room), stWarn) // M3.7a2, B11
-		case strings.TrimRight(string(m.draft), "\n") != strings.TrimRight(m.edit.loaded, "\n"):
-			cmd = m.say("your edit in "+m.roomName(m.draftAt.srv, m.draftAt.id).String()+" ended, not saved", stWarn)
-		}
-		m.endEdit()
+		cmd = m.endGoneEdit(m.draftAt)
 	}
 	if len(m.draft) > 0 || m.reply != nil || m.edit != nil {
 		m.drafts[m.draftAt] = draftState{m.draft, m.back, m.reply, m.edit}
@@ -698,6 +720,11 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 	delete(m.drafts, m.cur)
 	m.draft, m.back, m.inTop, m.draftAt, m.reply, m.edit = d.text, d.back, 0, m.cur, d.reply, d.edit
 	m.nameTitleRoom() // the room may have been renamed while the title was parked
+	if m.reading() && m.edit != nil {
+		// M3.10i B22: an edit or title kept from when the room was joined
+		// ends, as one whose room went.
+		cmd = m.endGoneEdit(m.cur)
+	}
 	return true, cmd
 }
 

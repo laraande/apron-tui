@@ -117,7 +117,7 @@ func TestThreadLinkAsReply(t *testing.T) {
 func TestThreadLinkWaits(t *testing.T) {
 	join := func(m *Shell) {
 		m.joinRoom = func(int, string) (uint64, error) { return 601, nil }
-		m.switchJoin(match{row: sideRow{ref: roomRef{0, "lab"}}, listed: true, name: typedName("Lab")})
+		m.queueJoin(0, "lab", typedName("Lab"), joinWait{ref: m.cur, f: m.startJoinFollow(0)})
 		feed(m, struct{}{})
 	}
 	for name, tc := range map[string]struct {

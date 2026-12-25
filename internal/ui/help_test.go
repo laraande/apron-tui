@@ -156,10 +156,10 @@ func TestHelpFilter(t *testing.T) {
 		filter string
 		want   []string // the names listed
 	}{
-		{"", []string{"Go to or join a room", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "Room by number",
+		{"", []string{"Go to a room, or read it", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "Room by number",
 			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Server panel", "Send", "New line", "Selection mode", "Selection mode, input empty", "The text stays",
 			"Input history", "Open the list, on a /, #, @ or : word", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Move in the list", "Put the name in the draft", "Close the list, the text stays", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message, or load",
-			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry failure or unsent", "Discard unsent message", "Edit unsent message", "Edit your message", "Delete your message", "Move a message", "Start a thread from the message", "React to the message", "This help",
+			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry, or read again", "Discard unsent message", "Edit unsent message", "Edit your message", "Delete your message", "Move a message", "Start a thread from the message", "React to the message", "This help",
 			"Preferences", "Server panel", "Reply to the message", "Copy the text", "Copy a link", "View as plain text", "List the links", "Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Copy a link", "Edit config.toml, then apply it",
 			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "This help", "This help, or server's", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Set your name: /nick <name>", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Start a thread in this room: /thread <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)", "Reconnect now", "Mouse capture on/off", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
@@ -191,8 +191,8 @@ func TestHelpFilter(t *testing.T) {
 		{"f3", []string{"Server panel"}},
 		{"tab", []string{"Open the list, on a /, #, @ or : word", "Move in the list", "Next or previous server"}},
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
-		{"ctrl+", []string{"Go to or join a room", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "New line", "Input history", "Delete backward", "Delete the line", "Move in the list"}},
-		{"room", []string{"Go to or join a room", "Next room", "Previous room", "Room by number", "Room by number", "Rooms in the sidebar",
+		{"ctrl+", []string{"Go to a room, or read it", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "New line", "Input history", "Delete backward", "Delete the line", "Move in the list"}},
+		{"room", []string{"Go to a room, or read it", "Next room", "Previous room", "Room by number", "Room by number", "Rooms in the sidebar",
 			"Room by number", "Last room", "Mute or unmute this room", "Mute or unmute this room", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Start a thread in this room: /thread <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)"}},
 		{"status", []string{"Your status, on a server's heading", "Your status, on a server's heading"}},
 		{"?", []string{"This help", "This help"}},

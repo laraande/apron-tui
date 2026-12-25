@@ -48,6 +48,9 @@ type RoomReading struct {
 	// RetryIn: the server asked to wait; the read goes on by itself when
 	// it ends.
 	RetryIn time.Duration
+	// Newer: with ReadUpToDate, the read brought a message newer than any
+	// held when it began (slice M3.10i, B13: `nothing new` otherwise).
+	Newer bool
 }
 
 func (RoomReading) event() {}
@@ -326,6 +329,10 @@ func (l *loop) stopRead(t *track) {
 // one runs (N65).
 func (l *loop) beginRead(room string, t *track) {
 	t.again = false
+	if !t.counting {
+		// Kept through a restart of the same read.
+		t.counting, t.readFrom = true, l.store.Newest(room)
+	}
 	l.store.SetFailed(room, false)
 	if d := time.Until(later(t.delayUntil, t.loadUntil)); d > 0 {
 		l.armDelay(room, t, d)
@@ -357,7 +364,7 @@ func (l *loop) armDelay(room string, t *track, d time.Duration) {
 // readFailed marks the open room failed and reports it, each time (a
 // read's failure is reported also when it repeats the last one).
 func (l *loop) readFailed(room string, t *track, reason, message string, retryIn time.Duration) {
-	t.failed = true
+	t.failed, t.counting = true, false
 	l.store.SetRecovering(room, false)
 	l.store.SetFailed(room, true)
 	l.st.applyFloor(room)
@@ -408,6 +415,7 @@ func (l *loop) restartLog(room string, t *track) {
 	l.st.restartRead(room)
 	delete(l.liveTop, room) // the old log's
 	if t != nil {
+		t.readFrom = 0 // every message of the new log is new
 		l.st.dropLoad(l, room, t)
 	}
 	l.dropLateOf(room, true, false)
@@ -497,7 +505,9 @@ func (l *loop) readDone(t *track, r *recovery) {
 	l.store.SetRecovering(room, false)
 	l.store.SetFailed(room, false)
 	l.store.ClearMissing(room)
-	l.emit(RoomReading{RoomID: room, State: ReadUpToDate})
+	newer := l.store.Newest(room) > t.readFrom
+	t.counting = false
+	l.emit(RoomReading{RoomID: room, State: ReadUpToDate, Newer: newer})
 	l.floors()
 	l.nextLoad(room)
 	l.pump()

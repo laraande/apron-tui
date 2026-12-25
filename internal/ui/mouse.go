@@ -375,6 +375,9 @@ func (m *Shell) tapSelect(k int, enter bool) tea.Cmd {
 // in it.
 func (m *Shell) loadingPane() bool {
 	p := m.panes[m.cur]
+	if m.openEmpty() {
+		return len(m.items()) == 0 // M3.10i
+	}
 	return p != nil && p.view != nil && p.view.Mode == store.Loading && len(p.view.Rows) == 0 && len(m.postsAt(m.cur)) == 0
 }
 

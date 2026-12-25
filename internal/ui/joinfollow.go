@@ -9,8 +9,7 @@ import (
 // The follow of /join (slice M3.1d4, docs/briefs/M3.1d4.md): the room a
 // /join joined opens once it is a row of its server's sidebar, unless the
 // user edited the draft or moved to another room first. The pattern is
-// /add-server's (following, followAdded, editEndsFollow in signin.go); d5's
-// switcher reuses this follow for its Enter.
+// /add-server's (following, followAdded, editEndsFollow in signin.go).
 
 // joinFollow is the wait of the newest /join (B7): it starts at Enter on
 // the line (B1) and ends with the open or with any of B2, B3, B8 and B9.
@@ -134,7 +133,7 @@ func (m *Shell) loseJoinFollow(i int) {
 	if f == nil || f.srv != i || !f.replied {
 		return
 	}
-	if m.index(roomRef{i, f.room}) < 0 {
+	if m.roomOf(roomRef{i, f.room}) == nil {
 		m.endFollow()
 	}
 	f.dropped = true
@@ -147,7 +146,7 @@ func (m *Shell) joinState(i int) {
 	if f == nil || f.srv != i || !f.replied {
 		return
 	}
-	if f.dropped && m.index(roomRef{i, f.room}) < 0 {
+	if f.dropped && m.roomOf(roomRef{i, f.room}) == nil {
 		m.endFollow()
 	}
 	f.dropped = false
@@ -215,8 +214,8 @@ func (m *Shell) followJoined() {
 		return
 	}
 	ref := roomRef{f.srv, f.room}
-	if m.index(ref) < 0 {
-		return
+	if m.roomOf(ref) == nil {
+		return // the joined row, not the one open to read (M3.10i)
 	}
 	if !m.viewMayMove() {
 		return

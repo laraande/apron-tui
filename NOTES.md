@@ -294,7 +294,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N196 | How often a client may send `typing`, and how a server says that it was too often (§1.1, §4.6) | upstream | M3 | `TestN196_TypingUpdatesAreCappedPerSession` | open, interim; clarification needed; the user's choice, 2026-12-23 (docs/briefs/fix-typing-send-limit.md, F1 to F4): `typing: 15`, again after 12 s, and at most 8 updates in 60 s for each session; observed: a private notice in the room, "Typing updates are limited to 10 per minute, so others may not see you typing for a moment.", the public demo, 2026-12-23; aprond (`b9ca7aa`) drops what is over its own limit without a word (read from its code, not observed) |
 | N197 | Which rooms not joined are "known", and for how long (A.3, §4.2.1, §4.2.3) | upstream | M3 | `TestN197_KnownRoomStays`, `TestN197_AskOrders`, `TestN197_AskAnswerOlder` | open, interim (M3.10d, B2, the user's choice, 2026-12-23, and B5; M3.10e): one that any list of rooms or threads not joined named since the sign-in, or the server answered an ask about, up to 500 of earlier ones, with its last title, also after it was deleted or made private; `updated` gives a known room its new title (the user, 2026-12-23) and teaches no other; an ask's answer older than a record held does not undo it (§2.3; the user, 2026-12-23), a list's still counts as it arrives |
 | N198 | Two frames with one `id` on one connection: one reply or two (§1.1, §1.2) | upstream | M3 | `TestN198_ErrorThenOtherReply`, `TestN198_OddReplyThenOtherReply`, `TestN145_OpenWriteOddReplies` | open, interim; clarification needed; a result is final, and after an error one more reply is awaited, never more than frames written (the user, 2026-12-23); observe: what aprond answers to `R` on a stalled write (not observed yet) |
-| N199 | Whether `history` answers for a visible room that is not joined (§4.3, §4.2.1, §5.3) | upstream | M3 | `TestN199_HistoryOfRoomNotJoined`, `TestN199_ReadRefusedOrUnanswered` | open, interim (M3.10h): asked, and any refusal fails the read with the server's message apart; observed: aprond (2026-12-24) answers for a room and a thread not joined, and refuses an unknown room with `Unknown room "<id>"`; the public demo (2026-12-24) answers for both too |
+| N199 | Whether `history` answers for a visible room that is not joined (§4.3, §4.2.1, §5.3) | upstream | M3 | `TestN199_HistoryOfRoomNotJoined`, `TestN199_ReadRefusedOrUnanswered`, `TestN199_ReadRoomEditIsNotNewer`, `TestOpenToReadFailed` | open, interim (M3.10h): asked (by the UI since M3.10i, which shows the message), and any refusal fails the read with the server's message apart; `nothing new` means that no newer message came, also when an edit changed the pane (the user, 2026-12-24); observed: aprond (2026-12-24) answers for a room and a thread not joined, and refuses an unknown room with `Unknown room "<id>"`; the public demo (2026-12-24) answers for both too |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -6089,6 +6089,17 @@ private room and an unknown one look alike on purpose.
   `latest_log_id`,
   one of the sources §4.3.5 step 2 allows, since a room record's may be old
   for a thread (§4.2.3); step 3's `before: H` is a recovery's.
+- The UI (slice M3.10i) asks when `Enter` in the switcher opens a room not
+  joined, and at `R` there. A failed read shows the server's message,
+  sanitized, else the reason, in the status bar while the room is in view:
+  `can't read #ops: <why> · R tries again`, a refusal with `unsupported` or
+  `denied` too; a `retry_after` says the server asks to wait. `this server
+  can't show rooms you haven't joined` shows only when nothing is asked: the
+  server's frame lacks `history` or `rooms`, or it refused the room list.
+- `R` says `nothing new` when the read brought no message newer than those
+  held. A read that brought only an edit, a deletion, a reaction or an older
+  message moved in says it too, though the pane changes (decided by the
+  user, 2026-12-24: it means that no newer message came).
 - Observed (aprond, 2026-12-24): it answers with the newest page for a
   room and a thread not joined, the reader is in no member list and gets
   nothing live, and an unknown `room_id` is refused with
@@ -6096,8 +6107,9 @@ private room and an unknown one look alike on purpose.
   and a thread not joined too.
 - Code: `internal/client/readroom.go`.
 - Tests: `TestN199_HistoryOfRoomNotJoined`,
-  `TestN199_ReadRefusedOrUnanswered`, and against aprond
-  `TestIntegrationReadRoom`.
+  `TestN199_ReadRefusedOrUnanswered`,
+  `TestN199_ReadRoomEditIsNotNewer`, against aprond
+  `TestIntegrationReadRoom`, and in the UI `TestOpenToReadFailed`.
 
 ## Closed
 

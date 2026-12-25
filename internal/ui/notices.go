@@ -65,7 +65,7 @@ func (m *Shell) noticesMessage(i int, ev client.MessageApplied) {
 // inSidebar reports whether room is a room of server i's sidebar: a
 // valid id of a room it lists or learned (N89, B1).
 func (m *Shell) inSidebar(i int, room string) bool {
-	return room != "" && proto.ValidOpaqueID(room) && m.roomOf(roomRef{i, room}) != nil
+	return room != "" && proto.ValidOpaqueID(room) && m.viewRoom(roomRef{i, room}) != nil
 }
 
 // fromServer reports whether msg is from ~server (N22).

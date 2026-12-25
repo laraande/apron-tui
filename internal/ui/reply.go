@@ -85,6 +85,17 @@ func keptByCommand(r *replyDraft) *replyDraft {
 	return nil
 }
 
+// keptByLine is what is left of reply r of ref's draft after a line apron-tui
+// ran: keptByCommand's, but in a room not joined all of it. The reply is
+// from when it was joined, hidden there, and the line was no answer to it
+// (M3.10i, B10).
+func (m *Shell) keptByLine(ref roomRef, r *replyDraft) *replyDraft {
+	if ref.id != "" && m.roomOf(ref) == nil {
+		return r
+	}
+	return keptByCommand(r)
+}
+
 // clearParked drops the draft parked in ref, which held a line apron-tui
 // ran; a thread's link parked with it stays (M3.7a4, B4).
 func (m *Shell) clearParked(ref roomRef) {
@@ -93,6 +104,16 @@ func (m *Shell) clearParked(ref roomRef) {
 		return
 	}
 	delete(m.drafts, ref)
+}
+
+// clearLine is clearParked for a line that wrote nothing to the room: in a
+// room not joined the reply stays (keptByLine).
+func (m *Shell) clearLine(ref roomRef) {
+	r := m.keptByLine(ref, m.drafts[ref].reply)
+	m.clearParked(ref)
+	if r != nil {
+		m.drafts[ref] = draftState{reply: r}
+	}
 }
 
 // parkLink puts link, the link of a thread made by `t`, into the draft of
@@ -205,6 +226,10 @@ func (m *Shell) replying() bool {
 
 // replyBarHeight is the rows the reply bar takes: one while replying.
 func (m *Shell) replyBarHeight() int {
+	if m.reading() {
+		// M3.10i B10: the line takes the bar's place, a kept reply's too.
+		return b2i(m.openLineShown())
+	}
 	if m.replying() || m.asideOpen() { // the edit's or title's bar takes the reply bar's place (M3.5a2, B4; M3.7a2)
 		return 1
 	}
@@ -224,7 +249,7 @@ func (m *Shell) replyPane() *paneData {
 // row, a notice, a state row and nothing selected give nil.
 func (m *Shell) selReply() *item {
 	it := m.selItem()
-	if it == nil || !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
+	if it == nil || m.reading() || !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
 		return nil
 	}
 	return it

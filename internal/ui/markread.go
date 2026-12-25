@@ -29,9 +29,10 @@ type markAsk struct {
 // can: no room open (the welcome screen, a sign-in row, a server's own
 // row, B6), or a server with no session to ask, signed out or closed (B12,
 // N79's word).
-func (m *Shell) markCheck() string {
+func (m *Shell) markCheck(all bool) string {
 	switch {
-	case m.roomOf(m.cur) == nil:
+	case m.roomOf(m.cur) == nil && !(all && m.reading()):
+		// M3.10i B8: /read all needs no joined room.
 		return "no room open"
 	case m.refused(&m.servers[m.cur.srv], gaMarkRead):
 		return "not connected"
@@ -45,7 +46,7 @@ func (m *Shell) markCheck() string {
 // (B12), but it says at once that the dropped one was not marked: too
 // busy, mark it again.
 func (m *Shell) markRead(all bool) tea.Cmd {
-	if why := m.markCheck(); why != "" {
+	if why := m.markCheck(all); why != "" {
 		return m.say(why, stPlain)
 	}
 	i := m.cur.srv
@@ -53,7 +54,9 @@ func (m *Shell) markRead(all bool) tea.Cmd {
 	a := client.MarkAsk{ID: m.markSeq, Room: m.cur.id, All: all, User: m.servers[i].youID}
 	// N3: the epoch of the view the pane shows, the last Unread's before it
 	// has one.
-	if p := m.panes[m.cur]; p != nil && p.view != nil {
+	if m.reading() {
+		a.Room = "" // all: no room of its own (M3.10i B8)
+	} else if p := m.panes[m.cur]; p != nil && p.view != nil {
 		a.Epoch = p.view.Epoch
 	} else {
 		a.Epoch = m.roomOf(m.cur).read.epoch
@@ -123,7 +126,7 @@ func (m *Shell) markLine(text string, f []string) tea.Cmd {
 	if len(f) != 1 && !all {
 		return m.say("/read or /read all", stWarn)
 	}
-	if why := m.markCheck(); why != "" {
+	if why := m.markCheck(all); why != "" {
 		return m.say(why, stPlain) // the draft stays, unsaved (B12)
 	}
 	m.remember(text) // it ran: saved (history.go, B1)
@@ -136,7 +139,7 @@ func (m *Shell) markLine(text string, f []string) tea.Cmd {
 // loading, failed, waiting, not available).
 func (m *Shell) selMarkable() bool {
 	items := m.items()
-	if !m.selecting() || !m.pv.hasSel || len(items) == 0 {
+	if m.reading() || !m.selecting() || !m.pv.hasSel || len(items) == 0 {
 		return false
 	}
 	it := &items[index(items, m.pv.sel)]

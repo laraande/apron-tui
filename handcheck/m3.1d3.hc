@@ -9,13 +9,12 @@ me    email me@hc.test
 user  bob guest Bob
 room  Ops by bob say "hi from ops"
 
-check "/join alone says what it takes and sends nothing"
+check "/join alone in a room you are in says so"
   start
   see   "#General"
   type  "/join"
   key   enter
-  see   "/join takes a room name" in yellow
-  key   ctrl+u
+  see   "already in #General"
 
 check "/join ops asks for the list, joins, and the room opens"
   type  "/join ops"

@@ -219,7 +219,11 @@ func (m *Shell) statusHints(top mode, note bool) ([]string, style) {
 	case top == modeInput && m.menu == nil && m.outAttention() && !m.compShown():
 		// A post of this room failed or has no reply for 30 s: Up
 		// reaches it first (the M2.3b2 mockup's decision 2B).
-		hints, hintSt = []string{g.up + "retry or discard"}, stWarn
+		words := "retry or discard"
+		if m.reading() {
+			words = "discard" // M3.10i B12: R reads the room there
+		}
+		hints, hintSt = []string{g.up + words}, stWarn
 	}
 	return hints, hintSt
 }
@@ -308,8 +312,15 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 	// selRetry before selOut, in the old order: both sync the pane's rows.
 	retry := m.selRetry()
 	if o := m.selOut(); o != nil {
-		// An outbox row: its keys (the M2.3b2 mockup's decision 2B).
-		return []string{o.keys, o.short}
+		if !m.reading() {
+			// An outbox row: its keys (the M2.3b2 mockup's decision 2B).
+			return []string{o.keys, o.short}
+		}
+		if o.discard {
+			// M3.10i: the one of its keys that acts on it there.
+			const x = "x discard"
+			return []string{x + g.sep + "j/k move" + g.sep + "i back", x + g.sep + "i back", x}
+		}
 	}
 	if retry {
 		// The M2.2e mockup: R first while a row that offers it is
@@ -400,7 +411,7 @@ func (m *Shell) roomsHints(g glyphs, note bool) []string {
 		return []string{"S log" + g.sep + "Enter go", "S log"}
 	}
 	mute := ""
-	if c := m.cursor; c.srv >= 0 && c.srv < len(m.servers) && m.servers[c.srv].mutes() {
+	if c := m.cursor; c.srv >= 0 && c.srv < len(m.servers) && m.servers[c.srv].mutes() && (m.cursorHead || !m.peeking(c)) {
 		mute = "m mute" + g.sep
 		if m.cursorHead {
 			// On a heading (slice M2.2h5).
