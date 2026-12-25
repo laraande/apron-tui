@@ -3173,7 +3173,9 @@ Per §4.10.1 and §4.12.2. The flow is OAuth 2.1 authorization code with PKCE.
    - Without a terminal, the redirect is read from stdin; when stdin ends,
      what was read is the paste, with or without a line break. Stdin that
      ended with nothing read leaves the loopback listener, until the time
-     is up.
+     is up; the sign-in then fails with exit 1. When stdin ends with nothing
+     read after the time is up, it fails at once, but a redirect that has
+     already arrived is taken first.
 8. Check the redirect. `state` must equal ours (constant-time compare) before
    anything else in it is used, **including `error`** (§4.12.2). Then:
    - `error=access_denied`: the user declined. Any other `error`: a failed

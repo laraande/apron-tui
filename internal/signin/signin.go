@@ -748,7 +748,8 @@ func (s *pageSignIn) wait(ctx context.Context, ext auth.External, l *auth.Listen
 		s.text(a, l.Port())
 		deadline := time.Now().Add(s.env.Wait)
 		expired := time.NewTimer(s.env.Wait)
-		renew := false // Enter starts a new attempt
+		renew := false    // Enter starts a new attempt
+		timedOut := false // the time is up; renew is also set with time left
 		s.prompt(deadline, false)
 
 	attempt:
@@ -763,27 +764,21 @@ func (s *pageSignIn) wait(ctx context.Context, ext auth.External, l *auth.Listen
 				expired.Stop()
 				return nil, "", ctx.Err()
 			case q := <-l.Redirects():
-				s.newline()
-				s.e.Printf("The browser came back to this machine.")
-				code, err := a.Check(q)
-				switch {
-				case err == nil:
+				code, done, err := s.fromBrowser(a, q)
+				if done {
 					expired.Stop()
+					if err != nil {
+						return nil, "", err
+					}
 					return a, code, nil
-				case ends(err):
-					expired.Stop()
-					return nil, "", err
 				}
-				// No code, a doubled parameter: the address can still
-				// be pasted.
-				s.e.Printf("%s", sanitize.Line(err.Error()))
 				s.prompt(deadline, renew)
 				continue
 			case <-expired.C:
 				if eof {
-					return nil, "", errors.New("the time is up, and stdin has ended")
+					return nil, "", errEndedTimeUp
 				}
-				renew = true
+				renew, timedOut = true, true
 				s.newline()
 				s.e.Printf("The time is up · Enter starts a new attempt")
 				s.prompt(deadline, renew)
@@ -807,7 +802,23 @@ func (s *pageSignIn) wait(ctx context.Context, ext auth.External, l *auth.Listen
 							expired.Stop()
 							return nil, "", ErrCancelled
 						}
-						continue
+						if !timedOut {
+							continue
+						}
+						// The timer has fired and no Enter can follow:
+						// nothing but a redirect that is here already is
+						// left to take.
+						select {
+						case q := <-l.Redirects():
+							if code, done, err := s.fromBrowser(a, q); done {
+								if err != nil {
+									return nil, "", err
+								}
+								return a, code, nil
+							}
+						default:
+						}
+						return nil, "", errEndedTimeUp
 					}
 					break
 				}
@@ -866,6 +877,29 @@ func (s *pageSignIn) wait(ctx context.Context, ext auth.External, l *auth.Listen
 			s.prompt(deadline, renew)
 		}
 	}
+}
+
+// errEndedTimeUp: without a terminal, the time is up and stdin has ended,
+// in either order: no new attempt can be started (docs/DESIGN.md §7.3).
+var errEndedTimeUp = errors.New("the time is up, and stdin has ended")
+
+// fromBrowser checks a redirect that the listener got for attempt a. done
+// reports one that ends the wait: with code, or with the error that ends
+// the sign-in. Any other fault is shown, and the address can still be
+// pasted.
+func (s *pageSignIn) fromBrowser(a *auth.Attempt, q url.Values) (code string, done bool, err error) {
+	s.newline()
+	s.e.Printf("The browser came back to this machine.")
+	code, err = a.Check(q)
+	switch {
+	case err == nil:
+		return code, true, nil
+	case ends(err):
+		return "", true, err
+	}
+	// No code, a doubled parameter.
+	s.e.Printf("%s", sanitize.Line(err.Error()))
+	return "", false, nil
 }
 
 // ends reports a redirect that ends the sign-in: declined, failed, or
