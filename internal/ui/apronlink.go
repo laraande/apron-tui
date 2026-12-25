@@ -10,16 +10,17 @@ import (
 	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
-	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/store"
 )
 
 // Apron links in the links view (A.4, §5.4; docs/DESIGN.md §9.3 "Apron
 // links"; slice M3.10a3, brief docs/briefs/M3.10a3.md): what a link says
-// where it leads, and Enter going there when that is a room you are in.
-// Nothing here joins, connects, sends or signs in: an Enter that does not
-// go copies. `L` writes such a link (slice M3.10b, brief
+// where it leads, and Enter going there when that is a room you are in, or
+// opening a known one you are not in to read (slice M3.10j1, brief
+// docs/briefs/M3.10j1.md). Nothing here joins, connects or signs in; an open
+// asks the room's history, and an Enter that neither goes nor opens copies.
+// `L` writes such a link (slice M3.10b, brief
 // docs/briefs/M3.10b.md).
 
 // apronKeys is an Apron link's keys as read.
@@ -165,8 +166,8 @@ func (m *Shell) apronServerOf(addr, room string, home int) int {
 	return first
 }
 
-// apronCase is what Enter does on a link: the rows of B6's table, in its
-// order; the first that holds.
+// apronCase is what Enter does on a link: the cases of apronAt, in the
+// order it asks them; the first that holds.
 type apronCase int
 
 const (
@@ -175,10 +176,12 @@ const (
 	apronUnread
 	apronNotListed
 	apronGo
+	apronAgain // the room is the one in view, open to read (M3.10j1, B10)
 	apronSignedOut
 	apronLoading
 	apronNotConnected
 	apronNoRooms
+	apronRead       // a known room not joined: opened to read (M3.10j1, B1)
 	apronNotInHere  // the room in view is on that server
 	apronNotInThere // it is not
 )
@@ -209,6 +212,10 @@ func (m *Shell) apronAt(k apronKeys, home int) (apronCase, roomRef) {
 	if m.roomOf(ref) != nil {
 		return apronGo, ref
 	}
+	if m.reading() && m.cur == ref {
+		// Whatever the server's state: R says what it can do (B10).
+		return apronAgain, ref
+	}
 	switch s := &m.servers[ref.srv]; {
 	case s.signedOut || s.state == client.SignedOut:
 		return apronSignedOut, ref
@@ -218,6 +225,9 @@ func (m *Shell) apronAt(k apronKeys, home int) (apronCase, roomRef) {
 		return apronNotConnected, ref
 	case !s.hasRooms:
 		return apronNoRooms, ref
+	}
+	if m.servers[ref.srv].learned.rooms[ref.id] != nil {
+		return apronRead, ref
 	}
 	if m.viewRoom(m.cur) != nil && m.cur.srv == ref.srv {
 		return apronNotInHere, ref
@@ -403,24 +413,20 @@ func (m *Shell) apronWhy(where apronCase, k apronKeys, ref roomRef) (text, short
 	}
 	short = "you are not in " + m.apronRoom(ref, &c).String()
 	if where == apronNotInHere {
-		// M3.10d, B14: the ID, where the bar draws it as it is and /join
-		// takes it for this room, a known one (N44).
-		how := "it first"
-		if _, known, _ := m.joinLookup(ref.srv, ref.id, m.servers[ref.srv].nj); known && render.IsA3ID(ref.id) {
-			how = ref.id
-		}
-		return short + ": /join " + how, short
+		return short + ": /join it first", short
 	}
 	return short + " on " + server, short
 }
 
 // enterApron is Enter on an Apron link: it goes to a room you are in (B1),
-// and else copies the link and says why it did not go (B2, B3).
+// opens a known one you are not in to read (M3.10j1, B1, B9), and else
+// copies the link and says why it did not go (B2, B3).
 func (m *Shell) enterApron(a *apronKeys) tea.Cmd {
 	s := m.links
 	where, ref := m.apronWhere(*a, s.srv)
-	if where == apronGo {
-		return m.goApron(ref, a.message)
+	switch where {
+	case apronGo, apronRead, apronAgain:
+		return m.goApron(where, ref, a.message)
 	}
 	text, short := m.apronWhy(where, *a, ref)
 	seq, cmd := m.copySequence()
@@ -436,29 +442,52 @@ func (m *Shell) enterApron(a *apronKeys) tea.Cmd {
 }
 
 // goApron closes the view and shows room ref in SELECT, as the switcher
-// does, and waits for the message the link names (B1, B9).
-func (m *Shell) goApron(ref roomRef, message string) tea.Cmd {
+// does, opening it to read where it is not joined (apronRead), and waits for
+// the message the link names (B1, B9; M3.10j1, B1, B5, B9).
+func (m *Shell) goApron(where apronCase, ref roomRef, message string) tea.Cmd {
 	m.pop()
 	m.links = nil
 	m.goEnter = m.clock() // B12
 	same := ref == m.cur
-	m.goTo(ref)
+	if where == apronRead {
+		r := client.NotJoinedRoom{ID: ref.id}
+		if e := m.servers[ref.srv].learned.rooms[ref.id]; e != nil {
+			r.Title, r.Private = e.title, e.private
+		}
+		m.putPeek(ref, r)
+	} else {
+		m.goTo(ref)
+	}
 	if same {
 		// A move too: a /join's or /add-server's wait would open its room
-		// now that the view is closed (B1).
+		// now that the view is closed (B1; M3.10j1, B4).
 		m.userMoved()
 	}
-	switch {
-	case message != "":
-		id, err := proto.ParseLogID(message)
-		if err != nil {
-			return m.say(notLoaded, stWarn) // B10
+	if message == "" {
+		switch {
+		case where == apronAgain:
+			return m.readAgain() // M3.10j1, B9
+		case where == apronGo && same:
+			return m.say("already in "+m.apronRoom(ref, &apronNames{}).String(), stPlain)
 		}
-		m.msgWait = &msgWait{ref: ref, id: id}
-	case same:
-		return m.say("already in "+m.apronRoom(ref, &apronNames{}).String(), stPlain)
+		return nil
 	}
-	return nil
+	if where != apronGo {
+		// M3.10j1, B7: the read this link asks for, or finds running, never
+		// says `nothing new`.
+		m.peek.quiet = where == apronRead || m.peek.running
+	}
+	id, err := proto.ParseLogID(message)
+	if err != nil {
+		return m.say(notLoaded, stWarn) // B10; M3.10j1, B8
+	}
+	m.msgWait = &msgWait{ref: ref, id: id}
+	if where != apronAgain || messageAt(m.items(), id) >= 0 {
+		return nil // lookForMessage selects it, now or when it is held
+	}
+	cmd := m.readAgain() // M3.10j1, B9
+	m.peek.quiet = m.peek.running
+	return cmd
 }
 
 const notLoaded = "that message is not loaded"
@@ -468,6 +497,9 @@ const notLoaded = "that message is not loaded"
 type msgWait struct {
 	ref roomRef
 	id  store.LogID
+	// read: a read of the room, open to read, completed since the link
+	// (M3.10j1, B5; roomReading).
+	read bool
 	// said: the bar said that the message is not loaded, in note; it says
 	// it once.
 	said bool
@@ -480,6 +512,16 @@ func (m *Shell) endMsgWait() {
 		m.notice = nil
 	}
 	m.msgWait = nil
+}
+
+// keepsMsgWait reports that the key k is R in selection mode in the room
+// open to read, before a read completed: it reads again, and the wait for the
+// message stays, so `R tries again` ends at it (M3.10j1, B6).
+func (m *Shell) keepsMsgWait(k string) bool {
+	w := m.msgWait
+	return w != nil && !w.read && w.ref == m.cur && m.reading() &&
+		m.top() == modeSelection && m.menu == nil && !m.welcome &&
+		lookup(k, modeSelection, len(m.draft) == 0) == actRetry
 }
 
 // inputAfterLink is a key, a paste, a click or the wheel after a link was
@@ -505,13 +547,14 @@ func (m *Shell) heldAfterLink(k string) bool {
 // lookForMessage runs after the pane settled: it selects the message
 // waited for once the pane holds it (B9), and says that it is not loaded
 // once the room is caught up as far as it goes, or its server is down
-// (B10). With no pane it does nothing (B11).
+// (B10); in a room open to read only once a read completed (M3.10j1, B5).
+// With no pane it does nothing (B11).
 func (m *Shell) lookForMessage() tea.Cmd {
 	wait := m.msgWait
 	if wait == nil {
 		return nil
 	}
-	r := m.roomOf(wait.ref)
+	r := m.viewRoom(wait.ref)
 	if m.cur != wait.ref || r == nil {
 		m.endMsgWait() // B11: the room is no longer in view
 		return nil
@@ -538,10 +581,18 @@ func (m *Shell) lookForMessage() tea.Cmd {
 	if wait.said {
 		return nil
 	}
-	s := &m.servers[wait.ref.srv]
-	caughtUp := m.pv.ref == m.cur && m.pv.viewed && (!r.tracked || r.ready || r.failed)
-	if !caughtUp && (s.state == client.Live || upNotLive(s.state)) {
-		return nil
+	if m.peeking(wait.ref) {
+		// The open room has no ready or failed, and a failed read, or
+		// none, is not the message missing (M3.10j1, B5).
+		if !wait.read {
+			return nil
+		}
+	} else {
+		s := &m.servers[wait.ref.srv]
+		caughtUp := m.pv.ref == m.cur && m.pv.viewed && (!r.tracked || r.ready || r.failed)
+		if !caughtUp && (s.state == client.Live || upNotLive(s.state)) {
+			return nil
+		}
 	}
 	cmd := m.say(notLoaded, stWarn)
 	wait.said, wait.note = true, m.notice

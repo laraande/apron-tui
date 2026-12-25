@@ -292,14 +292,18 @@ func (m *Shell) opensHere(l sanitize.Link) bool {
 func (m *Shell) linkHints(g glyphs) []string {
 	full := "Enter copy" + g.sep + "q close"
 	it := m.links.list[m.links.sel]
-	follows := false
+	does := "" // what Enter does on an Apron link it follows
 	if it.apron != nil {
-		where, _ := m.apronWhere(*it.apron, m.links.srv)
-		follows = where == apronGo
+		switch where, _ := m.apronWhere(*it.apron, m.links.srv); where {
+		case apronGo:
+			does = "go"
+		case apronRead, apronAgain:
+			does = "read" // M3.10j1, B1, B10
+		}
 	}
 	switch {
-	case follows:
-		full = "Enter go" + g.sep + "y copy" + g.sep + "q close"
+	case does != "":
+		full = "Enter " + does + g.sep + "y copy" + g.sep + "q close"
 	case m.opensHere(it.link):
 		full = "Enter open" + g.sep + "y copy" + g.sep + "q close"
 	}

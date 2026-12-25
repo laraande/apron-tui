@@ -30,6 +30,9 @@ type openRead struct {
 	// byKey: R or Enter asked the running read, so its end says
 	// `nothing new` when nothing newer came (B13).
 	byKey bool
+	// quiet: a link naming a message asked for the read, or found it
+	// running: its end says no `nothing new` (M3.10j1, B7).
+	quiet bool
 	// How the read goes, from RoomReading. loaded: a read completed.
 	running, failed, unavailable, loaded bool
 	// waitTo is when the server's wait ends (RetryIn).
@@ -97,6 +100,16 @@ func (m *Shell) openToRead(mt match) tea.Cmd {
 		m.cursorGo(ref) // joined since the list was drawn
 		return nil
 	}
+	m.putPeek(ref, mt.room)
+	return nil
+}
+
+// putPeek brings room ref, not joined and described by from, into view, open
+// to read, its history to be asked (askPeek): the switcher's Enter, and an
+// Apron link's (M3.10j1, B1, B3).
+func (m *Shell) putPeek(ref roomRef, from client.NotJoinedRoom) {
+	i := ref.srv
+	s := &m.servers[i]
 	parent := ""
 	if t := s.threads; t.Parent != "" && slices.ContainsFunc(t.List.Rooms, func(r client.NotJoinedRoom) bool { return r.ID == ref.id }) {
 		parent = t.Parent
@@ -107,12 +120,11 @@ func (m *Shell) openToRead(mt match) tea.Cmd {
 	// first, the first row would be in view, and so a recent room (B2).
 	old := m.peek
 	m.peek = &openRead{ref: ref, ask: true,
-		room: newRoom(client.Room{ID: ref.id, Title: mt.room.Title, Private: mt.room.Private, Parent: parent})}
+		room: newRoom(client.Room{ID: ref.id, Title: from.Title, Private: from.Private, Parent: parent})}
 	m.cursorGo(ref)
 	m.endPeek(old)
 	m.peekLearned(i)
 	m.reorder()
-	return nil
 }
 
 // peekLearned gives server i's open room the newest title, private flag and
@@ -213,6 +225,7 @@ func (m *Shell) askPeek() tea.Cmd {
 	}
 	p.ask = false
 	if !m.sendRead(p.ref.srv, p.ref.id) {
+		p.quiet = false // no read was asked
 		return m.readSay(busyText)
 	}
 	return nil
@@ -288,13 +301,19 @@ func (m *Shell) roomReading(i int, ev client.RoomReading) tea.Cmd {
 	if pane := m.panes[ref]; pane != nil && pane.retrying {
 		pane.retrying, pane.dirty = false, true
 	}
-	byKey := p.byKey
-	p.byKey = false
+	byKey, quiet := p.byKey, p.quiet
+	p.byKey, p.quiet = false, false
 	switch ev.State {
 	case client.ReadUpToDate:
 		p.failed, p.unavailable, p.loaded = false, false, true
 		p.waitTo = time.Time{}
-		if byKey && !ev.Newer {
+		// M3.10j1, B5, B7: the message a link names is looked for now, and
+		// while it is waited for no read says `nothing new`.
+		waiting := m.msgWait != nil && m.msgWait.ref == ref
+		if waiting {
+			m.msgWait.read = true
+		}
+		if byKey && !quiet && !waiting && !ev.Newer {
 			return m.readSay("nothing new")
 		}
 		m.dropReadNote(p)
@@ -325,7 +344,7 @@ func (m *Shell) peekState(i int, st client.State) {
 	if p == nil || p.ref.srv != i || st == client.Live {
 		return
 	}
-	p.running, p.unavailable, p.byKey = false, false, false
+	p.running, p.unavailable, p.byKey, p.quiet = false, false, false, false
 	p.waitTo = time.Time{}
 	if m.servers[i].state == client.Live {
 		m.dropReadNote(p)

@@ -5,8 +5,8 @@ import (
 )
 
 // Short labels for links (slice M3.10f, docs/briefs/M3.10f.md; design
-// §9.3): the pane draws a label in place of the address of a link it
-// follows itself. A label is only drawing: what a message's links are, what
+// §9.3): the pane draws a label in place of the address of an Apron link
+// to a joined room. A label is only drawing: what a message's links are, what
 // is compared and measured, and what is copied use the address.
 
 // LinkLabel is the lookup render asks about a link it draws: the label
