@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"time"
 
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
@@ -241,46 +240,30 @@ func (s *pageSignIn) readToken(ctx context.Context) (string, error) {
 func PromptToken(ctx context.Context, keys <-chan []byte, e *out.Printer, newline func()) (string, error) {
 	prompt := sanitize.Line("Token (not shown) > ")
 	e.Prompt(prompt)
-	var pr auth.PasteReader
-	quiet := time.NewTimer(time.Hour)
-	quiet.Stop()
-	defer quiet.Stop()
+	in := newPasteInput(keys)
+	defer in.stop()
 	nonASCII := false // the paste reader drops such bytes: say so instead
 	for {
-		var quietC <-chan time.Time
-		if pr.Pending() {
-			quietC = quiet.C
-		}
-		var st auth.PasteStatus
+		var (
+			t  string
+			ev pasteEvent
+		)
 		select {
 		case <-ctx.Done():
 			return "", ctx.Err()
-		case <-quietC:
-			st = pr.Timeout()
-		case b, ok := <-keys:
-			if !ok {
-				st = pr.End()
-				if pr.Text() == "" {
-					newline()
-					return "", ErrCancelled
-				}
-				break
-			}
+		case <-in.quietC():
+			t, ev = in.quietDone()
+		case b, ok := <-in.input():
 			nonASCII = nonASCII || bytes.ContainsFunc(b, func(r rune) bool { return r >= 0x80 })
-			_, st = pr.Feed(b) // never echoed
-			if pr.Pending() {
-				quiet.Reset(auth.QuietTime)
-			}
+			_, t, ev = in.read(b, ok) // never echoed
 		}
-		switch st {
-		case auth.Cancelled:
+		switch ev {
+		case pasteReading:
+			continue
+		case pasteCancelled, pasteEnded:
 			newline()
 			return "", ErrCancelled
-		case auth.Reading:
-			continue
 		}
-		t := pr.Text()
-		pr.Reset()
 		newline()
 		bad := nonASCII
 		nonASCII = false

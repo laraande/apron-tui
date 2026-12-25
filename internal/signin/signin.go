@@ -729,142 +729,140 @@ func (s *pageSignIn) header(srv proto.Server) {
 // the listener or pasted (docs/DESIGN.md §7.3 steps 3–8). After a time-out
 // or a stale paste, Enter starts a new attempt.
 func (s *pageSignIn) wait(ctx context.Context, ext auth.External, l *auth.Listener) (*auth.Attempt, string, error) {
-	var pr auth.PasteReader
-	quiet := time.NewTimer(time.Hour)
-	quiet.Stop()
-	defer quiet.Stop()
+	in := newPasteInput(s.keys)
+	defer in.stop()
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
-	keys, eof := s.keys, false
+	for {
+		a, code, again, err := s.attempt(ctx, ext, l, in, tick.C)
+		if !again {
+			return a, code, err
+		}
+	}
+}
+
+// attempt is one attempt at the redirect: the text, and the prompt until a
+// redirect, pasted or from the browser, ends the wait. again reports that
+// Enter asked for a new attempt; in keeps what it holds for that one.
+func (s *pageSignIn) attempt(ctx context.Context, ext auth.External, l *auth.Listener, in *pasteInput, tick <-chan time.Time) (a *auth.Attempt, code string, again bool, err error) {
+	// N52: a new attempt reuses the begin's url with a new state and
+	// verifier; the begin is not sent again.
+	a, err = auth.NewAttempt(ext, s.addr, l.RedirectURI())
+	if err != nil {
+		return nil, "", false, err
+	}
+	l.Expect(a)
+	s.text(a, l.Port())
+	deadline := time.Now().Add(s.env.Wait)
+	expired := time.NewTimer(s.env.Wait)
+	defer expired.Stop()
+	renew := false    // Enter starts a new attempt
+	timedOut := false // the time is up; renew is also set with time left
+	s.prompt(deadline, false)
 
 	for {
-		// N52: a new attempt reuses the begin's url with a new state and
-		// verifier; the begin is not sent again.
-		a, err := auth.NewAttempt(ext, s.addr, l.RedirectURI())
-		if err != nil {
-			return nil, "", err
-		}
-		l.Expect(a)
-		s.text(a, l.Port())
-		deadline := time.Now().Add(s.env.Wait)
-		expired := time.NewTimer(s.env.Wait)
-		renew := false // Enter starts a new attempt
-		s.prompt(deadline, false)
-
-	attempt:
-		for {
-			var quietC <-chan time.Time
-			if pr.Pending() {
-				quietC = quiet.C
+		var (
+			text string
+			ev   pasteEvent
+		)
+		select {
+		case <-ctx.Done():
+			return nil, "", false, ctx.Err()
+		case q := <-l.Redirects():
+			code, done, err := s.fromBrowser(a, q)
+			if done {
+				if err != nil {
+					return nil, "", false, err
+				}
+				return a, code, false, nil
 			}
-			var st auth.PasteStatus
-			select {
-			case <-ctx.Done():
-				expired.Stop()
-				return nil, "", ctx.Err()
-			case q := <-l.Redirects():
-				s.newline()
-				s.e.Printf("The browser came back to this machine.")
-				code, err := a.Check(q)
-				switch {
-				case err == nil:
-					expired.Stop()
-					return a, code, nil
-				case ends(err):
-					expired.Stop()
-					return nil, "", err
-				}
-				// No code, a doubled parameter: the address can still
-				// be pasted.
-				s.e.Printf("%s", sanitize.Line(err.Error()))
-				s.prompt(deadline, renew)
-				continue
-			case <-expired.C:
-				if eof {
-					return nil, "", errors.New("the time is up, and stdin has ended")
-				}
-				renew = true
-				s.newline()
-				s.e.Printf("The time is up · Enter starts a new attempt")
-				s.prompt(deadline, renew)
-				continue
-			case <-tick.C:
-				if pr.Text() == "" {
-					s.prompt(deadline, renew)
-				}
-				continue
-			case <-quietC:
-				st = pr.Timeout()
-			case b, ok := <-keys:
-				if !ok {
-					// stdin ended. What was read is the paste. Without a
-					// terminal the redirect may still come to the
-					// listener; a terminal that ended cancels.
-					keys, eof = nil, true
-					st = pr.End()
-					if pr.Text() == "" {
-						if s.raw {
-							expired.Stop()
-							return nil, "", ErrCancelled
-						}
-						continue
-					}
-					break
-				}
-				var echo []byte
-				echo, st = pr.Feed(b)
-				if s.raw {
-					s.e.Echo(echo)
-				}
-				if pr.Pending() {
-					quiet.Reset(auth.QuietTime)
-				}
-			}
-			switch st {
-			case auth.Cancelled:
-				s.newline()
-				expired.Stop()
-				return nil, "", ErrCancelled
-			case auth.Reading:
-				continue
-			}
-			text := pr.Text()
-			pr.Reset()
-			s.newline()
-			if text == "" {
-				if renew {
-					expired.Stop()
-					break attempt
-				}
-				s.prompt(deadline, renew)
-				continue
-			}
-			q, err := auth.ParseRedirect(text, a.RedirectURI())
-			code := ""
-			if err == nil {
-				code, err = a.Check(q)
-			}
-			switch {
-			case err == nil:
-				expired.Stop()
-				return a, code, nil
-			case ends(err):
-				expired.Stop()
-				return nil, "", err
-			case errors.Is(err, auth.ErrStaleState):
-				renew = true
-			}
-			if eof {
-				expired.Stop()
-				if errors.Is(err, auth.ErrStaleState) {
-					// Enter cannot follow: stdin has ended.
-					err = errors.New("this address is from an older sign-in attempt, and stdin has ended")
-				}
-				return nil, "", err
-			}
-			s.e.Printf("%s", sanitize.Line(err.Error()))
 			s.prompt(deadline, renew)
+			continue
+		case <-expired.C:
+			if in.ended {
+				return nil, "", false, errEndedTimeUp
+			}
+			renew, timedOut = true, true
+			s.newline()
+			s.e.Printf("The time is up · Enter starts a new attempt")
+			s.prompt(deadline, renew)
+			continue
+		case <-tick:
+			if !in.typing() {
+				s.prompt(deadline, renew)
+			}
+			continue
+		case <-in.quietC():
+			text, ev = in.quietDone()
+		case b, ok := <-in.input():
+			var echo []byte
+			echo, text, ev = in.read(b, ok)
+			if s.raw {
+				s.e.Echo(echo)
+			}
+			if !ok {
+				in.leave() // ended: not read again
+			}
 		}
+		switch ev {
+		case pasteReading:
+			continue
+		case pasteCancelled:
+			s.newline()
+			return nil, "", false, ErrCancelled
+		case pasteEnded:
+			// Without a terminal the redirect may still come to the
+			// listener; a terminal that ended cancels.
+			if s.raw {
+				return nil, "", false, ErrCancelled
+			}
+			if !timedOut {
+				continue
+			}
+			// The timer has fired and no Enter can follow: nothing but a
+			// redirect that is here already is left to take.
+			select {
+			case q := <-l.Redirects():
+				if code, done, err := s.fromBrowser(a, q); done {
+					if err != nil {
+						return nil, "", false, err
+					}
+					return a, code, false, nil
+				}
+			default:
+			}
+			return nil, "", false, errEndedTimeUp
+		}
+		s.newline()
+		if text == "" {
+			if renew {
+				return nil, "", true, nil
+			}
+			s.prompt(deadline, renew)
+			continue
+		}
+		q, err := auth.ParseRedirect(text, a.RedirectURI())
+		code := ""
+		if err == nil {
+			code, err = a.Check(q)
+		}
+		switch {
+		case err == nil:
+			return a, code, false, nil
+		case ends(err):
+			return nil, "", false, err
+		case errors.Is(err, auth.ErrStaleState):
+			renew = true
+		}
+		if in.ended {
+			if errors.Is(err, auth.ErrStaleState) {
+				// Enter cannot follow: stdin has ended.
+				err = errors.New("this address is from an older sign-in attempt, and stdin has ended")
+			}
+			return nil, "", false, err
+		}
+		s.e.Printf("%s", sanitize.Line(err.Error()))
+		s.prompt(deadline, renew)
 	}
 }
 
@@ -873,6 +871,29 @@ func (s *pageSignIn) wait(ctx context.Context, ext auth.External, l *auth.Listen
 func ends(err error) bool {
 	var fe *auth.FailedError
 	return errors.Is(err, auth.ErrDeclined) || errors.Is(err, auth.ErrIssuer) || errors.As(err, &fe)
+}
+
+// errEndedTimeUp: without a terminal, the time is up and stdin has ended,
+// in either order: no new attempt can be started (docs/DESIGN.md §7.3).
+var errEndedTimeUp = errors.New("the time is up, and stdin has ended")
+
+// fromBrowser checks a redirect that the listener got for attempt a. done
+// reports one that ends the wait: with code, or with the error that ends
+// the sign-in. Any other fault is shown, and the address can still be
+// pasted.
+func (s *pageSignIn) fromBrowser(a *auth.Attempt, q url.Values) (code string, done bool, err error) {
+	s.newline()
+	s.e.Printf("The browser came back to this machine.")
+	code, err = a.Check(q)
+	switch {
+	case err == nil:
+		return code, true, nil
+	case ends(err):
+		return "", true, err
+	}
+	// No code, a doubled parameter.
+	s.e.Printf("%s", sanitize.Line(err.Error()))
+	return "", false, nil
 }
 
 func (s *pageSignIn) newline() {

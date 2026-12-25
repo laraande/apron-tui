@@ -1258,6 +1258,67 @@ func TestLoginStdinEndedLoopback(t *testing.T) {
 	}
 }
 
+// Without a terminal, stdin that ends with nothing read once the time is up
+// ends the sign-in: no Enter can start a new attempt, and the wait lasts
+// only until the time is up (docs/DESIGN.md §7.3).
+func TestLoginStdinEndsAfterTimeUp(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{noTTY: true, wait: 300 * time.Millisecond}, srv.URL)
+	c := begin(t, r, srv, passkeyServer)
+	r.link(t, 1)
+	waitFor(t, r.stderr, "The time is up")
+	r.term.w.Close()
+	if code := r.wait(t); code != 1 || r.outcome.Cancelled || !strings.Contains(r.stderr.String(), "login: the time is up, and stdin has ended") {
+		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, r.stderr.String())
+	}
+	c.ExpectClosed() // no finish
+}
+
+// Without a terminal, stdin that ends first leaves the listener until the
+// time is up, and no longer (docs/DESIGN.md §7.3).
+func TestLoginStdinEndsBeforeTimeUp(t *testing.T) {
+	srv := fakeserver.Start(t)
+	const limit = 2 * time.Second // stdin's end is read well before it
+	start := time.Now()
+	r := startLogin(t, loginOpts{noTTY: true, wait: limit}, srv.URL)
+	c := begin(t, r, srv, passkeyServer)
+	r.link(t, 1)
+	r.term.w.Close()
+	if code := r.wait(t); code != 1 || r.outcome.Cancelled || !strings.Contains(r.stderr.String(), "login: the time is up, and stdin has ended") {
+		t.Errorf("exit %d, outcome %+v:\n%s", code, r.outcome, r.stderr.String())
+	}
+	if strings.Contains(r.stderr.String(), "The time is up · Enter starts a new attempt") {
+		t.Errorf("the time was up before stdin's end was read:\n%s", r.stderr.String())
+	}
+	if d := time.Since(start); d < limit {
+		t.Errorf("ended after %v, before the time was up", d)
+	}
+	c.ExpectClosed() // no finish
+}
+
+// An old address pasted with time left does not mean the time is up: when
+// stdin then ends, the listener still takes the browser's redirect
+// (docs/DESIGN.md §7.3).
+func TestLoginStdinEndsAfterOldAddress(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startLogin(t, loginOpts{noTTY: true}, srv.URL)
+	c := begin(t, r, srv, passkeyServer)
+	q := r.link(t, 1)
+	r.term.typeKeys(t, "?code=OLD&state=older\n")
+	waitFor(t, r.stderr, "older sign-in attempt")
+	r.term.w.Close()
+	time.Sleep(200 * time.Millisecond)
+	resp, err := http.Get(q.Get("redirect_uri") + "?code=C&state=" + q.Get("state"))
+	if err != nil {
+		t.Fatalf("%v:\n%s", err, r.stderr.String())
+	}
+	resp.Body.Close()
+	finish(t, c, q, "C", adaResult)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+}
+
 // V-UX-1: the cancel keys work while the begin and the finish wait for the
 // server, not only at the prompt.
 func TestLoginCancelWhileWaitingForServer(t *testing.T) {

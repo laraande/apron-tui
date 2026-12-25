@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -1239,6 +1240,45 @@ func TestN59_AddToPasskeyAccountSignsInFirst(t *testing.T) {
 	if a, _ := storedAccount(t, sd, srv.URL); a.Token != "st_ADA2" || !a.Passkey {
 		t.Errorf("stored %+v", a)
 	}
+}
+
+// Without a terminal an addition to an account with a passkey waits twice.
+// When stdin ended in the first wait, the second still takes the browser's
+// redirect (docs/DESIGN.md §7.3).
+func TestLoginRegisterStdinEndedWaitsTwice(t *testing.T) {
+	srv := fakeserver.Start(t)
+	sd, _ := storeAccount(t, srv.URL, auth.Account{Scheme: "token", Token: "st_ADA", UserID: "ada", Passkey: true})
+	r := startLogin(t, loginOpts{noTTY: true, stateDir: sd}, "--register", srv.URL)
+	c := srv.Accept()
+	c.SendServer(passkeyServer)
+	f, _ := expectAuth(t, c)
+	c.Reply(f.ID, `{"you":{"user_id":"ada"}}`)
+	// round plays one page round, with the redirect from the browser.
+	round := func(action string, n int) fakeserver.Frame {
+		f, p := expectAuth(t, c)
+		if p.Action != action || p.Step != "begin" {
+			t.Fatalf("begin %d: want %s, got %s", n, action, f.Params)
+		}
+		c.Reply(f.ID, `{"external":{"url":"`+pageURL(srv.URL)+`"}}`)
+		q := r.link(t, n)
+		if n == 1 {
+			r.term.w.Close()
+			time.Sleep(200 * time.Millisecond)
+		}
+		resp, err := http.Get(q.Get("redirect_uri") + "?code=C&state=" + q.Get("state"))
+		if err != nil {
+			t.Fatalf("%v:\n%s", err, r.stderr.String())
+		}
+		resp.Body.Close()
+		f, _ = expectAuth(t, c)
+		return f
+	}
+	c.Reply(round("login", 1).ID, `{"you":{"user_id":"ada"},"token":"st_ADA2"}`)
+	c.Reply(round("register", 2).ID, `{"you":{"user_id":"ada"}}`)
+	if code := r.wait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, r.stderr.String())
+	}
+	checkOut(t, r, "Added a passkey to @ada.")
 }
 
 // N59: an addition the server refuses with reauthenticate signs in with a
