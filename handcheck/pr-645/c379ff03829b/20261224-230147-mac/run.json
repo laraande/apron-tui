@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 645,
+  "head": "c379ff03829b1cd84e6a68d95ef92cbcf3b90c10",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "9a2a9d1fe20c8322345ffe449527f2638a2d3339",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-24T23:01:47-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/apron-link-line-room-id.hc",
+      "sha256": "3688089005df2eacaee2258958210f93550be64c5b81110cd99d0dc5d5247066",
+      "checks": [
+        {
+          "label": "rename #General and leave it",
+          "result": "pass"
+        },
+        {
+          "label": "give #design the same title",
+          "result": "pass"
+        },
+        {
+          "label": "o names the room you left by its ID, and Enter opens it",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.10d.hc",
+      "sha256": "49dd2d171c557d1fbcc996254fdf0a02d1c01b1888ca4ffa33611bb663722427",
+      "checks": [
+        {
+          "label": "a room you left, listed by Ctrl+K, is shown by its title",
+          "result": "pass"
+        },
+        {
+          "label": "o lists the room as not joined, and Enter opens it to read",
+          "result": "pass"
+        },
+        {
+          "label": "joined, Enter on it goes there",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.10j1.hc",
+      "sha256": "c57643c46061777df329980694db23a23086963e0599b6fe38b68afcbc670b7b",
+      "checks": [
+        {
+          "label": "you leave two rooms, one of them named in the other",
+          "result": "pass"
+        },
+        {
+          "label": "Enter on a link to #General opens it to read",
+          "result": "pass"
+        },
+        {
+          "label": "a link there opens a second room in its place",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 3,
+    "paths": 1
+  },
+  "again": "make handcheck PR=645",
+  "published_by": "laraande"
+}
