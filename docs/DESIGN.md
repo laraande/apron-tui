@@ -1583,12 +1583,11 @@ Rules:
   add or remove: cut, counted and not kept, or past that count's cap, as
   its record was applied. A set a trim, an eviction, `ResetRoom` or
   `ForgetUser` drops later reads as held, empty when none kept (N37, a
-  BACKLOG bug, "A reaction set dropped later from the store reads as
-  held"). Where history can be loaded (the server lists `history`, the
-  room is tracked and has a segment), a set that may be behind is not
-  sent either, add or remove, nor taken as done (`SetBehind`, N179;
-  `MayBePosted` when a write may have run): the greatest of the
-  `message_id`, the `log_id` of my set's record in this room and the
+  known gap, accepted 2026-12-25). Where history can be loaded (the
+  server lists `history`, the room is tracked and has a segment), a set
+  that may be behind is not sent either, add or remove, nor taken as done
+  (`SetBehind`, N179; `MayBePosted` when a write may have run): the greatest
+  of the `message_id`, the `log_id` of my set's record in this room and the
   room's floor lies below the tip segment, or my record, not empty, lies
   in another room (the message moved). The room is the message's; for one
   not held, the room the reaction names, else that of my set's record. A
