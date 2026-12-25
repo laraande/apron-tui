@@ -219,16 +219,16 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <main>
 <section class="today">
  <h2>Today <small><a class="self" href="journal/2026-12.html#2026-12-25">Friday 25 December</a></small></h2>
- <p class="sum"><b>1</b> merged: 1 fix</p>
- <div class="bar" aria-hidden="true"><i class="fix" style="flex-grow:1"></i></div>
+ <p class="sum"><b>2</b> merged: 1 fix, 1 other</p>
+ <div class="bar" aria-hidden="true"><i class="fix" style="flex-grow:1"></i><i class="rest" style="flex-grow:1"></i></div>
  <details class="g"><summary><span>Fixes</span><span class="n">1</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/647">#647</a> keep a waiting command of a closed room out of other rooms</li></ul></div></details>
- <details class="g"><summary><span>Opened, not merged that day</span><span class="n">1</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/649">#649</a> entries through 2026-12-25</li></ul></div></details>
+ <details class="g"><summary><span>Tooling, docs and the rest</span><span class="n">1</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/649">#649</a> entries through 2026-12-25</li></ul></div></details>
  <details class="g"><summary><span>What reviews found</span><span class="n">1 PR</span></summary><div>
   <p><a href="https://github.com/laraande/apron-tui/pull/647">#647</a></p><ul><li><b>Code review</b> (8 findings).</li><li><b>Security review</b>: no findings.</li><li><b>Re-check of the fixes</b> (1 finding): the new scenario could pass without having shown anything.</li><li><b>Second code review</b> (9 findings).</li></ul></div></details>
  <details class="g"><summary><span>Checks</span><span class="n">none failed</span></summary><div>
-  <p><strong>CI</strong> 3 runs: 2 passed, 1 running · median 4 min</p>
-  <p><strong>CodeQL</strong> 3 runs: 3 passed · median under 1 min</p></div></details>
- <p class="more">Open to merge: median 9 h 23 min, longest 9 h 23 min (<a href="https://github.com/laraande/apron-tui/pull/647">#647</a>)</p>
+  <p><strong>CI</strong> 4 runs: 3 passed, 1 running · median 1 min</p>
+  <p><strong>CodeQL</strong> 4 runs: 3 passed, 1 running · median under 1 min</p></div></details>
+ <p class="more">Open to merge: median 7 h 32 min, longest 9 h 23 min (<a href="https://github.com/laraande/apron-tui/pull/647">#647</a>)</p>
  <p class="more"><a href="journal/2026-12.html#2026-12-25">This day in the archive</a></p>
 </section>
 <h2>Earlier</h2>
@@ -249,9 +249,9 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   <p><a href="https://github.com/laraande/apron-tui/pull/643">#643</a></p><ul><li><b>Code review (high):</b> the combining-mark case checked only its header row, not a mark that starts a row (fixed: two more rows).</li><li><b>Security review:</b> no findings.</li></ul>
   <p><a href="https://github.com/laraande/apron-tui/pull/645">#645</a></p><ul><li><b>Code review:</b> 8 findings, all fixed.</li><li><b>Security review:</b> no findings.</li><li><b>Spec review:</b> no must-fix or should-fix findings.</li><li><b>Checklist pass:</b> one gap, the same as the code review&#39;s older-page finding; fixed.</li><li><b>Re-check and second code review:</b> not needed, since the fixes changed only tests, docs and comments.</li><li><b>After the reviews:</b> one sentence in the guide on how <code>Ctrl+K</code> leads back was unclear, now fixed; <code>make check</code> ran again.</li><li><b>Rebase:</b> clean, no conflict.</li></ul></div></details>
  <details class="g"><summary><span>Checks</span><span class="n"><span class="bad">4 failed</span></span></summary><div>
-  <p><strong>CI</strong> 63 runs: 50 passed, <span class="bad">4 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51680034729">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/51676969771">fix/quick-mutes-hand-check</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/51652240516">main</a>; ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51634201190">main</a>), 9 cancelled · median 8 min</p>
-  <p><strong>CodeQL</strong> 62 runs: 62 passed · median 2 min</p>
-  <p><strong>Conformance</strong> 13 runs: 13 passed · median 1 min</p></div></details>
+  <p><strong>CI</strong> 64 runs: 51 passed, <span class="bad">4 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51680034729">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/51676969771">fix/quick-mutes-hand-check</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/51652240516">main</a>; ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51634201190">main</a>), 9 cancelled · median 8 min</p>
+  <p><strong>CodeQL</strong> 63 runs: 63 passed · median 2 min</p>
+  <p><strong>Conformance</strong> 14 runs: 14 passed · median 1 min</p></div></details>
  <p class="more">Open to merge: median 55 min, longest 10 h 23 min (<a href="https://github.com/laraande/apron-tui/pull/623">#623</a>)</p>
  <p class="more"><a href="journal/2026-12.html#2026-12-24">This day in the archive</a></p>
 </div></details>
