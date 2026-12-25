@@ -1027,9 +1027,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     `setting` closure a method, and the file and change lines at the
     top one step; with "Change settings on the Preferences screen (the
     user decides)" (above), and not before.
-  - `(*mdRenderer).table` (markdown.go, 57): collect the cells, the
-    narrow fallback, the grid; in its own PR, any time: no planned
-    slice changes how tables render.
+  - `(*mdRenderer).table` (markdown.go, 57): done 2026-12-24, in its
+    own PR: `tableCells`, `tableRows` (the narrow fallback) and
+    `tableGrid`.
   - `(*Shell).roomEvent` (rooms.go, 63): done in M2.4d, the long cases
     (`RoomsListed`, `SignedIn`, `StateChanged`) a method each; since
     `(*Shell).event` became one switch (2026-12-15), they are its
@@ -1038,7 +1038,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     `applyMembers`; with M4's member list.
 - **Why later:** `prefsRows` and `applyDelivery` are due with the
   change that reshapes them, so the refactor is reviewed with a reason
-  to read the code; `table` is small enough to review on its own.
+  to read the code.
 - **Done when:** each of the four is split, its goldens or property
   tests unchanged; the item goes when the last one is.
 
