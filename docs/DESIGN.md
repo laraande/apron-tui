@@ -2958,7 +2958,8 @@ servers open (N79).
   - A Ctrl+C or `SIGINT` while a guest's token is stored does not drop
     it: the token is the only way back (N55), so a line says it is being
     saved, the store finishes (at most 30 s), and the account is kept;
-    other schemes cancel as before. Also in `apron-tui login` (B7). The
+    other schemes cancel until the store has the token lock (the step
+    table below). Also in `apron-tui login` (B7). The
     same holds for a new token a token sign-in's result carries, such as
     an invite redeemed (`The new token is being saved: it is the only way
     back into this account. Wait...`; S2).
@@ -2969,20 +2970,93 @@ servers open (N79).
     token leaves one unused: an open question in N118.
 - **Cancelling never quits the app** (V-UX-1). While the sign-in runs, the
   process handles `SIGINT` itself, and the raw-mode prompts read `Ctrl+C`,
-  `Ctrl+D`, and `Esc` as bytes. Each of them cancels **the sign-in only**: the
+  `Ctrl+D`, and `Esc` as bytes. Each of them cancels **the sign-in only**,
+  except as the step table below says (a sign-in that the server has already
+  answered is kept, and an only copy of a token is still stored): the
   listener and the bare connection close, `sign-in cancelled` is printed, and
   the UI resumes on the welcome screen or on the `signed out` row, with the
   store, drafts, and outbox as they were. The prompt line names the key:
   `Waiting (9:58 left) · Ctrl+C cancels >`. In the stand-alone `apron-tui
-  login` the same keys end the command with exit status 1. Three cases
-  are not a plain cancel: a key read only after the server answered the
-  sign-in keeps it, with `The server had already signed in when the key
-  was pressed: the sign-in is kept.` (NOTES N54); a token that is the
-  only way back into the account (a guest's, an invite's, or the token a
-  passkey addition's first sign-in returns) is saved first, with a line
-  saying so (N55, N59), and a question before replacing another user's
-  account that follows is still asked; and after a passkey addition the
-  server accepted, the store finishes (N59). A prompt line is
+  login` the same keys end the command with exit status 1.
+
+  One reader owns the keys from the start of the sign-in until the terminal
+  is given back (`internal/signin/input.go`). It holds the step the sign-in
+  is at, and it alone decides what a cancel means; the prompt of the current
+  step reads its own keys. A step changes in one piece: the keys already read
+  are handled by the old step's rule, then the new step starts, and a
+  prompt's answer ends its step at once. A `SIGINT` during the sign-in is a
+  press, the same event as a cancel key, with or without a terminal. The end
+  of the context then means only that the program is ending: a `SIGTERM`, or
+  the UI closing. The UI's sign-in has a diversion of its own, from before
+  `signin.Run` until its outcome: before `Run`, a `SIGINT` ends the
+  sign-in's context, and step 1 then cancels. `login`'s diversion of
+  `SIGINT` ends once the sign-in is cancelled, or at step 14, so that more
+  signals can still end a process that is stuck; a save that must finish
+  comes first, and holds it until it has ended. The kept line is `The server
+  had already signed in when the key was pressed: the sign-in is kept.`
+  (NOTES N54), and what is kept or saved first is the subject of NOTES N55
+  and N59. The steps:
+
+  **The words of the tables.** *Press*: a cancel key (`Ctrl+C`, `Ctrl+D`, a
+  lone `Esc`) or a `SIGINT`. *Repeat*: the first press after a kept sign-in, in
+  a run that is not an addition; the next one is a Press. *End*: the context
+  ended. *An addition*: `--register` with a stored token account
+  (`addsPasskey`); `--register` without one makes a new account, and is a run
+  like any other here. *Keys end*: stdin closed or its read failed.
+  *Cancelled*: `sign-in cancelled`, exit 1, no reason, nothing stored. *Only
+  copy*: a token in the result of a guest or token sign-in (`lost` in
+  `finishLogin`; N55), a rotated one included. *Lost note*: `warnLost`'s line.
+  *Lost line*: the line that says a new token could not be saved and the
+  stored one may no longer work (D§7.2).
+
+  A key event without a terminal can't happen outside step 7: stdin is data,
+  and what comes early waits for that prompt.
+
+  | Step | Press | Repeat | End | Keys end | Other keys |
+  |---|---|---|---|---|---|
+  | 1 Connect, redial | Cancelled, also if it had just connected | can't happen: nothing was kept yet | Cancelled, also if it had just connected; no question is printed | goes on | dropped |
+  | 2 Choose a scheme | Cancelled | can't happen: as step 1 | Cancelled (`ask`) | Cancelled (`ask`) | the answer, else asked again (`ask`) |
+  | 3 Token prompt | Cancelled | can't happen: as step 1 | Cancelled (`PromptToken`) | nothing typed: Cancelled; else it is the token (`PromptToken`) | the token (`PromptToken`) |
+  | 4a Token or guest sign-in | no answer yet, a refusal, or a result with no identity: Cancelled. Signed in: kept line, goes on | can't happen in this step: a second press passes to step 10 or 12 | Cancelled; signed in with an only copy: goes on to 10b or 12b | goes on | dropped |
+  | 4b the same with the stored token, under the token lock | in the lock wait: Cancelled; then as 4a. Signed in and the save failed: Cancelled, lost line | as 4a | as 4a; the save failed: Cancelled, lost line | as 4a | as 4a |
+  | 5 An addition: sign in with the stored token | Cancelled, also if it signed in; a new token is saved first, and a failed save adds the lost line | can't happen: an addition has none, every press acts | as Press; no further line of the addition is printed | goes on | dropped |
+  | 6 Start the page sign-in | Cancelled, whatever the answer | can't happen but in an addition; there it is a Press | Cancelled (`round`) | goes on | dropped |
+  | 7 Wait for the redirect | Cancelled | as step 6 | Cancelled (`attempt`) | a terminal with nothing typed: Cancelled; piped: the listener goes on until the time is up; else what was typed is the paste (`attempt`) | the paste; Enter starts a new attempt once the time is up or after an old address (`attempt`) |
+  | 8 Finish | no answer, a refusal, or no identity: Cancelled. Signed in: kept line, goes on | as 4a | Cancelled; an addition, signed in: goes on to step 9 or 13 | goes on | dropped |
+  | 8b the same on a new connection, in an addition: the stored token signs in first | as step 5 until the finish is sent, then as 8 | as 4a | as step 5, then as 8 | goes on | dropped |
+  | 9a An addition, before the new link, no new token | Cancelled at once; as the lock is taken too | can't happen: every press acts | Cancelled (`add`) | goes on | dropped |
+  | 9b the same, with a new token | saving line, saved, then Cancelled; a failed save shows its error | can't happen: as 9a | as Press | as 9a | as 9a |
+  | 10a Save, a question may follow | Cancelled at once, no question; no question needed after all, once the lock is taken: stored | dropped | as Press | goes on; the question is then a no (`askReplace`) | dropped |
+  | 10b the same, with an only copy | saving line, goes on, the question is asked; the save fails: its error, lost note | dropped, no line | saving line, goes on; a question would be needed: not opened, Cancelled, lost note; else stored | as 10a | as 10a |
+  | 11 Replace question | Cancelled; only copy: and the lost note (`finishLogin`) | a Press: it was seen with the question open | as Press (`askReplace`) | a no (`askReplace`) | `y` or `Y`, alone or with Enter: yes; else a no (`isYes`) |
+  | 12a Save, no question left | Cancelled until the lock is taken; after that stored, or the save's error | dropped | as Press | not read (`stopKeys`) | left for the UI or the shell (`stopKeys`) |
+  | 12b the same, with an only copy | saving line, stored; a question would be needed on a terminal: Cancelled, lost note; the save fails: its error, lost note | dropped, no line | as Press | as 12a | as 12a |
+  | 13 An addition, passkey added | "The passkey was added; ..." line, the save finishes; if it fails, its error (`finishAdd`) | can't happen: as 9a | as Press (`finishAdd`) | goes on | dropped |
+  | 14 Done: the last lines, `servers.toml` | nothing; a `SIGINT` goes where it went before the sign-in | as Press | nothing (`finishLogin`) | as 12a | as 12a |
+
+  - **Without a terminal nobody can be asked.** Where a question would be
+    needed (another user's account, or a file that does not read), the save
+    ends with its `--replace` lines, and the lost note for an only
+    copy, also after a press or the end that did not cancel (`finishLogin`).
+  - **Signed in, but nothing to store** (`accountFor`'s reason): it
+    fails with the reason, exit 1, after the kept line if a press came. More
+    presses and the end change nothing: there is no step 10 or 12.
+  - **An addition whose sign-in was another user's:** at step 8 a press prints
+    the kept line, then the error, as after a key; the end cancels. After
+    the registration `finishAdd` fails with its line, whatever came (N57).
+  - **A lone `Esc` that a prompt still holds** (its 100 ms not over) is no press
+    yet: when the browser's redirect or the time limit comes first, it is
+    dropped.
+  - **An addition gives the terminal back only at the end**: at its
+    step 14 keys are read and dropped, and a press does nothing.
+  - A press that comes with an answer in one read at step 11 wins.
+  - After a cancel, a press changes nothing more: one outcome, printed once.
+  - A key read while a prompt's line is being printed counts as typed at the
+    prompt. No program can tell it from a fast answer (2026-12-25).
+  - In every other run the terminal is given back at the start of step 12,
+    after the keys already read are handled by step 12's rule.
+
+  A prompt line is
   redrawn in place, on one row, so it stays under 40 columns (a phone in
   rex): longer text, such as the question before replacing another user's
   account (`The stored account of this server is @bob's.`), goes on a line
@@ -3232,19 +3306,20 @@ Per §4.10.1 and §4.12.2. The flow is OAuth 2.1 authorization code with PKCE.
    `url` of the begin (N52) and prints the text again, so it copies the link
    and starts a local browser again.
    - The cancel keys work in every phase, not only at this prompt: while the
-     dial, the begin, and the finish wait for the server, a watcher reads
-     the keys and cancels on `Ctrl+C`, `Ctrl+D`, or a lone `Esc` (raw mode
-     turns off the terminal's own `Ctrl+C`). Other keys typed then are
-     dropped, so none answers a later question.
+     dial, the begin, and the finish wait for the server, the sign-in's
+     reader (D§7.1) takes the keys and handles `Ctrl+C`, `Ctrl+D`, or a lone
+     `Esc` as its step table says (raw mode turns off the terminal's own
+     `Ctrl+C`). Other keys typed then are dropped, so none answers a later
+     question.
    - A redirect that ends the sign-in (step 8: declined, failed, another
      issuer) ends it from either path. Any other fault (no code, a doubled
      parameter) is shown and the prompt stays open, from either path.
    - Without a terminal, the redirect is read from stdin; when stdin ends,
      what was read is the paste, with or without a line break. Stdin that
      ended with nothing read leaves the loopback listener, until the time
-     is up; the sign-in then fails with exit 1. When stdin ends with nothing
-     read after the time is up, it fails at once, but a redirect that has
-     already arrived is taken first.
+     is up; the sign-in then fails with exit 1. When the time is up and stdin
+     has ended with nothing read, in either order, it fails at once, but a
+     redirect that has already arrived is taken first.
 8. Check the redirect. `state` must equal ours (constant-time compare) before
    anything else in it is used, **including `error`** (§4.12.2). Then:
    - `error=access_denied`: the user declined. Any other `error`: a failed

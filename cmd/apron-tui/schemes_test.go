@@ -958,9 +958,9 @@ func TestLoginRegisterCancelledSaysRotatedTokenLost(t *testing.T) {
 				switch {
 				case !armed.Load():
 				case !tt.key:
-					r.cancel() // SIGINT
+					r.cancel() // the end
 				default:
-					// The guard still reads the keys: it takes this one
+					// The keys are still read: this one is taken
 					// before the save's error is returned.
 					if _, err := r.term.w.Write([]byte("\x03")); err != nil {
 						t.Error(err)
@@ -969,7 +969,7 @@ func TestLoginRegisterCancelledSaysRotatedTokenLost(t *testing.T) {
 					select {
 					case <-r.read:
 					case <-time.After(10 * time.Second):
-						t.Error("no guard read the key")
+						t.Error("nobody read the key")
 					}
 				}
 			}}

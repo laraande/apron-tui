@@ -70,7 +70,7 @@ func (s *pageSignIn) pagesFor(srv proto.Server) []page {
 // choose picks the method (docs/DESIGN.md §7.2): a flag, else the one
 // usable method, else the user's answer when there is a terminal, else
 // the first row that applies.
-func (s *pageSignIn) choose(ctx context.Context, srv proto.Server) (method, error) {
+func (s *pageSignIn) choose(srv proto.Server) (method, error) {
 	switch {
 	case s.given != "":
 		if !offers(srv, "token") {
@@ -108,7 +108,15 @@ func (s *pageSignIn) choose(ctx context.Context, srv proto.Server) (method, erro
 		// (docs/DESIGN.md §7.2 rows 3–5).
 		return opts[0].m, nil
 	}
-	return s.ask(ctx, opts)
+	ctx, err := s.in.enter(stepChoose)
+	if err != nil {
+		return "", err
+	}
+	m, err := s.ask(ctx, opts)
+	if err := s.in.leavePrompt(err); err != nil {
+		return "", err
+	}
+	return m, nil
 }
 
 // ask is the scheme question (V-UX-11). The choices go on a line of their
@@ -134,10 +142,12 @@ func (s *pageSignIn) ask(ctx context.Context, opts []option) (method, error) {
 		var ok bool
 		select {
 		case <-ctx.Done():
+			s.newline() // the prompt's line
 			return "", ctx.Err()
 		case k, ok = <-s.keys:
 		}
 		if !ok {
+			s.newline()
 			return "", ErrCancelled
 		}
 		key := strings.ToLower(strings.TrimRight(string(k), "\r\n"))
@@ -168,18 +178,29 @@ func (s *pageSignIn) ask(ctx context.Context, opts []option) (method, error) {
 // direct signs in with a token or as a guest (docs/DESIGN.md §7.2 rows 1,
 // 2, 6, 7). Nothing is redeemed, so nothing is sent again on another
 // connection.
-func (s *pageSignIn) direct(ctx context.Context, b *client.Bare, m method, token string) (signInResult, error) {
+func (s *pageSignIn) direct(b *client.Bare, m method, token string) (signInResult, error) {
 	req := proto.Auth{Scheme: string(m), Name: s.flags.Name}
 	if m == methodToken {
 		req.Token = token
 	}
+	st := stepDirect
+	if s.sendsStored(req) {
+		st = stepDirectStored
+	}
+	gctx, err := s.in.enter(st)
+	if err != nil {
+		return signInResult{}, err
+	}
 	s.e.Printf("Signing in...")
-	gctx, end := s.guard(ctx)
 	srv := b.Server()
 	ar, sent, err := s.directAuth(gctx, b, req)
-	end()
-	if err == nil {
-		s.keptAfterKey()
+	signedIn := err == nil && ar.You != nil && ar.You.UserID != ""
+	res := signInResult{token: ar.Token, server: srv, m: m, given: sent}
+	if signedIn {
+		res.you = *ar.You
+	}
+	if lerr := s.in.leave(signedIn, signedIn && onlyCopy(res)); lerr != nil {
+		return signInResult{}, lerr
 	}
 	if err != nil {
 		var pe *proto.Error
@@ -188,10 +209,15 @@ func (s *pageSignIn) direct(ctx context.Context, b *client.Bare, m method, token
 		}
 		return signInResult{}, err
 	}
-	if ar.You == nil || ar.You.UserID == "" {
+	if !signedIn {
 		return signInResult{}, errors.New("the server's sign-in result has no identity") // N42
 	}
-	return signInResult{you: *ar.You, token: ar.Token, server: srv, m: m, given: sent}, nil
+	return res, nil
+}
+
+// sendsStored reports a sign-in with the stored token.
+func (s *pageSignIn) sendsStored(req proto.Auth) bool {
+	return req.Scheme == "token" && s.stored.Token != "" && req.Token == s.stored.Token
 }
 
 // directAuth sends req and returns the token it sent. A token that is the
@@ -202,7 +228,7 @@ func (s *pageSignIn) direct(ctx context.Context, b *client.Bare, m method, token
 // not used: the given token is sent as it is. A new token that cannot be
 // saved is noted in s.tokenLost, for signIn to name, as signInStored's is.
 func (s *pageSignIn) directAuth(ctx context.Context, b *client.Bare, req proto.Auth) (proto.AuthResult, string, error) {
-	if req.Scheme != "token" || s.stored.Token == "" || req.Token != s.stored.Token {
+	if !s.sendsStored(req) {
 		ar, err := b.Auth(ctx, req)
 		return ar, req.Token, err
 	}
@@ -222,6 +248,8 @@ func (s *pageSignIn) directAuth(ctx context.Context, b *client.Bare, req proto.A
 	ar, err := b.Auth(ctx, req)
 	if err == nil && same && ar.You != nil && ar.You.UserID == cur.UserID && ar.Token != "" && offers(b.Server(), "token") {
 		cur.Token = ar.Token
+		release := s.holdSave()
+		defer release()
 		err = h.SaveChecked(cur)
 		s.noteLost(err, req.Token, ar.Token, true)
 	}
@@ -245,8 +273,19 @@ func (s *pageSignIn) noteLost(err error, sent, got string, offered bool) {
 // readToken is the token prompt (docs/DESIGN.md §7.2 row 7): raw mode, no
 // echo, so the token stays out of the pane's scrollback. A paste may wrap;
 // the paste reader drops the line breaks of the wrap.
-func (s *pageSignIn) readToken(ctx context.Context) (string, error) {
-	return PromptToken(ctx, s.keys, s.e, s.newline)
+func (s *pageSignIn) readToken() (string, error) {
+	ctx, err := s.in.enter(stepToken)
+	if err != nil {
+		return "", err
+	}
+	t, err := PromptToken(ctx, s.keys, s.e, s.newline)
+	if errors.Is(err, context.Canceled) {
+		s.newline() // PromptToken leaves the prompt's line at ctx's end alone
+	}
+	if err := s.in.leavePrompt(err); err != nil {
+		return "", err
+	}
+	return t, nil
 }
 
 // PromptToken is the token prompt's loop, shared by login and tail: it
@@ -339,9 +378,20 @@ func (s *pageSignIn) signInStored(ctx context.Context, b *client.Bare) error {
 	}
 	s.adding = ar.You.UserID
 	offered := offers(b.Server(), "token")
+	release := s.holdSave()
+	defer release()
 	err = g.Signed(ar.You.UserID, ar.Token, offered)
 	s.noteLost(err, a.Token, ar.Token, offered)
 	return err
+}
+
+// holdSave keeps signals after the first from killing the process while a
+// token that the server may have rotated is saved (docs/DESIGN.md §7.1).
+func (s *pageSignIn) holdSave() (release func()) {
+	if s.hold == nil {
+		return func() {}
+	}
+	return s.hold()
 }
 
 // addsPasskey reports whether this run adds a passkey to the stored
@@ -379,6 +429,14 @@ func accountFor(res signInResult) (a auth.Account, why string) {
 	// N59: a passkey sign-in or registration shows that the account has a
 	// passkey.
 	return auth.Account{Scheme: "token", Token: res.token, UserID: res.you.UserID, Passkey: res.pg.scheme == "webauthn"}, ""
+}
+
+// onlyCopy reports a sign-in whose result holds a token that may be the only
+// way back into the account (N55): a guest's, or a new one of a token
+// sign-in.
+func onlyCopy(res signInResult) bool {
+	a, _ := accountFor(res)
+	return a.Token != "" && (res.m == methodGuest || res.m == methodToken && res.token != "")
 }
 
 // wayBack is what login can say about the token it stored (§3.2.1

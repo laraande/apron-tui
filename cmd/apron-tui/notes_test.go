@@ -148,7 +148,7 @@ func TestLoginOutcomeReason(t *testing.T) {
 	}
 }
 
-// B7 (slice M2.3d2): a Ctrl+C or SIGINT while a new token is stored (here:
+// B7 (slice M2.3d2): a Ctrl+C or the end while a new token is stored (here:
 // the token lock is held by another process) does not drop it: a guest's
 // token, or one a token sign-in's result carries, may be the only way back
 // (N55), so a line says it is being saved, the store finishes, and the

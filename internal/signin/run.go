@@ -33,22 +33,30 @@ type Env struct {
 	// (docs/DESIGN.md §7.3 step 9); nil: (*client.Bare).Silent.
 	Silent func(*client.Bare) bool
 	// AfterFinish is a test hook: called when a page sign-in's finish has
-	// been answered, while its guard still reads the keys; nil: none.
+	// signed in, while the keys are still read at its step; nil: none.
 	AfterFinish func()
+	// AfterRefusal is a test hook: called when an addition's finish was
+	// refused for want of a passkey sign-in, before the refusal is handled;
+	// nil: none.
+	AfterRefusal func()
+	// BeforeLock and LockTaken are test hooks: called before the token lock
+	// of a save is awaited, and once it is taken and a press no longer
+	// cancels it; nil: none.
+	BeforeLock, LockTaken func()
 	// AfterStoredSave is a test hook: called when a sign-in with the stored
 	// token has tried to save its result and noted a lost token; nil: none.
 	AfterStoredSave func()
 	// AfterLock is a test hook: called when the token lock has been taken
-	// while the reader of its wait still runs; nil: none.
+	// while the keys of its wait are still read; nil: none.
 	AfterLock func()
-	// AfterLockWait is a test hook: called when a lock wait's reader has
-	// ended, with the keys it left; nil: none.
+	// AfterLockWait is a test hook: called when a lock wait whose keys were
+	// read has ended, with the keys that wait to be read; nil: none.
 	AfterLockWait func(keys <-chan []byte)
-	// KeyRead is a test hook: called when a guard or a lock wait's reader
-	// has read a key, before it acts on it; nil: none.
+	// KeyRead is a test hook: called when a key has been read outside a
+	// prompt, before it is acted on; nil: none.
 	KeyRead func()
-	// LockWaiting is a test hook: called once the reader of a lock wait
-	// runs, before the lock is awaited; nil: none.
+	// LockWaiting is a test hook: called once the keys of a lock wait are
+	// read, before the lock is awaited; nil: none.
 	LockWaiting func()
 	// SessionGuest: the sign-in runs from inside the UI, whose session
 	// signs in after it. A guest that cannot get a token is then left
@@ -89,6 +97,10 @@ type Options struct {
 	// release is called (cmd's interruptRouter.hold): a token that is the only
 	// way back is stored whole.
 	Hold func() (release func())
+	// Divert sends a SIGINT to press until undo is called (cmd's
+	// interruptRouter.divert): a press of a cancel key, for the sign-in to
+	// handle. nil: none comes.
+	Divert func(press func()) (undo func())
 }
 
 // Outcome is how a sign-in ended. login prints it as it goes and
@@ -117,7 +129,7 @@ type Outcome struct {
 func Run(ctx context.Context, env Env, opts Options) Outcome {
 	s := &pageSignIn{env: env, o: opts.Out, e: opts.Err, addr: opts.Addr, cfg: opts.Config, flags: opts.Flags,
 		ascii: opts.ASCII, noColor: opts.NoColor, store: opts.Store, stored: opts.Stored,
-		given: opts.Given, promptToken: opts.PromptToken, addServer: opts.AddServer, hold: opts.Hold}
+		given: opts.Given, promptToken: opts.PromptToken, addServer: opts.AddServer, hold: opts.Hold, divert: opts.Divert}
 	return s.signIn(ctx)
 }
 
@@ -129,6 +141,12 @@ func (s *pageSignIn) signIn(ctx context.Context) Outcome {
 	}
 	s.stopKeys = stop
 	defer stop()
+	cfg := inputConfig{e: s.e, keyRead: s.env.KeyRead, divert: s.divert, hold: s.hold, addition: s.addsPasskey()}
+	if s.raw {
+		cfg.keys = s.keys
+	}
+	s.in = startInput(ctx, cfg)
+	defer s.in.stop() // before stop: input ends before the keys' reader
 	if s.guestUnstorable() && !s.addsPasskey() {
 		if s.flags.Guest {
 			// A guest is always another user, and nothing could store
@@ -144,10 +162,10 @@ func (s *pageSignIn) signIn(ctx context.Context) Outcome {
 		if s.tokenLost {
 			// The terminal is given back first: the run's last lines end
 			// as any other output's do.
-			stop()
+			s.in.giveBack(stop)
 		}
 		var o Outcome
-		if errors.Is(err, ErrCancelled) || ctx.Err() != nil {
+		if errors.Is(err, ErrCancelled) || ctx.Err() != nil && !s.saveFailed {
 			o = s.cancelled()
 		} else {
 			o = s.fail("%s", sanitize.Line(err.Error()))

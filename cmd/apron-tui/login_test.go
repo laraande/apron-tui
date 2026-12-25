@@ -81,12 +81,11 @@ type loginRun struct {
 	cancel              context.CancelFunc
 	cfgDir, stateDir    string
 	browser             *syncBuf // URLs passed to openBrowser
-	// read has a token for each key a guard or a lock wait's reader read
-	// (Env.KeyRead).
+	// read has a token for each key read outside a prompt (Env.KeyRead).
 	read chan struct{}
 }
 
-// awaitKey waits until a guard or a lock wait's reader has read a key.
+// awaitKey waits until a key has been read outside a prompt.
 func (r *loginRun) awaitKey(t *testing.T) {
 	t.Helper()
 	select {
@@ -113,6 +112,7 @@ type loginOpts struct {
 	afterFinish, afterLock, lockWaiting func()
 	afterLockWait                       func(keys <-chan []byte)
 	afterStoredSave                     func() // loginEnv's hook
+	beforeLock, lockTaken, afterRefusal func() // loginEnv's hooks
 }
 
 func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
@@ -160,6 +160,7 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	env.AfterFinish, env.AfterLock, env.LockWaiting = opts.afterFinish, opts.afterLock, opts.lockWaiting
 	env.AfterLockWait = opts.afterLockWait
 	env.AfterStoredSave = opts.afterStoredSave
+	env.BeforeLock, env.LockTaken, env.AfterRefusal = opts.beforeLock, opts.lockTaken, opts.afterRefusal
 	if opts.noTTY {
 		env.TTY = nil
 	}
@@ -475,7 +476,7 @@ func TestLoginCancelKeys(t *testing.T) {
 	}
 }
 
-// An interrupt (SIGINT outside raw mode) cancels too.
+// The end of the context cancels too.
 func TestLoginInterrupted(t *testing.T) {
 	srv := fakeserver.Start(t)
 	r := startLogin(t, loginOpts{}, srv.URL)
@@ -2442,7 +2443,7 @@ func TestLoginReplaceNoSecondQuestion(t *testing.T) {
 
 // BACKLOG "A cancel key during login's redial is not acted on": the
 // connection died while the token prompt was open, so run dials again
-// under a guard; a cancel key read during that redial cancels the
+// with the keys read; a cancel key read during that redial cancels the
 // sign-in as one during the first dial does, though the dial itself
 // succeeds: the new connection is closed and nothing is sent on it.
 func TestLoginCancelKeyDuringRedial(t *testing.T) {
@@ -2494,10 +2495,10 @@ func TestLoginCancelKeyDuringRedial(t *testing.T) {
 }
 
 // BACKLOG "A passkey sign-in kept after a cancel key says nothing": a
-// cancel key that the guard around a page sign-in's finish reads after the
+// cancel key read at a page sign-in's finish after the
 // server answered leaves the sign-in kept, with the line direct prints
 // (the sign-in happened), and cancels nothing later. The hook types the
-// key once the finish has been answered, while the guard still reads.
+// key once the finish has been answered, while the keys are still read.
 func TestN54_PageFinishKeptAfterCancelKey(t *testing.T) {
 	const kept = "The server had already signed in when the key was pressed: the sign-in is kept."
 	for _, key := range []string{"\x03", "\x04", "\x1b"} {
@@ -2746,10 +2747,10 @@ func TestLoginEscThenEnterCancels(t *testing.T) {
 	})
 }
 
-// A cancel key pressed again after a guard took one and the sign-in went on
+// A cancel key pressed again after one was read and the sign-in went on
 // (the server had already signed in, F7) is dropped before the replace
 // question, whether the lock is free or held: the question is asked, as
-// askReplace's drain does, and the lock's reader follows the same rule.
+// at the step before the question and in its wait for the lock.
 func TestLoginRepeatCancelKeyAfterKeptSignInIsDropped(t *testing.T) {
 	for _, held := range []bool{false, true} {
 		t.Run(fmt.Sprintf("lock held %v", held), func(t *testing.T) {
@@ -2800,10 +2801,9 @@ func TestLoginRepeatCancelKeyAfterKeptSignInIsDropped(t *testing.T) {
 	}
 }
 
-// A signal during the store after a yes (raw mode is off then, so Ctrl+C is
-// a SIGINT) cancels the sign-in with a token that is kept (B7) even when
-// another run changed the account meanwhile and the second question is not
-// asked (F5): "sign-in cancelled" and warnLost's note, not the
+// The end of the context during the store after a yes cancels the sign-in
+// with a token that is kept (B7) even when another run changed the account
+// meanwhile and the second question is not asked (F5): "sign-in cancelled" and warnLost's note, not the
 // no-terminal "not stored" line.
 func TestLoginSignalAfterYesWithSecondQuestionCancels(t *testing.T) {
 	srv := fakeserver.Start(t)
@@ -2820,7 +2820,7 @@ func TestLoginSignalAfterYesWithSecondQuestionCancels(t *testing.T) {
 	}
 	r.term.typeKeys(t, "y")
 	waitKeysStopped(t, r, h)
-	r.cancel() // SIGINT
+	r.cancel() // the end
 	waitFor(t, r.stderr, "The new token is being saved")
 	if err := h.Save(auth.Account{Scheme: "token", Token: "CAROL", UserID: "carol"}); err != nil {
 		t.Fatal(err)
@@ -2965,8 +2965,8 @@ func TestLoginRegisterFinishKeptAfterCancelKey(t *testing.T) {
 //   - After the server added the passkey (finishAdd) the line says the
 //     token (or the account) is being saved, and the save finishes.
 //
-// Each test waits for the lock wait's reader (the lockWaiting hook), not
-// for time.
+// Each test waits until the keys of the lock wait are read (the lockWaiting
+// hook), not for time.
 func TestN59_RegisterCancelKeyDuringLockWait(t *testing.T) {
 	const saving = "The new token is being saved: it is the only way back into this account. Wait..."
 	// before runs --register over an account with a passkey up to the
@@ -3150,7 +3150,7 @@ func TestLoginSignalAfterYesWithUnreadableFileCancels(t *testing.T) {
 	}
 	r.term.typeKeys(t, "y")
 	waitKeysStopped(t, r, h)
-	r.cancel() // SIGINT
+	r.cancel() // the end
 	waitFor(t, r.stderr, "The new token is being saved")
 	unreadableAccount(t, path, "mode")
 	h.Unlock()
@@ -3162,10 +3162,10 @@ func TestLoginSignalAfterYesWithUnreadableFileCancels(t *testing.T) {
 }
 
 // With the only copy of the new token (N55), a cancel key typed before the
-// replace question, with the lock free (here: after the lock wait's reader
-// ended), does not end the sign-in unasked: it is dropped, the question is
-// asked, and y stores the token. A cancel key at the question still
-// cancels, with warnLost's note.
+// replace question, with the lock free (here: after the lock wait
+// ended), does not end the sign-in unasked: the saving line is printed, the
+// question is asked, and y stores the token. A cancel key at the question
+// still cancels, with warnLost's note.
 func TestN55_CancelKeyBeforeQuestionKeepsNewToken(t *testing.T) {
 	for _, answer := range []string{"y", "\x03"} {
 		t.Run(fmt.Sprintf("%q", answer), func(t *testing.T) {
@@ -3283,7 +3283,7 @@ func TestN59_RegisterSavingLineOnce(t *testing.T) {
 	}
 }
 
-// A signal (SIGINT) during --register's wait for the token lock keeps the
+// The end of the context during --register's wait for the token lock keeps the
 // new token as a cancel key does (N55, N59): the saving line, the wait
 // goes on, the token is stored with the passkey note. Before the new
 // passkey's link the sign-in is then cancelled; after the passkey was
@@ -3316,7 +3316,7 @@ func TestN59_RegisterSignalDuringLockWait(t *testing.T) {
 			case <-time.After(10 * time.Second):
 				t.Fatal("no wait for the lock")
 			}
-			r.cancel() // SIGINT
+			r.cancel() // the end
 			waitFor(t, r.stderr, line)
 			time.Sleep(100 * time.Millisecond)
 			if code, ok := r.exited(); ok {

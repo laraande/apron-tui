@@ -92,15 +92,20 @@ signed-out server: on its name in the sidebar (`←` from the messages, then
 `↑`/`↓` to it), or in the empty input when there is no room yet. The UI steps
 aside and the sign-in runs on the plain terminal, as [`apron-tui
 login`](COMMANDS.md#apron-tui-login) does, under the line `Signing in to
-<address> · Ctrl+C cancels`. When it ends, the UI comes back at once: the
-status bar says who signed in, and the server connects; or it says why not (on
-the welcome screen, under the address, which is kept for you to fix), or
-`sign-in cancelled`. `Ctrl+C`, `Ctrl+D` or `Esc` cancel the sign-in only,
-never the UI; your drafts and unsent messages stay as they were, and a failed
-message of that server stays failed until you sign in and press `R` on it. A
-notice worth keeping, such as a token that is the only way back into the
-account, is also left in the messages. The sign-in does not use
-`$APRON_TOKEN`.
+<address> · Ctrl+C cancels`. When it ends, the UI comes back at once: the status
+bar says who signed in, and the server connects; or it says why not (on the
+welcome screen, under the address, which is kept for you to fix), or `sign-in
+cancelled`. `Ctrl+C`, `Ctrl+D` or `Esc` cancel the sign-in only, never the UI.
+When the server has just signed you in, such a key may come too late: a line
+says that the sign-in is kept, or that a token that is the only way back into
+the account is being saved, and the sign-in goes on. After that line, a key
+still cancels at the question before replacing another user's account; while the
+account waits to be stored, the first such key is dropped and the next one
+cancels, unless the token is the only way back. Your drafts and unsent messages
+stay as they were, and a failed message of that server stays failed until you
+sign in and press `R` on it. A notice worth keeping, such as a token that is the
+only way back into the account, is also left in the messages. The sign-in does
+not use `$APRON_TOKEN`.
 
 ### Adding a server
 

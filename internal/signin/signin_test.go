@@ -162,33 +162,43 @@ func TestSaveAccountUnreadableUnderLock(t *testing.T) {
 	})
 }
 
-// A unit test of guard and askReplace for the case direct keeps a
-// sign-in after a cancel key (the server signed in before the guard read
-// it, so the sign-in is kept and keyCancel reset): the user presses the
-// key again, as nothing seemed to happen, after the guard has ended. The
-// replace question's drain does not read that key as a cancel, and the
-// question is asked (found by the fix's re-check and second review).
+// A unit test of input and askReplace for the case direct keeps a sign-in
+// after a cancel key (the server signed in before the key was handled): the
+// user presses the key again, as nothing seemed to happen, after the wait
+// has ended. That key is not read as a cancel at the replace question, and
+// the question is asked (found by the fix's re-check and second review).
 func TestLoginGuardLeftoverCancelKeyIsNotReplaceCancel(t *testing.T) {
 	for _, k := range []string{"\x03", "\x04", "\x1b"} {
 		t.Run(fmt.Sprintf("%q", k), func(t *testing.T) {
 			keys := make(chan []byte, 16)
 			e := &syncBuf{}
 			s := &pageSignIn{raw: true, keys: keys, e: out.New(e)}
-			gctx, end := s.guard(t.Context())
+			s.in = startInput(t.Context(), inputConfig{keys: keys, e: s.e})
+			defer s.in.stop()
+			gctx, err := s.in.enter(stepDirect)
+			if err != nil {
+				t.Fatal(err)
+			}
 			keys <- []byte("\x03")
 			<-gctx.Done()
-			end()
-			if !s.keyCancel.Load() {
-				t.Fatal("the guard did not take the cancel key")
+			if err := s.in.leave(true, false); err != nil { // the sign-in is kept
+				t.Fatal(err)
 			}
-			s.keyCancel.Store(false) // direct: the sign-in is kept
-			keys <- []byte(k)        // pressed again, after the guard ended
+			waitFor(t, e, keptSignIn)
+			keys <- []byte(k) // pressed again, after the wait ended
+			if _, err := s.in.enter(stepSave); err != nil {
+				t.Fatal(err)
+			}
+			qctx, err := s.in.enter(stepQuestion)
+			if err != nil {
+				t.Fatal(err)
+			}
 			got := make(chan bool, 1)
-			go func() { got <- s.askReplace(t.Context(), "bob", nil, "ada") }()
+			go func() { got <- s.askReplace(qctx, "bob", nil, "ada") }()
 			waitFor(t, e, "Replace it with @ada? [y/N] ")
 			keys <- []byte("n")
-			if yes := <-got; yes || s.replaceCancel {
-				t.Errorf("yes %v, cancelled %v, want a plain no:\n%s", yes, s.replaceCancel, e.String())
+			if yes := <-got; yes || s.in.isCancelled() {
+				t.Errorf("yes %v, cancelled %v, want a plain no:\n%s", yes, s.in.isCancelled(), e.String())
 			}
 		})
 	}

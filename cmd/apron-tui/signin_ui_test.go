@@ -408,6 +408,7 @@ func TestN79_UISignInNamesNoFlag(t *testing.T) {
 	var term strings.Builder
 	c.SetStdout(&term)
 	_ = c.Run() // only the terminal's text is checked
+	c.Outcome() // as the UI does: it ends the diversion of SIGINT
 	got := term.String()
 	if strings.Contains(got, "--insecure") {
 		t.Errorf("names a flag the user never typed:\n%s", got)

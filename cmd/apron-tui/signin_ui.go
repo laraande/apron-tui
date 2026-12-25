@@ -105,8 +105,8 @@ type uiSignIn struct {
 	insecure bool // the user said yes to the N79 question
 	w        io.Writer
 	out      signin.Outcome
-	// ctx is the sign-in's; a SIGINT cancels it, until Outcome calls
-	// undo.
+	// ctx is the sign-in's; a SIGINT cancels it before signin.Run, which
+	// diverts it to a press while it runs, and until Outcome calls undo.
 	ctx    context.Context
 	cancel context.CancelFunc
 	undo   func()
@@ -123,9 +123,10 @@ func (c *uiSignIn) SetStdout(w io.Writer) { c.w = w }
 func (c *uiSignIn) SetStderr(io.Writer) {}
 
 // Run runs login's sign-in to the address under a one-line header. A
-// SIGINT meanwhile, or since the sign-in was made, cancels the sign-in
-// only (signals.go), and does nothing from its end until the UI takes the
-// outcome: tea.Exec gives
+// SIGINT since the sign-in was made cancels it only (signals.go). While
+// signin.Run runs, it is a press, which may keep the sign-in
+// (docs/DESIGN.md §7.1's table), and from its end until the UI takes the
+// outcome it does nothing: tea.Exec gives
 // the terminal back to the UI in between, and a Ctrl+C typed then must
 // not quit the UI (V-UX-1). That holds because the router is the only
 // SIGINT handler: ui.RunShell turns Bubble Tea's off, which would

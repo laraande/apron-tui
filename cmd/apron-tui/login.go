@@ -205,7 +205,7 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 
 	opts := signin.Options{Out: o, Err: e, Addr: addr, Config: ccfg, Flags: f.Flags,
 		Store: store, Stored: stored, PromptToken: promptToken,
-		AddServer: func(addr string) error { return addServer(dir, addr) }, Hold: interrupts.hold}
+		AddServer: func(addr string) error { return addServer(dir, addr) }, Hold: interrupts.hold, Divert: interrupts.divert}
 	opts.ASCII, opts.NoColor = displayFlags(env.Getenv, cfg)
 	if given != nil && given.Scheme == "token" {
 		opts.Given = given.Token
