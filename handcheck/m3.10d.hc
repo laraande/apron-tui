@@ -57,7 +57,7 @@ check "joined, Enter on it goes there"
   see   "see #Operations and"
   key   esc
   key   o
-  see   "Enter go"
+  see   "Enter go ·"
   key   enter
   see   "SELECT"
   see-not "VIEW"

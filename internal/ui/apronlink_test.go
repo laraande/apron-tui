@@ -1350,7 +1350,8 @@ func TestApronLinkHostile(t *testing.T) {
 }
 
 // C18 (B8): links are read once at open; a draw or a key reads none and
-// looks up at most the selected one.
+// looks up at most the selected one, for the hint and for the line above
+// the bar (fix-links-enter-clue).
 func TestApronLinkWork(t *testing.T) {
 	var b strings.Builder
 	n := 0
@@ -1367,7 +1368,7 @@ func TestApronLinkWork(t *testing.T) {
 		looks := m.apronLookups
 		keys(m, k)
 		plainScreen(m)
-		if m.apronReads != reads || m.apronLookups-looks > 1 {
+		if m.apronReads != reads || m.apronLookups-looks > 2 {
 			t.Fatalf("%s: %d reads, %d lookups", k, m.apronReads-reads, m.apronLookups-looks)
 		}
 	}

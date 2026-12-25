@@ -20,6 +20,6 @@ https://link.apron.chat/#room=ops&token=abc
                                             
 [1mApron link[m[2m · [m[2mcan't be read[m                  
 apron:?room=ops&x=%zz                       
-[2mcontains shell characters: don't paste it[m   
+[2m Enter goes to the room[m                     
 [1;47;30m VIEW [m live[2m · [mExample Chat           [2mq close[m
 -- no cursor
