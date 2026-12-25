@@ -3,11 +3,9 @@
 # aprond. You rename aprond's first room, `#General` (ID `general`), to
 # Commons and leave it, then give #design the title Commons too. `o` on a
 # link to the room you left shows `not joined · #general`, and `Enter`
-# says `you are not in #general: /join general`.
+# opens it to read (since M3.10j1).
 #
-# It presses Enter ONLY ON AN APRON LINK, which starts no browser. This
-# WRITES TO THE CLIPBOARD of the terminal it runs in (OSC 52), where the
-# terminal passes it: the link replaces what you had there.
+# It presses Enter ONLY ON AN APRON LINK, which starts no browser.
 
 me    email me@hc.test
 user  bob   guest Bob
@@ -35,7 +33,7 @@ check "give #design the same title"
   key   enter
   see   "renamed #design to #Commons"
 
-check "o and Enter name the room you left by its ID"
+check "o names the room you left by its ID, and Enter opens it"
   type  "old room https://link.apron.chat/#room=general"
   key   enter
   see   "old room https://link.apron.chat/#room=general"
@@ -43,5 +41,7 @@ check "o and Enter name the room you left by its ID"
   key   o
   see   "Apron link · not joined · #general"
   see-not "not joined · #Commons"
+  see   "Enter read"
   key   enter
-  see   "you are not in #general: /join general"
+  see   "not joined: new messages don't show"
+  see-not "copied"

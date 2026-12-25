@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/charmbracelet/x/exp/golden"
 
@@ -54,26 +53,20 @@ func TestApronLineNamesLookAlikeByID(t *testing.T) {
 	}
 }
 
-// C1 (F2): the bar's text, and its short form.
+// C1 (F2), since M3.10j1: Enter opens the room to read by its ID, and copies
+// nothing.
 func TestApronEnterNamesLookAlikeByID(t *testing.T) {
 	for _, tc := range alikeCases {
 		t.Run(tc.name, func(t *testing.T) {
 			m := knownOn(t, Options{}, 100, 30, "<apron:?room="+tc.id+">", tc.list)
-			keys(m, "enter")
-			short := "copied; you are not in " + tc.want
-			if want := short + ": /join " + tc.id; noteText(m) != want {
-				t.Errorf("bar %q, want %q", noteText(m), want)
-			}
-			if m.notice.short.String() != short {
-				t.Errorf("short %q, want %q", m.notice.short, short)
-			}
+			takesReads(m)
+			openedToRead(t, m, keys(m, "enter"), roomRef{0, tc.id})
 		})
 	}
 }
 
-// lineAndBar are the host line of an Apron link to room id, opened again,
-// and the bar's text after Enter on it.
-func lineAndBar(t *testing.T, m *Shell) (string, string) {
+// hostLine is the host line of an Apron link in the view opened again.
+func hostLine(t *testing.T, m *Shell) string {
 	t.Helper()
 	if m.links != nil {
 		keys(m, "q")
@@ -81,9 +74,7 @@ func lineAndBar(t *testing.T, m *Shell) (string, string) {
 	keys(m, "o")
 	plainScreen(m)
 	head, _ := rowsOfView(t, m, 0)
-	step(m, time.Minute)
-	keys(m, "enter")
-	return head, noteText(m)
+	return head
 }
 
 // C2 (F1): the name follows the title, at the next opening of the view.
@@ -95,14 +86,12 @@ func TestApronLookAlikeFollowsRename(t *testing.T) {
 		{"Releases", "#Releases"},
 	} {
 		feed(m, serverMsg{0, client.RoomsNamed{Rooms: []client.NamedRoom{{ID: "r9", Title: tc.title}}}})
-		head, said := lineAndBar(t, m)
-		if want := "Apron link · not joined · " + tc.name; head != want {
+		if head, want := hostLine(t, m), "Apron link · not joined · "+tc.name; head != want {
 			t.Errorf("%s: host line %q, want %q", tc.title, head, want)
 		}
-		if want := "copied; you are not in " + tc.name + ": /join r9"; said != want {
-			t.Errorf("%s: bar %q, want %q", tc.title, said, want)
-		}
 	}
+	takesReads(m)
+	openedToRead(t, m, keys(m, "enter"), roomRef{0, "r9"})
 }
 
 // C3 (F1, F2): on another server, the clash is looked for among that server's
@@ -122,13 +111,11 @@ func TestApronLookAlikeOnAnotherServer(t *testing.T) {
 			roomsListed(1, append(tc.others, nj("r9", tc.title))...))
 		m.servers[1].state, m.servers[1].hasRooms = client.Live, true
 		keys(m, "up")
-		head, said := lineAndBar(t, m)
-		if want := "Apron link · not joined · " + tc.name + " in Home Lab"; head != want {
+		if head, want := hostLine(t, m), "Apron link · not joined · "+tc.name+" in Home Lab"; head != want {
 			t.Errorf("%s: host line %q, want %q", tc.title, head, want)
 		}
-		if want := "copied; you are not in " + tc.name + " on Home Lab"; said != want {
-			t.Errorf("%s: bar %q, want %q", tc.title, said, want)
-		}
+		takesReads(m)
+		openedToRead(t, m, keys(m, "enter"), roomRef{1, "r9"})
 	}
 }
 
@@ -136,31 +123,26 @@ func TestApronLookAlikeOnAnotherServer(t *testing.T) {
 func TestApronTitleThatIsTheIDStays(t *testing.T) {
 	for id, title := range map[string]string{"lab": "Lab", "r9": "Plans"} {
 		m := knownOn(t, Options{}, 100, 30, "<apron:?room="+id+">", roomsListed(0, nj(id, title)))
-		head, said := lineAndBar(t, m)
-		if want := "Apron link · not joined · #" + title; head != want {
+		if head, want := hostLine(t, m), "Apron link · not joined · #"+title; head != want {
 			t.Errorf("host line %q, want %q", head, want)
 		}
-		if want := "copied; you are not in #" + title + ": /join " + id; said != want {
-			t.Errorf("bar %q, want %q", said, want)
-		}
+		takesReads(m)
+		openedToRead(t, m, keys(m, "enter"), roomRef{0, id})
 	}
 }
 
 // F3, as the user decided on 2026-12-24: a title that is the ID ignoring case
 // stays also beside a joined room with the same title. The address under the
-// line tells them apart; that room's name takes the ID's place after /join
-// (N44).
+// line tells them apart, and Enter opens the room of the ID (M3.10j1).
 func TestApronTitleThatIsTheIDStaysBesideItsTwin(t *testing.T) {
 	m := knownOn(t, Options{}, 100, 30, "<apron:?room=GENERAL>", roomsListed(0, nj("GENERAL", "General")))
 	feed(m, roomsPut(0, client.Room{ID: "general", Title: "General"}))
-	head, said := lineAndBar(t, m)
-	if want := "Apron link · not joined · #General"; head != want {
+	if head, want := hostLine(t, m), "Apron link · not joined · #General"; head != want {
 		t.Errorf("host line %q, want %q", head, want)
 	}
-	if want := "copied; you are not in #General: /join it first"; said != want {
-		t.Errorf("bar %q, want %q", said, want)
-	}
 	shows(t, m, "apron:?room=GENERAL")
+	takesReads(m)
+	openedToRead(t, m, keys(m, "enter"), roomRef{0, "GENERAL"})
 }
 
 // The user's decision of 2026-12-24 for M3.10i: a look-alike room open to
@@ -174,25 +156,23 @@ func TestApronLookAlikeOpenToReadKeepsTitle(t *testing.T) {
 	if !m.reading() {
 		t.Fatalf("not open to read:\n%s", plainScreen(m))
 	}
-	check := func(name string) {
+	check := func(name string, where apronCase) {
 		t.Helper()
 		k := apronKeys{room: "r9"}
-		where, ref := m.apronWhere(k, 0)
+		if got, _ := m.apronWhere(k, 0); got != where {
+			t.Errorf("case %v, want %v", got, where)
+		}
 		if lead, _, _ := m.apronLead(k, 0, &apronNames{}); lead.String() != name {
 			t.Errorf("lead %q, want %q", lead, name)
 		}
-		short := "you are not in " + name
-		if text, _ := m.apronWhy(where, k, ref); text != short+": /join r9" {
-			t.Errorf("Enter text %q, want %q", text, short+": /join r9")
-		}
 	}
-	check("#General")
+	check("#General", apronAgain)
 	keys(m, append([]string{"ctrl+k"}, typed("ops")...)...)
 	keys(m, "enter")
 	if m.reading() {
 		t.Fatalf("still open to read:\n%s", plainScreen(m))
 	}
-	check("#r9")
+	check("#r9", apronRead)
 }
 
 // F4: /join keeps the title.
@@ -228,7 +208,13 @@ func TestApronLookAlikeHostileID(t *testing.T) {
 		plain := knownOn(t, Options{}, w, 30, "<apron:?room=r9>", roomsListed(0, nj("r9", "General")))
 		m := knownOn(t, Options{}, w, 30, "<"+link.String()+">", roomsListed(0, nj(id, "General")))
 		allowed := hostile.Styles(plain.View().Content)
+		takesReads(plain)
+		takesReads(m)
+		failed := func(id string) serverMsg {
+			return readingEv(id, client.ReadFailed, func(r *client.RoomReading) { r.Reason = "broken" })
+		}
 		keys(plain, "enter")
+		feed(plain, failed("r9"))
 		for sgr := range hostile.Styles(plain.View().Content) {
 			allowed[sgr] = true
 		}
@@ -242,13 +228,15 @@ func TestApronLookAlikeHostileID(t *testing.T) {
 		if !strings.HasPrefix(head, "Apron link · not joined · #漢") || sanitize.StringWidth(head) > w {
 			t.Errorf("%d: host line %q", w, head)
 		}
-		keys(m, "enter")
+		// M3.10j1: Enter opens the room by that ID.
+		openedToRead(t, m, keys(m, "enter"), roomRef{0, id})
 		check()
-		if !strings.HasPrefix(noteText(m), "copied; you are not in #漢") {
-			t.Errorf("%d: bar %q", w, noteText(m))
-		}
-		if !strings.Contains(lastRow(m), "you are not in #漢") {
-			t.Errorf("%d: drawn %q", w, lastRow(m))
+		// Without a title the ID is the name in the pane and the bar.
+		feed(m, serverMsg{0, client.RoomsNamed{Rooms: []client.NamedRoom{{ID: id}}}})
+		feed(m, failed(id))
+		check()
+		if bar := lastRow(m); !strings.Contains(bar, "can't read #漢") {
+			t.Errorf("%d: bar %q", w, bar)
 		}
 	}
 }

@@ -209,9 +209,15 @@ var apronStates = []struct {
 	{"no rooms", "apron:?room=nope", func(m *Shell) { m.servers[0].hasRooms = false },
 		"Example Chat has no rooms", "", "#nope"},
 	{"not in, here", "apron:?room=nope", nil, "you are not in #nope: /join it first", "you are not in #nope", "#nope"},
-	{"not in, a title", "apron:?room=r9&message=5", func(m *Shell) {
+	// A known room is opened to read when its server is live (M3.10j1, B1),
+	// so its title is met on a link still copied.
+	{"a known room, not connected", "apron:?room=r9&message=5", func(m *Shell) {
 		feed(m, serverMsg{0, client.NotJoined{Rooms: []client.NotJoinedRoom{{ID: "r9", Title: "releases"}}}})
-	}, "you are not in #releases: /join r9", "you are not in #releases", "not joined · #releases, a message"},
+		m.servers[0].state = client.Backoff
+	}, "Example Chat is not connected", "", "not joined · #releases, a message"},
+	{"a token, a known room not joined", "apron:?room=r9&token=abc", func(m *Shell) {
+		feed(m, serverMsg{0, client.NotJoined{Rooms: []client.NotJoinedRoom{{ID: "r9", Title: "releases"}}}})
+	}, "an invite or sign-in link is not followed here", "not followed: an invite or sign-in link", "invite or sign-in link"},
 	{"not in, another server", "apron:?server=wss://home.example/&room=nope", func(m *Shell) { m.servers[1].hasRooms = true },
 		"you are not in #nope on Home Lab", "you are not in #nope", "#nope in Home Lab"},
 	{"not in, no room in view", "apron:?room=nope", func(m *Shell) { m.cur = roomRef{} },

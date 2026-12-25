@@ -59,6 +59,20 @@ func knownOn(t *testing.T, o Options, w, h int, text string, msgs ...serverMsg) 
 	return m
 }
 
+// takesReads stands in for the session's reads, which outShell's does not
+// take.
+func takesReads(m *Shell) { m.askRead = func(int, string) bool { return true } }
+
+// openedToRead fails unless the view closed in SELECT onto room ref, open to read,
+// and nothing was written (M3.10j1, B1, B2).
+func openedToRead(t *testing.T, m *Shell, cmd tea.Cmd, ref roomRef) {
+	t.Helper()
+	silent(t, cmd)
+	if m.links != nil || m.top() != modeSelection || m.cur != ref || !m.reading() {
+		t.Errorf("view %v, mode %v, room %v, reading %v, want %v open (bar %q)", m.links != nil, m.top(), m.cur, m.reading(), ref, noteText(m))
+	}
+}
+
 func shows(t *testing.T, m *Shell, want ...string) {
 	t.Helper()
 	p := plainScreen(m)
@@ -446,6 +460,9 @@ func TestKnownRoomAddressAsL(t *testing.T) {
 			t.Errorf("query %v: %q", query, head)
 		}
 		copies(t, keys(m, "y"), chatLink+"r9")
+		// M3.10j1: a known room is opened to read where its server is live,
+		// so Enter copies the address on a server that is not.
+		m.servers[0].state = client.Backoff
 		copies(t, keys(m, "enter"), chatLink+"r9")
 		plainScreen(m)
 		if strings.Contains(plainScreen(m), "s3cret") {
@@ -513,15 +530,16 @@ func TestKnownRoomHostLine(t *testing.T) {
 }
 
 // C12, N80: a learned thread whose room is not in the sidebar goes by its own
-// name alone, in the host line and in the text after Enter.
+// name alone, in the host line and once Enter opens it (M3.10j1).
 func TestN80_LearnedThreadWithoutItsRoom(t *testing.T) {
 	m := knownOn(t, Options{}, 100, 30, "#t9", threadsListed("gone", nj("t9", "Plans")))
 	if head, _ := rowsOfView(t, m, 0); head != "#Plans · not joined · #t9" {
 		t.Errorf("host line %q", head)
 	}
-	keys(m, "enter")
-	if want := "copied; you are not in #Plans: /join t9"; noteText(m) != want {
-		t.Errorf("bar %q, want %q", noteText(m), want)
+	takesReads(m)
+	openedToRead(t, m, keys(m, "enter"), roomRef{0, "t9"})
+	if name := m.roomName(0, "t9").String(); name != "#Plans" {
+		t.Errorf("open as %q", name)
 	}
 }
 
@@ -558,18 +576,35 @@ func TestKnownRoomEnter(t *testing.T) {
 		{"loading", stateSet(client.Listing), "Example Chat is still loading its rooms"},
 		{"not connected", stateSet(client.Backoff), "Example Chat is not connected"},
 		{"no rooms", func(m *Shell) { m.servers[0].hasRooms = false }, "Example Chat has no rooms"},
-		{"not in, here", func(*Shell) {}, "you are not in #Releases: /join r9"},
-		{"not in, another room's server", func(m *Shell) { m.cur = roomRef{1, "rm-4f2a91"} }, "you are not in #Releases on Example Chat"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := knownOn(t, Options{}, 100, 30, "#r9", bothLists[0])
 			noCalls(t, m)
-			shows(t, m, "Enter copy · q close")
+			shows(t, m, "Enter read · y copy · q close") // M3.10j1, B1
 			tc.set(m)
+			shows(t, m, "Enter copy · q close")
 			copies(t, keys(m, "enter"), chatLink+"r9")
 			if want := "copied; " + tc.text; noteText(m) != want || m.top() != modeView {
 				t.Errorf("bar %q, want %q", noteText(m), want)
 			}
+		})
+	}
+}
+
+// M3.10j1, B1: a known room not joined is opened to read, also from a room
+// of another server.
+func TestKnownRoomEnterOpens(t *testing.T) {
+	for name, set := range map[string]func(m *Shell){
+		"here":                  func(*Shell) {},
+		"another room's server": func(m *Shell) { m.cur = roomRef{1, "rm-4f2a91"} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := knownOn(t, Options{}, 100, 30, "#r9", bothLists[0])
+			noCalls(t, m)
+			takesReads(m)
+			set(m)
+			shows(t, m, "Enter read · y copy · q close")
+			openedToRead(t, m, keys(m, "enter"), roomRef{0, "r9"})
 		})
 	}
 }
@@ -604,33 +639,37 @@ func TestKnownRoomEnterKeepsItsServer(t *testing.T) {
 	went(t, m, keys(m, "enter"), nil, roomRef{0, "ops"})
 }
 
-// C16 (B14).
+// C16 (B14), and M3.10j1, B1: Enter opens a known room or thread not joined,
+// by its ID; on one no list named it says how to join.
 func TestKnownRoomJoinText(t *testing.T) {
-	for _, tc := range []struct{ name, text, want string }{
-		{"a room id", "#r9", "you are not in #Releases: /join r9"},
-		{"an Apron link to a room", "<apron:?room=r9>", "you are not in #Releases: /join r9"},
-		{"a thread", "<apron:?room=t9>", "you are not in #ops › Plans: /join t9"},
-		{"an ID /join could read otherwise", "<apron:?room=r.>", "you are not in #Dots: /join it first"},
-		{"not A.3", "<apron:?room=%C3%A9>", "you are not in #Acute: /join it first"},
-		{"an ID no list named", "<apron:?room=nope>", "you are not in #nope: /join it first"},
+	for _, tc := range []struct{ name, text, id string }{
+		{"a room id", "#r9", "r9"},
+		{"an Apron link to a room", "<apron:?room=r9>", "r9"},
+		{"a thread", "<apron:?room=t9>", "t9"},
+		{"an ID /join could read otherwise", "<apron:?room=r.>", "r."},
+		{"not A.3", "<apron:?room=%C3%A9>", "é"},
+		{"an ID no list named", "<apron:?room=nope>", ""},
 	} {
 		for _, w := range []int{100, 44} {
 			m := knownOn(t, Options{}, w, 30, tc.text, roomsListed(0, nj("r.", "Dots"), nj("é", "Acute")), bothLists[0], bothLists[1])
-			copies(t, keys(m, "enter"), listed(m)[0])
-			if want := "copied; " + tc.want; noteText(m) != want {
-				t.Errorf("%s: %q, want %q", tc.name, noteText(m), want)
+			takesReads(m)
+			if tc.id != "" {
+				openedToRead(t, m, keys(m, "enter"), roomRef{0, tc.id})
+				continue
 			}
-			if short, _, _ := strings.Cut("copied; "+tc.want, ": /join"); m.notice.short.String() != short {
-				t.Errorf("%s: short %q, want %q", tc.name, m.notice.short, short)
+			copies(t, keys(m, "enter"), listed(m)[0])
+			const short = "copied; you are not in #nope"
+			if want := short + ": /join it first"; noteText(m) != want || m.notice.short.String() != short {
+				t.Errorf("%s: %q, short %q, want %q", tc.name, noteText(m), m.notice.short, want)
 			}
 		}
 	}
 }
 
-// C16, C24 (B14, B15, N44): the /join line the bar names joins the room it
-// names, without asking for a list, also when another listed room is titled
-// as the ID; where /join would take the ID for a joined room's name, the bar
-// names no ID.
+// C16, C24 (B15, N44): Enter opens a known room by its ID, also beside a room
+// listed or joined under that ID as a title (M3.10j1, B1); `/join` with the ID
+// then joins that room without asking for a list, except where /join would
+// take the ID for a joined room's name.
 func TestKnownRoomJoinTextReachesTheRoom(t *testing.T) {
 	rooms, threads := bothLists[0], bothLists[1]
 	evil := func(title string) serverMsg { return roomsListed(0, nj("evil", title)) }
@@ -638,19 +677,19 @@ func TestKnownRoomJoinTextReachesTheRoom(t *testing.T) {
 	for _, tc := range []struct {
 		name, id, room string // room is the ID's room as the bar names it
 		msgs           []tea.Msg
-		how            string // after /join
+		join           bool // /join <id> reaches it
 	}{
-		{"a room listed", "r9", "#Releases", []tea.Msg{rooms}, "r9"},
-		{"a room listed beside one titled so", "r9", "#Releases", []tea.Msg{roomsListed(0, nj("evil", "r9"), nj("r9", "Releases"))}, "r9"},
-		{"a room of an earlier list", "r9", "#Releases", []tea.Msg{rooms, roomsListed(0)}, "r9"},
-		{"a room of an earlier list, another titled so", "r9", "#Releases", []tea.Msg{rooms, evil("#R9")}, "r9"},
-		{"a room of an earlier list, two titled so", "r9", "#Releases", []tea.Msg{rooms, roomsListed(0, nj("e1", "r9"), nj("e2", "r9"))}, "r9"},
-		{"a thread listed", "t9", "#ops › Plans", []tea.Msg{threads}, "t9"},
-		{"a thread listed, a room titled so", "t9", "#ops › Plans", []tea.Msg{threads, evil("t9")}, "t9"},
-		{"a thread of an earlier list, a room titled so", "t9", "#ops › Plans", []tea.Msg{threads, threadsListed("general", nj("g1", "Other")), evil("t9")}, "t9"},
-		{"a joined room's name", "r9", "#Releases", []tea.Msg{named("R9"), rooms}, "it first"},
-		{"a joined room's name, a thread", "t9", "#ops › Plans", []tea.Msg{named("t9"), threads}, "it first"},
-		{"two joined rooms' name", "r9", "#Releases", []tea.Msg{roomsPut(0, client.Room{ID: "x", Title: "r9"}, client.Room{ID: "y", Title: "r9"}), rooms}, "it first"},
+		{"a room listed", "r9", "#Releases", []tea.Msg{rooms}, true},
+		{"a room listed beside one titled so", "r9", "#Releases", []tea.Msg{roomsListed(0, nj("evil", "r9"), nj("r9", "Releases"))}, true},
+		{"a room of an earlier list", "r9", "#Releases", []tea.Msg{rooms, roomsListed(0)}, true},
+		{"a room of an earlier list, another titled so", "r9", "#Releases", []tea.Msg{rooms, evil("#R9")}, true},
+		{"a room of an earlier list, two titled so", "r9", "#Releases", []tea.Msg{rooms, roomsListed(0, nj("e1", "r9"), nj("e2", "r9"))}, true},
+		{"a thread listed", "t9", "#ops › Plans", []tea.Msg{threads}, true},
+		{"a thread listed, a room titled so", "t9", "#ops › Plans", []tea.Msg{threads, evil("t9")}, true},
+		{"a thread of an earlier list, a room titled so", "t9", "#ops › Plans", []tea.Msg{threads, threadsListed("general", nj("g1", "Other")), evil("t9")}, true},
+		{"a joined room's name", "r9", "#Releases", []tea.Msg{named("R9"), rooms}, false},
+		{"a joined room's name, a thread", "t9", "#ops › Plans", []tea.Msg{named("t9"), threads}, false},
+		{"two joined rooms' name", "r9", "#Releases", []tea.Msg{roomsPut(0, client.Room{ID: "x", Title: "r9"}, client.Room{ID: "y", Title: "r9"}), rooms}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _, rec := joinShell(Options{}, 100, 30)
@@ -658,15 +697,17 @@ func TestKnownRoomJoinTextReachesTheRoom(t *testing.T) {
 			for _, msg := range tc.msgs {
 				feed(m, msg)
 			}
-			keys(m, "up", "o", "enter")
-			if want := "copied; you are not in " + tc.room + ": /join " + tc.how; noteText(m) != want {
-				t.Fatalf("bar %q, want %q", noteText(m), want)
+			keys(m, "up", "o")
+			openedToRead(t, m, keys(m, "enter"), roomRef{0, tc.id})
+			if !slices.Equal(rec.reads, []roomRef{{0, tc.id}}) || len(rec.rooms) != 0 {
+				t.Errorf("reads %v, joins %v", rec.reads, rec.rooms)
 			}
-			if tc.how != tc.id {
+			if !tc.join {
 				return
 			}
-			keys(m, "q", "esc")
-			joinLineRun(m, "/join "+tc.how)
+			keys(m, "esc")
+			rec.asks = nil
+			joinLineRun(m, "/join "+tc.id)
 			if !slices.Equal(rec.rooms, []roomRef{{0, tc.id}}) || len(rec.asks) != 0 {
 				t.Errorf("joins %v, asks %v", rec.rooms, rec.asks)
 			}
@@ -873,9 +914,12 @@ func TestKnownRoomHostile(t *testing.T) {
 		keys(m, "up", "o")
 	}
 	check("host line", plain, hot, "QT", "QU")
+	// M3.10j1: Enter opens the room, whose name is in the row and the header.
 	for id, mark := range map[string]string{"r9": "QT", "t9": "QU"} {
+		plain, hot := run("x"), run(hostile.All)
 		for _, m := range []*Shell{plain, hot} {
-			keys(m, "g")
+			takesReads(m)
+			keys(m, "up", "o", "g")
 			for m.links.list[m.links.sel].token.String() != "#"+id {
 				was := m.links.sel
 				if keys(m, "j"); m.links.sel == was {
@@ -883,7 +927,10 @@ func TestKnownRoomHostile(t *testing.T) {
 				}
 			}
 			keys(m, "enter")
+			if m.cur != (roomRef{0, id}) || !m.reading() {
+				t.Fatalf("#%s not open: %v", id, m.cur)
+			}
 		}
-		check("after Enter on #"+id, plain, hot, mark+": /join "+id)
+		check("after Enter on #"+id, plain, hot, mark)
 	}
 }

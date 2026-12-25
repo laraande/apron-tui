@@ -6,6 +6,7 @@ package ui
 
 import (
 	"strings"
+	"time"
 	"unicode"
 
 	tea "charm.land/bubbletea/v2"
@@ -50,7 +51,13 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	if m.heldAfterLink(k) {
 		return nil
 	}
-	m.inputAfterLink() // B11: the wait for a link's message ends at a key
+	// B11: the wait for a link's message ends at a key, but for the R of
+	// M3.10j1, B6.
+	if m.keepsMsgWait(k) {
+		m.goEnter = time.Time{}
+	} else {
+		m.inputAfterLink()
+	}
 	// A notice goes at the next key (slice M2.2h3); on the welcome screen
 	// too (Ctrl+Y's). The \n dropped above is no key of its own: what the
 	// Return said stays.

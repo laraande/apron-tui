@@ -3,11 +3,8 @@
 # `general`), to Operations and leave it; Ctrl+K in #design then lists
 # it. A message there, `see #general and #nope`, shows `#Operations` in
 # place of the ID (since M3.10g) and `#nope` as written. `o` on it shows
-# `#Operations` with `not joined`, and Enter says `/join general` and stays in the view.
-# After `/join general`, Enter in `o` goes there.
-#
-# This WRITES TO THE CLIPBOARD of the terminal it runs in (OSC 52), where
-# the terminal passes it: what you had there is replaced by a link.
+# `#Operations` with `not joined`, and Enter opens it to read (since
+# M3.10j1). After `/join`, Enter in `o` goes there.
 
 me    email me@hc.test
 user  bob   guest Bob
@@ -38,21 +35,21 @@ check "a room you left, listed by Ctrl+K, is shown by its title"
   see   "see #Operations and #nope"
   see-not "see #general"
 
-check "o lists the room as not joined, and Enter says how to join"
+check "o lists the room as not joined, and Enter opens it to read"
   key   esc
   key   o
   see   "#Operations · not joined · #general"
-  see   "Enter copy"
+  see   "Enter read"
   key   enter
-  see   "you are not in #Operations: /join general"
-  see   "VIEW"
+  see   "not joined: new messages don't show"
+  see-not "copied"
+  see   "SELECT"
 
 check "joined, Enter on it goes there"
-  key   q
-  key   esc
-  type  "/join general"
+  key   i
+  type  "/join"
   key   enter
-  see-not "not joined"
+  see-not "new messages don't show"
   see   "#Operations"
   key   ctrl+k
   type  "design"

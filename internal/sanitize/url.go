@@ -14,8 +14,8 @@ import (
 // drawn is exactly what is opened or copied: Text is the only form of the URL
 // that the API exposes (S-M4). Two exceptions: in the `o` view, an address
 // that is no web address may be percent-encoded further (internal/ui,
-// addressOf); and where a message draws an Apron link that the client follows
-// itself, a short label takes the place of Text (docs/DESIGN.md §9.3, "Short
+// addressOf); and where a message draws an Apron link to a joined
+// room, a short label takes the place of Text (docs/DESIGN.md §9.3, "Short
 // labels").
 type Link struct {
 	text        Safe

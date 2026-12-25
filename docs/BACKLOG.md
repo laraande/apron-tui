@@ -1222,8 +1222,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **What:** open a room or thread you have not joined and read its
   messages before you join it, as the web client does: joining is a
   choice, not a side effect of opening it. `Enter` in the switcher opens
-  such a room to read since M3.10i; `Enter` in the `o` view on an Apron
-  link or a `#room_id` to such a room only copies the address. Asked again
+  such a room to read since M3.10i, and `Enter` in the `o` view on an Apron
+  link or a `#room_id` to a known one since M3.10j1; a link to a room not
+  known is still only copied, until slice j2. Asked again
   2026-12-24, from the `o` view on the phone: a thread's link could not
   be followed, and nothing on screen said why.
 - **Proposal:** the room opens in the pane, read through its history
@@ -1546,6 +1547,25 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   message as before; and a room left between the press and the release
   not gone to. A `handcheck/*.hc` scenario clicks a label, and
   docs/DESIGN.md and docs/GUIDE.md say the new rule.
+
+### A short label for an Apron link to a room not joined
+
+- **Kind:** enhancement
+- **What:** a message draws an Apron link to a joined room as a short
+  label (`↗ #ops`); one to a room not joined is drawn as its whole
+  address, though from slice M3.10j1 `Enter` in the `o` view opens a
+  known one to read.
+- **Proposal:** a label for a known room not joined too, with its title
+  told apart from look-alikes as in the `o` view, and a sign that the
+  room is not joined. The user decides how it looks.
+- **Why later:** split off from slice M3.10j (the user, 2026-12-24):
+  following the link comes first, and the label changes how messages
+  are drawn, whose rules for look-alike titles are the hard part.
+- **Done when:** goldens show the label for a room and a thread not
+  joined, with the room's title changed, forgotten and like another
+  room's; a link to a room not known, one with `token` and one to a
+  server not listed keep the address; docs/DESIGN.md §9.3 and
+  docs/GUIDE.md say so.
 
 ## When the phone can reach the Pi
 

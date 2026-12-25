@@ -12,7 +12,7 @@ import (
 
 // Short labels for Apron links (slice M3.10f, docs/briefs/M3.10f.md;
 // docs/DESIGN.md §9.3 "Apron links"): what the pane, the reply quote and
-// the reply bar draw in place of a link to a room in the sidebar, of any
+// the reply bar draw in place of a link to a joined room, of any
 // listed server, or to a message there. A label is only drawing: it joins
 // nothing, asks the server nothing and is no key. Titles, names, IDs and
 // addresses are server bytes; they reach the screen through sanitize.

@@ -2574,7 +2574,9 @@ Slice M3.10h (`docs/briefs/M3.10h.md`; `internal/client/readroom.go`).
 `history` is asked for a room the user has not joined, with no `room_join`
 (N199). Only an ask does it (`ReadRoom`, or `Retry` on the open room), one
 room at a time, the watched one. The UI asks when `Enter` in the switcher
-opens one, and at `R` (slice M3.10i, `docs/briefs/M3.10i.md`; D§8.4).
+opens one, and at `R` (slice M3.10i, `docs/briefs/M3.10i.md`; D§8.4), and
+when `Enter` on an Apron link opens one (slice M3.10j1,
+`docs/briefs/M3.10j1.md`; D§9.3 "Apron links").
 
 - A first read loads the newest page; older pages load on demand. A read
   again pages forward from the position to the page cap, then loads the
@@ -3663,7 +3665,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
 | Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor, `/log` | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
 | Menu (mute, status, pause) | (as below it) | `m` on a room or `s` on a server's heading in the sidebar cursor, `p` in the Preferences | `Esc`, `q`, a choice, `Ctrl+K` (sending nothing; the switcher opens over the cursor, or in the Preferences' place) | Only `Ctrl+C`, `Ctrl+Y`, `Ctrl+L`, `Ctrl+T` and `Ctrl+K` work as anywhere: `Ctrl+L` redraws and `Ctrl+T` reconnects, the menu staying open; the other anywhere keys do nothing (D§8.14) |
-| View | `VIEW` | `v` in selection, `o` | `Esc`, `q`; `v` closes the `v` view, `o` the `o` view | Plain text, no mouse capture (D§8.6). Covers the screen above the status bar, whose hint is `q close`, or for `o` `Enter go · y copy · q close` on an Apron link Enter follows (slice M3.10a3), `Enter open · y copy · q close` on a link Enter opens here and else `Enter copy · q close` (`q close` where that has no room; slice M3.10a2); nothing opens over it but a question (Confirm: `Ctrl+C`'s quit question when posts wait in the outbox, a sign-in question), and only `Ctrl+C`, `Ctrl+L` and `Ctrl+T` work as anywhere (slice M2.4f2, B8, B9) |
+| View | `VIEW` | `v` in selection, `o` | `Esc`, `q`; `v` closes the `v` view, `o` the `o` view | Plain text, no mouse capture (D§8.6). Covers the screen above the status bar, whose hint is `q close`, or for `o` `Enter go · y copy · q close` on an Apron link to a joined room (slice M3.10a3) and `Enter read · y copy · q close` on one that opens a room to read (slice M3.10j1), `Enter open · y copy · q close` on a link Enter opens here and else `Enter copy · q close` (`q close` where that has no room; slice M3.10a2); nothing opens over it but a question (Confirm: `Ctrl+C`'s quit question when posts wait in the outbox, a sign-in question), and only `Ctrl+C`, `Ctrl+L` and `Ctrl+T` work as anywhere (slice M2.4f2, B8, B9) |
 | Expanded embed | `EMBED` | Enter on a terminal embed | `Esc`, `q` | D§8.10 |
 
 **One rule for `Esc`**, in this order:
@@ -4215,6 +4217,13 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   (M3.7a3, B6). `/join #x` resolves only within the current server.
 - Joining happens only on `/join` (M3.10i), never because of `Enter` in the
   switcher or a link (A.4, §5.4).
+- `Enter` in the `o` view on an Apron link or a `#room_id` to a known room
+  or thread not joined opens it to read, as `Enter` in the switcher does,
+  in selection mode (slice M3.10j1, `docs/briefs/M3.10j1.md`; D§9.3 "Apron
+  links"): from a room open to read it takes that one's place, and the way
+  back is `Ctrl+K`. The hint there is `Enter read · y copy · q close`. A
+  message the link names is waited for, until one of the things D§9.3 lists
+  ends the wait.
 
 ### 8.5 Message pane
 
@@ -4294,7 +4303,7 @@ a middle trim keeps (D§4.6).
 | `t` | Start a thread | Opens the thread title (D§8.2), prefilled from the message's first line that has text, without the marks markdown adds, the `[suspicious link]` warning, or a `␛` or `◌` the sanitizer added, through `sanitize.IdentWhole` (D§9.1), cut at a whole word within 64 columns (empty for a message with no text). Enter does what `/thread <title>` does (D§8.7): `room_set {parent_room_id, title}`, then switch to the new room (§4.2.4), and saves that line to the history. The new thread's input replies to the message (N12; slice M3.7a4, `docs/briefs/M3.7a4.md`), so that its first post is the link: the message as the room holds it at Enter (none if deleted then), parked in the thread from the create's result on, also when it does not open by itself, never under text, a reply, an edit or a title there, and, for a thread asked for as private, only once its row is private (N124). Refused, in this order: `finish or Esc the edit first` (or `thread title first`), `not sent yet: no thread can start from it`, `can't start a thread from a deleted message`, `<server> has no rooms`, `<server> is not signed in: nothing sent`. Built in slice M3.7a2 (`docs/briefs/M3.7a2.md`). | `rooms` | The help's "Start a thread from the message" is listed only while the focused room's server lists `rooms`; the key says `<server> has no rooms` |
 | `y` | Copy | Copies **the text as drawn** (D§9.3; a link drawn as a short label as its address, M3.10f; a room drawn by its title as `#<room_id>`, M3.10g), through the client's own OSC 52 (`notify.Sequence`). Built in slice M3.10a1 (`docs/briefs/M3.10a1.md`). On a message or notice, its text only (D§9.3 "Copying"), a folded one whole; on a row of yours (an unsent post in any state, a sent row, a waiting command, an ended command's echo, an edit's save row) the text as typed, with the second `/` of a post typed as `//x` put back. A delete's or a move's row under its message and a reaction's row say `no text to copy`, as does a row whose text is empty; at the room's bottom a delete's or a move's row copies the message's text it draws. A deleted message says `can't copy a deleted message`; gap, earlier-messages and failure rows, and no row selected, do nothing. Then: `copied — if nothing was copied, press v`, or `copied — no paste? press v` where the status bar has no room for that whole; only `copied` on a row where `v` does not open, and when the message is gone or deleted, or its room left the view, by the time `y` answers the question. More than one line asks first: `copy 12 lines? y/N`; it drops keys for its first 500 ms, `Ctrl+C` aside, then any key but `y` or `Y` says `not copied`, and `y` copies the text as it was when first asked. More than 100 KiB is refused before any question: `too large to copy; press v` (`too large to copy` where `v` does not open). It works in every connection state, asks the server nothing, and leaves the selection and SELECT as they were. The help lists it for every server. | - | - |
 | `L` | Copy a link | Copies an Apron link (A.4; D§9.3 "Apron links") to the selected message, in the room in view, a thread by its own ID: `copied a link to this message`, also for a system identity's and a deleted message. A sent row, and a row of yours about a message that has an ID (an edit, a delete, a move, a reaction), link to that message; where the room in view does not hold the message (it moved, or its room left the sidebar), the link names the room it is in now, as the session's records said since you made the row, else the one it was in then. An unsent post says `not sent yet: no link`, a command's row `a command has no link`, a notice `a notice has no link`, all three in the warning color; gap, earlier-messages and failure rows, and no row selected, do nothing. Where the server's address has a query, the link leaves it out and the bar says `copied a link to this message, without the address's ?…` in the warning color (`copied, without the address's ?…` where that has no room; N125). It works in every connection state, asks the server nothing; a link over 100 KiB says `too large to copy`; a terminal that did not take the copy gets no hint, and the link is not shown (slice M3.10b, `docs/briefs/M3.10b.md`). | - | - |
-| `o` | Links and embed URLs | Opens the view of the selected message's links (D§9.3), each `#room_id` drawn as a room among them (slice M3.10d, `docs/briefs/M3.10d.md`; D§9.3 "Apron links"). Built in slice M3.10a2 (`docs/briefs/M3.10a2.md`). On a message or notice, the server's or the client's own, a folded one with all its links, in every connection state; on an unsent, sent, command, save, reaction, gap, earlier-messages or failure row, and with no row selected, it does nothing. It lists each link of the text once, in the order drawn (those in code too), then each `upload` embed's `url` (D§8.10); with none, and on a deleted message, `no links in this message`. The list is the one taken when the view opened. It is the VIEW mode (D§8.2): no frame, no mouse capture, the pane not marked read. Each link is a line with its host in bold (a `[suspicious link]`'s host and mark in the warning color; `not a web link` otherwise), a shared file's `title` dim after the separator (cut, or left out, where there is no room; the host wraps and is never cut), then the address whole from column 0, then the shell-characters line (below); a blank row between links. The selected link's host line is in reverse video, the first at open. `j`/`Down`, `k`/`Up` and `g`/`G` select, stopping at the ends, and bring all of the link into view (its host line to the top when taller); `Space`/`PgDn` and `b`/`PgUp` scroll a page, then selecting the nearest link with a row in view if the selected one has none; a resize brings it back. `Enter` copies the address through OSC 52 and runs `$BROWSER` on it when that is set, else opens it when a browser is local (D§9.3; slice M3.10c, `docs/briefs/M3.10c.md`), except on an Apron link (below) and on any other address on the host `link.apron.chat`, which is only copied (D§9.3); `y` only copies; an `Enter` within a second of the `Enter` before it on the same link does nothing. The view stays open; `Esc`, `q` or `o` closes it. The status bar says `copied — if nothing was copied, select it here` (`copied — no paste? select it` where that has no room), `copied, and opened in a browser`, `copied; could not start a browser`, or, over 100 KiB, `too large to copy; select it here`; with `$BROWSER` set, `copied, and started $BROWSER`, or as a warning `copied; could not start $BROWSER` or `copied; $BROWSER can't hold quotes or %s`, or `copied; $BROWSER: no quotes or %s` where that has no room (then the hint is `Enter copy · q close`). A run that fails within 15 s says `$BROWSER failed (exit 3): the page may not have opened`, or `$BROWSER failed (exit 3)` where that has no room (without the parentheses for a signal), also after the view closed. An Apron link that is read (D§9.3; slice M3.10a3, `docs/briefs/M3.10a3.md`) has the host line `Apron link` in bold, ` · not joined`, not dim, for a known room you are not in, then dim where it led when the view opened, cut where there is no room (`#ops`, with ` in <server>` only when that is not the message's own, and `, a message` (slice M3.10g); `other.example/ws, not one of your servers`; `invite or sign-in link`; `names no room`; `can't be read`), a shared file's `title` after it where there is room. On one that leads to a room you are in, the hint is `Enter go · y copy · q close` and `Enter` closes the view and shows that room in SELECT, copying nothing (the room already in view says `already in #ops`, or nothing when the link names a message); it ends the wait of `/join` or `/add-server` to open its room. A named message is selected, placed as the first unread message is, once the pane holds it, until the next key, paste, click or wheel; `that message is not loaded` is said once, as a warning, when the room is caught up as far as it goes or its server is down (at once for one that is no `message_id`). After an `Enter` that followed a link, each `Enter` within a second of the one before does nothing in SELECT, until another key, a paste, a click or the wheel. On any other Apron link `Enter` copies it and says `copied; ` and why, in the warning color: `an invite or sign-in link is not followed here`, `that link names no room`, `that link can't be read`, `not one of your servers: /add-server <address>`, `<server> is not signed in`, `is still loading its rooms`, `is not connected`, `has no rooms`, or `you are not in #ops: /join <room_id>` (`/join it first` for a room not known, for an ID that is not one whole ID of A.3, and for one that is the name of a joined room, N44; `you are not in #ops on <server>` when the room in view is elsewhere; slice M3.10d). A `#room_id`'s line is the room's title, `not joined` and the ID, or the ID, `not joined` and the title (D§9.3 "Apron links"; slice M3.10g, `docs/briefs/M3.10g.md`). It never connects, joins, or sends by itself (D§9.3). The help lists it for every server. | - | - |
+| `o` | Links and embed URLs | Opens the view of the selected message's links (D§9.3), each `#room_id` drawn as a room among them (slice M3.10d, `docs/briefs/M3.10d.md`; D§9.3 "Apron links"). Built in slice M3.10a2 (`docs/briefs/M3.10a2.md`). On a message or notice, the server's or the client's own, a folded one with all its links, in every connection state; on an unsent, sent, command, save, reaction, gap, earlier-messages or failure row, and with no row selected, it does nothing. It lists each link of the text once, in the order drawn (those in code too), then each `upload` embed's `url` (D§8.10); with none, and on a deleted message, `no links in this message`. The list is the one taken when the view opened. It is the VIEW mode (D§8.2): no frame, no mouse capture, the pane not marked read. Each link is a line with its host in bold (a `[suspicious link]`'s host and mark in the warning color; `not a web link` otherwise), a shared file's `title` dim after the separator (cut, or left out, where there is no room; the host wraps and is never cut), then the address whole from column 0, then the shell-characters line (below); a blank row between links. The selected link's host line is in reverse video, the first at open. `j`/`Down`, `k`/`Up` and `g`/`G` select, stopping at the ends, and bring all of the link into view (its host line to the top when taller); `Space`/`PgDn` and `b`/`PgUp` scroll a page, then selecting the nearest link with a row in view if the selected one has none; a resize brings it back. `Enter` copies the address through OSC 52 and runs `$BROWSER` on it when that is set, else opens it when a browser is local (D§9.3; slice M3.10c, `docs/briefs/M3.10c.md`), except on an Apron link (below) and on any other address on the host `link.apron.chat`, which is only copied (D§9.3); `y` only copies; an `Enter` within a second of the `Enter` before it on the same link does nothing. The view stays open; `Esc`, `q` or `o` closes it. The status bar says `copied — if nothing was copied, select it here` (`copied — no paste? select it` where that has no room), `copied, and opened in a browser`, `copied; could not start a browser`, or, over 100 KiB, `too large to copy; select it here`; with `$BROWSER` set, `copied, and started $BROWSER`, or as a warning `copied; could not start $BROWSER` or `copied; $BROWSER can't hold quotes or %s`, or `copied; $BROWSER: no quotes or %s` where that has no room (then the hint is `Enter copy · q close`). A run that fails within 15 s says `$BROWSER failed (exit 3): the page may not have opened`, or `$BROWSER failed (exit 3)` where that has no room (without the parentheses for a signal), also after the view closed. An Apron link that is read (D§9.3; slice M3.10a3, `docs/briefs/M3.10a3.md`) has the host line `Apron link` in bold, ` · not joined`, not dim, for a known room you are not in, then dim where it led when the view opened, cut where there is no room (`#ops`, with ` in <server>` only when that is not the message's own, and `, a message` (slice M3.10g); `other.example/ws, not one of your servers`; `invite or sign-in link`; `names no room`; `can't be read`), a shared file's `title` after it where there is room. On one that leads to a room you are in, the hint is `Enter go · y copy · q close` and `Enter` closes the view and shows that room in SELECT, copying nothing (the room already in view says `already in #ops`, or nothing when the link names a message). On one that leads to a known room or thread not joined, on a server that is live and has `rooms`, or to the room open to read in view (whatever its server's state), the hint is `Enter read · y copy · q close` and `Enter` closes the view and opens that room to read, or reads the open one again as `R` does (slice M3.10j1, `docs/briefs/M3.10j1.md`; D§8.4), joining and copying nothing. Either way it ends the wait of `/join` or `/add-server` to open its room. A named message is selected, placed as the first unread message is, once the pane holds it, until the next key, paste, click or wheel (`R` in selection in the room open to read keeps the wait until a read has completed); `that message is not loaded` is said once, as a warning, when the room is caught up as far as it goes or its server is down, or in a room open to read once a read has completed, never before (at once for one that is no `message_id`). After an `Enter` that followed a link, each `Enter` within a second of the one before does nothing in SELECT, until another key, a paste, a click or the wheel. On any other Apron link `Enter` copies it and says `copied; ` and why, in the warning color: `an invite or sign-in link is not followed here`, `that link names no room`, `that link can't be read`, `not one of your servers: /add-server <address>`, `<server> is not signed in`, `is still loading its rooms`, `is not connected`, `has no rooms`, or, for a room not known, `you are not in #ops: /join it first` (`you are not in #ops on <server>` when the room in view is elsewhere). A `#room_id`'s line is the room's title, `not joined` and the ID, or the ID, `not joined` and the title (D§9.3 "Apron links"; slice M3.10g, `docs/briefs/M3.10g.md`). It never connects, joins, or sends by itself (D§9.3). The help lists it for every server. | - | - |
 | `p` | Open or close the image previews | D§8.10 (planned, M3.12c). Fetches by D§9.5's rules | - | - |
 | `v` | View | A plain overlay with the message as drawn, an Apron link with its address and not its short label (D§9.3, M3.10f), a room as `#<room_id>` and not its title (D§4.3, M3.10g), whole (a folded one too, D§8.5 "Long messages"), without mouse capture, so that the terminal's own selection works. Under it, who reacted: `🎉 bob, sam · 👀 carol`, names as D§4.3 says (M2.2d mockup). Characters that the sanitizer removed from the message's text are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6); names, the reply quote and the labels are drawn without them. Built in slice M2.4f2 (`docs/briefs/M2.4f2.md`): no gutter or frame, from column 0, the message drawn by `render` as in the pane. The first line is the author as the pane names them (told apart from the message's reactors too, N86), then the day in the day separator's words and the time, dim: `Bob  Today 14:02`, `Yesterday 09:15`, `Wednesday 2 December 14:02`. A placeholder is in reverse video, with or without color, so that it is told from the same text typed; ASCII `<U+202E>`, `<ESC>`; an escape sequence shows its ESC as `⟨ESC⟩` and the rest as text. Who reacted comes after a blank line, the reactions in the pane's order, each reactor named as an author is (the kept name, else the `user_id`; `Name (@user_id)` when the name matches the name or the `user_id` of another of the reactors and authors), `+3 more` for those counted but not kept (N37), wrapped at `, ` and ` · `; no line without reactions. Open on a notice or tombstone too, not on an unsent or state row; it follows the message's latest snapshot, its scroll kept, and keeps its last copy once the message leaves the view. | - | - |
 | `Enter` | Act on the row | Expand a terminal embed; fold or unfold a long message (a message or server notice over 30 drawn lines: D§8.5 "Long messages"; slice M3.4a2); load a gap (D§6.4 `LoadGap`) | - | - |
@@ -4344,8 +4353,12 @@ a middle trim keeps (D§4.6).
   reported while the view is open changes nothing in the list. An Apron link
   that is read has `Apron link` and where it leads in place of the host, and
   `Enter` on it goes to its room, with the hint `Enter go · y copy · q
-  close`, when you are in it, and else copies the link and says why (the `o`
-  row above; D§9.3 "Apron links"; slice M3.10a3, `docs/briefs/M3.10a3.md`).
+  close`, when you are in it (slice M3.10a3, `docs/briefs/M3.10a3.md`). On one
+  to a known room not joined, on a server that is live and has `rooms`, or to
+  the room open to read in view, the hint is `Enter read · y copy · q close`
+  and `Enter` opens the room to read, or reads it again (slice M3.10j1,
+  `docs/briefs/M3.10j1.md`). Any other link it copies, and says why (the `o`
+  row above; D§9.3 "Apron links").
 - `r`/`R` and `g`/`G` differ only by case. A phone keyboard that capitalizes
   by itself would turn reply into retry; `R` and `G` act only on rows where
   they mean something (`R` does nothing on an ordinary message), and the M1
@@ -5770,8 +5783,8 @@ acts on their type only (`FuzzStatusReply`).
 Decision 7, with S-M4 and S-M10. **What is shown is exactly what is opened or
 copied.** `sanitize.URL` produces that one string (the `o` view may
 percent-encode an address that is no web address further, D§8.6). The two
-exceptions, both drawn in a message, are the short label of an Apron link that
-this client follows itself, in place of the address ("Apron links" below), and
+exceptions, both drawn in a message, are the short label of an Apron link
+to a joined room, in place of the address ("Apron links" below), and
 `#` and a room's title in place of its `#room_id`, of which `y` copies the ID
 (D§4.3; slice M3.10g, `docs/briefs/M3.10g.md`):
 
@@ -5884,7 +5897,8 @@ with `exec.Command`, the URL as one argument, no shell (S-L4), and in a
 session of its own, on `Enter` only, and only for an address that can be
 opened. No address on the host `link.apron.chat` (any `http` or `https` one,
 N193) is given to a browser, since some carry a sign-in token. `Enter` on an
-Apron link that leads to a room you are in goes there at once instead (below).
+Apron link that leads to a room you are in goes there at once instead, and on
+one to a known room not joined it opens that room to read (below).
 
 **`$BROWSER`** (built in slice M3.10c, `docs/briefs/M3.10c.md`). Where it is
 set, to more than white space, `Enter` runs it in place of the local browser,
@@ -5933,8 +5947,10 @@ A copy of more than one line asks first, because pasted into a shell it runs
 line by line (S-M10).
 
 **Apron links** (A.4, §5.4; S-L9). The `o` view follows them; built in slice
-M3.10a3 (`docs/briefs/M3.10a3.md`). Nothing joins, connects, sends or signs
-in because of a link: an `Enter` that does not go there copies the link and
+M3.10a3 (`docs/briefs/M3.10a3.md`). Nothing joins, connects or signs in
+because of a link, and nothing is posted; an `Enter` may ask for a room's
+history (slice M3.10j1, `docs/briefs/M3.10j1.md`; D§6.4 "Reading without
+joining"). An `Enter` that neither goes there nor opens copies the link and
 says why.
 
 - Two forms are read: `https://link.apron.chat/#` (also with no slash before
@@ -5968,6 +5984,23 @@ says why.
   selected once the room's pane holds it, until your next key, paste, click or
   wheel, and no older page is asked for. With `room` and `user`, the person is
   ignored.
+- A link to a known room or thread not joined (D§4.3), on a listed server
+  that is live and has `rooms`, is opened to read, in selection mode, by its
+  ID (slice M3.10j1, `docs/briefs/M3.10j1.md`; D§8.4): one read is asked,
+  no `room_join` is sent and nothing is copied. A link to the room already
+  open to read closes the list; with no `message` it reads again as `R`
+  does, a `message` the pane holds is selected with nothing read, and one it
+  does not hold is read for, also while the server is not connected or its
+  frame lost `rooms`. A named message is selected as soon as it is held,
+  also before the read ends; no older page is asked for. In a room open to
+  read, `that message is not loaded` is said only once a read has completed
+  without it (at once for a `message` that is no ID), so a failed read's
+  text stands. The wait ends when the message is selected, another room
+  comes into view, or at a key, a paste, a click or the wheel, but for `R`
+  in selection before a read has completed. A read such a link asks for, or
+  finds running, says no `nothing new`, nor does one that ends during the
+  wait. A room not known, and a server that is signed out, loading, not
+  connected or without `rooms`, is only copied.
 - Each `#room_id` the message's text draws as a room (D§4.3; not one in code,
   the reply quote or a URL) is listed once, in the order drawn among the text's
   links, shared files last (slice M3.10d, `docs/briefs/M3.10d.md`). Its
@@ -5988,9 +6021,7 @@ says why.
   private room without a title is its ID alone, not the name the sidebar gives
   it from its people).
   It names no server and no thread's room, and ` · without the address's ?…`
-  comes last, dim, left out where it does not fit whole. A learned title names
-  a room in the `Enter` text of an Apron link too, under the host line's rule
-  (below).
+  comes last, dim, left out where it does not fit whole.
 - The host line of an Apron link that leads to a room is `Apron link` in bold,
   ` · not joined`, not dim, for a known room not joined, then dim where it
   leads: the room (a thread after its room), ` in <server>` only when that is
@@ -6009,17 +6040,16 @@ says why.
   has it whole), and an ID that starts with `#` gets no second one, so it can
   read as another room's (accepted). A title that is the ID ignoring case is
   kept, also beside a room with the same title: the address under the line
-  tells them apart, and so does the ID after `/join` where the `Enter` text
-  has one (beside a joined room of that name it says `/join it first`, N44).
-  The `Enter` text names a room as the line does; the texts of `/join` keep
-  the title. A room open to read (slice M3.10i) is the exception: both keep the
-  name its sidebar row has, title included, while it is open.
-- For a room you are not in, on the server in view, the `Enter` text names
-  `/join <room_id>` where `/join` takes that ID for this very room (slice
-  M3.10d, `docs/briefs/M3.10d.md`): the room is known (D§4.3), and no joined
-  room has the ID as its name, which comes first (N44); a listed room titled as
-  the ID does not matter (D§8.7). It says `/join it first` elsewhere, and where
-  the ID is not one whole ID of A.3.
+  tells them apart, and `Enter` goes by the ID (M3.10j1). The texts of
+  `/join` keep the title. A room open to read (slice M3.10i) is the
+  exception: the line keeps the name its sidebar row has, title included,
+  while it is open. The lines of an open view keep the names they had when it
+  opened.
+- For a room not known, on the server in view, the `Enter` text says
+  `/join it first`, naming the room by its ID, and `on <server>` in its place
+  where the room in view is elsewhere. A known room never gets such a text:
+  where its server is live and has `rooms` it is opened to read (M3.10j1),
+  and elsewhere the text says what is wrong with the server.
 - A server that is not in the server list is never connected to; `Enter` says
   to add it with `/add-server`, the address without `wss://`, and without its
   last `/` only when that is the whole path: `/ws/` and `/ws` are two servers.
@@ -6030,9 +6060,10 @@ says why.
 - **Short labels** (slice M3.10f, `docs/briefs/M3.10f.md`), an exception to
   "what is shown is what is opened or copied": where a message's, a notice's or
   an unsent post's text draws an Apron link as a URL (running text, a markdown
-  link, an autolink, an image, a heading, a table), and `Enter` in the `o` view
-  would go to a room now, the pane draws a label in place of the address, so
-  also in the quote of a reply and in the reply bar. A command's row, the
+  link, an autolink, an image, a heading, a table), and it leads to a
+  joined room or thread of a listed server (no token, readable), the pane
+  draws a label in place of the address, so also in the quote of a reply and
+  in the reply bar. A command's row, the
   client's own notes (one may hold another server's title, whose link would be
   named as a room of the pane's server), a bare `apron:?…` in running text, a
   URL drawn as text after an escape sequence, a server's description and
