@@ -182,12 +182,24 @@ func (m *Shell) deleteBody(i int, key uint64) *proto.Message {
 // (B4's re-check refuses the same at `y`); a reaction would go out as yours
 // (M3.6a2, B7). No failed or held row of that queue offers R until that
 // entry is discarded.
+// In a room open to read a save or a command ahead of e blocks R too: R
+// would act on that one, which is not sent without joining (M3.10k1, B15).
 func (m *Shell) retryBlocked(i int, e client.OutboxEntry) bool {
 	if e.State != client.Failed && !e.Held {
 		return false
 	}
 	s := &m.servers[i]
 	q := entryRoom(e)
+	if m.peeking(roomRef{i, q}) {
+		for _, d := range s.outbox {
+			if d.Key == e.Key {
+				break
+			}
+			if (d.Save != nil || isCommandEntry(d)) && entryRoom(d) == q {
+				return true
+			}
+		}
+	}
 	for _, d := range s.outbox {
 		never := d.React != nil || d.Save != nil && (d.Save.Kind == client.SaveDelete || d.Save.Kind == client.SaveMove)
 		if never && d.State == client.Failed &&

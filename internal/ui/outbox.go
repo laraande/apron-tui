@@ -117,6 +117,9 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	for _, d := range ev.RoomSets {
 		cmds = append(cmds, m.roomSetDone(i, d))
 	}
+	for _, f := range ev.JoinsFailed {
+		cmds = append(cmds, m.joinWriteFailed(i, f))
+	}
 	m.joinOutbox(i, ev.Memberships, ev.RoomSets)
 	for _, c := range ev.Confirmed {
 		id, err := proto.ParseLogID(c.MessageID)
@@ -126,7 +129,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 			continue
 		}
 		ref := roomRef{i, c.Post.RoomID}
-		if m.roomOf(ref) == nil {
+		if m.viewRoom(ref) == nil {
 			// N117: a post to no room (the server's default) or to a room
 			// gone since has no pane whose view would clear the row.
 			continue
@@ -385,6 +388,10 @@ func (s *server) noteNeedy() {
 // read that is closed now (not joined either) and that has never needed you:
 // no other room shows it, where it would read as typed there.
 func (m *Shell) closedWaiting(i int, e client.OutboxEntry) bool {
+	// M3.10k1, B12: a write that joins first shows in its own room alone.
+	if e.Joins && m.viewRoom(roomRef{i, entryRoom(e)}) == nil {
+		return true
+	}
 	n := m.servers[i].cmds[e.Key]
 	return !n.needed && m.openRoomClosed(i, n, entryRoom(e))
 }
@@ -436,6 +443,18 @@ func (m *Shell) syncOut(ref roomRef, p *paneData) {
 // outRowOf is entry e's row of server i at now: the words of DESIGN §5.4,
 // and the keys the mockup's smaller choices give each state.
 func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
+	o := m.entryRow(i, e, now)
+	// M3.10k1, B15: a save or a command left in a room open to read offers
+	// only x until it works there without joining.
+	if (e.Save != nil || isCommandEntry(e)) && m.peeking(m.postRoom(i, entryRoom(e))) {
+		o.retry, o.edit = false, false
+		o.keys, o.short = "x discard", "x"
+	}
+	return o
+}
+
+// entryRow is outRowOf but for where the row is.
+func (m *Shell) entryRow(i int, e client.OutboxEntry, now time.Time) outRow {
 	g := m.glyphs()
 	s := &m.servers[i]
 	o := outRow{e: e, st: stFaint, discard: true}
@@ -460,6 +479,9 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 	switch {
 	case e.State == client.Failed:
 		o.words, o.st = m.failWords(e), stFailed
+		if f := e.Failure; f != nil && f.Cause == client.JoinRefused {
+			o.words = "could not join " + m.joinedName(i, entryRoom(e)).String() + ": " + m.joinWhy(f.Err) // B10
+		}
 		o.retry, o.edit, o.attention = true, true, true
 		r, other := "R retry", false
 		if f := e.Failure; f != nil && f.Cause == client.OtherUser && s.youID != "" && f.MadeAs != s.youID {
@@ -477,6 +499,10 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 		default:
 			o.keys = keys(r, "x discard", "e edit")
 		}
+	case e.Joining:
+		// M3.10k1, B14.
+		o.words = "joining " + m.joinedName(i, entryRoom(e)).String() + g.ell
+		o.keys = keys("x discard")
 	case waiting:
 		// N113: the row of DESIGN §5.4; R is not offered meanwhile.
 		o.words, o.st, o.edit = "rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now), stWarn, true
@@ -740,6 +766,16 @@ func (m *Shell) selOut() *outRow {
 	return it.out
 }
 
+// outRetryable reports whether a post of the current room that needs you
+// offers R.
+func (m *Shell) outRetryable() bool {
+	now := m.clock()
+	return slices.ContainsFunc(m.bottomPostsAt(m.cur), func(e client.OutboxEntry) bool {
+		o := m.outRowOf(m.cur.srv, e, now)
+		return o.attention && o.retry
+	})
+}
+
 // outAttention reports whether a post of the current room needs you:
 // failed, or no reply for 30 s (decision 2B's `↑ retry or discard`). A
 // save or a reaction drawn under its message is not one Up reaches
@@ -770,7 +806,15 @@ func (m *Shell) retryPost(o *outRow) tea.Cmd {
 	case vQuiet:
 		return nil
 	}
+	joins := m.reading() // M3.10k1, B15: R there joins first
+	if joins {
+		m.noteJoinName(i, entryRoom(o.e))
+	}
 	switch {
+	case joins && m.retryJoin != nil:
+		m.retryJoin(i, o.e.Key)
+	case joins && m.servers[i].session != nil:
+		m.servers[i].session.RetryJoining(o.e.Key)
 	case m.retrySend != nil:
 		m.retrySend(i, o.e.Key)
 	case m.servers[i].session != nil:

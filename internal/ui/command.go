@@ -171,10 +171,9 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 		// M3.4a1 (B12, spec 4.1): its reply_to comes back with it, as `e`
 		// brings back a post's; an empty draft that replies to a message
 		// meanwhile, another one or one the command had no reply to, is
-		// left as it is. A reply hidden in a room open to read is none
-		// (M3.10i, B10).
+		// left as it is.
 		r := m.entryReply(i, client.OutboxEntry{Key: d.Key, Method: proto.MethodCommand, Command: d.Command})
-		if *reply == nil || m.reading() || r != nil && (*reply).id == r.id {
+		if *reply == nil || r != nil && (*reply).id == r.id {
 			*draft, *back = []rune(cleanTyped(sanitize.Block(d.Command.Text).String())), 0
 			if !m.titling() {
 				m.inTop = 0

@@ -1713,7 +1713,9 @@ Rules:
   30 s, **holds the queue**: the rows behind it show `waiting for the message
   above`. So two messages can never be posted in the wrong order. Another
   write waits in the queue it names, in the code its room's, after the
-  entries made before it. A `command` shares its room's queue with the
+  entries made before it; the exception is a `/join`, which goes ahead of its
+  room's unsent messages and reactions ("A write that joins first", below).
+  A `command` shares its room's queue with the
   posts: it waits behind that room's posts and commands typed before it,
   and what is typed after it waits behind it (slice M3.1b2, brief
   docs/briefs/M3.1b2.md, B2). A command with no room is in the queue
@@ -1810,14 +1812,18 @@ Rules:
   it has no row in another room or the placeholder while it waits,
   until it first fails or, still connected, has no reply 30 s after it
   was sent, from when it shows there until it ends, or its own room is
-  open again or joined and shows it. Its header is your name, as the
+  open again or joined and shows it. A second one: a message or a
+  reaction that joins its room first ("A write that joins first", below)
+  shows in its own room only, failed or not; while that room is closed
+  and not joined only the count has it. Its header is your name, as the
   pane names your messages (N86: your kept name, with `(@user_id)` when
   another author there has
   it, as name or `user_id`), and, where a message has its time, the
   state's words (decision 1A): the table's
   `queued (offline)` (`queued` while the connection is up and it waits
   for its room or the post ahead), `sending…`, `no reply yet`, `rate
-  limited — sending again in 1m 20s`, `waiting for the message above`;
+  limited — sending again in 1m 20s`, `waiting for the message above`,
+  and `joining #x…` while the join it waits for runs;
   a failed one says why: `failed: <the server's message> (<code>)`, the
   message through `sanitize.Line` and cut at 200 characters, `(error
   4711)` for a code the client does not know; `failed: too large for
@@ -1825,7 +1831,8 @@ Rules:
   have been sent: no answer before the connection dropped` (N4) or
   `…: the server's answer was not understood`; `failed: signed in as
   another user` or `…: your account's user id changed` (N114), `may not
-  have been sent: …` once written. A waiting row is dim, its text behind
+  have been sent: …` once written; `could not join #x: <why>` when the
+  join it waited for failed. A waiting row is dim, its text behind
   a gutter of `┆` (ASCII `.`); a failed one has its words in red, its
   text at full strength behind `✗` (ASCII `!`), so the marks carry the
   state without color. The rows are not stored and do not count as
@@ -1944,6 +1951,38 @@ Rules:
   sent again. Typing is not: the next change of the draft sends it (D§8.9;
   slice M3.9b2, docs/briefs/M3.9b2.md, B6).
 - `pipe` and the duplicate result: D§8.12 and N18.
+
+#### A write that joins first
+
+Slice M3.10k1 (`docs/briefs/M3.10k1.md`; `internal/client/joinwrite.go`). A
+message or a reaction made in a room open to read says that it joins (spec
+4.2.2, N115). It is one outbox entry, not a `room_join` queued before it: at
+its turn, if the room is not joined, the session sends `room_join` and
+writes the entry only once that is answered, or the room is listed.
+
+- A message goes at the answer, also when the room has no row yet. A
+  reaction sends your whole set, which may have changed in another client, so
+  it waits for the row and its recovery, and is built from the set that
+  brought; with no row 30 s after the answer it goes with the set as last
+  read, and at once where the server refused the room list (N156). What is
+  queued behind it waits too.
+- One `room_join` serves every entry that waits; a `/join` in the queue counts,
+  and goes ahead of the unsent messages and reactions it would otherwise wait
+  behind. One typed while the join runs sends no second `room_join` and ends as
+  that join does, or once the room is listed and its recovery ran; with
+  neither it then asks itself. It has no row, so the
+  entries behind it show its `retry_after` wait as theirs. A join answered on
+  this connection counts until a room list or `left` says the room is not
+  joined. A written entry is sent again as it is, with no join.
+- A join that is refused, or a server without `rooms` at the entry's turn,
+  fails the message with `could not join #x: <why>` (`R` sends the join
+  again, and no edit, deletion, move or command left there; a message behind
+  one of those offers no `R`); the reactions waiting before it go.
+  `retry_after` waits and tries again with the same `id`, as a reconnect does
+  (N113), and the third one fails. No answer for 30 s while the server is
+  heard fails it too; a late `{}` still joins.
+- Another user signing in fails the entry as any other (Identity, above),
+  and the old user's join answers nothing.
 
 ### 5.5 Reconnect
 
@@ -2598,6 +2637,11 @@ waiting room prints it again if the store dropped it first, a repeat, never a
 skip (N66).
 
 #### Reading without joining
+
+A message or reaction that joins first (slice M3.10k1,
+`docs/briefs/M3.10k1.md`; D§5.4) is written after the join's answer and,
+when the room's record has come by then, after the room's recovery, as any
+write to a joined room is. A reaction waits up to 30 s for that record.
 
 Slice M3.10h (`docs/briefs/M3.10h.md`; `internal/client/readroom.go`).
 `history` is asked for a room the user has not joined, with no `room_join`
@@ -4106,7 +4150,7 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Muted `🔕` (ASCII `[m]`) before the name, after a lock, and the row dim; a thread muted with its room dim only (M2.2h3) | `status` notifications `{room_id?, mute}` (§4.5.3); a room mute covers its threads | `status` | No mutes |
 | Signed-out server | D§7.1 | - | - |
 | Number `1`–`9` next to the first nine rows of the sidebar, threads included, across servers | Local | - | - |
-| `Ctrl+K` fuzzy switcher | Joined rooms from the store; plus `room_list {filter:"not_joined"}` and, for the current room, `{parent_room_id, filter:"not_joined"}`, asked when the switcher opens. Enter on a room or thread that is not joined opens it to read (slice M3.10i, `docs/briefs/M3.10i.md`; D§6.4 "Reading without joining"): `history` is asked, nothing is joined, and the switcher and the sidebar cursor close, the mode kept. It has a row in the sidebar while it is in view, dim and italic, without a number (a thread's under its room when that is a joined row, else after its server's last joined row), and the line `not joined: new messages don't show · /join` above the input (`not joined · /join` under 43 cells; none under 8 rows). Nothing marks it read, it is not saved as the start room, and every write is refused with `! not joined, nothing sent · /join first` (a session that ended or signed out says its own words); `/join` without a name joins it. Another room in view, a sign-out or another account ends it; a reconnect, a new room list and a new `user_id` of the same account keep it. A failed read keeps what was loaded and the status bar says why. The rooms not joined of every live server with `rooms` are a group under the joined rooms after a dim `not joined` heading, each with its member count when the server sends one, asked on each open (M3.1d5, `docs/briefs/M3.1d5.md`); the threads not joined of the room in view (of the topmost room from a thread), asked of that room's server on each open, come first under the heading, named `#room › thread`, and `Enter` opens one to read the same way (M3.7a3, `docs/briefs/M3.7a3.md`; M3.10i). | `rooms` | The sidebar's rooms only |
+| `Ctrl+K` fuzzy switcher | Joined rooms from the store; plus `room_list {filter:"not_joined"}` and, for the current room, `{parent_room_id, filter:"not_joined"}`, asked when the switcher opens. Enter on a room or thread that is not joined opens it to read (slice M3.10i, `docs/briefs/M3.10i.md`; D§6.4 "Reading without joining"): `history` is asked, nothing is joined, and the switcher and the sidebar cursor close, the mode kept. It has a row in the sidebar while it is in view, dim and italic, without a number (a thread's under its room when that is a joined row, else after its server's last joined row), and the line `not joined: new messages don't show · /join` above the input (`not joined · /join` under 43 cells; none under 8 rows). Nothing marks it read, it is not saved as the start room, a message, a reply or a reaction joins it first (slice M3.10k1, `docs/briefs/M3.10k1.md`; D§5.4 "A write that joins first"), and every other write is refused with `! not joined, nothing sent · /join first` (a session that ended or signed out says its own words); `/join` without a name joins it. Another room in view, a sign-out or another account ends it; a reconnect, a new room list and a new `user_id` of the same account keep it. A failed read keeps what was loaded and the status bar says why. The rooms not joined of every live server with `rooms` are a group under the joined rooms after a dim `not joined` heading, each with its member count when the server sends one, asked on each open (M3.1d5, `docs/briefs/M3.1d5.md`); the threads not joined of the room in view (of the topmost room from a thread), asked of that room's server on each open, come first under the heading, named `#room › thread`, and `Enter` opens one to read the same way (M3.7a3, `docs/briefs/M3.7a3.md`; M3.10i). | `rooms` | The sidebar's rooms only |
 
 - **Order** (agreed on the M2.2c mockup, 2026-12-04). Servers in the order of
   `servers.toml`. Each server's rooms alphabetically, by the name shown
@@ -4246,8 +4290,12 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   with one name show `#general · chat.example`. The row `threads not
   available: <why>` leaves the tag out when it would be cut with it
   (M3.7a3, B6). `/join #x` resolves only within the current server.
-- Joining happens only on `/join` (M3.10i), never because of `Enter` in the
-  switcher or a link (A.4, §5.4).
+- Joining happens on `/join` (M3.10i), and on a message or a reaction sent
+  in a room open to read, which joins at its turn (slice M3.10k1,
+  `docs/briefs/M3.10k1.md`; D§5.4): a refusal fails the message, or says
+  `reaction not sent` in the status bar. It never happens because of `Enter`
+  in the switcher or a link (A.4, §5.4). While a post would join, the empty
+  input says `posting joins`.
 - `Enter` in the `o` view on an Apron link or a `#room_id` to a known room
   or thread not joined opens it to read, as `Enter` in the switcher does,
   in selection mode (slice M3.10j1, `docs/briefs/M3.10j1.md`; D§9.3 "Apron
@@ -4338,7 +4386,7 @@ a middle trim keeps (D§4.6).
 | `p` | Open or close the image previews | D§8.10 (planned, M3.12c). Fetches by D§9.5's rules | - | - |
 | `v` | View | A plain overlay with the message as drawn, an Apron link with its address and not its short label (D§9.3, M3.10f), a room as `#<room_id>` and not its title (D§4.3, M3.10g), whole (a folded one too, D§8.5 "Long messages"), without mouse capture, so that the terminal's own selection works. Under it, who reacted: `🎉 bob, sam · 👀 carol`, names as D§4.3 says (M2.2d mockup). Characters that the sanitizer removed from the message's text are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6); names, the reply quote and the labels are drawn without them. Built in slice M2.4f2 (`docs/briefs/M2.4f2.md`): no gutter or frame, from column 0, the message drawn by `render` as in the pane. The first line is the author as the pane names them (told apart from the message's reactors too, N86), then the day in the day separator's words and the time, dim: `Bob  Today 14:02`, `Yesterday 09:15`, `Wednesday 2 December 14:02`. A placeholder is in reverse video, with or without color, so that it is told from the same text typed; ASCII `<U+202E>`, `<ESC>`; an escape sequence shows its ESC as `⟨ESC⟩` and the rest as text. Who reacted comes after a blank line, the reactions in the pane's order, each reactor named as an author is (the kept name, else the `user_id`; `Name (@user_id)` when the name matches the name or the `user_id` of another of the reactors and authors), `+3 more` for those counted but not kept (N37), wrapped at `, ` and ` · `; no line without reactions. Open on a notice or tombstone too, not on an unsent or state row; it follows the message's latest snapshot, its scroll kept, and keeps its last copy once the message leaves the view. | - | - |
 | `Enter` | Act on the row | Expand a terminal embed; fold or unfold a long message (a message or server notice over 30 drawn lines: D§8.5 "Long messages"; slice M3.4a2); load a gap (D§6.4 `LoadGap`) | - | - |
-| `R` / `x` / `e` | Retry (in a room open to read, slice M3.10i: read it again, whatever row is selected or none) / discard / edit and resend | A pending row, local notice, or failure row (D§5.4, D§6.5). On a failed message, `R` retries the room's failed messages in order. After the session ended (`Closed`), `R` sends nothing and says why (D§8.5). `x` and `e` act on an unsent message (D§5.4: `e` puts its text back into the input); `e` on your own message edits it (the row above); elsewhere they do nothing. | - | - |
+| `R` / `x` / `e` | Retry (in a room open to read, slice M3.10i: read it again, unless an outbox row is selected, which `R` retries, joining first, slice M3.10k1) / discard / edit and resend | A pending row, local notice, or failure row (D§5.4, D§6.5). On a failed message, `R` retries the room's failed messages in order. After the session ended (`Closed`), `R` sends nothing and says why (D§8.5). `x` and `e` act on an unsent message (D§5.4: `e` puts its text back into the input); `e` on your own message edits it (the row above); elsewhere they do nothing. | - | - |
 | `m` | Mark read | On a selected gap, failure, or older row: marks the room read, `R` at its newest loaded message, its counts and N99's edited mentions cleared (D§4.5) | - | - |
 | `1`–`9` | Room by number | Local | - | - |
 | `Left`, `h` | The sidebar cursor (D§8.4); under 60 columns the switcher | Local | - | - |
@@ -4658,7 +4706,7 @@ Images pasted from a clipboard cannot be sent: a terminal pastes text only.
 | Trigger | Source | Capability | Fallback |
 |---|---|---|---|
 | `/` | Local commands plus `ext:command_list` `commands[]` (name, hint, description), asked when the user first types `/` on a connection, kept for one `user_id` (ext_command_list). The local commands, the rows of the binding table that the help lists (apron-tui's own commands; `localRow` sends some of them to a server that takes them), with the help's text, are built (slice M3.1c1, `docs/briefs/M3.1c1.md`: the popup opens on `/` as the draft's first character, matches the start of a name, case as typed, and shows nothing for `//`, a line break or no match); the server's commands are built (slice M3.1c4, `docs/briefs/M3.1c4.md`): asked at the first `/` word typed or opened with `Tab` on a connection, when the server is live and its frame lists both `ext:command_list` and `command` (N149); a dim `asking <server>…` row, never chosen, shows while it waits; the rows come after the local ones, in the server's order, each `/name hint` and its description, at most 200 of them (`+` on the edge's count when one left out matches), without the names apron-tui always runs itself, `upload`, `notify` and `set return`, with a server name equal to a local row's shown once, as the local row, and a name `sanitize.IdentUnchanged` refuses marked `[≈]` and never inserted; a failure (an error, no reply in 30 s, a result that is no list) leaves the local rows and logs one line; a list is kept for one `user_id` (N149) and each server keeps its own | `ext:command_list` | Local commands and `/help` |
-| `@` | The room's members and kept user objects (§4.2.2, §3.3.1). Each choice shows `user_id` and name. Built (slice M3.3a2, `docs/briefs/M3.3a2.md`): titled `people`; `@` at the start of a word (not after an ASCII letter or digit, not before `&`, not inside a URL) opens it in a message, in a line sent as a `command` and in `/remove`, not in `/invite` or a line a local row runs; one row per user `IsMember` counts for the room in view (a public thread's parent's members too; with no complete list the users its memberships name and its senders, never `~` or a leaver), not you (your own ID typed in full lists no row, so `Enter` sends), each `@user_id` and, dim, the name (left out when it equals the ID ignoring case, or when nothing visible is left of it); a row matches by the start of its ID or name shown, case ignored; the order is the ID typed in full, then IDs that start with it, then names, each in byte order, at most 200 (`1–8 of 200+`); a choice puts `@<user_id> ` in the draft and sends nothing; the rows are kept until the word, the room or the index changes. A look-alike (same `sanitize.Key` as another user the people index counts: the server's people, the senders of its rooms with no complete member list, and the members past the 50 000) is marked `[≈]` and its dim column says `looks like @<other> · <name>`, cut from its end so a narrow box keeps `looks like @<other>` whole (the ID column gives way down to 8 cells); an ID that `sanitize.IdentUnchanged` refuses, or that is no whole A.3 ID, is marked and inserts nothing (V-S-3, N148). A name that itself reads `looks like @…` is drawn as any name: the `[≈]` mark and the `@user_id` before it are what tell a look-alike (the user, 2026-12-19, after the spec review). The box, `Esc`, `Tab`, a paste and a recalled draft are as for `#` | member lists need `rooms` | Users seen as `from` in the room |
+| `@` | The room's members and kept user objects (§4.2.2, §3.3.1). Each choice shows `user_id` and name. Built (slice M3.3a2, `docs/briefs/M3.3a2.md`): titled `people`; `@` at the start of a word (not after an ASCII letter or digit, not before `&`, not inside a URL) opens it in a message, in a line sent as a `command` and in `/remove`, not in `/invite` or a line a local row runs, and in a room open to read in a message only (slice M3.10k1); one row per user `IsMember` counts for the room in view (a public thread's parent's members too; with no complete list the users its memberships name and its senders, never `~` or a leaver), not you (your own ID typed in full lists no row, so `Enter` sends), each `@user_id` and, dim, the name (left out when it equals the ID ignoring case, or when nothing visible is left of it); a row matches by the start of its ID or name shown, case ignored; the order is the ID typed in full, then IDs that start with it, then names, each in byte order, at most 200 (`1–8 of 200+`); a choice puts `@<user_id> ` in the draft and sends nothing; the rows are kept until the word, the room or the index changes. A look-alike (same `sanitize.Key` as another user the people index counts: the server's people, the senders of its rooms with no complete member list, and the members past the 50 000) is marked `[≈]` and its dim column says `looks like @<other> · <name>`, cut from its end so a narrow box keeps `looks like @<other>` whole (the ID column gives way down to 8 cells); an ID that `sanitize.IdentUnchanged` refuses, or that is no whole A.3 ID, is marked and inserts nothing (V-S-3, N148). A name that itself reads `looks like @…` is drawn as any name: the `[≈]` mark and the `@user_id` before it are what tell a look-alike (the user, 2026-12-19, after the spec review). The box, `Esc`, `Tab`, a paste and a recalled draft are as for `#` | member lists need `rooms` | Users seen as `from` in the room |
 | `#` | Known rooms. Built (slice M3.1c2, `docs/briefs/M3.1c2.md`): the joined rooms and threads of the current server, in sidebar order, each `#room_id` and its name; `#` at the start of a word (not after an ASCII letter, digit or `#`) opens it, a row matches by the start of its ID or its name shown, case ignored, at most 200 rows (`1–8 of 200+`); a choice puts `#<room_id> ` in the draft; the `▶` starts on the room whose ID is typed in full (exactly, else with case ignored), and `Enter` sends the draft as typed only when the text after the `#` equals the chosen row's ID exactly (a match with case ignored puts the server's form); a cursor move to a `#` word, a recalled history entry and the draft of another room the view moves to do not open it, typing in it or `Tab` does. An ID that `sanitize.IdentUnchanged` refuses, or that is no whole A.3 ID, is marked `[≈]` and inserts nothing (V-S-3); the server's rooms not joined are slice d's | - | - |
 | `:` | Embedded emoji shortcode table; inserts the emoji itself. Built (slice M3.1c3, `docs/briefs/M3.1c3.md`): gemoji's `db/emoji.json` at v4.1.0 (MIT, notice in `internal/ui/gemoji/LICENSE`), embedded and read once at the first `:` word, each alias its own row (1,913 names). A `:` at the start of a word (not after an ASCII letter or digit: `10:30` and `https:` open nothing) followed by two or more of `a-z 0-9 _ + -` opens it, titled `emoji`, and `Tab` opens it at one; once shown it stays open down to one character, and a bare `:` closes it. A row is the emoji and `:name:`; a name matches by its start or by containing the text (names only, never gemoji's tags), the name equal to the text first, then the others that start with it, then those that contain it, each in byte order, all listed (`1–8 of N`). `Enter` puts the emoji and a space in place of the `:` word and never sends, also on a name typed in full. `Esc`, the waiting of a word reached without typing, and the box's place are as for `#`; with `#` and `:` both reaching the cursor (`#:ta`, `#ops-:e`) the `#` word takes the popup while it lists a room, else the `:` word does (slice M3.1c3, `docs/briefs/M3.1c3.md`, B7); the two are one word for the popup's state, so a close by `Esc` or a choice, a list shown and a wait carry over when the rows move the popup from one to the other, and a `/` command word still comes first | - | - |
 
@@ -4738,7 +4786,7 @@ Mentions (§3.5.5, A.3; decision 8):
 
 | Feature | Protocol | Capability | Fallback |
 |---|---|---|---|
-| Send typing | Built in slice M3.9b2 (docs/briefs/M3.9b2.md); its times and the cap: docs/briefs/fix-typing-send-limit.md. A *message draft* is the current room's draft when `Enter` would post it: not blank, no command (one `/`; `//` is none), no edit and no thread's title. The exception: on a server's own row there is no message draft, also on a server without `rooms`, where `Enter` posts to the default room, so nothing is sent (N192). `activity {room_id, typing: 15}` at the first change of its text (a key, a tap, a paste or a completion choice), and again at the first change 12 s or more after that; no timer. `typing: 0` for a told room as soon as the draft is no longer a message draft of it (sent, cleared, made a command, set aside, or another room current); a room is told until a stop or 15 s after its last start. At most 8 of these updates, starts and stops together, all rooms of the server together, go in any 60 s (N196): a start goes only where its stop fits too (so none after 7 in the last 60 s), a held one is dropped with no timer, a told room stays told and a stop is never held back. The count is the session's: it goes on over a reconnect and for another account, and a new session starts at 0. Text that comes into the input without being written (a recalled line, a put-back or kept draft) is no change. Nothing while the chosen status is `invisible` or asked for (N191; a told room gets a stop). A change that cannot be sent is dropped, never kept: not live, no `activity`, an id-less `retry_after`, or a room not held or not joined (N182's rule); what was told is then forgotten, as at a connection's end, a new listing, another account or a failed write. Quitting sends nothing. No setting. | `activity` | Nothing sent |
+| Send typing | Built in slice M3.9b2 (docs/briefs/M3.9b2.md); its times and the cap: docs/briefs/fix-typing-send-limit.md. A *message draft* is the current room's draft when `Enter` would post it: not blank, no command (one `/`; `//` is none), no edit and no thread's title. Two exceptions, where nothing is sent: on a server's own row there is no message draft, also on a server without `rooms`, where `Enter` posts to the default room (N192); nor is there one in a room open to read, where `Enter` posts and joins first (slice M3.10k1). `activity {room_id, typing: 15}` at the first change of its text (a key, a tap, a paste or a completion choice), and again at the first change 12 s or more after that; no timer. `typing: 0` for a told room as soon as the draft is no longer a message draft of it (sent, cleared, made a command, set aside, or another room current); a room is told until a stop or 15 s after its last start. At most 8 of these updates, starts and stops together, all rooms of the server together, go in any 60 s (N196): a start goes only where its stop fits too (so none after 7 in the last 60 s), a held one is dropped with no timer, a told room stays told and a stop is never held back. The count is the session's: it goes on over a reconnect and for another account, and a new session starts at 0. Text that comes into the input without being written (a recalled line, a put-back or kept draft) is no change. Nothing while the chosen status is `invisible` or asked for (N191; a told room gets a stop). A change that cannot be sent is dropped, never kept: not live, no `activity`, an id-less `retry_after`, or a room not held or not joined (N182's rule); what was told is then forgotten, as at a connection's end, a new listing, another account or a failed write. Quitting sends nothing. No setting. | `activity` | Nothing sent |
 | Show typing | Built in slice M3.9b1 (docs/briefs/M3.9b1.md). Incoming `activity` with `typing > 0`, **not from me** (another connection of mine echoes it): kept for that many seconds, at most 30 (D§9.8), or until a new message from that user arrives there; `0` stops (§4.6). Only for the room or thread in view, last on the left of the status bar: `Ada is typing…`, `Ada and Bob are typing…`, `4 people are typing…`, a name cut to 16 cells, the ID in place of a shared, empty or `~`, `@`, `#` name. Shared: another user of the people index (a person, or one it knows only as a sender or a member past its cap) or another typist has its collision key, as their name or their `user_id` (`NameTaken`), or one of the pane's authors, as their name or their `user_id` (`nameOwned`, as for a mention). The ID is marked `[≈]` where a mention's is, and also where the typist is not in the index and the ID looks like that of a user it holds or of the other typist (D§4.3). Where it does not fit beside the hint: `Ada typing…`, `2 typing…`, `typing…`, then nothing. The hint may be short or gone already; where any other part is shortened, cut or dropped, nothing. A shared name as the ID alone: N187. | `activity` | Not shown |
 | Read cursor | D§4.5 | `activity`, and not `read_cursors: false` | Local only |
 | Idle | Built in slice M3.9a (docs/briefs/M3.9a.md). After `idle_after` (5 minutes) without input: `status {idle: <seconds since last input>}`; on the next input: `status {idle: false}` (§4.5.3). The same timer ends "attended" (D§4.5); losing focus alone is not reported. A new connection starts attended: one that signs in while nobody attends (focus out, or idle) is told right after the sign-in, before the listing. One request at a time per server, the latest state; refused with `retry_after` it is sent after the wait (five refusals in a row stop it until the state changes), and another error or no answer in 30 s is not asked again. An editor or a sign-in that holds the terminal sends no new idle report, and its return is input. `tail` (M4) and `pipe` (M5) send `status {idle: 0}` after sign-in: nobody attends them. | `status` | Nothing sent |
@@ -7070,9 +7118,10 @@ Recovery is built and proven headless first, then the shell on top.
 - With `rooms`, the switcher lists rooms not joined (`room_list
   {filter:"not_joined"}`, and with `parent_room_id` for a room's
   threads), and Enter opens one to read (spec 4.3; slice M3.10i,
-  docs/briefs/M3.10i.md): nothing is joined, `R` reads it again, every
-  write is refused, and `/join` joins the room in view (`room_join`). The
-  list may be partial,
+  docs/briefs/M3.10i.md): nothing is joined, `R` reads it again, and
+  `/join` joins the room in view (`room_join`). A message or reaction
+  joins first (slice M3.10k1, D§5.4); other writes are refused. The list
+  may be partial,
   so `/join #id` still reaches a room missing from it. Without `rooms`,
   the sidebar's rooms only (D§8.4, spec 4.2.1).
 - With `rooms`, room management (spec 4.2.2, 4.2.4): `room_set` creates a

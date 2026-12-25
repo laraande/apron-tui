@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"time"
@@ -45,25 +46,34 @@ func (l *loop) outboxStep() {
 			}
 		}
 	}
-	if !waiting {
-		ob.waitHeard.Store(false)
-	}
 	for _, e := range ob.entries {
 		if !e.retryAt.IsZero() && !e.retryAt.After(now) {
 			e.retryAt, ob.dirty = time.Time{}, true // the wait is over
 		}
 	}
+	if l.joinsDue(now) {
+		waiting = true
+	}
+	l.idleJoins()
+	if !waiting {
+		ob.waitHeard.Store(false)
+	}
 	todo := l.writable(now)
+	joins := l.joinSends
+	l.joinSends = nil
 	forget := ob.forget
 	ob.forget = nil
 	ob.mu.Unlock()
 	for _, id := range forget {
 		l.forgetRequest(id)
 	}
+	for _, room := range joins {
+		l.sendJoin(room)
+	}
 	for _, e := range todo {
 		l.write(e)
 	}
-	l.armOutbox()
+	l.armOutbox(now)
 	l.s.emitOutbox(l.emit)
 }
 
@@ -90,6 +100,10 @@ const (
 	outAgain
 	// send: the entry is written now.
 	outSend
+	// join: room_join is sent for its room.
+	outJoin
+	// noRooms: its join can't be sent on this server.
+	outNoRooms
 )
 
 type outcome struct {
@@ -126,6 +140,16 @@ func (l *loop) writable(now time.Time) []*entry {
 		switch o := l.step(e, now); o.kind {
 		case outSend:
 			todo = append(todo, e)
+		case outJoin:
+			j := ob.join(q)
+			j.reqID, j.sent, j.until = cmp.Or(j.again, proto.NewRequestID()), now, time.Time{}
+			j.again, j.joined = "", false
+			l.joinSends = append(l.joinSends, q)
+			ob.dirty = true
+		case outNoRooms:
+			ob.joinRefused(q, &proto.Error{Message: ErrNoRooms}, time.Time{})
+			i-- // the queue's head is another now
+			seen[q] = false
 		case outFail:
 			e.state, e.fail = Failed, &Failure{Cause: o.cause}
 			e.maybe = e.maybe || o.maybe
@@ -172,7 +196,7 @@ func (l *loop) step(e *entry, now time.Time) outcome {
 // queuedSteps are the steps of a queued or unconfirmed head, in §5.4's
 // order.
 var queuedSteps = [...]func(*loop, *entry, time.Time) outcome{
-	(*loop).stepReady, (*loop).stepCapability, (*loop).stepSetsState, (*loop).stepHold,
+	(*loop).stepReady, (*loop).stepCapability, (*loop).stepJoin, (*loop).stepSetsState, (*loop).stepHold,
 	(*loop).stepCheck, (*loop).stepExpire, (*loop).stepRebuild, (*loop).stepBuild,
 }
 
@@ -495,6 +519,7 @@ func (l *loop) write(e *entry) {
 		now := time.Now()
 		e.written, e.writtenWall, e.heardAt = now, now.Round(0), l.lastHeard()
 		e.writes++
+		e.joinDue = false
 		e.noReply, e.stalled, e.heard, e.retryAt, e.rewrite, e.late, e.held, e.pending = false, false, false, time.Time{}, false, false, false, false
 	case errors.Is(err, proto.ErrClosed):
 		// Never written: it is as it was, and goes on the next connection.
@@ -515,12 +540,16 @@ func (l *loop) write(e *entry) {
 		now := time.Now()
 		e.state, e.written, e.writtenWall = Unconfirmed, now, now.Round(0)
 		e.writes++
+		e.joinDue = false
 	}
 }
 
 // armOutbox arms the timer for the next mark: NoReplyAfter, StalledAfter,
-// or the end of a retry_after wait.
-func (l *loop) armOutbox() {
+// or the end of a retry_after wait or of a reaction's wait for its room. now
+// is the time the step decided with: a wait that ended since, while it
+// wrote, is due at once. The step after that has a later now, for which the
+// wait is over, so it is not armed again.
+func (l *loop) armOutbox(now time.Time) {
 	ob := &l.s.ob
 	var next time.Time
 	note := func(t time.Time) {
@@ -528,7 +557,6 @@ func (l *loop) armOutbox() {
 			next = t
 		}
 	}
-	now := time.Now()
 	ob.mu.Lock()
 	for _, e := range ob.entries {
 		switch {
@@ -539,6 +567,18 @@ func (l *loop) armOutbox() {
 		case (e.state == Queued || e.state == Unconfirmed) && e.retryAt.After(now):
 			// Unconfirmed: failed as another user's in the wait, and back.
 			note(e.retryAt)
+		}
+	}
+	if l.state == Live {
+		for _, e := range ob.entries {
+			if due := l.rowBy(e); due.After(now) {
+				note(due)
+			}
+		}
+	}
+	for _, j := range ob.joins {
+		if due := j.sent.Add(StalledAfter); j.reqID != "" && due.After(now) {
+			note(due)
 		}
 	}
 	ob.mu.Unlock()

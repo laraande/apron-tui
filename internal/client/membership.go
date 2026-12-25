@@ -75,6 +75,7 @@ func (w membershipWrite) method() string {
 	return proto.MethodRoomLeave
 }
 func (w membershipWrite) queue() string           { return w.room }
+func (w membershipWrite) joinsRoom() bool         { return w.join }
 func (membershipWrite) creates() bool             { return false }
 func (w membershipWrite) build(*sessionState) any { return membershipParams{w.room} }
 
