@@ -177,7 +177,7 @@ func (m *Shell) joinFind(i int, w joinWait, nj client.NotJoined) (cmd tea.Cmd, f
 		return m.say("already in "+name.String(), stFaint), true
 	}
 	if known {
-		return m.queueJoin(i, w.name, m.apronRoom(roomRef{i, w.name}, &apronNames{}), w), true
+		return m.queueJoin(i, w.name, m.apronRoom(roomRef{i, w.name}, &apronNames{titled: true}), w), true
 	}
 	if len(rooms) > 1 {
 		return several(len(rooms)), true
