@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 647,
+  "head": "c3cb9bac29d3758ed0dccce459f8b89a0a8d1415",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "f527a27fc3504e47c1264822e0114993a5ca3c01",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-25T08:04:22-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-waiting-command-closed-room.hc",
+      "sha256": "6254f9959fab20426cb7b9af5036bf2f755361cb7b2218a7e0392a8eb9256b47",
+      "checks": [
+        {
+          "label": "a /help from a room open to read leaves no row in the next room",
+          "result": "pass"
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=647",
+  "published_by": "laraande"
+}
