@@ -13,6 +13,7 @@ import (
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/persist"
+	"github.com/laraande/apron-tui/internal/signin"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 	"github.com/laraande/apron-tui/internal/ui"
 )
@@ -33,7 +34,7 @@ func uiSignInAccounts(t *testing.T, ascii bool) (*uiAccounts, *uiRun, string) {
 	a := &uiAccounts{ctx: t.Context(), env: env, ascii: ascii, states: map[string]*uiState{},
 		login: func(w io.Writer) loginEnv {
 			return loginEnv{configDir: env.configDir, stateDir: env.stateDir,
-				signInEnv: signInEnv{getenv: env.getenv, dialBare: client.DialBare, listen: auth.Listen, wait: loginWait}}
+				Env: signin.Env{Getenv: env.getenv, DialBare: client.DialBare, Listen: auth.Listen, Wait: signin.Wait}}
 		}}
 	t.Cleanup(func() {
 		for _, st := range a.order {
@@ -127,8 +128,8 @@ func TestUILoginEnvUsesUIEnv(t *testing.T) {
 	l := uiLoginEnv(env)(io.Discard)
 	cd, _ := l.configDir()
 	sd, _ := l.stateDir()
-	if cd != "/ui/config" || sd != "/ui/state" || l.getenv("X") != "ui" {
-		t.Errorf("config %q, state %q, getenv %q", cd, sd, l.getenv("X"))
+	if cd != "/ui/config" || sd != "/ui/state" || l.Getenv("X") != "ui" {
+		t.Errorf("config %q, state %q, getenv %q", cd, sd, l.Getenv("X"))
 	}
 }
 

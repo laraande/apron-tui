@@ -22,9 +22,9 @@ func repoRoot(t *testing.T) string {
 	return filepath.Join(filepath.Dir(file), "..", "..")
 }
 
-// V-S-5 (docs/DESIGN.md §2): no file under cmd/ writes to stdout or stderr
-// except through internal/out. Checked on the syntax tree of every non-test
-// file:
+// V-S-5 (docs/DESIGN.md §2): no file under cmd/, nor of internal/signin (the
+// sign-in login runs), writes to stdout or stderr except through
+// internal/out. Checked on the syntax tree of every non-test file:
 //
 //   - os.Stdout and os.Stderr appear only in func main, which hands them to
 //     run; os.NewFile and syscall.Write appear nowhere;
@@ -33,21 +33,22 @@ func repoRoot(t *testing.T) string {
 //
 // Packages are matched by import path, so an alias does not hide a call.
 func TestCmdWritesOnlyThroughOut(t *testing.T) {
-	root := filepath.Join(repoRoot(t), "cmd")
-	var files int
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return err
+	for _, dir := range []string{"cmd", "internal/signin"} {
+		var files int
+		err := filepath.WalkDir(filepath.Join(repoRoot(t), dir), func(path string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			files++
+			checkCmdFile(t, path)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
-		files++
-		checkCmdFile(t, path)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if files == 0 {
-		t.Fatal("no files under cmd/")
+		if files == 0 {
+			t.Fatalf("no files under %s/", dir)
+		}
 	}
 }
 

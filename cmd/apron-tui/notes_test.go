@@ -9,13 +9,14 @@ import (
 
 	"github.com/laraande/apron-tui/internal/auth"
 	"github.com/laraande/apron-tui/internal/persist"
+	"github.com/laraande/apron-tui/internal/signin"
 	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
 // noteTexts are an outcome's notes as strings.
-func noteTexts(o signInOutcome) []string {
+func noteTexts(o signin.Outcome) []string {
 	var out []string
-	for _, n := range o.notes {
+	for _, n := range o.Notes {
 		out = append(out, n.String())
 	}
 	return out
@@ -60,8 +61,8 @@ func TestSignInOutcomeNotes(t *testing.T) {
 				t.Fatalf("exit %d:\n%s", code, r.stderr.String())
 			}
 			// N118: a guest without a token is not named in the UI.
-			if r.outcome.guest != (tc.name == "guest") {
-				t.Errorf("guest %v", r.outcome.guest)
+			if r.outcome.Guest != (tc.name == "guest") {
+				t.Errorf("guest %v", r.outcome.Guest)
 			}
 			got := noteTexts(r.outcome)
 			if len(got) != len(tc.want) {
@@ -141,9 +142,9 @@ func TestSignInStopsKeysBeforeStoring(t *testing.T) {
 // login's own failures before the sign-in carry their reason, for the UI.
 func TestLoginOutcomeReason(t *testing.T) {
 	r := startLogin(t, loginOpts{}, "--guest", "https://chat.example")
-	if code := r.wait(t); code != 2 || r.outcome.reason.String() == "" ||
-		!strings.Contains(r.stderr.String(), "login: "+r.outcome.reason.String()) {
-		t.Errorf("exit %d, reason %q:\n%s", code, r.outcome.reason, r.stderr.String())
+	if code := r.wait(t); code != 2 || r.outcome.Reason.String() == "" ||
+		!strings.Contains(r.stderr.String(), "login: "+r.outcome.Reason.String()) {
+		t.Errorf("exit %d, reason %q:\n%s", code, r.outcome.Reason, r.stderr.String())
 	}
 }
 
@@ -195,12 +196,12 @@ func TestLoginInterruptKeepsNewToken(t *testing.T) {
 			code := r.wait(t)
 			a, ok := storedAccount(t, sd, srv.URL)
 			if tc.say == "" {
-				if code != 1 || !r.outcome.cancelled || ok {
+				if code != 1 || !r.outcome.Cancelled || ok {
 					t.Errorf("exit %d, stored %v:\n%s", code, ok, r.stderr.String())
 				}
 				return
 			}
-			if code != 0 || r.outcome.cancelled || !ok || a.Token != tc.token {
+			if code != 0 || r.outcome.Cancelled || !ok || a.Token != tc.token {
 				t.Errorf("exit %d, stored %+v %v:\n%s", code, a, ok, r.stderr.String())
 			}
 		})
@@ -310,8 +311,8 @@ func TestN55_CancelAtReplaceQuestionWarnsLost(t *testing.T) {
 	r.cancel()
 	code := r.wait(t)
 	o := r.stderr.String()
-	if code != 1 || !r.outcome.cancelled || !strings.Contains(o, "the token of @g5 was not stored") || strings.Contains(o, "was kept") || strings.Contains(o, "being saved") {
-		t.Errorf("exit %d, cancelled %v:\n%s", code, r.outcome.cancelled, o)
+	if code != 1 || !r.outcome.Cancelled || !strings.Contains(o, "the token of @g5 was not stored") || strings.Contains(o, "was kept") || strings.Contains(o, "being saved") {
+		t.Errorf("exit %d, cancelled %v:\n%s", code, r.outcome.Cancelled, o)
 	}
 	if a, ok := storedAccount(t, sd, srv.URL); !ok || a.UserID != "ada" {
 		t.Errorf("stored %+v %v, want ada's", a, ok)

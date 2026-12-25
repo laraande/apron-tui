@@ -332,8 +332,8 @@ func TestEnvBrowserNotForSignIn(t *testing.T) {
 			login := a.login
 			a.login = func(w io.Writer) loginEnv {
 				l := login(w)
-				l.getenv, l.goos = a.env.getenv, tc.goos
-				l.openBrowser = func(u string) error {
+				l.Getenv, l.GOOS = a.env.getenv, tc.goos
+				l.OpenBrowser = func(u string) error {
 					_, err := opened.Write([]byte(u))
 					return err
 				}

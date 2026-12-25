@@ -1,4 +1,4 @@
-package main
+package signin
 
 import (
 	"errors"
@@ -13,9 +13,9 @@ import (
 // fileTerminal is a terminal over a file, which a read can be stopped on.
 type fileTerminal interface{ File() *os.File }
 
-func (t stdTerminal) File() *os.File { return t.f }
+func (t StdTerminal) File() *os.File { return t.F }
 
-// stoppable is a reader of t whose read in progress Cancel stops, when
+// Stoppable is a reader of t whose read in progress Cancel stops, when
 // the read can wait: on a terminal, pipe or socket, the read waits for
 // input or the cancel (select, kqueue, or epoll). Every other reader
 // cannot be stopped in a read: Cancel returns false, and only the next
@@ -24,7 +24,7 @@ func (t stdTerminal) File() *os.File { return t.f }
 // end), nor for a fake in tests. A terminal whose poller cannot be made
 // (no file descriptors left) is read the same way: the sign-in still
 // runs, and only a key typed after it may be lost.
-func stoppable(t io.Reader) (cancelreader.CancelReader, error) {
+func Stoppable(t io.Reader) (cancelreader.CancelReader, error) {
 	ft, ok := t.(fileTerminal)
 	if !ok {
 		return cancelreader.NewReader(t)
@@ -66,31 +66,31 @@ func isPipeOrSocket(f *os.File) bool {
 	return err == nil && st.Mode()&(os.ModeNamedPipe|os.ModeSocket) != 0
 }
 
-// keyReader copies a terminal's input to keys in one goroutine, so no byte
-// is lost between prompts. stop ends it and waits until it has ended
+// KeyReader copies a terminal's input to Keys in one goroutine, so no byte
+// is lost between prompts. Stop ends it and waits until it has ended
 // (docs/DESIGN.md §7.1): a sign-in run from the UI then leaves no reader
 // behind to take the UI's keys.
-type keyReader struct {
-	keys <-chan []byte // closed when the reader ends
+type KeyReader struct {
+	Keys <-chan []byte // closed when the reader ends
 	cr   cancelreader.CancelReader
 	quit chan struct{}
 	done chan struct{}
 	once sync.Once
 }
 
-// startKeys starts reading t.
-func startKeys(t io.Reader) (*keyReader, error) {
-	cr, err := stoppable(t)
+// StartKeys starts reading t.
+func StartKeys(t io.Reader) (*KeyReader, error) {
+	cr, err := Stoppable(t)
 	if err != nil {
 		return nil, err
 	}
 	keys := make(chan []byte, 16)
-	k := &keyReader{keys: keys, cr: cr, quit: make(chan struct{}), done: make(chan struct{})}
+	k := &KeyReader{Keys: keys, cr: cr, quit: make(chan struct{}), done: make(chan struct{})}
 	go k.read(keys)
 	return k, nil
 }
 
-func (k *keyReader) read(keys chan<- []byte) {
+func (k *KeyReader) read(keys chan<- []byte) {
 	defer close(k.done)
 	defer close(keys)
 	buf := make([]byte, 4096)
@@ -109,17 +109,17 @@ func (k *keyReader) read(keys chan<- []byte) {
 	}
 }
 
-// stop ends the reader and, when its read could be stopped, waits for it:
+// Stop ends the reader and, when its read could be stopped, waits for it:
 // what is typed afterwards is left for the next reader. Input read but not
-// taken from keys is dropped. It may be called more than once.
-func (k *keyReader) stop() {
+// taken from Keys is dropped. It may be called more than once.
+func (k *KeyReader) Stop() {
 	k.once.Do(func() {
 		close(k.quit)
 		if k.cr.Cancel() {
 			<-k.done
 			k.cr.Close()
 		}
-		// A reader that cannot be stopped (see stoppable: a fake in
+		// A reader that cannot be stopped (see Stoppable: a fake in
 		// tests, a file, a terminal without a poller) ends at its next
 		// read, which returns ErrCanceled: that read's input is lost.
 	})

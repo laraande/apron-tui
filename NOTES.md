@@ -1447,7 +1447,7 @@ it does not say what the client does next: no `denied`, no `retry_after`.
   identity"; no automatic retry, since the same request would give the
   same result.
 - Code: `internal/client/signin.go` (`authResult`); for a page sign-in,
-  `cmd/apron-tui/signin.go` (`run`) ends `login` with the same reason and
+  `internal/signin/signin.go` (`run`) ends `login` with the same reason and
   stores nothing. Tests: `TestN42_AuthResultWithoutIdentitySignsOut`,
   `TestN42_LoginResultWithoutIdentity`.
 
@@ -1466,7 +1466,7 @@ before closing. A server at capacity may send that error first, before any
   connection of a page sign-in, `internal/client/bare.go` (`ConnError`,
   `ended`): there the notice and the clamped `retry_after` are the error of
   a dial or an auth whose connection ended; `login` prints both
-  (`cmd/apron-tui/signin.go`, `dial`). Tests:
+  (`internal/signin/signin.go`, `dial`). Tests:
   `TestN43_CapacityErrorThenClose`, `TestN43_BareCapacityErrorThenClose`,
   `TestN43_BareNoticeThenServer`, `TestN43_LoginServerAtCapacity` (`login`
   shows the message and the wait).
@@ -1621,7 +1621,7 @@ it would send `scheme: "token"`, which that server calls `unsupported`
   the account keeps its scheme, so a guest (decision D1) signs in again as a
   guest instead of being stranded.
 - Code: `internal/auth/store.go` (`Grant.Signed`), and
-  `cmd/apron-tui/login.go` (`finishLogin`), where such a token is not
+  `internal/signin/finish.go` (`finishLogin`), where such a token is not
   stored at all (N53). Tests: `TestN47_TokenFromServerWithoutTokenScheme`,
   `TestN47_TokenNotOfferedNotKept`, `TestN53_TokenNotOfferedStoresNothing`.
 
@@ -1649,8 +1649,8 @@ with an invite. §3.3.2 makes `me` the way to rename.
   account's first passkey is named "Apron" (1Password showed the host),
   and a passkey added later carries the account's name or user id
   (apron-go's `passkey.go`, 2026-12-02).
-- Code: `internal/client/signin.go` (`granted`), `cmd/apron-tui/signin.go`
-  (`page.finish`, `name`), `cmd/apron-tui/schemes.go` (`direct`). Tests:
+- Code: `internal/client/signin.go` (`granted`), `internal/signin/signin.go`
+  (`page.finish`, `name`), `internal/signin/schemes.go` (`direct`). Tests:
   `TestN48_TokenSignInSendsName`, `TestN48_PageFinishSendsName`,
   `TestN48_LoginTokenSendsName`, `TestN48_AddPasskeySendsNoName`.
 
@@ -1726,7 +1726,7 @@ put a one-time value in the query of `url`.
   shows its own error on the page, and the user can cancel and run `login`
   again.
 - Possible refinement: begin again when the bare connection is still alive.
-- Code: `cmd/apron-tui/signin.go` (`wait`). Test:
+- Code: `internal/signin/signin.go` (`wait`). Test:
   `TestN52_NewAttemptReusesPageURL`.
 
 ### N53. A passkey sign-in on a server that does not list `token` (§3.2.1, §4.10)
@@ -1749,7 +1749,7 @@ that cannot keep the finish connection open has nothing to store, and
   failure as `login`, under the welcome screen's field or in the status
   bar. (Settled for M2.3 in docs/PLAN.md row M2.3d; the question to the
   spec stays.)
-- Code: `cmd/apron-tui/login.go` (`finishLogin`),
+- Code: `internal/signin/finish.go` (`finishLogin`),
   `cmd/apron-tui/signin_ui.go`. Tests:
   `TestN53_NoTokenStoresNothing` (a result without `token`),
   `TestN53_TokenNotOfferedStoresNothing` (a token from a server that does
@@ -1783,7 +1783,7 @@ whether sending the same code and verifier again gives the same result.
   pressed: the sign-in is kept.` (as a direct sign-in already did), and
   when adding a passkey the run goes on to the new passkey's link (the
   user, 2026-12-20).
-- Code: `cmd/apron-tui/signin.go` (`run`, `round`, `finishError`). Tests:
+- Code: `internal/signin/signin.go` (`run`, `round`, `finishError`). Tests:
   `TestN54_FinishRetriedAfterLostReply`, `TestN54_RedialFailsAfterLostReply`,
   `TestFinishError`; `TestLoginSilentRedialSendsOnce` for the limit;
   `TestN54_PageFinishKeptAfterCancelKey`,
@@ -1827,8 +1827,9 @@ an account's credentials.
   stays a way back, but if that token replaced an earlier one, the
   server may reject the old one (§3.2.1), so the next start may show
   `signed out` until a new sign-in.
-- Code: `cmd/apron-tui/schemes.go` (`onlyWayBack`), `cmd/apron-tui/login.go`
-  (`note`, `finishLogin`), `internal/ui/signin.go`. Tests:
+- Code: `internal/signin/schemes.go` (`onlyWayBack`),
+  `internal/signin/run.go` (`note`), `internal/signin/finish.go`
+  (`finishLogin`), `internal/ui/signin.go`. Tests:
   `TestN55_RotationNoHint`, `TestLoginTokenInvite`,
   `TestLoginGuestWithTokenOnlyWayBack`, `TestSignInOutcomeNotes`,
   `TestSignInFromWelcome`, `TestLoginInterruptKeepsNewToken`,
@@ -1860,7 +1861,7 @@ signed-in connection adds the passkey to that account.
   account makes one. With `signup` empty, the begin is refused: "Sign in as
   a guest, or present an invitation, before adding a passkey". With a
   stored account, the addition needs a passkey sign-in first (N59).
-- Code: `cmd/apron-tui/schemes.go` (`pagesFor`, `choose`). Test:
+- Code: `internal/signin/schemes.go` (`pagesFor`, `choose`). Test:
   `TestN56_RegisterWithWebauthnInAuth`.
 
 ### N57. The finish result of a passkey addition (§4.10.1, §4.12.4, §3.2.1)
@@ -1877,7 +1878,7 @@ returns a sign-in result like any finish.
   sent once more (N54) on a connection that signs in with the stored token
   first, and an error says to check the server's passkey list before running
   `login --register` again.
-- Code: `cmd/apron-tui/login.go` (`finishAdd`), `cmd/apron-tui/signin.go`
+- Code: `internal/signin/finish.go` (`finishAdd`), `internal/signin/signin.go`
   (`redial`, `run`). Tests: `TestN57_AddFinishOtherUserChangesNothing`,
   `TestN57_AddRedialSignsInFirst`.
 - Observed on a local apron-go/10 (aprond at its last v10 commit),
@@ -1963,8 +1964,9 @@ client cannot ask beforehand whether the account has a passkey.
   and the store finishes (the user, 2026-12-20). A passkey sign-in as another
   user ends it before anything is
   added. A token sign-in as the same user keeps the note.
-- Code: `cmd/apron-tui/signin.go` (`add`, `round`, `reauthenticate`),
-  `cmd/apron-tui/login.go` (`notePasskey`, `saveAccount`), `internal/auth/store.go`
+- Code: `internal/signin/signin.go` (`add`, `round`, `reauthenticate`),
+  `internal/signin/finish.go` (`notePasskey`, `saveAccount`),
+  `internal/auth/store.go`
   (`Account.Passkey`, `Grant.Signed`), `internal/proto/frame.go`
   (`Error.DataInto`). Tests: `TestN59_AddToPasskeyAccountSignsInFirst`,
   `TestN59_AddReauthenticateSignsInAndAddsAgain`,
@@ -4291,8 +4293,8 @@ identity"), and the first one is left on the server unused.
   `signed out` right after it; and whether token sign-in is offered is
   read from the `server` frame of the sign-in's connection, not the
   session's (found by the M2.3d2 spec review).
-- Code and tests: `cmd/apron-tui/signin.go` (`run`, `loginEnv.sessionGuest`),
-  `cmd/apron-tui/login.go` (`signInOutcome.guest`),
+- Code and tests: `internal/signin/signin.go` (`run`, `Env.SessionGuest`),
+  `internal/signin/run.go` (`Outcome.Guest`),
   `internal/ui/signin.go` (`signedIn`, `addDone`); `TestN118_UIGuestNotNamed`,
   `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`,
   `TestN118_AddServerGuestLineNotSaved`.

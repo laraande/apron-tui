@@ -1,4 +1,4 @@
-package main
+package signin
 
 import (
 	"bytes"
@@ -59,7 +59,7 @@ func (s *pageSignIn) options(srv proto.Server) []option {
 // pagesFor is pages, or with --register the passkey register page alone
 // (docs/DESIGN.md §7.2 row 4; P-m6).
 func (s *pageSignIn) pagesFor(srv proto.Server) []page {
-	if s.flags.register {
+	if s.flags.Register {
 		if offers(srv, "webauthn") {
 			return []page{{"webauthn", "register"}}
 		}
@@ -78,12 +78,12 @@ func (s *pageSignIn) choose(ctx context.Context, srv proto.Server) (method, erro
 			return "", errors.New("this server does not offer token sign-in (it offers " + strings.Join(offered(srv), ", ") + ")")
 		}
 		return methodToken, nil
-	case s.flags.guest:
+	case s.flags.Guest:
 		if !offers(srv, "guest") {
 			return "", errors.New("this server does not offer guest sign-in (it offers " + strings.Join(offered(srv), ", ") + ")")
 		}
 		return methodGuest, nil
-	case s.flags.register:
+	case s.flags.Register:
 		if !offers(srv, "webauthn") {
 			return "", errors.New("this server offers no passkeys (it offers " + strings.Join(offered(srv), ", ") + ")")
 		}
@@ -139,13 +139,13 @@ func (s *pageSignIn) ask(ctx context.Context, opts []option) (method, error) {
 		case k, ok = <-s.keys:
 		}
 		if !ok {
-			return "", errCancelled
+			return "", ErrCancelled
 		}
 		key := strings.ToLower(strings.TrimRight(string(k), "\r\n"))
 		switch {
 		case isCancelKey(k):
 			s.newline()
-			return "", errCancelled
+			return "", ErrCancelled
 		case key == "" && len(k) > 0:
 			s.newline()
 			return opts[0].m, nil
@@ -170,7 +170,7 @@ func (s *pageSignIn) ask(ctx context.Context, opts []option) (method, error) {
 // 2, 6, 7). Nothing is redeemed, so nothing is sent again on another
 // connection.
 func (s *pageSignIn) direct(ctx context.Context, b *client.Bare, m method, token string) (signInResult, error) {
-	req := proto.Auth{Scheme: string(m), Name: s.flags.name}
+	req := proto.Auth{Scheme: string(m), Name: s.flags.Name}
 	if m == methodToken {
 		req.Token = token
 	}
@@ -231,14 +231,14 @@ func (s *pageSignIn) directAuth(ctx context.Context, b *client.Bare, req proto.A
 // echo, so the token stays out of the pane's scrollback. A paste may wrap;
 // the paste reader drops the line breaks of the wrap.
 func (s *pageSignIn) readToken(ctx context.Context) (string, error) {
-	return promptToken(ctx, s.keys, s.e, s.newline)
+	return PromptToken(ctx, s.keys, s.e, s.newline)
 }
 
-// promptToken is the token prompt's loop, shared by login and tail: it
+// PromptToken is the token prompt's loop, shared by login and tail: it
 // reads keys (raw mode, bracketed paste) until a token is complete, asking
 // again for one the prompt refuses. newline ends the prompt's line. Ctrl+C,
-// Ctrl+D, Esc, or the end of keys with nothing typed returns errCancelled.
-func promptToken(ctx context.Context, keys <-chan []byte, e *out.Printer, newline func()) (string, error) {
+// Ctrl+D, Esc, or the end of keys with nothing typed returns ErrCancelled.
+func PromptToken(ctx context.Context, keys <-chan []byte, e *out.Printer, newline func()) (string, error) {
 	prompt := sanitize.Line("Token (not shown) > ")
 	e.Prompt(prompt)
 	var pr auth.PasteReader
@@ -262,7 +262,7 @@ func promptToken(ctx context.Context, keys <-chan []byte, e *out.Printer, newlin
 				st = pr.End()
 				if pr.Text() == "" {
 					newline()
-					return "", errCancelled
+					return "", ErrCancelled
 				}
 				break
 			}
@@ -275,7 +275,7 @@ func promptToken(ctx context.Context, keys <-chan []byte, e *out.Printer, newlin
 		switch st {
 		case auth.Cancelled:
 			newline()
-			return "", errCancelled
+			return "", ErrCancelled
 		case auth.Reading:
 			continue
 		}
@@ -290,7 +290,7 @@ func promptToken(ctx context.Context, keys <-chan []byte, e *out.Printer, newlin
 			e.Printf("the token is too long for this prompt; give it with --token-stdin < file")
 		case bad:
 			e.Printf("this prompt takes only printable ASCII; give the token with --token-stdin < file")
-		case !validToken(t):
+		case !ValidToken(t):
 			e.Printf("the token holds control characters")
 		default:
 			return t, nil
@@ -348,8 +348,8 @@ func (s *pageSignIn) signInStored(ctx context.Context, b *client.Bare) error {
 	// replaced, so nothing is said of it.
 	s.tokenLost = err != nil && !errors.Is(err, auth.ErrLockLost) &&
 		offered && ar.Token != "" && ar.Token != a.Token
-	if s.env.afterStoredSave != nil {
-		s.env.afterStoredSave()
+	if s.env.AfterStoredSave != nil {
+		s.env.AfterStoredSave()
 	}
 	return err
 }
@@ -357,7 +357,7 @@ func (s *pageSignIn) signInStored(ctx context.Context, b *client.Bare) error {
 // addsPasskey reports whether this run adds a passkey to the stored
 // account: --register with a stored token account.
 func (s *pageSignIn) addsPasskey() bool {
-	return s.flags.register && s.stored.Scheme == "token" && s.stored.Token != ""
+	return s.flags.Register && s.stored.Scheme == "token" && s.stored.Token != ""
 }
 
 // accountFor is the account to store for a sign-in, and whether there is

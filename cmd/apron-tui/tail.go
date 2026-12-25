@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"golang.org/x/term"
 
@@ -22,6 +21,7 @@ import (
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/signin"
 )
 
 const tailUsage = `usage: apron-tui tail [flags] [<address>] ['#room']
@@ -59,7 +59,7 @@ flags:
 type tailEnv struct {
 	getenv     func(string) string // nil: no environment
 	stdin      io.Reader           // nil: empty
-	term       terminal            // asked on for an insecure connection (N79); nil: none
+	term       signin.Terminal     // asked on for an insecure connection (N79); nil: none
 	errTTY     bool                // stderr is a terminal, where the question shows
 	configDir  func() (string, error)
 	stateDir   func() (string, error)
@@ -71,7 +71,7 @@ type tailEnv struct {
 var defaultTailEnv = tailEnv{
 	getenv:     os.Getenv,
 	stdin:      os.Stdin,
-	term:       stdTerminal{os.Stdin},
+	term:       signin.StdTerminal{F: os.Stdin},
 	configDir:  config.Dir,
 	stateDir:   config.StateDir,
 	newSession: client.New,
@@ -508,7 +508,7 @@ func (t *tailer) server(ev client.ServerChanged) {
 	srv := ev.Server
 	t.history = srv.HasCapability("history")
 	t.roomsCap = srv.HasCapability("rooms")
-	t.page = signsBackIn(srv)
+	t.page = signin.SignsBackIn(srv)
 	title := sanitize.Ident(srv.Title)
 	key := title.String() + "\x00" + strconv.Itoa(srv.Apron)
 	if key == t.shown {
@@ -817,7 +817,7 @@ const maxToken = 16 << 10
 // --token, --token-stdin, or $APRON_TOKEN, or a guest (docs/DESIGN.md
 // §7.2, rows 1 and 2). nil: use the stored account. A non-zero code ends
 // the command.
-func givenAccount(ctx context.Context, prog string, getenv func(string) string, stdin io.Reader, tm terminal, guest bool, token string, fromStdin bool, e *out.Printer) (*auth.Account, int) {
+func givenAccount(ctx context.Context, prog string, getenv func(string) string, stdin io.Reader, tm signin.Terminal, guest bool, token string, fromStdin bool, e *out.Printer) (*auth.Account, int) {
 	n := 0
 	for _, b := range []bool{guest, token != "", fromStdin} {
 		if b {
@@ -837,7 +837,7 @@ func givenAccount(ctx context.Context, prog string, getenv func(string) string, 
 			// docs/DESIGN.md §7.2: a token typed or pasted is not echoed,
 			// so it stays out of the pane's scrollback; Ctrl+C cancels.
 			token, err = promptTerminalToken(ctx, tm, e)
-			if errors.Is(err, errCancelled) || (err != nil && ctx.Err() != nil) {
+			if errors.Is(err, signin.ErrCancelled) || (err != nil && ctx.Err() != nil) {
 				if ctx.Err() != nil {
 					e.Printf("") // the signal left the prompt's line open
 				}
@@ -868,23 +868,17 @@ func givenAccount(ctx context.Context, prog string, getenv func(string) string, 
 		return nil, 0
 	}
 	token = strings.TrimSpace(token)
-	if !validToken(token) {
+	if !signin.ValidToken(token) {
 		e.Printf("%s: the token is empty, or holds control characters or invalid UTF-8", sanitize.Line(prog))
 		return nil, 2
 	}
 	return &auth.Account{Scheme: "token", Token: token}, 0
 }
 
-// validToken: a token is sent in JSON, which needs valid UTF-8, and has no
-// control characters, C0 or C1 (as --name).
-func validToken(t string) bool {
-	return t != "" && utf8.ValidString(t) && !sanitize.HasControl(t)
-}
-
 // promptTerminalToken is login's token prompt on tm: raw mode, no echo, a
 // wrapped paste joined. Raw mode is off and the key reader stopped when it
 // returns, so what is asked next reads the terminal as usual.
-func promptTerminalToken(ctx context.Context, tm terminal, e *out.Printer) (string, error) {
+func promptTerminalToken(ctx context.Context, tm signin.Terminal, e *out.Printer) (string, error) {
 	restore, err := tm.MakeRaw()
 	if err != nil {
 		return "", err
@@ -896,13 +890,13 @@ func promptTerminalToken(ctx context.Context, tm terminal, e *out.Printer) (stri
 		restore()
 		e.SetRaw(false)
 	}
-	k, err := startKeys(tm)
+	k, err := signin.StartKeys(tm)
 	if err != nil {
 		undo()
 		return "", err
 	}
-	defer func() { k.stop(); undo() }()
-	return promptToken(ctx, k.keys, e, func() { e.Printf("") })
+	defer func() { k.Stop(); undo() }()
+	return signin.PromptToken(ctx, k.Keys, e, func() { e.Printf("") })
 }
 
 // readToken reads the first line of r.

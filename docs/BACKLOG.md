@@ -563,7 +563,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 
 - **Kind:** chore
 - **What:** during a sign-in (`login`, and the UI's sign-in, in
-  `cmd/apron-tui/signin.go`, `login.go`, `schemes.go`) the keys are read
+  `internal/signin`: `signin.go`, `finish.go`, `schemes.go`) the keys are read
   by several readers, each started and stopped around one wait (the
   guards around each server call, the replace question and the drain
   before it, the token-lock wait, the early stop before the store), each
@@ -591,25 +591,20 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   note listing the table, with every rule #486's brief
   (`docs/briefs/fix-login-replace-ctrl-c.md`, F1 to F9) and NOTES N54,
   N55 and N59 decided, for the user to check.
-- **First step:** the flow moves to a package of its own (the
-  2026-12-20 repo health review, docs/health/2026-12-20-m3.4.md, #5):
-  `pageSignIn` and its methods leave `cmd/apron-tui` (`signin.go`,
-  `login.go`, `schemes.go`, about 2,400 lines) for
-  `internal/signin` *(planned)*, moves only, so `cmd` keeps the flags
-  and the UI's adapter (`signin_ui.go`); the cmd tests that drive
-  `loginEnv` move with it, and the archtest rule that only `out` prints
-  server data covers the new package. Then the rewrite happens there, with the
+- **First step, done (2026-12-24):** the flow is in a package of its own,
+  `internal/signin` (the 2026-12-20 repo health review,
+  docs/health/2026-12-20-m3.4.md, #5); `cmd` keeps the flags and the
+  UI's adapter (`signin_ui.go`), and the tests that start from the flags
+  stayed there. The rewrite happens in that package, with the
   paste-input loop of the 2026-12-10 review's #3 (the "First" of
   "Browser settings for the sign-in from inside the UI") inside it.
-  DESIGN §2's `internal/auth` row follows the move, and CLAUDE.md's
-  Layout line with the user's agreement.
 - **Why later:** the user chose it on 2026-12-20, to land #486 first; it
   rewrites the sign-in's key handling (about 400 to 600 lines) on the
   path conformance checks.
-- **Done when:** the flow is in `internal/signin` *(planned)*, the
-  sign-in has one key reader, a table test covers every step × event
-  cell, #486's tests pass unchanged, `make conform` passes in both
-  modes, and the M2.3d hand check (the in-UI sign-in) passes.
+- **Done when:** the sign-in has one key reader, a table test covers
+  every step × event cell, #486's tests pass unchanged, `make conform`
+  passes in both modes, and the M2.3d hand check (the in-UI sign-in)
+  passes.
 
 ### End-to-end sign-in tests with a browser
 

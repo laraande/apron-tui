@@ -13,6 +13,7 @@ import (
 	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/signin"
 )
 
 const logoutUsage = `usage: apron-tui logout [--yes] [<address>]
@@ -37,14 +38,14 @@ flags:
 type logoutEnv struct {
 	configDir func() (string, error)
 	stateDir  func() (string, error)
-	term      terminal // asked on; nil: none
-	errTTY    bool     // stderr is a terminal, where the question shows
+	term      signin.Terminal // asked on; nil: none
+	errTTY    bool            // stderr is a terminal, where the question shows
 }
 
 var defaultLogoutEnv = logoutEnv{
 	configDir: config.Dir,
 	stateDir:  config.StateDir,
-	term:      stdTerminal{os.Stdin},
+	term:      signin.StdTerminal{F: os.Stdin},
 }
 
 func stdinIsTerminal() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
