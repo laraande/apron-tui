@@ -93,7 +93,7 @@ func TestKeyReaderStopWithKeysNotTaken(t *testing.T) {
 // next reader.
 func TestSignInStopEndsReader(t *testing.T) {
 	term, w := pipeTerm(t)
-	s := &pageSignIn{env: loginEnv{term: term}, o: out.New(&bytes.Buffer{}), e: out.New(&bytes.Buffer{})}
+	s := &pageSignIn{env: signInEnv{term: term}, o: out.New(&bytes.Buffer{}), e: out.New(&bytes.Buffer{})}
 	stop, err := s.start()
 	if err != nil {
 		t.Fatal(err)
@@ -168,7 +168,7 @@ func TestKeyReaderFileAndDevNull(t *testing.T) {
 
 // N61: the sign-in page shows a server's wait in whole seconds, as tail does.
 func TestN61_SignInDialRetryAfterWholeSeconds(t *testing.T) {
-	env := loginEnv{dialBare: func(context.Context, client.Config) (*client.Bare, error) {
+	env := signInEnv{dialBare: func(context.Context, client.Config) (*client.Bare, error) {
 		return nil, &client.DialError{Reason: "server full", RetryAfter: 29*time.Second + 869871234*time.Nanosecond}
 	}}
 	s := &pageSignIn{env: env, addr: "wss://chat.example/"}

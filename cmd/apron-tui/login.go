@@ -75,15 +75,24 @@ func (t stdTerminal) MakeRaw() (func(), error) {
 	return func() { _ = term.Restore(int(t.f.Fd()), st) }, nil // restoring on exit: nothing to do if it fails
 }
 
-// loginEnv is what login needs from outside, so tests can replace it.
+// loginEnv is what login needs from outside, so tests can replace it: the
+// sign-in's, and what login itself does before it.
 type loginEnv struct {
-	getenv    func(string) string
-	term      terminal
-	tty       io.Writer // the terminal, for the OSC 52 copy; nil: not a terminal
+	signInEnv
 	configDir func() (string, error)
 	stateDir  func() (string, error)
-	dialBare  func(context.Context, client.Config) (*client.Bare, error)
-	listen    func(port int) (*auth.Listener, error)
+	// insecureYes: the UI asked about a ws:// address in its status bar and
+	// got a yes (N79); it is no flag, so the sign-in names none.
+	insecureYes bool
+}
+
+// signInEnv is what a sign-in needs from outside, so tests can replace it.
+type signInEnv struct {
+	getenv   func(string) string
+	term     terminal
+	tty      io.Writer // the terminal, for the OSC 52 copy; nil: not a terminal
+	dialBare func(context.Context, client.Config) (*client.Bare, error)
+	listen   func(port int) (*auth.Listener, error)
 	// openBrowser starts a browser on url; nil: never.
 	openBrowser func(url string) error
 	goos        string
@@ -118,22 +127,21 @@ type loginEnv struct {
 	// (stderr; the UI's terminal when the UI runs it); nil, or an error:
 	// unknown (the welcome is then 80 columns).
 	width func() (int, error)
-	// insecureYes: the UI asked about a ws:// address in its status bar and
-	// got a yes (N79); it is no flag, so the sign-in names none.
-	insecureYes bool
 }
 
 func defaultLoginEnv(stderr io.Writer) loginEnv {
 	env := loginEnv{
-		getenv:      os.Getenv,
-		term:        stdTerminal{os.Stdin},
-		configDir:   config.Dir,
-		stateDir:    config.StateDir,
-		dialBare:    client.DialBare,
-		listen:      auth.Listen,
-		openBrowser: startBrowser,
-		goos:        runtime.GOOS,
-		wait:        loginWait,
+		signInEnv: signInEnv{
+			getenv:      os.Getenv,
+			term:        stdTerminal{os.Stdin},
+			dialBare:    client.DialBare,
+			listen:      auth.Listen,
+			openBrowser: startBrowser,
+			goos:        runtime.GOOS,
+			wait:        loginWait,
+		},
+		configDir: config.Dir,
+		stateDir:  config.StateDir,
 	}
 	if f, ok := stderr.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
 		env.tty = f
@@ -148,14 +156,40 @@ func runLogin(ctx context.Context, args []string, o, e *out.Printer, stderr io.W
 
 // loginFlags are the flags of login.
 type loginFlags struct {
+	signInFlags
+	insecure bool
+	debug    bool
+}
+
+// signInFlags are the flags of login that the sign-in itself reads.
+type signInFlags struct {
 	callbackPort int
 	noBrowser    bool
 	replace      bool
-	insecure     bool
-	debug        bool
 	name         string
 	guest        bool
 	register     bool
+}
+
+// signInOptions is one sign-in: the server, what is stored for it, and
+// what the command line and the config say.
+type signInOptions struct {
+	o, e        *out.Printer
+	addr        string
+	cfg         client.Config
+	flags       signInFlags
+	store       *auth.Store
+	stored      auth.Account // the stored account, if any
+	given       string       // a token from --token, --token-stdin, or $APRON_TOKEN
+	promptToken bool         // --token-stdin on a terminal: the token prompt
+	// The welcome's glyphs and color, as the UI's (displayFlags).
+	ascii, noColor bool
+	// addServer adds the server to servers.toml unless it is listed.
+	addServer func(addr string) error
+	// hold keeps a signal after the first from killing the process until
+	// release is called (interruptRouter.hold): a token that is the only
+	// way back is stored whole.
+	hold func() (release func())
 }
 
 func loginWith(ctx context.Context, env loginEnv, args []string, o, e *out.Printer) int {
@@ -277,13 +311,14 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 		defer l.Close()
 	}
 
-	s := &pageSignIn{env: env, o: o, e: e, addr: addr, cfg: ccfg, flags: f,
-		store: store, stored: stored, promptToken: promptToken}
-	s.ascii, s.noColor = displayFlags(env.getenv, cfg)
+	opts := signInOptions{o: o, e: e, addr: addr, cfg: ccfg, flags: f.signInFlags,
+		store: store, stored: stored, promptToken: promptToken,
+		addServer: func(addr string) error { return addServer(dir, addr) }, hold: interrupts.hold}
+	opts.ascii, opts.noColor = displayFlags(env.getenv, cfg)
 	if given != nil && given.Scheme == "token" {
-		s.given = given.Token
+		opts.given = given.Token
 	}
-	return s.signIn(ctx, dir)
+	return runSignIn(ctx, env.signInEnv, opts)
 }
 
 // signInOutcome is how a sign-in ended. login prints it as it goes and
@@ -312,11 +347,18 @@ func failed(e *out.Printer, code int, err error) signInOutcome {
 	return signInOutcome{code: code, reason: r}
 }
 
-// signIn signs in and stores the account (docs/DESIGN.md §7.3, §7.6):
+// runSignIn signs in and stores the account (docs/DESIGN.md §7.3, §7.6):
 // login's work once its flags are read and the insecure question is
 // answered, and the sign-in the UI runs. The terminal's reader ends before
 // it returns.
-func (s *pageSignIn) signIn(ctx context.Context, dir string) signInOutcome {
+func runSignIn(ctx context.Context, env signInEnv, opts signInOptions) signInOutcome {
+	s := &pageSignIn{env: env, o: opts.o, e: opts.e, addr: opts.addr, cfg: opts.cfg, flags: opts.flags,
+		ascii: opts.ascii, noColor: opts.noColor, store: opts.store, stored: opts.stored,
+		given: opts.given, promptToken: opts.promptToken, addServer: opts.addServer, hold: opts.hold}
+	return s.signIn(ctx)
+}
+
+func (s *pageSignIn) signIn(ctx context.Context) signInOutcome {
 	stop, err := s.start()
 	if err != nil {
 		return s.fail("%s", sanitize.Line(err.Error()))
@@ -353,7 +395,7 @@ func (s *pageSignIn) signIn(ctx context.Context, dir string) signInOutcome {
 		}
 		return o
 	}
-	o := finishLogin(ctx, s, dir, res)
+	o := finishLogin(ctx, s, res)
 	o.notes = s.notes
 	return o
 }
@@ -397,7 +439,7 @@ func (s *pageSignIn) cancelled() signInOutcome {
 
 // finishLogin stores the account (docs/DESIGN.md §7.3 step 10, §7.6) and
 // adds the server to servers.toml (§7.1).
-func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInResult) signInOutcome {
+func finishLogin(ctx context.Context, s *pageSignIn, res signInResult) signInOutcome {
 	store, e := s.store, s.e
 	you := res.you
 	if res.later {
@@ -406,7 +448,7 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 		e.Printf("Signed in as %s (@%s).", sanitize.Name(nameOf(you), you.UserID), sanitize.Ident(you.UserID))
 	}
 	if res.added {
-		return finishAdd(ctx, s, cfgDir, res)
+		return finishAdd(ctx, s, res)
 	}
 	acct, why := accountFor(res)
 	lost := acct.Token != "" && (res.m == methodGuest || (res.m == methodToken && res.token != ""))
@@ -490,7 +532,7 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 		// not kill the process before the store ends either (found by
 		// the M2.3d2 code review). In the UI's sign-in it cancels
 		// again, as it is diverted.
-		release = interrupts.hold()
+		release = s.hold()
 		saveCtx = context.WithoutCancel(ctx)
 		stopSaying = context.AfterFunc(ctx, func() {
 			defer close(said)
@@ -589,7 +631,7 @@ func finishLogin(ctx context.Context, s *pageSignIn, cfgDir string, res signInRe
 		s.note("If this token is the only way back into this account, add a passkey with: apron-tui login --register %s", cmdAddr(s.addr))
 		s.noteQuery()
 	}
-	if err := addServer(cfgDir, s.addr); err != nil {
+	if err := s.addServer(s.addr); err != nil {
 		s.note("login: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
 	}
 	e.Printf("Next: apron-tui tail %s", cmdAddr(s.addr))
@@ -669,8 +711,8 @@ func (s *pageSignIn) lockWithKeys(store *auth.Store, readKeys func() bool, cance
 // returns the context to wait on, which a signal does not cancel, and done,
 // which ends the hold. A signal says it with saying (the line ends before
 // done returns), and a second one does not kill the process meanwhile.
-func holdSaving(ctx context.Context, saying func()) (saveCtx context.Context, done func()) {
-	release := interrupts.hold()
+func holdSaving(ctx context.Context, hold func() (release func()), saying func()) (saveCtx context.Context, done func()) {
+	release := hold()
 	said := make(chan struct{})
 	stop := context.AfterFunc(ctx, func() {
 		defer close(said)
@@ -687,7 +729,7 @@ func holdSaving(ctx context.Context, saying func()) (saveCtx context.Context, do
 // finishAdd ends a run that added a passkey to the stored account
 // (docs/DESIGN.md §7.2). The account stays; a token the finish returned
 // replaces the stored one.
-func finishAdd(ctx context.Context, s *pageSignIn, cfgDir string, res signInResult) signInOutcome {
+func finishAdd(ctx context.Context, s *pageSignIn, res signInResult) signInOutcome {
 	store, e := s.store, s.e
 	if res.you.UserID != s.adding {
 		// The finish signed in someone else: nothing is changed.
@@ -711,14 +753,14 @@ func finishAdd(ctx context.Context, s *pageSignIn, cfgDir string, res signInResu
 		})
 	}
 	lock := s.lockWithKeys(store, func() bool { return s.raw }, isCancelKey, true, saying, new(atomic.Bool))
-	saveCtx, endHold := holdSaving(ctx, saying)
+	saveCtx, endHold := holdSaving(ctx, s.hold, saying)
 	err := notePasskeyWith(saveCtx, lock, res.you.UserID, res.token, offers(res.server, "token"))
 	endHold()
 	if err != nil {
 		return s.fail("the stored account could not be updated: %s", sanitize.Line(err.Error()))
 	}
 	e.Printf("Added a passkey to @%s.", sanitize.Ident(res.you.UserID))
-	if err := addServer(cfgDir, s.addr); err != nil {
+	if err := s.addServer(s.addr); err != nil {
 		s.note("login: warning: could not add the server to servers.toml: %s", sanitize.Line(err.Error()))
 	}
 	return signInOutcome{user: res.you}

@@ -129,21 +129,23 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 		wait = loginWait
 	}
 	env := loginEnv{
-		getenv:    func(k string) string { return opts.env[k] },
-		term:      r.term,
-		tty:       r.tty,
+		signInEnv: signInEnv{
+			getenv:   func(k string) string { return opts.env[k] },
+			term:     r.term,
+			tty:      r.tty,
+			dialBare: client.DialBare,
+			listen:   auth.Listen,
+			openBrowser: func(u string) error {
+				if _, err := r.browser.Write([]byte(u + "\n")); err != nil {
+					return err
+				}
+				return nil
+			},
+			goos: opts.goos,
+			wait: wait,
+		},
 		configDir: func() (string, error) { return r.cfgDir, nil },
 		stateDir:  func() (string, error) { return r.stateDir, nil },
-		dialBare:  client.DialBare,
-		listen:    auth.Listen,
-		openBrowser: func(u string) error {
-			if _, err := r.browser.Write([]byte(u + "\n")); err != nil {
-				return err
-			}
-			return nil
-		},
-		goos: opts.goos,
-		wait: wait,
 	}
 	if opts.dialBare != nil {
 		env.dialBare = opts.dialBare
@@ -183,6 +185,11 @@ func startLogin(t *testing.T, opts loginOpts, args ...string) *loginRun {
 	return r
 }
 
+// offersScheme reports whether scheme is in server.auth or server.signup.
+func offersScheme(srv proto.Server, scheme string) bool {
+	return slices.Contains(srv.Auth, scheme) || slices.Contains(srv.SignupSchemes(), scheme)
+}
+
 // pickPage answers the scheme question (V-UX-11) with Enter, which takes
 // the page, when login asks it: a terminal, and more than one usable scheme.
 func (r *loginRun) pickPage(t *testing.T, server string) {
@@ -195,16 +202,17 @@ func (r *loginRun) pickPage(t *testing.T, server string) {
 		t.Fatal(err)
 	}
 	n := 0
-	if len(pages(srv)) > 0 {
+	page := offersScheme(srv, "webauthn") || offersScheme(srv, "external")
+	if page {
 		n++
 	}
-	if offers(srv, "guest") {
+	if offersScheme(srv, "guest") {
 		n++
 	}
-	if offers(srv, "token") {
+	if offersScheme(srv, "token") {
 		n++
 	}
-	if n < 2 || len(pages(srv)) == 0 {
+	if n < 2 || !page {
 		return
 	}
 	waitFor(t, r.stderr, "Enter = ")

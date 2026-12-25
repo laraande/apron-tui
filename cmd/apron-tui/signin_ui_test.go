@@ -32,8 +32,8 @@ func uiSignInAccounts(t *testing.T, ascii bool) (*uiAccounts, *uiRun, string) {
 	env.stdin = in
 	a := &uiAccounts{ctx: t.Context(), env: env, ascii: ascii, states: map[string]*uiState{},
 		login: func(w io.Writer) loginEnv {
-			return loginEnv{getenv: env.getenv, configDir: env.configDir, stateDir: env.stateDir,
-				dialBare: client.DialBare, listen: auth.Listen, wait: loginWait}
+			return loginEnv{configDir: env.configDir, stateDir: env.stateDir,
+				signInEnv: signInEnv{getenv: env.getenv, dialBare: client.DialBare, listen: auth.Listen, wait: loginWait}}
 		}}
 	t.Cleanup(func() {
 		for _, st := range a.order {

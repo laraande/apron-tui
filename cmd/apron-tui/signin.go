@@ -30,11 +30,11 @@ var errCancelled = errors.New("sign-in cancelled")
 // pageSignIn is one sign-in through a page (docs/DESIGN.md §7.3): begin on
 // a bare connection, the link, the wait for the redirect, the finish.
 type pageSignIn struct {
-	env   loginEnv
+	env   signInEnv
 	o, e  *out.Printer
 	addr  string
 	cfg   client.Config
-	flags loginFlags
+	flags signInFlags
 	// The welcome's glyphs and color, as the UI's (displayFlags).
 	ascii, noColor bool
 
@@ -59,6 +59,9 @@ type pageSignIn struct {
 	promptToken bool         // --token-stdin on a terminal: the token prompt
 	adding      string       // the user a passkey is added to (--register)
 	only        *page        // the page the scheme question picked, if not the first
+
+	addServer func(addr string) error // signInOptions.addServer
+	hold      func() (release func()) // signInOptions.hold
 
 	// stopKeys stops the terminal's reader (start); it may be called more
 	// than once.
@@ -290,7 +293,7 @@ func (s *pageSignIn) add(ctx context.Context, b **client.Bare) (signInResult, er
 		saveCtx, endHold := ctx, func() {}
 		if keep {
 			// A signal keeps the token too (N55): the wait goes on.
-			saveCtx, endHold = holdSaving(ctx, saving)
+			saveCtx, endHold = holdSaving(ctx, s.hold, saving)
 		}
 		err = notePasskeyWith(saveCtx, lock, ar.You.UserID, ar.Token, offers(srv, "token"))
 		endHold()
