@@ -163,6 +163,38 @@ func TestApronTitleThatIsTheIDStaysBesideItsTwin(t *testing.T) {
 	shows(t, m, "apron:?room=GENERAL")
 }
 
+// The user's decision of 2026-12-24 for M3.10i: a look-alike room open to
+// read keeps its title, as its sidebar row does, and is named by its ID again
+// once it is no longer open.
+func TestApronLookAlikeOpenToReadKeepsTitle(t *testing.T) {
+	m := knownOn(t, Options{}, 100, 30, "<apron:?room=r9>", roomsListed(0, nj("r9", "General")))
+	keys(m, "q")
+	keys(m, append([]string{"ctrl+k"}, typed("general")...)...)
+	keys(m, "down", "enter")
+	if !m.reading() {
+		t.Fatalf("not open to read:\n%s", plainScreen(m))
+	}
+	check := func(name string) {
+		t.Helper()
+		k := apronKeys{room: "r9"}
+		where, ref := m.apronWhere(k, 0)
+		if lead, _, _ := m.apronLead(k, 0, &apronNames{}); lead.String() != name {
+			t.Errorf("lead %q, want %q", lead, name)
+		}
+		short := "you are not in " + name
+		if text, _ := m.apronWhy(where, k, ref); text != short+": /join r9" {
+			t.Errorf("Enter text %q, want %q", text, short+": /join r9")
+		}
+	}
+	check("#General")
+	keys(m, append([]string{"ctrl+k"}, typed("ops")...)...)
+	keys(m, "enter")
+	if m.reading() {
+		t.Fatalf("still open to read:\n%s", plainScreen(m))
+	}
+	check("#r9")
+}
+
 // F4: /join keeps the title.
 func TestJoinLookAlikeKeepsTitle(t *testing.T) {
 	m, _, _ := joinShell(Options{}, 100, 30)

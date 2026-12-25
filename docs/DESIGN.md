@@ -6012,7 +6012,8 @@ says why.
   tells them apart, and so does the ID after `/join` where the `Enter` text
   has one (beside a joined room of that name it says `/join it first`, N44).
   The `Enter` text names a room as the line does; the texts of `/join` keep
-  the title.
+  the title. A room open to read (slice M3.10i) is the exception: both keep the
+  name its sidebar row has, title included, while it is open.
 - For a room you are not in, on the server in view, the `Enter` text names
   `/join <room_id>` where `/join` takes that ID for this very room (slice
   M3.10d, `docs/briefs/M3.10d.md`): the room is known (D§4.3), and no joined
