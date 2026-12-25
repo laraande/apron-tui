@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview of #651: apron-tui tech tree</title>
+<style>
+ 
+:root{color-scheme:light;--ink:#2e2114;--mut:#5f4c33;--parch:#ecdfc0;--parch2:#e2d2ac;--gold:#a87a1e;--gold2:#e3bf63;--wood:#3b2413;--wood2:#54351c;--line:#ab9a76;--ember:#a63c10;
+--title:Copperplate,"Copperplate Gothic Light","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--text:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;color:var(--ink);font:16px/1.45 var(--text);background-color:var(--wood);background-image:repeating-linear-gradient(91deg,#0003 0 2px,transparent 2px 9px),repeating-linear-gradient(89.5deg,#ffd9a00a 0 5px,transparent 5px 23px)}
+button,input{font:inherit;color:inherit}
+a{color:inherit;text-decoration-color:var(--gold);text-underline-offset:3px}
+:focus-visible{outline:3px solid #1d5fa8;outline-offset:2px}
+svg.i{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.banner{background:var(--ember);color:#fff;padding:8px 16px}
+.page{display:flex;flex-direction:column;height:100dvh;padding:10px 14px 14px;gap:10px}
+header{color:#f1e3c1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 28px}
+.crumbs{font-size:14px;color:#d8c59b;width:100%}
+.crumbs .sep{margin:0 8px}
+h1{font:600 28px/1.1 var(--title);letter-spacing:.04em;margin:0;color:var(--gold2)}
+.facts{display:flex;flex-wrap:wrap;gap:4px 28px;margin:0;padding:0}
+.facts div{display:flex;gap:8px;align-items:baseline}
+.facts dt{font-size:14px;color:#d8c59b}
+.facts dd{margin:0;font-weight:700}
+.facts a{display:inline-block}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools input{width:200px;height:36px;padding:0 10px;border:2px solid var(--gold);background:var(--parch);border-radius:3px}
+.tools input::placeholder{color:var(--mut);opacity:1}
+.tools button{height:36px;padding:0 11px;border:2px solid #8a6a35;border-radius:3px;background:var(--wood2);color:#f1e3c1;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:15px}
+.tools button:hover{border-color:var(--gold2)}
+.tools button[aria-pressed=true]{background:var(--gold2);color:var(--ink);border-color:#fff3cf}
+.tools .z{min-width:36px;justify-content:center;font-weight:700}
+.tools .grp{display:flex;flex-wrap:wrap;gap:6px}
+.tools .zoom{margin-left:auto}
+#found{color:#d8c59b;font-size:14px;min-width:5em}
+.frame{position:relative;flex:1;min-height:0;border:3px solid var(--gold);outline:7px solid #2a180b;outline-offset:0;box-shadow:inset 0 0 0 2px #2a180b,0 0 0 9px var(--gold);margin:9px;background:var(--parch)}
+.frame>svg{position:absolute;width:34px;height:34px;z-index:6;color:var(--gold2);fill:#2a180b;stroke:currentColor;stroke-width:1.5;pointer-events:none}
+.frame>svg:nth-of-type(1){left:-14px;top:-14px}.frame>svg:nth-of-type(2){right:-14px;top:-14px;transform:scaleX(-1)}
+.frame>svg:nth-of-type(3){left:-14px;bottom:-14px;transform:scaleY(-1)}.frame>svg:nth-of-type(4){right:-14px;bottom:-14px;transform:scale(-1)}
+.view{position:absolute;inset:0;overflow:auto;scroll-padding:calc(92px*var(--z,1) + 8px) 60px 60px calc(132px*var(--z,1) + 28px);cursor:grab;overscroll-behavior:contain}
+.view.drag{cursor:grabbing;user-select:none}
+.map{position:relative;width:5533px;height:1656px;background:radial-gradient(ellipse at 30% 20%,#fff6da88,transparent 55%),radial-gradient(ellipse at 80% 75%,#b9966033,transparent 50%),var(--parch)}
+.lane{position:absolute;left:0;width:100%;border-top:1px solid #b59f70}
+.lane:nth-of-type(even){background:#c9b07b26}
+.lanes{position:sticky;left:0;top:0;z-index:4;width:132px;height:1656px;float:left;background:linear-gradient(90deg,var(--wood),var(--wood2));color:var(--gold2);border-right:3px double var(--gold2)}
+.lanes b{position:absolute;left:0;width:100%;padding:0 12px;display:flex;align-items:center;font:600 16px/1.25 var(--title);border-top:1px solid #8a6a35}
+.age>h2{position:absolute;top:0;height:100%;margin:0;pointer-events:none;font:600 17px/1.15 var(--title)}
+.age>h2>span{position:sticky;top:0;z-index:3;display:block;height:80px;background:var(--tint);color:#fff6dc;border-right:2px solid var(--gold2);filter:drop-shadow(0 3px 3px #0006)}
+.age>h2>span::before{content:"";position:absolute;left:0;right:0;top:3px;bottom:3px;border:1px solid #fff6dc66;border-width:1px 0}
+.age>h2>span::after{content:"";position:absolute;left:0;right:0;top:100%;height:11px;background:conic-gradient(from -45deg at 50% 100%,var(--tint) 0 90deg,#0000 0) 0 0/22px 11px}
+.age>h2 i{position:sticky;left:132px;display:inline-flex;gap:10px;align-items:center;font-style:normal;padding:12px 14px;max-width:100%;height:80px}
+.crest{width:38px;height:46px;flex:none;display:grid;place-items:center;background:#fff6dc;color:var(--tint);clip-path:polygon(0 0,100% 0,100% 62%,50% 100%,0 62%);font-size:16px;padding-bottom:8px}
+.age h2 small{display:block;font:400 14px/1.3 var(--text);margin-top:3px}
+.age.t0{--tint:#5a4a3a}.age.t1{--tint:#7a5a12}.age.t2{--tint:#2f4d7a}.age.t3{--tint:#8a2320}.age.t4{--tint:#5a2f6b}.age.t5{--tint:#2f5e3a}.age.t6{--tint:#3a3a40}.age.t7{--tint:#84401a}.age.t8{--tint:#2c5a61}
+.age.cur>h2{background:#fff3c640}
+.wires{position:absolute;left:0;top:0;pointer-events:none;fill:none;stroke:#8d7a58;stroke-width:1.600}
+.wires .gold{stroke:var(--gold);stroke-width:2.400}
+.wires .hot{stroke:var(--ember);stroke-width:3.500}
+.wires .out{stroke:#1d5fa8;stroke-width:3.5;stroke-dasharray:7 4}
+.lit .wires path:not(.hot):not(.out){opacity:.18}
+.card{position:absolute;z-index:1;width:204px;height:74px;padding:7px 9px;display:grid;grid-template-columns:38px 1fr;column-gap:9px;align-items:center;text-align:left;border:2px solid var(--line);border-radius:4px;background:#f6edd3;cursor:pointer;color:var(--ink)}
+.card .ic{width:38px;height:44px;display:grid;place-items:center;border:1px solid currentColor;border-radius:3px 3px 50% 50%/3px 3px 24% 24%;color:var(--mut)}
+.card .ic svg{width:26px;height:26px}
+.card b{display:block;font:700 15.5px/1.15 var(--text)}
+.card .st{display:flex;gap:4px;align-items:center;font-size:13px;line-height:1.2;margin-top:3px;color:var(--mut)}
+.card .st svg{width:13px;height:13px;stroke-width:2.500}
+.card .ln{display:none}
+.card.researched{border-color:var(--gold);background:linear-gradient(160deg,#fff8e0,#f0d998);box-shadow:inset 0 0 0 2px #fff6d8,inset 0 0 0 3px var(--gold2),0 2px 4px #4a2f1066}
+.card.researched .ic{background:var(--tint);color:#fff3cf;border-color:var(--gold)}
+.card.researched .st{color:#5c430c}
+.card.researching{border-color:var(--ember);background:#fff4d9;box-shadow:0 0 0 2px #f0a03c,0 0 16px 5px #f08a2ccc;animation:glow 2.6s ease-in-out infinite}
+.card.researching .ic{color:var(--ember)}
+.card.researching .st{color:#8a300b;font-weight:700}
+@keyframes glow{50%{box-shadow:0 0 0 2px #f0a03c,0 0 7px 2px #f08a2c99}}
+.card .pb{grid-column:1/-1;height:6px;margin-top:-1px;border:1px solid var(--ember);background:#fff;border-radius:3px;overflow:hidden}
+.card .pb span{display:block;height:100%;background:var(--ember)}
+.card.researching{align-content:center;row-gap:3px}
+.card.researching .ic{height:38px}
+.card.available{border-color:#6d5a38;background:#fffaf0}
+.card.locked,.card.deferred{background:#d9ccac;border-style:dashed;border-color:#94835f;color:#574830}
+.card.locked .ic,.card.deferred .ic{border-style:dashed;color:#7a6a4c}
+.card.locked .st,.card.deferred .st{color:#574830}
+.card.wonder{border-style:double;border-width:5px;border-color:var(--gold);padding:4px 6px;box-shadow:0 0 0 3px var(--wood),0 0 0 5px var(--gold2);background:#eadcb4}
+.card.wonder::before{content:"Wonder";position:absolute;top:-19px;left:50%;transform:translateX(-50%);background:var(--wood);color:var(--gold2);border:1px solid var(--gold2);font:600 13px/1 var(--title);padding:3px 10px 2px}
+.lit .card:not(.hot):not(.out):not(.sel),.card.off{opacity:.3}
+.lit .card.off.hot,.lit .card.off.out,.card.off.sel,.card.off:focus-visible{opacity:1}
+.card.hot{outline:3px solid var(--ember);outline-offset:2px}
+.card.out{outline:3px dashed #1d5fa8;outline-offset:2px}
+.card.sel{outline:4px solid var(--ink);outline-offset:2px}
+.panel{position:fixed;z-index:10;right:22px;top:22px;bottom:22px;width:min(400px,calc(100vw - 28px));overflow:auto;overscroll-behavior:contain;background:var(--parch);border:3px solid var(--gold);outline:7px solid #2a180b;box-shadow:0 0 0 9px var(--gold),0 8px 40px 8px #0009;padding:18px 20px}
+.panel[hidden]{display:none}
+.page:has(~.panel:not([hidden])) .view::after{content:"";position:absolute;left:0;top:0;height:1px;width:calc(5533px*var(--z,1) + 440px)}
+.panel h2{font:600 23px/1.15 var(--title);margin:0 44px 4px 0}
+.panel h3{font:600 16px/1.2 var(--title);margin:18px 0 4px;border-bottom:1px solid var(--line);padding-bottom:3px}
+.panel p{margin:6px 0}
+.panel .where{color:var(--mut);font-size:15px}
+.panel .say{font-size:17px}
+.panel ul{list-style:none;margin:0;padding:0;font-size:15px}
+.panel li{padding:5px 0;overflow-wrap:anywhere}
+.panel li+li{border-top:1px solid #c9b88f}
+.panel li small{color:var(--mut);font-size:14px;display:block}
+.panel li .s{font-weight:700;white-space:nowrap}
+.panel code{font:.9em ui-monospace,Menlo,monospace}
+.panel .go{border:0;background:none;padding:0;text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:3px;cursor:pointer;font-weight:700;text-align:left}
+.panel .x{position:sticky;float:right;top:0;width:40px;height:40px;margin:-6px -8px 0 0;border:2px solid var(--gold);background:var(--wood);color:var(--gold2);border-radius:3px;cursor:pointer;font-size:20px;line-height:1}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.foot{display:none}
+@media(prefers-reduced-motion:reduce){.card.researching{animation:none}}
+@media(max-width:760px),(max-height:480px){
+html,body{height:auto}
+.page{height:auto;display:block;padding:12px 12px 28px}
+header{display:block}h1{margin:10px 0 8px}
+.facts{display:block}
+.tools{margin:14px 0}.tools input{width:100%;height:44px;font-size:16px}.tools button{height:44px}.tools .zoom,.lanes,.lane,.wires{display:none}
+#found{width:100%;min-height:1.5em}
+.frame{margin:10px 6px}
+.view{position:static;overflow:visible;cursor:auto}
+.map{width:auto;height:auto;padding:0 0 14px;zoom:1!important}
+.age>h2{position:static!important;width:auto!important;height:auto}
+.age>h2>span{position:static;border-right:0;height:auto;min-height:76px}
+.age>h2 i{position:static;height:auto}
+.age{scroll-margin-top:0}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px 12px;padding:18px 12px}
+.card{position:relative;left:auto!important;top:auto!important;width:100%;height:auto;min-height:84px}
+.card .ln{display:block;font-size:13px;line-height:1.2;color:inherit;margin-top:2px}
+.card.wonder{margin-top:12px}
+.card.off,.age.none{display:none}
+.lit .card:not(.hot):not(.out):not(.sel){opacity:1}
+.view::after{display:none}
+.panel{right:12px;left:12px;top:auto;bottom:12px;width:auto;max-height:82dvh}
+.foot{display:block;color:#d8c59b;font-size:14px;margin:16px 6px 0}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-scroll" viewBox="0 0 24 24"><path d="M7 4h11a2 2 0 0 1 2 2v1h-4M7 4a2 2 0 0 0-2 2v11h11v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1h2M16 7v10M8 9h5M8 13h5"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 2.5V12c0 4.5-3.5 7.5-8 9-4.5-1.5-8-4.5-8-9V5.5zM12 3v18M4 11h16"/></symbol>
+<symbol id="i-chest" viewBox="0 0 24 24"><path d="M3 10c0-3 2-5 4-5h10c2 0 4 2 4 5v9H3zM3 11h7M14 11h7M10 9h4v5h-4zM7 5v14M17 5v14"/></symbol>
+<symbol id="i-bridge" viewBox="0 0 24 24"><path d="M2 9h20M2 19V9c3 0 4 4 4 10M22 19V9c-3 0-4 4-4 10M6 19c0-4 2.5-6 6-6s6 2 6 6M2 9V6M22 9V6M12 9V5"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12c3-5 6.5-7 10-7s7 2 10 7c-3 5-6.5 7-10 7s-7-2-10-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="8" r="4.5"/><circle cx="7.5" cy="8" r="1.5"/><path d="M11 11l9 9M16 16l3-3M19 19l2-2"/></symbol>
+<symbol id="i-fingerprint" viewBox="0 0 24 24"><path d="M5 9a7.5 7.5 0 0 1 14 0M4 14v-2M20 12v3M7 18c1-2 1-4 1-6a4 4 0 0 1 8 0c0 3 0 5-1 8M12 12c0 4-.5 6-2 9"/></symbol>
+<symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+<symbol id="i-cycle" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-5-6 5zM9 8h6"/></symbol>
+<symbol id="i-hall" viewBox="0 0 24 24"><path d="M3 9l9-6 9 6zM3 21h18M5 9v9M10 9v9M14 9v9M19 9v9M4 18h16"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 5l2.5 7-2.5 7-2.5-7zM9.5 12h5M3 12h2M19 12h2"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14M6 8h3M6 12h3M15 8h3M15 12h3"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 3v2M5 17c2-2 2-4 2-7a5 5 0 0 1 10 0c0 3 0 5 2 7zM10 20h4"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M19 5l-2.8 2.8M7.8 16.2L5 19"/></symbol>
+<symbol id="i-quill" viewBox="0 0 24 24"><path d="M4 20C6 11 11 5 20 3c0 8-5 13-13 13M4 20l8-9M11 16l6-6"/></symbol>
+<symbol id="i-pages" viewBox="0 0 24 24"><path d="M8 3h12v14H8zM8 7H4v14h12v-4M11 7h6M11 11h6"/></symbol>
+<symbol id="i-gate" viewBox="0 0 24 24"><path d="M3 21V8h3V5h3v3h6V5h3v3h3v13zM8 21v-6a4 4 0 0 1 8 0v6M12 11v10M8 16h8"/></symbol>
+<symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M5 3h14M5 21h14M7 3c0 5 3 6 5 9-2 3-5 4-5 9M17 3c0 5-3 6-5 9 2 3 5 4 5 9M9 18h6"/></symbol>
+<symbol id="i-tower" viewBox="0 0 24 24"><path d="M6 21l1-11h10l1 11zM5 10V4h3v2h2.5V4h3v2H16V4h3v6zM10.5 21v-4h3v4M12 12v2"/></symbol>
+<symbol id="i-hand" viewBox="0 0 24 24"><path d="M9 12V4.5a1.5 1.5 0 0 1 3 0V11l5 1.2c1.5.4 2 1.3 1.8 2.8L18 21h-8l-5-6c1-1.5 2.5-1 4 .5z"/></symbol>
+<symbol id="i-slash" viewBox="0 0 24 24"><path d="M12 2l10 10-10 10L2 12zM14.5 7l-5 10"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.6 6 6.4.5-4.9 4.2 1.5 6.3L12 16.6 6.4 20l1.5-6.3L3 9.5 9.4 9z"/></symbol>
+<symbol id="i-door" viewBox="0 0 24 24"><path d="M5 21V9a7 7 0 0 1 14 0v12zM3 21h18M12 2v19M9.5 13v2M14.5 13v2"/></symbol>
+<symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 7l4.5 5L12 5l4.5 7L21 7l-2 11H5zM5 21h14"/></symbol>
+<symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M15.5 8.5V13c0 3 5.5 3 5.5-1a9 9 0 1 0-4 7.5"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24"><path d="M10 5l-7 6 7 6v-4c5 0 8 1 11 6 0-7-4-10-11-10z"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4M4 20l5-1"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20C5 15 3 12 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 12 19 15 12 20z"/></symbol>
+<symbol id="i-branch" viewBox="0 0 24 24"><path d="M12 22V9M12 16c-4 0-6-2-6-6M12 13c4 0 6-2 6-6M12 9c-2-2-2-4 0-6 2 2 2 4 0 6zM6 10c-2-1-3-3-2-5 2 1 3 3 2 5zM18 7c-1-2 0-4 2-5 1 2 0 4-2 5z"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 22V3M5 4c5-2 8 3 14 0v9c-6 3-9-2-14 0M3 22h4"/></symbol>
+<symbol id="i-candle" viewBox="0 0 24 24"><path d="M12 2c3 3 2.5 6 0 6s-3-3 0-6zM9 10h6v9H9zM5 19h14v2H5zM12 8v2"/></symbol>
+<symbol id="i-chain" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 1 0-6l3-3a4.2 4.2 0 0 1 6 6l-2 2M14 10a4 4 0 0 1 0 6l-3 3a4.2 4.2 0 0 1-6-6l2-2"/></symbol>
+<symbol id="i-pennant" viewBox="0 0 24 24"><path d="M4 22V2M4 4l17 5-17 5M8 9h4"/></symbol>
+<symbol id="i-letter" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 5l9 8 9-8"/><circle cx="12" cy="14.5" r="2.5"/></symbol>
+<symbol id="i-picture" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM6 7h12v10H6zM6 16l4-5 3 3 2-2 3 4"/></symbol>
+<symbol id="i-cart" viewBox="0 0 24 24"><path d="M2 7h3l2 9h12l2-7H6"/><circle cx="9" cy="19" r="2"/><circle cx="17" cy="19" r="2"/><path d="M13 9V2M10 5l3-3 3 3"/></symbol>
+<symbol id="i-stream" viewBox="0 0 24 24"><path d="M3 6c3-2 6 2 9 0s6 2 9 0M3 12c3-2 6 2 9 0s6 2 9 0M3 18c3-2 6 2 9 0"/></symbol>
+<symbol id="i-screen" viewBox="0 0 24 24"><path d="M3 4h18v13H3zM8 21h8M12 17v4M6 8l3 2.5L6 13M11 13h5"/></symbol>
+<symbol id="i-horn" viewBox="0 0 24 24"><path d="M3 9v5l4 1L20 20V3L7 8zM7 8v7M8 15l1 5h3l-1-4"/></symbol>
+<symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-5 3-7 7-7s7 2 7 7zM15 5a3.5 3.5 0 0 1 0 6.5M17 13.5c3 .5 5 2.5 5 6.5h-3"/></symbol>
+<symbol id="i-pipe" viewBox="0 0 24 24"><path d="M2 5h3v8H2zM5 7h9a4 4 0 0 1 4 4v5M5 11h7a2 2 0 0 1 2 2v3M12 16h8v3h-8zM16 21v1"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 20L20 4M13 4h7v7M4 15v5h5M7 12v5h5"/></symbol>
+<symbol id="i-qr" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v3h-2M14 21h3M21 20v1M6.5 6.5h.01M17.5 6.5h.01M6.5 17.5h.01"/></symbol>
+<symbol id="i-swords" viewBox="0 0 24 24"><path d="M3 3l12 12M21 3L9 15M3 3v3M21 3v3M12.5 17.5l5-5M6.5 12.5l5 5M16 16l4 4M8 16l-4 4"/></symbol>
+<symbol id="i-anvil" viewBox="0 0 24 24"><path d="M7 7h14c0 4-3 5-6 5v3l3 4H6l3-4v-3C5 12 3 10 2 7zM5 21h14M12 2v2M8 3l1 1.5M16 3l-1 1.5"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/><path d="M11 14l3-3"/></symbol>
+<symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v6.5M12 14.5V21M3 12h6.5M14.5 12H21M5.6 5.6l4.6 4.6M13.8 13.8l4.6 4.6M18.4 5.6l-4.6 4.6M10.2 13.8l-4.6 4.6"/></symbol>
+<symbol id="i-castle" viewBox="0 0 24 24"><path d="M2 21V10h2v2h2v-2h2V6h2v2h1V3l4 1.5L12 6v2h2V6h2v4h2v2h2v-2h2v11zM10 21v-4a2 2 0 0 1 4 0v4M8 10v2M16 10v2"/></symbol>
+<symbol id="i-helm" viewBox="0 0 24 24"><path d="M5 20V11a7 7 0 0 1 14 0v9l-5 1v-6h-4v6zM5 12h5v2h4v-2h5M12 4v8M12 4c0-2 3-3 5-1"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
+<symbol id="i-blocks" viewBox="0 0 24 24"><path d="M3 4h7v16H3zM13 4h8v9h-8zM13 16h8v4h-8zM5 8h3M5 11h3"/></symbol>
+<symbol id="i-hut" viewBox="0 0 24 24"><path d="M2 12l10-8 10 8M5 10v10h14V10M10 20v-6h4v6M16 7V4h2v4"/></symbol>
+<symbol id="i-ship" viewBox="0 0 24 24"><path d="M3 16h18l-3 5H6zM12 2v14M12 4c4 1 6 4 6 9h-6M12 6c-3 1-5 3-5 7h5"/></symbol>
+<symbol id="s-researched" viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></symbol>
+<symbol id="s-researching" viewBox="0 0 24 24"><path d="M5 3h14M5 21h14M7 3c0 5 3 6 5 9-2 3-5 4-5 9M17 3c0 5-3 6-5 9 2 3 5 4 5 9"/></symbol>
+<symbol id="s-available" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+<symbol id="s-locked" viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v2"/></symbol>
+<symbol id="s-deferred" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+</defs></svg>
+<div class="banner">Preview of <a href="https://github.com/laraande/apron-tui/pull/651">pull request #651</a>. <a href="../../../tech-tree/">The site's tech tree</a></div>
+<div class="page">
+<header>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../../../">apron-tui</a><span class="sep" aria-hidden="true">›</span><a href="../">PR #651 preview</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">Tech tree</span></nav>
+<h1>Tech tree</h1>
+<dl class="facts">
+<div><dt>Current age</dt><dd><a href="#age-3" id="now">Age of Voices (M3)</a></dd></div>
+<div><dt>Researched</dt><dd>32 of 54 techs</dd></div>
+<div><dt>Researching now</dt><dd>Copy and links</dd></div>
+</dl>
+</header>
+<div class="tools">
+<input type="search" id="q" placeholder="Search techs" aria-label="Search techs" autocomplete="off">
+<div class="grp" role="group" aria-label="Show only one state">
+<button type="button" data-state="researched" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researched"/></svg>Researched 32</button>
+<button type="button" data-state="researching" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researching"/></svg>Researching 1</button>
+<button type="button" data-state="available" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-available"/></svg>Available 5</button>
+<button type="button" data-state="locked" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-locked"/></svg>Locked 15</button>
+<button type="button" data-state="deferred" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-deferred"/></svg>Deferred 1</button>
+</div>
+<span id="found" role="status"></span>
+<div class="grp zoom" role="group" aria-label="Zoom"><button type="button" class="z" id="zout" aria-label="Zoom out">−</button><button type="button" id="zfit">Whole map</button><button type="button" class="z" id="zin" aria-label="Zoom in">+</button></div>
+</div>
+<div class="frame"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M2 2h30v7L25 17 17 25 9 32H2zM8 8h12M8 8v12M13 13m-3 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0M20 12c4 0 6-2 7-5M12 20c0 4-2 6-5 7"/></svg><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M2 2h30v7L25 17 17 25 9 32H2zM8 8h12M8 8v12M13 13m-3 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0M20 12c4 0 6-2 7-5M12 20c0 4-2 6-5 7"/></svg><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M2 2h30v7L25 17 17 25 9 32H2zM8 8h12M8 8v12M13 13m-3 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0M20 12c4 0 6-2 7-5M12 20c0 4-2 6-5 7"/></svg><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M2 2h30v7L25 17 17 25 9 32H2zM8 8h12M8 8v12M13 13m-3 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0M20 12c4 0 6-2 7-5M12 20c0 4-2 6-5 7"/></svg>
+<div class="view" id="view">
+<main class="map" id="map">
+<div class="lane" style="top:92px;height:136px"></div>
+<div class="lane" style="top:228px;height:124px"></div>
+<div class="lane" style="top:352px;height:234px"></div>
+<div class="lane" style="top:586px;height:344px"></div>
+<div class="lane" style="top:930px;height:138px"></div>
+<div class="lane" style="top:1068px;height:344px"></div>
+<div class="lane" style="top:1412px;height:244px"></div>
+<div class="lanes" aria-hidden="true"><b style="top:92px;height:136px">Protocol and sync</b><b style="top:228px;height:124px">Sign-in and security</b><b style="top:352px;height:234px">Reading</b><b style="top:586px;height:344px">Writing</b><b style="top:930px;height:138px">Rooms and people</b><b style="top:1068px;height:344px">Terminal and platform</b><b style="top:1412px;height:244px">Scripting</b></div>
+<svg class="wires" width="5533" height="1656" aria-hidden="true">
+<path d="M1087 1487H1103V1429H3829V1509H3853" data-from="tail" data-to="pipe"/>
+<path d="M1324 303H1348V245H3822V295H3853" data-from="passkey" data-to="qr"/>
+<path d="M1568 1157H1592V1311H4554V1355H4585" data-from="shell" data-to="lxterminal"/>
+<path d="M1826 427H1843V369H3334V419H3365" data-from="pane" data-to="live-text"/>
+<path d="M1826 427H1843V369H4554V404H4585" data-from="pane" data-to="versions"/>
+<path d="M2084 427H2101V1092H2596V1139H2626" data-from="unread" data-to="title"/>
+<path d="M1826 1157H1850V1085H3348V1174H3365" data-from="preferences" data-to="notifications"/>
+<path d="M2084 668H2108V479H2345V409H2368" data-from="send" data-to="links"/>
+<path d="M2084 668H2108V602H3334V660H3365" data-from="send" data-to="upload"/>
+<path d="M1826 1260H1864V486H2352V444H2368" data-from="server-panel" data-to="links"/>
+<path d="M2084 1157H2101V1099H5050V1134H5066" data-from="mouse" data-to="release"/>
+<path d="M2572 668H2603V609H3341V690H3365" data-from="commands" data-to="upload"/>
+<path d="M2572 668H2603V1106H3341V1139H3365" data-from="commands" data-to="notifications"/>
+<path d="M3074 1019H3091V947H3334V1001H3365" data-from="manage" data-to="members"/>
+<path d="M2572 881H2596V479H4554V435H4585" data-from="edit" data-to="versions"/>
+<path d="M3318 1019H3334V1208H4554V1242H4585" data-from="threads" data-to="rex-blocks"/>
+<path d="M2572 1019H2610V968H3348V1036H3365" data-from="presence" data-to="members"/>
+<path d="M2572 427H2589V1174H2626" data-from="links" data-to="title"/>
+<path d="M2572 427H2589V427H2626" data-from="links" data-to="file-card"/>
+<path d="M2830 427H2847V427H2870" data-from="file-card" data-to="previews"/>
+<path d="M2830 427H2847V616H3348V645H3365" data-from="file-card" data-to="upload"/>
+<path d="M3569 668H3585V1436H3836V1479H3853" data-from="upload" data-to="pipe"/>
+<path d="M3569 668H3585V1539H3836V1589H3853" data-from="upload" data-to="post"/>
+<path d="M3569 427H3585V427H3602" data-from="live-text" data-to="live-terminal"/>
+<path d="M3806 427H3822V1464H3853" data-from="live-terminal" data-to="pipe"/>
+<path d="M4057 1487H4074V311H4097" data-from="pipe" data-to="siege"/>
+<path d="M4057 1487H4074V1539H4554V1589H4585" data-from="pipe" data-to="skills"/>
+<path d="M4057 1597H4081V325H4097" data-from="post" data-to="siege"/>
+<path d="M4057 1597H4081V1546H4568V1619H4585" data-from="post" data-to="skills"/>
+<path d="M4057 303H4074V303H4097" data-from="qr" data-to="siege"/>
+<path d="M4301 303H4317V1149H4334" data-from="siege" data-to="pi"/>
+<path d="M4538 1157H4561V1574H4585" data-from="pi" data-to="skills"/>
+<path d="M4538 1157H4561V449H4585" data-from="pi" data-to="versions"/>
+<path d="M4538 1157H4561V1277H4585" data-from="pi" data-to="rex-blocks"/>
+<path d="M4538 1157H4561V1085H5286V1139H5303" data-from="pi" data-to="distribution"/>
+<path d="M4789 1157H4805V1157H4822" data-from="name" data-to="release-workflow"/>
+<path d="M4789 1157H4805V1092H5043V1149H5066" data-from="name" data-to="release"/>
+<path d="M5026 1157H5043V1157H5066" data-from="release-workflow" data-to="release"/>
+<path d="M5270 1157H5286V1157H5303" data-from="release" data-to="distribution"/>
+<path d="M362 179H378V179H395" data-from="protocol" data-to="store" class="gold"/>
+<path d="M362 179H378V121H616V171H639" data-from="protocol" data-to="connection" class="gold"/>
+<path d="M362 303H378V1429H867V1504H883" data-from="safe-text" data-to="tail" class="gold"/>
+<path d="M362 303H378V369H1599V419H1622" data-from="safe-text" data-to="pane" class="gold"/>
+<path d="M599 179H623V128H1348V161H1364" data-from="store" data-to="reconnect" class="gold"/>
+<path d="M599 179H623V376H1606V404H1622" data-from="store" data-to="pane" class="gold"/>
+<path d="M843 179H860V1469H883" data-from="connection" data-to="tail" class="gold"/>
+<path d="M843 179H860V295H883" data-from="connection" data-to="accounts" class="gold"/>
+<path d="M843 179H860V121H1341V196H1364" data-from="connection" data-to="reconnect" class="gold"/>
+<path d="M843 179H860V1085H1341V1139H1364" data-from="connection" data-to="shell" class="gold"/>
+<path d="M1087 1487H1103V1429H1592V1504H1622" data-from="tail" data-to="resume" class="gold"/>
+<path d="M1087 303H1103V303H1120" data-from="accounts" data-to="passkey" class="gold"/>
+<path d="M1324 303H1348V245H1592V285H1622" data-from="passkey" data-to="signin-ui" class="gold"/>
+<path d="M843 1157H867V1092H1348V1174H1364" data-from="keys" data-to="shell" class="gold"/>
+<path d="M1568 179H1585V1469H1622" data-from="reconnect" data-to="resume" class="gold"/>
+<path d="M1568 179H1585V602H1857V650H1880" data-from="reconnect" data-to="send" class="gold"/>
+<path d="M1568 179H1585V479H1857V519H1880" data-from="reconnect" data-to="scrollback" class="gold"/>
+<path d="M1568 179H1585V1242H1622" data-from="reconnect" data-to="server-panel" class="gold"/>
+<path d="M1568 179H1585V121H2345V161H2368" data-from="reconnect" data-to="read-sync" class="gold"/>
+<path d="M1568 1157H1592V1027H1622" data-from="shell" data-to="sidebar" class="gold"/>
+<path d="M1568 1157H1592V449H1622" data-from="shell" data-to="pane" class="gold"/>
+<path d="M1568 1157H1592V1157H1622" data-from="shell" data-to="preferences" class="gold"/>
+<path d="M1568 1157H1592V320H1622" data-from="shell" data-to="signin-ui" class="gold"/>
+<path d="M1568 1157H1592V1277H1622" data-from="shell" data-to="server-panel" class="gold"/>
+<path d="M1826 1019H1850V444H1880" data-from="sidebar" data-to="unread" class="gold"/>
+<path d="M1826 1019H1850V947H2596V1036H2626" data-from="sidebar" data-to="join" class="gold"/>
+<path d="M1826 1019H1850V947H2352V898H2368" data-from="sidebar" data-to="edit" class="gold"/>
+<path d="M1826 427H1843V427H1880" data-from="pane" data-to="unread" class="gold"/>
+<path d="M1826 427H1843V685H1880" data-from="pane" data-to="send" class="gold"/>
+<path d="M1826 427H1843V554H1880" data-from="pane" data-to="scrollback" class="gold"/>
+<path d="M1826 427H1843V1149H1880" data-from="pane" data-to="mouse" class="gold"/>
+<path d="M2084 427H2101V252H2345V196H2368" data-from="unread" data-to="read-sync" class="gold"/>
+<path d="M1826 1157H1850V1085H2345V1036H2368" data-from="preferences" data-to="presence" class="gold"/>
+<path d="M2084 668H2108V668H2124" data-from="send" data-to="paste" class="gold"/>
+<path d="M2084 668H2108V602H2345V650H2368" data-from="send" data-to="commands" class="gold"/>
+<path d="M2084 668H2108V727H2345V770H2368" data-from="send" data-to="replies" class="gold"/>
+<path d="M2084 668H2108V829H2345V863H2368" data-from="send" data-to="edit" class="gold"/>
+<path d="M2084 668H2108V954H2345V1001H2368" data-from="send" data-to="presence" class="gold"/>
+<path d="M1826 1260H1864V720H2352V685H2368" data-from="server-panel" data-to="commands" class="gold"/>
+<path d="M2572 668H2603V668H2626" data-from="commands" data-to="completion" class="gold"/>
+<path d="M2572 668H2603V1001H2626" data-from="commands" data-to="join" class="gold"/>
+<path d="M2572 668H2603V954H2847V1001H2870" data-from="commands" data-to="manage" class="gold"/>
+<path d="M2830 668H2847V668H2870" data-from="completion" data-to="mentions" class="gold"/>
+<path d="M2830 668H2847V863H2870" data-from="completion" data-to="reactions" class="gold"/>
+<path d="M2830 1019H2847V1019H2870" data-from="join" data-to="manage" class="gold"/>
+<path d="M3074 1019H3091V1019H3114" data-from="manage" data-to="threads" class="gold"/>
+<path d="M2572 778H2610V961H3098V1001H3114" data-from="replies" data-to="threads" class="gold"/>
+<path d="M2572 881H2596V829H2854V898H2870" data-from="edit" data-to="reactions" class="gold"/>
+</svg>
+<section class="age t0" id="age-0" aria-labelledby="h-0" data-left="145">
+<h2 id="h-0" style="left:145px;width:474px"><span><i><span class="crest" aria-hidden="true">M0</span><span>Age of Foundations<small>3 of 3 done</small></span></i></span></h2>
+<div class="list">
+<button type="button" class="card researched" id="n-protocol" style="left:158px;top:142px" tabindex="-1" aria-haspopup="dialog" data-id="protocol" data-state="researched" data-needs="" data-unlocks="store connection" data-find="apron protocol apron-tui speaks the same language as every other apron client and server. protocol and sync age of foundations m0.1 internal/proto: envelope codec (encoding/json/v2), string ids, request/response matcher, dispatch; the import-rule archtest">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-scroll"/></svg></span>
+<span><b>Apron protocol</b><span class="ln">Protocol and sync</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-safe-text" style="left:158px;top:266px" tabindex="-1" aria-haspopup="dialog" data-id="safe-text" data-state="researched" data-needs="" data-unlocks="tail pane" data-find="safe text nothing a server or a stranger sends can take over your terminal. sign-in and security age of foundations m0.2 internal/sanitize (line, block, ident, url) with fuzz targets">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg></span>
+<span><b>Safe text</b><span class="ln">Sign-in and security</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-store" style="left:395px;top:142px" tabindex="-1" aria-haspopup="dialog" data-id="store" data-state="researched" data-needs="protocol" data-unlocks="reconnect pane" data-find="message store messages stay in order and are never doubled, however they arrive, within a memory limit. protocol and sync age of foundations m0.3 internal/store: replay rule, embedded reply_to, reaction totals, validatepage by direction, floor f, coverage segments, trim m0.4 display modes (direct, loading, covered, failed) and local rows m0.5 byte accounting per server and eviction (design §4.6)">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-chest"/></svg></span>
+<span><b>Message store</b><span class="ln">Protocol and sync</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+</div>
+</section>
+<section class="age t1" id="age-1" aria-labelledby="h-1" data-left="619">
+<h2 id="h-1" style="left:619px;width:725px"><span><i><span class="crest" aria-hidden="true">M1</span><span>Age of Keys<small>5 of 5 done</small></span></i></span></h2>
+<div class="list">
+<button type="button" class="card researched" id="n-connection" style="left:639px;top:142px" tabindex="-1" aria-haspopup="dialog" data-id="connection" data-state="researched" data-needs="protocol" data-unlocks="tail accounts reconnect shell" data-find="live connection connect to an apron server, as a guest if it lets you. protocol and sync age of keys m1.1a address normalization, config, out, debug log with redaction, persist file rules, linux hardening m1.1b internal/client: connect, guest sign-in, ping; fakeserver">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-bridge"/></svg></span>
+<span><b>Live connection</b><span class="ln">Protocol and sync</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-tail" style="left:883px;top:1450px" tabindex="-1" aria-haspopup="dialog" data-id="tail" data-state="researched" data-needs="safe-text connection" data-unlocks="resume pipe" data-find="watch with tail see every new message of a server as a line in your shell, or as json for a script. scripting age of keys m1.1c apron-tui tail --guest">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></span>
+<span><b>Watch with tail</b><span class="ln">Scripting</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-accounts" style="left:883px;top:266px" tabindex="-1" aria-haspopup="dialog" data-id="accounts" data-state="researched" data-needs="connection" data-unlocks="passkey" data-find="stored accounts sign in once with a token; the account is kept safely until you log out. sign-in and security age of keys m1.2a account and token store, token sign-in m1.2b tail with tokens and a stored account; logout">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg></span>
+<span><b>Stored accounts</b><span class="ln">Sign-in and security</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-passkey" style="left:1120px;top:266px" tabindex="-1" aria-haspopup="dialog" data-id="passkey" data-state="researched" data-needs="accounts" data-unlocks="signin-ui qr" data-find="passkey sign-in sign in with a passkey on your phone or mac, even when the shell is on another machine. sign-in and security age of keys m1.3a oauth/pkce pieces: paste parser, listener, attempt url m1.3b1 building blocks for passkey login m1.3b2 apron-tui login with a passkey m1.3c login --guest, --token, --register, the scheme question; mit license m1.3d sign-in conformance adapter">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-fingerprint"/></svg></span>
+<span><b>Passkey sign-in</b><span class="ln">Sign-in and security</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-keys" style="left:639px;top:1120px" tabindex="-1" aria-haspopup="dialog" data-id="keys" data-state="researched" data-needs="" data-unlocks="shell" data-find="key check find out what your terminal really sends for each key you press. terminal and platform age of keys m1.3e apron-tui keys">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-keyboard"/></svg></span>
+<span><b>Key check</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+</div>
+</section>
+<section class="age t2" id="age-2" aria-labelledby="h-2" data-left="1344">
+<h2 id="h-2" style="left:1344px;width:1004px"><span><i><span class="crest" aria-hidden="true">M2</span><span>Age of Halls<small>13 of 13 done</small></span></i></span></h2>
+<div class="list">
+<button type="button" class="card researched" id="n-reconnect" style="left:1364px;top:142px" tabindex="-1" aria-haspopup="dialog" data-id="reconnect" data-state="researched" data-needs="store connection" data-unlocks="resume send scrollback server-panel read-sync" data-find="reconnect and catch up a dropped connection comes back by itself and fetches what you missed. protocol and sync age of halls m2.1a reconnect with backoff m2.1b per-room recovery in one process m2.1d2 recovery limits: buffer overflow, page halving, page cap, eviction m2.1d1 later server frames, identity changes, account removal, history without rooms">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-cycle"/></svg></span>
+<span><b>Reconnect and catch up</b><span class="ln">Protocol and sync</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-resume" style="left:1622px;top:1450px" tabindex="-1" aria-haspopup="dialog" data-id="resume" data-state="researched" data-needs="tail reconnect" data-unlocks="" data-find="resume tail stop tail and start it again later without losing or repeating a message. scripting age of halls m2.1c tail --resume, persisted checkpoints">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-bookmark"/></svg></span>
+<span><b>Resume tail</b><span class="ln">Scripting</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-shell" style="left:1364px;top:1120px" tabindex="-1" aria-haspopup="dialog" data-id="shell" data-state="researched" data-needs="connection keys" data-unlocks="sidebar pane preferences signin-ui server-panel lxterminal" data-find="full-screen ui run apron-tui for a chat screen that fits your terminal, with help for every key that works. terminal and platform age of halls m2.2b welcome &#43; shell m2.2g help">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-hall"/></svg></span>
+<span><b>Full-screen UI</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-sidebar" style="left:1622px;top:982px" tabindex="-1" aria-haspopup="dialog" data-id="sidebar" data-state="researched" data-needs="shell" data-unlocks="unread join edit" data-find="sidebar and switcher see all your rooms and jump to any of them by typing part of its name. rooms and people age of halls m2.2c sidebar &#43; switcher m2.2d4 sidebar cursor m2.4h a switch keeps the mode">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-compass"/></svg></span>
+<span><b>Sidebar and switcher</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-pane" style="left:1622px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="pane" data-state="researched" data-needs="safe-text store shell" data-unlocks="unread send scrollback mouse live-text versions" data-find="message pane read messages with markdown, quotes and reactions, and open one on its own to see all of it. reading age of halls m2.2a render m2.2d message pane m2.2e pane state rows m2.4f view overlay">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg></span>
+<span><b>Message pane</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-unread" style="left:1880px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="unread" data-state="researched" data-needs="sidebar pane" data-unlocks="read-sync title" data-find="unread marks and alerts see which rooms have something new, start at the first unread message, and hear about mentions. reading age of halls m2.2f unread m2.4b read cursor at gaps">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg></span>
+<span><b>Unread marks and alerts</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-preferences" style="left:1622px;top:1120px" tabindex="-1" aria-haspopup="dialog" data-id="preferences" data-state="researched" data-needs="shell" data-unlocks="presence notifications" data-find="preferences change settings, mute rooms and set your status without leaving the ui. terminal and platform age of halls m2.2h preferences">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg></span>
+<span><b>Preferences</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-send" style="left:1880px;top:631px" tabindex="-1" aria-haspopup="dialog" data-id="send" data-state="researched" data-needs="reconnect pane" data-unlocks="paste commands replies edit presence links upload" data-find="write and send type and send; a message waits its turn while you are offline and is never lost silently. writing age of halls m2.3a input &#43; send m2.3b outbox m2.3q questions in the status bar">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-quill"/></svg></span>
+<span><b>Write and send</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-paste" style="left:2124px;top:631px" tabindex="-1" aria-haspopup="dialog" data-id="paste" data-state="researched" data-needs="send" data-unlocks="" data-find="paste and history paste many lines without sending them by accident, and find what you sent before. writing age of halls m2.3c paste m2.3e input history">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-pages"/></svg></span>
+<span><b>Paste and history</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-signin-ui" style="left:1622px;top:266px" tabindex="-1" aria-haspopup="dialog" data-id="signin-ui" data-state="researched" data-needs="passkey shell" data-unlocks="" data-find="sign in from the ui sign in, or add another server, without quitting the chat. sign-in and security age of halls m2.3d sign-in m2.3f add a server">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-gate"/></svg></span>
+<span><b>Sign in from the UI</b><span class="ln">Sign-in and security</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-scrollback" style="left:1880px;top:500px" tabindex="-1" aria-haspopup="dialog" data-id="scrollback" data-state="researched" data-needs="reconnect pane" data-unlocks="" data-find="scroll back older messages load as you scroll up, and gaps from time away fill in. reading age of halls m2.4a paging m2.4c memory limits and history loss">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-hourglass"/></svg></span>
+<span><b>Scroll back</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-server-panel" style="left:1622px;top:1223px" tabindex="-1" aria-haspopup="dialog" data-id="server-panel" data-state="researched" data-needs="reconnect shell" data-unlocks="commands links" data-find="server panel see why a server isn&#39;t working, and when the next try is. terminal and platform age of halls m2.4d reconnect states m2.4e server panel and log">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-tower"/></svg></span>
+<span><b>Server panel</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-mouse" style="left:1880px;top:1120px" tabindex="-1" aria-haspopup="dialog" data-id="mouse" data-state="researched" data-needs="pane" data-unlocks="release" data-find="mouse and touch scroll with the wheel or a swipe, and tap a message to pick it. terminal and platform age of halls m2.4g mouse">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-hand"/></svg></span>
+<span><b>Mouse and touch</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+</div>
+</section>
+<section class="age t3 cur" id="age-3" aria-labelledby="h-3" data-left="2348">
+<h2 id="h-3" style="left:2348px;width:994px"><span><i><span class="crest" aria-hidden="true">M3</span><span>Age of Voices<small>Now, 11 of 15 done</small></span></i></span></h2>
+<div class="list">
+<button type="button" class="card researched" id="n-commands" style="left:2368px;top:631px" tabindex="-1" aria-haspopup="dialog" data-id="commands" data-state="researched" data-needs="send server-panel" data-unlocks="completion join manage upload notifications" data-find="slash commands type / to run a command, here or on the server. writing age of voices m3.1b1 command table m3.1b2 server commands m3.1b3 local commands m3.1b4 command log">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-slash"/></svg></span>
+<span><b>Slash commands</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-completion" style="left:2626px;top:631px" tabindex="-1" aria-haspopup="dialog" data-id="completion" data-state="researched" data-needs="commands" data-unlocks="mentions reactions" data-find="autocomplete commands, rooms and emoji complete as you type. writing age of voices m3.1c1 popup and / m3.1c2 # rooms m3.1c3 : emoji m3.1c4 server commands">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></span>
+<span><b>Autocomplete</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-join" style="left:2626px;top:982px" tabindex="-1" aria-haspopup="dialog" data-id="join" data-state="researched" data-needs="sidebar commands" data-unlocks="manage" data-find="join and leave rooms find rooms you are not in, join them, and leave them again. rooms and people age of voices m3.1d1 join, leave and rooms not joined m3.1d2 /leave m3.1d3 /join m3.1d4 open once joined m3.1d5 switcher group">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-door"/></svg></span>
+<span><b>Join and leave rooms</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-manage" style="left:2870px;top:982px" tabindex="-1" aria-haspopup="dialog" data-id="manage" data-state="researched" data-needs="commands join" data-unlocks="threads members" data-find="manage rooms create a room, rename it, set its topic, and invite or remove people. rooms and people age of voices m3.2a1 client writes m3.2a2 /create m3.2a3 /rename, /topic m3.2a4 /invite, /remove m3.2a5 lookup by name">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-crown"/></svg></span>
+<span><b>Manage rooms</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-mentions" style="left:2870px;top:631px" tabindex="-1" aria-haspopup="dialog" data-id="mentions" data-state="researched" data-needs="completion" data-unlocks="" data-find="mentions type @ to pick someone and get their attention; mentions of you stand out. writing age of voices m3.3a1 send m3.3a2 @ popup m3.3a3 in messages">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-at"/></svg></span>
+<span><b>Mentions</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-replies" style="left:2368px;top:741px" tabindex="-1" aria-haspopup="dialog" data-id="replies" data-state="researched" data-needs="send" data-unlocks="threads" data-find="replies answer a certain message, so everyone sees what you mean. writing age of voices m3.4a1 reply m3.4a2 folding">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-reply"/></svg></span>
+<span><b>Replies</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-edit" style="left:2368px;top:844px" tabindex="-1" aria-haspopup="dialog" data-id="edit" data-state="researched" data-needs="sidebar send" data-unlocks="reactions versions" data-find="edit, delete, move fix a message you sent, take it back, or move it to the right room. writing age of voices m3.5a1 saves m3.5a2 edit m3.5a3 delete m3.5a4 move">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg></span>
+<span><b>Edit, delete, move</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-reactions" style="left:2870px;top:844px" tabindex="-1" aria-haspopup="dialog" data-id="reactions" data-state="researched" data-needs="completion edit" data-unlocks="" data-find="reactions answer a message with an emoji. writing age of voices m3.6a1 reaction write m3.6a2 &#43; picker m3.6a3 : search">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg></span>
+<span><b>Reactions</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-threads" style="left:3114px;top:982px" tabindex="-1" aria-haspopup="dialog" data-id="threads" data-state="researched" data-needs="manage replies" data-unlocks="rex-blocks" data-find="threads take a side discussion out of the room, linked to the message it began with. rooms and people age of voices m3.7a1 /thread m3.7a2 t m3.7a4 thread&#39;s link m3.7a3 switcher&#39;s threads">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-branch"/></svg></span>
+<span><b>Threads</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-read-sync" style="left:2368px;top:142px" tabindex="-1" aria-haspopup="dialog" data-id="read-sync" data-state="researched" data-needs="reconnect unread" data-unlocks="" data-find="read here, read everywhere what you read here is read in your other clients too, also after a restart. protocol and sync age of voices m3.1a checkpoints m3.8a1 cursor received m3.8a2 cursor sent">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg></span>
+<span><b>Read here, read everywhere</b><span class="ln">Protocol and sync</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researched" id="n-presence" style="left:2368px;top:982px" tabindex="-1" aria-haspopup="dialog" data-id="presence" data-state="researched" data-needs="preferences send" data-unlocks="members" data-find="idle and typing see who is typing, and let others see when you are away. rooms and people age of voices m3.9a idle status m3.9b1 who is typing m3.9b2 your own typing">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-candle"/></svg></span>
+<span><b>Idle and typing</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
+</button>
+<button type="button" class="card researching" id="n-links" style="left:2368px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="links" data-state="researching" data-needs="send server-panel" data-unlocks="title file-card" data-find="copy and links copy a message, open its links, and share a link to a room or message. reading age of voices m3.10a1 copy m3.10a2 links view m3.10a3 apron links m3.10b links m3.10c $browser m3.10d known rooms m3.10e ask for unknown ones m3.10f short label m3.10g titles first m3.10h read without joining m3.10i open to read m3.10j1 links open to read m3.10j2 links to unknown rooms m3.10k1 posting joins m3.10k2 changes without joining">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-chain"/></svg></span>
+<span><b>Copy and links</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researching"/></svg>Researching 13 of 15</span></span><span class="pb" aria-hidden="true"><span style="width:86%"></span></span>
+</button>
+<button type="button" class="card locked" id="n-title" style="left:2626px;top:1120px" tabindex="-1" aria-haspopup="dialog" data-id="title" data-state="locked" data-needs="unread links" data-unlocks="" data-find="unread in the title see the number of unread mentions in your terminal&#39;s tab. terminal and platform age of voices m3.11a window title">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-pennant"/></svg></span>
+<span><b>Unread in the title</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+</button>
+<button type="button" class="card locked" id="n-file-card" style="left:2626px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="file-card" data-state="locked" data-needs="links" data-unlocks="previews upload" data-find="file cards see what a shared file is before you open it. reading age of voices m3.12a the file card">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-letter"/></svg></span>
+<span><b>File cards</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+</button>
+<button type="button" class="card locked" id="n-previews" style="left:2870px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="previews" data-state="locked" data-needs="file-card" data-unlocks="" data-find="image previews look at a shared picture right in the message pane. reading age of voices m3.12b fetch and decode m3.12c draw it">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-picture"/></svg></span>
+<span><b>Image previews</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+</button>
+</div>
+</section>
+<section class="age t4" id="age-4" aria-labelledby="h-4" data-left="3342">
+<h2 id="h-4" style="left:3342px;width:488px"><span><i><span class="crest" aria-hidden="true">M4</span><span>Age of Heralds<small>0 of 5 done</small></span></i></span></h2>
+<div class="list">
+<button type="button" class="card locked" id="n-upload" style="left:3365px;top:631px" tabindex="-1" aria-haspopup="dialog" data-id="upload" data-state="locked" data-needs="send commands file-card" data-unlocks="pipe post" data-find="send files send a picture or a file from the machine apron-tui runs on. writing age of heralds m4.x /upload">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-cart"/></svg></span>
+<span><b>Send files</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+</button>
+<button type="button" class="card available" id="n-live-text" style="left:3365px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="live-text" data-state="available" data-needs="pane" data-unlocks="live-terminal" data-find="live text watch a message grow while a bot or a build is still writing it. reading age of heralds m4.x append embeds">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-stream"/></svg></span>
+<span><b>Live text</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-available"/></svg>Available</span></span>
+</button>
+<button type="button" class="card locked" id="n-live-terminal" style="left:3602px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="live-terminal" data-state="locked" data-needs="live-text" data-unlocks="pipe" data-find="live terminals watch someone&#39;s terminal output, in color, inside a message. reading age of heralds m4.x terminal embeds">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-screen"/></svg></span>
+<span><b>Live terminals</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+</button>
+<button type="button" class="card available" id="n-notifications" style="left:3365px;top:1120px" tabindex="-1" aria-haspopup="dialog" data-id="notifications" data-state="available" data-needs="preferences commands" data-unlocks="" data-find="desktop notifications get a notification on your phone or mac when someone needs you. terminal and platform age of heralds m4.x notifications">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-horn"/></svg></span>
+<span><b>Desktop notifications</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-available"/></svg>Available</span></span>
+</button>
+<button type="button" class="card available" id="n-members" style="left:3365px;top:982px" tabindex="-1" aria-haspopup="dialog" data-id="members" data-state="available" data-needs="manage presence" data-unlocks="" data-find="member list see who is in a room, who is around, and what the room is for. rooms and people age of heralds m4.x member list">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-people"/></svg></span>
+<span><b>Member list</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-available"/></svg>Available</span></span>
+</button>
+</div>
+</section>
+<section class="age t5" id="age-5" aria-labelledby="h-5" data-left="3830">
+<h2 id="h-5" style="left:3830px;width:247px"><span><i><span class="crest" aria-hidden="true">M5</span><span>Age of Engines<small>0 of 3 done</small></span></i></span></h2>
+<div class="list">
+<button type="button" class="card locked" id="n-pipe" style="left:3853px;top:1450px" tabindex="-1" aria-haspopup="dialog" data-id="pipe" data-state="locked" data-needs="tail upload live-terminal" data-unlocks="siege skills" data-find="stream a command show a command&#39;s output live in a room while it runs. scripting age of engines m5 pipe">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-pipe"/></svg></span>
+<span><b>Stream a command</b><span class="ln">Scripting</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+</button>
+<button type="button" class="card locked" id="n-post" style="left:3853px;top:1560px" tabindex="-1" aria-haspopup="dialog" data-id="post" data-state="locked" data-needs="upload" data-unlocks="siege skills" data-find="post from a script send a message or a file from a script, with one command. scripting age of engines m5 send">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span>
+<span><b>Post from a script</b><span class="ln">Scripting</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+</button>
+<button type="button" class="card available" id="n-qr" style="left:3853px;top:266px" tabindex="-1" aria-haspopup="dialog" data-id="qr" data-state="available" data-needs="passkey" data-unlocks="siege" data-find="qr sign-in scan a code with your phone instead of copying a long sign-in link. sign-in and security age of engines m5 login --qr">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-qr"/></svg></span>
+<span><b>QR sign-in</b><span class="ln">Sign-in and security</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-available"/></svg>Available</span></span>
+</button>
+</div>
+</section>
+<section class="age t6" id="age-6" aria-labelledby="h-6" data-left="4077">
+<h2 id="h-6" style="left:4077px;width:241px"><span><i><span class="crest" aria-hidden="true">M6</span><span>Age of Sieges<small>0 of 1 done</small></span></i></span></h2>
+<div class="list">
+<button type="button" class="card locked" id="n-siege" style="left:4097px;top:266px" tabindex="-1" aria-haspopup="dialog" data-id="siege" data-state="locked" data-needs="pipe post qr" data-unlocks="pi" data-find="hostile server defenses apron-tui stays quick and within its memory, whatever a server throws at it. sign-in and security age of sieges m6 hostile server: a load mode for the test server that runs against the real binary (16 mib records, many room ids, capabilities switched on and off, long command names), and every design §9.10 row closed (see next)">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-swords"/></svg></span>
+<span><b>Hostile server defenses</b><span class="ln">Sign-in and security</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+</button>
+</div>
+</section>
+<section class="age t7" id="age-7" aria-labelledby="h-7" data-left="4318">
+<h2 id="h-7" style="left:4318px;width:244px"><span><i><span class="crest" aria-hidden="true">M7</span><span>Age of the Small Forge<small>0 of 1 done</small></span></i></span></h2>
+<div class="list">
+<button type="button" class="card locked" id="n-pi" style="left:4334px;top:1120px" tabindex="-1" aria-haspopup="dialog" data-id="pi" data-state="locked" data-needs="siege" data-unlocks="skills versions rex-blocks distribution" data-find="fast on the pi everything stays quick on a raspberry pi 5, measured there. terminal and platform age of the small forge m7 pi performance and compatibility: m5&#39;s owed pi checks moved here, and the time budgets measured on the pi 5 in rex, driven by m6&#39;s load mode (see next)">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-anvil"/></svg></span>
+<span><b>Fast on the Pi</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+</button>
+</div>
+</section>
+<section class="age t8" id="age-8" aria-labelledby="h-8" data-left="4562">
+<h2 id="h-8" style="left:4562px;width:971px"><span><i><span class="crest" aria-hidden="true">?</span><span>The Uncharted Lands<small>0 of 8 done</small></span></i></span></h2>
+<div class="list">
+<button type="button" class="card available" id="n-name" style="left:4585px;top:1120px" tabindex="-1" aria-haspopup="dialog" data-id="name" data-state="available" data-needs="" data-unlocks="release-workflow release" data-find="choose the name a short name that is easy to type and to find. terminal and platform the uncharted lands  name the binary (the user decides)">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg></span>
+<span><b>Choose the name</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-available"/></svg>Available</span></span>
+</button>
+<button type="button" class="card locked" id="n-release-workflow" style="left:4822px;top:1120px" tabindex="-1" aria-haspopup="dialog" data-id="release-workflow" data-state="locked" data-needs="name" data-unlocks="release" data-find="release workflow ready-made programs to download that you can check are genuine. terminal and platform the uncharted lands  release workflow and 0.1.0  the release archives carry the third-party notices">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-wheel"/></svg></span>
+<span><b>Release workflow</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+</button>
+<button type="button" class="card locked wonder" id="n-release" style="left:5066px;top:1120px" tabindex="-1" aria-haspopup="dialog" data-id="release" data-state="locked" data-needs="mouse name release-workflow" data-unlocks="distribution" data-find="release 0.1.0 the first release: install apron-tui with one command and use it every day. terminal and platform the uncharted lands  release workflow and 0.1.0  our glyphs with runewidth_eastasian">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-castle"/></svg></span>
+<span><b>Release 0.1.0</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+</button>
+<button type="button" class="card locked" id="n-skills" style="left:4585px;top:1560px" tabindex="-1" aria-haspopup="dialog" data-id="skills" data-state="locked" data-needs="pipe post pi" data-unlocks="" data-find="agent skills let an ai agent read and post in the rooms you allow, and no others. scripting the uncharted lands  agent skills for the cli">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-helm"/></svg></span>
+<span><b>Agent skills</b><span class="ln">Scripting</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+</button>
+<button type="button" class="card locked" id="n-versions" style="left:4585px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="versions" data-state="locked" data-needs="pane edit pi" data-unlocks="" data-find="earlier versions see what an edited message said before. reading the uncharted lands  earlier versions of an edited message">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg></span>
+<span><b>Earlier versions</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+</button>
+<button type="button" class="card locked" id="n-rex-blocks" style="left:4585px;top:1223px" tabindex="-1" aria-haspopup="dialog" data-id="rex-blocks" data-state="locked" data-needs="threads pi" data-unlocks="" data-find="rex blocks let rex lay out the sidebar, the messages and a thread as panes of their own. terminal and platform the uncharted lands  run as rex blocks">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-blocks"/></svg></span>
+<span><b>Rex blocks</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+</button>
+<button type="button" class="card deferred" id="n-lxterminal" style="left:4585px;top:1326px" tabindex="-1" aria-haspopup="dialog" data-id="lxterminal" data-state="deferred" data-needs="shell" data-unlocks="" data-find="lxterminal use apron-tui in the raspberry pi desktop&#39;s own terminal. terminal and platform the uncharted lands  lxterminal compatibility">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-hut"/></svg></span>
+<span><b>LXTerminal</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-deferred"/></svg>Deferred</span></span>
+</button>
+<button type="button" class="card locked" id="n-distribution" style="left:5303px;top:1120px" tabindex="-1" aria-haspopup="dialog" data-id="distribution" data-state="locked" data-needs="pi release" data-unlocks="" data-find="homebrew and apt install and update apron-tui with your system&#39;s own package manager. terminal and platform the uncharted lands">
+<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-ship"/></svg></span>
+<span><b>Homebrew and apt</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+</button>
+</div>
+</section>
+</main>
+</div>
+</div>
+<p class="foot">Drawn from <code>docs/PLAN.md</code>.</p>
+</div>
+<aside class="panel" id="panel" role="dialog" aria-labelledby="ptitle" tabindex="-1" hidden><button type="button" class="x" id="close" aria-label="Close">×</button><div id="pbody"></div></aside>
+<template id="t-protocol">
+<h2 id="ptitle">Apron protocol</h2>
+<p class="where"><b>Researched</b>, 1 of 1 part done · Age of Foundations (M0) · Protocol and sync</p>
+<p class="say">apron-tui speaks the same language as every other Apron client and server.</p>
+<h3>Parts</h3>
+<ul><li><b>M0.1</b> <code>internal/proto</code>: envelope codec (<code>encoding/json/v2</code>), string ids, request/response matcher, dispatch; the import-rule archtest <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/5">#5</a></li></ul>
+<h3>Needs</h3>
+<p>Nothing.</p>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="store">Message store</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="connection">Live connection</button> <span class="s">(researched)</span></li></ul>
+</template>
+<template id="t-safe-text">
+<h2 id="ptitle">Safe text</h2>
+<p class="where"><b>Researched</b>, 1 of 1 part done · Age of Foundations (M0) · Sign-in and security</p>
+<p class="say">Nothing a server or a stranger sends can take over your terminal.</p>
+<h3>Parts</h3>
+<ul><li><b>M0.2</b> <code>internal/sanitize</code> (<code>Line</code>, <code>Block</code>, <code>Ident</code>, <code>URL</code>) with fuzz targets <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/6">#6</a></li></ul>
+<h3>Needs</h3>
+<p>Nothing.</p>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="tail">Watch with tail</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span></li></ul>
+</template>
+<template id="t-store">
+<h2 id="ptitle">Message store</h2>
+<p class="where"><b>Researched</b>, 3 of 3 parts done · Age of Foundations (M0) · Protocol and sync</p>
+<p class="say">Messages stay in order and are never doubled, however they arrive, within a memory limit.</p>
+<h3>Parts</h3>
+<ul><li><b>M0.3</b> <code>internal/store</code>: replay rule, embedded <code>reply_to</code>, reaction totals, <code>ValidatePage</code> by direction, floor F, coverage segments, <code>Trim</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/7">#7</a></li><li><b>M0.4</b> Display modes (direct, loading, covered, failed) and local rows <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/8">#8</a></li><li><b>M0.5</b> Byte accounting per server and eviction (DESIGN §4.6) <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/10">#10</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="protocol">Apron protocol</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span></li></ul>
+</template>
+<template id="t-connection">
+<h2 id="ptitle">Live connection</h2>
+<p class="where"><b>Researched</b>, 2 of 2 parts done · Age of Keys (M1) · Protocol and sync</p>
+<p class="say">Connect to an Apron server, as a guest if it lets you.</p>
+<h3>Parts</h3>
+<ul><li><b>M1.1a</b> Address normalization, <code>config</code>, <code>out</code>, debug log with redaction, <code>persist</code> file rules, Linux hardening <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/11">#11</a></li><li><b>M1.1b</b> <code>internal/client</code>: connect, guest sign-in, ping; <code>fakeserver</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/12">#12</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="protocol">Apron protocol</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="tail">Watch with tail</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="accounts">Stored accounts</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span></li></ul>
+</template>
+<template id="t-tail">
+<h2 id="ptitle">Watch with tail</h2>
+<p class="where"><b>Researched</b>, 1 of 1 part done · Age of Keys (M1) · Scripting</p>
+<p class="say">See every new message of a server as a line in your shell, or as JSON for a script.</p>
+<h3>Parts</h3>
+<ul><li><b>M1.1c</b> <code>apron-tui tail --guest</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/13">#13</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="safe-text">Safe text</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="connection">Live connection</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="resume">Resume tail</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-accounts">
+<h2 id="ptitle">Stored accounts</h2>
+<p class="where"><b>Researched</b>, 2 of 2 parts done · Age of Keys (M1) · Sign-in and security</p>
+<p class="say">Sign in once with a token; the account is kept safely until you log out.</p>
+<h3>Parts</h3>
+<ul><li><b>M1.2a</b> Account and token store, token sign-in <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/14">#14</a></li><li><b>M1.2b</b> <code>tail</code> with tokens and a stored account; <code>logout</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/15">#15</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="connection">Live connection</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="passkey">Passkey sign-in</button> <span class="s">(researched)</span></li></ul>
+</template>
+<template id="t-passkey">
+<h2 id="ptitle">Passkey sign-in</h2>
+<p class="where"><b>Researched</b>, 5 of 5 parts done · Age of Keys (M1) · Sign-in and security</p>
+<p class="say">Sign in with a passkey on your phone or Mac, even when the shell is on another machine.</p>
+<h3>Parts</h3>
+<ul><li><b>M1.3a</b> OAuth/PKCE pieces: paste parser, listener, attempt URL <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/18">#18</a></li><li><b>M1.3b1</b> Building blocks for passkey <code>login</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/19">#19</a></li><li><b>M1.3b2</b> <code>apron-tui login</code> with a passkey <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/20">#20</a></li><li><b>M1.3c</b> <code>login --guest</code>, <code>--token</code>, <code>--register</code>, the scheme question; MIT license <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/21">#21</a></li><li><b>M1.3d</b> Sign-in conformance adapter <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/22">#22</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="accounts">Stored accounts</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="signin-ui">Sign in from the UI</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="qr">QR sign-in</button> <span class="s">(available)</span></li></ul>
+</template>
+<template id="t-keys">
+<h2 id="ptitle">Key check</h2>
+<p class="where"><b>Researched</b>, 1 of 1 part done · Age of Keys (M1) · Terminal and platform</p>
+<p class="say">Find out what your terminal really sends for each key you press.</p>
+<h3>Parts</h3>
+<ul><li><b>M1.3e</b> <code>apron-tui keys</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/23">#23</a></li></ul>
+<h3>Needs</h3>
+<p>Nothing.</p>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span></li></ul>
+</template>
+<template id="t-reconnect">
+<h2 id="ptitle">Reconnect and catch up</h2>
+<p class="where"><b>Researched</b>, 4 of 4 parts done · Age of Halls (M2) · Protocol and sync</p>
+<p class="say">A dropped connection comes back by itself and fetches what you missed.</p>
+<h3>Parts</h3>
+<ul><li><b>M2.1a</b> Reconnect with backoff <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/29">#29</a></li><li><b>M2.1b</b> Per-room recovery in one process <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/31">#31</a></li><li><b>M2.1d2</b> Recovery limits: buffer overflow, page halving, page cap, eviction <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/34">#34</a></li><li><b>M2.1d1</b> Later <code>server</code> frames, identity changes, account removal, history without <code>rooms</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/35">#35</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="store">Message store</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="connection">Live connection</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="resume">Resume tail</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="scrollback">Scroll back</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="server-panel">Server panel</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="read-sync">Read here, read everywhere</button> <span class="s">(researched)</span></li></ul>
+</template>
+<template id="t-resume">
+<h2 id="ptitle">Resume tail</h2>
+<p class="where"><b>Researched</b>, 1 of 1 part done · Age of Halls (M2) · Scripting</p>
+<p class="say">Stop tail and start it again later without losing or repeating a message.</p>
+<h3>Parts</h3>
+<ul><li><b>M2.1c</b> <code>tail --resume</code>, persisted checkpoints <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/33">#33</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="tail">Watch with tail</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<template id="t-shell">
+<h2 id="ptitle">Full-screen UI</h2>
+<p class="where"><b>Researched</b>, 2 of 2 parts done · Age of Halls (M2) · Terminal and platform</p>
+<p class="say">Run apron-tui for a chat screen that fits your terminal, with help for every key that works.</p>
+<h3>Parts</h3>
+<ul><li><b>M2.2b</b> welcome + shell <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/47">#47</a> <a href="https://github.com/laraande/apron-tui/pull/51">#51</a></li><li><b>M2.2g</b> help <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/55">#55</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="connection">Live connection</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="keys">Key check</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="sidebar">Sidebar and switcher</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="preferences">Preferences</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="signin-ui">Sign in from the UI</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="server-panel">Server panel</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="lxterminal">LXTerminal</button> <span class="s">(deferred)</span></li></ul>
+</template>
+<template id="t-sidebar">
+<h2 id="ptitle">Sidebar and switcher</h2>
+<p class="where"><b>Researched</b>, 3 of 3 parts done · Age of Halls (M2) · Rooms and people</p>
+<p class="say">See all your rooms and jump to any of them by typing part of its name.</p>
+<h3>Parts</h3>
+<ul><li><b>M2.2c</b> sidebar + switcher <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/57">#57</a></li><li><b>M2.2d4</b> sidebar cursor <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/67">#67</a></li><li><b>M2.4h</b> a switch keeps the mode <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/195">#195</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="unread">Unread marks and alerts</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="join">Join and leave rooms</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="edit">Edit, delete, move</button> <span class="s">(researched)</span></li></ul>
+</template>
+<template id="t-pane">
+<h2 id="ptitle">Message pane</h2>
+<p class="where"><b>Researched</b>, 4 of 4 parts done · Age of Halls (M2) · Reading</p>
+<p class="say">Read messages with markdown, quotes and reactions, and open one on its own to see all of it.</p>
+<h3>Parts</h3>
+<ul><li><b>M2.2a</b> render <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/40">#40</a></li><li><b>M2.2d</b> message pane <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/61">#61</a> <a href="https://github.com/laraande/apron-tui/pull/60">#60</a> <a href="https://github.com/laraande/apron-tui/pull/66">#66</a></li><li><b>M2.2e</b> pane state rows <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/68">#68</a></li><li><b>M2.4f</b> view overlay <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/286">#286</a> <a href="https://github.com/laraande/apron-tui/pull/293">#293</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="safe-text">Safe text</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="store">Message store</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="unread">Unread marks and alerts</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="scrollback">Scroll back</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="mouse">Mouse and touch</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="live-text">Live text</button> <span class="s">(available)</span></li><li><button type="button" class="go" data-go="versions">Earlier versions</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-unread">
+<h2 id="ptitle">Unread marks and alerts</h2>
+<p class="where"><b>Researched</b>, 2 of 2 parts done · Age of Halls (M2) · Reading</p>
+<p class="say">See which rooms have something new, start at the first unread message, and hear about mentions.</p>
+<h3>Parts</h3>
+<ul><li><b>M2.2f</b> unread <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/70">#70</a> <a href="https://github.com/laraande/apron-tui/pull/71">#71</a> <a href="https://github.com/laraande/apron-tui/pull/72">#72</a> <a href="https://github.com/laraande/apron-tui/pull/73">#73</a> <a href="https://github.com/laraande/apron-tui/pull/80">#80</a></li><li><b>M2.4b</b> read cursor at gaps <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/206">#206</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="sidebar">Sidebar and switcher</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="read-sync">Read here, read everywhere</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="title">Unread in the title</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-preferences">
+<h2 id="ptitle">Preferences</h2>
+<p class="where"><b>Researched</b>, 1 of 1 part done · Age of Halls (M2) · Terminal and platform</p>
+<p class="say">Change settings, mute rooms and set your status without leaving the UI.</p>
+<h3>Parts</h3>
+<ul><li><b>M2.2h</b> preferences <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/88">#88</a> <a href="https://github.com/laraande/apron-tui/pull/90">#90</a> <a href="https://github.com/laraande/apron-tui/pull/96">#96</a> <a href="https://github.com/laraande/apron-tui/pull/97">#97</a> <a href="https://github.com/laraande/apron-tui/pull/100">#100</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(available)</span></li></ul>
+</template>
+<template id="t-send">
+<h2 id="ptitle">Write and send</h2>
+<p class="where"><b>Researched</b>, 3 of 3 parts done · Age of Halls (M2) · Writing</p>
+<p class="say">Type and send; a message waits its turn while you are offline and is never lost silently.</p>
+<h3>Parts</h3>
+<ul><li><b>M2.3a</b> input + send <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/116">#116</a></li><li><b>M2.3b</b> outbox <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/115">#115</a> <a href="https://github.com/laraande/apron-tui/pull/118">#118</a></li><li><b>M2.3q</b> questions in the status bar <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/123">#123</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="paste">Paste and history</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="replies">Replies</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="edit">Edit, delete, move</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researching)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-paste">
+<h2 id="ptitle">Paste and history</h2>
+<p class="where"><b>Researched</b>, 2 of 2 parts done · Age of Halls (M2) · Writing</p>
+<p class="say">Paste many lines without sending them by accident, and find what you sent before.</p>
+<h3>Parts</h3>
+<ul><li><b>M2.3c</b> paste <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/117">#117</a></li><li><b>M2.3e</b> input history <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/142">#142</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<template id="t-signin-ui">
+<h2 id="ptitle">Sign in from the UI</h2>
+<p class="where"><b>Researched</b>, 2 of 2 parts done · Age of Halls (M2) · Sign-in and security</p>
+<p class="say">Sign in, or add another server, without quitting the chat.</p>
+<h3>Parts</h3>
+<ul><li><b>M2.3d</b> sign-in <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/126">#126</a> <a href="https://github.com/laraande/apron-tui/pull/129">#129</a></li><li><b>M2.3f</b> add a server <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/149">#149</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="passkey">Passkey sign-in</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<template id="t-scrollback">
+<h2 id="ptitle">Scroll back</h2>
+<p class="where"><b>Researched</b>, 2 of 2 parts done · Age of Halls (M2) · Reading</p>
+<p class="say">Older messages load as you scroll up, and gaps from time away fill in.</p>
+<h3>Parts</h3>
+<ul><li><b>M2.4a</b> paging <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/157">#157</a> <a href="https://github.com/laraande/apron-tui/pull/172">#172</a> <a href="https://github.com/laraande/apron-tui/pull/187">#187</a></li><li><b>M2.4c</b> memory limits and history loss <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/225">#225</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>PLAN.md M2.2e: the older row&#39;s loading is M2.4</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<template id="t-server-panel">
+<h2 id="ptitle">Server panel</h2>
+<p class="where"><b>Researched</b>, 2 of 2 parts done · Age of Halls (M2) · Terminal and platform</p>
+<p class="say">See why a server isn&#39;t working, and when the next try is.</p>
+<h3>Parts</h3>
+<ul><li><b>M2.4d</b> reconnect states <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/244">#244</a></li><li><b>M2.4e</b> server panel and log <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/254">#254</a> <a href="https://github.com/laraande/apron-tui/pull/260">#260</a> <a href="https://github.com/laraande/apron-tui/pull/269">#269</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researching)</span></li></ul>
+</template>
+<template id="t-mouse">
+<h2 id="ptitle">Mouse and touch</h2>
+<p class="where"><b>Researched</b>, 1 of 1 part done · Age of Halls (M2) · Terminal and platform</p>
+<p class="say">Scroll with the wheel or a swipe, and tap a message to pick it.</p>
+<h3>Parts</h3>
+<ul><li><b>M2.4g</b> mouse <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/296">#296</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>PLAN.md M2.2d: the pane records what each row holds, for M2.4&#39;s taps</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-commands">
+<h2 id="ptitle">Slash commands</h2>
+<p class="where"><b>Researched</b>, 4 of 4 parts done · Age of Voices (M3) · Writing</p>
+<p class="say">Type / to run a command, here or on the server.</p>
+<h3>Parts</h3>
+<ul><li><b>M3.1b1</b> command table <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/366">#366</a></li><li><b>M3.1b2</b> server commands <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/368">#368</a></li><li><b>M3.1b3</b> local commands <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/370">#370</a></li><li><b>M3.1b4</b> command log <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/371">#371</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>PLAN.md M3.1b2: after &#34;The outbox takes every write&#34;</small></li><li><button type="button" class="go" data-go="server-panel">Server panel</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="completion">Autocomplete</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="join">Join and leave rooms</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(available)</span></li></ul>
+</template>
+<template id="t-completion">
+<h2 id="ptitle">Autocomplete</h2>
+<p class="where"><b>Researched</b>, 4 of 4 parts done · Age of Voices (M3) · Writing</p>
+<p class="say">Commands, rooms and emoji complete as you type.</p>
+<h3>Parts</h3>
+<ul><li><b>M3.1c1</b> popup and <code>/</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/372">#372</a></li><li><b>M3.1c2</b> <code>#</code> rooms <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/373">#373</a></li><li><b>M3.1c3</b> <code>:</code> emoji <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/375">#375</a></li><li><b>M3.1c4</b> server commands <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/376">#376</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="mentions">Mentions</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="reactions">Reactions</button> <span class="s">(researched)</span></li></ul>
+</template>
+<template id="t-join">
+<h2 id="ptitle">Join and leave rooms</h2>
+<p class="where"><b>Researched</b>, 5 of 5 parts done · Age of Voices (M3) · Rooms and people</p>
+<p class="say">Find rooms you are not in, join them, and leave them again.</p>
+<h3>Parts</h3>
+<ul><li><b>M3.1d1</b> join, leave and rooms not joined <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/384">#384</a></li><li><b>M3.1d2</b> <code>/leave</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/394">#394</a></li><li><b>M3.1d3</b> <code>/join</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/399">#399</a></li><li><b>M3.1d4</b> open once joined <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/407">#407</a></li><li><b>M3.1d5</b> switcher group <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/412">#412</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="sidebar">Sidebar and switcher</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span></li></ul>
+</template>
+<template id="t-manage">
+<h2 id="ptitle">Manage rooms</h2>
+<p class="where"><b>Researched</b>, 5 of 5 parts done · Age of Voices (M3) · Rooms and people</p>
+<p class="say">Create a room, rename it, set its topic, and invite or remove people.</p>
+<h3>Parts</h3>
+<ul><li><b>M3.2a1</b> client writes <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/419">#419</a></li><li><b>M3.2a2</b> <code>/create</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/433">#433</a></li><li><b>M3.2a3</b> <code>/rename</code>, <code>/topic</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/440">#440</a></li><li><b>M3.2a4</b> <code>/invite</code>, <code>/remove</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/451">#451</a></li><li><b>M3.2a5</b> lookup by name <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/457">#457</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="join">Join and leave rooms</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="threads">Threads</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="members">Member list</button> <span class="s">(available)</span></li></ul>
+</template>
+<template id="t-mentions">
+<h2 id="ptitle">Mentions</h2>
+<p class="where"><b>Researched</b>, 3 of 3 parts done · Age of Voices (M3) · Writing</p>
+<p class="say">Type @ to pick someone and get their attention; mentions of you stand out.</p>
+<h3>Parts</h3>
+<ul><li><b>M3.3a1</b> send <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/465">#465</a></li><li><b>M3.3a2</b> <code>@</code> popup <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/472">#472</a></li><li><b>M3.3a3</b> in messages <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/480">#480</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="completion">Autocomplete</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<template id="t-replies">
+<h2 id="ptitle">Replies</h2>
+<p class="where"><b>Researched</b>, 2 of 2 parts done · Age of Voices (M3) · Writing</p>
+<p class="say">Answer a certain message, so everyone sees what you mean.</p>
+<h3>Parts</h3>
+<ul><li><b>M3.4a1</b> reply <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/482">#482</a></li><li><b>M3.4a2</b> folding <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/488">#488</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="threads">Threads</button> <span class="s">(researched)</span></li></ul>
+</template>
+<template id="t-edit">
+<h2 id="ptitle">Edit, delete, move</h2>
+<p class="where"><b>Researched</b>, 4 of 4 parts done · Age of Voices (M3) · Writing</p>
+<p class="say">Fix a message you sent, take it back, or move it to the right room.</p>
+<h3>Parts</h3>
+<ul><li><b>M3.5a1</b> saves <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/494">#494</a></li><li><b>M3.5a2</b> edit <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/504">#504</a></li><li><b>M3.5a3</b> delete <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/519">#519</a></li><li><b>M3.5a4</b> move <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/526">#526</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="sidebar">Sidebar and switcher</button> <span class="s">(researched)</span><small>PLAN.md M3.5a4: <code>M</code> opens the switcher as a picker</small></li><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="reactions">Reactions</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="versions">Earlier versions</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-reactions">
+<h2 id="ptitle">Reactions</h2>
+<p class="where"><b>Researched</b>, 3 of 3 parts done · Age of Voices (M3) · Writing</p>
+<p class="say">Answer a message with an emoji.</p>
+<h3>Parts</h3>
+<ul><li><b>M3.6a1</b> reaction write <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/535">#535</a></li><li><b>M3.6a2</b> <code>+</code> picker <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/534">#534</a></li><li><b>M3.6a3</b> <code>:</code> search <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/549">#549</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="completion">Autocomplete</button> <span class="s">(researched)</span><small>PLAN.md M3.6a3: the search uses M3.1c3&#39;s table</small></li><li><button type="button" class="go" data-go="edit">Edit, delete, move</button> <span class="s">(researched)</span><small>PLAN.md M3.6: its refactors come after M3.5a4</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<template id="t-threads">
+<h2 id="ptitle">Threads</h2>
+<p class="where"><b>Researched</b>, 4 of 4 parts done · Age of Voices (M3) · Rooms and people</p>
+<p class="say">Take a side discussion out of the room, linked to the message it began with.</p>
+<h3>Parts</h3>
+<ul><li><b>M3.7a1</b> <code>/thread</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/556">#556</a></li><li><b>M3.7a2</b> <code>t</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/562">#562</a></li><li><b>M3.7a4</b> thread&#39;s link <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/566">#566</a></li><li><b>M3.7a3</b> switcher&#39;s threads <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/568">#568</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span><small>PLAN.md M3.2a1: creating a thread, for M3.7a1</small></li><li><button type="button" class="go" data-go="replies">Replies</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="rex-blocks">Rex blocks</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-read-sync">
+<h2 id="ptitle">Read here, read everywhere</h2>
+<p class="where"><b>Researched</b>, 3 of 3 parts done · Age of Voices (M3) · Protocol and sync</p>
+<p class="say">What you read here is read in your other clients too, also after a restart.</p>
+<h3>Parts</h3>
+<ul><li><b>M3.1a</b> checkpoints <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/362">#362</a></li><li><b>M3.8a1</b> cursor received <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/570">#570</a></li><li><b>M3.8a2</b> cursor sent <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/574">#574</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="unread">Unread marks and alerts</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<template id="t-presence">
+<h2 id="ptitle">Idle and typing</h2>
+<p class="where"><b>Researched</b>, 3 of 3 parts done · Age of Voices (M3) · Rooms and people</p>
+<p class="say">See who is typing, and let others see when you are away.</p>
+<h3>Parts</h3>
+<ul><li><b>M3.9a</b> idle status <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/578">#578</a></li><li><b>M3.9b1</b> who is typing <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/581">#581</a></li><li><b>M3.9b2</b> your own typing <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/587">#587</a></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="preferences">Preferences</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="members">Member list</button> <span class="s">(available)</span></li></ul>
+</template>
+<template id="t-links">
+<h2 id="ptitle">Copy and links</h2>
+<p class="where"><b>Researching</b>, 13 of 15 parts done · Age of Voices (M3) · Reading</p>
+<p class="say">Copy a message, open its links, and share a link to a room or message.</p>
+<h3>Parts</h3>
+<ul><li><b>M3.10a1</b> copy <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/588">#588</a></li><li><b>M3.10a2</b> links view <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/591">#591</a></li><li><b>M3.10a3</b> Apron links <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/597">#597</a></li><li><b>M3.10b</b> links <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/601">#601</a></li><li><b>M3.10c</b> <code>$BROWSER</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/608">#608</a></li><li><b>M3.10d</b> known rooms <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/612">#612</a></li><li><b>M3.10e</b> ask for unknown ones <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/618">#618</a></li><li><b>M3.10f</b> short label <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/623">#623</a></li><li><b>M3.10g</b> titles first <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/629">#629</a></li><li><b>M3.10h</b> read without joining <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/631">#631</a></li><li><b>M3.10i</b> open to read <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/640">#640</a></li><li><b>M3.10j1</b> links open to read <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/645">#645</a></li><li><b>M3.10j2</b> links to unknown rooms <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/648">#648</a></li><li><b>M3.10k1</b> posting joins <span class="s">(in progress)</span></li><li><b>M3.10k2</b> changes without joining <span class="s">(planned)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>PLAN.md M3.10a1: y on an unsent row, from M2.3b2</small></li><li><button type="button" class="go" data-go="server-panel">Server panel</button> <span class="s">(researched)</span><small>PLAN.md M3.10b: /log opens the server panel</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="title">Unread in the title</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="file-card">File cards</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-title">
+<h2 id="ptitle">Unread in the title</h2>
+<p class="where"><b>Locked</b>, 0 of 1 part done · Age of Voices (M3) · Terminal and platform</p>
+<p class="say">See the number of unread mentions in your terminal&#39;s tab.</p>
+<p>The plan builds M3.10 first.</p>
+<h3>Parts</h3>
+<ul><li><b>M3.11a</b> window title <span class="s">(planned)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="unread">Unread marks and alerts</button> <span class="s">(researched)</span><small>PLAN.md M3.11a: counts what the bell counts</small></li><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researching)</span><small>PLAN.md &#34;Planned&#34;: built after M3.10</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<template id="t-file-card">
+<h2 id="ptitle">File cards</h2>
+<p class="where"><b>Locked</b>, 0 of 1 part done · Age of Voices (M3) · Reading</p>
+<p class="say">See what a shared file is before you open it.</p>
+<p>The plan builds M3.10 and M3.11 first.</p>
+<h3>Parts</h3>
+<ul><li><b>M3.12a</b> the file card <span class="s">(planned)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researching)</span><small>PLAN.md M3.12: its hint names the o view of M3.10a2</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="previews">Image previews</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-previews">
+<h2 id="ptitle">Image previews</h2>
+<p class="where"><b>Locked</b>, 0 of 2 parts done · Age of Voices (M3) · Reading</p>
+<p class="say">Look at a shared picture right in the message pane.</p>
+<p>The plan builds M3.10 and M3.11 first.</p>
+<h3>Parts</h3>
+<ul><li><b>M3.12b</b> fetch and decode <span class="s">(planned)</span></li><li><b>M3.12c</b> draw it <span class="s">(planned)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="file-card">File cards</button> <span class="s">(locked)</span><small>PLAN.md M3.12c: after a and b</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<template id="t-upload">
+<h2 id="ptitle">Send files</h2>
+<p class="where"><b>Locked</b>, 0 of 1 part done · Age of Heralds (M4) · Writing</p>
+<p class="say">Send a picture or a file from the machine apron-tui runs on.</p>
+<p>The plan builds M3.10, M3.11 and M3.12 first.</p>
+<h3>Parts</h3>
+<ul><li><b>M4.x</b> <code>/upload</code> <span class="s">(next)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>PLAN.md M3.1b2: /upload kept back until M4</small></li><li><button type="button" class="go" data-go="file-card">File cards</button> <span class="s">(locked)</span><small>PLAN.md &#34;Next&#34;: the card is M3.12a</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="post">Post from a script</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-live-text">
+<h2 id="ptitle">Live text</h2>
+<p class="where"><b>Available</b>, 0 of 1 part done · Age of Heralds (M4) · Reading</p>
+<p class="say">Watch a message grow while a bot or a build is still writing it.</p>
+<p>The plan builds M3.10, M3.11 and M3.12 first.</p>
+<h3>Parts</h3>
+<ul><li><b>M4.x</b> append embeds <span class="s">(next)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="live-terminal">Live terminals</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-live-terminal">
+<h2 id="ptitle">Live terminals</h2>
+<p class="where"><b>Locked</b>, 0 of 1 part done · Age of Heralds (M4) · Reading</p>
+<p class="say">Watch someone&#39;s terminal output, in color, inside a message.</p>
+<p>The plan builds M3.10, M3.11 and M3.12 first.</p>
+<h3>Parts</h3>
+<ul><li><b>M4.x</b> terminal embeds <span class="s">(next)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="live-text">Live text</button> <span class="s">(available)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-notifications">
+<h2 id="ptitle">Desktop notifications</h2>
+<p class="where"><b>Available</b>, 0 of 1 part done · Age of Heralds (M4) · Terminal and platform</p>
+<p class="say">Get a notification on your phone or Mac when someone needs you.</p>
+<p>The plan builds M3.10, M3.11 and M3.12 first.</p>
+<h3>Parts</h3>
+<ul><li><b>M4.x</b> notifications <span class="s">(next)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="preferences">Preferences</button> <span class="s">(researched)</span><small>PLAN.md M2.2h: the setting side of M4&#39;s mutes</small></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>PLAN.md M3.1b2: /notify kept back until M4</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<template id="t-members">
+<h2 id="ptitle">Member list</h2>
+<p class="where"><b>Available</b>, 0 of 1 part done · Age of Heralds (M4) · Rooms and people</p>
+<p class="say">See who is in a room, who is around, and what the room is for.</p>
+<p>The plan builds M3.10, M3.11 and M3.12 first.</p>
+<h3>Parts</h3>
+<ul><li><b>M4.x</b> member list <span class="s">(next)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<template id="t-pipe">
+<h2 id="ptitle">Stream a command</h2>
+<p class="where"><b>Locked</b>, 0 of 1 part done · Age of Engines (M5) · Scripting</p>
+<p class="say">Show a command&#39;s output live in a room while it runs.</p>
+<p>The plan builds M3.10, M3.11, M3.12 and M4.x first.</p>
+<h3>Parts</h3>
+<ul><li><b>M5</b> <code>pipe</code> <span class="s">(next)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="tail">Watch with tail</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(locked)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="live-terminal">Live terminals</button> <span class="s">(locked)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="siege">Hostile server defenses</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="skills">Agent skills</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-post">
+<h2 id="ptitle">Post from a script</h2>
+<p class="where"><b>Locked</b>, 0 of 1 part done · Age of Engines (M5) · Scripting</p>
+<p class="say">Send a message or a file from a script, with one command.</p>
+<p>The plan builds M3.10, M3.11, M3.12 and M4.x first.</p>
+<h3>Parts</h3>
+<ul><li><b>M5</b> <code>send</code> <span class="s">(next)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(locked)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="siege">Hostile server defenses</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="skills">Agent skills</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-qr">
+<h2 id="ptitle">QR sign-in</h2>
+<p class="where"><b>Available</b>, 0 of 1 part done · Age of Engines (M5) · Sign-in and security</p>
+<p class="say">Scan a code with your phone instead of copying a long sign-in link.</p>
+<p>The plan builds M3.10, M3.11, M3.12 and M4.x first.</p>
+<h3>Parts</h3>
+<ul><li><b>M5</b> <code>login --qr</code> <span class="s">(next)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="passkey">Passkey sign-in</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="siege">Hostile server defenses</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-siege">
+<h2 id="ptitle">Hostile server defenses</h2>
+<p class="where"><b>Locked</b>, 0 of 1 part done · Age of Sieges (M6) · Sign-in and security</p>
+<p class="say">apron-tui stays quick and within its memory, whatever a server throws at it.</p>
+<p>The plan builds M3.10, M3.11, M3.12, M4.x and M5 first.</p>
+<h3>Parts</h3>
+<ul><li><b>M6</b> Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) <span class="s">(next)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span><small>PLAN.md &#34;Next&#34;: M6 comes first after M5</small></li><li><button type="button" class="go" data-go="post">Post from a script</button> <span class="s">(locked)</span><small>PLAN.md &#34;Next&#34;: M6 comes first after M5</small></li><li><button type="button" class="go" data-go="qr">QR sign-in</button> <span class="s">(available)</span><small>PLAN.md &#34;Next&#34;: M6 comes first after M5</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="pi">Fast on the Pi</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-pi">
+<h2 id="ptitle">Fast on the Pi</h2>
+<p class="where"><b>Locked</b>, 0 of 1 part done · Age of the Small Forge (M7) · Terminal and platform</p>
+<p class="say">Everything stays quick on a Raspberry Pi 5, measured there.</p>
+<p>The plan builds M3.10, M3.11, M3.12, M4.x, M5 and M6 first.</p>
+<h3>Parts</h3>
+<ul><li><b>M7</b> Pi performance and compatibility: M5&#39;s owed Pi checks moved here, and the time budgets measured on the Pi 5 in rex, driven by M6&#39;s load mode (see Next) <span class="s">(next)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="siege">Hostile server defenses</button> <span class="s">(locked)</span><small>PLAN.md M7: driven by M6&#39;s load mode</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="skills">Agent skills</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="versions">Earlier versions</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="rex-blocks">Rex blocks</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="distribution">Homebrew and apt</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-name">
+<h2 id="ptitle">Choose the name</h2>
+<p class="where"><b>Available</b> · The Uncharted Lands · Terminal and platform</p>
+<p class="say">A short name that is easy to type and to find.</p>
+<h3>Parts</h3>
+<ul><li>Name the binary (the user decides) <span class="s">(in the backlog)</span></li></ul>
+<h3>Needs</h3>
+<p>Nothing.</p>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="release-workflow">Release workflow</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-release-workflow">
+<h2 id="ptitle">Release workflow</h2>
+<p class="where"><b>Locked</b> · The Uncharted Lands · Terminal and platform</p>
+<p class="say">Ready-made programs to download that you can check are genuine.</p>
+<h3>Parts</h3>
+<ul><li>Release workflow and 0.1.0 <span class="s">(in the backlog)</span></li><li>The release archives carry the third-party notices <span class="s">(in the backlog)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="name">Choose the name</button> <span class="s">(available)</span><small>BACKLOG.md &#34;Release workflow and 0.1.0&#34;: after the name is chosen</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-release">
+<h2 id="ptitle">Release 0.1.0</h2>
+<p class="where"><b>Locked</b> · The Uncharted Lands · Terminal and platform</p>
+<p class="say">The first release: install apron-tui with one command and use it every day.</p>
+<h3>Parts</h3>
+<ul><li>Release workflow and 0.1.0 <span class="s">(in the backlog)</span></li><li>Our glyphs with <code>RUNEWIDTH_EASTASIAN</code> <span class="s">(in the backlog)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="mouse">Mouse and touch</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Before the first release&#34;: once M2 is done (M2.4g was its last slice)</small></li><li><button type="button" class="go" data-go="name">Choose the name</button> <span class="s">(available)</span><small>BACKLOG.md &#34;Before the first release&#34;: the name comes first</small></li><li><button type="button" class="go" data-go="release-workflow">Release workflow</button> <span class="s">(locked)</span><small>BACKLOG.md &#34;Release workflow and 0.1.0&#34;</small></li></ul>
+<h3>Unlocks</h3>
+<ul><li><button type="button" class="go" data-go="distribution">Homebrew and apt</button> <span class="s">(locked)</span></li></ul>
+</template>
+<template id="t-skills">
+<h2 id="ptitle">Agent skills</h2>
+<p class="where"><b>Locked</b> · The Uncharted Lands · Scripting</p>
+<p class="say">Let an AI agent read and post in the rooms you allow, and no others.</p>
+<h3>Parts</h3>
+<ul><li>Agent skills for the CLI <span class="s">(in the backlog)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span><small>BACKLOG.md &#34;Agent skills for the CLI&#34;: posting needs M5</small></li><li><button type="button" class="go" data-go="post">Post from a script</button> <span class="s">(locked)</span><small>BACKLOG.md &#34;Agent skills for the CLI&#34;: posting needs M5</small></li><li><button type="button" class="go" data-go="pi">Fast on the Pi</button> <span class="s">(locked)</span><small>BACKLOG.md intro: &#34;After M5&#34; items come after M7</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<template id="t-versions">
+<h2 id="ptitle">Earlier versions</h2>
+<p class="where"><b>Locked</b> · The Uncharted Lands · Reading</p>
+<p class="say">See what an edited message said before.</p>
+<h3>Parts</h3>
+<ul><li>Earlier versions of an edited message <span class="s">(in the backlog)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Earlier versions of an edited message&#34;: shown in the view overlay (#293)</small></li><li><button type="button" class="go" data-go="edit">Edit, delete, move</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Earlier versions of an edited message&#34;: needs M3.5&#39;s edits</small></li><li><button type="button" class="go" data-go="pi">Fast on the Pi</button> <span class="s">(locked)</span><small>BACKLOG.md intro: &#34;After M5&#34; items come after M7</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<template id="t-rex-blocks">
+<h2 id="ptitle">Rex blocks</h2>
+<p class="where"><b>Locked</b> · The Uncharted Lands · Terminal and platform</p>
+<p class="say">Let Rex lay out the sidebar, the messages and a thread as panes of their own.</p>
+<h3>Parts</h3>
+<ul><li>Run as Rex blocks <span class="s">(in the backlog)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="threads">Threads</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="pi">Fast on the Pi</button> <span class="s">(locked)</span><small>BACKLOG.md intro: &#34;After M5&#34; items come after M7</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<template id="t-lxterminal">
+<h2 id="ptitle">LXTerminal</h2>
+<p class="where"><b>Deferred</b> · The Uncharted Lands · Terminal and platform</p>
+<p class="say">Use apron-tui in the Raspberry Pi desktop&#39;s own terminal.</p>
+<h3>Parts</h3>
+<ul><li>LXTerminal compatibility <span class="s">(in the backlog)</span></li></ul>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<template id="t-distribution">
+<h2 id="ptitle">Homebrew and apt</h2>
+<p class="where"><b>Locked</b> · The Uncharted Lands · Terminal and platform</p>
+<p class="say">Install and update apron-tui with your system&#39;s own package manager.</p>
+<h3>Needs</h3>
+<ul><li><button type="button" class="go" data-go="pi">Fast on the Pi</button> <span class="s">(locked)</span><small>PLAN.md &#34;Increments&#34;: after M7</small></li><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span><small>BACKLOG.md intro: release binaries and a tap come earlier</small></li></ul>
+<h3>Unlocks</h3>
+<p>Nothing yet.</p>
+</template>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var view=$("view"),map=$("map"),panel=$("panel"),body=$("pbody"),q=$("q"),found=$("found");
+var cards=Array.prototype.slice.call(map.querySelectorAll(".card")),by={};
+cards.forEach(function(c){by[c.dataset.id]=c});
+var wires=Array.prototype.slice.call(map.querySelectorAll(".wires path"));
+var phone=matchMedia("(max-width:760px),(max-height:480px)"),still=matchMedia("(prefers-reduced-motion:reduce)");
+var list=function(s){return s?s.split(" "):[]};
+var needs=function(c){return list(c.dataset.needs).map(function(i){return by[i]})};
+var unlocks=function(c){return list(c.dataset.unlocks).map(function(i){return by[i]})};
+
+
+var open=null,over=null;
+function light(c){
+  var hot={},out={};
+  if(c){
+    (function up(x){if(hot[x.dataset.id])return;hot[x.dataset.id]=1;needs(x).forEach(up)})(c);
+    unlocks(c).forEach(function(x){out[x.dataset.id]=1});
+  }
+  map.classList.toggle("lit",!!c);
+  cards.forEach(function(x){
+    x.classList.toggle("hot",!!hot[x.dataset.id]&&x!==c);
+    x.classList.toggle("out",!!out[x.dataset.id]);
+    x.classList.toggle("sel",x===c);
+  });
+  wires.forEach(function(w){
+    var f=w.dataset.from,t=w.dataset.to,h=!!(hot[f]&&hot[t]),o=!!(c&&f===c.dataset.id&&out[t]);
+    w.classList.toggle("hot",h);w.classList.toggle("out",o);
+  });
+}
+function relight(){
+  var f=document.activeElement;
+  light(over||open||(f&&f.classList.contains("card")&&f.matches(":focus-visible")?f:null));
+}
+cards.forEach(function(c){
+  c.addEventListener("mouseenter",function(){if(!dragging&&!phone.matches){over=c;relight()}});
+  c.addEventListener("mouseleave",function(){over=null;relight()});
+  c.addEventListener("focus",function(){tab(c);relight()});
+  c.addEventListener("blur",function(){setTimeout(relight)});
+  c.addEventListener("click",function(){show(c)});
+});
+
+function tab(c){cards.forEach(function(x){x.tabIndex=x===c?0:-1})}
+function reach(c){
+  c.focus({preventScroll:true});
+  c.scrollIntoView({block:"nearest",inline:"nearest",behavior:still.matches?"auto":"smooth"});
+}
+
+
+function show(c){
+  open=c;tab(c);
+  body.replaceChildren($("t-"+c.dataset.id).content.cloneNode(true));
+  panel.hidden=false;panel.scrollTop=0;panel.focus();relight();
+  if(phone.matches)return;
+  var hid=c.getBoundingClientRect().right+24-panel.getBoundingClientRect().left;
+  if(hid>0)view.scrollLeft+=hid; 
+}
+function hide(){
+  if(panel.hidden)return;
+  var c=open;panel.hidden=true;open=null;over=null;
+  if(c&&c.offsetParent)reach(c);
+  relight();
+}
+$("close").addEventListener("click",hide);
+panel.addEventListener("click",function(e){
+  var b=e.target.closest("[data-go]");
+  if(!b)return;
+  var c=by[b.dataset.go];
+  c.scrollIntoView({block:"nearest",inline:"nearest"});
+  show(c);
+});
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"){
+    if(!panel.hidden){e.preventDefault();hide()}
+    else if(document.activeElement===q&&q.value){e.preventDefault();q.value="";sift()}
+    return;
+  }
+  if(e.key==="/"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&document.activeElement!==q&&panel.hidden){e.preventDefault();q.focus()}
+});
+
+
+
+var group=[];
+var shown=function(c){return c.offsetParent!==null};
+function near(c,down){
+  var a=c.getBoundingClientRect(),best=null,min=Infinity;
+  cards.forEach(function(x){
+    if(x===c||!shown(x))return;
+    var b=x.getBoundingClientRect(),dy=(b.top-a.top)*(down?1:-1);
+    if(dy<4)return;
+    var d=dy+2*Math.abs(b.left-a.left);
+    if(d<min){min=d;best=x}
+  });
+  return best;
+}
+map.addEventListener("keydown",function(e){
+  var c=e.target.closest(".card");
+  if(!c||e.ctrlKey||e.metaKey||e.altKey)return;
+  var next=null,g;
+  if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+    g=(e.key==="ArrowLeft"?needs(c):unlocks(c)).filter(shown);
+    if(g.length){g.sort(function(a,b){return a.offsetTop-b.offsetTop});group=g;next=g[0]}
+  }else if(e.key==="ArrowUp"||e.key==="ArrowDown"){
+    var i=group.indexOf(c),j=i+(e.key==="ArrowDown"?1:-1);
+    if(i>=0&&group[j]&&shown(group[j]))next=group[j];
+    else{group=[];next=near(c,e.key==="ArrowDown")}
+  }else return;
+  e.preventDefault();
+  if(next)reach(next);
+});
+
+
+var state="";
+function sift(){
+  var words=q.value.toLowerCase().split(/\s+/).filter(Boolean),n=0,first=null;
+  cards.forEach(function(c){
+    var ok=(!state||c.dataset.state===state)&&words.every(function(w){return c.dataset.find.indexOf(w)>=0});
+    c.classList.toggle("off",!ok);
+    if(ok){n++;first=first||c}
+  });
+  if(first&&cards.some(function(c){return c.tabIndex===0&&c.classList.contains("off")}))tab(first); 
+  map.querySelectorAll(".age").forEach(function(a){a.classList.toggle("none",!a.querySelector(".card:not(.off)"))});
+  found.textContent=words.length||state?(n===1?"1 tech":n+" techs"):"";
+  return first;
+}
+function sifted(){
+  var c=sift();
+  if(c&&(q.value||state)&&!phone.matches)c.scrollIntoView({block:"nearest",inline:"nearest"});
+}
+q.addEventListener("input",sifted);
+q.addEventListener("keydown",function(e){
+  if(e.key!=="Enter")return;
+  var c=sift();
+  if(c){e.preventDefault();reach(c)}
+});
+document.querySelectorAll("[data-state][aria-pressed]").forEach(function(b){
+  b.addEventListener("click",function(){
+    state=state===b.dataset.state?"":b.dataset.state;
+    document.querySelectorAll("[data-state][aria-pressed]").forEach(function(x){x.setAttribute("aria-pressed",String(x.dataset.state===state))});
+    sifted();
+  });
+});
+
+
+var z=1;
+var W= 5533 ,H= 1656 ;
+function fit(){return Math.min(view.clientWidth/W,view.clientHeight/H)} 
+function zoom(to,x,y){
+  to=Math.min(1.6,Math.max(Math.min(.2,fit()),to));
+  if(x===undefined){x=view.clientWidth/2;y=view.clientHeight/2}
+  var mx=(view.scrollLeft+x)/z,my=(view.scrollTop+y)/z;
+  z=to;map.style.zoom=z;view.style.setProperty("--z",z);
+  view.scrollLeft=mx*z-x;view.scrollTop=my*z-y;
+}
+$("zin").addEventListener("click",function(){zoom(z*1.25)});
+$("zout").addEventListener("click",function(){zoom(z/1.25)});
+$("zfit").addEventListener("click",function(){zoom(fit());view.scrollLeft=view.scrollTop=0});
+view.addEventListener("wheel",function(e){
+  if(!e.ctrlKey&&!e.metaKey||phone.matches)return;
+  e.preventDefault();
+  var r=view.getBoundingClientRect();
+  zoom(z*Math.exp(-e.deltaY/200),e.clientX-r.left,e.clientY-r.top);
+},{passive:false});
+
+
+var from=null,dragging=false;
+view.addEventListener("pointerdown",function(e){
+  if(e.pointerType!=="mouse"||e.button!==0||phone.matches)return;
+  var r=view.getBoundingClientRect();
+  if(e.clientX-r.left>view.clientWidth||e.clientY-r.top>view.clientHeight)return; 
+  from={x:e.clientX,y:e.clientY,l:view.scrollLeft,t:view.scrollTop};
+});
+addEventListener("pointermove",function(e){
+  if(!from)return;
+  var dx=e.clientX-from.x,dy=e.clientY-from.y;
+  if(!dragging&&Math.abs(dx)+Math.abs(dy)<6)return;
+  if(!dragging){dragging=true;view.classList.add("drag");over=null;relight()}
+  view.scrollLeft=from.l-dx;view.scrollTop=from.t-dy;
+});
+function drop(){from=null;if(dragging)setTimeout(function(){dragging=false;view.classList.remove("drag")})}
+addEventListener("pointerup",drop);addEventListener("pointercancel",drop);
+view.addEventListener("click",function(e){if(dragging){e.stopPropagation();e.preventDefault()}},true);
+
+
+function home(){
+  var a=map.querySelector(".age.cur"),c=a.querySelector(".researching")||a.querySelector(".card");
+  tab(c);
+  if(phone.matches)return;
+  view.scrollLeft=a.dataset.left*z-132*z;
+  view.scrollTop=Math.max(0,c.offsetTop*z-view.clientHeight/2);
+}
+$("now").addEventListener("click",function(e){if(!phone.matches){e.preventDefault();home()}});
+home();
+phone.addEventListener("change",function(){if(!phone.matches)home()});
+})();
+</script>
+</body>
+</html>
