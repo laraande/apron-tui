@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 650,
+  "head": "2dd4e29e32f6542d9c9997bfb23018cb470d90a1",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "ccbd41e3cedb39c3159939bb4d898af0372213cd",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-25T10:59:43-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-links-enter-clue.hc",
+      "sha256": "9b3fba9dc7922824f23e90d13ab589c8848d0f54d7d79bed20e9a75be0d61b4c",
+      "checks": [
+        {
+          "label": "you leave a room, and post links to it, to Ops and an invite",
+          "result": "pass"
+        },
+        {
+          "label": "on a room you are in the line says Enter goes there",
+          "result": "pass"
+        },
+        {
+          "label": "on an invite it says Enter copies it, and Enter does",
+          "result": "pass"
+        },
+        {
+          "label": "on a room you left it says Enter opens it to read, and Enter does",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.10a3.hc",
+      "sha256": "9e084cdb2ce987c0d4a8bc7a1a795a2926588b23d4bcb1cfbffb785818cd9bd5",
+      "checks": [
+        {
+          "label": "a link with a message goes to its room and says it is not loaded",
+          "result": "pass"
+        },
+        {
+          "label": "a link to a room the server does not have says why",
+          "result": "pass"
+        },
+        {
+          "label": "a link to a room you are in goes there at once",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.10d.hc",
+      "sha256": "2cd5d9b161f64849df61675598a20e1f0829d9d2b18452189ed9db67e96e1217",
+      "checks": [
+        {
+          "label": "a room you left, listed by Ctrl+K, is shown by its title",
+          "result": "pass"
+        },
+        {
+          "label": "o lists the room as not joined, and Enter opens it to read",
+          "result": "pass"
+        },
+        {
+          "label": "joined, Enter on it goes there",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 3,
+    "paths": 1
+  },
+  "again": "make handcheck PR=650",
+  "published_by": "laraande"
+}
