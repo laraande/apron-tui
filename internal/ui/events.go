@@ -39,7 +39,8 @@ import (
 // the rooms not joined and ends the /join lines that wait for it, join.go).
 // RoomThreads is only kept, for the switcher (switcher.go); no /join line
 // waits for it. RoomsNamed adds to and renames the learned rooms
-// (roomtitles.go).
+// (roomtitles.go). RoomAsked is the outcome of Enter's ask about a room not
+// known (apronask.go), which settleAsk applies after the update.
 // An event without a case (CheckpointMoved, UserRemoved, RoomRestarted)
 // changes nothing on screen: a restarted room's saved cursor is its
 // session's to forget (D-M1), and its view and Unread follow.
@@ -86,6 +87,8 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 			m.endJoinFollow(i) // B9: a frame without rooms
 			m.forgetUnsent(i)  // slice M3.7a3, B6
 			m.forgetLearned(i) // M3.10d, B4
+			// M3.10j2, B9.
+			out = m.endAsk(i, s.name().String()+" has no rooms")
 		}
 		s.heardOn()
 		m.rowsServer(i, ev)
@@ -209,6 +212,8 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.threadsEvent(i, ev)
 	case client.RoomsNamed:
 		m.learnTold(i, ev) // M3.10e B5, B12
+	case client.RoomAsked:
+		m.roomAsked(i, ev) // M3.10j2
 	case client.RoomReading:
 		return m.roomReading(i, ev)
 	case client.PeopleIndexed:

@@ -4,6 +4,9 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"slices"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/laraande/apron-tui/internal/proto"
 )
@@ -14,7 +17,10 @@ import (
 // they change, and the session asks for one room at a time with room_list
 // {room_id}, never joining. The reply is not applied to the store. A room of
 // a room_update's updated that is outside the sidebar is told the same way,
-// for its title (spec 4.2.3). Every function here but AskRooms runs on the
+// for its title (spec 4.2.3). The UI's Enter on an Apron link to a room it
+// does not know asks too, about that one ID (AskRoom; slice M3.10j2, brief
+// docs/briefs/M3.10j2.md): at most one such request at a time, and its
+// outcome is told. Every function here but AskRooms and AskRoom runs on the
 // loop goroutine.
 
 // The bounds of one connection (B2).
@@ -25,6 +31,58 @@ const (
 	askMax   = 64
 	MaxAskID = 256
 )
+
+// MaxRoomAskID is the longest ID the UI's Enter asks about, in bytes: a
+// longer one can't become known (M3.10j2, B5).
+const MaxRoomAskID = 4096
+
+// userAskTimer is the key of the timeout of the Enter ask numbered n among
+// the loop's timers; no request's id. One per number, so that a timeout
+// already on its way ends no later ask.
+func userAskTimer(n uint64) string { return "ask of a room " + strconv.FormatUint(n, 10) }
+
+// AskOutcome is how the ask of AskRoom ended.
+type AskOutcome int
+
+const (
+	// AskKnown: the room was told with RoomsNamed just before.
+	AskKnown AskOutcome = iota
+	// AskJoined: the answer or the session has it as joined.
+	AskJoined
+	// AskNotListed: the answer lacks the room.
+	AskNotListed
+	// AskRefused: Err is the server's error.
+	AskRefused
+	// AskUnreadable: the answer, or its record of the room, can't be used
+	// (N197).
+	AskUnreadable
+	// AskNoAnswer: no reply within NotJoinedTimeout.
+	AskNoAnswer
+	// AskLost: there is no connection to ask on.
+	AskLost
+)
+
+// RoomAsked is the outcome of an AskRoom. Ask is the number of the latest
+// AskRoom that asked about the room or waited for the request. RetryIn is
+// the wait a retry_after asked for, clamped; 0 else. Err's strings are server
+// text.
+type RoomAsked struct {
+	RoomID  string
+	Ask     uint64
+	Outcome AskOutcome
+	Err     *proto.Error
+	RetryIn time.Duration
+}
+
+func (RoomAsked) event() {}
+
+// userAsk is the one request of AskRoom: its room, the number of the latest
+// ask and its request's id, "" until it is sent.
+type userAsk struct {
+	room string
+	n    uint64
+	req  string
+}
 
 // RoomsNamed tells of rooms not joined: the asked room of an ask's answer
 // (Teach), or the rooms of a room_update's updated that are outside the
@@ -46,8 +104,9 @@ type NamedRoom struct {
 
 // asks is what a connection keeps of its asks.
 type asks struct {
-	// sent are the IDs asked about as this account (B2, B4), count all that
-	// were sent on the connection.
+	// sent are the IDs asked about as this account (B2, B4), the UI's Enter
+	// asks too where an automatic one could repeat them (M3.10j2, B12);
+	// count is how many automatic asks were sent on the connection.
 	sent  map[string]bool
 	count int
 	// waiting are the asked rooms, by request id.
@@ -61,11 +120,13 @@ type asks struct {
 	// close on an oversized frame, and is not forgotten at the proto layer,
 	// so that its reply ends the suspicion.
 	late map[string]bool
+	// user is the ask of the UI's Enter, nil for none.
+	user *userAsk
 }
 
-// askTooLargeMax is how many connections in a row, with no ask answered in
-// between, may end on a frame over the read limit that may have been an ask's
-// answer before the session asks no more (B4).
+// askTooLargeMax is how many connections in a row, with no automatic ask
+// answered in between, may end on a frame over the read limit that may have
+// been such an ask's answer before the session asks no more (B4).
 const askTooLargeMax = 2
 
 // AskRooms hands the session the IDs on screen to ask about, the topmost
@@ -88,9 +149,146 @@ func (s *Session) wanted() []string {
 	return s.askIDs
 }
 
+// AskRoom asks the server about room with room_list {room_id}, never
+// joining, and tells the outcome as a RoomAsked event numbered n, after
+// RoomsNamed when the room is now known (M3.10j2). One such request waits at
+// a time: the same room again waits for it, for NotJoinedTimeout from now,
+// and another room drops it, whose reply then does nothing. It is sent once
+// the connection is live. It never blocks: false when the session's command
+// queue is full, and nothing is asked.
+//
+// No RoomAsked comes for an ask that another room's replaced, for a room that
+// is no valid ID or is over MaxRoomAskID bytes (the caller checks both), or
+// when the session's part ends first: the connection, the account, or a
+// server frame without `rooms`, each of which its own event tells.
+func (s *Session) AskRoom(room string, n uint64) bool {
+	select {
+	case s.cmds <- func(l *loop) { s.askRoomCmd(l, room, n) }:
+		return true
+	default:
+		return false
+	}
+}
+
+// askRoomCmd runs AskRoom on the loop; l is nil between connections.
+func (s *Session) askRoomCmd(l *loop, room string, n uint64) {
+	if !proto.ValidOpaqueID(room) || len(room) > MaxRoomAskID {
+		return
+	}
+	if l == nil {
+		s.emitFrom(l, RoomAsked{RoomID: room, Ask: n, Outcome: AskLost})
+		return
+	}
+	if u := l.asks.user; u != nil && u.room == room {
+		l.dropTimer(userAskTimer(u.n))
+		u.n = n
+		l.after(NotJoinedTimeout, userAskTimer(n))
+		return
+	}
+	l.dropUserAsk()
+	l.asks.user = &userAsk{room: room, n: n}
+	l.after(NotJoinedTimeout, userAskTimer(n))
+	l.sendUserAsk()
+}
+
+// sendUserAsk writes the request of the UI's ask once the connection is live.
+// N164: once sent, the automatic asks leave the ID alone on this connection;
+// it is not counted among askMax, and needs no full room list.
+func (l *loop) sendUserAsk() {
+	u := l.asks.user
+	if u == nil || u.req != "" || l.state != Live || l.server == nil || !l.server.HasCapability("rooms") {
+		return
+	}
+	if len(u.room) <= MaxAskID { // no automatic ask takes a longer one
+		l.asks.note(u.room)
+	}
+	call, err := l.request("", proto.MethodRoomList, askParams{RoomID: u.room})
+	if err != nil {
+		// The connection is going.
+		l.s.log.Debug("room_list of a room not written", "err", err.Error())
+		l.dropUserAsk()
+		l.emit(RoomAsked{RoomID: u.room, Ask: u.n, Outcome: AskLost})
+		return
+	}
+	u.req = call.ID
+}
+
+// dropUserAsk forgets the UI's ask and its request.
+func (l *loop) dropUserAsk() {
+	u := l.asks.user
+	if u == nil {
+		return
+	}
+	l.dropTimer(userAskTimer(u.n))
+	if u.req != "" {
+		l.conn.Forget(u.req)
+	}
+	l.asks.user = nil
+}
+
+// userAskTimeout ends the wait for the UI's ask; false when id is not its
+// timer. A later reply is dropped.
+func (l *loop) userAskTimeout(id string) bool {
+	u := l.asks.user
+	if u != nil && id == userAskTimer(u.n) {
+		l.dropUserAsk()
+		l.emit(RoomAsked{RoomID: u.room, Ask: u.n, Outcome: AskNoAnswer})
+		return true
+	}
+	return strings.HasPrefix(id, "ask of a room ")
+}
+
+// userAskReply handles the reply to the UI's ask; false when id is not its
+// request. A connection that went says so by its state. It leaves
+// askTooLarge alone, which counts the automatic asks' answers only.
+func (l *loop) userAskReply(id string, res jsontext.Value, err error) bool {
+	u := l.asks.user
+	if u == nil || u.req == "" || u.req != id {
+		return false
+	}
+	l.dropTimer(userAskTimer(u.n))
+	l.asks.user = nil
+	if errors.Is(err, proto.ErrClosed) {
+		return true
+	}
+	out := RoomAsked{RoomID: u.room, Ask: u.n}
+	var pe *proto.Error
+	switch {
+	case errors.As(err, &pe):
+		out.Outcome, out.Err = AskRefused, pe
+		if pe.Code == proto.CodeRetryAfter {
+			out.RetryIn = clampedWait(pe)
+		}
+		l.asks.stopOn(pe)
+	case err != nil:
+		out.Outcome = AskUnreadable
+	default:
+		out.Outcome = l.askAnswer(u.room, res)
+	}
+	l.emit(out)
+	return true
+}
+
+// note marks room as asked about on this connection.
+func (a *asks) note(room string) {
+	if a.sent == nil {
+		a.sent, a.waiting, a.late = map[string]bool{}, map[string]string{}, map[string]bool{}
+	}
+	a.sent[room] = true
+}
+
+// stopOn stops the automatic asks after a refusal that says to (B7).
+func (a *asks) stopOn(pe *proto.Error) {
+	switch pe.Code {
+	case proto.CodeRetryAfter, proto.CodeUnsupported, proto.CodeDenied:
+		a.stopped = true
+	}
+}
+
 // askStep sends asks while there are free slots, the first IDs handed over
 // first. It runs after each turn of the loop.
 func (l *loop) askStep() {
+	l.sendUserAsk() // first, so that no automatic ask repeats it
 	a := &l.asks
 	if a.stopped || l.st.askTooLarge >= askTooLargeMax || len(a.waiting) >= askSlots || a.count >= askMax || l.state != Live || !l.listed ||
 		l.server == nil || !l.server.HasCapability("rooms") {
@@ -115,10 +313,7 @@ type askParams struct {
 // joined and not_joined are told apart.
 func (l *loop) askRoom(room string) {
 	a := &l.asks
-	if a.sent == nil {
-		a.sent, a.waiting, a.late = map[string]bool{}, map[string]string{}, map[string]bool{}
-	}
-	a.sent[room] = true
+	a.note(room)
 	a.count++
 	call, err := l.request("", proto.MethodRoomList, askParams{RoomID: room})
 	if err != nil {
@@ -164,10 +359,7 @@ func (l *loop) askReply(id string, res jsontext.Value, err error) bool {
 	var pe *proto.Error
 	switch {
 	case errors.As(err, &pe):
-		switch pe.Code {
-		case proto.CodeRetryAfter, proto.CodeUnsupported, proto.CodeDenied:
-			l.asks.stopped = true // B7
-		}
+		l.asks.stopOn(pe)
 	case err == nil:
 		l.askAnswer(room, res)
 	}
@@ -177,18 +369,19 @@ func (l *loop) askReply(id string, res jsontext.Value, err error) bool {
 // askAnswer reads the asked room of an answer. Only that room counts: one in
 // not_joined and not in joined is told (B5). An answer that names another
 // room shows that the server ignores the filter, and stops the asks (B7).
+// It says how the answer reads; only the UI's ask uses that.
 //
 // N164: the asked room counts also beside others.
-func (l *loop) askAnswer(room string, res jsontext.Value) {
+func (l *loop) askAnswer(room string, res jsontext.Value) AskOutcome {
 	if res.Kind() != '{' {
-		return
+		return AskUnreadable
 	}
 	rl, err := proto.DecodeResult[struct {
 		Joined    []jsontext.Value `json:"joined"`
 		NotJoined []jsontext.Value `json:"not_joined"`
 	}](res)
 	if err != nil {
-		return
+		return AskUnreadable
 	}
 	pick := func(list []jsontext.Value) (rec jsontext.Value) {
 		for _, raw := range list {
@@ -211,12 +404,18 @@ func (l *loop) askAnswer(room string, res jsontext.Value) {
 	// A room joined since the ask was sent is not known from it, with or
 	// without a row (B5). Only what is known for certain counts: past what
 	// the sidebar notes, joinedNoRow guesses, and the answer knows better.
-	if joined != nil || notJoined == nil || l.st.side.rows[room] != nil || l.store.Joined(room) || l.st.side.dropped[room] {
-		return
+	switch {
+	case joined != nil || l.st.side.rows[room] != nil || l.store.Joined(room) || l.st.side.dropped[room]:
+		return AskJoined
+	case notJoined == nil:
+		return AskNotListed
 	}
-	if rec, ok := l.newestRecord(room, notJoined); ok {
-		l.emit(RoomsNamed{Rooms: []NamedRoom{namedRoom(room, rec)}, Teach: true})
+	rec, ok := l.newestRecord(room, notJoined)
+	if !ok {
+		return AskUnreadable
 	}
+	l.emit(RoomsNamed{Rooms: []NamedRoom{namedRoom(room, rec)}, Teach: true})
+	return AskKnown
 }
 
 // newestRecord is the record of room id that counts of raw, just received,
@@ -295,8 +494,9 @@ func (l *loop) tellRenamed(updated []jsontext.Value, left []string) {
 }
 
 // dropAsks drops the asks that wait, so that a reply that comes after teaches
-// nothing (B8).
+// nothing (B8), the UI's too (M3.10j2, B9).
 func (l *loop) dropAsks() {
+	l.dropUserAsk()
 	for id := range l.asks.waiting {
 		l.dropTimer(id)
 		l.asks.late[id] = true

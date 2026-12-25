@@ -1205,8 +1205,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   messages before you join it, as the web client does: joining is a
   choice, not a side effect of opening it. `Enter` in the switcher opens
   such a room to read since M3.10i, and `Enter` in the `o` view on an Apron
-  link or a `#room_id` to a known one since M3.10j1; a link to a room not
-  known is still only copied, until slice j2. Asked again
+  link or a `#room_id` to a known one since M3.10j1, and to one not known,
+  after asking the server about it, since M3.10j2. Asked again
   2026-12-24, from the `o` view on the phone: a thread's link could not
   be followed, and nothing on screen said why.
 - **Proposal:** the room opens in the pane, read through its history

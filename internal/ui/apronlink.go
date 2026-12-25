@@ -18,8 +18,10 @@ import (
 // links"; slice M3.10a3, brief docs/briefs/M3.10a3.md): what a link says
 // where it leads, and Enter going there when that is a room you are in, or
 // opening a known one you are not in to read (slice M3.10j1, brief
-// docs/briefs/M3.10j1.md). Nothing here joins, connects or signs in; an open
-// asks the room's history, and an Enter that neither goes nor opens copies.
+// docs/briefs/M3.10j1.md), and asking about one not known (apronask.go,
+// M3.10j2). Nothing here joins, connects or signs in; an open asks the room's
+// history. An Enter that leads to none of these copies the link; one on a room
+// not known that may not be asked about now only says why (enterAsk).
 // `L` writes such a link (slice M3.10b, brief
 // docs/briefs/M3.10b.md).
 
@@ -181,9 +183,8 @@ const (
 	apronLoading
 	apronNotConnected
 	apronNoRooms
-	apronRead       // a known room not joined: opened to read (M3.10j1, B1)
-	apronNotInHere  // the room in view is on that server
-	apronNotInThere // it is not
+	apronRead // a known room not joined: opened to read (M3.10j1, B1)
+	apronAsk  // a room not known: asked about (M3.10j2, B2)
 )
 
 // apronWhere is where the link k, of a message of server home, leads now.
@@ -229,10 +230,7 @@ func (m *Shell) apronAt(k apronKeys, home int) (apronCase, roomRef) {
 	if m.servers[ref.srv].learned.rooms[ref.id] != nil {
 		return apronRead, ref
 	}
-	if m.viewRoom(m.cur) != nil && m.cur.srv == ref.srv {
-		return apronNotInHere, ref
-	}
-	return apronNotInThere, ref
+	return apronAsk, ref
 }
 
 // apronNames are the names worked out for one opening of the view, each
@@ -388,7 +386,6 @@ func (m *Shell) apronLead(k apronKeys, home int, c *apronNames) (lead sanitize.S
 // apronWhy is what Enter says after `copied; ` when it only copies (B6),
 // and what it says where that has no room, "" for the same text, cut.
 func (m *Shell) apronWhy(where apronCase, k apronKeys, ref roomRef) (text, short string) {
-	var c apronNames
 	switch where {
 	case apronToken:
 		return "an invite or sign-in link is not followed here", "not followed: an invite or sign-in link"
@@ -400,7 +397,7 @@ func (m *Shell) apronWhy(where apronCase, k apronKeys, ref roomRef) (text, short
 		const t = "not one of your servers"
 		return t + ": /add-server " + apronAddress(k.server, m.glyphs()), t
 	}
-	server := m.apronServer(ref.srv, &c).String()
+	server := m.apronServer(ref.srv, &apronNames{}).String()
 	switch where {
 	case apronSignedOut:
 		return server + " is not signed in", ""
@@ -408,25 +405,22 @@ func (m *Shell) apronWhy(where apronCase, k apronKeys, ref roomRef) (text, short
 		return server + " is still loading its rooms", ""
 	case apronNotConnected:
 		return server + " is not connected", ""
-	case apronNoRooms:
-		return server + " has no rooms", ""
 	}
-	short = "you are not in " + m.apronRoom(ref, &c).String()
-	if where == apronNotInHere {
-		return short + ": /join it first", short
-	}
-	return short + " on " + server, short
+	return server + " has no rooms", "" // apronNoRooms
 }
 
 // enterApron is Enter on an Apron link: it goes to a room you are in (B1),
-// opens a known one you are not in to read (M3.10j1, B1, B9), and else
-// copies the link and says why it did not go (B2, B3).
+// opens a known one you are not in to read (M3.10j1, B1, B9), asks about one
+// not known (M3.10j2, B2), and else copies the link and says why it did not
+// go (B2, B3).
 func (m *Shell) enterApron(a *apronKeys) tea.Cmd {
 	s := m.links
 	where, ref := m.apronWhere(*a, s.srv)
 	switch where {
 	case apronGo, apronRead, apronAgain:
 		return m.goApron(where, ref, a.message)
+	case apronAsk:
+		return m.enterAsk(ref, a.message)
 	}
 	text, short := m.apronWhy(where, *a, ref)
 	seq, cmd := m.copySequence()
@@ -524,10 +518,14 @@ func (m *Shell) keepsMsgWait(k string) bool {
 		lookup(k, modeSelection, len(m.draft) == 0) == actRetry
 }
 
-// inputAfterLink is a key, a paste, a click or the wheel after a link was
-// followed: it ends the wait for its message (B11) and the hold on Enter
-// (B12).
-func (m *Shell) inputAfterLink() {
+// inputAfterLink is a key k, or a paste, a click or the wheel (k ""), after
+// a link was followed: it ends the wait for its message (B11) and the hold on
+// Enter (B12), and cancels the ask about a room, but for an Enter on its link
+// (M3.10j2, B3).
+func (m *Shell) inputAfterLink(k string) {
+	if !m.askEnter(k) {
+		m.cancelAsk()
+	}
 	m.goEnter = time.Time{}
 	m.endMsgWait()
 }

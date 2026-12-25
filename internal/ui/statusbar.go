@@ -153,6 +153,9 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 		// mockup); the reason waits.
 		left.items, left.reason, left.tail, left.stateWhy, left.itemSt, left.cut = []sanitize.Safe{n.text}, sanitize.Safe{}, sanitize.Safe{}, sanitize.Safe{}, n.st, true
 		left.short, left.narrow = n.short, n.narrow
+	} else if m.roomAsk != nil {
+		// M3.10j2, B4: where a notice would stand, for as long as the ask.
+		left.items, left.reason, left.tail, left.stateWhy, left.itemSt, left.cut = []sanitize.Safe{m.askText()}, sanitize.Safe{}, sanitize.Safe{}, sanitize.Safe{}, stPlain, true
 	} else if m.heldHint(top) {
 		// N120, B9 (slice M2.4b): why the room is not read, in the
 		// notice's place, while heldHint says so; a notice takes it.

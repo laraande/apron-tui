@@ -135,9 +135,12 @@ func TestApronOpensKnownRoom(t *testing.T) {
 func TestApronOpenHint(t *testing.T) {
 	for _, w := range []int{100, 44} {
 		m, _, _ := joinShell(Options{}, w, 30)
-		feed(m, replyView(m, linkMsg("apron:?room=lab", "apron:?room=ops", "apron:?room=nope")))
+		takesAsks(m)
+		feed(m, replyView(m, linkMsg("apron:?room=lab", "apron:?room=ops", "apron:?room=nope", "apron:?room=ops&token=x")))
 		keys(m, "up", "o")
-		for _, want := range []string{"Enter read · y copy · q close", "Enter go · y copy · q close", "Enter copy · q close"} {
+		// A room not known is read too (M3.10j2, B1), also while asked.
+		for k, want := range []string{"Enter read · y copy · q close", "Enter go · y copy · q close",
+			"Enter read · y copy · q close", "Enter copy · q close"} {
 			bar := lastRow(m)
 			if w == 44 {
 				want = "q close"
@@ -147,6 +150,12 @@ func TestApronOpenHint(t *testing.T) {
 			}
 			if !strings.Contains(bar, want) {
 				t.Errorf("%d: %q, want %q", w, bar, want)
+			}
+			if k == 2 {
+				keys(m, "enter")
+				if bar := lastRow(m); w == 100 && !strings.Contains(bar, want) || w == 44 && strings.Contains(bar, "Enter read") {
+					t.Errorf("%d asking: %q", w, bar)
+				}
 			}
 			keys(m, "j")
 		}

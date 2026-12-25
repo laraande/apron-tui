@@ -180,7 +180,10 @@ type server struct {
 	learned learnedRooms
 	// askSent are the IDs last handed to the session to ask about
 	// (M3.10e).
-	askSent     []string
+	askSent []string
+	// askWaitTo is when a retry_after's wait for Enter's ask about a room
+	// ends (apronask.go; M3.10j2, B10).
+	askWaitTo   time.Time
 	state       client.State
 	signedOut   bool   // no stored account, or the session ended signed out
 	problem     string // why it is not connected (Server.Problem), raw
@@ -694,8 +697,14 @@ type Shell struct {
 	// the wait for a link's message; the Enter that followed a link, until
 	// another input (B12); and for the tests, the addresses read as links
 	// and the lookups of where one leads.
-	msgWait      *msgWait
-	goEnter      time.Time
+	msgWait *msgWait
+	goEnter time.Time
+	// roomAsk is the ask about a room not known, nil for none, askN the number of
+	// the latest one, and askRoom a test's AskRoom in place of the
+	// sessions' (apronask.go, slice M3.10j2).
+	roomAsk      *roomAsk
+	askN         uint64
+	askRoom      func(i int, room string, n uint64) bool
 	apronReads   int
 	apronLookups int
 	// labels are what the short labels of Apron links are made from
@@ -795,7 +804,8 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	cmd = tea.Batch(cmd, m.checkCreated()) // before the open: a public room is not opened
 	m.followJoined()
-	m.syncPeek() // before the sidebar's cursor and window settle
+	cmd = tea.Batch(cmd, m.settleAsk()) // M3.10j2: an asked room that is known opens
+	m.syncPeek()                        // before the sidebar's cursor and window settle
 	m.settleRooms()
 	cmd = tea.Batch(cmd, m.dropPaste())
 	if swapped, c := m.swapDraft(); swapped {
@@ -877,7 +887,7 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	case tea.MouseClickMsg, tea.MouseReleaseMsg, tea.MouseMotionMsg, tea.MouseWheelMsg:
 		switch msg.(type) {
 		case tea.MouseClickMsg, tea.MouseWheelMsg:
-			m.inputAfterLink() // M3.10a3, B11
+			m.inputAfterLink("") // M3.10a3, B11
 		}
 		return m.mouse(msg.(tea.MouseMsg)) // mouse.go, slice M2.4g
 	case signInDone:
@@ -885,7 +895,7 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	case browserEnded:
 		return m.browserFailed(msg)
 	case tea.PasteMsg:
-		m.inputAfterLink() // M3.10a3, B11
+		m.inputAfterLink("") // M3.10a3, B11
 		if m.welcome && m.top() != modeConfirm {
 			// The first line only: an address has none after it. While the
 			// N79 question is open the paste is left out (below), as typed
