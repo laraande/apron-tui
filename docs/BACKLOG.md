@@ -451,6 +451,24 @@ lost data, a crash or a stall: the §9.10 list).
   closed; one that failed keeps its row, so that `R` and `x` reach it. Add
   the waiting entry to `TestOpenToReadHelpAfterSwitch`.
 
+### `/add-server` takes an `apron:` link for a host named `apron`
+
+- **Kind:** bug
+- **What goes wrong:** `/add-server apron:?server=wss://chat.example/ws`
+  is read as the address `wss://apron/?server=…`, so the client starts a
+  sign-in to a host named `apron`, with no question, instead of refusing
+  the link as it does the `https://link.apron.chat/#…` form. A `token` in
+  the link would go to that host in the address.
+- **Where seen:** 2026-12-24, the reviews of the PR that closed the
+  follow-ups of `/add-server`; confirmed with a throwaway test of
+  `addr.Normalize`.
+- **Severity:** low: most networks have no host named `apron` with a
+  certificate the machine trusts, and servers never write a `token` in
+  this form (spec A.4).
+- **Fix:** fix lane: refuse an address that starts with `apron:?`
+  (`addr.Normalize`, which the other commands use too); `apron:8080`
+  stays an address. Tests for both, and for `/add-server` with a token.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1107,25 +1125,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   and name, cut first; (c) show it in the hints' slot on the right.
 - **Done when:** the user picks one; DESIGN §4.5 and the test follow.
 
-### Follow-ups from `/add-server` (#149)
-
-- **Kind:** chore
-- **What:** #149's reviews left four small items. The spec one, the
-  `already listed` text, is fixed (fix-already-listed-host), and the
-  invite link has its own entry ("An invite link in `/add-server`");
-  these two are left:
-  - NOTES N116 has no sentence that a link's `server=` must ask before
-    it adds a server.
-  - The `Ctrl+J` guard in `confirmKey` and its test
-    `TestAddServerCRLFDoesNotAnswer` never run as meant: since #145
-    every question that Return opens ignores keys for its first 500 ms,
-    so the test reaches the guard only with an impossible timing.
-- **Proposal:** the N116 sentence; the guard and its test dropped,
-  with a `\r\n` case in `TestN79_AddServerQuestionsSettle`.
-- **Why later:** no M2.4 slice took it; it waits to be picked.
-- **Done when:** N116 has the sentence, and the guard and its test are
-  gone with the `\r\n` case in their place.
-
 ### Record the terminals again for `i`, `h`, `l`, `,`, `p`, `s`, `S` and `M`
 
 - **Kind:** chore
@@ -1494,15 +1493,17 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 
 - **Kind:** enhancement
 - **What:** `/add-server` refuses a pasted invite link
-  (`https://link.apron.chat/#server=…&token=…`, `apron:?server=…`) as
-  "not an address". The web client takes one, and asks before it signs
-  in. The links view (`o`) only copies a link with a token (slice
-  M3.10a3), so today the server's address has to be picked out of it by
-  hand, and the invite itself can't be used. Left by #149's reviews;
-  its own entry since M3.10a3 (the user, 2026-12-23).
+  (`https://link.apron.chat/#server=…&token=…`) as "not an address", and
+  misreads the `apron:?server=…` form (Bugs, "`/add-server` takes an
+  `apron:` link for a host named `apron`"). The web client takes one, and
+  asks before it signs in. The links view (`o`) only copies a link with a
+  token (slice M3.10a3), so today the server's address has to be picked
+  out of it by hand, and the invite itself can't be used. Left by #149's
+  reviews; its own entry since M3.10a3 (the user, 2026-12-23).
 - **Proposal:** `/add-server` reads the link's first `server` as the
   address, and its `token` as an invite or a sign-in token (spec A.4,
-  4.11.2, B.3), after the question it asks for any new server. The token
+  4.11.2, B.3), after a new question that names the server, for `wss://`
+  too (NOTES N116; today only `ws://` to another machine asks). The token
   is never shown, logged or kept in the input history.
 - **Why later:** it changes the sign-in, not the links view; it waits to
   be picked.
