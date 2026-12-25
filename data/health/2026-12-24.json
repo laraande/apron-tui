@@ -1,14 +1,14 @@
 {
  "date": "2026-12-24",
- "commit": "3e1d1b6a959375853c52c46e32e8d0d89b2f7212",
+ "commit": "22841bee77aeb44c84f120599fa198e594694551",
  "lines": {
   "ci": 1518,
   "docs": 62489,
   "integration": 1922,
-  "production": 52415,
+  "production": 52425,
   "testdata": 16113,
   "testinfra": 2867,
-  "tests": 131653,
+  "tests": 131735,
   "tooling": 21350,
   "website": 20303
  },
@@ -30,8 +30,8 @@
   },
   {
    "path": "internal/render",
-   "code": 3192,
-   "tests": 5106
+   "code": 3202,
+   "tests": 5188
   },
   {
    "path": "internal/store",
@@ -122,8 +122,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3040,
- "avg_cyclo": 5.32,
+ "funcs": 3043,
+ "avg_cyclo": 5.31,
  "hot": [
   {
    "score": 106,
@@ -172,12 +172,6 @@
    "pkg": "persist",
    "func": "scanVersion",
    "at": "internal/persist/positions.go:505"
-  },
-  {
-   "score": 58,
-   "pkg": "render",
-   "func": "(*mdRenderer).table",
-   "at": "internal/render/markdown.go:295"
   },
   {
    "score": 57,
@@ -255,7 +249,7 @@
    "score": 44,
    "pkg": "render",
    "func": "(*mdRenderer).inline",
-   "at": "internal/render/markdown.go:696"
+   "at": "internal/render/markdown.go:714"
   },
   {
    "score": 43,
