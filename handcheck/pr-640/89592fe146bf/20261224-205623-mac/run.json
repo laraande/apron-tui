@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 640,
+  "head": "89592fe146bfc0298c22143dae93d078e154da72",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "9efc94af14ad6300bd80d9e394fe9ac3a70f1a16",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-24T20:56:23-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.10i.hc",
+      "sha256": "3b224096c1c9337fa7f05a52a0b523a391dc85b4792e87dcc16f356acde8b298",
+      "checks": [
+        {
+          "label": "Enter in the switcher opens the room to read, without joining",
+          "result": "pass"
+        },
+        {
+          "label": "a message is refused and stays typed",
+          "result": "pass"
+        },
+        {
+          "label": "R reads it again and says there is nothing new",
+          "result": "pass"
+        },
+        {
+          "label": "a message bob posts shows only after R",
+          "result": "pass"
+        },
+        {
+          "label": "/join joins the room in view, and the line goes",
+          "result": "pass"
+        },
+        {
+          "label": "/join in a room you are in says so",
+          "result": "pass"
+        }
+      ],
+      "passed": 6,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.1d3.hc",
+      "sha256": "2476361f0a963e893cbce6f9f7be259df2ef32dceaf5ac52b805f6fff74c12a5",
+      "checks": [
+        {
+          "label": "/join alone in a room you are in says so",
+          "result": "pass"
+        },
+        {
+          "label": "/join ops asks for the list, joins, and the room opens",
+          "result": "pass"
+        },
+        {
+          "label": "/join Ops again moves to the room you are in",
+          "result": "pass"
+        },
+        {
+          "label": "/join no such says no room has the name",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.1d5.hc",
+      "sha256": "c0886d20f5a9d90e842fdc9f6388ea5cb791f689dc10e43fe564b08fdf8f7185",
+      "checks": [
+        {
+          "label": "Ctrl+K shows the room not joined, with its count",
+          "result": "pass"
+        },
+        {
+          "label": "Enter on it opens it to read, and /join joins it",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.7a3.hc",
+      "sha256": "e4eb2ab1e35e226cee13e7604ebc6a4aabe0ea69bf219baec4a38ae97f4dfea1",
+      "checks": [
+        {
+          "label": "a thread you made and left is listed under not joined, and Enter opens it to read",
+          "result": "pass"
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 4,
+    "paths": 1
+  },
+  "again": "make handcheck PR=640",
+  "published_by": "laraande"
+}
