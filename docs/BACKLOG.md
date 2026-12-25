@@ -373,21 +373,6 @@ lost data, a crash or a stall: the §9.10 list).
   sender and build of today; tests for a mention, the typing part, `/invite`
   and `/remove`.
 
-### `login --token` doesn't say that a rotated token was lost
-
-- **Kind:** bug
-- **What goes wrong:** when the token given is the stored one, the
-  server returns a new one, and the save fails, `directAuth`
-  (`internal/signin/schemes.go`) returns the save's error alone. The
-  stored token may no longer work, and nothing says so; `login
-  --register` does (`tokenLost`).
-- **Where seen:** 2026-12-25, mapping the sign-in's code for its key
-  reader; read in the code, not reproduced.
-- **Severity:** low: it needs a save that fails right after a rotation.
-- **Fix:** fix lane: set `tokenLost` there too, only for a new token, as
-  F2 and F3 of `docs/briefs/fix-register-unsaved-token.md` say (a server
-  may repeat the one sent, N49), with a test beside those of `--register`.
-
 ### The events that wait for the UI have no byte bound
 
 - **Kind:** bug

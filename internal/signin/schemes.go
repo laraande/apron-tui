@@ -199,7 +199,8 @@ func (s *pageSignIn) direct(ctx context.Context, b *client.Bare, m method, token
 // when another process rotated the same user's token meanwhile, the
 // current one is sent, and a token the server rotates is stored before the
 // lock is released. Another user's account, or none, stored meanwhile is
-// not used: the given token is sent as it is.
+// not used: the given token is sent as it is. A new token that cannot be
+// saved is noted in s.tokenLost, for signIn to name, as signInStored's is.
 func (s *pageSignIn) directAuth(ctx context.Context, b *client.Bare, req proto.Auth) (proto.AuthResult, string, error) {
 	if req.Scheme != "token" || s.stored.Token == "" || req.Token != s.stored.Token {
 		ar, err := b.Auth(ctx, req)
@@ -221,9 +222,24 @@ func (s *pageSignIn) directAuth(ctx context.Context, b *client.Bare, req proto.A
 	ar, err := b.Auth(ctx, req)
 	if err == nil && same && ar.You != nil && ar.You.UserID == cur.UserID && ar.Token != "" && offers(b.Server(), "token") {
 		cur.Token = ar.Token
-		err = h.Save(cur)
+		err = h.SaveChecked(cur)
+		s.noteLost(err, req.Token, ar.Token, true)
 	}
 	return ar, req.Token, err
+}
+
+// noteLost notes, after the save of the stored sign-in's result, a token
+// that is lost with a failed save: one that is new (N49: apron-go repeats
+// the one sent) and that would have been kept (N47, offered). The server
+// may reject the one sent (§3.2.1;
+// docs/briefs/fix-register-unsaved-token.md, F1 to F3). After a lost lock
+// the stored account was removed or replaced, so nothing is said of it.
+func (s *pageSignIn) noteLost(err error, sent, got string, offered bool) {
+	s.tokenLost = err != nil && !errors.Is(err, auth.ErrLockLost) &&
+		offered && got != "" && got != sent
+	if s.env.AfterStoredSave != nil {
+		s.env.AfterStoredSave()
+	}
 }
 
 // readToken is the token prompt (docs/DESIGN.md §7.2 row 7): raw mode, no
@@ -324,16 +340,7 @@ func (s *pageSignIn) signInStored(ctx context.Context, b *client.Bare) error {
 	s.adding = ar.You.UserID
 	offered := offers(b.Server(), "token")
 	err = g.Signed(ar.You.UserID, ar.Token, offered)
-	// docs/briefs/fix-register-unsaved-token.md, F1 to F3: a token that is
-	// new (N49: apron-go repeats the one sent) and that Signed would keep
-	// (N47) is lost with a failed save, and the server may reject the one
-	// sent (§3.2.1). After a lost lock the stored account was removed or
-	// replaced, so nothing is said of it.
-	s.tokenLost = err != nil && !errors.Is(err, auth.ErrLockLost) &&
-		offered && ar.Token != "" && ar.Token != a.Token
-	if s.env.AfterStoredSave != nil {
-		s.env.AfterStoredSave()
-	}
+	s.noteLost(err, a.Token, ar.Token, offered)
 	return err
 }
 

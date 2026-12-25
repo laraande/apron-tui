@@ -3121,7 +3121,11 @@ underline, strikethrough). A long welcome is not cut (text over
   sign-in holds the token lock and stores a rotated token before releasing it
   (D§7.6, S-M5). When another process rotated the same user's stored token
   meanwhile, the current one is sent and stored; another user's account, or
-  none, stored meanwhile is not used, and the given token is sent.
+  none, stored meanwhile is not used, and the given token is sent. Before
+  that save the sign-in checks that its lock still holds and that no newer
+  apron-tui wrote the file meanwhile (D§7.7). When the save of a new token
+  fails, for another reason than a lost lock, the line that ends the run is
+  followed by one that says so: the stored token may no longer work.
 - **Adding a passkey to an account** (`login --register` when an account is
   stored): the connection first signs in with the stored token, then runs the
   `register` flow, because "the code of an addition works only on a connection
@@ -3517,14 +3521,15 @@ upgrade or a downgrade, and when an old `tail` still runs beside a new
   and no hint to sign in again. A newer file found only at a sign-in's
   save (a sync wrote it during the round trip) is not written over: a
   session warns that the new token could not be saved, keeps it in memory
-  for this run and stays signed in; `login --register` stops with this
-  error, and says so when its sign-in with the stored token lost a new
-  token (D§7.2). It never overwrites or deletes the file on its own: not on
-  a sign-in, not on `tail --save` (checked before connecting, and again
-  under the token lock), not on a change to the server list. It never
-  suggests `logout` for such a file, because `logout` deletes it. `logout`
-  asked for by the user still removes a newer `account.json`; with a newer
-  `servers.toml` it stops before removing anything.
+  for this run and stays signed in; `login --register`, and `login
+  --token` with the stored token, stop with this error, and say so when
+  the sign-in with the stored token lost a new token (D§7.2). It never
+  overwrites or deletes the file on its own: not on a sign-in, not on
+  `tail --save` (checked before connecting, and again under the token
+  lock), not on a change to the server list. It never suggests `logout`
+  for such a file, because `logout` deletes it. `logout` asked for by the
+  user still removes a newer `account.json`; with a newer `servers.toml`
+  it stops before removing anything.
 - **A version changes only for a key that an older build would misread.**
   A key that an older build can ignore is added without one, as `passkey`
   was (D§7.6). An older build writes such a key back unchanged beside the

@@ -50,7 +50,7 @@ type pageSignIn struct {
 	// before the replace question does not end the sign-in unasked.
 	keepToken bool
 	// tokenLost: the stored sign-in's reply held a new token that could not
-	// be saved (signInStored). It ends the run.
+	// be saved (noteLost). It ends the run.
 	tokenLost bool
 
 	store       *auth.Store

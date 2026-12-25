@@ -35,9 +35,8 @@ type Env struct {
 	// AfterFinish is a test hook: called when a page sign-in's finish has
 	// been answered, while its guard still reads the keys; nil: none.
 	AfterFinish func()
-	// AfterStoredSave is a test hook: called when signInStored has tried
-	// to save the stored sign-in's result and noted a lost token; nil:
-	// none.
+	// AfterStoredSave is a test hook: called when a sign-in with the stored
+	// token has tried to save its result and noted a lost token; nil: none.
 	AfterStoredSave func()
 	// AfterLock is a test hook: called when the token lock has been taken
 	// while the reader of its wait still runs; nil: none.
