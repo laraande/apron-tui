@@ -451,24 +451,6 @@ lost data, a crash or a stall: the §9.10 list).
   closed; one that failed keeps its row, so that `R` and `x` reach it. Add
   the waiting entry to `TestOpenToReadHelpAfterSwitch`.
 
-### `/add-server` takes an `apron:` link for a host named `apron`
-
-- **Kind:** bug
-- **What goes wrong:** `/add-server apron:?server=wss://chat.example/ws`
-  is read as the address `wss://apron/?server=…`, so the client starts a
-  sign-in to a host named `apron`, with no question, instead of refusing
-  the link as it does the `https://link.apron.chat/#…` form. A `token` in
-  the link would go to that host in the address.
-- **Where seen:** 2026-12-24, the reviews of the PR that closed the
-  follow-ups of `/add-server`; confirmed with a throwaway test of
-  `addr.Normalize`.
-- **Severity:** low: most networks have no host named `apron` with a
-  certificate the machine trusts, and servers never write a `token` in
-  this form (spec A.4).
-- **Fix:** fix lane: refuse an address that starts with `apron:?`
-  (`addr.Normalize`, which the other commands use too); `apron:8080`
-  stays an address. Tests for both, and for `/add-server` with a token.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1493,13 +1475,12 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 
 - **Kind:** enhancement
 - **What:** `/add-server` refuses a pasted invite link
-  (`https://link.apron.chat/#server=…&token=…`) as "not an address", and
-  misreads the `apron:?server=…` form (Bugs, "`/add-server` takes an
-  `apron:` link for a host named `apron`"). The web client takes one, and
-  asks before it signs in. The links view (`o`) only copies a link with a
-  token (slice M3.10a3), so today the server's address has to be picked
-  out of it by hand, and the invite itself can't be used. Left by #149's
-  reviews; its own entry since M3.10a3 (the user, 2026-12-23).
+  (`https://link.apron.chat/#server=…&token=…`, `apron:?server=…`) as
+  "not an address". The web client takes one, and asks before it signs
+  in. The links view (`o`) only copies a link with a token (slice
+  M3.10a3), so today the server's address has to be picked out of it by
+  hand, and the invite itself can't be used. Left by #149's reviews;
+  its own entry since M3.10a3 (the user, 2026-12-23).
 - **Proposal:** `/add-server` reads the link's first `server` as the
   address, and its `token` as an invite or a sign-in token (spec A.4,
   4.11.2, B.3), after a new question that names the server, for `wss://`
@@ -1508,7 +1489,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** it changes the sign-in, not the links view; it waits to
   be picked.
 - **Done when:** a pasted invite link asks, then signs in on a yes and
-  does nothing on a no; one with no `token` acts as its address; one
+  does nothing on a no; one with no `token` asks too, then acts as its
+  address; one
   whose `server` is no address is refused with the reason; a test checks
   that the token is in no log, notice or history; docs/COMMANDS.md says
   so.

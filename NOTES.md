@@ -4205,9 +4205,8 @@ return cr|lf` or `/add-server` can never be reached from this client.
   a link given to `/add-server` (2026-12-24). No link's `server=` is
   added yet, so no test is named for this: `Enter` in the `o` view only
   copies a link to a server that is not listed (design §9.3), and
-  `/add-server` refuses the `https` form. It misreads the `apron:?` form
-  as the address of a host named `apron`, and asks nothing: a bug, in
-  docs/BACKLOG.md.
+  `/add-server`, like every command that takes an address, refuses both
+  forms of a link (`TestAddServerWarnings`, `TestNormalizeRejects`).
 - Observed: aprond (`3b08304`) accepts a `message` whose text starts with
   `/` (the client turns `//shrug` into `/shrug`) as a message, not a
   command, and a message with a line break as one message with `\n`

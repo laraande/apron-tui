@@ -209,7 +209,8 @@ func TestN79_InvalidEntryListed(t *testing.T) {
 	entry := func(a string) string { return "[[server]]\naddress = \"" + a + "\"\n" }
 	env := uiTestEnv(t, entry("https://x.example/ws?key=SECRET")+entry("a.example")+
 		entry("https://x.example/ws?key=OTHER")+entry("wss://ann:PASSWORD@y.example")+
-		entry("")+"[[server]]\n"+entry("  ")+entry("wss://ann:PASS WORD@z.example/ws?key=SECRET"),
+		entry("")+"[[server]]\n"+entry("  ")+entry("wss://ann:PASS WORD@z.example/ws?key=SECRET")+
+		entry("apron:?server=wss://w.example/ws&token=SECRET"),
 		"", sd, map[string]string{"LANG": "en_US.UTF-8"}, &r, nil)
 	code, stderr := uiTest(t, env)
 	if code != 0 || stderr != "" || !r.called {
@@ -221,6 +222,8 @@ func TestN79_InvalidEntryListed(t *testing.T) {
 		{"wss://…@y.example", "servers.toml: wss://…@y.example: " + addr.ErrUserinfo.Error()},
 		{"(no address)", "servers.toml: an entry has no address"},
 		{"wss://…@z.example/ws", "servers.toml: wss://…@z.example/ws: " + addr.ErrInvalid.Error()},
+		// An Apron link (A.4): no server, and its token isn't shown.
+		{"wss://apron:", "servers.toml: wss://apron:: " + addr.ErrScheme.Error()},
 	}
 	if len(r.servers) != len(want) {
 		t.Fatalf("servers %+v, want %d", r.servers, len(want))

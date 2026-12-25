@@ -41,6 +41,14 @@ check "a refused address says why in the status bar, and keeps the line"
   key   enter
   see   "› /add-server ws://localhost:1/ws" above "connection refused"
 
+check "an Apron link is refused, not taken for a host named apron"
+  key   ctrl+u
+  type  "/add-server apron:?server=wss://192.0.2.1/ws"
+  key   enter
+  see   "not an address: an address starts with wss://"
+  see   "› /add-server apron:?server=wss://192.0.2.1/ws"
+  see-not "Signing in to"
+
 check "an insecure address asks first in the status bar"
   key   ctrl+u
   type  "/add-server ws://192.0.2.1/ws"

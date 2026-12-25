@@ -96,6 +96,10 @@ func TestAddServerWarnings(t *testing.T) {
 		{"/add-server   ", addUsage},
 		{"/add-server a.example b.example", addUsage},
 		{"/add-server http://chat2.example", "not an address: " + errScheme.Error()},
+		// An Apron link in either form (A.4): no sign-in to a host named
+		// apron, and its token goes nowhere.
+		{"/add-server apron:?server=wss://chat2.example/ws&token=abc", "not an address: " + errScheme.Error()},
+		{"/add-server https://link.apron.chat/#server=wss://chat2.example/ws&token=abc", "not an address: " + errScheme.Error()},
 	} {
 		m, s, fa := addShell(t, SignInOutcome{User: ada()})
 		if cmd := addLineCmd(m, tc.line); cmd == nil {
