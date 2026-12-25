@@ -625,7 +625,11 @@ func TestKnownRoomEnterLooksUpNow(t *testing.T) {
 		}
 	}
 	feed(m, serverMsg{0, client.RoomList{Listed: true, Rooms: left}})
-	copies(t, keys(m, "enter"), chatLink+"ops")
+	asked := takesAsks(m) // not known any more (M3.10j2, B2)
+	silent(t, keys(m, "enter"))
+	if !slices.Equal(asked.rooms(), []roomRef{{0, "ops"}}) || m.top() != modeView {
+		t.Errorf("asked %v", asked.rooms())
+	}
 }
 
 // C15 (B13).
@@ -640,7 +644,7 @@ func TestKnownRoomEnterKeepsItsServer(t *testing.T) {
 }
 
 // C16 (B14), and M3.10j1, B1: Enter opens a known room or thread not joined,
-// by its ID; on one no list named it says how to join.
+// by its ID; one no list named is asked about (M3.10j2, B2).
 func TestKnownRoomJoinText(t *testing.T) {
 	for _, tc := range []struct{ name, text, id string }{
 		{"a room id", "#r9", "r9"},
@@ -657,10 +661,10 @@ func TestKnownRoomJoinText(t *testing.T) {
 				openedToRead(t, m, keys(m, "enter"), roomRef{0, tc.id})
 				continue
 			}
-			copies(t, keys(m, "enter"), listed(m)[0])
-			const short = "copied; you are not in #nope"
-			if want := short + ": /join it first"; noteText(m) != want || m.notice.short.String() != short {
-				t.Errorf("%s: %q, short %q, want %q", tc.name, noteText(m), m.notice.short, want)
+			asked := takesAsks(m)
+			silent(t, keys(m, "enter"))
+			if !slices.Equal(asked.rooms(), []roomRef{{0, "nope"}}) || noteText(m) != "" || !strings.Contains(lastRow(m), "asking about #nope…") {
+				t.Errorf("%s: asked %v, %q", tc.name, asked.rooms(), lastRow(m))
 			}
 		}
 	}

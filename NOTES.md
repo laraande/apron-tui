@@ -259,7 +259,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N161 | Whether a `room_update` from a server without `rooms` is applied | upstream | M3 | `TestN161_RoomUpdateWithoutRoomsIgnored`, `TestN161_LaterServerFrameDropsRooms`, `TestN161_RelistNotSentAfterRoomsWent`, `TestRoomListFullListingSupersedesRelists` | open, interim; clarification needed; the user's choice, 2026-12-19 (fix ui-rooms-learned-cap) |
 | N162 | A thread joined while its parent is not joined | upstream | M3 | `TestN162_ThreadUnderRowlessParentGetsNoRow`, `TestN162_OnePredicateWithFlag` | open, interim; clarification needed; found in fix joined-rooms-cap, 2026-12-19 |
 | N163 | What an id'd `retry_after` or `denied` means for a repeat request on a live connection | upstream | M3 | `TestN163_RetryAfterRefusesThatRequestOnly`, `TestN163_DeniedRelistRefusesRelistsOnly` | open, interim; clarification needed; found in fix joined-rooms-cap, 2026-12-19 |
-| N164 | The `room_id` filter of `room_list`: a server that ignores it, a room the user cannot see, `filter` with it | upstream | M3 | `TestN164_FilterIgnoredIsNoListing`, `TestN164_RoomNotNamedIsNoLongerJoined`, `TestRoomListInvalidParamsKeepsPositionAndCursor`, `TestRoomListRelistReplyTable`, `TestN164_AskStops`, `TestN164_AskAnswerTooLarge` | open, interim; observe: aprond honors `room_id` and answers a room the user cannot see with `invalid_params` (`aprond/rooms.go`, `listRooms`, read 2026-12-19); the asks for a title (M3.10e) stop for the session after two ends in a row on a frame too large (the user, 2026-12-23); clarification needed; found in fix joined-rooms-cap, 2026-12-19 |
+| N164 | The `room_id` filter of `room_list`: a server that ignores it, a room the user cannot see, `filter` with it | upstream | M3 | `TestN164_FilterIgnoredIsNoListing`, `TestN164_RoomNotNamedIsNoLongerJoined`, `TestRoomListInvalidParamsKeepsPositionAndCursor`, `TestRoomListRelistReplyTable`, `TestN164_AskStops`, `TestN164_AskAnswerTooLarge`, `TestN164_EnterAsk`, `TestN164_EnterAskBetweenTooLarge` | open, interim; observe: aprond honors `room_id` and answers a room the user cannot see with `invalid_params` (`aprond/rooms.go`, `listRooms`, read 2026-12-19); the asks for a title (M3.10e) stop for the session after two ends in a row on a frame too large (the user, 2026-12-23); clarification needed; found in fix joined-rooms-cap, 2026-12-19 |
 | N165 | Whether a room record's `latest_log_id` covers every record sent before the reply | upstream | M3 | `TestN165_HeadReachesEveryRecordSeen`, `TestN165_ReadRoomStaleHeadAtJoin`, `TestRoomListWaitingRoomPrintsNothingThenOnce`, `TestRoomListSeededRoomCutDropsItsBuffer`, `TestRoomListWatchedRowlessRoomStartsPastLiveRecords`, `TestRoomListWatchedHeldThreadRecoversPastLiveRecords`, `TestN3_WaitingRoomBelowItsPositionRestarts`, `TestN3_CutLiveRoomAdoptedWithStaleRecordIsNotRestarted`, `TestN3_CutRoomBufferedRecordStaleRecordIsNotRestarted`, `TestN3_WaitingRoomRestartPagesWhatItDropped`, `TestN3_CutRoomKeepsTipReconnectToResetLogRestarts` | open, interim; clarification needed; found in fix joined-rooms-cap, 2026-12-19; M3.10h: also at the join of a room read without joining |
 | N166 | Whether `@property` in a code span stays out of mentions for the code span or because no such user (§3.5.5) | upstream | M3 | `TestN166_CodeSpanTokenCounts` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: code spans count (the user's B5) |
 | N167 | How a composer fills a command's mentions for users outside the room or unknown to the client (§4.1) | upstream | M3 | `TestN167_CommandSendsEveryToken` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: a command carries every A.3 token, not `@&`, not in a URL; aprond's `/webhook remove @bot` acts on the caller without a mention |
@@ -292,7 +292,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N194 | An `upload` embed's `url` that is on another origin, or relative (§4.8, §4.8.4) | upstream | M3 | `TestN194_UploadAddressListedAsSent` | open, interim (M3.10a2, B5): `o` lists it, whatever its origin, not resolved (B16: in one that is no web address, what the terminal can't draw as sent is percent-encoded, and a host outside ASCII is shown in ASCII); a relative one is only copied; aprond (`b9ca7aa`) sends an absolute one (read from its code, not observed) |
 | N195 | An Apron link whose keys don't decode, whose first `server` is no address, or whose first `room` is no `room_id` or holds U+2800 (A.4, §2.4, §5.4) | upstream | M3 | `TestN195_UnreadableLinkIsNotFollowed`, `TestLabelWhereALinkLeads` | open, interim (M3.10a3, B5; the `room` part is the user's choice, 2026-12-23): not followed, only copied, and said to be unreadable; no later `server` or `room` is tried; so a real room whose ID holds U+2800, which §2.4 allows, can't be followed; an ID without blanks is still shown as a name; in a message such a link keeps its address, with no short label (M3.10f) |
 | N196 | How often a client may send `typing`, and how a server says that it was too often (§1.1, §4.6) | upstream | M3 | `TestN196_TypingUpdatesAreCappedPerSession` | open, interim; clarification needed; the user's choice, 2026-12-23 (docs/briefs/fix-typing-send-limit.md, F1 to F4): `typing: 15`, again after 12 s, and at most 8 updates in 60 s for each session; observed: a private notice in the room, "Typing updates are limited to 10 per minute, so others may not see you typing for a moment.", the public demo, 2026-12-23; aprond (`b9ca7aa`) drops what is over its own limit without a word (read from its code, not observed) |
-| N197 | Which rooms not joined are "known", and for how long (A.3, §4.2.1, §4.2.3) | upstream | M3 | `TestN197_KnownRoomStays`, `TestN197_AskOrders`, `TestN197_AskAnswerOlder` | open, interim (M3.10d, B2, the user's choice, 2026-12-23, and B5; M3.10e): one that any list of rooms or threads not joined named since the sign-in, or the server answered an ask about, up to 500 of earlier ones, with its last title, also after it was deleted or made private; `updated` gives a known room its new title (the user, 2026-12-23) and teaches no other; an ask's answer older than a record held does not undo it (§2.3; the user, 2026-12-23), a list's still counts as it arrives |
+| N197 | Which rooms not joined are "known", and for how long (A.3, §4.2.1, §4.2.3) | upstream | M3 | `TestN197_KnownRoomStays`, `TestN197_AskOrders`, `TestN197_AskAnswerOlder`, `TestN197_EnterAskKnows` | open, interim (M3.10d, B2, the user's choice, 2026-12-23, and B5; M3.10e): one that any list of rooms or threads not joined named since the sign-in, or the server answered an ask about, up to 500 of earlier ones, with its last title, also after it was deleted or made private; `updated` gives a known room its new title (the user, 2026-12-23) and teaches no other; an ask's answer older than a record held does not undo it (§2.3; the user, 2026-12-23), a list's still counts as it arrives |
 | N198 | Two frames with one `id` on one connection: one reply or two (§1.1, §1.2) | upstream | M3 | `TestN198_ErrorThenOtherReply`, `TestN198_OddReplyThenOtherReply`, `TestN145_OpenWriteOddReplies` | open, interim; clarification needed; a result is final, and after an error one more reply is awaited, never more than frames written (the user, 2026-12-23); observe: what aprond answers to `R` on a stalled write (not observed yet) |
 | N199 | Whether `history` answers for a visible room that is not joined (§4.3, §4.2.1, §5.3) | upstream | M3 | `TestN199_HistoryOfRoomNotJoined`, `TestN199_ReadRefusedOrUnanswered`, `TestN199_ReadRoomEditIsNotNewer`, `TestOpenToReadFailed`, `TestApronOpenTable`, `TestApronOpenWaitTable`, `TestApronOpenOrders`, `TestApronOpenFakeserver` | open, interim (M3.10h): asked (by the UI since M3.10i, which shows the message, and by an Apron link since M3.10j1), and any refusal fails the read with the server's message apart; `nothing new` means that no newer message came, also when an edit changed the pane (the user, 2026-12-24); observed: aprond (2026-12-24) answers for a room and a thread not joined, and refuses an unknown room with `Unknown room "<id>"`; the public demo (2026-12-24) answers for both too |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
@@ -1544,9 +1544,9 @@ into its output under the same label.
   a room not joined, so another room titled as that ID is not joined in its
   place, and no listing is asked for that could bring one. The `o` view names
   no `/join <room_id>` any more: it opens a known room to read, by its ID,
-  also beside a joined room of that name, and says `/join it first` of a room
-  not known (M3.10j1, B1, B2). Code: `internal/ui/join.go` (`joinLookup` and
-  `joinFind`). Tests:
+  also beside a joined room of that name (M3.10j1, B1, B2), and asks the
+  server about one not known, then opens it to read (M3.10j2, B2). Code:
+  `internal/ui/join.go` (`joinLookup` and `joinFind`). Tests:
   `TestN44_JoinJoinedNameBeforeListedID`, `TestKnownRoomJoinText`,
   `TestKnownRoomJoinTextReachesTheRoom`, `TestKnownRoomJoinAfterAWait`,
   `TestKnownRoomJoinByTitle`.
@@ -6023,7 +6023,10 @@ Open, interim. Not seen on a real server; found by reading.
   user, 2026-12-24).
 - What an ask teaches: the title, the private flag and a thread's room of the
   asked ID; nothing when the server does not confirm it (N164), nor from a
-  record with an invalid `log_id`, as `updated` with one renames nothing.
+  record with an invalid `log_id`, as `updated` with one renames nothing. An
+  `Enter` ask (slice M3.10j2) teaches the same, also when a key cancelled it:
+  the next `Enter` then opens the room with no ask
+  (`TestN197_EnterAskKnows`).
 - What `updated` teaches (spec 4.2.3; the user, 2026-12-23): the new title of a
   room already known and outside the sidebar, at once; a title taken away
   leaves the ID. It teaches no unknown room. The latest to arrive counts, and a
@@ -6290,6 +6293,16 @@ demo and apron-go/11 not tried.
   late reply is one), the session asks no more until a new sign-in from the UI
   or a restart, as each connection would end the same way (found by the slice's
   code review; the user, 2026-12-23).
+- The `Enter` ask (slice M3.10j2, docs/briefs/M3.10j2.md): `{room_id}` alone
+  too, on an `Enter` on a link to a room not known. The answer is read as
+  above, and what it can't teach is said in the view. It asks past the stops,
+  counts and length bound of the automatic asks (up to 4 096 bytes), and once
+  sent they leave the ID alone on the connection; `retry_after`,
+  `unsupported`, `denied` and another room named stop them
+  (`TestN164_EnterAsk`). A `retry_after` also holds further `Enter` asks of
+  that server back for its time. A reply to an `Enter` ask does not count as
+  one between two ends on a frame over the read limit
+  (`TestN164_EnterAskBetweenTooLarge`).
 - What would settle it: the spec saying what a server does that ignores
   the filter. Clarification needed from upstream (the user raises it).
 - Related: N62, N161, N163.

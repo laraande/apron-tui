@@ -1310,15 +1310,16 @@ func TestOpenToReadNotesWhileEmpty(t *testing.T) {
 }
 
 // M3.10i B18: a link to another room of the server of the room open to read
-// names /join, as from a joined one.
+// is asked about, as from a joined one (M3.10j2, B2).
 func TestOpenToReadLinkHint(t *testing.T) {
 	m, _, _ := readingShell(t, Options{}, 100, 30)
 	v := viewOf(rec{id: at(4, 15, 0), from: "bob", markdown: true, text: "see <apron:?room=nope>"})
 	v.RoomID = "lab"
 	feed(m, serverMsg{0, v}, readingEv("lab", client.ReadUpToDate))
+	asked := takesAsks(m)
 	keys(m, "esc", "o", "enter")
-	if got, want := noteText(m), "copied; you are not in #nope: /join it first"; got != want {
-		t.Errorf("bar %q, want %q", got, want)
+	if !slices.Equal(asked.rooms(), []roomRef{{0, "nope"}}) || !strings.Contains(lastRow(m), "asking about #nope…") {
+		t.Errorf("asked %v, %q", asked.rooms(), lastRow(m))
 	}
 }
 

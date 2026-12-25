@@ -6,22 +6,23 @@ import (
 	"github.com/laraande/apron-tui/internal/client"
 )
 
-// Seven waits of the UI that a change of a server's session ends
+// Eight waits of the UI that a change of a server's session ends
 // (docs/briefs/fix-session-state-ends.md), in one list: each says what
 // every cause does to it. What each state allows is gate.go's table.
 // What is none of the causes is not listed, also where it ends one of the
-// seven. Among the steps of (*Shell).event that do:
+// eight. Among the steps of (*Shell).event that do:
 //   - at Live, the waiting /join lines' lookup and the ends of the two
 //     follows (joinsState, joinState, followState);
 //   - in AwaitServer, SigningIn and Listing, a relist's too, the command
 //     list's ask;
-//   - a server frame without rooms (the join follow) or without the command
-//     capabilities (the command list);
+//   - a server frame without rooms (the join follow and the room ask) or
+//     without the command capabilities (the command list);
 //   - at SignedIn, a command list kept for another user_id, also when no
 //     previous user is named (cmdList.signedIn);
 //   - a room list with no room, the sign-in follow (followListed);
-//   - the answers: NotJoined (the /join lines), OutboxChanged (the join
-//     follow), CommandList, StatusResult and MuteResult (their asks);
+//   - the answers: NotJoined (the /join lines, and with them the room ask on a
+//     loss or a failed write: joinSaid), OutboxChanged (the join follow),
+//     CommandList, StatusResult and MuteResult (their asks);
 //     RoomThreads ends none; an OutboxChanged that ends a later command
 //     also ends a hold (commandDone);
 //   - at Live and at NotJoined, a waiting /join line whose room is joined
@@ -29,7 +30,8 @@ import (
 //     goTo), and a move to another room ends both follows (userMoved).
 //
 // Nor listed is what the user does, or what Update does after each event
-// (the follows' opens, the create checks' run). The retrying mark of a failure
+// (the follows' opens, the create checks' run, and settleAsk, which ends the
+// room ask on its RoomAsked or once the room is known). The retrying mark of a failure
 // row is no wait of the list: rowsState (states.go) clears it.
 
 // endCause is a change of a server's session that ends waits.
@@ -63,15 +65,31 @@ func noText(end func(*Shell, int)) waitEnd {
 	}
 }
 
+// linesEnd is the end of the /join lines by end; where it ends one, a room
+// ask of the server goes with nothing said (M3.10j2, B14).
+func linesEnd(end waitEnd) waitEnd {
+	return func(m *Shell, i int) tea.Cmd {
+		was, n := m.notice, len(m.servers[i].joins)
+		cmd := end(m, i)
+		if len(m.servers[i].joins) < n {
+			m.joinSaid(i, was, true)
+		}
+		return cmd
+	}
+}
+
 type sessionWait struct {
 	name string
 	end  [endCauses]waitEnd
 }
 
 // sessionWaits lists the waits, in the order their ends run, which keeps
-// the status bar's text: the /join lines' is the last said. A function,
-// as the ends call what they like with no initialization cycle. A rule
-// number is of the brief named beside it.
+// the status bar's text: the /join lines' is said after the others', and it
+// stays. The room ask's end comes after it, and says its own only when no
+// /join line ended by the same change: such a line takes the ask with it
+// (linesEnd), also where its list's loss is told before the change
+// (notJoinedEvent; M3.10j2, B14). A function, as the ends call what they like
+// with no initialization cycle. A rule number is of the brief named beside it.
 func sessionWaits() []sessionWait {
 	drop, idle := noText((*Shell).dropCommandList), noText((*Shell).idleCommandList)
 	follow, checks := noText((*Shell).endJoinFollow), noText((*Shell).dropCreateChecks)
@@ -129,12 +147,22 @@ func sessionWaits() []sessionWait {
 			causeReplaced:       holds,
 		}},
 		{"/join lines", [endCauses]waitEnd{
-			causeLost:           (*Shell).loseForLive,
-			causeSignedOut:      (*Shell).signOutJoins,
-			causeClosed:         (*Shell).signOutJoins, // M3.1d3, B12
-			causeAnotherAccount: (*Shell).endForLive,   // fix-join-leave-signed-out, F4
-			causeRenamed:        keptWait,              // fix-join-leave-signed-out, F4: an N70 rename keeps the wait
-			causeReplaced:       noText((*Shell).forgetJoins),
+			causeLost:           linesEnd((*Shell).loseForLive),
+			causeSignedOut:      linesEnd((*Shell).signOutJoins),
+			causeClosed:         linesEnd((*Shell).signOutJoins), // M3.1d3, B12
+			causeAnotherAccount: linesEnd((*Shell).endForLive),   // fix-join-leave-signed-out, F4
+			causeRenamed:        keptWait,                        // fix-join-leave-signed-out, F4: an N70 rename keeps the wait
+			causeReplaced:       linesEnd(noText((*Shell).forgetJoins)),
+		}},
+		// M3.10j2, B8, B9: the ask ends with the session's part; a wait a
+		// retry_after asked for goes with a sign-out or another account.
+		{"room ask", [endCauses]waitEnd{
+			causeLost:           (*Shell).loseAsk,
+			causeSignedOut:      (*Shell).signOutAsk,
+			causeClosed:         (*Shell).loseAsk,
+			causeAnotherAccount: (*Shell).otherAccountAsk,
+			causeRenamed:        keptWait,
+			causeReplaced:       (*Shell).replaceAsk,
 		}},
 	}
 }

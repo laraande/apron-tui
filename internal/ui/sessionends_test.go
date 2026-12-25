@@ -107,7 +107,28 @@ func endsWaits() []endsWait {
 	held := func(m *Shell) string {
 		return fmt.Sprintf("roomless %v, rooms %d", m.servers[0].roomlessHeld, len(m.servers[0].roomHeld))
 	}
+	ask := func(m *Shell) string { return fmt.Sprintf("asking %v, bar %q", m.roomAsk != nil, noteText(m)) }
+	gone := func(why string) string { return fmt.Sprintf("asking false, bar %q", "can't open #nope: "+why) }
 	return []endsWait{
+		{"room ask", "ask about a room", 0, func(t *testing.T) *Shell {
+			m, _, _ := joinShell(Options{}, 100, 30)
+			takesAsks(m)
+			feed(m, replyView(m, linkMsg("apron:?room=nope")))
+			keys(m, "up", "o", "enter")
+			if m.roomAsk == nil {
+				t.Fatal("no ask")
+			}
+			return m
+		}, ask, endsWant(`asking true, bar ""`, map[string]string{
+			"idle":             gone("the connection was lost"),
+			"connecting":       gone("the connection was lost"),
+			"backoff":          gone("the connection was lost"),
+			"closed":           gone("the connection was lost"),
+			"replaced":         gone("the connection was lost"),
+			"signed out":       gone("Example Chat is not signed in"),
+			"another sign-in":  gone(accountChanged),
+			"another identity": gone(accountChanged),
+		})},
 		{"/join lines", "join line for Live, an ID", 0, line(client.Listing, "/join Qux", false), joins, endsWant(`lines 1, queued 0, bar "looking for #Qux…"`, map[string]string{
 			"idle":             `lines 0, queued 1, bar "joining #Qux…"`,
 			"connecting":       `lines 0, queued 1, bar "joining #Qux…"`,

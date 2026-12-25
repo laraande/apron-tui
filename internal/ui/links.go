@@ -297,8 +297,11 @@ func (m *Shell) linkHints(g glyphs) []string {
 		switch where, _ := m.apronWhere(*it.apron, m.links.srv); where {
 		case apronGo:
 			does = "go"
-		case apronRead, apronAgain:
-			does = "read" // M3.10j1, B1, B10
+		case apronRead, apronAgain, apronAsk:
+			does = "read" // M3.10j1, B1, B10; M3.10j2, B1
+		}
+		if m.asked1() {
+			does = "read" // M3.10j2, B1: also while the rooms load again
 		}
 	}
 	switch {
@@ -601,6 +604,12 @@ func (m *Shell) linksKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 // nothing within enterAgain of the Enter before it on the same link (B11).
 func (m *Shell) enterLink() tea.Cmd {
 	s, now := m.links, m.clock()
+	if m.asked1() {
+		// M3.10j2, B3: nothing changes, and the repeats of a held Enter stay
+		// repeats after it ends.
+		s.entered, s.enterSel, s.enteredAt = true, s.sel, now
+		return nil
+	}
 	again := s.entered && s.enterSel == s.sel && now.Sub(s.enteredAt) < enterAgain
 	s.entered, s.enterSel, s.enteredAt = true, s.sel, now
 	if again {

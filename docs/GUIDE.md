@@ -339,8 +339,9 @@ anyone. It opens at its newest message, in the mode you were in, and the draft
 of the room you left stays there. Earlier messages load as in any room.
 
 `Enter` in the `o` view on an [Apron link](#apron-links) or a `#room_id` to a
-[known room or thread](#rooms-named-in-text) you have not joined opens it the
-same way, in selection mode, on a server that is connected and has rooms.
+room or thread you have not joined opens it the same way, in selection mode,
+on a server that is connected and has rooms. For one that is not yet
+[known](#rooms-named-in-text), apron-tui first asks the server about it.
 
 While it is open:
 
@@ -882,6 +883,14 @@ more until you sign in again or restart apron-tui when two connections in a row
 end on a message too large to read that may have been such an answer, with no
 such question answered in between.
 
+`Enter` on [a link to a room not known](#apron-links) asks about its ID again,
+whatever was asked before and also when apron-tui asks no more by itself, but
+not while a [wait the server asked for](#apron-links) runs. It is not one of
+the 64, and the ID can be up to 4,096 bytes long. When the server answers it by
+saying to slow down, refuses it as unsupported or denied, or answers about
+another room, apron-tui asks no more by itself either until the next
+connection.
+
 What the lists and these answers name is remembered: the last list of rooms,
 the last list of a room's threads, and up to 500 rooms of earlier lists and
 answers, until you quit apron-tui, sign out or sign in as another account, your
@@ -1040,10 +1049,11 @@ not fit whole; the address below holds it. A room drawn by its ID has the ID
 first and its title, if it has one, dim at the end: `#r_82 · not joined ·
 #~ops`. The line names no server and no thread's room. `Enter` on it
 does what it does on that Apron link, on the message's own server: it goes to a
-room you are in, opens a known one you are not in [to
-read](#reading-without-joining), and else copies the address and says why. It
-never joins. A link in the text with the same address to the same room is one
-entry with it.
+room you are in, opens one you are not in [to
+read](#reading-without-joining), asking the server first about one that is not
+[known](#rooms-named-in-text), and else [says why](#apron-links) it did not,
+most often with the address copied. It never joins. A link in the text with the
+same address to the same room is one entry with it.
 
 `o` does nothing on your unsent or just-sent messages, on a command's line, or
 on rows about the room. The list stays as it was when you opened it.
@@ -1053,7 +1063,7 @@ on rows about the room. The list stays as it was when you opened it.
 | `j`/`k`, the arrows | The next or previous link |
 | `g`/`G` | The first or last link |
 | `Space`/`b`, `PgDn`/`PgUp` | Scroll a page |
-| `Enter` | Copy the address, and open it with [`$BROWSER`](#the-browser-variable) or in a browser if one is here; on an [Apron link](#apron-links) or a `#room_id`, go to its room if you are in it, or open a known one to read |
+| `Enter` | Copy the address, and open it with [`$BROWSER`](#the-browser-variable) or in a browser if one is here; on an [Apron link](#apron-links) or a `#room_id`, go to its room if you are in it, or open it to read |
 | `y` | Copy the address |
 | `Esc`, `q`, `o` | Close |
 
@@ -1167,7 +1177,7 @@ It also keeps it:
 A label follows a rename, a join or a leave at once.
 
 In the `o` list, `Enter` follows an Apron link that names a room you are in,
-or a [known room](#rooms-named-in-text) you are not in. Its host line there
+or one you are not in. Its host line there
 says `Apron link`, then `not joined` for a [known room](#rooms-named-in-text)
 you are not in, then where it leads, such as `#ops, a message` (with ` in
 <server>` when that is not the message's own server; in a narrow window the
@@ -1199,9 +1209,10 @@ that went to a room or opened one, each further `Enter` within a second of the
 one before does nothing, so holding the key is safe; any other key, a paste, a
 click or the wheel ends that at once.
 
-`Enter` on a link to a known room or thread you have not joined closes the list
-and opens it [to read](#reading-without-joining), with a message selected,
-without joining it or copying anything. The hint says `Enter read`. A link that
+`Enter` on a link to a room or thread you have not joined, on a server that is
+connected and has rooms, closes the list and opens it [to
+read](#reading-without-joining), with a message selected, without joining it
+or copying anything. The hint says `Enter read`. A link that
 names a message selects it once it is loaded; older messages are not fetched to
 find it, and when a read ends without it the bar says `that message is not
 loaded`. If the read fails, the bar says why instead, and `R` tries again and
@@ -1212,25 +1223,51 @@ again, as `R` does, but a message that is loaded is only selected, and for a
 `message` that is no message ID the bar only says `that message is not loaded`.
 A title changed while the list was open shows in the room, not in the list.
 
-On any other Apron link `Enter` copies the address and says why it did not go.
-That includes a room your server has not named to apron-tui yet:
+When the room is not [known](#rooms-named-in-text), `Enter` first asks the
+link's server about that one ID: the list stays, the bar says `asking about
+#r_82…`, and the room opens to read at the answer. Nothing is joined or copied.
+Any other key, a paste, a click or the wheel cancels, and nothing opens later
+(an `Enter` on the same link changes nothing); `Enter` then asks again. When
+the room can't be opened the list stays and the bar says why, with nothing
+copied (`y` copies the address). When what ends the question, such as a lost
+connection, also ends a `/join` that was still looking for its room, the bar
+says only what became of the `/join`. An `Enter` within a second of the one
+before does nothing, so wait a second before you try again:
+
+| The bar says, after `can't open #r_82: ` | What to do |
+|---|---|
+| the server's own words, such as `Unknown room "r_82"` | The ID may be wrong, or the room is not yours to see |
+| `the server doesn't list it` | The same |
+| `no answer · Enter tries again`, `the server's answer can't be read · Enter tries again`, `too busy · Enter tries again` | Press `Enter` again |
+| `you are in it, but it is not listed yet` | Wait, or look with `Ctrl+K` |
+| `its ID is too long` | Nothing: an ID over 4,096 bytes is not asked about |
+| `the connection was lost`, `<server> is not signed in` | Reconnect or sign in, then open the link again |
+| `you are signed in as another account now` | Press `Enter` again once the server's rooms are loaded: it asks as this account |
+| `<server> has no rooms` | Nothing: that server has no rooms to go to |
+
+A server that asks apron-tui to slow down gets `the server asks to wait 30s`
+in the bar; until that time is over `Enter` on a link to any room not known on
+that server says the time left and asks nothing.
+
+On every other Apron link `Enter` copies the address and says why it did not
+go:
 
 | The bar says, after `copied; ` | What to do |
 |---|---|
 | `an invite or sign-in link is not followed here` | A link with a token is only ever copied |
 | `not one of your servers: /add-server …` | Add the server with that command; where its address ends in `?…`, type what the link's `server` has there |
-| `you are not in #ops: /join it first` (or `on <server>`) | Join the room, or list the rooms with `Ctrl+K`, then open the link again |
 | `<server> is not signed in`, `is still loading its rooms`, `is not connected` | Sign in or wait |
 | `<server> has no rooms` | Nothing: that server has no rooms to go to |
 | `that link names no room`, `that link can't be read` | Nothing |
 
-A room is known once a list of rooms or threads not joined has named it (or
-the server has answered for its ID, when a message writes it as `#room_id`).
-`Ctrl+K` asks for those lists. Once it is known, `Enter` opens it to read.
+A room is known once a list of rooms or threads not joined has named it, or
+the server has answered for its ID, when a message writes it as `#room_id` or
+you press `Enter` on a link to it. Once it is known, `Enter` opens it to read
+with no question.
 
 In a narrow window the bar says only `not followed: an invite or sign-in
-link`, `not one of your servers` or `you are not in #ops` for the first three,
-and cuts with `…` what still has no room.
+link` or `not one of your servers` for the first two, and cuts with `…` what
+still has no room.
 
 A link never joins a room, connects to a server or signs you in.
 

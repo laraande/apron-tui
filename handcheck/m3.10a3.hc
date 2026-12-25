@@ -1,11 +1,11 @@
 # M3.10a3 (PR #597): Apron links in the `o` view, against aprond. You made
 # #design; bob posted three messages, each with one link: to the room
-# general (#General), to a room you are not in, and to #General with a
-# message it does not hold. From #design, `o` shows `Apron link`, where it
+# general (#General), to a room the server does not have, and to #General
+# with a message it does not hold. From #design, `o` shows `Apron link`, where it
 # leads and `Enter go`; Enter puts #General in view in SELECT and says
-# `that message is not loaded`. A link to a room you are not in says
-# `you are not in` and stays in the view. Since M3.10f the links to
-# #General are drawn as labels in the messages.
+# `that message is not loaded`. A link to a room the server does not have is
+# asked about (M3.10j2): it says `can't open` and stays in the view. Since
+# M3.10f the links to #General are drawn as labels in the messages.
 #
 # It presses Enter ONLY ON APRON LINKS, which start no browser.
 # This WRITES TO THE CLIPBOARD of the terminal it runs in (OSC 52), where
@@ -32,7 +32,7 @@ check "a link with a message goes to its room and says it is not loaded"
   see   "SELECT"
   see-not "VIEW"
 
-check "a link to a room you are not in is only copied"
+check "a link to a room the server does not have says why"
   key   ctrl+p
   see   "elsewhere https://link.apron.chat/#room=nope"
   key   k
@@ -40,8 +40,9 @@ check "a link to a room you are not in is only copied"
   see   "Apron link"
   see   "#nope"
   see-not "Enter go"
+  see   "Enter read"
   key   enter
-  see   "you are not in #nope"
+  see   "can't open #nope: Unknown room \"nope\""
   see   "VIEW"
 
 check "a link to a room you are in goes there at once"

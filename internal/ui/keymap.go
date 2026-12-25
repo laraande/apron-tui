@@ -56,7 +56,7 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	if m.keepsMsgWait(k) {
 		m.goEnter = time.Time{}
 	} else {
-		m.inputAfterLink()
+		m.inputAfterLink(k)
 	}
 	// A notice goes at the next key (slice M2.2h3); on the welcome screen
 	// too (Ctrl+Y's). The \n dropped above is no key of its own: what the

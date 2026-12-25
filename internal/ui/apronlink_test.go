@@ -208,7 +208,6 @@ var apronStates = []struct {
 	{"reconnecting", "apron:?room=nope", stateSet(client.Backoff), "Example Chat is not connected", "", "#nope"},
 	{"no rooms", "apron:?room=nope", func(m *Shell) { m.servers[0].hasRooms = false },
 		"Example Chat has no rooms", "", "#nope"},
-	{"not in, here", "apron:?room=nope", nil, "you are not in #nope: /join it first", "you are not in #nope", "#nope"},
 	// A known room is opened to read when its server is live (M3.10j1, B1),
 	// so its title is met on a link still copied.
 	{"a known room, not connected", "apron:?room=r9&message=5", func(m *Shell) {
@@ -218,10 +217,12 @@ var apronStates = []struct {
 	{"a token, a known room not joined", "apron:?room=r9&token=abc", func(m *Shell) {
 		feed(m, serverMsg{0, client.NotJoined{Rooms: []client.NotJoinedRoom{{ID: "r9", Title: "releases"}}}})
 	}, "an invite or sign-in link is not followed here", "not followed: an invite or sign-in link", "invite or sign-in link"},
-	{"not in, another server", "apron:?server=wss://home.example/&room=nope", func(m *Shell) { m.servers[1].hasRooms = true },
-		"you are not in #nope on Home Lab", "you are not in #nope", "#nope in Home Lab"},
-	{"not in, no room in view", "apron:?room=nope", func(m *Shell) { m.cur = roomRef{} },
-		"you are not in #nope on Example Chat", "you are not in #nope", "#nope"},
+	// A room not known is asked about when its server is live with rooms
+	// (M3.10j2, B2; TestApronLinkOnlyCopied's asks).
+	{"no rooms, another server", "apron:?server=wss://home.example/&room=nope", nil,
+		"Home Lab has no rooms", "", "#nope in Home Lab"},
+	{"no rooms, no room in view", "apron:?room=nope", func(m *Shell) { m.cur, m.servers[0].hasRooms = roomRef{}, false },
+		"Example Chat has no rooms", "", "#nope"},
 }
 
 func stateSet(st client.State) func(*Shell) {
@@ -278,9 +279,58 @@ func TestApronLinkOnlyCopied(t *testing.T) {
 	}
 }
 
+// apronAsks are the rows of M3.10j2's first table that don't copy: what
+// Enter asks and says of a room not known on a live server with rooms
+// (B2, B5, B10).
+var apronAsks = []struct {
+	name  string
+	dest  string
+	set   func(m *Shell)
+	asked []roomRef
+	bar   string // "" for the asking notice
+}{
+	{"here", "apron:?room=nope", nil, []roomRef{{0, "nope"}}, ""},
+	{"another server", "apron:?server=wss://home.example/&room=nope", func(m *Shell) {
+		m.servers[1].state, m.servers[1].hasRooms = client.Live, true
+	}, []roomRef{{1, "nope"}}, ""},
+	{"no room in view", "apron:?room=nope", func(m *Shell) { m.cur = roomRef{} }, []roomRef{{0, "nope"}}, ""},
+	{"a wait", "apron:?room=nope", func(m *Shell) { m.servers[0].askWaitTo = m.clock().Add(30 * time.Second) },
+		nil, "the server asks to wait 30s"},
+	{"a wait that is over", "apron:?room=nope", func(m *Shell) { m.servers[0].askWaitTo = m.clock() },
+		[]roomRef{{0, "nope"}}, ""},
+	{"an ID over 4096 bytes", "apron:?room=" + strings.Repeat("a", client.MaxRoomAskID+1), nil,
+		nil, "can't open #aaaaaaaaaaaaaaaaaaaaaaa…: its ID is too long"},
+	{"an ID of 4096 bytes", "apron:?room=" + strings.Repeat("a", client.MaxRoomAskID), nil,
+		[]roomRef{{0, strings.Repeat("a", client.MaxRoomAskID)}}, ""},
+}
+
+func TestApronLinkOnlyCopiedAsks(t *testing.T) {
+	for _, tc := range apronAsks {
+		t.Run(tc.name, func(t *testing.T) {
+			b := &browser{}
+			m := apronOn(t, Options{Browser: b.option()}, 100, 30, tc.dest)
+			noCalls(t, m)
+			asked := takesAsks(m)
+			if tc.set != nil {
+				tc.set(m)
+			}
+			silent(t, keys(m, "enter"))
+			if !slices.Equal(asked.rooms(), tc.asked) || len(b.got) != 0 || m.top() != modeView {
+				t.Errorf("asked %v, opened %q, mode %v", asked.rooms(), b.got, m.top())
+			}
+			switch bar := lastRow(m); {
+			case tc.bar == "" && (noteText(m) != "" || !strings.Contains(bar, "asking about #")):
+				t.Errorf("bar %q, note %q", bar, noteText(m))
+			case tc.bar != "" && (noteText(m) != tc.bar || m.notice.st != stWarn || !strings.Contains(bar, tc.bar)):
+				t.Errorf("bar %q, want %q", bar, tc.bar)
+			}
+		})
+	}
+}
+
 func TestApronLinkHeadings(t *testing.T) {
 	for _, tc := range apronStates {
-		if tc.name == "not in, no room in view" {
+		if tc.name == "no rooms, no room in view" {
 			continue // no message to open the view on
 		}
 		t.Run(tc.name, func(t *testing.T) {
@@ -592,8 +642,10 @@ func TestApronLinkHint(t *testing.T) {
 	if bar := lastRow(m); !strings.Contains(bar, goes) {
 		t.Fatalf("bar %q", bar)
 	}
-	// Left while the view is open.
+	// Left while the view is open, on a server not connected: a live one
+	// would be asked about it (M3.10j2, B2).
 	ops := m.servers[0].rooms["ops"]
+	m.servers[0].state = client.Backoff
 	delete(m.servers[0].rooms, "ops")
 	m.reorder()
 	if bar := lastRow(m); !strings.Contains(bar, stays) {
@@ -604,7 +656,7 @@ func TestApronLinkHint(t *testing.T) {
 	}
 	copies(t, keys(m, "enter"), "apron:?room=ops")
 	// Joined within the second: that Enter does nothing, the next goes.
-	m.servers[0].rooms["ops"] = ops
+	m.servers[0].rooms["ops"], m.servers[0].state = ops, client.Live
 	m.reorder()
 	silent(t, keys(m, "enter"))
 	if m.top() != modeView {
@@ -1197,8 +1249,11 @@ func TestApronLinkHostile(t *testing.T) {
 			t.Run(fmt.Sprintf("%s %d", tc.name, w), func(t *testing.T) {
 				// The view and the Enters, with h in every place: each
 				// screen is given to see.
+				opened := 0
 				run := func(h string, see func(m *Shell)) {
 					m := apronOn(t, Options{}, w, 30, tc.dest(h))
+					takesAsks(m)
+					takesReads(m)
 					m.servers[0].title = h + "QQ"
 					m.servers[1].title = h + "QQ"
 					feed(m, serverMsg{0, client.NotJoined{Rooms: []client.NotJoinedRoom{{ID: "nope", Title: h + "QQ nj"}}}})
@@ -1210,6 +1265,11 @@ func TestApronLinkHostile(t *testing.T) {
 					see(m)
 					keys(m, "enter")
 					see(m)
+					if a := m.roomAsk; a != nil { // the ask's failure (M3.10j2, B8)
+						feed(m, serverMsg{a.ref.srv, client.RoomAsked{RoomID: a.ref.id, Ask: a.n,
+							Outcome: client.AskRefused, Err: &proto.Error{Code: -32001, Message: h + "QQ why"}}})
+						see(m)
+					}
 					for _, st := range []client.State{client.SignedOut, client.Listing, client.Backoff, client.Live} {
 						if m.links == nil {
 							break
@@ -1218,6 +1278,19 @@ func TestApronLinkHostile(t *testing.T) {
 						m.servers[0].state = st
 						keys(m, "enter")
 						see(m)
+					}
+					if a := m.roomAsk; a != nil { // and the open (M3.10j2, B2)
+						feed(m, serverMsg{a.ref.srv, client.RoomsNamed{Teach: true, Rooms: []client.NamedRoom{{ID: a.ref.id, Title: h + "QQopen"}}}})
+						if m.links != nil {
+							t.Error("not opened")
+						}
+						opened++
+						see(m)
+						// The marker after the title: in the sidebar's row, or
+						// in the header of a window too narrow for one.
+						if !strings.Contains(plainScreen(m), "QQopen") {
+							t.Errorf("no marker after the opened room's title:\n%s", plainScreen(m))
+						}
 					}
 				}
 				// The styles drawn from plain text in the same places.
@@ -1230,30 +1303,27 @@ func TestApronLinkHostile(t *testing.T) {
 				inBar := 0
 				run(hostile.All, func(m *Shell) {
 					hostile.Check(t, tc.name, m.View().Content, allowed)
-					if tc.name == validRoom {
+					if tc.name == validRoom && m.links != nil {
 						head, _ := linkText(t, m, 0)
 						if got := strings.Join(head, ""); got != "Apron link · #QQ" && !strings.HasPrefix(got, "Apron link · not joined · #QQ") {
 							t.Errorf("heading %q", head)
 						}
-						if said := noteText(m); strings.Contains(said, "you are not in") {
-							inBar++
-							if !strings.HasPrefix(said, "copied; you are not in #QQ: ") || w == 100 && !strings.Contains(lastRow(m), said) {
-								t.Errorf("bar %q, drawn %q", said, lastRow(m))
-							}
-						}
 					}
-					if tc.name == validElsewhere {
+					if tc.name == validElsewhere && m.links != nil {
 						head, _ := linkText(t, m, 0)
 						if !strings.HasPrefix(strings.Join(head, ""), "Apron link · #QQ in ") {
 							t.Errorf("heading %q", head)
 						}
-						if said := noteText(m); strings.Contains(said, "you are not in") {
-							inBar++
-							want := "copied; you are not in #QQ on " + m.apronServer(1, &apronNames{}).String()
-							if said != want || !strings.HasSuffix(said, "QQ") ||
-								w == 100 && !strings.Contains(lastRow(m), "you are not in #QQ on ") {
-								t.Errorf("bar %q, drawn %q", said, lastRow(m))
-							}
+					}
+					if said := noteText(m); strings.HasPrefix(said, "can't open #") {
+						inBar++
+						// The ID's own characters gone and its marker left, then the
+						// message's (B13).
+						if valid := tc.name == validRoom || tc.name == validElsewhere; valid && !strings.HasPrefix(said, "can't open #QQ: ") {
+							t.Errorf("the room in the bar: %q", said)
+						}
+						if !strings.Contains(said, "QQ why") || w == 100 && !strings.Contains(lastRow(m), said) {
+							t.Errorf("bar %q, drawn %q", said, lastRow(m))
 						}
 					}
 					// The marker after each hostile string is drawn, in the
@@ -1268,13 +1338,11 @@ func TestApronLinkHostile(t *testing.T) {
 						t.Errorf("no marker:\n%s", plainScreen(m))
 					}
 				})
-				if tc.name == validRoom && inBar != 2 {
-					t.Errorf("the bar named the room %d times, want 2", inBar)
+				if (tc.name == validRoom || tc.name == validElsewhere) && inBar == 0 {
+					t.Error("the ask's failure was not said")
 				}
-				// The states set are the first server's, so every Enter
-				// says it of the other one.
-				if tc.name == validElsewhere && inBar != 5 {
-					t.Errorf("the bar named the room and its server %d times, want 5", inBar)
+				if (tc.name == validRoom || tc.name == validElsewhere) && opened != 2 { // plain and hostile
+					t.Errorf("the asked room opened %d times, want 2", opened)
 				}
 			})
 		}

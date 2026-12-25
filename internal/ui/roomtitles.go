@@ -129,7 +129,7 @@ const (
 	// has a length cap, and an earlier room is held after its frame's list
 	// is gone.
 	maxLearnedTitle = 4096
-	maxLearnedID    = 4096
+	maxLearnedID    = client.MaxRoomAskID // one over it is not asked about
 )
 
 // The lists that name rooms not joined.

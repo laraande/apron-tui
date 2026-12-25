@@ -432,7 +432,7 @@ func (m *Shell) notJoinedEvent(i int, ev client.NotJoined) tea.Cmd {
 		return nil
 	}
 	var cmds []tea.Cmd
-	waits := s.joins
+	was, waits := m.notice, s.joins
 	s.joins = nil
 	for _, w := range waits {
 		if w.forLive {
@@ -444,6 +444,12 @@ func (m *Shell) notJoinedEvent(i int, ev client.NotJoined) tea.Cmd {
 			continue
 		}
 		cmds = append(cmds, m.joinEnded(i, w, ev))
+	}
+	if len(cmds) > 0 {
+		// A loss comes before the event that says what changed, and a failed
+		// write before the connection's end; an event that says NotLive or
+		// NoRooms comes after its own, and its Lost is an earlier ask's.
+		m.joinSaid(i, was, ev.NotSent == client.SendFailed || ev.NotSent == client.Sent && ev.Lost != client.NotLost)
 	}
 	return tea.Batch(cmds...)
 }
