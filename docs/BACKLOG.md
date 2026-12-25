@@ -413,6 +413,21 @@ lost data, a crash or a stall: the §9.10 list).
   sender and build of today; tests for a mention, the typing part, `/invite`
   and `/remove`.
 
+### `login --token` doesn't say that a rotated token was lost
+
+- **Kind:** bug
+- **What goes wrong:** when the token given is the stored one, the
+  server returns a new one, and the save fails, `directAuth`
+  (`internal/signin/schemes.go`) returns the save's error alone. The
+  stored token may no longer work, and nothing says so; `login
+  --register` does (`tokenLost`).
+- **Where seen:** 2026-12-25, mapping the sign-in's code for its key
+  reader; read in the code, not reproduced.
+- **Severity:** low: it needs a save that fails right after a rotation.
+- **Fix:** fix lane: set `tokenLost` there too, only for a new token, as
+  F2 and F3 of `docs/briefs/fix-register-unsaved-token.md` say (a server
+  may repeat the one sent, N49), with a test beside those of `--register`.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -573,13 +588,15 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   note listing the table, with every rule #486's brief
   (`docs/briefs/fix-login-replace-ctrl-c.md`, F1 to F9) and NOTES N54,
   N55 and N59 decided, for the user to check.
-- **First step, done (2026-12-24):** the flow is in a package of its own,
-  `internal/signin` (the 2026-12-20 repo health review,
+- **First step, done (2026-12-24):** the flow is in a package of its
+  own, `internal/signin` (the 2026-12-20 repo health review,
   docs/health/2026-12-20-m3.4.md, #5); `cmd` keeps the flags and the
   UI's adapter (`signin_ui.go`), and the tests that start from the flags
-  stayed there. The rewrite happens in that package, with the
-  paste-input loop of the 2026-12-10 review's #3 (the "First" of
-  "Browser settings for the sign-in from inside the UI") inside it.
+  stayed there.
+- **Second step, done (2026-12-25):** the paste-input loop of the
+  2026-12-10 review's #3: both prompts take their pasted text from
+  `pasteInput` (`internal/signin/paste.go`), and the rewrite of the keys
+  builds on it, in that package.
 - **Why later:** the user chose it on 2026-12-20, to land #486 first; it
   rewrites the sign-in's key handling (about 400 to 600 lines) on the
   path conformance checks.
@@ -910,14 +927,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   review): the UI's sign-in takes `login`'s defaults for now (any free
   port, a browser when one is on this machine), and a browser on another
   device still works through the pasted redirect URL.
-- **First:** one paste-input loop for both sign-in prompts (the
-  2026-12-10 repo health review, #3): a `pasteInput` type (the
-  `PasteReader`, the quiet timer, the keys channel, end of input and
-  cancel) used by `(*pageSignIn).wait` and `(*pageSignIn).readToken`
-  (schemes.go; not `tail`'s `readToken`), and one sign-in
-  attempt as a function, so `wait` drops from cognitive complexity 70 to
-  about 25. Its own commit, before the settings; sign-in paths, so the
-  conformance run, and `FuzzPasteReader` for the reader.
 - **Done when:** both settings are read and passed to the UI's
   sign-in, with tests; docs/CONFIGURATION.md lists them.
 
