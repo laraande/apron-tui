@@ -293,22 +293,7 @@ func (r *mdRenderer) list(n *ast.List, first, rest []span, depth int) []Line {
 // more columns than fit two cells each is drawn as one line per row, its
 // cells separated by the column separator.
 func (r *mdRenderer) table(n *east.Table, first, rest []span) []Line {
-	var rows [][][]span
-	header := -1
-	for row := n.FirstChild(); row != nil; row = row.NextSibling() {
-		a := attr(0)
-		if _, ok := row.(*east.TableHeader); ok {
-			a = attrBold
-			header = len(rows)
-		}
-		var cells [][]span
-		for cell := row.FirstChild(); cell != nil; cell = cell.NextSibling() {
-			// Tabs are expanded before the cell is measured.
-			r.prev = ""
-			cells = append(cells, expandTabs(r.o.relabel(r.inlines(cell, a))))
-		}
-		rows = append(rows, cells)
-	}
+	rows, header := r.tableCells(n)
 	cols := 0
 	for _, row := range rows {
 		cols = max(cols, len(row))
@@ -326,29 +311,62 @@ func (r *mdRenderer) table(n *east.Table, first, rest []span) []Line {
 	}
 	room := avail - sepW*(cols-1)
 	if room < 2*cols || r.width == noWrap { // the copy too (M3.10a1, B4)
-		var out []Line
-		pre := first
-		for _, row := range rows {
-			// goldmark pads every row to the header's columns; the empty
-			// cells at the end are not drawn, so the output stays in
-			// proportion to the input.
-			for len(row) > 0 && spansWidth(row[len(row)-1]) == 0 {
-				row = row[:len(row)-1]
-			}
-			var runs []span
-			for i, cell := range row {
-				if i > 0 {
-					runs = append(runs, span{r.g.tableSep, attrMark})
-				}
-				runs = append(runs, cell...)
-			}
-			out = append(out, wrap(runs, r.width, pre, rest, wordWrap)...)
-			pre = rest
-		}
-		return out
+		return r.tableRows(rows, first, rest)
 	}
 	fitColumns(widths, room)
+	return r.tableGrid(rows, header, widths, first, rest)
+}
 
+// tableCells renders the cells of each row of n, and says which row is the
+// header (-1: none).
+func (r *mdRenderer) tableCells(n *east.Table) (rows [][][]span, header int) {
+	header = -1
+	for row := n.FirstChild(); row != nil; row = row.NextSibling() {
+		a := attr(0)
+		if _, ok := row.(*east.TableHeader); ok {
+			a = attrBold
+			header = len(rows)
+		}
+		var cells [][]span
+		for cell := row.FirstChild(); cell != nil; cell = cell.NextSibling() {
+			// Tabs are expanded before the cell is measured.
+			r.prev = ""
+			cells = append(cells, expandTabs(r.o.relabel(r.inlines(cell, a))))
+		}
+		rows = append(rows, cells)
+	}
+	return rows, header
+}
+
+// tableRows draws one line per row, wrapped as text is, with the column
+// separator between its cells.
+func (r *mdRenderer) tableRows(rows [][][]span, first, rest []span) []Line {
+	var out []Line
+	pre := first
+	for _, row := range rows {
+		// goldmark pads every row to the header's columns; the empty
+		// cells at the end are not drawn, so the output stays in
+		// proportion to the input.
+		for len(row) > 0 && spansWidth(row[len(row)-1]) == 0 {
+			row = row[:len(row)-1]
+		}
+		var runs []span
+		for i, cell := range row {
+			if i > 0 {
+				runs = append(runs, span{r.g.tableSep, attrMark})
+			}
+			runs = append(runs, cell...)
+		}
+		out = append(out, wrap(runs, r.width, pre, rest, wordWrap)...)
+		pre = rest
+	}
+	return out
+}
+
+// tableGrid draws the rows in columns of the given widths, each cell
+// wrapped in its own, with a rule under the header row.
+func (r *mdRenderer) tableGrid(rows [][][]span, header int, widths []int, first, rest []span) []Line {
+	cols := len(widths)
 	var out []Line
 	pre := first
 	for ri, row := range rows {
