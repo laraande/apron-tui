@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 648,
+  "head": "ad6d9491810422984c3d34d7634c1b2167214592",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "c437c2b311c8d879b0a22bfbc55f73cdba2da113",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-25T08:58:56-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.10a3.hc",
+      "sha256": "bb5a6a0de5d86a948ef385268e5bb201ca12dd38c83349d432086ee4eaa00efc",
+      "checks": [
+        {
+          "label": "a link with a message goes to its room and says it is not loaded",
+          "result": "pass"
+        },
+        {
+          "label": "a link to a room the server does not have says why",
+          "result": "pass"
+        },
+        {
+          "label": "a link to a room you are in goes there at once",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.10j2.hc",
+      "sha256": "f7bdd0af57dd096505b6c83fddf5a35754c23d96acec0d3c6ee8d499b7f26ff3",
+      "checks": [
+        {
+          "label": "you leave a room, and no list is asked after",
+          "result": "pass"
+        },
+        {
+          "label": "Enter on a link to #General asks about it and opens it to read",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 2,
+    "paths": 1
+  },
+  "again": "make handcheck PR=648",
+  "published_by": "laraande"
+}
