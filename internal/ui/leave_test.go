@@ -476,14 +476,17 @@ func TestLeaveQuestionIgnoresStrayLF(t *testing.T) {
 	if !slices.Equal(rec.rooms, []roomRef{{0, "dm"}}) {
 		t.Errorf("leaves %v", rec.rooms)
 	}
-	// Where Return sends \n, it is Return: no; but not the \n of the \r\n
-	// that asked, which only key's drop keeps from it (no settle here).
-	m, s, rec := leaveShell(Options{ReturnLF: true}, 100, 30)
+	// Where Return sends \n, the \n of the \r\n that asked is no answer
+	// either: only key's drop keeps it from the question (no settle here).
+	m, _, _ = leaveShell(Options{ReturnLF: true}, 100, 30)
 	askLeave(t, m, "dm")
 	keys(m, "ctrl+j")
 	if m.confirm == nil || !m.asking() {
 		t.Fatalf("lf: the \\n of \\r\\n answered; bar %q", noteText(m))
 	}
+	// One later than crlfWindow is Return: no.
+	m, s, rec := leaveShell(Options{ReturnLF: true}, 100, 30)
+	askLeave(t, m, "dm")
 	m.View()
 	step(m, 100*time.Millisecond)
 	keys(m, "ctrl+j")
