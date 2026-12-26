@@ -30,7 +30,7 @@ taken when it is needed:
 
 | Phase | When | What changes |
 |---|---|---|
-| 1 | now | a nit is fixed in its PR or dropped, with no shared file; `main` is merged into an open PR only on a conflict; planning files run only their own tests; tooling work has its own backlog, `docs/TOOLING.md` |
+| 1 | now | a nit is fixed in its PR or dropped, with no shared file; `main` is merged into an open PR only on a conflict, or when it is ready and behind `main`; planning files run only their own tests; tooling work has its own backlog, `docs/TOOLING.md` |
 | 2 | when the backlog outgrows one file | the backlog moves to Linear: a triage inbox, states that say whether an item is ready, assignment as the claim |
 | 3 | when users send feedback | the TUI sends feedback straight to the Linear triage inbox |
 
@@ -105,17 +105,17 @@ or a draft PR is seen everywhere. At the end of a session, `handoff`
 pushes the new commits to it.
 
 Once pushed, the branch counts as opened: later changes are new commits,
-and `main` is merged in only on a conflict (below, "Pull requests and
-CI"), except for a slice's claim (below). `.claude/scripts/rebase.py`
-refuses a pushed branch. A fix-lane bug
-stays unpushed until `pr-ready` opens its PR (fix-brief); its claim is
-its worktree and its brief. A slice is claimed by
-pushing its brief commit (and the PLAN row edit before it, if any)
-**without `-u`**, as a draft PR, before it is built (slice-brief, "Claim
-it"); its builder gets the draft PR's number and writes it in the slice's
-PLAN row. Its built commits stay unpushed until `pr-ready`. While
-origin holds only those commits, `rebase.py --pushed-brief yes` can
-still rebase it (docs/PROCESS.md, "Rebasing a branch").
+and `main` is merged in only on a conflict, or when the PR is ready and
+behind `main` (below, "Pull requests and CI"), except for a slice's
+claim (below). `.claude/scripts/rebase.py` refuses a pushed branch. A
+fix-lane bug stays unpushed until `pr-ready` opens its PR (fix-brief);
+its claim is its worktree and its brief. A slice is claimed by pushing
+its brief commit (and the PLAN row edit before it, if any) **without
+`-u`**, as a draft PR, before it is built (slice-brief, "Claim it"); its
+builder gets the draft PR's number and writes it in the slice's PLAN
+row. Its built commits stay unpushed until `pr-ready`. While origin
+holds only those commits, `rebase.py --pushed-brief yes` can still
+rebase it (docs/PROCESS.md, "Rebasing a branch").
 
 If you drop the work, close the draft PR with a comment saying why. An
 agent leaves deleting the remote branch to a person (the push hook
@@ -322,8 +322,11 @@ command of the tests that read it, or `full`. Two checks are required to merge:
 `ci-ok` and `codeql-ok`. Each passes when everything that ran passed;
 work that didn't need to run counts as passed.
 
-**Merge `main` into an open PR only when it conflicts.** GitHub does not
-require a branch to be up to date before merging, and each update reruns
+**Merge `main` into an open PR only when it conflicts, or when it is
+ready and behind `main`.** The ruleset on `main` requires a branch to be
+up to date before it merges, so that CI has tested the PR together with
+everything merged before it: two PRs green alone can break `main`
+together. A draft that doesn't conflict waits, since each update reruns
 CI. Who rebases a branch before its PR opens, and how, is in
 `docs/PROCESS.md`, "Rebasing a branch". After a merge that touched
 `docs/BACKLOG.md`, `python3 -I -B .claude/scripts/backlog_merge.py

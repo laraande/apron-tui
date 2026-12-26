@@ -13,7 +13,8 @@ Eight lists:
 
 1. Pull requests ready to merge, in a suggested order: docs-only first
    (only Markdown no line of docs-coupled.txt lists), then by lines changed. Each
-   with its CI state, whether it conflicts with main, and its Deferred
+   with its CI state, whether it conflicts with main or is behind it
+   (the ruleset refuses both), and its Deferred
    section's items, each with the entry it names (a BACKLOG entry, found
    at origin/main or on the PR's branch, a Now entry of the tooling
    backlog, or a known gap: a row of docs/DESIGN.md §9.10) or "no entry
@@ -85,8 +86,8 @@ NOT_WORK = {"HEAD", "main", "gh-pages"}
 OPEN_LIMIT = 100
 ALL_LIMIT = 300
 ACTIVITY_EVENTS = 10  # a branch's newest events: enough to pass its deletions
-OPEN_FIELDS = ("number,title,isDraft,mergeable,statusCheckRollup,files,additions,deletions,body,headRefName,"
-               "isCrossRepository")
+OPEN_FIELDS = ("number,title,isDraft,mergeable,mergeStateStatus,statusCheckRollup,files,additions,deletions,body,"
+               "headRefName,isCrossRepository")
 RED = {"FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "ERROR"}
 ITEM_ID = re.compile(r"\**([A-Z]{1,3}[0-9]+)\b")
 FIELD = re.compile(r"- \*\*([^*]+?):\*\* ?(.*)")
@@ -417,6 +418,8 @@ def report(run, snap, now, days, worktrees=None, windows=None):
         for p in ready:
             merge = {"MERGEABLE": "merges cleanly", "CONFLICTING": "conflicts with main"}.get(
                 p.get("mergeable"), "conflicts unknown (GitHub still checking)")
+            if p.get("mergeStateStatus") == "BEHIND":  # GitHub says so only once the checks passed
+                merge = "behind main: needs main merged in"
             kind = "docs-only" if docs_only(_paths(p), patterns) else "code or tooling"
             print("   #%d %s" % (p["number"], c(p.get("title", ""), 90)))
             print("      %s, +%d/-%d, ci %s, %s" % (kind, p.get("additions", 0), p.get("deletions", 0),

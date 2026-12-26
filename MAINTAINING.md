@@ -147,14 +147,16 @@ is never posted without the maintainer approving its text.
 The maintainer merges; nobody merges their own PR.
 
 - **Smallest first.** When several PRs are ready, merge the docs-only
-  and small ones first: they rarely conflict, and the larger ones then
-  merge `main` in once, if they conflict at all.
-- **Don't ask for updates that aren't needed.** GitHub does not require
-  a branch to be up to date before merging. A PR that merges cleanly is
-  merged as it is; only a conflict calls for merging `main` in. Two
-  green PRs can still break `main` together without a conflict (a new
-  check and a file it refuses); the CI run on `main` after each merge
-  catches that, and a red `main` is fixed before anything else merges.
+  and small ones first: they rarely conflict with the ones left.
+- **One at a time.** The ruleset requires a branch to be up to date
+  with `main` before it merges, since two green PRs can break `main`
+  together without a conflict (a test and a helper it reads, changed
+  apart). So each merge leaves the other ready PRs behind: `main` is
+  merged into them and their CI runs again. The session watching a PR
+  does that by itself (the `pr-ready` skill, step 5). For a PR without
+  one (HISTORY.md's, a contributor's), press "Update branch" on GitHub;
+  for Dependabot's, comment `@dependabot rebase`. A draft waits until it
+  is ready. A red `main` is still fixed before anything else merges.
 - **HISTORY.md's standing PR** (a `docs/history-nightly-<date>` branch)
   is a nightly job's: each night adds the entries of what merged since.
   Merge it whenever its entries read right; the next night with an entry
