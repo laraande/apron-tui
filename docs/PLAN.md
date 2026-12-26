@@ -777,6 +777,32 @@ there, takes a post or a reaction without joining its author, and answers
 | **k1** posting joins | After j2. A post, a reply or a reaction in a room only read joins it at its turn, without a question, then goes, as the web client does (a post without joining is not delivered back to its author, spec 4.2.2); a refused join sends nothing: the post stays as a failed row, a reaction's refusal is said in the status bar. The empty input says `posting joins`. Not connected, all three are refused, the draft kept. Split from k by the user, 2026-12-25. No mockup | none of its own; extends item 14 | done; brief `docs/briefs/M3.10k1.md`; closes no §12 item (extends item 14: a post or a reaction in a room open to read joins it first) | #651 |
 | **k3** ask before joining | After k1, before k2. A message, a reply or a reaction in a room only read asks in the status bar before anything is queued: `posting joins #ops, and its members see it: join and send? y/N`. `y` joins and sends; any other key, `Enter` included, sends nothing and keeps the draft. Always, with no setting; `/join` and `R` on a failed row don't ask, nor does a second message while the first one's join runs. Reverses k1's "without a question" (the user, 2026-12-26). No mockup | none of its own; extends item 14 | in review; brief `docs/briefs/M3.10k3.md`; closes no §12 item (extends item 14: a post or a reaction that joins a room open to read asks first) | #656 |
 | **k2** changes join first | After k3. In a room only read, editing and deleting your own messages, starting a thread, `/rename` and `/topic` ask k3's question, and `y` joins the room as a post does (k1), then the change goes; `/leave`, moving, `/invite`, `/remove` and marking read stay refused (the user, 2026-12-26, in place of working there without joining). So deleting an old message of yours there joins the room, which its members see. Decided at the start: whether `/mute` and a server's command join too, and what a refused join does to an edit or a deletion. No mockup | none of its own; extends item 14 | planned | |
+| **l** terminal links | After k2, before M3.12a. A web address in a message is written as a terminal link (OSC 8), so that a ⌘-click in rex on the Mac or a tap on iOS opens all of it, also where it wraps. Only on an `http` or `https` address that apron-tui can open, and only where the visible text is exactly that address: this changes the security rule of DESIGN §8.5, §9.1 and §9.3 (the user, 2026-12-26). `terminal_links` in `config.toml`, on by default, turns it off. Terminal.app and Ghostty are tried by hand in this slice, the result in docs/TERMINALS.md; a bad one goes to the user before the merge. No mockup | none of its own; changes UX-N-b and V-UX-9 (DESIGN's findings tables) | planned | |
+
+The visible decisions of l, each as proposed with its row; the user agrees
+or changes them before the brief:
+
+1. **Which addresses.** Those that `Enter` in the `o` view may open in a
+   browser. In `text <url>` only the address is the link, never the text.
+   None on a `[suspicious link]`, on another scheme (`file:`, `mailto:`),
+   or on any address on the Apron links' host: those can carry a token,
+   and `o` follows them in apron-tui.
+2. **Where.** The message pane, threads included, and the addresses in the
+   `o` view, which wrap too. Not in the `v` view, code, a reply quote,
+   `tail` or the sign-in; terminal embeds stay as they are (DESIGN §9.4).
+3. **An address not wholly on screen has no link:** scrolled partly out of
+   the pane, folded, or partly covered. Its last rows alone could read as
+   another site's address. Once all of it shows, it is a link.
+4. **Look.** Unchanged. A terminal may underline a link under the pointer.
+5. **Clicks and taps.** In rex on the Mac a plain click still selects the
+   message, and a ⌘-click opens the address. On iOS a tap on an address
+   opens it and no longer selects the message; a tap beside it still does.
+   The help and docs/GUIDE.md, which says that a tap never opens a link,
+   say so.
+6. **The setting.** `terminal_links = true` or `false`, shown in the
+   Preferences and applied by `r` there. The links do not depend on
+   `mouse`, on color or on ASCII mode, and no terminal is detected: one
+   that does not know OSC 8 should ignore it.
 
 ## Planned: M3.11 to M3.12
 

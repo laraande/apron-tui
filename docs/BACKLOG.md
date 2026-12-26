@@ -659,7 +659,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   context with their bindings, runs one on `Enter`, has golden tests like
   the switcher's, and docs/GUIDE.md and the help list its key.
 
-### Clickable URLs in the pane (the user decides)
+### Clickable URLs in the pane
 
 - **Kind:** feature
 - **What:** in the message pane a long URL wraps behind the gutter
@@ -679,12 +679,15 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   link. The width code counts the sequences as zero cells. Terminal
   embeds are not touched: OSC 8 in embed output stays text and is never
   linked (§9.4).
-- **Why later, and a decision:** it changes a security rule (§9.1, §9.3
-  step 4, the §8.5 links row, and the UX-N-b and V-UX-9 rows), so the
-  user decides, after using `o` (M3), which opens and copies links
-  already. Each terminal of docs/TERMINALS.md is checked for how it
-  handles OSC 8; one that does not handle it well is a reason for a
-  setting, or for not doing this.
+- **Why later:** it is slice M3.10l of docs/PLAN.md, after M3.10k2 and
+  before M3.12a; this entry goes in that slice's PR.
+- **Decided (the user, 2026-12-26):** the security rule changes (§9.1,
+  §9.3 step 4, the §8.5 links row, and the UX-N-b and V-UX-9 rows), in
+  the slice's PR: apron-tui may write an OSC 8 link only on an `http` or
+  `https` address it can open, and only where the visible text is exactly
+  the address that opens. It is built, with `terminal_links` on by
+  default. The slice's visible decisions are in docs/PLAN.md, and where
+  they are narrower than the proposal above, they hold.
 - **From use (the user, 2026-12-24):** `o` is there now, and the user
   still often tries to click a link. The leaning is to do this for web
   addresses, with a setting in `config.toml` (say `terminal_links`),
@@ -711,11 +714,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   On the Mac a plain click on the OSC 8 link still went to the program
   and opened nothing. On iOS the taps that opened the link did not reach
   the program, so a tap on a link would not also act in the pane.
-- **Recommended:** do it, with `terminal_links` on by default, since it
-  works on both and is the only way a tap on iOS opened a link. The
-  setting is for a terminal that handles OSC 8 badly; the others in
-  docs/TERMINALS.md are not tried yet. The change to the security rule is
-  still the user's decision.
+- **Not tried yet:** Terminal.app and Ghostty; trying them is part of the
+  slice. The setting is for a terminal that handles OSC 8 badly.
 - **Done when:** goldens show a URL wrapped over three rows with one link
   `id`, a markdown link whose text differs from its URL linked only on
   `<url>`, and a `file:` link and a `[suspicious link]` with no link; a
