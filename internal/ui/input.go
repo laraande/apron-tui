@@ -337,13 +337,24 @@ func (m *Shell) sendDraft() tea.Cmd {
 		return cmd
 	}
 	// M3.10k1, B1, B6: in a room open to read the post joins it first; not
-	// live, it is refused and the draft stays.
-	joins := m.reading()
-	if joins {
+	// live, it is refused and the draft stays. M3.10k3, B1: it asks first.
+	if m.reading() {
 		if cmd, no := m.joinRefusal(m.cur, gaMessage); no {
 			return cmd
 		}
+		if m.asksJoin(m.cur) {
+			m.askJoin(m.cur, joinPost, gaMessage, m.postDraft)
+			return nil
+		}
 	}
+	return m.postDraft()
+}
+
+// postDraft puts the draft, a message or a // line, into the outbox of the
+// room in view, or says why not and keeps it.
+func (m *Shell) postDraft() tea.Cmd {
+	text := strings.TrimRight(string(m.draft), "\n")
+	joins := m.reading()
 	// The history saves it as typed: //x as //x (history.go, B1).
 	typed := text
 	text = strings.TrimPrefix(text, "/") // "//x" sends "/x"
@@ -386,6 +397,7 @@ func (m *Shell) sendDraft() tea.Cmd {
 	}
 	if joins {
 		m.noteJoinName(i, room)
+		m.noteAgreed(i, key, room)
 	}
 	m.noteReply(i, key, m.reply)
 	m.accepted(typed)

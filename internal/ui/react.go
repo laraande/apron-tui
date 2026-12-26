@@ -528,7 +528,8 @@ func (m *Shell) reactPick(n int) tea.Cmd {
 // it. The pane goes back to where it was, as with Esc, but when the
 // reaction is sent: its row comes under the message, in the rows the box
 // took. Sent, recent moves to the front of the recent list, unless it is ""
-// (M3.6a3, B8).
+// (M3.6a3, B8). In a room open to read it asks first (M3.10k3, B1), add or
+// remove settled before the question (B12).
 func (m *Shell) reactDo(emoji, recent string) tea.Cmd {
 	st := m.react
 	m.closeReact()
@@ -563,18 +564,64 @@ func (m *Shell) reactDo(emoji, recent string) tea.Cmd {
 		// write (gate.go).
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
+	remove := emojiMarked(held.WillBe(id, s.outbox), emoji) // B4: a marked one always removes
+	if !m.asksJoin(st.ref) {
+		return m.reactWrite(st, emoji, recent, remove, func() { m.pv = shown })
+	}
+	words := joinReact
+	if remove {
+		words = joinRemove
+	}
+	// M3.10k3, B10: after y the pane shows the reaction's row, unless the
+	// window or the pane's rows changed while it asked.
+	w, n := m.paneRoom()
+	rows := m.itemKeys()
+	m.askJoin(st.ref, words, gaReactSend, func() tea.Cmd {
+		var held client.MySet
+		var deleted bool
+		if r := m.heldRow(st.ref, id); r != nil {
+			held, deleted = r.Mine, r.Msg.Deleted
+		}
+		if why := reactRefusal(&m.servers[i], deleted, held); why != "" {
+			return m.sayRefusal(why)
+		}
+		return m.reactWrite(st, emoji, recent, remove, func() {
+			if w2, n2 := m.paneRoom(); w2 == w && n2 == n && m.pv.sel == shown.sel && slices.Equal(rows, m.itemKeys()) {
+				m.pv.anchor, m.pv.delta, m.pv.anchored, m.pv.bottom = shown.anchor, shown.delta, shown.anchored, shown.bottom
+			}
+		})
+	})
+	return nil
+}
+
+// itemKeys are the keys of the pane's items, in order.
+func (m *Shell) itemKeys() []itemKey {
+	var out []itemKey
+	for _, it := range m.items() {
+		out = append(out, it.key)
+	}
+	return out
+}
+
+// reactWrite hands the reaction of picker st to the session, joining first
+// in a room open to read; sent, it puts the pane back with back.
+func (m *Shell) reactWrite(st *reactState, emoji, recent string, remove bool, back func()) tea.Cmd {
+	i, id := st.ref.srv, st.id
+	s := &m.servers[i]
+	joins := m.peeking(st.ref)
 	var adds, removes []string
-	if emojiMarked(held.WillBe(id, s.outbox), emoji) {
-		removes = []string{emoji} // B4: a marked one always removes
+	if remove {
+		removes = []string{emoji}
 	} else {
 		adds = []string{emoji}
 	}
+	var key uint64
 	var err error
 	switch {
 	case joins && m.reactJoin != nil:
-		_, err = m.reactJoin(i, id, st.room, adds, removes)
+		key, err = m.reactJoin(i, id, st.room, adds, removes)
 	case joins && s.session != nil:
-		_, err = s.session.ReactJoining(id, st.room, adds, removes)
+		key, err = s.session.ReactJoining(id, st.room, adds, removes)
 	case m.reactSend != nil:
 		_, err = m.reactSend(i, id, st.room, adds, removes)
 	case s.session != nil:
@@ -588,8 +635,9 @@ func (m *Shell) reactDo(emoji, recent string) tea.Cmd {
 	}
 	if joins {
 		m.noteJoinName(i, st.room)
+		m.noteAgreed(i, key, st.room)
 	}
-	m.pv = shown
+	back()
 	if recent != "" {
 		m.recentFront(recent)
 	}

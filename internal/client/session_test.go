@@ -27,6 +27,8 @@ type harness struct {
 	cancel context.CancelFunc
 	// ob is the latest OutboxChanged that next or outbox passed.
 	ob []OutboxEntry
+	// last is its Last.
+	last uint64
 	// confirmed are every OutboxChanged's Confirmed, in order.
 	confirmed []Confirmed
 	commands  []CommandDone
@@ -78,7 +80,7 @@ func (h *harness) epoch(room string) uint64 {
 // note keeps what tests read later from an event that goes by.
 func (h *harness) note(e Event) {
 	if oc, ok := e.(OutboxChanged); ok {
-		h.ob = oc.Entries
+		h.ob, h.last = oc.Entries, oc.Last
 		h.confirmed = append(h.confirmed, oc.Confirmed...)
 		h.commands = append(h.commands, oc.Commands...)
 		h.names = append(h.names, oc.Names...)
