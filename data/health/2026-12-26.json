@@ -1,14 +1,14 @@
 {
  "date": "2026-12-26",
- "commit": "f9175133019093eb4c44e0ee4db803f9bfd553a4",
+ "commit": "76ec31a09a3642bfbaef8773ba159991324c9bd5",
  "lines": {
   "ci": 1519,
-  "docs": 64323,
+  "docs": 64699,
   "integration": 1922,
-  "production": 53686,
+  "production": 54159,
   "testdata": 16138,
   "testinfra": 2872,
-  "tests": 137890,
+  "tests": 140022,
   "tooling": 21350,
   "website": 20303
  },
@@ -30,18 +30,18 @@
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3110,
-   "tests": 13318
+   "code": 3119,
+   "tests": 14510
+  },
+  {
+   "path": "internal/signin",
+   "code": 2335,
+   "tests": 1656
   },
   {
    "path": "internal/store",
    "code": 2176,
    "tests": 4048
-  },
-  {
-   "path": "internal/signin",
-   "code": 1888,
-   "tests": 769
   },
   {
    "path": "internal/sanitize",
@@ -50,8 +50,8 @@
   },
   {
    "path": "internal/auth",
-   "code": 988,
-   "tests": 2458
+   "code": 1005,
+   "tests": 2511
   },
   {
    "path": "internal/proto",
@@ -110,8 +110,8 @@
    "internal/ui/mouse.go:412,419"
   ],
   [
-   "cmd/apron-tui/signals.go:54,66",
-   "cmd/apron-tui/signals.go:73,85"
+   "cmd/apron-tui/signals.go:70,82",
+   "cmd/apron-tui/signals.go:89,101"
   ],
   [
    "cmd/apron-tui/logout.go:53,59",
@@ -122,8 +122,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3138,
- "avg_cyclo": 5.29,
+ "funcs": 3183,
+ "avg_cyclo": 5.26,
  "hot": [
   {
    "score": 106,
@@ -172,12 +172,6 @@
    "pkg": "main",
    "func": "tailWith",
    "at": "cmd/apron-tui/tail.go:91"
-  },
-  {
-   "score": 57,
-   "pkg": "signin",
-   "func": "(*pageSignIn).attempt",
-   "at": "internal/signin/signin.go:747"
   },
   {
    "score": 56,
@@ -241,6 +235,12 @@
   },
   {
    "score": 45,
+   "pkg": "signin",
+   "func": "(*pageSignIn).attempt",
+   "at": "internal/signin/signin.go:732"
+  },
+  {
+   "score": 45,
    "pkg": "store",
    "func": "(*Store).evictSteps",
    "at": "internal/store/limits.go:384"
@@ -264,10 +264,6 @@
    "lines": 1259
   },
   {
-   "file": "internal/signin/signin.go",
-   "lines": 1122
-  },
-  {
    "file": "internal/ui/outbox.go",
    "lines": 1119
   },
@@ -282,6 +278,10 @@
   {
    "file": "cmd/apron-tui/tail.go",
    "lines": 1050
+  },
+  {
+   "file": "internal/signin/signin.go",
+   "lines": 1049
   }
  ]
 }
