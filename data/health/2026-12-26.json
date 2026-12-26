@@ -1,14 +1,14 @@
 {
  "date": "2026-12-26",
- "commit": "1774942e47604cb5a30e40066cc5c62fd13fe0c1",
+ "commit": "8a5e8a80ec37356f20a0d35df3203c3e2ff01f73",
  "lines": {
   "ci": 1519,
-  "docs": 65158,
+  "docs": 65289,
   "integration": 1931,
-  "production": 54396,
+  "production": 54399,
   "testdata": 16198,
   "testinfra": 2877,
-  "tests": 141748,
+  "tests": 141931,
   "tooling": 21350,
   "website": 20303
  },
@@ -16,12 +16,12 @@
   {
    "path": "internal/ui",
    "code": 23988,
-   "tests": 61345
+   "tests": 61439
   },
   {
    "path": "internal/client",
-   "code": 13482,
-   "tests": 42986
+   "code": 13485,
+   "tests": 43075
   },
   {
    "path": "internal/render",
@@ -168,6 +168,12 @@
    "at": "internal/persist/positions.go:505"
   },
   {
+   "score": 58,
+   "pkg": "client",
+   "func": "(*Session).syncUnread",
+   "at": "internal/client/unread.go:849"
+  },
+  {
    "score": 57,
    "pkg": "main",
    "func": "tailWith",
@@ -190,12 +196,6 @@
    "pkg": "client",
    "func": "buildPeopleIn",
    "at": "internal/client/people.go:383"
-  },
-  {
-   "score": 54,
-   "pkg": "client",
-   "func": "(*Session).syncUnread",
-   "at": "internal/client/unread.go:842"
   },
   {
    "score": 52,
@@ -280,8 +280,8 @@
    "lines": 1061
   },
   {
-   "file": "internal/signin/signin.go",
-   "lines": 1049
+   "file": "internal/client/unread.go",
+   "lines": 1052
   }
  ]
 }
