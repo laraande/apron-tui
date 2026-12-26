@@ -4,14 +4,16 @@ import (
 	"context"
 	"os"
 	"os/signal"
+	"slices"
 	"sync"
 	"syscall"
 )
 
 // interruptRouter decides what SIGINT does. Normally it ends the program,
 // as SIGTERM does; while the Preferences' editor runs it does nothing
-// (ignore); while a sign-in runs from inside the UI, it cancels
-// that sign-in only (docs/DESIGN.md §7.1, V-UX-1: cancelling never quits
+// (ignore); while a sign-in runs, login's or one from inside the UI, it is
+// diverted to that sign-in (divert), as a press of a cancel key
+// (docs/DESIGN.md §7.1's table; V-UX-1: cancelling never quits
 // the app). The sign-in reads Ctrl+C as a byte in raw mode; the signal
 // comes from a Ctrl+C typed while the terminal is in its usual mode, just
 // before or after, or from kill -INT. The router is the UI's only
@@ -25,24 +27,38 @@ import (
 // the end: the editor still has the terminal, and the Ctrl+C is its own.
 // The UI undoes the ignore when it ends (ui.RunShell).
 type interruptRouter struct {
-	mu    sync.Mutex
-	to    func() // the sign-in's cancel; nil: none runs
-	holds int    // holds not released
-	quiet int    // ignores not undone
+	mu       sync.Mutex
+	to       func()       // where a SIGINT goes: the last diversion not undone; nil: none
+	diverted []*diversion // the diversions not undone, the oldest first
+	holds    int          // holds not released
+	quiet    int          // ignores not undone
 }
+
+// diversion is one divert, told from the others until it is undone.
+type diversion struct{ to func() }
 
 // interrupts is the process's router (main).
 var interrupts = &interruptRouter{}
 
-// divert sends SIGINT to cancel until undo is called.
+// divert sends SIGINT to cancel until undo is called, which gives it back
+// to the diversion before this one: the UI's sign-in diverts it from before
+// signin.Run until its outcome, and Run diverts it again while it runs.
+// Diversions may be undone in any order, and one that was undone is never
+// restored. Undoing twice does nothing more.
 func (r *interruptRouter) divert(cancel func()) (undo func()) {
+	d := &diversion{cancel}
 	r.mu.Lock()
+	r.diverted = append(r.diverted, d)
 	r.to = cancel
 	r.mu.Unlock()
 	return func() {
 		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.diverted = slices.DeleteFunc(r.diverted, func(x *diversion) bool { return x == d })
 		r.to = nil
-		r.mu.Unlock()
+		if n := len(r.diverted); n > 0 {
+			r.to = r.diverted[n-1].to
+		}
 	}
 }
 

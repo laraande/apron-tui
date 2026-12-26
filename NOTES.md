@@ -150,12 +150,12 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N51 | An unescaped URL in the redirect's query | ours | M1 | `TestN51_UnescapedIssInPaste` | open, interim |
 | N52 | Lifetime and reuse of `external.url` | upstream | M1 | `TestN52_NewAttemptReusesPageURL` | open, interim |
 | N53 | A passkey sign-in on a server that does not list `token` | upstream | M1 | `TestN53_NoTokenStoresNothing`, `TestN53_TokenNotOfferedStoresNothing`, `TestN53_UISignInNeverAdopts` | open, interim; the UI never adopts the finish connection (M2.3d2) |
-| N54 | A finish whose reply was lost | upstream | M1 | `TestN54_FinishRetriedAfterLostReply`, `TestN54_RedialFailsAfterLostReply`, `TestN54_PageFinishKeptAfterCancelKey`, `TestLoginRegisterFinishKeptAfterCancelKey` | open, interim |
-| N55 | When a token is "the only way back" | upstream | M1 | `TestN55_RotationNoHint`, `TestLoginTokenInvite`, `TestLoginGuestWithTokenOnlyWayBack`, `TestSignInOutcomeNotes`, `TestSignInFromWelcome`, `TestLoginInterruptKeepsNewToken`, `TestLoginSecondSIGINTKeepsGuestToken`, `TestN55_StoreFailureWarnsLost`, `TestN55_CancelAtReplaceQuestionWarnsLost`, `TestN55_CancelKeyDuringLockWaitKeepsNewToken`, `TestLoginReplaceCancelKeyDuringLockWait`, `TestLoginReplaceQuestionCancelKeys`, `TestLoginSignalAfterYesWithSecondQuestionCancels`, `TestLoginSignalAfterYesWithUnreadableFileCancels`, `TestN55_CancelKeyBeforeQuestionKeepsNewToken` | open, interim; the UI shows it too (M2.3d2); kept on Ctrl+C while stored (2026-12-09); and on a cancel key in the lock wait, the question still asked (2026-12-20) |
+| N54 | A finish whose reply was lost | upstream | M1 | `TestN54_FinishRetriedAfterLostReply`, `TestN54_RedialFailsAfterLostReply`, `TestN54_PageFinishKeptAfterCancelKey`, `TestLoginRegisterFinishKeptAfterCancelKey`, `TestN54_SignInKeptAfterSIGINT`, `TestN54_TwoPressesInOneReadAsSignedIn`, `TestN54_PressesAsSignedInElsewhere` | open, interim |
+| N55 | When a token is "the only way back" | upstream | M1 | `TestN55_RotationNoHint`, `TestLoginTokenInvite`, `TestLoginGuestWithTokenOnlyWayBack`, `TestSignInOutcomeNotes`, `TestSignInFromWelcome`, `TestLoginInterruptKeepsNewToken`, `TestLoginSecondSIGINTKeepsGuestToken`, `TestN55_StoreFailureWarnsLost`, `TestN55_CancelAtReplaceQuestionWarnsLost`, `TestN55_CancelKeyDuringLockWaitKeepsNewToken`, `TestLoginReplaceCancelKeyDuringLockWait`, `TestLoginReplaceQuestionCancelKeys`, `TestLoginSignalAfterYesWithSecondQuestionCancels`, `TestLoginSignalAfterYesWithUnreadableFileCancels`, `TestN55_CancelKeyBeforeQuestionKeepsNewToken`, `TestN55_PressBeforeQuestionSaysSavingAndAsks`, `TestN55_SIGTERMOpensNoQuestion`, `TestN55_GuestSavingLineOnce`, `TestN55_SaveFailsAfterPress`, `TestN55_NoTerminalAfterPressAndEnd`, `TestStoredSignInIsSavedOnce` | open, interim; the UI shows it too (M2.3d2); kept on Ctrl+C while stored (2026-12-09); and on a cancel key in the lock wait, the question still asked (2026-12-20) |
 | N56 | `action: "register"` and `server.signup` | upstream | M1 | `TestN56_RegisterWithWebauthnInAuth` | open, interim; observed on a local apron-go/10 (aprond at its last v10 commit), 2026-12-02: with `webauthn` in `signup`, `--register` without an account makes one; with `signup` empty (`--disable-guests --webauthn.guest-first`), the begin is refused with "Sign in as a guest, or present an invitation, before adding a passkey"; the demo not observed |
 | N57 | The finish result of a passkey addition | upstream | M1 | `TestN57_AddFinishOtherUserChangesNothing`, `TestN57_AddRedialSignsInFirst` | open, interim; observed: on a local apron-go/10 (aprond at its last v10 commit), after the passkey sign-in N59 needs, the finish of an addition returns `you` as the same user and a token; the server then lists two passkeys, and the stored token is the account's one live session, 2026-12-02; the demo not observed |
 | N58 | The conformance driver's adapter contract: when `done` for `redirect` goes out, and `rp_id` for a client that runs no ceremony | upstream | M1 | `TestN58_DoneBeforeHandover`, `TestN58_ReadyDeclaresRPID` | open, interim |
-| N59 | A passkey addition that needs a recent passkey sign-in (`data.reauthenticate`) | upstream | M1 | `TestN59_AddToPasskeyAccountSignsInFirst`, `TestN59_AddReauthenticateSignsInAndAddsAgain`, `TestN59_AddReauthenticateOnce`, `TestN59_PasskeySignInRemembered`, `TestN59_PasskeyKeptForSameUser`, `TestN59_SavingSameUserKeepsPasskey`, `TestN59_SignInTokenStoredBeforeRegister`, `TestN59_RedialAfterSignInSignsInAgain`, `TestN59_SignInBeginRefusedGoesOn`, `TestN59_PlainSignInReauthenticateIsRefusal`, `TestN59_LoginTokenSameUserKeepsNote`, `TestN59_NotePasskeyAccountChanged`, `TestN59_RedialOtherUserAddsNothing`, `TestN59_CancelDuringSignInBeginQuits`, `TestN59_RefusalAfterRedialAfterRefusal`, `TestN59_RegisterCancelKeyDuringLockWait`, `TestLoginRegisterFinishKeptAfterCancelKey`, `TestN59_RegisterSavingLineOnce`, `TestN59_RegisterSignalDuringLockWait` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) refuses the finish of an addition to an account with a passkey, after a token sign-in, with `denied` and `data: {"reauthenticate": true}`, 2026-12-02 |
+| N59 | A passkey addition that needs a recent passkey sign-in (`data.reauthenticate`) | upstream | M1 | `TestN59_AddToPasskeyAccountSignsInFirst`, `TestN59_AddReauthenticateSignsInAndAddsAgain`, `TestN59_AddReauthenticateOnce`, `TestN59_PasskeySignInRemembered`, `TestN59_PasskeyKeptForSameUser`, `TestN59_SavingSameUserKeepsPasskey`, `TestN59_SignInTokenStoredBeforeRegister`, `TestN59_RedialAfterSignInSignsInAgain`, `TestN59_SignInBeginRefusedGoesOn`, `TestN59_PlainSignInReauthenticateIsRefusal`, `TestN59_LoginTokenSameUserKeepsNote`, `TestN59_NotePasskeyAccountChanged`, `TestN59_RedialOtherUserAddsNothing`, `TestN59_CancelDuringSignInBeginQuits`, `TestN59_RefusalAfterRedialAfterRefusal`, `TestN59_RegisterCancelKeyDuringLockWait`, `TestLoginRegisterFinishKeptAfterCancelKey`, `TestN59_RegisterSavingLineOnce`, `TestN59_RegisterSignalDuringLockWait`, `TestN59_PressBeforeRefusalCancels`, `TestN59_SaveErrorShownAfterSIGINT`, `TestN59_SaveErrorShownAfterPress`, `TestN59_RedialLockWaitCancels`, `TestN59_PressAsOtherUserSignsIn`, `TestN59_NoHoldAtSecondLink` | open, interim; observed: a local apron-go/10 (aprond at its last v10 commit) refuses the finish of an addition to an account with a passkey, after a token sign-in, with `denied` and `data: {"reauthenticate": true}`, 2026-12-02 |
 | N60 | A signal for a planned restart, and where to reconnect | upstream | M2 | `TestN60_PlannedRestartReconnectsAtOnce`, `TestN60_RetryAfterZeroReconnectsAtOnce`, `TestN60_PlannedBeforeLiveBacksOff`, `TestN60_RepeatedRestartBacksOff`, `TestN60_FailedWriteAfterRetryAfterZeroNoWait` | open, interim; observed: on the demo and a friend's apron-go/10, drops with pings answered right before; one apron-go/10 drop was `write: broken pipe` 58 min in, no close code seen yet; the conformance driver closes with 1012, 2026-12-02 |
 | N61 | How long an id-less `retry_after` applies, and whether a user's reconnect may skip it | upstream | M2 | `TestN61_RetryAfterExpires`, `TestN61_LatestRetryAfterWins`, `TestReconnectNow`, `TestReconnectCommand`, `TestStateBrief`, `TestStateBriefDeadWithinRetryAfter`, `TestN61_RetryAfterWaitOffersSkip`, `TestN61_FailedWriteWithinRetryAfterWaits`, `TestN61_FailedWriteAfterRetryAfterExpired`, `TestN61_OtherEndsWithinRetryAfterWait`, `TestN61_LockBusyWithinRetryAfterWait`, `TestN61_NotAnApronServerWithinRetryAfterWait`, `TestN61_NotAnApronServerBeforeSignInEnds`, `TestN61_EmptyErrorMessageStillSaysWhy`, `TestN61_TailRetryAfterWholeSeconds`, `TestN61_CheckRetryAfterWholeSeconds`, `TestN61_SignInDialRetryAfterWholeSeconds` | open, interim; M2.4d, 2026-12-12: the status bar offers the skip during the wait (`Ctrl+T now`, and `/reconnect`), with the error's message as the reason (kept by the user after the spec review, 2026-12-12); 2026-12-18: every Closed end inside the wait keeps it; a busy lock keeps its own message (the user's choice) |
 | N62 | A `denied` or `unsupported` reply to `room_list` after sign-in | upstream | M2 | `TestN62_RoomListDeniedSignsOut`, `TestN62_AddServerFollowsOnlyFirstList`, `TestN62_UnsupportedListingUntracksRooms`, `TestN62_JoinLeaveSentWithoutListing`, `TestN62_LearnedCapCountsListedRows`, `TestN62_RelistRefusedKeepsTheListing`, `TestN62_TailRefusedListSaysNotLoaded`, `TestN62_TailRefusedListOverServer`, `TestN62_RefusedRelistingAllDirectSendsList` | open, interim; live without a listing, a join or leave is sent unchecked (M3.1d1, found by its second code review); a one-room relist (N164) answered `unsupported` or `denied` leaves the listing as it is and stops relists on that connection |
@@ -1783,12 +1783,21 @@ whether sending the same code and verifier again gives the same result.
   with the line `The server had already signed in when the key was
   pressed: the sign-in is kept.` (as a direct sign-in already did), and
   when adding a passkey the run goes on to the new passkey's link (the
-  user, 2026-12-20).
-- Code: `internal/signin/signin.go` (`run`, `round`, `finishError`). Tests:
+  user, 2026-12-20). A `SIGINT` is the same press there (2026-12-25).
+  Presses are counted: the kept line uses up one, the first one after it
+  is that press repeated and is dropped (not in an addition), and the
+  rest act on the next step. The end of the context (`SIGTERM`, or the UI
+  closing) prints no kept line and cancels, except where a save is still
+  finished first: an only copy's (N55), and an addition's (N59;
+  docs/DESIGN.md §7.1, steps 4a and 8).
+- Code: `internal/signin/signin.go` (`run`, `round`, `finishError`),
+  `internal/signin/input.go` (`leave`). Tests:
   `TestN54_FinishRetriedAfterLostReply`, `TestN54_RedialFailsAfterLostReply`,
   `TestFinishError`; `TestLoginSilentRedialSendsOnce` for the limit;
   `TestN54_PageFinishKeptAfterCancelKey`,
-  `TestLoginRegisterFinishKeptAfterCancelKey` for the kept finish.
+  `TestLoginRegisterFinishKeptAfterCancelKey`,
+  `TestN54_SignInKeptAfterSIGINT`, `TestN54_TwoPressesInOneReadAsSignedIn`,
+  `TestN54_PressesAsSignedInElsewhere` for the kept finish.
 
 
 ### N55. When a token is "the only way back" (§3.2.1, §3.2, B.3)
@@ -1818,16 +1827,23 @@ an account's credentials.
   `Ctrl+D` or `Esc` read while the store waits for the token lock: the
   line is said and the wait goes on, and a question before replacing
   another user's account that follows the wait is still asked (the
-  user, 2026-12-20); such a key typed just before that question, with
-  no wait, is dropped and the question asked. A rotated stored token is saved
-  under the auth's own lock, so it never waits. When the store still fails, or
-  the question before replacing another user's account is answered no or
-  cancelled (by a key or a signal), login says the token was not
-  stored. A page sign-in (passkey, external) whose result
-  carries a token still cancels on Ctrl+C during the store: the passkey
-  stays a way back, but if that token replaced an earlier one, the
-  server may reject the old one (§3.2.1), so the next start may show
-  `signed out` until a new sign-in.
+  user, 2026-12-20). Any press before that question (a key or a
+  `SIGINT`) does the same, whether the lock was free or not: the line is
+  said, once for each save, and the question is asked and waits
+  (2026-12-25). The end of the context says the line too and the store
+  finishes, but no question is opened: where one is needed the sign-in is
+  cancelled, with the lost note. A rotated stored token is saved under
+  the auth's own lock and not a second time, so it never waits, if the
+  store still held that account when the lock was taken and the server
+  still offers token sign-in at the reply (`directAuth`); else it is
+  saved as any new token is. When the store still fails, or the question
+  before replacing another user's account is answered no or cancelled
+  (by a key or a signal), login says
+  the token was not stored. A page sign-in (passkey, external) whose
+  result carries a token still cancels on Ctrl+C during the store, until
+  the store has the token lock: the passkey stays a way back, but if
+  that token replaced an earlier one, the server may reject the old one
+  (§3.2.1), so the next start may show `signed out` until a new sign-in.
 - Code: `internal/signin/schemes.go` (`onlyWayBack`),
   `internal/signin/run.go` (`note`), `internal/signin/finish.go`
   (`finishLogin`), `internal/ui/signin.go`. Tests:
@@ -1841,7 +1857,11 @@ an account's credentials.
   `TestLoginReplaceQuestionCancelKeys`,
   `TestLoginSignalAfterYesWithSecondQuestionCancels`,
   `TestLoginSignalAfterYesWithUnreadableFileCancels`,
-  `TestN55_CancelKeyBeforeQuestionKeepsNewToken`.
+  `TestN55_CancelKeyBeforeQuestionKeepsNewToken`,
+  `TestN55_PressBeforeQuestionSaysSavingAndAsks`,
+  `TestN55_SIGTERMOpensNoQuestion`, `TestN55_GuestSavingLineOnce`,
+  `TestN55_SaveFailsAfterPress`, `TestN55_NoTerminalAfterPressAndEnd`,
+  `TestStoredSignInIsSavedOnce`.
 
 ### N56. `action: "register"` and `server.signup` (§3.2, §4.10)
 
@@ -1962,8 +1982,14 @@ client cannot ask beforehand whether the account has a passkey.
   (`The new token is being saved: ...`), the token is stored, and then the run
   ends cancelled before the new passkey's link; after the server added the
   passkey, a cancel key during its store is said (`The passkey was added; ...`)
-  and the store finishes (the user, 2026-12-20). A passkey sign-in as another
-  user ends it before anything is
+  and the store finishes (the user, 2026-12-20). A `SIGINT` is such a
+  press too (2026-12-25). A press that came before a `reauthenticate`
+  refusal is handled cancels at once: the refusal is not said and no begin
+  is sent. When one of these two saves fails after a press or the end, its
+  error is shown, not `sign-in cancelled`; a failed save of the token that
+  the sign-in with the stored one returned says `sign-in cancelled`, then
+  that a new token was lost. No signal is held back once the first save
+  has ended. A passkey sign-in as another user ends it before anything is
   added. A token sign-in as the same user keeps the note.
 - Code: `internal/signin/signin.go` (`add`, `round`, `reauthenticate`),
   `internal/signin/finish.go` (`notePasskey`, `saveAccount`),
@@ -1981,7 +2007,10 @@ client cannot ask beforehand whether the account has a passkey.
   `TestN59_RefusalAfterRedialAfterRefusal`,
   `TestN59_RegisterCancelKeyDuringLockWait`,
   `TestLoginRegisterFinishKeptAfterCancelKey`,
-  `TestN59_RegisterSavingLineOnce`, `TestN59_RegisterSignalDuringLockWait`.
+  `TestN59_RegisterSavingLineOnce`, `TestN59_RegisterSignalDuringLockWait`,
+  `TestN59_PressBeforeRefusalCancels`, `TestN59_SaveErrorShownAfterSIGINT`,
+  `TestN59_SaveErrorShownAfterPress`, `TestN59_RedialLockWaitCancels`,
+  `TestN59_PressAsOtherUserSignsIn`, `TestN59_NoHoldAtSecondLink`.
 
 ### N60. A signal for a planned restart, and where to reconnect (§1, §1.1, §3.1)
 

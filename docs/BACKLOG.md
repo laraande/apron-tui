@@ -373,21 +373,6 @@ lost data, a crash or a stall: the §9.10 list).
   sender and build of today; tests for a mention, the typing part, `/invite`
   and `/remove`.
 
-### `login --token` doesn't say that a rotated token was lost
-
-- **Kind:** bug
-- **What goes wrong:** when the token given is the stored one, the
-  server returns a new one, and the save fails, `directAuth`
-  (`internal/signin/schemes.go`) returns the save's error alone. The
-  stored token may no longer work, and nothing says so; `login
-  --register` does (`tokenLost`).
-- **Where seen:** 2026-12-25, mapping the sign-in's code for its key
-  reader; read in the code, not reproduced.
-- **Severity:** low: it needs a save that fails right after a rotation.
-- **Fix:** fix lane: set `tokenLost` there too, only for a new token, as
-  F2 and F3 of `docs/briefs/fix-register-unsaved-token.md` say (a server
-  may repeat the one sent, N49), with a test beside those of `--register`.
-
 ### The events that wait for the UI have no byte bound
 
 - **Kind:** bug
@@ -533,55 +518,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   (2026-12-02); it needs a misuse to grow.
 - **Done when:** an entry unused for 90 days goes at the next write, with a
   test on a fake clock.
-
-### One key reader and a step table for the sign-in
-
-- **Kind:** chore
-- **What:** during a sign-in (`login`, and the UI's sign-in, in
-  `internal/signin`: `signin.go`, `finish.go`, `schemes.go`) the keys are read
-  by several readers, each started and stopped around one wait (the
-  guards around each server call, the replace question and the drain
-  before it, the token-lock wait, the early stop before the store), each
-  with its own rule for `Ctrl+C`, `Ctrl+D` and `Esc`, passing what it saw
-  on through flags (`keyCancel`, `guardCancel`, `replaceCancel`); and a
-  `SIGINT` takes another path through `ctx`. fix/login-replace-ctrl-c
-  (#486) fixed a dozen bugs at the seams between them, each found by the
-  review of the fix before it: a key at a handover, a repeat key after a
-  late one, a signal and a key deciding differently, a wait no reader
-  covered. Left for this rewrite, from #486's last re-check: a `SIGINT`
-  in the token-lock wait with a token that is the only copy prints the
-  saving line, then the replace question ends at once as a no (a key
-  there shows the question); with `--register` a repeat key after a kept
-  sign-in is read at the lock wait (token saved, then cancelled) where
-  plain `login` drops it; a cancel key in the instant between the
-  question's drain and its prompt read answers it; and `"\x03\x03"` in
-  one read counts as one press.
-- **Proposal:** one reader for the whole sign-in, and the sign-in's step
-  held in one place (connecting, a prompt, waiting for the server, the
-  server done, saving a token that is the only copy, the replace
-  question, done). A cancel key and a `SIGINT` become one event; one
-  table maps step × event to what happens (cancel the step, say it is
-  kept, say it is being saved and wait, answer the prompt, ignore), and
-  prompts take their keys from the reader. Start with a short design
-  note listing the table, with every rule #486's brief
-  (`docs/briefs/fix-login-replace-ctrl-c.md`, F1 to F9) and NOTES N54,
-  N55 and N59 decided, for the user to check.
-- **First step, done (2026-12-24):** the flow is in a package of its
-  own, `internal/signin` (the 2026-12-20 repo health review,
-  docs/health/2026-12-20-m3.4.md, #5); `cmd` keeps the flags and the
-  UI's adapter (`signin_ui.go`), and the tests that start from the flags
-  stayed there.
-- **Second step, done (2026-12-25):** the paste-input loop of the
-  2026-12-10 review's #3: both prompts take their pasted text from
-  `pasteInput` (`internal/signin/paste.go`), and the rewrite of the keys
-  builds on it, in that package.
-- **Why later:** the user chose it on 2026-12-20, to land #486 first; it
-  rewrites the sign-in's key handling (about 400 to 600 lines) on the
-  path conformance checks.
-- **Done when:** the sign-in has one key reader, a table test covers
-  every step × event cell, #486's tests pass unchanged, `make conform`
-  passes in both modes, and the M2.3d hand check (the in-UI sign-in)
-  passes.
 
 ### End-to-end sign-in tests with a browser
 

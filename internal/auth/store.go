@@ -250,6 +250,44 @@ var ErrLockLost = errors.New("the stored account was removed or replaced during 
 // holds reports whether the lock is still the lock file at its path.
 func (h *Held) holds() bool { return h.lock.Holds(filepath.Join(h.dir, LockFile)) }
 
+// SaveChecked is Save for a caller that sent the stored token under this
+// lock and has its replacement: it checks first, as Signed does. A lock
+// that is no longer the lock file of the server's directory writes nothing
+// (ErrLockLost), and a file that a newer apron-tui wrote meanwhile is not
+// written over (ErrNewerFile; docs/DESIGN.md §7.7). Any other fault of the
+// read still saves.
+func (h *Held) SaveChecked(a Account) error {
+	if err := h.mayWrite(); err != nil {
+		return err
+	}
+	return h.Save(a)
+}
+
+// Stores reports that a is what the store holds: the lock still holds
+// (docs/DESIGN.md §7.6), and the account file reads as a. A caller that sent
+// a's token under this lock, and got no other, then has nothing to save.
+func (h *Held) Stores(a Account) bool {
+	if !h.holds() {
+		return false
+	}
+	now, ok, err := h.Load()
+	return err == nil && ok && now == a
+}
+
+// mayWrite is the check before a sign-in's result is written: the lock still
+// holds (ErrLockLost; docs/DESIGN.md §7.6), and the file is not a newer
+// apron-tui's (ErrNewerFile; §7.7), which a writer that ignores the lock may
+// have stored since the account was read.
+func (h *Held) mayWrite() error {
+	if !h.holds() {
+		return ErrLockLost
+	}
+	if _, _, err := h.Load(); errors.Is(err, ErrNewerFile) {
+		return err
+	}
+	return nil
+}
+
 // Unlock releases the lock. It may be called more than once.
 func (h *Held) Unlock() {
 	if h != nil {
@@ -521,20 +559,14 @@ func (g *Grant) Signed(userID, token string, tokenOffered bool) error {
 	}
 	// docs/DESIGN.md §7.6: the stored account may have been removed or
 	// replaced since Acquire (logout --yes removes the directory and its
-	// lock): nothing is read or written then.
-	if !g.held.holds() {
+	// lock), or a newer apron-tui may have written the file: nothing is
+	// written then. On the stored path any other result of the read still
+	// saves.
+	if err := g.held.mayWrite(); err != nil {
 		c.store, c.mem = nil, &a
-		return ErrLockLost
+		return err
 	}
-	if c.mem == nil {
-		// The stored path trusts no earlier read: a writer that ignores
-		// the lock may have stored a newer file since Acquire (§7.7).
-		// Any other result of the read still saves, as before.
-		if _, _, err := g.held.Load(); errors.Is(err, ErrNewerFile) {
-			c.store, c.mem = nil, &a
-			return err
-		}
-	} else {
+	if c.mem != nil {
 		// The account was given, not read from the store: read the stored
 		// one, even with replace, for the note and (without replace) the
 		// other-user refusal.

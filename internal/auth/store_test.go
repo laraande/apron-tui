@@ -1337,3 +1337,59 @@ func TestAccountFilePastLimit(t *testing.T) {
 		t.Errorf("one past the limit: %v", err)
 	}
 }
+
+// Stores says yes only while the lock holds and the file reads as the
+// account.
+func TestHeldStores(t *testing.T) {
+	ada := Account{Scheme: "token", Token: "A", UserID: "ada", Passkey: true}
+	for _, tt := range []struct {
+		name   string
+		change func(t *testing.T, s *Store, path string)
+		want   bool
+	}{
+		{"unchanged", func(*testing.T, *Store, string) {}, true},
+		{"another token, by a writer that ignores the lock", func(t *testing.T, _ *Store, path string) {
+			b, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := persist.WritePrivate(path, bytes.Replace(b, []byte(`"A"`), []byte(`"B"`), 1)); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+		{"a newer apron-tui's file", func(t *testing.T, _ *Store, path string) {
+			if err := persist.WritePrivate(path, []byte(`{"version": 2}`)); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+		{"no file", func(t *testing.T, _ *Store, path string) {
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+		{"removed, and the same account stored again", func(t *testing.T, s *Store, _ string) {
+			if _, err := s.Remove(testAddr, true); err != nil {
+				t.Fatal(err)
+			}
+			save(t, s, ada)
+		}, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, sd := newStore(t)
+			save(t, s, ada)
+			h, err := s.Lock(t.Context(), testAddr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer h.Unlock()
+			a, _, err := h.Load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			tt.change(t, s, accountPath(sd))
+			if got := h.Stores(a); got != tt.want {
+				t.Errorf("Stores = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
