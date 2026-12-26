@@ -63,8 +63,11 @@ The limit is written out in the test, so that a changed constant fails it.
 - **F2** Past the bound the session waits, as it does past 4 096 events today,
   until enough events were taken. No event is dropped, and their order stays.
 - **F3** An event counts for the server data it holds (planner, 2026-12-26):
-  - `MessageApplied`: its raw JSON times two, the store's rule
-    (docs/DESIGN.md §4.6), plus the room's title;
+  - `MessageApplied`: the larger of its raw JSON times two, the store's
+    rule (docs/DESIGN.md §4.6), and its raw JSON plus what its decoded
+    message holds, counted as for every other kind (the user, 2026-12-26):
+    a list of many small entries takes far more decoded than as JSON. Plus
+    the room's title;
   - `RoomView`: nothing. At most one per room is held, as today, and its
     messages are the store's own, which has its budget;
   - every other kind: the length of each string and raw JSON value in it, at
@@ -91,13 +94,17 @@ The limit is written out in the test, so that a changed constant fails it.
   the output went on (planner, 2026-12-26).
 
 Beside the 64 MiB, these are not counted: the part of the last event taken
-that passes the bound, the one in `send`, the one the session waits with, and
-in `tail` the one being written. A record of 16 MiB counts 32 MiB, so with
-records at worst about 160 MiB wait for each server, 192 MiB in `tail`. A
-`RoomList` names every room and can be larger than one frame. On an account
-with 5 000 rooms one takes about 1 MiB, so there the bound comes after some
-tens of them, not after 4 096 events (planner, 2026-12-26: they do take that
-memory).
+that passes the bound, the one in `send`, the one the session waits with,
+and in `tail` the one being written. Nor is the unused capacity of a decoded
+list, up to about half of what the list counts. A record of 16 MiB of text
+counts 32 MiB, so with such records at worst about 160 MiB wait for each
+server, 192 MiB in `tail`. With records of 16 MiB full of tiny list entries,
+each about 310 MiB decoded and raw, about 1 GiB can wait for each server,
+1.3 GiB in `tail`: that is three or four records, which a bound on what
+waits can't prevent. A `RoomList` names every room and can be larger than
+one frame. On an account with 5 000 rooms one takes about 1 MiB, so there
+the bound comes after some tens of them, not after 4 096 events (planner,
+2026-12-26: they do take that memory).
 
 The relay, its state against its inputs:
 
@@ -156,7 +163,7 @@ The orders in which events come:
 | C1 | `TestRelayByteBound` and `TestSessionHoldsNoEvents` fail at the brief commit and pass at HEAD, not weakened | Reproducing test | test |
 | C2 | The session holds no event but the one it waits with; the moved relay tests pass with what they check unchanged: the count bound, order, one view per room, the end with the context | F1; F2; F5 | test |
 | C3 | At the byte bound, taking one event out lets the session go on only once under 64 MiB; a mix of large and small events arrives whole and in order | F2 | test |
-| C4 | Every kind of `Event` counts each of its strings and raw values: the test finds the kinds from the source or fails for one it does not know, and fills each field | F3 | test |
+| C4 | Every kind of `Event` counts each of its strings and raw values: the test finds the kinds from the source or fails for one it does not know, and fills each field; a message with a list of many small entries counts its decoded list, an ordinary one twice its raw JSON | F3 | test |
 | C5 | Many `RoomView`s and small events of an ordinary size never reach the byte bound before the 4 096 | F3 | test |
 | C6 | An event's size is worked out once, counted, not timed | F4 | test |
 | C7 | `tail` with its output blocked: the session takes more than 64 further messages and still answers a ping; once unblocked, every line prints, in order | F6 | test |
@@ -176,6 +183,7 @@ The orders in which events come:
 - Dropping or merging events other than `RoomView`, such as `RoomList`.
 - Dropping `MessageApplied.Raw` for the UI, which never reads it.
 - What the shell itself keeps once it has taken an event.
+- A limit on what one record may take once decoded.
 
 ## Stop and ask
 
