@@ -28,7 +28,7 @@ import (
 type moveState struct {
 	from roomRef
 	base store.Message
-	you  string
+	you  writer
 }
 
 // picking reports the switcher open as a move's picker, on top or under a
@@ -101,7 +101,7 @@ func (m *Shell) moveKey() tea.Cmd {
 		return m.say(why, stWarn)
 	}
 	m.push(modeSwitch)
-	m.move = &moveState{from: m.cur, base: it.row.Msg, you: m.youIn(m.cur)}
+	m.move = &moveState{from: m.cur, base: it.row.Msg, you: m.writerIn(m.cur)}
 	m.query, m.switchKeyed, m.switchSeen = nil, false, false
 	return nil
 }
@@ -140,7 +140,7 @@ func (m *Shell) moveEnter(mt match) tea.Cmd {
 	return m.moveNow(st.from, st.base, st.you, mt.row.ref.id, m.fullName(mt.row).String())
 }
 
-func (m *Shell) moveNow(ref roomRef, base store.Message, you, dest, name string) tea.Cmd {
+func (m *Shell) moveNow(ref roomRef, base store.Message, you writer, dest, name string) tea.Cmd {
 	i := ref.srv
 	if i < 0 || i >= len(m.servers) {
 		return m.sayErr("no server to send to: nothing moved")
@@ -155,7 +155,7 @@ func (m *Shell) moveNow(ref roomRef, base store.Message, you, dest, name string)
 	switch {
 	case base.Deleted:
 		return m.say("can't move a deleted message", stWarn)
-	case you != "" && m.youIn(ref) != you:
+	case !m.sameWriter(ref, you):
 		return m.say("nothing sent: you are signed in as another account now", stPlain)
 	case !s.has("edit"):
 		return m.say("this server doesn't allow moving", stWarn)

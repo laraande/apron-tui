@@ -72,7 +72,7 @@ type reactState struct {
 	id   store.LogID
 	room string // the message's room_id, where the reaction is queued
 	from *proto.User
-	you  string
+	you  writer
 	// The pane as the box found it, for reactBack: the selected item sel
 	// off rows below the top of w×n cells; bottom: at the newest rows.
 	placed, bottom bool
@@ -172,7 +172,7 @@ func (m *Shell) reactOpen() tea.Cmd {
 	if why := reactRefusal(m.current(), it.row.Msg.Deleted, it.row.Mine); why != "" {
 		return m.sayRefusal(why)
 	}
-	st := &reactState{ref: m.cur, id: it.row.Msg.ID, room: it.row.Msg.RoomID, you: m.youIn(m.cur)}
+	st := &reactState{ref: m.cur, id: it.row.Msg.ID, room: it.row.Msg.RoomID, you: m.writerIn(m.cur)}
 	if it.m.From != nil {
 		from := *it.m.From
 		st.from = &from
@@ -557,7 +557,7 @@ func (m *Shell) reactDo(emoji, recent string) tea.Cmd {
 	switch why := reactRefusal(s, deleted, held); {
 	case why != "":
 		return m.sayRefusal(why)
-	case st.you != "" && m.youIn(st.ref) != st.you:
+	case !m.sameWriter(st.ref, st.you):
 		return m.say("nothing sent: you are signed in as another account now", stPlain)
 	case !joins && m.refused(s, gaReactSend):
 		// Signed out, ended or not connected: the gate table's row for a

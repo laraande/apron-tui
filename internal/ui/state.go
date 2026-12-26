@@ -65,6 +65,34 @@ func (m *Shell) youIn(ref roomRef) string {
 	return ""
 }
 
+// writer is who a write in a room was begun as: your user_id by the server's
+// sign-in and by the room's view (youIn), which may be behind it.
+type writer struct{ server, view string }
+
+// writerIn is who a write in room ref begins as now.
+func (m *Shell) writerIn(ref roomRef) writer {
+	w := writer{view: m.youIn(ref)}
+	if ref.srv >= 0 && ref.srv < len(m.servers) {
+		w.server = m.servers[ref.srv].youID
+	}
+	return w
+}
+
+// sameWriter reports that a write in room ref begun as was may still go: you
+// are who began it. The server's user_id must be the one it was, and the
+// view's too, or it has only caught up with the server's. A server's user_id
+// not known then may only turn out to be the view's; one gone since refuses.
+// With neither known then there is nothing to compare.
+func (m *Shell) sameWriter(ref roomRef, was writer) bool {
+	if was == (writer{}) {
+		return true
+	}
+	now := m.writerIn(ref)
+	server := now.server == was.server || was.server == "" && now.server == was.view
+	view := now.view == was.view || was.server != "" && now.view == was.server
+	return server && view
+}
+
 // divFor is where the divider goes when the current room r comes into
 // view: at R, or where the last run read to when that is below it
 // (D§4.5), but no earlier than your newest message in (saved, R]: a

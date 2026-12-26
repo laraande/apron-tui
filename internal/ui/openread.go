@@ -546,7 +546,7 @@ func (s *server) agreedSeen(ev client.OutboxChanged) {
 // asked, in the order of B11, a being the gate's action.
 func (m *Shell) askJoin(ref roomRef, w joinWords, a gateAct, send func() tea.Cmd) {
 	name := m.roomName(ref.srv, ref.id)
-	id, you := m.servers[ref.srv].youID, m.youIn(ref)
+	was := m.writerIn(ref)
 	rest := " and " + w.verb + "? y/N"
 	short := "join " + name.String() + rest
 	m.ask(&confirmState{
@@ -560,12 +560,7 @@ func (m *Shell) askJoin(ref roomRef, w joinWords, a gateAct, send func() tea.Cmd
 		anyNo:  true,
 		settle: true,
 		yes: func() tea.Cmd {
-			// Another user_id, by the server's sign-in or by the room's view.
-			// The view may have been behind as the question opened: one that
-			// only catches up with the user_id asked for is no change.
-			other := func(was, now string) bool { return was != "" && now != "" && was != now }
-			now := m.youIn(ref)
-			if other(id, m.servers[ref.srv].youID) || other(you, now) && now != id {
+			if !m.sameWriter(ref, was) {
 				return m.say("nothing sent: you are signed in as another account now", stPlain)
 			}
 			if m.peeking(ref) {

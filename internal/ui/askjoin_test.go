@@ -577,6 +577,7 @@ func TestAskJoinChanges(t *testing.T) {
 		"behind, and back":  {first: behind, msgs: []tea.Msg{renamed("lars2", "lars")}, say: otherAccount},
 		"both new":          {msgs: []tea.Msg{renamed("lars", "lars2"), viewAs("lars2")}, say: otherAccount},
 		"unknown, the view": {first: unknown, msgs: []tea.Msg{asEve}, say: otherAccount},
+		"unknown, other":    {first: unknown, msgs: []tea.Msg{other}, say: otherAccount},
 		"unknown, then set": {first: unknown, msgs: []tea.Msg{same}, joins: true},
 		"signed in as same": {msgs: []tea.Msg{state(client.SignedOut), same, state(client.Live)}, say: noLonger},
 	} {
