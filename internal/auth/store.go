@@ -263,6 +263,17 @@ func (h *Held) SaveChecked(a Account) error {
 	return h.Save(a)
 }
 
+// Stores reports that a is what the store holds: the lock still holds
+// (docs/DESIGN.md §7.6), and the account file reads as a. A caller that sent
+// a's token under this lock, and got no other, then has nothing to save.
+func (h *Held) Stores(a Account) bool {
+	if !h.holds() {
+		return false
+	}
+	now, ok, err := h.Load()
+	return err == nil && ok && now == a
+}
+
 // mayWrite is the check before a sign-in's result is written: the lock still
 // holds (ErrLockLost; docs/DESIGN.md §7.6), and the file is not a newer
 // apron-tui's (ErrNewerFile; §7.7), which a writer that ignores the lock may

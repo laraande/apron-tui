@@ -151,7 +151,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N52 | Lifetime and reuse of `external.url` | upstream | M1 | `TestN52_NewAttemptReusesPageURL` | open, interim |
 | N53 | A passkey sign-in on a server that does not list `token` | upstream | M1 | `TestN53_NoTokenStoresNothing`, `TestN53_TokenNotOfferedStoresNothing`, `TestN53_UISignInNeverAdopts` | open, interim; the UI never adopts the finish connection (M2.3d2) |
 | N54 | A finish whose reply was lost | upstream | M1 | `TestN54_FinishRetriedAfterLostReply`, `TestN54_RedialFailsAfterLostReply`, `TestN54_PageFinishKeptAfterCancelKey`, `TestLoginRegisterFinishKeptAfterCancelKey`, `TestN54_SignInKeptAfterSIGINT`, `TestN54_TwoPressesInOneReadAsSignedIn`, `TestN54_PressesAsSignedInElsewhere` | open, interim |
-| N55 | When a token is "the only way back" | upstream | M1 | `TestN55_RotationNoHint`, `TestLoginTokenInvite`, `TestLoginGuestWithTokenOnlyWayBack`, `TestSignInOutcomeNotes`, `TestSignInFromWelcome`, `TestLoginInterruptKeepsNewToken`, `TestLoginSecondSIGINTKeepsGuestToken`, `TestN55_StoreFailureWarnsLost`, `TestN55_CancelAtReplaceQuestionWarnsLost`, `TestN55_CancelKeyDuringLockWaitKeepsNewToken`, `TestLoginReplaceCancelKeyDuringLockWait`, `TestLoginReplaceQuestionCancelKeys`, `TestLoginSignalAfterYesWithSecondQuestionCancels`, `TestLoginSignalAfterYesWithUnreadableFileCancels`, `TestN55_CancelKeyBeforeQuestionKeepsNewToken`, `TestN55_PressBeforeQuestionSaysSavingAndAsks`, `TestN55_SIGTERMOpensNoQuestion`, `TestN55_GuestSavingLineOnce`, `TestN55_SaveFailsAfterPress`, `TestN55_NoTerminalAfterPressAndEnd` | open, interim; the UI shows it too (M2.3d2); kept on Ctrl+C while stored (2026-12-09); and on a cancel key in the lock wait, the question still asked (2026-12-20) |
+| N55 | When a token is "the only way back" | upstream | M1 | `TestN55_RotationNoHint`, `TestLoginTokenInvite`, `TestLoginGuestWithTokenOnlyWayBack`, `TestSignInOutcomeNotes`, `TestSignInFromWelcome`, `TestLoginInterruptKeepsNewToken`, `TestLoginSecondSIGINTKeepsGuestToken`, `TestN55_StoreFailureWarnsLost`, `TestN55_CancelAtReplaceQuestionWarnsLost`, `TestN55_CancelKeyDuringLockWaitKeepsNewToken`, `TestLoginReplaceCancelKeyDuringLockWait`, `TestLoginReplaceQuestionCancelKeys`, `TestLoginSignalAfterYesWithSecondQuestionCancels`, `TestLoginSignalAfterYesWithUnreadableFileCancels`, `TestN55_CancelKeyBeforeQuestionKeepsNewToken`, `TestN55_PressBeforeQuestionSaysSavingAndAsks`, `TestN55_SIGTERMOpensNoQuestion`, `TestN55_GuestSavingLineOnce`, `TestN55_SaveFailsAfterPress`, `TestN55_NoTerminalAfterPressAndEnd`, `TestStoredSignInIsSavedOnce` | open, interim; the UI shows it too (M2.3d2); kept on Ctrl+C while stored (2026-12-09); and on a cancel key in the lock wait, the question still asked (2026-12-20) |
 | N56 | `action: "register"` and `server.signup` | upstream | M1 | `TestN56_RegisterWithWebauthnInAuth` | open, interim; observed on a local apron-go/10 (aprond at its last v10 commit), 2026-12-02: with `webauthn` in `signup`, `--register` without an account makes one; with `signup` empty (`--disable-guests --webauthn.guest-first`), the begin is refused with "Sign in as a guest, or present an invitation, before adding a passkey"; the demo not observed |
 | N57 | The finish result of a passkey addition | upstream | M1 | `TestN57_AddFinishOtherUserChangesNothing`, `TestN57_AddRedialSignsInFirst` | open, interim; observed: on a local apron-go/10 (aprond at its last v10 commit), after the passkey sign-in N59 needs, the finish of an addition returns `you` as the same user and a token; the server then lists two passkeys, and the stored token is the account's one live session, 2026-12-02; the demo not observed |
 | N58 | The conformance driver's adapter contract: when `done` for `redirect` goes out, and `rp_id` for a client that runs no ceremony | upstream | M1 | `TestN58_DoneBeforeHandover`, `TestN58_ReadyDeclaresRPID` | open, interim |
@@ -1832,16 +1832,18 @@ an account's credentials.
   said, once for each save, and the question is asked and waits
   (2026-12-25). The end of the context says the line too and the store
   finishes, but no question is opened: where one is needed the sign-in is
-  cancelled, with the lost note. A rotated stored token is saved
-  under the auth's own lock, so it never waits. When the store still fails, or
-  the question before replacing another user's account is answered no or
-  cancelled (by a key or a signal), login says the token was not
-  stored. A page sign-in (passkey, external) whose result
-  carries a token still cancels on Ctrl+C during the store, until the
-  store has the token lock: the passkey
-  stays a way back, but if that token replaced an earlier one, the
-  server may reject the old one (§3.2.1), so the next start may show
-  `signed out` until a new sign-in.
+  cancelled, with the lost note. A rotated stored token is saved under
+  the auth's own lock and not a second time, so it never waits, if the
+  store still held that account when the lock was taken and the server
+  still offers token sign-in at the reply (`directAuth`); else it is
+  saved as any new token is. When the store still fails, or the question
+  before replacing another user's account is answered no or cancelled
+  (by a key or a signal), login says
+  the token was not stored. A page sign-in (passkey, external) whose
+  result carries a token still cancels on Ctrl+C during the store, until
+  the store has the token lock: the passkey stays a way back, but if
+  that token replaced an earlier one, the server may reject the old one
+  (§3.2.1), so the next start may show `signed out` until a new sign-in.
 - Code: `internal/signin/schemes.go` (`onlyWayBack`),
   `internal/signin/run.go` (`note`), `internal/signin/finish.go`
   (`finishLogin`), `internal/ui/signin.go`. Tests:
@@ -1858,7 +1860,8 @@ an account's credentials.
   `TestN55_CancelKeyBeforeQuestionKeepsNewToken`,
   `TestN55_PressBeforeQuestionSaysSavingAndAsks`,
   `TestN55_SIGTERMOpensNoQuestion`, `TestN55_GuestSavingLineOnce`,
-  `TestN55_SaveFailsAfterPress`, `TestN55_NoTerminalAfterPressAndEnd`.
+  `TestN55_SaveFailsAfterPress`, `TestN55_NoTerminalAfterPressAndEnd`,
+  `TestStoredSignInIsSavedOnce`.
 
 ### N56. `action: "register"` and `server.signup` (§3.2, §4.10)
 

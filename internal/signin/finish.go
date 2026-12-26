@@ -30,6 +30,12 @@ func finishLogin(ctx context.Context, s *pageSignIn, res signInResult) Outcome {
 		// is not added.
 		return s.fail("%s", sanitize.Line(why))
 	}
+	if res.current {
+		// Stored under the lock its token was sent under: no step 10 to
+		// 12, and nothing is left for a press to cancel.
+		_, _ = s.in.handOff(stepDone, s.stopKeys)
+		return finishStored(s, res, acct)
+	}
 	// S-M5: another user's account is replaced when the user says so, or
 	// with --replace; without a terminal nobody is asked. --replace is no
 	// question either, so its save takes the token lock once (12a).
@@ -52,7 +58,10 @@ func finishLogin(ctx context.Context, s *pageSignIn, res signInResult) Outcome {
 	// lock's wait is at most auth.LockWait), and the account is kept
 	// (input.go, steps 10b and 12b). Other sign-ins cancel: nothing is lost.
 	// A stored token the server rotates is saved under the lock of the auth
-	// itself (directAuth), so it never waits here.
+	// itself (directAuth), so it does not get here (current, above), if the
+	// store still held that account when the lock was taken and the server
+	// still offers token sign-in at the reply; else it is saved here as any
+	// new token is.
 	save, store12 := stepSave, stepStore
 	if lost {
 		save, store12 = stepSaveOnly, stepStoreOnly
@@ -148,7 +157,14 @@ func finishLogin(ctx context.Context, s *pageSignIn, res signInResult) Outcome {
 		s.warnLost(lost, you.UserID)
 		return o
 	}
-	_, _ = s.in.enter(stepDone) // step 14: nothing cancels any more
+	_, _ = s.in.enter(stepDone)
+	return finishStored(s, res, acct)
+}
+
+// finishStored is step 14 of a sign-in whose account acct is stored: the last
+// lines and servers.toml. Nothing cancels any more.
+func finishStored(s *pageSignIn, res signInResult, acct auth.Account) Outcome {
+	e, you := s.e, res.you
 	if acct.Scheme == "guest" {
 		// P-M5, D1: a guest without a token has no way back.
 		s.note("Stored as a guest for %s. A guest has no way back into this account: each later run signs in as a new guest.", addrLabel(s.addr))

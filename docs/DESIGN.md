@@ -3018,7 +3018,7 @@ servers open (N79).
   | 2 Choose a scheme | Cancelled | can't happen: as step 1 | Cancelled (`ask`) | Cancelled (`ask`) | the answer, else asked again (`ask`) |
   | 3 Token prompt | Cancelled | can't happen: as step 1 | Cancelled (`PromptToken`) | nothing typed: Cancelled; else it is the token (`PromptToken`) | the token (`PromptToken`) |
   | 4a Token or guest sign-in | no answer yet, a refusal, or a result with no identity: Cancelled. Signed in: kept line, goes on | can't happen in this step: a second press passes to step 10 or 12 | Cancelled; signed in with an only copy: goes on to 10b or 12b | goes on | dropped |
-  | 4b the same with the stored token, under the token lock | in the lock wait: Cancelled; then as 4a. Signed in and the save failed: Cancelled, lost line | as 4a | as 4a; the save failed: Cancelled, lost line | as 4a | as 4a |
+  | 4b the same with the stored token, under the token lock | in the lock wait: Cancelled; then as 4a. Signed in and the save failed: Cancelled, lost line. Signed in, and the store is current: kept line, goes on to 14 | as 4a; the store is current: a second press passes to step 14, which has nothing to cancel | as 4a (with an only copy: on to 14 when the store is current); the save failed: Cancelled, lost line | as 4a | as 4a |
   | 5 An addition: sign in with the stored token | Cancelled, also if it signed in; a new token is saved first, and a failed save adds the lost line | can't happen: an addition has none, every press acts | as Press; no further line of the addition is printed | goes on | dropped |
   | 6 Start the page sign-in | Cancelled, whatever the answer | can't happen but in an addition; there it is a Press | Cancelled (`round`) | goes on | dropped |
   | 7 Wait for the redirect | Cancelled | as step 6 | Cancelled (`attempt`) | a terminal with nothing typed: Cancelled; piped: the listener goes on until the time is up; else what was typed is the paste (`attempt`) | the paste; Enter starts a new attempt once the time is up or after an old address (`attempt`) |
@@ -3041,6 +3041,11 @@ servers open (N79).
   - **Signed in, but nothing to store** (`accountFor`'s reason): it
     fails with the reason, exit 1, after the kept line if a press came. More
     presses and the end change nothing: there is no step 10 or 12.
+  - **The store is current** at step 4b when the sign-in used the stored
+    account, the server signed in that same user, and its new token was saved
+    there, or it sent none (or the one it got). Steps 10 to 12 are then left
+    out: the terminal is given back, and step 14 follows (D§7.6). In every
+    other case the account is saved at step 10 or 12.
   - **An addition whose sign-in was another user's:** at step 8 a press prints
     the kept line, then the error, as after a key; the end cancels. After
     the registration `finishAdd` fails with its line, whatever came (N57).
@@ -3199,7 +3204,9 @@ underline, strikethrough). A long welcome is not cut (text over
   that save the sign-in checks that its lock still holds and that no newer
   apron-tui wrote the file meanwhile (D§7.7). When the save of a new token
   fails, for another reason than a lost lock, the line that ends the run is
-  followed by one that says so: the stored token may no longer work.
+  followed by one that says so: the stored token may no longer work. An
+  account that the store holds as this lock is released is not saved a second
+  time (D§7.6).
 - **Adding a passkey to an account** (`login --register` when an account is
   stored): the connection first signs in with the stored token, then runs the
   `register` flow, because "the code of an addition works only on a connection
@@ -3547,6 +3554,11 @@ Decision 5, with S-M5.
   and reads `account.json` again, so that a newer file is never written over
   (D§7.7). A stored sign-in whose result equals the account it read saves
   nothing and checks neither: its next sign-in reads the store again.
+- **Once per sign-in.** `login --token` with the stored token saves nothing
+  after it has released the lock its token was sent under, when the store
+  then holds the account and token it signed in with: another process may
+  have stored a newer token since, which a second save would write over with
+  one that the server may reject (§3.2.1).
 - **What is saved.** `login` saves. A session whose token came from the store
   saves rotations. A token given to `tail`, `pipe`, or the UI for one run
   (`--token`, `--token-stdin`, `$APRON_TOKEN`, `--guest`) makes an

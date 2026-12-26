@@ -74,6 +74,9 @@ type signInResult struct {
 	pg     page   // the page sign-in that signed in (methodPage)
 	given  string // the token signed in with (methodToken)
 	added  bool   // a passkey was added to the stored account
+	// current: the store holds this sign-in's account and token already
+	// (directAuth), so nothing is saved.
+	current bool
 	// later: a guest the session makes (B12, N118); nobody signed in.
 	later bool
 }

@@ -193,9 +193,9 @@ func (s *pageSignIn) direct(b *client.Bare, m method, token string) (signInResul
 	}
 	s.e.Printf("Signing in...")
 	srv := b.Server()
-	ar, sent, err := s.directAuth(gctx, b, req)
+	ar, sent, current, err := s.directAuth(gctx, b, req)
 	signedIn := err == nil && ar.You != nil && ar.You.UserID != ""
-	res := signInResult{token: ar.Token, server: srv, m: m, given: sent}
+	res := signInResult{token: ar.Token, server: srv, m: m, given: sent, current: current}
 	if signedIn {
 		res.you = *ar.You
 	}
@@ -227,33 +227,46 @@ func (s *pageSignIn) sendsStored(req proto.Auth) bool {
 // lock is released. Another user's account, or none, stored meanwhile is
 // not used: the given token is sent as it is. A new token that cannot be
 // saved is noted in s.tokenLost, for signIn to name, as signInStored's is.
-func (s *pageSignIn) directAuth(ctx context.Context, b *client.Bare, req proto.Auth) (proto.AuthResult, string, error) {
+//
+// current: when the lock was released the store held this sign-in's account
+// and token, so finishLogin saves nothing. A second save would write over a
+// token that another process stored since, with one that the server may have
+// replaced (§3.2.1). It is false for a new token that was not saved here (the
+// server offers token sign-in no more).
+func (s *pageSignIn) directAuth(ctx context.Context, b *client.Bare, req proto.Auth) (ar proto.AuthResult, sent string, current bool, err error) {
 	if !s.sendsStored(req) {
-		ar, err := b.Auth(ctx, req)
-		return ar, req.Token, err
+		ar, err = b.Auth(ctx, req)
+		return ar, req.Token, false, err
 	}
 	h, err := s.store.Lock(ctx, s.addr)
 	if err != nil {
-		return proto.AuthResult{}, "", err
+		return proto.AuthResult{}, "", false, err
 	}
 	defer h.Unlock()
 	cur, ok, err := h.Load()
 	if err != nil {
-		return proto.AuthResult{}, "", err
+		return proto.AuthResult{}, "", false, err
 	}
 	same := ok && cur.Scheme == "token" && cur.Token != "" && cur.UserID == s.stored.UserID
 	if same {
 		req.Token = cur.Token
 	}
-	ar, err := b.Auth(ctx, req)
-	if err == nil && same && ar.You != nil && ar.You.UserID == cur.UserID && ar.Token != "" && offers(b.Server(), "token") {
+	ar, err = b.Auth(ctx, req)
+	if err != nil || !same || ar.You == nil || ar.You.UserID != cur.UserID {
+		return ar, req.Token, false, err
+	}
+	switch {
+	case ar.Token != "" && offers(b.Server(), "token"):
 		cur.Token = ar.Token
 		release := s.holdSave()
 		defer release()
 		err = h.SaveChecked(cur)
 		s.noteLost(err, req.Token, ar.Token, true)
+		current = err == nil
+	case ar.Token == "" || ar.Token == req.Token:
+		current = h.Stores(cur)
 	}
-	return ar, req.Token, err
+	return ar, req.Token, current, err
 }
 
 // noteLost notes, after the save of the stored sign-in's result, a token
