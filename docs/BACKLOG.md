@@ -697,8 +697,25 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Seen again (the user, 2026-12-26):** in rex on the Mac, on the public
   demo, a ⌘-click on a web address that wrapped after a hyphen opened only
   the part on the first row, so a wrong page. So a ⌘-click does reach a
-  link while apron-tui has the mouse. Still to try: whether rex opens an
-  OSC 8 link, and a tap on iOS.
+  link while apron-tui has the mouse.
+- **Tried in rex (2026-12-26):** a small test program drew one address
+  over two rows behind a gutter, as plain text and as OSC 8 with one `id`
+  on both pieces, with the mouse reporting apron-tui uses (app 1.0.2 on
+  the Mac, 1.0.4 on iOS):
+
+  | | Plain text, row 1 | Plain text, row 2 | OSC 8, either row |
+  |---|---|---|---|
+  | Mac, ⌘-click | opens row 1 only, a wrong page | nothing | opens the whole address |
+  | iOS, tap | nothing | nothing | opens the whole address |
+
+  On the Mac a plain click on the OSC 8 link still went to the program
+  and opened nothing. On iOS the taps that opened the link did not reach
+  the program, so a tap on a link would not also act in the pane.
+- **Recommended:** do it, with `terminal_links` on by default, since it
+  works on both and is the only way a tap on iOS opened a link. The
+  setting is for a terminal that handles OSC 8 badly; the others in
+  docs/TERMINALS.md are not tried yet. The change to the security rule is
+  still the user's decision.
 - **Done when:** goldens show a URL wrapped over three rows with one link
   `id`, a markdown link whose text differs from its URL linked only on
   `<url>`, and a `file:` link and a `[suspicious link]` with no link; a
