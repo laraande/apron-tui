@@ -80,7 +80,7 @@ func (m *Shell) deleteKey() tea.Cmd {
 	// B4: the message asked about, and the account asked for, wherever the
 	// view is by then.
 	ref, base := m.cur, it.row.Msg
-	you := m.youIn(ref)
+	you := m.writerIn(ref)
 	m.ask(&confirmState{
 		question: deleteAsk,
 		anyNo:    true,
@@ -101,7 +101,7 @@ func (m *Shell) heldMessage(ref roomRef, id store.LogID) *store.Message {
 
 // deleteNow is `y` (B2, B4): the checks again, in order, then the delete
 // of base after the message's failed saves are discarded.
-func (m *Shell) deleteNow(ref roomRef, base store.Message, you string) tea.Cmd {
+func (m *Shell) deleteNow(ref roomRef, base store.Message, you writer) tea.Cmd {
 	i := ref.srv
 	if i < 0 || i >= len(m.servers) {
 		return m.sayErr("no server to send to: nothing deleted")
@@ -114,7 +114,10 @@ func (m *Shell) deleteNow(ref roomRef, base store.Message, you string) tea.Cmd {
 		base = *cur
 	}
 	switch {
-	case you != "" && m.youIn(ref) != you:
+	case !m.sameWriter(ref, you) || m.youIn(ref) != you.view:
+		// Stricter than sameWriter: a view that only caught up with a new
+		// user_id refuses too. Logged records keep the old one (§3.3.3), so
+		// the message is no longer yours to `d` (deleteRefusal).
 		return m.say("nothing sent: you are signed in as another account now", stPlain)
 	case !s.has("edit"):
 		return m.say("this server doesn't allow deleting", stWarn)

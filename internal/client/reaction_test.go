@@ -148,10 +148,13 @@ func TestReactionHolds(t *testing.T) {
 				h, c := startReact(t)
 				c.Notify("reactions", reacRec("103", "guest_1", "👍"))
 				synctest.Wait()
-				react(t, h, "general", tc.adds, tc.removes)
+				k := react(t, h, "general", tc.adds, tc.removes)
 				noReact(t, c, "holds")
 				if ob := h.outbox(); len(ob) != 0 {
 					t.Fatalf("outbox %+v", ob)
+				}
+				if h.last != k {
+					t.Fatalf("the event says %d was the last entry, not %d", h.last, k)
 				}
 				if len(h.confirmed) != 0 {
 					t.Fatalf("reported %+v", h.confirmed)

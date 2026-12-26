@@ -51,7 +51,16 @@ func written(e client.OutboxEntry, t time.Time) client.OutboxEntry {
 
 // outboxOf is an OutboxChanged of server 0.
 func outboxOf(e ...client.OutboxEntry) serverMsg {
-	return serverMsg{0, client.OutboxChanged{Entries: e}}
+	return serverMsg{0, client.OutboxChanged{Entries: e, Last: newestKey(e)}}
+}
+
+// newestKey is the newest key of e, as a session that made no later one says.
+func newestKey(e []client.OutboxEntry) uint64 {
+	var last uint64
+	for _, o := range e {
+		last = max(last, o.Key)
+	}
+	return last
 }
 
 // The mockup's set-ups, one per state of DESIGN §5.4 (decision 1A), at the

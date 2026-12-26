@@ -293,8 +293,9 @@ connection in a run that the server answers; later ones replace it in the log.
 
 `Ctrl+C` quits (except while the Preferences' editor runs: there it goes to
 the editor; and at a yes/no question that any key but `y` answers no, which
-are those of `y`, `d`, `/invite`, `/remove` and `/leave`: there it answers
-no), `Ctrl+T` reconnects at once instead of waiting, `Ctrl+L` redraws.
+are those of `y`, `d`, `/invite`, `/remove` and `/leave`, and the one before a
+message or a reaction joins a room: there it answers no), `Ctrl+T` reconnects
+at once instead of waiting, `Ctrl+L` redraws.
 
 `/reconnect` in the input does what `Ctrl+T` does; when no server is waiting
 to reconnect it says so and keeps the line.
@@ -360,10 +361,11 @@ While it is open:
   for a thread of a room you are in, else after the server's rooms.
   `Ctrl+N`/`Ctrl+P` and the sidebar cursor reach it; the number keys skip it.
 - **Posting joins.** A message (a `//` line too), a reply and a reaction join
-  the room first, without asking, and then go; the empty input says `posting
-  joins`. `r` and `+` work as usual and join nothing: the join comes at your
-  `Enter`, or at the pick, also for taking a reaction back. See [Posting in a
-  room you have not joined](#posting-in-a-room-you-have-not-joined).
+  the room first and then go, after a `y/N` question in the status bar; the
+  empty input says `posting joins`. `r` and `+` work as usual and join
+  nothing: the question comes at your `Enter`, or at the pick, also for taking
+  a reaction back. See [Posting in a room you have not
+  joined](#posting-in-a-room-you-have-not-joined).
 - `/join` joins it without posting. Anything else that would change the room
   or its messages is refused with `! not joined, nothing sent · /join first`,
   and what you typed stays in the input: `/thread`, `/rename`, `/topic`,
@@ -396,6 +398,23 @@ out `R tries again`: `R` on that row acts on the row, so select a message
 first.
 
 #### Posting in a room you have not joined
+
+The members see you join, so apron-tui asks first, such as `posting joins
+#ops, and its members see it: join and send? y/N` (`join #ops and send? y/N`
+in a narrow window; `reacting` or `removing it` for a reaction). `y` joins and
+sends. Any other key, `Enter`, `Esc` and `Ctrl+C` too, sends nothing: the bar
+says `nothing sent` and your draft stays. Keys in the first half second do
+nothing, `Ctrl+C` aside, and a paste is left out.
+
+`y` sends nothing and says why when, meanwhile, you lost the connection,
+signed out or became another user, the room is no longer open, or the message
+you react to was deleted. A lost connection alone does not stop it once you
+are connected again, or when you are in the room by then.
+
+There is no question while a message or reaction you already agreed to waits
+to go, or a `/join` of the room waits, nor once the server has confirmed your
+join. After a refused join the next one asks again, and so does each one after
+it while the failed message stays there. `/join` and `R` never ask.
 
 While the join runs, your message's row says `joining #ops…`, and `x` drops
 the message (the join that was sent stands). Once you are in, the line above
@@ -1478,7 +1497,9 @@ In selection mode, `+` on a message opens the reaction picker, a box above the
 input titled `react to <name>`, where the server allows reactions. It shows
 five emojis, 👍 ❤️ 😂 🎉 👀 at first: `1` to `5` adds that one to your reactions
 on the message, or removes it when it is already there (marked `[👍]`), and
-closes the picker; `Esc` closes it.
+closes the picker; `Esc` closes it. In a room you have not joined a pick asks
+first ([Posting in a room you have not
+joined](#posting-in-a-room-you-have-not-joined)).
 
 Type `:` to search for an emoji by its shortcode, such as `:100` for 💯; one
 with a skin tone is listed only when the message has it. The search lists at

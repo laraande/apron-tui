@@ -2,8 +2,10 @@ package ui
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -439,18 +441,142 @@ func (m *Shell) peekRefusal(a gateAct) tea.Cmd {
 // a server without rooms says so, and one not live that nothing is sent. no
 // is false when it may start.
 func (m *Shell) joinRefusal(ref roomRef, a gateAct) (cmd tea.Cmd, no bool) {
+	if cmd, no := m.joinStopped(ref, a); no {
+		return cmd, true
+	}
+	if m.servers[ref.srv].state != client.Live {
+		return m.sayErr("not connected, nothing sent"), true
+	}
+	return nil, false
+}
+
+// joinStopped is joinRefusal but for the connection: what stops a write also
+// in a room joined meanwhile, which queues while not live (M3.10k3, B11).
+func (m *Shell) joinStopped(ref roomRef, a gateAct) (cmd tea.Cmd, no bool) {
 	s := &m.servers[ref.srv]
 	switch gateStateOf(s, m.gateStub(a) || m.askRead != nil) {
 	case gsEnded, gsSignedOut:
 		return m.notSignedIn(s), true
 	}
-	switch {
-	case m.lacksRooms(ref.srv):
+	if m.lacksRooms(ref.srv) {
 		return m.say(s.name().String()+" has no rooms", stWarn), true
-	case s.state != client.Live:
-		return m.sayErr("not connected, nothing sent"), true
 	}
 	return nil, false
+}
+
+// The question before a write joins a room open to read (slice M3.10k3,
+// docs/briefs/M3.10k3.md).
+
+// joinWords are a caller's words of the question: what joins, and what y
+// does with it (B5).
+type joinWords struct{ doing, verb string }
+
+var (
+	joinPost   = joinWords{"posting joins", "send"}
+	joinReact  = joinWords{"reacting joins", "react"}
+	joinRemove = joinWords{"removing it joins", "remove"}
+)
+
+// asksJoin reports whether a write in room ref asks before it joins (B1,
+// B3, B4): the room is open to read, the join is not confirmed already, and
+// nothing you agreed to waits there for it.
+func (m *Shell) asksJoin(ref roomRef) bool {
+	return m.peeking(ref) && !m.notListed(ref) && !m.joinComing(ref)
+}
+
+// joinComing reports a join of room ref on its way (B3): a /join queued or
+// not answered, or a write you agreed to that waits unwritten. A failed one
+// that stays in the outbox asks again, unless R was just pressed on it. One
+// you discarded counts for nothing, also when an event made before the
+// discard brought it back.
+func (m *Shell) joinComing(ref roomRef) bool {
+	if m.joinWaiting(ref.srv, ref.id) {
+		return true
+	}
+	s := &m.servers[ref.srv]
+	coming := false
+	// Agreed to or retried, and not in an outbox event yet.
+	for _, room := range s.agreed {
+		coming = coming || room == ref.id
+	}
+	for _, e := range s.outbox {
+		if _, ok := s.agreed[e.Key]; ok || s.discarded[e.Key] || !e.Joins || entryRoom(e) != ref.id {
+			continue
+		}
+		if e.State == client.Failed {
+			return false
+		}
+		coming = coming || e.Written.IsZero()
+	}
+	return coming
+}
+
+// noteAgreed keeps that entry key of server i, not in the outbox's last
+// event as it now is, joins room (B3).
+func (m *Shell) noteAgreed(i int, key uint64, room string) {
+	s := &m.servers[i]
+	if s.agreed == nil {
+		s.agreed = map[uint64]string{}
+	}
+	s.agreed[key] = room
+}
+
+// agreedSeen forgets the notes of noteAgreed that ev speaks for: an entry
+// made by then, which it holds or which has ended, also one no event ever
+// held (a reaction that was there already), and every one of a room whose
+// join ended.
+func (s *server) agreedSeen(ev client.OutboxChanged) {
+	if len(s.agreed) == 0 {
+		return
+	}
+	maps.DeleteFunc(s.agreed, func(k uint64, _ string) bool { return k <= ev.Last })
+	ended := func(room string) {
+		maps.DeleteFunc(s.agreed, func(_ uint64, r string) bool { return r == room })
+	}
+	for _, f := range ev.JoinsFailed {
+		ended(f.Room)
+	}
+	for _, d := range ev.Memberships {
+		ended(d.Room)
+	}
+}
+
+// askJoin asks whether to join room ref, open to read, and then does send
+// (B5-B9). Any key but y answers no. y checks again what changed while it
+// asked, in the order of B11, a being the gate's action.
+func (m *Shell) askJoin(ref roomRef, w joinWords, a gateAct, send func() tea.Cmd) {
+	name := m.roomName(ref.srv, ref.id)
+	was := m.writerIn(ref)
+	rest := " and " + w.verb + "? y/N"
+	short := "join " + name.String() + rest
+	m.ask(&confirmState{
+		question: w.doing + " " + name.String() + ", and its members see it: join and " + w.verb + "? y/N",
+		short:    short,
+		// B6: the name is cut, so that y/N shows.
+		narrow: func(cells int) string {
+			room := cells - sanitize.StringWidth("join "+rest)
+			return "join " + strings.TrimRight(sanitize.Fit(name, room).String(), " ") + rest
+		},
+		anyNo:  true,
+		settle: true,
+		yes: func() tea.Cmd {
+			if !m.sameWriter(ref, was) {
+				return m.say("nothing sent: you are signed in as another account now", stPlain)
+			}
+			if m.peeking(ref) {
+				if cmd, no := m.joinRefusal(ref, a); no {
+					return cmd
+				}
+			} else if cmd, no := m.joinStopped(ref, a); no {
+				return cmd
+			}
+			if m.cur != ref || m.viewRoom(ref) == nil {
+				return m.say("nothing sent: "+name.String()+" is no longer open", stPlain)
+			}
+			return send()
+		},
+		no: func() tea.Cmd { return m.say("nothing sent", stPlain) },
+	})
 }
 
 // postingHint reports the empty input saying `posting joins` (M3.10k1,

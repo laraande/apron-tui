@@ -42,11 +42,24 @@ func joiningShell(t *testing.T, o Options, w, h int) (*Shell, *outbox, *joinRec,
 	return m, s, rec, got
 }
 
+// joinSay is joinLineRun of a message in a room open to read and y at the
+// question it asks before joining (M3.10k3, B1).
+func joinSay(m *Shell, line string) {
+	joinLineRun(m, line)
+	joinYes(m)
+}
+
+// joinYes answers y, after the time the question takes no key.
+func joinYes(m *Shell) {
+	step(m, settleTime)
+	keys(m, "y")
+}
+
 // labMsgs is a view of #Lab that holds a message of its own.
 func labMsgs() serverMsg {
 	st := store.New(store.Config{History: true})
 	st.ApplyMessage([]byte(rec{id: at(4, 15, 0), from: "bob", name: "Bob", text: "deploy 42 is out", room: "lab"}.json()))
-	return serverMsg{0, roomViewOf(st, "lab", "ada")}
+	return serverMsg{0, roomViewOf(st, "lab", "lars")}
 }
 
 // labPost is an outbox entry of a post in #Lab that joins first.
@@ -62,7 +75,7 @@ func labRefused(key uint64, text string, err *proto.Error) client.OutboxEntry {
 }
 
 func refusedEv(e []client.OutboxEntry, f ...client.JoinFailed) serverMsg {
-	return serverMsg{0, client.OutboxChanged{Entries: e, JoinsFailed: f}}
+	return serverMsg{0, client.OutboxChanged{Entries: e, Last: newestKey(e), JoinsFailed: f}}
 }
 
 var nope = &proto.Error{Code: proto.CodeDenied, Message: "nope"}
@@ -70,10 +83,12 @@ var nope = &proto.Error{Code: proto.CodeDenied, Message: "nope"}
 var labJoined = serverMsg{0, client.OutboxChanged{Memberships: []client.MembershipDone{{Room: "lab", Join: true}}}}
 
 // B1, B2: a message, a reply and a // line are sent to join first; a pick
-// joins at the pick, removing too; r, + and Esc send nothing.
+// joins at the pick, removing too; r, + and Esc send nothing. Since
+// M3.10k3 each of them asks first, and y sends it.
 func TestOpenToReadWritesJoin(t *testing.T) {
 	m, s, rec, got := joiningShell(t, Options{}, 100, 30)
-	joinLineRun(m, "hello")
+	joinSay(m, "hello")
+	// The second is queued behind the first, with no question (M3.10k3, B3).
 	joinLineRun(m, "//x")
 	keys(m, "esc", "r")
 	if !m.replying() || m.top() != modeInput || noteText(m) != "" {
@@ -111,9 +126,10 @@ func TestOpenToReadWritesJoin(t *testing.T) {
 
 // B4, C6: the join takes the line, the hint and the open row's look; the
 // draft, the scroll and the selection stay, and nothing is said.
+// Sends and picks answer y at the question first (M3.10k3).
 func TestOpenToReadJoinedByAPost(t *testing.T) {
 	m, _, _, _ := joiningShell(t, Options{}, 100, 30)
-	joinLineRun(m, "hello")
+	joinSay(m, "hello")
 	feed(m, outboxOf(labPost(1, "hello", client.Queued)))
 	keys(m, typed("next")...)
 	keys(m, "esc")
@@ -130,6 +146,7 @@ func TestOpenToReadJoinedByAPost(t *testing.T) {
 }
 
 // B4, C6: a pane scrolled up stays where it is when the join comes.
+// Sends and picks answer y at the question first (M3.10k3).
 func TestOpenToReadJoinKeepsTheScroll(t *testing.T) {
 	m, _, _, _ := joiningShell(t, Options{}, 100, 20)
 	st := store.New(store.Config{History: true})
@@ -137,7 +154,7 @@ func TestOpenToReadJoinKeepsTheScroll(t *testing.T) {
 		st.ApplyMessage([]byte(rec{id: at(4, 15, i), from: "bob", name: "Bob", text: fmt.Sprintf("line %d", i), room: "lab"}.json()))
 	}
 	feed(m, serverMsg{0, roomViewOf(st, "lab", "ada")})
-	joinLineRun(m, "hello")
+	joinSay(m, "hello")
 	feed(m, outboxOf(labPost(1, "hello", client.Queued)))
 	keys(m, "esc", "b", "b")
 	was := m.pv
@@ -247,9 +264,10 @@ func TestOpenToReadWriteNotLive(t *testing.T) {
 // B8, B12, C9: with another room in view the write goes on, no row of it
 // shows there, and the bar says how the join went; opened again the room
 // shows the failed row.
+// Sends and picks answer y at the question first (M3.10k3).
 func TestOpenToReadWriteOtherRoom(t *testing.T) {
 	m, _, _, _ := joiningShell(t, Options{}, 100, 30)
-	joinLineRun(m, "brave new words")
+	joinSay(m, "brave new words")
 	e := labPost(1, "brave new words", client.Queued)
 	e.Joining = true
 	feed(m, outboxOf(e))
@@ -286,7 +304,7 @@ func TestOpenToReadWriteOtherRoom(t *testing.T) {
 	}
 
 	m, _, _, _ = joiningShell(t, Options{}, 100, 30)
-	joinLineRun(m, "hello")
+	joinSay(m, "hello")
 	keys(m, "ctrl+n")
 	view := m.cur
 	feed(m, roomsPut(0, client.Room{ID: "lab", Title: "Lab"}), labJoined)
@@ -297,6 +315,7 @@ func TestOpenToReadWriteOtherRoom(t *testing.T) {
 
 // B9, C10: a mention of someone whose message is loaded is sent and drawn
 // as one, of anyone else neither.
+// Sends and picks answer y at the question first (M3.10k3).
 func TestOpenToReadMention(t *testing.T) {
 	m, s, _, _ := joiningShell(t, Options{}, 100, 30)
 	m.draft = []rune("@bob @nobody hi")
@@ -305,7 +324,7 @@ func TestOpenToReadMention(t *testing.T) {
 	if len(spans) != 1 || spans[0].from != 0 || spans[0].to != 4 {
 		t.Errorf("drawn %+v", spans)
 	}
-	joinLineRun(m, "@bob @nobody hi")
+	joinSay(m, "@bob @nobody hi")
 	if len(s.posts) != 1 || !slices.Equal(s.posts[0].Mentions, []string{"bob"}) {
 		t.Errorf("posts %+v", s.posts)
 	}
@@ -331,9 +350,10 @@ func TestOpenToReadAtList(t *testing.T) {
 }
 
 // B10, B15, C11: a refused join's row, its keys and what they do.
+// Sends and picks answer y at the question first (M3.10k3).
 func TestOpenToReadRefusedJoinRow(t *testing.T) {
 	m, s, rec, got := joiningShell(t, Options{}, 100, 30)
-	joinLineRun(m, "hello")
+	joinSay(m, "hello")
 	keys(m, typed("later")...)
 	feed(m, refusedEv([]client.OutboxEntry{labRefused(1, "hello", nope)}, client.JoinFailed{Room: "lab", Err: nope, Post: true}))
 	if p := plainScreen(m); !strings.Contains(p, "could not join #Lab: nope") {
@@ -381,10 +401,12 @@ func TestOpenToReadRefusedJoinRow(t *testing.T) {
 }
 
 // B11, C12: the bar's words for the reactions of a refused join.
+// Sends and picks answer y at the question first (M3.10k3).
 func TestOpenToReadRefusedReaction(t *testing.T) {
 	for _, away := range []bool{false, true} {
 		m, _, _, _ := joiningShell(t, Options{}, 100, 30)
 		keys(m, "esc", "+", "1")
+		joinYes(m)
 		if away {
 			keys(m, "i", "ctrl+n")
 		}
@@ -602,7 +624,7 @@ func TestOpenToReadPostingJoins(t *testing.T) {
 }
 
 // C18: the brief's table of modes: Enter joins nothing but where a message
-// is sent and at a pick.
+// is sent and at a pick, each after y at its question (M3.10k3).
 func TestOpenToReadEnterByMode(t *testing.T) {
 	opened := func(m *Shell) {
 		t.Helper()
@@ -614,8 +636,8 @@ func TestOpenToReadEnterByMode(t *testing.T) {
 		do     func(m *Shell)
 		writes int
 	}{
-		"message":      {func(m *Shell) { joinLineRun(m, "hi") }, 1},
-		"slash line":   {func(m *Shell) { joinLineRun(m, "//x") }, 1},
+		"message":      {func(m *Shell) { joinSay(m, "hi") }, 1},
+		"slash line":   {func(m *Shell) { joinSay(m, "//x") }, 1},
 		"empty":        {func(m *Shell) { keys(m, "enter") }, 0},
 		"blank":        {func(m *Shell) { joinLineRun(m, "   ") }, 0},
 		"refused line": {func(m *Shell) { joinLineRun(m, "/mute") }, 0},
@@ -624,7 +646,12 @@ func TestOpenToReadEnterByMode(t *testing.T) {
 		"switcher":     {func(m *Shell) { keys(m, "ctrl+k", "enter") }, 0},
 		"help":         {func(m *Shell) { joinLineRun(m, "/help"); keys(m, "enter") }, 0},
 		"popup":        {func(m *Shell) { keys(m, typed("/he")...); keys(m, "enter") }, 0},
-		"return lf":    {func(m *Shell) { joinLineRun(m, "/set return lf"); keys(m, typed("hi")...); keys(m, "ctrl+j") }, 1},
+		"return lf": {func(m *Shell) {
+			joinLineRun(m, "/set return lf")
+			keys(m, typed("hi")...)
+			keys(m, "ctrl+j")
+			joinYes(m)
+		}, 1},
 		"a line break": {func(m *Shell) { keys(m, typed("hi")...); keys(m, "ctrl+j") }, 0},
 		"history":      {func(m *Shell) { joinLineRun(m, "/set return cr"); keys(m, "ctrl+r", "enter") }, 0},
 		"prefs":        {func(m *Shell) { keys(m, "f2", "enter") }, 0},
@@ -661,8 +688,8 @@ func TestOpenToReadEnterByMode(t *testing.T) {
 			m.droppedAt = m.clock()
 			keys(m, "enter")
 		}, 0},
-		"a pick":         {func(m *Shell) { keys(m, "esc", "+", "1") }, 1},
-		"a search, pick": {func(m *Shell) { keys(m, "esc", "+"); keys(m, typed(":eyes")...); keys(m, "enter") }, 1},
+		"a pick":         {func(m *Shell) { keys(m, "esc", "+", "1"); joinYes(m) }, 1},
+		"a search, pick": {func(m *Shell) { keys(m, "esc", "+"); keys(m, typed(":eyes")...); keys(m, "enter"); joinYes(m) }, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			m, s, rec, got := joiningShell(t, Options{}, 100, 30)
@@ -676,6 +703,7 @@ func TestOpenToReadEnterByMode(t *testing.T) {
 
 // C19 (S-M11; B10, B11, B12): a hostile title and server message are drawn
 // safe in the joining row, the failed row and the bar.
+// Sends and picks answer y at the question first (M3.10k3).
 func TestOpenToReadWriteHostile(t *testing.T) {
 	bad := "x" + hostile.Bidi + hostile.C0 + hostile.Escapes
 	err := &proto.Error{Code: proto.CodeDenied, Message: bad + "WHY"}
@@ -695,7 +723,7 @@ func TestOpenToReadWriteHostile(t *testing.T) {
 		m, _, _ := joinShell(Options{}, 300, 30)
 		feed(m, listing(0, client.NotJoinedRoom{ID: "lab", Title: bad + "NAME"}))
 		openFirstNotJoined(m)
-		joinLineRun(m, "hello")
+		joinSay(m, "hello")
 		if tc.away {
 			keys(m, "ctrl+n")
 		}

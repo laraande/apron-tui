@@ -91,6 +91,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	s := &m.servers[i]
 	prev := s.outbox
 	s.outbox = ev.Entries
+	s.agreedSeen(ev)
 	s.noteNeedy()
 	moved := m.movesDone(i, prev) // before their bases and names are pruned
 	for k := range s.discarded {
@@ -445,7 +446,7 @@ func (m *Shell) syncOut(ref roomRef, p *paneData) {
 func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 	o := m.entryRow(i, e, now)
 	// M3.10k1, B15: a save or a command left in a room open to read offers
-	// only x until it works there without joining.
+	// only x until slice M3.10k2 lets it join first.
 	if (e.Save != nil || isCommandEntry(e)) && m.peeking(m.postRoom(i, entryRoom(e))) {
 		o.retry, o.edit = false, false
 		o.keys, o.short = "x discard", "x"
@@ -809,6 +810,12 @@ func (m *Shell) retryPost(o *outRow) tea.Cmd {
 	joins := m.reading() // M3.10k1, B15: R there joins first
 	if joins {
 		m.noteJoinName(i, entryRoom(o.e))
+		// M3.10k3, B3: the failed ones wait again from this press.
+		for _, e := range m.servers[i].outbox {
+			if e.State == client.Failed && entryRoom(e) == entryRoom(o.e) {
+				m.noteAgreed(i, e.Key, entryRoom(e))
+			}
+		}
 	}
 	switch {
 	case joins && m.retryJoin != nil:
@@ -1066,6 +1073,7 @@ func (m *Shell) dropOut(i int, key uint64) {
 	s := &m.servers[i]
 	s.outbox = slices.DeleteFunc(slices.Clone(s.outbox), func(e client.OutboxEntry) bool { return e.Key == key })
 	delete(s.cmds, key) // a command's note goes with it
+	delete(s.agreed, key)
 	delete(s.saveBases, key)
 	delete(s.saveBodies, key)
 	delete(s.saveMoves, key)

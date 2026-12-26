@@ -268,6 +268,10 @@ type server struct {
 	// joinNames are the names of the rooms a write joins first, as they
 	// were when it was made (M3.10k1).
 	joinNames map[string]sanitize.Safe
+	// agreed are the writes you agreed to join with, or pressed R on, that
+	// the outbox's last event does not show so yet: the key, and its room
+	// (M3.10k3, B3).
+	agreed map[uint64]string
 	// njHad: an answer came on this session, so a new ask's wait shows
 	// the last one (slice M3.1d5, B5).
 	njHad bool

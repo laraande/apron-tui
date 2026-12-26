@@ -311,6 +311,9 @@ type OutboxEntry struct {
 // An entry that got its result is not in it any more.
 type OutboxChanged struct {
 	Entries []OutboxEntry
+	// Last is the key of the newest entry made by then, 0 for none: an entry
+	// up to it that Entries lacks has ended, also one no event ever held.
+	Last uint64
 	// Confirmed are the posts whose result came since the last event. Its
 	// broadcast may not have come, and may never (N115): after a resend
 	// that the server deduplicated, or in a room without history. The UI
@@ -1065,7 +1068,7 @@ func (ob *outbox) snapshot(now time.Time) (OutboxChanged, bool) {
 		return OutboxChanged{}, false
 	}
 	ob.dirty = false
-	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Confirmed: ob.confirmed, Commands: ob.commands, Names: ob.names, Memberships: ob.memberships, RoomSets: ob.roomSets, Members: ob.members, JoinsFailed: ob.joinsFailed}
+	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Last: ob.seq, Confirmed: ob.confirmed, Commands: ob.commands, Names: ob.names, Memberships: ob.memberships, RoomSets: ob.roomSets, Members: ob.members, JoinsFailed: ob.joinsFailed}
 	ob.confirmed, ob.commands, ob.names, ob.memberships, ob.roomSets, ob.members, ob.joinsFailed = nil, nil, nil, nil, nil, nil, nil
 	heads := map[string]*entry{}
 	for _, e := range ob.entries {

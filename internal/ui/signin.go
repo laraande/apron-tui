@@ -284,7 +284,7 @@ func (m *Shell) dropOtherUsers(i int, srv Server, o SignInOutcome) string {
 	}
 	// The commands' notes go with their entries: a name write left
 	// noted would keep nameWaits true (N142).
-	s.session, s.outbox, s.cmds = nil, nil, nil
+	s.session, s.outbox, s.cmds, s.agreed = nil, nil, nil, nil
 	s.saveBases, s.saveBodies, s.saveMoves, s.discarded, s.homes = nil, nil, nil, nil, nil // the new session's keys start again
 	// What the shell said of them goes too: the new session's keys start
 	// from 1 again.
@@ -371,6 +371,9 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 		return nil
 	}
 	s.session, s.problem, s.askInsecure = srv.Session, srv.Problem, false
+	// What an adopted outbox holds, its first event shows; with none adopted
+	// the keys start again.
+	s.agreed = nil
 	// No answer comes from the old session for the lines that wait for
 	// its listing, nor is that listing the new one's (B5); nor for the
 	// commands x or e ended (N145).

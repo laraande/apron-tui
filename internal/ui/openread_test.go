@@ -1216,7 +1216,7 @@ func TestOpenToReadGolden(t *testing.T) {
 
 // M3.10i B18, B20, C23: a room joined with the answer before its row, then
 // left elsewhere, is open to read again as any other: the line, a post that
-// joins (M3.10k1) and /join say so.
+// joins (M3.10k1, after y at its question, M3.10k3) and /join say so.
 func TestOpenToReadJoinedThenLeft(t *testing.T) {
 	m, s, rec := readingShell(t, Options{}, 100, 30)
 	joinLineRun(m, "/join")
@@ -1226,7 +1226,7 @@ func TestOpenToReadJoinedThenLeft(t *testing.T) {
 	if m.cur != labRef || !m.openLineShown() {
 		t.Fatalf("view %v, line %v", m.cur, m.openLineShown())
 	}
-	joinLineRun(m, "hello")
+	joinSay(m, "hello")
 	if got := noteText(m); got != "" || len(s.posts) != 1 || !s.posts[0].Join {
 		t.Errorf("bar %q, posts %v", got, s.posts)
 	}
