@@ -77,30 +77,6 @@ later, which the fix lane does not work. That section's intro says
 which such bugs stay here (security, the wrong account, server or room,
 lost data, a crash or a stall: the §9.10 list).
 
-### A gap load from below dropped when the memory limit arrives during its wait
-
-- **Kind:** bug
-- **What goes wrong:** a gap row asked from below before the room
-  reaches its memory limit is built as an older load. If the limit
-  arrives before it is sent or applied (live messages or a recovery's
-  pages fill the room, or Evict trims the room in view), `again`
-  (`internal/client/paging.go`) rebuilds it with `loadAt`, which
-  refuses older loads while `CanLoadOlder` is false, and the load is
-  dropped without a word: held over a reconnect (`nextLoad`), after a
-  short `retry_after` wait (`loadWait`), or with its reply in flight
-  (`loadReply` discards the page). An ask made at the limit loads from
-  above (N152); one made before it does not switch.
-- **Where seen:** the code review of fix/gap-row-memory-limit,
-  2026-12-18. It predates that fix.
-- **Severity:** low: it needs the limit to arrive within a short
-  wait or a reconnect; asking the row again loads it from above.
-- **Fix:** fix lane: in `again`, an older gap load (`row` not 0)
-  refused only by `CanLoadOlder` is rebuilt as the forward load of the
-  segment above, sent as a new request (a `retry_after` wait's resend
-  keeps its id only for the same request), and a reply already in
-  flight is applied; with tests held over a reconnect whose recovery
-  brings the room to its limit, and over a short wait.
-
 ### A `status` notification after a frame without `status` mutes again
 
 - **Kind:** bug
