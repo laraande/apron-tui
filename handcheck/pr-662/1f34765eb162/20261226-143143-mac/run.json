@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 662,
+  "head": "1f34765eb1627ac7173a988e197994884301b690",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "a3cbbf67c1df6bb01f5be737458b80a6dc677235",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-26T14:31:43-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.10k2.hc",
+      "sha256": "69d6bbe8493c7a28970779d82929216493f0b32bbc114a693f7455751c3f3596",
+      "checks": [
+        {
+          "label": "leaving the three rooms leaves them open to read",
+          "result": "pass"
+        },
+        {
+          "label": "e edits your message, Enter asks, and n keeps the text",
+          "result": "pass"
+        },
+        {
+          "label": "Enter and y join the room and save the edit",
+          "result": "pass"
+        },
+        {
+          "label": "d asks one question, and y joins and deletes",
+          "result": "pass"
+        },
+        {
+          "label": "t, Enter and y join, make the thread and open it",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=662",
+  "published_by": "laraande"
+}
