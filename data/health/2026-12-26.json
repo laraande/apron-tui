@@ -1,27 +1,27 @@
 {
  "date": "2026-12-26",
- "commit": "76ec31a09a3642bfbaef8773ba159991324c9bd5",
+ "commit": "d3f46fd62cb007d3db795377244a44fe89026419",
  "lines": {
   "ci": 1519,
-  "docs": 64699,
-  "integration": 1922,
-  "production": 54159,
+  "docs": 64901,
+  "integration": 1931,
+  "production": 54228,
   "testdata": 16138,
-  "testinfra": 2872,
-  "tests": 140022,
+  "testinfra": 2877,
+  "tests": 140890,
   "tooling": 21350,
   "website": 20303
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 23865,
-   "tests": 60573
+   "code": 23821,
+   "tests": 60491
   },
   {
    "path": "internal/client",
-   "code": 13373,
-   "tests": 42278
+   "code": 13481,
+   "tests": 42982
   },
   {
    "path": "internal/render",
@@ -30,8 +30,8 @@
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3119,
-   "tests": 14510
+   "code": 3124,
+   "tests": 14756
   },
   {
    "path": "internal/signin",
@@ -122,7 +122,7 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3183,
+ "funcs": 3185,
  "avg_cyclo": 5.26,
  "hot": [
   {
@@ -277,7 +277,7 @@
   },
   {
    "file": "cmd/apron-tui/tail.go",
-   "lines": 1050
+   "lines": 1061
   },
   {
    "file": "internal/signin/signin.go",
