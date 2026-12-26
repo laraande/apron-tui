@@ -128,12 +128,12 @@ items are fixed or hidden. Then go to step 2.
   git -C ../apron-tui-<slug> push -u origin <fix|chore|docs>/<slug>
   ```
 
-  Once pushed, the branch follows the after-opening rules: later
-  changes are new commits, and `main` is merged in only on a conflict
-  (`rebase.py` refuses it; after a merge that touched
-  `docs/BACKLOG.md`, `backlog_merge.py check`: CONTRIBUTING.md, "Pull
-  requests and CI"). The draft PR opens after the first commit
-  (step 4e).
+  Once pushed, the branch follows the after-opening rules: later changes
+  are new commits, and `main` is merged in only on a conflict, or when
+  the PR is ready and behind `main` (`rebase.py` refuses it; after a
+  merge that touched `docs/BACKLOG.md`, `backlog_merge.py check`:
+  CONTRIBUTING.md, "Pull requests and CI"). The draft PR opens after the
+  first commit (step 4e).
 - Name the rex tab: `rex window rename tools-<slug>`, or
   `docs-<slug>` for a `docs/` branch (docs/PROCESS.md, "Session
   names").

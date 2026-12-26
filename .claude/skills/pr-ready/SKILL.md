@@ -623,7 +623,8 @@ they are what they are, and other guides point here:
   origin/<branch>` after a `git fetch origin`; a slice's claim has no
   `@{u}`), for a slice once `fold.py rehearse` from the same base (its
   usage text; `--deadline 3600`), which tests each commit, gives
-  verdict `ok`, and merge main in only if it conflicts (CONTRIBUTING.md;
+  verdict `ok`, and merge main in if the branch is behind it (the
+  ruleset refuses a PR that is; CONTRIBUTING.md;
   after a merge that touched
   `docs/BACKLOG.md`, `python3 -I -B .claude/scripts/backlog_merge.py
   check` passes); `git log --format=%s origin/main..HEAD`
@@ -848,27 +849,39 @@ they are what they are, and other guides point here:
   again; then say what failed and what was done. Never dismiss a CodeQL
   alert without asking: dismissing is visible on GitHub. `CONFLICTING`,
   `MERGED` or `CLOSED`: as for the merge watch, below.
-- When CI is green, tell the user the PR is ready and watch for the
-  merge in the background the same way: listen for a state change
-  and for a merge conflict, read the PR's state at the start and on
-  each wake, and fall back to the 5-minute poll:
+- When CI is green, read `gh pr view <n> --json mergeStateStatus` once:
+  on `BEHIND` (another PR merged meanwhile), go to that case below.
+  Otherwise tell the user the PR is ready and watch for the merge in
+  the background the same way: listen for a state change and for a merge
+  conflict (another PR's merge, which leaves this one behind main, sends
+  no event: a 10-minute read finds it, the second when GitHub still
+  answers `UNKNOWN` to the first), read the PR's state at the start and
+  on each wake, and fall back to the 5-minute poll:
 
   ```sh
   n=<n>; ev=com.github.pull_request
   until url=$(gh pr view $n --json url -q .url); do sleep 60; done
   while :; do
-    s=$(gh pr view $n --json state,mergeable -q '.state+" "+.mergeable' 2>/dev/null)
-    case $s in MERGED*|CLOSED*|*CONFLICTING) break ;; esac
+    s=$(gh pr view $n --json state,mergeable,mergeStateStatus -q '.state+" "+.mergeable+" "+.mergeStateStatus' 2>/dev/null)
+    case $s in MERGED*|CLOSED*|*" CONFLICTING "*|*" BEHIND") break ;; esac
     gh event listen --resource "$url" --event $ev.state.changed.v1,$ev.merge_conflict.v1 --timeout 10m >/dev/null; r=$?
     [ $r -eq 0 ] || [ $r -eq 8 ] || { echo "gh event listen failed ($r): polling"; sleep 300; }
   done; echo "$s"
   ```
 
   `MERGED`: run the `handoff` skill. `CLOSED`: stop and tell the user.
-  `CONFLICTING`: merge `main` in (CONTRIBUTING.md, "Pull requests and
-  CI"). When the merge touched `docs/BACKLOG.md`, run
+  `CONFLICTING` or `BEHIND` (GitHub refuses the merge until the branch
+  is up to date): `git fetch origin`, then merge `origin/main` in,
+  without asking when it merges cleanly (CONTRIBUTING.md, "Pull
+  requests and CI"). Resolve a plain conflict; ask the user when the
+  resolution isn't plain. When the merge touched `docs/BACKLOG.md`, run
   `python3 -I -B .claude/scripts/backlog_merge.py check`; on a problem
   line, fix the file as it says and amend the merge before pushing (a
   line saying both sides changed an entry asks for a read: the entry
   is right when it holds both changes).
-  Then push, and watch CI again. Never merge: the user does.
+  Then push, tell the user the PR waits for CI again, and watch it. For
+  a check red only now, look at main's own CI first (`gh run list
+  --branch main`): when main fails the same way, tell the user and wait
+  for main's fix, then merge that in. When main is green, it is the clash
+  this is for (or a flaky test: rerun it once): fix it in this PR, as
+  above. Never merge the PR: the user does.
