@@ -55,7 +55,11 @@ test, never weaken it.
   (`kept(r.inlines(n, attrLink))`), with no second walk beside it.
 - **F2** Reading a label that way changes nothing else: it lists no link
   and no room, asks for no name (`Mentions.Info`, `Mentions.Room`), and
-  leaves `r.prev` as it was. The drawn text of every message stays.
+  leaves `r.prev` as it was. The drawn text of every message stays, except
+  where F1 changes whether a mention or a room beside such a link is read
+  as one: it then gains or loses its name, its `[≈]` mark or the room's
+  title, as beside any other link (docs/DESIGN.md §4.3; the user's
+  decision, 2026-12-26).
 - **F3** The work stays linear in the number of links in a row. A label
   read for its edge doesn't look at what stands beside it: `inlines` calls
   `around`, which calls `edge` on the link before, which would read that
@@ -81,7 +85,7 @@ test, never weaken it.
 | C1 | `TestMentionBesideLinkLabel` fails at the brief commit and passes at HEAD, not weakened | Reproducing test, F1 | test |
 | C2 | With a link beside a mention, whose label holds a URL, a `#room_id` and a listed mention: `Links` gives each once and in the same order as without the mention beside it, `Written` has the same IDs, and `Info` is asked once per ID | F2 | test |
 | C3 | A combining mark right after such a link, and one at the start of its label after a letter before it, are drawn as at the brief's base (`r.prev` is kept) | F2 | test |
-| C4 | Hostile data: twice as many links in a row allocate at most about twice the bytes (the way of `TestMarkdownEscapeSpansOnePass`, with `Body`, a message with a listed mention, and a text under any size at which markdown is drawn as plain text), for `[a](u)`, `[@bob](u)`, `[![a](i)](u)` and `[<U>](u)`; it fails with `around` called while a label is read | F3 | test |
+| C4 | Hostile data: twice as many links in a row allocate at most about twice the bytes (the way of `TestMarkdownEscapeSpansOnePass`, with `Body`, a message with a listed mention, and a text under any size at which markdown is drawn as plain text), for `[a](u)`, `[@bob](u)`, `[b![a](i)](u)` and `[b<U>](u)`; it fails with `around` called while a label is read | F3 | test |
 | C5 | Typed in the client, in a room with `bob` in it: `@bob` right before a link whose label is an image with the link's URL as its alt: `@bob` is cyan, and the text is drawn as `[image: …]`, the image's URL and the link's URL | F1 | hc fix-image-label-mention.hc |
 | C6 | The BACKLOG entry is gone, and no other text there or in DESIGN names the old walk | F1 | design |
 
@@ -96,4 +100,5 @@ test, never weaken it.
 ## Stop and ask
 
 - A test or golden that is on main has to change.
-- The drawn text of any message changes.
+- The drawn text of any message changes, other than the name, the `[≈]`
+  mark and the room title of F2.
