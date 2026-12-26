@@ -2,15 +2,15 @@ package client
 
 import "sync/atomic"
 
-// The log epoch (N3; docs/DESIGN.md §4.5): what tells a Read or a mark the
-// UI made from drawn messages that the log or the account they came from
-// has gone. A room's epoch is the larger of the account's epoch and the
-// room's restart epoch, both from one counter that only grows, starting
-// at 1: 0 means none and never matches. The counter is the process's, not
-// the session's: the UI may still hold the views and Unreads of a session
-// before (a sign-in again, a connection made again after one ended for
-// good), and a new session's epochs must not meet them (found by the code
-// and spec reviews of this fix).
+// The log epoch (N3; docs/DESIGN.md §4.5): what tells a Read, a ReadEdited
+// or a mark the UI made from drawn messages that the log or the account
+// they came from has gone. A room's epoch is the larger of the account's
+// epoch and the room's restart epoch, both from one counter that only
+// grows, starting at 1: 0 means none and never matches. The counter is the
+// process's, not the session's: the UI may still hold the views and Unreads
+// of a session before (a sign-in again, a connection made again after one
+// ended for good), and a new session's epochs must not meet them (found by
+// the code and spec reviews of this fix).
 //
 // It changes only when a room's log starts over (restartRead: that room's
 // restart epoch), when the connection changes to another account

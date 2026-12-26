@@ -80,8 +80,8 @@
 //   - commandlist.go: the server's command list (ext:command_list).
 //   - people.go: the people index (Session.People).
 //   - saved.go: the saved positions, which the session owns.
-//   - epoch.go: the log epoch, which tells a Read or a mark that its log
-//     or account has gone (N3).
+//   - epoch.go: the log epoch, which tells a Read, a ReadEdited or a mark
+//     that its log or account has gone (N3).
 //   - threadpos.go: a joined thread's position and its "changed" mark.
 //   - cursor.go, cursorsend.go: the read cursor the server sends, and the
 //     one the session sends.
@@ -181,7 +181,8 @@
 //     (view.go), SetIdle (idle.go) and AskRooms (askrooms.go) keep the
 //     latest call; Read (unread.go) the highest id per room and epoch (a newer epoch's
 //     replaces an older one's). ReadEdited keeps up to 64 ids per room and
-//     drops later ones without a word. MarkRead keeps up to 16 asks, each
+//     drops later ones without a word, as the session does, at its turn,
+//     those of another epoch than the room's. MarkRead keeps up to 16 asks, each
 //     answered with Marked (Dropped when the room's epoch or the account
 //     changed), and answers false for an ask it drops (16 already wait, or
 //     it names no room and not All). SetTyping (typingsend.go) keeps the

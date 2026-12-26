@@ -4,11 +4,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
+	"github.com/laraande/apron-tui/internal/testutil/fakeserver"
 )
 
 // fakeState is a saved state in memory (ui.State). sets also records the
@@ -599,6 +601,111 @@ func TestReadWaitsForTheViewOfTheUnreadsEpoch(t *testing.T) {
 			}
 		})
 	}
+}
+
+// N99, N3: a message an edit made mention you is read as it is drawn only
+// when the pane's view has the epoch of the Unread that names it: with
+// another, the message drawn at that id may be of a log or an account that
+// has gone. The mention stays until the view and the Unread agree.
+func TestN99_EditedMentionWaitsForTheViewOfTheUnreadsEpoch(t *testing.T) {
+	recs := []rec{
+		{id: at(0, 8, 0), from: "bob", text: "one"},
+		{id: at(0, 8, 1), from: "bob", text: "two"},
+	}
+	edited, newest := store.LogID(recs[0].id), store.LogID(recs[1].id)
+	view := func(epoch uint64) client.Event {
+		v := viewOf(recs...)
+		v.Epoch = epoch
+		return v
+	}
+	// R and the saved cursor are at the newest message: only the edited
+	// mention is left to read.
+	unread := func(epoch uint64) client.Event {
+		return client.Unread{RoomID: "g", R: newest, Saved: newest, Count: 1, Mentions: 1,
+			Edited: edited, EditedMentions: 1, Reset: true, Epoch: epoch}
+	}
+	type step struct {
+		name string
+		ev   client.Event
+		want store.LogID // the edited mention left to read
+	}
+	for _, tc := range []struct {
+		name  string
+		steps []step
+	}{
+		{"unread first", []step{
+			{"the view at 1", view(1), 0},
+			{"the Unread at 2", unread(2), edited},
+			{"the view at 2", view(2), 0},
+		}},
+		{"view first", []step{
+			{"the Unread at 1", unread(1), edited},
+			{"the view at 2", view(2), edited},
+			{"the Unread at 2", unread(2), 0},
+		}},
+		{"a restart after a read", []step{
+			{"the view at 1", view(1), 0},
+			{"the Unread at 1", unread(1), 0},
+			{"the Unread at 2", unread(2), edited},
+			{"the view at 2", view(2), 0},
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := stateShell(t, &fakeState{}, false, recs...)
+			keys(m, "a")
+			for _, st := range tc.steps {
+				feed(m, serverMsg{0, st.ev})
+				if k := messageAt(m.items(), edited); k < 0 || !m.drawn(k) || !m.inView() {
+					t.Fatalf("%s: the edited message is not drawn in view (item %d)", st.name, k)
+				}
+				if got := readOf(m, "g"); got.edited != st.want {
+					t.Fatalf("%s: edited mention left %d, want %d", st.name, got.edited, st.want)
+				}
+			}
+		})
+	}
+}
+
+// N99, N3: over a real session, the epoch the shell sends with an edited
+// mention it drew is the one the session takes it at: the session's next
+// Unread no longer counts it.
+func TestN99_EditedMentionDrawnIsReadByTheSession(t *testing.T) {
+	askFakeserver(t, func(t *testing.T, m *Shell, c *fakeserver.Conn, pump func()) {
+		keys(m, "up")
+		pump()
+		c.Notify("message", `{"message_id":"100","log_id":"130","room_id":"a","from":{"user_id":"u"},`+
+			`"body":{"text":"see this, @ada","format":"markdown","mentions":["ada"]}}`)
+		// The pump, keeping the session's Unreads of the room: one counts
+		// the mention before the shell's ReadEdited.
+		var counted bool
+		for range 3 {
+			time.Sleep(time.Second)
+			synctest.Wait()
+			for more := true; more; {
+				select {
+				case e, ok := <-m.servers[0].session.Events():
+					if !ok {
+						t.Fatal("the session ended")
+					}
+					if u, ok := e.(client.Unread); ok && u.RoomID == "a" && u.Edited == 100 {
+						counted = true
+					}
+					m.Update(serverMsg{0, e})
+				default:
+					more = false
+				}
+			}
+		}
+		if !counted {
+			t.Fatal("no Unread named the edited mention")
+		}
+		if k := messageAt(m.items(), 100); k < 0 || !m.drawn(k) || !m.inView() {
+			t.Fatalf("the edited message is not drawn in view (item %d)", k)
+		}
+		if got := readOf(m, "a"); got.mentions != 0 || got.editedMentions != 0 || got.edited != 0 {
+			t.Errorf("after it was drawn: %+v, want no mention left", got)
+		}
+	})
 }
 
 // N3, C7: the shell's optimistic update keeps the epoch, so a second Read

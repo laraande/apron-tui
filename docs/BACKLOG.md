@@ -93,27 +93,6 @@ lost data, a crash or a stall: the §9.10 list).
 - **Fix:** fix lane, after a Pi measurement at start with many rooms:
   count the `NewestFrom` walk in the unread work bound.
 
-### An edited mention can be read from a view of a log that has gone
-
-- **Kind:** bug
-- **What goes wrong:** `readCurrent` (internal/ui/unread.go) reads a
-  message an edit made mention you (N99) once it is drawn: it finds the
-  id the room's last `Unread` names (`Edited`) among the pane's items and
-  sends `ReadEdited`. The log epoch (N3) gates only the Reads above it,
-  not this step. If a room's log starts over and its first `Unread` at
-  the new epoch names an edited mention at id X before the new view
-  reaches the pane, an old-log message drawn with id X matches, and the
-  session clears the new log's edited mention, which was never drawn.
-  Not seen: after a restart R is forgotten, so an edited mention needs
-  R set again first, and the window is one view's throttle (33 ms).
-- **Where seen:** the second code review of fix/read-mark-generation
-  (2026-12-16); that fix's brief put `ReadEdited` out of scope.
-- **Severity:** low: rare, and one mention shows as read that was not.
-- **Fix:** the fix lane (`internal/ui`): skip the `ReadEdited` step in
-  `readCurrent` while the pane's view epoch differs from the room's last
-  `Unread` epoch (or send the epoch with `ReadEdited`); a test with the
-  `Unread` at the new epoch before its view.
-
 ### The `#` popup works out its rows several times per update
 
 - **Kind:** bug

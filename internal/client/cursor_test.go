@@ -910,7 +910,7 @@ func TestServerCursorEditedMention(t *testing.T) {
 		if u.R != 140 || u.Count != 1 || u.Mentions != 1 || u.Edited != 100 {
 			t.Fatalf("after the cursor: %+v", u)
 		}
-		x.h.s.ReadEdited("a", 100)
+		x.h.s.ReadEdited("a", 100, x.h.epoch("a"))
 		if u := unreads(x.h)["a"]; u.Count != 0 || u.Edited != 0 {
 			t.Errorf("after drawn: %+v", u)
 		}
