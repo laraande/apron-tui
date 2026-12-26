@@ -389,6 +389,8 @@ func (r *runner) do(s step) error {
 		return r.doRoom(s.args)
 	case "post":
 		return r.doPost(s.args)
+	case "share":
+		return r.doShare(s.args)
 	case "read":
 		return r.doRead(s.args)
 	case "cursor":
@@ -687,22 +689,44 @@ func (r *runner) actor(name string) (*actor, error) {
 	return nil, fmt.Errorf("no user %s (add a user line first)", name)
 }
 
-// doPost posts as a user or as me, joining the room first when the
-// poster isn't in it yet.
-func (r *runner) doPost(a []string) error {
-	act, err := r.actor(a[0])
+// poster is the connection a step posts as (a user, or me) and the
+// room's id, the room joined first when the poster isn't in it yet.
+func (r *runner) poster(name, room string) (act *actor, id string, err error) {
+	if act, err = r.actor(name); err != nil {
+		return nil, "", err
+	}
+	id, ok := r.rooms[room]
+	if !ok {
+		return nil, "", fmt.Errorf("no room %s (add a room line first)", room)
+	}
+	if !r.members[id][name] {
+		if err := act.join(id, ""); err != nil {
+			return nil, "", err
+		}
+		r.members[id][name] = true
+	}
+	return act, id, nil
+}
+
+// doShare shares a file as a user or as me: finished, with the media type
+// the step names, or still pending.
+func (r *runner) doShare(a []string) error {
+	act, id, err := r.poster(a[0], a[1])
 	if err != nil {
 		return err
 	}
-	id, ok := r.rooms[a[1]]
-	if !ok {
-		return fmt.Errorf("no room %s (add a room line first)", a[1])
+	mediaType := ""
+	if len(a) == 5 {
+		mediaType = a[4]
 	}
-	if !r.members[id][a[0]] {
-		if err := act.join(id, ""); err != nil {
-			return err
-		}
-		r.members[id][a[0]] = true
+	return act.share(id, a[2], mediaType, len(a) == 4)
+}
+
+// doPost posts as a user or as me.
+func (r *runner) doPost(a []string) error {
+	act, id, err := r.poster(a[0], a[1])
+	if err != nil {
+		return err
 	}
 	var mentions []string
 	if len(a) > 3 {

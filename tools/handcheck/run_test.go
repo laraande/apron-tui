@@ -33,7 +33,15 @@ func fakeServer(t *testing.T, handle func(method string, params map[string]any) 
 // request came on: the number next returned when the connection opened.
 func fakeServerConn(t *testing.T, next func() int, handle func(conn int, method string, params map[string]any) (any, *apronError)) string {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+	srv := httptest.NewServer(fakeWS(t, next, handle))
+	t.Cleanup(srv.Close)
+	return "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws"
+}
+
+// fakeWS is fakeServerConn's handler, for a server that answers plain HTTP
+// requests too.
+func fakeWS(t *testing.T, next func() int, handle func(conn int, method string, params map[string]any) (any, *apronError)) http.HandlerFunc {
+	return func(w http.ResponseWriter, req *http.Request) {
 		if req.Header.Get("Origin") != "" {
 			t.Errorf("the client sent Origin %q", req.Header.Get("Origin"))
 		}
@@ -81,9 +89,7 @@ func fakeServerConn(t *testing.T, next func() int, handle func(conn int, method 
 			serverFrameFin(c, 0x1, out[:half], false)
 			serverFrameFin(c, 0x0, out[half:], true)
 		}
-	}))
-	t.Cleanup(srv.Close)
-	return "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws"
+	}
 }
 
 func serverFrame(c net.Conn, op byte, b []byte) { serverFrameFin(c, op, b, true) }

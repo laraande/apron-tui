@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -344,6 +345,16 @@ func validate(s step) error {
 		if len(a) != 3 && (len(a) < 5 || a[3] != "mention") {
 			return fmt.Errorf("post USER ROOM TEXT [mention NAME...]")
 		}
+	case "share":
+		switch {
+		case len(a) == 3, len(a) == 4 && a[3] == "pending":
+		case len(a) == 5 && a[3] == "type":
+			if !mediaTypeRE.MatchString(a[4]) {
+				return fmt.Errorf("type %q is not a media type, such as video/mp4", a[4])
+			}
+		default:
+			return fmt.Errorf("share USER ROOM TITLE [type TYPE | pending]")
+		}
 	case "read":
 		if len(a) != 2 && (len(a) != 4 || a[2] != "to") {
 			return fmt.Errorf("read USER ROOM [to TEXT]")
@@ -425,6 +436,10 @@ func validate(s step) error {
 	}
 	return nil
 }
+
+// mediaTypeRE is what `share ... type TYPE` takes: a type and a subtype,
+// without parameters.
+var mediaTypeRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+_-]*/[A-Za-z0-9][A-Za-z0-9.+_-]*$`)
 
 // typingSeconds is how long a `typing USER ROOM [SECONDS]` step says the
 // user types: 8 (the spec's example, 4.6) when it gives no number, 0 to

@@ -6,8 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
+	"net/http"
+	"net/url"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -16,6 +20,7 @@ import (
 // scenario posts as, or the sign-in of the client's account.
 type actor struct {
 	name   string
+	host   string // the server's host:port
 	ws     *wsConn
 	userID string
 	secret func(string) // told each token it is given, to keep it off published pages (nil: none)
@@ -45,13 +50,17 @@ const callTimeout = 10 * time.Second
 
 // connect dials the server and reads its first frame.
 func connect(name, addr string) (*actor, error) {
+	u, err := url.Parse(addr)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
 	ws, err := wsDial(addr, callTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	var p [4]byte
 	rand.Read(p[:])
-	a := &actor{name: name, ws: ws, prefix: "hc" + hex.EncodeToString(p[:]) + "-", msgs: make(chan []byte, 1024)}
+	a := &actor{name: name, host: u.Host, ws: ws, prefix: "hc" + hex.EncodeToString(p[:]) + "-", msgs: make(chan []byte, 1024)}
 	if _, err := ws.Read(time.Now().Add(callTimeout)); err != nil {
 		ws.Close()
 		return nil, fmt.Errorf("%s: no server frame: %w", name, err)
@@ -312,6 +321,80 @@ func (a *actor) post(room, text string, mentions ...string) error {
 	}
 	_, err := a.call("message", map[string]any{"room_id": room, "body": body})
 	return err
+}
+
+// share posts a message with one file (an upload embed, spec 4.8.4) and no
+// text, and writes the file unless it is to stay pending. The server
+// answers the write once the file is finished and the message sent again.
+// mediaType is the content's type; "" leaves it to the server.
+func (a *actor) share(room, title, mediaType string, pending bool) error {
+	embed := map[string]any{"kind": "upload"}
+	if title != "" {
+		embed["title"] = title
+	}
+	res, err := a.call("message", map[string]any{"room_id": room, "body": map[string]any{"text": "", "embeds": []any{embed}}})
+	if err != nil {
+		return err
+	}
+	var r struct {
+		Embeds []struct {
+			WriteURL string `json:"write_url"`
+		} `json:"embeds"`
+	}
+	if err := json.Unmarshal(res, &r); err != nil {
+		return fmt.Errorf("%s: message: %w", a.name, err)
+	}
+	if len(r.Embeds) != 1 || r.Embeds[0].WriteURL == "" {
+		return fmt.Errorf("%s: the server gave no write_url for the file", a.name)
+	}
+	// write_url is a credential (spec 4.8.3): no error below shows it.
+	u, err := url.Parse(r.Embeds[0].WriteURL)
+	if err != nil {
+		return fmt.Errorf("%s: the file's write_url is not a URL", a.name)
+	}
+	if a.secret != nil {
+		a.secret(u.Path[strings.LastIndexByte(u.Path, '/')+1:])
+	}
+	if pending {
+		return nil
+	}
+	if u.Scheme != "http" || u.Host != a.host {
+		return fmt.Errorf("%s: the file's write_url is not on the test server", a.name)
+	}
+	return a.write(u, mediaType)
+}
+
+// writeClient writes a shared file: straight to the test server, never
+// through a proxy or on to where a redirect points.
+var writeClient = &http.Client{
+	Timeout:       callTimeout,
+	Transport:     &http.Transport{DisableKeepAlives: true},
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+// write sends a file's content to its write URL (spec 4.8.3).
+func (a *actor) write(u *url.URL, mediaType string) error {
+	req, err := http.NewRequest(http.MethodPut, u.String(), strings.NewReader("a file of a hand check\n"))
+	if err != nil {
+		return fmt.Errorf("%s: writing the file: the request can't be made", a.name)
+	}
+	if mediaType == "" {
+		mediaType = "application/octet-stream"
+	}
+	req.Header.Set("Content-Type", mediaType)
+	resp, err := writeClient.Do(req)
+	if err != nil {
+		if ue, ok := errors.AsType[*url.Error](err); ok {
+			err = ue.Err // without the URL
+		}
+		return fmt.Errorf("%s: writing the file: %w", a.name, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		why, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<10)) // a plain-text reason, if any
+		return fmt.Errorf("%s: writing the file: %s: %s", a.name, resp.Status, strings.TrimSpace(string(why)))
+	}
+	return nil
 }
 
 // readRoom tells the server the user read a room up to its newest message
