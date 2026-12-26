@@ -39,6 +39,9 @@ const (
 	// MaxRetryAfters: the retry_after replies in a row that fail a post
 	// (N113).
 	MaxRetryAfters = 3
+	// RowAfter: a reaction that joins its room first waits this long from
+	// the join's answer for the room's row (N156; slice M3.10k1, B5).
+	RowAfter = 30 * time.Second
 )
 
 // Post is a message to post (§3.5.1: a message request without
@@ -55,6 +58,9 @@ type Post struct {
 	ReplyTo string
 	// Mentions are the user_ids of the members the text names (M3.3a1).
 	Mentions []string
+	// Join: the room is not joined; join it before posting (slice
+	// M3.10k1).
+	Join bool
 }
 
 // Command is a command line to run on the server (§4.1: a message's params,
@@ -192,10 +198,14 @@ const (
 	// from the set held it would undo that change (N179). It may have been
 	// applied when written before (MayBePosted).
 	SetBehind
+	// JoinRefused: a post that joins first (Post.Join) whose room_join was
+	// refused (Err), or not answered for StalledAfter (Err nil). It was
+	// not sent; R joins again.
+	JoinRefused
 )
 
 func (c FailCause) String() string {
-	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply", "changed meanwhile", "no commands", "no rooms", "unavailable", "no edit", "set cut", "no reactions", "set behind"}[c]
+	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply", "changed meanwhile", "no commands", "no rooms", "unavailable", "no edit", "set cut", "no reactions", "set behind", "join refused"}[c]
 }
 
 // Failure is why an entry failed.
@@ -243,6 +253,9 @@ type OutboxEntry struct {
 	Create, Private bool
 	Fields          RoomFields
 	State           EntryState
+	// Joins: it joins its room first when the room is not joined. Joining:
+	// its room_join is out now, and the room not joined another way since.
+	Joins, Joining bool
 	// Written is when it was last written; zero when never.
 	Written time.Time
 	// NoReply: Sending for NoReplyAfter. Stalled: Sending for
@@ -266,6 +279,7 @@ type OutboxEntry struct {
 	RetryAt time.Time
 	// Held: it waits behind a post that is failed, stalled, or waiting
 	// out a retry_after (`waiting for the message above`), as of the event.
+	// Never behind a /join, which has no row: RetryAt is then its wait.
 	Held    bool
 	Failure *Failure
 	// Save is a save's (Method proto.MethodMessage, Post zero); nil for any
@@ -315,6 +329,9 @@ type OutboxChanged struct {
 	// M3.2a1).
 	RoomSets []RoomSetDone
 	Members  []MemberDone
+	// JoinsFailed are the joins for a write that failed since the last
+	// event (slice M3.10k1).
+	JoinsFailed []JoinFailed
 }
 
 // Confirmed is a post that got its result: it was posted.
@@ -655,6 +672,9 @@ type entry struct {
 	// sameAccount: in flight when the account's user_id changed (N114);
 	// its failure says so when its answer comes.
 	sameAccount bool
+	// joining: it says it joins (Post.Join, ReactJoining, RetryJoining);
+	// joinDue: not written since, so it joins at its turn.
+	joining, joinDue bool
 	// late: a write that sets state, unconfirmed, whose sign-in came past
 	// ResendWindow (N4): it expires unless its check finds it done or
 	// changed (docs/DESIGN.md §5.4: the 60 s rule is step 3's).
@@ -687,6 +707,11 @@ type outbox struct {
 	// under an id R replaced: the loop drops
 	// their calls.
 	forget []string
+	// joins are the joins the writes wait for, by room; lateJoins the
+	// room_joins that timed out, by id, whose answers may still come.
+	joins       map[string]*roomJoin
+	lateJoins   map[string]string
+	joinsFailed []JoinFailed
 	// confirmed are the results since the last OutboxChanged.
 	confirmed []Confirmed
 	// commands are the commands that ended since then.
@@ -717,7 +742,7 @@ func (s *Session) Send(p Post) (uint64, error) {
 		p.Format = "plain"
 	}
 	p.Mentions = slices.Clone(p.Mentions)
-	e := &entry{post: p, params: paramsOf(p), reqID: proto.NewRequestID()}
+	e := &entry{post: p, params: paramsOf(p), reqID: proto.NewRequestID(), joining: p.Join, joinDue: p.Join}
 	if _, err := proto.EncodeRequest(e.reqID, proto.MethodMessage, e.params); err != nil {
 		return 0, err
 	}
@@ -752,7 +777,8 @@ func (s *Session) enqueue(w write) (uint64, error) {
 	return s.add(e), nil
 }
 
-// add puts e at the end of the outbox and returns its key.
+// add puts e at the end of the outbox, a /join ahead of its room's unsent
+// posts and reactions (place), and returns its key.
 func (s *Session) add(e *entry) uint64 { return s.addWith(e, nil) }
 
 // addWith is add, which runs prep (when not nil) on e first, with ob.mu
@@ -765,11 +791,33 @@ func (s *Session) addWith(e *entry, prep func(*outbox, *entry)) uint64 {
 	}
 	ob.seq++
 	e.key, e.user = ob.seq, ob.user
-	ob.entries = append(ob.entries, e)
+	ob.entries = slices.Insert(ob.entries, ob.place(e), e)
 	ob.dirty = true
 	ob.mu.Unlock()
 	s.pokeOutbox()
 	return e.key
+}
+
+// place is where e goes in the entries: at the end, but a join of yours
+// goes ahead of the posts and reactions of its room that are not sent
+// (slice M3.10k1, B10). ob.mu held.
+func (ob *outbox) place(e *entry) int {
+	end := len(ob.entries)
+	if !e.ownJoin() {
+		return end
+	}
+	first := end
+	for i, o := range ob.entries {
+		if o.queue() != e.queue() {
+			continue
+		}
+		if !o.joinsFirst() || o.state != Queued && o.state != Failed {
+			first = end // one that keeps its place
+			continue
+		}
+		first = min(first, i)
+	}
+	return first
 }
 
 // queue is the queue e waits in: its room's.
@@ -844,7 +892,10 @@ func (s *Session) Adopt(old *Session) error {
 // table's sending row). On an entry held behind its queue's head, it
 // acts on that head (V-UX-7: R on either). Otherwise it does nothing; in
 // particular during a retry_after wait.
-func (s *Session) RetrySend(key uint64) {
+func (s *Session) RetrySend(key uint64) { s.retry(key, false) }
+
+// retry is RetrySend; join is RetryJoining.
+func (s *Session) retry(key uint64, join bool) {
 	ob := &s.ob
 	ob.mu.Lock()
 	defer ob.mu.Unlock()
@@ -855,15 +906,24 @@ func (s *Session) RetrySend(key uint64) {
 	if h := ob.head(e.queue()); e.state == Queued && h != e {
 		e = h
 	}
+	// M3.10k1, B15: what does not join first, or is no join, is not sent
+	// in a room that is not joined.
+	stays := func(e *entry) bool { return join && !e.joinsFirst() && !e.ownJoin() }
 	switch {
+	case stays(e):
+		return
 	case e.state == Failed:
 		for _, q := range ob.entries {
-			if q.queue() != e.queue() || q.state != Failed {
+			if q.queue() != e.queue() || q.state != Failed || stays(q) {
 				continue
 			}
 			// A RateLimited entry keeps the delay of its last answer: R
 			// waits it out.
 			q.state, q.fail, q.retries = Queued, nil, 0
+			if join && q.joinsFirst() {
+				q.joining = true
+			}
+			q.joinDue = q.joining
 			if q.own != nil {
 				// Its own failure said what its writes did; another user's
 				// only says they may have posted (found by the code review
@@ -978,7 +1038,7 @@ func (ob *outbox) find(key uint64) *entry {
 }
 
 func (e *entry) view(held bool) OutboxEntry {
-	v := OutboxEntry{Key: e.key, Method: e.method(), Post: e.post, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, HeardSince: e.heard, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe, OpenWrite: e.openWrite()}
+	v := OutboxEntry{Key: e.key, Joins: e.joining, Method: e.method(), Post: e.post, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, HeardSince: e.heard, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe, OpenWrite: e.openWrite()}
 	if w, ok := opt[viewingWrite](e.w); ok {
 		w.view(&v)
 	}
@@ -1005,15 +1065,23 @@ func (ob *outbox) snapshot(now time.Time) (OutboxChanged, bool) {
 		return OutboxChanged{}, false
 	}
 	ob.dirty = false
-	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Confirmed: ob.confirmed, Commands: ob.commands, Names: ob.names, Memberships: ob.memberships, RoomSets: ob.roomSets, Members: ob.members}
-	ob.confirmed, ob.commands, ob.names, ob.memberships, ob.roomSets, ob.members = nil, nil, nil, nil, nil, nil
-	held := map[string]bool{}
-	seen := map[string]bool{}
+	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Confirmed: ob.confirmed, Commands: ob.commands, Names: ob.names, Memberships: ob.memberships, RoomSets: ob.roomSets, Members: ob.members, JoinsFailed: ob.joinsFailed}
+	ob.confirmed, ob.commands, ob.names, ob.memberships, ob.roomSets, ob.members, ob.joinsFailed = nil, nil, nil, nil, nil, nil, nil
+	heads := map[string]*entry{}
 	for _, e := range ob.entries {
 		q := e.queue()
-		ev.Entries = append(ev.Entries, e.view(seen[q] && held[q]))
-		if !seen[q] {
-			seen[q], held[q] = true, e.holds(now)
+		h := heads[q]
+		ownJoin := h != nil && h.ownJoin()
+		v := e.view(h != nil && !ownJoin && h.holds(now))
+		if ownJoin && h.retryAt.After(v.RetryAt) {
+			v.RetryAt = h.retryAt // B13
+		}
+		if j := ob.joins[q]; j != nil && j.reqID != "" && !j.joined && e.waitsToJoin() {
+			v.Joining = true
+		}
+		ev.Entries = append(ev.Entries, v)
+		if h == nil {
+			heads[q] = e
 		}
 	}
 	return ev, true

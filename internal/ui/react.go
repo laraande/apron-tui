@@ -114,7 +114,7 @@ func (m *Shell) recentFront(e string) {
 // An outbox row, a notice, a state row and nothing selected give nil.
 func (m *Shell) selReactable() *item {
 	it := m.selItem()
-	if it == nil || m.reading() || !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
+	if it == nil || !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
 		return nil
 	}
 	return it
@@ -163,6 +163,11 @@ func (m *Shell) reactOpen() tea.Cmd {
 	it := m.selReactable()
 	if it == nil {
 		return nil
+	}
+	if m.reading() {
+		if cmd, no := m.joinRefusal(m.cur, gaReactSend); no {
+			return cmd // M3.10k1, B6
+		}
 	}
 	if why := reactRefusal(m.current(), it.row.Msg.Deleted, it.row.Mine); why != "" {
 		return m.sayRefusal(why)
@@ -542,12 +547,18 @@ func (m *Shell) reactDo(emoji, recent string) tea.Cmd {
 	if r := m.heldRow(st.ref, id); r != nil {
 		held, deleted = r.Mine, r.Msg.Deleted
 	}
+	joins := m.peeking(st.ref) // M3.10k1, B2: the pick joins first
+	if joins {
+		if cmd, no := m.joinRefusal(st.ref, gaReactSend); no {
+			return cmd
+		}
+	}
 	switch why := reactRefusal(s, deleted, held); {
 	case why != "":
 		return m.sayRefusal(why)
 	case st.you != "" && m.youIn(st.ref) != st.you:
 		return m.say("nothing sent: you are signed in as another account now", stPlain)
-	case m.refused(s, gaReactSend):
+	case !joins && m.refused(s, gaReactSend):
 		// Signed out, ended or not connected: the gate table's row for a
 		// write (gate.go).
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
@@ -560,6 +571,10 @@ func (m *Shell) reactDo(emoji, recent string) tea.Cmd {
 	}
 	var err error
 	switch {
+	case joins && m.reactJoin != nil:
+		_, err = m.reactJoin(i, id, st.room, adds, removes)
+	case joins && s.session != nil:
+		_, err = s.session.ReactJoining(id, st.room, adds, removes)
 	case m.reactSend != nil:
 		_, err = m.reactSend(i, id, st.room, adds, removes)
 	case s.session != nil:
@@ -570,6 +585,9 @@ func (m *Shell) reactDo(emoji, recent string) tea.Cmd {
 	}
 	if err != nil {
 		return m.sayErr("not sent: " + err.Error())
+	}
+	if joins {
+		m.noteJoinName(i, st.room)
 	}
 	m.pv = shown
 	if recent != "" {
@@ -851,6 +869,9 @@ func (m *Shell) reactRowOf(i int, e client.OutboxEntry, now time.Time, o outRow)
 			}
 		}
 		o.words = led(o.words)
+	case e.Joining:
+		o.words = led("joining " + m.joinedName(i, e.React.Room).String() + g.ell)
+		o.keys = keys("x discard")
 	case waiting:
 		o.words, o.st = led("rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now)), stWarn
 		o.keys = keys("x discard")

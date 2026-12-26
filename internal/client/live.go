@@ -62,6 +62,7 @@ func (l *loop) beginBuffering() {
 // "Disconnect during recovery"). C is unchanged.
 func (l *loop) endConnection() {
 	l.st.reactSent = nil // N178: the list of my sets ends with the connection (B7)
+	clear(l.st.joinAnsweredRooms)
 	tooBig := errors.Is(l.cause, websocket.ErrMessageTooBig)
 	// Every request pending at the close is a suspect, page loads too.
 	if tooBig {
@@ -394,6 +395,7 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 		// review): a later join counts all it holds.
 		l.st.leftRead(id, "left") // §4.2.3
 		delete(l.st.peeks, id)
+		delete(l.st.joinAnsweredRooms, id)
 		l.st.side.undrop(id) // left, so not a joined room with no row
 		l.untrack(id, false)
 		l.store.ResetRoom(id)

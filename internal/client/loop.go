@@ -142,6 +142,10 @@ type sessionState struct {
 	// provisional are the marks taken while the store held no record of
 	// the room (N127): the record, when it comes, takes them again.
 	provisional map[string]bool
+	// joinAnsweredRooms are the rooms whose room_join this connection was
+	// answered, and when, with no list or left since that says they are not
+	// joined (slice M3.10k1, B3, B5).
+	joinAnsweredRooms map[string]time.Time
 	// noRooms: the server lacks the rooms capability (§3.4: core only,
 	// no record names a room), so a room has no mark (N127).
 	noRooms bool
@@ -225,6 +229,9 @@ type loop struct {
 	idleAt  time.Time
 	// told is what the server was last told of your typing (typingsend.go).
 	told typingTold
+	// joinSends are the rooms whose room_join the step noted, sent once the
+	// outbox's lock is released (joinwrite.go).
+	joinSends []string
 	// updateIgnored: a room_update was ignored on this connection (N161).
 	updateIgnored bool
 	// rl is this connection's one-room relists (relist.go). relisted: the
@@ -835,7 +842,7 @@ func (l *loop) timeout(id string) error {
 func (l *loop) reply(call *proto.Call) error {
 	l.dropTimer(call.ID)
 	res, err := call.Result()
-	if l.idleReply(call.ID, err) || l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.userAskReply(call.ID, res, err) || l.askReply(call.ID, res, err) || l.relistReply(call.ID, res, err) || l.peekReply(call.ID, res, err) || l.outboxReply(call.ID, res, err) {
+	if l.idleReply(call.ID, err) || l.muteReply(call.ID, err) || l.statusReply(call.ID, res, err) || l.commandListReply(call.ID, res, err) || l.notJoinedReply(call.ID, res, err) || l.userAskReply(call.ID, res, err) || l.askReply(call.ID, res, err) || l.relistReply(call.ID, res, err) || l.peekReply(call.ID, res, err) || l.joinReply(call.ID, err) || l.outboxReply(call.ID, res, err) {
 		return nil
 	}
 	if l.lateReply(call.ID) {

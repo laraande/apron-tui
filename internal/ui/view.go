@@ -166,7 +166,7 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 	}
 	if bar > 0 {
 		switch {
-		case m.openLineShown():
+		case m.openLineShown() && !m.replying():
 			out = append(out, m.openLine(w)) // M3.10i, B10
 		case m.editing():
 			out = append(out, m.editBar(w)) // M3.5a2, B4

@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
@@ -17,8 +18,9 @@ import (
 // spec 4.3): Enter in the switcher on one not joined puts it in view with a
 // sidebar row of its own, asks its history (client.Session.ReadRoom) and
 // joins nothing. One room is open so, the one in view; it is never in
-// s.rooms, so roomOf, and with it every write, unread count and saved
-// position, does not see it. viewRoom does, for what only draws it.
+// s.rooms, so roomOf, and with it unread counts, saved positions and most
+// writes, does not see it. viewRoom does, for what draws it and for a post, a
+// reply and a reaction, which join it first (slice M3.10k1).
 
 // openRead is the room open to read.
 type openRead struct {
@@ -63,8 +65,9 @@ func (m *Shell) peeking(ref roomRef) bool {
 func (m *Shell) reading() bool { return m.peeking(m.cur) }
 
 // viewRoom is the room ref names, joined or open to read; nil when there
-// is none. Only what draws a room uses it: a write, an unread count or a
-// saved position asks roomOf.
+// is none. What draws a room uses it, and a post, a reply and a reaction,
+// which join a room open to read first (M3.10k1): any other write, an unread
+// count or a saved position asks roomOf.
 func (m *Shell) viewRoom(ref roomRef) *room {
 	if r := m.roomOf(ref); r != nil {
 		return r
@@ -327,7 +330,13 @@ func (m *Shell) roomReading(i int, ev client.RoomReading) tea.Cmd {
 		if why == "" {
 			why = m.serverText(ev.Reason)
 		}
-		return m.readSay("can't read " + m.roomName(i, ev.RoomID).String() + ": " + why + m.glyphs().sep + "R tries again")
+		text := "can't read " + m.roomName(i, ev.RoomID).String() + ": " + why
+		if len(m.bottomPostsAt(ref)) == 0 {
+			// Else Esc selects the unsent row, which R would send (M3.10k1,
+			// B15).
+			text += m.glyphs().sep + "R tries again"
+		}
+		return m.readSay(text)
 	case client.ReadUnavailable:
 		p.failed, p.unavailable = false, true
 		return m.readSay(unavailableText)
@@ -425,19 +434,108 @@ func (m *Shell) peekRefusal(a gateAct) tea.Cmd {
 	return m.sayErr("not joined, nothing sent" + m.glyphs().sep + "/join first")
 }
 
-// peekKey is a key of selection mode in a room open to read: a write is
-// refused at the press, before a bar, a picker or a question (B7), and R
-// reads the room again, whatever row is selected (B12).
+// joinRefusal is why a write that joins the open room ref first can't start
+// (slice M3.10k1, B6): the session ended or signed out says its own words,
+// a server without rooms says so, and one not live that nothing is sent. no
+// is false when it may start.
+func (m *Shell) joinRefusal(ref roomRef, a gateAct) (cmd tea.Cmd, no bool) {
+	s := &m.servers[ref.srv]
+	switch gateStateOf(s, m.gateStub(a) || m.askRead != nil) {
+	case gsEnded, gsSignedOut:
+		return m.notSignedIn(s), true
+	}
+	switch {
+	case m.lacksRooms(ref.srv):
+		return m.say(s.name().String()+" has no rooms", stWarn), true
+	case s.state != client.Live:
+		return m.sayErr("not connected, nothing sent"), true
+	}
+	return nil, false
+}
+
+// postingHint reports the empty input saying `posting joins` (M3.10k1,
+// B16): a room open to read whose post would join it.
+func (m *Shell) postingHint() bool {
+	if !m.reading() || m.notListed(m.cur) || m.lacksRooms(m.cur.srv) {
+		return false
+	}
+	switch gateStateOf(&m.servers[m.cur.srv], true) {
+	case gsEnded, gsSignedOut:
+		return false
+	}
+	return true
+}
+
+// noteJoinName keeps the name of room of server i, a write of which joins
+// it: its row may be gone when the join's end is told.
+func (m *Shell) noteJoinName(i int, room string) {
+	s := &m.servers[i]
+	if _, ok := m.rowOfRef(roomRef{i, room}); !ok {
+		return
+	}
+	if s.joinNames == nil {
+		s.joinNames = map[string]sanitize.Safe{}
+	}
+	s.joinNames[room] = m.roomName(i, room)
+}
+
+// joinedName names room of server i in the words of a write's join: as its
+// row does, else as it was when the write was made.
+func (m *Shell) joinedName(i int, room string) sanitize.Safe {
+	if _, ok := m.rowOfRef(roomRef{i, room}); !ok {
+		if n, ok := m.servers[i].joinNames[room]; ok {
+			return n
+		}
+	}
+	return m.roomName(i, room)
+}
+
+// joinWhy is why a write's join failed: the server's message, as /join
+// shows it, or that none came (B13).
+func (m *Shell) joinWhy(err *proto.Error) string {
+	if err == nil {
+		return "no reply in 30 s"
+	}
+	return m.errWords(err)
+}
+
+// joinWriteFailed says in the status bar that the join a write of server i
+// waited for failed (B11, B12): once for a join; with the room in view a
+// post's row says it. The `joining` text of a /join typed meanwhile is that
+// line's: its own end takes it away.
+func (m *Shell) joinWriteFailed(i int, f client.JoinFailed) tea.Cmd {
+	words := "could not join " + m.joinedName(i, f.Room).String() + ": " + m.joinWhy(f.Err)
+	switch {
+	case f.Reactions > 0:
+		return m.say("reaction not sent: "+words, stWarn)
+	case f.Post && m.cur != (roomRef{i, f.Room}):
+		return m.say("not sent: "+words, stWarn)
+	}
+	return nil
+}
+
+// peekKey is a key of selection mode in a room open to read: a write but a
+// reply or a reaction is refused at the press, before a bar, a picker or a
+// question (M3.10i B7; M3.10k1, B18). R and e act on a selected outbox row;
+// on any other row, or none, R reads the room again (M3.10k1, B15).
 func (m *Shell) peekKey(a action) (cmd tea.Cmd, handled bool) {
 	if !m.reading() || !m.selecting() {
 		return nil, false
 	}
 	switch a {
 	case actRetry:
+		if m.selOut() != nil {
+			return nil, false
+		}
 		return m.readAgain(), true
+	case actEditPost:
+		if m.selOut() != nil {
+			return nil, false
+		}
+		return m.peekRefusal(gaMessage), true
 	case actMarkRead:
 		return m.peekRefusal(gaMarkRead), true
-	case actReply, actThreadFrom, actReact, actEditPost, actDelete, actMove:
+	case actThreadFrom, actDelete, actMove:
 		return m.peekRefusal(gaMessage), true
 	}
 	return nil, false

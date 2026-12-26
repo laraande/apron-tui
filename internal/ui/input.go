@@ -332,18 +332,23 @@ func (m *Shell) sendDraft() tea.Cmd {
 			// A local command ran: the line the client took ends the
 			// reply (M3.4a1, B4), but not a thread's link (M3.7a4, B4).
 			// A refused one keeps its text.
-			m.reply = m.keptByLine(m.draftAt, m.reply)
+			m.reply = keptByCommand(m.reply)
 		}
 		return cmd
 	}
-	if m.reading() {
-		return m.peekRefusal(gaMessage) // M3.10i B7: the draft stays
+	// M3.10k1, B1, B6: in a room open to read the post joins it first; not
+	// live, it is refused and the draft stays.
+	joins := m.reading()
+	if joins {
+		if cmd, no := m.joinRefusal(m.cur, gaMessage); no {
+			return cmd
+		}
 	}
 	// The history saves it as typed: //x as //x (history.go, B1).
 	typed := text
 	text = strings.TrimPrefix(text, "/") // "//x" sends "/x"
 	i, room := m.cur.srv, m.cur.id
-	if m.roomOf(m.cur) == nil {
+	if m.roomOf(m.cur) == nil && !joins {
 		room = "" // a server's own row: that server's default room
 	}
 	if i < 0 || i >= len(m.servers) {
@@ -364,7 +369,7 @@ func (m *Shell) sendDraft() tea.Cmd {
 	// (docs/DESIGN.md §8.6).
 	text = sanitize.Outgoing(text)
 	post := client.Post{RoomID: room, Text: text, Format: "markdown", Mentions: m.sentMentions(i, room, text, false),
-		ReplyTo: m.replyID()} // N169: a target deleted meanwhile is sent as is (B14)
+		ReplyTo: m.replyID(), Join: joins} // N169: a target deleted meanwhile is sent as is (B14)
 	var err error
 	var key uint64
 	if m.send != nil {
@@ -378,6 +383,9 @@ func (m *Shell) sendDraft() tea.Cmd {
 	}
 	if err != nil {
 		return m.sayErr("not sent: " + err.Error())
+	}
+	if joins {
+		m.noteJoinName(i, room)
 	}
 	m.noteReply(i, key, m.reply)
 	m.accepted(typed)
@@ -400,7 +408,7 @@ func (m *Shell) accepted(typed string) bool {
 	m.draft, m.back, m.inTop = nil, 0, 0
 	// A line the client took ends the reply (M3.4a1, B4), but not a thread's
 	// link (M3.7a4, B4): a post's and a server command's callers end that.
-	m.reply = m.keptByLine(m.draftAt, m.reply)
+	m.reply = keptByCommand(m.reply)
 	return saved
 }
 
@@ -554,10 +562,8 @@ func (m *Shell) serverCommand(line string) tea.Cmd {
 	}
 	reply := m.reply
 	saved := m.accepted(line) // B2: saved when queued, also if it fails later
-	if !m.reading() {
-		m.noteReply(i, key, reply)
-		m.reply = nil // the command carries its reply, a thread's link too
-	}
+	m.noteReply(i, key, reply)
+	m.reply = nil // the command carries its reply, a thread's link too
 	m.noteCommand(i, key, c, saved)
 	if room == "" {
 		// B9: no row and no echo; the bar says it waits.
@@ -976,7 +982,11 @@ func (m *Shell) inputLines(w, h int) ([]line, int, int) {
 		if r.first {
 			p = glyph(g.prompt, pst)
 		}
-		out = append(out, append(line{p}, dimRange(r, from, to, spans)...).fit(w))
+		l := append(line{p}, dimRange(r, from, to, spans)...)
+		if len(d) == 0 && m.postingHint() {
+			l = append(l, glyph("posting joins", stFaint)) // M3.10k1, B16
+		}
+		out = append(out, l.fit(w))
 	}
 	return out, pw + cc, cr - top
 }

@@ -955,9 +955,9 @@ func TestOutboxTimerGeneration(t *testing.T) {
 		s := &Session{obPoke: make(chan struct{}, 1)}
 		l := &loop{s: s, ctx: t.Context(), msgs: make(chan any, 4)}
 		s.ob.entries = []*entry{{key: 1, state: Sending, written: time.Now()}}
-		l.armOutbox()
+		l.armOutbox(time.Now())
 		first := l.obDue
-		l.armOutbox()
+		l.armOutbox(time.Now())
 		if l.obDue != first {
 			t.Error("armed again for the same deadline")
 		}
@@ -967,6 +967,88 @@ func TestOutboxTimerGeneration(t *testing.T) {
 		}
 		l.stopTimers()
 	})
+}
+
+// Found by the code review: a wait that ends while the step writes another
+// entry is due at once, not at the next frame or key, and only once.
+func TestOutboxWaitEndsDuringAWrite(t *testing.T) {
+	const write, left = 2 * time.Second, time.Second // the wait ends inside the write
+	lab := func() *entry {
+		return &entry{key: 2, post: Post{RoomID: "lab", Text: "x"}, params: paramsOf(Post{RoomID: "lab", Text: "x", Format: "plain"}), reqID: "r2", state: Queued}
+	}
+	tests := map[string]struct {
+		wait func(l *loop) *entry
+		over func(l *loop, e *entry) bool
+	}{
+		"retry_after": {
+			func(*loop) *entry {
+				e := lab()
+				e.retryAt = time.Now().Add(left)
+				return e
+			},
+			func(_ *loop, e *entry) bool { return e.state == Sending },
+		},
+		"the join's answer": {
+			func(l *loop) *entry {
+				e := lab()
+				e.joinDue = true
+				j := l.s.ob.join("lab")
+				j.reqID, j.sent = "j1", time.Now().Add(left-StalledAfter)
+				l.heard()
+				return e
+			},
+			func(_ *loop, e *entry) bool { return e.state == Failed },
+		},
+		"the row": {
+			func(l *loop) *entry {
+				e := lab()
+				e.w, e.joinDue = reactWrite{msg: 110, room: "lab", adds: []string{"x"}}, true
+				l.st.side.listed = true
+				l.st.joinAnsweredRooms = map[string]time.Time{"lab": time.Now().Add(left - RowAfter)}
+				return e
+			},
+			func(l *loop, e *entry) bool { return !l.rowBy(e).After(time.Now()) && e.state != Queued },
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := &Session{obPoke: make(chan struct{}, 1), events: make(chan Event, 8), log: slog.New(slog.DiscardHandler)}
+				l := &loop{
+					s: s, ctx: t.Context(), msgs: make(chan any, 4), state: Live,
+					st:     &sessionState{store: store.New(store.Config{}), tracks: map[string]*track{}},
+					server: &proto.Server{Capabilities: []string{"rooms", "reactions"}},
+				}
+				l.life, l.base = t.Context(), time.Now().Add(-time.Minute)
+				l.conn = proto.NewConn(hookTransport{func() { time.Sleep(write) }}, nil, nil)
+				defer l.stopTimers()
+				// A stalled post of another room that R writes again.
+				other := &entry{key: 1, post: Post{Text: "x"}, params: paramsOf(Post{Text: "x", Format: "plain"}), reqID: "r1", state: Sending, noReply: true, stalled: true, heard: true, rewrite: true}
+				waits := tt.wait(l)
+				s.ob.entries = []*entry{other, waits}
+
+				l.outboxStep()
+				synctest.Wait()
+				if tt.over(l, waits) {
+					t.Fatal("over before the step")
+				}
+				if len(l.msgs) != 1 {
+					t.Fatalf("%d due messages after the write, want 1", len(l.msgs))
+				}
+				if err := l.handle(<-l.msgs); err != nil {
+					t.Fatal(err)
+				}
+				l.outboxStep()
+				synctest.Wait()
+				if !tt.over(l, waits) {
+					t.Errorf("not over: %+v", waits)
+				}
+				if len(l.msgs) != 0 {
+					t.Error("due again at once")
+				}
+			})
+		})
+	}
 }
 
 // N4, found by the spec review: the 60 s rule reads the wall clock too,
@@ -1318,6 +1400,8 @@ func TestOutboxFailedStaysFailedAcrossUserRoundTrip(t *testing.T) {
 		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: NoReactions}, true, true, false, 0},
 		// A set that may be behind (N179), written before.
 		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: SetBehind}, true, true, false, 0},
+		// Slice M3.10k1: a post whose join was refused, never written.
+		{"post", nil, Failure{Cause: JoinRefused, Err: errNo}, false, false, false, 0},
 	}
 	shownOf := func(sh shape) FailCause {
 		if sh.shown != 0 {
