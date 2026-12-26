@@ -248,6 +248,7 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 		t := l.st.tracks[id]
 		if r := t.rec; r != nil {
 			l.stopRequest(r)
+			l.takeBuffer(r)
 		}
 		if t.delay != nil {
 			t.delay.Stop()

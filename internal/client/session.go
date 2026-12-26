@@ -296,7 +296,7 @@ func (s *Session) Run(ctx context.Context) error {
 	var bo backoff
 	for {
 		cctx, cancel := context.WithCancel(ctx)
-		l := &loop{s: s, st: st, ctx: cctx, store: st.store, msgs: make(chan any, 256), byReq: map[string]*recovery{}, heads: map[string]store.LogID{}}
+		l := &loop{s: s, st: st, ctx: cctx, store: st.store, msgs: make(chan any, 256), queued: newQueueBytes(), byReq: map[string]*recovery{}, heads: map[string]store.LogID{}}
 		err := l.run()
 		l.stopTimers()
 		if retries(ctx, err, st) {
