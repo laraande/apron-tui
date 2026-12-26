@@ -1,14 +1,14 @@
 {
  "date": "2026-12-26",
- "commit": "652de02896cd4f55c7616e3b202541777155bc38",
+ "commit": "7ef54da73825999a3f158dd227fd363f3ea11334",
  "lines": {
   "ci": 1519,
-  "docs": 65293,
+  "docs": 65382,
   "integration": 1931,
-  "production": 54399,
+  "production": 54409,
   "testdata": 16198,
   "testinfra": 2877,
-  "tests": 141923,
+  "tests": 142033,
   "tooling": 21350,
   "website": 20303
  },
@@ -20,8 +20,8 @@
   },
   {
    "path": "internal/client",
-   "code": 13485,
-   "tests": 43075
+   "code": 13488,
+   "tests": 43185
   },
   {
    "path": "internal/render",
@@ -40,7 +40,7 @@
   },
   {
    "path": "internal/store",
-   "code": 2176,
+   "code": 2183,
    "tests": 4048
   },
   {
@@ -122,7 +122,7 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3196,
+ "funcs": 3198,
  "avg_cyclo": 5.26,
  "hot": [
   {
@@ -186,7 +186,7 @@
    "at": "internal/client/live.go:362"
   },
   {
-   "score": 56,
+   "score": 55,
    "pkg": "store",
    "func": "(*Store).applyDelivery",
    "at": "internal/store/room.go:187"
