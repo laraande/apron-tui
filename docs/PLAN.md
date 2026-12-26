@@ -860,12 +860,13 @@ ghostty. Mockup:
   room resized still instant (#60), `g` in a large room quick (#66), and
   `login --guest` with stdin `/dev/null` (#126); and the 16 MiB read
   limit of N13 (`BenchmarkLargePage`; 8 MiB if a 16 MiB page is slow
-  there), not measured when it was set. It takes the measurement two
-  Bugs entries wait for ("Each room's first count at start walks the
-  room for your newest message" and "The `#` popup works out its rows
-  several times per update"), which stay in Bugs. **Done when** each
-  owed Pi check passed or has a BACKLOG entry, and each time budget's
-  number on the Pi is in its PR.
+  there), not measured when it was set. It measures two costs that
+  were Bugs entries, closed 2026-12-26 (the user) because they were small
+  on a Mac: a room's first unread count at start (29 µs for 5,000
+  messages) and the `#` popup's rows, worked out several times per key
+  press (about 2 ms more with 1,000 rooms, 20 ms with 10,000). **Done
+  when** each owed Pi check passed or has a BACKLOG entry, and each time
+  budget's number on the Pi is in its PR.
 
 After M7: `docs/BACKLOG.md`.
 
