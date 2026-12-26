@@ -694,6 +694,11 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   ⌘-click or a tap reaches the link while apron-tui has the mouse. The
   setting's default follows from that. A click on an Apron link does not
   need this: "A click on an Apron link's label goes there", below.
+- **Seen again (the user, 2026-12-26):** in rex on the Mac, on the public
+  demo, a ⌘-click on a web address that wrapped after a hyphen opened only
+  the part on the first row, so a wrong page. So a ⌘-click does reach a
+  link while apron-tui has the mouse. Still to try: whether rex opens an
+  OSC 8 link, and a tap on iOS.
 - **Done when:** goldens show a URL wrapped over three rows with one link
   `id`, a markdown link whose text differs from its URL linked only on
   `<url>`, and a `file:` link and a `[suspicious link]` with no link; a
