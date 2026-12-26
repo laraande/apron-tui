@@ -588,7 +588,7 @@ Rules for the parts:
   --unset-upstream` if the branch tracks origin's, and push the same
   way. Origin then holds the mockup's commits, so
   `--pushed-brief` refuses the branch: it follows main by merging main
-  in, only on a conflict.
+  in, only on a conflict or once its PR is ready and behind main.
 - Then the build, step 5. `check_brief.py --json` gives the checklist
   as data.
 - To change the brief later (a builder's question, or at a rebase too:

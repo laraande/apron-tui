@@ -134,9 +134,9 @@ PLAN = """# Plan
 
 
 def pr(number, title="feat(x): a change", draft=False, files=("internal/x.go",), add=10, rm=2,
-       mergeable="MERGEABLE", checks=None, body="", head=None):
+       mergeable="MERGEABLE", checks=None, body="", head=None, state="CLEAN"):
     return {
-        "number": number, "title": title, "isDraft": draft, "mergeable": mergeable,
+        "number": number, "title": title, "isDraft": draft, "mergeable": mergeable, "mergeStateStatus": state,
         "files": [{"path": p} for p in files], "additions": add, "deletions": rm,
         "statusCheckRollup": [{"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "SUCCESS"}]
         if checks is None else checks,
@@ -357,6 +357,35 @@ class ReportTest(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             code = maintain.report(self.fake, self.snap, NOW, 3)
         return code, out.getvalue()
+
+    def test_a_pr_behind_main_says_so(self):
+        # #658, #659: each green, red together. The ruleset refuses a PR behind main.
+        self.open_prs[1]["mergeStateStatus"] = "BEHIND"
+        self.open_prs.append(pr(24, add=5, rm=0))
+        _, out = self.report()
+        one = out.split("1. Ready to merge")[1].split("2. Backlog PRs")[0]
+        self.assertIn("behind main", one.split("#21")[1].split("#24")[0])
+        self.assertIn("merges cleanly", one.split("#24")[1].split("#20")[0])
+        self.assertIn("conflicts with main", one.split("#20")[1])
+        fields = next(a[a.index("--json") + 1] for a in self.calls if a[:3] == ["gh", "pr", "list"] and "open" in a)
+        self.assertIn("mergeStateStatus", fields.split(","))
+
+    def test_blocked_says_behind_is_not_known(self):
+        # GitHub answers BLOCKED, not BEHIND, while the checks run or fail.
+        self.open_prs[1]["mergeStateStatus"] = "BLOCKED"
+        _, out = self.report()
+        line = out.split("1. Ready to merge")[1].split("#21")[1].split("#20")[0]
+        self.assertIn("behind main or not: known once ci is green", line)
+        self.assertNotIn("merges cleanly", line)
+
+    def test_a_backlog_pr_behind_main_says_so(self):
+        self.open_prs.append(pr(25, title="docs(backlog): old", files=("docs/BACKLOG.md",), state="BEHIND"))
+        self.open_prs.append(pr(26, title="docs(backlog): wip", files=("docs/BACKLOG.md",), state="BEHIND", draft=True))
+        _, out = self.report()
+        two = out.split("2. Backlog PRs")[1].split("3. Waiting")[0]
+        self.assertIn("behind main", two.split("#25")[1].split("#26")[0])
+        self.assertNotIn("behind main", two.split("#26")[1])
+        self.assertIn(", draft", two.split("#26")[1])
 
     def test_the_lists(self):
         code, out = self.report()

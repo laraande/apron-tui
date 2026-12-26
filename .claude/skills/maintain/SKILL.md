@@ -53,9 +53,10 @@ the Parked lines that were hit again, to move up.
 Then, in at most five lines,
 what stands out, for example:
 
-- a PR that conflicts, is red, or has a Deferred item with "no entry
-  found": check that item by hand (the entry may use other words)
-  before saying it has none;
+- a PR that conflicts, is behind main (its own session merges main in;
+  with none watching, as MAINTAINING.md, "Merging", says), is red, or has a
+  Deferred item with "no entry found": check that item by hand (the
+  entry may use other words) before saying it has none;
 - a stale branch with a closed or merged PR: it can be deleted, by the
   user.
 - a worktree in list 6: its PR merged and nothing is left in it;

@@ -14,8 +14,8 @@ workflow's final check runs one onto the branch's own base after the
 review fixes, with --no-fetch yes for a fix and --pushed-brief yes
 (which fetches origin) for a slice (docs/PROCESS.md, "The workflow"). A branch with an
 upstream, or on origin (pushed: a claim, a draft or an open PR), is
-refused: once pushed, merge main in, and only if it conflicts
-(CONTRIBUTING.md).
+refused: once pushed, merge main in, and only if it conflicts, or its
+PR is ready, or about to be, and behind main (CONTRIBUTING.md).
 
 The one exception, with --pushed-brief yes: a slice claimed as a draft
 PR (pushed without -u), whose origin head, fetched fresh, holds only
@@ -135,6 +135,8 @@ def brief_tests(text):
 
 
 REV = fix_lane.REV
+# When a pushed branch takes main in (CONTRIBUTING.md, "Pull requests and CI").
+MERGE_WHEN = "only if it conflicts, or its PR is ready (or about to be) and behind main"
 TAIL = 40
 # rebase.updateRefs off: the user's config must not move other branches
 # from the scratch worktree, a dry run included.
@@ -330,7 +332,8 @@ def pushed_part(wt, branch, head, onto):
                                "a slice's draft PR claim; rebase by hand")
     public = git(wt, "rev-list", "--reverse", "--topo-order", "%s..%s" % (base, r)).split()
     if git(wt, "rev-list", "--merges", "%s..%s" % (base, r)).strip():
-        raise fix_lane.Refused("origin's %s holds a merge: merge main in only if it conflicts" % branch)
+        raise fix_lane.Refused("origin's %s holds a merge: merge main in %s"
+                               % (branch, MERGE_WHEN))
     for c in public:
         if re.match(r"(fixup|squash|amend)! ", git(wt, "log", "-1", "--no-show-signature", "--format=%s", c)):
             raise fix_lane.Refused("origin's %s holds a fixup (%s): the fold would squash a pushed commit away; "
@@ -338,7 +341,7 @@ def pushed_part(wt, branch, head, onto):
     pre = leading_pre_build(wt, git(wt, "rev-list", "--reverse", "%s..%s" % (base, head)).split())
     if len(public) > len(pre):
         raise fix_lane.Refused("origin's %s holds a built commit (%s), not only the claim (PLAN, BACKLOG, techtree.json and brief edits): "
-                               "merge main in only if it conflicts" % (branch, public[len(pre)][:12]))
+                               "merge main in %s" % (branch, public[len(pre)][:12], MERGE_WHEN))
     return r, len(public)
 
 
@@ -352,7 +355,7 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushe
     branch = git(wt, "branch", "--show-current").strip()
     if branch in ("", "main"):
         raise fix_lane.Refused("not on a slice or fix branch: %r" % branch)
-    pushed = ("the branch was pushed (claimed, or its PR open): merge main in only if it conflicts "
+    pushed = ("the branch was pushed (claimed, or its PR open): merge main in " + MERGE_WHEN + " "
               "(git merge origin/main; after one that touched docs/BACKLOG.md, "
               "python3 -I -B .claude/scripts/backlog_merge.py check)")
     pushed_hint = ("; if origin holds only its claim (PLAN, BACKLOG, techtree.json and brief edits; a slice claimed as a draft PR, nothing "

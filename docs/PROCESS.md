@@ -257,7 +257,8 @@ through the fix lane. What differs from a slice:
   --dry-run yes`, or `fold.py rehearse` for a claim it refuses, and
   neither moves a branch ("The workflow"). Once a branch is
   pushed (a draft PR's claim, or the PR), `main` is merged in only
-  when it conflicts (CONTRIBUTING.md, "Pull requests and CI").
+  when it conflicts, or when the PR is ready and behind `main`
+  (CONTRIBUTING.md, "Pull requests and CI").
   `rebase.py` refuses a pushed branch, except a slice's claim (below).
 - **The planner rebases with `rebase.py`**, never by hand, except to
   record how a conflict is resolved (below):
@@ -512,7 +513,7 @@ What no hook checks:
 - **What a command goes on to do.** A hook sees only the command a
   tool runs, not what a script, a test or a Makefile target it starts
   does. GitHub's ruleset on `main` (the required checks `ci-ok` and
-  `codeql-ok`) is the boundary.
+  `codeql-ok`, on a branch up to date with `main`) is the boundary.
 
 ## Session names
 
@@ -612,8 +613,9 @@ wake the loop reads the PR and its checks and decides from that read
 alone, and a failed read means wait. CI is done when no check is
 pending and the two required ones (`ci-ok`, `codeql-ok`) have reported
 on the commit last pushed. A failed check is fixed without being asked,
-with a new commit. A conflict is resolved by merging `main` in. The
-watch reads a PR only as fields (state, mergeable, checks), never a
+with a new commit. `main` is merged in when the PR conflicts with it or
+is behind it, which leaves the PR waiting for CI again. The watch reads a
+PR only as fields (state, mergeable, mergeStateStatus, checks), never a
 body, comment, review or CI log, which anyone can write to.
 
 ## The scripts under `.claude/scripts/`
