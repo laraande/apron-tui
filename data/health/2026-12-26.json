@@ -1,27 +1,27 @@
 {
  "date": "2026-12-26",
- "commit": "c61da1ad32ab4f4a3670c25dafdc163783ea8b27",
+ "commit": "f9175133019093eb4c44e0ee4db803f9bfd553a4",
  "lines": {
   "ci": 1519,
-  "docs": 63924,
+  "docs": 64323,
   "integration": 1922,
-  "production": 53140,
+  "production": 53686,
   "testdata": 16138,
   "testinfra": 2872,
-  "tests": 135764,
+  "tests": 137890,
   "tooling": 21350,
   "website": 20303
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 23726,
-   "tests": 59949
+   "code": 23865,
+   "tests": 60573
   },
   {
    "path": "internal/client",
-   "code": 12966,
-   "tests": 40776
+   "code": 13373,
+   "tests": 42278
   },
   {
    "path": "internal/render",
@@ -106,13 +106,8 @@
  ],
  "clones": [
   [
-   "internal/ui/input.go:592,599",
+   "internal/ui/input.go:598,605",
    "internal/ui/mouse.go:412,419"
-  ],
-  [
-   "internal/ui/edit.go:101,107",
-   "internal/ui/react.go:115,121",
-   "internal/ui/reply.go:250,256"
   ],
   [
    "cmd/apron-tui/signals.go:54,66",
@@ -127,8 +122,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3107,
- "avg_cyclo": 5.27,
+ "funcs": 3138,
+ "avg_cyclo": 5.29,
  "hot": [
   {
    "score": 106,
@@ -140,7 +135,7 @@
    "score": 93,
    "pkg": "ui",
    "func": "(*Shell).fitStatus",
-   "at": "internal/ui/statusbar.go:534"
+   "at": "internal/ui/statusbar.go:528"
   },
   {
    "score": 69,
@@ -188,7 +183,7 @@
    "score": 56,
    "pkg": "client",
    "func": "(*loop).liveRoomUpdate",
-   "at": "internal/client/live.go:361"
+   "at": "internal/client/live.go:362"
   },
   {
    "score": 56,
@@ -274,19 +269,19 @@
   },
   {
    "file": "internal/ui/outbox.go",
-   "lines": 1075
+   "lines": 1119
+  },
+  {
+   "file": "internal/client/outbox.go",
+   "lines": 1098
   },
   {
    "file": "internal/ui/input.go",
-   "lines": 1060
+   "lines": 1070
   },
   {
    "file": "cmd/apron-tui/tail.go",
    "lines": 1050
-  },
-  {
-   "file": "internal/client/unread.go",
-   "lines": 1042
   }
  ]
 }
