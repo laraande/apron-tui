@@ -20,6 +20,7 @@ type itSession struct {
 	t        *testing.T
 	ctx      context.Context
 	s        *Session
+	events   <-chan Event
 	you      string
 	rows     []RoomRow
 	live     bool
@@ -35,7 +36,7 @@ func newItSession(t *testing.T, ctx context.Context, addr, name string) (*itSess
 	}
 	done := make(chan error, 1)
 	go func() { done <- s.Run(ctx) }()
-	x := &itSession{t: t, ctx: ctx, s: s}
+	x := &itSession{t: t, ctx: ctx, s: s, events: readEvents(s)}
 	x.until("a live connection", func() bool { return x.live && len(x.rows) > 0 && x.you != "" })
 	return x, done
 }
@@ -45,7 +46,7 @@ func (x *itSession) until(what string, ok func() bool) {
 	x.t.Helper()
 	for !ok() {
 		select {
-		case e := <-x.s.Events():
+		case e := <-x.events:
 			switch e := e.(type) {
 			case SignedIn:
 				x.you = e.You.UserID

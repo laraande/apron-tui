@@ -57,7 +57,7 @@ func TestIntegrationIdle(t *testing.T) {
 	var you string
 	for you == "" {
 		select {
-		case e := <-x.s.Events():
+		case e := <-x.events:
 			if in, ok := e.(SignedIn); ok {
 				you = in.You.UserID
 			}
@@ -65,10 +65,6 @@ func TestIntegrationIdle(t *testing.T) {
 			t.Fatal("no sign-in")
 		}
 	}
-	go func() {
-		for range x.s.Events() {
-		}
-	}()
 	watcher.statusOf(you, "online")
 
 	since := time.Now().Add(-5 * time.Minute)

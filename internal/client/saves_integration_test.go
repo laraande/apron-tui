@@ -16,6 +16,7 @@ type svSession struct {
 	t      *testing.T
 	ctx    context.Context
 	s      *Session
+	events <-chan Event
 	you    string
 	live   bool
 	rows   []RoomRow
@@ -32,7 +33,7 @@ func newSvSession(t *testing.T, ctx context.Context, addr, name string) (*svSess
 	}
 	done := make(chan error, 1)
 	go func() { done <- s.Run(ctx) }()
-	x := &svSession{t: t, ctx: ctx, s: s, views: map[string]RoomView{}}
+	x := &svSession{t: t, ctx: ctx, s: s, events: readEvents(s), views: map[string]RoomView{}}
 	x.until("a live connection", func() bool { return x.live && len(x.rows) > 0 && x.you != "" })
 	return x, done
 }
@@ -41,7 +42,7 @@ func (x *svSession) until(what string, ok func() bool) {
 	x.t.Helper()
 	for !ok() {
 		select {
-		case e := <-x.s.Events():
+		case e := <-x.events:
 			switch e := e.(type) {
 			case SignedIn:
 				x.you = e.You.UserID

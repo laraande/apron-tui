@@ -200,6 +200,14 @@ func (c *Conn) StopPongs() { c.noPong.Store(true) }
 // StartPongs makes the connection answer WebSocket pings again.
 func (c *Conn) StartPongs() { c.noPong.Store(false) }
 
+// Ping sends a WebSocket ping and waits for the client's pong, at most
+// Wait: the client answers only while it reads.
+func (c *Conn) Ping() error {
+	ctx, cancel := context.WithTimeout(c.ctx, Wait)
+	defer cancel()
+	return c.ws.Ping(ctx)
+}
+
 func (c *Conn) read() {
 	defer c.cancel() // the handler returns once the client is gone
 	defer close(c.in)

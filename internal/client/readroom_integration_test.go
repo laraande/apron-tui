@@ -80,6 +80,7 @@ func TestIntegrationReadRoom(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() { done <- s.Run(ctx) }()
+	events := readEvents(s)
 	defer func() { cancel(); <-done }()
 
 	var view RoomView
@@ -90,7 +91,7 @@ func TestIntegrationReadRoom(t *testing.T) {
 		t.Helper()
 		for !ok() {
 			select {
-			case e := <-s.Events():
+			case e := <-events:
 				switch e := e.(type) {
 				case RoomView:
 					view = e
@@ -178,7 +179,7 @@ func TestIntegrationReadRoom(t *testing.T) {
 	time.Sleep(time.Second)
 	for drained := false; !drained; {
 		select {
-		case e := <-s.Events():
+		case e := <-events:
 			if m, ok := e.(MessageApplied); ok && m.Message.RoomID == room {
 				live = append(live, m.Message.RoomID)
 			}

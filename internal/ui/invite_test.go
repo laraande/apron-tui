@@ -604,12 +604,13 @@ func TestInviteRemoveFakeserver(t *testing.T) {
 		m := shellWith(Options{}, 100, 30, []Server{{Address: fs.URL, Session: sess}})
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
+		events := readEvents(sess)
 		go func() { _ = sess.Run(ctx) }()
 		pump := func() {
 			synctest.Wait()
 			for {
 				select {
-				case e := <-sess.Events():
+				case e := <-events:
 					feed(m, serverMsg{0, e})
 				default:
 					return

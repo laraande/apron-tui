@@ -153,10 +153,11 @@ func startProxy(t *testing.T, addr string) (string, *cutProxy) {
 
 // readerSession is apron-tui signed in with token; nothing is saved.
 type readerSession struct {
-	t    *testing.T
-	ctx  context.Context
-	s    *Session
-	last map[string]Unread
+	t      *testing.T
+	ctx    context.Context
+	s      *Session
+	events <-chan Event
+	last   map[string]Unread
 }
 
 func newReader(t *testing.T, ctx context.Context, addr, token string) (*readerSession, context.CancelFunc) {
@@ -170,7 +171,7 @@ func newReader(t *testing.T, ctx context.Context, addr, token string) (*readerSe
 	done := make(chan error, 1)
 	go func() { done <- s.Run(ctx) }()
 	t.Cleanup(func() { cancel(); <-done })
-	return &readerSession{t: t, ctx: ctx, s: s, last: map[string]Unread{}}, cancel
+	return &readerSession{t: t, ctx: ctx, s: s, events: readEvents(s), last: map[string]Unread{}}, cancel
 }
 
 // until waits for room's Unread to hold ok.
@@ -181,7 +182,7 @@ func (x *readerSession) until(room, what string, ok func(Unread) bool) {
 			return
 		}
 		select {
-		case e := <-x.s.Events():
+		case e := <-x.events:
 			if u, is := e.(Unread); is {
 				x.last[u.RoomID] = u
 			}
@@ -366,7 +367,7 @@ func TestIntegrationReadCursorSent(t *testing.T) {
 		done := make(chan error, 1)
 		go func() { done <- s.Run(rctx) }()
 		t.Cleanup(stop)
-		return &readerSession{t: t, ctx: ctx, s: s, last: map[string]Unread{}}, stop, done
+		return &readerSession{t: t, ctx: ctx, s: s, events: readEvents(s), last: map[string]Unread{}}, stop, done
 	}
 	x, stop, done := start()
 	x.until(room, "the first recovery", func(Unread) bool { return true })
@@ -384,7 +385,7 @@ func TestIntegrationReadCursorSent(t *testing.T) {
 	proxy.cut()
 	for backoff := false; !backoff; {
 		select {
-		case e := <-x.s.Events():
+		case e := <-x.events:
 			sc, ok := e.(StateChanged)
 			backoff = ok && sc.State == Backoff
 		case <-ctx.Done():
@@ -402,7 +403,7 @@ func TestIntegrationReadCursorSent(t *testing.T) {
 	read(v4) // waits for its second
 	x.until(room, "read", func(u Unread) bool { return u.R == v4 })
 	stop()
-	for range x.s.Events() {
+	for range x.events {
 	}
 	<-done
 	if got := other.cursorFrom(me.You.UserID); slices.Contains(got, s4) {

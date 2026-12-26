@@ -1160,15 +1160,28 @@ running total per server.
 | One record | the 16 MiB read limit | A larger frame closes the connection (D§9.9). | `client.ReadLimit` | `TestReadLimit` |
 | Recovery buffers of one session, together (raw record bytes) | 64 MiB | The buffer that holds the most overflows, whichever room the record was for (D§6.3). | `client.BufferBytesMax` | `TestRecoveryBufferBytesRestart` |
 | Server frames waiting for the session loop (decoded parts; also 256 places) | 32 MiB | The connection's reader waits, and reads nothing more, until the loop takes enough. No frame is dropped. A frame goes in when nothing waits. | `client.QueueBytesMax` | `TestFrameQueueByteBound` |
+| Events waiting for their reader, the UI or `tail`, per server (also 4 096 events) | 64 MiB | The session waits until what is held is under both again; no event is dropped, and their order stays. The event that reaches the bound is taken, since its size is known only then. A message counts its raw record twice, or its raw record and its decoded message (as any other event) when that is more, plus the room's title; a `RoomView` nothing (one per room is held, and its messages are the store's); any other event its strings and raw values, the entries of its lists and maps, and what its pointers lead to. Not counted: the part of the last event past the bound, the one being passed on, the one the session waits with, in `tail` the one being written, and a decoded list's unused capacity. | `client.relayBytesMax` | `TestRelayByteBound` |
 
-The two bounds of what waits count the bytes of the records and frames
-alone. Each buffered record costs some 40 bytes more, which only the count
-of 10 000 a room bounds. Beside the 32 MiB queued, one frame that the reader
-holds while it waits is not counted, so up to about 48 MiB can wait for the
-loop. A request's timeout does not wait behind that frame: with the loop
-stalled past the timeout and the bytes taken (three frames of 14 MiB are
-enough), it can reach the loop before a reply that is still unread, and the
-request fails with no reply, as it does at 256 waiting frames.
+The recovery buffers' bound and the frame queue's count the bytes of the
+records and frames alone. Each buffered record costs some 40 bytes more,
+which only the count of 10 000 a room bounds. Beside the 32 MiB queued, one
+frame that the reader holds while it waits is not counted, so up to about 48
+MiB can wait for the loop. A request's timeout does not wait behind that
+frame: with the loop stalled past the timeout and the bytes taken (three
+frames of 14 MiB are enough), it can reach the loop before a reply that is
+still unread, and the request fails with no reply, as it does at 256 waiting
+frames.
+
+Beside the 64 MiB of waiting events there are the event that reaches the
+bound, the one being passed on, the one the session waits with, and in
+`tail` the one being written. A record of 16 MiB of text counts 32 MiB, so
+with such records about 160 MiB in all can wait per server, 192 MiB in
+`tail`. A list of many small entries takes far more decoded than as JSON, so
+a message with one counts its decoded list. The list's unused capacity, up
+to about half of what the list counts, is not counted. A record of 16 MiB
+full of tiny list entries takes about 310 MiB, raw and decoded, so with such
+records about 1 GiB can wait per server, 1.3 GiB in `tail`: that is three or
+four records, which a bound on what waits can't prevent.
 
 `Trim` keeps I1 (D§4.4), so eviction never makes the client believe that it
 holds something it dropped; the "older" row or a gap row takes its place.
@@ -5060,6 +5073,16 @@ something can be stored, N53), otherwise how to store a token.
   over. Joined threads count as opened, so they recover too. When a room's
   log starts over (N3), `tail` says `the server's
   history for this room restarted; printing from now`.
+- `tail` takes its events through `client.Relay`, as the UI does: while
+  its output is paused, up to 4 096 events or 64 MiB wait (D§4.6), and the
+  session goes on reading and answering pings meanwhile. An event is
+  handled when `tail` gets to it, so the time of a status line or a notice
+  that waited is the time the output went on. When the session ends, also
+  after Ctrl+C, `tail` handles every event held before it saves its
+  positions and exits. Two exceptions: once `tail` has ended the run
+  itself (a `#room` title that several rooms have), it drops the events
+  still held; and a second Ctrl+C, or a SIGTERM after the first, ends the
+  process at once, with no save.
 - Status lines go to stderr with the local time: `tail: live at 14:31:35`,
   `tail: reconnecting in 4s at 14:31:35: connection lost (reset)`. A new
   identity after a reconnect (a guest, D1) is printed; the same one is not.
@@ -5482,9 +5505,9 @@ it (D§7.1).
   "code -w".` Coming back counts as input, but reads nothing: the
   overlay still covers the pane (N107). While the editor has the
   terminal, Bubble Tea's loop waits for it, so each session's events are
-  held in a queue of up to 4 096 events, a room's views coalesced to its
-  latest (`relay` in `run.go`): the sessions keep reading their
-  connections and answering pings, and the screen, the bell and the
+  held in a queue of up to 4 096 events or 64 MiB (D§4.6), a room's views
+  coalesced to its latest (`client.Relay`): the sessions keep reading
+  their connections and answering pings, and the screen, the bell and the
   status record catch up on return. The events held are judged by the
   settings in effect when they are taken, which on return may be before
   the edit's reload: at most one bell (the rate rule) for a `bell` just

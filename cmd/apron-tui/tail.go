@@ -261,9 +261,20 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 	t := &tailer{o: o, e: e, addr: addr, cfgDir: dir, creds: creds, save: *save, storedToken: storedToken, oneRun: given != nil && !*save, want: room, json: *asJSON, now: env.now, loc: env.loc, stop: stop, watch: s.Watch, titles: map[string]string{}, res: res}
 	done := make(chan error, 1)
 	go func() { done <- s.Run(runCtx) }()
+	// The relay holds what waits while the output is paused, so the session
+	// goes on reading meanwhile. It does not end with the run's context,
+	// only once the session has ended and all is read: a CheckpointMoved or
+	// the reason of a sign-out is not lost to an interrupt, and no position
+	// is saved past a line that was not printed. Once tail has ended the run
+	// itself (t.code), event drops what is still held.
+	relayed := make(chan client.Event)
+	go func() {
+		defer close(relayed)
+		client.Relay(context.WithoutCancel(ctx), s.Events(), func(ev client.Event) { relayed <- ev })
+	}()
 	tick := time.NewTicker(saveEvery)
 	defer tick.Stop()
-	for events := s.Events(); events != nil; {
+	for events := relayed; events != nil; {
 		select {
 		case ev, ok := <-events:
 			if !ok {

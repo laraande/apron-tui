@@ -84,7 +84,7 @@ func TestIntegrationTypingSent(t *testing.T) {
 	var you string
 	for you == "" {
 		select {
-		case e := <-x.s.Events():
+		case e := <-x.events:
 			if in, ok := e.(SignedIn); ok {
 				you = in.You.UserID
 			}
@@ -97,10 +97,6 @@ func TestIntegrationTypingSent(t *testing.T) {
 		t.Fatal(err)
 	}
 	x.until(second.RoomID, "the join", func(Unread) bool { return true })
-	go func() {
-		for range x.s.Events() {
-		}
-	}()
 
 	x.s.SetTyping(room)
 	watcher.typingOf(you, room, typingFor)

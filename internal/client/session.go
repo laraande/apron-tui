@@ -233,7 +233,7 @@ func New(cfg Config) (*Session, error) {
 		// docs/DESIGN.md §7.4: ws:// and wss:// are different addresses.
 		return nil, errors.New("client: the credentials belong to another server address")
 	}
-	return &Session{cfg: cfg, log: l, events: make(chan Event, 64), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), askPoke: make(chan struct{}, 1), rand: rand.Float64}, nil
+	return &Session{cfg: cfg, log: l, events: make(chan Event), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), askPoke: make(chan struct{}, 1), rand: rand.Float64}, nil
 }
 
 // SeedRooms gives the session the rooms the sidebar shows, as the RoomList
@@ -265,6 +265,9 @@ func retries(ctx context.Context, err error, st *sessionState) bool {
 }
 
 // Events delivers the session's events. It is closed when Run returns.
+// The channel has no places: the session waits with one event until it is
+// taken, so its user reads it through Relay, which holds what waits under
+// a count and a byte bound.
 func (s *Session) Events() <-chan Event { return s.events }
 
 // Run connects, signs in, and delivers events until ctx ends or the

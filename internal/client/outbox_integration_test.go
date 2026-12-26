@@ -85,6 +85,7 @@ func TestIntegrationOutbox(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() { done <- s.Run(ctx) }()
+	events := readEvents(s)
 
 	var room, me string
 	var ob []OutboxEntry
@@ -95,7 +96,7 @@ func TestIntegrationOutbox(t *testing.T) {
 		t.Helper()
 		for !cond() {
 			select {
-			case e := <-s.Events():
+			case e := <-events:
 				switch e := e.(type) {
 				case SignedIn:
 					t.Logf("signed in as %s (previous %q)", e.You.UserID, e.Previous)

@@ -62,7 +62,7 @@ func TestIntegrationTyping(t *testing.T) {
 		t.Helper()
 		for {
 			select {
-			case e := <-x.s.Events():
+			case e := <-x.events:
 				ty, ok := e.(Typing)
 				if !ok {
 					continue

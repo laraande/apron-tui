@@ -113,7 +113,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N12 | Thread has no link to a message | upstream | M3 | `TestN12_ThreadOpensReplying` | open, interim |
 | N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitFailsWithOthersPending`, `TestN13_OneLimitPerRoom`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadAtMinFailsWithOthersPending`, `TestN13_HalvedLimitCapsCatchUp`, `TestN13_WatchedAtMinGoesFirst`, `TestN13_LoadHalvingReachesRecovery`, `TestN13_TimedOutRecoveryOversizedHalves`, `TestN13_TimedOutPageLoadOversizedHalves`, `TestN13_TimedOutRequestSmallReplyNotHalved`, `TestN13_TimedOutRecoveryAtMinFailsTooLarge`, `TestN13_TimedOutPageLoadAtMinFailsTooLarge`, `TestN13_TimedOutRequestsBounded`, `TestN13_ForgottenRequestNotSuspect`, `TestN13_CompletedRecoveryClearsTimedOutSuspect`, `TestN13_AppliedPageLoadClearsTimedOutSuspect`, `TestN13_OtherRowFailureKeepsReason`, `TestN13_HeldLoadTimedOutAtMinFails`, `TestN13_PendingAndTimedOutReportOnce`, `TestN13_TimedOutThenPendingHalvesOnce`, `TestN13_EvictedRequestNotSuspect`, `TestN13_OtherDropsClearSuspects`, `TestN13_OtherRowPageKeepsTimedOutLoadSuspect`, `TestN13_CompletionWithoutReplyKeepsSuspect`, `TestN13_HeldRoomTrackedAgainIsFailed`, `TestN13_FailedMarkBeforeTooLargeReport`, `TestReadRoomTooLarge`, `TestReadRoomTooLargeAskedOffline`, `TestReadRoomTooLargeOtherAccount` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the same server ended a page past about 4 MB (41 records of 100 KB), 2026-12-15; the friend's server (apron-go/11) and the demo not checked; open, interim; M3.10h: also for a room read without joining |
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
-| N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice` | open, interim |
+| N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice`, `TestN17_TailHeldNoticeShowsTimeHandled` | open, interim |
 | N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
 | N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom`, `TestServerLogCapabilitiesChanged`, `TestN19_CapabilitiesNotComparedBeforeLive`, `TestN19_RoomlessReducedFrameLogsEachConnection`, `TestServerLogCapabilitiesComparedRaw`, `TestN19_ReducedFirstFrameCatchesUpAgain` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; the friend's server (apron-go/11) not checked yet; documented, not observed: aprond's SERVER.md (apron-server-go `3b08304`) says a server without guests (`--disable-guests`, or a sign-in allowlist) sends a reduced frame before sign-in and the whole one after it |
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
@@ -858,8 +858,9 @@ A notice without `message_id` has no `log_id` and no time.
   arrived, in arrival order, for the session only. A notice without `room_id`
   goes to a per-server notice log and the status bar. Design §4.6.
 - `tail` (M1.1c) prints a notice with the time it arrived, since it has no
-  `log_id` to take a time from (§2.1). A notice without `room_id` prints
-  also under a `#room` filter.
+  `log_id` to take a time from (§2.1). One that waited while the output
+  was paused has the time `tail` handled it, when the output went on
+  (D§8.12). A notice without `room_id` prints also under a `#room` filter.
 - The message pane (M2.2d2): a notice sorts after the newest message the
   pane held of its room when it came, or at the time it came (as a
   `log_id`, §2.1) when that is later; in arrival order, for the session
@@ -875,11 +876,13 @@ A notice without `message_id` has no `log_id` and no time.
   for messages and by arrival for notices, not by sort position, so such a
   message still counts.
 - M2.2h2: while an editor has the terminal, a session's events wait in
-  the relay (`internal/ui/run.go`), and a notice is placed when the UI
+  the relay (`internal/client/relay.go`), and a notice is placed when the UI
   takes it on return, after the messages that came meanwhile, not at
   the time it came (the spec review). Kept: an edit is short, and
   stamping each event's arrival is left for when it matters.
-- Tests: `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice`.
+- Tests: `TestN17_NoticePlacement`,
+  `TestN17_NewerCountsMessageAboveNotice`,
+  `TestN17_TailHeldNoticeShowsTimeHandled`.
 
 ### N18. Does the result of a deduplicated request repeat `write_url`? (§1.2, §4.8.3)
 

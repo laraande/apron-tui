@@ -9,8 +9,14 @@
 # it); it never passes without vi. The guest's config folder is empty,
 # so e creates the starter file, and only the render after the editor
 # shows "Created at".
+#
+# The second check is of fix-ui-events-byte-bound (C14): what bob posts
+# while vi has the terminal waits in the relay, and is there on return, in
+# order. The runner posts only once vi is up, so all of it waits.
 
-me guest
+me    email me@hc.test
+user  bob guest Bob
+room  ops by bob with me say "welcome to #ops"
 
 check "F2, e: vi opens on a terminal, :q! returns to the Preferences"
   start
@@ -24,3 +30,23 @@ check "F2, e: vi opens on a terminal, :q! returns to the Preferences"
   see   "Created at"
   see   "no setting changed."
   see   "Preferences"
+
+check "what is posted while vi has the terminal is there on return, in order"
+  key   esc
+  key   ctrl+k
+  type  "ops"
+  key   enter
+  see   "welcome to #ops"
+  key   f2
+  see   "Preferences"
+  key   e
+  see   "# apron-tui settings."
+  post  bob ops "held one"
+  post  bob ops "held two"
+  post  bob ops "held three"
+  see-not "held three"
+  type  ":q!\r"
+  see   "Preferences"
+  key   esc
+  see   "held one" above "held two"
+  see   "held two" above "held three"

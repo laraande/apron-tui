@@ -100,6 +100,7 @@ func TestIntegrationJoinLeave(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() { done <- s.Run(ctx) }()
+	events := readEvents(s)
 	var rows []RoomRow
 	var snap NotJoined
 	var threads RoomThreads
@@ -110,7 +111,7 @@ func TestIntegrationJoinLeave(t *testing.T) {
 		t.Helper()
 		for !ok() {
 			select {
-			case e := <-s.Events():
+			case e := <-events:
 				switch e := e.(type) {
 				case RoomList:
 					rows = e.Rooms
