@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/laraande/apron-tui/internal/client"
@@ -670,32 +669,20 @@ func TestN99_EditedMentionWaitsForTheViewOfTheUnreadsEpoch(t *testing.T) {
 // mention it drew is the one the session takes it at: the session's next
 // Unread no longer counts it.
 func TestN99_EditedMentionDrawnIsReadByTheSession(t *testing.T) {
-	askFakeserver(t, func(t *testing.T, m *Shell, c *fakeserver.Conn, pump func()) {
+	// One Unread of the room counts the mention before the shell's
+	// ReadEdited.
+	var counted bool
+	seen := func(e client.Event) {
+		if u, ok := e.(client.Unread); ok && u.RoomID == "a" && u.Edited == 100 {
+			counted = true
+		}
+	}
+	askFakeserverSeen(t, seen, func(t *testing.T, m *Shell, c *fakeserver.Conn, pump func()) {
 		keys(m, "up")
 		pump()
 		c.Notify("message", `{"message_id":"100","log_id":"130","room_id":"a","from":{"user_id":"u"},`+
 			`"body":{"text":"see this, @ada","format":"markdown","mentions":["ada"]}}`)
-		// The pump, keeping the session's Unreads of the room: one counts
-		// the mention before the shell's ReadEdited.
-		var counted bool
-		for range 3 {
-			time.Sleep(time.Second)
-			synctest.Wait()
-			for more := true; more; {
-				select {
-				case e, ok := <-m.servers[0].session.Events():
-					if !ok {
-						t.Fatal("the session ended")
-					}
-					if u, ok := e.(client.Unread); ok && u.RoomID == "a" && u.Edited == 100 {
-						counted = true
-					}
-					m.Update(serverMsg{0, e})
-				default:
-					more = false
-				}
-			}
-		}
+		pump()
 		if !counted {
 			t.Fatal("no Unread named the edited mention")
 		}

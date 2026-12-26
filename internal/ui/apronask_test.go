@@ -811,6 +811,14 @@ func TestApronAskReads(t *testing.T) {
 // session time and the shell its events.
 func askFakeserver(t *testing.T, f func(t *testing.T, m *Shell, c *fakeserver.Conn, pump func())) {
 	t.Helper()
+	askFakeserverSeen(t, func(client.Event) {}, f)
+}
+
+// askFakeserverSeen is askFakeserver whose pump also calls seen with each
+// event, before the shell gets it: readEvents takes them all from the
+// session, so a test can't read them there itself.
+func askFakeserverSeen(t *testing.T, seen func(client.Event), f func(t *testing.T, m *Shell, c *fakeserver.Conn, pump func())) {
+	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		fs := fakeserver.StartMem(t)
 		sess, err := client.New(client.Config{Address: fs.URL, DialContext: fs.Dial})
@@ -830,6 +838,7 @@ func askFakeserver(t *testing.T, f func(t *testing.T, m *Shell, c *fakeserver.Co
 					select {
 					case e, ok := <-events:
 						if more = ok; ok {
+							seen(e)
 							m.Update(serverMsg{0, e})
 						}
 					default:
