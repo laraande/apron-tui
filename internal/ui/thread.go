@@ -66,7 +66,7 @@ func (m *Shell) threadParent(i int, r *room) (parent string, private bool) {
 func (m *Shell) threadName(i int, parent, title string) sanitize.Safe {
 	g := m.glyphs()
 	p := sanitize.Ident(parent)
-	if r := m.roomOf(roomRef{i, parent}); r != nil {
+	if r := m.viewRoom(roomRef{i, parent}); r != nil {
 		p = r.label(g, false)
 	}
 	return threadUnder(g, p, newThreadLabel(g, title))
@@ -153,6 +153,15 @@ func (m *Shell) threadKey() tea.Cmd {
 		return m.say("can't start a thread from a deleted message", stWarn)
 	}
 	i := m.cur.srv
+	if m.reading() {
+		// M3.10k2, B6, B8.
+		if cmd, no := m.joinStopped(m.cur, gaCreate); no {
+			return cmd
+		}
+		if m.threadStranded() {
+			return m.say(strandedText, stWarn)
+		}
+	}
 	if m.lacksRooms(i) {
 		return m.say(m.servers[i].name().String()+" has no rooms", stWarn)
 	}
@@ -172,7 +181,8 @@ func (m *Shell) openTitle(it *item) {
 	link.link = true
 	m.userMoved()
 	m.moved = true
-	m.edit = &editDraft{thread: true, room: m.roomName(m.cur.srv, m.cur.id), closed: m.comp.closed, link: link, aside: draftState{m.draft, m.back, m.reply, nil}}
+	m.edit = &editDraft{thread: true, room: m.roomName(m.cur.srv, m.cur.id), closed: m.comp.closed, link: link, aside: draftState{m.draft, m.back, m.reply, nil},
+		peek: m.reading(), user: m.servers[m.cur.srv].youID}
 	m.draft, m.back, m.inTop, m.reply = title, 0, 0, nil
 	m.walk = histWalk{}
 	m.toInput()
@@ -264,11 +274,39 @@ func (m *Shell) createFromTitle() tea.Cmd {
 	if newThreadLabel(m.glyphs(), title).Width() == 0 {
 		return m.say("a thread needs a title", stWarn)
 	}
+	if !m.reading() {
+		return m.postTitle()
+	}
+	// M3.10k2, B8: from a thread open to read nothing is joined: its room is
+	// joined already, or no thread can start.
+	if m.viewRoom(m.cur).parent != "" {
+		if m.threadStranded() {
+			return m.say(strandedText, stWarn)
+		}
+		return m.postTitle()
+	}
+	if cmd, no := m.joinRefusal(m.cur, gaCreate); no {
+		return cmd
+	}
+	if m.asksJoin(m.cur) {
+		m.askJoin(m.cur, joinThread, gaCreate, m.postTitle)
+		return nil
+	}
+	return m.postTitle()
+}
+
+// postTitle queues the thread of the title open, or keeps the prompt.
+func (m *Shell) postTitle() tea.Cmd {
+	if !m.titling() {
+		return nil
+	}
+	i := m.cur.srv
+	title := threadTitle(string(m.draft), "")
 	// The line goes to the history, not through the input: queueCreate
 	// would clear a set-aside draft that reads like it, which comes back
 	// (B9).
 	aside := m.edit.aside
-	cmd, queued := m.queueThread(i, m.roomOf(m.cur), title, "/thread "+title, m.threadLink())
+	cmd, queued := m.queueThread(i, m.viewRoom(m.cur), title, "/thread "+title, m.threadLink())
 	if !queued {
 		return cmd
 	}
@@ -301,7 +339,7 @@ func (m *Shell) threadLink() *replyDraft {
 // <room> (Esc cancels)`, dim as the edit's, <room> the new thread's parent
 // as it is now.
 func (m *Shell) threadBar(w int) line {
-	parent, _ := m.threadParent(m.cur.srv, m.roomOf(m.cur))
+	parent, _ := m.threadParent(m.cur.srv, m.viewRoom(m.cur))
 	lead := "↳ "
 	if m.opts.ASCII {
 		lead = ""

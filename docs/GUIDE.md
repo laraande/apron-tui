@@ -294,8 +294,8 @@ connection in a run that the server answers; later ones replace it in the log.
 `Ctrl+C` quits (except while the Preferences' editor runs: there it goes to
 the editor; and at a yes/no question that any key but `y` answers no, which
 are those of `y`, `d`, `/invite`, `/remove` and `/leave`, and the one before a
-message or a reaction joins a room: there it answers no), `Ctrl+T` reconnects
-at once instead of waiting, `Ctrl+L` redraws.
+message, a reaction, an edit, a deletion or a new thread joins a room: there it
+answers no), `Ctrl+T` reconnects at once instead of waiting, `Ctrl+L` redraws.
 
 `/reconnect` in the input does what `Ctrl+T` does; when no server is waiting
 to reconnect it says so and keeps the line.
@@ -365,28 +365,28 @@ While it is open:
   the room first and then go, after a `y/N` question in the status bar; the
   empty input says `posting joins`. `r` and `+` work as usual and join
   nothing: the question comes at your `Enter`, or at the pick, also for taking
-  a reaction back. See [Posting in a room you have not
-  joined](#posting-in-a-room-you-have-not-joined).
-- `/join` joins it without posting. Anything else that would change the room
-  or its messages is refused with `! not joined, nothing sent · /join first`,
-  and what you typed stays in the input: `/thread`, `/rename`, `/topic`,
-  `/invite`, `/remove`, `/leave`, `/mute`, `/unmute`, `/read`, a server's
-  command, and in selection mode `t`, `e`, `d`, `M` and `m`. Two cases say
-  something else: when the server confirmed your join but has not listed the
-  room yet, `! #ops is not listed yet, nothing sent`; when you are signed out
-  or the session has ended, that you are not signed in or not connected.
+  a reaction back. So do [editing](#editing) a message of yours (`e`),
+  [deleting](#deleting) one (`d`) and [starting a
+  thread](#a-thread-from-a-message-t) (`t`). See [Posting in a room you have
+  not joined](#posting-in-a-room-you-have-not-joined).
+- `/join` joins it without posting. Commands that would change the room or its
+  messages are refused with `! not joined, nothing sent · /join first`, and
+  what you typed stays in the input: `/thread`, `/rename`, `/topic`,
+  `/invite`, `/remove`, `/leave`, `/mute`, `/unmute`, `/read` and a server's
+  command; so are `M` and `m` in selection mode. Two cases say something else:
+  when the server confirmed your join but has not listed the room yet,
+  `! #ops is not listed yet, nothing sent`; when you are signed out or the
+  session has ended, that you are not signed in or not connected.
 - Reading, copying (`y`, `L`), the `v` and `o` views, `/join <name>`,
   `/create`, `/create-private`, `/nick`, `/status`, `/read all`, `/help` and
   apron-tui's own commands (`/set return`, `/mouse`) work as usual.
 - Nothing is marked read, no typing is sent, and nothing is counted or rings.
-- A post, a reaction or a command of yours still unsent for the room shows
-  there. On a selected one the status bar lists the keys that act on it: `x`,
-  and by its state `R`, which joins first, and `e` on a post. An edit, a
-  deletion, a move or a command left from when you were in the room offers
-  only `x`, and a post or a reaction waiting behind it no `R`. On any other
-  row, or none, `R` reads the room again.
-- `Up` in the empty input goes to selection mode, also with `up_edits_last`
-  set ([Settings](CONFIGURATION.md#settings)).
+- A post, a reaction, an edit, a deletion or a command of yours still unsent
+  for the room shows there. On a selected one the status bar lists the keys
+  that act on it: `x`, and by its state `R`, which joins first, and `e` on a
+  post or an edit. A move or a command left from when you were in the room
+  offers only `x`, and a row waiting behind it no `R`. On any other row, or
+  none, `R` reads the room again.
 
 It goes away when you open another room; open it again and what was loaded is
 there, with what is newer read. It stays through a reconnect, is not the room
@@ -404,18 +404,48 @@ The members see you join, so apron-tui asks first, such as `posting joins
 #ops, and its members see it: join and send? y/N` (`join #ops and send? y/N`
 in a narrow window; `reacting` or `removing it` for a reaction). `y` joins and
 sends. Any other key, `Enter`, `Esc` and `Ctrl+C` too, sends nothing: the bar
-says `nothing sent` and your draft stays. Keys in the first half second do
-nothing, `Ctrl+C` aside, and a paste is left out.
+says `nothing sent` (`not deleted` for a deletion) and your draft stays. Keys
+in the first half second do nothing, `Ctrl+C` aside, and a paste is left out.
+
+Editing, deleting and starting a thread ask the same way, at these places:
+
+- `e` opens the edit, and `Enter` on a changed text asks `saving joins #ops,
+  and its members see it: join and save? y/N` (`join #ops and save? y/N`).
+  After a no you are still editing.
+- `d` asks one question in place of `Delete this message?`: `deleting joins
+  #ops, and its members see it: join and delete? y/N` (`join #ops and delete?
+  y/N`).
+- `t` opens the thread title, and `Enter` asks `creating it joins #ops, and
+  its members see it: join and create? y/N` (`join #ops and create? y/N`).
+  From a thread you have not joined, the new thread goes under its room with
+  no join where you are in that room; where you are not, `t` says `can't start
+  a thread here: you have not joined its room`.
+
+While you edit or type the title, its bar takes the place of the line `not
+joined: …`. The edit or title stays with the room when you switch away.
+
+An edit or a deletion goes once the room has its newest messages, as a
+reaction does (below). A join that fails leaves it as a failed row, `could not
+join #ops: <why>`, with `R retry · x discard` (and `e edit again` on an edit);
+one left from when you were in the room offers `R` too, which joins without a
+question. With another room in view the bar says `not saved: could not join
+#ops: <why>` or `not deleted: …`. A thread whose join fails is not made: `could
+not create #ops › Plan: could not join #ops: <why>`.
 
 `y` sends nothing and says why when, meanwhile, you lost the connection,
 signed out or became another user, the room is no longer open, or the message
-you react to was deleted. A lost connection alone does not stop it once you
-are connected again, or when you are in the room by then.
+you react to was deleted. For an edit of a message deleted meanwhile it says
+`can't edit a deleted message`, and for a deletion `already deleted`; a new
+thread is still made, without the link to the message. A lost connection alone
+does not stop it once you are connected again, or when you are in the room by
+then.
 
-There is no question while a message or reaction you already agreed to waits
+There is no question while something you already agreed to waits
 to go, or a `/join` of the room waits, nor once the server has confirmed your
-join. After a refused join the next one asks again, and so does each one after
-it while the failed message stays there. `/join` and `R` never ask.
+join. `d` then asks only `Delete this message? y/N`; if the join was refused
+before your `y`, the question that joins follows. After a refused join the
+next one asks again, and so does each one after it while the failed message
+stays there. `/join` and `R` never ask.
 
 While the join runs, your message's row says `joining #ops…`, and `x` drops
 the message (the join that was sent stands). Once you are in, the line above
@@ -436,13 +466,15 @@ most 30 seconds. What you send in the room after it waits behind it.
 - A join waits out a server's `retry_after` as a post does (`rate limited —
   sending again in 12s`) and fails at the third, or after 30 seconds with no
   answer (`no reply in 30 s`).
-- While you are not connected, a message, a reply and a reaction are refused
-  with `! not connected, nothing sent`, and the draft stays. Two cases say
-  something else: once the session has ended, `! Example Chat is not signed in:
-  nothing sent`; on a server that has no rooms, `Example Chat has no rooms`. A
-  message sent before the connection dropped joins after the reconnect. If you
-  sign in as another account, it fails as any unsent post does, and joins
-  nothing until you press `R`.
+- While you are not connected, a message, a reply, a reaction and `d` are
+  refused with `! not connected, nothing sent`, as is `Enter` on an edit or a
+  thread's title, and what you typed stays. (A title typed in a thread whose
+  room you are in joins nothing, so that thread is made once you are connected
+  again.) Two cases say something else: once the session has ended, `! Example
+  Chat is not signed in: nothing sent`; on a server that has no rooms, `Example
+  Chat has no rooms`. A message sent before the connection dropped joins after
+  the reconnect. If you sign in as another account, it fails as any unsent post
+  does, and joins nothing until you press `R`.
 
 The people such a message can mention, and that its `@` list shows, are those
 apron-tui knows to be there: who wrote a loaded message, who joined in what is
@@ -619,7 +651,8 @@ with the link, `e` on the failed row brings the text and the link back.
 
 A private room's thread has only you in it, as with `/thread`. `t` says why when
 it can't: `can't start a thread from a deleted message`,
-`not sent yet: no thread can start from it` and others.
+`not sent yet: no thread can start from it` and others. In a room [open to
+read](#posting-in-a-room-you-have-not-joined), `Enter` asks before it joins.
 
 ### Name and topic: `/rename`, `/topic`
 
@@ -1446,6 +1479,8 @@ save counts as unsent.
 
 `e` says why when it can't edit: `can't edit someone else's message`, `still
 streaming; edit when it ends`, `this server doesn't allow editing` and others.
+In a room [open to read](#posting-in-a-room-you-have-not-joined), saving asks
+before it joins.
 
 ### Deleting
 
@@ -1458,7 +1493,9 @@ before it is written. A delete cannot be undone once the server has it.
 `d` says why when it can't ask: `can't delete someone else's message`,
 `already deleted`, `not sent — x discards it` (on a message that is not sent
 yet), `still saving your edit`, `this server doesn't allow deleting` and
-others.
+others. In a room [open to read](#posting-in-a-room-you-have-not-joined), the
+question is the one that joins, unless your join is already on its way or
+confirmed.
 
 A failed delete's row says why, with `R retry · x discard`, or `x discard`
 only where `R` can't help: the server no longer allows deleting, the message
@@ -1777,8 +1814,9 @@ an `@` inside a URL do not; a paste never opens it) opens a list titled
 `people`, above the input at the `@`: the members of the room in view, except
 you, each as `@user_id` and, dim, their name (left out when it is the ID, case
 ignored, or shows nothing). In a public thread its parent's members are listed
-too. In a room you have not joined it opens in a message only, with the people
-[a message there can mention](#posting-in-a-room-you-have-not-joined).
+too. In a room you have not joined it opens in a message or an edit only, with
+the people [a message there can
+mention](#posting-in-a-room-you-have-not-joined).
 
 A person matches when their ID or their name starts with what you typed after
 the `@`, ignoring case (`@bo` finds `bob`, `bobby` and, by her name, `u_42`

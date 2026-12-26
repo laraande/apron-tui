@@ -205,7 +205,8 @@ func (m *Shell) replying() bool {
 
 // replyBarHeight is the rows the reply bar takes: one while replying.
 func (m *Shell) replyBarHeight() int {
-	if m.reading() && !m.replying() {
+	// M3.10k2, B15: so does an edit's or a title's.
+	if m.reading() && !m.replying() && !m.asideOpen() {
 		// M3.10i B10: the line is above the input, but while you reply the
 		// reply's bar has the row (M3.10k1, B17).
 		return b2i(m.openLineShown())

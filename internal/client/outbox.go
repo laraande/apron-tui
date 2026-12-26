@@ -39,8 +39,9 @@ const (
 	// MaxRetryAfters: the retry_after replies in a row that fail a post
 	// (N113).
 	MaxRetryAfters = 3
-	// RowAfter: a reaction that joins its room first waits this long from
-	// the join's answer for the room's row (N156; slice M3.10k1, B5).
+	// RowAfter: a reaction, an edit or a deletion that joins its room first
+	// waits this long from the join's answer for the room's row (rowBy;
+	// N156; slice M3.10k1, B5; M3.10k2, B7).
 	RowAfter = 30 * time.Second
 )
 
@@ -198,9 +199,9 @@ const (
 	// from the set held it would undo that change (N179). It may have been
 	// applied when written before (MayBePosted).
 	SetBehind
-	// JoinRefused: a post that joins first (Post.Join) whose room_join was
-	// refused (Err), or not answered for StalledAfter (Err nil). It was
-	// not sent; R joins again.
+	// JoinRefused: a post, an edit or a deletion that joins first, whose
+	// room_join was refused (Err), or not answered for StalledAfter (Err
+	// nil). It was not sent; R joins again.
 	JoinRefused
 )
 
@@ -675,7 +676,8 @@ type entry struct {
 	// sameAccount: in flight when the account's user_id changed (N114);
 	// its failure says so when its answer comes.
 	sameAccount bool
-	// joining: it says it joins (Post.Join, ReactJoining, RetryJoining);
+	// joining: it says it joins (Post.Join, RetryJoining and the other
+	// Session methods named Joining: joinwrite.go);
 	// joinDue: not written since, so it joins at its turn.
 	joining, joinDue bool
 	// late: a write that sets state, unconfirmed, whose sign-in came past
@@ -781,7 +783,7 @@ func (s *Session) enqueue(w write) (uint64, error) {
 }
 
 // add puts e at the end of the outbox, a /join ahead of its room's unsent
-// posts and reactions (place), and returns its key.
+// writes that join first (place), and returns its key.
 func (s *Session) add(e *entry) uint64 { return s.addWith(e, nil) }
 
 // addWith is add, which runs prep (when not nil) on e first, with ob.mu
@@ -802,8 +804,8 @@ func (s *Session) addWith(e *entry, prep func(*outbox, *entry)) uint64 {
 }
 
 // place is where e goes in the entries: at the end, but a join of yours
-// goes ahead of the posts and reactions of its room that are not sent
-// (slice M3.10k1, B10). ob.mu held.
+// goes ahead of the writes of its room that join first (joinsFirst) and are
+// not sent (slice M3.10k1, B10). ob.mu held.
 func (ob *outbox) place(e *entry) int {
 	end := len(ob.entries)
 	if !e.ownJoin() {

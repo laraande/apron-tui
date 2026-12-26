@@ -411,6 +411,11 @@ type Shell struct {
 	// joined (M3.10k1).
 	reactJoin func(i int, msg store.LogID, room string, adds, removes []string) (uint64, error)
 	retryJoin func(i int, key uint64)
+	// editJoin, deleteJoin and createJoin are the forms of editSave,
+	// deleteSave and createRoom that join first (M3.10k2).
+	editJoin   func(i int, base store.Message, text string, mentions *[]string) (uint64, error)
+	deleteJoin func(i int, base store.Message) (uint64, error)
+	createJoin func(i int, n client.NewRoom) (uint64, error)
 	// links is the links view while `o` opened VIEW, else nil or stale
 	// (links.go). linkSearches, linkLayouts and linkDrawn count the texts
 	// searched, the layouts and the rows converted (tests bound the work).

@@ -63,6 +63,11 @@ type SaveInfo struct {
 // written. It waits behind the unsent posts of the room the message is in
 // (B2). A frame over proto.MaxFrameSize is not queued.
 func (s *Session) EditMessage(base store.Message, text string, mentions *[]string) (uint64, error) {
+	return s.editMessage(base, text, mentions, false)
+}
+
+// editMessage is EditMessage; joins is EditMessageJoining.
+func (s *Session) editMessage(base store.Message, text string, mentions *[]string, joins bool) (uint64, error) {
 	if text == "" {
 		return 0, ErrEmptyPost
 	}
@@ -91,6 +96,7 @@ func (s *Session) EditMessage(base store.Message, text string, mentions *[]strin
 			}
 		}
 		e.w = w
+		e.joining, e.joinDue = joins, joins
 	}), nil
 }
 
@@ -110,11 +116,24 @@ func (s *Session) MoveMessage(base store.Message, room string) (uint64, error) {
 
 // DeleteMessage adds a delete of base, as EditMessage does an edit.
 func (s *Session) DeleteMessage(base store.Message) (uint64, error) {
+	return s.deleteMessage(base, false)
+}
+
+// deleteMessage is DeleteMessage; joins is DeleteMessageJoining.
+func (s *Session) deleteMessage(base store.Message, joins bool) (uint64, error) {
 	w, err := newSave(SaveDelete, base)
 	if err != nil {
 		return 0, err
 	}
-	return s.enqueueMeasured(w)
+	if !joins {
+		return s.enqueueMeasured(w)
+	}
+	if _, err := proto.EncodeRequest(proto.NewRequestID(), w.method(), w.build(nil)); err != nil {
+		return 0, err
+	}
+	return s.addWith(&entry{w: w, reqID: proto.NewRequestID()}, func(_ *outbox, e *entry) {
+		e.joining, e.joinDue = true, true
+	}), nil
 }
 
 func newSave(kind SaveKind, base store.Message) (saveWrite, error) {
@@ -162,6 +181,15 @@ type saveParams struct {
 func (saveWrite) method() string  { return proto.MethodMessage }
 func (w saveWrite) queue() string { return w.room }
 func (saveWrite) creates() bool   { return false }
+
+// joinsFirst: an edit and a deletion join first, a move does not (M3.10k2).
+func (w saveWrite) joinsFirst() bool { return w.kind != SaveMove }
+
+func (w saveWrite) joinFailed(done *JoinFailed) joinEnd {
+	done.Edit = done.Edit || w.kind == SaveEdit
+	done.Delete = done.Delete || w.kind == SaveDelete
+	return joinFails
+}
 
 // snap is what a save reads of a snapshot: the client fields (§4.13),
 // never ext, and no other top-level member (B8, N172).

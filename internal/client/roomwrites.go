@@ -64,6 +64,11 @@ type RoomSetDone struct {
 	// for it (ErrOldServer; N158); nil for a result.
 	// Its message is server text: sanitize it before display.
 	Err *proto.Error
+	// JoinRoom: a new thread that ended because the join it waited for
+	// failed, of this room; Err is the join's error. "" for any other end.
+	JoinRoom string
+	// JoinNoReply: that join had no reply; Err is then empty, not nil.
+	JoinNoReply bool
 }
 
 // MemberDone is an add or remove of someone that ended, as MembershipDone
@@ -87,10 +92,23 @@ type MemberDone struct {
 // and signed in. It opens nothing and checks nothing about Private (B1). A
 // frame over proto.MaxFrameSize is not queued (*proto.TooLargeError).
 func (s *Session) CreateRoom(n NewRoom) (uint64, error) {
-	if n.Parent != "" && !proto.ValidOpaqueID(n.Parent) {
+	return s.createRoom(n, false)
+}
+
+// createRoom is CreateRoom; joins is CreateRoomJoining, for a thread.
+func (s *Session) createRoom(n NewRoom, joins bool) (uint64, error) {
+	if n.Parent != "" && !proto.ValidOpaqueID(n.Parent) || joins && n.Parent == "" {
 		return 0, ErrBadRoomID
 	}
-	return s.enqueue(roomSetWrite{parent: n.Parent, private: n.Private, title: cloneStr(n.Title), desc: cloneStr(n.Description)})
+	w := roomSetWrite{parent: n.Parent, private: n.Private, title: cloneStr(n.Title), desc: cloneStr(n.Description)}
+	if !joins {
+		return s.enqueue(w)
+	}
+	e := &entry{w: w, reqID: proto.NewRequestID(), built: w.build(nil), joining: true, joinDue: true}
+	if _, err := proto.EncodeRequest(e.reqID, w.method(), e.built); err != nil {
+		return 0, err
+	}
+	return s.add(e), nil
 }
 
 // UpdateRoom adds a change of room's title and description to the outbox,
@@ -176,6 +194,15 @@ func (w roomSetWrite) queue() string {
 	return createQueue
 }
 func (w roomSetWrite) creates() bool { return w.room == "" }
+
+// joinsFirst: a new thread joins its parent first (M3.10k2); a top-level
+// create has no room to join, and a change joins nothing.
+func (w roomSetWrite) joinsFirst() bool { return w.creates() && w.parent != "" }
+
+func (roomSetWrite) joinFailed(done *JoinFailed) joinEnd {
+	done.Creates++
+	return joinEnds
+}
 
 // build is the params: only the fields given, and for a change never
 // parent_room_id or private (§4.2.4; B1, B2).

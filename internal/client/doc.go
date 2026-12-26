@@ -78,7 +78,7 @@
 //     add and remove of someone: room_join, room_leave with a user_id),
 //     saves.go (an edit, a delete or a move of a message), reaction.go (a
 //     reaction: the user's set on a message). joinwrite.go: the join a
-//     post or a reaction waits for.
+//     post, a reaction, an edit, a deletion or a new thread waits for.
 //   - commandlist.go: the server's command list (ext:command_list).
 //   - people.go: the people index (Session.People).
 //   - saved.go: the saved positions, which the session owns.

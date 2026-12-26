@@ -147,7 +147,7 @@ func (m *Shell) gateStub(a gateAct) bool {
 	case gaJoin:
 		return m.joinRoom != nil
 	case gaCreate:
-		return m.createRoom != nil
+		return m.createRoom != nil || m.createJoin != nil
 	case gaLeave:
 		return m.leaveRoom != nil
 	case gaRename:
@@ -157,9 +157,9 @@ func (m *Shell) gateStub(a gateAct) bool {
 	case gaMarkRead:
 		return m.markHook != nil
 	case gaEditSave:
-		return m.editSave != nil
+		return m.editSave != nil || m.editJoin != nil
 	case gaDeleteSave:
-		return m.deleteSave != nil
+		return m.deleteSave != nil || m.deleteJoin != nil
 	case gaMoveSave:
 		return m.moveSave != nil
 	case gaReactSend:

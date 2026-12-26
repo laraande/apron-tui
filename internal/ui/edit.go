@@ -41,7 +41,8 @@ type editDraft struct {
 	// from a message (`t`, thread.go; slice M3.7a2), which sets the draft
 	// aside the same way. base and loaded are zero, so no message is "the
 	// one being edited" (B12). room is the name the room had last, for the
-	// words when it goes (B11).
+	// words when it goes (B11); an edit's only when it was opened in a room
+	// open to read or brought back in one (nameTitleRoom).
 	thread bool
 	room   sanitize.Safe
 	// link: the title's message, copied at `t`, which the new thread's
@@ -51,12 +52,17 @@ type editDraft struct {
 	// of the draft set aside for a title (B6). It is as the draft was at
 	// `t`, also when the title was parked in another room meanwhile.
 	closed bool
+	// peek: the room was open to read when the draft was last in view, so
+	// leaving it parks the draft; user is your user_id when it was opened,
+	// under which alone it comes back to such a room (M3.10k2, B16).
+	peek bool
+	user string
 }
 
 // asideOpen reports a current room whose draft is set aside, for an edit or
 // for a thread's title.
 func (m *Shell) asideOpen() bool {
-	return m.edit != nil && !m.welcome && m.draftAt == m.cur && m.roomOf(m.cur) != nil
+	return m.edit != nil && !m.welcome && m.draftAt == m.cur && m.viewRoom(m.cur) != nil
 }
 
 // editing reports a current room whose draft is an edit.
@@ -100,7 +106,7 @@ func (s *server) has(c string) bool { return s.hasStatusKnown && slices.Contains
 // view (B1): a notice and the state rows are none.
 func (m *Shell) selEditable() *item {
 	it := m.selItem()
-	if it == nil || m.reading() || !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
+	if it == nil || !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
 		return nil
 	}
 	return it
@@ -225,6 +231,12 @@ func (m *Shell) editKey() tea.Cmd {
 	if why != "" {
 		return m.say(why, stWarn)
 	}
+	if m.reading() {
+		// M3.10k2, B6: opened while not live, Enter then refuses.
+		if cmd, no := m.joinStopped(m.cur, gaEditSave); no {
+			return cmd
+		}
+	}
 	return m.openEdit(it, saves)
 }
 
@@ -246,7 +258,7 @@ func (m *Shell) openEdit(it *item, saves []client.OutboxEntry) tea.Cmd {
 // the input's `↑ retry or discard` hint points at, Up enters selection
 // mode as now, saying nothing.
 func (m *Shell) upEdit() (tea.Cmd, bool) {
-	if !m.opts.UpEditsLast || m.edit != nil || m.welcome || m.reading() || m.top() != modeInput {
+	if !m.opts.UpEditsLast || m.edit != nil || m.welcome || m.top() != modeInput {
 		return nil, false
 	}
 	if m.outAttention() {
@@ -274,7 +286,7 @@ func (m *Shell) upEdit() (tea.Cmd, bool) {
 			continue
 		}
 		why, saves := m.editWhy(it)
-		if why != "" {
+		if why != "" || m.reading() && (m.signedOff(m.cur, gaEditSave) || m.lacksRooms(m.cur.srv)) {
 			return nil, false
 		}
 		return m.openEdit(it, saves), true
@@ -317,7 +329,12 @@ func (m *Shell) startEdit(it *item, text string, base store.Message) tea.Cmd {
 		// end (each of which the input shows as a break); say so once.
 		note = m.say("hidden characters removed", stWarn)
 	}
-	m.edit = &editDraft{base: base, loaded: string(cleanLoad(cur)), aside: draftState{m.draft, m.back, m.reply, nil}}
+	m.edit = &editDraft{base: base, loaded: string(cleanLoad(cur)), aside: draftState{m.draft, m.back, m.reply, nil},
+		peek: m.reading(), user: m.servers[m.cur.srv].youID}
+	if m.reading() {
+		// Its name, for the words when a sign-out takes the room's row.
+		m.edit.room = m.roomName(m.cur.srv, m.cur.id)
+	}
 	m.draft, m.back, m.inTop, m.reply = slices.Clone(back), 0, 0, nil
 	m.walk = histWalk{}
 	m.comp.closed = false
@@ -349,6 +366,11 @@ func (m *Shell) saveAgain(e client.OutboxEntry, it *item) tea.Cmd {
 	// failed save is discarded.
 	if why := m.editRefusal(it); why != "" {
 		return m.say(why, stWarn)
+	}
+	if m.reading() {
+		if cmd, no := m.joinStopped(m.cur, gaEditSave); no { // M3.10k2, B6
+			return cmd
+		}
 	}
 	// Your failed text keeps the base it was written against, so a change
 	// made since is still told as changed meanwhile (found by the second
@@ -471,8 +493,54 @@ func (m *Shell) saveEdit() tea.Cmd {
 	if strings.TrimSpace(text) == "" {
 		return m.say("empty"+m.glyphs().dash+"d in SELECT mode deletes it", stWarn)
 	}
+	if !m.reading() {
+		return m.postEdit()
+	}
+	// M3.10k2, B1, B6: in a room open to read it joins first, and asks.
+	if m.editGone() {
+		return m.say(editDeleted, stWarn)
+	}
+	if cmd, no := m.joinRefusal(m.cur, gaEditSave); no {
+		return cmd
+	}
+	asked := func() tea.Cmd {
+		switch {
+		case !m.editing():
+			return nil
+		case m.editGone():
+			return m.say(editDeleted, stWarn)
+		}
+		return m.postEdit()
+	}
+	if m.asksJoin(m.cur) {
+		m.askJoin(m.cur, joinEdit, gaEditSave, asked)
+		return nil
+	}
+	return m.postEdit()
+}
+
+// editDeleted refuses the edit of a message the view shows deleted.
+const editDeleted = "can't edit a deleted message"
+
+// editGone reports the edit's message deleted in the room's view.
+func (m *Shell) editGone() bool {
+	r := m.heldRow(m.cur, m.edit.base.ID)
+	return r != nil && r.Msg.Deleted
+}
+
+// postEdit puts the edit into the outbox, joining first in a room open to
+// read, or says why not and keeps it.
+func (m *Shell) postEdit() tea.Cmd {
+	e := m.edit
+	text := strings.TrimRight(string(m.draft), "\n")
 	i, room := m.cur.srv, m.cur.id
 	s := &m.servers[i]
+	base, joins := e.base, m.reading()
+	if joins {
+		// The room asked about: a failed save's base may be of the room the
+		// message was in before a move.
+		base.RoomID = room
+	}
 	if m.refused(s, gaEditSave) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing saved")
 	}
@@ -485,10 +553,15 @@ func (m *Shell) saveEdit() tea.Cmd {
 	}
 	var key uint64
 	var err error
-	if m.editSave != nil {
-		key, err = m.editSave(i, e.base, text, &mentions)
-	} else {
-		key, err = s.session.EditMessage(e.base, text, &mentions)
+	switch {
+	case joins && m.editJoin != nil:
+		key, err = m.editJoin(i, base, text, &mentions)
+	case joins && s.session != nil:
+		key, err = s.session.EditMessageJoining(base, text, &mentions)
+	case m.editSave != nil:
+		key, err = m.editSave(i, base, text, &mentions)
+	default:
+		key, err = s.session.EditMessage(base, text, &mentions)
 	}
 	if tl, ok := errors.AsType[*proto.TooLargeError](err); ok {
 		return m.sayErr(fmt.Sprintf("too long to send: %d KiB, at most %d KiB", (tl.Size+1023)/1024, proto.MaxFrameSize/1024))
@@ -499,7 +572,11 @@ func (m *Shell) saveEdit() tea.Cmd {
 	if s.saveBases == nil {
 		s.saveBases = map[uint64]store.Message{}
 	}
-	s.saveBases[key] = e.base
+	s.saveBases[key] = base
+	if joins {
+		m.noteJoinName(i, room)
+		m.noteAgreed(i, key, room)
+	}
 	// B9: the saved text is not added to the input history.
 	m.endEdit()
 	return nil
@@ -548,7 +625,7 @@ func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) 
 			if cause == client.OtherUser && s.youID != "" && f.MadeAs != s.youID {
 				r, other = "R send as @"+sanitize.Ident(s.youID).String(), true
 			}
-			o.words = m.failWords(e)
+			o.words = m.saveFailWords(i, e)
 			o.retry = true
 			switch {
 			case m.retryBlocked(i, e):
@@ -571,6 +648,9 @@ func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) 
 				o.keys = keys(r, "x discard", "e edit again")
 			}
 		}
+	case e.Joining:
+		o.words = "joining " + m.joinedName(i, entryRoom(e)).String() + g.ell // M3.10k2, B13
+		o.keys = keys("x discard")
 	case waiting:
 		o.words, o.st = "rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now), stWarn
 		o.keys = keys("x discard")
@@ -594,6 +674,15 @@ func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) 
 		o.short += " e"
 	}
 	return o
+}
+
+// saveFailWords say why the save e of server i failed; a refused join as a
+// post's row words it (M3.10k2, B11).
+func (m *Shell) saveFailWords(i int, e client.OutboxEntry) string {
+	if f := e.Failure; f != nil && f.Cause == client.JoinRefused {
+		return "could not join " + m.joinedName(i, entryRoom(e)).String() + ": " + m.joinWhy(f.Err)
+	}
+	return m.failWords(e)
 }
 
 // saveMsg reports whether the room's view holds the message of save e

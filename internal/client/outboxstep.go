@@ -545,10 +545,10 @@ func (l *loop) write(e *entry) {
 }
 
 // armOutbox arms the timer for the next mark: NoReplyAfter, StalledAfter,
-// or the end of a retry_after wait or of a reaction's wait for its room. now
-// is the time the step decided with: a wait that ended since, while it
-// wrote, is due at once. The step after that has a later now, for which the
-// wait is over, so it is not armed again.
+// or the end of a retry_after wait or of a write's wait for its room's row
+// (rowBy). now is the time the step decided with: a wait that ended since,
+// while it wrote, is due at once. The step after that has a later now, for
+// which the wait is over, so it is not armed again.
 func (l *loop) armOutbox(now time.Time) {
 	ob := &l.s.ob
 	var next time.Time
