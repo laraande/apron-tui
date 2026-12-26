@@ -622,11 +622,13 @@ func TestN102_StatusDroppedBeforeLive(t *testing.T) {
 	})
 }
 
-// N102: as above on a server that never listed status, whose mutes came
-// all the same: a second frame without status during the hold clears them.
+// N102, N159 (c): the last connection lists status and is muted; the new
+// one lists none, so the mutes it sends all the same are ignored, and a
+// second frame comes during the hold. Nothing goes out before Live, then
+// the cleared state does.
 func TestN102_StatusFrameAgainBeforeLive(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		srv, h, c := liveAt100(t, nil)
+		srv, h, c := liveAt100On(t, statusServer, nil)
 		c.Notify("status", `{"mute":true}`)
 		c.Notify("status", `{"room_id":"a","mute":true}`)
 		scopeEvents(h)
@@ -756,6 +758,22 @@ func TestN159_FirstFrameLeavesMutesToSignIn(t *testing.T) {
 		}
 		if a, ok := scopes["a"]; !ok || a.Muted {
 			t.Errorf("at Live: a's scope %+v (sent %v), want sent, not muted", a, ok)
+		}
+	})
+}
+
+// N112, §4.5.4: a you without status in the auth result leaves your status
+// not known: the last connection's goes, though the server lists status.
+func TestN112_SignInWithoutStatusNotKnown(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAs(t, bothServer, false, `{"user_id":"ada","status":"dnd"}`)
+		statusEvents(h)
+		c.Close()
+		h.nextBackoff()
+		connectOn(t, srv.Accept(), bothServer, listing(roomRec("a", "100", "1")), nil)
+		_, yours, q := statusEvents(h)
+		if !slices.Equal(yours, []YourStatus{{}}) || !slices.Equal(q, []Quiet{{}}) {
+			t.Errorf("your status %+v, quiet %+v, want not known, nothing on", yours, q)
 		}
 	})
 }

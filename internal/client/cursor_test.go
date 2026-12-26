@@ -79,6 +79,18 @@ func actLive(t *testing.T, reads map[string]store.LogID, mut ...func(*Config)) a
 // limit rooms.
 func actDirect(t *testing.T, limit int) actSession {
 	t.Helper()
+	return actDirectOn(t, activityServer, limit)
+}
+
+// The server frames of actDirect: activity, and with status too.
+const (
+	activityServer       = `{"apron":11,"auth":["token","guest"],"capabilities":["activity"]}`
+	activityStatusServer = `{"apron":11,"auth":["token","guest"],"capabilities":["activity","status"]}`
+)
+
+// actDirectOn is actDirect on a server whose frame is server.
+func actDirectOn(t *testing.T, server string, limit int) actSession {
+	t.Helper()
 	x := actSession{saved: &memSaved{}, log: &lockedBuf{}}
 	x.srv = fakeserver.StartMem(t)
 	x.h = start(t, x.srv, func(c *Config) {
@@ -86,7 +98,7 @@ func actDirect(t *testing.T, limit int) actSession {
 		c.Limits = store.Limits{Rooms: limit}
 	})
 	x.c = x.srv.Accept()
-	x.c.SendServer(`{"apron":11,"auth":["token","guest"],"capabilities":["activity"]}`)
+	x.c.SendServer(server)
 	a := x.c.Expect("auth")
 	x.c.Reply(a.ID, `{"you":{"user_id":"ada"},"token":"t1"}`)
 	return x

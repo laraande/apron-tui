@@ -117,9 +117,7 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 	if u.You != nil {
 		// §4.5.2: your chosen status, from you only; a change is a user
 		// notification (found by the re-check of the review fixes).
-		if st, ok := u.You.Status.Get(); ok || u.You.Status.Null {
-			l.st.setStatus(st, true, l.emit)
-		}
+		l.youStatus(*u.You)
 	}
 	var you proto.User
 	switch {
@@ -187,8 +185,16 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 		if !you.Status.Set {
 			// §3.3.3, §4.5.2: the previous account's status, and no
 			// status known for this one (found by the M2.2h5 spec
-			// review); one it carries was set by the caller.
+			// review). One it carries went through youStatus in the
+			// caller; while the frame lists no status, applyServer had
+			// cleared the previous account's.
 			l.st.setStatus("", false, l.emit)
+		}
+		if h := l.held; h != nil { // N159: and what was held of it
+			h.mutes = mutes{}
+			if !you.Status.Set {
+				h.status, h.known = "", false
+			}
 		}
 	}
 	// N84: another account; its rows come with its listing.

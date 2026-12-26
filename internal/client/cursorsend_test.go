@@ -1704,7 +1704,7 @@ func TestCursorSendBounded(t *testing.T) {
 // C14, C15: a room the store evicts takes its unsent read along (B11).
 func TestCursorSendEvicted(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		x := actDirect(t, 4)
+		x := actDirectOn(t, activityStatusServer, 4)
 		x.status("invisible")
 		for i := range 20 {
 			room := "r" + strconv.Itoa(10+i)

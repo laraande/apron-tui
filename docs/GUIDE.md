@@ -1604,7 +1604,8 @@ help, as `?` or `F1`), `/log` (opens the [server panel](#server-panel-f3), as
 `/nick` ([Your name](#your-name-nick)), `/status`, `/mute` and `/unmute`
 ([Notifications and status](#notifications-and-status); on a server
 whose server frame lists no `status` but that takes commands, these three go
-to the server as commands instead), `/join`, `/leave`, `/create`,
+to the server as commands instead, and a mute or status it sends back is not
+shown or applied), `/join`, `/leave`, `/create`,
 `/create-private`, `/thread`, `/rename`, `/topic`, `/invite` and `/remove`
 ([Rooms](#rooms)), and `/set return lf` (and `/set return cr`), for a terminal
 where Return makes a new line instead of sending (some phone keyboards send
@@ -1915,7 +1916,9 @@ mutes it until you unmute, `/mute 90` for 90 seconds, `/mute 30m` for 30
 minutes, `/mute 2h` or `/mute 1h30m`. In a thread muted with its room,
 `/unmute` unmutes the room. A server whose server frame lists no `status` gets
 them as commands if it takes commands; if it takes none either, they say
-`<server> has no mutes.`
+`<server> has no mutes.` A mute or a status that a server which lists no
+`status` sends back is not shown or applied: the room is not marked muted, and
+it rings as before.
 
 ### Your status: `/status`
 
@@ -1936,8 +1939,8 @@ status bar says so.
 input does the same for the server in view, which is how it works under 60
 columns, where there is no sidebar; a value the server does not take says so
 and sends nothing. As for `/mute`, a server whose server frame lists no
-`status` gets it as a command if it takes commands, and otherwise it says
-`<server> has no status.`
+`status` gets it as a command if it takes commands (what it sends back is not
+shown or applied either), and otherwise it says `<server> has no status.`
 
 ## Panels
 

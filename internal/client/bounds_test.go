@@ -31,7 +31,7 @@ func mutedRooms(h *harness) map[string]time.Time {
 // valid one beside it is.
 func TestStatusMuteInvalidRoomIgnored(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		_, h, c := liveAt100(t, nil)
+		_, h, c := liveAt100On(t, statusServer, nil)
 		c.Notify("status", `{"room_id":"a b","mute":true}`)
 		c.Notify("status", `{"room_id":"x\u0007","mute":true}`)
 		c.Notify("status", `{"room_id":"a","mute":true}`)
@@ -48,7 +48,7 @@ func TestStatusMuteInvalidRoomIgnored(t *testing.T) {
 func TestStatusMutedRoomsCapped(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		logger, log := syncLog()
-		_, h, c := liveAt100(t, func(cfg *Config) {
+		_, h, c := liveAt100On(t, statusServer, func(cfg *Config) {
 			cfg.Limits = store.Limits{Rooms: 3}
 			cfg.Log = logger
 		})
@@ -95,7 +95,7 @@ func TestStatusMutedRoomsCapped(t *testing.T) {
 // would pass it is not kept, a short one that fits still is.
 func TestStatusMutedRoomIDBytesCapped(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		_, h, c := liveAt100(t, nil)
+		_, h, c := liveAt100On(t, statusServer, nil)
 		long1 := "L" + strings.Repeat("a", 600<<10)
 		long2 := "M" + strings.Repeat("b", 600<<10)
 		c.Notify("status", `{"room_id":"`+long1+`","mute":true}`)
@@ -193,7 +193,7 @@ func statusIn(h *harness, params ...string) {
 func TestStatusMutedRoomsCapDefault(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		logger, log := syncLog()
-		_, h, _ := liveAt100(t, func(cfg *Config) { cfg.Log = logger })
+		_, h, _ := liveAt100On(t, statusServer, func(cfg *Config) { cfg.Log = logger })
 		for i := range 5001 {
 			statusIn(h, fmt.Sprintf(`{"room_id":"r%05d","mute":true}`, i))
 		}
@@ -211,7 +211,7 @@ func TestStatusMutedRoomsCapDefault(t *testing.T) {
 // (F1), not a mute of everything (found by the code review).
 func TestStatusInvalidRoomIgnoredEverywhere(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		_, h, _ := liveAt100(t, nil)
+		_, h, _ := liveAt100On(t, statusServer, nil)
 		synctest.Wait()
 		onLoop(h, func(l *loop) {
 			l.st.mutesChanged = false
@@ -237,7 +237,7 @@ func TestStatusInvalidRoomIgnoredEverywhere(t *testing.T) {
 // C4: an unmute frees the bytes of its room.
 func TestStatusMuteBytesFollowUnmute(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		_, h, _ := liveAt100(t, nil)
+		_, h, _ := liveAt100On(t, statusServer, nil)
 		long1 := "L" + strings.Repeat("a", 600<<10)
 		long2 := "M" + strings.Repeat("b", 600<<10)
 		statusIn(h, `{"room_id":"`+long1+`","mute":true}`, `{"room_id":"`+long2+`","mute":true}`)
@@ -257,7 +257,7 @@ func TestStatusMuteBytesFollowUnmute(t *testing.T) {
 func TestStatusMuteLimitLineAfterDrop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		logger, log := syncLog()
-		_, h, c := liveAt100(t, func(cfg *Config) {
+		_, h, c := liveAt100On(t, statusServer, func(cfg *Config) {
 			cfg.Limits = store.Limits{Rooms: 1}
 			cfg.Log = logger
 		})
@@ -278,6 +278,8 @@ func TestStatusMuteLimitLineAfterDrop(t *testing.T) {
 		if n := len(mutedRooms(h)); n != 0 {
 			t.Fatalf("%d mutes after the drop", n)
 		}
+		c.SendServer(statusServer) // listed again: mutes apply
+		synctest.Wait()
 		statusIn(h, `{"room_id":"r1","mute":true}`, `{"room_id":"r2","mute":true}`)
 		if n := strings.Count(log.String(), line); n != 2 {
 			t.Errorf("%d limit lines after the drop, want 2", n)
@@ -290,11 +292,11 @@ func TestStatusMuteLimitLineAfterDrop(t *testing.T) {
 // sent before Live (N102's hold) is TestN102_MutesKeptOverSignIn's.
 func TestStatusMuteLimitAtSignIn(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		srv, h, c := liveAt100(t, func(cfg *Config) { cfg.Limits = store.Limits{Rooms: 1} })
+		srv, h, c := liveAt100On(t, statusServer, func(cfg *Config) { cfg.Limits = store.Limits{Rooms: 1} })
 		c.Close()
 		h.nextBackoff()
 		c = srv.Accept()
-		connect(t, c, listing(roomRec("a", "100", "1")), func() {
+		connectOn(t, c, statusServer, listing(roomRec("a", "100", "1")), func() {
 			c.Notify("status", `{"room_id":"a","mute":true}`)
 			c.Notify("status", `{"room_id":"b","mute":true}`)
 		})
@@ -361,7 +363,7 @@ func TestListingKeepsItsTimer(t *testing.T) {
 // 1 000 rooms toggles keep at most one timer.
 func TestStatusAndRoomsToggleVolume(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		_, h, _ := liveAt100(t, func(cfg *Config) { cfg.Limits = store.Limits{Rooms: 100} })
+		_, h, _ := liveAt100On(t, statusServer, func(cfg *Config) { cfg.Limits = store.Limits{Rooms: 100} })
 		synctest.Wait()
 		onLoop(h, func(l *loop) {
 			for i := range 10000 {

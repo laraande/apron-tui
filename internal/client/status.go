@@ -20,9 +20,11 @@ import (
 
 // YourStatus is your chosen status on the server as the session holds it
 // (§4.5.1), sent when it changes. Known is false when the server sent none
-// (§4.5.2 "A user without a status has no known status"): a server without
-// the status capability, or before the first sign-in. Value is server text,
-// "" for None: an unknown value is shown as it is, through sanitize.
+// (§4.5.2 "A user without a status has no known status"), before the first
+// sign-in, and while the server frame lists no status: one sent then is
+// held for the first frame that lists it, or ignored (heedsStatus). Value
+// is server text, "" for None: an unknown value is shown as it is, through
+// sanitize.
 type YourStatus struct {
 	Value string
 	Known bool
@@ -239,6 +241,72 @@ func (l *loop) lostStatus() []StatusResult {
 	}
 	clear(l.statusReqs)
 	return out
+}
+
+// heedsStatus reports whether the current server frame lists status, so
+// that a mute or your status that came applies (§3.1: the latest frame
+// replaces the last; §4: the capability's; N159 (c)). Without it SetMute
+// and SetStatus could not undo one; one a server sends in answer to a /mute
+// or /status it took as a command does not apply either (the user,
+// 2026-12-26). What is not heeded is held (heldStatus) or, once a frame of
+// the connection listed status, dropped for good. statusNotice asks before
+// it reads the params, so any status notification counts; youStatus asks
+// when a you carries one. statusReply need not: the frame that drops status
+// ends its requests (noMutes). The first of a connection is logged, without
+// its values.
+func (l *loop) heedsStatus() bool {
+	if l.server != nil && l.server.HasCapability("status") {
+		return true
+	}
+	if !l.statusIgnored {
+		l.statusIgnored = true
+		l.s.log.Debug("mute or status not applied: the server does not list status")
+	}
+	return false
+}
+
+// heldStatus is what the server sent of status from the auth result on, on
+// a connection where no server frame has listed status yet: your status when
+// known, and your mutes, within the limits of those in force. A server may
+// list status only in a frame after the sign-in (§3.1, N19), which puts them
+// in force (applyHeld; N159 (c), decided by the user, 2026-12-26). It
+// belongs to the connection: the next sign-in brings its own (§4.5.4).
+type heldStatus struct {
+	mutes  mutes
+	status string
+	known  bool
+}
+
+// applyHeld puts what is held in force, at the first frame that lists
+// status. The mutes in force are none: the sign-in dropped them, and
+// nothing applied since. The turn sends them as any mute, not before Live
+// (N102).
+func (l *loop) applyHeld() {
+	h := l.held
+	if h == nil {
+		return
+	}
+	l.held = nil
+	if h.known {
+		l.st.setStatus(h.status, true, l.emit)
+	}
+	l.st.mutes = h.mutes
+	l.st.mutesChanged = true
+}
+
+// youStatus takes your chosen status from a you that carries one, null as
+// None (N112): it is set, held or ignored (heedsStatus).
+func (l *loop) youStatus(you proto.User) {
+	if !you.Status.Set {
+		return
+	}
+	v, _ := you.Status.Get()
+	switch {
+	case l.heedsStatus():
+		l.st.setStatus(v, true, l.emit)
+	case l.held != nil:
+		l.held.status, l.held.known = v, true
+	}
 }
 
 // setStatus keeps your chosen status, and sends YourStatus when it

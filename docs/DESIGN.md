@@ -1219,7 +1219,7 @@ inside a segment (N37).
 | People in the people index (D§4.3) | 50 000 | The index holds the first 50 000 (members visited in room-id order, then user_id order in a room); the others are not found by name (a valid ID is still sent as typed). One rebuild takes at most 200 000 members from the store's member lists (each room's whole list is still built and sorted before the cut, and each name is cleaned whole: D§9.10), and runs at most once a second after a frame that changes a held room's record or a kept name, or the store's eviction drops a room (a trim of messages marks nothing): the first change at once, later ones together at the second's end, so the index may be 1 s behind; a change that waits when the connection ends and the client reconnects is built then, within the second if need be; a stop or a sign-out builds none (slice M3.2a5). A room with no complete member list also counts its senders (slice M3.3a1): the store keeps each room's distinct senders as messages apply and drop, so the senders pass of a rebuild reads at most the members' remaining visits of them, by user_id, and a user it skips (one whose newest membership seen is a leave) is read too; a message from a sender the index does not count yet, in a room whose set the visit bound did not cut, marks a rebuild, and so does one from a sender whose newest membership seen is a leave (bounded by the once-a-second rebuild); a system identity, a sender already counted and a cut room's sender mark none. For the `@` popup (slice M3.3a2) a rebuild also keeps the kept names of the users a room's set counts that the index holds no person for (its senders, and members past the 50 000), and, for each collision key of the `user_id`s of the people and those users, the first two `user_id`s in byte order (the look-alike of D§4.3; one alone is kept for a typist the index does not hold, slice M3.9b1), and counts the people and those users, each once, by that key too (a name that is another's `user_id`) and by the collision key of their shown name (a name two of them have, D§4.3); a member past the 50 000 is listed by the popup with its name and counts for look-alikes and shared names. | `client.MaxPeople`, `client.MaxPeopleVisits` | `TestPeopleIndexBounds` |
 | Notice ring per room; server notice log | 200; 500 | Oldest dropped. | `ui.maxNotices`, `ui.logMax` | `TestPaneNotices`, `TestServerLogRing` |
 | Typing entries per room; per connection | 50; 1 000 | Further ones ignored until another goes; a refresh of one kept is taken. A name a notification sent is kept as `sanitize.Ident` shows it, and only its first 2 048 bytes are read. One whose `user_id` is over 256 bytes is ignored (slice M3.9b1). | `client.MaxTypingRoom`, `client.MaxTyping`, `client.MaxTypistIDBytes` | `TestTypingLimits`, `TestTypingBytesLimited` |
-| Muted rooms (`status` mutes of one connection) | the room limit above; 1 MiB of room ids together | A mute of a room not yet muted is not kept past either, and one line is logged (`muted rooms reached the limit; later rooms' mutes are not kept`) until the mutes are dropped (§4.5.4, N159). A change to a muted room and every unmute still apply. A `room_id` that is not a valid room id (§2.4) is ignored. | `client.maxMuteIDBytes`, `store.Limits.Rooms` | `TestStatusMutedRoomIDBytesCapped`, `TestStatusMutedRoomsCapped` |
+| Muted rooms (`status` mutes of one connection) | the room limit above; 1 MiB of room ids together | A mute of a room not yet muted is not kept past either, and one line is logged (`muted rooms reached the limit; later rooms' mutes are not kept`) until the mutes are dropped (§4.5.4, N159). The mutes held for a frame that lists `status` (D§8.14) have the same bounds. A change to a muted room and every unmute still apply. A `room_id` that is not a valid room id (§2.4) is ignored. | `client.maxMuteIDBytes`, `store.Limits.Rooms` | `TestStatusMutedRoomIDBytesCapped`, `TestStatusMutedRoomsCapped`, `TestN159_HeldMutesCapped` |
 | Read cursors the server sent, kept (D§4.5, slice M3.8a1) | one per room the store holds (the room limit above) | A cursor for a room the store does not hold is ignored; a room's goes when the store drops it. | `store.Limits.Rooms` | `TestServerCursorsBounded` |
 | Read cursors unsent and sent, kept (D§4.5, slice M3.8a2) | one per room the store holds (the room limit above), and at most 20 send times | Nothing is kept for a room not held, nor, once the session is live, unsent for one not joined; a room's goes with its `R`. | `store.Limits.Rooms`, `client.cursorBurst` | `TestCursorSendBounded` |
 | Moved messages remembered by `Trim` (D§4.4) | 10 000 | Oldest forgotten. | `store.Limits.Moved` | `TestMovedRememberedBounded` |
@@ -1391,8 +1391,10 @@ Three additions to the state:
 5. **After the result** (a sign-in's notifications come after it, §3.2.2):
    - compare `you.user_id` with the identity of the previous connection; a
      different one is an identity change (D§5.7);
-   - drop kept statuses and mutes (§4.5.4); apply the `user` and `status`
-     frames that follow;
+   - drop kept statuses and mutes (§4.5.4); apply the `user` frames that
+     follow and, with `status`, the `status` frames and your own status;
+     without it both are held until a frame first lists `status`, or
+     ignored when an earlier frame of the connection did (D§8.14, N159);
    - with `status`, if nobody attends the terminal (focus out, or
      `idle_after` passed), send `status {idle: secs}` now, before the listing
      (§4.5.3; slice M3.9a, docs/briefs/M3.9a.md, B3).
@@ -2100,12 +2102,16 @@ of every `server` frame with the previous one and acts on the difference
 | `history` disappears | Every room becomes `direct`, and buffers are applied. No more `history` requests; a reply to one in flight is ignored. What is shown stays (D§4.4). |
 | `rooms` disappears | Keep the rooms that are shown. No more `room_list`. |
 | `activity` disappears | Who is typing goes at once (D§8.9). |
+| `status` appears | The first frame of the connection to list it puts the status and the mutes held since the sign-in in force; after a drop, nothing is known until the server sends it (D§8.14, N159). |
+| `status` disappears | Your chosen status and your mutes are dropped, and what comes of them is ignored until a frame lists it again (D§8.14, N159). |
 | Any other capability | The UI shows or hides its controls. Content already shown stays (§3.1). |
 | `ping`, `status`, `title`, `ext` | Replace. The ping timer restarts. |
 
 A frame that arrives before the `auth` result changes nothing yet: the
 result reads the latest frame. The store's `history` flag (N2's logging)
-follows every frame.
+and the drop of your status and mutes follow every frame (a connection's
+first leaves the mutes to the sign-in, N159), and any frame that lists
+`status`, before that result too, counts as the first to do so.
 
 ### 5.7 A change of identity
 
@@ -5642,10 +5648,20 @@ it (D§7.1).
   first. A `you` without `status` keeps the status shown (N112). Another
   account (§3.3.3), or a server frame without `status`, drops it and
   your mutes too; a connection's first frame leaves the mutes to the
-  sign-in that follows it (N159). One request at a time
-  per server, `asking…` on the heading meanwhile. Under 60 columns there
-  is no sidebar: `/status` does it (slice M3.1b3). Idle reports do not
-  change: they report the presence, which is apart from the chosen status.
+  sign-in that follows it (N159). While the current frame lists no
+  `status`, at the sign-in too, a mute or a chosen status of yours that
+  comes is not in force and changes nothing on screen, also one a server
+  sends in answer to `/mute` or `/status` as a command (D§8.7). If no
+  frame of the connection has listed `status` yet, what comes from the
+  sign-in's result on is held, the latest status and the mutes within
+  their limits (D§4.6), and the first frame that lists `status` puts it in
+  force; it ends with the connection, and another account drops it. Once a
+  frame has listed `status`, what comes without it is ignored, until a
+  frame lists `status` again and the server sends it anew (N159 (c)). One
+  request at a time per server, `asking…` on the heading meanwhile. Under
+  60 columns there is no sidebar: `/status` does it (slice M3.1b3). Idle
+  reports do not change: they report the presence, which is apart from the
+  chosen status.
 
 ### 8.15 Command conventions
 

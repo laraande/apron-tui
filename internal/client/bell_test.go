@@ -357,7 +357,7 @@ func bellEvents2(h *harness) []Notify { n, _ := bellEvents(h); return n }
 // each sign-in drops the mutes kept (§4.5.4).
 func TestNotifyMutes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		srv, h, c := liveAt100(t, nil)
+		srv, h, c := liveAt100On(t, statusServer, nil)
 		bellEvents(h)
 		c.Notify("status", `{"mute":60}`)
 		c.Notify("message", from("110", "a", "bob", "ada"))
@@ -386,7 +386,7 @@ func TestNotifyMutes(t *testing.T) {
 		c.Close()
 		h.nextBackoff()
 		c = srv.Accept()
-		connect(t, c, listing(roomRec("a", "150", "1")), nil)
+		connectOn(t, c, statusServer, listing(roomRec("a", "150", "1")), nil)
 		bellEvents(h)
 		c.Notify("message", from("160", "a", "bob"))
 		if got := bellEvents2(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyJoined}}) {
@@ -401,7 +401,7 @@ func TestNotifyDND(t *testing.T) {
 		srv := fakeserver.StartMem(t)
 		h := start(t, srv, nil)
 		c := srv.Accept()
-		c.SendServer(histServer)
+		c.SendServer(statusServer)
 		au := c.Expect("auth")
 		c.Reply(au.ID, `{"you":{"user_id":"ada","status":"dnd"}}`)
 		rl := c.Take("room_list", "")
@@ -420,7 +420,7 @@ func TestNotifyDND(t *testing.T) {
 // another client comes as a user notification with you (§4.5.2).
 func TestNotifyDNDChanges(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		_, h, c := liveAt100(t, nil)
+		_, h, c := liveAt100On(t, statusServer, nil)
 		bellEvents(h)
 		c.Notify("user", `{"you":{"user_id":"ada","status":"dnd"}}`)
 		c.Notify("message", from("110", "a", "bob", "ada"))
@@ -503,7 +503,7 @@ func TestRoomScope(t *testing.T) {
 		srv := fakeserver.StartMem(t)
 		h := start(t, srv, nil)
 		c := srv.Accept()
-		connect(t, c, listing(`{"room_id":"p","log_id":"1","title":"","private":true,"latest_log_id":"100","history_log_id":"1"}`), nil)
+		connectOn(t, c, statusServer, listing(`{"room_id":"p","log_id":"1","title":"","private":true,"latest_log_id":"100","history_log_id":"1"}`), nil)
 		hr := c.Take("history", `{"room_id":"p"}`)
 		c.Reply(hr.ID, page("100", "100", false, "100", "1", from("100", "p", "bob")))
 		scopes, _, _ := scopeEvents(h)
@@ -532,7 +532,7 @@ func TestRoomScope(t *testing.T) {
 // timed mute ends on its own.
 func TestQuiet(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		_, h, c := liveAt100(t, nil)
+		_, h, c := liveAt100On(t, statusServer, nil)
 		if _, q, _ := scopeEvents(h); len(q) != 0 {
 			t.Errorf("quiet at start: %+v", q)
 		}
@@ -603,7 +603,7 @@ func TestRoomScopeDecodesOnlyChanges(t *testing.T) {
 // while muted does not show the counts for a moment.
 func TestN102_MutesKeptOverSignIn(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		srv, h, c := liveAt100(t, nil)
+		srv, h, c := liveAt100On(t, statusServer, nil)
 		c.Notify("status", `{"mute":true}`)
 		c.Notify("status", `{"room_id":"a","mute":true}`)
 		c.Notify("message", from("110", "a", "bob"))
@@ -614,7 +614,7 @@ func TestN102_MutesKeptOverSignIn(t *testing.T) {
 		c.Close()
 		h.nextBackoff()
 		c = srv.Accept()
-		connect(t, c, listing(roomRec("a", "110", "1")), func() {
+		connectOn(t, c, statusServer, listing(roomRec("a", "110", "1")), func() {
 			// Between the auth result and the listing: the mutes come.
 			if scopes, q, _ := scopeEvents(h); len(q) != 0 || len(scopes) != 0 {
 				t.Errorf("before the mutes came: quiet %+v, scopes %+v", q, scopes)
@@ -629,7 +629,7 @@ func TestN102_MutesKeptOverSignIn(t *testing.T) {
 		c.Close()
 		h.nextBackoff()
 		c = srv.Accept()
-		connect(t, c, listing(roomRec("a", "110", "1")), nil)
+		connectOn(t, c, statusServer, listing(roomRec("a", "110", "1")), nil)
 		if scopes, q, _ := scopeEvents(h); !slices.Equal(q, []Quiet{{}}) || scopes["a"].Muted {
 			t.Errorf("unmuted: quiet %+v, scopes %+v", q, scopes)
 		}
@@ -670,7 +670,7 @@ func TestN103_TimedMuteEndsLocally(t *testing.T) {
 		srv := fakeserver.StartMem(t)
 		h := start(t, srv, nil)
 		c := srv.Accept()
-		connect(t, c, listing(`{"room_id":"p","log_id":"1","title":"","private":true,"latest_log_id":"100","history_log_id":"1"}`), nil)
+		connectOn(t, c, statusServer, listing(`{"room_id":"p","log_id":"1","title":"","private":true,"latest_log_id":"100","history_log_id":"1"}`), nil)
 		hr := c.Take("history", `{"room_id":"p"}`)
 		c.Reply(hr.ID, page("100", "100", false, "100", "1", from("100", "p", "bob")))
 		c.Notify("status", `{"room_id":"p","mute":60}`)

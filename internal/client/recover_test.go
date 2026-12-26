@@ -42,7 +42,13 @@ func page(first, last string, more bool, latest, floor string, msgs ...string) s
 // the auth result and the listing result.
 func connect(t *testing.T, c *fakeserver.Conn, list string, before func()) {
 	t.Helper()
-	c.SendServer(histServer)
+	connectOn(t, c, histServer, list, before)
+}
+
+// connectOn is connect to a server whose frame is server.
+func connectOn(t *testing.T, c *fakeserver.Conn, server, list string, before func()) {
+	t.Helper()
+	c.SendServer(server)
 	a := c.Expect("auth")
 	c.Reply(a.ID, `{"you":{"user_id":"ada"}}`)
 	rl := c.Take("room_list", "")
@@ -122,10 +128,17 @@ func applied(h *harness) []string {
 }
 
 func liveAt100(t *testing.T, mut func(*Config)) (*fakeserver.Server, *harness, *fakeserver.Conn) {
+	t.Helper()
+	return liveAt100On(t, histServer, mut)
+}
+
+// liveAt100On is liveAt100 on a server whose frame is server.
+func liveAt100On(t *testing.T, server string, mut func(*Config)) (*fakeserver.Server, *harness, *fakeserver.Conn) {
+	t.Helper()
 	srv := fakeserver.StartMem(t)
 	h := start(t, srv, mut)
 	c := srv.Accept()
-	connect(t, c, listing(roomRec("a", "100", "1")), nil)
+	connectOn(t, c, server, listing(roomRec("a", "100", "1")), nil)
 	hr := c.Take("history", `{"room_id":"a","before":"100"}`)
 	c.Reply(hr.ID, page("", "", false, "100", "1"))
 	if tip := tipOf(t, h, "a"); tip.Hi != 100 {
