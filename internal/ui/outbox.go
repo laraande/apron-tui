@@ -445,13 +445,19 @@ func (m *Shell) syncOut(ref roomRef, p *paneData) {
 // and the keys the mockup's smaller choices give each state.
 func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 	o := m.entryRow(i, e, now)
-	// M3.10k1, B15: a save or a command left in a room open to read offers
-	// only x until slice M3.10k2 lets it join first.
-	if (e.Save != nil || isCommandEntry(e)) && m.peeking(m.postRoom(i, entryRoom(e))) {
+	// M3.10k1, B15; M3.10k2, B14: a move or a command left in a room open to
+	// read offers only x.
+	if !joinable(e) && m.peeking(m.postRoom(i, entryRoom(e))) {
 		o.retry, o.edit = false, false
 		o.keys, o.short = "x discard", "x"
 	}
 	return o
+}
+
+// joinable reports an entry R can send in a room not joined, joining first:
+// no move and no command.
+func joinable(e client.OutboxEntry) bool {
+	return !isCommandEntry(e) && (e.Save == nil || e.Save.Kind != client.SaveMove)
 }
 
 // entryRow is outRowOf but for where the row is.
@@ -812,7 +818,7 @@ func (m *Shell) retryPost(o *outRow) tea.Cmd {
 		m.noteJoinName(i, entryRoom(o.e))
 		// M3.10k3, B3: the failed ones wait again from this press.
 		for _, e := range m.servers[i].outbox {
-			if e.State == client.Failed && entryRoom(e) == entryRoom(o.e) {
+			if e.State == client.Failed && entryRoom(e) == entryRoom(o.e) && joinable(e) {
 				m.noteAgreed(i, e.Key, entryRoom(e))
 			}
 		}

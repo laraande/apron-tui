@@ -92,13 +92,25 @@ func (m *Shell) queueCreate(i int, n client.NewRoom, note cmdNote, text string) 
 	f := m.startJoinFollow(i)
 	var key uint64
 	var err error
-	if m.createRoom != nil {
+	// M3.10k2: a thread of a room open to read joins it first.
+	parent := roomRef{i, n.Parent}
+	joins := n.Parent != "" && m.peeking(parent)
+	switch {
+	case joins && m.createJoin != nil:
+		key, err = m.createJoin(i, n)
+	case joins && s.session != nil:
+		key, err = s.session.CreateRoomJoining(n)
+	case m.createRoom != nil:
 		key, err = m.createRoom(i, n)
-	} else {
+	default:
 		key, err = s.session.CreateRoom(n)
 	}
 	if err != nil {
 		return m.sayErr("not sent: " + err.Error()), false
+	}
+	if joins {
+		m.noteJoinName(i, n.Parent)
+		m.noteAgreed(i, key, n.Parent)
 	}
 	note.unsaved = !m.joinAccepted(joinWait{ref: m.cur, text: text})
 	f.create, f.key, f.keyed, f.name = true, key, true, note.room.String()
@@ -126,6 +138,14 @@ func (m *Shell) roomSetDone(i int, d client.RoomSetDone) tea.Cmd {
 	if d.Err != nil {
 		if mine {
 			m.jf = nil
+		}
+		if d.JoinRoom != "" {
+			// M3.10k2, B10.
+			why := d.Err
+			if d.JoinNoReply {
+				why = nil
+			}
+			return m.say("could not create "+name+": could not join "+m.joinedName(i, d.JoinRoom).String()+": "+m.joinWhy(why), stWarn)
 		}
 		return m.say(m.createErrText(i, name, note, d.Err), stWarn)
 	}

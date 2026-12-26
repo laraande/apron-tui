@@ -10,6 +10,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/store"
 )
 
@@ -81,13 +82,55 @@ func (m *Shell) deleteKey() tea.Cmd {
 	// view is by then.
 	ref, base := m.cur, it.row.Msg
 	you := m.writerIn(ref)
+	yes := func() tea.Cmd { return m.deleteNow(ref, base, you) }
+	if m.reading() {
+		// M3.10k2, B1, B3, B6: in a room open to read one question asks for
+		// the deletion and the join.
+		if cmd, no := m.joinRefusal(ref, gaDeleteSave); no {
+			return cmd
+		}
+		if m.asksJoin(ref) {
+			m.askJoin(ref, joinDelete, gaDeleteSave, yes)
+			return nil
+		}
+		name := m.roomName(ref.srv, ref.id)
+		yes = func() tea.Cmd { return m.deleteAsked(ref, base, you, name) }
+	}
 	m.ask(&confirmState{
 		question: deleteAsk,
 		anyNo:    true,
-		yes:      func() tea.Cmd { return m.deleteNow(ref, base, you) },
-		no:       func() tea.Cmd { return m.say("not deleted", stPlain) },
+		yes:      yes,
+		no:       func() tea.Cmd { return m.say(joinDelete.no, stPlain) },
 	})
 	return nil
+}
+
+// deleteAsked is `y` at deleteAsk asked in the room ref, open to read, while
+// a join of it was on its way or confirmed (M3.10k2, B3): if a join would
+// now have to be asked for, its question follows.
+func (m *Shell) deleteAsked(ref roomRef, base store.Message, you writer, name sanitize.Safe) tea.Cmd {
+	gone := func() tea.Cmd { return m.say("nothing sent: "+name.String()+" is no longer open", stPlain) }
+	switch {
+	case !m.sameWriter(ref, you) || m.youIn(ref) != you.view:
+		return m.say("nothing sent: you are signed in as another account now", stPlain)
+	case m.peeking(ref):
+		if cmd, no := m.joinRefusal(ref, gaDeleteSave); no {
+			return cmd
+		}
+	case m.roomOf(ref) == nil:
+		return gone()
+	}
+	if m.cur != ref {
+		return gone()
+	}
+	if cur := m.heldMessage(ref, base.ID); cur != nil && cur.Deleted {
+		return m.say("already deleted", stWarn)
+	}
+	if m.asksJoin(ref) {
+		m.askJoin(ref, joinDelete, gaDeleteSave, func() tea.Cmd { return m.deleteNow(ref, base, you) })
+		return nil
+	}
+	return m.deleteNow(ref, base, you)
 }
 
 // heldMessage is the room's current snapshot of message id; nil when the
@@ -136,11 +179,17 @@ func (m *Shell) deleteNow(ref roomRef, base store.Message, you writer) tea.Cmd {
 			m.dropOut(i, e.Key)
 		}
 	}
+	joins := m.peeking(ref)
 	var key uint64
 	var err error
-	if m.deleteSave != nil {
+	switch {
+	case joins && m.deleteJoin != nil:
+		key, err = m.deleteJoin(i, base)
+	case joins && s.session != nil:
+		key, err = s.session.DeleteMessageJoining(base)
+	case m.deleteSave != nil:
 		key, err = m.deleteSave(i, base)
-	} else {
+	default:
 		key, err = s.session.DeleteMessage(base)
 	}
 	if tl, ok := errors.AsType[*proto.TooLargeError](err); ok {
@@ -151,6 +200,10 @@ func (m *Shell) deleteNow(ref roomRef, base store.Message, you writer) tea.Cmd {
 	}
 	if s.saveBases == nil {
 		s.saveBases = map[uint64]store.Message{}
+	}
+	if joins {
+		m.noteJoinName(i, base.RoomID)
+		m.noteAgreed(i, key, base.RoomID)
 	}
 	s.saveBases[key] = base // its text, if the room's view lacks the message (B7)
 	return nil
@@ -185,8 +238,9 @@ func (m *Shell) deleteBody(i int, key uint64) *proto.Message {
 // (B4's re-check refuses the same at `y`); a reaction would go out as yours
 // (M3.6a2, B7). No failed or held row of that queue offers R until that
 // entry is discarded.
-// In a room open to read a save or a command ahead of e blocks R too: R
-// would act on that one, which is not sent without joining (M3.10k1, B15).
+// In a room open to read a move or a command ahead of e blocks R too: R
+// would act on that one, which is not sent without joining (M3.10k1, B15;
+// M3.10k2, B14).
 func (m *Shell) retryBlocked(i int, e client.OutboxEntry) bool {
 	if e.State != client.Failed && !e.Held {
 		return false
@@ -198,7 +252,7 @@ func (m *Shell) retryBlocked(i int, e client.OutboxEntry) bool {
 			if d.Key == e.Key {
 				break
 			}
-			if (d.Save != nil || isCommandEntry(d)) && entryRoom(d) == q {
+			if !joinable(d) && entryRoom(d) == q {
 				return true
 			}
 		}
@@ -253,6 +307,9 @@ func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow
 			// (N171).
 			o.words = "failed: deleted meanwhile"
 		}
+		if cause == client.JoinRefused {
+			o.words = m.saveFailWords(i, e) // M3.10k2, B11
+		}
 		switch {
 		case cause == client.NoEdit || cause == client.Unavailable || other || move && cause == client.Changed:
 			o.keys = keys("x discard")
@@ -264,6 +321,9 @@ func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow
 				o.keys = keys("R retry", "x discard")
 			}
 		}
+	case e.Joining:
+		o.words = "joining " + m.joinedName(i, entryRoom(e)).String() + g.ell // M3.10k2, B13
+		o.keys = keys("x discard")
 	case waiting:
 		o.words, o.st = "rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now), stWarn
 		o.keys = keys("x discard")

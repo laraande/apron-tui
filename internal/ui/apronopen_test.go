@@ -238,7 +238,8 @@ func TestApronOpenAsFromSwitcher(t *testing.T) {
 			m.drafts[labRef] = draftState{text: []rune("changed"),
 				edit: &editDraft{loaded: "old", room: typedName("Lab"), aside: draftState{text: []rune("half")}}}
 			keys(m, "enter")
-			if m.edit != nil || string(m.draft) != "half" || noteText(m) != "your edit in #Lab ended, not saved" {
+			// M3.10k2, B16: it comes back, as from the switcher.
+			if m.edit == nil || string(m.draft) != "changed" || !m.editing() {
 				t.Errorf("draft %q, bar %q", string(m.draft), noteText(m))
 			}
 		})

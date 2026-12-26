@@ -448,12 +448,13 @@ func TestOpenToReadJoiningRow(t *testing.T) {
 	}
 }
 
-// B15, C14: an edit left from when the room was joined offers only x.
+// B15, C14: a move left from when the room was joined offers only x. Since
+// M3.10k2 (B14) an edit offers R and e.
 func TestOpenToReadLeftSave(t *testing.T) {
 	m, s, rec, got := joiningShell(t, Options{}, 100, 30)
 	e := client.OutboxEntry{Key: 5, Method: proto.MethodMessage, Room: "lab", State: client.Failed,
 		Post:    client.Post{RoomID: "lab", Text: "edited"},
-		Save:    &client.SaveInfo{Kind: client.SaveEdit, Message: 1, From: "lab", Text: "edited"},
+		Save:    &client.SaveInfo{Kind: client.SaveMove, Message: 1, From: "lab", Text: "edited"},
 		Failure: &client.Failure{Cause: client.Rejected, Err: nope}}
 	feed(m, outboxOf(e))
 	keys(m, "up")
@@ -466,13 +467,13 @@ func TestOpenToReadLeftSave(t *testing.T) {
 	}
 }
 
-// B15: a post or a reaction behind an edit, a deletion, a move or a command
-// left from when the room was joined offers no R, which would act on that
-// one; one ahead of it does.
+// B15: a post or a reaction behind a move or a command left from when the
+// room was joined offers no R, which would act on that one; one ahead of it
+// does. Since M3.10k2 (B14) an edit and a deletion join on R and block none.
 func TestOpenToReadBehindALeftWrite(t *testing.T) {
 	left := map[string]client.OutboxEntry{
-		"deletion": {Key: 5, Method: proto.MethodMessage, Room: "lab", State: client.Failed, Post: client.Post{RoomID: "lab"},
-			Save: &client.SaveInfo{Kind: client.SaveDelete, Message: 1, From: "lab"}, Failure: &client.Failure{Cause: client.Rejected, Err: nope}},
+		"move": {Key: 5, Method: proto.MethodMessage, Room: "lab", State: client.Failed, Post: client.Post{RoomID: "lab"},
+			Save: &client.SaveInfo{Kind: client.SaveMove, Message: 1, From: "lab"}, Failure: &client.Failure{Cause: client.Rejected, Err: nope}},
 		"command": {Key: 5, Method: proto.MethodCommand, State: client.Failed,
 			Command: client.Command{RoomID: "lab", Text: "/kick bob"}, Failure: &client.Failure{Cause: client.NoCommands}},
 	}

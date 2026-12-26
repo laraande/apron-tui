@@ -653,7 +653,11 @@ func (m *Shell) endGoneEdit(ref roomRef) tea.Cmd {
 	case m.edit.thread:
 		cmd = m.say(titleUnused(m.edit.room), stWarn)
 	case strings.TrimRight(string(m.draft), "\n") != strings.TrimRight(m.edit.loaded, "\n"):
-		cmd = m.say("your edit in "+m.roomName(ref.srv, ref.id).String()+" ended, not saved", stWarn)
+		name := m.roomName(ref.srv, ref.id)
+		if _, ok := m.rowOfRef(ref); !ok && m.edit.room.Width() > 0 {
+			name = m.edit.room
+		}
+		cmd = m.say("your edit in "+name.String()+" ended, not saved", stWarn)
 	}
 	m.endEdit()
 	return cmd
@@ -666,6 +670,9 @@ func (m *Shell) endGoneEdit(ref roomRef) tea.Cmd {
 func (m *Shell) swapDraft() (bool, tea.Cmd) {
 	m.nameTitleRoom()
 	if m.cur == m.draftAt {
+		if m.edit != nil && m.viewRoom(m.cur) != nil {
+			m.edit.peek = m.reading()
+		}
 		return false, nil
 	}
 	// A draft that moves with the view is not written there (M3.9b2, B4),
@@ -716,7 +723,7 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 		return true, cmd
 	}
 	var cmd tea.Cmd
-	if m.edit != nil && m.roomOf(m.draftAt) == nil {
+	if m.edit != nil && !m.edit.peek && m.roomOf(m.draftAt) == nil {
 		// The room gone from the list (a sign-out, the server's list): the
 		// edit ends and the draft it set aside is parked as a reply is
 		// (M3.5a2, B5); only /leave, /invite and /remove drop them, once
@@ -739,17 +746,23 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 	m.draft, m.back, m.inTop, m.draftAt, m.reply, m.edit = d.text, d.back, 0, m.cur, d.reply, d.edit
 	m.nameTitleRoom() // the room may have been renamed while the title was parked
 	if m.reading() && m.edit != nil {
-		// M3.10i B22: an edit or title kept from when the room was joined
-		// ends, as one whose room went.
-		cmd = m.endGoneEdit(m.cur)
+		// M3.10k2, B16: an edit or title comes back in a room open to read,
+		// also one kept from when it was joined, but not under another
+		// user_id than it was opened with: it ends, as one whose room went.
+		if m.edit.user != "" && m.edit.user != m.servers[m.cur.srv].youID {
+			cmd = m.endGoneEdit(m.cur)
+		} else {
+			m.edit.peek = true
+		}
 	}
 	return true, cmd
 }
 
 // nameTitleRoom keeps the name the room of an open thread's title has now,
-// for the words when it goes (M3.7a2, B11).
+// or that of an edit opened in a room open to read or brought back in one,
+// for the words when it goes (M3.7a2, B11; M3.10k2, B16).
 func (m *Shell) nameTitleRoom() {
-	if e := m.edit; e != nil && e.thread && m.roomOf(m.draftAt) != nil {
+	if e := m.edit; e != nil && (e.thread || e.room.Width() > 0 || m.peeking(m.draftAt)) && m.viewRoom(m.draftAt) != nil {
 		e.room = m.roomName(m.draftAt.srv, m.draftAt.id)
 	}
 }

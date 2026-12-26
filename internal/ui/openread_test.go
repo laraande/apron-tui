@@ -309,7 +309,8 @@ func TestOpenToReadRefused(t *testing.T) {
 				}
 			})
 		}
-		for _, key := range []string{"t", "e", "d", "M", "m"} {
+		// M3.10k2: t, e and d join first (joinchange_test.go).
+		for _, key := range []string{"M", "m"} {
 			t.Run(sname+" key "+key, func(t *testing.T) {
 				m, s, _ := open(t, sname)
 				keys(m, "esc", key)
@@ -371,6 +372,13 @@ func TestOpenToReadWorks(t *testing.T) {
 		t.Errorf("up: mode %v", m.top())
 	}
 	keys(m, "i")
+	// M3.10k2, B1: with a message of yours it edits it, as in a joined room.
+	own, _, _ := readingShell(t, Options{UpEditsLast: true}, 100, 30)
+	srvFrame(own, 0, "Example Chat", "rooms", "history", "edit")
+	feed(own, labOwn(), readingEv("lab", client.ReadUpToDate))
+	if keys(own, "up"); !own.editing() || string(own.draft) != "mine" {
+		t.Errorf("up on your message: mode %v, bar %q", own.top(), noteText(own))
+	}
 	var marks []client.MarkAsk
 	m.markHook = func(_ int, a client.MarkAsk) bool { marks = append(marks, a); return true }
 	joinLineRun(m, "/read all")
@@ -450,6 +458,13 @@ func TestOpenToReadWorks(t *testing.T) {
 			t.Errorf("/status: %v, bar %q", statuses, noteText(m))
 		}
 	})
+}
+
+// labOwn is a view of #Lab with a message of yours, lars.
+func labOwn() serverMsg {
+	st := store.New(store.Config{History: true})
+	st.ApplyMessage([]byte(rec{id: at(4, 15, 3), from: "lars", name: "Lars", text: "mine", room: "lab"}.json()))
+	return serverMsg{0, roomViewOf(st, "lab", "lars")}
 }
 
 // bobAt0 is a message of bob's in the open room.
@@ -574,15 +589,25 @@ func TestOpenToReadReplyKept(t *testing.T) {
 	}
 }
 
-// M3.10i B22, C12: an edit kept from when joined ends when the room is
-// opened, and the draft under it comes back.
+// M3.10i B22, changed by M3.10k2 B16: an edit kept from when joined comes
+// back when the room is opened; one opened under another user_id ends, and
+// the draft under it comes back.
 func TestOpenToReadEndsEdit(t *testing.T) {
+	m, _, _ := joinShell(Options{}, 100, 30)
+	if m.drafts == nil {
+		m.drafts = map[roomRef]draftState{}
+	}
+	m.drafts[labRef] = draftState{text: []rune("changed"), edit: &editDraft{loaded: "old", aside: draftState{text: []rune("half")}}}
+	openFirstNotJoined(m)
+	if !m.editing() || string(m.draft) != "changed" || m.edit.aside.text == nil {
+		t.Errorf("kept: draft %q, bar %q", string(m.draft), noteText(m))
+	}
 	for _, thread := range []bool{false, true} {
 		m, _, _ := joinShell(Options{}, 100, 30)
 		if m.drafts == nil {
 			m.drafts = map[roomRef]draftState{}
 		}
-		m.drafts[labRef] = draftState{text: []rune("changed"), edit: &editDraft{loaded: "old", thread: thread, room: typedName("Lab"), aside: draftState{text: []rune("half")}}}
+		m.drafts[labRef] = draftState{text: []rune("changed"), edit: &editDraft{loaded: "old", thread: thread, room: typedName("Lab"), user: "someone", aside: draftState{text: []rune("half")}}}
 		openFirstNotJoined(m)
 		want := "your edit in #Lab ended, not saved"
 		if thread {

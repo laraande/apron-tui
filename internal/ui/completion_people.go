@@ -141,9 +141,9 @@ type personCache struct {
 }
 
 // personSet is the `@` word and the room's people that match it (B1 to B8).
-// In a room open to read they are those a message there can mention, and no
-// other line lists them. Its rows are kept until the text, the room or the
-// index changes.
+// In a room open to read they are those a message there can mention, and
+// only a message or an edit lists them. Its rows are kept until the text, the
+// room or the index changes.
 func (m *Shell) personSet() compSet {
 	if !m.personLine() {
 		return compSet{}
@@ -154,8 +154,10 @@ func (m *Shell) personSet() compSet {
 	}
 	s := compSet{kind: kindPerson, start: start, prefix: string(m.draft[start:m.pos()]), ok: true}
 	ref := m.cur
-	if name, _ := commandWords(m.draft); name != "" && m.reading() {
-		return s // a command there lists nobody, as before (M3.10k1, B9)
+	if name, _ := commandWords(m.draft); name != "" && m.reading() && !m.editing() {
+		// A command there lists nobody, as before (M3.10k1, B9). An edit's
+		// line that starts with / is text (M3.5a2, B9).
+		return s
 	}
 	if m.viewRoom(ref) == nil || ref.srv < 0 || ref.srv >= len(m.servers) {
 		return s // no room in the pane: no rows

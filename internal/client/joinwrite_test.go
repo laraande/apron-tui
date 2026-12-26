@@ -1333,27 +1333,28 @@ func TestOldUsersJoinAnswer(t *testing.T) {
 	}
 }
 
-// B15: R in a room not joined sends no edit, deletion, move or command left
-// from when it was joined, also from a post held behind one.
+// B15: R in a room not joined sends no move left from when it was joined,
+// also from a post held behind one. Since M3.10k2 (B14) an edit or a deletion
+// joins on R; a move still does not.
 func TestRetryJoiningLeavesTheRest(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, c := startJoin(t)
 		c.SendServer(`{"apron":11,"auth":["guest"],"capabilities":["rooms","history","edit"],"title":"Fake"}`)
 		c.Notify("message", m("110", "110", "lab"))
 		base := baseOf(t, h, 110)
-		left, err := h.s.DeleteMessage(base)
+		left, err := h.s.MoveMessage(base, "general")
 		if err != nil {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		c.ReplyError(c.Take("message", `{"deleted":true}`).ID, proto.CodeDenied, "nope")
+		c.ReplyError(c.Take("message", "").ID, proto.CodeDenied, "nope")
 		k := joinPost(t, h, "one")
 		if e := h.entryOf(left); e.State != Failed {
-			t.Fatalf("the deletion: %+v", e)
+			t.Fatalf("the move: %+v", e)
 		}
 		for _, key := range []uint64{k, left} {
 			h.s.RetryJoining(key)
-			noPost(t, c, "R sent the deletion")
+			noPost(t, c, "R sent the move")
 			if e := h.entryOf(left); e.State != Failed {
 				t.Errorf("R on %d: %+v", key, e)
 			}
@@ -1368,17 +1369,17 @@ func TestRetryJoiningLeavesTheRest(t *testing.T) {
 	})
 }
 
-// B15: R on a failed post queues only the posts and reactions again: a
-// deletion that failed behind it stays failed.
+// B15: R on a failed post queues only what can join again: a move that
+// failed behind it stays failed (M3.10k2, B14).
 func TestRetryJoiningStopsAtTheRest(t *testing.T) {
 	s := &Session{obPoke: make(chan struct{}, 1)}
 	nope := func() *Failure { return &Failure{Cause: OtherUser, MadeAs: "b", Now: "a"} }
 	post := &entry{key: 1, user: "b", reqID: "r1", post: Post{RoomID: "lab"}, state: Failed, fail: nope()}
-	del := &entry{key: 2, user: "b", reqID: "r2", w: saveWrite{kind: SaveDelete, id: 5, baseLog: 5, room: "lab"}, state: Failed, fail: nope()}
+	del := &entry{key: 2, user: "b", reqID: "r2", w: saveWrite{kind: SaveMove, id: 5, baseLog: 5, room: "lab"}, state: Failed, fail: nope()}
 	s.ob.user, s.ob.entries = "a", []*entry{post, del}
 	s.RetryJoining(1)
 	if post.state != Queued || !post.joinDue || del.state != Failed {
-		t.Errorf("post %v (joins %v), deletion %v", post.state, post.joinDue, del.state)
+		t.Errorf("post %v (joins %v), move %v", post.state, post.joinDue, del.state)
 	}
 }
 

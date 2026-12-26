@@ -113,10 +113,15 @@ type mine struct {
 	sets [][]string
 }
 
-func (reactWrite) method() string  { return proto.MethodReactions }
-func (w reactWrite) queue() string { return w.room }
-func (reactWrite) creates() bool   { return false }
-func (reactWrite) joinsFirst()     {}
+func (reactWrite) method() string   { return proto.MethodReactions }
+func (w reactWrite) queue() string  { return w.room }
+func (reactWrite) creates() bool    { return false }
+func (reactWrite) joinsFirst() bool { return true }
+
+func (reactWrite) joinFailed(done *JoinFailed) joinEnd {
+	done.Reactions++
+	return joinDrops
+}
 
 // mySet is the user's set on msg as the reactions here see it (B7):
 // the newest set in the list of sets my reactions wrote and got their
