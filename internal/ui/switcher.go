@@ -838,8 +838,8 @@ func (m *Shell) switchRow(mt match, w int, chosen bool) line {
 	if mt.listed && mt.room.Members >= 0 {
 		// B3: the count, dim, before the server's tag; `12 members`, `1
 		// member`, and `12` where the name would otherwise be cut. N35:
-		// Members is the length of `members`, or `member_count` when
-		// larger (client.NotJoinedRoom).
+		// Members is the distinct users of `members`, or `member_count`
+		// when larger (client.NotJoinedRoom).
 		n := strconv.Itoa(mt.room.Members)
 		c := n + " members"
 		if mt.room.Members == 1 {

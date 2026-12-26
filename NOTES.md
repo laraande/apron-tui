@@ -131,7 +131,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N32 | A snapshot with `log_id` below its `message_id` | ours | M0 | `TestN32_SnapshotBelowMessageIDDropped` | open, interim |
 | N33 | Reaction order "as first appeared" vs compaction | upstream | M0 | `TestReactionOrderByLeastLogID` | open, interim |
 | N34 | Floor and embedded `reply_to` snapshots | upstream | M0 | `TestN34_EmbeddedSnapshotBelowFloorInstalls` | open, interim |
-| N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount`, `TestN35_NotJoinedCount`, `TestSwitchNJRowCount` | open, interim; the rooms not joined (M3.1d1): the length of `members`, or `member_count` when larger; the switcher's count draws it (M3.1d5) |
+| N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount`, `TestN35_NotJoinedCount`, `TestN35_NotJoinedCountsUsers`, `TestN35_NotJoinedThreadCountsUsers`, `TestSwitchNJRowCount` | open, interim; the rooms and threads not joined: the distinct valid `user_id`s of `members` without removed accounts (N74), or `member_count` when larger; the switcher's count draws it (M3.1d5) |
 | N36 | Where a moved or late-edited message sits in the pane | ours | M0 | `TestN36_MovedMessageSortsByMessageID` | open, interim |
 | N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept`, `TestN37_ReactionEmojisPastLimitDropped`, `TestN37_ReactionEmojisCutOnlyPastCap`, `TestN37_ReactionEmojiDedupeLinear`, `TestN37_ReactionEmojiKeySetLookupOneStep`, `TestN37_ReactionEmojisCutSetReplaces`, `TestN37_UserSet`, `TestN37_UserSetForgotten`, `TestN37_OlderRecordAfterNewer`, `TestN37_ReactionCutSetFails` | open, interim; M3.6a1 (B4): the store marks a set cut or counted as it applies the record, and a reaction on it fails `SetCut`; a set a trim or an eviction drops later reads as held (a known gap, DESIGN §9.10), and a reaction on it is refused where history can be loaded and the set may be behind (N179) |
 | N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry`, `TestEvictAfterFrames` | open, interim |
@@ -1263,10 +1263,15 @@ position apply to users cut from it.
   count describes the list it came with). `members: null` changes nothing.
   A truncated list is still stored as complete as of its position (matters
   in M4, the member list).
-- The rooms not joined (slice M3.1d1, B4): the count is the length of
-  `members`, or `member_count` when larger (the size of a truncated
-  list); a room without `members` has none.
-- Tests: `TestN35_MemberCount`, `TestN35_NotJoinedCount`.
+- The rooms and threads not joined: the count is the number of distinct
+  valid `user_id`s in `members`, leaving out an account the server removed
+  on this connection (N74), as for a joined room, or `member_count` when
+  larger (the size of a truncated list); a record without a `members`
+  array has none. An account the server names again after its removal
+  counts again (N94). The count is worked out when the listing's answer is
+  read, so an account removed later stays in it until the next answer.
+- Tests: `TestN35_MemberCount`, `TestN35_NotJoinedCount`,
+  `TestN35_NotJoinedCountsUsers`, `TestN35_NotJoinedThreadCountsUsers`.
 
 ### N36. Where a message sits in a room's pane (§2.2, §3.5.3, §4.4)
 

@@ -322,9 +322,10 @@ goes back to the room you were in before you opened it, and not to it again.
 
 On each connected server with rooms, the rooms you have not joined are listed
 under the joined ones after a dim `not joined` heading, with their member
-count when the server sends one: `Enter` on one opens it to read, and joins
-nothing ([Reading without joining](#reading-without-joining)). `Esc` or
-`Ctrl+K` closes it.
+count when the server lists a room's members: `Enter` on one opens it to
+read, and joins nothing
+([Reading without joining](#reading-without-joining)). `Esc` or `Ctrl+K`
+closes it.
 
 The threads you have not joined of the room you are in (from a thread, of
 its room) are listed first under `not joined`, as `#General › Deploy`, or as

@@ -411,7 +411,7 @@ func TestNotJoinedThreadsParse(t *testing.T) {
 {"room_id":"bad id","parent_room_id":"p"},
 {"room_id":"t1","parent_room_id":"p"},
 {"room_id":"x","parent_room_id":"p"}
-]}`), "p")
+]}`), "p", nil)
 	var ids []string
 	for _, r := range rooms {
 		ids = append(ids, r.ID)
@@ -426,7 +426,7 @@ func TestNotJoinedThreadsParse(t *testing.T) {
 	}
 	b.WriteString(`,{"room_id":"other","parent_room_id":"q"}]}`)
 	nj = notJoined{}
-	rooms, more, _, ok = nj.parseUnder(jsontext.Value(b.String()), "p")
+	rooms, more, _, ok = nj.parseUnder(jsontext.Value(b.String()), "p", nil)
 	if !ok || len(rooms) != MaxNotJoined || more != 3 || nj.decoded != MaxNotJoined {
 		t.Fatalf("ok %v, %d rooms, %d more, %d decoded", ok, len(rooms), more, nj.decoded)
 	}
@@ -440,7 +440,7 @@ func FuzzNotJoinedThreads(f *testing.F) {
 	f.Add([]byte(`[]`))
 	f.Fuzz(func(t *testing.T, res []byte) {
 		var nj notJoined
-		rooms, more, _, ok := nj.parseUnder(res, "p")
+		rooms, more, _, ok := nj.parseUnder(res, "p", nil)
 		if !ok {
 			return
 		}
@@ -454,5 +454,26 @@ func FuzzNotJoinedThreads(f *testing.F) {
 			}
 			seen[r.ID] = true
 		}
+	})
+}
+
+// N35 for a thread not joined (F1): a user listed twice, an entry with no
+// valid user_id and an account the server removed (N74) are not counted.
+func TestN35_NotJoinedThreadCountsUsers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := fakeserver.StartMem(t)
+		h := start(t, srv, nil)
+		c := srv.Accept()
+		namedLive(h, c, "u1", "Ada")
+		c.Notify("user", `{"new":{},"old":{"user_id":"erin"}}`)
+		ntTake(h)
+		id, _ := ntAsk(t, h, c, "general")
+		got := ntReply(t, h, c, id, `{"not_joined":[{"room_id":"t1","parent_room_id":"general",`+
+			`"members":[{"user_id":"a"},{"user_id":"b"},{"user_id":"a"},{},{"user_id":"bad id"},{"user_id":"erin"}]}]}`)
+		if len(got.List.Rooms) != 1 || got.List.Rooms[0].Members != 2 {
+			t.Errorf("threads not joined: %+v, want 2 members", got.List.Rooms)
+		}
+		h.cancel()
+		h.runEnded()
 	})
 }

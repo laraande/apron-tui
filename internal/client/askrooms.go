@@ -455,7 +455,7 @@ func (l *loop) newestRecord(id string, raw jsontext.Value) (jsontext.Value, bool
 // namedRoom reads a record's title, private flag and room (N80: a parent that
 // is not a valid id, or the room itself, is none).
 func namedRoom(id string, raw jsontext.Value) NamedRoom {
-	r := notJoinedRoom(id, raw)
+	r, _ := recordHead(id, raw)
 	var h struct {
 		Parent jsontext.Value `json:"parent_room_id"`
 	}

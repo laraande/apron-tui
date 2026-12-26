@@ -1,12 +1,12 @@
 package client
 
 import (
-	"bytes"
 	"encoding/json/jsontext"
 	"errors"
 	"slices"
 
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
 )
 
 // The rooms the account has not joined (slice M3.1d1,
@@ -95,8 +95,9 @@ type NotJoinedRoom struct {
 	ID      string
 	Title   string // "" when the record has none
 	Private bool
-	// Members is the member count: the length of members, or member_count
-	// when larger (N35); -1 when the record has no members.
+	// Members is the member count: the distinct users of members that
+	// count (store.MemberID), or member_count when larger (N35); -1 when the
+	// record has no members.
 	Members int
 }
 
@@ -359,7 +360,7 @@ func (l *loop) notJoinedReply(id string, res jsontext.Value, err error) bool {
 		// The connection went: the wait ends with no error (B5), Lost.
 		nj.lost = LostConnection
 	default:
-		rooms, more, users, ok := nj.parseUnder(res, parent)
+		rooms, more, users, ok := nj.parseUnder(res, parent, l.store.Removed)
 		if ok {
 			nj.rooms, nj.more = rooms, more
 			if parent != "" {
@@ -388,18 +389,19 @@ func (l *loop) notJoinedReply(id string, res jsontext.Value, err error) bool {
 
 // parse reads the result of the rooms' listing (parseUnder).
 func (n *notJoined) parse(res jsontext.Value) (out []NotJoinedRoom, more int, users []jsontext.Value, ok bool) {
-	return n.parseUnder(res, "")
+	return n.parseUnder(res, "", nil)
 }
 
 // parseUnder reads the result of a listing (B4): the rooms in the server's
 // order, at most MaxNotJoined, with the number left out. A record that is
-// no object, has no valid room_id (§2.1) or repeats an earlier one is
+// no object, has no valid room_id (§2.4) or repeats an earlier one is
 // skipped. users is the result's users array, for the kept users. ok is
 // false when the result is no object. The work is bounded by the frame, and
 // at most MaxNotJoined records are read in full. With parent, only a record
 // whose parent_room_id is parent counts (slice M3.7a3, B9): another is
-// left out and not counted.
-func (n *notJoined) parseUnder(res jsontext.Value, parent string) (out []NotJoinedRoom, more int, users []jsontext.Value, ok bool) {
+// left out and not counted. removed reports the accounts the server removed,
+// left out of the member counts (N74); nil: none.
+func (n *notJoined) parseUnder(res jsontext.Value, parent string, removed func(string) bool) (out []NotJoinedRoom, more int, users []jsontext.Value, ok bool) {
 	if res.Kind() != '{' {
 		return nil, 0, nil, false
 	}
@@ -437,23 +439,17 @@ func (n *notJoined) parseUnder(res jsontext.Value, parent string) (out []NotJoin
 			continue
 		}
 		n.decoded++
-		out = append(out, notJoinedRoom(h.RoomID, raw))
+		out = append(out, notJoinedRoom(h.RoomID, raw, removed))
 	}
 	return out, more, users, true
 }
 
 // notJoinedRoom reads a record's title, private flag and member count; a
 // member of the wrong type leaves its field empty (as roomOf).
-func notJoinedRoom(id string, raw jsontext.Value) NotJoinedRoom {
-	r := NotJoinedRoom{ID: id, Members: -1}
-	var m map[string]jsontext.Value
-	if proto.Unmarshal(raw, &m) != nil {
-		return r
-	}
-	_ = proto.Unmarshal(m["title"], &r.Title)     // best effort: another type leaves it empty
-	_ = proto.Unmarshal(m["private"], &r.Private) // best effort
+func notJoinedRoom(id string, raw jsontext.Value, removed func(string) bool) NotJoinedRoom {
+	r, m := recordHead(id, raw)
 	if v, has := m["members"]; has && v.Kind() == '[' {
-		r.Members = arrayLen(v)
+		r.Members = countMembers(v, removed)
 		// N35: member_count is the size of a truncated list.
 		var c int
 		if proto.Unmarshal(m["member_count"], &c) == nil && c > r.Members {
@@ -463,18 +459,32 @@ func notJoinedRoom(id string, raw jsontext.Value) NotJoinedRoom {
 	return r
 }
 
-// arrayLen counts the elements of the JSON array v without decoding them.
-func arrayLen(v jsontext.Value) int {
-	dec := jsontext.NewDecoder(bytes.NewReader(v))
-	if t, err := dec.ReadToken(); err != nil || t.Kind() != '[' {
+// recordHead reads a record's title and private flag, with Members -1, and
+// gives the record's members by name, nil when raw is no object.
+func recordHead(id string, raw jsontext.Value) (NotJoinedRoom, map[string]jsontext.Value) {
+	r := NotJoinedRoom{ID: id, Members: -1}
+	var m map[string]jsontext.Value
+	if proto.Unmarshal(raw, &m) != nil {
+		return r, nil
+	}
+	_ = proto.Unmarshal(m["title"], &r.Title)     // best effort: another type leaves it empty
+	_ = proto.Unmarshal(m["private"], &r.Private) // best effort
+	return r, m
+}
+
+// countMembers counts the distinct users of the members array v that count
+// (store.MemberID, N35). Of each entry only the user_id is decoded, and the
+// set of ids goes with the call.
+func countMembers(v jsontext.Value, removed func(string) bool) int {
+	var users []jsontext.Value
+	if proto.Unmarshal(v, &users) != nil {
 		return 0
 	}
-	n := 0
-	for dec.PeekKind() != ']' {
-		if dec.SkipValue() != nil {
-			break
+	ids := map[string]bool{}
+	for _, u := range users {
+		if uid, ok := store.MemberID(u, removed); ok {
+			ids[uid] = true
 		}
-		n++
 	}
-	return n
+	return len(ids)
 }

@@ -121,7 +121,7 @@ func TestNotJoinedAsk(t *testing.T) {
 }
 
 // C6 (B4): the answer is the snapshot, in the server's order: title,
-// private flag, member count (the length of members, member_count when
+// private flag, member count (the users of members, member_count when
 // larger, none without members); a record with an invalid room_id, one
 // that is no object, and a repeated room_id are skipped; a field of the
 // wrong type is left empty. An error keeps the rooms of the last answer.
@@ -211,7 +211,11 @@ func TestNotJoinedTimeout(t *testing.T) {
 func bigAnswer(n, m int) string {
 	var b strings.Builder
 	b.WriteString(`{"not_joined":[`)
-	mem := strings.Repeat(`{"user_id":"u"},`, m-1) + `{"user_id":"u"}`
+	ids := make([]string, m)
+	for i := range ids {
+		ids[i] = `{"user_id":"u` + strconv.Itoa(i) + `"}`
+	}
+	mem := strings.Join(ids, ",")
 	for i := range n {
 		if i > 0 {
 			b.WriteByte(',')
@@ -223,8 +227,8 @@ func bigAnswer(n, m int) string {
 }
 
 // C7 (B4): 1,000 rooms with 1,000 members each keep 500 rooms and say 500
-// more; only 500 records are read in full, and each member count is the
-// length of its list.
+// more; only 500 records are read in full, and each member count is its
+// list's distinct users.
 func TestNotJoinedCap(t *testing.T) {
 	var nj notJoined
 	rooms, more, _, ok := nj.parse([]byte(bigAnswer(1000, 1000)))
@@ -462,7 +466,7 @@ func FuzzNotJoined(f *testing.F) {
 }
 
 // N35 for the rooms not joined (slice M3.1d1, B4): the member count is
-// the length of members, or member_count when larger (the size of a
+// the distinct users of members, or member_count when larger (the size of a
 // truncated list); a room without members has none, whatever its
 // member_count.
 func TestN35_NotJoinedCount(t *testing.T) {
@@ -476,7 +480,7 @@ func TestN35_NotJoinedCount(t *testing.T) {
 		{`{"member_count":7}`, -1},
 		{`{"members":null,"member_count":7}`, -1},
 	} {
-		if got := notJoinedRoom("x", jsontext.Value(tc.raw)).Members; got != tc.want {
+		if got := notJoinedRoom("x", jsontext.Value(tc.raw), nil).Members; got != tc.want {
 			t.Errorf("%s: %d, want %d", tc.raw, got, tc.want)
 		}
 	}
@@ -714,6 +718,43 @@ func TestN168_AbsentUserHasNoPeopleName(t *testing.T) {
 		r, ok := lastRoom(evs, "r1")
 		if !ok || r.People == nil || !slices.Equal(r.People.Others, []Person{{"ken", ""}}) {
 			t.Fatalf("the room: %+v (found %v)", r.People, ok)
+		}
+	})
+}
+
+// N35 (F1): whatever bytes a record holds as members, the count is from 0 to
+// the number of entries, or member_count when larger, and none when members
+// is no array.
+func FuzzNotJoinedMemberCount(f *testing.F) {
+	f.Add([]byte(`[{"user_id":"a"},{"user_id":"a"},{"user_id":"b"}]`), 0)
+	f.Add([]byte(`[{},5,null,[],"x",{"user_id":7},{"user_id":""},{"user_id":"bad id"}]`), 0)
+	f.Add([]byte(`[{"user_id":"a","user_id":"b"},{"user_id":"\ud800"},{"user_id":"erin"}]`), 2)
+	f.Add([]byte("[{\"user_id\":\"a\",\"name\":\"\xff\"}]"), -3)
+	f.Add([]byte(`null`), 9)
+	f.Add([]byte(`[`), 1)
+	f.Fuzz(func(t *testing.T, members []byte, count int) {
+		raw := jsontext.Value(`{"members":` + string(members) + `,"member_count":` + strconv.Itoa(count) + `}`)
+		got := notJoinedRoom("x", raw, func(uid string) bool { return uid == "erin" }).Members
+		var m map[string]jsontext.Value
+		if proto.Unmarshal(raw, &m) != nil {
+			if got != -1 {
+				t.Fatalf("%s: %d for a record that is no object", raw, got)
+			}
+			return
+		}
+		var entries []jsontext.Value
+		if m["members"].Kind() != '[' || proto.Unmarshal(m["members"], &entries) != nil {
+			if got != -1 {
+				t.Fatalf("%s: %d without a members array", raw, got)
+			}
+			return
+		}
+		var c int
+		if proto.Unmarshal(m["member_count"], &c) != nil {
+			c = 0
+		}
+		if got < 0 || got > max(len(entries), c) || got < c {
+			t.Fatalf("%s: %d of %d entries, member_count %d", raw, got, len(entries), c)
 		}
 	})
 }

@@ -111,24 +111,6 @@ lost data, a crash or a stall: the §9.10 list).
   draft, the cursor and a generation that each room change bumps, and
   count visits per key press in `TestCompletionRoomsCap`.
 
-### A room not joined can show another member count once joined
-
-- **Kind:** bug
-- **What goes wrong:** the rooms not joined count `members` as the
-  array's length (`arrayLen`, `internal/client/notjoined.go`): duplicates,
-  entries with no valid `user_id` and removed users count. The store
-  counts distinct valid `user_id`s for a joined room
-  (`internal/store/room.go`). The same room can show one count in the
-  switcher and another once joined.
-- **Where seen:** the M3.1d1 spec review, 2026-12-17. The brief's B4
-  ("the length of `members`") allows the raw count.
-- **Severity:** low: only a server that sends such lists; the count
-  shows in the switcher's group of rooms not joined since M3.1d5 (#412),
-  which did not take the fix.
-- **Fix:** in the fix lane: one counting helper for
-  both (distinct valid `user_id`s, still decoding no more than the
-  ids), bounded as `TestNotJoinedCap` checks.
-
 ### A gap load from below dropped when the memory limit arrives during its wait
 
 - **Kind:** bug
@@ -638,16 +620,15 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   client also lists, under "Other Rooms", the rooms you can see but have
   not joined, each with its member count. apron-tui reaches them only
   through `Ctrl+K` and `/join` (M3.1d).
-- **Proposal:** a collapsed "Other rooms" heading under each server's
-  rooms. The sidebar cursor (M2.2d4) opens it with `Enter`; each room
-  shows its member count (`member_count`, or the length of `members`,
-  spec 4.2.1). The list comes from `room_list {filter:"not_joined"}`
-  (spec 4.2.1), asked when the heading is opened, not at every start.
-  `Enter` on a room does what it does in the switcher, opening it to
-  read (M3.10i; never because the cursor passed it, A.4). Unjoined rooms
-  take no number. Sections like the web client's "Rooms" and "Private"
-  may come with it; that, and whether it belongs with "Room order in the
-  sidebar" above, is decided on the item's mockup.
+- **Proposal:** a collapsed "Other rooms" heading under each server's rooms.
+  The sidebar cursor (M2.2d4) opens it with `Enter`; each room shows its
+  member count, as the switcher does (NOTES N35). The list comes from
+  `room_list {filter:"not_joined", members:true}` (spec 4.2.1), asked when the
+  heading is opened, not at every start. `Enter` on a room does what it does
+  in the switcher, opening it to read (M3.10i; never because the cursor passed
+  it, A.4). Unjoined rooms take no number. Sections like the web client's
+  "Rooms" and "Private" may come with it; that, and whether it belongs with
+  "Room order in the sidebar" above, is decided on the item's mockup.
 - **Why later:** raised by the user on the M2.2d4 mockup (2026-12-04);
   the not-joined listing and joining it needed came with M3.1d (#384,
   #399, #412), so it waits only to be picked, mockup first.

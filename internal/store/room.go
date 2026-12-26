@@ -216,8 +216,8 @@ func (s *Store) applyDelivery(id string, r *room, m map[string]jsontext.Value) (
 			var size int64
 			var cut map[string]bool
 			for _, u := range users {
-				uid, ok := userID(u)
-				if !ok || s.removed[uid] { // N74
+				uid, ok := MemberID(u, s.Removed)
+				if !ok {
 					continue
 				}
 				if _, dup := list[uid]; !dup && len(list) >= s.lim.Members {
@@ -292,6 +292,19 @@ func sameUsers(a, b map[string]jsontext.Value) bool {
 		}
 	}
 	return true
+}
+
+// MemberID is the user_id of entry u of a members list (§4.2.1), and whether
+// the entry counts: an object with a valid user_id (§2.4) whose account
+// removed does not report as removed by the server (N74); a nil removed
+// reports none. It is the one rule of a joined room's list and of a room not
+// joined (N35), which counts the distinct ids it gives.
+func MemberID(u jsontext.Value, removed func(uid string) bool) (string, bool) {
+	uid, ok := userID(u)
+	if !ok || removed != nil && removed(uid) {
+		return "", false
+	}
+	return uid, true
 }
 
 func userID(u jsontext.Value) (string, bool) {
