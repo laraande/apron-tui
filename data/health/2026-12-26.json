@@ -1,15 +1,15 @@
 {
  "date": "2026-12-26",
- "commit": "ade35008ceb1b2ce021bb1970c66167b3549851e",
+ "commit": "cf6fc02e517b1634980a850b33f2abc5592bacf7",
  "lines": {
   "ci": 1519,
-  "docs": 65920,
+  "docs": 66192,
   "integration": 1931,
-  "production": 54712,
+  "production": 54767,
   "testdata": 16348,
   "testinfra": 2877,
-  "tests": 144041,
-  "tooling": 21350,
+  "tests": 144684,
+  "tooling": 21650,
   "website": 20303
  },
  "packages": [
@@ -20,8 +20,8 @@
   },
   {
    "path": "internal/client",
-   "code": 13576,
-   "tests": 44296
+   "code": 13631,
+   "tests": 44939
   },
   {
    "path": "internal/render",
@@ -126,8 +126,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3218,
- "avg_cyclo": 5.27,
+ "funcs": 3221,
+ "avg_cyclo": 5.26,
  "hot": [
   {
    "score": 106,
@@ -254,6 +254,12 @@
    "pkg": "render",
    "func": "(*mdRenderer).inline",
    "at": "internal/render/markdown.go:714"
+  },
+  {
+   "score": 43,
+   "pkg": "client",
+   "func": "(*loop).changeIdentity",
+   "at": "internal/client/identity.go:154"
   },
   {
    "score": 43,
