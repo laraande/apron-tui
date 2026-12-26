@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 656,
+  "head": "4a652467ec80017d669d03c46d80e64e52c1813b",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "d3f46fd62cb007d3db795377244a44fe89026419",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-26T11:25:33-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.10k1.hc",
+      "sha256": "8988850823971924129f18aeb10392038aa93d20cc41721be0524a62ed25bb0d",
+      "checks": [
+        {
+          "label": "the empty input of a room open to read says posting joins",
+          "result": "pass"
+        },
+        {
+          "label": "a message joins the room and shows once, and the line goes",
+          "result": "pass"
+        },
+        {
+          "label": "a reply joins another room",
+          "result": "pass"
+        },
+        {
+          "label": "a reaction joins a third room",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.10k3.hc",
+      "sha256": "894a41b955bda482db45374a57513440347e98c6e2d5af39f06a86faf70cbdb5",
+      "checks": [
+        {
+          "label": "Enter asks before it joins, and n says nothing sent",
+          "result": "pass"
+        },
+        {
+          "label": "Enter, then y posts it once, and the line goes",
+          "result": "pass"
+        },
+        {
+          "label": "a reaction in another room asks, and y sends it",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 2,
+    "paths": 1
+  },
+  "again": "make handcheck PR=656",
+  "published_by": "laraande"
+}
