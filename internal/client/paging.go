@@ -39,7 +39,8 @@ type PageLoad struct {
 	// older row.
 	Row store.LogID
 	// Older: the load pages backward (LoadOlder); else forward
-	// (LoadNewer).
+	// (LoadNewer). One of a gap still held may go forward when it is sent
+	// (N152, again).
 	Older bool
 	// Failed: the load failed and nothing changed (B1); the next ask of
 	// the row tries again. Reason says why, as a recovery's failures do;
@@ -124,7 +125,8 @@ func (s *Session) LoadNewer(room string, hi store.LogID) {
 // N152: from below at the memory limit (CanLoadOlder false), an older page
 // would be refused, so the gap loads from above instead, as FromAbove
 // does; the row's "Enter to load" stays true. The side is decided here, on
-// the loop, where the limit may be read.
+// the loop, where the limit may be read; a limit that arrives before the
+// load is sent turns it then (again).
 func (s *Session) LoadGap(room string, from store.LogID, side Side) {
 	s.askLoad(room, func(st *sessionState, segs []store.Segment) (int, bool, bool) {
 		i, ok := segIndex(segs, func(g store.Segment) bool { return g.Hi+1 == from })
@@ -215,6 +217,10 @@ func (st *sessionState) loadAt(room string, i int, older bool) (*pageLoad, bool)
 
 // again is p made again from the room's segments now, or false when its
 // segment or its row is gone (B3).
+// N152: a gap's older page asked before the memory limit arrived is made
+// again as LoadGap makes it at the limit, forward from the segment above
+// the row. The older row and a page of step 7 have no segment above, so
+// they stop at the limit.
 func (st *sessionState) again(p *pageLoad) (*pageLoad, bool) {
 	segs := st.store.Segments(p.room)
 	i, ok := segIndex(segs, func(g store.Segment) bool {
@@ -226,7 +232,11 @@ func (st *sessionState) again(p *pageLoad) (*pageLoad, bool) {
 	if !ok {
 		return nil, false
 	}
-	q, ok := st.loadAt(p.room, i, p.older)
+	older := p.older
+	if older && !st.store.CanLoadOlder(p.room) {
+		i, older = i-1, false
+	}
+	q, ok := st.loadAt(p.room, i, older)
 	if !ok || q.row != p.row {
 		return nil, false
 	}
@@ -242,7 +252,7 @@ func (l *loop) sendLoad(t *track, p *pageLoad) {
 		t.load = nil
 		return
 	}
-	p.seg, p.row = q.seg, q.row
+	p.seg, p.row, p.older = q.seg, q.row, q.older // N152: the limit may have turned it
 	lim := l.st.limit(p.room)
 	if p.older {
 		p.req = proto.History{RoomID: p.room, Before: (p.seg - 1).String(), Limit: lim}
@@ -529,7 +539,8 @@ func (l *loop) loadTimeout(m pageTimeoutMsg) {
 }
 
 // loadWait ends a short retry_after wait: the same request goes again,
-// with the same id (B2, §1.2), once the room is live.
+// with the same id (B2, §1.2), once the room is live. A load the memory
+// limit turned meanwhile (again, N152) is another request, with a new id.
 func (l *loop) loadWait(m pageWaitMsg) {
 	p := m.p
 	t := l.st.tracks[p.room]
@@ -550,10 +561,16 @@ func (l *loop) loadWait(m pageWaitMsg) {
 		l.pump()
 		return
 	}
-	if _, ok := l.st.again(p); !ok {
+	q, ok := l.st.again(p)
+	if !ok {
 		t.load = nil
 		l.pump()
 		l.afterLoad(p.room)
+		return
+	}
+	if q.older != p.older {
+		p.lastID = ""
+		l.sendLoad(t, p)
 		return
 	}
 	l.writeLoad(p)
@@ -605,6 +622,8 @@ func (l *loop) loadReply(p *pageLoad, res jsontext.Value, err error) {
 		// (found by the code and spec reviews).
 		t.loadFail = nil
 	}
+	// N152: a gap's page asked before the memory limit arrived still
+	// applies, as it was asked; Evict trims after it.
 	if _, ok := l.st.again(p); !ok {
 		// Its segment changed meanwhile (a recovery's trim or reset): the
 		// page would cover what it does not continue.
@@ -664,7 +683,7 @@ func (l *loop) applyLoad(p *pageLoad, res *proto.HistoryResult, pg store.Page) {
 }
 
 // loadRetryAfter: B2, as N65 for a recovery. A wait up to ShortWait asks
-// again with the same request and id; a longer one, or the fourth reply
+// again with the same request and id (but see loadWait, N152); a longer one, or the fourth reply
 // in a row for the room's loads, fails the load with the wait.
 func (l *loop) loadRetryAfter(t *track, p *pageLoad, reqID string, d time.Duration) {
 	if t.loadWaits.note(MaxWaits + 1) {

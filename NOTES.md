@@ -247,7 +247,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N149 | A command list kept for one `user_id`, asked per connection (`ext:command_list`) | upstream | M3 | `TestN149_KeptForOneUserID` | open, interim (the user, 2026-12-17: M3.1c4, B7, B8); found in M3.1c4's brief; interim: a list is kept across a reconnect as the same `user_id`, shown until the new connection's first `/` asks again, replaced by the answer and kept on a failure; dropped on another `user_id` (a tokenless guest's every connection included), sign-out, and a server frame without `ext:command_list` or `command`; a frame with `ext:command_list` and without `command` breaks the extension's rule and is never asked; observed: aprond (`3b08304`) lists `help`, `avatar`, `embed-terminal [<title>]` and `embed-append [<markdown>]` to every user, `kick` only to a room's creator or a moderator, `emoji add` only to a connection offered `ext:emoji`, by reading its source, 2026-12-17; the live check is `handcheck/m3.1c4.hc` |
 | N150 | A live joiner's name is kept (N85) against `membership.json` step 27 | upstream | M3 | `TestN150_JoinerNameKept` | open, interim (the user, 2026-12-17: M3.1d1, B6); found by M3.1d1 when `membership.json` first ran; interim: keep N85's behavior; `TestSessionFixtures` leaves the fixture's `users` state out (`fixtureIgnored`) |
 | N151 | What aprond answers to `room_join` of an unknown room, to `room_list` `not_joined`, to `room_set` and to `room_join` and `room_leave` with a `user_id` | observe | M3 | `TestIntegrationJoinLeave`, `TestIntegrationRoomWrites` | observed (M3.2a1, 2026-12-18, the same checkout `b9ca7aa`): `room_set` makes a room, a private one with `private: true` (it joins the creator, and the row has `private`), a rename and a description reach the record, `description: ""` takes the key out of the record; `room_join` with a `user_id` of the creator's room adds that user, and `room_leave` with one by a user who did not create the room is refused with `denied` and `Only the creator of <title> or a moderator can remove people from it`; from its source, not run: `denied` for adding to a room you have not joined, `too_large` for a title or description over its limits, `denied` past its private-room limit; observed: aprond (a checkout 13 commits after the hand-check pin `3b08304`, at `b9ca7aa`) answers `room_join` of an unknown room with `invalid_params` and the message `Unknown room "x"`, and `room_list` `not_joined` in its own order with `members`, 2026-12-17; the demo not observed; the switcher's hand check (`handcheck/m3.1d5.hc`, M3.1d5) counts on `members` for `1 member`; still open; observed (M3.7a3, 2026-12-21, the same checkout): `room_list` with `parent_room_id` and `not_joined` names a thread the user is not in, and no top-level room |
-| N152 | A gap row asked from below at the memory limit loads from above | ours | M2 | `TestN152_GapFromBelowAtLimitLoadsNewer`, `TestN152_GapFromBelowAfterViewTrimLoadsNewer`, `TestN152_GapFromAboveAtLimitTrimsToNewest`, `TestN152_HeldGapLoadAtLimitStaysForward`, `TestN152_HeldGapLoadAtLimitOverReconnect`, `TestN152_GapRowFromBelowAtLimitAsks`, `TestN152_GapShrunkFromAboveHoldsR`, `TestN152_LoadAheadFromBelowAtLimitAsksOnce` | open, interim; decided by the user, 2026-12-18; spec-architect checked; a choice of ours, no spec rule; from the fix `fix/gap-row-memory-limit` |
+| N152 | A gap row asked from below at the memory limit loads from above | ours | M2 | `TestN152_GapFromBelowAtLimitLoadsNewer`, `TestN152_GapFromBelowAfterViewTrimLoadsNewer`, `TestN152_GapFromAboveAtLimitTrimsToNewest`, `TestN152_HeldGapLoadAtLimitStaysForward`, `TestN152_HeldGapLoadAtLimitOverReconnect`, `TestN152_GapRowFromBelowAtLimitAsks`, `TestN152_GapShrunkFromAboveHoldsR`, `TestN152_LoadAheadFromBelowAtLimitAsksOnce`, `TestN152_LoadAheadFromBelowAtLimitDroppedAsk`, `TestN152_LoadAheadFromAboveAtLimitKeepsUp`, `TestN152_LoadAheadFromBelowAtLimitTap`, `TestN152_GapLoadLimitDuringReconnect`, `TestN152_GapLoadLimitDuringShortWait`, `TestN152_GapLoadLimitDuringLongWait`, `TestN152_GapLoadLimitDuringReply`, `TestN152_GapPageAtLimitShrinksGap`, `TestN152_GapPageWhileRecovering`, `TestN152_GapLoadLimitLifts`, `TestN152_OlderRowLimitStops`, `TestN152_FillPageLimitStops`, `TestN152_GapLoadLimitWaitEndsNotLive`, `TestN152_GapGoneAtLimitDropped` | open, interim; decided by the user, 2026-12-18; spec-architect checked; a choice of ours, no spec rule; from the fixes `fix/gap-row-memory-limit` and `fix/gap-load-at-limit` |
 | N153 | A `not_joined` answer can't say it is partial, and there is no lookup by title | upstream | M3 | `TestN153_PartialListingNoRoom`, `TestSwitchNJNoRoomsRows`, `TestSwitchThreadsStates`, `TestJoinIgnoresThreads` | open, interim; clarification needed; decided by the user, 2026-12-18; from `/join` (M3.1d3); the switcher's group and its `no room matches` take the listing as whole too, and the `no room` text points to `Ctrl+K` (M3.1d5); so is the answer for a room's threads, `and N more threads` counting only those past 500, and `/join` finds a thread not joined by its ID only (M3.7a3) |
 | N154 | Where the position of missing messages sits when the tip's top is above every record delivered | ours | M2 | `TestN154_MissingAtTipTop`, `TestN154_LowerAtSeededTipNoHistory` | open, interim; found by the reviews of `fix/missing-after-position`; interim: no lower than the tip's top, as the no-history row; decided by the user, 2026-12-18 |
 | N155 | Whether a recovery that queues another for a newer head clears the position of missing messages | ours | M2 | `TestN155_LowerUntilFollowUpRecovered` | open, interim; found by the second code review of `fix/missing-after-position`; interim: no, the queued recovery's completion clears it; decided by the user, 2026-12-18 |
@@ -2197,25 +2197,26 @@ for up to an hour (the clamp, Design §5.5).
   old `id` belongs to other params (§1.2).
 - M2.4a1, page loads (`LoadOlder`, `LoadNewer`, `LoadGap`, step 7; the
   user's decision B2, 2026-12-10; Design §6.5): the room is live and stays
-  so. A wait up to 5 s sends the same request again with the same `id`; a
-  longer one, or the fourth `retry_after` in a row for the room's loads,
-  fails the load with the wait (`try again in 12s`). Nothing retries on a
-  timer: the next ask of the row loads again. The room remembers when the
-  wait ends: an ask of the room before then is held, as B3 holds one, and
-  sent when the wait ends, not before; a newer ask replaces it, B3's drops
-  apply, and a disconnect keeps it held. Until then, with no ask held, the
-  room's view keeps the failure, with when the wait ends (`RetryAt`, zero
-  once it is over) (the user's addition to B2, 2026-12-10; a held ask
-  shows instead since M2.4a2, below). Any other reply (an error,
-  an invalid page) or no reply ends the row; a long wait counts in it
-  (review fix). A load held over a disconnect or a recovery (B3) is a new
-  operation, sent under a new `id`, not a retry of the old request (spec
+  so. A wait up to 5 s sends the same request again with the same `id`
+  (N152: another request, with a new `id`, when the memory limit turned the
+  load meanwhile); a longer one, or the fourth `retry_after` in a row for
+  the room's loads, fails the load with the wait (`try again in 12s`).
+  Nothing retries on a timer: the next ask of the row loads again. The room
+  remembers when the wait ends: an ask of the room before then is held, as
+  B3 holds one, and sent when the wait ends, not before; a newer ask
+  replaces it, B3's drops apply, and a disconnect keeps it held. Until then,
+  with no ask held, the room's view keeps the failure, with when the wait
+  ends (`RetryAt`, zero once it is over) (the user's addition to B2,
+  2026-12-10; a held ask shows instead since M2.4a2, below). Any other reply
+  (an error, an invalid page) or no reply ends the row; a long wait counts
+  in it (review fix). A load held over a disconnect or a recovery (B3) is a
+  new operation, sent under a new `id`, not a retry of the old request (spec
   review): §1.2's "a retry SHOULD keep the same id ... also across
   reconnects" is for a retry, and a held load is made again from the
-  segments when the room is live, with params that may differ (the
-  segment moved, or the limit halved, N13), and the same `id` with other
-  params would be `invalid_params`. `history` is a read without effect
-  (§4.3), so a new `id` repeats nothing.
+  segments when the room is live, with params that may differ (the segment
+  moved, or the limit halved, N13), and the same `id` with other params
+  would be `invalid_params`. `history` is a read without effect (§4.3), so a
+  new `id` repeats nothing.
 - Tests: `TestN65_ShortRetryAfterWaitsAndRepeats`,
   `TestN65_LongRetryAfterShowsLiveThenRecovers`, `TestN65_ManyWaitsFail`,
   `TestVP4_OverflowDuringWaitTakesNewID`, `TestN65_PageLoadRetryAfter`,
@@ -5488,6 +5489,13 @@ Not a spec question: the protocol has no memory limit. Design choice
   view's `hi`, and the trims to the newest (`trimNewest`, N130, and the
   byte budget's `trimTo`) take the gap row with what they drop of the
   page. A load held over a wait or a reconnect stays forward.
+- An older page of a gap asked before the limit arrives (the user,
+  2026-12-26): not sent yet, held or in a short wait, it goes from above
+  when it is sent, as a new request; in flight, its page is applied, on top
+  of what came live meanwhile (the middle trim waits for the load, N92),
+  and the trims run after it. A page that arrives
+  while the room recovers is not applied, as ever, and the load goes from
+  above. A limit that lifts before the send changes nothing.
 - The load ahead (M2.4a3 B5, B6) would then page a whole gap it reached
   from below: each page lands above the row, so the row stays in range
   and keep-up asks again until the segments merge, though the row was
@@ -5506,7 +5514,18 @@ Not a spec question: the protocol has no memory limit. Design choice
   `TestN152_LoadAheadFromBelowAtLimitAsksOnce`,
   `TestN152_LoadAheadFromBelowAtLimitDroppedAsk`,
   `TestN152_LoadAheadFromAboveAtLimitKeepsUp`,
-  `TestN152_LoadAheadFromBelowAtLimitTap`.
+  `TestN152_LoadAheadFromBelowAtLimitTap`,
+  `TestN152_GapLoadLimitDuringReconnect`,
+  `TestN152_GapLoadLimitDuringShortWait`,
+  `TestN152_GapLoadLimitDuringLongWait`,
+  `TestN152_GapLoadLimitDuringReply`,
+  `TestN152_GapPageAtLimitShrinksGap`,
+  `TestN152_GapPageWhileRecovering`,
+  `TestN152_GapLoadLimitLifts`,
+  `TestN152_OlderRowLimitStops`,
+  `TestN152_FillPageLimitStops`,
+  `TestN152_GapLoadLimitWaitEndsNotLive`,
+  `TestN152_GapGoneAtLimitDropped`.
 
 ### N153. A `not_joined` listing can't say it is partial, and rooms can't be looked up by title (§4.2.1)
 
