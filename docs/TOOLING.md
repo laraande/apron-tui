@@ -50,10 +50,10 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 ### Two pull requests green alone can break main together
 
 #658 and #659 (2026-12-26, 1 hit) each passed CI, but #659's new test read
-events a helper takes since #658: main failed until #663. The ruleset does
-not ask that a branch be up to date, and nothing reports a red main.
-Fix sketch (the user decides): pr-ready's merge watch runs the tests again
-on the merge with main when main moves, or the ruleset asks for it. Size S.
+events a helper takes since #658: CI on main failed until #663, and no
+session watches it. Fix sketch (the user decides): pr-ready's merge watch
+tests the merge again when main moves, or the ruleset asks for an up-to-date
+branch, which MAINTAINING.md ("Merging") now advises against. Size S.
 
 ## Parked
 
