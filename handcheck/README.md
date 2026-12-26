@@ -61,7 +61,8 @@ which runner, what was redacted and how to repeat it), `run.json` (the
 commits, the runner and the results) and `log.txt` (the server's log).
 Before it says `publishable:` and where the copy would go, it:
 
-- replaces every sign-in code and token the run handled with `…`, and the
+- replaces every sign-in code and token the run handled (the one in a
+  shared file's write address too) with `…`, and the
   home directory, this checkout, the cache, the temporary folders, the
   module cache and `GOROOT` with `~`, `$CHECKOUT`, `$CACHE`, `$TMPDIR`,
   `$GOMODCACHE` and `$GOROOT`, and this machine's name (unless it is a
@@ -226,7 +227,8 @@ runs apron-tui (`login` too), the runner checks that `client-env`
 places both its config and its state there, and that every variable of
 it points into that folder, so apron-tui never reads your own config,
 accounts or servers. aprond makes a
-`#General` room of its own.
+`#General` room of its own, and keeps shared files in the run folder
+(`state/aprond-uploads`).
 
 The window is the branch's: `hc-<slug>`, the slug being the checked-out
 branch's name after its last `/`, lower-cased, with each run of
@@ -279,13 +281,14 @@ scenario.
 |---|---|
 | `include PATH` | the steps of another file, relative to this one (shared starting points); it must stay inside this folder (a scenario named from elsewhere: inside its own folder); name a real file, since a pull request's run of its own scenarios drops symlinks (otherwise a relative one inside the folder is followed) |
 | `server ARGS...` | more aprond flags, such as `server --title "Demo" --disable-guests` |
-| `server restart` | presses Ctrl-C in the server's pane, which starts aprond again on the same address with nothing in it, and waits for it to listen: apron-tui keeps its stored token, which the new server refuses, so the account is signed out. The runner forgets the users, rooms and `me` it set up before: later `me`, `user` and `room` steps set them up again (each email address once per server). Every `server` flag line applies to both servers, and a scenario can't set `--store`. The log keeps both servers' lines. Ctrl-C in the server's pane by hand restarts the server too, but the runner keeps its users, rooms and `me`, so later steps that use them fail |
-| `me email ADDRESS` | the client's account: signs in by email (the runner reads the code from aprond's log) and stores it with `apron-tui login --token-stdin`; the same user on every start. The runner stays signed in as `me` too, so `post me`, `read me`, `cursor me`, `typing me` and `room … by me` act as you on another client |
-| `me guest [NAME]` | the client's account as a guest: a new user on every start, so no step can name `me` (`with me`, `mention me`, `post me`, `read me`, `cursor me`, `typing me`, `by me`) |
+| `server restart` | presses Ctrl-C in the server's pane, which starts aprond again on the same address with nothing in it, and waits for it to listen: apron-tui keeps its stored token, which the new server refuses, so the account is signed out. The runner forgets the users, rooms and `me` it set up before: later `me`, `user` and `room` steps set them up again (each email address once per server). Every `server` flag line applies to both servers, and a scenario can't set `--store` or `--upload.dir`. The log keeps both servers' lines. Ctrl-C in the server's pane by hand restarts the server too, but the runner keeps its users, rooms and `me`, so later steps that use them fail |
+| `me email ADDRESS` | the client's account: signs in by email (the runner reads the code from aprond's log) and stores it with `apron-tui login --token-stdin`; the same user on every start. The runner stays signed in as `me` too, so `post me`, `share me`, `read me`, `cursor me`, `typing me` and `room … by me` act as you on another client |
+| `me guest [NAME]` | the client's account as a guest: a new user on every start, so no step can name `me` (`with me`, `mention me`, `post me`, `share me`, `read me`, `cursor me`, `typing me`, `by me`) |
 | *(no `me`)* | first run: no servers, the welcome screen (unless a `servers-entry` step lists one) |
 | `user NAME guest [DISPLAY] [id ID]`, `user NAME email ADDRESS [id ID]` | another user, who posts from the runner. `id ID` asks aprond for that `user_id`, so a scenario can type `@ID`; the step fails when aprond gives another (taken, or not one it accepts), and a scenario that asks for one id twice (case apart; once per server) is refused before anything starts. Only a last pair `id ID` is the request: `user x guest id` names the display "id". Without it aprond picks one (`guest_<n>`, `user_<n>`) |
 | `room TITLE by USER [with NAME...] [say TEXT]` | USER makes the room, adds the names (`me` too), and posts TEXT. USER may be `me` (after `me email`): the room is made by your account. Without `with`, the room is one you have not joined, unless USER is `me` |
 | `post USER ROOM TEXT [mention NAME...]` | USER posts in the room (joining it first if needed), mentioning the names (`me` too) in `body.mentions`. `post me ROOM TEXT` posts as you from the runner's own connection (after `me email`): your own message, sent from another client |
+| `share USER ROOM TITLE [type TYPE]`, `share USER ROOM TITLE pending` | USER shares a file in the room (joining it first if needed), in a message without text: the runner writes a few bytes to the server, which then sends the message again with the file's address. TITLE is the file's name (`""` for none). `type TYPE` is its media type, such as `video/mp4`: aprond names it to clients (in `og`) only for a video, an audio file or a PNG, JPEG, GIF or WebP image (it serves a type a browser could run, such as HTML, SVG or CSS, as plain text), and never a description, since it drops the `og` a client sends. The content is a line of text whatever the type, so an image can't be drawn. `pending` leaves the file unwritten, still uploading; aprond removes it after 5 minutes. `share me ROOM TITLE` (after `me email`) is you sharing it from another client |
 | `read USER ROOM [to TEXT]` | USER reads the room to its newest message, or to the newest one that says exactly TEXT (among its last 100). `read me ROOM` is you reading it in another client, such as the web client (after `me email`): apron-tui gets your read position from the server |
 | `cursor USER ROOM at TEXT`, `cursor USER ROOM none` | the last read position of USER's own that the server sent the runner's connection for ROOM is the newest message saying exactly TEXT (among its last 100), or none came; it must still hold a second later. `cursor me ROOM …` (after `me email`) is what your other client learns of what you read in apron-tui; a `read me ROOM` step counts too, since the server sends it back |
 | `typing USER ROOM [SECONDS]` | USER is typing in the room for SECONDS (a whole number; 8 without it), or stops with `0`. It is sent once and not refreshed, and USER doesn't join the room. The server answers nothing, so only a `see` or `seen` after it shows that it arrived; a `see-not` passes too when the server dropped it, so it proves something only after a `see` or `seen` has shown the typing (it stopped, or ran out). `typing me ROOM` (after `me email`) is you typing in another client; if apron-tui rightly shows nothing, the runner can't tell whether it arrived |

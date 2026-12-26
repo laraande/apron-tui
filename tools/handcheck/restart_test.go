@@ -178,6 +178,20 @@ func TestServerStoreFlagRefused(t *testing.T) {
 	}
 }
 
+// Nor where it keeps shared files: at start aprond deletes the ones its
+// empty store doesn't know, in whatever folder it is given.
+func TestServerUploadDirFlagRefused(t *testing.T) {
+	for _, line := range []string{"server --upload.dir /tmp/x", "server --title x -upload.dir=/tmp/x"} {
+		p := write(t, t.TempDir(), "s.hc", line+"\n")
+		if _, err := parseFile(p, ""); err == nil || !strings.Contains(err.Error(), "--upload.dir") {
+			t.Errorf("%s: %v", line, err)
+		}
+	}
+	if _, err := parseFile(write(t, t.TempDir(), "s.hc", "server --upload.max-size 1\n"), ""); err != nil {
+		t.Errorf("--upload.max-size: %v", err)
+	}
+}
+
 // After `server restart` an address can sign in again: the new server
 // has a new rate limit. Twice before it is still refused.
 func TestServerRestartAllowsEmailAgain(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -291,9 +292,16 @@ func validate(s step) error {
 		}
 		// The project file's --store memory stays: `server restart`
 		// starts a server with nothing in it, and a later flag would win.
+		// So does --upload.dir: at start the server deletes the files in
+		// it that its empty store doesn't know.
 		for _, f := range a {
-			if name, _, _ := strings.Cut(strings.TrimLeft(f, "-"), "="); strings.HasPrefix(f, "-") && name == "store" {
+			name, _, _ := strings.Cut(strings.TrimLeft(f, "-"), "=")
+			switch {
+			case !strings.HasPrefix(f, "-"):
+			case name == "store":
 				return fmt.Errorf("server: --store is the project file's (memory), so `server restart` starts with nothing in it")
+			case name == "upload.dir":
+				return fmt.Errorf("server: --upload.dir is the project file's (the run's own folder): at start the server deletes the files in it that it doesn't know")
 			}
 		}
 	case "me":
@@ -343,6 +351,18 @@ func validate(s step) error {
 	case "post":
 		if len(a) != 3 && (len(a) < 5 || a[3] != "mention") {
 			return fmt.Errorf("post USER ROOM TEXT [mention NAME...]")
+		}
+	case "share":
+		switch {
+		case len(a) == 3 && a[2] == "pending":
+			return fmt.Errorf("share USER ROOM TITLE pending: no TITLE (\"\" for a file without one)")
+		case len(a) == 3, len(a) == 4 && a[3] == "pending":
+		case len(a) == 5 && a[3] == "type":
+			if !mediaTypeRE.MatchString(a[4]) {
+				return fmt.Errorf("type %q is not a media type, such as video/mp4", a[4])
+			}
+		default:
+			return fmt.Errorf("share USER ROOM TITLE [type TYPE | pending]")
 		}
 	case "read":
 		if len(a) != 2 && (len(a) != 4 || a[2] != "to") {
@@ -425,6 +445,10 @@ func validate(s step) error {
 	}
 	return nil
 }
+
+// mediaTypeRE is what `share ... type TYPE` takes: a type and a subtype,
+// without parameters.
+var mediaTypeRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+_-]*/[A-Za-z0-9][A-Za-z0-9.+_-]*$`)
 
 // typingSeconds is how long a `typing USER ROOM [SECONDS]` step says the
 // user types: 8 (the spec's example, 4.6) when it gives no number, 0 to
