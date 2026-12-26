@@ -177,8 +177,8 @@ type Session struct {
 	// watchPoke pokes for them too.
 	readMu  sync.Mutex
 	readReq map[readKey]readAsk
-	editReq map[string][]store.LogID // ReadEdited
-	markReq []MarkAsk                // MarkRead
+	editReq map[string][]readAsk // ReadEdited
+	markReq []MarkAsk            // MarkRead
 	// ob is the outbox (outbox.go), and obPoke pokes the loop when the UI
 	// changed it.
 	ob     outbox

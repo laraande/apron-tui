@@ -53,8 +53,8 @@ type Unread struct {
 	Saved store.LogID
 	// Epoch is the room's log epoch (epoch.go): it changes when the room's
 	// log starts over, when the account changes and with a new Session,
-	// and a Read or a mark made at another one is dropped. It is also on the RoomView, whose
-	// message ids a Read is made from.
+	// and a Read, a ReadEdited or a mark made at another one is dropped. It
+	// is also on the RoomView, whose message ids they are made from.
 	Epoch uint64
 }
 
@@ -134,17 +134,24 @@ func (s *Session) Read(user, room string, id store.LogID, epoch uint64) {
 // ReadEdited says that message id, which an edit made mention you, was
 // drawn while the room was in view (N99): it no longer counts. Each such
 // message is read only once it is drawn (the user's decision in the
-// M2.2f2 review). It never blocks.
-func (s *Session) ReadEdited(room string, id store.LogID) {
-	if room == "" || id <= 0 {
+// M2.2f2 review). epoch is that of the view the message was drawn from
+// (RoomView.Epoch): at its turn the session drops, without a word, a call
+// whose epoch is not the room's, since that message may be of a log or an
+// account that has gone (N3). It takes no user_id: the epoch changes with
+// the account, and a new user_id of the same account (N70), which keeps
+// the epoch, clears the edited mentions once, as it comes (recount). A call
+// made before that change and taken after it can still clear one that an
+// edit has made for the new user_id since (N99). It never blocks.
+func (s *Session) ReadEdited(room string, id store.LogID, epoch uint64) {
+	if room == "" || id <= 0 || epoch == 0 {
 		return
 	}
 	s.readMu.Lock()
 	if s.editReq == nil {
-		s.editReq = map[string][]store.LogID{}
+		s.editReq = map[string][]readAsk{}
 	}
 	if len(s.editReq[room]) < 64 {
-		s.editReq[room] = append(s.editReq[room], id)
+		s.editReq[room] = append(s.editReq[room], readAsk{id, epoch})
 	}
 	s.readMu.Unlock()
 	s.poke()
@@ -286,7 +293,7 @@ func (st *sessionState) markRead(room string) (to store.LogID, cleared, ok bool)
 }
 
 // takeEdited returns the edited messages drawn since the last call.
-func (s *Session) takeEdited() map[string][]store.LogID {
+func (s *Session) takeEdited() map[string][]readAsk {
 	s.readMu.Lock()
 	defer s.readMu.Unlock()
 	r := s.editReq
@@ -297,8 +304,8 @@ func (s *Session) takeEdited() map[string][]store.LogID {
 // readKey is a Read's user_id and room.
 type readKey struct{ user, room string }
 
-// readAsk is a Read waiting for the session's turn: the message and the
-// room's epoch it was drawn at.
+// readAsk is a Read or a ReadEdited waiting for the session's turn: the
+// message and the room's epoch it was drawn at.
 type readAsk struct {
 	id    store.LogID
 	epoch uint64
@@ -867,10 +874,13 @@ func (s *Session) syncUnread(st *sessionState, emit func(Event)) {
 		st.applyRead(k, reads[k])
 	}
 	marked := s.applyMarks(st)
-	for room, ids := range s.takeEdited() {
+	for room, asks := range s.takeEdited() {
 		if rs := st.reads[room]; rs != nil {
-			for _, id := range ids {
-				delete(rs.edited, id)
+			epoch := st.epoch(room)
+			for _, a := range asks {
+				if a.epoch == epoch { // N3
+					delete(rs.edited, a.id)
+				}
 			}
 		}
 	}

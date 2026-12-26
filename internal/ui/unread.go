@@ -55,7 +55,8 @@ type readState struct {
 	// the divider goes there when it is below R (divFor; N96, N128).
 	saved store.LogID
 	// epoch: the room's log epoch of the last Unread (client.Unread.Epoch;
-	// N3). A Read is made only when the pane's view has the same one.
+	// N3). A Read or a ReadEdited is made only when the pane's view has
+	// the same one.
 	epoch uint64
 }
 
@@ -296,9 +297,10 @@ func (m *Shell) readCurrent() {
 	}
 	// N99: a message read before that an edit made mention you is read
 	// once it is drawn, itself; R stays. The session sends the next one.
-	if e := messageAt(items, r.read.edited); e >= 0 && m.drawn(e) {
+	// N3: as for a Read, only from a view of the Unread's epoch.
+	if e := messageAt(items, r.read.edited); sameEpoch && e >= 0 && m.drawn(e) {
 		if s := &m.servers[m.cur.srv]; s.session != nil {
-			s.session.ReadEdited(m.cur.id, r.read.edited)
+			s.session.ReadEdited(m.cur.id, r.read.edited, r.read.epoch)
 		}
 		r.read.edited = 0
 	}

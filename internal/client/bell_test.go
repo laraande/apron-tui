@@ -159,7 +159,7 @@ func TestN99_EditMentionBelowRRingsAndIsUnread(t *testing.T) {
 		c.Notify("message", edit("110", "150", "a", "bob", "ada"))
 		bellEvents(h)
 		// Drawn: read.
-		h.s.ReadEdited("a", 110)
+		h.s.ReadEdited("a", 110, h.epoch("a"))
 		if _, reads := bellEvents(h); reads["a"] != (Unread{RoomID: "a", R: 120}) {
 			t.Errorf("after Read: %+v", reads["a"])
 		}
@@ -319,11 +319,11 @@ func TestN99_EditedMentionClearsOnlyWhenDrawn(t *testing.T) {
 		if _, reads := bellEvents(h); reads["a"] != (Unread{RoomID: "a", R: 160, Count: 2, Mentions: 2, Edited: 110, EditedMentions: 2}) {
 			t.Errorf("a Read cleared edited mentions: %+v", reads["a"])
 		}
-		h.s.ReadEdited("a", 110)
+		h.s.ReadEdited("a", 110, h.epoch("a"))
 		if _, reads := bellEvents(h); reads["a"] != (Unread{RoomID: "a", R: 160, Count: 1, Mentions: 1, Edited: 120, EditedMentions: 1}) {
 			t.Errorf("110 drawn: %+v", reads["a"])
 		}
-		h.s.ReadEdited("a", 120)
+		h.s.ReadEdited("a", 120, h.epoch("a"))
 		if _, reads := bellEvents(h); reads["a"] != (Unread{RoomID: "a", R: 160}) {
 			t.Errorf("120 drawn: %+v", reads["a"])
 		}

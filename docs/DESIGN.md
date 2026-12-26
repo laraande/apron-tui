@@ -884,30 +884,32 @@ Per room, `R` is my read cursor, a `message_id`:
     only waits for its second, for the 20 a second or for its room to
     load, and one forgotten with its room, have none. Nothing on screen
     says it.
-- **The log epoch (N3).** A Read or a mark is made from message ids the UI
-  has drawn, and the session applies it at its next turn, so it must be
-  told apart from one made from a log or an account that has gone. Each
-  room has an epoch, the larger of the account's and the room's own, from
-  one counter of the process that only grows. It changes when the room's
-  log starts over, when the connection changes to another account, and
-  with a new session (a sign-in again, or a connection made again after
-  one ended for good: the counter is the process's, so a new session's
-  epochs never meet the ones the UI holds from the one before), and at
-  nothing else (a settle, a join, an eviction, a reconnect as the same
-  user_id and a same-account change of user_id keep the ids' meaning).
-  It travels on `Unread` and on `RoomView`, the view the ids come from;
-  the UI reads a room only when its pane's view has the epoch of the
-  room's last `Unread`. A Read, `/read` of one room and `m` send the
-  epoch of the view the pane shows (`markRead`; the last `Unread`'s
-  before the pane has a view). The session drops, without a word, a
-  Read at another epoch or as another account. It drops a mark made as
-  another account, and a one-room mark at another epoch of a room that
-  has a read state (one with none, just restarted, marks nothing:
-  `nothing unread`); `/read all` names no epoch. For a dropped mark the
-  status bar says `not marked: the room changed; mark it again`
-  (`/read all`: `not marked: the rooms changed; mark them again`).
-  When the session drops the ask because `maxMarks` asks wait already
-  (internal/client/unread.go), the status bar says `not marked: too
+- **The log epoch (N3).** A Read, a `ReadEdited` or a mark is made from
+  message ids the UI has drawn, and the session applies it at its next
+  turn, so it must be told apart from one made from a log or an account
+  that has gone. Each room has an epoch, the larger of the account's and
+  the room's own, from one counter of the process that only grows. It
+  changes when the room's log starts over, when the connection changes to
+  another account, and with a new session (a sign-in again, or a connection
+  made again after one ended for good: the counter is the process's, so a
+  new session's epochs never meet the ones the UI holds from the one
+  before), and at nothing else (a settle, a join, an eviction, a reconnect
+  as the same user_id and a same-account change of user_id keep the ids'
+  meaning). It travels on `Unread` and on `RoomView`, the view the ids come
+  from; the UI reads a room only when its pane's view has the epoch of the
+  room's last `Unread`. An edited mention drawn (N99) is gated the same
+  way: until the two agree it stays, and `ReadEdited` carries the view's
+  epoch, which the session drops without a word when the room's is another.
+  A Read, `/read` of one room and `m` send the epoch of the view the pane
+  shows (`markRead`; the last `Unread`'s before the pane has a view). The
+  session drops, without a word, a Read at another epoch or as another
+  account. It drops a mark made as another account, and a one-room mark at
+  another epoch of a room that has a read state (one with none, just
+  restarted, marks nothing: `nothing unread`); `/read all` names no epoch.
+  For a dropped mark the status bar says `not marked: the room changed;
+  mark it again` (`/read all`: `not marked: the rooms changed; mark them
+  again`). When the session drops the ask because `maxMarks` asks wait
+  already (internal/client/unread.go), the status bar says `not marked: too
   busy; mark it again` (`/read all`: `not marked: too busy; mark them
   again`) at once; an earlier ask that waits keeps its answer, which
   replaces it.
