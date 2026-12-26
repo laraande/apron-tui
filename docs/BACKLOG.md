@@ -103,21 +103,6 @@ lost data, a crash or a stall: the §9.10 list).
   brings an own room admit it with no relist; a test that a join and a
   watch past the flag send no `room_list` for a room the listing never named.
 
-### A link whose label is an image misjudges a mention beside it
-
-- **Kind:** bug
-- **What goes wrong:** to apply the token rule across markdown
-  elements, `edge` reads a link's drawn label from `label`
-  (`internal/render/markdown.go`), which skips images. So
-  `@bob[![https://x.example](i.png)](https://x.example)`, drawn
-  `@bob[image: https://x.example] <i.png> <https://x.example>`, leaves
-  a listed `@bob` unstyled; the same at the end of the link.
-- **Where seen:** the last re-check of M3.3a3 (2026-12-20), by probes.
-- **Severity:** low: a mention drawn plain in a rare markdown shape.
-- **Fix:** fix lane: build the label from what `inline` draws
-  (`kept(r.inlines(n, ...))`, `r.prev` saved and restored) instead of
-  a parallel walk; both orders in `TestMentionAcrossInlines`.
-
 ### `/join` before Live finds a room in the last connection's listing
 
 - **Kind:** bug

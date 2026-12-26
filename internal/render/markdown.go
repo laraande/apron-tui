@@ -503,9 +503,10 @@ func (r *mdRenderer) inlines(n ast.Node, a attr) []span {
 // and just after them, 0 for none, across the inline nodes around them
 // (M3.3a3 B2): `@bob**by**` is drawn `@bobby`, and its mentions are read
 // as the drawn text has them. Our own marks count as drawn (a code span's
-// tick, a strikethrough's ~~, the bracket of a link's URL).
+// tick, a strikethrough's ~~, the bracket of a link's URL). With no
+// mention context (r.o.men nil, as while a label is read) they are not read.
 func (r *mdRenderer) around(first, last ast.Node) (before, after rune) {
-	if first == nil {
+	if first == nil || r.o.men == nil {
 		return 0, 0
 	}
 	before = r.beside(first, true)
@@ -632,69 +633,20 @@ func (r *mdRenderer) edge(n ast.Node, last bool) (rune, bool) {
 	return 0, false
 }
 
-// label is a link's label as inline draws it (kept), with its text nodes, code
-// spans and strikethroughs: what edge compares with the URL, as link() does
-// with the drawn label. Mentions in it are left out, which add nothing to what
-// is kept and are read by edge.
+// label is a link's label as inline draws it (kept), whatever nodes it
+// holds: what edge compares with the URL, as link() does with the drawn
+// label. It is read with no links and no mentions, so it lists no link and
+// no room, asks for no name, and around reads nothing beside it (else each
+// link would read the one before it, and that one its own, back to the
+// first). It is read as if nothing came before it: a combining mark at its
+// start has a ◌ here, also where inline draws the mark on a letter before the
+// link. r.prev is as it was afterwards.
 func (r *mdRenderer) label(n ast.Node) string {
-	o := r.o
-	o.links, o.men = nil, nil
-	var b, run strings.Builder
-	prev := ""
-	flush := func() {
-		if run.Len() > 0 {
-			var sp []span
-			sp, prev = textSpansAfter(run.String(), attrLink, o, prev)
-			b.WriteString(kept(sp))
-			run.Reset()
-		}
-	}
-	mark := func(s string) {
-		flush()
-		b.WriteString(s)
-		prev = ""
-	}
-	_ = ast.Walk(n, func(c ast.Node, entering bool) (ast.WalkStatus, error) {
-		if c == n {
-			return ast.WalkContinue, nil
-		}
-		switch c := c.(type) {
-		case *east.Strikethrough:
-			mark("~~") // before its children and after them
-		case *ast.Emphasis:
-			flush() // its text is drawn on its own
-		case *ast.CodeSpan:
-			if entering {
-				// The ticks and the code, as inline draws them (link() keeps
-				// both in the label it compares with the URL).
-				mark("`" + kept(o.block(codeText(c, r.src), attrCode)) + "`")
-			}
-			return ast.WalkSkipChildren, nil
-		case *ast.Text:
-			if !entering {
-				break
-			}
-			v := c.Segment.Value(r.src)
-			if c.IsRaw() {
-				run.Write(v)
-			} else {
-				run.WriteString(unescape(v))
-			}
-			if c.SoftLineBreak() || c.HardLineBreak() {
-				mark("\n") // §3.5.2, as inlines draws it
-			}
-		case *ast.String:
-			if entering {
-				flush()
-				var sp []span
-				sp, prev = o.blockAfter(prev, string(c.Value), attrLink)
-				b.WriteString(kept(sp))
-			}
-		}
-		return ast.WalkContinue, nil
-	})
-	flush()
-	return b.String()
+	o, prev := r.o, r.prev
+	r.o.links, r.o.men, r.prev = nil, nil, ""
+	text := kept(r.inlines(n, attrLink))
+	r.o, r.prev = o, prev
+	return text
 }
 
 // codeText is the text of the code span n, each line end in it a space
