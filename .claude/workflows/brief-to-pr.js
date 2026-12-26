@@ -161,10 +161,17 @@ function undoneItems(result) {
   }).filter(Boolean)
 }
 
+// `make handcheck` needs a rex session: started outside rex, the runs of
+// M3.10j2, M3.10k1 and M3.10k3 ended red with `REX_BLOCK is not set`. Each
+// Bash call has a new shell, so the agent writes the ID into each command. The
+// label names the worktree, so a session a dead agent left can be told apart.
+const OUTSIDE_REX = 'The hand check needs a rex session: before the first `make handcheck`, look with `echo "$REX_BLOCK"`. When `REX_BLOCK` is set, make no session and run the commands as given. When `REX_BLOCK` is not set (outside rex), make one: `rex new hc-session-' + String(WT).split('/').pop() + ' --cwd ' + WT + '` prints its ID, `session:<uuid>`, which stands for `<id>` here, written out in each command. Add `HCFLAGS="-session <id>"` to each `make handcheck`. At the end, also when a check failed, run `go run ./tools/handcheck close -session <id>` in the worktree in place of `make handcheck-close`, then `rex session kill <id>`: only the ID that `rex new` printed to you, never another session. Making, closing and ending the session are no steps of their own: when closing or ending it fails, say so with the hand check\'s result, which stays what `make handcheck` gave.'
+
 function checksPrompt(undone) {
   return [
     'Run the checks of one branch and report them. Change nothing and fix nothing: no edit, no commit, no install. ' + WHERE,
     'In the worktree, in this order, each to its end whatever the one before did: `make check`; on a Mac `GOOS=linux go vet ./...`; `make conform`;' + CLOSED + ' `go test -cover ./...`; and the hand-check scenarios (handcheck/README.md): `make handcheck` if `git -C ' + WT + ' diff --name-only ' + A.base + '...HEAD -- handcheck/` names a `.hc` file, and `make handcheck HC=handcheck/<file>` for each scenario file an `hc` item of the checklist names that the diff does not (`python3 -I -B ' + WT + '/.claude/skills/slice-brief/check_brief.py --json ' + A.brief + '` prints the checklist). Neither: no hand-check step. After the last hand-check run, once its result is read, `make handcheck-close` in the worktree (it stops the run\'s server).',
+    OUTSIDE_REX,
     undone.length ? 'The builder left ' + undone.join(', ') + ' undone. Read the brief\'s Stop and ask: a scenario of these items is not run when what it checks is what Stop and ask lets the builder leave out, no other `hc` item names it and the diff does not name it. Return one step for each such scenario, named `skipped: handcheck/<file>`, with `pass` true and the item and the Stop and ask line in `output`. Every other scenario runs as above.' : '',
     'Run every command in the foreground, one after the other: no `run_in_background`, no `&`, the longest Bash timeout (10 minutes). A command the harness moves to the background on its own (a call that runs past about 3 minutes) is waited for until it exits, never run again, and nothing runs beside it. Nothing of yours is still running when you return, and you return once: the planner runs `mark-ready.sh` in this worktree after you.',
     'Return `head` (`git -C ' + WT + ' rev-parse HEAD`), and one step per command: its name, `pass` (it exited 0) and `output`: for a failure, its output trimmed to what shows the cause; for `make conform`, each mode\'s result line; for the coverage run, every line `go test -cover` printed, verbatim and in its order; for `make handcheck`, the pass count and any failing check with its screen. `green` is true only when every step passed. `changed` is each path `git -C ' + WT + ' -c core.quotePath=false diff --no-renames --name-only ' + A.base + '...HEAD` prints, as printed (without --no-renames a file moved out of a package would list only its new path).',
@@ -181,6 +188,7 @@ function fixChecksPrompt(checks, undone) {
     'The checks of this branch are red after its build. Find the cause and fix it. ' + WHERE,
     'Return in `undone`, as it stands after your fix, ' + UNDONE + '. The build\'s list: ' + (undone.join(', ') || 'none') + '.',
     'Each fix is a fixup (`git commit --fixup=<sha>`; a plain commit for a commit origin already holds): ' + FIXUP_TARGET + '. A bug fix starts with a failing test.' + FIX_LANE + ' Run the red command again before you end.',
+    'For a red `make handcheck` step, the command to run again is that one, then, once its result is read, `make handcheck-close` in the worktree (it stops the run\'s server). ' + OUTSIDE_REX,
     NO_STOP, LIMITS, TRAILER, DATA,
     'The red steps:\n' + redSteps(checks),
   ].join('\n\n')
@@ -311,6 +319,7 @@ function handcheckPrompt(since) {
   return [
     'Run the hand-check scenarios a fix changed after the checks, and report them. Change nothing and fix nothing: no edit, no commit, no install. ' + WHERE,
     'If `git -C ' + WT + ' diff --name-only ' + from + ' -- handcheck/` names a `.hc` file, run `make handcheck` in the worktree (handcheck/README.md) to its end, then, once its result is read, `make handcheck-close` in the worktree (it stops the run\'s server); otherwise run nothing.',
+    OUTSIDE_REX,
     'Return `head` (`git -C ' + WT + ' rev-parse HEAD`), `ran` (you ran `make handcheck`), `passed` (it exited 0; false when it did not run) and `output`: the pass count and any failing check with its screen, or that no `.hc` file changed.',
     DATA,
   ].join('\n\n')
