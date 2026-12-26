@@ -163,8 +163,9 @@ function undoneItems(result) {
 
 // `make handcheck` needs a rex session: started outside rex, the runs of
 // M3.10j2, M3.10k1 and M3.10k3 ended red with `REX_BLOCK is not set`. Each
-// Bash call has a new shell, so the agent writes the ID into each command.
-const OUTSIDE_REX = 'The hand check needs a rex session: before the first `make handcheck`, look with `echo "$REX_BLOCK"`. When `REX_BLOCK` is set, make no session and run the commands as given. When `REX_BLOCK` is not set (outside rex), make one: `rex new hc-session --cwd ' + WT + '` prints its ID, `session:<uuid>`, which stands for `<id>` here, written out in each command. Add `HCFLAGS="-session <id>"` to each `make handcheck`. At the end, also when a check failed, run `go run ./tools/handcheck close -session <id>` in the worktree in place of `make handcheck-close`, then `rex session kill <id>`: only the ID that `rex new` printed to you, never another session.'
+// Bash call has a new shell, so the agent writes the ID into each command. The
+// label names the worktree, so a session a dead agent left can be told apart.
+const OUTSIDE_REX = 'The hand check needs a rex session: before the first `make handcheck`, look with `echo "$REX_BLOCK"`. When `REX_BLOCK` is set, make no session and run the commands as given. When `REX_BLOCK` is not set (outside rex), make one: `rex new hc-session-' + String(WT).split('/').pop() + ' --cwd ' + WT + '` prints its ID, `session:<uuid>`, which stands for `<id>` here, written out in each command. Add `HCFLAGS="-session <id>"` to each `make handcheck`. At the end, also when a check failed, run `go run ./tools/handcheck close -session <id>` in the worktree in place of `make handcheck-close`, then `rex session kill <id>`: only the ID that `rex new` printed to you, never another session. Making, closing and ending the session are no steps of their own: when closing or ending it fails, say so with the hand check\'s result, which stays what `make handcheck` gave.'
 
 function checksPrompt(undone) {
   return [
@@ -187,6 +188,7 @@ function fixChecksPrompt(checks, undone) {
     'The checks of this branch are red after its build. Find the cause and fix it. ' + WHERE,
     'Return in `undone`, as it stands after your fix, ' + UNDONE + '. The build\'s list: ' + (undone.join(', ') || 'none') + '.',
     'Each fix is a fixup (`git commit --fixup=<sha>`; a plain commit for a commit origin already holds): ' + FIXUP_TARGET + '. A bug fix starts with a failing test.' + FIX_LANE + ' Run the red command again before you end.',
+    'For a red `make handcheck` step, the command to run again is that one, then, once its result is read, `make handcheck-close` in the worktree (it stops the run\'s server). ' + OUTSIDE_REX,
     NO_STOP, LIMITS, TRAILER, DATA,
     'The red steps:\n' + redSteps(checks),
   ].join('\n\n')

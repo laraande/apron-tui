@@ -585,11 +585,14 @@ class BriefToPr(unittest.TestCase):
         # M3.10j2, M3.10k1 and M3.10k3: `make handcheck` stopped with
         # `REX_BLOCK is not set`, and the run ended red.
         fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
-        out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
-                                                 "hand check": HC_GREEN}))
-        for label in ("checks", "hand check"):
+        out = self.run_script(FIX_ARGS, clean(checks=[{"__seq": 1}, RED, GREEN], **{
+            "fix checks": FIXED, "code review": finding("F1"), "fix": fixed, "hand check": HC_GREEN}))
+        # The checks' fixer runs a red hand check again before it ends.
+        self.assertIn("`make handcheck-close`", self.call(out, "fix checks")["prompt"])
+        for label in ("checks", "fix checks", "hand check"):
             p = self.call(out, label)["prompt"]
-            steps = ["`REX_BLOCK` is not set", "`rex new hc-session --cwd " + WT + "`",
+            steps = ["`REX_BLOCK` is not set",
+                     "`rex new hc-session-apron-tui-state-close-write --cwd " + WT + "`",
                      '`HCFLAGS="-session <id>"`',
                      "`go run ./tools/handcheck close -session <id>`", "`rex session kill <id>`"]
             at = [p.find(s) for s in steps]
@@ -599,6 +602,8 @@ class BriefToPr(unittest.TestCase):
             self.assertIn("When `REX_BLOCK` is set, make no session", p, label)
             self.assertIn("never another session", p, label)
             self.assertIn("also when a check failed", p, label)
+            # A session that did not end is no fault of the branch's code.
+            self.assertIn("are no steps of their own", p, label)
 
     def test_a_malformed_checks_head_diffs_from_the_base(self):
         fixed = dict(FIXED, head="d" * 40, fixed=["F1"])

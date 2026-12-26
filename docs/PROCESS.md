@@ -93,7 +93,9 @@ What a run does, in order:
 | Hand check | one agent (`sonnet`), only when a fix of the reviews' findings committed after the checks: `make handcheck` again when a `.hc` scenario changed since the checks ran | it passed, or no scenario changed; red ends the run; an agent that did not return is named in the result |
 
 A run started outside rex plays its scenarios in a rex session that the
-agent makes for them and ends afterwards.
+agent playing them makes and ends afterwards. If that agent dies first, the
+session stays, named `hc-session-<worktree folder>`: `rex session kill` ends
+it.
 
 A run starts at most 15 agents; 5, or 6 with a spec review, when the
 checks are green and nothing is found. It never pushes, rebases,
