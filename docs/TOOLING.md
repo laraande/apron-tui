@@ -47,15 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### The workflow's hand check can't run outside rex
-
-Outside rex `make handcheck` stops (`REX_BLOCK is not set`): the run ends red.
-M3.10j2's build (2026-12-25), M3.10k1's and M3.10k3's (2026-12-26), 3 hits;
-a fix agent passed it in its own `rex new` session with
-`HCFLAGS="-session <id>"`.
-Fix sketch: the checks prompt does the same, then closes the window and
-ends that session. Size S.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.

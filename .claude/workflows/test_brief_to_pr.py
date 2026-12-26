@@ -581,6 +581,25 @@ class BriefToPr(unittest.TestCase):
         self.assertIn("`make handcheck-close`", self.call(out, "hand check")["prompt"])
         self.assertIn("`make handcheck-close`", self.call(out, "checks")["prompt"])
 
+    def test_the_hand_check_runs_outside_rex_in_a_session_of_its_own(self):
+        # M3.10j2, M3.10k1 and M3.10k3: `make handcheck` stopped with
+        # `REX_BLOCK is not set`, and the run ended red.
+        fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
+        out = self.run_script(FIX_ARGS, clean(**{"code review": finding("F1"), "fix": fixed,
+                                                 "hand check": HC_GREEN}))
+        for label in ("checks", "hand check"):
+            p = self.call(out, label)["prompt"]
+            steps = ["`REX_BLOCK` is not set", "`rex new hc-session --cwd " + WT + "`",
+                     '`HCFLAGS="-session <id>"`',
+                     "`go run ./tools/handcheck close -session <id>`", "`rex session kill <id>`"]
+            at = [p.find(s) for s in steps]
+            self.assertNotIn(-1, at, label)
+            self.assertEqual(at, sorted(at), label)
+            # Inside rex nothing changes, and only its own session is ended.
+            self.assertIn("When `REX_BLOCK` is set, make no session", p, label)
+            self.assertIn("never another session", p, label)
+            self.assertIn("also when a check failed", p, label)
+
     def test_a_malformed_checks_head_diffs_from_the_base(self):
         fixed = dict(FIXED, head="d" * 40, fixed=["F1"])
         out = self.run_script(FIX_ARGS, clean(checks=dict(GREEN, head="abc"),
