@@ -98,7 +98,7 @@ and adds something the user can run or check.
 | **M3.9** | Presence: idle status and typing — sliced | Others see you idle and typing | done |
 | **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log` — sliced | Copy a message link | in progress |
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | next |
-| **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10 | See a shared picture in the message pane | next |
+| **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10, but for M3.12a, which comes before M3.10l | See a shared picture in the message pane | in progress |
 | **M4.x** | One PR each: `/upload`; append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
@@ -809,12 +809,14 @@ or changes them before the brief:
 
 M3.11 was agreed 2026-12-16 as a row of M3.1 and made an increment of its
 own on 2026-12-18 (the user); M3.12 came from docs/BACKLOG.md on 2026-12-22
-(the user). One feature each; both are built after M3.10. Each row is the
-increment's agreed scope; its slice list is proposed at its start, and its
-table moves under `## Now:` then; each row keeps its id, and only its label
-is shortened to its letter (`**a**`). Until then a row is labeled with its
-full id (`**M3.5a**`), which `check_brief.py` reads and the Pages index
-leaves out. Item numbers are those of "Design coverage", M3.
+(the user). One feature each; both are built after M3.10, but for M3.12a,
+which comes before M3.10l. Each row is the increment's agreed scope; its
+slice list is proposed at its start, and its table moves under `## Now:`
+then; each row keeps its id, and only its label is shortened to its letter
+(`**a**`). M3.12a starts early and alone, so M3.12's table stays here until
+b starts. Until its table moves a row is labeled with its full id
+(`**M3.5a**`), which `check_brief.py` reads and the Pages index leaves out.
+Item numbers are those of "Design coverage", M3.
 
 ### M3.11: window title
 
@@ -844,7 +846,7 @@ ghostty. Mockup:
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M3.12a** the file card | The `upload` row of D§8.10 in place of the label `upload: <title>`: title, `description`, the type of `og.video` or `og.audio`, `uploading…` without `url`; the hint `o: link`. Nothing fetched, and other embeds keep their label. No mockup of its own (the previews' step 8) | item 21 (the card) | in progress (m3/file-card) | |
+| **M3.12a** the file card | The `upload` row of D§8.10 in place of the label `upload: <title>`: title, the type of `og.video` or `og.audio`, the hint `o: link`, `uploading…` without a `url` that `o` lists, `og.description` in a second row. The `v` view draws it without the hint; one-line places keep the label. Nothing fetched, and other embeds keep their label. No mockup of its own (the previews' step 8). Brief `docs/briefs/M3.12a.md` | item 21 (the card) | in review | #672 |
 | **M3.12b** fetch and decode | `og.image` fetched under D§9.5's rules, its header checked before the decode, then decoded (PNG, JPEG, WebP) within a byte, pixel and time budget; fuzz tests and a decompression bomb. Nothing on screen yet | item 21 (fetch and decode) | planned | |
 | **M3.12c** draw it | After a and b. `p`, or a tap on its hint, opens and closes a message's previews; loading and failure lines; clipped by the pane and by what lies over it; which terminals get kitty graphics, rex among them, also over ssh; sixel or iTerm2 images where Bubble Tea finds them, half-blocks elsewhere, none in ASCII mode or without colors | item 21 (the rest) | planned | |
 
@@ -1105,8 +1107,8 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
 20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.10a1, a2 OSC 52;
     M3.1c1 `Esc` delay) `Esc` delay: done #372.
 21. The upload card and image previews (D§8.10, D§9.5; added 2026-12-22, the
-    user; the card from M4's 6a). (M3.10a2 `o` lists its `url`; M3.12a card;
-    M3.12b fetch and decode; M3.12c the rest)
+    user; the card from M4's 6a). (M3.10a2 `o` lists its `url`; M3.12a card,
+    done; M3.12b fetch and decode; M3.12c the rest)
 Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.
 
 ### M4

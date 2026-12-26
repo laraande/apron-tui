@@ -43,6 +43,9 @@ type Message struct {
 	// Labels name the embeds that are not drawn, one line each, as
 	// `[image: cat.png]` (§3.5.2: a labelled fallback).
 	Labels []sanitize.Safe
+	// Cards are the shared files (§4.8.4), in the embeds' order, drawn
+	// after the text among the Labels (M3.12a, B7).
+	Cards []Card
 }
 
 // Reply is the target of a reply, for its one-line quote.
@@ -63,10 +66,10 @@ type Reply struct {
 }
 
 // Body renders the body of a message: the reply quote, if any, then the
-// text, the embeds' labels, and "(edited)", each line behind the gutter
-// (design §8.5, §9.2). The header row with author and time is the pane's,
-// and so are the reactions (Reactions), which change more often than the
-// text.
+// text, the embeds' labels and file cards, and "(edited)", each line behind
+// the gutter (design §8.5, §9.2). The header row with author and time is the
+// pane's, and so are the reactions (Reactions), which change more often than
+// the text.
 func Body(m Message, o Options) []Line {
 	if !o.Placeholders {
 		o.men = newMentionCtx(m.Mentions)
@@ -97,9 +100,9 @@ const noWrap = 1 << 30
 
 // CopyText is the text of m as `y` copies it (docs/DESIGN.md §9.3; slice
 // M3.10a1, brief docs/briefs/M3.10a1.md, B1 to B5): the text as Body draws
-// it, without the gutter, the reply quote, the labels and "(edited)", only
-// the text's own line breaks, and without the fence lines of a code block or
-// the backticks of a code span. A mention is `@<user_id>` alone,
+// it, without the gutter, the reply quote, the labels, the file cards and
+// "(edited)", only the text's own line breaks, and without the fence lines
+// of a code block or the backticks of a code span. A mention is `@<user_id>` alone,
 // whatever m.Mentions holds. Spaces at a line's end and blank lines before
 // and after the text are left out, and so is the ␛ that stands for a
 // removed escape sequence; a ␛ the text writes itself stays
@@ -281,8 +284,18 @@ func body(m Message, o Options, gutter []span) []Line {
 		out = append(out, replyLine(*m.Reply, o))
 	}
 	text := bodyText(m.Text, m.Markdown, o, gutter)
-	for _, l := range m.Labels {
-		text = append(text, wrap([]span{{"[" + l.String() + "]", attrMark}}, o.width(), gutter, gutter, wordWrap)...)
+	if len(m.Cards) > 0 && strings.TrimSpace(m.Text) == "" {
+		text = nil // a file shared without text starts with its card
+	}
+	cards := m.Cards
+	for i := 0; i <= len(m.Labels); i++ {
+		for len(cards) > 0 && (cards[0].After <= i || i == len(m.Labels)) {
+			text = append(text, cardLines(cards[0], o, gutter)...)
+			cards = cards[1:]
+		}
+		if i < len(m.Labels) {
+			text = append(text, wrap([]span{{"[" + m.Labels[i].String() + "]", attrMark}}, o.width(), gutter, gutter, wordWrap)...)
+		}
 	}
 	if m.Notice {
 		text = asNotice(text)

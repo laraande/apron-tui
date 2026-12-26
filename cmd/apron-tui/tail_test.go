@@ -1454,3 +1454,18 @@ func TestN44_RefusedAfterJoinPromise(t *testing.T) {
 		})
 	}
 }
+
+// M3.12a C11 (B11): the pane's file card leaves tail's label as it was.
+func TestTailFileLabel(t *testing.T) {
+	srv := fakeserver.Start(t)
+	r := startTail(t, "", "--guest", "--", srv.URL, "#Ops")
+	c := srv.Accept()
+	listed(t, c)
+	waitFor(t, r.stderr, "printing #Ops")
+	c.Notify("message", msg("1724803200000", "1724803200000", "ops", `{"user_id":"bob"}`, `,"body":{"text":"","embeds":[{"kind":"upload","title":"demo.mp4","url":"https://f.example/d","og":{"title":"other","video":{"type":"video/mp4"}}},{"title":5,"kind":"upload"}]}`))
+	waitFor(t, r.stdout, "demo.mp4")
+	// A member of the wrong type loses none of the others, as in the UI (B14).
+	if got := r.stdout.String(); !strings.HasSuffix(got, "<bob> [upload: demo.mp4] [upload]\n") {
+		t.Errorf("stdout %q", got)
+	}
+}

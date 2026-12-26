@@ -144,13 +144,9 @@ func (m *Shell) linksOf(it *item) []linkItem {
 		list = append(list, linkItem{link: f.Link, address: m.addressOf(f.Link)})
 	}
 	for _, f := range uploads(it.m.Body) {
-		// N194: listed as sent, whatever its origin; an address of white
-		// space only counts as none, as a pending upload's.
-		l := sanitize.URL(f.URL)
+		// N194: listed as sent, whatever its origin.
+		l, _ := f.link()
 		text := l.Text().String()
-		if strings.TrimSpace(text) == "" {
-			continue
-		}
 		i, ok := at[text]
 		if !ok {
 			i, at[text] = len(list), len(list)
@@ -159,7 +155,7 @@ func (m *Shell) linksOf(it *item) []linkItem {
 			list[i].link = l // as render.Links
 		}
 		if list[i].name.String() == "" {
-			list[i].name = sanitize.Ident(f.Title)
+			list[i].name = f.name()
 		}
 	}
 	var names apronNames
@@ -238,26 +234,13 @@ func (m *Shell) addressOf(l sanitize.Link) sanitize.Safe {
 	return sanitize.Block(b.String())
 }
 
-// upload is what the view reads of an `upload` embed (§4.8.4).
-type upload struct {
-	Kind  string `json:"kind"`
-	Title string `json:"title"`
-	URL   string `json:"url"`
-}
-
 // uploads are a body's shared files that have an address; a pending upload
 // has none yet (B5).
-func uploads(b *proto.Body) []upload {
-	if b == nil {
-		return nil
-	}
-	embeds, _ := b.Embeds.Get()
-	var out []upload
-	for _, raw := range embeds {
-		var u upload
-		_ = proto.Unmarshal(raw, &u) // best effort, as embedLabels
-		if u.Kind == "upload" && u.URL != "" {
-			out = append(out, u)
+func uploads(b *proto.Body) []embed {
+	var out []embed
+	for _, e := range embeds(b) {
+		if _, ok := e.link(); ok && e.kind == "upload" {
+			out = append(out, e)
 		}
 	}
 	return out
