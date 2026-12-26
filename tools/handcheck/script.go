@@ -292,9 +292,16 @@ func validate(s step) error {
 		}
 		// The project file's --store memory stays: `server restart`
 		// starts a server with nothing in it, and a later flag would win.
+		// So does --upload.dir: at start the server deletes the files in
+		// it that its empty store doesn't know.
 		for _, f := range a {
-			if name, _, _ := strings.Cut(strings.TrimLeft(f, "-"), "="); strings.HasPrefix(f, "-") && name == "store" {
+			name, _, _ := strings.Cut(strings.TrimLeft(f, "-"), "=")
+			switch {
+			case !strings.HasPrefix(f, "-"):
+			case name == "store":
 				return fmt.Errorf("server: --store is the project file's (memory), so `server restart` starts with nothing in it")
+			case name == "upload.dir":
+				return fmt.Errorf("server: --upload.dir is the project file's (the run's own folder): at start the server deletes the files in it that it doesn't know")
 			}
 		}
 	case "me":
@@ -347,6 +354,8 @@ func validate(s step) error {
 		}
 	case "share":
 		switch {
+		case len(a) == 3 && a[2] == "pending":
+			return fmt.Errorf("share USER ROOM TITLE pending: no TITLE (\"\" for a file without one)")
 		case len(a) == 3, len(a) == 4 && a[3] == "pending":
 		case len(a) == 5 && a[3] == "type":
 			if !mediaTypeRE.MatchString(a[4]) {

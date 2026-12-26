@@ -60,7 +60,7 @@ type runner struct {
 	meKind    string
 	meID      string
 
-	secrets    []string // every sign-in code and token the run handled: never published
+	secrets    []string // every sign-in code and token (a shared file's write token too) the run handled: never published
 	serverRepo string
 }
 

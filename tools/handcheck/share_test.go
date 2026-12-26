@@ -23,6 +23,8 @@ func TestParseShare(t *testing.T) {
 		{"share bob ops demo.mp4 pending", ""},
 		{"share bob ops \"\"", ""}, // a file with no title
 		{"share bob ops", usage},
+		{"share bob ops pending", "no TITLE"}, // not a finished file named "pending"
+		{"share bob ops pending pending", ""},
 		{"share bob ops demo.mp4 done", usage},
 		{"share bob ops demo.mp4 type", usage},
 		{"share bob ops demo.mp4 pending type video/mp4", usage},
