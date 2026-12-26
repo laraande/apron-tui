@@ -71,8 +71,10 @@ The limit is written out in the test, so that a changed constant fails it.
   - `RoomView`: nothing. At most one per room is held, as today, and its
     messages are the store's own, which has its budget;
   - every other kind: the length of each string and raw JSON value in it, at
-    any depth, plus the size of the entries of its lists and maps. Strings
-    that the session holds too count in full, so the count is never too low.
+    any depth, plus the size of the entries of its lists and maps, and of
+    what each of its pointers leads to (the user, 2026-12-26: replies nested
+    in a message, each empty, take memory too). Strings that the session
+    holds too count in full, so the count is never too low.
 - **F4** The size of an event is worked out once, when it is taken; taking one
   out does not walk the queue (planner, 2026-12-26).
 - **F5** `Session.events` has no places: the session waits with one event until
@@ -163,7 +165,7 @@ The orders in which events come:
 | C1 | `TestRelayByteBound` and `TestSessionHoldsNoEvents` fail at the brief commit and pass at HEAD, not weakened | Reproducing test | test |
 | C2 | The session holds no event but the one it waits with; the moved relay tests pass with what they check unchanged: the count bound, order, one view per room, the end with the context | F1; F2; F5 | test |
 | C3 | At the byte bound, taking one event out lets the session go on only once under 64 MiB; a mix of large and small events arrives whole and in order | F2 | test |
-| C4 | Every kind of `Event` counts each of its strings and raw values: the test finds the kinds from the source or fails for one it does not know, and fills each field; a message with a list of many small entries counts its decoded list, an ordinary one twice its raw JSON | F3 | test |
+| C4 | Every kind of `Event` counts each of its strings and raw values: the test finds the kinds from the source or fails for one it does not know, and fills each field; a message with a list of many small entries counts its decoded list, one with many nested empty replies counts them, an ordinary one twice its raw JSON | F3 | test |
 | C5 | Many `RoomView`s and small events of an ordinary size never reach the byte bound before the 4 096 | F3 | test |
 | C6 | An event's size is worked out once, counted, not timed | F4 | test |
 | C7 | `tail` with its output blocked: the session takes more than 64 further messages and still answers a ping; once unblocked, every line prints, in order | F6 | test |
