@@ -1,8 +1,9 @@
 # M3.10i: Enter in the switcher opens a room to read, against aprond. A
 # public room Ops that bob made and you are not in: it opens with its
-# message and the line above the input, a post is refused and stays
-# typed, R reads it again, /join with no name joins it, and the post then
-# goes. Each check is a checkbox of the PR's "Try it by hand".
+# message and the line above the input, /leave is refused and stays
+# typed (a post joins since M3.10k1: m3.10k1.hc), R reads it again, /join
+# with no name joins it, and a post then goes. Each check is a checkbox
+# of the PR's "Try it by hand".
 
 me    email me@hc.test
 user  bob guest Bob
@@ -19,11 +20,11 @@ check "Enter in the switcher opens the room to read, without joining"
   see   "not joined: new messages don't show"
   row   "#Ops" lacks "2"
 
-check "a message is refused and stays typed"
-  type  "hello ops"
+check "/leave is refused and stays typed"
+  type  "/leave"
   key   enter
   see   "! not joined, nothing sent · /join first" in yellow
-  see   "hello ops"
+  see   "/leave"
   key   ctrl+u
 
 check "R reads it again and says there is nothing new"

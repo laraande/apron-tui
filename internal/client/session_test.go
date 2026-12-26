@@ -35,6 +35,7 @@ type harness struct {
 	// NotJoined events, in order.
 	memberships []MembershipDone
 	roomSets    []RoomSetDone
+	joinsFailed []JoinFailed
 	members     []MemberDone
 	notJoined   []NotJoined
 	roomThreads []RoomThreads
@@ -82,6 +83,7 @@ func (h *harness) note(e Event) {
 		h.commands = append(h.commands, oc.Commands...)
 		h.names = append(h.names, oc.Names...)
 		h.memberships = append(h.memberships, oc.Memberships...)
+		h.joinsFailed = append(h.joinsFailed, oc.JoinsFailed...)
 		h.roomSets = append(h.roomSets, oc.RoomSets...)
 		h.members = append(h.members, oc.Members...)
 	}

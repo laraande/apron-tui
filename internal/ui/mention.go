@@ -132,7 +132,7 @@ func (m *Shell) mentionSpans(d []rune) []runSpan {
 		return nil
 	}
 	ref := m.cur
-	if m.roomOf(ref) == nil {
+	if m.viewRoom(ref) == nil {
 		return nil // no room in the pane: nothing is sent (B6)
 	}
 	var idx *client.PeopleIndex

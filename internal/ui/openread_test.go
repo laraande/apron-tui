@@ -242,7 +242,9 @@ func TestOpenToReadNotSaved(t *testing.T) {
 // no bar, picker or question opens, the draft stays and the text shows.
 func TestOpenToReadRefused(t *testing.T) {
 	const not = notJoinedText
-	lines := []string{"hello", "//x", "/kick bob", "/thread t", "/rename r", "/topic t", "/invite @bob", "/remove @bob", "/leave", "/mute", "/unmute", "/read"}
+	// M3.10k1, B18: a message, a // line, a reply and a reaction are not
+	// among them: they join first (openjoin_test.go).
+	lines := []string{"/kick bob", "/thread t", "/rename r", "/topic t", "/invite @bob", "/remove @bob", "/leave", "/mute", "/unmute", "/read"}
 	state := func(st client.State) func(m *Shell) {
 		return func(m *Shell) { feed(m, serverMsg{0, client.StateChanged{State: st}}) }
 	}
@@ -307,7 +309,7 @@ func TestOpenToReadRefused(t *testing.T) {
 				}
 			})
 		}
-		for _, key := range []string{"r", "t", "e", "d", "M", "+", "m"} {
+		for _, key := range []string{"t", "e", "d", "M", "m"} {
 			t.Run(sname+" key "+key, func(t *testing.T) {
 				m, s, _ := open(t, sname)
 				keys(m, "esc", key)
@@ -331,7 +333,7 @@ func TestOpenToReadRefused(t *testing.T) {
 		for _, caps := range [][]string{{"history", "command"}, {"history"}} {
 			m, s, rec := readingShell(t, Options{}, 100, 30)
 			srvFrame(m, 0, "Example Chat", caps...)
-			lines := []string{"hello", "/kick", "/mute", "/leave"}
+			lines := []string{"/kick", "/mute", "/leave"}
 			if len(caps) == 2 {
 				// With no command either, it runs here and says why not.
 				lines = append(lines, "/status", "/status away")
@@ -341,6 +343,11 @@ func TestOpenToReadRefused(t *testing.T) {
 				if got := noteText(m); got != not {
 					t.Errorf("%v %q: bar %q", caps, line, got)
 				}
+			}
+			// M3.10k1, B6: a message says why, as /join does.
+			joinLineRun(m, "hello")
+			if got := noteText(m); got != "Example Chat has no rooms" {
+				t.Errorf("%v hello: bar %q", caps, got)
 			}
 			joinLineRun(m, "/join")
 			if got := noteText(m); got != "Example Chat has no rooms" {
@@ -547,14 +554,20 @@ func TestOpenToReadLineMouse(t *testing.T) {
 	}
 }
 
-// M3.10i B10, B19, C11: a draft holding a reply from when joined keeps it,
-// the line has the place, and the reply bar comes back once joined.
+// M3.10i B10, B19, C11; M3.10k1, B17: a draft holding a reply from when
+// joined keeps it and shows its bar in the line's place; joined, the bar
+// stays, and with the reply ended the line is back.
 func TestOpenToReadReplyKept(t *testing.T) {
 	m, _, _ := readingShell(t, Options{}, 100, 30)
 	m.reply = &replyDraft{id: store.LogID(at(4, 15, 0))}
-	if !strings.Contains(plainScreen(m), "not joined:") || barRow(m) != "" {
+	if strings.Contains(plainScreen(m), "not joined:") || !strings.Contains(barRow(m), "reply to") {
 		t.Errorf("bar %q", barRow(m))
 	}
+	keys(m, "esc")
+	if !strings.Contains(plainScreen(m), "not joined:") || barRow(m) != "" || m.reply != nil {
+		t.Errorf("reply ended: bar %q", barRow(m))
+	}
+	m.reply = &replyDraft{id: store.LogID(at(4, 15, 0))}
 	feed(m, roomsPut(0, client.Room{ID: "lab", Title: "Lab"}))
 	if m.reading() || m.peek != nil || !strings.Contains(barRow(m), "reply to") || strings.Contains(plainScreen(m), "not joined") {
 		t.Errorf("after join: reading %v, bar %q", m.reading(), barRow(m))
@@ -1108,8 +1121,9 @@ func TestOpenToReadJoinOrders(t *testing.T) {
 		joinLineRun(m, "/join")
 		feed(m, answer)
 		joinLineRun(m, "hello")
-		if got := noteText(m); got != "! #Lab is not listed yet, nothing sent" || len(s.posts) != 0 {
-			t.Errorf("bar %q", got)
+		// M3.10k1, B5: a message goes, and needs no second join.
+		if got := noteText(m); got != "" || len(s.posts) != 1 || !s.posts[0].Join || s.posts[0].RoomID != "lab" {
+			t.Errorf("bar %q, posts %+v", got, s.posts)
 		}
 		m.draft = nil
 		joinLineRun(m, "/join")
@@ -1201,8 +1215,8 @@ func TestOpenToReadGolden(t *testing.T) {
 }
 
 // M3.10i B18, B20, C23: a room joined with the answer before its row, then
-// left elsewhere, is open to read again as any other: the line, the refusal
-// and /join say so.
+// left elsewhere, is open to read again as any other: the line, a post that
+// joins (M3.10k1) and /join say so.
 func TestOpenToReadJoinedThenLeft(t *testing.T) {
 	m, s, rec := readingShell(t, Options{}, 100, 30)
 	joinLineRun(m, "/join")
@@ -1213,7 +1227,7 @@ func TestOpenToReadJoinedThenLeft(t *testing.T) {
 		t.Fatalf("view %v, line %v", m.cur, m.openLineShown())
 	}
 	joinLineRun(m, "hello")
-	if got := noteText(m); got != notJoinedText || len(s.posts) != 0 {
+	if got := noteText(m); got != "" || len(s.posts) != 1 || !s.posts[0].Join {
 		t.Errorf("bar %q, posts %v", got, s.posts)
 	}
 	joinLineRun(m, "/join")
@@ -1326,16 +1340,24 @@ func TestOpenToReadLinkHint(t *testing.T) {
 // M3.10i B12: R reads the room there, so an unsent post's hint names only
 // what works on it.
 func TestOpenToReadUnsentHint(t *testing.T) {
-	m, s, _ := readingShell(t, Options{}, 100, 30)
+	m, s, rec := readingShell(t, Options{}, 100, 30)
 	e := post(1, "hello", client.Queued)
 	e.Post.RoomID = "lab"
 	feed(m, outboxOf(denied(e)))
-	if bar := lastRow(m); !strings.Contains(bar, "↑ discard") || strings.Contains(bar, "retry") {
+	if bar := lastRow(m); !strings.Contains(bar, "↑ retry or discard") {
 		t.Errorf("bar %q", bar)
 	}
 	keys(m, "up")
-	if bar := lastRow(m); !strings.Contains(bar, "x discard · j/k move · i back") || strings.Contains(bar, "retry") || strings.Contains(bar, "e edit") {
+	if bar := lastRow(m); !strings.Contains(bar, "R retry · x discard · e edit") {
 		t.Errorf("selected: bar %q", bar)
+	}
+	// M3.10k1, B15: R retries it, joining first, and reads nothing.
+	var joined []uint64
+	m.retryJoin = func(_ int, key uint64) { joined = append(joined, key) }
+	rec.reads = nil
+	keys(m, "R")
+	if !slices.Equal(joined, []uint64{1}) || len(rec.reads) != 0 || len(s.retries) != 0 {
+		t.Errorf("R: joining retries %v, reads %v, retries %v", joined, rec.reads, s.retries)
 	}
 	keys(m, "x")
 	if !slices.Equal(s.discards, []uint64{1}) || len(s.retries) != 0 {
@@ -1536,9 +1558,9 @@ func TestOpenToReadJoiningTextGoes(t *testing.T) {
 	}
 }
 
-// M3.10i B10, C11: a line that works in the open room, run here or by the
-// server, leaves the draft's hidden reply where it is, and goes without it;
-// once joined the bar is back and the next post is the reply.
+// M3.10k1, B17, C16: in the open room as in a joined one, a line apron-tui
+// runs ends the reply, and /help sent to the server carries it; this
+// changes M3.10i's B10.
 func TestOpenToReadReplyKeptByLines(t *testing.T) {
 	id := store.LogID(at(4, 15, 0))
 	for _, line := range []string{"/help", "/nick Ada", "/read all", "/set return cr", "/create vault", "/join den", "/join"} {
@@ -1550,21 +1572,25 @@ func TestOpenToReadReplyKeptByLines(t *testing.T) {
 			m.markHook = func(int, client.MarkAsk) bool { return true }
 			m.reply = &replyDraft{id: id}
 			joinLineRun(m, line)
-			if len(m.draft) != 0 || m.reply == nil {
+			if len(m.draft) != 0 || m.reply != nil {
 				t.Fatalf("draft %q, reply %v, bar %q", string(m.draft), m.reply, noteText(m))
 			}
 			for _, c := range s.cmds {
-				if c.ReplyTo != "" {
+				if c.ReplyTo != id.String() {
 					t.Errorf("the command replies to %q", c.ReplyTo)
 				}
 			}
-			feed(m, roomsPut(0, client.Room{ID: "lab", Title: "Lab"}))
-			if !strings.Contains(barRow(m), "reply to") {
-				t.Errorf("once joined: bar %q", barRow(m))
+			if line != "/help" {
+				return
 			}
-			joinLineRun(m, "yes")
-			if len(s.posts) != 1 || s.posts[0].ReplyTo != id.String() {
-				t.Errorf("posts %+v", s.posts)
+			if len(s.cmds) != 1 || s.cmds[0].ReplyTo != id.String() {
+				t.Fatalf("cmds %+v", s.cmds)
+			}
+			// Refused, the line comes back with its reply, as in a joined
+			// room.
+			feed(m, cmdEnd(m, s, &proto.Error{Code: proto.CodeDenied, Message: "no"}))
+			if string(m.draft) != "/help" || m.reply == nil || m.reply.id != id {
+				t.Errorf("refused: draft %q, reply %v", string(m.draft), m.reply)
 			}
 		})
 	}
@@ -1576,7 +1602,7 @@ func TestOpenToReadReplyKeptByLines(t *testing.T) {
 	askBegins(m)
 	keys(m, "ctrl+n")
 	feed(m, listing(0, client.NotJoinedRoom{ID: "lab", Title: "Lab"}, client.NotJoinedRoom{ID: "den", Title: "Den"}))
-	if d := m.drafts[labRef]; len(rec.rooms) != 1 || len(d.text) != 0 || d.reply == nil {
+	if d := m.drafts[labRef]; len(rec.rooms) != 1 || len(d.text) != 0 || d.reply != nil {
 		t.Errorf("joins %v, parked %+v", rec.rooms, d)
 	}
 	// /add-server, whose sign-in ends later, here or with another room in
@@ -1593,24 +1619,9 @@ func TestOpenToReadReplyKeptByLines(t *testing.T) {
 			keys(m, "ctrl+p")
 			openFirstNotJoined(m)
 		}
-		if m.cur != labRef || len(m.draft) != 0 || m.reply == nil {
+		if m.cur != labRef || len(m.draft) != 0 || m.reply != nil {
 			t.Errorf("/add-server, away %v: view %v, draft %q, reply %v", away, m.cur, string(m.draft), m.reply)
 		}
-	}
-	// The server refuses /help: the line comes back, the reply stays.
-	m, s, _ := readingShell(t, Options{}, 100, 30)
-	m.reply = &replyDraft{id: id}
-	joinLineRun(m, "/help")
-	feed(m, cmdEnd(m, s, &proto.Error{Code: proto.CodeDenied, Message: "no"}))
-	if string(m.draft) != "/help" || m.reply == nil {
-		t.Errorf("refused: draft %q, reply %v", string(m.draft), m.reply)
-	}
-	// In a joined room a line still ends the reply.
-	m, _, _ = joinShell(Options{}, 100, 30)
-	m.reply = &replyDraft{id: id}
-	joinLineRun(m, "/help")
-	if m.reply != nil {
-		t.Error("a joined room's /help keeps the reply")
 	}
 }
 

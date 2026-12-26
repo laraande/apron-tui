@@ -201,6 +201,12 @@ func (m *Shell) joinAnswered(i int, d client.MembershipDone, failed bool) bool {
 	return true
 }
 
+// joinFollows reports a follow that waits to open room of server i.
+func (m *Shell) joinFollows(i int, room string) bool {
+	f := m.jf
+	return f != nil && f.srv == i && f.keyed && f.room == room
+}
+
 // followJoined opens the room of the follow once it is a row of its
 // server's sidebar, when the input or selection mode is on top: under an
 // overlay, a popup or a question it waits (B5). The open moves the view as

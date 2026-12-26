@@ -223,7 +223,7 @@ func (m *Shell) statusHints(top mode, note bool) ([]string, style) {
 		// A post of this room failed or has no reply for 30 s: Up
 		// reaches it first (the M2.3b2 mockup's decision 2B).
 		words := "retry or discard"
-		if m.reading() {
+		if m.reading() && !m.outRetryable() {
 			words = "discard" // M3.10i B12: R reads the room there
 		}
 		hints, hintSt = []string{g.up + words}, stWarn
@@ -315,15 +315,9 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 	// selRetry before selOut, in the old order: both sync the pane's rows.
 	retry := m.selRetry()
 	if o := m.selOut(); o != nil {
-		if !m.reading() {
-			// An outbox row: its keys (the M2.3b2 mockup's decision 2B).
-			return []string{o.keys, o.short}
-		}
-		if o.discard {
-			// M3.10i: the one of its keys that acts on it there.
-			const x = "x discard"
-			return []string{x + g.sep + "j/k move" + g.sep + "i back", x + g.sep + "i back", x}
-		}
+		// An outbox row: its keys (the M2.3b2 mockup's decision 2B), also
+		// in a room open to read (M3.10k1, B15).
+		return []string{o.keys, o.short}
 	}
 	if retry {
 		// The M2.2e mockup: R first while a row that offers it is

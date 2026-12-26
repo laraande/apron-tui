@@ -458,6 +458,9 @@ func (m *Shell) membershipDone(i int, d client.MembershipDone) tea.Cmd {
 	note := s.cmds[d.Key]
 	delete(s.cmds, d.Key)
 	name := m.leaveName(i, d.Room, note)
+	if d.Join && d.Key == 0 {
+		name = m.joinedName(i, d.Room).String() // a write's join (M3.10k1, B8)
+	}
 	verb := "leave"
 	if d.Join {
 		verb = "join"
@@ -481,7 +484,7 @@ func (m *Shell) membershipDone(i int, d client.MembershipDone) tea.Cmd {
 			m.dropJoining(p)
 		}
 		// M3.10i, B19: nothing is said of the room in view.
-		if mine || note.quiet || m.cur == (roomRef{i, d.Room}) {
+		if mine || note.quiet || m.cur == (roomRef{i, d.Room}) || d.Key == 0 && m.joinFollows(i, d.Room) {
 			return nil // B10: its room opens, or is a row already
 		}
 		return m.say("joined "+name, stFaint)

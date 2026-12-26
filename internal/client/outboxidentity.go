@@ -8,6 +8,7 @@ func (s *Session) outboxLost() {
 	ob := &s.ob
 	ob.mu.Lock()
 	defer ob.mu.Unlock()
+	ob.lostJoins()
 	for _, e := range ob.entries {
 		e.pending = false // the call went with the connection
 		if e.connEnded() {
@@ -30,6 +31,9 @@ func (l *loop) outboxSignedIn(user string) {
 	now := time.Now()
 	ob.mu.Lock()
 	defer ob.mu.Unlock()
+	if ob.user != user {
+		ob.dropJoins()
+	}
 	ob.user = user
 	for _, e := range ob.entries {
 		switch {
@@ -64,6 +68,12 @@ func (l *loop) outboxIdentity(user string, same bool) {
 	ob := &l.s.ob
 	ob.mu.Lock()
 	defer ob.mu.Unlock()
+	if ob.user != user {
+		ob.dropJoins()
+		if l.st != nil {
+			clear(l.st.joinAnsweredRooms)
+		}
+	}
 	ob.user = user
 	now := time.Now()
 	for _, e := range ob.entries {

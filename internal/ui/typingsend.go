@@ -2,7 +2,8 @@ package ui
 
 // Your own typing (§4.6; docs/DESIGN.md §8.9 "Send typing"; slice M3.9b2,
 // docs/briefs/M3.9b2.md). The message draft is the current room's draft
-// when Enter would post it. The session is told when it changes and when
+// when Enter would post it, but for a room open to read, where the post
+// joins first (messageDraft). The session is told when it changes and when
 // it ends, and decides what goes to the server.
 //
 // A change is text the user writes: the four places that write it say so
@@ -20,7 +21,8 @@ type typingDraft struct {
 // messageDraft reports whether the current room's draft is a message
 // draft: not blank, no command, no edit and no thread's title. On a
 // server's own row there is none, also where Enter posts to the default
-// room of a server without `rooms` (N192).
+// room of a server without `rooms` (N192); nor in a room open to read, whose
+// post joins it first: no typing is sent before (M3.10k1, B18).
 func (m *Shell) messageDraft() bool {
 	blank, command := draftKind(m.draft)
 	return !blank && !command && !m.asideOpen() && m.roomOf(m.cur) != nil

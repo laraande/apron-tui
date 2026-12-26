@@ -121,7 +121,10 @@ func (m *Shell) joinHere(i int, text string, bare bool) tea.Cmd {
 	return cmd
 }
 
-// joinWaiting reports a join of room of server i queued and not answered.
+// joinWaiting reports a /join of room of server i queued and not answered. A
+// write's join is none: a /join typed meanwhile is queued, so that its end is
+// told whatever becomes of the write; the session sends one room_join for
+// both (M3.10k1, B3).
 func (m *Shell) joinWaiting(i int, room string) bool {
 	s := &m.servers[i]
 	for key, n := range s.cmds {
@@ -576,7 +579,7 @@ func (m *Shell) joinAccepted(w joinWait) bool {
 		return m.accepted(w.text)
 	case m.draftAt != w.ref:
 		if d, ok := m.drafts[w.ref]; ok && same(d.text) {
-			m.clearLine(w.ref)
+			m.clearParked(w.ref)
 		}
 	}
 	k, ok := m.histKeyOf(w.ref)

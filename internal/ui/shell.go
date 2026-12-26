@@ -265,6 +265,9 @@ type server struct {
 	// unlisted are the rooms a join was confirmed for that have no row
 	// yet (slice M3.10i, B20).
 	unlisted map[string]bool
+	// joinNames are the names of the rooms a write joins first, as they
+	// were when it was made (M3.10k1).
+	joinNames map[string]sanitize.Safe
 	// njHad: an answer came on this session, so a new ask's wait shows
 	// the last one (slice M3.1d5, B5).
 	njHad bool
@@ -400,6 +403,10 @@ type Shell struct {
 	react       *reactState
 	reactRecent []string
 	reactSend   func(i int, msg store.LogID, room string, adds, removes []string) (uint64, error)
+	// reactJoin and retryJoin are their forms for a room that is not
+	// joined (M3.10k1).
+	reactJoin func(i int, msg store.LogID, room string, adds, removes []string) (uint64, error)
+	retryJoin func(i int, key uint64)
 	// links is the links view while `o` opened VIEW, else nil or stale
 	// (links.go). linkSearches, linkLayouts and linkDrawn count the texts
 	// searched, the layouts and the rows converted (tests bound the work).

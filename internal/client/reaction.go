@@ -43,6 +43,10 @@ type ReactInfo struct {
 // rooms), and is written at once when nothing is ahead of it there (B6). A
 // frame over proto.MaxFrameSize is not queued.
 func (s *Session) React(message proto.LogID, room string, adds, removes []string) (uint64, error) {
+	return s.react(message, room, adds, removes, false)
+}
+
+func (s *Session) react(message proto.LogID, room string, adds, removes []string, joins bool) (uint64, error) {
 	if room != "" && !proto.ValidOpaqueID(room) {
 		return 0, ErrBadRoomID
 	}
@@ -50,7 +54,15 @@ func (s *Session) React(message proto.LogID, room string, adds, removes []string
 	if message <= 0 || len(w.adds)+len(w.removes) == 0 {
 		return 0, ErrNoReaction
 	}
-	return s.enqueueMeasured(w)
+	if !joins {
+		return s.enqueueMeasured(w)
+	}
+	if _, err := proto.EncodeRequest(proto.NewRequestID(), w.method(), w.build(nil)); err != nil {
+		return 0, err
+	}
+	return s.addWith(&entry{w: w, reqID: proto.NewRequestID()}, func(_ *outbox, e *entry) {
+		e.joining, e.joinDue = true, true
+	}), nil
 }
 
 // newReactWrite is the intent of adds and removes: without an emoji whose
@@ -104,6 +116,7 @@ type mine struct {
 func (reactWrite) method() string  { return proto.MethodReactions }
 func (w reactWrite) queue() string { return w.room }
 func (reactWrite) creates() bool   { return false }
+func (reactWrite) joinsFirst()     {}
 
 // mySet is the user's set on msg as the reactions here see it (B7):
 // the newest set in the list of sets my reactions wrote and got their

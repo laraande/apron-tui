@@ -354,20 +354,29 @@ While it is open:
 - The sidebar has a dim, italic row for it, without a number: under its room
   for a thread of a room you are in, else after the server's rooms.
   `Ctrl+N`/`Ctrl+P` and the sidebar cursor reach it; the number keys skip it.
-- `/join` joins it. Anything that would change the room or its messages is
-  refused with `! not joined, nothing sent · /join first`, and what you typed
-  stays in the input: a message, `/thread`, `/rename`, `/topic`, `/invite`,
-  `/remove`, `/leave`, `/mute`, `/unmute`, `/read`, a server's command, and in
-  selection mode `r`, `t`, `e`, `d`, `M`, `+` and `m`. Two cases say something
-  else: when the server confirmed your `/join` but has not listed the room yet,
-  `! #ops is not listed yet, nothing sent`; when you are signed out or the
-  session has ended, that you are not signed in or not connected.
+- **Posting joins.** A message (a `//` line too), a reply and a reaction join
+  the room first, without asking, and then go; the empty input says `posting
+  joins`. `r` and `+` work as usual and join nothing: the join comes at your
+  `Enter`, or at the pick, also for taking a reaction back. See [Posting in a
+  room you have not joined](#posting-in-a-room-you-have-not-joined).
+- `/join` joins it without posting. Anything else that would change the room
+  or its messages is refused with `! not joined, nothing sent · /join first`,
+  and what you typed stays in the input: `/thread`, `/rename`, `/topic`,
+  `/invite`, `/remove`, `/leave`, `/mute`, `/unmute`, `/read`, a server's
+  command, and in selection mode `t`, `e`, `d`, `M` and `m`. Two cases say
+  something else: when the server confirmed your join but has not listed the
+  room yet, `! #ops is not listed yet, nothing sent`; when you are signed out
+  or the session has ended, that you are not signed in or not connected.
 - Reading, copying (`y`, `L`), the `v` and `o` views, `/join <name>`,
   `/create`, `/create-private`, `/nick`, `/status`, `/read all`, `/help` and
   apron-tui's own commands (`/set return`, `/mouse`) work as usual.
 - Nothing is marked read, no typing is sent, and nothing is counted or rings.
-- A post or a command of yours still unsent for the room shows there: `x`
-  discards it. `R` reads the room again instead of retrying it.
+- A post, a reaction or a command of yours still unsent for the room shows
+  there. On a selected one the status bar lists the keys that act on it: `x`,
+  and by its state `R`, which joins first, and `e` on a post. An edit, a
+  deletion, a move or a command left from when you were in the room offers
+  only `x`, and a post or a reaction waiting behind it no `R`. On any other
+  row, or none, `R` reads the room again.
 - `Up` in the empty input goes to selection mode, also with `up_edits_last`
   set ([Settings](CONFIGURATION.md#settings)).
 
@@ -377,7 +386,43 @@ apron-tui starts in next time, and closes when you sign out or sign in as
 another account. When it can't be read, the status bar says
 `can't read #ops: <why> · R tries again` (or that the server asks to wait, or
 that the server can't show rooms you haven't joined), and what was loaded
-stays.
+stays. With an unsent post or command of yours at the room's bottom it leaves
+out `R tries again`: `R` on that row acts on the row, so select a message
+first.
+
+#### Posting in a room you have not joined
+
+While the join runs, your message's row says `joining #ops…`, and `x` drops
+the message (the join that was sent stands). Once you are in, the line above
+the input goes; in another room by then, the status bar says `joined #ops`.
+
+A reaction sends all your reactions to the message, so it first waits for the
+room's newest messages, which bring what you changed in another client. A
+server that confirms the join but never lists the room holds it up for at
+most 30 seconds. What you send in the room after it waits behind it.
+
+- If the server refuses the join, or has no rooms by then, nothing is sent.
+  The message stays as a failed row, `could not join #ops: <why>`, with
+  `R retry` (which joins again), `x discard` and `e edit`. Messages you sent
+  after it wait behind it. A reaction goes, and the status bar says
+  `reaction not sent: could not join #ops: <why>`. With another room in view,
+  the status bar says `not sent: could not join #ops: <why>`, and the row is
+  there when you open the room again.
+- A join waits out a server's `retry_after` as a post does (`rate limited —
+  sending again in 12s`) and fails at the third, or after 30 seconds with no
+  answer (`no reply in 30 s`).
+- While you are not connected, a message, a reply and a reaction are refused
+  with `! not connected, nothing sent`, and the draft stays. Two cases say
+  something else: once the session has ended, `! Example Chat is not signed in:
+  nothing sent`; on a server that has no rooms, `Example Chat has no rooms`. A
+  message sent before the connection dropped joins after the reconnect. If you
+  sign in as another account, it fails as any unsent post does, and joins
+  nothing until you press `R`.
+
+The people such a message can mention, and that its `@` list shows, are those
+apron-tui knows to be there: who wrote a loaded message, who joined in what is
+loaded, and, in a public thread, the people of its room when apron-tui knows
+which room that is.
 
 ### The sidebar cursor
 
@@ -1705,7 +1750,8 @@ an `@` inside a URL do not; a paste never opens it) opens a list titled
 `people`, above the input at the `@`: the members of the room in view, except
 you, each as `@user_id` and, dim, their name (left out when it is the ID, case
 ignored, or shows nothing). In a public thread its parent's members are listed
-too.
+too. In a room you have not joined it opens in a message only, with the people
+[a message there can mention](#posting-in-a-room-you-have-not-joined).
 
 A person matches when their ID or their name starts with what you typed after
 the `@`, ignoring case (`@bo` finds `bob`, `bobby` and, by her name, `u_42`

@@ -2,6 +2,8 @@ package client
 
 import (
 	"encoding/json/jsontext"
+	"maps"
+	"time"
 
 	"github.com/laraande/apron-tui/internal/proto"
 )
@@ -46,6 +48,7 @@ func (l *loop) applyList(res jsontext.Value) error {
 		l.endReadJoined(id) // M3.10h
 	}
 	l.listedAgain()
+	maps.DeleteFunc(l.st.joinAnsweredRooms, func(id string, _ time.Time) bool { return !inJoined[id] })
 	for _, id := range before {
 		// What was read of a room not joined is kept (M3.10h).
 		if !inJoined[id] && !l.st.wasRead(id) {
