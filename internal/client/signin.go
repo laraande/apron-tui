@@ -156,8 +156,15 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	// effect. The chosen status comes only from you (§4.5.2).
 	l.st.dropMutes()
 	l.st.holdScope = true // N102
-	st, ok := ar.You.Status.Get()
-	l.st.setStatus(st, ok || ar.You.Status.Null, l.emit)
+	if !l.statusListed {
+		l.held = &heldStatus{} // N159: until a frame lists status
+	}
+	if !ar.You.Status.Set {
+		l.st.setStatus("", false, l.emit)
+	}
+	// N159: on a server that lists no status yours stays not known, as
+	// applyServer left it.
+	l.youStatus(*ar.You)
 	// N84: another account; its rows come with its listing.
 	l.st.unlisted = l.st.unlisted || l.newIdentity && l.server.HasCapability("rooms")
 	l.st.noRooms = !l.server.HasCapability("rooms")

@@ -111,9 +111,7 @@ func (l *loop) nameResult(e *entry, name string, res jsontext.Value) (NameDone, 
 		// §3.3.1: you in a result is complete (slice M2.4f1 B2).
 		l.st.users.replace(you)
 		l.capUsers()
-		if v, ok := you.Status.Get(); ok || you.Status.Null {
-			l.st.setStatus(v, true, l.emit)
-		}
+		l.youStatus(you)
 		l.emit(YouUpdated{You: you})
 	}
 }

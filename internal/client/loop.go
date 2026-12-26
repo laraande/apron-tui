@@ -188,8 +188,8 @@ type sessionState struct {
 	noHistory    bool
 	// dnd is your chosen status dnd, and mutes your mutes, as the server
 	// sent them (§4.5): both silence the bell (bell.go). status is your
-	// chosen status whole, statusKnown whether the server sent one
-	// (status.go).
+	// chosen status whole, statusKnown whether the server sent one and its
+	// frame lists status (status.go, heedsStatus).
 	dnd         bool
 	status      string
 	statusKnown bool
@@ -209,9 +209,6 @@ type sessionState struct {
 	// bound the work (the Pi budget).
 	recordWork int
 	mutes      mutes
-	// muteLimitLogged: the mute limit's line was logged since the mutes
-	// were last dropped.
-	muteLimitLogged bool
 	// side is the joined rooms the sidebar draws, sent as RoomList
 	// and RoomMarks (roomlist.go).
 	side sidebar
@@ -253,6 +250,14 @@ type loop struct {
 	joinSends []string
 	// updateIgnored: a room_update was ignored on this connection (N161).
 	updateIgnored bool
+	// statusListed: a server frame of this connection listed status. held
+	// is what the server sent of status since the auth result while none
+	// had; nil before that result, and once one has (status.go, N159).
+	statusListed bool
+	held         *heldStatus
+	// statusIgnored: something of status was ignored, or held, on this
+	// connection (heedsStatus, N159).
+	statusIgnored bool
 	// rl is this connection's one-room relists (relist.go). relisted: the
 	// rooms one was asked for since the last full listing, so a repeated
 	// frame or join for one asks once. adopting: the rooms adopt is
@@ -741,6 +746,9 @@ func (l *loop) applyServer(srv proto.Server) error {
 		if l.st.statusKnown {
 			l.st.setStatus("", false, l.emit)
 		}
+	} else {
+		l.statusListed = true
+		l.applyHeld()
 	}
 	l.startPing(srv.Ping)
 	if l.st.store == nil {

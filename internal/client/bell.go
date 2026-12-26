@@ -371,6 +371,8 @@ type mutes struct {
 	rooms      map[string]time.Time
 	// roomBytes is the ids of rooms added up, kept in step with rooms.
 	roomBytes int
+	// limitLogged: the limit's line was logged for these mutes (muteRoom).
+	limitLogged bool
 }
 
 // maxMuteIDBytes bounds the muted rooms' ids together (docs/DESIGN.md
@@ -383,12 +385,10 @@ const maxMuteIDBytes = 1 << 20
 // recomputes Quiet and every room's RoomScope, so they go out unmuted;
 // mutesChanged is set as for a status notification.
 func (st *sessionState) dropMutes() {
-	st.muteLimitLogged = false
-	if st.mutes.everything == nil && len(st.mutes.rooms) == 0 {
-		return
+	if st.mutes.everything != nil || len(st.mutes.rooms) != 0 {
+		st.mutesChanged = true
 	}
 	st.mutes = mutes{}
-	st.mutesChanged = true
 }
 
 func (m mutes) all(now time.Time) bool {
@@ -402,8 +402,16 @@ func (m mutes) room(room string, now time.Time) bool {
 
 // statusNotice applies a status notification: a mute of the user's, from
 // any of their connections or at sign-in (§4.5.3, §4.5.4). Idle reports
-// are other clients' business.
+// are other clients' business. While no frame of the connection has listed
+// status, it applies to the mutes held instead (heldStatus, N159).
 func (l *loop) statusNotice(params jsontext.Value) {
+	ms := &l.st.mutes
+	if !l.heedsStatus() {
+		if l.held == nil {
+			return // N159: before the params are read
+		}
+		ms = &l.held.mutes
+	}
 	var p struct {
 		RoomID jsontext.Value `json:"room_id"`
 		Mute   jsontext.Value `json:"mute"`
@@ -438,9 +446,8 @@ func (l *loop) statusNotice(params jsontext.Value) {
 	default:
 		return
 	}
-	ms := &l.st.mutes
 	if room != "" && on {
-		if _, held := ms.rooms[room]; !held && !l.muteRoom(room) {
+		if _, held := ms.rooms[room]; !held && !l.muteRoom(ms, room) {
 			// Not kept, so no echo: a request for it ends as N110's
 			// "nothing changed".
 			return
@@ -471,18 +478,17 @@ func (l *loop) statusNotice(params jsontext.Value) {
 	ms.rooms[room] = until
 }
 
-// muteRoom reports whether the mute of a room not yet muted is kept: fewer
-// rooms than the store's room limit are muted, and the ids stay within
+// muteRoom reports whether the mute of a room not yet muted is kept in ms:
+// fewer rooms than the store's room limit are muted, and the ids stay within
 // maxMuteIDBytes. The first refusal is logged, until the mutes are dropped.
 // A timed mute that ended still counts until it is unmuted or dropped.
-func (l *loop) muteRoom(room string) bool {
-	ms := &l.st.mutes
+func (l *loop) muteRoom(ms *mutes, room string) bool {
 	limit := l.s.cfg.Limits.WithDefaults().Rooms
 	if len(ms.rooms) < limit && ms.roomBytes+len(room) <= maxMuteIDBytes {
 		return true
 	}
-	if !l.st.muteLimitLogged {
-		l.st.muteLimitLogged = true
+	if !ms.limitLogged {
+		ms.limitLogged = true
 		l.s.log.Info("muted rooms reached the limit; later rooms' mutes are not kept", "limit", limit)
 	}
 	return false

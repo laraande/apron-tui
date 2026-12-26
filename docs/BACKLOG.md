@@ -77,37 +77,6 @@ later, which the fix lane does not work. That section's intro says
 which such bugs stay here (security, the wrong account, server or room,
 lost data, a crash or a stall: the §9.10 list).
 
-### A `status` notification after a frame without `status` mutes again
-
-- **Kind:** bug
-- **What goes wrong:** three paths apply a mute or your status whatever
-  the current server frame lists: `statusNotice`
-  (internal/client/bell.go) applies a `status` notification, the reply
-  to a waiting rename `me` request applies `you.status` (name.go), and
-  a `user` notification applies `you.status` (identity.go). A late echo
-  of a pause or room mute sent just before a frame that drops `status`,
-  a rename answered after it with `"status":"dnd"`, or any such
-  notification from a broken server, sets the mute or dnd again after
-  the frame cleared it. `SetMute` and `SetStatus` then answer "no
-  mutes" / "no status", so it cannot be undone until the next sign-in,
-  and the bell stays silent. N159 (c) asks whether a client ignores
-  them.
-- **Where seen:** the code and spec reviews of
-  fix/status-drop-keeps-mutes, 2026-12-19, by reading the code.
-- **Severity:** low: needs a server to drop `status` mid-connection,
-  then either a request in flight (a mute, or a rename) or a broken
-  server sending a mute or status with none in flight.
-- **Fix:** fix lane (`internal/client`): ignore a `status` notification
-  with `mute`, and `you.status` in a rename reply or a `user`
-  notification, while the server frame lists no `status`; decide with
-  it whether the sign-in's `you.status` follows the same rule. The
-  tests that send `status` notifications on a server without `status`
-  change with it, so the brief says so: those on `histServer`, through
-  `connect` or `liveAt100` (grep for `Notify("status"`), such as
-  `TestN102_MutesKeptOverSignIn`, `TestN102_StatusFrameAgainBeforeLive`,
-  `TestNotifyMutes`, `TestQuiet`, `TestRoomScope` and
-  `TestN103_TimedMuteEndsLocally`.
-
 ### Past the dropped-room record, each own join or watch lists again
 
 - **Kind:** bug
