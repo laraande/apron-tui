@@ -37,9 +37,7 @@ func TestFillForUnread(t *testing.T) {
 			hr := c.Take("history", `{"room_id":"a","before":"1000"}`)
 			c.Reply(hr.ID, page("801", "1000", true, "1000", "500", m("900", "900", "a")))
 			hr = c.Take("history", `{"room_id":"a","before":"800","limit":200}`)
-			if _, ok := hr.Keys["after"]; ok {
-				t.Fatalf("fill page with after: %s", hr.Raw)
-			}
+			wantBackward(t, hr)
 			c.Reply(hr.ID, page("601", "800", true, "1000", "500", m("700", "700", "a")))
 			hr = c.Take("history", `{"room_id":"a","before":"600"}`)
 			c.Reply(hr.ID, page("500", "600", false, "1000", "500", m("550", "550", "a")))
@@ -238,9 +236,7 @@ func TestFillAfterHeldLoadDropped(t *testing.T) {
 		hr := c.Take("history", `{"room_id":"a","after":"1001","before":"1200"}`)
 		c.Reply(hr.ID, page("1001", "1200", false, "1200", "700"))
 		hr = c.Take("history", `{"room_id":"a","before":"800"}`)
-		if _, ok := hr.Keys["after"]; ok {
-			t.Fatalf("not a fill page: %s", hr.Raw)
-		}
+		wantBackward(t, hr)
 		c.Reply(hr.ID, page("700", "800", false, "1200", "700"))
 		noRequest(t, c, "history")
 		wantSegs(t, h, "a", "[700 1200]")
