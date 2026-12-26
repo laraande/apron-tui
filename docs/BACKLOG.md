@@ -77,40 +77,6 @@ later, which the fix lane does not work. That section's intro says
 which such bugs stay here (security, the wrong account, server or room,
 lost data, a crash or a stall: the §9.10 list).
 
-### Each room's first count at start walks the room for your newest message
-
-- **Kind:** bug
-- **What goes wrong:** when a tracked room settles at its first
-  recovery from a saved cursor, the raise to your own newest message
-  (`NewestFrom`) walks the room's messages outside the unread work
-  count. (The other half of this entry, a new map of every saved room
-  built for each room that settles, went with refactor/session-positions,
-  2026-12-16: the session now loads the saved cursors once per sign-in.)
-- **Where seen:** the code review of the closed-app unread fix
-  (fix/closed-app-unread), 2026-12-12; not measured on the Pi.
-- **Severity:** low: a slower start with many rooms, most of all on the
-  Pi; counts are right.
-- **Fix:** fix lane, after a Pi measurement at start with many rooms:
-  count the `NewestFrom` walk in the unread work bound.
-
-### The `#` popup works out its rows several times per update
-
-- **Kind:** bug
-- **What goes wrong:** with the cursor in a `#` word, one key press
-  works out the popup's rows about eight times (`compSet` from
-  `compKey`, `compSync`, `compShown`, `overlayComplete` and the status
-  bar), each a pass over all of the server's rooms with
-  `sanitize.Ident` and the room's name. Each pass visits a room once
-  (slice M3.1c2, B4), but a key press visits it about eight times.
-- **Where seen:** the code reviews of slice M3.1c2
-  (m3/completion-rooms), 2026-12-17; not measured.
-- **Severity:** low until measured: with 10,000 rooms it is about
-  80,000 room visits per key, which may lag on the Pi.
-- **Fix:** fix lane: measure on the Pi with 10,000 rooms; if it lags,
-  work out the set once per update (in `compSync`), cached on the
-  draft, the cursor and a generation that each room change bumps, and
-  count visits per key press in `TestCompletionRoomsCap`.
-
 ### A gap load from below dropped when the memory limit arrives during its wait
 
 - **Kind:** bug
