@@ -1,14 +1,14 @@
 {
  "date": "2026-12-26",
- "commit": "2c35d51b0b4aee5bdd1d773e5fb94c9839bfd3e1",
+ "commit": "a8c1d00faeee63f0c0afe9f119cd9409e12cf041",
  "lines": {
   "ci": 1519,
-  "docs": 65416,
+  "docs": 65538,
   "integration": 1931,
-  "production": 54409,
+  "production": 54419,
   "testdata": 16198,
   "testinfra": 2877,
-  "tests": 142033,
+  "tests": 142308,
   "tooling": 21350,
   "website": 20303
  },
@@ -20,8 +20,8 @@
   },
   {
    "path": "internal/client",
-   "code": 13488,
-   "tests": 43185
+   "code": 13498,
+   "tests": 43460
   },
   {
    "path": "internal/render",
