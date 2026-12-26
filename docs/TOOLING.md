@@ -149,7 +149,9 @@ is restored.
   fix/one-box-overlays (2026-12-21), so its brief's C8 left them out;
   the second check of `m3.1b4.hc` fails since Enter after `/kick @bob`
   sends `/kick @guest_1` (met building fix/late-command-answer,
-  2026-12-23; hits: 2). Parked: Now was full; un-parks when a PR changes
+  2026-12-23); `m2.2h5.hc` stops at its Preferences check, whose 30 `j`
+  no longer reach the end, and passes with 90 (#674, 2026-12-26;
+  hits: 3). Parked: Now was full; un-parks when a PR changes
   the `/` or `@` popup or the status menu, which then updates its
   scenario.
 
