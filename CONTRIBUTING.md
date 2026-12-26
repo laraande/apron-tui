@@ -326,7 +326,8 @@ work that didn't need to run counts as passed.
 ready and behind `main`.** The ruleset on `main` requires a branch to be
 up to date before it merges, so that CI has tested the PR together with
 everything merged before it: two PRs green alone can break `main`
-together. A draft that doesn't conflict waits, since each update reruns
+together. A draft that doesn't conflict waits until it is about to be
+made ready (the `pr-ready` skill, step 4), since each update reruns
 CI. Who rebases a branch before its PR opens, and how, is in
 `docs/PROCESS.md`, "Rebasing a branch". After a merge that touched
 `docs/BACKLOG.md`, `python3 -I -B .claude/scripts/backlog_merge.py

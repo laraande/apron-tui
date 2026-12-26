@@ -370,6 +370,23 @@ class ReportTest(unittest.TestCase):
         fields = next(a[a.index("--json") + 1] for a in self.calls if a[:3] == ["gh", "pr", "list"] and "open" in a)
         self.assertIn("mergeStateStatus", fields.split(","))
 
+    def test_blocked_says_behind_is_not_known(self):
+        # GitHub answers BLOCKED, not BEHIND, while the checks run or fail.
+        self.open_prs[1]["mergeStateStatus"] = "BLOCKED"
+        _, out = self.report()
+        line = out.split("1. Ready to merge")[1].split("#21")[1].split("#20")[0]
+        self.assertIn("behind main or not: known once ci is green", line)
+        self.assertNotIn("merges cleanly", line)
+
+    def test_a_backlog_pr_behind_main_says_so(self):
+        self.open_prs.append(pr(25, title="docs(backlog): old", files=("docs/BACKLOG.md",), state="BEHIND"))
+        self.open_prs.append(pr(26, title="docs(backlog): wip", files=("docs/BACKLOG.md",), state="BEHIND", draft=True))
+        _, out = self.report()
+        two = out.split("2. Backlog PRs")[1].split("3. Waiting")[0]
+        self.assertIn("behind main", two.split("#25")[1].split("#26")[0])
+        self.assertNotIn("behind main", two.split("#26")[1])
+        self.assertIn(", draft", two.split("#26")[1])
+
     def test_the_lists(self):
         code, out = self.report()
         self.assertEqual(code, 0)

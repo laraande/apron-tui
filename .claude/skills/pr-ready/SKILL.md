@@ -849,11 +849,14 @@ they are what they are, and other guides point here:
   again; then say what failed and what was done. Never dismiss a CodeQL
   alert without asking: dismissing is visible on GitHub. `CONFLICTING`,
   `MERGED` or `CLOSED`: as for the merge watch, below.
-- When CI is green, tell the user the PR is ready and watch for the
-  merge in the background the same way: listen for a state change
-  and for a merge conflict (another PR's merge, which leaves this one
-  behind main, sends no event: the 10-minute read finds it), read the
-  PR's state at the start and on each wake, and fall back to the 5-minute poll:
+- When CI is green, read `gh pr view <n> --json mergeStateStatus` once:
+  on `BEHIND` (another PR merged meanwhile), go to that case below.
+  Otherwise tell the user the PR is ready and watch for the merge in
+  the background the same way: listen for a state change and for a merge
+  conflict (another PR's merge, which leaves this one behind main, sends
+  no event: a 10-minute read finds it, the second when GitHub still
+  answers `UNKNOWN` to the first), read the PR's state at the start and
+  on each wake, and fall back to the 5-minute poll:
 
   ```sh
   n=<n>; ev=com.github.pull_request
@@ -870,11 +873,15 @@ they are what they are, and other guides point here:
   `CONFLICTING` or `BEHIND` (GitHub refuses the merge until the branch
   is up to date): `git fetch origin`, then merge `origin/main` in,
   without asking when it merges cleanly (CONTRIBUTING.md, "Pull
-  requests and CI"). When the merge touched `docs/BACKLOG.md`, run
+  requests and CI"). Resolve a plain conflict; ask the user when the
+  resolution isn't plain. When the merge touched `docs/BACKLOG.md`, run
   `python3 -I -B .claude/scripts/backlog_merge.py check`; on a problem
   line, fix the file as it says and amend the merge before pushing (a
   line saying both sides changed an entry asks for a read: the entry
   is right when it holds both changes).
-  Then push, tell the user the PR waits for CI again, and watch it. A
-  check red only now is the clash this is for: fix it in this PR, as
+  Then push, tell the user the PR waits for CI again, and watch it. For
+  a check red only now, look at main's own CI first (`gh run list
+  --branch main`): when main fails the same way, tell the user and wait
+  for main's fix, then merge that in. When main is green, it is the clash
+  this is for (or a flaky test: rerun it once): fix it in this PR, as
   above. Never merge the PR: the user does.

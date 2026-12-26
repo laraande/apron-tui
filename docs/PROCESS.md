@@ -613,8 +613,9 @@ wake the loop reads the PR and its checks and decides from that read
 alone, and a failed read means wait. CI is done when no check is
 pending and the two required ones (`ci-ok`, `codeql-ok`) have reported
 on the commit last pushed. A failed check is fixed without being asked,
-with a new commit. A conflict is resolved by merging `main` in. The
-watch reads a PR only as fields (state, mergeable, checks), never a
+with a new commit. `main` is merged in when the PR conflicts with it or
+is behind it, which leaves the PR waiting for CI again. The watch reads a
+PR only as fields (state, mergeable, mergeStateStatus, checks), never a
 body, comment, review or CI log, which anyone can write to.
 
 ## The scripts under `.claude/scripts/`

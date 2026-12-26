@@ -14,13 +14,15 @@ Eight lists:
 1. Pull requests ready to merge, in a suggested order: docs-only first
    (only Markdown no line of docs-coupled.txt lists), then by lines changed. Each
    with its CI state, whether it conflicts with main or is behind it
-   (the ruleset refuses both), and its Deferred
+   (the ruleset refuses both; GitHub says behind only once the checks
+   passed, so until then the line says it isn't known), and its Deferred
    section's items, each with the entry it names (a BACKLOG entry, found
    at origin/main or on the PR's branch, a Now entry of the tooling
    backlog, or a known gap: a row of docs/DESIGN.md §9.10) or "no entry
    found".
 2. Backlog PRs waiting to be accepted: a `docs(backlog)` title, or
-   docs/BACKLOG.md as the only file.
+   docs/BACKLOG.md as the only file. One that is no draft has the merge
+   state of list 1.
 3. Entries waiting on a decision: "(the user decides)" in the title, or
    a **Fix** that starts "the user decides", each with its section and
    **Kind** (bug, feature, enhancement, chore), and the question: that
@@ -383,6 +385,19 @@ def _read(snap, rel):
         return None
 
 
+def merge_state(p):
+    """How an open PR stands to main, from GitHub's two fields."""
+    if p.get("mergeable") == "CONFLICTING":
+        return "conflicts with main"
+    if p.get("mergeStateStatus") == "BEHIND":
+        return "behind main: needs main merged in"
+    if p.get("mergeable") != "MERGEABLE":
+        return "conflicts unknown (GitHub still checking)"
+    if p.get("mergeStateStatus") in ("CLEAN", "UNSTABLE", "HAS_HOOKS"):
+        return "merges cleanly"
+    return "no conflict; behind main or not: known once ci is green"  # BLOCKED hides it
+
+
 def report(run, snap, now, days, worktrees=None, windows=None):
     """Print the lists (7, and 8 when `windows` is given). `run(argv)` returns a command's stdout, or None on failure;
     `snap` holds the repo files (SNAPSHOT) as --rev has them; `worktrees()`
@@ -416,14 +431,10 @@ def report(run, snap, now, days, worktrees=None, windows=None):
         if len(open_prs) >= OPEN_LIMIT:
             print(at_limit)
         for p in ready:
-            merge = {"MERGEABLE": "merges cleanly", "CONFLICTING": "conflicts with main"}.get(
-                p.get("mergeable"), "conflicts unknown (GitHub still checking)")
-            if p.get("mergeStateStatus") == "BEHIND":  # GitHub says so only once the checks passed
-                merge = "behind main: needs main merged in"
             kind = "docs-only" if docs_only(_paths(p), patterns) else "code or tooling"
             print("   #%d %s" % (p["number"], c(p.get("title", ""), 90)))
             print("      %s, +%d/-%d, ci %s, %s" % (kind, p.get("additions", 0), p.get("deletions", 0),
-                                                   ci_state(p.get("statusCheckRollup")), merge))
+                                                   ci_state(p.get("statusCheckRollup")), merge_state(p)))
             items = deferred_items(p.get("body"))
             if items is None:
                 print("      no Deferred section")
@@ -461,7 +472,7 @@ def report(run, snap, now, days, worktrees=None, windows=None):
         for p in sorted(bl, key=lambda p: p["number"]):
             print("   #%d %s (+%d/-%d, ci %s%s)" % (p["number"], c(p.get("title", ""), 90), p.get("additions", 0),
                                                   p.get("deletions", 0), ci_state(p.get("statusCheckRollup")),
-                                                  ", draft" if p.get("isDraft") else ""))
+                                                  ", draft" if p.get("isDraft") else ", " + merge_state(p)))
 
     print()
     print("3. Waiting on your decision (BACKLOG)")

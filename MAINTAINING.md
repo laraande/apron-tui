@@ -154,9 +154,12 @@ The maintainer merges; nobody merges their own PR.
   apart). So each merge leaves the other ready PRs behind: `main` is
   merged into them and their CI runs again. The session watching a PR
   does that by itself (the `pr-ready` skill, step 5). For a PR without
-  one (HISTORY.md's, a contributor's), press "Update branch" on GitHub;
-  for Dependabot's, comment `@dependabot rebase`. A draft waits until it
-  is ready. A red `main` is still fixed before anything else merges.
+  one (HISTORY.md's, a contributor's), press "Update branch" on GitHub,
+  or, when it changes `docs/BACKLOG.md`, merge `main` in locally and run
+  the check CONTRIBUTING.md names ("Pull requests and CI"); for
+  Dependabot's, comment `@dependabot rebase`. A draft waits until it is
+  about to be made ready. A red `main` is still fixed before anything
+  else merges.
 - **HISTORY.md's standing PR** (a `docs/history-nightly-<date>` branch)
   is a nightly job's: each night adds the entries of what merged since.
   Merge it whenever its entries read right; the next night with an entry
