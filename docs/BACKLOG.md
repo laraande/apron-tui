@@ -373,24 +373,6 @@ lost data, a crash or a stall: the §9.10 list).
   sender and build of today; tests for a mention, the typing part, `/invite`
   and `/remove`.
 
-### The events that wait for the UI have no byte bound
-
-- **Kind:** bug
-- **What goes wrong:** `relay` (`internal/ui/run.go`) holds up to 4 096
-  events (`relayCap`) while the shell takes none, as with an editor open
-  from the Preferences, and a `MessageApplied` may hold a 16 MiB record,
-  so a server sending large records can run apron-tui out of memory and
-  lose the unsent posts. The session's own channel in front of it
-  (`Session.events`, `internal/client/session.go`) holds 64 events with no
-  byte bound either, also for `tail`, whose output may be paused.
-- **Where seen:** while writing the brief of the recovery buffers' byte
-  bound, 2026-12-25, by reading the code; not reproduced. The channel: the
-  code review of that fix, the same day.
-- **Severity:** low.
-- **Fix:** fix lane (`internal/ui`, `internal/client`): a byte bound beside
-  the count, for `relay` and for `Session.events`, past which the session
-  waits, as it does past the count.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -1834,10 +1816,11 @@ legacy-safe set (docs/DESIGN.md §8.3).
     a read cursor ahead of the newest record, a gap left after a
     room's recovery ends.
   - Panics: in the Bubble Tea loop, in `ui`'s own goroutines (the
-    relay, the client run), in `client`'s goroutines, and in the
-    planned `vtembed`. Bubble Tea's own panic catching keeps only
-    `tea.ErrProgramPanic`, so `ui` runs with `tea.WithoutCatchPanics`
-    and its own recover, which restores the terminal, then reports.
+    client run), in `client`'s goroutines (the relay among them, which
+    `tail` runs too), and in the planned `vtembed`. Bubble Tea's own
+    panic catching keeps only `tea.ErrProgramPanic`, so `ui` runs with
+    `tea.WithoutCatchPanics` and its own recover, which restores the
+    terminal, then reports.
   - Spec violations by servers: a frame that does not decode, or a
     result the spec does not allow, reported by kind only, tagged with
     server software and protocol version: evidence for NOTES.md's

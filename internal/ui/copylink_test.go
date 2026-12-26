@@ -415,6 +415,7 @@ func linkSession(t *testing.T) (m *Shell, connect func(latest, page string) *fak
 	m = shellWith(Options{}, 100, 30, []Server{{Address: fs.URL, Session: sess}})
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
+	events := readEvents(sess)
 	go func() { _ = sess.Run(ctx) }()
 	pump = func() {
 		for range 3 {
@@ -422,7 +423,7 @@ func linkSession(t *testing.T) (m *Shell, connect func(latest, page string) *fak
 			synctest.Wait()
 			for more := true; more; {
 				select {
-				case e := <-sess.Events():
+				case e := <-events:
 					m.Update(serverMsg{0, e})
 				default:
 					more = false

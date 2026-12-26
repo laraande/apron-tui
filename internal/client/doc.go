@@ -52,6 +52,8 @@
 //     the outbox shares; an auth or room-list reply's retry_after, and a
 //     page sign-in's closing notice, take the same wait.
 //   - events.go: the events.
+//   - relay.go: Relay, which holds the events that wait for the UI or
+//     tail, up to a count and a byte bound.
 //   - roomlist.go: the joined rooms as the sidebar draws them, sent whole
 //     as RoomList when they change: listings, room_update, rooms learned
 //     from messages; a change of marks alone (ready, failed, a thread's
@@ -119,8 +121,10 @@
 //     history page is decoded there.
 //  4. After the frame, run calls viewChanged (view.go): a coalesced
 //     RoomView of the watched room goes out with sendView.
-//  5. In internal/ui, RunShell's relay (run.go) passes each event to Bubble
-//     Tea as a serverMsg; (*Shell).event (internal/ui/events.go) takes it.
+//  5. Relay (relay.go) takes each event from the session and holds it
+//     until its user does; in internal/ui, RunShell's send passes it to
+//     Bubble Tea as a serverMsg; (*Shell).event (internal/ui/events.go)
+//     takes it.
 //
 // A reply takes the same road to run, then reply, which finds the request
 // it answers (authResult, applyList, historyReply, loadReply, ...).

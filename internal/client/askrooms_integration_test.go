@@ -36,7 +36,7 @@ func TestIntegrationAskRooms(t *testing.T) {
 		t.Helper()
 		for {
 			select {
-			case e := <-ada.s.Events():
+			case e := <-ada.events:
 				if rl, is := e.(RoomList); is {
 					ada.rows = rl.Rooms // for ada.row below
 				}

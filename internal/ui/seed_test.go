@@ -32,12 +32,13 @@ func TestSignInAnotherUserSignedOutBeforeListing(t *testing.T) {
 		m.connect(0, srv)
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
+		events := readEvents(next)
 		go func() { _ = next.Run(ctx) }()
 		c := fs.Accept()
 		c.SendServer(`{"apron":11,"auth":["guest"],"capabilities":["rooms","history"]}`)
 		a := c.Expect("auth")
 		c.ReplyError(a.ID, -32001, "no")
-		for e := range next.Events() {
+		for e := range events {
 			m.Update(serverMsg{0, e})
 		}
 		if n := len(m.servers[0].rooms); n != 0 {

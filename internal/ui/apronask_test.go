@@ -820,6 +820,7 @@ func askFakeserver(t *testing.T, f func(t *testing.T, m *Shell, c *fakeserver.Co
 		m := shellWith(Options{}, 100, 30, []Server{{Address: fs.URL, Session: sess}})
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
+		events := readEvents(sess)
 		go func() { _ = sess.Run(ctx) }()
 		pump := func() {
 			for range 3 {
@@ -827,7 +828,7 @@ func askFakeserver(t *testing.T, f func(t *testing.T, m *Shell, c *fakeserver.Co
 				synctest.Wait()
 				for more := true; more; {
 					select {
-					case e, ok := <-sess.Events():
+					case e, ok := <-events:
 						if more = ok; ok {
 							m.Update(serverMsg{0, e})
 						}

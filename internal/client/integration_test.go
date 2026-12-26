@@ -88,6 +88,21 @@ func startAprondWith(t *testing.T, args ...string) (string, *aprondLog) {
 	return "", nil
 }
 
+// readEvents reads s's events into a large channel from the start, as
+// Relay does for the UI and tail: a session holds none itself, so one with
+// no reader waits at its next event, also while the test waits for another
+// connection. The channel is closed once Run returned and all is read.
+func readEvents(s *Session) <-chan Event {
+	ch := make(chan Event, 1<<12)
+	go func() {
+		defer close(ch)
+		for e := range s.Events() {
+			ch <- e
+		}
+	}()
+	return ch
+}
+
 // A guest signs in, lists rooms, and receives a message that another
 // connection posts.
 func TestIntegrationGuestTail(t *testing.T) {
@@ -100,11 +115,12 @@ func TestIntegrationGuestTail(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() { done <- s.Run(ctx) }()
+	events := readEvents(s)
 
 	var room string
 	for room == "" {
 		select {
-		case e := <-s.Events():
+		case e := <-events:
 			switch e := e.(type) {
 			case RoomsListed:
 				if len(e.Joined) > 0 {
@@ -146,7 +162,7 @@ func TestIntegrationGuestTail(t *testing.T) {
 
 	for {
 		select {
-		case e := <-s.Events():
+		case e := <-events:
 			if m, ok := e.(MessageApplied); ok && m.Message.Body != nil {
 				if txt, _ := m.Message.Body.Text.Get(); strings.Contains(txt, "hello from integration") {
 					if m.Change != ChangeNew {
