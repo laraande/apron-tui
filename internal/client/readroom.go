@@ -625,6 +625,7 @@ func (l *loop) joinWaits(rooms []string) {
 			continue
 		}
 		if d := time.Until(t.delayUntil); d > ShortWait {
+			l.takeBuffer(t.rec)
 			t.phase, t.delayed, t.rec = PhaseFailed, true, nil
 			l.reportFailed(room, t, RoomRecovery{RoomID: room, Phase: PhaseFailed,
 				Reason: "history delayed by the server", RetryIn: d})

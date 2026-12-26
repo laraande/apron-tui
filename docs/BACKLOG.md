@@ -174,27 +174,6 @@ lost data, a crash or a stall: the §9.10 list).
   flight is applied; with tests held over a reconnect whose recovery
   brings the room to its limit, and over a short wait.
 
-### The recovery buffer and the frame queue have no byte bound
-
-- **Kind:** bug
-- **What goes wrong:** since the read limit went from 1 MiB to 16 MiB
-  (N13, 2026-12-15), one record can be 16 MiB. The recovery buffer is
-  bounded by count only (10 000 records a room, outside the store's
-  byte budget), and the loop's frame queue (256 frames) by count too,
-  so their worst case grew 16 times: far more than the 128 MiB a
-  server's records may take. Running out of memory kills apron-tui,
-  and the posts not yet sent, which live only in memory, are lost.
-- **Where seen:** the code and spec reviews of the read-limit PR
-  (2026-12-15), by reading the code; deferred by the user. Split from
-  the display cost (now docs/DESIGN.md §9.10) on 2026-12-18: a crash is never
-  a known gap.
-- **Severity:** low: needs a server sending records near the read
-  limit during a recovery; worst on the Pi.
-- **Fix:** the fix lane (`internal/client`): a byte bound on the
-  recovery buffer (an overflow past it, as at the count limit, V-P-4),
-  and the frame queue's worst case in docs/DESIGN.md §4.6; a test with the
-  fake server.
-
 ### A `status` notification after a frame without `status` mutes again
 
 - **Kind:** bug
@@ -408,6 +387,24 @@ lost data, a crash or a stall: the §9.10 list).
 - **Fix:** fix lane: set `tokenLost` there too, only for a new token, as
   F2 and F3 of `docs/briefs/fix-register-unsaved-token.md` say (a server
   may repeat the one sent, N49), with a test beside those of `--register`.
+
+### The events that wait for the UI have no byte bound
+
+- **Kind:** bug
+- **What goes wrong:** `relay` (`internal/ui/run.go`) holds up to 4 096
+  events (`relayCap`) while the shell takes none, as with an editor open
+  from the Preferences, and a `MessageApplied` may hold a 16 MiB record,
+  so a server sending large records can run apron-tui out of memory and
+  lose the unsent posts. The session's own channel in front of it
+  (`Session.events`, `internal/client/session.go`) holds 64 events with no
+  byte bound either, also for `tail`, whose output may be paused.
+- **Where seen:** while writing the brief of the recovery buffers' byte
+  bound, 2026-12-25, by reading the code; not reproduced. The channel: the
+  code review of that fix, the same day.
+- **Severity:** low.
+- **Fix:** fix lane (`internal/ui`, `internal/client`): a byte bound beside
+  the count, for `relay` and for `Session.events`, past which the session
+  waits, as it does past the count.
 
 ## Before the first release
 

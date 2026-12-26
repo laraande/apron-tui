@@ -1158,6 +1158,17 @@ running total per server.
 | Kept user objects of one server | 32 MiB | 1. Drop the `ext` of users, largest first. 2. Drop users who are in no kept room and wrote no kept message. 3. Reduce the remaining ones to `user_id` and `name`. | (planned) | (planned) |
 | One kept user object | 64 KiB | Reduced to `user_id` and `name` (cut to the display maximum). | (planned) | (planned) |
 | One record | the 16 MiB read limit | A larger frame closes the connection (D§9.9). | `client.ReadLimit` | `TestReadLimit` |
+| Recovery buffers of one session, together (raw record bytes) | 64 MiB | The buffer that holds the most overflows, whichever room the record was for (D§6.3). | `client.BufferBytesMax` | `TestRecoveryBufferBytesRestart` |
+| Server frames waiting for the session loop (decoded parts; also 256 places) | 32 MiB | The connection's reader waits, and reads nothing more, until the loop takes enough. No frame is dropped. A frame goes in when nothing waits. | `client.QueueBytesMax` | `TestFrameQueueByteBound` |
+
+The two bounds of what waits count the bytes of the records and frames
+alone. Each buffered record costs some 40 bytes more, which only the count
+of 10 000 a room bounds. Beside the 32 MiB queued, one frame that the reader
+holds while it waits is not counted, so up to about 48 MiB can wait for the
+loop. A request's timeout does not wait behind that frame: with the loop
+stalled past the timeout and the bytes taken (three frames of 14 MiB are
+enough), it can reach the loop before a reply that is still unread, and the
+request fails with no reply, as it does at 256 waiting frames.
 
 `Trim` keeps I1 (D§4.4), so eviction never makes the client believe that it
 holds something it dropped; the "older" row or a gap row takes its place.
@@ -2314,6 +2325,17 @@ after what was read.
   the head (step 1, a clear) pages forward from the least dropped record
   (D§6.4). Records that arrive after the restart are buffered anew. The
   room stays `recovering`, so `C` cannot pass the dropped records.
+- The raw records in all buffers of one session also take at most 64 MiB
+  together (D§4.6). The count of a room's buffer is checked first. When a
+  record passes the byte bound, the room whose buffer holds the most bytes
+  overflows, whichever room the record is for (of two that hold the same,
+  the one with the lower room id). It is the same overflow as at 10 000
+  records, in any state of the room, and counts as one of its three
+  restarts. A buffer's bytes count until it is applied or dropped. The
+  dropped records are asked for with the room's usual `limit`: when they
+  are so large that a page of them passes the read limit, the connection
+  closes and the limit halves, for every room with a request pending, until
+  a page fits or the room fails (N13, D§6.5). This is accepted.
 - A recovery restarts at most **three times**. The fourth overflow fails it
   (D§6.5) with `too many changes arrive to catch up — R retry`. A `failed`
   room applies live records at once and buffers nothing, so a room that gets

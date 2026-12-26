@@ -12,10 +12,13 @@ import (
 
 // BufferMax is the most records a room's buffer holds. One more drops the
 // buffer and restarts the recovery; the recovery fails after MaxRestarts
-// restarts (docs/DESIGN.md §6.3, V-P-4).
+// restarts (docs/DESIGN.md §6.3, V-P-4). The raw records in all recovery
+// buffers of one session take at most BufferBytesMax together (§4.6): past
+// it the buffer that holds the most overflows the same way.
 const (
-	BufferMax   = 10000
-	MaxRestarts = 3
+	BufferMax      = 10000
+	BufferBytesMax = 64 << 20
+	MaxRestarts    = 3
 )
 
 type buffered struct {
@@ -37,6 +40,54 @@ func (l *loop) buffering(room string) *recovery {
 	return t.rec
 }
 
+// buffer adds a live record to the recovery's buffer, and counts its bytes.
+func (l *loop) buffer(r *recovery, b buffered) {
+	r.buf = append(r.buf, b)
+	r.bytes += len(b.raw)
+	l.st.buffered += len(b.raw)
+	r.noteLow(b.lg)
+}
+
+// takeBuffer empties the recovery's buffer and returns what it held. Every
+// buffer ends here, applied or dropped, so that its bytes stop counting. r
+// may be nil.
+func (l *loop) takeBuffer(r *recovery) []buffered {
+	if r == nil {
+		return nil
+	}
+	buf := r.buf
+	l.st.buffered -= r.bytes
+	r.buf, r.bytes = nil, 0
+	return buf
+}
+
+// bound enforces both limits after r took a record: the count of its own
+// buffer first, then the bytes of all buffers together. The room that
+// holds the most overflows then, whichever room the record is for; one is
+// enough, since it holds at least as much as the record that came.
+func (l *loop) bound(r *recovery) {
+	if len(r.buf) > BufferMax {
+		l.overflow(r)
+	}
+	if l.st.buffered > BufferBytesMax {
+		l.overflow(l.largestBuffer())
+	}
+}
+
+// largestBuffer is the recovery whose buffer holds the most bytes; of two
+// that hold the same, the one with the lower room id. It walks the rooms,
+// so only an overflow asks, never a record under the bound.
+func (l *loop) largestBuffer() *recovery {
+	var most *recovery
+	for _, t := range l.st.tracks {
+		l.st.bufferWalk++
+		if r := t.rec; r != nil && (most == nil || r.bytes > most.bytes || r.bytes == most.bytes && r.room < most.room) {
+			most = r
+		}
+	}
+	return most
+}
+
 // beginBuffering runs when auth is written: every tracked room waits for
 // its recovery, and buffers from now on (§4.3.5 step 1, docs/DESIGN.md
 // §6.3).
@@ -49,9 +100,11 @@ func (l *loop) beginBuffering() {
 		}
 		if t.tooLarge {
 			// N13: not requested on its own; its live records apply.
+			l.takeBuffer(t.rec)
 			t.phase, t.rec = PhaseFailed, nil
 			continue
 		}
+		l.takeBuffer(t.rec)
 		t.phase = PhasePending
 		t.rec = &recovery{room: id}
 	}
@@ -78,6 +131,7 @@ func (l *loop) endConnection() {
 		if t.rec != nil {
 			t.rec.stopTimer()
 		}
+		l.takeBuffer(t.rec)
 		if t.delay != nil {
 			t.delay.Stop()
 			t.delay = nil
@@ -102,9 +156,7 @@ func (l *loop) endConnection() {
 // message and reaction records at or below upTo (0: none). Records below
 // the floor are dropped by the store (N5, N15).
 func (l *loop) applyBuffer(r *recovery, upTo store.LogID) {
-	buf := r.buf
-	r.buf = nil
-	for _, b := range buf {
+	for _, b := range l.takeBuffer(r) {
 		if b.lg > 0 && b.lg <= upTo {
 			continue
 		}
@@ -151,8 +203,7 @@ func (l *loop) liveMessage(m *proto.Message, raw jsontext.Value) {
 	moved := m.PrevRoomID != "" && m.PrevRoomID != m.RoomID
 	r := l.buffering(m.RoomID)
 	if r != nil {
-		r.buf = append(r.buf, buffered{lg: lg, raw: raw})
-		r.noteLow(lg)
+		l.buffer(r, buffered{lg: lg, raw: raw})
 		if moved {
 			// N66: the move counts for the room it left too, which may be
 			// live: it applies now, or that room's C passes a record it
@@ -173,8 +224,8 @@ func (l *loop) liveMessage(m *proto.Message, raw jsontext.Value) {
 	default:
 		l.st.noteThreadPos(m.RoomID, lg) // M3.1a B3: not your own message
 	}
-	if r != nil && len(r.buf) > BufferMax {
-		l.overflow(r)
+	if r != nil {
+		l.bound(r)
 	}
 }
 
@@ -213,8 +264,7 @@ func (l *loop) liveReactions(raw jsontext.Value) {
 	}
 	r := l.buffering(h.RoomID)
 	if r != nil {
-		r.buf = append(r.buf, buffered{reactions: true, lg: lg, raw: raw})
-		r.noteLow(lg)
+		l.buffer(r, buffered{reactions: true, lg: lg, raw: raw})
 	} else {
 		l.applyReactions(raw)
 	}
@@ -227,8 +277,8 @@ func (l *loop) liveReactions(raw jsontext.Value) {
 	} else {
 		l.st.noteThreadPos(h.RoomID, lg)
 	}
-	if r != nil && len(r.buf) > BufferMax {
-		l.overflow(r)
+	if r != nil {
+		l.bound(r)
 	}
 }
 
@@ -239,12 +289,12 @@ func (r *recovery) noteLow(lg store.LogID) {
 	}
 }
 
-// overflow drops a buffer past BufferMax records and restarts the room's
-// recovery from its unchanged C, with H at or above every dropped record
-// (docs/DESIGN.md §6.3, V-P-4): r.top counted them, also the dropped ones.
-// The room stays buffering, so C cannot pass them before the pages bring
-// them back. The fourth overflow fails the recovery; a failed room
-// buffers nothing.
+// overflow drops a buffer past BufferMax records, or the largest one past
+// BufferBytesMax, and restarts the room's recovery from its unchanged C,
+// with H at or above every dropped record (docs/DESIGN.md §6.3, V-P-4):
+// r.top counted them, also the dropped ones. The room stays buffering, so C
+// cannot pass them before the pages bring them back. The fourth overflow
+// fails the recovery; a failed room buffers nothing.
 func (l *loop) overflow(r *recovery) {
 	t := l.st.tracks[r.room]
 	t.minH = max(t.minH, r.top)
@@ -260,7 +310,7 @@ func (l *loop) overflow(r *recovery) {
 		l.fail(r, OverflowReason)
 		return
 	}
-	r.buf = nil
+	l.takeBuffer(r)
 	l.s.log.Info("recovery restarted", "room_id", r.room, "reason", "buffer full", "restarts", r.restarts)
 	if r.waiting {
 		// The server asked to wait (N65): the restart waits too. Its

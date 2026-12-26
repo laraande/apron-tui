@@ -295,6 +295,7 @@ func (l *loop) untrack(room string, apply bool) {
 			}
 			l.noteWaitDrop(room, max(r.top, t.minH), lo)
 		}
+		l.takeBuffer(r)
 	}
 	if t.delay != nil {
 		t.delay.Stop()

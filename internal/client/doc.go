@@ -14,6 +14,8 @@
 // the loop, and, when the server gives no ping interval, wsPing (wire.go),
 // which sends WebSocket pings. One session loop goroutine owns the server's
 // state: the store, the tracks and recoveries, pending requests, timers.
+// The reader waits, and reads nothing more, while the frames queued for the
+// loop hold QueueBytesMax or no place is free (queue.go).
 // Every change to them runs on it, in frame arrival order (§1). The UI talks
 // to it only through the commands and events below; the outbox and the
 // command mailboxes are shared with the UI's goroutine under their own
@@ -25,6 +27,8 @@
 //     connections.
 //   - loop.go: one connection's loop: run, handle, notification, reply,
 //     timeouts, the server frame, ping, and how a connection ends.
+//   - queue.go: the bytes of the server's frames that wait for the loop,
+//     and the reader's wait for them.
 //   - signin.go: auth, its result, and going live.
 //   - listing.go: the rooms listing.
 //   - message.go: applying a message record, and what it changed.
@@ -97,8 +101,9 @@
 // A live message record, in order:
 //
 //  1. proto.Conn's reader reads the frame, and (*proto.Conn).dispatch hands
-//     it to the Handler: the loop's handler (loop.go), which posts it to the
-//     loop as a frameMsg.
+//     it to the Handler: the loop's handler (loop.go), which waits until
+//     the frame's bytes fit the queue (postFrame, queue.go), then posts it
+//     to the loop as a frameMsg.
 //  2. (*loop).run takes it and calls handle, then notification, then
 //     messageFrame (message.go), which decodes it.
 //  3. liveMessage (live.go) buffers it while its room recovers, or calls
