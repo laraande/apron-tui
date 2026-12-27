@@ -96,6 +96,15 @@ The builder may tighten these tests, never weaken them.
 - **F4** Quitting while a line waits asks nothing and drops it, as today for a
   waiting line with no match. (Today a listed room's join is in the outbox at
   once, so quitting asks `quit and drop 1 unsent?`.)
+- **F5** A line that waited, for Live or for an ask, and ends in `already in
+  #zed` settles at once. Its move to that room, while the line's follow lasts,
+  waits while an overlay, a menu or a question is open, as the open of a room
+  `/join` joined does (M3.1d4, B5). A paste question keeps its paste, and the
+  room is not read before the view is there. What ends that follow ends the
+  move: every answer to a paste question puts the paste in the draft, as a code
+  block or as it is, which is an edit, so the view stays.
+  (Decided 2026-12-26, after the reviews: the move at once dropped the paste
+  with `paste dropped: its room is gone`.)
 - No text is new or changed.
 
 What `/join <name>` does at Enter, by state and by the first match in N44's
@@ -125,7 +134,7 @@ What ends or keeps a line that waits for Live:
 | an edit of the draft, a move of the view | the follow ends, the line waits on, as today |
 | a newer `/join`, `/create` or `/thread` | it takes the follow, as today: the older line still joins, and its room does not open |
 | the same account under another `user_id` (N70) | the follow ends, the line waits on, as today |
-| an overlay, menu or question open at Live or a drop | the line settles under it, as today at Live |
+| an overlay, menu or question open at Live or a drop | the line settles under it, as today at Live; a move of the view waits until it closes (F5) |
 | a second line that names the same room another way | both wait and each queues its join, as today |
 | Ctrl+C | F4 |
 
@@ -169,7 +178,8 @@ on it waits with it; its ask's end settles it, as today.
 | C10 | N44's `/join` bullet, Tests list and Tracker row name `TestN44_JoinBeforeLiveWaitsForTheRoomList` | F1 | notes N44 |
 | C11 | A listed room with a hostile title, settled at Live and at a drop, reaches the bar sanitized | F3 | test |
 | C12 | `handcheck/m3.1d3.hc` passes: `/join` once live does what it did | F2 | hc handcheck/m3.1d3.hc |
-| C13 | DESIGN §8.7 and the guide say F1 and F3; the BACKLOG entry is gone | F1 | by-hand read the diff |
+| C13 | DESIGN §8.7 and the guide say F1, F3 and F5; the BACKLOG entry is gone | F1 | by-hand read the diff |
+| C14 | With a paste question, a menu or an overlay open, a waiting line settled at Live, at a drop and by its ask's answer says `already in`, keeps the paste and does not move the view or read the room; it moves once that closes, but not after an edit, which any answer to the paste question is | F5 | test |
 
 The states before Live last too short against a local aprond for the runner to
 type in them, so the UI tests cover the waits and C12 only the live path.
