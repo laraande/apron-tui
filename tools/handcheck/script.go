@@ -349,8 +349,11 @@ func validate(s step) error {
 			}
 		}
 	case "post":
-		if len(a) != 3 && (len(a) < 5 || a[3] != "mention") {
-			return fmt.Errorf("post USER ROOM TEXT [mention NAME...]")
+		if len(a) < 3 {
+			return errPostForm
+		}
+		if _, _, ok := postOptions(a[3:]); !ok {
+			return errPostForm
 		}
 	case "share":
 		switch {
@@ -444,6 +447,21 @@ func validate(s step) error {
 		return errUnknownCommand
 	}
 	return nil
+}
+
+var errPostForm = errors.New("post USER ROOM TEXT [link ROOM TEXT] [mention NAME...]")
+
+// postOptions splits what follows the text of a `post` step: the room and
+// the text of the message it links to (nil: no link), and the names it
+// mentions. ok is false for anything else.
+func postOptions(rest []string) (link, mentions []string, ok bool) {
+	if len(rest) >= 3 && rest[0] == "link" {
+		link, rest = rest[1:3], rest[3:]
+	}
+	if len(rest) >= 2 && rest[0] == "mention" {
+		mentions, rest = rest[1:], nil
+	}
+	return link, mentions, len(rest) == 0
 }
 
 // mediaTypeRE is what `share ... type TYPE` takes: a type and a subtype,

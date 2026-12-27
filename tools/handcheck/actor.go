@@ -433,8 +433,10 @@ func (a *actor) activity(room, field string, value any) error {
 	return err
 }
 
-// messageID is the id of the room's newest message, or of the newest one
-// whose text is text, among its last 100.
+// messageID is the id of the message the room's newest record is of, or of
+// the newest one that says text, among the room's last 100 records. An edit
+// or a move is a new record and the old one stays in the page, so only a
+// message's newest one counts, and not when it moved to another room.
 func (a *actor) messageID(room string, text *string) (string, error) {
 	res, err := a.call("history", map[string]any{"room_id": room, "limit": 100})
 	if err != nil {
@@ -443,6 +445,7 @@ func (a *actor) messageID(room string, text *string) (string, error) {
 	var h struct {
 		Messages []struct {
 			MessageID string `json:"message_id"`
+			RoomID    string `json:"room_id"`
 			Body      struct {
 				Text string `json:"text"`
 			} `json:"body"`
@@ -451,13 +454,21 @@ func (a *actor) messageID(room string, text *string) (string, error) {
 	if err := json.Unmarshal(res, &h); err != nil {
 		return "", err
 	}
+	seen := map[string]bool{}
 	for _, m := range slices.Backward(h.Messages) {
+		if seen[m.MessageID] {
+			continue
+		}
+		seen[m.MessageID] = true
+		if m.RoomID != "" && m.RoomID != room {
+			continue
+		}
 		if text == nil || m.Body.Text == *text {
 			return m.MessageID, nil
 		}
 	}
 	if text != nil {
-		return "", fmt.Errorf("%s: no message %q among the room's last 100", a.name, *text)
+		return "", fmt.Errorf("%s: no message %q among the room's last 100 records (joins, reactions and edits count)", a.name, *text)
 	}
 	return "", fmt.Errorf("%s: the room has no message to read", a.name)
 }
