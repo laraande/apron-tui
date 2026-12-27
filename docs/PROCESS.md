@@ -292,13 +292,13 @@ through the fix lane. What differs from a slice:
   branch's leading pre-build commits (each changes `docs/PLAN.md`,
   `docs/BACKLOG.md`, `tools/pages-index/techtree.json` or slice briefs
   and nothing else; no merge, no fixup, nothing HEAD lacks). It
-  refuses a fix branch, and a rebase
-  that drops one of those commits or folds other files into one. A
-  claim that renames a BACKLOG entry, when main has changed BACKLOG
-  too, stops as `changed`: the merge driver knows an entry by its
-  title, so the renamed entry moves to the end of its section; look,
-  then `--accept-changed yes`. Once the branch has moved, its JSON's
-  `push` is the `git push --force-with-lease=...` that puts the
+  refuses a fix branch, and a rebase that drops one of those commits
+  or folds other files into one. A claim that renames two BACKLOG
+  entries next to each other, or renames one and adds one beside it,
+  still stops as `changed` when main has changed the file too: no
+  rename to the merge driver, they move to the end of the section.
+  Look, then `--accept-changed yes`. Once the branch has moved, its
+  JSON's `push` is the `git push --force-with-lease=...` that puts the
   rebased counterparts of origin's commits there; the built commits
   stay local. The planner runs it without asking when the rebase is
   clean: the JSON's `verdict` is `ok`, its `changed` and `rerere`
@@ -355,18 +355,24 @@ through the fix lane. What differs from a slice:
   `make merge-drivers` in any other checkout). The driver applies each
   side's added, removed and changed entries, a new one at the end of
   its section and the branch's after main's, in a local rebase and a
-  local merge of main alike. Two different changes to one entry, an
-  entry one side changed and the other removed, a title twice in one
-  section, an entry whose section the other side removed, and entries
-  reordered (unless both sides did it the same way) fall back to `git
-  merge-file`, which stops with markers where the changes overlap; a
-  clone without the driver stops on any conflict. GitHub runs no merge
-  drivers: its PR page shows two appends as a conflict, resolved by a
-  local merge of main. The driver git runs is the main checkout's copy,
-  so a rebase in a worktree never runs a branch's changed copy. After
-  a merge of main, `backlog_merge.py check` reads the merge commit and
-  names each entry where it differs from main other than by the
-  branch's own changes, and each of those changes it lost.
+  local merge of main alike. One entry removed and one added at the
+  same place in a section are a rename, which keeps its place. Two
+  different changes to one entry, an entry one side changed or renamed
+  and the other removed, an entry the two sides renamed differently, a
+  title twice in one section, an entry whose section the other side
+  removed, and entries reordered (unless both sides did it the same
+  way) fall back to `git merge-file`, which stops with
+  markers where the changes overlap; a clone without the driver stops
+  on any conflict. GitHub runs no merge drivers: its PR page shows two
+  appends as a conflict, resolved by a local merge of main. The driver
+  git runs is the main checkout's copy, so a rebase in a worktree
+  never runs a branch's changed copy. After a merge of main,
+  `backlog_merge.py check` reads the merge commit and names each entry
+  where it differs from main other than by the branch's own changes,
+  each of those changes it lost, and each entry not in main's place,
+  unless the branch added or moved it itself. It can name one after a
+  merge the driver made, which puts an entry main added in the middle
+  of a section at the section's end: move it to main's place.
 - **A brief changed at a rebase** (a decision reworded, a NOTES number
   moved) is a brief change like any other (slice-brief's procedure):
   the user agrees it, and `check_brief.py --staged` runs on it before

@@ -802,17 +802,14 @@ class RebaseTest(unittest.TestCase):
         self.commit("feat(pkg): b")
         self.push_to_origin(brief)
         self.on_main("docs/BACKLOG.md", "## Bugs\n\n### A\n\na\n\n### B\n\nb\n\n### C\n\nc\n\n### D\n\nd\n")
-        # The driver knows an entry by its title: the renamed one is a
-        # removal and an addition at the end of its section, so the
-        # rebase stops for a look (docs/PROCESS.md, "Rebasing a branch").
+        # The renamed entry keeps its place, so the branch's change is the
+        # same after the rebase and nothing stops for a look.
         code, got, err = self.run_it("--pushed-brief", "yes", fetch=True)
-        self.assertEqual((code, got["verdict"], got["changed"]), (1, "changed", ["docs/BACKLOG.md"]), err)
-        code, got, err = self.run_it("--pushed-brief", "yes", "--accept-changed", "yes", fetch=True)
-        self.assertEqual((code, got["verdict"], got["applied"]), (0, "ok", True), err)
+        self.assertEqual((code, got["verdict"], got["changed"], got["applied"]), (0, "ok", [], True), err)
         self.assertEqual(got["push"], "git push --force-with-lease=refs/heads/m2/x:%s origin %s:refs/heads/m2/x"
                          % (brief, self.rev("HEAD~1")))
         self.assertEqual(sh(self.wt, "git", "show", "HEAD~1:docs/BACKLOG.md"),
-                         "## Bugs\n\n### A\n\na\n\n### C\n\nc\n\n### D\n\nd\n\n### B (taken by e3)\n\nb\n")
+                         "## Bugs\n\n### A\n\na\n\n### B (taken by e3)\n\nb\n\n### C\n\nc\n\n### D\n\nd\n")
 
     def test_a_pushed_backlog_change_with_code_is_built(self):
         _, brief = self.built_on_a_pushed_brief()

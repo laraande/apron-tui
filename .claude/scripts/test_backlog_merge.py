@@ -226,6 +226,28 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(r.read(), doc([A, entry("Branch")]))
 
     @both_ways
+    def test_669_entry_renamed_on_main_keeps_its_place(self, d, how):
+        # main renames an entry in place; the branch appends its own. The
+        # renamed one went to the end of the section.
+        r = Repo(d, doc([A, B, C]))
+        r.commit("br", doc([A, B, C, entry("Branch")]))
+        r.commit("main", doc([A, entry("B, renamed"), C]))
+        res = getattr(r, how)()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(r.read(), doc([A, entry("B, renamed"), C, entry("Branch")]))
+
+    @both_ways
+    def test_entry_renamed_on_the_branch_keeps_its_place(self, d, how):
+        # The other side of it, for the last entry of the section too:
+        # main's new entry goes after the renamed one.
+        r = Repo(d, doc([A, B, C]))
+        r.commit("br", doc([entry("A, renamed"), B, entry("C, renamed")]))
+        r.commit("main", doc([A, B, C, entry("Main")]))
+        res = getattr(r, how)()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(r.read(), doc([entry("A, renamed"), B, entry("C, renamed"), entry("Main")]))
+
+    @both_ways
     def test_edit_on_main_survives_an_append(self, d, how):
         r = Repo(d, BASE)
         r.commit("br", doc([A, B, entry("Branch")]))
@@ -276,6 +298,21 @@ class MergeTest(unittest.TestCase):
         got = backlog_merge.merge(BASE, doc([A, B], [entry("Bug")]), doc([A, B, C]), ours_last=True)
         self.assertEqual(got, doc([A, B, C], [entry("Bug")]))
 
+    def test_same_rename_on_both_sides(self):
+        got = backlog_merge.merge(doc([A, B, C]), doc([A, entry("B2"), C, entry("O")]),
+                                  doc([A, entry("B2"), C, entry("T")]), ours_last=True)
+        self.assertEqual(got, doc([A, entry("B2"), C, entry("T"), entry("O")]))
+
+    def test_one_removed_and_two_added_is_no_rename(self):
+        got = backlog_merge.merge(doc([A, B, C]), doc([A, B, C, entry("O")]),
+                                  doc([A, entry("X"), entry("Y"), C]), ours_last=True)
+        self.assertEqual(got, doc([A, C, entry("X"), entry("Y"), entry("O")]))
+
+    def test_removed_and_added_at_two_places_is_no_rename(self):
+        got = backlog_merge.merge(doc([A, B, C]), doc([A, B, C, entry("O")]),
+                                  doc([A, C, entry("X")]), ours_last=True)
+        self.assertEqual(got, doc([A, C, entry("X"), entry("O")]))
+
     def test_new_section(self):
         extra = doc([A, B]) + "\n## After M5\n\n" + entry("Later").rstrip("\n") + "\n"
         got = backlog_merge.merge(BASE, extra, doc([A, B, C]), ours_last=True)
@@ -306,6 +343,12 @@ class MergeTest(unittest.TestCase):
             ("both edit", doc([entry("A", "o"), B]), doc([entry("A", "t"), B])),
             ("edit and remove", doc([entry("A", "o"), B]), doc([B])),
             ("remove and edit", doc([B]), doc([entry("A", "t"), B])),
+            ("edit and rename", doc([entry("A", "o"), B]), doc([entry("A2"), B])),
+            ("rename and edit", doc([entry("A2"), B]), doc([entry("A", "t"), B])),
+            # Taken as a new entry, the renamed one would come back.
+            ("rename and remove", doc([entry("A2"), B]), doc([B])),
+            ("remove and rename", doc([B]), doc([entry("A2"), B])),
+            ("two renames of one entry", doc([entry("A2"), B]), doc([entry("A3"), B])),
             ("both add one title", doc([A, B, entry("N", "o")]), doc([A, B, entry("N", "t")])),
             ("reorder", doc([B, A]), doc([A, B, C])),
             ("duplicate title", doc([A, B, A]), BASE),
@@ -380,6 +423,52 @@ class CheckTest(unittest.TestCase):
             self.assertEqual(res.returncode, 1)
             self.assertIn('"A": the branch and main both changed it', res.stdout)
             self.assertNotIn("has not kept", res.stdout)
+
+    def order(self, base, branch, main, resolved):
+        """check's result for a merge of main resolved by hand."""
+        with tempfile.TemporaryDirectory() as d:
+            r = Repo(d, base)
+            r.commit("br", branch)
+            r.commit("main", main)
+            r.merge()
+            r.write("docs/BACKLOG.md", resolved)
+            git(d, "add", ".")
+            # A conflict leaves the merge uncommitted.
+            git(d, "commit", "-q", *(["--no-edit"] if os.path.exists(os.path.join(d, ".git", "MERGE_HEAD"))
+                                     else ["--amend", "--no-edit"]))
+            return self.check(d)
+
+    def test_669_order_not_mains_fails(self):
+        b2 = entry("B, renamed")
+        res = self.order(doc([A, B, C]), doc([A, B, C, entry("Z")]), doc([A, b2, C, entry("D")]),
+                         doc([A, C, entry("D"), b2, entry("Z")]))
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertEqual(res.stdout, 'docs/BACKLOG.md: "B, renamed": not in main\'s place, which is after "A"\n')
+
+    def test_entry_renamed_on_one_side_and_edited_on_the_other_asks_for_a_read(self):
+        # git merge-file keeps both changes: the lines must not ask to
+        # undo one of them.
+        b2, edited = entry("B2"), entry("B", "edited")
+        for name, branch, main in [("branch renames", b2, edited), ("main renames", edited, b2)]:
+            with self.subTest(name):
+                res = self.order(doc([A, B, C]), doc([A, branch, C]), doc([A, main, C]),
+                                 doc([A, entry("B2", "edited"), C]))
+                self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+                self.assertIn('"B2": the branch and main both changed it; read the merged entry', res.stdout)
+                self.assertNotIn("did not change it", res.stdout)
+                self.assertNotIn("has not kept", res.stdout)
+
+    def test_order_the_branch_changed_passes(self):
+        # The branch moved C to the front itself, and main added D.
+        d = entry("D")
+        res = self.order(doc([A, B, C]), doc([C, A, B]), doc([A, B, C, d]), doc([C, A, B, d]))
+        self.assertEqual((res.returncode, res.stdout), (0, ""), res.stderr)
+
+    def test_entry_both_sides_added_passes_in_either_order(self):
+        # The branch's own new entry has no place of main's to keep.
+        n, m = entry("N"), entry("M")
+        res = self.order(BASE, doc([A, B, n]), doc([A, B, n, m]), doc([A, B, m, n]))
+        self.assertEqual((res.returncode, res.stdout), (0, ""), res.stderr)
 
     def test_not_a_merge_is_a_usage_error(self):
         with tempfile.TemporaryDirectory() as d:

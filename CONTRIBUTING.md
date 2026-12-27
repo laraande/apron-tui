@@ -334,10 +334,10 @@ CI. Who rebases a branch before its PR opens, and how, is in
 check` confirms that the
 branch's changes to it against `main` are its own entries, no more; it
 names each one that isn't (an entry `main` removed brought back, a
-title left without its body, one of the branch's entries lost). An
-entry both the branch and `main` changed is named for a read: git may
-have merged the two changes line by line, and the entry is right when
-it holds both.
+title left without its body, one of the branch's entries lost, an entry
+not in `main`'s place that the branch didn't put there). An entry both
+the branch and `main` changed is named for a read: git may have merged
+the two changes line by line, and the entry is right when it holds both.
 
 Before opening a PR, run the checks CLAUDE.md, "Git workflow", lists
 for its kind (which PR is docs-only is what

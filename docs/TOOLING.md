@@ -47,14 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### The BACKLOG merge moves an entry whose title changed
-
-#669 (2026-12-26, 1 hit): main had renamed an entry in place, and merging
-main in put it at the end of its section, since `backlog_merge.py` takes a
-new title for a new entry; its `check` passed. A text merge kept the place.
-Fix sketch: one removed and one added block at the same place in a section
-are a rename, and `check` reports an order that is not main's. Size S.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.
