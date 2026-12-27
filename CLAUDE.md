@@ -176,6 +176,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - `internal/persist` — checkpoints and read cursors on disk. `internal/config` — config + flags.
   `internal/safeopen` — the one opener and capped reader of config and
   state files (a leaf).
+- `internal/safeget` — the one GET of a media URL that a server names.
+  `internal/preview` — fetches and decodes a file card's picture, within
+  limits.
 - `internal/out` — the CLI commands' only writer of server data to
   stdout/stderr. `internal/debuglog` — the `--debug` frame log and
   `reads.log`, redacted; only `cmd` imports it (and `client`'s tests).
@@ -197,7 +200,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - Markdown: no raw HTML rendered.
 - Tokens: never logged, never in URLs, files mode 0600 (or OS keychain).
 - `--debug` frame logs must redact tokens, codes, and code_verifiers.
-- Fetch embed/live URLs over https only, without credentials.
+- Fetch embed/live URLs over https only (http only when the server address
+  itself is loopback), without credentials.
 - Passkey sign-in: verify OAuth `state`; PKCE S256; loopback redirect plus
   pasted-redirect-URL fallback (§4.12.2).
 
@@ -291,7 +295,8 @@ Build with `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ./cmd/apron-tui`.
 Performance budgets (VT pre-filter, history paging) must hold **on the Pi**;
 it is several times slower per core than the Mac. CI asserts work bounds
 (bytes, counts, iterations), not wall-clock time; time budgets are measured on
-the Pi by hand in the PR that adds them (DESIGN §12 M4).
+the Pi by hand in M7 (docs/PLAN.md): Pi compatibility work waits for M5 or
+later, and no earlier PR waits for it.
 
 Later (after M5): the items in `docs/BACKLOG.md`, and **distribution** through Homebrew (macOS, Linux) and apt
 (Debian/Ubuntu/Raspberry Pi OS `.deb` + an apt repository; arm64 first). Builds already cover linux/darwin ×
