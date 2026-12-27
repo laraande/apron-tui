@@ -180,7 +180,7 @@ func TestN21_RoleSentAsText(t *testing.T) {
 // C13 (B7): over any draft and member set, the highlighted runs are the
 // tokens that are sent, in order; a local command has neither.
 func TestMentionsHighlightIsSent(t *testing.T) {
-	alphabet := []string{"@", "@", "@&", "bob", "carol", "a", "_", ".", "-", "+", ":", " ", "\n", "x", "9", "https://", "http://", ">", "`", "/", "/kick ", "/nick ", "é", "@bob", "@carol"}
+	alphabet := []string{"@", "@", "@&", "bob", "carol", "a", "_", ".", "-", "+", ":", " ", "\n", "x", "9", "https://", "http://", ">", "`", "/", "/kick ", "/nick ", "é", "@bob", "@carol", "&#27;]0;", "&#7;", "&#27;[", `\`}
 	members := []string{"bob", "carol", "a", "a.b", "x9", "bob@carol"}
 	rng := rand.New(rand.NewPCG(1, 2))
 	for range 2000 {

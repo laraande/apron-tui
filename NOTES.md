@@ -297,6 +297,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N199 | Whether `history` answers for a visible room that is not joined (§4.3, §4.2.1, §5.3) | upstream | M3 | `TestN199_HistoryOfRoomNotJoined`, `TestN199_ReadRefusedOrUnanswered`, `TestN199_ReadRoomEditIsNotNewer`, `TestOpenToReadFailed`, `TestApronOpenTable`, `TestApronOpenWaitTable`, `TestApronOpenOrders`, `TestApronOpenFakeserver`, `TestPostJoinsFirst`, `TestN199_OddJoinAnswerFailsTheWrite`, `TestChangeJoinsFirst`, `TestThreadJoinsFirst`, `TestJoinChangeAsks` | open, interim (M3.10h): asked (by the UI since M3.10i, which shows the message, and by an Apron link since M3.10j1), and any refusal fails the read with the server's message apart; `nothing new` means that no newer message came, also when an edit changed the pane (the user, 2026-12-24); observed: aprond (2026-12-24) answers for a room and a thread not joined, and refuses an unknown room with `Unknown room "<id>"`; the public demo (2026-12-24) answers for both too |
 | N200 | What a file card shows of an `upload` that has `og`: which title, whose media type, and whether it is still pending (§4.8.1, §4.8.4) | upstream | M3 | `TestN200_CardTitle`, `TestN200_CardType`, `TestN200_CardPending` | open, interim; the brief's decisions, 2026-12-26 (M3.12a, B2 to B4): `title` before `og.title`; the type of `og.video`, else `og.audio`, as the file's; pending until `url`, also with `og`; not observed on aprond or the demo |
 | N201 | Which origin a client that is no web page may load `og` media from, and a relative `og.image.url` (§4.8.1, §5.5) | upstream | M3 | `TestN201_PreviewOnlyFromTheServersOwnOrigin` | open, interim (M3.12b, B2): only that of the server's WebSocket address, `https` for `wss` and `http` for `ws`; a relative one is not resolved; otherwise there is no preview, and no failure is said; aprond (`b9ca7aa`) sends its base address and a path, so an absolute one (read from its code, not observed) |
+| N202 | An `@id` that apron-tui draws inside a removed escape sequence: is it a mention (§3.5.5, A.3) | ours | M3 | `TestN202_HiddenMentionNotSent`, `TestN202_PickedHiddenMentionNotSent`, `TestN202_EditHiddenMentionNotSent`, `TestN202_PlainEditKeepsEveryMention`, `TestN202_EditFollowsFormatChange`, `TestN202_DeletedEditKeepsItsFormat`, `TestN202_SentTextDecidesMarkdown`, `TestN202_CommandKeepsEveryMention`, `TestN202_LinkTitleMentionSent` | open, interim: no, so it is not in `body.mentions` (the user, 2026-12-26) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -6384,6 +6385,52 @@ link to `url`. It does not say what a card shows with `og`.
   `TestN201_PreviewOnlyFromTheServersOwnOrigin`, and more forms in
   `TestCheck`.
 
+### N202. An `@id` inside an escape that apron-tui draws as `␛` (§3.5.5, A.3)
+
+§3.5.5 treats only the users in `mentions` as mentioned, and says the text
+"usually" shows each one. apron-tui draws an escape sequence of a markdown
+message as one `␛`, one spelled with character references too (N173), so
+an `@id` inside it, such as in `x &#27;]0;@bob&#7; y`, is not shown; a
+control string like that one with no terminator hides the rest of its line,
+up to the next escape. The spec has no rule on escape sequences in message
+text, and A.3 leaves how `text` renders to the client, so this is our choice,
+not an upstream question.
+
+- Question (ours): does an `@id` that apron-tui's own drawing hides in an
+  escape count as a mention?
+- Interim (fix-mention-inside-escape, the user, 2026-12-26): no, every
+  hidden one, a sequence with no terminator included. The input draws it
+  plain. Text drawn as written hides nothing (N75; and a message whose
+  format is not `markdown`, N76, which an edit keeps, as the latest snapshot
+  held has it). A command keeps every token (N167). The user confirmed that
+  a message that is not `markdown` keeps every token (2026-12-26).
+- Cost: another client may draw the `@id`, and that user is not pinged. One
+  picked in the `@` list inside a sequence is not sent either, and the plain
+  token shows it: there the interim departs from §3.5.5's "When the user
+  picks someone to mention, the composer adds that user to `mentions`, and
+  writes the mention in `text`" (the user, 2026-12-26).
+  Accepted: when another client changes only the message's format while a
+  save waits in the outbox, the mentions sent are those worked out at Enter,
+  though the save goes out in the new format (`postEdit` in
+  `internal/ui/edit.go`, `saveWrite.build` in `internal/client/saves.go`).
+- Not covered: other text that markdown leaves out of the drawing, such as
+  a link's title (`TestMarkdownOwnHiddenText`), hides no token: the `@id` in
+  `[it](https://e.example/ "@bob")` is highlighted and sent, as before.
+  It stays as before (the user, 2026-12-26).
+- What would settle it: a user's report, or a client convention in the spec
+  for escape sequences in `text`.
+- Code and tests: `internal/render/escapes.go` (`EscapeRuneRanges`),
+  `internal/ui/mention.go` (`sentMentions`, `mentionSpans`),
+  `internal/ui/edit.go` (`editMarkdown`);
+  `TestN202_HiddenMentionNotSent`, `TestN202_PickedHiddenMentionNotSent`,
+  `TestN202_EditHiddenMentionNotSent`,
+  `TestN202_PlainEditKeepsEveryMention`,
+  `TestN202_EditFollowsFormatChange`,
+  `TestN202_DeletedEditKeepsItsFormat`,
+  `TestN202_SentTextDecidesMarkdown`, `TestN202_CommandKeepsEveryMention`,
+  `TestN202_LinkTitleMentionSent`, `TestN202_HiddenScanLinear`,
+  `TestN202_RuneRangesLinear`, `FuzzMentionHidden`.
+
 ## Closed
 
 ### N107. Whether coming back from the editor counts as attention — closed
@@ -6657,9 +6704,10 @@ harmless.
 - Cost: a command names a user who is not a member in `mentions`; a command
   notifies no one, so no one is pinged.
 - What would settle it: §4.1 saying how mentions are filled for a command.
-- Code and tests: `internal/ui/mention.go` (`sentMentions`,
+- Code and tests: `internal/ui/mention.go` (`commandMentions`,
   `mentionSpans`), `internal/ui/input.go` (`serverCommand`);
-  `TestN167_CommandSendsEveryToken`.
+  `TestN167_CommandSendsEveryToken`,
+  `TestN202_CommandKeepsEveryMention`.
 
 ### N168. A complete user object with no name: cleared, or absent (§3.3.1)
 
@@ -6839,6 +6887,7 @@ question.
 - Code and tests: `internal/render/escapes.go` (`escapeSpans`,
   `controlView`); `TestN173_ReferenceEscapeTakenOutInCode`,
   `TestMarkdownEscapeReferenceInCodeAndURLs`.
+- An `@id` inside a sequence taken out is no mention: N202.
 
 ### N174. What a save sends as `body.mentions` (§4.4, §3.5.5, A.3)
 
@@ -6855,8 +6904,9 @@ text, or by keeping the snapshot's.
   this client's member list lacks)?
 - Interim (M3.5a2, B8, the user, 2026-12-20): the mentions of the new
   text by a post's rule (`sentMentions`, M3.3a1: the members' `@id`
-  tokens, not `@&`), the list replacing the snapshot's; an empty list
-  removes them.
+  tokens, not `@&`; one hidden in an escape is left out only where the
+  message's format is `markdown`, N202), the list replacing the
+  snapshot's; an empty list removes them.
 - Cost: an edit drops snapshot mentions the text does not carry as a
   member's token, for every client; an edit that brings one back
   mentions that user again (§4.4). Keeping the snapshot's users whose

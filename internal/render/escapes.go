@@ -261,6 +261,53 @@ func escapeSpans(s string) []escSpan {
 	return out
 }
 
+// EscapeRuneRanges are the escape sequences that a message body of text s
+// draws as one ␛ each (markEscapes), as ranges [from, to) of s's runes, in
+// order and apart; none when the body is not parsed as markdown, which
+// parseAsMarkdown decides (N75): a sequence spelled with references is
+// drawn as written there. A raw ESC or C1 sequence is still drawn as one ␛
+// (sanitize.Block) and gets no range, so s must hold none in such a body:
+// the input's text never does (N177). The composer mentions no one from
+// inside a range (N202).
+func EscapeRuneRanges(s string, isMarkdown bool) [][2]int {
+	out, _ := escapeRuneRanges(s, isMarkdown)
+	return out
+}
+
+// escapeRuneRanges is EscapeRuneRanges, and the runes of s it read to turn
+// bytes into runes, for the work bound (escapeSpans has its own).
+func escapeRuneRanges(s string, isMarkdown bool) (out [][2]int, steps int) {
+	n := normalizeEOL(s)
+	if !parseAsMarkdown(n, isMarkdown) {
+		return nil, 0
+	}
+	escs := escapeSpans(n)
+	if len(escs) == 0 {
+		return nil, 0
+	}
+	// runeAt is the rune of s at byte b of n; b only grows from one call to
+	// the next, so s is read once in all.
+	at, i, ri := 0, 0, 0 // byte at of n is byte i, rune ri, of s
+	runeAt := func(b int) int {
+		for at < b && i < len(s) {
+			r, w := utf8.DecodeRuneInString(s[i:])
+			i += w
+			ri++
+			steps++
+			if r != '\r' || i == len(s) || s[i] != '\n' { // \r\n is one byte of n
+				at += w
+			}
+		}
+		return ri
+	}
+	out = make([][2]int, len(escs))
+	for k, e := range escs {
+		from := runeAt(e.from)
+		out[k] = [2]int{from, runeAt(e.to)}
+	}
+	return out, steps
+}
+
 // escCut is a control string escapeSpans cut at a \n: out[at] is the cut
 // string, full the string ended at the escaped reference at s[ref].
 type escCut struct {

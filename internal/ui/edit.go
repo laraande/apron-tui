@@ -35,6 +35,10 @@ type editDraft struct {
 	// input cleans it (B3), to tell an unchanged one (B7): a failed save's
 	// text put back into the input is a change, so Enter saves it.
 	loaded string
+	// markdown: the format of the message's snapshot formatLog is markdown
+	// (editMarkdown).
+	markdown  bool
+	formatLog store.LogID
 	// aside is the room's draft and its reply, which come back (B5).
 	aside draftState
 	// thread: the draft is no edit but the title of a thread that starts
@@ -322,7 +326,7 @@ func (m *Shell) startEdit(it *item, text string, base store.Message) tea.Cmd {
 	if len(back) > maxDraft {
 		return m.say("too long to edit here", stWarn)
 	}
-	cur, _ := bodyText(it.m.Body)
+	cur, md := bodyText(it.m.Body)
 	var note tea.Cmd
 	if string(back) != oneLineEnd.Replace(text) {
 		// F2: the load removed or changed something other than a line
@@ -330,7 +334,7 @@ func (m *Shell) startEdit(it *item, text string, base store.Message) tea.Cmd {
 		note = m.say("hidden characters removed", stWarn)
 	}
 	m.edit = &editDraft{base: base, loaded: string(cleanLoad(cur)), aside: draftState{m.draft, m.back, m.reply, nil},
-		peek: m.reading(), user: m.servers[m.cur.srv].youID}
+		peek: m.reading(), user: m.servers[m.cur.srv].youID, markdown: md, formatLog: it.row.Msg.Log}
 	if m.reading() {
 		// Its name, for the words when a sign-out takes the room's row.
 		m.edit.room = m.roomName(m.cur.srv, m.cur.id)
@@ -522,6 +526,20 @@ func (m *Shell) saveEdit() tea.Cmd {
 // editDeleted refuses the edit of a message the view shows deleted.
 const editDeleted = "can't edit a deleted message"
 
+// editMarkdown reports whether the edited message is markdown. A save sends
+// the format of the latest snapshot held, and the pane draws by it, so one
+// that another client changed meanwhile is read again, once.
+func (m *Shell) editMarkdown() bool {
+	e := m.edit
+	if r := m.heldRow(m.cur, e.base.ID); r != nil && !r.Msg.Deleted && r.Msg.Log != e.formatLog {
+		var pm proto.Message
+		_ = proto.Unmarshal(r.Msg.Raw, &pm) // as viewItems reads it
+		_, e.markdown = bodyText(pm.Body)
+		e.formatLog = r.Msg.Log
+	}
+	return e.markdown
+}
+
 // editGone reports the edit's message deleted in the room's view.
 func (m *Shell) editGone() bool {
 	r := m.heldRow(m.cur, m.edit.base.ID)
@@ -546,8 +564,9 @@ func (m *Shell) postEdit() tea.Cmd {
 	}
 	text = sanitize.Outgoing(text)
 	// N174: the mentions are those of the new text, by the rule of a post
-	// (B8), replacing the snapshot's; an empty list removes them.
-	mentions := m.sentMentions(i, room, text, false)
+	// (B8) but for the format, which is the message's (N202), replacing the
+	// snapshot's; an empty list removes them.
+	mentions := m.sentMentions(i, room, text, m.draftMarkdown())
 	if mentions == nil {
 		mentions = []string{}
 	}
