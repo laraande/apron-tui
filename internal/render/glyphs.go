@@ -66,6 +66,7 @@ func (o Options) width() int { return max(o.Width, minWidth) }
 type glyphs struct {
 	gutter     string // every line of a message (S-M3)
 	reply      string // in the gutter column of the reply quote line (design §9.2)
+	linked     string // in the gutter column of a linked message's quote (M3.10m)
 	quote      string // a markdown block quote
 	bullet     string
 	rule       string // repeated across a thematic break
@@ -82,6 +83,7 @@ type glyphs struct {
 var unicodeGlyphs = glyphs{
 	gutter:     "▏ ",
 	reply:      "↪ ",
+	linked:     "↗ ",
 	quote:      "│ ",
 	bullet:     "• ",
 	rule:       "─",
@@ -101,6 +103,7 @@ var unicodeGlyphs = glyphs{
 var asciiGlyphs = glyphs{
 	gutter:     ": ",
 	reply:      "> ",
+	linked:     "^ ",
 	quote:      "> ",
 	bullet:     "* ",
 	rule:       "-",

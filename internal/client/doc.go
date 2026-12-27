@@ -64,6 +64,8 @@
 //   - askrooms.go: the asks for a room the UI names by its ID alone, the
 //     automatic ones and Enter's (AskRoom, told with RoomAsked), and the
 //     RoomsNamed event, which also tells of a rename (`updated`).
+//   - quotes.go: the messages the UI draws quotes of (NameQuotes), and the
+//     Quotes event, which tells those that are held.
 //   - relist.go: the relist of one joined room the store dropped past the
 //     room limit. rowless.go: the joined rooms with no row.
 //   - outbox.go: the outbox's types, the write interface and its optional
@@ -187,8 +189,8 @@
 //
 //   - A mailbox: the method sets a field under a mutex and pokes the loop,
 //     which takes the field when it next runs. Watch and Scrolled
-//     (view.go), SetIdle (idle.go) and AskRooms (askrooms.go) keep the
-//     latest call; Read (unread.go) the highest id per room and epoch (a newer epoch's
+//     (view.go), SetIdle (idle.go), AskRooms (askrooms.go) and NameQuotes
+//     (quotes.go) keep the latest call; Read (unread.go) the highest id per room and epoch (a newer epoch's
 //     replaces an older one's). ReadEdited keeps up to 64 ids per room and
 //     drops later ones without a word, as the session does, at its turn,
 //     those of another epoch than the room's. MarkRead keeps up to 16 asks, each

@@ -184,6 +184,10 @@ type server struct {
 	// askSent are the IDs last handed to the session to ask about
 	// (M3.10e).
 	askSent []string
+	// quoteNamed are the linked messages last named to the session, and
+	// quoted those it told it holds (M3.10m; linkquote.go).
+	quoteNamed []client.QuoteRef
+	quoted     map[client.QuoteRef]*quoted
 	// askWaitTo is when a retry_after's wait for Enter's ask about a room
 	// ends (apronask.go; M3.10j2, B10).
 	askWaitTo   time.Time
@@ -513,6 +517,14 @@ type Shell struct {
 	askNotJoined func(i int) bool
 	// askRooms stands in for the session's AskRooms (slice M3.10e).
 	askRooms func(i int, ids []string)
+	// nameQuotes stands in for the session's NameQuotes (slice M3.10m).
+	nameQuotes func(i int, refs []client.QuoteRef)
+	// quotesFrom is the layout whose linked messages were last named;
+	// quoteReads, quoteRenders and quoteHeads count the quoted messages
+	// read, their text rendered and their first rows worked out, for the
+	// work bounds.
+	quotesFrom                           *paneLayout
+	quoteReads, quoteRenders, quoteHeads int
 	// asked is what of the screen the IDs to ask about were last taken
 	// from (askrooms.go).
 	asked askedFrom
@@ -859,7 +871,8 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.saveActive()
 	m.settleInput()
 	m.compSync()
-	m.handRooms() // the unknown `#room_id`s now on screen (M3.10e)
+	m.handRooms()  // the unknown `#room_id`s now on screen (M3.10e)
+	m.handQuotes() // the linked messages of what is laid out (M3.10m)
 	m.reportIdle()
 	m.reportTyping()
 	if t := m.attendTimer(); t != nil {

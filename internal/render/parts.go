@@ -124,8 +124,8 @@ type Span struct {
 // Style is how a Span is drawn.
 type Style struct{ a attr }
 
-// Gutter reports a span in the gutter column: the gutter, or the reply
-// quote's ↪. The UI draws its selection mark there (design §8.6).
+// Gutter reports a span in the gutter column: the gutter, the reply
+// quote's ↪, or a link quote's ↗. The UI draws its selection mark there (design §8.6).
 func (s Style) Gutter() bool { return s.a&attrGutter != 0 }
 
 // SGR is the span's style, as Line.Styled draws it.

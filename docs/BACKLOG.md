@@ -122,6 +122,25 @@ lost data, a crash or a stall: the §9.10 list).
   sender and build of today; tests for a mention, the typing part, `/invite`
   and `/remove`.
 
+### Someone who changes their ID after being quoted counts as two people
+
+- **Kind:** bug
+- **What goes wrong:** a pane remembers who it quoted under a link, so that
+  names don't change as you scroll, each by the newest user ID known when the
+  quote was last drawn (`ownQuoted`, `noteQuoted`,
+  `internal/ui/linkquote.go`). When that ID changes after the quote has
+  scrolled away, nothing tells the pane that the two are one account. Bob, a
+  guest with the ID `g1`, is quoted, and you scroll on; he registers, becomes
+  `bob` and writes in the room. His own headers then read `Bob (@bob)`, as if
+  there were another Bob, until the pane or that server's quotes are dropped.
+- **Where seen:** the second code review of M3.10m (2026-12-27), by reading
+  the code; not seen in use.
+- **Severity:** low: only an ID too many on the person's own name, and the ID
+  is right.
+- **Fix:** fix lane: the session has to tell the UI the newest user ID of the
+  remembered authors too (`RoomView.Newest` has only those of the view's
+  rows); a test with a quoted guest who registers after the quote has gone.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
