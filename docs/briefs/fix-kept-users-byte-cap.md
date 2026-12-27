@@ -56,7 +56,8 @@ them. The builder may tighten the tests, never weaken them.
   is a copy: it does not hold the long one in memory.
 - **F3** Past 32 MiB, `capUsers` trims to nine tenths of it, in today's
   order: first users in no kept room's member list who wrote no kept
-  message, then the least recently changed. You are never dropped. A user
+  message, then the least recently changed. You are never dropped (your
+  current `user_id`; an earlier one can be, as today). A user
   dropped is shown as one never kept is, today: by the name recorded in the
   message or member list, else by the `user_id`.
 - **F4** Before any kept user, the trim for bytes lets go the links that
@@ -66,19 +67,22 @@ them. The builder may tighten the tests, never weaken them.
   are not trimmed for bytes, nor the other way round. Past both, the trim
   goes on until both are met.
 - **F6** The check costs the same whatever is held, and a trim runs at most
-  once per 3.2 MiB received past the limit, never on each frame. It runs
+  once per 3.2 MiB counted past the limit, never on each frame (linked IDs
+  count a name many times: docs/DESIGN.md §9.10). It runs
   where `capUsers` runs today, after each frame or result that keeps users,
   so within one frame the total can pass the limit by what that frame
   brings, at most.
 
 Accepted: your own name is cut as any other. A `/nick` with a name longer
-than 4 096 bytes is then never found to be the name already held (N142), so
-it is sent again after a lost reply, which changes nothing on the server.
+than 4 092 bytes is then never found to be the name already held (N142), so
+it is always sent (the user, 2026-12-26), and sent again after a lost reply,
+which changes nothing on the server; back too late to send it again, the
+`/nick` ends as failed, which may have been applied.
 
 ## Code
 
 - `internal/client/users.go`: the constants, the running total, the cut in
-  `put`, `capUsers`. `forget` and `drop` delete from the maps too.
+  `setAs`, `capUsers`. `forget` and `drop` delete from the maps too.
 - `docs/DESIGN.md` §4.6: the byte row of the kept users names its constant
   and `TestKeptUsersByteCap`; the row for one user becomes one for a kept
   name (4 096 bytes, its constant, `TestKeptNameCut`), since only the
