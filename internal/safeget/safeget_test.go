@@ -41,7 +41,7 @@ func TestGet(t *testing.T) {
 		"/p?k=1#frag":          "body of /p?k=1",
 		"/a b?name=my photo&x": "body of /a%20b?name=my%20photo&x",
 	} {
-		got, err := Get(t.Context(), server, s.URL+url, o)
+		got, err := Get(t.Context(), server, s.URL+url, Origins{}, o)
 		if err != nil || string(got) != want {
 			t.Errorf("Get(%q) = %q, %v", url, got, err)
 		}
@@ -61,6 +61,7 @@ var checkCases = []struct {
 	{"IPv6", "wss://[2001:db8::1]/", "https://[2001:DB8:0::1]:443/a", nil},
 	{"http to loopback", "ws://localhost:8080/ws", "http://localhost:8080/a", nil},
 	{"other scheme", "wss://chat.example/", "http://chat.example/a", ErrNoPreview},
+	{"http for wss on loopback", "wss://localhost:8443/", "http://localhost:8443/a", ErrNoPreview},
 	{"https for ws", "ws://localhost:8080/", "https://localhost:8080/a", ErrNoPreview},
 	{"websocket scheme", "wss://chat.example/", "wss://chat.example/a", ErrNoPreview},
 	{"other host", "wss://chat.example/", "https://other.example/a", ErrNoPreview},
@@ -88,8 +89,9 @@ var checkCases = []struct {
 	{"ws elsewhere, unparsable", "ws://chat.example/", "http://chat.example/%zz", ErrNoPreview},
 }
 
-// N201: og media is loaded from the server's own origin only, that of its
-// WebSocket address, and a relative URL is not resolved.
+// N201: from a server that lists no media address, og media is loaded from
+// its own origin only, that of its WebSocket address, and a relative URL is
+// not resolved.
 func TestN201_PreviewOnlyFromTheServersOwnOrigin(t *testing.T) {
 	const server = "wss://chat.example/ws"
 	for url, want := range map[string]error{
@@ -101,7 +103,7 @@ func TestN201_PreviewOnlyFromTheServersOwnOrigin(t *testing.T) {
 		"https://files.chat.example/f/abc": ErrNoPreview,
 		"https://chat.example:8443/f/abc":  ErrNoPreview,
 	} {
-		if err := Check(server, url); !errors.Is(err, want) {
+		if err := Check(server, url, Origins{}); !errors.Is(err, want) {
 			t.Errorf("Check(%q) = %v, want %v", url, err, want)
 		}
 	}
@@ -113,7 +115,7 @@ var errDialed = errors.New("dialed")
 func TestCheck(t *testing.T) {
 	for _, tc := range checkCases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := Check(tc.server, tc.url); !errors.Is(got, tc.want) {
+			if got := Check(tc.server, tc.url, Origins{}); !errors.Is(got, tc.want) {
 				t.Errorf("Check = %v, want %v", got, tc.want)
 			}
 			var dials atomic.Int32
@@ -126,7 +128,7 @@ func TestCheck(t *testing.T) {
 			if want == nil {
 				want = ErrNoAnswer
 			}
-			if _, err := Get(t.Context(), tc.server, tc.url, o); !errors.Is(err, want) {
+			if _, err := Get(t.Context(), tc.server, tc.url, Origins{}, o); !errors.Is(err, want) {
 				t.Errorf("Get = %v, want %v", err, want)
 			}
 			if tc.want != nil && dials.Load() != 0 {
@@ -153,7 +155,7 @@ func TestDialsTheServersHost(t *testing.T) {
 			got = append(got, address)
 			return nil, errDialed
 		}
-		_, _ = Get(t.Context(), tc.server, tc.url, o)
+		_, _ = Get(t.Context(), tc.server, tc.url, Origins{}, o)
 		if s := strings.Join(got, " "); s != tc.want {
 			t.Errorf("Get(%q) dialed %q, want %q", tc.url, s, tc.want)
 		}
@@ -172,7 +174,7 @@ func TestLoopbackHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, host := range []string{"127.0.0.1", "localhost", "x.localhost"} {
-		got, err := Get(t.Context(), "ws://"+host+":"+port+"/ws", "http://"+host+":"+port+"/a", options())
+		got, err := Get(t.Context(), "ws://"+host+":"+port+"/ws", "http://"+host+":"+port+"/a", Origins{}, options())
 		if err != nil || string(got) != "ok" {
 			t.Errorf("%s: Get = %q, %v", host, got, err)
 		}
@@ -200,7 +202,7 @@ func TestRequestCarriesNothing(t *testing.T) {
 		return (&net.Dialer{}).DialContext(ctx, network, s.Listener.Addr().String())
 	}
 	for range 2 {
-		if _, err := Get(t.Context(), "wss://example.com/ws", "https://example.com/a", o); err != nil {
+		if _, err := Get(t.Context(), "wss://example.com/ws", "https://example.com/a", Origins{}, o); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -226,7 +228,7 @@ func TestRedirectsNotFollowed(t *testing.T) {
 			}
 			http.Redirect(w, r, "/elsewhere", code)
 		})
-		if _, err := Get(t.Context(), server, s.URL+"/a", o); !errors.Is(err, ErrRedirect) {
+		if _, err := Get(t.Context(), server, s.URL+"/a", Origins{}, o); !errors.Is(err, ErrRedirect) {
 			t.Errorf("%d: %v", code, err)
 		}
 		if target.Load() != 0 {
@@ -304,7 +306,7 @@ func TestLimitsOverTheWire(t *testing.T) {
 				_, _ = w.Write(bytes.Repeat([]byte("x"), tc.size))
 			})
 			o.MaxBytes = 100
-			_, err := Get(t.Context(), server, s.URL+"/a", o)
+			_, err := Get(t.Context(), server, s.URL+"/a", Origins{}, o)
 			got := ""
 			if err != nil {
 				got = err.Error()
@@ -336,7 +338,7 @@ func TestHeaderLimit(t *testing.T) {
 				}
 				w.WriteHeader(tc.code)
 			})
-			if _, err := Get(t.Context(), server, s.URL+"/a", o); !errors.Is(err, tc.want) {
+			if _, err := Get(t.Context(), server, s.URL+"/a", Origins{}, o); !errors.Is(err, tc.want) {
 				t.Errorf("err %v, want %v", err, tc.want)
 			}
 		})
@@ -355,13 +357,13 @@ func TestCallerContext(t *testing.T) {
 		<-started
 		cancel()
 	}()
-	if _, err := Get(ctx, server, s.URL+"/a", o); !errors.Is(err, context.Canceled) {
+	if _, err := Get(ctx, server, s.URL+"/a", Origins{}, o); !errors.Is(err, context.Canceled) {
 		t.Errorf("cancel: %v", err)
 	}
 	// The caller's own deadline is the caller's context ending too.
 	short, stop := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
 	defer stop()
-	if _, err := Get(short, server, s.URL+"/a", o); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := Get(short, server, s.URL+"/a", Origins{}, o); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("deadline: %v", err)
 	}
 }
@@ -403,24 +405,47 @@ func TestRedact(t *testing.T) {
 
 func FuzzCheck(f *testing.F) {
 	for _, tc := range checkCases {
-		f.Add(tc.server, tc.url)
+		f.Add(tc.server, "https://media.example\nhttp://localhost:8081", tc.url)
 	}
-	f.Fuzz(func(t *testing.T, server, raw string) {
-		u, err := target(server, raw)
+	for _, tc := range originCases {
+		f.Add("wss://chat.example/ws", tc.entry, tc.url)
+	}
+	f.Add("ws://127.0.0.1:8080/", "http://localhost:8081", "http://localhost:8081/a")
+	f.Add("wss://chat.example/", "https://[2001:db8::1]:8443", "https://[2001:db8:0::1]:8443/a")
+	f.Fuzz(func(t *testing.T, server, entries, raw string) {
+		lines := strings.Split(entries, "\n")
+		list := NewOrigins(lines)
+		u, err := target(server, raw, list)
 		if err != nil {
 			if !errors.Is(err, ErrNoPreview) && !errors.Is(err, ErrNotSecure) {
 				t.Fatalf("error %v", err)
 			}
 			return
 		}
-		// What may be fetched goes to the server's own host, without
-		// credentials, over https unless the server is loopback.
+		// What may be fetched goes to the server's own host or to a listed
+		// one that counts, without credentials, over https unless it and
+		// the server are loopback.
 		s, perr := url.Parse(server)
-		if perr != nil || u.Host != s.Host || u.User != nil {
+		if perr != nil || u.User != nil {
 			t.Fatalf("target(%q, %q) = %q", server, raw, u)
 		}
-		if u.Scheme != "https" && !(u.Scheme == "http" && s.Scheme == "ws" && addr.IsLoopback(s.Hostname())) {
+		if u.Scheme != "https" && !(u.Scheme == "http" && addr.IsLoopback(u.Hostname()) && addr.IsLoopback(s.Hostname())) {
 			t.Fatalf("scheme %q for %q", u.Scheme, server)
+		}
+		if addr.IsLoopback(u.Hostname()) && !addr.IsLoopback(s.Hostname()) && u.Host != s.Host {
+			t.Fatalf("loopback %q for %q", u, server)
+		}
+		if u.Host == s.Host && u.Scheme == map[string]string{"wss": "https", "ws": "http"}[s.Scheme] {
+			return // its own address
+		}
+		got, ok := parseOrigin(u.Scheme + "://" + u.Host)
+		listed := false
+		for _, e := range lines {
+			k, ok := parseOrigin(e)
+			listed = listed || ok && k == got
+		}
+		if !ok || !listed {
+			t.Fatalf("target(%q, %q, %q) = %q, not listed", server, entries, raw, u)
 		}
 	})
 }

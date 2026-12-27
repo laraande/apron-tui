@@ -45,7 +45,11 @@ type previewQueue struct {
 	release func() bool
 	// fetch is preview.Fetcher.Fetch with the session's roots and dialer;
 	// tests replace it.
-	fetch func(ctx context.Context, server, url string) (image.Image, image.Point, error)
+	fetch func(ctx context.Context, server, url string, list preview.Origins) (image.Image, image.Point, error)
+	// media are the addresses that the newest server frame lists (ext:media):
+	// none before the first. read is preview.NewOrigins, which tests wrap.
+	media preview.Origins
+	read  func(list []string) preview.Origins
 }
 
 type previewAsk struct {
@@ -55,11 +59,28 @@ type previewAsk struct {
 	started bool          // its fetch runs, so only its function removes it
 }
 
+// list takes the media addresses of a server frame, which replace the last
+// whole (§3.1); until the next frame they hold, also while the session
+// reconnects.
+func (q *previewQueue) list(entries []string) {
+	media := q.read(entries)
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.media = media
+}
+
+func (q *previewQueue) listed() preview.Origins {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.media
+}
+
 // HasPreview says, with no request, whether url, named by this session's
-// server, has a preview. A ws:// server of another machine does for every
-// address that parses: the fetch then fails and says why (§9.5).
+// server, has a preview: on its own address or on one it lists. A ws://
+// server of another machine does for every address that parses: the fetch
+// then fails and says why (§9.5).
 func (s *Session) HasPreview(url string) bool {
-	return !errors.Is(preview.Check(s.cfg.Address, url), preview.ErrNoPreview)
+	return !errors.Is(preview.Check(s.cfg.Address, url, s.previews.listed()), preview.ErrNoPreview)
 }
 
 // FetchPreview takes a place in the order of the session's previews, without
@@ -71,7 +92,8 @@ func (s *Session) HasPreview(url string) bool {
 // came with it. Run a second time it returns context.Canceled, and takes and
 // gives no turn. An address without a preview, asked before either ends,
 // takes no place: the function returns ErrNoPreview at once, whatever has
-// ended since the ask.
+// ended since the ask. One that a server frame drops after the ask keeps its
+// place: ErrNoPreview then comes at its turn, with no request.
 func (s *Session) FetchPreview(ctx context.Context, url string) func() (Preview, error) {
 	var called atomic.Bool
 	q := &s.previews
@@ -91,7 +113,9 @@ func (s *Session) FetchPreview(ctx context.Context, url string) func() (Preview,
 		if err := q.start(a); err != nil {
 			return Preview{}, err
 		}
-		img, size, err := q.fetch(a.ctx, s.cfg.Address, url)
+		// The list is looked at again, right before the request: an address
+		// dropped since the ask is not requested (ErrNoPreview).
+		img, size, err := q.fetch(a.ctx, s.cfg.Address, url, q.listed())
 		// A cancel is no failure, and wins over one that came with it.
 		if cancelled := q.cancelled(a); cancelled != nil {
 			return Preview{}, cancelled

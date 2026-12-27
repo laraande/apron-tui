@@ -195,8 +195,10 @@ type server struct {
 	quoted     map[client.QuoteRef]*quoted
 	// askWaitTo is when a retry_after's wait for Enter's ask about a room
 	// ends (apronask.go; M3.10j2, B10).
-	askWaitTo   time.Time
-	state       client.State
+	askWaitTo time.Time
+	state     client.State
+	// listsMedia: the last server frame had ext:media (mediaFrame).
+	listsMedia  bool
 	signedOut   bool   // no stored account, or the session ended signed out
 	problem     string // why it is not connected (Server.Problem), raw
 	noted       string // the last Server.Note shown, so it is shown once

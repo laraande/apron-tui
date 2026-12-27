@@ -209,6 +209,36 @@ func (s *Server) ReadCursors() bool {
 	return string(v) != "false"
 }
 
+// MediaOrigins are the strings of server.ext.media.origins (ext:media), the
+// other addresses that serve the server's media: none where s lacks the
+// capability or a member is missing or has another shape. An entry that is no
+// string is left out. Which entries count is internal/safeget's to say.
+func (s *Server) MediaOrigins() []string {
+	if !s.HasCapability("ext:media") {
+		return nil
+	}
+	v := s.Ext
+	for _, name := range []string{"media", "origins"} {
+		var o map[string]jsontext.Value
+		if Unmarshal(v, &o) != nil {
+			return nil
+		}
+		v = o[name]
+	}
+	var list []jsontext.Value
+	if Unmarshal(v, &list) != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range list {
+		var entry string
+		if e.Kind() == '"' && Unmarshal(e, &entry) == nil {
+			out = append(out, entry)
+		}
+	}
+	return out
+}
+
 // Me is the params of a me request (§3.3.2). An empty value clears a field.
 type Me struct {
 	Name   Opt[string] `json:"name,omitzero"`

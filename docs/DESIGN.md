@@ -95,7 +95,7 @@ internal/sanitize/   the only producer of screen-safe text; confusable skeleton;
 internal/out/        the only writer of server data to stdout/stderr for the CLI commands; takes sanitize.Safe and render.Line
 internal/debuglog/   the --debug frame log and the UI's read-state log (reads.log): redacts secrets, escapes through sanitize, opens its private files through persist and rotates them itself; imported by cmd only (and client's tests)
 internal/render/     markdown and message rendering to styled lines
-internal/safeget/    the one HTTPS GET of a server's media URL: origin, redirect and credential rules, size and time caps, URL-free errors (D§9.5, D§9.6); built for preview (M3.12b, docs/briefs/M3.12b.md)
+internal/safeget/    the one HTTPS GET of a server's media URL: origin (the server's and those it lists, M3.12d), redirect and credential rules, size and time caps, URL-free errors (D§9.5, D§9.6); built for preview (M3.12b, docs/briefs/M3.12b.md)
 internal/preview/    an og.image through safeget: header check, decode (PNG, JPEG, WebP, a GIF's first frame), limits, one decode at a time (M3.12b), then made small (M3.12c1); `client` calls it when the UI asks, on `p` (M3.12c2)
 internal/livetext/   HTTPS GET of live text, append edits, PUT writer (for pipe), URL-free errors
 internal/vtembed/    VT emulator wrapper: pre-filter, bytes in, compact cell grid out
@@ -5060,25 +5060,43 @@ Mentions (§3.5.5, A.3; decision 8):
 | other | From `og` (`title`, `description`, `site_name`) if present; else a card with the kind name, `title`, and `url` (§3.5.2). No media is loaded (§4.8.1). | §3.5.2 | - | - |
 
 - **Image previews** (fetch and decode built, M3.12b; made small, fetched in
-  turn and kept, M3.12c1; drawn with `p`, M3.12c2,
-  `docs/briefs/M3.12c2.md`; a tap on the hint and rex over ssh planned,
-  M3.12c3; mockup `docs/mockups/m3.12-image-previews.html`). `p` in selection
-  mode, on a message or server notice with a card whose `og.image` is on the
-  server's origin, fetches that preview (D§9.5) and draws it under the whole
-  card, its description too, behind the gutter and two blank cells. The box is
-  at most 40 columns and 12 rows, never wider than the room there, in the
-  picture's shape by the terminal's cell size, at least 1 by 1, and no larger
-  than the picture at one of its pixels to one of the screen. A new width or
-  cell size works it out again with no fetch. A message opens and closes them
-  together: at most the first ten files that have a preview, the cards after
-  them keeping only `o: link`; one that finishes uploading later is not
-  fetched by itself. Every counted card shows the same hint: `p: close` while
-  any is loading or drawn (`p` closes all, failed ones too), else `p: try
-  again` when one failed, else `p: preview`; the hint stands before `o: link`
-  and the status bar starts `p preview`, `p close` or `p try again`, after
-  `Enter unfold` or `Enter fold`, and drops it before those in a narrow bar.
-  With no preview in the message `p` says `no preview in this message`; on a
-  state, outbox or command row it does nothing.
+  turn and kept, M3.12c1; drawn with `p`, M3.12c2, `docs/briefs/M3.12c2.md`; a
+  tap on the hint and rex over ssh planned, M3.12c3; mockup
+  `docs/mockups/m3.12-image-previews.html`). `p` in selection mode, on a
+  message or server notice with a card whose `og.image` is on the server's
+  origin or one it lists (`ext:media`), fetches that preview (D§9.5) and draws
+  it under the whole card, its description too, behind the gutter and two
+  blank cells. The box is at most 40 columns and 12 rows, never wider than the
+  room there, in the picture's shape by the terminal's cell size, at least 1
+  by 1, and no larger than the picture at one of its pixels to one of the
+  screen. A new width or cell size works it out again with no fetch. A message
+  opens and closes them together: at most the first ten files that have a
+  preview, the cards after them keeping only `o: link`; one that finishes
+  uploading later is not fetched by itself. Every counted card shows the same
+  hint: `p: close` while any is loading or drawn (`p` closes all, failed ones
+  too), else `p: try again` when one failed, else `p: preview`; the hint
+  stands before `o: link` and the status bar starts `p preview`, `p close` or
+  `p try again`, after `Enter unfold` or `Enter fold`, and drops it before
+  those in a narrow bar. With no preview in the message `p` says
+  `no preview in this message`; on a state, outbox or command row it does
+  nothing.
+  - **The server's media addresses** (`ext:media`; built in slice M3.12d,
+    `docs/briefs/M3.12d.md`). Each valid `server` frame replaces the list of
+    `ext.media.origins` whole, and it holds through a dropped connection
+    until the next; a session with no frame yet has none. An entry is a
+    scheme, a host and at most a port, and any other is ignored alone; one
+    on a loopback host counts only from a loopback server; one on `0.0.0.0`,
+    `::` or the IPv4-mapped form of those or of `127.0.0.0/8` never counts;
+    and `http` counts for no other host (D§9.5).
+    From a `ws://` server that is not loopback nothing is fetched, whatever
+    it lists. Cards follow the list at once. A preview whose address the
+    list drops: a drawn one stays until it is closed (spec 3.1: what is
+    shown is not removed), counts for `p` and the hint, and keeps its place
+    among the first ten; a waiting or loading one is cancelled and closes
+    with no words, a failed one closes; a drawn one whose picture was
+    dropped from memory closes, with no request, when its turn to be fetched
+    again comes. The list is looked at at the ask and again right before the
+    request.
   - **The picture** (built in slice M3.12b, `docs/briefs/M3.12b.md`;
     `internal/preview`). PNG, JPEG, WebP and the first frame of a GIF, told
     apart by their first bytes, never by the `Content-Type` or
@@ -6797,8 +6815,8 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
 | WebSocket | `wss://`. `ws://` only to loopback, or after the user says yes or with `--insecure` (D§5.2, N79). Redirects refused through our own `CheckRedirect` (D§5.2). No `Origin`. TLS verification is never turned off. |
 | `GET` live text `url` (§4.8.5) | `https` only (`http` only when the server address itself is loopback). Only when the URL's origin is the server's origin (§4.8.5 "SHOULD NOT connect to live text URLs on other origins", §5.5). No cookies, no `Authorization`, no token, no redirects, no proxy credentials. Read as a stream; UTF-8 decode without BOM, invalid bytes to U+FFFD. |
 | `PUT` `write_url` (§4.8.3, `pipe`, `/upload`, `send`) | The same scheme rule, **the server's origin or one listed in `write_origins`, and no redirects** (D§9.7). No credentials: the URL is the credential. Error status: show the plain-text reason, sanitized. |
-| `GET` `og.image.url` of an `upload` (§4.8.1; the GET built in slice M3.12b, `docs/briefs/M3.12b.md`, `internal/safeget`; asked for in turn and kept, slice M3.12c1, `docs/briefs/M3.12c1.md`; asked for by `p`, slice M3.12c2, `docs/briefs/M3.12c2.md`) | Only for a preview the user opened with `p` (D§8.10): then, and again when a dropped one is back in view while it is still open. Whatever `og.image.url` names, also the shared file itself; nothing else of an embed. `https` only (`http` only when the server address itself is loopback), on the server's origin only (scheme, host and port once normalized, those of its WebSocket address, a relative URL not resolved: N201; no user name or password): otherwise there is no preview, and from a `ws://` server that is not loopback nothing is fetched at all. One GET: no cookies, no `Authorization`, no token, no `Referer`, no proxy, no redirect followed, no compressed answer asked for or unpacked, TLS verified, `localhost` names dialed as the WebSocket's are, nothing retried, nothing written to disk. At most 20 MiB, 64 KiB of headers and 30 s; the picture's stated size is checked before it is decoded. Kept in memory only. |
-| Other `og` media, avatars, upload contents (but for a file that its `og.image.url` names: the row above) | Never fetched: our rule, stricter than the spec: §4.8.1 only keeps `og` media to the server's origin, and §4.8.7 leaves avatar sources to the client. |
+| `GET` `og.image.url` of an `upload` (§4.8.1; the GET built in slice M3.12b, `docs/briefs/M3.12b.md`, `internal/safeget`; asked for in turn and kept, slice M3.12c1, `docs/briefs/M3.12c1.md`; asked for by `p`, slice M3.12c2, `docs/briefs/M3.12c2.md`) | Only for a preview the user opened with `p` (D§8.10): then, and again when a dropped one is back in view while it is still open. Whatever `og.image.url` names, also the shared file itself; nothing else of an embed. `https` only (`http` only when the server address itself is loopback), on the server's origin (that of its WebSocket address) or one listed in its newest `server` frame's `ext.media.origins` with `ext:media` (slice M3.12d, `docs/briefs/M3.12d.md`), scheme, host and port compared once normalized, a relative URL not resolved: N201; no user name or password. A listed entry is a scheme, a host and at most a port, nothing more; a loopback one counts only when the server address is loopback, with `http` or `https`, and `http` counts for no other host; an entry on `0.0.0.0`, `::`, or the IPv4-mapped form of those or of `127.0.0.0/8` never counts (interim: N201); any other, this machine's own network address or a name that leads to it among them, counts over `https`, which needs a certificate valid for it. A URL that meets none of this has no preview and is not requested, and from a `ws://` server that is not loopback nothing is fetched at all. The list is that of the newest frame, through a reconnect; a picture drawn before its address left the list stays until closed (D§8.10). One GET: no cookies, no `Authorization`, no token, no `Referer`, no proxy, no redirect followed, no compressed answer asked for or unpacked, TLS verified, `localhost` names dialed as the WebSocket's are, nothing retried, nothing written to disk. At most 20 MiB, 64 KiB of headers and 30 s; the picture's stated size is checked before it is decoded. Kept in memory only. |
+| Other `og` media, avatars, upload contents (but for a file that its `og.image.url` names: the row above) | Never fetched: our rule, stricter than the spec: §4.8.1 only keeps `og` media to the server's origin, and `ext:media` to the ones it lists, and §4.8.7 leaves avatar sources to the client. |
 | Sign-in page | Opened in the system browser only, or shown for the user to open; `https` or loopback `http` (§4.12.1, §4.12.2). |
 | Apron links (A.4) | D§9.3. |
 
@@ -7595,8 +7613,9 @@ Recovery is built and proven headless first, then the shell on top.
 - `p` draws the preview of an `upload` under its card and closes it (D§8.10),
   with graphics or half-blocks, never outside the pane or over a dialog. There
   is no fetch before the first `p`, and none for a closed preview. By the rules
-  of D§9.5, another origin, a redirect and plain `http` (but from a loopback
-  server) are refused, and no credentials are sent. A decompression bomb stays
+  of D§9.5, an origin that is neither the server's own nor one it lists
+  (`ext:media`), a redirect and plain `http` (but from a loopback server) are
+  refused, and no credentials are sent. A decompression bomb stays
   within the budget, and no byte of the fetched file reaches the terminal.
 - The session fixtures that D§6.8 skips until M3 run unskipped.
 - **By hand in rex:** whether OSC 52 copies from `y` and `o` (decision 7);
@@ -7657,8 +7676,8 @@ Recovery is built and proven headless first, then the shell on top.
   Memory stays flat for a 1 GiB
   sparse file (streamed). By hand: a screenshot sent from the Pi shows in
   the web client.
-- No fetch goes to another origin or over `http` (test with a recording
-  transport).
+- No fetch goes to an origin that D§9.5 does not allow, or over `http` (test
+  with a recording transport).
 - Bell and OSC 9/777 follow `dnd` and mutes. 1 000 mentions in a minute ring
   at most six times per room; notification text holds no `<`, `&`, or `;`
   [S-L7]. `notify_passthrough = "tmux"` wraps the sequences; `/notify test`

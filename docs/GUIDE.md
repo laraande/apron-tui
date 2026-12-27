@@ -1021,9 +1021,20 @@ then. The server chooses what the preview is: some make a small picture, and
 others, aprond among them, name the shared file itself, which is then fetched
 whole, up to 20 MiB.
 
-apron-tui fetches a preview only from the chat server's own address. A server
-that keeps its files at another one, such as the public demo, has cards with
-no `p` for now; `o` opens the file in the browser.
+apron-tui fetches a preview from the chat server's own address, and from the
+other addresses that the server lists for its files (`ext:media`), as the
+public demo does. Each of those must use `https`. A loopback address
+(`localhost`, `127.0.0.1`) counts only when you reach the chat server at one
+too, and may then use `http`. An address on your local network, even your
+computer's own, can be contacted over `https`. No sign-in or cookie is sent,
+and a redirect is not followed. Pressing `p` may therefore
+contact an address the server lists, and whoever runs it then sees your IP
+address. A card whose picture is anywhere else has no `p: preview`; `o` opens
+the file in the browser.
+
+From a server on another machine that you reach by `ws://`, without
+encryption, no picture is fetched at all: `p` is there on its cards, and says
+`no preview: the connection is not secure`.
 
 The card's hint says what `p` does: `p: preview`, `p: close` while a picture
 of the message is drawn or loading, or `p: try again` when none is and one
@@ -1050,14 +1061,18 @@ pictures under the fold and unfolding shows them again. On a message that has
 nothing to preview, `p` says `no preview in this message`.
 
 A picture stays open while you visit another room and through a reconnect,
-except in a room open to read: its pictures close when you go to another
-room. A picture also closes with `p`, and when its file or message goes, the
-server gives the preview another address, you leave its room, you sign out,
-another account signs in, or you turn ASCII mode on. A guest whom the server
-gave no token is another account on each connection, so a reconnect closes
-that server's pictures. One still loading closes when its connection to the
-server ends for good. The `v` view shows no pictures, and a tap on a picture's
-rows selects the message as a tap on its card does.
+except in a room open to read: its pictures close when you go to another room.
+A picture also closes with `p`, and when its file or message goes, the server
+gives the preview another address, you leave its room, you sign out, another
+account signs in, or you turn ASCII mode on. When the server stops listing the
+address a picture came from, a picture already there stays until you close it,
+and its card says `p: close`; one still loading or failed closes. If such a
+picture was dropped to save memory (below), it closes when it would be fetched
+again. A guest whom the server gave no token is another account on each
+connection, so a reconnect closes that server's pictures. One still loading
+closes when its connection to the server ends for good. The `v` view shows no
+pictures, and a tap on a picture's rows selects the message as a tap on its
+card does.
 
 apron-tui keeps at most 64 MiB of pictures. Past that it drops those longest
 out of view, and fetches one again when you come back to it, with

@@ -85,7 +85,7 @@ type fetchCall struct {
 // fakeFetch replaces s's fetcher. Every call shows up on the channel.
 func fakeFetch(s *Session, deaf bool) <-chan *fetchCall {
 	calls := make(chan *fetchCall, 64)
-	s.previews.fetch = func(ctx context.Context, _, url string) (image.Image, image.Point, error) {
+	s.previews.fetch = func(ctx context.Context, _, url string, _ preview.Origins) (image.Image, image.Point, error) {
 		c := &fetchCall{url: url, ctx: ctx, deaf: deaf, end: make(chan error, 1)}
 		calls <- c
 		done := ctx.Done()
@@ -199,7 +199,7 @@ func TestPreviewsOfAnotherServerNotBehindAll(t *testing.T) {
 		var decoded []string
 		waiting := make(chan string, 8)
 		release := make(chan struct{})
-		fetch := func(_ context.Context, _, url string) (image.Image, image.Point, error) {
+		fetch := func(_ context.Context, _, url string, _ preview.Origins) (image.Image, image.Point, error) {
 			waiting <- url
 			turn <- struct{}{}
 			defer func() { <-turn }()
@@ -386,7 +386,7 @@ func TestPreviewCancelAsTheTurnComes(t *testing.T) {
 	var atOnce atomic.Int32
 	var bad atomic.Bool
 	calls := make(chan string, 1000)
-	s.previews.fetch = func(ctx context.Context, _, url string) (image.Image, image.Point, error) {
+	s.previews.fetch = func(ctx context.Context, _, url string, _ preview.Origins) (image.Image, image.Point, error) {
 		if atOnce.Add(1) != 1 {
 			bad.Store(true)
 		}
@@ -432,7 +432,7 @@ func TestPreviewCancelWinsOverFailure(t *testing.T) {
 	for _, fail := range []error{preview.ErrRedirect, preview.ErrNoAnswer} {
 		s := previewSession(t, fakeAddress)
 		ctx, cancel := context.WithCancel(t.Context())
-		s.previews.fetch = func(context.Context, string, string) (image.Image, image.Point, error) {
+		s.previews.fetch = func(context.Context, string, string, preview.Origins) (image.Image, image.Point, error) {
 			cancel()
 			return nil, image.Point{}, fail
 		}

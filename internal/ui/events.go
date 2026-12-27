@@ -31,6 +31,10 @@ import (
 // An event that may change what names a room or a server notes the labels
 // (noteLabels, apronlabel.go), by itself or through sideRooms.
 //
+// A ServerChanged brings the panes' cards and the open previews to the
+// session's media addresses after step 6 (mediaFrame, previews.go): a step
+// that reads the previews goes after it.
+//
 // A StateChanged, SignedIn or IdentityChanged that ends the server's
 // waits does so in one step (endWaits, sessionwaits.go).
 //
@@ -93,6 +97,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		s.heardOn()
 		m.rowsServer(i, ev)
 		s.serverFrame(ev)
+		m.mediaFrame(i, ev.Server)
 		m.noteLabels() // M3.10f, B10: the server's title
 	case client.SignedIn:
 		m.logSignedIn(i, ev)
