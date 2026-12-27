@@ -118,6 +118,26 @@ lost data, a crash or a stall: the §9.10 list).
   remembered authors too (`RoomView.Newest` has only those of the view's
   rows); a test with a quoted guest who registers after the quote has gone.
 
+### A server stays paused here after you sign in to it again
+
+- **Kind:** bug
+- **What goes wrong:** you are signed out of a server while it is paused or
+  on `dnd`, the pause or `dnd` ends elsewhere, and you sign in again from
+  inside apron-tui, as the same user or another. The new session sends the
+  UI its quiet state only when it differs from "nothing silenced"
+  (`sendQuiet`, `internal/client/bell.go`), and the UI keeps the old one
+  (`s.quiet`, `internal/ui`). So the status bar and the Preferences can
+  still say the server is paused, and the unread record counts nothing from
+  it. The bell rings as it should.
+- **Where seen:** the brief of M3.11a (2026-12-27), by reading the code; not
+  reproduced.
+- **Severity:** medium: unread mentions are missing from the record with no
+  error. A restart, a new pause that ends, or a timed pause's end clears it.
+- **Fix:** fix lane: the UI forgets the old quiet state when a new session
+  takes over a server, or the session always sends its first one; a test
+  that signs in again after a pause and after `dnd`, as the same user and as
+  another.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
