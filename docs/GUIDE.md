@@ -189,11 +189,12 @@ A name is cut short. The `@user_id` stands in for a name that shows nothing,
 that starts with `~`, `@` or `#`, or that someone else has too: as the name or
 the ID of another member, of another who is typing, of someone who wrote in
 the room, or of someone who wrote in another room whose member list the server
-did not send, if the server has told apron-tui their name in some other way
-than in their messages. Someone who changed their ID (a guest who registered)
-counts as two people while apron-tui shows their old messages, unless it has
-seen the change since it was started. The ID is marked `[≈]` (`[~=]` with
-`--ascii`) where it could pass for another one.
+did not send. If the server told apron-tui nothing else about the name of that
+last one, the name in their newest message counts. Someone who changed their ID
+(a guest who registered) counts as two people while apron-tui holds old
+messages of theirs, in the room in view or in any room whose member list the
+server did not send, unless it has seen the change since it was started. The ID
+is marked `[≈]` (`[~=]` with `--ascii`) where it could pass for another one.
 
 The line takes only the room the rest leaves, in shorter words where it must
 (`Ada typing…`, `2 typing…`, `typing…`), then goes. On a narrow screen the key

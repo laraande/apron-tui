@@ -85,6 +85,14 @@ func (l *loop) applyDecoded(m *proto.Message, raw jsontext.Value) *candidate {
 	if !l.store.ApplyMessage(raw) {
 		return outer
 	}
+	if m.From != nil {
+		l.noteSenderName(m.RoomID, m.From.UserID)
+	}
+	// The embedded snapshot may record another name for a sender the index
+	// counts; one it does not count marks nothing.
+	if rt := m.ReplyTo; rt != nil && rt.From != nil && l.s.People().Holds(l.st.users.newest(rt.From.UserID)) {
+		l.noteSenderName(rt.RoomID, rt.From.UserID)
+	}
 	if outer != nil {
 		// M3.3a1, B2: a room with no complete member list counts its
 		// senders. Only a sender the index does not count yet marks a
@@ -108,6 +116,33 @@ func (l *loop) applyDecoded(m *proto.Message, raw jsontext.Value) *candidate {
 		}
 	}
 	return outer
+}
+
+// noteSenderName marks a rebuild of the people index when sender uid's
+// newest message in room is their newest that the index knows of, over all
+// its rooms and their IDs, and records another name than the index has
+// (N86). It marks none for a sender whose recorded name does not count
+// (recordedName) or who is a person of the index, nor in a room with a
+// complete member list, nor for one the visit bound cut out of the room.
+func (l *loop) noteSenderName(room, uid string) {
+	if strings.HasPrefix(uid, "~") || l.store.MembersListed(room) {
+		return
+	}
+	r := l.recordedName(room, uid)
+	if r.id == 0 {
+		return
+	}
+	x, newest := l.s.People(), l.st.users.newest(uid)
+	if _, person := x.ByID(newest); person {
+		return
+	}
+	// The room's own set, not IsMember: a thread's parent may hold them.
+	if set := x.rooms[room]; !x.complete(room) && (set == nil || !set.has(newest)) {
+		return
+	}
+	if had := x.said[newest]; !r.before(had) && keptName(r.name) != had.name {
+		l.markPeople()
+	}
 }
 
 // candidate is a snapshot in a message notification, with what the store

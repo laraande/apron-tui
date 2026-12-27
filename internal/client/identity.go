@@ -89,13 +89,14 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 		// N71: "new": {} with old: the account and its records are gone.
 		return l.accountRemoved()
 	}
+	taken := u.New != nil && l.st.users.otherHas(oldID(u.Old), u.New.UserID)
 	changed := false
 	for _, x := range []*proto.User{u.New, u.You} {
 		if x != nil && !removed {
 			l.store.Unremove(x.UserID) // N94: an account that exists
 			// N94: no longer an earlier ID; renamed links old to it below.
 			if x.Name.Set {
-				l.st.users.exists(x.UserID)
+				l.st.users.existsAs(x.UserID, oldID(u.Old))
 			} else {
 				changed = l.st.users.reused(x.UserID, oldID(u.Old)) || changed
 			}
@@ -111,6 +112,9 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 		return nil
 	}
 	if u.You == nil && !oldIsMe && !removed && u.New != nil && u.New.UserID != me {
+		if taken {
+			l.st.users.taken.add(oldID(u.Old))
+		}
 		l.otherUser(u.New, u.Old, changed)
 		return nil
 	}

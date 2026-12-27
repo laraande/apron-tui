@@ -37,6 +37,11 @@ func recount(s *Store) int64 {
 	for _, g := range s.gone {
 		n += movedSize(g)
 	}
+	for _, ss := range s.senders {
+		for _, x := range ss.names {
+			n += nameSize(x.name)
+		}
+	}
 	return n
 }
 
