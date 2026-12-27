@@ -1,31 +1,31 @@
 {
   "date": "2026-12-26",
   "prs": {
-    "product": 3,
-    "tooling": 0,
-    "docs": 1
+    "product": 18,
+    "tooling": 10,
+    "docs": 8
   },
-  "tooling_fix_prs": 0,
+  "tooling_fix_prs": 4,
   "lines": {
-    "product_code": 2800,
-    "product_test": 5733,
-    "tooling": 77,
-    "docs": 1353
+    "product_code": 6624,
+    "product_test": 17629,
+    "tooling": 1606,
+    "docs": 6502
   },
   "cost": {
-    "product": 4793274,
-    "tooling": 0,
-    "docs": 4369797
+    "product": 117211007,
+    "tooling": 23651391,
+    "docs": 5506124
   },
   "prompts": {
-    "product": 7,
-    "tooling": 0,
-    "docs": 2
+    "product": 88,
+    "tooling": 19,
+    "docs": 11
   },
   "sessions": {
-    "product": 2,
-    "tooling": 0,
-    "docs": 1
+    "product": 31,
+    "tooling": 11,
+    "docs": 5
   },
   "chain": {
     "green": 0,
