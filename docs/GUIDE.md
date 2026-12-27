@@ -1020,6 +1020,10 @@ then. The server chooses what the preview is: some make a small picture, and
 others, aprond among them, name the shared file itself, which is then fetched
 whole, up to 20 MiB.
 
+apron-tui fetches a preview only from the chat server's own address. A server
+that keeps its files at another one, such as the public demo, has cards with
+no `p` for now; `o` opens the file in the browser.
+
 The card's hint says what `p` does: `p: preview`, `p: close` while a picture
 of the message is drawn or loading, or `p: try again` when none is and one
 failed. The status bar says `p preview`, `p close` or `p try again`. In a
