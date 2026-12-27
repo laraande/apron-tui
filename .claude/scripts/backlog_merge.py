@@ -10,8 +10,10 @@ The file is cut into blocks: the text before the first `## ` heading,
 each `## ` section's heading and intro, and each `### ` entry (its title
 line to the next heading; lines in ``` fences are body). An entry is
 known by its section and title, so a move to another section is a
-removal and an addition. Blocks compare without their trailing blank
-lines.
+removal and an addition. So is a new title, but one entry removed and
+one added at the same place in a section (between the same two blocks
+the side kept) are taken as a rename. Blocks compare without their
+trailing blank lines.
 
 `install` writes `merge.backlog.*` to this repository's git config (the
 shared one: every worktree uses it). The driver it names is the main
@@ -26,6 +28,7 @@ conflict.
 
 `driver` is the three-way merge git runs at a rebase, merge, cherry-pick
 or pull. Each side's added, removed and changed blocks are applied; a
+renamed entry keeps its place (unless the other side removed it), and a
 new entry goes at the end of its section, the branch's own after main's
 (at a rebase or a cherry-pick of a range, git's "ours" is main's side;
 otherwise, at a merge or a single cherry-pick, ours is taken as the
@@ -41,12 +44,14 @@ where they overlap. Exit 0 merged, 1 conflict.
 branch's changes are the blocks that differ between the merge base of
 M's parents and its first parent. Every block where M differs from its
 second parent (main) must be one of them, with the branch's text, and
-each of them must be in M as the branch has it. Each block that is not
-is a problem line on stdout (exit 1). This catches what a merge driver
-or a hand resolution can get wrong: an entry main removed brought back,
-a heading left without its body, one of the branch's entries lost. A
-block both sides changed has no one right text: its line asks for a
-read, and the merge is right when the entry holds both changes.
+each of them must be in M as the branch has it. The blocks M shares
+with main must be in main's order, but for those the branch added or
+moved itself. Each block that is not so is a problem line on stdout
+(exit 1). This catches what a merge driver or a hand resolution can
+get wrong: an entry main removed brought back, a heading left without
+its body, one of the branch's entries lost, an entry moved. A block
+both sides changed has no one right text: its line asks for a read,
+and the merge is right when the entry holds both changes.
 Exit 0 clean, 2 on a usage error or a git command that fails.
 
 Standard library only.
@@ -115,6 +120,50 @@ def name(key):
     return key[2][len("### "):]
 
 
+def renames(before, after, other):
+    """{new key: old key} of the entries `after` renamed in place: one
+    entry removed and one added between the same two blocks that both
+    lists of keys hold, in one section. Only for an old key that `other`,
+    the other side, still has: without it there is no place to keep."""
+    kept = set(before) & set(after)
+
+    def places(keys):
+        """{(the kept block before, the section): the entries there that
+        are not kept}."""
+        out, prev = {}, None
+        for k in keys:
+            if k in kept:
+                prev = k
+            elif k[0] == "ent":
+                out.setdefault((prev, k[1]), []).append(k)
+        return out
+
+    removed, added = places(before), places(after)
+    return {new[0]: removed[at][0] for at, new in added.items()
+            if len(new) == 1 and len(removed.get(at, [])) == 1 and removed[at][0] in other}
+
+
+def moved(want, got):
+    """The keys of `got` out of the order `want` has them in: those outside
+    a longest run of shared keys in `want`'s order. Keys that only one
+    list holds don't count."""
+    at = {k: i for i, k in enumerate(want)}
+    shared = [k for k in got if k in at]
+    # The longest increasing subsequence ending at each key; the file has
+    # a few hundred blocks, so the square of that is fine.
+    best, prev = [], []
+    for i, k in enumerate(shared):
+        j = max((j for j in range(i) if at[shared[j]] < at[k]), key=lambda j: best[j], default=None)
+        best.append(1 if j is None else best[j] + 1)
+        prev.append(j)
+    keep = set()
+    i = max(range(len(shared)), key=lambda i: best[i], default=None)
+    while i is not None:
+        keep.add(shared[i])
+        i = prev[i]
+    return [k for k in shared if k not in keep]
+
+
 def merge(base, ours, theirs, ours_last):
     """Three-way merge by block (the module doc). Returns the merged text,
     or None when the two sides' changes don't fit together. ours_last:
@@ -133,6 +182,7 @@ def merge(base, ours, theirs, ours_last):
     if (oo != ob or ot != ob) and oo != ot:
         return None
 
+    ours_renamed, theirs_renamed = renames(bd, od, td), renames(bd, td, od)
     res = [[k, raw] for k, raw in o]
 
     def index(k):
@@ -140,8 +190,9 @@ def merge(base, ours, theirs, ours_last):
 
     def section_end(sec):
         """Where a new entry of theirs goes in section sec: at its end, or
-        before ours' new entries there when ours go last; -1 when the
-        result has no such section."""
+        before ours' new entries there (not a renamed one, which has its
+        place) when ours go last; -1 when the result has no such
+        section."""
         start = index(("sec", sec) if sec is not None else ("pre",))
         if start < 0:
             return -1
@@ -149,7 +200,8 @@ def merge(base, ours, theirs, ours_last):
         while end < len(res) and res[end][0][0] == "ent":
             end += 1
         if ours_last:
-            while end - 1 > start and res[end - 1][0] not in bd and res[end - 1][0] in od:
+            while (end - 1 > start and res[end - 1][0] not in bd and res[end - 1][0] in od
+                   and res[end - 1][0] not in ours_renamed):
                 end -= 1
         return end
 
@@ -180,7 +232,11 @@ def merge(base, ours, theirs, ours_last):
         elif ov is not None:
             res[index(k)][1] = traw
         else:
-            at = section_end(k[1]) if k[0] == "ent" else after_prev_section(k)
+            if k in theirs_renamed:
+                # Its old self is still there: theirs' removals come last.
+                at = index(theirs_renamed[k])
+            else:
+                at = section_end(k[1]) if k[0] == "ent" else after_prev_section(k)
             if at < 0:
                 return None
             res.insert(at, [k, traw])
@@ -277,6 +333,14 @@ def check(rev):
                 problems.append('"%s": in the merge, but not on main, and the branch did not add it' % name(k))
             else:
                 problems.append('"%s": differs from main, and the branch did not change it' % name(k))
+    # The order: main's, but for the blocks the branch added (main may
+    # have added the same one elsewhere) or moved.
+    its_own = {k for k in own_side if k not in before} | set(moved(list(before), list(own_side)))
+    want = [k for k in main_side if k in merged and k not in its_own]
+    for k in moved(want, list(merged)):
+        i = want.index(k)
+        problems.append('"%s": not in main\'s place, which is %s'
+                        % (name(k), 'after "%s"' % name(want[i - 1]) if i else "first"))
     return problems
 
 
