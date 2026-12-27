@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 694,
+  "head": "b5d868635440331d9076d87587931856e9f0d549",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "cf269972b2eebdd4fd040f9c1f1d5ff742f054a7",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-27T12:36:44-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.12c2.hc",
+      "sha256": "1548c2a8f2773da3732a673ad5a48777ccfd8132407e8104bf46d0dd719ffc84",
+      "checks": [
+        {
+          "label": "the cards name p, and nothing is drawn yet",
+          "result": "pass"
+        },
+        {
+          "label": "p draws the picture under its card",
+          "result": "pass"
+        },
+        {
+          "label": "help stands over it whole",
+          "result": "pass"
+        },
+        {
+          "label": "p closes it",
+          "result": "pass"
+        },
+        {
+          "label": "a text file named as a picture can't be read",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=694",
+  "published_by": "laraande"
+}
