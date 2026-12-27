@@ -25,13 +25,13 @@ check "/help is sent, then its echo and the answer, and the /keys line under the
   see   "› /help" above "apron-tui keys: /keys (or Esc, then ?)"
   see-not "waiting for the message above"
 
-check "/kick @bob, sent without mentions until slice f, shows aprond's usage on the echo, and the line comes back"
-  type  "/kick @bob"
+check "/kick bob, which mentions no one without the @, shows aprond's usage on the echo, and the line comes back"
+  type  "/kick bob"
   key   enter
-  see   "› /kick @bob — "
+  see   "› /kick bob — "
   see   "Usage: /kick" in yellow
   see-not "failed"
-  see   "/kick @bob" above "─"
+  see   "/kick bob" above "─"
 
 check "/nosuch shows aprond's error"
   key   ctrl+u
@@ -49,6 +49,6 @@ check "//help sends a message, with no echo"
 check "/keys opens the help, and Esc closes it"
   type  "/keys"
   key   enter
-  see   "Room switcher"
+  see   "Go to a room, or read it"
   key   esc
   see   "INSERT"

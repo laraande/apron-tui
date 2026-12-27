@@ -23,7 +23,7 @@ check "typing / opens the list above the input, with the badge INSERT and its hi
   type  "/"
   see   "commands"
   see   "▶ /keys"
-  see   "/mouse"
+  see   "/join"
   see   "1–8 of"
   see   "INSERT"
   see   "↑↓ move · Enter choose · Esc close"

@@ -55,6 +55,8 @@ check "Preferences lists your status read-only"
   key   f2
   see   "PREFS" in bold
   key   j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
+  key   j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
+  key   j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
   see   "status         Do not disturb"
   see   "s on a server's heading in the sidebar sets your status"
   key   esc
