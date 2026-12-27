@@ -77,32 +77,6 @@ later, which the fix lane does not work. That section's intro says
 which such bugs stay here (security, the wrong account, server or room,
 lost data, a crash or a stall: the §9.10 list).
 
-### Past the dropped-room record, each own join or watch lists again
-
-- **Kind:** bug
-- **What goes wrong:** once the session has noted more joined rooms
-  with no row than it keeps (`droppedMore`, DESIGN 4.6: it can persist
-  on a very large account), `droppedPred` (internal/client/rowless.go)
-  counts any room this connection's listing could have named and the
-  store does not hold. A `/join` or create whose result comes before
-  its `room_update` (aprond answers `{}` first) then reads as a dropped
-  room in `ownRoom`, and the watch of a room not joined reads so in
-  `watchRelist`: each asks the server for that one room (a `room_list`
-  with `room_id`, relist.go), at most once per room per listing, though
-  the listing never named the room.
-- **Where seen:** the code review of fix/joined-rooms-cap, 2026-12-19,
-  by reading the code.
-- **Severity:** low: only an account with more joined rooms than the
-  room limit and 64 more; each join, create or watch the user makes
-  costs one small request for a room the server may not list, and the
-  room still gets its row or the Warning says why not.
-- **Fix:** fix lane (`internal/client`): in `ownRoom` and
-  `watchRelist`, count a room as dropped by the flag only when the
-  store held it on this connection (a bounded record of the rooms the
-  store dropped since the listing), or let the `room_update` that
-  brings an own room admit it with no relist; a test that a join and a
-  watch past the flag send no `room_list` for a room the listing never named.
-
 ### A link whose label is an image misjudges a mention beside it
 
 - **Kind:** bug
