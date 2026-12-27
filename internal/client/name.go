@@ -23,9 +23,9 @@ type NameDone struct {
 	Key uint64
 	// Name is the name that was asked for.
 	Name string
-	// Got is the name of the result's you, when it carried one (Named);
-	// the server may store another form (§1.1). Server text: sanitize it
-	// before display.
+	// Got is the name of the result's you, when it carried one (Named), as
+	// it is kept (keptName, N203); the server may store another form
+	// (§1.1). Server text: sanitize it before display.
 	Got   string
 	Named bool
 	// Err is the server's error; nil for a result. Its message is server
@@ -54,12 +54,13 @@ func (nameWrite) queue() string             { return nameQueue }
 func (nameWrite) creates() bool             { return false }
 func (w nameWrite) build(*sessionState) any { return nameParams{w.name} }
 
-// check is steps 1 and 2 of §5.4 (N142: an exact comparison): the write
-// is done when the name held for you is the name exactly, and never
+// check is steps 1 and 2 of §5.4 (N142: an exact comparison, NameHeld): the
+// write is done when the name held for you is the name exactly, and never
 // changed meanwhile: the newest /nick wins (B4). A name the server
-// normalized is not the one typed, so it is sent again.
+// normalized is not the one typed, so it is sent again, as is one long
+// enough that the name held may be cut.
 func (w nameWrite) check(st *sessionState) verdict {
-	if n, ok := st.users.name(st.userID); ok && n == w.name {
+	if n, ok := st.users.name(st.userID); ok && NameHeld(n, w.name) {
 		return holds
 	}
 	return sendIt
@@ -104,9 +105,9 @@ func (l *loop) nameResult(e *entry, name string, res jsontext.Value) (NameDone, 
 	if mr.You == nil || (mr.You.UserID != "" && mr.You.UserID != l.st.userID) {
 		return d, nil
 	}
-	you := *mr.You
-	you.UserID = l.st.userID
+	you := keptYou(*mr.You)
 	d.Got, d.Named = you.Name.Get()
+	you.UserID = l.st.userID
 	return d, func() {
 		// §3.3.1: you in a result is complete (slice M2.4f1 B2).
 		l.st.users.replace(you)

@@ -1807,9 +1807,9 @@ dropped: the bar says `/nick Ada: dropped, no reply in 30 s; the server may
 still do it; it is in the input history`, it no longer counts, and a later
 `/nick` no longer waits behind it.
 
-Typing the name you already have sends nothing; while an earlier `/nick` still
-waits, it waits behind it, so the last name you typed wins. `/nick` alone says
-`/nick <name>`.
+Typing the name you already have sends nothing, unless it is over 4,092 bytes
+long: such a name is always sent. While an earlier `/nick` still waits, it waits
+behind it, so the last name you typed wins. `/nick` alone says `/nick <name>`.
 
 ### Completing a command: `/`
 

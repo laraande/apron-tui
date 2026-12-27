@@ -245,8 +245,8 @@ func (m *Shell) nickLine(text string, _ []string) tea.Cmd {
 	if m.refused(s, gaNick) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
-	if s.youID != "" && s.youName == name && !nameWaits(s) {
-		// B4, N142: an exact comparison. While an earlier name write
+	if s.youID != "" && client.NameHeld(s.youName, name) && !nameWaits(s) {
+		// B4, N142: an exact comparison, never for a very long name. While an earlier name write
 		// waits, the newest /nick is queued behind it: the client's
 		// check decides when its turn comes.
 		m.accepted(text)
