@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -722,23 +723,55 @@ func (r *runner) doShare(a []string) error {
 	return act.share(id, a[2], mediaType, len(a) == 4)
 }
 
-// doPost posts as a user or as me.
+// doPost posts as a user or as me, the text ending in a link to another
+// message when the step names one.
 func (r *runner) doPost(a []string) error {
 	act, id, err := r.poster(a[0], a[1])
 	if err != nil {
 		return err
 	}
+	link, names, _ := postOptions(a[3:]) // validate checked the form
 	var mentions []string
-	if len(a) > 3 {
-		for _, name := range a[4:] {
-			uid, err := r.userID(name)
-			if err != nil {
-				return err
-			}
-			mentions = append(mentions, uid)
+	for _, name := range names {
+		uid, err := r.userID(name)
+		if err != nil {
+			return err
 		}
+		mentions = append(mentions, uid)
 	}
-	return act.post(id, a[2], mentions...)
+	text := a[2]
+	if link != nil {
+		u, err := r.messageLink(act, link[0], link[1])
+		if err != nil {
+			return err
+		}
+		if text != "" {
+			text += " "
+		}
+		text += u
+	}
+	return act.post(id, text, mentions...)
+}
+
+// messageLink is an Apron link (spec A.4) to the newest message in a room
+// that says text, as act finds it, joining nothing. It has no server key:
+// in a message, such a link is to the message's own server.
+func (r *runner) messageLink(act *actor, room, text string) (string, error) {
+	id, ok := r.rooms[room]
+	if !ok {
+		return "", fmt.Errorf("no room %s to link to (add a room line first)", room)
+	}
+	msg, err := act.messageID(id, &text)
+	if err != nil {
+		return "", fmt.Errorf("the message to link to in %s: %w", room, err)
+	}
+	return "https://" + apronLinkHost + "/#room=" + linkValue(id) + "&message=" + linkValue(msg), nil
+}
+
+// linkValue is v as a value in an Apron link: form-encoded, but for : and /
+// (spec A.4).
+func linkValue(v string) string {
+	return strings.NewReplacer("%3A", ":", "%2F", "/").Replace(url.QueryEscape(v))
 }
 
 // doRead has a user read a room, up to its newest message or the newest

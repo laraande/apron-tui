@@ -1313,6 +1313,84 @@ func TestRoomByMe(t *testing.T) {
 	}
 }
 
+// `post ... link ROOM TEXT` ends the text with an Apron link to the newest
+// message that says exactly TEXT, of anyone's, in a room USER need not be
+// in and doesn't join. The ids are escaped as a client writes them (spec
+// A.4). When there is no such message or room, nothing is posted.
+func TestPostLink(t *testing.T) {
+	var mu sync.Mutex
+	var posts, joins []string
+	addr := fakeServer(t, func(method string, p map[string]any) (any, *apronError) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch method {
+		case "history":
+			msg := func(id, text string) any {
+				return map[string]any{"message_id": id, "body": map[string]any{"text": text}}
+			}
+			switch p["room_id"] {
+			case "r-ops":
+				return map[string]any{"messages": []any{msg("1", "deploy"), msg("2", "deploy"), msg("3", "deploy at noon")}}, nil
+			case "r:a/b &c":
+				return map[string]any{"messages": []any{msg("m#1+=%3A", "odd")}}, nil
+			case "r-secret":
+				return nil, &apronError{Code: -32003, Message: "not yours to read"}
+			}
+			return map[string]any{}, nil
+		case "message":
+			b, _ := json.Marshal(p["body"].(map[string]any)["mentions"])
+			posts = append(posts, fmt.Sprintf("%s %s %s", p["room_id"], p["body"].(map[string]any)["text"], b))
+		case "room_join":
+			joins = append(joins, fmt.Sprint(p["room_id"]))
+		}
+		return map[string]any{}, nil
+	})
+	r := newTestRunner(t, &fakeRex{screens: []string{""}})
+	r.address = addr
+	defer r.closeActors()
+	for _, name := range []string{"me", "bob"} {
+		a, err := connect(name, addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.userID = "u-" + name
+		r.actors[name] = a
+	}
+	r.meID = "u-me"
+	for title, id := range map[string]string{"design": "r-design", "ops": "r-ops", "odd": "r:a/b &c", "secret": "r-secret"} {
+		r.rooms[title], r.members[id] = id, map[string]bool{}
+	}
+	const link = "https://link.apron.chat/#room="
+	for _, c := range []struct{ line, post, err string }{
+		{`post bob design "see" link ops "deploy at noon"`, "r-design see " + link + "r-ops&message=3 null", ""},
+		{`post bob design "see" link ops "deploy"`, "r-design see " + link + "r-ops&message=2 null", ""},
+		{`post me design "" link ops "deploy"`, "r-design " + link + "r-ops&message=2 null", ""},
+		{`post bob design "hi" link ops "deploy" mention me bob`, "r-design hi " + link + `r-ops&message=2 ["u-me","u-bob"]`, ""},
+		{`post bob design "see" link odd "odd"`, "r-design see " + link + "r:a/b+%26c&message=m%231%2B%3D%253A null", ""},
+		{`post bob design "see" link ops "deploy at"`, "", `no message "deploy at"`},
+		{`post bob design "see" link lounge "x"`, "", "no room lounge"},
+		{`post bob design "see" link secret "x"`, "", "not yours to read"},
+	} {
+		mu.Lock()
+		posts = nil
+		mu.Unlock()
+		err := r.do(mustParse(t, c.line)[0])
+		if (err == nil) != (c.err == "") || err != nil && !strings.Contains(err.Error(), c.err) {
+			t.Errorf("%s: %v, want %q", c.line, err, c.err)
+		}
+		mu.Lock()
+		if got := strings.Join(posts, "\n"); got != c.post {
+			t.Errorf("%s: posted %q, want %q", c.line, got, c.post)
+		}
+		mu.Unlock()
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if got := strings.Join(joins, " "); got != "r-design r-design" {
+		t.Errorf("rooms joined: %s, want r-design for each user", got)
+	}
+}
+
 // `post me` needs the client's account signed in by email: a guest
 // account is signed in by the client itself, and none at all is a typo.
 func TestPostMeNeedsMeEmail(t *testing.T) {
