@@ -1223,32 +1223,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   that the token is in no log, notice or history; docs/COMMANDS.md says
   so.
 
-### Quote the message an Apron link leads to
-
-- **Kind:** feature
-- **What:** a link to a message doesn't say what the message is about.
-  The web client shows a card under the text, with the room, the author,
-  the time and the message. Asked 2026-12-23, with the short label
-  (M3.10f).
-- **Proposal:** under the message, a dim quote of two rows: `#ops › Bob ·
-  Sat Dec 19 13:31`, then the first line of the text. Only for a message
-  the client already holds, in a room you are in; otherwise no quote.
-  Nothing is asked of the server, and a quote has no quote of its own. To
-  decide at the start, on a mockup: whether to ask the server for a
-  message not held (a `history` page at its ID, spec 4.3), how many
-  quotes one message may have, and whether their rows count towards the
-  30 that fold it.
-- **When:** docs/PLAN.md puts it after M3.12a, whose file card sets the
-  look of a card, and M3.10l. The card for web links is M4's (docs/DESIGN.md
-  §8.10, "other": title, description and site name as the server sends
-  them, today the bare `[link]`). It
-  stays there (the user, 2026-12-26, at M3.12a's start). That card shows
-  the host from the address itself, since the title is only what the server
-  says.
-- **Done when:** a link to a held message shows its quote, which follows
-  an edit and a delete; one not held shows none and sends nothing; the
-  quoted text and names are sanitized; docs/GUIDE.md says so.
-
 ### `xdg-open` may read `$BROWSER` for the sign-in
 
 - **Kind:** enhancement
