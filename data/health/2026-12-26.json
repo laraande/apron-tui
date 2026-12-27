@@ -1,14 +1,14 @@
 {
  "date": "2026-12-26",
- "commit": "d4fdf0d227d92c2690269e6a138153ca420b605a",
+ "commit": "554a6676ee0ee3ea90fc57919a81e6e78e4d8aba",
  "lines": {
   "ci": 1519,
-  "docs": 66177,
+  "docs": 66271,
   "integration": 1931,
-  "production": 54767,
+  "production": 54716,
   "testdata": 16348,
   "testinfra": 2877,
-  "tests": 144684,
+  "tests": 144829,
   "tooling": 21650,
   "website": 20303
  },
@@ -25,8 +25,8 @@
   },
   {
    "path": "internal/render",
-   "code": 3202,
-   "tests": 5188
+   "code": 3151,
+   "tests": 5333
   },
   {
    "path": "cmd/apron-tui",
@@ -253,7 +253,7 @@
    "score": 44,
    "pkg": "render",
    "func": "(*mdRenderer).inline",
-   "at": "internal/render/markdown.go:714"
+   "at": "internal/render/markdown.go:666"
   },
   {
    "score": 43,
