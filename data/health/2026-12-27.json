@@ -1,31 +1,31 @@
 {
  "date": "2026-12-27",
- "commit": "2185d98960f88e5d12bf0fc521e54fb444c9adac",
+ "commit": "96a5256adf141e0ac27d13c51bc1a78f2c139d9f",
  "lines": {
   "ci": 1529,
-  "docs": 67702,
+  "docs": 68132,
   "integration": 1931,
-  "production": 56265,
-  "testdata": 16536,
+  "production": 57020,
+  "testdata": 16989,
   "testinfra": 2924,
-  "tests": 150694,
+  "tests": 152523,
   "tooling": 21817,
   "website": 20563
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 24460,
-   "tests": 64268
+   "code": 24994,
+   "tests": 65545
   },
   {
    "path": "internal/client",
-   "code": 13950,
-   "tests": 46293
+   "code": 14127,
+   "tests": 46749
   },
   {
    "path": "internal/render",
-   "code": 3381,
+   "code": 3416,
    "tests": 5529
   },
   {
@@ -40,8 +40,8 @@
   },
   {
    "path": "internal/store",
-   "code": 2183,
-   "tests": 4048
+   "code": 2192,
+   "tests": 4144
   },
   {
    "path": "internal/sanitize",
@@ -136,7 +136,7 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3310,
+ "funcs": 3350,
  "avg_cyclo": 5.25,
  "hot": [
   {
@@ -212,6 +212,12 @@
    "at": "internal/client/people.go:383"
   },
   {
+   "score": 53,
+   "pkg": "ui",
+   "func": "(*Shell).layoutItems",
+   "at": "internal/ui/pane.go:721"
+  },
+  {
    "score": 52,
    "pkg": "ui",
    "func": "(*Shell).do",
@@ -240,12 +246,6 @@
    "pkg": "ui",
    "func": "(*Shell).panelRows",
    "at": "internal/ui/serverpanel.go:312"
-  },
-  {
-   "score": 47,
-   "pkg": "ui",
-   "func": "(*Shell).layoutItems",
-   "at": "internal/ui/pane.go:706"
   },
   {
    "score": 46,
@@ -281,7 +281,7 @@
  "biggest": [
   {
    "file": "internal/ui/pane.go",
-   "lines": 1243
+   "lines": 1324
   },
   {
    "file": "internal/ui/outbox.go",
@@ -296,12 +296,12 @@
    "lines": 1095
   },
   {
-   "file": "cmd/apron-tui/tail.go",
-   "lines": 1057
+   "file": "internal/ui/shell.go",
+   "lines": 1063
   },
   {
-   "file": "internal/client/unread.go",
-   "lines": 1052
+   "file": "cmd/apron-tui/tail.go",
+   "lines": 1057
   }
  ]
 }
