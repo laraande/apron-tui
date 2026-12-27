@@ -36,6 +36,12 @@ import (
 //     answered, a clear for anything a killed run left; at exit RunShell
 //     writes one (ClearStatus): a done record outlives the program.
 
+// The window title (docs/DESIGN.md §8.1, slice M3.11a): with title_unread
+// it says how many unread messages are for you, the sum of the record's
+// counts, whether or not the terminal keeps records. It has the record's
+// pace, on a time of its own: at most one rise a second, the last always,
+// fewer at once.
+
 // StatusID is the id of the shell's record (decision 4A): a clear of it
 // leaves other programs' records alone.
 const StatusID = "unread"
@@ -67,8 +73,8 @@ const (
 // found by the code review).
 type statusWaitMsg struct{ n int }
 
-// statusTick wakes the shell when a report held back is due, or a timed
-// mute ends.
+// statusTick wakes the shell when a report or a title held back is due, or a
+// timed mute ends.
 type statusTick struct{ at time.Time }
 
 // statusState is the shell's record.
@@ -83,6 +89,29 @@ type statusState struct {
 	shownCounts statusCounts
 	// query counts the queries: a wait ends only the one it was for.
 	query int
+	// walks counts the walks statusCounts made over the rooms, for the
+	// work bound (slice M3.11a).
+	walks int
+}
+
+// titleState is the window title's count.
+type titleState struct {
+	// shown is the number in the title; 0: the plain title.
+	shown int
+	// at is when shown last changed; zero: nothing holds a change back.
+	at time.Time
+	// fresh: a reload turned the title on. The count that follows shows at
+	// once, and starts no second (B8).
+	fresh bool
+}
+
+// windowTitle is the fixed word and a number made here: never server data
+// (§8.1).
+func (m *Shell) windowTitle() string {
+	if m.winTitle.shown == 0 {
+		return "apron-tui"
+	}
+	return "apron-tui (" + strconv.Itoa(m.winTitle.shown) + ")"
 }
 
 // statusCounts are what the record says.
@@ -104,6 +133,9 @@ func (c statusCounts) String() string {
 	add(c.other, "message", "messages")
 	return strings.Join(p, " · ")
 }
+
+// sum is every message c counts.
+func (c statusCounts) sum() int { return c.mentions + c.replies + c.private + c.other }
 
 // fewer reports whether c says no more of anything than d.
 func (c statusCounts) fewer(d statusCounts) bool {
@@ -159,6 +191,7 @@ func (m *Shell) statusCounts() statusCounts {
 	if about == 0 {
 		about = DefaultNotifyAbout
 	}
+	m.record.walks++
 	now := m.clock()
 	var c statusCounts
 	for i := range m.servers {
@@ -206,9 +239,10 @@ func (s *server) noteScope(ev client.RoomScope) {
 	s.scopes[ev.RoomID] = ev
 }
 
-// syncStatus runs after each update: the record changes when the counts
-// do, at most once in statusEvery unless they fell. It returns the tick
-// for a report held back, or for the next timed mute to end.
+// syncStatus runs after each update: the record and the window title
+// change when the counts do, at most once in statusEvery unless they fell,
+// each on its own time. It returns the tick for a change held back, or for
+// the next timed mute to end.
 func (m *Shell) syncStatus() tea.Cmd {
 	st := &m.record
 	for i := range m.servers {
@@ -222,13 +256,15 @@ func (m *Shell) syncStatus() tea.Cmd {
 			}
 		}
 	}
-	if st.answer != statusYes {
+	record := st.answer == statusYes
+	if !record && !m.opts.TitleUnread {
 		return nil
 	}
 	now := m.clock()
+	// Once for both: it walks every room.
 	c := m.statusCounts()
 	var due time.Time
-	if c != st.shownCounts {
+	if record && c != st.shownCounts {
 		if c.fewer(st.shownCounts) || now.Sub(st.at) >= statusEvery {
 			st.shownCounts, st.at = c, now
 			if msg := c.String(); msg != "" {
@@ -240,6 +276,9 @@ func (m *Shell) syncStatus() tea.Cmd {
 			due = st.at.Add(statusEvery)
 		}
 	}
+	if t := m.syncTitle(c.sum(), now); !t.IsZero() && (due.IsZero() || t.Before(due)) {
+		due = t
+	}
 	if t := m.muteEnds(now); !t.IsZero() && (due.IsZero() || t.Before(due)) {
 		due = t
 	}
@@ -248,6 +287,23 @@ func (m *Shell) syncStatus() tea.Cmd {
 	}
 	st.tickAt = due
 	return tea.Tick(due.Sub(now), func(time.Time) tea.Msg { return statusTick{at: due} })
+}
+
+// syncTitle brings the title's number to n, or says when it may: a higher
+// one waits out the second since the last change.
+func (m *Shell) syncTitle(n int, now time.Time) time.Time {
+	t := &m.winTitle
+	switch {
+	case !m.opts.TitleUnread:
+	case t.fresh:
+		t.shown, t.fresh = n, false
+	case n == t.shown:
+	case n < t.shown || now.Sub(t.at) >= statusEvery:
+		t.shown, t.at = n, now
+	default:
+		return t.at.Add(statusEvery)
+	}
+	return time.Time{}
 }
 
 // muteEnds is when the next timed mute or quiet that changes the counts

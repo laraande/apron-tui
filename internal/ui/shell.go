@@ -99,6 +99,9 @@ type Options struct {
 	// NotifyAbout is the triggers that ring (config.toml's notify_about);
 	// 0: DefaultNotifyAbout.
 	NotifyAbout client.NotifyWhy
+	// TitleUnread is config.toml's title_unread (slice M3.11a): the window
+	// title counts what the record counts (record.go).
+	TitleUnread bool
 	// Note is a notice about the configuration, shown once in the first
 	// room; "" for none. (A string keeps Options comparable: pane.go.)
 	Note string
@@ -707,6 +710,8 @@ type Shell struct {
 
 	// The record in the terminal (record.go).
 	record statusState
+	// The window title's count (record.go, slice M3.11a).
+	winTitle titleState
 
 	// Pausing and muting (mute.go, slice M2.2h3): the open menu, the
 	// status bar's notice, when the next timed mute ends (its tick), and

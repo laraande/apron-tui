@@ -19,9 +19,9 @@
    status record  [33moff[m                       
      [2mThe terminal did not answer; the[m       
      [2msidebar still shows what is unread.[m    
-                                            
- [1mAway and idle[m                              
-   away_after     10s               [2mdefault[m 
+   title_unread   false             [2mdefault[m 
+     [2mtrue: the terminal's title counts what[m 
+     [2mis unread for you, such as apron-tui[m   
  [2mEsc or q close[m                             
 [1;47;30m PREFS [m live[2m · [mExample Chat        [2mEsc close[m
 -- no cursor

@@ -828,7 +828,7 @@ Item numbers are those of "Design coverage", M3.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M3.11a** window title | `apron-tui (3)` with `title_unread = true` (DESIGN §8.1), counting what the terminal's unread record counts: what the bell rings for under `notify_about` (mentions, replies to you and private messages by default). Built in parallel with M3.12c2, an agreed exception for this slice alone (the user, 2026-12-27). No mockup | item 18 | in progress (`m3/window-title`) | |
+| **M3.11a** window title | `apron-tui (3)` with `title_unread = true` (DESIGN §8.1), counting what the terminal's unread record counts: what the bell rings for under `notify_about` (mentions, replies to you and private messages by default). Built in parallel with M3.12c2, an agreed exception for this slice alone (the user, 2026-12-27). No mockup | item 18 | in review; brief `docs/briefs/M3.11a.md`; closes item 18 | #699 |
 
 ### M3.12: image previews
 

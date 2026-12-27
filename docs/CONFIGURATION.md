@@ -29,6 +29,14 @@ idle_after = "15m"
   rings only for mentions and replies, never for being private or joined,
   and no summary rings for what it missed. A room the server did not list
   (one apron-tui learned from a message) is not that case.
+- `title_unread`: `false`, the default: the terminal's title is always
+  `apron-tui`. `true`: it says how many unread messages are for you, on all
+  your servers together, such as `apron-tui (3)`; at zero it is
+  `apron-tui`. It counts what `notify_about` says; a muted room counts only
+  mentions, and a paused server or one on `dnd` nothing
+  ([Unread in the window title](GUIDE.md#unread-in-the-window-title)). It
+  needs neither `notify` nor a terminal that keeps records. `r` in the
+  Preferences applies a change at once.
 - `away_after`: how long after the terminal loses focus the status bar
   says `away`. The default is `"10s"`.
 - `idle_after`: how long without a key or the mouse the terminal stays

@@ -19,6 +19,10 @@
    status record  [33moff[m                       
      [2mThe terminal did not answer; the[m       
      [2msidebar still shows what is unread.[m    
+   title_unread   false             [2mdefault[m 
+     [2mtrue: the terminal's title counts what[m 
+     [2mis unread for you, such as apron-tui[m   
+     [2m(3). false: it is always apron-tui.[m    
                                             
  [1mAway and idle[m                              
    away_after     10s               [2mdefault[m 
@@ -52,10 +56,6 @@
      [2mrefuse, or while the status bar says[m   
      [2mretry or discard, it selects as[m        
      [2mbefore. false: Up selects as before[m    
-     [2m(the newest row, or the first unread[m   
-     [2mmessage in a room opened at its unread[m 
-     [2mline), and e edits a message of yours.[m 
-                                            
  [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m      
 [1;47;30m PREFS [m live[2m · [m[33mpaused until 18:00[m           
 -- no cursor
