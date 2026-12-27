@@ -266,10 +266,12 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   failed once with "address already in use" while hand checks and
   another session's tests ran; which took the port is not known, and a
   rerun without the hand checks passed. In the
-  fix-image-label-mention run it lost both tries in `listener` mode,
-  and a rerun passed; that run ran nothing beside it, but whether another
-  session ran tests or a hand check was not noted, so what took the ports
-  is not known (hits: 4).
+  fix-image-label-mention run it lost both tries in `listener` mode, and
+  a rerun passed; that run ran nothing beside it, but whether another
+  session ran tests or a hand check was not noted, so what took the
+  ports is not known. In the M3.11a run it lost both tries in `paste`
+  mode after `listener` passed, and a rerun passed; what else ran then
+  was not noted (hits: 5).
   Parked: the rule never to run it beside `go test ./...`
   (docs/CONFORMANCE.md) covers the second; un-parks on a hit with no
   other test or hand check running.
