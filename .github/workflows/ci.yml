@@ -28,7 +28,8 @@ jobs:
   # A docs-only pull request (.github/scripts/docs-only.sh: every changed
   # file a *.md that no test outside internal/archtest reads, or one that
   # docs-coupled.txt gives the commands of the tests that read it) runs the
-  # docs job alone; everything else runs test, lint, vulncheck and build. The
+  # docs job alone; everything else runs test, lint, hooktest, vulncheck and
+  # build. The
   # ruleset requires ci-ok, which passes when every job of the chosen path
   # passed: a matrix job skipped by its `if` reports its unexpanded name
   # (`test (${{ matrix.os }})`), so the named jobs cannot be required.
@@ -126,7 +127,7 @@ jobs:
     # for a docs-only pull request, the rest otherwise. A job skipped by a
     # cancel, or by a failed need, fails it.
     if: always()
-    needs: [changes, docs, test, lint, vulncheck, build]
+    needs: [changes, docs, test, lint, hooktest, vulncheck, build]
     runs-on: ubuntu-latest
     steps:
       - name: every job of the path passed
@@ -136,13 +137,14 @@ jobs:
           DOCS: ${{ needs.docs.result }}
           TEST: ${{ needs.test.result }}
           LINT: ${{ needs.lint.result }}
+          HOOKTEST: ${{ needs.hooktest.result }}
           VULNCHECK: ${{ needs.vulncheck.result }}
           BUILD: ${{ needs.build.result }}
         run: |
           if [ "$DOCS_ONLY" = true ]; then
             path="changes=$CHANGES docs=$DOCS"
           else
-            path="changes=$CHANGES test=$TEST lint=$LINT vulncheck=$VULNCHECK build=$BUILD"
+            path="changes=$CHANGES test=$TEST lint=$LINT hooktest=$HOOKTEST vulncheck=$VULNCHECK build=$BUILD"
           fi
           echo "docs-only: ${DOCS_ONLY:-unset}; $path"
           for r in $path; do
@@ -188,9 +190,16 @@ jobs:
             echo "go mod tidy changed go.mod/go.sum:"; git status --porcelain go.mod go.sum; git diff go.mod go.sum; exit 1
           fi
       - run: go vet ./...
-      # Go stops a package's tests after 10 minutes by default. internal/client
-      # takes 6 to 9.5 on most runners and was stopped at 10 on a slow one (#683).
-      - run: go test -race -timeout=20m ./...
+      - name: go test (with -race except on a pull request)
+        # A pull request runs every test without the race detector, which
+        # makes the run several times longer (internal/ui and internal/client
+        # took over 6 minutes each with it). Pushes to main, the nightly run
+        # and a hand-started run use it, and so does `make check`, run before
+        # a pull request opens.
+        # Go stops a package's tests after 10 minutes by default. With -race,
+        # internal/client takes 6 to 9.5 on most runners and was stopped at
+        # 10 on a slow one (#683).
+        run: go test ${{ github.event_name != 'pull_request' && '-race' || '' }} -timeout=20m ./...
 
   lint:
     needs: changes
@@ -222,6 +231,20 @@ jobs:
         # The workflow files; on this runner it also runs shellcheck on
         # their run: blocks.
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+
+  hooktest:
+    # A job of its own: in lint it took 2 of that job's 3 minutes.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
       - name: hook tests
         # The tests of the Claude Code hooks and skill scripts in .claude/
         # (python3 is on the runner).

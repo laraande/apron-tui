@@ -314,7 +314,12 @@ What CI runs depends on what the PR changes:
 |---|---|---|
 | Only Markdown that `docs-coupled.txt` doesn't list (for example `docs/DESIGN.md`, most docs) | `go test ./internal/archtest` | under a minute |
 | Files that tests read (`docs/PLAN.md`, `docs/BACKLOG.md`, `docs/health/`, ...), alone or with the Markdown above | archtest and the tests that read those files | under a minute |
-| Anything else, and the files `docs-coupled.txt` marks full (`CLAUDE.md`, `.claude/`, the guides, `README.md`, ...) | the full CI: tests on Linux amd64 and arm64, lint, vulncheck, builds, CodeQL | 10 minutes, more on a slow runner |
+| Anything else, and the files `docs-coupled.txt` marks full (`CLAUDE.md`, `.claude/`, the guides, `README.md`, ...) | the full CI: tests on Linux amd64 and arm64 (without `-race`), lint, hook tests, vulncheck, builds, CodeQL | 4 minutes, more on a slow runner |
+
+A pull request's tests run without the race detector, which makes the run
+several times longer. `make check` runs them with it before the PR opens, and
+CI does on every push to `main` and nightly, so watch `main`'s run after a
+merge: a data race found there is fixed before anything else merges.
 
 `.github/scripts/docs-coupled.txt` is the list of which file needs which
 tests, and the one to trust over the table: each line a path pattern and the

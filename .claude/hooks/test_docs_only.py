@@ -314,9 +314,9 @@ class GateTest(unittest.TestCase):
         return r.returncode == 0
 
     CI_FULL = {"CHANGES": "success", "DOCS": "skipped", "TEST": "success", "LINT": "success",
-               "VULNCHECK": "success", "BUILD": "success", "DOCS_ONLY": "false"}
+               "HOOKTEST": "success", "VULNCHECK": "success", "BUILD": "success", "DOCS_ONLY": "false"}
     CI_DOCS = {"CHANGES": "success", "DOCS": "success", "TEST": "skipped", "LINT": "skipped",
-               "VULNCHECK": "skipped", "BUILD": "skipped", "DOCS_ONLY": "true"}
+               "HOOKTEST": "skipped", "VULNCHECK": "skipped", "BUILD": "skipped", "DOCS_ONLY": "true"}
 
     def test_ci_ok_passes_each_path(self):
         self.assertTrue(self.gate("ci.yml", **self.CI_FULL))
