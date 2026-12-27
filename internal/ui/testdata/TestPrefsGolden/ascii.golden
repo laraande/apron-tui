@@ -16,8 +16,8 @@
    |   status record  [33moff[m                                           |   
    |     [2mThe terminal did not answer; the sidebar still shows what[m  |   
    |     [2mis unread.[m                                                 |   
-   |                                                                |   
-   | [1mAway and idle[m                                                  |   
+   |   title_unread   false                                 [2mdefault[m |   
+   |     [2mtrue: the terminal's title counts what is unread for you,[m  |   
    | [2mp pause[m[2m - [m[2mj/k scroll[m[2m - [m[2mEsc or q close[m                          |   
 [2m---[m+----------------------------------------------------------------+[2m---[m
 [2m> [m                                                                      

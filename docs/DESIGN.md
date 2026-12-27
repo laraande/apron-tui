@@ -3956,7 +3956,16 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   sender, a day separator, or a notice ends the group. The header is the name,
   then the time, dim; a blank line goes between groups (M2.2d mockup).
 - **Window title:** fixed, `apron-tui`. With `title_unread = true` it is
-  `apron-tui (3)`: a local count, never server data.
+  `apron-tui (3)`: a local count, never server data (slice M3.11a,
+  `docs/briefs/M3.11a.md`). The number is the sum of the status record's
+  counts (D§8.11): each unread message that would ring under
+  `notify_about`, once, on all servers, with the record's mutes and pauses.
+  It needs no record: it works with `notify = []` and in a terminal that
+  keeps none or has not answered. It stays until the messages are read, and
+  at zero the title is `apron-tui`. The plain number, with no `99+` or `+`.
+  It rises at most once a second, the last count always shown, and falls at
+  once, on a time of its own, apart from the record's. A reload applies the
+  setting at once.
 
 ### 8.2 Modes
 
@@ -5647,8 +5656,10 @@ it (D§7.1).
   key notfy: ignored (a typo, or a newer apron-tui's).` (at most five);
   the file has no version (D§7.7), so they are never an error.
 - **Each setting** (decision 4A): `notify`, `notify_about`, the status
-  record, `away_after`, `idle_after`, `return_key`, `input_history_mib`
-  and `up_edits_last` (Typing; slices M2.3a, M2.3e and M3.5a3, the last
+  record, `title_unread` (Notifications; slice M3.11a,
+  `docs/briefs/M3.11a.md`, `false` by default), `away_after`,
+  `idle_after`, `return_key`, `input_history_mib` and `up_edits_last`
+  (Typing; slices M2.3a, M2.3e and M3.5a3, the last
   `false` by default), `ascii`, `mouse` (Display; slice M2.4g,
   `docs/briefs/M2.4g.md`), `terminal_links` (Display; slice M3.10l,
   `docs/briefs/M3.10l.md`, `true` by default), and colour, in sections.
@@ -5685,6 +5696,8 @@ it (D§7.1).
   `return_key` (winning over `/set return`), `mouse` (when it changed,
   winning over `Ctrl+Y` and `/mouse`; one that did not keeps their
   toggle), `up_edits_last` and `terminal_links` (at once),
+  `title_unread` (turned on, the count is in the title at once; turned
+  off, the title is `apron-tui` at once),
   `input_history_mib` (a lower limit
   drops the oldest entries at once, D§8.3), and `ascii`
   (everything is drawn again). `servers.toml`, the locale and `NO_COLOR`

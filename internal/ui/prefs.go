@@ -41,6 +41,7 @@ type Prefs struct {
 	ReadAt time.Time
 	// The settings as config.toml set them: nil, or 0, when it did not.
 	Notify, NotifyAbout  []string
+	TitleUnread          *bool // nil when not set (slice M3.11a)
 	ASCII, Mouse         *bool // Mouse: slice M2.4g
 	UpEditsLast          *bool // nil when not set (slice M3.5a3)
 	TerminalLinks        *bool // nil when not set (slice M3.10l)
@@ -418,6 +419,8 @@ func (m *Shell) prefsRows(w int) []line {
 			setting(s.Key, plain(about), src(p.NotifyAbout != nil, "default"), s.Does)
 			record, does := m.recordState()
 			setting("status record", record, "", does)
+		case "title_unread":
+			setting(s.Key, plain(fmt.Sprint(m.opts.TitleUnread)), src(p.TitleUnread != nil, "default"), s.Does)
 		case "away_after":
 			setting(s.Key, plain(duration(m.awayAfter())), src(p.AwayAfter > 0, "default"), s.Does)
 		case "idle_after":

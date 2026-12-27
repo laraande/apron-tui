@@ -32,6 +32,9 @@ var Settings = []Setting{
 		`How you are told: "status", a mark on the terminal's tab (where the terminal keeps one, such as Rex); "bell". [] for none.`},
 	{"notify_about", "Notifications", `["mentions", "replies", "private"]`,
 		`What for, one or more of: "mentions", "replies" (to you), "private" (rooms), "joined" (every room you joined).`},
+	// Slice M3.11a, B7.
+	{"title_unread", "Notifications", "false",
+		"true: the terminal's title counts what is unread for you, such as apron-tui (3). false: it is always apron-tui."},
 	{"away_after", "Away and idle", `"10s"`,
 		`After focus has been away this long, the status bar says away. A time such as "30s", at most "24h".`},
 	{"idle_after", "Away and idle", `"5m"`,

@@ -66,6 +66,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Completing an emoji: `:`](#completing-an-emoji-)
 - [Notifications and status](#notifications-and-status)
   - [Unread in Rex's panels](#unread-in-rexs-panels)
+  - [Unread in the window title](#unread-in-the-window-title)
   - [The bell](#the-bell)
   - [Pausing and muting](#pausing-and-muting)
   - [Your status: `/status`](#your-status-status)
@@ -2119,6 +2120,24 @@ Pausing notifications, or `dnd`, here or in another client (such as the web
 client) takes it away, and a muted room counts only mentions. Terminals that
 do not answer apron-tui's question at start (tmux, and so far every terminal
 but Rex) get nothing; the marks in the sidebar stay. This is on by default.
+
+### Unread in the window title
+
+With `title_unread = true` in `config.toml`, the terminal's window title says
+how many unread messages are for you, such as `apron-tui (3)`: mentions,
+replies to you, and messages in private rooms (and in the rooms you joined,
+when `notify_about` has `joined`), each once, on all your servers together.
+`notify_about` chooses what counts, and a muted room, a pause and `dnd` act as
+on the record above. The number stays while you look at apron-tui until you
+read the messages; at zero the title is `apron-tui`. It rises at most once a
+second and falls at once. It is off by default, holds only the number, and
+works with `notify = []` and in any terminal that shows titles. In tmux, the
+terminal around it shows the number only with `set -g set-titles on` in
+`~/.tmux.conf`, inside tmux's own title.
+
+A number may show for a moment and then go: at a start or a sign-in, before
+the server's mutes and pauses have come, and for messages that arrive at
+almost the same time in the room on screen, before they are drawn.
 
 ### The bell
 

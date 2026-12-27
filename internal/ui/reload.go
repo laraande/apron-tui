@@ -243,7 +243,7 @@ func (m *Shell) editAgain() string {
 }
 
 // applyOptions puts in effect what config.toml sets in n: the glyphs, the
-// attended times, the outputs and what rings, return_key, mouse, and the
+// attended times, the outputs and what rings, title_unread, return_key, mouse, and the
 // input history's limit; the environment's
 // (NO_COLOR) stays. The status record goes when notify leaves "status"
 // out, and the terminal is asked again when it is put back. The timers
@@ -255,6 +255,12 @@ func (m *Shell) applyOptions(n Options) tea.Cmd {
 	m.opts.ASCII, m.opts.AwayAfter, m.opts.IdleAfter = n.ASCII, n.AwayAfter, n.IdleAfter
 	m.opts.Bell, m.opts.Status, m.opts.NotifyAbout = n.Bell, n.Status, n.NotifyAbout
 	m.opts.Note, m.opts.Prefs = n.Note, n.Prefs
+	m.opts.TitleUnread = n.TitleUnread // M3.11a, B8: at once
+	if n.TitleUnread != was.TitleUnread {
+		// On: the count that ends this update shows at once. Off: the plain
+		// title, and nothing held.
+		m.winTitle = titleState{fresh: n.TitleUnread}
+	}
 	m.opts.UpEditsLast = n.UpEditsLast // M3.5a3, B9: applies without a restart
 	m.opts.LinksOff = n.LinksOff       // M3.10l, B9: the next frame has it
 	if n.ASCII != was.ASCII {
@@ -326,6 +332,7 @@ func prefsDiff(a, b *Prefs) []string {
 	}{
 		{"notify", list(a.Notify), list(b.Notify)},
 		{"notify_about", list(a.NotifyAbout), list(b.NotifyAbout)},
+		{"title_unread", ascii(a.TitleUnread), ascii(b.TitleUnread)},
 		{"away_after", a.AwayAfter.String(), b.AwayAfter.String()},
 		{"idle_after", a.IdleAfter.String(), b.IdleAfter.String()},
 		{"ascii", ascii(a.ASCII), ascii(b.ASCII)},

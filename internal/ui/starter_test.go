@@ -194,6 +194,8 @@ func TestSettingsTableDefaults(t *testing.T) {
 				}
 			}
 			want = "[" + strings.Join(names, ", ") + "]"
+		case "title_unread":
+			want = "false" // Options.TitleUnread false (slice M3.11a)
 		case "away_after":
 			want = `"` + duration(defaultAwayAfter) + `"`
 		case "idle_after":

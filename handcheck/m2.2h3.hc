@@ -47,7 +47,7 @@ check "a timed mute: For 1 hour, and Preferences lists it with its end"
   key   f2
   see   "PREFS" in bold
   key   j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
-  key   j j j j j j j j j j j j j j j
+  key   j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
   see   "on the server"
   see   "muted rooms    #ops until"
   # The text below the server part wraps in the Preferences box: `see`

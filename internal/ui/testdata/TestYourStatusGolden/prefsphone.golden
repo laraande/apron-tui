@@ -1,5 +1,6 @@
- [1mPreferences[m                        [2m↑ above[m 
+ [1mPreferences[m                        [2m↑↓ more[m 
                                             
+ [1mDisplay[m                                    
    ascii          false              [2mlocale[m 
      [2mtrue: ASCII glyphs; false: line[m        
      [2mglyphs. Unset: from the locale (ASCII[m  
@@ -35,7 +36,6 @@
  [2mp pauses every server; /status sets your[m   
  [2mstatus; /mute and /unmute mute this room.[m  
  [2mThe sidebar (60 columns or wider) has s[m    
- [2mand m.[m                                     
  [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m      
 [1;47;30m PREFS [m live[2m · [mExample Chat        [2mEsc close[m
 -- no cursor

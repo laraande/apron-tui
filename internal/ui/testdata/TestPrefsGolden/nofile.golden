@@ -14,12 +14,12 @@
             │     [2m(rooms), "joined" (every room you joined).[m                           │            
             │   status record  [33moff[m                                                     │            
             │     [2mThe terminal did not answer; the sidebar still shows what is unread.[m │            
+            │   title_unread   false                                           [2mdefault[m │            
+            │     [2mtrue: the terminal's title counts what is unread for you, such as[m    │            
+            │     [2mapron-tui (3). false: it is always apron-tui.[m                        │            
             │                                                                          │            
             │ [1mAway and idle[m                                                            │            
             │   away_after     10s                                             [2mdefault[m │            
-            │     [2mAfter focus has been away this long, the status bar says away. A[m     │            
-            │     [2mtime such as "30s", at most "24h".[m                                   │            
-            │   idle_after     5m                                              [2mdefault[m │            
             │ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                                    │            
 [2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
 [2m› [m                                                                                                  
