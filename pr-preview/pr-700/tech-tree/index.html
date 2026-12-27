@@ -205,15 +205,15 @@ header{display:block}h1{margin:10px 0 8px}
 <dl class="facts">
 <div><dt>Current age</dt><dd><a href="#age-3" id="now">Age of Voices (M3)</a></dd></div>
 <div><dt>Researched</dt><dd>34 of 54 techs</dd></div>
-<div><dt>Researching now</dt><dd>Image previews</dd></div>
+<div><dt>Researching now</dt><dd>Unread in the title, Image previews</dd></div>
 </dl>
 </header>
 <div class="tools">
 <input type="search" id="q" placeholder="Search techs" aria-label="Search techs" autocomplete="off">
 <div class="grp" role="group" aria-label="Show only one state">
 <button type="button" data-state="researched" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researched"/></svg>Researched 34</button>
-<button type="button" data-state="researching" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researching"/></svg>Researching 1</button>
-<button type="button" data-state="available" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-available"/></svg>Available 7</button>
+<button type="button" data-state="researching" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researching"/></svg>Researching 2</button>
+<button type="button" data-state="available" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-available"/></svg>Available 6</button>
 <button type="button" data-state="locked" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-locked"/></svg>Locked 11</button>
 <button type="button" data-state="deferred" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-deferred"/></svg>Deferred 1</button>
 </div>
@@ -470,9 +470,9 @@ header{display:block}h1{margin:10px 0 8px}
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-chain"/></svg></span>
 <span><b>Copy and links</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card available" id="n-title" style="left:2626px;top:1120px" tabindex="-1" aria-haspopup="dialog" data-id="title" data-state="available" data-needs="unread links" data-unlocks="" data-find="unread in the title see the number of unread mentions in your terminal&#39;s tab. terminal and platform age of voices m3.11a window title">
+<button type="button" class="card researching" id="n-title" style="left:2626px;top:1120px" tabindex="-1" aria-haspopup="dialog" data-id="title" data-state="researching" data-needs="unread links" data-unlocks="" data-find="unread in the title see the number of unread mentions in your terminal&#39;s tab. terminal and platform age of voices m3.11a window title">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-pennant"/></svg></span>
-<span><b>Unread in the title</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-available"/></svg>Available</span></span>
+<span><b>Unread in the title</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researching"/></svg>Researching 0 of 1</span></span><span class="pb" aria-hidden="true"><span style="width:0%"></span></span>
 </button>
 <button type="button" class="card researched" id="n-file-card" style="left:2626px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="file-card" data-state="researched" data-needs="links" data-unlocks="previews upload" data-find="file cards see what a shared file is before you open it. reading age of voices m3.12a the file card">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-letter"/></svg></span>
@@ -739,7 +739,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="sidebar">Sidebar and switcher</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="read-sync">Read here, read everywhere</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="title">Unread in the title</button> <span class="s">(available)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="read-sync">Read here, read everywhere</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="title">Unread in the title</button> <span class="s">(researching)</span></li></ul>
 </template>
 <template id="t-preferences">
 <h2 id="ptitle">Preferences</h2>
@@ -948,15 +948,14 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>PLAN.md M3.10a1: y on an unsent row, from M2.3b2</small></li><li><button type="button" class="go" data-go="server-panel">Server panel</button> <span class="s">(researched)</span><small>PLAN.md M3.10b: /log opens the server panel</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="title">Unread in the title</button> <span class="s">(available)</span></li><li><button type="button" class="go" data-go="file-card">File cards</button> <span class="s">(researched)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="title">Unread in the title</button> <span class="s">(researching)</span></li><li><button type="button" class="go" data-go="file-card">File cards</button> <span class="s">(researched)</span></li></ul>
 </template>
 <template id="t-title">
 <h2 id="ptitle">Unread in the title</h2>
-<p class="where"><b>Available</b>, 0 of 1 part done · Age of Voices (M3) · Terminal and platform</p>
+<p class="where"><b>Researching</b>, 0 of 1 part done · Age of Voices (M3) · Terminal and platform</p>
 <p class="say">See the number of unread mentions in your terminal&#39;s tab.</p>
-<p>The plan builds M3.10 first.</p>
 <h3>Parts</h3>
-<ul><li><b>M3.11a</b> window title <span class="s">(planned)</span></li></ul>
+<ul><li><b>M3.11a</b> window title <span class="s">(in review)</span> <a href="https://github.com/laraande/apron-tui/pull/699">#699</a></li></ul>
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="unread">Unread marks and alerts</button> <span class="s">(researched)</span><small>PLAN.md M3.11a: counts what the bell counts</small></li><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researched)</span><small>PLAN.md &#34;Planned&#34;: built after M3.10</small></li></ul>
 <h3>Unlocks</h3>
