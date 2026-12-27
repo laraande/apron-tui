@@ -50,10 +50,7 @@ func hasLiveEmbed(m *proto.Message) bool {
 	}
 	embeds, _ := m.Body.Embeds.Get()
 	for _, e := range embeds {
-		var k struct {
-			Kind string `json:"kind"`
-		}
-		if proto.Unmarshal(e, &k) == nil && liveKinds[k.Kind] {
+		if liveKinds[proto.ReadEmbed(e).Kind] {
 			return true
 		}
 	}

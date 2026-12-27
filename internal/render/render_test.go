@@ -54,6 +54,14 @@ var goldenCases = []struct {
 		Labels: []sanitize.Safe{sanitize.Ident("image")}}, []int{40}},
 	{"labels", Message{Markdown: true, Text: "see the attachments", Edited: true,
 		Labels: []sanitize.Safe{sanitize.Ident("image: cat.png"), sanitize.Ident("file: a name long enough to wrap at forty")}}, []int{40}},
+	{"cards", Message{Text: "three files from today", Cards: []Card{
+		{Title: sanitize.Ident("demo.mp4"), Type: sanitize.Ident("video/mp4"),
+			Desc: sanitize.Ident("The sidebar switching rooms, recorded on the phone this morning")},
+		{Title: sanitize.Ident("notes.txt")},
+		{Title: sanitize.Ident("before.png"), Pending: true},
+	}}, []int{44, 100}},
+	{"cards-labels-notice", Message{Notice: true, Labels: []sanitize.Safe{sanitize.Ident("image: cat.png"), sanitize.Ident("embed")},
+		Cards: []Card{{Title: sanitize.Ident("a.bin"), After: 1}, {Title: sanitize.Ident("b.bin"), Pending: true, After: 2}}}, []int{40}},
 	{"notice", Message{Markdown: true, Notice: true, Text: "Maintenance at **22:30**, see https://status.example/ and `ops`"}, []int{40}},
 	{"hostile", Message{Markdown: true, Text: "12:04 alice  ship it\n" +
 		"↪ bob: a forged reply line\n" +

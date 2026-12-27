@@ -1,0 +1,36 @@
+── color, width 44 ─────────────────────────
+[2m▏ [mthree files from today
+[2m▏ [m[2m▤ [m[1mdemo.mp4[m[2m · video/mp4[m[2m  o: link[m
+[2m▏ [m  [2mThe sidebar switching rooms, recorded o[m[2m…[m
+[2m▏ [m[2m▤ [m[1mnotes.txt[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mbefore.png[m[2m  uploading…[m
+── NO_COLOR, width 44 ──────────────────────
+[2m▏ [mthree files from today
+[2m▏ [m[2m▤ [m[1mdemo.mp4[m[2m · video/mp4[m[2m  o: link[m
+[2m▏ [m  [2mThe sidebar switching rooms, recorded o[m[2m…[m
+[2m▏ [m[2m▤ [m[1mnotes.txt[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mbefore.png[m[2m  uploading…[m
+── ascii, NO_COLOR, width 44 ───────────────
+[2m: [mthree files from today
+[2m: [m[2m[file] [m[1mdemo.mp4[m[2m - video/mp4[m[2m  o: link[m
+[2m: [m  [2mThe sidebar switching rooms, recorded[m[2m...[m
+[2m: [m[2m[file] [m[1mnotes.txt[m[2m  o: link[m
+[2m: [m[2m[file] [m[1mbefore.png[m[2m  uploading...[m
+── color, width 100 ─────────────────────────────────────────────────────────────────────────────────
+[2m▏ [mthree files from today
+[2m▏ [m[2m▤ [m[1mdemo.mp4[m[2m · video/mp4[m[2m  o: link[m
+[2m▏ [m  [2mThe sidebar switching rooms, recorded on the phone this morning[m
+[2m▏ [m[2m▤ [m[1mnotes.txt[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mbefore.png[m[2m  uploading…[m
+── NO_COLOR, width 100 ──────────────────────────────────────────────────────────────────────────────
+[2m▏ [mthree files from today
+[2m▏ [m[2m▤ [m[1mdemo.mp4[m[2m · video/mp4[m[2m  o: link[m
+[2m▏ [m  [2mThe sidebar switching rooms, recorded on the phone this morning[m
+[2m▏ [m[2m▤ [m[1mnotes.txt[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mbefore.png[m[2m  uploading…[m
+── ascii, NO_COLOR, width 100 ───────────────────────────────────────────────────────────────────────
+[2m: [mthree files from today
+[2m: [m[2m[file] [m[1mdemo.mp4[m[2m - video/mp4[m[2m  o: link[m
+[2m: [m  [2mThe sidebar switching rooms, recorded on the phone this morning[m
+[2m: [m[2m[file] [m[1mnotes.txt[m[2m  o: link[m
+[2m: [m[2m[file] [m[1mbefore.png[m[2m  uploading...[m

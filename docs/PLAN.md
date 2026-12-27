@@ -98,7 +98,7 @@ and adds something the user can run or check.
 | **M3.9** | Presence: idle status and typing — sliced | Others see you idle and typing | done |
 | **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log` — sliced | Copy a message link | in progress |
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | next |
-| **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10 | See a shared picture in the message pane | next |
+| **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10, but for M3.12a, which comes before M3.10l | See a shared picture in the message pane | in progress |
 | **M4.x** | One PR each: `/upload`; append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
@@ -748,8 +748,9 @@ message as a short label" (one until slice f; the user, 2026-12-23): d
 and e are the first, f the second, built in that order (the rows agreed
 by the user, 2026-12-23). e is a slice of its own because it asks the
 server: a thread not joined is in no list until `Ctrl+K` in its room, so
-d alone leaves most of them a bare ID. Right after M3.12a comes "Quote
-the message an Apron link leads to" (the user, 2026-12-23).
+d alone leaves most of them a bare ID. After M3.12a and then l comes
+"Quote the message an Apron link leads to" (the user, 2026-12-23; l put
+between them 2026-12-26).
 Before M3.12 come two more requests, "Show a room's title before its ID"
 (g, out of docs/BACKLOG.md with it) and BACKLOG's "Read a room before
 joining", from links too (h to k; the user, 2026-12-24), built in that
@@ -776,8 +777,8 @@ there, takes a post or a reaction without joining its author, and answers
 | **j2** links to unknown rooms | After j1. `Enter` there on a room not known asks the server about that one ID first (`room_list` with `room_id`): the view stays, with `asking about` and the ID, and the room opens to read at the answer; any other key cancels. A refusal, no answer and a server's wait are shown in the view, and nothing is copied; a server's wait also holds back the next asks of that server. An ID over 4 096 bytes is not asked about. It never joins. No mockup | none of its own; extends item 10 [S-L9] | done; brief `docs/briefs/M3.10j2.md`; closes no §12 item (extends item 10: `Enter` on an Apron link to a room not known asks about it and opens it to read) | #648 |
 | **k1** posting joins | After j2. A post, a reply or a reaction in a room only read joins it at its turn, without a question, then goes, as the web client does (a post without joining is not delivered back to its author, spec 4.2.2); a refused join sends nothing: the post stays as a failed row, a reaction's refusal is said in the status bar. The empty input says `posting joins`. Not connected, all three are refused, the draft kept. Split from k by the user, 2026-12-25. No mockup | none of its own; extends item 14 | done; brief `docs/briefs/M3.10k1.md`; closes no §12 item (extends item 14: a post or a reaction in a room open to read joins it first) | #651 |
 | **k3** ask before joining | After k1, before k2. A message, a reply or a reaction in a room only read asks in the status bar before anything is queued: `posting joins #ops, and its members see it: join and send? y/N`. `y` joins and sends; any other key, `Enter` included, sends nothing and keeps the draft. Always, with no setting; `/join` and `R` on a failed row don't ask, nor does a second message while the first one's join runs. Reverses k1's "without a question" (the user, 2026-12-26). No mockup | none of its own; extends item 14 | done; brief `docs/briefs/M3.10k3.md`; closes no §12 item (extends item 14: a post or a reaction that joins a room open to read asks first) | #656 |
-| **k2** changes join first | After k3. In a room only read, editing and deleting your own messages and starting a thread from a message (`e`, `d`, `t`) ask k3's question, and `y` joins the room as a post does (k1), then the change goes; a deletion has one question for both. So deleting an old message of yours there joins the room, which its members see. A refused join leaves an edit or a deletion as a failed row, as a message; a thread is not made, and the status bar says why. Every command that acts on the room stays refused until you join, `/rename`, `/topic`, `/thread`, `/mute` and the server's own among them, as do moving and marking read (the user, 2026-12-26). No mockup | none of its own; extends item 14 | in review; brief `docs/briefs/M3.10k2.md`; closes no §12 item (extends item 14: an edit, a deletion or a new thread in a room open to read asks, joins it, then goes) | #662 |
-| **l** terminal links | After k2, before M3.12a. A web address in a message is written as a terminal link (OSC 8), so that a ⌘-click in rex on the Mac or a tap on iOS opens all of it, also where it wraps. Only on an `http` or `https` address that apron-tui can open, and only where the visible text is exactly that address: this changes the security rule of DESIGN §8.5, §9.1 and §9.3 (the user, 2026-12-26). `terminal_links` in `config.toml`, on by default, turns it off. Terminal.app and Ghostty are tried by hand in this slice, the result in docs/TERMINALS.md; a bad one goes to the user before the merge. No mockup | none of its own; changes UX-N-b and V-UX-9 (DESIGN's findings tables) | planned | |
+| **k2** changes join first | After k3. In a room only read, editing and deleting your own messages and starting a thread from a message (`e`, `d`, `t`) ask k3's question, and `y` joins the room as a post does (k1), then the change goes; a deletion has one question for both. So deleting an old message of yours there joins the room, which its members see. A refused join leaves an edit or a deletion as a failed row, as a message; a thread is not made, and the status bar says why. Every command that acts on the room stays refused until you join, `/rename`, `/topic`, `/thread`, `/mute` and the server's own among them, as do moving and marking read (the user, 2026-12-26). No mockup | none of its own; extends item 14 | done; brief `docs/briefs/M3.10k2.md`; closes no §12 item (extends item 14: an edit, a deletion or a new thread in a room open to read asks, joins it, then goes) | #662 |
+| **l** terminal links | After M3.12a (the user, 2026-12-26). A web address in a message is written as a terminal link (OSC 8), so that a ⌘-click in rex on the Mac or a tap on iOS opens all of it, also where it wraps. Only on an `http` or `https` address that apron-tui can open, and only where the visible text is exactly that address: this changes the security rule of DESIGN §8.5, §9.1 and §9.3 (the user, 2026-12-26). `terminal_links` in `config.toml`, on by default, turns it off. Terminal.app and Ghostty are tried by hand in this slice, the result in docs/TERMINALS.md; a bad one goes to the user before the merge. No mockup | none of its own; changes UX-N-b and V-UX-9 (DESIGN's findings tables) | planned | |
 
 The visible decisions of l, each as proposed with its row; the user agrees
 or changes them before the brief:
@@ -808,12 +809,14 @@ or changes them before the brief:
 
 M3.11 was agreed 2026-12-16 as a row of M3.1 and made an increment of its
 own on 2026-12-18 (the user); M3.12 came from docs/BACKLOG.md on 2026-12-22
-(the user). One feature each; both are built after M3.10. Each row is the
-increment's agreed scope; its slice list is proposed at its start, and its
-table moves under `## Now:` then; each row keeps its id, and only its label
-is shortened to its letter (`**a**`). Until then a row is labeled with its
-full id (`**M3.5a**`), which `check_brief.py` reads and the Pages index
-leaves out. Item numbers are those of "Design coverage", M3.
+(the user). One feature each; both are built after M3.10, but for M3.12a,
+which comes before M3.10l. Each row is the increment's agreed scope; its
+slice list is proposed at its start, and its table moves under `## Now:`
+then; each row keeps its id, and only its label is shortened to its letter
+(`**a**`). M3.12a starts early and alone, so M3.12's table stays here until
+b starts. Until its table moves a row is labeled with its full id
+(`**M3.5a**`), which `check_brief.py` reads and the Pages index leaves out.
+Item numbers are those of "Design coverage", M3.
 
 ### M3.11: window title
 
@@ -824,7 +827,8 @@ leaves out. Item numbers are those of "Design coverage", M3.
 ### M3.12: image previews
 
 Pulled forward from docs/BACKLOG.md on 2026-12-22 (the user), and built
-after M3.10 (the user, later that day). The file card it hangs from was
+after M3.10 (the user, later that day), but for M3.12a, which comes before
+M3.10l (the user, 2026-12-26). The file card it hangs from was
 M4's, and moved here the same day (the user); its hint `o: link` names the
 `o` view that M3.10a2 builds. Agreed
 with it: kitty graphics where the terminal has them, half-blocks
@@ -842,7 +846,7 @@ ghostty. Mockup:
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M3.12a** the file card | The `upload` row of D§8.10 in place of the label `upload: <title>`: title, `description`, the type of `og.video` or `og.audio`, `uploading…` without `url`; the hint `o: link`. Nothing fetched, and other embeds keep their label. No mockup of its own (the previews' step 8) | item 21 (the card) | planned | |
+| **M3.12a** the file card | The `upload` row of D§8.10 in place of the label `upload: <title>`: title, the type of `og.video` or `og.audio`, the hint `o: link`, `uploading…` without a `url` that `o` lists, `og.description` in a second row. The `v` view draws it without the hint; one-line places keep the label. Nothing fetched, and other embeds keep their label. No mockup of its own (the previews' step 8). Brief `docs/briefs/M3.12a.md` | item 21 (the card) | in review | #672 |
 | **M3.12b** fetch and decode | `og.image` fetched under D§9.5's rules, its header checked before the decode, then decoded (PNG, JPEG, WebP) within a byte, pixel and time budget; fuzz tests and a decompression bomb. Nothing on screen yet | item 21 (fetch and decode) | planned | |
 | **M3.12c** draw it | After a and b. `p`, or a tap on its hint, opens and closes a message's previews; loading and failure lines; clipped by the pane and by what lies over it; which terminals get kitty graphics, rex among them, also over ssh; sixel or iTerm2 images where Bubble Tea finds them, half-blocks elsewhere, none in ASCII mode or without colors | item 21 (the rest) | planned | |
 
@@ -1103,8 +1107,8 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
 20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.10a1, a2 OSC 52;
     M3.1c1 `Esc` delay) `Esc` delay: done #372.
 21. The upload card and image previews (D§8.10, D§9.5; added 2026-12-22, the
-    user; the card from M4's 6a). (M3.10a2 `o` lists its `url`; M3.12a card;
-    M3.12b fetch and decode; M3.12c the rest)
+    user; the card from M4's 6a). (M3.10a2 `o` lists its `url`; M3.12a card,
+    done; M3.12b fetch and decode; M3.12c the rest)
 Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.
 
 ### M4

@@ -421,6 +421,9 @@ type Shell struct {
 	// searched, the layouts and the rows converted (tests bound the work).
 	links                                *linksState
 	linkSearches, linkLayouts, linkDrawn int
+	// messageBuilds counts renderMessage's runs, each of which cleans the
+	// message's file cards whole (tests bound the work).
+	messageBuilds int
 	// browserRuns numbers the runs of $BROWSER, and browserWait is how long
 	// each is watched (browser.go).
 	browserRuns int
