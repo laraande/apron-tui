@@ -593,7 +593,7 @@ const (
 	partDay                   // a day separator: a tap does nothing
 	partHeader                // the author and time
 	partQuote                 // a reply's ↪ quote line
-	partBody                  // the text, labels, "(edited)"
+	partBody                  // the text, file cards, labels, "(edited)"
 	partReactions             // the reactions row
 	partNewer                 // "↓ N newer messages · G": acts as G
 	partLocal                 // a state row (states.go)
@@ -915,12 +915,13 @@ func (m *Shell) bodyKey(p *paneData, it *item, w int) bodyKey {
 
 // renderMessage is what render needs of an item: the text and its format
 // (N76: markdown only for "markdown"), the reply target, "(edited)" (N7),
-// a tombstone, the notice style, and the embeds' labels.
+// a tombstone, the notice style, and the embeds' labels and file cards.
 func (m *Shell) renderMessage(p *paneData, it *item) render.Message {
+	m.messageBuilds++
 	rm := render.Message{Notice: it.sys, Deleted: it.row.Msg.Deleted}
 	if it.notice || !rm.Deleted {
 		rm.Text, rm.Markdown = bodyText(it.m.Body)
-		rm.Labels = embedLabels(it.m.Body)
+		rm.Labels, rm.Cards = embedRows(it.m.Body)
 		rm.Mentions = m.textMentions(p, it)
 		rm.Edited = !it.notice && client.Edited(it.m)
 	}
@@ -957,32 +958,6 @@ func bodyText(b *proto.Body) (string, bool) {
 	t, _ := b.Text.Get()
 	f, _ := b.Format.Get()
 	return t, f == "markdown"
-}
-
-// embedLabels name a body's embeds, which this slice does not draw:
-// `kind: title` (§3.5.2: a labelled fallback; the embeds are M4).
-func embedLabels(b *proto.Body) []sanitize.Safe {
-	if b == nil {
-		return nil
-	}
-	embeds, _ := b.Embeds.Get()
-	var out []sanitize.Safe
-	for _, raw := range embeds {
-		var e struct {
-			Kind  string `json:"kind"`
-			Title string `json:"title"`
-		}
-		_ = proto.Unmarshal(raw, &e) // best effort: a bad embed leaves the kind empty
-		label := sanitize.Ident(e.Kind).String()
-		if label == "" {
-			label = "embed"
-		}
-		if t := sanitize.Ident(e.Title).String(); t != "" {
-			label += ": " + t
-		}
-		out = append(out, sanitize.Line(label))
-	}
-	return out
 }
 
 // replyOf is the quote of a reply whose parsed target is tm: "message

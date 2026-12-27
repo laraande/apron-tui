@@ -781,6 +781,8 @@ func TestKnownRoomJoinAfterAWait(t *testing.T) {
 // B5, B6, B15: Enter again on a line that waits, once a list or the sidebar
 // has its name, settles the line there: the wait it had ends with no second
 // join and no second text, and another line's wait still ends with the list.
+// Before Live only the sidebar settles it: a room a list has waits for Live
+// (fix-join-before-live-listing, F1).
 func TestKnownRoomJoinAgainWhileItWaits(t *testing.T) {
 	zed := nj("zid", "Zed")
 	for _, hit := range []struct {
@@ -819,7 +821,15 @@ func TestKnownRoomJoinAgainWhileItWaits(t *testing.T) {
 						t.Fatalf("waits %d, joins %v", n, rec.rooms)
 					}
 					joinLineRun(m, hit.line)
-					if noteText(m) != hit.bar {
+					if wait == "before Live" && !strings.HasPrefix(hit.bar, "already in") {
+						if n, want := len(m.servers[0].joins), "looking for #"+strings.TrimPrefix(hit.line, "/join ")+"…"; n != left+1 || len(rec.rooms) != 0 || noteText(m) != want {
+							t.Errorf("before Live: waits %d, joins %v, bar %q", n, rec.rooms, noteText(m))
+						}
+						feed(m, serverMsg{0, client.StateChanged{State: client.Live}})
+						if !other && noteText(m) != hit.bar {
+							t.Errorf("at Live: bar %q, want %q", noteText(m), hit.bar)
+						}
+					} else if noteText(m) != hit.bar {
 						t.Errorf("bar %q, want %q", noteText(m), hit.bar)
 					}
 					if n := len(m.servers[0].joins); n != left {
@@ -866,6 +876,37 @@ func TestKnownRoomJoinAgainWhileItWaits(t *testing.T) {
 	feed(m, roomsListed(0, zed))
 	if !slices.Equal(rec.rooms, []roomRef{{0, "t9"}, {0, "zid"}}) || len(m.servers[0].joins) != 0 {
 		t.Errorf("joins %v, waits %d", rec.rooms, len(m.servers[0].joins))
+	}
+}
+
+// fix-join-before-live-listing, F1: a line that waits for an ask made at Live
+// keeps that wait when a relist takes the connection back to Listing. Enter
+// again, once a list has its name, waits with it, and the ask's answer joins
+// the room once, for the new Enter's follow.
+func TestKnownRoomJoinAgainWhileItsAskOutlivesLive(t *testing.T) {
+	for _, begun := range []bool{false, true} {
+		m, _, rec := joinShell(Options{}, 100, 30)
+		joinLineRun(m, "/join t9")
+		if begun {
+			askBegins(m)
+		}
+		old := m.jf
+		feed(m, serverMsg{0, client.StateChanged{State: client.Listing}}, threadsListed("ops", nj("t9", "Plans")))
+		joinLineRun(m, "/join t9")
+		s := &m.servers[0]
+		if len(s.joins) != 1 || s.joins[0].forLive || len(rec.rooms) != 0 || len(rec.asks) != 1 || noteText(m) != "looking for #t9…" {
+			t.Fatalf("begun %v: waits %+v, joins %v, asks %v, bar %q", begun, s.joins, rec.rooms, rec.asks, noteText(m))
+		}
+		if m.jf == nil || m.jf == old || s.joins[0].f != m.jf {
+			t.Errorf("begun %v: the wait has the follow %p, want the new Enter's %p (before %p)", begun, s.joins[0].f, m.jf, old)
+		}
+		if !begun {
+			askBegins(m) // the ask's wait is seen only now
+		}
+		feed(m, roomsListed(0), serverMsg{0, client.StateChanged{State: client.Live}})
+		if !slices.Equal(rec.rooms, []roomRef{{0, "t9"}}) || len(s.joins) != 0 || len(rec.asks) != 1 || m.jf == nil || m.jf.room != "t9" {
+			t.Errorf("begun %v: joins %v, waits %d, asks %v, follow %+v", begun, rec.rooms, len(s.joins), rec.asks, m.jf)
+		}
 	}
 }
 

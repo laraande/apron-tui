@@ -1,0 +1,15 @@
+── color, width 40 ─────────────────────
+[2m▏ [m[2;3m[image: cat.png][m
+[2m▏ [m[2;3m▤ [m[1;3;36ma.bin[m[2;3m  o: link[m
+[2m▏ [m[2;3m[embed][m
+[2m▏ [m[2;3m▤ [m[1;3;36mb.bin[m[2;3m  uploading…[m
+── NO_COLOR, width 40 ──────────────────
+[2m▏ [m[2;3m[image: cat.png][m
+[2m▏ [m[2;3m▤ [m[1;3ma.bin[m[2;3m  o: link[m
+[2m▏ [m[2;3m[embed][m
+[2m▏ [m[2;3m▤ [m[1;3mb.bin[m[2;3m  uploading…[m
+── ascii, NO_COLOR, width 40 ───────────
+[2m: [m[2;3m[image: cat.png][m
+[2m: [m[2;3m[file] [m[1;3ma.bin[m[2;3m  o: link[m
+[2m: [m[2;3m[embed][m
+[2m: [m[2;3m[file] [m[1;3mb.bin[m[2;3m  uploading...[m

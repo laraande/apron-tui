@@ -39,6 +39,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Away and idle](#away-and-idle)
   - [Earlier messages and gaps](#earlier-messages-and-gaps)
   - [Long messages](#long-messages)
+  - [Shared files](#shared-files)
   - [Rooms named in text](#rooms-named-in-text)
   - [Viewing a message as text](#viewing-a-message-as-text)
   - [Copying a message: `y`](#copying-a-message-y)
@@ -524,22 +525,29 @@ the server for that list once, with `looking for #ops…` in the status bar whil
 it waits (the line stays in the input).
 
 Once the connection is up but not yet live (connected and waiting for the
-server, signing in or syncing), the line waits with `looking for #ops…` and
-looks once it is live. Before that, a dropped connection or a sign-in as
-another account ends it as it ends a wait for the list (below), a sign-out or a
-closed session says `<server> is not signed in: nothing sent`, and a server
-that drops rooms meanwhile says `<server> has no rooms` and sends nothing.
-While the connection is still dialing or waiting to reconnect, the list can't
-be asked for: a name none of these has is joined as a room ID, as typed, if it
-has no spaces, and otherwise says `could not look up #my room on <server>: not
-connected`.
+server, signing in or syncing), only a room you are in, or the one you are
+reading without joining, is taken at once. Any other name, also one of a known
+room or in the last list, waits with `looking for #ops…` and is looked up once
+it is live, as above; `Enter` again waits the same way until you are in such a
+room. If the connection drops before that, the name is looked up in the same
+order in what was kept, and only one none of these has ends as a wait for the
+list does (below). A sign-in as another account ends it as it ends that wait, a
+sign-out or a closed session says `<server> is not signed in: nothing sent`,
+and a server that drops rooms meanwhile says `<server> has no rooms` and sends
+nothing. While the connection is still dialing or waiting to reconnect, the
+list can't be asked for: a name none of these has is joined as a room ID, as
+typed, if it has no spaces, and otherwise says `could not look up #my room on
+<server>: not connected`.
 
 Two rooms of one name say `#general matches 2 rooms: use the room_id` and send
 nothing. A found room waits in the outbox as a `/leave` does: the bar says
 `joining #ops…` and counts it in `1 unsent`. The room appears in the sidebar
 when the server says so, and opens, with no text; under an overlay (help, the
 switcher, the sidebar cursor, Preferences, …), a menu or a question it opens
-once that closes.
+once that closes. So does the move of a line that waited with `looking for` and
+found you in the room: the bar says `already in #ops` at once, and the view
+moves once nothing is open over it. A long paste that asks is kept, and any
+answer puts it in the input, which counts as typing: the view then stays.
 
 If you type or move to another room before it opens, it doesn't: if you did so
 before the server answered, the bar says `joined #ops` for 10 seconds or until
@@ -930,16 +938,49 @@ failed) the older messages go, and the view moves to the oldest message kept.
 
 A message or server notice over 30 lines, as drawn at the pane's width, is
 folded: it shows its first 10 lines and a dim row `… 42 more lines · Enter`
-(ASCII `... 42 more lines - Enter`); embed labels and `(edited)` past those
-lines show once it is unfolded. In selection mode, `Enter` on it, or a second
-tap on its header, text or marker row, unfolds it (a tap on its reply quote or
-reactions row keeps its own action), and the status bar says `Enter unfold` or
-`Enter fold`.
+(ASCII `... 42 more lines - Enter`); the rows of a [shared
+file](#shared-files)'s card count too, and they, embed labels and `(edited)`
+past those lines show once it is unfolded. In selection mode, `Enter` on it,
+or a second tap on its header, text or marker row, unfolds it (a tap on its
+reply quote or reactions row keeps its own action), and the status bar says
+`Enter unfold` or `Enter fold`.
 
 Unfolding keeps its header where it is; folding again puts the view back if
 you haven't moved since, and otherwise keeps the header where it is, or puts
 it at the top if it had scrolled off. It stays unfolded until you fold it or
 quit apron-tui, and `v` shows it whole either way.
+
+### Shared files
+
+A file shared in a message is drawn after the text as a card, in the order of
+the message's embeds:
+
+```text
+▏ ▤ demo.mp4 · video/mp4  o: link
+▏   The sidebar switching rooms
+▏ ▤ before.png  uploading…
+```
+
+The first row is the file's name (the title it was shared under, else the one
+the server gives it, else `file`), its media type when the server says that it
+is a video or an audio file (the word `video` or `audio` when it doesn't name
+the type), and `o: link`: select the message and press
+[`o`](#the-links-of-a-message-o) for the file's address. A file that is still
+uploading says `uploading…` instead. In ASCII mode the first row is
+`[file] demo.mp4 - video/mp4  o: link`, and `uploading...`.
+
+A second, dim row is the file's description, unless it only repeats the name.
+It is one row, cut with `…`; [`v`](#viewing-a-message-as-text) shows more of
+it, up to 1024 cells.
+
+A name over 64 cells is cut with `…`. In a narrow window the media type goes
+first, then the name is cut further; `o: link` and `uploading…` stay while at
+least 4 cells are left for the name.
+
+apron-tui fetches nothing for a card, neither the file nor a preview. Other
+embeds are shown by their kind and title, as `[image: cat.png]`, and so is a
+file in the one-line places: the status bar, the server's log, a command's
+answer and `tail`.
 
 ### Rooms named in text
 
@@ -1036,10 +1077,14 @@ nothing else. An Apron link has its address there, not its
 [title](#rooms-named-in-text). The first line is the author with the day and
 time (`Bob  Today 14:02`).
 
+A [shared file](#shared-files)'s card is wrapped there instead of cut to a
+row, without `o: link`, since `o` does nothing in this view; `uploading…`
+stays. A name over 64 cells and a description over 1024 are still cut.
+
 Characters that apron-tui removes from a message's text to keep your terminal
 safe show as placeholders in reverse video, `⟨U+202E⟩` and `⟨ESC⟩` (ASCII
 `<U+202E>`), so a message that hides something can be told; names, the reply
-quote and the file and embed labels show without them.
+quote, the file cards and the embed labels show without them.
 
 Under the message is who reacted, `🎉 bob, sam · 👀 carol`. It follows edits,
 deletes, reactions and renames while open, and keeps the last copy if the
@@ -1051,10 +1096,10 @@ about the room (a gap, earlier messages, a failure).
 
 In selection mode, `y` puts the selected message's or notice's text on your
 clipboard, as the pane draws it: without the author, the time, the reply
-quote, the file and embed labels, `(edited)` or the reactions. A folded
+quote, the file cards, the embed labels, `(edited)` or the reactions. A folded
 message is copied whole. Only the text's own line breaks count: a line the
-pane wraps is one line. An Apron link that the pane draws as a
-[short label](#apron-links) is copied as its address, and a room drawn by its
+pane wraps is one line. An Apron link that the pane draws as a [short
+label](#apron-links) is copied as its address, and a room drawn by its
 [title](#rooms-named-in-text) as `#<room_id>`.
 
 The marks drawn around code are left out (the ` ``` ` lines of a code block

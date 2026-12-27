@@ -1030,11 +1030,7 @@ func text(m proto.Message) string {
 	}
 	embeds, _ := m.Body.Embeds.Get()
 	for _, raw := range embeds {
-		var em struct {
-			Kind  string `json:"kind"`
-			Title string `json:"title"`
-		}
-		_ = proto.Unmarshal(raw, &em) // a bad embed leaves the kind empty
+		em := proto.ReadEmbed(raw) // a bad embed leaves the kind empty
 		kind := sanitize.Ident(em.Kind).String()
 		if kind == "" {
 			kind = "embed"

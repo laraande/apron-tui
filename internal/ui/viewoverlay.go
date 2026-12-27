@@ -30,12 +30,14 @@ type viewState struct {
 	ref roomRef
 	key itemKey
 	top int // the first line on the screen
-	// head is the first line (B2), msg the message for render, bkey what
-	// its body depends on (the width aside), who the who-reacted pieces.
-	head line
-	msg  render.Message
-	bkey bodyKey
-	who  []viewPiece
+	// head is the first line (B2), msg the message for render, built with
+	// msg there, bkey what its body depends on (the width aside), who the
+	// who-reacted pieces.
+	head  line
+	msg   render.Message
+	built bool
+	bkey  bodyKey
+	who   []viewPiece
 	// body is msg rendered, for body.key, and drawn its lines as the
 	// screen takes them, kept with it so that a scroll key does not convert
 	// a long message again.
@@ -75,7 +77,8 @@ func (m *Shell) openView(who bool) {
 // message's reactors count with the pane's owners for every name it draws
 // (§3.3.1 MUST: a name that is another account's shown name, or its ID, is
 // told apart; N86, N87): the header's author, the reply quote's author and the
-// reactors.
+// reactors. It runs at every draw and scroll key, so it builds the message,
+// which cleans its file cards whole, only when bkey changed (§9.10).
 func (m *Shell) snapView(p *paneData, it *item) {
 	v := &m.viewer
 	owners := p.owners
@@ -91,15 +94,24 @@ func (m *Shell) snapView(p *paneData, it *item) {
 	// B2: the day and time in the day separator's words, in place of the
 	// header's time.
 	v.head[len(v.head)-1] = glyph(m.dayWords(it.at, m.clock())+" "+it.at.In(m.zone()).Format("15:04"), stFaint)
-	v.msg, v.bkey = m.renderMessage(p, it), m.bodyKey(p, it, 0)
 	// The overlay draws the text as written (M3.3a3 B6; M3.10b B14): no
 	// mention and no room title, so neither draws it again.
-	v.msg.Mentions, v.bkey.ment, v.bkey.rooms = nil, mentionDeps{}, 0
-	if r := v.msg.Reply; r != nil && !r.Unavailable && it.target != nil {
-		r.Author = viewAuthor(p, it.target.From, owners)
+	key := m.bodyKey(p, it, 0)
+	key.ment, key.rooms = mentionDeps{}, 0
+	var author sanitize.Safe
+	if it.target != nil {
 		// The body's key names the quote's author as drawn here, so a
 		// reaction coming or going redraws it.
-		v.bkey.replyAuthor = r.Author.String()
+		author = viewAuthor(p, it.target.From, owners)
+		key.replyAuthor = author.String()
+	}
+	if v.built && v.bkey == key {
+		return
+	}
+	v.msg, v.built, v.bkey = m.renderMessage(p, it), true, key
+	v.msg.Mentions = nil
+	if r := v.msg.Reply; r != nil && !r.Unavailable {
+		r.Author = author
 	}
 }
 

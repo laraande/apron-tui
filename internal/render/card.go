@@ -1,0 +1,100 @@
+package render
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/laraande/apron-tui/internal/sanitize"
+)
+
+// Card is a shared file, an `upload` embed (§4.8.4), drawn in place of its
+// label (design §8.10; slice M3.12a, docs/briefs/M3.12a.md).
+type Card struct {
+	// Title is what the file is called, never empty (B2). Type is its
+	// media type, "" for none (B3). Desc is its description, "" for none.
+	Title, Type, Desc sanitize.Safe
+	// Pending is a file with no address yet: `uploading…` stands where
+	// the hint `o: link` is (B4).
+	Pending bool
+	// After is the number of Message.Labels drawn before the card.
+	After int
+}
+
+const (
+	// cardHint names the key that lists a finished file's address.
+	cardHint = "o: link"
+	// cardTitleMin is the fewest cells the title is left with beside the
+	// hint; with fewer the hint goes (B5).
+	cardTitleMin = 4
+	// cardIndent puts the description under the title (B6).
+	cardIndent = "  "
+)
+
+// cardLines are c's rows behind gutter. With no gutter (View) there is no
+// hint, since `o` does nothing there, and nothing is cut: title and
+// description wrap (B10). Otherwise the card is one row, and a second for
+// a description, whatever the size of its strings.
+func cardLines(c Card, o Options, gutter []span) []Line {
+	g := o.glyphs()
+	view := gutter == nil
+	title := c.Title.String()
+	var typ, tail string
+	if t := c.Type.String(); t != "" {
+		typ = g.cardSep + t
+	}
+	switch {
+	case c.Pending:
+		tail = "  " + g.uploading
+	case !view:
+		tail = "  " + cardHint
+	}
+	if !view {
+		title, typ, tail = fitCard(title, typ, tail, o, gutter)
+	}
+	first := slices.DeleteFunc([]span{{g.file, attrMark}, {title, attrBold}, {typ, attrMark}, {tail, attrMark}},
+		func(s span) bool { return s.text == "" })
+	var out []Line
+	if view {
+		// The glyph goes with the title's start: as text, the space after
+		// it would be the one place to break before a long name.
+		var glyph []span
+		if o.width()-sanitize.StringWidth(g.file) >= minContent {
+			glyph, first = first[:1], first[1:]
+		}
+		out = wrap(first, o.width(), glyph, nil, wordWrap)
+	} else {
+		out = []Line{cut(Line{spans: append(clone(gutter), first...)}, o.width(), g.ellipsis)}
+	}
+	desc := c.Desc.String()
+	if strings.TrimSpace(desc) == "" {
+		return out
+	}
+	indent := append(clone(gutter), span{cardIndent, 0})
+	if view {
+		return append(out, wrap([]span{{desc, attrMark}}, o.width(), indent, indent, wordWrap)...)
+	}
+	row := Line{spans: append(indent, span{desc, attrMark})}
+	return append(out, cut(row, o.width(), g.ellipsis))
+}
+
+// fitCard fits the first row's pieces to the width: the type goes first,
+// then the title is cut; the hint stays unless it would leave the title
+// fewer than cardTitleMin cells (B5).
+func fitCard(title, typ, tail string, o Options, gutter []span) (string, string, string) {
+	g := o.glyphs()
+	room := o.width() - spansWidth(gutter) - sanitize.StringWidth(g.file)
+	tw, tailW := sanitize.StringWidth(title), sanitize.StringWidth(tail)
+	if tw+sanitize.StringWidth(typ)+tailW <= room {
+		return title, typ, tail
+	}
+	if tw+tailW <= room {
+		return title, "", tail
+	}
+	if room-tailW >= cardTitleMin {
+		room -= tailW
+	} else {
+		tail = ""
+	}
+	l := cut(Line{spans: []span{{title, attrBold}}}, max(room, 0), g.ellipsis)
+	return l.Text(), "", tail
+}

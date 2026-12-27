@@ -25,7 +25,7 @@ func seeds(f *testing.F) {
 		"\xc2", "\xc2\x9b", "\xff\xfe", "\x1b[" + strings.Repeat("9;", 100),
 		bom + "x", "\u3164", "\U000E0001\U000E0041",
 		"https://chat.example@evil.example/", "https://\u0430pple.com/?q=\u202E",
-		"\u0602", "a\u0600\u0601\nb\u06DD", "\u0D4E", "\U0001F3FDx", "a\n\U0001F3FB", "\u0e33a", "\uff9e", "\u0eb3",
+		"\u0602", "a\u0600\u0601\nb\u06DD", "\u0D4E", "a \u0D4E ", "\U0001F3FDx", "a\n\U0001F3FB", "\u0e33a", "\uff9e", "\u0eb3",
 	} {
 		f.Add(s)
 	}
@@ -122,6 +122,15 @@ func FuzzLine(f *testing.F) {
 		checkSafe(t, "Line", s, out, modeLine)
 		if again := Line(out).String(); again != out {
 			t.Fatalf("Line not idempotent: %q -> %q -> %q", s, out, again)
+		}
+		// LineCells is the same with the caller's cut, and no padding.
+		few := LineCells(s, 16)
+		checkSafe(t, "LineCells", s, few.String(), modeLine)
+		if few.Width() > 16 || len(few.String()) > 16*maxBytesPerCell {
+			t.Fatalf("LineCells: %q -> %q, past 16 cells or their bytes", s, few)
+		}
+		if o := few.String(); strings.Contains(o, "\u2800") || strings.Trim(o, " ") != o || strings.Contains(o, "  ") {
+			t.Fatalf("LineCells: %q -> %q, white space not collapsed", s, o)
 		}
 	})
 }

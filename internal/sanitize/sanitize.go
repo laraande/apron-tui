@@ -40,6 +40,51 @@ const (
 // MaxLineWidth cells wide.
 func Line(s string) Safe { return Safe{clean(s, modeLine, MaxLineWidth)} }
 
+// LineCells is Line cut to cells cells (above 0) in place of MaxLineWidth,
+// of s without what draws nothing (words): for prose drawn on one line that
+// a view shows more of (a shared file's description, docs/DESIGN.md §8.10).
+func LineCells(s string, cells int) Safe {
+	out := clean(words(Load(s)), modeLine, max(cells, 1))
+	for strings.HasSuffix(out, " ") { // clean dropped a last word that joins what follows it (trimEnd)
+		out = trimEnd(strings.TrimRight(out, " "), modeLine)
+	}
+	return Safe{out}
+}
+
+// maxInvisible is the most default-ignorable characters in a row that words
+// keeps. An emoji flag's tags, the longest such run in real text, are 6.
+const maxInvisible = 8
+
+// words is s with each run of white space, the blank U+2800 included, one
+// space, none at its ends, and each word starting with something visible.
+// The default-ignorable characters inside a word stay, since they join
+// emoji and letters, up to maxInvisible in a row: so no padding fills the
+// cut of LineCells. It is "" where s shows nothing.
+func words(s string) string {
+	var b strings.Builder
+	start, run := true, 0 // no character of the word yet; ignorables in a row
+	for _, r := range s {
+		switch {
+		case unicode.Is(unicode.White_Space, r) || r == blankRune:
+			start = true
+			continue
+		case isIgnorable(r):
+			if run++; start || run > maxInvisible {
+				continue
+			}
+		case start:
+			if b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			start, run = false, 0
+		case !attaches(r): // a mark between them starts no new run
+			run = 0
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
 // Ident makes an identity field safe: a name, a title, a user_id, a room_id.
 // It does what Line does, and also removes every default-ignorable code point
 // and format character (zero-width characters, Hangul fillers, tag

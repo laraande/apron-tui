@@ -8,7 +8,8 @@ import (
 
 // The follow of /join (slice M3.1d4, docs/briefs/M3.1d4.md): the room a
 // /join joined opens once it is a row of its server's sidebar, unless the
-// user edited the draft or moved to another room first. The pattern is
+// user edited the draft or moved to another room first. A line that ends in
+// `already in` moves the view through it too (joinFind). The pattern is
 // /add-server's (following, followAdded, editEndsFollow in signin.go).
 
 // joinFollow is the wait of the newest /join (B7): it starts at Enter on
@@ -16,7 +17,9 @@ import (
 type joinFollow struct {
 	srv int
 	// room and key are known once the join is queued (queueJoin); keyed
-	// says so. seen: an OutboxChanged listed the entry, so its absence
+	// says so. A room and no key: the line ended in `already in`, the room
+	// is a row, and only the move is to come (joinFind;
+	// fix-join-before-live-listing, F5). seen: an OutboxChanged listed the entry, so its absence
 	// later means it was discarded (B9). replied: the join's answer came,
 	// so the entry has left the outbox with it (B8).
 	room string
@@ -96,11 +99,11 @@ func (m *Shell) joinFailed(i int, key uint64) {
 }
 
 // joinSettle drops a follow that has nothing left to wait for: its line
-// ended with a text and no join (a warning, an error, `already in`). A
-// follow waits while its line waits for the listing, or once it is queued.
+// ended with a text, no join and no move (a warning, an error). A follow
+// waits while its line waits for the listing, and once its room is known.
 func (m *Shell) joinSettle() {
 	f := m.jf
-	if f == nil || f.keyed {
+	if f == nil || f.keyed || f.room != "" {
 		return
 	}
 	for _, w := range m.servers[f.srv].joins {
@@ -204,31 +207,37 @@ func (m *Shell) joinAnswered(i int, d client.MembershipDone, failed bool) bool {
 // joinFollows reports a follow that waits to open room of server i.
 func (m *Shell) joinFollows(i int, room string) bool {
 	f := m.jf
-	return f != nil && f.srv == i && f.keyed && f.room == room
+	return f != nil && f.srv == i && f.room != "" && f.room == room
 }
 
 // followJoined opens the room of the follow once it is a row of its
 // server's sidebar, when the input or selection mode is on top: under an
 // overlay, a popup or a question it waits (B5). The open moves the view as
-// the switcher does, keeps the mode (B6), and shows no `joined` (B10).
+// the switcher does, keeps the mode (B6), and shows no `joined` (B10). The
+// move of a line that ended in `already in` is the same, and its text stays;
+// it ends when the room leaves first.
 //
 // N156: the spec does not say whether room_update joined comes before or
 // with the join's answer; either order opens the room, with no text.
 func (m *Shell) followJoined() {
 	f := m.jf
-	if f == nil || !f.keyed || f.room == "" {
+	if f == nil || f.room == "" {
 		return
 	}
 	ref := roomRef{f.srv, f.room}
 	if m.roomOf(ref) == nil {
-		return // the joined row, not the one open to read (M3.10i)
+		// The joined row, not the one open to read (M3.10i).
+		if !f.keyed {
+			m.jf = nil // it was a row, and left
+		}
+		return
 	}
 	if !m.viewMayMove() {
 		return
 	}
 	m.jf = nil
 	f.endBar(m)
-	if !f.replied {
+	if f.keyed && !f.replied {
 		// Its answer is still to come: it says nothing (B10).
 		s := &m.servers[f.srv]
 		if n, ok := s.cmds[f.key]; ok {

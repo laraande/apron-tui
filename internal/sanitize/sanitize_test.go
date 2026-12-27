@@ -240,6 +240,28 @@ func TestIdentBlank(t *testing.T) {
 	}
 }
 
+// LineCells leaves no white space at the ends, also where the last word is a
+// character that joins what follows it, which clean drops.
+func TestLineCellsEnds(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{" a  b ", "a b"},
+		{"a \u0d4e ", "a"},
+		{"a \U000111c2 ", "a"},
+		{"a \u0d4e \u0d4e ", "a"},
+		{"a \u0d4e\u200d ", "a"},
+		{"\u0d4e ", ""},
+		{"a \u0d4eb ", "a \u0d4eb"},
+	} {
+		got := LineCells(c.in, 16).String()
+		if got != c.want {
+			t.Errorf("LineCells(%+q) = %+q, want %+q", c.in, got, c.want)
+		}
+		if again := LineCells(got, 16).String(); again != got {
+			t.Errorf("LineCells(%+q) = %+q: not idempotent", got, again)
+		}
+	}
+}
+
 // V-S-3: an ID with a removed character is not equal to its Ident form.
 func TestIdentUnchanged(t *testing.T) {
 	for _, s := range []string{"alice", "guest_1234", "Ada Lovelace", strings.Repeat("a", 100), "\u0430lice", "字"} {

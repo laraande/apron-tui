@@ -19,7 +19,7 @@ type Options struct {
 	// a lone \r as one rather than a line end (the view overlay, design
 	// §8.6; slice M2.4f2, brief docs/briefs/M2.4f2.md, B3, B4), also in a
 	// fenced code block's info string and in a URL drawn as text. The reply
-	// quote and the embeds' labels do not show them.
+	// quote, the file cards and the embeds' labels do not show them.
 	Placeholders bool
 	// held is what stands in for a lone \r and a NUL in markdown with
 	// Placeholders (hold, escapes.go).
@@ -66,6 +66,9 @@ type glyphs struct {
 	tableCross string // where the header rule meets a column separator
 	ellipsis   string // a reply quote cut to its line
 	alike      string // before a look-alike ID (design §4.3, V-S-3)
+	file       string // before a file card's title (design §8.10)
+	cardSep    string // between a card's title and its media type
+	uploading  string // on the card of a file with no address yet
 }
 
 var unicodeGlyphs = glyphs{
@@ -79,6 +82,9 @@ var unicodeGlyphs = glyphs{
 	tableCross: "─┼─",
 	ellipsis:   "…",
 	alike:      "[≈]",
+	file:       "▤ ",
+	cardSep:    " · ",
+	uploading:  "uploading…",
 }
 
 // In ASCII mode the gutter is ':' and a block quote is '>', so the two stay
@@ -95,6 +101,9 @@ var asciiGlyphs = glyphs{
 	tableCross: "-+-",
 	ellipsis:   "...",
 	alike:      "[~=]",
+	file:       "[file] ",
+	cardSep:    " - ",
+	uploading:  "uploading...",
 }
 
 func (o Options) glyphs() *glyphs {

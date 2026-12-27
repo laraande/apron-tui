@@ -170,6 +170,159 @@ func TestJoinFollowAlreadyInAfterWait(t *testing.T) {
 	}
 }
 
+// B6, B11: a line that waited and finds its room among the joined ones, at
+// the list, at Live or at a drop, opens it as your choice, as a followed
+// room opens: it is in view, so it is read with no key first.
+func TestJoinAlreadyInAfterWaitIsChosen(t *testing.T) {
+	for _, tc := range joinSettles {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _, _ := joinShell(Options{}, 100, 30)
+			feed(m, serverMsg{0, client.StateChanged{State: tc.typed}})
+			joinLineRun(m, "/join late")
+			if tc.typed == client.Live {
+				askBegins(m)
+			}
+			feed(m, roomsPut(0, client.Room{ID: "late", Title: "Late"}), tc.settle)
+			if m.cur != (roomRef{0, "late"}) || !m.chosen || !m.inView() {
+				t.Errorf("view %v, chosen %v, in view %v", m.cur, m.chosen, m.inView())
+			}
+		})
+	}
+}
+
+// alreadyInUnder is a shell whose /join late waited, typed in the state typed,
+// and ended in `already in` at settle with what open opened on top: the
+// follow lasts, and the view has not moved.
+func alreadyInUnder(t *testing.T, typed client.State, settle serverMsg, open func(m *Shell)) *Shell {
+	t.Helper()
+	m, _, _ := joinShell(Options{}, 100, 30)
+	feed(m, serverMsg{0, client.StateChanged{State: typed}})
+	joinLineRun(m, "/join late")
+	if typed == client.Live {
+		askBegins(m)
+	}
+	open(m)
+	if m.viewMayMove() {
+		t.Fatal("nothing open")
+	}
+	feed(m, roomsPut(0, client.Room{ID: "late", Title: "Late"}), settle)
+	if m.cur != (roomRef{0, "general"}) || m.viewMayMove() || noteText(m) != "already in #Late" || len(m.servers[0].joins) != 0 || m.jf == nil {
+		t.Fatalf("settled: view %v, mode %v, bar %q, waits %v, follow %+v", m.cur, m.top(), noteText(m), m.servers[0].joins, m.jf)
+	}
+	return m
+}
+
+// joinSettles are the ways a waiting /join line ends in `already in`: the
+// state it is typed in and the event that settles it.
+var joinSettles = []struct {
+	name   string
+	typed  client.State
+	settle serverMsg
+}{
+	{"the list", client.Live, listing(0)},
+	{"Live", client.Listing, serverMsg{0, client.StateChanged{State: client.Live}}},
+	{"a drop", client.Listing, serverMsg{0, client.StateChanged{State: client.Backoff}}},
+}
+
+// fix-join-before-live-listing, F5: a waiting line that ends in `already in`
+// under a question, a menu or an overlay moves the view once that closes, as
+// your choice. A paste question keeps its paste, which any answer puts in the
+// draft: that is an edit, so the view stays.
+func TestJoinAlreadyInWaitsForOverlay(t *testing.T) {
+	paste := func(m *Shell) { feed(m, tea.PasteMsg{Content: pasteOf(30)}) }
+	for _, tc := range joinSettles {
+		for _, o := range []struct {
+			name  string
+			open  func(m *Shell)
+			close string
+			moves bool
+		}{
+			{"paste, y", paste, "y", false},
+			{"paste, n", paste, "n", false},
+			{"question, n", func(m *Shell) {
+				m.ask(&confirmState{question: "really? y/N", short: "really? y/N", no: func() tea.Cmd { return nil }})
+			}, "n", true},
+			{"help", func(m *Shell) { keys(m, "f1") }, "esc", true},
+			{"menu", func(m *Shell) { m.menu = &muteMenu{title: line{glyph("Menu", stBold)}} }, "esc", true},
+		} {
+			t.Run(tc.name+", "+o.name, func(t *testing.T) {
+				m := alreadyInUnder(t, tc.typed, tc.settle, o.open)
+				if strings.HasPrefix(o.name, "paste") && (m.confirm == nil || m.confirm.paste == nil) {
+					t.Fatalf("the paste is gone: %+v", m.confirm)
+				}
+				keys(m, o.close)
+				if !m.viewMayMove() || m.jf != nil {
+					t.Fatalf("mode %v, follow %+v", m.top(), m.jf)
+				}
+				if !o.moves {
+					if m.cur != (roomRef{0, "general"}) || !strings.Contains(string(m.draft), pasteOf(30)) {
+						t.Errorf("view %v, draft %q", m.cur, string(m.draft))
+					}
+					return
+				}
+				if m.cur != (roomRef{0, "late"}) || !m.chosen || !m.inView() || len(m.draft) != 0 {
+					t.Errorf("view %v, chosen %v, in view %v, draft %q", m.cur, m.chosen, m.inView(), string(m.draft))
+				}
+			})
+		}
+	}
+}
+
+// fix-join-before-live-listing, F5: what comes while that move waits: a drop
+// and a reconnect keep it while the room stays a row; the room leaving ends
+// it, also when it comes back; a sign-out ends it. A join's answer for a
+// write to the room says nothing, as its room opens.
+func TestJoinAlreadyInMoveWaits(t *testing.T) {
+	state := func(st client.State) tea.Msg { return serverMsg{0, client.StateChanged{State: st}} }
+	late := client.Room{ID: "late", Title: "Late"}
+	for _, tc := range []struct {
+		name  string
+		then  []tea.Msg
+		moves bool
+	}{
+		{"a reconnect", []tea.Msg{state(client.Backoff), state(client.Connecting), state(client.Listing), state(client.Live)}, true},
+		{"a drop", []tea.Msg{state(client.Backoff)}, true},
+		{"a write's join answered", []tea.Msg{joinEnd(0, "late", nil)}, true},
+		{"the room left", []tea.Msg{roomsLeave(0, "late")}, false},
+		{"the room left and came back", []tea.Msg{roomsLeave(0, "late"), roomsPut(0, late)}, false},
+		{"a reconnect without the room", []tea.Msg{state(client.Backoff), state(client.Listing), roomsLeave(0, "late"), state(client.Live)}, false},
+		{"signed out", []tea.Msg{state(client.SignedOut)}, false},
+	} {
+		for _, settle := range joinSettles {
+			t.Run(tc.name+", "+settle.name, func(t *testing.T) {
+				m := alreadyInUnder(t, settle.typed, settle.settle, func(m *Shell) { keys(m, "f1") })
+				feed(m, tc.then...)
+				if m.cur == (roomRef{0, "late"}) || (m.jf != nil) != tc.moves {
+					t.Fatalf("under help: view %v, follow %+v", m.cur, m.jf)
+				}
+				if tc.moves && noteText(m) != "already in #Late" {
+					t.Errorf("bar %q", noteText(m))
+				}
+				keys(m, "esc")
+				if (m.cur == roomRef{0, "late"}) != tc.moves || m.jf != nil {
+					t.Errorf("view %v, follow %+v", m.cur, m.jf)
+				}
+			})
+		}
+	}
+}
+
+// The move of a waiting /join line at a drop ends the sign-in follow, as any
+// move to another room does (B8 of M2.3f), though the drop itself keeps it.
+func TestJoinAlreadyInAtDropEndsSignInFollow(t *testing.T) {
+	m := addedShell(t)
+	feed(m, serverMsg{0, client.StateChanged{State: client.Listing}})
+	joinLineRun(m, "/join late")
+	feed(m, roomsPut(0, client.Room{ID: "late", Title: "Late"}))
+	if !m.following || len(m.servers[0].joins) != 1 {
+		t.Fatalf("before the drop: following %v, waits %v", m.following, m.servers[0].joins)
+	}
+	feed(m, serverMsg{0, client.StateChanged{State: client.Backoff}})
+	if m.cur != (roomRef{0, "late"}) || m.following {
+		t.Errorf("view %v, following %v", m.cur, m.following)
+	}
+}
+
 // C3 (B2, B10): an edit before the row: no open, `joined #Lab` at the
 // answer, whether the row came before it or after.
 func TestJoinFollowEditEnds(t *testing.T) {

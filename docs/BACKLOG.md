@@ -77,28 +77,6 @@ later, which the fix lane does not work. That section's intro says
 which such bugs stay here (security, the wrong account, server or room,
 lost data, a crash or a stall: the §9.10 list).
 
-### `/join` before Live finds a room in the last connection's listing
-
-- **Kind:** bug
-- **What goes wrong:** while the connection is up but not live (AwaitServer,
-  SigningIn, Listing), `joinLine` (`internal/ui/join.go`) still tries the
-  joined rooms, the known rooms not joined by ID (M3.10d) and the last listing
-  (`s.nj`) before it waits for Live. The joined rooms are not complete yet, and
-  `s.nj` may be the previous connection's (the session keeps its rooms over the
-  reconnect). A hit in the listing is queued at once, and N44's order (a joined
-  room's name before a listed room's ID or title) is lost: say the old listing
-  holds a room with ID `zed`, and while offline you joined a room titled `zed`
-  from another device; after the reconnect, in Listing, `/join zed` queues
-  `room_join zed` instead of saying `already in #zed` at Live.
-- **Where seen:** the second code review of fix/join-leave-signed-out,
-  2026-12-20 (finding 2); the brief's F1 keeps the lookup before the
-  wait, so it was left as it is; not seen in use.
-- **Severity:** low: it needs a stale listing entry whose ID is the
-  name of a room joined elsewhere, during the seconds before Live.
-- **Fix:** fix lane: while up but not live, wait for Live without
-  trying the listing (or without trying anything), and look up at Live
-  as F2 of that brief does; with a test of the case above.
-
 ### A mention typed inside a reference-spelled escape rings unseen
 
 - **Kind:** bug
@@ -583,8 +561,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   link. The width code counts the sequences as zero cells. Terminal
   embeds are not touched: OSC 8 in embed output stays text and is never
   linked (§9.4).
-- **Why later:** it is slice M3.10l of docs/PLAN.md, after M3.10k2 and
-  before M3.12a; this entry goes in that slice's PR.
+- **Why later:** it is slice M3.10l of docs/PLAN.md, after M3.12a;
+  this entry goes in that slice's PR.
 - **Decided (the user, 2026-12-26):** the security rule changes (§9.1,
   §9.3 step 4, the §8.5 links row, and the UX-N-b and V-UX-9 rows), in
   the slice's PR: apron-tui may write an OSC 8 link only on an `http` or
@@ -1259,12 +1237,12 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   message not held (a `history` page at its ID, spec 4.3), how many
   quotes one message may have, and whether their rows count towards the
   30 that fold it.
-- **When:** docs/PLAN.md puts it right after M3.12a, whose file card sets
-  the look of a card. The card for web links is M4's (docs/DESIGN.md
+- **When:** docs/PLAN.md puts it after M3.12a, whose file card sets the
+  look of a card, and M3.10l. The card for web links is M4's (docs/DESIGN.md
   §8.10, "other": title, description and site name as the server sends
-  them, today the bare `[link]`). When M3.12a starts, ask whether that
-  card moves there with it, so that one design covers both. It shows the
-  host from the address itself, since the title is only what the server
+  them, today the bare `[link]`). It
+  stays there (the user, 2026-12-26, at M3.12a's start). That card shows
+  the host from the address itself, since the title is only what the server
   says.
 - **Done when:** a link to a held message shows its quote, which follows
   an edit and a delete; one not held shows none and sends nothing; the
