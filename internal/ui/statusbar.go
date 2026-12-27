@@ -347,6 +347,10 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 	// before `r reply`: the narrower forms drop it first, but after
 	// `+ react`.
 	fold := m.foldHint()
+	// M3.12c2, B12: `p preview`, `p close` or `p try again` after the fold
+	// hint; a narrower bar drops it after `+ react`, before the fold hint
+	// and `r reply`.
+	preview := m.previewStatus()
 	// M3.6a2, C15: `+ react` after `r reply`, on a message `+` opens the
 	// picker on, while the server lists reactions.
 	keys, react := "", m.selReactHint()
@@ -360,13 +364,17 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 		}
 		keys += "+ react"
 	}
+	join := func(parts ...string) string {
+		return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), g.sep)
+	}
 	if keys == "" {
-		if fold == "" {
-			return forms
-		}
 		var out []string
-		for _, f := range forms {
-			out = append(out, fold+g.sep+f)
+		for _, lead := range []string{join(fold, preview), fold} {
+			for _, f := range forms {
+				if lead != "" {
+					out = append(out, lead+g.sep+f)
+				}
+			}
 		}
 		return append(out, forms...)
 	}
@@ -382,6 +390,12 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 	// M3.6a2: a narrower bar drops `+ react` before the fold hint and
 	// `r reply`; it still comes before the movement hints.
 	without := react && reply != ""
+	if preview != "" {
+		add(join(fold, preview, keys))
+		if without {
+			add(join(fold, preview, reply))
+		}
+	}
 	if fold != "" {
 		add(fold + g.sep + keys)
 		if without {

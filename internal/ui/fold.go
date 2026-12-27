@@ -64,8 +64,19 @@ func (it *item) quoteRows() int {
 // over foldOver body lines, folded or not.
 func (m *Shell) foldLines(p *paneData, it *item, w int) ([]render.Line, int, bool) {
 	lines := m.body(p, it, w)
-	q := it.quoteRows()
-	return lines, q, it.foldable() && len(lines)-q > foldOver
+	return lines, it.quoteRows(), it.foldsAt(len(lines))
+}
+
+// foldsAt reports whether an item whose body has n rows folds (B1).
+func (it *item) foldsAt(n int) bool { return it.foldable() && n-it.quoteRows() > foldOver }
+
+// foldShown is how many of the n rows of an item's body the pane draws: all
+// of them, or where it is folded the first foldKeep after the reply quote.
+func (m *Shell) foldShown(it *item, n int) int {
+	if !it.foldsAt(n) || m.unfolded[foldKey{m.cur, it.key}] {
+		return n
+	}
+	return it.quoteRows() + foldKeep
 }
 
 // foldBody is the body rows the pane draws for an item at width w, and how
@@ -74,11 +85,9 @@ func (m *Shell) foldLines(p *paneData, it *item, w int) ([]render.Line, int, boo
 // N170: the lines past the tenth are hidden with all they hold, file
 // cards, embed labels and an `(edited)` line among them, and the marker counts them.
 func (m *Shell) foldBody(p *paneData, it *item, w int) ([]render.Line, int) {
-	lines, q, over := m.foldLines(p, it, w)
-	if !over || m.unfolded[foldKey{m.cur, it.key}] {
-		return lines, 0
-	}
-	return lines[:q+foldKeep], len(lines) - q - foldKeep
+	lines := m.body(p, it, w)
+	n := m.foldShown(it, len(lines))
+	return lines[:n], len(lines) - n
 }
 
 // folds reports an item that folds at width w (B4), folded or not.
@@ -132,6 +141,7 @@ func (m *Shell) toggleFold() bool {
 		return false
 	}
 	fk := foldKey{m.cur, sel}
+	m.pv.stay = stayRow{}
 	if m.unfolded[fk] {
 		m.foldAgain(c, k, fk, w, n)
 		return true

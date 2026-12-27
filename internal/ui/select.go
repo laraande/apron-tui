@@ -65,6 +65,10 @@ type paneView struct {
 	late bool
 	// viewed: a view of the room came since it was made current.
 	viewed bool
+	// stay: rows of a preview changed in number while scrolled back, and
+	// the selected message's header keeps its screen row until the view
+	// moves (M3.12c2, B16).
+	stay stayRow
 }
 
 // seenMark is what was in view: the newest message_id, and the newest
@@ -368,7 +372,9 @@ func (m *Shell) settle() {
 	if k == 0 {
 		a = 0 // the day separator above the first message
 	}
-	if f := m.foldBack; !(f.ok && f.sel == m.pv.sel && a >= top && a < top+n) {
+	f, st := m.foldBack, m.pv.stay
+	held := f.ok && f.sel == m.pv.sel || st.ok && st.sel == m.pv.sel && st.w == w && st.n == n
+	if !held || a < top || a >= top+n {
 		// B6: right after an unfold the header stays on its screen row,
 		// and the rest runs down past the pane's bottom, until the view
 		// moves (foldBack is cleared then).
@@ -557,7 +563,7 @@ func (m *Shell) paneLines(w, n int) []line {
 		selIdx = index(items, m.pv.sel)
 	}
 	for i, r := range vis {
-		l := r.l
+		l := m.drawRow(r)
 		if r.item >= 0 && r.item == selIdx {
 			if r.part == partLocal {
 				l = m.selectedLocal(l, top+i == c.first[r.item])
@@ -663,7 +669,7 @@ func (m *Shell) scroll(a action) {
 		// leaves the unfolded message where B6 put it, still held (found
 		// by the code review: the view jumped to the header).
 		if moved || m.pv.anchor != anchor || m.pv.delta != delta || m.pv.anchored != anchored {
-			m.foldBack = foldBack{}
+			m.foldBack, m.pv.stay = foldBack{}, stayRow{}
 		} else if m.foldBack.ok {
 			m.pv.bottom = bottom
 		}

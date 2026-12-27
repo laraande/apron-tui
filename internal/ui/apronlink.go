@@ -568,7 +568,8 @@ func (m *Shell) lookForMessage() tea.Cmd {
 		// as a selection the user moved is (B9). pv.seen stays: messages
 		// that came below a pane scrolled up are still news.
 		m.pv.sel, m.pv.hasSel = items[k].key, true
-		m.pv.moved, m.pv.late, m.foldBack = true, false, foldBack{}
+		m.pv.moved, m.pv.late = true, false
+		m.foldBack, m.pv.stay = foldBack{}, stayRow{}
 		// Placed as open places the first unread message; from the bottom
 		// when it shows from there, also in a pane scrolled up.
 		m.pv.anchored, m.pv.bottom = false, true

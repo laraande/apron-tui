@@ -18,7 +18,16 @@ type Card struct {
 	Pending bool
 	// After is the number of Message.Labels drawn before the card.
 	After int
+	// Preview is the hint that names the key for the image previews of the
+	// card's message, `p: preview` and the like, "" for none (M3.12c2,
+	// docs/briefs/M3.12c2.md, B1, B11). A pending card shows none, and nor
+	// does View.
+	Preview string
 }
+
+// CardSpan is the rows of one card in the lines Body returns: from Start up
+// to End, its description's row included (M3.12c2, B13).
+type CardSpan struct{ Start, End int }
 
 const (
 	// cardHint names the key that lists a finished file's address.
@@ -38,7 +47,7 @@ func cardLines(c Card, o Options, gutter []span) []Line {
 	g := o.glyphs()
 	view := gutter == nil
 	title := c.Title.String()
-	var typ, tail string
+	var typ, tail, pv string
 	if t := c.Type.String(); t != "" {
 		typ = g.cardSep + t
 	}
@@ -47,9 +56,13 @@ func cardLines(c Card, o Options, gutter []span) []Line {
 		tail = "  " + g.uploading
 	case !view:
 		tail = "  " + cardHint
+		if c.Preview != "" {
+			pv = "  " + c.Preview
+			tail = pv + g.cardSep + cardHint
+		}
 	}
 	if !view {
-		title, typ, tail = fitCard(title, typ, tail, o, gutter)
+		title, typ, tail = fitCard(title, typ, tail, pv, o, gutter)
 	}
 	first := slices.DeleteFunc([]span{{g.file, attrMark}, {title, attrBold}, {typ, attrMark}, {tail, attrMark}},
 		func(s span) bool { return s.text == "" })
@@ -79,8 +92,10 @@ func cardLines(c Card, o Options, gutter []span) []Line {
 
 // fitCard fits the first row's pieces to the width: the type goes first,
 // then the title is cut; the hint stays unless it would leave the title
-// fewer than cardTitleMin cells (B5).
-func fitCard(title, typ, tail string, o Options, gutter []span) (string, string, string) {
+// fewer than cardTitleMin cells (B5). With pv, the hint of the previews
+// alone, `o: link` goes before the title is cut, and pv where it would
+// leave the title under cardTitleMin cells (M3.12c2, B11).
+func fitCard(title, typ, tail, pv string, o Options, gutter []span) (string, string, string) {
 	g := o.glyphs()
 	room := o.width() - spansWidth(gutter) - sanitize.StringWidth(g.file)
 	tw, tailW := sanitize.StringWidth(title), sanitize.StringWidth(tail)
@@ -89,6 +104,12 @@ func fitCard(title, typ, tail string, o Options, gutter []span) (string, string,
 	}
 	if tw+tailW <= room {
 		return title, "", tail
+	}
+	if pv != "" {
+		tail, tailW = pv, sanitize.StringWidth(pv)
+		if tw+tailW <= room {
+			return title, "", tail
+		}
 	}
 	if room-tailW >= cardTitleMin {
 		room -= tailW

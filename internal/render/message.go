@@ -290,9 +290,12 @@ func body(m Message, o Options, gutter []span) []Line {
 		text = nil // a file shared without text starts with its card
 	}
 	cards := m.Cards
+	var spans []CardSpan
 	for i := 0; i <= len(m.Labels); i++ {
 		for len(cards) > 0 && (cards[0].After <= i || i == len(m.Labels)) {
+			start := len(out) + len(text)
 			text = append(text, cardLines(cards[0], o, gutter)...)
+			spans = append(spans, CardSpan{start, len(out) + len(text)})
 			cards = cards[1:]
 		}
 		if i < len(m.Labels) {
@@ -304,6 +307,9 @@ func body(m Message, o Options, gutter []span) []Line {
 	}
 	if m.Edited {
 		text = addEdited(text, o, gutter)
+	}
+	if o.Cards != nil {
+		*o.Cards = spans
 	}
 	return append(out, text...)
 }

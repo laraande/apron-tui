@@ -128,6 +128,9 @@ type seg struct {
 	// terminal link the run is written as, 0 for none (termlinks.go).
 	link *sanitize.Link
 	osc  uint64
+	// pic marks cells that a preview's picture is drawn over (previews.go);
+	// a cut run keeps it, and what covers it takes it away.
+	pic *picCells
 }
 
 // with is s with text t.

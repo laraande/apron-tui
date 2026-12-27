@@ -26,6 +26,9 @@ type Options struct {
 	// them a span of the lines is (M3.10l). Never with Placeholders, and never for the reply
 	// quote.
 	Addresses *Addresses
+	// Cards, when not nil, takes each card's rows in the lines Body
+	// returns (M3.12c2).
+	Cards *[]CardSpan
 	// noTarget: the text drawn is that of a link with no destination, which
 	// draws nothing else, so its URLs go to Addresses too.
 	noTarget bool
