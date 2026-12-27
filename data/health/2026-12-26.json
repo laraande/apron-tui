@@ -1,16 +1,16 @@
 {
  "date": "2026-12-26",
- "commit": "aec325fbc59d1a642b335ae1da9c58d35ccc15a7",
+ "commit": "11ddb4008d22bbb48d5e76fffd8fca9b8c06fa8e",
  "lines": {
   "ci": 1519,
-  "docs": 66991,
+  "docs": 66968,
   "integration": 1931,
   "production": 55560,
   "testdata": 16515,
   "testinfra": 2879,
   "tests": 147934,
   "tooling": 21676,
-  "website": 20303
+  "website": 20563
  },
  "packages": [
   {
