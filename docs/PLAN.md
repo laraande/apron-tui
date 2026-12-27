@@ -897,9 +897,13 @@ names kitty and ghostty. Mockup:
   were Bugs entries, closed 2026-12-26 (the user) because they were small
   on a Mac: a room's first unread count at start (29 µs for 5,000
   messages) and the `#` popup's rows, worked out several times per key
-  press (about 2 ms more with 1,000 rooms, 20 ms with 10,000). **Done
-  when** each owed Pi check passed or has a BACKLOG entry, and each time
-  budget's number on the Pi is in its PR.
+  press (about 2 ms more with 1,000 rooms, 20 ms with 10,000). And it runs
+  the decode benchmark of image previews (`BenchmarkDecode`, M3.12b, #679):
+  its times against the 30 s, its memory against the 320 MiB of DESIGN §4.6.
+  Pi compatibility work waits for M5 or later (the user, 2026-12-26): no
+  earlier slice waits for a check on the Pi. **Done when** each owed Pi
+  check passed or has a BACKLOG entry, and each time budget's number on the
+  Pi is in its PR.
 
 After M7: `docs/BACKLOG.md`.
 

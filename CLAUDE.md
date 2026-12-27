@@ -295,7 +295,8 @@ Build with `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build ./cmd/apron-tui`.
 Performance budgets (VT pre-filter, history paging) must hold **on the Pi**;
 it is several times slower per core than the Mac. CI asserts work bounds
 (bytes, counts, iterations), not wall-clock time; time budgets are measured on
-the Pi by hand in the PR that adds them (DESIGN §12 M4).
+the Pi by hand in M7 (docs/PLAN.md): Pi compatibility work waits for M5 or
+later, and no earlier PR waits for it.
 
 Later (after M5): the items in `docs/BACKLOG.md`, and **distribution** through Homebrew (macOS, Linux) and apt
 (Debian/Ubuntu/Raspberry Pi OS `.deb` + an apt repository; arm64 first). Builds already cover linux/darwin ×

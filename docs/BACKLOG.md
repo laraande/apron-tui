@@ -810,6 +810,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   sender's bytes.
 - **Proposal:** keep 320 MiB, unless the benchmark on the Pi
   (`BenchmarkDecode`, `internal/preview`) says that it is too much there.
+  The Pi run is M7's (the user, 2026-12-26); nothing before it waits.
 - **Done when:** the user has agreed to the number, or it is changed with
   its row in §4.6.
 
