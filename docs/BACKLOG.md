@@ -1217,8 +1217,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   message, `Esc` goes back. With half-blocks the same view, too coarse for
   text. Pictures are kept at 800 by
   480 pixels at most, so this fetches the picture again and keeps one large
-  copy while it is open, with a limit of its own. The page's "Details to
-  confirm" are still open.
+  copy while it is open, with a limit of its own. The page's seven
+  details are agreed too.
 - **When:** after pictures from the media addresses a server names (above);
   proposed before M3.12c3.
 - **Done when:** the slice is in docs/PLAN.md with its own criteria.
