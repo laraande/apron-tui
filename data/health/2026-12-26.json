@@ -1,22 +1,22 @@
 {
  "date": "2026-12-26",
- "commit": "11ddb4008d22bbb48d5e76fffd8fca9b8c06fa8e",
+ "commit": "8eade7d4c836ebe22ae4b535d508e7cb375fcbea",
  "lines": {
-  "ci": 1519,
-  "docs": 66968,
+  "ci": 1521,
+  "docs": 67137,
   "integration": 1931,
-  "production": 55560,
+  "production": 55629,
   "testdata": 16515,
   "testinfra": 2879,
-  "tests": 147934,
+  "tests": 148158,
   "tooling": 21676,
   "website": 20563
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 24307,
-   "tests": 63254
+   "code": 24343,
+   "tests": 63468
   },
   {
    "path": "internal/client",
@@ -25,8 +25,8 @@
   },
   {
    "path": "internal/render",
-   "code": 3245,
-   "tests": 5505
+   "code": 3278,
+   "tests": 5515
   },
   {
    "path": "cmd/apron-tui",
@@ -136,7 +136,7 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3266,
+ "funcs": 3273,
  "avg_cyclo": 5.26,
  "hot": [
   {
@@ -245,7 +245,7 @@
    "score": 46,
    "pkg": "render",
    "func": "scanEscapes",
-   "at": "internal/render/escapes.go:275"
+   "at": "internal/render/escapes.go:322"
   },
   {
    "score": 45,
