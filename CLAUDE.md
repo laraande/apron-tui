@@ -146,8 +146,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
   new Go patch or minor release ships, bump it in its own PR (`go mod edit
   -go=<ver>`); CI's setup-go reads the version from `go.mod`.
 - CI (`.github/workflows/ci.yml`) must be green: tests on Linux amd64 and
-  arm64 (macOS nightly and by hand; PRs and pushes rely on the local run
-  on a Mac), golangci-lint (staticcheck among its linters), govulncheck, and cross-builds for
+  arm64 (without `-race` on PRs; macOS nightly and by hand; PRs and pushes
+  rely on the local run on a Mac), golangci-lint (staticcheck among its
+  linters), hook tests, govulncheck, and cross-builds for
   linux/darwin × amd64/arm64.
   CodeQL (`codeql.yml`) runs on PRs (not docs-only ones), on pushes to main and weekly. Actions are pinned by commit SHA
   with a `# vX.Y.Z` comment; Dependabot proposes the bumps (MAINTAINING.md).

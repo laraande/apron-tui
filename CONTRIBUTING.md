@@ -317,9 +317,13 @@ What CI runs depends on what the PR changes:
 | Anything else, and the files `docs-coupled.txt` marks full (`CLAUDE.md`, `.claude/`, the guides, `README.md`, ...) | the full CI: tests on Linux amd64 and arm64 (without `-race`), lint, hook tests, vulncheck, builds, CodeQL | 4 minutes, more on a slow runner |
 
 A pull request's tests run without the race detector, which makes the run
-several times longer. `make check` runs them with it before the PR opens, and
-CI does on every push to `main` and nightly, so watch `main`'s run after a
-merge: a data race found there is fixed before anything else merges.
+several times longer. `make check` runs them with it before a PR is marked
+ready, on your machine only. CI does after a merge (when merges come close
+together, one run may cover several) and nightly, so watch `main`'s run
+after a merge: a data race found there is fixed before anything else
+merges. For a change where a race on Linux is likely, start CI by hand on
+the branch first (`gh workflow run ci.yml --ref <branch>`): that run uses
+the race detector.
 
 `.github/scripts/docs-coupled.txt` is the list of which file needs which
 tests, and the one to trust over the table: each line a path pattern and the

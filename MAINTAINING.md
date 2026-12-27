@@ -167,7 +167,10 @@ The maintainer merges; nobody merges their own PR.
   than closing the PR: after a close, the job proposes the same entries
   again. The job's rules are at the top of HISTORY.md.
 - **After a merge**, the session that did the work ends with its
-  handoff, and GitHub deletes the branch.
+  handoff, and GitHub deletes the branch. Look at `main`'s CI run
+  before the next merge of a code change: a pull request's tests run
+  without the race detector, so for a Dependabot PR, or one that had
+  `main` merged in, this is the first run with it.
 
 ## Dependency updates and vulnerability scans
 
