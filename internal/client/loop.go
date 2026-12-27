@@ -129,6 +129,8 @@ type sessionState struct {
 	known map[string]map[string]proto.LogID
 	// view is what was last sent of the watched room (view.go).
 	view viewSent
+	// quotes is what was last told of the named messages (quotes.go).
+	quotes quotesSent
 	// unlisted: the identity changed to another account, and the rooms
 	// were not listed for it yet. The watched room shows no rows until
 	// then: they may be the previous identity's (§3.3.3, N84).
@@ -307,6 +309,9 @@ type loop struct {
 	// viewDue is the coalescing wait before the next RoomView; nil when
 	// none runs (view.go).
 	viewDue *time.Timer
+	// quoteDue is the wait before the next look at the named messages
+	// (quotes.go); nil when none is armed.
+	quoteDue *time.Timer
 	// peopleTimer is the wait before the next rebuild of the people index;
 	// nil when none runs (people.go).
 	peopleTimer *time.Timer
@@ -538,6 +543,9 @@ func (l *loop) run() error {
 			if _, due := m.(viewDueMsg); !due {
 				l.viewChanged()
 			}
+			if _, due := m.(quoteDueMsg); !due {
+				l.quotesChanged()
+			}
 			l.s.syncUnread(l.st, l.emit)
 			l.typingStep()
 			l.cursorStep()
@@ -552,6 +560,7 @@ func (l *loop) run() error {
 			f(l)
 			l.evict()
 			l.viewChanged()
+			l.quotesChanged()
 			l.s.syncUnread(l.st, l.emit)
 			l.typingStep()
 			l.cursorStep()
@@ -561,6 +570,8 @@ func (l *loop) run() error {
 			l.peopleStep()
 			l.idleStep()
 			l.typingSendStep()
+		case <-l.s.quotePoke:
+			l.quotesChanged()
 		case <-l.s.askPoke:
 			l.outboxStep() // a post that is ready goes first (M3.10e B9)
 			l.askStep()
@@ -577,6 +588,7 @@ func (l *loop) run() error {
 			if l.s.takeNew() {
 				l.s.sendView(l.st, l.emit, true)
 				l.s.sendTyping(l.st, l.emit, true) // M3.9b1 B8
+				l.quotesChanged()
 				// A Read made with the Watch comes with the same poke
 				// (found by the code review: it waited for a frame).
 				l.s.syncUnread(l.st, l.emit)
@@ -591,6 +603,7 @@ func (l *loop) run() error {
 			if l.evict() {
 				l.viewChanged()
 			}
+			l.quotesChanged()
 			l.s.syncUnread(l.st, l.emit)
 			l.typingStep() // a dropped room takes its typists
 			l.cursorStep()
@@ -640,6 +653,9 @@ func (l *loop) handle(m any) error {
 	case viewDueMsg:
 		l.viewDue = nil
 		l.s.sendView(l.st, l.emit, false)
+	case quoteDueMsg:
+		l.quoteDue = nil
+		l.s.sendQuotes(l.st, l.emit)
 	case grantMsg:
 		return l.granted(m.g, m.err)
 	case connErrMsg:
@@ -821,6 +837,9 @@ func (l *loop) stopTimers() {
 	l.stopPing()
 	if l.dead != nil {
 		l.dead.Stop()
+	}
+	if l.quoteDue != nil {
+		l.quoteDue.Stop()
 	}
 	if l.viewDue != nil {
 		l.viewDue.Stop()

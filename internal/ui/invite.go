@@ -522,8 +522,8 @@ func (f foundID) fit(i, room int) int {
 // personWords is how the texts name the person with user_id id (a5 B3):
 // as the pane names an author (N86, authorName): the kept name, with the
 // user_id when another user of the index has its collision key, as their
-// name or their user_id, or it starts with ~, @ or #; the ID itself when
-// the index holds no name for it. The name is cut to changeCut cells, and an
+// name or their user_id, or it starts with ~, @ or #, or as a quote does
+// (startsLikeQuote); the ID itself when the index holds no name for it. The name is cut to changeCut cells, and an
 // ID after it to memberIDCut, with its mark. With shownID, the ID as the
 // texts show a person found by a name that is not exactly the user_id (a5
 // B10), the name is followed by (@shownID) whatever the rest says.

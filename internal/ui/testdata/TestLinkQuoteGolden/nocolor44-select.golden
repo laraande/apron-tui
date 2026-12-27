@@ -1,0 +1,31 @@
+[1m#General[m[2m · [m[2mExample Chat[m[2m · Ctrl+K rooms[m      
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+[2m──────────────────[m[1m Today [m[2m───────────────────[m
+[1mAda[m  [2m09:01[m                                  
+[1;7m▶ [mthe numbers are here: [4m↗ Message in #ops[m   
+[1;7m↗ [m[2;3m#ops · Bob · Thu Nov 19 13:31[m             
+[2;3m  error rate was 2.4% at 14:20, back to nor[m[2;3m…[m
+                                            
+[1mLars[m  [2m09:05[m                                 
+[2m▏ [mthree: [4m↗ Message in #ops › Friday's deploy[m
+[2m▏ [mand [4m↗ Message in #ops[m and [4m↗ Message in[m    
+[2m▏ [m[4m#ops[m                                      
+[2;3m↗ [m[2;3m#ops › Friday's deploy · Carol · 09:44[m    
+[2;3m  [m[2;3mrolled back, looking at the logs[m[2;3m…[m         
+[2;3m↗ [m[2;3m#ops · Bob · Thu Nov 19 13:31[m             
+[2;3m  error rate was 2.4% at 14:20, back to nor[m[2;3m…[m
+[2;3m↗ [m[2;3m#ops · Dave · 08:02[m                       
+[2;3m  [m[2;3mpager handover at 11[m                      
+[2m▏ [m[1m[👍 1][m                                    
+                                            
+[1mAda[m  [2m09:07[m                                  
+[2m▏ [mthanks                                    
+[2m────────────────────────────────────────────[m
+[2m› [m                                          
+[1;7m SELECT [m live[2m · [mExample Chat                
+-- no cursor

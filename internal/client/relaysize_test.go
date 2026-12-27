@@ -461,7 +461,7 @@ func (f *filler) fill(v reflect.Value, path string, depth int) {
 var eventKinds = []Event{
 	CheckpointMoved{}, CommandList{}, IdentityChanged{}, Marked{}, MessageApplied{},
 	MuteResult{}, NotJoined{}, Notice{}, Notify{}, OutboxChanged{}, PeopleIndexed{},
-	Quiet{}, RoomAsked{}, RoomList{}, RoomMarks{}, RoomReading{}, RoomRecovered{},
+	Quiet{}, Quotes{}, RoomAsked{}, RoomList{}, RoomMarks{}, RoomReading{}, RoomRecovered{},
 	RoomRecovery{}, RoomRestarted{}, RoomScope{}, RoomThreads{}, RoomView{},
 	RoomsListed{}, RoomsNamed{}, ServerChanged{}, SignedIn{}, StateChanged{},
 	StatusResult{}, Typing{}, Unread{}, UserRemoved{}, Warning{}, YouUpdated{},

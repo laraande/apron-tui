@@ -397,8 +397,10 @@ func replyLine(r Reply, o Options) Line {
 	spans = append(spans, span{r.Author.String() + ": ", attrReply})
 	if o.Placeholders {
 		o.labels = nil // the view keeps the address
-	} else if o.labels == nil {
-		o.labels = newLabels(r.Link) // else the message's, the same lookup
+	} else if r.Link != nil {
+		// The quote's own lookup: the message's is asked about the text's
+		// links alone (M3.10m, B5).
+		o.labels = newLabels(r.Link)
 	}
 	first, more := firstLine(r, o)
 	for _, s := range first.spans {

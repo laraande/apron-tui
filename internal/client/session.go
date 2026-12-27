@@ -203,6 +203,12 @@ type Session struct {
 	askMu   sync.Mutex
 	askIDs  []string
 	askPoke chan struct{}
+	// The messages the UI last named (NameQuotes, quotes.go), how often
+	// the names changed, and a poke when they do.
+	quoteMu    sync.Mutex
+	quoteWants []quoteWant
+	quoteGen   uint64
+	quotePoke  chan struct{}
 }
 
 // ReconnectNow ends a Backoff wait at once (docs/DESIGN.md §5.5,
@@ -236,7 +242,7 @@ func New(cfg Config) (*Session, error) {
 		// docs/DESIGN.md §7.4: ws:// and wss:// are different addresses.
 		return nil, errors.New("client: the credentials belong to another server address")
 	}
-	s := &Session{cfg: cfg, log: l, events: make(chan Event), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), askPoke: make(chan struct{}, 1), rand: rand.Float64}
+	s := &Session{cfg: cfg, log: l, events: make(chan Event), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), askPoke: make(chan struct{}, 1), quotePoke: make(chan struct{}, 1), rand: rand.Float64}
 	s.previews.fetch = (&preview.Fetcher{RootCAs: cfg.RootCAs, DialContext: cfg.DialContext}).Fetch
 	return s, nil
 }
@@ -389,6 +395,21 @@ func (s *Session) Run(ctx context.Context) error {
 func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 	t := time.NewTimer(d)
 	defer t.Stop()
+	// M3.10m: what is held of the named messages is told between
+	// connections too, at most every ViewEvery, as in the loop
+	// (quotesChanged). A wait still armed at the end goes on in the loop.
+	var quoteDue <-chan time.Time
+	tell := func() { s.sendQuotes(s.st, func(e Event) { s.emit(ctx, e) }) }
+	quotes := func() {
+		if d, look := s.quotesWait(s.st); !look || quoteDue != nil {
+			return
+		} else if d > 0 {
+			quoteDue = time.After(d)
+			return
+		}
+		tell()
+	}
+	quotes() // a change that waited when the connection ended
 	for {
 		select {
 		case <-t.C:
@@ -399,6 +420,12 @@ func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 			f(nil)
 			// A page load held meanwhile shows (B3).
 			s.sendView(s.st, func(e Event) { s.emit(ctx, e) }, false)
+			quotes()
+		case <-s.quotePoke:
+			quotes()
+		case <-quoteDue:
+			quoteDue = nil
+			tell()
 		case <-s.typingPoke:
 			s.takeDraft(false) // M3.9b2 B6: never kept for the next connection
 		case <-s.obPoke:
@@ -414,6 +441,7 @@ func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 			} else {
 				syncStoreView(s.st, s.watchPos()) // a scroll: nothing to send
 			}
+			quotes()
 			s.syncUnread(s.st, func(e Event) { s.emit(ctx, e) })
 			s.sendCursors(s.st, nil)
 		case <-ctx.Done():

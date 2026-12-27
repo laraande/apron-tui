@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/store"
 )
 
 // wantRelayBytes is written out, so that a changed constant fails the test.
@@ -198,4 +199,49 @@ func TestRelayCoalescesViews(t *testing.T) {
 	if _, last := got[len(got)-2].(MessageApplied); !last {
 		t.Error("the order changed: the last MessageApplied is not just before the last view")
 	}
+}
+
+// Quotes tells every named message anew, so only the latest is held: a
+// message that is edited again and again beside many quoted ones reaches
+// neither bound while the shell takes nothing. The held one still counts,
+// and what counted for those it replaced is given back.
+func TestRelayCoalescesQuotes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		r := startGatedRelay(t)
+		r.in <- Unread{RoomID: "sending"} // waits in send
+		quotes := func(i int) Quotes {
+			return Quotes{Messages: []QuotedMessage{{Name: strconv.Itoa(i), Msg: store.Message{Raw: make([]byte, 1<<20)}}}}
+		}
+		for i := range 200 { // 200 MiB in all
+			taken := r.offer(quotes(i))
+			if !taken() {
+				t.Fatalf("event %d was not taken", i)
+			}
+			if i == 100 {
+				r.in <- MessageApplied{RoomTitle: "between"}
+			}
+		}
+		for range 63 { // with the quotes held: the byte bound
+			r.in <- MessageApplied{Raw: make([]byte, 1<<19)}
+		}
+		over := r.offer(Unread{RoomID: "over"})
+		if over() {
+			t.Error("the held quotes count for nothing")
+		}
+		close(r.release)
+		if !over() {
+			t.Error("not taken once the others are sent")
+		}
+		close(r.in)
+		<-r.done
+		var last []string
+		for _, e := range r.got {
+			if q, ok := e.(Quotes); ok {
+				last = append(last, q.Messages[0].Name)
+			}
+		}
+		if !slices.Equal(last, []string{"199"}) {
+			t.Errorf("quotes sent: %v", last)
+		}
+	})
 }

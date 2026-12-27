@@ -351,6 +351,22 @@ ones. The same event, with `Teach` unset, carries each record of a
 left by the same frame, when the store took it (spec 4.2.3); the UI takes its
 title only for a room it already knows.
 
+`NameQuotes(refs)` and `Quotes` (slice M3.10m, `docs/briefs/M3.10m.md`) hand
+the UI the linked messages it quotes (D§9.3 "Apron links"). The UI names, each
+time they change, the room and `message_id` of each linked message of the
+messages it has laid out, three for each; the call never blocks. The session
+asks the server nothing and loads no history: it reads what the store holds
+as a row of the named room (not one held only inside a reply, deleted, moved
+to another room, outside the loaded part of a thread, or in a room still
+loading), with its author's kept name and newest `user_id`. It tells `Quotes`,
+the whole of what it holds of the named messages, only when something a quote
+shows changed, at most once every `ViewEvery`, also between connections. After
+a change to another account, on a server with `rooms`, it tells nothing until
+the rooms are listed, or will not be (N84); on one without `rooms`, and after a
+new `user_id` of the same account, it goes on. A session that ends tells
+nothing more, and the UI drops the quotes itself on a sign-out, a session
+replaced and another account.
+
 `tail` and `pipe` use the same `client.Session` without `ui`.
 
 ---
@@ -467,33 +483,40 @@ How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
   D§9.2).
 - An author is shown as `Name`. It is shown as `Name (@user_id)` when another
   known user has the same collision key, or the same key as that user's
-  `user_id`, and always when the name starts with `~`, `@`, or `#`. A user
-  whose shown name is exactly their own `user_id` gets it added only for such a
-  start (or a name that looks like `apron-tui`, D§9.2), but in the name of a
-  room named after its people also when another of the users compared is shown
-  by a name, or by an ID in place of one, with the same key: two such rooms
-  with `alice` and `aIice` are `alice (@alice)` and `aIice (@aIice)`.
+  `user_id`, and always when the name starts with `~`, `@`, or `#`, or as a
+  quote does (below; slice M3.10m). A user whose shown name is exactly their own
+  `user_id` gets it added only for such a start (or a name that looks like
+  `apron-tui`, D§9.2), but in the name of a room named after its people also
+  when another of the users compared is shown by a name, or by an ID in place of
+  one, with the same key: two such rooms with `alice` and `aIice` are
+  `alice (@alice)` and `aIice (@aIice)`.
 - In the pane (author lines, quotes, mentions, the typing part and the view
-  overlay), the users so compared are accounts: a `user_id` the client knows
-  as an earlier one of an account (N70, N87) counts as its newest one, so one
+  overlay), the users so compared are accounts: a `user_id` the client knows as
+  an earlier one of an account (N70, N87) counts as its newest one, so one
   person under two IDs, as a guest who registered, gets no ID added for
   themselves. The room view carries those links for the users its rows show
-  (`RoomView.Newest`), and a link that arrives redraws what is drawn. An
-  earlier ID stays taken (another user named it gets their ID added), the ID
-  a line shows is the one its message has, and IDs the client does not link
-  are two people.
-- The name never pushes the ID after it out: the name is cut, ending in `…`.
-  In an author line, a reply quote, the view overlay (its reactors too) and the
+  (`RoomView.Newest`), and a link that arrives redraws what is drawn. One case
+  is not covered: an author remembered from a link quote (slice M3.10m) whose
+  `user_id` changes once the quote has scrolled away counts as two people
+  (docs/BACKLOG.md). An earlier ID stays taken (another user named it gets their
+  ID added), the ID a line shows is the one its message has, and IDs the client
+  does not link are two people.
+- The name never pushes the ID after it out: the name is cut, ending in `…`. In
+  an author line, a reply quote, the view overlay (its reactors too) and the
   name of a room named after its people, `Name (@user_id)` takes 64 cells at
   most: the ID up to 40 of them, cut only past that, and the name the rest, as
-  in `3f2a9c10-7b1e-4c55-9d02… (@77777777-7b1e-4c55-9d02-aa10ffee9999)`. The
-  whole name of such a room keeps its 64 cells too, so with several members its
-  end is cut; the sidebar's narrow column can cut a long name with its ID, which
-  the room switcher and the header show. A cut is also one to 32 bytes a cell
-  (`sanitize.IdentCells`), so a name of few cells and very many bytes hides no
-  ID, and padding with the blank U+2800 is white space to `sanitize.Ident`
-  (D§9.1, step 5), so it hides none either. The texts of `/invite` and
-  `/remove`: D§8.15 (NOTES N86).
+  in `3f2a9c10-7b1e-4c55-9d02… (@77777777-7b1e-4c55-9d02-aa10ffee9999)`. Where a
+  header (an author line, or your own waiting or sent row) is too wide for the
+  pane, the end of the name goes first, down to 6 cells, then the time, then the
+  end of the ID (`authorIn`; slice M3.10m); your own row has no time, and its
+  state words move to the next row before the name is cut. The view overlay's
+  header wraps. The whole name of such a room keeps its 64 cells too, so with
+  several members its end is cut; the sidebar's narrow column can cut a long
+  name with its ID, which the room switcher and the header show. A cut is also
+  one to 32 bytes a cell (`sanitize.IdentCells`), so a name of few cells and
+  very many bytes hides no ID, and padding with the blank U+2800 is white space
+  to `sanitize.Ident` (D§9.1, step 5), so it hides none either. The texts of
+  `/invite` and `/remove`: D§8.15 (NOTES N86).
 - **`user_id`s get a collision key too** (V-S-3). Servers may let users choose
   their IDs (A.3, §5.3), so `аlice` (Cyrillic `а`) and `alice` can both exist.
   When two known `user_id`s have the same key, each is a **look-alike ID**:
@@ -633,6 +656,19 @@ How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
   in the text of the messages and notices on screen that are in neither the
   sidebar nor the known rooms, the first 8 different ones of each text
   (`ui.handRooms`, D§4.6).
+- A name that would read as the first row of a quote, one that starts with `↗`
+  or `↪`, or with `^` or `>` and a blank, or that is only `^` or `>`, gets the
+  ID too, in either glyph mode and wherever the rule above adds one (slice
+  M3.10m, `docs/briefs/M3.10m.md`, B2; D§9.2; NOTES N86).
+- In the first row of a link quote alone (slice M3.10m, B18; D§8.5), so that no
+  part of it reads as another, the ID also follows an author's name, and the
+  room's ID a room's title, a thread's or its room's, that holds the row's
+  separator, ` · ` (ASCII ` - `), the blanks around the name counted: `Lars ·`
+  and `· Lars` hold it. An author's name of more than 24 cells, which the row
+  cuts, gets its ID too. A name that is the ID already, a system identity and a
+  room named by its ID get no second one. Not covered: another dot, such as `•`,
+  and a shorter name that a narrow row cuts. A quoted author too large to be
+  remembered (D§4.6) is still compared with those who are.
 - Built for the short labels of Apron links (slice M3.10f,
   `docs/briefs/M3.10f.md`; D§9.3 "Apron links"): a label names a room as the
   sidebar does, unlike a `#room_id`, so a private room has its lock and an
@@ -1104,6 +1140,18 @@ memory like any other, under the same limits, and never on disk. Past the
 byte limit, such a room that is not in view goes whole before the room in
 view is cut in the middle.
 
+The quotes of linked messages (slice M3.10m, `docs/briefs/M3.10m.md`; D§8.5)
+hold three messages for each message laid out, and are dropped when no longer
+named. Only the first 1024 bytes of a quoted message's text are rendered. The
+authors of quotes that have been laid out, which reaches about a page past the
+view, are kept for telling names apart, by `user_id` and the collision keys of
+their name and ID, not the name itself: the last 500 for each pane, in at most
+256 KiB (`ui.maxQuotedBytes`, `TestLinkQuoteAuthorBytes`), until the pane is
+dropped or their server's quotes are. Past the count the earliest go; past the
+bytes an author that does not fit is passed over and takes no other with it,
+those of the quotes laid out now taken first, the smallest first
+(`boundAuthors`).
+
 Notices without a room (slice M2.4e2, brief `docs/briefs/M2.4e2.md`):
 
 - A notice without `room_id` (A.1), with a `room_id` that is not a valid
@@ -1167,7 +1215,7 @@ Each keeps a running total per server.
 | One record | the 16 MiB read limit | A larger frame closes the connection (D§9.9). | `client.ReadLimit` | `TestReadLimit` |
 | Recovery buffers of one session, together (raw record bytes) | 64 MiB | The buffer that holds the most overflows, whichever room the record was for (D§6.3). | `client.BufferBytesMax` | `TestRecoveryBufferBytesRestart` |
 | Server frames waiting for the session loop (decoded parts; also 256 places) | 32 MiB | The connection's reader waits, and reads nothing more, until the loop takes enough. No frame is dropped. A frame goes in when nothing waits. | `client.QueueBytesMax` | `TestFrameQueueByteBound` |
-| Events waiting for their reader, the UI or `tail`, per server (also 4 096 events) | 64 MiB | The session waits until what is held is under both again; no event is dropped, and their order stays. The event that reaches the bound is taken, since its size is known only then. A message counts its raw record twice, or its raw record and its decoded message (as any other event) when that is more, plus the room's title; a `RoomView` nothing (one per room is held, and its messages are the store's); any other event its strings and raw values, the entries of its lists and maps, and what its pointers lead to. Not counted: the part of the last event past the bound, the one being passed on, the one the session waits with, in `tail` the one being written, and a decoded list's unused capacity. | `client.relayBytesMax` | `TestRelayByteBound` |
+| Events waiting for their reader, the UI or `tail`, per server (also 4 096 events) | 64 MiB | The session waits until what is held is under both again; no event is dropped, and their order stays. The event that reaches the bound is taken, since its size is known only then. A message counts its raw record twice, or its raw record and its decoded message (as any other event) when that is more, plus the room's title; a `RoomView` nothing (one per room is held, and its messages are the store's); a `Quotes` as any other event, but only the latest is held; any other event its strings and raw values, the entries of its lists and maps, and what its pointers lead to. Not counted: the part of the last event past the bound, the one being passed on, the one the session waits with, in `tail` the one being written, and a decoded list's unused capacity. | `client.relayBytesMax` | `TestRelayByteBound`, `TestRelayCoalescesQuotes` |
 
 The recovery buffers' bound and the frame queue's count the bytes of the
 records and frames alone. Each buffered record costs some 40 bytes more,
@@ -4490,13 +4538,14 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Markdown | `body.format: "markdown"` is CommonMark; soft break is a hard break; no raw HTML (§3.5.2). The marks of code and headings stay visible (backticks, fences, `#`), in every color mode. `plain`, and markdown over 8 KiB, are shown as written (D§10.1). | - | - |
 | Links | `text <url>`; once when the text equals the URL. A web address that may be opened in a browser is a terminal link (OSC 8) on its own text, also where it wraps behind the gutter, so that the terminal opens all of it (D§9.3, step 4; slice M3.10l, `docs/briefs/M3.10l.md`). `o` is the way to copy a link, and to open one that is no terminal link (D§9.3), and the help says so. | - | - |
 | Reply quote | `reply_to` (§3.5.4); `↪` in the gutter column and one line of the target, or "message unavailable" | - | - |
+| Link quote | Under a message or server notice, for each of the first three messages its text links to, a link drawn as a label "Message in …" (D§9.3), one linked twice once: two dim rows, `↗ #ops · Bob · Sat Dec 19 13:31` with the mark in the gutter column (ASCII `^`), then the message's first line with text after two blanks (else its embeds' labels; else no second row). After the text, cards, labels and `(edited)`, after a folded message's `more lines` row, before the reactions; it does not count towards the fold, and a click or tap on it does what one on the text does. Only for a message the client holds as a row of that room. A narrow first row loses a thread's room, then the end of the room's name (to 8 cells), of the author's (to 6), of the author's ID (to one cell and `…`); a room's ID stays whole. The time is cut only where that is not enough, sooner in a row with either ID. An ID also follows a name or title that holds the separator, and an author's name over 24 cells (D§4.3). A quote that comes or goes keeps the pane's place as unfolding does, or the selected message's row when scrolled back in selection mode. Slice M3.10m, `docs/briefs/M3.10m.md`. | (the client holds the message) | - |
 | Embeds | After the text: a shared file as a card (D§8.10, slice M3.12a, `docs/briefs/M3.12a.md`), every other embed as a label such as `[image: cat.png]`, in the embeds' order. A message with a file is never marked "(edited)" (N7; §3.5.2, §4.8.4). | (incoming needs none) | - |
 | "(edited)" | D§4.4, N7. Dim, at the end of the text, so an edit does not split a group (M2.2d mockup). Earlier versions are a backlog item. | - | - |
 | Tombstone | `deleted: true` (§4.4). Shown also without `edit` (§3.5.3). | - | - |
 | Reactions row `👍 2  [🎉 1]` | Reaction sets (§4.7). My own reactions are in brackets, a glyph rather than color (D§8.1). A key that is not an emoji shows as its text, such as `:partyparrot: 1`. That is the terminal's form of §4.7's "placeholder, with the key as its hover text": there is no hover. Who reacted is listed in the `v` view (D§8.6), not in the pane. | `reactions` | Row hidden |
 | Notices | `~server`, `~room`, `~private` (A.1) styled as notices; `~private` is transient. A notice has its own header naming the sender ID, never its free-text name: `~server`, `~room`, `~private (only you)`, in a color of its own; its text is italic and behind the gutter like any message (M2.2d mockup). | - | - |
 | Newer messages below | Scrolled up in selection mode, the pane does not move when messages arrive; its last row says `↓ 2 newer messages · G`, right-aligned, in reverse video, counting those that arrived since the newest was last in view. It goes when they come into view. Back to the input (`i`, `Esc`) goes to the newest message (M2.2d mockup). | - | - |
-| Long messages | A message or notice whose body is over 30 lines as drawn at the pane's width (the text wrapped, the file cards (D§8.10) and embed labels, and an `(edited)` line of its own; not the reply quote, the header or the reactions) is folded: the pane draws the quote, the first 10 body lines, a dim row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`; behind the gutter, `▶` and the tint when selected) and then the reactions row. Your own messages and the server's notices (`~server`, `~room`, `~private`) fold by the same rule; an outbox row (a post that waits, or one sent whose message the room lacks), a tombstone, a state row, a command's echo and the client's own notices never do. Folded, the body lines past the tenth are hidden with all they hold, the file cards' rows, the embed labels and the `(edited)` mark among them, until it is unfolded or shown with `v` (N170). `Enter` in selection mode on one unfolds it and folds it again, and so does a second tap on its header, body or marker row (a tap on its reply quote or its reactions row keeps its own action: the quoted message, or who reacted); the status bar's hint starts `Enter unfold` or `Enter fold`. Unfolding keeps the view's top row, so the header stays on its screen row and the rest runs down past the pane's bottom (a pane at its newest rows is held there, and a message that arrives brings the `↓ newer` row); folding again puts the view back where it was before the unfold when it has not moved since, else keeps the header's screen row, or makes the header the top row when it is above the view. The state is the set of messages unfolded, by room and message (a message's `message_id`, a notice's place), for the run: it holds across width changes, room switches, a reconnect and a new snapshot, and is not saved, so a restart folds again; a message of 30 lines or fewer at the current width is drawn whole and offers no Enter. `j`/`k` treat a folded message as one stop, and `v` shows it whole (slice M3.4a2, `docs/briefs/M3.4a2.md`, B1 to B10). | - | - |
+| Long messages | A message or notice whose body is over 30 lines as drawn at the pane's width (the text wrapped, the file cards (D§8.10) and embed labels, and an `(edited)` line of its own; not the reply quote, the link quotes, the header or the reactions) is folded: the pane draws the quote, the first 10 body lines, a dim row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`; behind the gutter, `▶` and the tint when selected) and then the reactions row. Your own messages and the server's notices (`~server`, `~room`, `~private`) fold by the same rule; an outbox row (a post that waits, or one sent whose message the room lacks), a tombstone, a state row, a command's echo and the client's own notices never do. Folded, the body lines past the tenth are hidden with all they hold, the file cards' rows, the embed labels and the `(edited)` mark among them, until it is unfolded or shown with `v` (N170). `Enter` in selection mode on one unfolds it and folds it again, and so does a second tap on its header, body or marker row (a tap on its reply quote or its reactions row keeps its own action: the quoted message, or who reacted); the status bar's hint starts `Enter unfold` or `Enter fold`. Unfolding keeps the view's top row, so the header stays on its screen row and the rest runs down past the pane's bottom (a pane at its newest rows is held there, and a message that arrives brings the `↓ newer` row); folding again puts the view back where it was before the unfold when it has not moved since, else keeps the header's screen row, or makes the header the top row when it is above the view. The state is the set of messages unfolded, by room and message (a message's `message_id`, a notice's place), for the run: it holds across width changes, room switches, a reconnect and a new snapshot, and is not saved, so a restart folds again; a message of 30 lines or fewer at the current width is drawn whole and offers no Enter. `j`/`k` treat a folded message as one stop, and `v` shows it whole (slice M3.4a2, `docs/briefs/M3.4a2.md`, B1 to B10). | - | - |
 | "New messages" divider | Read cursor `R` (D§4.5). A heavy red rule across the pane with `new messages` at its right, `━` (ASCII `=`), after a blank row and before the first unread message's header (M2.2f mockup, decision 2A). | - | Local cursor |
 | Gap, older, start, discarded, no-history rows | D§4.4 | `history` | - |
 | Loading | `loading…` until the room's first page arrives | `history` | - |
@@ -5777,16 +5826,17 @@ and the outbox checks it when its turn comes (D§8.7).
   command says so, the draft kept. The texts name a person found by ID or by
   name as the pane names an author (D§4.3): the kept name, or `Name (@user_id)`
   when another user of the index has the same collision key, as their name or
-  their `user_id`, or the name starts with `~`, `@` or `#`; the ID as typed
-  when the index holds no name for it. The name is cut to 40 cells, ending in
-  `…` (ASCII `...`), and an ID after it is not counted among them: it is cut to
-  20 cells, with ` [≈]` after one that `sanitize.Ident` would change or cut, or
-  that holds an ellipsis of its own. A person found by name, whose `user_id` is
-  not exactly the argument, is named `Name (@user_id)` in the waiting, done and
-  error texts (the failed line stays as typed, B7), whatever that says: `/invite
-  @u_42` that finds someone named u_42 with the ID `u_99` says `adding u_42
-  (@u_99) to #ops…`, so that an ID a name took is seen (B10). The name is
-  cleaned and cut as above, then the ID follows, marked and cut as below.
+  their `user_id`, or the name starts with `~`, `@` or `#`, or as a quote does
+  (D§4.3); the ID as typed when the index holds no name for it. The name is cut
+  to 40 cells, ending in `…` (ASCII `...`), and an ID after it is not counted
+  among them: it is cut to 20 cells, with ` [≈]` after one that `sanitize.Ident`
+  would change or cut, or that holds an ellipsis of its own. A person found by
+  name, whose `user_id` is not exactly the argument, is named `Name (@user_id)`
+  in the waiting, done and error texts (the failed line stays as typed, B7),
+  whatever that says: `/invite @u_42` that finds someone named u_42 with the ID
+  `u_99` says `adding u_42 (@u_99) to #ops…`, so that an ID a name took is seen
+  (B10). The name is cleaned and cut as above, then the ID follows, marked and
+  cut as below.
   The ID of a person found by name is shown through `sanitize.Ident` in at most
   20 cells and compared with the argument as typed (one leading `@` dropped).
   - Both are compared as `sanitize.Ident` shows them, cluster by cluster. A
@@ -6109,6 +6159,14 @@ acts on their type only (`FuzzStatusReply`).
     a `↪` written in text stays behind it too; an Apron link in it is drawn as
     its short label, in the quote's style, unless the quoted message is over
     1024 bytes (D§9.3; slice M3.10f, `docs/briefs/M3.10f.md`);
+  - the quote of a linked message has the `↗` marker (ASCII `^`) in the gutter
+    column, its second row two blank cells there and no gutter mark, and both
+    its own style; a text that writes such rows stays behind the gutter. A
+    display name is drawn from column 0, so one that starts with a quote's or a
+    reply's mark, or is only `^` or `>`, is followed by its ID, which a narrow
+    pane keeps. In the quote's first row a name or title that holds the row's
+    separator is followed by its ID too (D§4.3; slice M3.10m,
+    `docs/briefs/M3.10m.md`);
   - local rows carry the `apron-tui` mark; a local row that holds a
     server's error text starts with a prefix of ours (`server error: `,
     `"/edit" refused: `, `history unavailable: `, `failed: `; D§4.6,
@@ -6509,9 +6567,20 @@ waiting) copies nothing and just says why.
   nothing. Where the quote or the reply bar reads only the front of a message
   (its first 1024 bytes), every link in it keeps its address, since one cut
   there could name another room; the message's own row has its labels. One
-  render reads each address and names each room and server once, which rooms
+  render reads each address once for the text and once for the reply quote, and
+  names each room and server once, which rooms
   look alike is worked out at most once per change, and a change renders again
   only the messages with an Apron link in their text or quote.
+- **The quote of a linked message** (slice M3.10m, `docs/briefs/M3.10m.md`;
+  S-L9). A label "Message in …" has, under its message, two rows with that
+  message's room, author, time and first line (D§8.5). The room is named as in
+  the label, without the server, and also followed by its ID where a title holds
+  the row's separator (D§4.3); authors of another server are told apart only
+  among themselves. The quoted text is drawn as a reply's quote is: one line,
+  its own links as labels worded for the pane, `on` another server included,
+  mentions and `#room_id` as written, its addresses no terminal links, and no
+  quote of its own. It shows the latest version the client holds, and goes with
+  a delete, a sign-out and another account.
 
 ### 9.4 Terminal embeds
 
