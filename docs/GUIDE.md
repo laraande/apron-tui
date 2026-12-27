@@ -544,7 +544,10 @@ nothing. A found room waits in the outbox as a `/leave` does: the bar says
 `joining #ops…` and counts it in `1 unsent`. The room appears in the sidebar
 when the server says so, and opens, with no text; under an overlay (help, the
 switcher, the sidebar cursor, Preferences, …), a menu or a question it opens
-once that closes.
+once that closes. So does the move of a line that waited with `looking for` and
+found you in the room: the bar says `already in #ops` at once, and the view
+moves once nothing is open over it. A long paste that asks is kept, and any
+answer puts it in the input, which counts as typing: the view then stays.
 
 If you type or move to another room before it opens, it doesn't: if you did so
 before the server answered, the bar says `joined #ops` for 10 seconds or until

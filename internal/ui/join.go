@@ -22,10 +22,11 @@ import (
 // While the connection is up but not live only a joined room's name acts at
 // once, or that of the room open to read (joinHere); any other line waits
 // for Live (N44), or for the end of an ask it made already, as at Live
-// before a relist. A connection that ends meanwhile looks the name of a line that
-// waits for Live up in what is kept. The room joins the sidebar with its room_update joined;
-// slice M3.1d4 (docs/briefs/M3.1d4.md) opens it then, unless the user
-// edited the draft or moved first (joinfollow.go).
+// before a relist. A connection that ends meanwhile looks the name of a
+// line that waits for Live up in what is kept. The room joins the sidebar
+// with its room_update joined; slice M3.1d4 (docs/briefs/M3.1d4.md) opens
+// it then, unless the user edited the draft or moved first; the move to a
+// room joined already is made by the same follow (joinfollow.go).
 
 // joinWait is a /join line that waits for the listing of the rooms not
 // joined (B5, B6).
@@ -167,9 +168,9 @@ func (m *Shell) joinLookup(i int, name string, nj client.NotJoined) (joined []ro
 	return nil, false, listedMatches(nj, name)
 }
 
-// joinFind looks w's name up (joinLookup) and acts on a hit: the view moves
-// to a room joined, a room not joined is queued, two or more matches warn.
-// found is false for no match.
+// joinFind looks w's name up (joinLookup) and acts on a hit: the line's
+// follow moves the view to a room joined, a room not joined is queued, two
+// or more matches warn. found is false for no match.
 func (m *Shell) joinFind(i int, w joinWait, nj client.NotJoined) (cmd tea.Cmd, found bool) {
 	typed := typedName(w.name).String()
 	several := func(n int) tea.Cmd {
@@ -185,9 +186,11 @@ func (m *Shell) joinFind(i int, w joinWait, nj client.NotJoined) (cmd tea.Cmd, f
 		// B11: the view moves only while this line's follow lasts; after
 		// an edit or a move, or for an older line, it stays, and the
 		// newest /join's follow is not ended by a move that is not made.
+		// followJoined makes the move at the end of this update, or once
+		// an overlay, a menu or a question closes
+		// (fix-join-before-live-listing, F5).
 		if w.f != nil && w.f == m.jf {
-			m.goTo(ref)
-			m.chosen, m.openedNow = true, true // the user's choice (M3.1d4, B6)
+			w.f.room = ref.id
 		}
 		return m.say("already in "+name.String(), stFaint), true
 	}
