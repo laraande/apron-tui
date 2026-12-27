@@ -5133,7 +5133,11 @@ Mentions (§3.5.5, A.3; decision 8):
     keeps its row; where it is out of view, and in the input, the top row
     stays. `p` then moves the view as little as it takes to show all of the
     selected message, or its header at the top where it is taller than the
-    pane. After an unfold `p` counts as a move (D§8.5): a later `Enter` folds
+    pane. Scrolled back, so does each picture that this `p` asked for, when it
+    comes and neither the selection nor the view was moved since (a resize, a
+    fold and an unfold are such moves; new messages are not). One that comes
+    after such a move, or again after it was dropped, leaves the header on its
+    row. After an unfold `p` counts as a move (D§8.5): a later `Enter` folds
     with the header on its row. A preview's rows do not count towards the 30
     lines that fold a message, nor in `more lines`. On a folded message `p`
     unfolds it and opens the previews, except where a card still shown says

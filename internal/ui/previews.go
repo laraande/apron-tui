@@ -104,7 +104,8 @@ type fileRow struct {
 }
 
 // stayRow holds the selected message's header on its screen row (B16),
-// while the selection and the pane's size stay.
+// while the selection and the pane's size stay; paneView.asked is held as
+// long, with the pane's height without the reaction picker.
 type stayRow struct {
 	ok   bool
 	sel  itemKey
@@ -471,6 +472,8 @@ func (m *Shell) previewKey() tea.Cmd {
 	m.showSelected()
 	// B17: p is a move after an unfold.
 	m.pv.moved, m.foldBack = true, foldBack{}
+	_, room := m.paneRoom()
+	m.pv.asked = stayRow{ok: !closing, sel: it.key, w: w, n: room}
 	if !closing && !m.imageSupportAsked {
 		m.imageSupportAsked = true
 		return tea.RequestImageSupport
@@ -660,8 +663,12 @@ func (m *Shell) previewDone(msg previewMsg) {
 	case o.got && o.size == msg.p.Size:
 		m.pictures.Add(a.key, msg.p) // back in the rows it had (B7)
 	default:
+		asked := !o.got && m.askedFor(a.key) // not one that was dropped (B7)
 		m.pictures.Add(a.key, msg.p)
 		m.holdRows(a.key.ref == m.cur, func() { o.got, o.size = true, msg.p.Size })
+		if asked {
+			m.showSelected()
+		}
 	}
 }
 
@@ -675,11 +682,32 @@ func (m *Shell) imageSupport(msg tea.ImageSupportMsg) {
 	if cell == m.cell {
 		return
 	}
-	here := false // a box in the room in view changes
+	first := m.cell == image.Point{}
+	here, asked := false, false // a box in the room in view changes
 	for k, o := range m.previews {
 		here = here || k.ref == m.cur && o.got
+		// With the terminal's first answer the pictures that waited for it
+		// come (B18).
+		asked = asked || first && o.got && m.askedFor(k)
 	}
 	m.holdRows(here, func() { m.cell = cell })
+	if asked {
+		m.showSelected()
+	}
+}
+
+// askedFor reports whether the last p asked for preview k and the user moved
+// neither the selection nor the view since, with the newest rows out of view:
+// its picture then comes into view as p itself shows it (B16).
+func (m *Shell) askedFor(k previewKey) bool {
+	return m.pv.asked.ok && !m.pv.bottom && k.ref == m.cur && k.item == m.pv.asked.sel
+}
+
+// letGo ends what holds until the user moves the selection or the view: the
+// view before an unfold (M3.4a2 B7), a header's row and what p asked for
+// (M3.12c2, B16).
+func (m *Shell) letGo() {
+	m.foldBack, m.pv.stay, m.pv.asked = foldBack{}, stayRow{}, stayRow{}
 }
 
 // holdRows applies apply, which changes the number of a preview's rows, and

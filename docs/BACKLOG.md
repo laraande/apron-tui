@@ -707,24 +707,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the user has agreed to the number, or it is changed with
   its row in §4.6.
 
-### A picture that comes below the pane while scrolled back (the user decides)
-
-- **Kind:** enhancement
-- **What:** scrolled back, `p` on a message near the pane's bottom brings
-  only its loading line into view. When the picture comes, the message's
-  header keeps its screen row, so most of the picture is below the pane
-  until the user scrolls (found by M3.12c2's code review: 1 row of 9 in
-  view). The brief's B16 asks for the header to stay; its checklist item C19
-  asks that after `p` the picture of a message that fits is whole in view.
-  M3.12c2 does what B16 says.
-- **Proposal:** when a picture comes that a `p` asked for, and neither the
-  selection nor the view moved since, move the view as little as it takes
-  to show all of the message, as `p` itself does. A picture that comes
-  later still leaves the header on its row.
-- **Done when:** the user chose; if the view moves, a test has it for a
-  message on the pane's last rows, also with several pictures and after a
-  move in between, and docs/DESIGN.md §8.10 ("In the pane") says so.
-
 ### The held hint while not connected (the user decides)
 
 - **Kind:** enhancement

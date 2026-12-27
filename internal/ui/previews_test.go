@@ -1876,7 +1876,8 @@ func TestPreviewNoticeDropped(t *testing.T) {
 }
 
 // scrolledPics is a room scrolled back with message 25 of 40, which has a
-// picture, selected on the pane's last rows, and its picture come.
+// picture, selected on the pane's last rows, and its picture come after a
+// move away and back, so that the header is held where it is.
 func scrolledPics(t *testing.T) *Shell {
 	t.Helper()
 	recs := []rec{}
@@ -1889,7 +1890,7 @@ func scrolledPics(t *testing.T) *Shell {
 	for range 25 {
 		keys(m, "j")
 	}
-	keys(m, "p")
+	keys(m, "p", "k", "j")
 	picAnswer(t, m, pictureSize)
 	if !m.pv.stay.ok {
 		t.Fatalf("the header is not held:\n%s", plainScreen(m))
@@ -2090,4 +2091,221 @@ func TestN205_PreviewAltAndSizeNotUsed(t *testing.T) {
 	if im := m.View().Images[0]; im.Width != cols || im.Height != rows {
 		t.Errorf("box %dx%d, want %dx%d", im.Width, im.Height, cols, rows)
 	}
+}
+
+// C19: scrolled back with the selected message on the pane's last rows, a
+// picture that the last p asked for comes whole into view, or the header at
+// the top of the pane where the message is taller (B16; the user,
+// 2026-12-27: 1 row of 9 was in view). After a move of the user's, and for
+// any other change of a preview's rows, the header keeps its row.
+func TestPreviewAskedComesIntoView(t *testing.T) {
+	recs := func(room string, names ...string) []rec {
+		var out []rec
+		for i := range 40 {
+			r := picRec(i, fmt.Sprintf("message %d", i))
+			if i == 25 {
+				r = picRec(i, "message 25", pics(names...)...)
+			}
+			r.room = room
+			out = append(out, r)
+		}
+		return out
+	}
+	to25 := func(m *Shell) {
+		keys(m, "up", "g")
+		for range 25 {
+			keys(m, "j")
+		}
+	}
+	setup := func(t *testing.T, names ...string) *Shell {
+		t.Helper()
+		m, _ := picShell(Options{}, 100, 30, recs("", names...)...)
+		to25(m)
+		if _, b, top, n := selRows(t, m); b != top+n-1 {
+			t.Fatalf("message 25 is not on the last rows:\n%s", plainScreen(m))
+		}
+		return m
+	}
+	header := func(t *testing.T, m *Shell) int {
+		t.Helper()
+		a, _, top, _ := selRows(t, m)
+		return a - top
+	}
+	shown := func(t *testing.T, step string, m *Shell) {
+		t.Helper()
+		a, b, top, n := selRows(t, m)
+		if b-a+1 > n {
+			if a != top {
+				t.Errorf("%s: the header is on row %d of the pane, not at the top:\n%s", step, a-top, plainScreen(m))
+			}
+			return
+		}
+		if a < top || b >= top+n {
+			t.Errorf("%s: rows %d to %d, the view from %d has %d:\n%s", step, a, b, top, n, plainScreen(m))
+		}
+		for _, im := range m.View().Images {
+			if im.Clip.Dy() != im.Height {
+				t.Errorf("%s: %d rows of %d in view:\n%s", step, im.Clip.Dy(), im.Height, plainScreen(m))
+			}
+		}
+	}
+	// stays runs step, after which the header is on the row it was on.
+	stays := func(t *testing.T, name string, m *Shell, step func()) {
+		t.Helper()
+		row := header(t, m)
+		step()
+		if got := header(t, m); got != row {
+			t.Errorf("%s: header %d to %d:\n%s", name, row, got, plainScreen(m))
+		}
+	}
+	answerAll := func(t *testing.T, m *Shell, each func(i int)) {
+		t.Helper()
+		for i := 0; m.previewAsks[0] != nil; i++ {
+			picAnswer(t, m, pictureSize)
+			each(i)
+		}
+	}
+
+	for name, names := range map[string][]string{
+		"one picture": {"a"}, "two": {"a", "b"}, "taller than the pane": {"a", "b", "c", "d"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := setup(t, names...)
+			keys(m, "p")
+			came := 0
+			answerAll(t, m, func(i int) { came++; shown(t, fmt.Sprint("picture ", i), m) })
+			if came < min(len(names), 2) {
+				t.Errorf("%d pictures came", came)
+			}
+			if len(m.View().Images) == 0 {
+				t.Errorf("no picture:\n%s", plainScreen(m))
+			}
+		})
+	}
+	t.Run("after a failure", func(t *testing.T) {
+		m := setup(t, "a", "b")
+		keys(m, "p")
+		stays(t, "the failure", m, func() { picFail(t, m, "no answer") })
+		picAnswer(t, m, pictureSize)
+		shown(t, "the picture", m)
+	})
+	t.Run("messages and a snapshot in between", func(t *testing.T) {
+		m := setup(t, "a")
+		keys(m, "p")
+		more := append(recs("", "a"), picRec(40, "new"))
+		more[25].log = more[25].id + 1
+		feed(m, serverMsg{0, viewOf(more...)})
+		picAnswer(t, m, pictureSize)
+		shown(t, "the picture", m)
+	})
+	t.Run("with the reaction picker open", func(t *testing.T) {
+		m := setup(t, "a")
+		feed(m, serverMsg{0, client.ServerChanged{Server: proto.Server{Capabilities: []string{"reactions"}}}})
+		keys(m, "p", "+")
+		if m.react == nil {
+			t.Fatal("no picker")
+		}
+		picAnswer(t, m, pictureSize)
+		shown(t, "the picture", m)
+	})
+	t.Run("before the terminal's first answer", func(t *testing.T) {
+		m := setup(t, "a")
+		m.cell = image.Point{}
+		keys(m, "p")
+		stays(t, "the picture", m, func() { picAnswer(t, m, pictureSize) })
+		feed(m, tea.ImageSupportMsg{Protocol: tea.ImageProtocolKitty, CellWidth: 10, CellHeight: 20})
+		if len(m.View().Images) != 1 {
+			t.Fatalf("no picture:\n%s", plainScreen(m))
+		}
+		shown(t, "the answer", m)
+		stays(t, "another cell size", m, func() {
+			feed(m, tea.ImageSupportMsg{Protocol: tea.ImageProtocolKitty, CellWidth: 10, CellHeight: 15})
+		})
+	})
+
+	for name, move := range map[string]func(t *testing.T, m *Shell){
+		"keys": func(_ *testing.T, m *Shell) { keys(m, "k", "j") },
+		"wheel": func(_ *testing.T, m *Shell) {
+			feed(m, tea.MouseWheelMsg{X: 60, Y: 5, Button: tea.MouseWheelUp})
+			keys(m, "j")
+		},
+		"taps": func(t *testing.T, m *Shell) {
+			tap(t, m, 60, rowWith(m, "message 20"))
+			tap(t, m, 60, rowWith(m, "message 25"))
+		},
+		"a linked message": func(_ *testing.T, m *Shell) {
+			m.msgWait = &msgWait{ref: m.cur, id: store64(at(0, 9, 25))}
+			feed(m, tea.FocusMsg{})
+		},
+		"selection mode left": func(_ *testing.T, m *Shell) { keys(m, "esc"); to25(m) },
+		"another size": func(_ *testing.T, m *Shell) {
+			feed(m, tea.WindowSizeMsg{Width: 100, Height: 28})
+		},
+	} {
+		t.Run("a move: "+name, func(t *testing.T) {
+			m := setup(t, "a", "b", "c")
+			keys(m, "p")
+			move(t, m)
+			if m.selItem().key.id != store64(at(0, 9, 25)) {
+				t.Fatalf("message 25 is not selected:\n%s", plainScreen(m))
+			}
+			came := 0
+			stays(t, "the pictures", m, func() { answerAll(t, m, func(int) { came++ }) })
+			if came == 0 {
+				t.Error("no picture came")
+			}
+		})
+	}
+	t.Run("a move: fold and unfold", func(t *testing.T) {
+		all := recs("")
+		long := foldedPic(20, "a")
+		long.id = at(0, 9, 25)
+		all[25] = long
+		m, _ := picShell(Options{}, 100, 50, all...)
+		to25(m)
+		keys(m, "p", "enter", "enter")
+		hasNot(t, "unfolded", m, "more lines")
+		stays(t, "the picture", m, func() { picAnswer(t, m, pictureSize) })
+		if _, b, top, n := selRows(t, m); b < top+n {
+			t.Errorf("the message fits, so nothing had to move:\n%s", plainScreen(m))
+		}
+	})
+	t.Run("dropped and fetched again", func(t *testing.T) {
+		m := setup(t, "a")
+		keys(m, "p")
+		picAnswer(t, m, image.Pt(10, 20)) // one row
+		for k := range m.previews {
+			m.pictures.Drop(k)
+		}
+		feed(m, tea.FocusMsg{})
+		wantStates(t, "dropped", m, map[string]string{"a": "asked"})
+		stays(t, "back, larger", m, func() { picAnswer(t, m, pictureSize) })
+	})
+	t.Run("closed and another cell size", func(t *testing.T) {
+		m := setup(t, "a")
+		keys(m, "p")
+		picAnswer(t, m, image.Pt(320, 40))
+		stays(t, "another cell size", m, func() {
+			feed(m, tea.ImageSupportMsg{Protocol: tea.ImageProtocolKitty, CellWidth: 10, CellHeight: 5})
+		})
+		stays(t, "closed", m, func() { keys(m, "p") })
+	})
+	t.Run("for another room", func(t *testing.T) {
+		m, _ := picShell(Options{}, 100, 30, recs("", "a")...)
+		to25(m)
+		keys(m, "p")
+		st := store.New(store.Config{History: true})
+		for _, r := range recs("o", "b") {
+			st.ApplyMessage([]byte(r.json()))
+		}
+		m.goTo(roomRef{0, "o"})
+		feed(m, serverMsg{0, roomViewOf(st, "o", "ada")})
+		keys(m, "esc")
+		to25(m)
+		keys(m, "p")
+		wantStates(t, "both open", m, map[string]string{"a": "asked", "b": "waits"})
+		stays(t, "the other room's", m, func() { picAnswer(t, m, pictureSize) })
+		picAnswer(t, m, pictureSize)
+		shown(t, "this room's", m)
+	})
 }

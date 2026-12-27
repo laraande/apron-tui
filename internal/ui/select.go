@@ -69,6 +69,9 @@ type paneView struct {
 	// the selected message's header keeps its screen row until the view
 	// moves (M3.12c2, B16).
 	stay stayRow
+	// asked: the last p opened previews of the selected message, and
+	// neither the selection nor the view moved since (M3.12c2, B16).
+	asked stayRow
 }
 
 // seenMark is what was in view: the newest message_id, and the newest
@@ -294,11 +297,15 @@ func (m *Shell) settle() {
 	}
 	w, n := m.paneSize()
 	// The height without the reaction picker: opening it is no resize.
-	if _, room := m.paneRoom(); m.foldBack.ok && (!m.selecting() || m.foldBack.w != w || m.foldBack.n != room) {
+	_, room := m.paneRoom()
+	if m.foldBack.ok && (!m.selecting() || m.foldBack.w != w || m.foldBack.n != room) {
 		m.foldBack = foldBack{} // B7: leaving selection mode and a resize are moves
 	}
 	if w <= 0 || n <= 0 {
 		return
+	}
+	if a := m.pv.asked; a.ok && (a.sel != m.pv.sel || a.w != w || a.n != room) {
+		m.pv.asked = stayRow{} // M3.12c2, B16: another selection or a resize
 	}
 	items := m.items()
 	if len(items) == 0 {
@@ -669,7 +676,7 @@ func (m *Shell) scroll(a action) {
 		// leaves the unfolded message where B6 put it, still held (found
 		// by the code review: the view jumped to the header).
 		if moved || m.pv.anchor != anchor || m.pv.delta != delta || m.pv.anchored != anchored {
-			m.foldBack, m.pv.stay = foldBack{}, stayRow{}
+			m.letGo()
 		} else if m.foldBack.ok {
 			m.pv.bottom = bottom
 		}

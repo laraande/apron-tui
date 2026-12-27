@@ -141,7 +141,7 @@ func (m *Shell) toggleFold() bool {
 		return false
 	}
 	fk := foldKey{m.cur, sel}
-	m.pv.stay = stayRow{}
+	m.pv.stay, m.pv.asked = stayRow{}, stayRow{}
 	if m.unfolded[fk] {
 		m.foldAgain(c, k, fk, w, n)
 		return true

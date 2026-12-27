@@ -1031,6 +1031,12 @@ place. When it can't be shown, a line says why, such as
 `no preview: not a picture I can read`; `p` tries again, and scrolling never
 does.
 
+A picture that arrives comes into view with its whole message. Where that is
+taller than the pane, its header goes to the top, or, with the newest
+messages in view, those stay and its header moves up. If you have scrolled,
+selected another message or folded it since you pressed `p`, the message
+stays where it is, and the picture may be below the pane.
+
 One `p` opens the first ten files of a message that have a preview; a card
 past them keeps only `o: link`. On a folded message `p` unfolds it and opens
 the pictures, unless a card still shown says `p: close`: then it closes them.
