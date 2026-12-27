@@ -31,7 +31,8 @@ var sizeOf = eventSize
 // whole room, and the UI uses only the latest of a room: a new one
 // replaces the one held for its room and goes last, so at most one view
 // per room is held, and a busy room fills neither the queue nor memory. So
-// does a Quotes, which tells every named message anew: one is held.
+// does a Quotes, which tells every named message and author anew: one is
+// held.
 // It returns once in is closed and every event is sent, or when ctx ends,
 // dropping what it holds. A Session holds no events itself, so its user
 // reads it through Relay.

@@ -224,10 +224,11 @@ func syncStoreView(st *sessionState, w watchPos) {
 	st.store.SetView(w.room, w.keep, w.hi, !w.up)
 }
 
-// viewChanged runs after each message (but viewDueMsg), timer, and
-// command of the loop: it sends the watched room's view when it changed,
-// or arms the wait until the next may go. One timer at a time, stopped by
-// stopTimers; it is not a request timeout, so not in l.timers.
+// viewChanged runs after each message (but viewDueMsg and quoteDueMsg,
+// unless eviction took something), timer, and command of the loop: it sends
+// the watched room's view when it changed, or arms the wait until the next
+// may go. One timer at a time, stopped by stopTimers; it is not a request
+// timeout, so not in l.timers.
 func (l *loop) viewChanged() {
 	if l.viewDue != nil || l.s.watched() == "" || l.s.cfg.NoView {
 		return

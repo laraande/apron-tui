@@ -129,7 +129,8 @@ type sessionState struct {
 	known map[string]map[string]proto.LogID
 	// view is what was last sent of the watched room (view.go).
 	view viewSent
-	// quotes is what was last told of the named messages (quotes.go).
+	// quotes is what was last told of the named messages and authors
+	// (quotes.go).
 	quotes quotesSent
 	// unlisted: the identity changed to another account, and the rooms
 	// were not listed for it yet. The watched room shows no rows until
@@ -309,8 +310,8 @@ type loop struct {
 	// viewDue is the coalescing wait before the next RoomView; nil when
 	// none runs (view.go).
 	viewDue *time.Timer
-	// quoteDue is the wait before the next look at the named messages
-	// (quotes.go); nil when none is armed.
+	// quoteDue is the wait before the next look at the named messages and
+	// authors (quotes.go); nil when none is armed.
 	quoteDue *time.Timer
 	// peopleTimer is the wait before the next rebuild of the people index;
 	// nil when none runs (people.go).
@@ -538,12 +539,19 @@ func (l *loop) run() error {
 			}
 			// docs/DESIGN.md §4.6: after each frame, and after timers and
 			// commands, which can apply a whole buffer. viewDueMsg built
-			// the view already; arming again would build it once more.
-			l.evict()
-			if _, due := m.(viewDueMsg); !due {
+			// the view already, and quoteDueMsg looked at what is named:
+			// arming again would do it once more. Neither changes what
+			// the other shows, so after either neither wait is armed, or
+			// the two would wake each other for as long as something is
+			// named (found by the code review). When evict took
+			// something, both are armed, whatever the message was: what
+			// it built or told may show what went. The next turn takes
+			// nothing, so this ends.
+			took := l.evict()
+			_, viewDue := m.(viewDueMsg)
+			_, quoteDue := m.(quoteDueMsg)
+			if took || !viewDue && !quoteDue {
 				l.viewChanged()
-			}
-			if _, due := m.(quoteDueMsg); !due {
 				l.quotesChanged()
 			}
 			l.s.syncUnread(l.st, l.emit)

@@ -16,11 +16,12 @@ import (
 // The quote of the message a link leads to (slice M3.10m, brief
 // docs/briefs/M3.10m.md; docs/DESIGN.md §8.5): under a message, two dim
 // rows for each of the first three messages it links to. The UI names the
-// linked messages of the messages it has laid out (handQuotes); the linked
-// server's session tells those it holds (client.Quotes), and the server is
-// asked nothing. The rows are no part of the body, so they don't count for
-// the fold. Authors, titles and text are server bytes; they reach the
-// screen through sanitize and render.
+// linked messages of the messages it has laid out, and the authors that the
+// pane remembers as quoted (handQuotes); the linked server's session tells
+// the messages it holds and each author's newest user_id (client.Quotes),
+// and the server is asked nothing. The rows are no part of the body, so
+// they don't count for the fold. Authors, titles and text are server bytes;
+// they reach the screen through sanitize and render.
 
 const (
 	// maxQuotes is the linked messages of a message that are quoted (B5).
@@ -261,8 +262,8 @@ func quoteHeadFit(room labelPart, who sanitize.Safe, id, at string, w int, g gly
 
 // handQuotes hands each server's session the linked messages of the
 // messages that are laid out, when they changed (B13), drops the quotes of
-// those no longer named, and notes the authors of the quotes of the pane in
-// view (B12).
+// those no longer named, notes the authors of the quotes of the pane in
+// view (B12) and names the authors it remembers (nameAuthors).
 func (m *Shell) handQuotes() {
 	w, n := m.paneSize()
 	var c *paneLayout
@@ -310,8 +311,46 @@ func (m *Shell) handQuotes() {
 		}
 		m.sendNames(i, ids)
 	}
-	if p != nil && m.noteQuoted(p, refs) {
+	m.quoteRefs = refs
+	if p == nil {
+		// Nothing is laid out: the authors last named stay named.
+		return
+	}
+	if m.noteQuoted(p, refs) {
 		m.lay, m.quotesFrom = nil, nil
+	}
+	m.nameAuthors(p)
+}
+
+// nameAuthors hands each server's session the user_ids of its authors that
+// pane p remembers, when they changed, so that the newest one of each is
+// told also once its quote has gone (N87).
+func (m *Shell) nameAuthors(p *paneData) {
+	want := make([][]string, len(m.servers))
+	for _, a := range p.authors {
+		if a.srv < len(want) {
+			want[a.srv] = append(want[a.srv], a.id)
+		}
+	}
+	for i := range m.servers {
+		ids := want[i]
+		slices.Sort(ids)
+		ids = slices.Compact(ids)
+		if !slices.Equal(m.servers[i].authorsNamed, ids) {
+			m.sendAuthors(i, ids)
+		}
+	}
+}
+
+// sendAuthors hands server i's session the named authors.
+func (m *Shell) sendAuthors(i int, ids []string) {
+	s := &m.servers[i]
+	s.authorsNamed = ids
+	switch {
+	case m.nameQuoteAuthors != nil:
+		m.nameQuoteAuthors(i, ids)
+	case s.session != nil:
+		s.session.NameQuoteAuthors(ids)
 	}
 }
 
@@ -447,8 +486,9 @@ func (p *paneData) ownQuoted() {
 	}
 }
 
-// paneQuotes applies what server i's session told of the named messages.
-// Only what a quote shows counts: the same again changes nothing (B14).
+// paneQuotes applies what server i's session told of the named messages and
+// authors. Only what a quote shows, and an author's newest ID, counts: the
+// same again changes nothing (B14).
 func (m *Shell) paneQuotes(i int, ev client.Quotes) {
 	s := &m.servers[i]
 	got := map[client.QuoteRef]client.QuotedMessage{}
@@ -478,20 +518,53 @@ func (m *Shell) paneQuotes(i int, ev client.Quotes) {
 			next[ref], changed = x, true
 		}
 	}
-	if !changed {
+	var stale []*paneData // those with an author under another newest ID
+	for _, p := range m.panes {
+		if slices.ContainsFunc(p.authors, func(a quotedAuthor) bool { return a.moved(i, ev.Newest) }) {
+			stale = append(stale, p)
+		}
+	}
+	if !changed && len(stale) == 0 {
 		return
 	}
 	m.holdQuotes(func() {
 		s.quoted = next
-		if p := m.panes[m.cur]; p != nil {
-			var refs []quoteRef
-			for _, ref := range s.quoteNamed {
-				refs = append(refs, quoteRef{i, ref.Room, ref.ID.String()})
+		for _, p := range stale {
+			for k, a := range p.authors {
+				if a.moved(i, ev.Newest) {
+					p.authors[k].newest = newerID(a.id, ev.Newest[a.id])
+				}
 			}
-			m.noteQuoted(p, refs)
 			p.dirty = true
 		}
+		p := m.panes[m.cur]
+		if p != nil {
+			// The quotes laid out count as quoted now, as at a draw.
+			m.noteQuoted(p, m.quoteRefs)
+			p.dirty = p.dirty || changed
+		}
+		// A newer ID counts in the bytes. The pane in view is bounded
+		// already when it has quotes laid out.
+		for _, p := range stale {
+			p.authors = boundAuthors(p.authors, 0)
+		}
 	})
+}
+
+// newerID is quotedAuthor.newest for an author under id whose account's
+// newest ID is nu.
+func newerID(id, nu string) string {
+	if nu == id {
+		return ""
+	}
+	return nu
+}
+
+// moved reports whether newest, which server srv's session told, gives a
+// another newest ID than it is remembered under.
+func (a quotedAuthor) moved(srv int, newest map[string]string) bool {
+	nu, ok := newest[a.id]
+	return a.srv == srv && ok && newerID(a.id, nu) != a.newest
 }
 
 // dropQuotes drops what the UI holds of server i's quotes, and the authors
@@ -513,6 +586,7 @@ func (m *Shell) dropQuotes(i int) {
 	})
 	s.quoteNamed = nil
 	m.sendNames(i, nil)
+	m.sendAuthors(i, nil)
 }
 
 // holdQuotes applies apply, which brings or takes quote rows, and holds the

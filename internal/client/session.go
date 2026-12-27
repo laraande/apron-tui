@@ -203,12 +203,15 @@ type Session struct {
 	askMu   sync.Mutex
 	askIDs  []string
 	askPoke chan struct{}
-	// The messages the UI last named (NameQuotes, quotes.go), how often
-	// the names changed, and a poke when they do.
-	quoteMu    sync.Mutex
-	quoteWants []quoteWant
-	quoteGen   uint64
-	quotePoke  chan struct{}
+	// The messages the UI last named (NameQuotes, quotes.go) and the
+	// authors (NameQuoteAuthors), how often each changed, and a poke when
+	// either does.
+	quoteMu        sync.Mutex
+	quoteWants     []quoteWant
+	quoteGen       uint64
+	quoteAuthors   []string
+	quoteAuthorGen uint64
+	quotePoke      chan struct{}
 }
 
 // ReconnectNow ends a Backoff wait at once (docs/DESIGN.md §5.5,
@@ -395,9 +398,11 @@ func (s *Session) Run(ctx context.Context) error {
 func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 	t := time.NewTimer(d)
 	defer t.Stop()
-	// M3.10m: what is held of the named messages is told between
-	// connections too, at most every ViewEvery, as in the loop
-	// (quotesChanged). A wait still armed at the end goes on in the loop.
+	// M3.10m: what is held of the named messages, and the newest IDs of
+	// the named authors, are told between connections too, at most every
+	// ViewEvery, as in the loop (quotesChanged). A look still waited for at
+	// the end is not handed to the loop: it comes after the next
+	// connection's first message, or at the start of the next wait.
 	var quoteDue <-chan time.Time
 	tell := func() { s.sendQuotes(s.st, func(e Event) { s.emit(ctx, e) }) }
 	quotes := func() {

@@ -351,21 +351,34 @@ ones. The same event, with `Teach` unset, carries each record of a
 left by the same frame, when the store took it (spec 4.2.3); the UI takes its
 title only for a room it already knows.
 
-`NameQuotes(refs)` and `Quotes` (slice M3.10m, `docs/briefs/M3.10m.md`) hand
-the UI the linked messages it quotes (D§9.3 "Apron links"). The UI names, each
-time they change, the room and `message_id` of each linked message of the
-messages it has laid out, three for each; the call never blocks. The session
-asks the server nothing and loads no history: it reads what the store holds
-as a row of the named room (not one held only inside a reply, deleted, moved
-to another room, outside the loaded part of a thread, or in a room still
-loading), with its author's kept name and newest `user_id`. It tells `Quotes`,
-the whole of what it holds of the named messages, only when something a quote
-shows changed, at most once every `ViewEvery`, also between connections. After
-a change to another account, on a server with `rooms`, it tells nothing until
-the rooms are listed, or will not be (N84); on one without `rooms`, and after a
-new `user_id` of the same account, it goes on. A session that ends tells
-nothing more, and the UI drops the quotes itself on a sign-out, a session
-replaced and another account.
+`NameQuotes(refs)` and `Quotes` (slice M3.10m, `docs/briefs/M3.10m.md`) hand the
+UI the linked messages it quotes (D§9.3 "Apron links"). The UI names, each time
+they change, the room and `message_id` of each linked message of the messages it
+has laid out, three for each; the call never blocks. The session asks the server
+nothing and loads no history: it reads what the store holds as a row of the
+named room (not one held only inside a reply, deleted, moved to another room,
+outside the loaded part of a thread, or in a room still loading), with its
+author's kept name and newest `user_id`. It tells `Quotes`, the whole of what it
+holds of the named messages, only when something a quote shows changed or for
+the authors named (the next paragraph), at most once every `ViewEvery`, also
+between connections. What is named while a connection is being dialed is
+answered once the dial ends; a look that still waited out `ViewEvery` when the
+dial began comes after the new connection's first message, or once that
+connection has failed. After a change to another account, on a server with
+`rooms`, it tells nothing until the rooms are listed, or will not be (N84); on
+one without `rooms`, and after a new `user_id` of the same account, it goes on.
+A session that ends tells nothing more, and the UI drops the quotes itself on a
+sign-out, a session replaced and another account.
+
+The UI also names, with `NameQuoteAuthors(ids)`, the `user_id`s of the authors
+of each server that the pane in view remembers as quoted (D§4.6), each time they
+change; while nothing is laid out, those last named stay named. `Quotes`
+carries, beside the messages, the newest `user_id` of each named account (the ID
+itself when no link leads on), so that both are of one state and an older quote
+cannot undo a newer ID. It is told at once when they are named, again after each
+change of one, between connections too (around a dial as the quotes are), and
+held back and left out as the quotes are. A look costs one lookup for each named
+ID, and asks the server nothing.
 
 `tail` and `pipe` use the same `client.Session` without `ui`.
 
@@ -496,12 +509,11 @@ How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
   an earlier one of an account (N70, N87) counts as its newest one, so one
   person under two IDs, as a guest who registered, gets no ID added for
   themselves. The room view carries those links for the users its rows show
-  (`RoomView.Newest`), and a link that arrives redraws what is drawn. One case
-  is not covered: an author remembered from a link quote (slice M3.10m) whose
-  `user_id` changes once the quote has scrolled away counts as two people
-  (docs/BACKLOG.md). An earlier ID stays taken (another user named it gets their
-  ID added), the ID a line shows is the one its message has, and IDs the client
-  does not link are two people.
+  (`RoomView.Newest`), and a link that arrives redraws what is drawn. The
+  authors remembered from link quotes (slice M3.10m) get theirs with the
+  quotes (`Quotes.Newest`), also once a quote has scrolled away. An earlier ID
+  stays taken (another user named it gets their ID added), the ID a line shows
+  is the one its message has, and IDs the client does not link are two people.
 - The name never pushes the ID after it out: the name is cut, ending in `…`. In
   an author line, a reply quote, the view overlay (its reactors too) and the
   name of a room named after its people, `Name (@user_id)` takes 64 cells at
@@ -1167,7 +1179,12 @@ their name and ID, not the name itself: the last 500 for each pane, in at most
 dropped or their server's quotes are. Past the count the earliest go; past the
 bytes an author that does not fit is passed over and takes no other with it,
 those of the quotes laid out now taken first, the smallest first
-(`boundAuthors`).
+(`boundAuthors`). The newest `user_id` of each author that the pane in view
+remembers is kept current (`Quotes.Newest`, D§3): an answer sets it in every
+pane that remembers them, a link or none, and the name stays the one last
+quoted. An author that only another pane remembers is corrected once that pane
+is in view again. A newer ID counts in the bytes, so the pane is then bounded
+again in the same way.
 
 Notices without a room (slice M2.4e2, brief `docs/briefs/M2.4e2.md`):
 
