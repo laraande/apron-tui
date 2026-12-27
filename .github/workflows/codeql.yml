@@ -88,8 +88,14 @@ jobs:
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: go
-          build-mode: autobuild
+          # Not autobuild: it also visits lint/, whose one file no build
+          # selects, and CodeQL then reports "Go files were found but not
+          # processed". The build step below covers this module only: a
+          # new module with code of its own needs a build step too, or
+          # CodeQL silently leaves it out.
+          build-mode: manual
           queries: security-extended
+      - run: go build ./...
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:go
