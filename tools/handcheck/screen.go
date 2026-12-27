@@ -99,6 +99,11 @@ func parseRuns(h string) []styled {
 			runs = append(runs, styled{"\n", strings.Join(stack, ";")})
 			continue
 		}
+		if name == "a" {
+			// A terminal link (OSC 8): rex may close it inside the next
+			// styled element, whose style its tag must not end.
+			continue
+		}
 		if closing {
 			if len(stack) > 0 {
 				ended = ended || block[len(block)-1]

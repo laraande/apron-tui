@@ -259,3 +259,29 @@ func TestParseRunsBlocksEndLines(t *testing.T) {
 		t.Errorf("text = %q, want %q", got, want)
 	}
 }
+
+// rex closes a terminal link's <a> late, inside the next styled element: a
+// link's tags take no style from the text around them.
+func TestParseRunsLinks(t *testing.T) {
+	const reverse = `<div style="display: inline;filter: invert(100%);">`
+	const pre = `<div style="font-family: monospace; white-space: pre;">`
+	h := pre +
+		`<a href="https://example.org/one">https://example.org/one` + "\n" +
+		reverse + `</a>example.com</div>` + "\n" +
+		`<a href="https://example.com/two">https://example.com/two</a> end</div>` +
+		pre + "next block\n</div>"
+	var text strings.Builder
+	var inverted []string
+	for _, r := range parseRuns(h) {
+		text.WriteString(r.text)
+		if hasColor(r.style, "reverse") {
+			inverted = append(inverted, r.text)
+		}
+	}
+	if got, want := text.String(), "https://example.org/one\nexample.com\nhttps://example.com/two end\nnext block\n"; got != want {
+		t.Errorf("text = %q, want %q", got, want)
+	}
+	if len(inverted) != 1 || inverted[0] != "example.com" {
+		t.Errorf("in reverse: %q, want only example.com", inverted)
+	}
+}
