@@ -1,0 +1,231 @@
+// Package preview fetches the picture of a file card's og.image (§4.8.1)
+// through internal/safeget, checks its header and decodes it, within limits
+// (docs/DESIGN.md §8.10, §9.5). An error's text is what follows
+// "no preview: " and holds nothing from the server but a status number; no
+// error holds a URL (§9.6, S-M7). It imports only internal/safeget.
+package preview
+
+import (
+	"bytes"
+	"context"
+	"crypto/x509"
+	"errors"
+	"image"
+	"image/gif"
+	"image/jpeg"
+	"image/png"
+	"io"
+	"net"
+	"time"
+
+	"golang.org/x/image/webp"
+
+	"github.com/laraande/apron-tui/internal/safeget"
+)
+
+// The limits of one preview (docs/DESIGN.md §4.6).
+const (
+	MaxBytes  = 20 << 20         // the bytes fetched
+	MaxPixels = 25_000_000       // the pixels the picture's header states
+	Timeout   = 30 * time.Second // the fetch and the decode together
+	MaxMemory = 320 << 20        // the bytes a decode may allocate
+)
+
+// chunk is the most bytes a decoder gets at a time: Go's decoders can't be
+// interrupted, so the time and a cancel are looked at between reads.
+const chunk = 512
+
+// The errors of Fetch, with those of safeget under this package's name; a
+// status is a *safeget.StatusError.
+var (
+	ErrNotPicture  = errors.New("not a picture I can read")
+	ErrNoPreview   = safeget.ErrNoPreview
+	ErrNotSecure   = safeget.ErrNotSecure
+	ErrRedirect    = safeget.ErrRedirect
+	ErrTooLarge    = safeget.ErrTooLarge
+	ErrCertificate = safeget.ErrCertificate
+	ErrNoAnswer    = safeget.ErrNoAnswer
+)
+
+// slot is the right to decode: one picture at a time in the whole program.
+var slot = make(chan struct{}, 1)
+
+// format is a kind of picture, told by its first bytes: never by the
+// Content-Type or og.image.type.
+type format struct {
+	magic  string // '?' stands for any byte
+	config func(io.Reader) (image.Config, error)
+	decode func(io.Reader) (image.Image, error)
+}
+
+var formats = []format{
+	{"\x89PNG\r\n\x1a\n", png.DecodeConfig, png.Decode},
+	{"\xff\xd8\xff", jpeg.DecodeConfig, jpeg.Decode},
+	// Of a GIF, the first frame; its pixels are counted by its screen.
+	{"GIF87a", gif.DecodeConfig, gif.Decode},
+	{"GIF89a", gif.DecodeConfig, gif.Decode},
+	{"RIFF????WEBPVP8", webp.DecodeConfig, webp.Decode},
+}
+
+// Fetcher fetches pictures. The zero value has the limits above; a test sets
+// its fields.
+type Fetcher struct {
+	RootCAs     *x509.CertPool
+	DialContext func(ctx context.Context, network, address string) (net.Conn, error)
+
+	MaxBytes  int64
+	MaxPixels int64
+	Timeout   time.Duration
+
+	now     func() time.Time
+	waiting func() // called before the wait for the slot
+	formats []format
+}
+
+// Check says whether url may be fetched for the server at the normalized
+// address server, with no request: nil, ErrNoPreview or ErrNotSecure.
+func Check(server, url string) error { return safeget.Check(server, url) }
+
+// Fetch fetches the picture at url, which the server at server named, and
+// decodes it: at its full size, its bounds starting at (0,0), never without
+// a pixel. It blocks, waiting too while another picture is decoded, which
+// does not count towards the time. When ctx ends it returns ctx's error,
+// which is no failure and has no words.
+func (f *Fetcher) Fetch(ctx context.Context, server, url string) (image.Image, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	now := f.now
+	if now == nil {
+		now = time.Now
+	}
+	limit := f.Timeout
+	if limit == 0 {
+		limit = Timeout
+	}
+	max := f.MaxBytes
+	if max == 0 {
+		max = MaxBytes
+	}
+	start := now()
+	data, err := safeget.Get(ctx, server, url, safeget.Options{
+		MaxBytes: max, Timeout: limit, RootCAs: f.RootCAs, DialContext: f.DialContext,
+	})
+	if err != nil {
+		return nil, err
+	}
+	left := limit - now().Sub(start)
+
+	if f.waiting != nil {
+		f.waiting()
+	}
+	select {
+	case slot <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	defer func() { <-slot }()
+	// A cancel may have come with the slot.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return f.decode(ctx, data, now, now().Add(left))
+}
+
+// errStopped is what a decoder's read gets once it gets no more bytes.
+var errStopped = errors.New("stopped")
+
+// reader gives a decoder the picture in small pieces, and none once ctx has
+// ended or the deadline has passed.
+type reader struct {
+	ctx      context.Context
+	data     *bytes.Reader
+	now      func() time.Time
+	deadline time.Time
+	stopped  bool // a read was refused with bytes left
+}
+
+func (r *reader) Read(p []byte) (int, error) {
+	if r.data.Len() == 0 {
+		return 0, io.EOF
+	}
+	if r.stopped || r.ctx.Err() != nil || !r.now().Before(r.deadline) {
+		r.stopped = true
+		return 0, errStopped
+	}
+	return r.data.Read(p[:min(len(p), chunk)])
+}
+
+// decode checks data's header and decodes it. A decoder that has read
+// everything runs on to its end: its picture is returned even when late,
+// and ctx's error after a cancel.
+func (f *Fetcher) decode(ctx context.Context, data []byte, now func() time.Time, deadline time.Time) (img image.Image, err error) {
+	list := f.formats
+	if list == nil {
+		list = formats
+	}
+	max := f.MaxPixels
+	if max == 0 {
+		max = MaxPixels
+	}
+	var kind *format
+	for i := range list {
+		if matches(data, list[i].magic) {
+			kind = &list[i]
+			break
+		}
+	}
+	if kind == nil {
+		return nil, ErrNotPicture
+	}
+	r := &reader{ctx: ctx, now: now, deadline: deadline}
+	open := func() io.Reader {
+		r.data = bytes.NewReader(data)
+		return r
+	}
+	defer func() {
+		if recover() != nil {
+			img, err = nil, ErrNotPicture
+		}
+		if cancelled := ctx.Err(); cancelled != nil {
+			img, err = nil, cancelled
+		} else if r.stopped {
+			img, err = nil, ErrTooLarge
+		}
+	}()
+
+	// The pixels are those the header states, checked before the decode
+	// allocates for them.
+	c, err := kind.config(open())
+	if err != nil || c.Width <= 0 || c.Height <= 0 {
+		return nil, ErrNotPicture
+	}
+	if int64(c.Width) > max/int64(c.Height) || decodeBytes(data, c) > MaxMemory {
+		return nil, ErrTooLarge
+	}
+	img, err = kind.decode(open())
+	if err != nil || img == nil || img.Bounds().Empty() {
+		return nil, ErrNotPicture
+	}
+	// A GIF's first frame may sit inside its screen: it alone is the picture.
+	if p, ok := img.(*image.Paletted); ok {
+		p.Rect = p.Rect.Sub(p.Rect.Min)
+	}
+	// Only a JPEG is turned.
+	if data[0] == 0xff {
+		img = upright(img, orientation(data))
+	}
+	return img, nil
+}
+
+func matches(data []byte, magic string) bool {
+	if len(data) < len(magic) {
+		return false
+	}
+	for i := range len(magic) {
+		if magic[i] != '?' && magic[i] != data[i] {
+			return false
+		}
+	}
+	return true
+}

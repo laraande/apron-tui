@@ -295,6 +295,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N197 | Which rooms not joined are "known", and for how long (A.3, §4.2.1, §4.2.3) | upstream | M3 | `TestN197_KnownRoomStays`, `TestN197_AskOrders`, `TestN197_AskAnswerOlder`, `TestN197_EnterAskKnows` | open, interim (M3.10d, B2, the user's choice, 2026-12-23, and B5; M3.10e): one that any list of rooms or threads not joined named since the sign-in, or the server answered an ask about, up to 500 of earlier ones, with its last title, also after it was deleted or made private; `updated` gives a known room its new title (the user, 2026-12-23) and teaches no other; an ask's answer older than a record held does not undo it (§2.3; the user, 2026-12-23), a list's still counts as it arrives |
 | N198 | Two frames with one `id` on one connection: one reply or two (§1.1, §1.2) | upstream | M3 | `TestN198_ErrorThenOtherReply`, `TestN198_OddReplyThenOtherReply`, `TestN145_OpenWriteOddReplies` | open, interim; clarification needed; a result is final, and after an error one more reply is awaited, never more than frames written (the user, 2026-12-23); observe: what aprond answers to `R` on a stalled write (not observed yet) |
 | N199 | Whether `history` answers for a visible room that is not joined (§4.3, §4.2.1, §5.3) | upstream | M3 | `TestN199_HistoryOfRoomNotJoined`, `TestN199_ReadRefusedOrUnanswered`, `TestN199_ReadRoomEditIsNotNewer`, `TestOpenToReadFailed`, `TestApronOpenTable`, `TestApronOpenWaitTable`, `TestApronOpenOrders`, `TestApronOpenFakeserver`, `TestPostJoinsFirst`, `TestN199_OddJoinAnswerFailsTheWrite`, `TestChangeJoinsFirst`, `TestThreadJoinsFirst`, `TestJoinChangeAsks` | open, interim (M3.10h): asked (by the UI since M3.10i, which shows the message, and by an Apron link since M3.10j1), and any refusal fails the read with the server's message apart; `nothing new` means that no newer message came, also when an edit changed the pane (the user, 2026-12-24); observed: aprond (2026-12-24) answers for a room and a thread not joined, and refuses an unknown room with `Unknown room "<id>"`; the public demo (2026-12-24) answers for both too |
+| N201 | Which origin a client that is no web page may load `og` media from, and a relative `og.image.url` (§4.8.1, §5.5) | upstream | M3 | `TestN201_PreviewOnlyFromTheServersOwnOrigin` | open, interim (M3.12b, B2): only that of the server's WebSocket address, `https` for `wss` and `http` for `ws`; a relative one is not resolved; otherwise there is no preview, and no failure is said; aprond (`b9ca7aa`) sends its base address and a path, so an absolute one (read from its code, not observed) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -6317,6 +6318,31 @@ private room and an unknown one look alike on purpose.
   `TestApronOpenFakeserver`. The join before a write: `TestPostJoinsFirst`,
   `TestJoinEventOrders`, `TestN199_OddJoinAnswerFailsTheWrite`,
   `TestChangeJoinsFirst`, `TestThreadJoinsFirst` and `TestJoinChangeAsks`.
+
+### N201. The origin of `og` media, and a relative `og.image.url` (§4.8.1, §5.5)
+
+- Facts: §4.8.1 says "Clients SHOULD NOT load `og` media from other
+  origins", and §5.5 that clients load it from no other origin. For a web
+  client the origin is its page's. Neither says what it is for a client that
+  is no web page, nor whether `og.image.url` is absolute.
+- Question: is it the origin of the server's WebSocket address, with `https`
+  for `wss` and `http` for `ws`? And is a relative URL allowed, and against
+  what is it resolved? A web client's browser resolves one against its page,
+  so a server tried only with that client may send one.
+- Interim (M3.12b, brief B2): that origin only, the scheme, host and port
+  once normalized. A relative URL, one without a scheme included, is not
+  resolved. Such a card, and one whose server keeps its files on another
+  host, has no preview, and no failure is said. From a `ws://` server that is
+  not loopback nothing is fetched at all (B3; docs/DESIGN.md §9.5).
+- Read from aprond's code (`b9ca7aa`, `fileURL`), not observed: its
+  `og.image.url` is its base address and a path, so absolute.
+- What would settle it: the spec naming the origin for such a client, and
+  saying that the URLs of `og` are absolute, or what they are relative to
+  (the user raises it).
+- Related: N194, the same for an upload's `url`; N23, for `write_url`.
+- Code and test: `target` in `internal/safeget/safeget.go`;
+  `TestN201_PreviewOnlyFromTheServersOwnOrigin`, and more forms in
+  `TestCheck`.
 
 ## Closed
 

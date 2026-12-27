@@ -845,7 +845,7 @@ names kitty and ghostty. Mockup:
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
 | **M3.12a** the file card | The `upload` row of D§8.10 in place of the label `upload: <title>`: title, `description`, the type of `og.video` or `og.audio`, `uploading…` without `url`; the hint `o: link`. Nothing fetched, and other embeds keep their label. No mockup of its own (the previews' step 8) | item 21 (the card) | planned | |
-| **M3.12b** fetch and decode | `og.image` fetched under D§9.5's rules, also where it names the shared file itself, as aprond's does; its header checked before the decode, then decoded (PNG, WebP, a GIF's first frame, and JPEG, turned upright as its EXIF orientation says) within 20 MiB, 25 million pixels and 30 s; fuzz tests and a decompression bomb. Two packages that nothing calls yet: c connects them to the client. Built in parallel with a, an agreed exception (the user, 2026-12-26). Nothing on screen yet | item 21 (fetch and decode) | in progress (m3/image-fetch) | |
+| **M3.12b** fetch and decode | `og.image` fetched under D§9.5's rules, also where it names the shared file itself, as aprond's does: the server's own origin only, `http` only from a loopback server, one GET with no credentials, proxy or redirect. Within 20 MiB, 25 million pixels, 30 s and 320 MiB of memory for a decode (the last from the code review; interim, docs/BACKLOG.md), its header checked before the decode, one decode at a time, then decoded (PNG, WebP, a GIF's first frame, and JPEG, turned upright as its EXIF orientation says); fixed words for a failure; fuzz tests and a decompression bomb. Two packages that nothing calls yet: c connects them to the client. Built in parallel with a, an agreed exception (the user, 2026-12-26). Nothing on screen yet. Turning upright is in: 487 non-test lines without comments and blank lines (614 with them), against the brief's 500; 596 (769) with the reviews' fixes (it stays: the user, 2026-12-26) | item 21 (fetch and decode) | in review; brief `docs/briefs/M3.12b.md`; closes item 21 (fetch and decode) | #679 |
 | **M3.12c** draw it | After a and b. Connects b's packages to the client. `p`, or a tap on its hint, opens and closes a message's previews; loading and failure lines; clipped by the pane and by what lies over it; which terminals get kitty graphics, rex among them, also over ssh; sixel or iTerm2 images where Bubble Tea finds them, half-blocks elsewhere, none in ASCII mode or without colors | item 21 (the rest) | planned | |
 
 ## Next
@@ -1106,7 +1106,7 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
     M3.1c1 `Esc` delay) `Esc` delay: done #372.
 21. The upload card and image previews (D§8.10, D§9.5; added 2026-12-22, the
     user; the card from M4's 6a). (M3.10a2 `o` lists its `url`; M3.12a card;
-    M3.12b fetch and decode; M3.12c the rest)
+    M3.12b fetch and decode, done, #679; M3.12c the rest)
 Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.
 
 ### M4

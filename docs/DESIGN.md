@@ -95,8 +95,8 @@ internal/sanitize/   the only producer of screen-safe text; confusable skeleton;
 internal/out/        the only writer of server data to stdout/stderr for the CLI commands; takes sanitize.Safe and render.Line
 internal/debuglog/   the --debug frame log and the UI's read-state log (reads.log): redacts secrets, escapes through sanitize, opens its private files through persist and rotates them itself; imported by cmd only (and client's tests)
 internal/render/     markdown and message rendering to styled lines
-internal/safeget/    (planned, M3.12b) the one HTTPS GET of a server's media URL: origin, redirect and credential rules, size and time caps, URL-free errors (D§9.5, D§9.6)
-internal/preview/    (planned, M3.12b) an og.image through safeget: header check, decode (PNG, JPEG, WebP), limits
+internal/safeget/    the one HTTPS GET of a server's media URL: origin, redirect and credential rules, size and time caps, URL-free errors (D§9.5, D§9.6); built for preview (M3.12b, docs/briefs/M3.12b.md)
+internal/preview/    an og.image through safeget: header check, decode (PNG, JPEG, WebP, a GIF's first frame), limits, one decode at a time (M3.12b); nothing calls it until M3.12c
 internal/livetext/   HTTPS GET of live text, append edits, PUT writer (for pipe), URL-free errors
 internal/vtembed/    VT emulator wrapper: pre-filter, bytes in, compact cell grid out
 internal/notify/     everything the client itself writes out of band: bell, OSC 9, OSC 777, OSC 52 copy, passthrough wrapping
@@ -120,6 +120,8 @@ client                     ──> addr, auth, store, proto, sanitize
 out                        ──> render, sanitize
 debuglog                   ──> addr, persist, sanitize
 config                     ──> safeopen
+preview                    ──> safeget
+safeget                    ──> addr
 render                     ──> sanitize
 auth                       ──> addr, persist
 persist                    ──> safeopen
@@ -129,9 +131,9 @@ testutil/fakeserver, testutil/hostile
                            import nothing of this module
 
 Planned, no code yet:
-client                     ──> preview (M3.12b), livetext
+client                     ──> preview (M3.12c), livetext
 ui                         ──> vtembed
-preview (M3.12b), livetext ──> safeget
+livetext                   ──> safeget
 vtembed                    ──> sanitize
 notify                     ──> sanitize (M4: the text of OSC 9 and OSC 777)
 ```
@@ -146,8 +148,9 @@ Rules that tests enforce (`internal/archtest`):
   above say (`allowedImports` in `imports_test.go` holds the same lists). A
   new import is a decision: it changes both. So only `cmd` and
   `signin` import `out`, and only `cmd` imports `debuglog`.
-- `proto`, `store`, `addr`, `auth`, `persist`, `client`, `livetext` import no
-  Charm package and nothing from `ui`, `render`, or `vtembed`.
+- `proto`, `store`, `addr`, `auth`, `persist`, `client`, `livetext`,
+  `safeget`, `preview` import no Charm package and nothing from `ui`,
+  `render`, or `vtembed`.
 - `safeopen` imports nothing of this module, and only `config` and `persist`
   import it: the one place that opens and reads the config and state files
   (§9.6). No non-test file of `config`, `persist` or `auth` calls
@@ -215,7 +218,7 @@ Why the extra packages:
   stricter handling, and checkpoints are not. `auth` uses only the file rules
   of `persist` (private files, atomic writes, lock files, D§9.6) for the
   account store; `persist` knows nothing of tokens.
-- `safeget` (planned, M3.12b) holds the GET rules once: `preview` uses it
+- `safeget` holds the GET rules once: `preview` uses it
   first, `livetext` from M4. Neither it nor `preview` imports Charm, `ui`,
   `render` or `vtembed`; `preview` is apart so that its decoder is fuzzed
   without HTTP.
@@ -1226,8 +1229,8 @@ inside a segment (N37).
 | Recovery buffer per room | 10 000 records | D§6.3 | `client.BufferMax` | `TestVP4_OverflowRestartsAboveDropped` |
 | `append` text shown per embed | 256 KiB | The start is cut and marked `[truncated]` (D§8.10). | (planned) | (planned) |
 | Terminal embeds | D§9.4 | | (planned) | (planned) |
-| One image preview (D§8.10): bytes fetched, pixels its header states, time | set in slice M3.12b | Not decoded; one line says `no preview: too large` or `no answer`. | (planned) | (planned) |
-| Image previews kept, all servers | set in slice M3.12c | Those longest out of view are dropped, and fetched again when back in view while still open. | (planned) | (planned) |
+| One image preview (D§8.10): bytes fetched, bytes of the answer's headers, pixels its header states, time of the fetch and the decode (the wait for a decode not counted), memory of one decode | 20 MiB; 64 KiB; 25 000 000; 30 s; 320 MiB (slice M3.12b, `docs/briefs/M3.12b.md`). The memory is the most the decode allocates, but for a PNG's garbage (below), worked out from the file before it, for the sender picks the bytes a pixel takes. So these are refused under 25 million pixels: a progressive JPEG over about 22.2 million (4:2:2), 17.6 million (4:4:4), 18.5 million (CMYK with two parts sampled at half) or 13.9 million (other CMYK); a 16-bit PNG over about 20.9 million, or 13.9 million interlaced, less with a large file (18.8 and 12.5 million at 20 MiB); an 8-bit PNG only when very wide: one row over about 13.9 million, two over 20.9 million, interlaced under a dozen rows over 11.9 (one row) to 24 million, and at 25 million pixels with a file of over 16 MiB also three rows, or interlaced and wider than about 26,000 pixels (`TestWidePNGs`); a lossless WebP over about 17.1 million, and a lossy one with alpha over about 12.5 million, less by the file's own size (14.0 and 10.2 million at 20 MiB), for either can hold 218 MB of Huffman tables whatever its size. A WebP counts as long as it says it is, for that much is taken before it is read. The other common kinds reach 25 million (`TestLargestPictures`). A PNG with another chunk before its header counts as 16-bit and interlaced, a WebP whose chunks can't be followed to its picture as one with alpha. For a PNG, twice what it uses is counted: its file can have small tables and buffers made again and again, and Go lets such garbage grow by about as much as is in use before it collects it. In use is what the whole program holds, not only the picture, and the rest of it is not counted: a PNG of 1 by 1 pixel and 19 MiB of empty chunks, counted as 34 MiB, grew the heap by 36 MiB in a program with nothing else, and by 233 MiB in one that held 200 MiB. M3.12c, which keeps pictures, plans for that. Go may still hold the last picture's garbage beside it. | No picture: `preview`'s error says `too large`, or `no answer` when the time ends before the last byte or the answer's headers are over their limit; the line `no preview: …` is M3.12c's. | `preview.MaxBytes`, `preview.MaxPixels`, `preview.Timeout`, `preview.MaxMemory`, `safeget.maxHeaderBytes` | `TestFailureWords`, `TestDecompressionBombs`, `TestReadsAreSmallAndStop`, `TestDecodeMemoryLimit`, `TestDecodeMemoryCounted`, `TestLargestPictures`, `TestWebPPart`, `TestHeaderLimit` |
+| Image previews kept, all servers | set in slice M3.12c, counting that a PNG's decode can grow the heap by about as much again as they take (the row above) | Those longest out of view are dropped, and fetched again when back in view while still open. | (planned) | (planned) |
 | Rooms learned without a listing (from messages, or the probe's partial listing) | the room limit above | As the Rooms row above says. | `store.Limits.Rooms` | `TestRoomListLearnedRoomsCapped` |
 | Joined rooms of one server | the room limit above; the session notes at most 64 more joined rooms with no row (`client.droppedExtra`) | As the Rooms row above says. | `store.Limits.Rooms`, `client.droppedExtra` | `TestRoomListJoinedFloodBoundsStoreAndSession` |
 | `#` popup matches | 200 | The popup keeps the first 200 rows, and its edge reads `1–8 of 200+`; working out the rows visits each room at most once. | `ui.compRooms` | `TestCompletionRoomsCap` |
@@ -4981,25 +4984,47 @@ Mentions (§3.5.5, A.3; decision 8):
 
 | Kind | Rendering | Protocol | Capability | Fallback |
 |---|---|---|---|---|
-| `upload` | A file card (planned, slice M3.12a; until then the label `upload: <title>`): `title` (else `og.title`, else `file`: `title` is optional, §4.8.4), the hint `o: link` (the card's link to `url`, §4.8.4; slice M3.10a2 built `o`), and from `og` the `description` and the media type of `og.video` or `og.audio` when present (§4.8.1; `og` has no size). The type of `og.image` is not shown: it is the preview's (a `before.png` may have a WebP thumbnail), not the file's. Pending (no `url`): `uploading…`. The file is never fetched, and its preview not yet (D§9.5; planned, M3.12, below): `o` lists `url` to copy or open (D§8.6; built in slice M3.10a2, `docs/briefs/M3.10a2.md`). An upload that failed is not in the snapshot (§4.8.3), so nothing is drawn for it. | §4.8.4 | (incoming needs none) | - |
+| `upload` | A file card (planned, slice M3.12a; until then the label `upload: <title>`): `title` (else `og.title`, else `file`: `title` is optional, §4.8.4), the hint `o: link` (the card's link to `url`, §4.8.4; slice M3.10a2 built `o`), and from `og` the `description` and the media type of `og.video` or `og.audio` when present (§4.8.1; `og` has no size). The type of `og.image` is not shown: it is the preview's (a `before.png` may have a WebP thumbnail), not the file's. Pending (no `url`): `uploading…`. Nothing is fetched yet, and later only the preview's picture, which is the file itself where `og.image.url` names it (D§9.5; planned, M3.12c, below): `o` lists `url` to copy or open (D§8.6; built in slice M3.10a2, `docs/briefs/M3.10a2.md`). An upload that failed is not in the snapshot (§4.8.3), so nothing is drawn for it. | §4.8.4 | (incoming needs none) | - |
 | `append` | `body.text` followed by the text from `GET url`, as one text in the body's format; U+0008 removes the code point before it, U+000C removes all text from `url` before it; no card (§4.8.5). Without `url`: "waiting for writer". When the GET ends or fails, keep what is shown until the closing snapshot. At most 256 KiB is shown; only the part after the last finished block is parsed again on each update (S-M9). | §4.8.5 | (incoming needs none) | - |
 | `terminal` | `output`, or the bytes of `GET url`, through the VT emulator: a region inside **our own border**, the last rows that have text, sized as in D§8.1; `Enter` opens the expanded view (§4.8.6). Past its budget: a card `output too complex to show` (D§9.4). | §4.8.6 | (incoming needs none) | - |
 | other | From `og` (`title`, `description`, `site_name`) if present; else a card with the kind name, `title`, and `url` (§3.5.2). No media is loaded (§4.8.1). | §3.5.2 | - | - |
 
-- **Image previews** (planned, M3.12b and c; mockup
-  `docs/mockups/m3.12-image-previews.html`). `p` in selection mode, on a
-  message with a card whose `og.image` is on the server's origin, fetches that
-  preview (D§9.5) and draws it under the card, at most 40 columns and 12 rows
-  and never wider than the pane; `p` again closes it. A message with several
-  opens and closes them all. Without a preview the card has no `p` hint, and
-  `p` says that there is none.
-  - **How it is drawn.** apron-tui decodes the picture (PNG, JPEG, WebP) and
-    sends the terminal one it encoded itself: the sender's bytes never reach
-    the terminal. Kitty graphics where the terminal has them, sixel or iTerm2
-    images where Bubble Tea finds those instead, half-blocks elsewhere. In
-    ASCII mode, or without colors (`NO_COLOR`, or a terminal with none),
-    nothing is fetched, and one line says `no preview: this terminal can't
-    show one`.
+- **Image previews** (fetch and decode built, M3.12b; the rest planned,
+  M3.12c; mockup `docs/mockups/m3.12-image-previews.html`). `p` in selection
+  mode, on a message with a card whose `og.image` is on the server's origin,
+  fetches that preview (D§9.5) and draws it under the card, at most 40 columns
+  and 12 rows and never wider than the pane; `p` again closes it. A message
+  with several opens and closes them all. Without a preview the card has no
+  `p` hint, and `p` says that there is none.
+  - **The picture** (built in slice M3.12b, `docs/briefs/M3.12b.md`;
+    `internal/preview`). PNG, JPEG, WebP and the first frame of a GIF, told
+    apart by their first bytes, never by the `Content-Type` or
+    `og.image.type`. An animated WebP can't be read. A GIF whose first frame
+    covers only part of its screen gives that part alone, its pixels counted
+    by the screen. A JPEG whose EXIF orientation is 2 to 8 is turned or
+    mirrored upright (a view over the decoded picture, no second copy); any
+    other value, and other formats, stay as stored. The pixels are those the
+    picture's header states, checked before the decode, as is the memory the
+    decode would take (D§4.6); `og.image`'s `width` and `height` are not
+    used. One picture is decoded at a time, and the decoder gets at most 512
+    bytes a read, none once the time is up or the fetch is cancelled.
+  - **A failure's words** (built in M3.12b): `the server says <status>`;
+    `the server sent another address` (301, 302, 303, 307, 308); `too large`
+    (over a limit of D§4.6 other than the headers', also the time ending
+    while the decoder still reads); `not a picture I can read` (another
+    format, a broken or empty one, one without pixels); `the server's
+    certificate is not valid`; `no answer` (no connection, one that ends
+    early, anything not HTTP over the expected transport, headers over their
+    limit, the time ending before the last byte); `the connection is not
+    secure` (a `ws://` server that is not loopback). They hold nothing from
+    the server but the status number. A cancel is no failure and has no
+    words.
+  - **How it is drawn.** apron-tui sends the terminal a picture it encoded
+    itself: the sender's bytes never reach the terminal. Kitty graphics where
+    the terminal has them, sixel or iTerm2 images where Bubble Tea finds those
+    instead, half-blocks elsewhere. In ASCII mode, or without colors
+    (`NO_COLOR`, or a terminal with none), nothing is fetched, and one line
+    says `no preview: this terminal can't show one`.
   - **How long.** It stays open until it is closed or the program quits, by
     server, room, message and `embed_id`. It closes, and its picture is freed,
     when the message or the embed goes (deleted, dropped from memory, signed
@@ -6576,8 +6601,8 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
 | WebSocket | `wss://`. `ws://` only to loopback, or after the user says yes or with `--insecure` (D§5.2, N79). Redirects refused through our own `CheckRedirect` (D§5.2). No `Origin`. TLS verification is never turned off. |
 | `GET` live text `url` (§4.8.5) | `https` only (`http` only when the server address itself is loopback). Only when the URL's origin is the server's origin (§4.8.5 "SHOULD NOT connect to live text URLs on other origins", §5.5). No cookies, no `Authorization`, no token, no redirects, no proxy credentials. Read as a stream; UTF-8 decode without BOM, invalid bytes to U+FFFD. |
 | `PUT` `write_url` (§4.8.3, `pipe`, `/upload`, `send`) | The same scheme rule, **the server's origin or one listed in `write_origins`, and no redirects** (D§9.7). No credentials: the URL is the credential. Error status: show the plain-text reason, sanitized. |
-| `GET` `og.image.url` of an `upload` (§4.8.1; planned, M3.12) | Only for a preview the user opened with `p` (D§8.10): then, and again when a dropped one is back in view while it is still open. `https` only (`http` only when the server address itself is loopback), on the server's origin only. No cookies, no `Authorization`, no token, no redirects, no proxy credentials. A byte cap and a timeout; the picture's stated size is checked before it is decoded. Kept in memory only. |
-| Other `og` media, avatars, upload contents | Never fetched: our rule, stricter than the spec: §4.8.1 only keeps `og` media to the server's origin, and §4.8.7 leaves avatar sources to the client. |
+| `GET` `og.image.url` of an `upload` (§4.8.1; the GET built in slice M3.12b, `docs/briefs/M3.12b.md`, `internal/safeget`; what asks for it and keeps it planned, M3.12c) | Only for a preview the user opened with `p` (D§8.10): then, and again when a dropped one is back in view while it is still open. Whatever `og.image.url` names, also the shared file itself; nothing else of an embed. `https` only (`http` only when the server address itself is loopback), on the server's origin only (scheme, host and port once normalized, those of its WebSocket address, a relative URL not resolved: N201; no user name or password): otherwise there is no preview, and from a `ws://` server that is not loopback nothing is fetched at all. One GET: no cookies, no `Authorization`, no token, no `Referer`, no proxy, no redirect followed, no compressed answer asked for or unpacked, TLS verified, `localhost` names dialed as the WebSocket's are, nothing retried, nothing written to disk. At most 20 MiB, 64 KiB of headers and 30 s; the picture's stated size is checked before it is decoded. Kept in memory only. |
+| Other `og` media, avatars, upload contents (but for a file that its `og.image.url` names: the row above) | Never fetched: our rule, stricter than the spec: §4.8.1 only keeps `og` media to the server's origin, and §4.8.7 leaves avatar sources to the client. |
 | Sign-in page | Opened in the system browser only, or shown for the user to open; `https` or loopback `http` (§4.12.1, §4.12.2). |
 | Apron links (A.4) | D§9.3. |
 
@@ -6626,8 +6651,8 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   child would inherit the limit.
 - **Errors never carry URLs** (S-M7). Go's `*url.Error` embeds the full URL,
   so an error from the `PUT` would print `write_url`, and one from a GET would
-  print a capability URL. One helper, in `safeget` (planned, M3.12b), unwraps
-  `*url.Error` and replaces the URL with its origin. Every error from
+  print a capability URL. One helper, `safeget.Redact` (built in M3.12b),
+  unwraps `*url.Error` and keeps the URL's origin at most. Every error from
   `safeget`, `preview` and `livetext` passes through it before it is shown,
   printed, or logged.
 - **The read-state log** (`logs/<key>/reads.log`, D§6.2) is always on in
@@ -6897,7 +6922,7 @@ used.
 | Keychain (optional) | `github.com/zalando/go-keyring` | v0.2.8 |
 | Config file (TOML) | `github.com/BurntSushi/toml` | v1.6.0 |
 | NFC, NFKC, case folding | `golang.org/x/text` | v0.44.0 |
-| WebP decoding (M3.12b) | `golang.org/x/image/webp` | set when added |
+| WebP decoding (M3.12b) | `golang.org/x/image/webp` | v0.49.0 |
 | IDNA for URL hosts (D§9.3) | `golang.org/x/net/idna` | v0.63.0 |
 | Pseudo-terminal for `pipe` (M5) | `github.com/creack/pty` | v1.1.24 |
 

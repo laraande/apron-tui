@@ -100,8 +100,10 @@ var allowedImports = map[string][]string{
 	"internal/notify":   nil,
 	"internal/out":      {"internal/render", "internal/sanitize"},
 	"internal/persist":  {"internal/safeopen"},
+	"internal/preview":  {"internal/safeget"},
 	"internal/proto":    nil,
 	"internal/render":   {"internal/sanitize"},
+	"internal/safeget":  {"internal/addr"},
 	"internal/safeopen": nil,
 	"internal/sanitize": nil,
 	"internal/signin": {
@@ -200,7 +202,7 @@ func TestImportListsSeeded(t *testing.T) {
 // through others; allowedImports holds what each imports itself.
 func TestImportRules(t *testing.T) {
 	charmOK := map[string]bool{"ui": true, "render": true, "vtembed": true, "notify": true}
-	core := map[string]bool{"proto": true, "store": true, "addr": true, "auth": true, "persist": true, "client": true, "livetext": true}
+	core := map[string]bool{"proto": true, "store": true, "addr": true, "auth": true, "persist": true, "client": true, "livetext": true, "safeget": true, "preview": true}
 	noUI := map[string]bool{"ui": true, "render": true, "vtembed": true}
 
 	for _, p := range listPackages(t) {
