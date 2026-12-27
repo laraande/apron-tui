@@ -202,6 +202,21 @@ func TestN142_NickIsAlreadyYours(t *testing.T) {
 	}
 }
 
+// N142: a held name this long may be the start of a longer one, so /nick
+// with it is sent; the longest name compared is not.
+func TestN142_NickLongNameIsNeverAlreadyYours(t *testing.T) {
+	for n, sent := range map[int]int{4092: 0, 4093: 1, 4096: 1} {
+		m, _, rec := localShell(true)
+		name := strings.Repeat("n", n)
+		m.servers[0].youName = name
+		m.draft, m.back = []rune("/nick "+name), 0
+		keys(m, "enter")
+		if len(rec.names) != sent {
+			t.Errorf("%d bytes: %d writes, want %d", n, len(rec.names), sent)
+		}
+	}
+}
+
 // C8 (B4): while an earlier name write waits, the name held now does not
 // decide: the newest /nick is queued behind it, and the client's check
 // decides when its turn comes (found by the code and spec reviews).

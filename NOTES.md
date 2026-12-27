@@ -237,7 +237,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N139 | Length of room and user ids in the positions files | upstream | M2 | `TestN139_PositionsFileStaysWithinLimit`, `TestSaveHugeUserIDLosesItsEntry`, `TestSaveEmptiedUsersDoNotFillTheFile`, `TestSaveOverLimitDropsLongestActiveRoomsLast`, `TestSnapshotLeftOutIsForgotten`, `TestSaveOverLimitKeepsLiveUserRooms`, `TestSaveHugeDeadUserIDGoesBeforeLiveRooms`, `TestN139_TailChangeOfIdentitySaveKeepsNewUser`, `TestTailResumeKeepsLiveUserRooms`, `TestSnapshotLeftOutCountsLiveUser`, `TestStateKeepsSignedInUserRooms`, `TestStateCopyUserNamesNewUserLive` | open, interim; found in the fix-positions-file-over-limit spec review, 2026-12-16; ours: two accounts in one tail file, no warning; decided by the user, 2026-12-22 |
 | N140 | A thread's `T` before it was opened, and a mark read | ours | M3 | `TestN140_ThreadChangedPastT`, `TestN140_ListingPastT`, `TestN140_FirstSeenPositionIsT`, `TestN140_OpeningClearsMark`, `TestN140_MarkReadOfThreadClearsMark`, `TestN140_NoMarkWithoutHistory`, `TestN140_OwnMessageIsNoNewsAfterListing`, `TestN140_OpeningSavesTAsShown`, `TestN140_LogRestartForgetsT`, `TestN140_MarkGoesWithCapability`, `TestN140_MarkReadPastOwnMessage`, `TestN140_MarkReadAllClearsThreadMark`, `TestN140_LogRestartWhileClosedForgetsT`, `TestN140_MarkReadInOpenedThreadSavesTAsShown`, `TestN140_LiveReactionMarksThread`, `TestN140_LiveMembershipMarksThread`, `TestN140_LogRestartInProcessForgetsT`, `TestN140_UpdatedLowerHeadKeepsT`, `TestN140_OwnReactionIsNoNews`, `TestN140_LogRestartKeepsOpenedThreadT`, `TestN140_ReactionWithBadFromStillCounts`, `TestServerCursorThreads` | open, interim; decided by the user, 2026-12-16 (M3.1a B4, B5); revisit with slice j (threads); M3.8a1: the server's cursor at or above the newest change clears the mark |
 | N141 | A write that sets state, resent after `retry_after`: same params, or built again | ours | M3 | `TestN141_IntentResentUnchangedAfterWait`, `TestSaveStaleParamsRebuilt` | open, interim; found in the outbox refactor's spec review, 2026-12-16; revisit with the reactions slice; a save is built again under a new `id` when the message has a newer snapshot (M3.5a1) |
-| N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | `TestN142_NickComparesExact`, `TestN142_NickIsAlreadyYours`, `TestN142_NickNewestWinsOverAWaitingWrite`, `TestN142_NickAfterTheOutboxIsDropped`, `TestN142_RoomSetExactNeverChanged`, `TestN142_RenameAlreadyHeld`, `TestN142_RenameQueuedWhenNotListed`, `TestN142_EditMentionsNormalizedNotChanged`, `TestN142_NickAfterStallDrop` | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check; `me {name}`'s: M3.1b3 (B4), exact comparison, never `changed meanwhile`; `room_set`'s change: M3.2a1 (B2), the same; the UI's "already" at typing: M3.2a3 (B6), `TestN142_RenameAlreadyHeld`; the input checks only while live and listed, the user, 2026-12-19; a save's edit: exact, never `changed meanwhile` when the snapshot has its own text (M3.5a1) |
+| N142 | A server that normalizes a value a write sets, and the "changed meanwhile" test | upstream | M3 | `TestN142_NickComparesExact`, `TestN142_NickIsAlreadyYours`, `TestN142_NickNewestWinsOverAWaitingWrite`, `TestN142_NickAfterTheOutboxIsDropped`, `TestN142_RoomSetExactNeverChanged`, `TestN142_RenameAlreadyHeld`, `TestN142_RenameQueuedWhenNotListed`, `TestN142_EditMentionsNormalizedNotChanged`, `TestN142_NickAfterStallDrop`, `TestN142_NickLongNameIsSent`, `TestN142_NickLongNameAfterALostReply`, `TestN142_CutNameNeverHolds`, `TestN142_NickLongNameIsNeverAlreadyYours` | open, interim; found in the outbox refactor's spec review, 2026-12-16; each write's slice pins its check; `me {name}`'s: M3.1b3 (B4), exact comparison, never `changed meanwhile`; `room_set`'s change: M3.2a1 (B2), the same; the UI's "already" at typing: M3.2a3 (B6), `TestN142_RenameAlreadyHeld`; the input checks only while live and listed, the user, 2026-12-19; a save's edit: exact, never `changed meanwhile` when the snapshot has its own text (M3.5a1) |
 | N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires`, `TestN143_JoinLeaveSentOnFailedRecovery`, `TestN143_RoomWritesSentOnFailedRecovery`, `TestN143_SaveWithoutEditNotDoneOnFailedRecovery`, `TestN143_MovedSaveWaitsOnFailedRecovery`, `TestN143_MovedSaveGoesOnAfterRetry`, `TestN143_WaitWithOwnRoomFailedExpires`, `TestN143_MovedSaveWithoutEditNotDone`, `TestN143_StalledSaveWaitExpires` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why; a join or leave is written, not held (M3.1d1, decided by the user, 2026-12-17: its check reads only the sidebar); so are a room change, add and remove (M3.2a1, B4: a change reads only a joined room's record, an add or remove nothing); a save waits so for the room its message was moved to as well (decided by the user, 2026-12-23) |
 | N144 | Line breaks in a `command`'s `body.text` | upstream | M3 | `TestN144_CommandKeepsLineBreaks` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (the user); observed: apron-server-go `3b08304`'s command parser (`commands.Parse`, `Cut`) splits at the first whitespace of any kind, a line break too, and keeps the rest, line breaks inside, as the arguments, by reading its source, 2026-12-16; the live check is `handcheck/m3.1b2.hc` and the PR's by-hand item |
 | N145 | The link from a `~private` notice to the command it answers | upstream | M3 | `TestN145_PrivateNoticeWhileWritten`, `TestN145_RoomlessAnswerUnderItsLine`, `TestN145_RoomlessAnswerKeptOnFailure`, `TestN145_RoomlessAnswerWithNameWritten`, `TestN145_AnswerAfterTheRoomLeft`, `TestN145_NoLinkAfterStallDrop`, `TestN145_NoLinkToNextAfterStallDrop`, `TestN145_HoldKeptAfterFailure`, `TestN145_NoHoldAfterServerAnswer`, `TestN145_NoLinkToNextAfterDiscard`, `TestN145_DiscardHoldKept`, `TestN145_HeldNoticeOfAGoneRoom`, `TestN145_NoHoldWithoutAWrite`, `TestN145_HoldIsOneRooms`, `TestN145_HoldAfterQueuedAgain`, `TestN145_HoldIsTheCommandsRoom`, `TestN145_HoldKeptByRetryAfter`, `TestN145_HoldMovesToTheNewest`, `TestN145_NoHoldAfterATakeover`, `TestN145_ConnectionEndEndsHold`, `TestN145_OpenWrite`, `TestN145_OpenWriteOddReplies`, `TestN145_OpenWriteWhileWritten` | open, interim; after a command ends with a write open, no notice of its room (or with no room) is linked until the server answers a later one or the connection ends (fix-late-command-answer, the user, 2026-12-23); clarification needed; found in M3.1b2, 2026-12-16 (its brief, B16); interim, set in M3.1b4 (B5): linked while the command is written with no result and the rooms are the same (or both none), shown under its line in the server log; observed: aprond sends `/help`'s notice before its result, in the command's room, by reading its source, 2026-12-17; the live check is `handcheck/m3.1b4.hc`; linking while stalled and a roomless answer's 3 lines kept by the user, 2026-12-17 (N145's Cost) |
@@ -298,6 +298,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N200 | What a file card shows of an `upload` that has `og`: which title, whose media type, and whether it is still pending (§4.8.1, §4.8.4) | upstream | M3 | `TestN200_CardTitle`, `TestN200_CardType`, `TestN200_CardPending` | open, interim; the brief's decisions, 2026-12-26 (M3.12a, B2 to B4): `title` before `og.title`; the type of `og.video`, else `og.audio`, as the file's; pending until `url`, also with `og`; not observed on aprond or the demo |
 | N201 | Which origin a client that is no web page may load `og` media from, and a relative `og.image.url` (§4.8.1, §5.5) | upstream | M3 | `TestN201_PreviewOnlyFromTheServersOwnOrigin` | open, interim (M3.12b, B2): only that of the server's WebSocket address, `https` for `wss` and `http` for `ws`; a relative one is not resolved; otherwise there is no preview, and no failure is said; aprond (`b9ca7aa`) sends its base address and a path, so an absolute one (read from its code, not observed) |
 | N202 | An `@id` that apron-tui draws inside a removed escape sequence: is it a mention (§3.5.5, A.3) | ours | M3 | `TestN202_HiddenMentionNotSent`, `TestN202_PickedHiddenMentionNotSent`, `TestN202_EditHiddenMentionNotSent`, `TestN202_PlainEditKeepsEveryMention`, `TestN202_EditFollowsFormatChange`, `TestN202_DeletedEditKeepsItsFormat`, `TestN202_SentTextDecidesMarkdown`, `TestN202_CommandKeepsEveryMention`, `TestN202_LinkTitleMentionSent` | open, interim: no, so it is not in `body.mentions` (the user, 2026-12-26) |
+| N203 | A name with no length limit (§3.3.1, §5.6) | upstream | M3 | `TestN203_KeptNameCut`, `TestN203_YourNameIsToldCut` | open, interim: a name is kept up to 4 096 bytes (the user, 2026-12-26: fix-kept-users-byte-cap's F2) |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -3002,22 +3003,21 @@ identity" (§3.3.3); a removed account (`new: {}`) has its memberships
 dropped (v10). The spec does not say whether the server also sends
 membership records, or whether a client rewrites its member lists.
 
-- Interim: a rename, or a new `user_id` with `old`, of a member of a room
-  named after its people (N85) gives the member its new name, kept under
-  both ids; the member list stays as the server last gave it, under the
-  old `user_id`, until the next listing. A removed account stays in the
-  list until then. Since M2.4f1 (brief `docs/briefs/M2.4f1.md`) the name
-  is kept under both ids for every user, yours too (`you` or `new` with
-  `old`, N70): the old id stands for the new one from then on (design
-  §4.3), so each later rename reaches it, and a `new` (or `you`) that
-  leaves the name out takes the old id's kept one when the new id has no
-  kept name, or stood for another account's newer id (N94). When neither
-  id has a kept name yet, the link is still kept, and the new id's first
-  name reaches the old one;
-  at 50,000 such ids the earlier ones are let go. An id stands for
-  one account only, the latest that named it `old`, and an account keeps
-  at most 64 earlier ids linked: past that, an old id keeps the name it
-  has, so a hostile server cannot make each notification slower (§5.6).
+- Interim: a rename, or a new `user_id` with `old`, of a member of a room named
+  after its people (N85) gives the member its new name, kept under both ids; the
+  member list stays as the server last gave it, under the old `user_id`, until
+  the next listing. A removed account stays in the list until then. Since M2.4f1
+  (brief `docs/briefs/M2.4f1.md`) the name is kept under both ids for every
+  user, yours too (`you` or `new` with `old`, N70): the old id stands for the
+  new one from then on (design §4.3), so each later rename reaches it, and a
+  `new` (or `you`) that leaves the name out takes the old id's kept one when the
+  new id has no kept name, or stood for another account's newer id (N94). When
+  neither id has a kept name yet, the link is still kept, and the new id's first
+  name reaches the old one; at 50,000 such ids, or when the kept users pass 32
+  MiB (design §4.6), the earlier ones are let go. An id stands for one account
+  only, the latest that named it `old`, and an account keeps at most 64 earlier
+  ids linked: past that, an old id keeps the name it has, so a hostile server
+  cannot make each notification slower (§5.6).
   A removed account's kept user object is forgotten, under every id it
   had. The people index (design §4.3; slice M3.2a5) lists each member
   under the newest `user_id` of their account, by the same link, before
@@ -4804,16 +4804,15 @@ Found in the M2.4f1 spec review, 2026-12-14.
 
 ### N137. A kept name older than a later message's recorded `from` (§3.3.1, §3.3.3, §4.2.2; D§4.3)
 
-§3.3.1 says to show each field from the kept user object, the recorded
-one only as the fallback, and §3.3.3 sends a `user` notification only as
-a MAY, and only to connections that share a room with the user. Since
-slice M2.4f1 (brief `docs/briefs/M2.4f1.md`) every user is kept until
-the 50,000 cap (B5), and a listing no longer drops anyone. A user who
-leaves the last room you share and renames reaches you by no current
-object; his later messages (posted without joining, §4.2.2, or in a
-history page) carry the new name in `from`, and the pane shows the old
-kept one for the rest of the session, after a reconnect too. Found in
-the M2.4f1 spec review, 2026-12-14.
+§3.3.1 says to show each field from the kept user object, the recorded one only
+as the fallback, and §3.3.3 sends a `user` notification only as a MAY, and only
+to connections that share a room with the user. Since slice M2.4f1 (brief
+`docs/briefs/M2.4f1.md`) every user is kept until the 50,000 cap (B5) or 32 MiB
+of kept users (design §4.6), and a listing no longer drops anyone. A user who
+leaves the last room you share and renames reaches you by no current object; his
+later messages (posted without joining, §4.2.2, or in a history page) carry the
+new name in `from`, and the pane shows the old kept one for the rest of the
+session, after a reconnect too. Found in the M2.4f1 spec review, 2026-12-14.
 
 - Question (upstream, and for the user): (a) keep it as is, the spec's
   rule read literally; (b) a kept user absent from a full listing's
@@ -5014,35 +5013,41 @@ meanwhile`.
   check knows the normalization.
 - What would settle it: the spec listing the normalizations, or saying
   that a result carries the stored value.
-- `me {name}` (slice M3.1b3, B4; decided by the user, 2026-12-16): the
-  check compares the name held for `you` with the name sent, exactly (no
-  trimming, no case folding). Equal: the entry is done, nothing sent and
-  nothing said (the input says `your name on <server> is already
-  <name>; nothing sent` when it is so at typing and no earlier name
-  write waits; while one waits, the line is queued behind it and the
-  check decides when its turn comes). Not equal: sent, and
-  the name in the result's `you` is shown and kept, whatever form the
-  server stored. It never fails as `changed meanwhile`: the newest
-  `/nick` wins, so a name another device set meanwhile is overwritten by
-  design. Cost: a name the server normalizes (trimmed, say) is sent
-  again each time it is typed, and answered with the stored form. A
-  name write dropped at its stall (no answer for 30 s while the server
-  is heard, fix-stalled-command-no-row) no longer waits, and its late result is
-  forgotten: if the server applied it, the name held is stale until a
-  `you` comes (a `user` notification, a sign-in, another `/nick`), and
-  `/nick` of the old name meanwhile says it is already so and sends
-  nothing (kept as the brief's F7; fix-stalled-command-no-row's spec
-  review).
+- `me {name}` (slice M3.1b3, B4; decided by the user, 2026-12-16): the check
+  compares the name held for `you` with the name sent, exactly (no trimming, no
+  case folding). Equal: the entry is done, nothing sent and nothing said (the
+  input says `your name on <server> is already <name>; nothing sent` when it is
+  so at typing and no earlier name write waits; while one waits, the line is
+  queued behind it and the check decides when its turn comes). Not equal: sent,
+  and the name in the result's `you` is shown and kept, whatever form the server
+  stored. It never fails as `changed meanwhile`: the newest `/nick` wins, so a
+  name another device set meanwhile is overwritten by design. Cost: a name the
+  server normalizes (trimmed, say) is sent again each time it is typed, and
+  answered with the stored form. A name over 4 092 bytes is sent each time too:
+  a name is held cut at 4 096 bytes (design §4.6, N203), so one that long may be
+  the start of a longer one (fix-kept-users-byte-cap; `NameHeld`). One
+  exception: when its reply is lost and you are signed in again only after the
+  resend window (`ResendWindow`, 60 s), it is not sent again, and its entry ends
+  as failed (`Expired`, it may have been applied) even when the server applied
+  it, since the name held never counts as equal; a shorter name is found held
+  then, and the entry is done. A name write dropped at its stall (no answer for
+  30 s while the server is heard, fix-stalled-command-no-row) no longer waits,
+  and its late result is forgotten: if the server applied it, the name held is
+  stale until a `you` comes (a `user` notification, a sign-in, another `/nick`),
+  and `/nick` of the old name meanwhile says it is already so and sends nothing
+  (kept as the brief's F7; fix-stalled-command-no-row's spec review).
   Observed against apron-go/11 or the demo: not yet (`handcheck/m3.1b3.hc`
   tries `/nick` against aprond).
-- Tests: `TestN142_NickComparesExact` (`internal/client`: the check
-  and the queued write), `TestN142_NickIsAlreadyYours` (`internal/ui`:
-  the input's words), `TestN142_NickNewestWinsOverAWaitingWrite`
-  (`internal/ui`: queued behind a waiting name write),
-  `TestN142_NickAfterTheOutboxIsDropped` (`internal/ui`: a write the
-  outbox dropped no longer waits), `TestN142_NickAfterStallDrop`
-  (`internal/ui`: nor one dropped at its stall). Emoji pins its with its
-  slice.
+- Tests: `TestN142_NickComparesExact` (`internal/client`: the check and the
+  queued write), `TestN142_NickIsAlreadyYours` (`internal/ui`: the input's
+  words), `TestN142_NickNewestWinsOverAWaitingWrite` (`internal/ui`: queued
+  behind a waiting name write), `TestN142_NickAfterTheOutboxIsDropped`
+  (`internal/ui`: a write the outbox dropped no longer waits),
+  `TestN142_NickAfterStallDrop` (`internal/ui`: nor one dropped at its stall),
+  `TestN142_NickLongNameIsSent`, `TestN142_NickLongNameAfterALostReply`,
+  `TestN142_CutNameNeverHolds` (`internal/client`) and
+  `TestN142_NickLongNameIsNeverAlreadyYours` (`internal/ui`): a name over 4 092
+  bytes. Emoji pins its with its slice.
 - A change of a room, `room_set` with `room_id` (slice M3.2a1, B2): the
   check compares the room's record with the title and description
   given, exactly, an absent one counting as `""`; equal before any
@@ -6430,6 +6435,24 @@ not an upstream question.
   `TestN202_SentTextDecidesMarkdown`, `TestN202_CommandKeepsEveryMention`,
   `TestN202_LinkTitleMentionSent`, `TestN202_HiddenScanLinear`,
   `TestN202_RuneRangesLinear`, `FuzzMentionHidden`.
+
+### N203. A user's name has no length limit (§3.3.1, §5.6)
+
+§3.3.1 gives `name` no length, and says of a current object that "Each field
+that it carries replaces the kept value". A client that keeps every name whole
+lets a server grow it without bound. N139 asks the same of IDs. Found in the
+fix-kept-users-byte-cap spec review, 2026-12-26.
+
+- Question (upstream): should §3.3.1 bound the length of a name?
+- Interim (F2 of `docs/briefs/fix-kept-users-byte-cap.md`, the user,
+  2026-12-26): a name is kept up to 4 096 bytes, cut at a character's start, and
+  your own is told to the UI so. The screen shows at most 64 cells and 2 048
+  bytes of a name.
+- Cost: two names that differ only after that are taken as one, and `/nick` with
+  a name over 4 092 bytes is always sent (N142).
+- Code: `internal/client/users.go` (`keptName`, `keptYou`). Tests:
+  `TestN203_KeptNameCut`, `TestN203_YourNameIsToldCut`, `TestKeptNameCut`,
+  `FuzzKeptNameCut`.
 
 ## Closed
 

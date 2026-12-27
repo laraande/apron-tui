@@ -200,7 +200,7 @@ func (l *loop) statusReply(id string, res jsontext.Value, err error) bool {
 		// it answers your own request. Another user_id is not.
 		if mr.You != nil && (mr.You.UserID == "" || mr.You.UserID == l.st.userID) {
 			// §3.3.1: you in a result is complete (slice M2.4f1 B2).
-			you := *mr.You
+			you := keptYou(*mr.You)
 			you.UserID = l.st.userID
 			was, _ := l.st.users.name(you.UserID)
 			l.st.users.replace(you)
