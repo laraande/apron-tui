@@ -1,6 +1,6 @@
 // Package preview fetches the picture of a file card's og.image (§4.8.1)
-// through internal/safeget, checks its header and decodes it, within limits
-// (docs/DESIGN.md §8.10, §9.5). An error's text is what follows
+// through internal/safeget, checks its header, decodes it and makes it small
+// enough to keep, within limits (docs/DESIGN.md §8.10, §9.5). An error's text is what follows
 // "no preview: " and holds nothing from the server but a status number; no
 // error holds a URL (§9.6, S-M7). It imports only internal/safeget.
 package preview
@@ -29,6 +29,10 @@ const (
 	MaxPixels = 25_000_000       // the pixels the picture's header states
 	Timeout   = 30 * time.Second // the fetch and the decode together
 	MaxMemory = 320 << 20        // the bytes a decode may allocate
+	// The size a picture is kept at, at most: 40 by 12 cells of up to 20 by
+	// 40 pixels.
+	MaxWidth  = 800
+	MaxHeight = 480
 )
 
 // chunk is the most bytes a decoder gets at a time: Go's decoders can't be
@@ -76,6 +80,8 @@ type Fetcher struct {
 	MaxBytes  int64
 	MaxPixels int64
 	Timeout   time.Duration
+	MaxWidth  int
+	MaxHeight int
 
 	now     func() time.Time
 	waiting func() // called before the wait for the slot
@@ -86,14 +92,16 @@ type Fetcher struct {
 // address server, with no request: nil, ErrNoPreview or ErrNotSecure.
 func Check(server, url string) error { return safeget.Check(server, url) }
 
-// Fetch fetches the picture at url, which the server at server named, and
-// decodes it: at its full size, its bounds starting at (0,0), never without
-// a pixel. It blocks, waiting too while another picture is decoded, which
-// does not count towards the time. When ctx ends it returns ctx's error,
-// which is no failure and has no words.
-func (f *Fetcher) Fetch(ctx context.Context, server, url string) (image.Image, error) {
+// Fetch fetches the picture at url, which the server at server named,
+// decodes it and makes it small (see shrink): a new *image.RGBA of at most
+// MaxWidth by MaxHeight, its bounds starting at (0,0), never without a pixel.
+// size is that of the picture before, upright. It blocks, waiting too while
+// another picture is decoded or made small; neither that wait nor the making
+// small counts towards the time. When ctx ends it returns ctx's error, which
+// is no failure and has no words.
+func (f *Fetcher) Fetch(ctx context.Context, server, url string) (small image.Image, size image.Point, err error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, image.Point{}, err
 	}
 	now := f.now
 	if now == nil {
@@ -112,7 +120,7 @@ func (f *Fetcher) Fetch(ctx context.Context, server, url string) (image.Image, e
 		MaxBytes: max, Timeout: limit, RootCAs: f.RootCAs, DialContext: f.DialContext,
 	})
 	if err != nil {
-		return nil, err
+		return nil, image.Point{}, err
 	}
 	left := limit - now().Sub(start)
 
@@ -122,14 +130,23 @@ func (f *Fetcher) Fetch(ctx context.Context, server, url string) (image.Image, e
 	select {
 	case slot <- struct{}{}:
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return nil, image.Point{}, ctx.Err()
 	}
 	defer func() { <-slot }()
 	// A cancel may have come with the slot.
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, image.Point{}, err
 	}
-	return f.decode(ctx, data, now, now().Add(left))
+	full, err := f.decode(ctx, data, now, now().Add(left))
+	if err != nil {
+		return nil, image.Point{}, err
+	}
+	// Still under the slot: at most one full-size picture is in memory.
+	m, err := f.shrink(ctx, full)
+	if err != nil {
+		return nil, image.Point{}, err
+	}
+	return m, full.Bounds().Size(), nil
 }
 
 // errStopped is what a decoder's read gets once it gets no more bytes.

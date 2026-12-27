@@ -98,7 +98,7 @@ and adds something the user can run or check.
 | **M3.9** | Presence: idle status and typing — sliced | Others see you idle and typing | done |
 | **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log` — sliced | Copy a message link | in progress |
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | next |
-| **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10, but for M3.12a and b, which come before M3.10l | See a shared picture in the message pane | in progress |
+| **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10, but for M3.12a and b, which come before M3.10l, and c1 to c3, built beside M3.10l and before M3.10m (the user, 2026-12-26) | See a shared picture in the message pane | in progress |
 | **M4.x** | One PR each: `/upload`; append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
@@ -750,7 +750,8 @@ by the user, 2026-12-23). e is a slice of its own because it asks the
 server: a thread not joined is in no list until `Ctrl+K` in its room, so
 d alone leaves most of them a bare ID. After M3.12a and then l comes
 m, the quote of the message a link leads to (the user, 2026-12-23; l put
-between them 2026-12-26), and after it M3.12c.
+between them 2026-12-26). M3.12c was to follow m; it is built beside l and
+before m instead (the user, 2026-12-26).
 Before M3.12 come two more requests, "Show a room's title before its ID"
 (g, out of docs/BACKLOG.md with it) and BACKLOG's "Read a room before
 joining", from links too (h to k; the user, 2026-12-24), built in that
@@ -812,11 +813,12 @@ panel's description, which 2 does not name, has no links either:
 
 M3.11 was agreed 2026-12-16 as a row of M3.1 and made an increment of its
 own on 2026-12-18 (the user); M3.12 came from docs/BACKLOG.md on 2026-12-22
-(the user). One feature each; both are built after M3.10, but for M3.12a,
-which comes before M3.10l. Each row is the increment's agreed scope; its
+(the user). One feature each; both are built after M3.10, but for M3.12a
+and b, which come before M3.10l, and c1 to c3, built beside M3.10l and before
+M3.10m (the user, 2026-12-26). Each row is the increment's agreed scope; its
 slice list is proposed at its start, and its table moves under `## Now:`
 then; each row keeps its id, and only its label is shortened to its letter
-(`**a**`). M3.12a and b started early, before M3.10's last slice, so
+(`**a**`). M3.12a, b and c started early, before M3.10's last slice, so
 M3.12's table stays here until M3.10 is done. Until its table moves a row is
 labeled with its full id
 (`**M3.5a**`), which `check_brief.py` reads and the Pages index leaves out.
@@ -831,14 +833,16 @@ Item numbers are those of "Design coverage", M3.
 ### M3.12: image previews
 
 Pulled forward from docs/BACKLOG.md on 2026-12-22 (the user), and built
-after M3.10 (the user, later that day), but for M3.12a, which comes before
-M3.10l (the user, 2026-12-26). The file card it hangs from was
-M4's, and moved here the same day (the user); its hint `o: link` names the
-`o` view that M3.10a2 builds. Agreed
-with it: kitty graphics where the terminal has them, half-blocks
+after M3.10 (the user, later that day), but for M3.12a and b, which come
+before M3.10l, and c1 to c3, built beside M3.10l and before M3.10m (the user,
+2026-12-26). The file card it hangs from was M4's, and moved here the same
+day (the user); its hint `o: link` names the `o` view that M3.10a2 builds.
+Agreed with it: kitty graphics where the terminal has them, half-blocks
 elsewhere (sixel or iTerm2 images where Bubble Tea finds them); loaded with
 `p`, never by itself (an "always show" setting may come later); at most 40
-columns and 12 rows; a message with several opens them all; one stays open until
+columns and 12 rows; a message with several opens them together, at most the
+first ten files that have a preview, the cards after them keeping only
+`o: link` (the user, 2026-12-26; M3.12c2); one stays open until
 closed or quit; a failure is one line, and `p` tries again; only `og.image` on
 the server's origin is fetched, which loosens D§9.5, also where it names the
 file itself (the user, 2026-12-26: aprond makes no thumbnails); a file without
@@ -853,8 +857,10 @@ names kitty and ghostty. Mockup:
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
 | **M3.12a** the file card | The `upload` row of D§8.10 in place of the label `upload: <title>`: title, the type of `og.video` or `og.audio`, the hint `o: link`, `uploading…` without a `url` that `o` lists, `og.description` in a second row. The `v` view draws it without the hint; one-line places keep the label. Nothing fetched, and other embeds keep their label. No mockup of its own (the previews' step 8). Brief `docs/briefs/M3.12a.md` | item 21 (the card) | done | #672 |
-| **M3.12b** fetch and decode | `og.image` fetched under D§9.5's rules, also where it names the shared file itself, as aprond's does: the server's own origin only, `http` only from a loopback server, one GET with no credentials, proxy or redirect. Within 20 MiB, 25 million pixels, 30 s and 320 MiB of memory for a decode (the last from the code review; interim, docs/BACKLOG.md), its header checked before the decode, one decode at a time, then decoded (PNG, WebP, a GIF's first frame, and JPEG, turned upright as its EXIF orientation says); fixed words for a failure; fuzz tests and a decompression bomb. Two packages that nothing calls yet: c connects them to the client. Built in parallel with a, an agreed exception (the user, 2026-12-26). Nothing on screen yet. Turning upright is in: 487 non-test lines without comments and blank lines (614 with them), against the brief's 500; 596 (769) with the reviews' fixes (it stays: the user, 2026-12-26) | item 21 (fetch and decode) | in review; brief `docs/briefs/M3.12b.md`; closes item 21 (fetch and decode) | #679 |
-| **M3.12c** draw it | After a and b. Connects b's packages to the client. `p`, or a tap on its hint, opens and closes a message's previews; loading and failure lines; clipped by the pane and by what lies over it; which terminals get kitty graphics, rex among them, also over ssh; sixel or iTerm2 images where Bubble Tea finds them, half-blocks elsewhere, none in ASCII mode or without colors | item 21 (the rest) | planned | |
+| **M3.12b** fetch and decode | `og.image` fetched under D§9.5's rules, also where it names the shared file itself, as aprond's does: the server's own origin only, `http` only from a loopback server, one GET with no credentials, proxy or redirect. Within 20 MiB, 25 million pixels, 30 s and 320 MiB of memory for a decode (the last from the code review; interim, docs/BACKLOG.md), its header checked before the decode, one decode at a time, then decoded (PNG, WebP, a GIF's first frame, and JPEG, turned upright as its EXIF orientation says); fixed words for a failure; fuzz tests and a decompression bomb. Two packages that nothing calls yet: c connects them to the client. Built in parallel with a, an agreed exception (the user, 2026-12-26). Nothing on screen yet. Turning upright is in: 487 non-test lines without comments and blank lines (614 with them), against the brief's 500; 596 (769) with the reviews' fixes (it stays: the user, 2026-12-26) | item 21 (fetch and decode) | done | #679 |
+| **M3.12c1** shrink, queue, keep | c split into three (the user, 2026-12-26), built in this order. Nothing on screen yet. A decoded picture is made small enough to keep before the next one is decoded; the client fetches one preview at a time for each server's session, in the order asked, and stops when the caller cancels or the session ends; the pictures kept have one memory limit for all servers, those longest out of view dropped first (D§4.6). Connects b's packages to the client | item 21 (its limits) | in review; brief `docs/briefs/M3.12c1.md`; closes item 21 (its limits) | #686 |
+| **M3.12c2** draw it | After c1. `p` opens and closes a message's previews, the first ten files that have one; the hint beside `o: link`; loading and failure lines; a picture smaller than the box keeps its natural size; clipped by the pane and by what lies over it; a dropped one fetched again when back in view; kitty graphics also in rex where `$TERM_PROGRAM` names it, sixel or iTerm2 images where Bubble Tea finds them, half-blocks elsewhere, none in ASCII mode or without colors | item 21 (the drawing) | planned | |
+| **M3.12c3** taps, and rex over ssh | After c2. A tap on a card's `p` hint acts as `p`; kitty graphics in rex also over ssh, where no variable names it: the terminal is asked its name at the start | item 21 (the rest) | planned | |
 
 ## Next
 
@@ -902,7 +908,9 @@ names kitty and ghostty. Mockup:
   messages) and the `#` popup's rows, worked out several times per key
   press (about 2 ms more with 1,000 rooms, 20 ms with 10,000). And it runs
   the decode benchmark of image previews (`BenchmarkDecode`, M3.12b, #679):
-  its times against the 30 s, its memory against the 320 MiB of DESIGN §4.6.
+  its times against the 30 s, its memory against the 320 MiB of DESIGN §4.6;
+  and `BenchmarkShrink` (M3.12c1), the time to make a picture of 25 million
+  pixels small, which the 30 s do not count.
   Pi compatibility work waits for M5 or later (the user, 2026-12-26): no
   earlier slice waits for a check on the Pi. **Done when** each owed Pi
   check passed or has a BACKLOG entry, and each time budget's number on the
@@ -1118,7 +1126,7 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
     M3.1c1 `Esc` delay) `Esc` delay: done #372.
 21. The upload card and image previews (D§8.10, D§9.5; added 2026-12-22, the
     user; the card from M4's 6a). (M3.10a2 `o` lists its `url`; M3.12a card,
-    done; M3.12b fetch and decode, done, #679; M3.12c the rest)
+    done; M3.12b fetch and decode, done, #679; M3.12c1 to c3 the rest)
 Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.
 
 ### M4

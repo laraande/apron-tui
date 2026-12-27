@@ -79,11 +79,10 @@ on the list:
   and `internal/config` read the token store and config through.
 - `internal/signin`: the sign-in flow: the link, the redirect or its paste,
   the finish, storing the account.
-- `internal/preview`, `internal/safeget`: listed ahead of M3.12c, when
-  `internal/client` imports the first, and through it the second, for
-  picture previews. No sign-in step uses them, but
-  `TestSigninPathsCoverSignin` counts all that `internal/client` imports,
-  directly or not.
+- `internal/preview`, `internal/safeget`: `internal/client` imports the
+  first, and through it the second, for picture previews. No sign-in step
+  uses them, but `TestSigninPathsCoverSignin` counts all that
+  `internal/client` imports, directly or not.
 - `protocol`: the driver itself, after `git submodule update --remote protocol`
   (it may have new tests).
 - `go.mod`, `go.sum`: the WebSocket library and the rest of the dependencies.

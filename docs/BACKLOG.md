@@ -677,8 +677,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
     counted at their most, 218 MB, without reading them.
 
   The limit is for the decode alone: a hostile PNG can also make Go's heap
-  grow by about as much as the rest of the program holds (§4.6), which
-  M3.12c, the slice that keeps pictures, plans for.
+  grow by about as much as the rest of the program holds (§4.6), the
+  pictures kept (64 MiB at most, but for those in view) among it.
 - **Options for WebP:** read a lossless picture's tables before its decode,
   to count what it really has; that parser is code of our own over a
   sender's bytes.

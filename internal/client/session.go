@@ -13,6 +13,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/laraande/apron-tui/internal/auth"
+	"github.com/laraande/apron-tui/internal/preview"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
 )
@@ -153,6 +154,8 @@ type Session struct {
 	cmds chan func(*loop)
 	// cmdSeq numbers the AskCommands requests (commandlist.go).
 	cmdSeq atomic.Uint64
+	// previews are the asks for image previews (previews.go).
+	previews previewQueue
 	// people is the people index as last built (people.go).
 	people atomic.Pointer[PeopleIndex]
 	// runCtx is Run's context, for the events of a command run between
@@ -233,7 +236,9 @@ func New(cfg Config) (*Session, error) {
 		// docs/DESIGN.md §7.4: ws:// and wss:// are different addresses.
 		return nil, errors.New("client: the credentials belong to another server address")
 	}
-	return &Session{cfg: cfg, log: l, events: make(chan Event), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), askPoke: make(chan struct{}, 1), rand: rand.Float64}, nil
+	s := &Session{cfg: cfg, log: l, events: make(chan Event), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), askPoke: make(chan struct{}, 1), rand: rand.Float64}
+	s.previews.fetch = (&preview.Fetcher{RootCAs: cfg.RootCAs, DialContext: cfg.DialContext}).Fetch
+	return s, nil
 }
 
 // SeedRooms gives the session the rooms the sidebar shows, as the RoomList
@@ -281,6 +286,10 @@ func (s *Session) Run(ctx context.Context) error {
 	}
 	defer s.ended.Store(true)
 	defer close(s.events)
+	// A fetch of a preview ends with the session: at a sign-out below,
+	// when ctx ends, else when Run returns.
+	s.previews.running(ctx)
+	defer s.previews.stop()
 	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted, rlog: s.cfg.ReadLog, savedState: savedState{saved: s.cfg.Saved, ctx: ctx}}
 	st.side.max, st.side.log = s.cfg.Limits.Rooms, s.log
 	st.side.held = func(room string) bool { t := st.tracks[room]; return t != nil && t.tooLarge }
@@ -349,6 +358,7 @@ func (s *Session) Run(ctx context.Context) error {
 			// Ended before it says so: the UI may Adopt this session as
 			// soon as it has the event (found by the M2.3d2 code
 			// review). Nothing below touches the outbox or st.
+			s.previews.stop()
 			s.ended.Store(true)
 			s.emit(ctx, StateChanged{State: ee.State, Reason: ee.Reason, Brief: ee.brief(), RetryAfter: ee.RetryAfter, Err: ee.Err})
 			return ee
