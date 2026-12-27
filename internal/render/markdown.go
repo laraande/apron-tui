@@ -613,7 +613,8 @@ func (r *mdRenderer) edge(n ast.Node, last bool) (rune, bool) {
 			if last || linkForm(label, sanitize.URL(dest), dest) != linkLabel {
 				var b strings.Builder
 				measure := r.o
-				measure.links = nil // only measured: it lists no link
+				// Only measured: it lists no link and no address.
+				measure.links, measure.Addresses = nil, nil
 				for _, sp := range link([]span{{label, 0}}, unescape(n.Destination), 0, measure) {
 					b.WriteString(sp.text)
 				}
@@ -635,15 +636,15 @@ func (r *mdRenderer) edge(n ast.Node, last bool) (rune, bool) {
 
 // label is a link's label as inline draws it (kept), whatever nodes it
 // holds: what edge compares with the URL, as link() does with the drawn
-// label. It is read with no links and no mentions, so it lists no link and
-// no room, asks for no name, and around reads nothing beside it (else each
+// label. It is read with no links and no mentions, so it lists no link, no
+// address and no room, asks for no name, and around reads nothing beside it (else each
 // link would read the one before it, and that one its own, back to the
 // first). It is read as if nothing came before it: a combining mark at its
 // start has a ◌ here, also where inline draws the mark on a letter before the
 // link. r.prev is as it was afterwards.
 func (r *mdRenderer) label(n ast.Node) string {
 	o, prev := r.o, r.prev
-	r.o.links, r.o.men, r.prev = nil, nil, ""
+	r.o.links, r.o.Addresses, r.o.men, r.prev = nil, nil, nil, ""
 	text := kept(r.inlines(n, attrLink))
 	r.o, r.prev = o, prev
 	return text
@@ -698,7 +699,10 @@ func (r *mdRenderer) inline(n ast.Node, a attr) []span {
 		if written != nil {
 			drawn = len(*written)
 		}
+		noTarget := r.o.noTarget
+		r.o.noTarget = len(n.Destination) == 0
 		text := r.inlines(n, a|attrLink)
+		r.o.noTarget = noTarget
 		if len(n.Destination) > 0 {
 			r.prev = "" // the URL or its bracket follows
 		}

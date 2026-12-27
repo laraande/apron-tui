@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -108,7 +109,8 @@ const (
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
 // of the shell's own glyphs, so the only escape sequences on screen are the
-// shell's SGR (docs/DESIGN.md §9.1).
+// shell's SGR (docs/DESIGN.md §9.1) and the terminal links that linkFrame
+// decides on (§9.3).
 type seg struct {
 	text sanitize.Safe
 	st   style
@@ -121,6 +123,11 @@ type seg struct {
 	// bg tints the run: the selected message (docs/DESIGN.md §8.6). nil
 	// for none.
 	bg ansi.Color
+	// link is the drawn address the run is part of, all of it or the piece
+	// on this row, nil for none; a cut run keeps it. osc is the id of the
+	// terminal link the run is written as, 0 for none (termlinks.go).
+	link *sanitize.Link
+	osc  uint64
 }
 
 // with is s with text t.
@@ -164,7 +171,8 @@ func (l line) fit(w int) line {
 	return out
 }
 
-// styled is the line with the shell's SGR sequences. Without grapheme
+// styled is the line with the shell's SGR sequences and the terminal links
+// linkFrame set (osc; docs/DESIGN.md §9.3). Without grapheme
 // mode each cluster the renderer would measure differently from the layout
 // is drawn as a stand-in of the same width (standIns).
 func (l line) styled(noColor, grapheme bool) string {
@@ -178,13 +186,18 @@ func (l line) styled(noColor, grapheme bool) string {
 		if s.rendered {
 			st = s.sgr
 		}
+		out := t.String()
 		if s.bg != nil {
-			st = st.BackgroundColor(s.bg)
-		} else if !s.rendered && s.st == stPlain {
-			b.WriteString(t.String())
-			continue
+			out = st.BackgroundColor(s.bg).Styled(out)
+		} else if s.rendered || s.st != stPlain {
+			out = st.Styled(out)
 		}
-		b.WriteString(st.Styled(t.String()))
+		if s.osc != 0 {
+			// The link is closed after each run, so it never takes in a
+			// gutter, a border or padding (M3.10l, B6).
+			out = ansi.SetHyperlink(s.link.Text().String(), "id="+strconv.FormatUint(s.osc, 10)) + out + ansi.ResetHyperlink()
+		}
+		b.WriteString(out)
 	}
 	return b.String()
 }

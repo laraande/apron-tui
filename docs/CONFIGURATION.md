@@ -59,6 +59,13 @@ idle_after = "15m"
   with the mouse off. `Ctrl+Y` or `/mouse` changes it until apron-tui
   quits; `r` in the Preferences applies a `mouse` that changed in the
   file, in place of that.
+- `terminal_links`: `true`, the default: a web address in a message, or in
+  the list `o` opens, is written as a terminal link (OSC 8), so that a
+  `⌘`-click or a tap in the terminal opens it ([Terminal
+  links](GUIDE.md#terminal-links)). `false`: it is text only. It does not
+  depend on `mouse`, colour or `ascii`, and no terminal is detected: one that
+  does not know terminal links should ignore them. `r` in the Preferences
+  applies a change at once.
 
 The times are such as `"30s"` or `"10m"`, at most `"24h"`. A setting this
 version does not know is ignored, and named in the Preferences, in case of

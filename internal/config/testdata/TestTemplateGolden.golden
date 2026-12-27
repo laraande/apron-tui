@@ -64,3 +64,7 @@
 # terminal's own text selection works. Ctrl+Y or /mouse changes
 # it until apron-tui quits.
 # mouse = true
+
+# true: a web address in a message or in the o view is a link
+# the terminal opens (Cmd-click or tap). false: it is text only.
+# terminal_links = true

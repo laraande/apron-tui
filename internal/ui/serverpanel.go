@@ -503,7 +503,7 @@ func (m *Shell) descLines(s *server, w int) []line {
 	if c.renders == 0 || c.text != s.desc || c.w != w {
 		c.text, c.w, c.lines = s.desc, w, nil
 		for _, l := range render.Markdown(s.desc, m.renderOpts(w)) {
-			c.lines = append(c.lines, fromRender(l, m.opts.NoColor))
+			c.lines = append(c.lines, fromRender(l, m.opts.NoColor, nil)) // no links here (M3.10l, B2)
 		}
 		c.renders++
 	}

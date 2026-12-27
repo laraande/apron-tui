@@ -374,8 +374,11 @@ func (m *Shell) layoutLinks(w int) {
 		for _, l := range hostRows(it, w, g) {
 			s.rows = append(s.rows, linkRow{head: true, link: i, text: l})
 		}
+		// M3.10l, B2: the pieces are one drawn address. Its terminal link
+		// is linkFrame's to decide.
+		link := it.link
 		for _, piece := range pieces(it.address, w) {
-			s.rows = append(s.rows, linkRow{link: i, text: line{sp(piece, stPlain)}})
+			s.rows = append(s.rows, linkRow{link: i, text: line{{text: piece, st: stPlain, link: &link}}})
 		}
 		if strings.ContainsAny(it.address.String(), shellChars) {
 			warn := "contains shell characters: don't paste it into a shell"

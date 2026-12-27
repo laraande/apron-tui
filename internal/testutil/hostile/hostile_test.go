@@ -134,6 +134,37 @@ func TestCheckSGR(t *testing.T) {
 	}
 }
 
+// Check passes a terminal link of apron-tui's whose pieces show its target,
+// and fails one that shows other text, is left open, or is written another
+// way (M3.10l).
+func TestCheckTerminalLinks(t *testing.T) {
+	link := func(id, url, text string) string {
+		return "\x1b]8;id=" + id + ";" + url + "\x07" + text + "\x1b]8;;\x07"
+	}
+	const u = "https://a.example/x;y"
+	own := hostile.Styles("\x1b[34m\x1b[m")
+	for name, tc := range map[string]struct {
+		out  string
+		fail bool
+	}{
+		"whole":        {link("1", u, u), false},
+		"styled":       {link("1", u, "\x1b[34m"+u+"\x1b[m"), false},
+		"two pieces":   {link("1", u, u[:9]) + "\n| " + link("1", u, u[9:]), false},
+		"other text":   {link("1", u, "https://b.example/"), true},
+		"a part":       {link("1", u, u[:9]), true},
+		"two ids":      {link("1", u, u[:9]) + link("2", u, u[9:]), true},
+		"not closed":   {"\x1b]8;id=1;" + u + "\x07" + u, true},
+		"no id":        {"\x1b]8;;" + u + "\x07" + u + "\x1b]8;;\x07", true},
+		"other scheme": {link("1", "file:///etc", "file:///etc"), true},
+		"a space":      {link("1", "https://a b", "https://a b"), true},
+		"over a row":   {link("1", u, u[:9]+"\n"+u[9:]), true},
+	} {
+		if errs := check(tc.out, own); (len(errs) > 0) != tc.fail {
+			t.Errorf("%s: errors %v, want fail %v", name, errs, tc.fail)
+		}
+	}
+}
+
 // Check passes what sanitize makes of any rune, and fails a raw control or
 // bidi rune: its sets are sanitize's.
 func TestCheckAgreesWithSanitize(t *testing.T) {

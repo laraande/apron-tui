@@ -21,6 +21,14 @@ type Options struct {
 	// fenced code block's info string and in a URL drawn as text. The reply
 	// quote, the file cards and the embeds' labels do not show them.
 	Placeholders bool
+	// Addresses, when not nil, takes each URL Body draws, but for one that is
+	// the text of a link with a target, and Addresses.Of then tells which of
+	// them a span of the lines is (M3.10l). Never with Placeholders, and never for the reply
+	// quote.
+	Addresses *Addresses
+	// noTarget: the text drawn is that of a link with no destination, which
+	// draws nothing else, so its URLs go to Addresses too.
+	noTarget bool
 	// held is what stands in for a lone \r and a NUL in markdown with
 	// Placeholders (hold, escapes.go).
 	held held
