@@ -56,7 +56,7 @@ func (m *Shell) View() tea.View {
 	v := tea.NewView(b.String())
 	v.Images = pictures
 	v.AltScreen = true
-	v.WindowTitle = "apron-tui" // fixed: never server data (§8.1)
+	v.WindowTitle = m.windowTitle()
 	v.Cursor = cursor
 	// FocusIn and FocusOut, for the attended rule (docs/DESIGN.md §4.5).
 	v.ReportFocus = true

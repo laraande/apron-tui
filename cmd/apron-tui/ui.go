@@ -377,6 +377,7 @@ func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
 		opts.NotifyAbout |= map[string]client.NotifyWhy{"mentions": client.WhyMention,
 			"replies": client.WhyReply, "private": client.WhyPrivate, "joined": client.WhyJoined}[s]
 	}
+	opts.TitleUnread = cfg.TitleUnread != nil && *cfg.TitleUnread // slice M3.11a
 	var later []string
 	for _, o := range cfg.Notify {
 		if o != "bell" && o != "status" {
@@ -422,6 +423,7 @@ func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 	return &ui.Prefs{Path: path, Found: cfg.Found, ReadAt: time.Now(), Link: link,
 		Notify: cfg.Notify, NotifyAbout: cfg.NotifyAbout, ASCII: cfg.ASCII, Mouse: cfg.Mouse, UpEditsLast: cfg.UpEditsLast,
 		TerminalLinks: cfg.TerminalLinks,
+		TitleUnread:   cfg.TitleUnread,
 		AwayAfter:     cfg.AwayAfter, IdleAfter: cfg.IdleAfter, ReturnKey: cfg.ReturnKey, Unknown: cfg.Unknown,
 		InputHistoryMiB: cfg.InputHistoryMiB,
 		Recheck: func() ui.PrefsChange {

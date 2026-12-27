@@ -26,7 +26,7 @@ check "the status record is on in Rex"
 
 check "on the server: nothing set"
   key   j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
-  key   j j j j j j j j j j j j j j j
+  key   j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
   see   "on the server"
   see   "notifications  on"
   see   "muted rooms    none"

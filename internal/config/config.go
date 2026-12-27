@@ -119,6 +119,10 @@ type Config struct {
 	// "Notify me about", the triggers of §4.9.2); nil when the file does
 	// not set it, which is mentions, replies, and private.
 	NotifyAbout []string
+	// TitleUnread is config.toml's `title_unread` (docs/DESIGN.md §8.1,
+	// slice M3.11a): true makes the window title count what is unread for
+	// you; nil when the file does not set it, which is false.
+	TitleUnread *bool
 	// Unknown is the keys of config.toml this build does not know, sorted:
 	// a typo, or a newer build's setting. They are ignored, and the
 	// Preferences overlay names them (slice M2.2h2): the file has no
@@ -202,7 +206,7 @@ func LoadSettings(dir string) (Config, error) {
 	for _, d := range []struct {
 		key string
 		to  **bool
-	}{{"ascii", &c.ASCII}, {"mouse", &c.Mouse}, {"terminal_links", &c.TerminalLinks}, {"up_edits_last", &c.UpEditsLast}} {
+	}{{"ascii", &c.ASCII}, {"mouse", &c.Mouse}, {"terminal_links", &c.TerminalLinks}, {"up_edits_last", &c.UpEditsLast}, {"title_unread", &c.TitleUnread}} {
 		if v, ok := settings[d.key]; ok {
 			b, isBool := v.(bool)
 			if !isBool {

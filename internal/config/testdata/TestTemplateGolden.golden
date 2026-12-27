@@ -22,6 +22,10 @@
 # "private" (rooms), "joined" (every room you joined).
 # notify_about = ["mentions", "replies", "private"]
 
+# true: the terminal's title counts what is unread for you, such
+# as apron-tui (3). false: it is always apron-tui.
+# title_unread = false
+
 # --- Away and idle ---
 
 # After focus has been away this long, the status bar says away.

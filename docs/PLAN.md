@@ -97,7 +97,7 @@ and adds something the user can run or check.
 | **M3.8** | Read cursor sync through `activity` — sliced | Read on the web; the count clears here | done |
 | **M3.9** | Presence: idle status and typing — sliced | Others see you idle and typing | done |
 | **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log` — sliced | Copy a message link | in progress |
-| **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | next |
+| **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | in progress |
 | **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10, but for M3.12a and b, which come before M3.10l, and c1 to c3, built beside M3.10l and before M3.10m (the user, 2026-12-26) | See a shared picture in the message pane | in progress |
 | **M4.x** | One PR each: `/upload`; append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
@@ -828,7 +828,7 @@ Item numbers are those of "Design coverage", M3.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M3.11a** window title | `apron-tui (3)` with `title_unread = true` (DESIGN §8.1), counting what the bell counts (mentions and private messages under `notify_about`). No mockup | item 18 | planned | |
+| **M3.11a** window title | `apron-tui (3)` with `title_unread = true` (DESIGN §8.1), counting what the terminal's unread record counts: what the bell rings for under `notify_about` (mentions, replies to you and private messages by default). Built in parallel with M3.12c2, an agreed exception for this slice alone (the user, 2026-12-27). No mockup | item 18 | in review; brief `docs/briefs/M3.11a.md`; closes item 18 | #699 |
 
 ### M3.12: image previews
 
