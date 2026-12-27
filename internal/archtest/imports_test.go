@@ -94,7 +94,7 @@ var allowedImports = map[string][]string{
 	"internal/addr":     nil,
 	"internal/archtest": nil,
 	"internal/auth":     {"internal/addr", "internal/persist"},
-	"internal/client":   {"internal/addr", "internal/auth", "internal/proto", "internal/sanitize", "internal/store"},
+	"internal/client":   {"internal/addr", "internal/auth", "internal/preview", "internal/proto", "internal/sanitize", "internal/store"},
 	"internal/config":   {"internal/safeopen"},
 	"internal/debuglog": {"internal/addr", "internal/persist", "internal/sanitize"},
 	"internal/notify":   nil,

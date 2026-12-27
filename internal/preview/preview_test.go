@@ -48,7 +48,8 @@ func bodyOf(data []byte) http.HandlerFunc {
 }
 
 func (p pictures) fetch(ctx context.Context) (image.Image, error) {
-	return p.f.Fetch(ctx, p.server, p.URL+"/s3cr3tpath?key=s3cr3tquery")
+	m, _, err := p.f.Fetch(ctx, p.server, p.URL+"/s3cr3tpath?key=s3cr3tquery")
+	return m, err
 }
 
 func file(t *testing.T, name string) []byte {
@@ -108,8 +109,13 @@ func TestFetchPictures(t *testing.T) {
 				}
 			}
 			if tc.name == "alpha.webp" {
-				if _, ok := got.(*image.NYCbCrA); !ok {
-					t.Errorf("%T has no alpha", got)
+				// Fetch gives an RGBA picture whatever the decoder gave.
+				full, err := decodeAll(tc.data, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, ok := full.(*image.NYCbCrA); !ok {
+					t.Errorf("%T has no alpha", full)
 				}
 			}
 		})
@@ -125,7 +131,7 @@ func TestFetchTheSharedFileItself(t *testing.T) {
 	if err := Check(p.server, url); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.f.Fetch(t.Context(), p.server, url); err != nil {
+	if _, _, err := p.f.Fetch(t.Context(), p.server, url); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -141,7 +147,7 @@ func TestCheckAndFetchAgree(t *testing.T) {
 		if got := Check(tc.server, tc.url); !errors.Is(got, tc.want) {
 			t.Errorf("Check = %v, want %v", got, tc.want)
 		}
-		if _, err := new(Fetcher).Fetch(t.Context(), tc.server, tc.url); !errors.Is(err, tc.want) {
+		if _, _, err := new(Fetcher).Fetch(t.Context(), tc.server, tc.url); !errors.Is(err, tc.want) {
 			t.Errorf("Fetch = %v, want %v", err, tc.want)
 		}
 	}
@@ -737,6 +743,10 @@ func TestPanicIsNotAPicture(t *testing.T) {
 	for _, f := range []format{
 		{formats[0].magic, func(io.Reader) (image.Config, error) { panic("x") }, png.Decode},
 		{formats[0].magic, png.DecodeConfig, func(io.Reader) (image.Image, error) { panic("x") }},
+		// A picture whose pixels are not all there: making it small reads them.
+		{formats[0].magic, png.DecodeConfig, func(io.Reader) (image.Image, error) {
+			return &image.Gray{Rect: image.Rect(0, 0, 4, 4), Stride: 4, Pix: make([]uint8, 8)}, nil
+		}},
 	} {
 		p.f.formats = []format{f}
 		if _, err := p.fetch(t.Context()); !errors.Is(err, ErrNotPicture) {
@@ -895,6 +905,10 @@ func FuzzDecode(f *testing.F) {
 			t.Fatalf("bounds %v", b)
 		}
 		m.At(b.Max.X-1, b.Max.Y-1)
+		// Every pixel is read, with no panic to recover from.
+		if _, err := (&Fetcher{}).shrink(context.Background(), m); err != nil {
+			t.Fatalf("made small: %v", err)
+		}
 	})
 }
 

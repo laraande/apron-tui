@@ -344,7 +344,7 @@
    "icon": "picture",
    "benefit": "Look at a shared picture right in the message pane.",
    "covers": ["M3.12"],
-   "stated": {"file-card": "PLAN.md M3.12c: after a and b"}
+   "stated": {"file-card": "PLAN.md \"M3.12: image previews\": they hang from the file card"}
   },
   {
    "id": "upload",
