@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 677,
+  "head": "1541b6843d6e3bedd626176c5f36a0b2d1ac9bd6",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "8fbd752e39262f7a0f55e49e3ad65315a3fb8d8c",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-26T16:11:27-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-image-label-mention.hc",
+      "sha256": "14bf1f355a6c482c1cdc2ba36d4ed1244abb65166d2bee866f94746bcf22fcd0",
+      "checks": [
+        {
+          "label": "a mention before a link with an image label is cyan",
+          "result": "pass"
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=677",
+  "published_by": "laraande"
+}
