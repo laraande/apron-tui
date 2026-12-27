@@ -1,22 +1,22 @@
 {
  "date": "2026-12-27",
- "commit": "38d9347dfa2ea958a006c48580ca3c941aa61120",
+ "commit": "2cbd81f02079917e7dd676ff7aae1b83d8c44bbd",
  "lines": {
-  "ci": 1529,
-  "docs": 68119,
+  "ci": 1556,
+  "docs": 68607,
   "integration": 1931,
-  "production": 57020,
-  "testdata": 16989,
+  "production": 57865,
+  "testdata": 17379,
   "testinfra": 2924,
-  "tests": 152523,
+  "tests": 154828,
   "tooling": 21932,
   "website": 20563
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 24994,
-   "tests": 65545
+   "code": 25819,
+   "tests": 67775
   },
   {
    "path": "internal/client",
@@ -25,13 +25,13 @@
   },
   {
    "path": "internal/render",
-   "code": 3416,
-   "tests": 5529
+   "code": 3435,
+   "tests": 5584
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3122,
-   "tests": 14819
+   "code": 3123,
+   "tests": 14839
   },
   {
    "path": "internal/signin",
@@ -136,8 +136,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3350,
- "avg_cyclo": 5.25,
+ "funcs": 3393,
+ "avg_cyclo": 5.27,
  "hot": [
   {
    "score": 106,
@@ -149,7 +149,7 @@
    "score": 93,
    "pkg": "ui",
    "func": "(*Shell).fitStatus",
-   "at": "internal/ui/statusbar.go:528"
+   "at": "internal/ui/statusbar.go:542"
   },
   {
    "score": 69,
@@ -200,22 +200,28 @@
    "at": "internal/client/live.go:362"
   },
   {
+   "score": 56,
+   "pkg": "ui",
+   "func": "(*Shell).layoutItems",
+   "at": "internal/ui/pane.go:748"
+  },
+  {
    "score": 55,
    "pkg": "store",
    "func": "(*Store).applyDelivery",
    "at": "internal/store/room.go:187"
   },
   {
+   "score": 55,
+   "pkg": "ui",
+   "func": "(*Shell).settle",
+   "at": "internal/ui/select.go:288"
+  },
+  {
    "score": 54,
    "pkg": "client",
    "func": "buildPeopleIn",
    "at": "internal/client/people.go:383"
-  },
-  {
-   "score": 53,
-   "pkg": "ui",
-   "func": "(*Shell).layoutItems",
-   "at": "internal/ui/pane.go:721"
   },
   {
    "score": 52,
@@ -228,12 +234,6 @@
    "pkg": "ui",
    "func": "(*Shell).helpRows",
    "at": "internal/ui/help.go:231"
-  },
-  {
-   "score": 49,
-   "pkg": "ui",
-   "func": "(*Shell).settle",
-   "at": "internal/ui/select.go:281"
   },
   {
    "score": 48,
@@ -281,7 +281,7 @@
  "biggest": [
   {
    "file": "internal/ui/pane.go",
-   "lines": 1324
+   "lines": 1374
   },
   {
    "file": "internal/ui/outbox.go",
@@ -292,12 +292,12 @@
    "lines": 1103
   },
   {
-   "file": "internal/ui/input.go",
-   "lines": 1095
+   "file": "internal/ui/shell.go",
+   "lines": 1102
   },
   {
-   "file": "internal/ui/shell.go",
-   "lines": 1063
+   "file": "internal/ui/input.go",
+   "lines": 1095
   },
   {
    "file": "cmd/apron-tui/tail.go",
