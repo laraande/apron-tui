@@ -202,6 +202,8 @@ func TestSettingsTableDefaults(t *testing.T) {
 			continue
 		case "mouse":
 			want = "true" // Options.MouseOff false (slice M2.4g)
+		case "terminal_links":
+			want = "true" // Options.LinksOff false (slice M3.10l)
 		case "return_key":
 			want = `"cr"` // Options.ReturnLF false (slice M2.3a)
 		case "up_edits_last":

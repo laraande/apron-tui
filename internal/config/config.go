@@ -89,6 +89,10 @@ type Config struct {
 	// slice M3.5a3): true makes Up in an empty input edit your newest
 	// loaded message; nil when the file does not set it, which is false.
 	UpEditsLast *bool
+	// TerminalLinks is config.toml's `terminal_links` (docs/DESIGN.md §9.3,
+	// slice M3.10l): false writes no address as a terminal link; nil when
+	// the file does not set it, which is on.
+	TerminalLinks *bool
 	// AwayAfter and IdleAfter are config.toml's `away_after` and
 	// `idle_after` (docs/DESIGN.md §4.5, §8.1): how long focus is out
 	// before the status bar says "away", and how long without input the
@@ -198,7 +202,7 @@ func LoadSettings(dir string) (Config, error) {
 	for _, d := range []struct {
 		key string
 		to  **bool
-	}{{"ascii", &c.ASCII}, {"mouse", &c.Mouse}, {"up_edits_last", &c.UpEditsLast}} {
+	}{{"ascii", &c.ASCII}, {"mouse", &c.Mouse}, {"terminal_links", &c.TerminalLinks}, {"up_edits_last", &c.UpEditsLast}} {
 		if v, ok := settings[d.key]; ok {
 			b, isBool := v.(bool)
 			if !isBool {

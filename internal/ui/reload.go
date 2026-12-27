@@ -256,6 +256,7 @@ func (m *Shell) applyOptions(n Options) tea.Cmd {
 	m.opts.Bell, m.opts.Status, m.opts.NotifyAbout = n.Bell, n.Status, n.NotifyAbout
 	m.opts.Note, m.opts.Prefs = n.Note, n.Prefs
 	m.opts.UpEditsLast = n.UpEditsLast // M3.5a3, B9: applies without a restart
+	m.opts.LinksOff = n.LinksOff       // M3.10l, B9: the next frame has it
 	if n.ASCII != was.ASCII {
 		// The ellipsis a long room title is cut with changed (M3.10g, B3).
 		for i := range m.servers {
@@ -329,6 +330,7 @@ func prefsDiff(a, b *Prefs) []string {
 		{"idle_after", a.IdleAfter.String(), b.IdleAfter.String()},
 		{"ascii", ascii(a.ASCII), ascii(b.ASCII)},
 		{"mouse", ascii(a.Mouse), ascii(b.Mouse)},
+		{"terminal_links", ascii(a.TerminalLinks), ascii(b.TerminalLinks)},
 		{"return_key", a.ReturnKey, b.ReturnKey},
 		{"input_history_mib", mib(a.InputHistoryMiB), mib(b.InputHistoryMiB)},
 		{"up_edits_last", ascii(a.UpEditsLast), ascii(b.UpEditsLast)},

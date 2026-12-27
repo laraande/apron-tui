@@ -1,10 +1,5 @@
  [1mPreferences[m                        [2m↑ above[m 
                                             
-     [2m(the newest row, or the first unread[m   
-     [2mmessage in a room opened at its unread[m 
-     [2mline), and e edits a message of yours.[m 
-                                            
- [1mDisplay[m                                    
    ascii          false              [2mlocale[m 
      [2mtrue: ASCII glyphs; false: line[m        
      [2mglyphs. Unset: from the locale (ASCII[m  
@@ -14,6 +9,11 @@
      [2mapron-tui. false: the terminal's own[m   
      [2mtext selection works. Ctrl+Y or /mouse[m 
      [2mchanges it until apron-tui quits.[m      
+   terminal_links true              [2mdefault[m 
+     [2mtrue: a web address in a message or in[m 
+     [2mthe o view is a link the terminal[m      
+     [2mopens (Cmd-click or tap). false: it is[m 
+     [2mtext only.[m                             
    colour         on                [2mdefault[m 
      [2mOff when NO_COLOR is set in the[m        
      [2menvironment.[m                           

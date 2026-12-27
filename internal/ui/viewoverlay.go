@@ -197,7 +197,7 @@ func (m *Shell) viewLines(w int) []line {
 		v.body = paneBody{key: key, lines: render.View(v.msg, o)}
 		v.drawn = v.drawn[:0]
 		for _, rl := range v.body.lines {
-			v.drawn = append(v.drawn, fromRender(rl, m.opts.NoColor))
+			v.drawn = append(v.drawn, fromRender(rl, m.opts.NoColor, nil)) // no links here (M3.10l, B2)
 		}
 	}
 	out := append(v.head.split(w), v.drawn...)

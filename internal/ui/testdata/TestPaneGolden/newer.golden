@@ -1,7 +1,7 @@
 [1mExample Chat[m  [2m│[m [2m──────────────────────[m[1m Yesterday [m[2m───────────────────────[m
 [2mchat.example[m  [2m│[m [1;31;48;2;50;51;54mBob[m[48;2;50;51;54m  [m[2;48;2;50;51;54m17:40[m[48;2;50;51;54m                                              [m
-[7m1 [m[7m#general[m[7m   [m [2m│[m [1;48;2;50;51;54m▶ [m[48;2;50;51;54mShipping the [m[1;48;2;50;51;54mv0.4[m[48;2;50;51;54m build tonight. Notes: [m[34;48;2;50;51;54mhttps://[m[48;2;50;51;54m      [m
-[2m2 [m#ops        [2m│[m [1;48;2;50;51;54m▶ [m[34;48;2;50;51;54mci.example/builds/2291/notes?tab=summary[m[48;2;50;51;54m              [m
+[7m1 [m[7m#general[m[7m   [m [2m│[m [1;48;2;50;51;54m▶ [m[48;2;50;51;54mShipping the [m[1;48;2;50;51;54mv0.4[m[48;2;50;51;54m build tonight. Notes: [m]8;id=1;https://ci.example/builds/2291/notes?tab=summary[34;48;2;50;51;54mhttps://[m]8;;[48;2;50;51;54m      [m
+[2m2 [m#ops        [2m│[m [1;48;2;50;51;54m▶ [m]8;id=1;https://ci.example/builds/2291/notes?tab=summary[34;48;2;50;51;54mci.example/builds/2291/notes?tab=summary[m]8;;[48;2;50;51;54m              [m
               [2m│[m                                                         
 [1m…example:8443[m [2m│[m [1;31mAlice[m  [2m17:42[m                                            
 [2msigned out[m    [2m│[m [2m▏ [mgo for it                                             

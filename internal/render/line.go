@@ -8,7 +8,7 @@ import (
 )
 
 // attr is a set of text attributes. The theme maps each set to one style.
-type attr uint32
+type attr uint64
 
 const (
 	attrBold    attr = 1 << iota // strong, heading text
@@ -35,7 +35,15 @@ const (
 	attrTick                     // our ` around a code span, in CopyText's render alone
 	attrLabel                    // with attrURL: an address that a label replaces (relabel)
 	attrTitle                    // with attrRoom: a `#room_id` that its title replaces (relabel)
+	attrJoined                   // with an address: other text stands against it (markJoined)
 )
+
+// Above its attributes an attr holds which drawn address its text is: the
+// address's number in the render's Addresses, from 1, 0 for none.
+// Two addresses side by side so have two attrs, and emit keeps them apart.
+const addrShift = 32
+
+func (a attr) address() int { return int(a >> addrShift) }
 
 // span is a run of text with one set of attributes. Its text is either
 // sanitize.Safe text or one of this package's own glyphs; nothing else
@@ -49,6 +57,23 @@ type span struct {
 // Only this package builds one, from sanitize.Safe text and its own glyphs.
 type Line struct {
 	spans []span
+}
+
+// Addresses are the drawn addresses of a render, by number: what Body fills
+// for Options.Addresses, for the pane's terminal links (M3.10l).
+type Addresses []*sanitize.Link
+
+// Of is the drawn address a span of that render is part of: the whole of
+// it, or the piece on the span's line. It is the same pointer on every
+// piece of one drawn address, and another for the same address drawn again.
+// It is nil for none, and for an address with other text against it that
+// reads as part of it, another address among it (B4, B11).
+func (a Addresses) Of(s Style) *sanitize.Link {
+	n := s.a.address()
+	if n == 0 || n > len(a) || s.a&attrJoined != 0 {
+		return nil
+	}
+	return a[n-1]
 }
 
 // Width is the line's display width in cells, from the client's own width

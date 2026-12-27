@@ -122,6 +122,7 @@ func wrapLogical(runs []span, width int, first, rest []span, mode wrapMode) []Li
 	}
 	s := sb.String()
 	cl := clusters(s, runs)
+	markJoined(s, cl)
 
 	var out []Line
 	pre := fitPrefix(first, width)
@@ -216,6 +217,106 @@ func arrowCut(cl []cluster, start, i, arrow, next int) int {
 		return a
 	}
 	return arrow + 1
+}
+
+// markJoined marks each address in cl, the clusters of s, one logical line,
+// that other text stands against: another address with nothing, or only
+// punctuation, between them (M3.10l, B4), or text that could read as part of
+// it (B11). It is decided here, on the text as drawn and before the line is
+// wrapped, so a row break changes nothing. Both ways stop at the next
+// address, so the text between two is read at most once from each, and the
+// work is linear in the line.
+func markJoined(s string, cl []cluster) {
+	for i := 0; i < len(cl); {
+		n, j := cl[i].attr.address(), i+1
+		for j < len(cl) && cl[j].attr.address() == n {
+			j++
+		}
+		if n != 0 && (againstBefore(s, cl[:i]) || againstAfter(s, cl[j:])) {
+			for k := i; k < j; k++ {
+				cl[k].attr |= attrJoined
+			}
+		}
+		i = j
+	}
+}
+
+// againstBefore reports whether cl, the text before an address, ends in a
+// character that reads as part of it (B11), or in another address with at
+// most punctuation other than brackets and quotes after it (B4). A `<` right
+// before the address is looked past, so that `?u=<https://…>` has none, as
+// the `>` after an address is; and so is what takes no cell (U+200B, U+2060),
+// as nobody sees it.
+func againstBefore(s string, cl []cluster) bool {
+	beside := true // nothing but a `<` between the two so far
+	for i := len(cl) - 1; i >= 0; i-- {
+		c := cl[i]
+		if c.width == 0 {
+			continue
+		}
+		if c.attr.address() != 0 {
+			return true
+		}
+		base := asciiOf(s[c.start:c.end])
+		if beside && base == '<' {
+			continue
+		}
+		if beside && (joins(base) || base != 0 && strings.IndexByte("-._~+", base) >= 0) {
+			return true
+		}
+		if base <= ' ' || strings.IndexByte("()[]{}<>\"'`", base) >= 0 || isASCIIIDChar(base) && base != '_' {
+			return false // a space, past ASCII, a bracket or quote, a word
+		}
+		beside = false
+	}
+	return false
+}
+
+// againstAfter reports whether cl, the text after an address, starts with
+// another one or with a character that reads as part of it, ASCII punctuation
+// before either looked past: `.evil.example` and `).evil.example` (B4, B11).
+func againstAfter(s string, cl []cluster) bool {
+	for _, c := range cl {
+		if c.width == 0 {
+			continue
+		}
+		if c.attr.address() != 0 {
+			return true
+		}
+		base := asciiOf(s[c.start:c.end])
+		if joins(base) {
+			return true
+		}
+		if base <= ' ' {
+			return false // a space, or past ASCII
+		}
+	}
+	return false
+}
+
+// asciiOf is the ASCII character that the grapheme cluster c reads as, 0 for
+// none: a mark on it changes nothing (`=` with U+0301 is a `=`), and a
+// full-width form, `。`, `｡` (U+FF61) and `․` (U+2024) are the ones they look
+// like (B12).
+func asciiOf(c string) byte {
+	for _, r := range c {
+		switch {
+		case r < 0x80:
+			return byte(r)
+		case r >= '\uff01' && r <= '\uff5e':
+			return byte(r - '\uff01' + '!')
+		case r == '\u3002' || r == '\uff61' || r == '\u2024':
+			return '.'
+		}
+	}
+	return 0
+}
+
+// joins reports whether c, on either side of an address, reads as part of
+// it: an ASCII letter or digit, or one of the marks of B11.
+func joins(c byte) bool {
+	return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' ||
+		strings.IndexByte("/?#=&@%", c) >= 0
 }
 
 // clusters splits s into grapheme clusters with their widths, break

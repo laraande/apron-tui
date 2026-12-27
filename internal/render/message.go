@@ -74,6 +74,8 @@ func Body(m Message, o Options) []Line {
 	if !o.Placeholders {
 		o.men = newMentionCtx(m.Mentions)
 		o.labels = newLabels(m.Link)
+	} else {
+		o.Addresses = nil
 	}
 	return body(m, o, []span{{o.glyphs().gutter, attrGutter}})
 }
@@ -391,6 +393,7 @@ func replyLine(r Reply, o Options) Line {
 		spans = append(spans, span{"message unavailable", attrReply})
 		return cut(Line{spans: spans}, o.width(), g.ellipsis)
 	}
+	o.Addresses = nil // a quote's addresses are no links (M3.10l, B2)
 	spans = append(spans, span{r.Author.String() + ": ", attrReply})
 	if o.Placeholders {
 		o.labels = nil // the view keeps the address

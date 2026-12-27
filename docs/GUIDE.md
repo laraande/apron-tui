@@ -43,6 +43,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Rooms named in text](#rooms-named-in-text)
   - [Viewing a message as text](#viewing-a-message-as-text)
   - [Copying a message: `y`](#copying-a-message-y)
+  - [Terminal links](#terminal-links)
   - [Copying a link: `L`](#copying-a-link-l)
   - [The links of a message: `o`](#the-links-of-a-message-o)
   - [Apron links](#apron-links)
@@ -263,16 +264,25 @@ have joined is not opened: the bar says `quoted message is in <room>`. It says
 one in a room you have not joined. A tap on the quote of your own unsent message
 is a tap on that message.
 
-A tap never opens a link. apron-tui takes the mouse, so the terminal's own
-text selection does not work while it does. `Ctrl+Y` (or `/mouse` in the
-input) gives the mouse back to the terminal, to select and copy text, until
-you press it again or quit (to copy one message, `y` is usually enough: see
-[Copying a message](#copying-a-message-y)); the status bar says `mouse off ·
-Ctrl+Y turns it back on`, then `mouse on`, and its hint ends with `Ctrl+Y
-select text`, or `mouse off · Ctrl+Y` while it is off (where the bar is wide
-enough). The views (`v`, `o`) and the server panel give the mouse to the
-terminal while they are open, and `Ctrl+Y` does nothing there or while a yes/no
-question is open.
+A click or a tap that reaches apron-tui never opens a link: on an address it
+selects the message, like anywhere else in it. Most web addresses are also
+[terminal links](#terminal-links), which your terminal opens itself; that
+section says which are not. In rex on the Mac, a plain click on a terminal link
+selects the message and a `⌘`-click opens the address. In rex on iOS, a tap on
+one opens it and no longer selects the message; a tap beside it, or on an
+address that is no terminal link, still does. While
+[`terminal_links`](#terminal-links) is on, the help says so:
+`Cmd-click or tap a web address to open it`.
+
+apron-tui takes the mouse, so the terminal's own text selection does not work
+while it does. `Ctrl+Y` (or `/mouse` in the input) gives the mouse back to the
+terminal, to select and copy text, until you press it again or quit (to copy
+one message, `y` is usually enough: see [Copying a
+message](#copying-a-message-y)); the status bar says `mouse off · Ctrl+Y turns
+it back on`, then `mouse on`, and its hint ends with `Ctrl+Y select text`, or
+`mouse off · Ctrl+Y` while it is off (where the bar is wide enough). The views
+(`v`, `o`) and the server panel give the mouse to the terminal while they are
+open, and `Ctrl+Y` does nothing there or while a yes/no question is open.
 
 Taps and the wheel do nothing on the welcome screen, on a terminal too small,
 under a yes/no question, the help, Preferences, the room switcher, the history
@@ -1137,6 +1147,55 @@ by the time you answer the question. In tmux, set `set -g set-clipboard on` in
 `~/.tmux.conf`. To copy one web address from a message, use
 [`o`](#the-links-of-a-message-o).
 
+### Terminal links
+
+A web address drawn in a message (also in a thread, a server's notice, a
+command's answer and your unsent messages), or listed in the [`o`
+view](#the-links-of-a-message-o), is a terminal link (OSC 8) to the whole
+address, also where it wraps over rows: rex and other terminals that know
+such links open it with a `⌘`-click or a tap. Nothing looks different; a
+terminal may underline one under the pointer. In `text <url>` only the address
+is a link.
+
+Only an `http` or `https` address that `Enter` in the `o` view may open in a
+browser is one, whether or not this machine has a browser. An address is no
+link in the cases below. `o` still lists one in a message's own text, except on
+an unsent message, where `o` does nothing:
+
+- while any of it is scrolled out of the pane or the `o` view, folded away, or
+  covered by a popup (so one too tall for the view never is);
+- when it is drawn right beside another one, with nothing between them or only
+  punctuation such as `-`, `.` or `:`, as the two read as one address. A
+  bracket (other than `<`) or a quote right before the second one leaves it its
+  link; a space between them leaves both theirs;
+- when other text stands against it that could read as part of it, as in
+  `<https://good.example>.evil.example` or `good.example/?u=` right before
+  `<https://evil.example>`:
+  - right before it, an ASCII letter or digit or one of
+    `/ ? # = & @ % - . _ ~ +` (a `<` between them changes nothing). So a
+    struck-out address, drawn as `~~https://good.example~~`, has none;
+  - right after it, an ASCII letter or digit or one of `/ ? # = & @ %`, also
+    past punctuation such as a dot.
+
+  A final `.` or `-`, brackets, quotes, a colon before it, a space, a new line
+  or other non-ASCII text beside it change nothing;
+- when it is longer than 2,048 bytes, or when the screen is already full of
+  long links, as a table of several very long addresses side by side can make
+  it: from the top down, an address that no longer fits is text only, and a
+  shorter one below it may still be a link;
+- when it is a `[suspicious link]`, another kind of address (`file:`,
+  `mailto:`), or anything on `link.apron.chat`;
+- in the `v` view, code, a reply's quote, the status bar, the server panel,
+  `tail` or sign-in.
+
+For the text beside an address, a character that takes no room on screen (a
+zero-width space) counts as nothing, one with a mark on it (an accent) as the
+character alone, and a full-width form (`＝`, `．`) or one of the dots `。`, `｡`
+and `․` as the ASCII character it looks like.
+
+`terminal_links = false` in [config.toml](CONFIGURATION.md#settings) writes
+none.
+
 ### Copying a link: `L`
 
 `L` puts an [Apron link](#apron-links) on your clipboard. In selection mode it
@@ -1170,9 +1229,9 @@ arrived, and the link is not shown: paste it to check. In tmux, set
 
 `o` on a selected message or notice lists its links, each as a line with its
 host (such as `github.com`) and then the whole address from the first column,
-with nothing in front of it, so that a drag or your terminal's own link
-detection (⌘-click on a Mac, where the terminal has it) gets exactly the
-address. The host line of the selected link is in reverse video.
+with nothing in front of it, so that a drag selects exactly the address. A web
+address there that is a [terminal link](#terminal-links) opens with a `⌘`-click
+or a tap too. The host line of the selected link is in reverse video.
 
 It lists the web addresses in the message's text, also those in code, and each
 [`#room_id` drawn as a room](#rooms-named-in-text) (not one in code or in the

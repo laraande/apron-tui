@@ -48,6 +48,9 @@ var Settings = []Setting{
 	// Slice M2.4g, B9.
 	{"mouse", "Display", "true",
 		"true: taps and the wheel go to apron-tui. false: the terminal's own text selection works. Ctrl+Y or /mouse changes it until apron-tui quits."},
+	// Slice M3.10l, B9.
+	{"terminal_links", "Display", "true",
+		"true: a web address in a message or in the o view is a link the terminal opens (Cmd-click or tap). false: it is text only."},
 }
 
 // SettingsURL is where each setting is explained: docs/CONFIGURATION.md's

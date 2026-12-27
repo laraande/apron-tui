@@ -155,6 +155,23 @@ ask for the cursor position (`printf '\e[6n'`), and read the column; then
 again after `printf '\e[?2027h'`. `printf '\e[?2027$p'` asks whether the
 terminal knows the mode (`;1$y` on, `;2$y` off, no answer: unknown).
 
+## Terminal links (OSC 8)
+
+apron-tui writes a web address it can open as a terminal link over the
+address itself (docs/GUIDE.md, "Terminal links"; docs/DESIGN.md §9.3), and
+detects no terminal: one that does not know OSC 8 should ignore it.
+`terminal_links = false` turns it off for a terminal that handles it badly.
+
+| Terminal | Result |
+|---|---|
+| rex (app 1.0.2 on the Mac, 1.0.4 on iOS; 2026-12-26) | A `⌘`-click on the Mac and a tap on iOS on either row of a wrapped address opens all of it. On the Mac a plain click goes to the program and opens nothing; on iOS the tap does not reach the program. |
+| Terminal.app | not tried yet |
+| Ghostty | not tried yet |
+
+rex's result is from a small test program that drew one address over two
+rows behind a gutter, with one `id` on both pieces and apron-tui's mouse
+reporting.
+
 ## What each terminal sends
 
 `✓` arrives as expected; `→ x` arrives as `x` instead; `missing` nothing

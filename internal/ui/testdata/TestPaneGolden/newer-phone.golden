@@ -2,8 +2,8 @@
 [2m----------------[m[1m Yesterday [m[2m-----------------[m
 [1;31mBob[m  [2m17:40[m                                  
 [1;7m* [mShipping the [1mv0.4[m build tonight. Notes:   
-[1;7m* [m[34mhttps://ci.example/builds/2291/notes?[m     
-[1;7m* [m[34mtab=summary[m                               
+[1;7m* [m]8;id=1;https://ci.example/builds/2291/notes?tab=summary[34mhttps://ci.example/builds/2291/notes?[m]8;;     
+[1;7m* [m]8;id=1;https://ci.example/builds/2291/notes?tab=summary[34mtab=summary[m]8;;                               
                                             
 [1;31mAlice[m  [2m17:42[m                                
 [2m: [mgo for it                                 

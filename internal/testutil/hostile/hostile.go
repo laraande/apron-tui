@@ -115,8 +115,35 @@ func Styles(out string) map[string]bool {
 	return set
 }
 
+// linkRE matches a terminal link as apron-tui writes one (design §9.3):
+// an id of digits, an http or https target of bytes 0x21 to 0x7E, and its
+// text, which holds no escape but SGR, closed before the next one.
+var linkRE = regexp.MustCompile("\x1b\\]8;id=([0-9]+);(https?://[\x21-\x7e]*)\x07((?:[^\x1b\n]|\x1b\\[[0-9;:]*m)*)\x1b\\]8;;\x07")
+
+// unlink is out without apron-tui's terminal links, their text kept. A link
+// whose pieces (those of one id and target, in order) do not show its
+// target stays as written, so Check fails on its ESC.
+func unlink(out string) string {
+	shown := map[string]*strings.Builder{}
+	for _, m := range linkRE.FindAllStringSubmatch(out, -1) {
+		k := m[1] + " " + m[2]
+		if shown[k] == nil {
+			shown[k] = &strings.Builder{}
+		}
+		shown[k].WriteString(sgrRE.ReplaceAllString(m[3], ""))
+	}
+	return linkRE.ReplaceAllStringFunc(out, func(s string) string {
+		m := linkRE.FindStringSubmatch(s)
+		if shown[m[1]+" "+m[2]].String() != m[2] {
+			return s
+		}
+		return m[3]
+	})
+}
+
 // Check fails t when out holds SGR (the payloads' own styling), an SGR
-// sequence not in allowedSGR, an ESC, a C0 control other than newline,
+// sequence not in allowedSGR, an ESC other than a terminal link's (linkRE,
+// whose text is its target), a C0 control other than newline,
 // DEL, a C1 control, a bidi control, or invalid UTF-8: the parts of
 // what sanitize removes from a line (design §9.1, steps 1 to 4) that can
 // move the cursor, change the terminal or reorder text. A tab fails too:
@@ -142,7 +169,7 @@ func Check(t testing.TB, where, out string, allowedSGR map[string]bool) {
 	if !utf8.ValidString(out) {
 		t.Errorf("%s: invalid UTF-8 in the output", where)
 	}
-	rest := []rune(sgrRE.ReplaceAllString(out, ""))
+	rest := []rune(sgrRE.ReplaceAllString(unlink(out), ""))
 	for i, r := range rest {
 		if r != '\n' && (isControl(r) || isBidi(r)) {
 			t.Errorf("%s: %U in the output, at %q", where, r, string(rest[max(0, i-20):min(len(rest), i+20)]))

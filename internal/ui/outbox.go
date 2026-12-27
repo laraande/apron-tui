@@ -725,8 +725,9 @@ func (m *Shell) outLines(p *paneData, it *item, w int) []line {
 	if o.e.React != nil {
 		return out // a reaction has no text to draw (M3.6a2, B8)
 	}
-	for _, rl := range m.body(p, it, w) {
-		l := fromRender(rl, m.opts.NoColor)
+	body := m.body(p, it, w)
+	for _, rl := range body {
+		l := fromRender(rl, m.opts.NoColor, p.bodies[it.key].addrs)
 		if !o.sent {
 			for j, sg := range l {
 				switch {

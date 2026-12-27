@@ -110,6 +110,9 @@ type Options struct {
 	// UpEditsLast is config.toml's up_edits_last (docs/DESIGN.md §8.14,
 	// slice M3.5a3, B9): Up in an empty input edits your newest message.
 	UpEditsLast bool
+	// LinksOff is config.toml's terminal_links = false: no address is
+	// written as a terminal link (termlinks.go, slice M3.10l, B9).
+	LinksOff bool
 	// Accounts signs in from inside the UI and connects the servers it
 	// asked about (signin.go, slice M2.3d2); nil: neither.
 	Accounts *Accounts
@@ -421,6 +424,8 @@ type Shell struct {
 	// searched, the layouts and the rows converted (tests bound the work).
 	links                                *linksState
 	linkSearches, linkLayouts, linkDrawn int
+	// termLinks is the ids of the terminal links drawn (termlinks.go).
+	termLinks termLinks
 	// messageBuilds counts renderMessage's runs, each of which cleans the
 	// message's file cards whole (tests bound the work).
 	messageBuilds int

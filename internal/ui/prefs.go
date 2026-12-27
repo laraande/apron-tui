@@ -43,6 +43,7 @@ type Prefs struct {
 	Notify, NotifyAbout  []string
 	ASCII, Mouse         *bool // Mouse: slice M2.4g
 	UpEditsLast          *bool // nil when not set (slice M3.5a3)
+	TerminalLinks        *bool // nil when not set (slice M3.10l)
 	AwayAfter, IdleAfter time.Duration
 	ReturnKey            string // "" when not set (slice M2.3a)
 	InputHistoryMiB      *int   // nil when not set (slice M2.3e)
@@ -437,6 +438,8 @@ func (m *Shell) prefsRows(w int) []line {
 				from = "/set, until quit"
 			}
 			setting(s.Key, plain(m.returnKeyName()), from, s.Does)
+		case "terminal_links":
+			setting(s.Key, plain(fmt.Sprint(!m.opts.LinksOff)), src(p.TerminalLinks != nil, "default"), s.Does)
 		case "up_edits_last":
 			setting(s.Key, plain(fmt.Sprint(m.opts.UpEditsLast)), src(p.UpEditsLast != nil, "default"), s.Does)
 		case "input_history_mib":

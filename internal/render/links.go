@@ -129,9 +129,10 @@ func kept(spans []span) string {
 const escMark = "\u241B"
 
 // bracketURL is `<url>`, with a warning after it for a suspicious URL. l
-// is sanitize.URL(raw).
+// is sanitize.URL(raw). It is never a link's text, also where an image in one
+// draws it (M3.10l, B1).
 func (o Options) bracketURL(l sanitize.Link, raw string, a attr) []span {
-	out := append([]span{{"<", a | attrMark}}, o.urlText(l, raw, a)...)
+	out := append([]span{{"<", a | attrMark}}, o.urlText(l, raw, a&^attrLink)...)
 	out = append(out, span{">", a | attrMark})
 	return append(out, warning(l, a)...)
 }
@@ -160,6 +161,9 @@ func (o Options) urlText(l sanitize.Link, raw string, a attr) []span {
 	if o.links != nil {
 		*o.links = append(*o.links, Found{Link: l}) // every URL drawn comes here (Links)
 	}
+	if a&attrLink == 0 || o.noTarget { // the text of a link to elsewhere is no terminal link (M3.10l, B1)
+		a |= o.address(l)
+	}
 	if o.labels.has(l) {
 		// The address stays in the span until relabel: what reads and
 		// measures a link's drawing does so with the address (B5).
@@ -181,6 +185,16 @@ func (o Options) urlText(l sanitize.Link, raw string, a attr) []span {
 		}
 	}
 	return []span{{text, urlAttr(l, a)}}
+}
+
+// address numbers the drawn address l in o.Addresses, as the attribute its
+// spans add; 0 without them.
+func (o Options) address(l sanitize.Link) attr {
+	if o.Addresses == nil {
+		return 0
+	}
+	*o.Addresses = append(*o.Addresses, &l)
+	return attr(len(*o.Addresses)) << addrShift
 }
 
 // hostHoles is what the sanitizer removes from the host of the URL raw,
@@ -313,8 +327,9 @@ func pasteURLs(text string) [][2]int {
 // urlMatch is a URL in running text, raw[from:to], or with host, text there
 // to draw as host: the ASCII form of a look-alike host that is part of no URL.
 // glued is a URL right after an escape sequence whose last byte is a letter, a
-// digit or _ (a CSI's final byte): it is drawn as a URL, so its host shows,
-// but as text, not openable (TestMarkdownEscapeURLs).
+// digit or _ (a CSI's final byte): it is drawn as a URL, so its host shows, but
+// without the URL style and with no label (TestMarkdownEscapeURLs). `o` lists
+// and opens it as any other, so it is a terminal link too (M3.10l, B1).
 type urlMatch struct {
 	from, to int
 	host     string
@@ -439,7 +454,7 @@ func textSpansNear(raw string, a attr, o Options, prev string, before, after run
 		}
 		uo := o
 		if m.glued {
-			uo.labels = nil // text, not a link: no label either (B2)
+			uo.labels = nil // drawn as text: no label either (B2)
 		}
 		sp := uo.url(sanitize.RunURL(u), u, a)
 		if m.glued {

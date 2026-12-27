@@ -59,7 +59,7 @@ func helpGroupsFor(has func(string) bool) []helpGroup {
 		name := r.helpText()
 		add := func(g int, keys []binding, name string) {
 			if len(keys) > 0 {
-				groups[g].entries = append(groups[g].entries, helpEntry{keys, name})
+				groups[g].entries = append(groups[g].entries, helpEntry{keys: keys, name: name})
 			}
 		}
 		add(0, by[anywhere], name)
@@ -218,6 +218,15 @@ func anywhereNote(ascii bool) string {
 	return "In a menu, the switcher, the input history or another overlay, Esc first for F1" + dash + "F3, Ctrl+N/P, Alt+1" + dash + "9, PgUp/PgDn and Shift+" + helpKeyName("up", ascii) + "/" + helpKeyName("down", ascii) + "; in the view also Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
 }
 
+// linkNote is the dim note under the group that lists `o`, while terminal
+// links are on (M3.10l, B10).
+const linkNote = "Cmd-click or tap a web address to open it"
+
+// listsLinks reports whether e is `o`'s entry.
+func listsLinks(e helpEntry) bool {
+	return slices.ContainsFunc(e.keys, func(b binding) bool { return b.scope == inSelection && b.key == "o" })
+}
+
 // helpRows draws the list, without title and footer, for a width of w.
 func (m *Shell) helpRows(w int) []line {
 	ascii := m.opts.ASCII
@@ -278,6 +287,11 @@ func (m *Shell) helpRows(w int) []line {
 			}
 			l = append(l, glyph(strings.Repeat(" ", max(2+keyW-l.width()+2, 2)), stPlain), glyph(e.name, stPlain))
 			out = append(out, l)
+		}
+		if !m.opts.LinksOff && slices.ContainsFunc(g.entries, listsLinks) {
+			for _, s := range wrapWords(linkNote, max(w-2, 1)) {
+				out = append(out, line{glyph("  "+s, stFaint)})
+			}
 		}
 		if g.title == anywhereTitle {
 			// The Anywhere keys that a menu, the switcher, the input

@@ -44,6 +44,7 @@ func (m *Shell) View() tea.View {
 		defer func() { m.lastEnter, m.crFrame = m.clock(), false }()
 	}
 	lines, cursor := m.lines()
+	m.linkFrame(lines) // on the finished rows, overlays and all (M3.10l)
 	var b strings.Builder
 	for i, l := range lines {
 		if i > 0 {

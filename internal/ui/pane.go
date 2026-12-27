@@ -195,6 +195,9 @@ type paneBody struct {
 	// only while labels is the labels' generation (M3.10f, B10, B13).
 	apron  bool
 	labels int
+	// addrs are the addresses the lines draw, for their terminal links
+	// (M3.10l).
+	addrs render.Addresses
 }
 
 // bodyKey is what a body's lines depend on: the snapshot, the width and
@@ -755,19 +758,20 @@ func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool)
 			add(m.itemHeader(p, it, at), k, partHeader)
 		}
 		lines, hidden := m.foldBody(p, it, w)
+		addrs := p.bodies[it.key].addrs // foldBody rendered the body
 		for j, rl := range lines {
 			pt := partBody
 			if j < it.quoteRows() {
 				pt = partQuote
 			}
-			add(fromRender(rl, m.opts.NoColor), k, pt)
+			add(fromRender(rl, m.opts.NoColor, addrs), k, pt)
 		}
 		if hidden > 0 {
 			add(m.foldRow(hidden), k, partBody) // B2: a body row for taps
 		}
 		if !it.notice && !it.row.Msg.Deleted {
 			for _, rl := range render.Reactions(reactions(it, p.you()), it.row.NotKept, m.renderOpts(w)) {
-				add(fromRender(rl, m.opts.NoColor), k, partReactions)
+				add(fromRender(rl, m.opts.NoColor, nil), k, partReactions)
 			}
 		}
 		c.last[k] = len(c.rows) - 1
@@ -883,8 +887,13 @@ func (m *Shell) body(p *paneData, it *item, w int) []render.Line {
 			rm.Reply.Link = rm.Link
 		}
 	}
-	lines := render.Body(rm, m.renderOpts(w))
-	p.bodies[it.key] = paneBody{key, lines, written, apron, m.labels.gen}
+	o := m.renderOpts(w)
+	// M3.10l: whatever terminal_links says, so that a reload needs no
+	// second render (linkFrame).
+	var addrs render.Addresses
+	o.Addresses = &addrs
+	lines := render.Body(rm, o)
+	p.bodies[it.key] = paneBody{key, lines, written, apron, m.labels.gen, addrs}
 	return lines
 }
 
@@ -1149,10 +1158,10 @@ func sameDay(a, b time.Time) bool {
 
 // fromRender is a rendered line as the shell's segments, with render's
 // styles.
-func fromRender(l render.Line, noColor bool) line {
+func fromRender(l render.Line, noColor bool, addrs render.Addresses) line {
 	var out line
 	for _, s := range l.Spans() {
-		out = append(out, seg{text: s.Text, rendered: true, sgr: s.Style.SGR(noColor), gutter: s.Style.Gutter()})
+		out = append(out, seg{text: s.Text, rendered: true, sgr: s.Style.SGR(noColor), gutter: s.Style.Gutter(), link: addrs.Of(s.Style)})
 	}
 	return out
 }
