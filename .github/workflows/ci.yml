@@ -188,7 +188,9 @@ jobs:
             echo "go mod tidy changed go.mod/go.sum:"; git status --porcelain go.mod go.sum; git diff go.mod go.sum; exit 1
           fi
       - run: go vet ./...
-      - run: go test -race ./...
+      # Go stops a package's tests after 10 minutes by default. internal/client
+      # takes 6 to 9.5 on most runners and was stopped at 10 on a slow one (#683).
+      - run: go test -race -timeout=20m ./...
 
   lint:
     needs: changes

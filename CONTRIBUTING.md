@@ -314,7 +314,7 @@ What CI runs depends on what the PR changes:
 |---|---|---|
 | Only Markdown that `docs-coupled.txt` doesn't list (for example `docs/DESIGN.md`, most docs) | `go test ./internal/archtest` | under a minute |
 | Files that tests read (`docs/PLAN.md`, `docs/BACKLOG.md`, `docs/health/`, ...), alone or with the Markdown above | archtest and the tests that read those files | under a minute |
-| Anything else, and the files `docs-coupled.txt` marks full (`CLAUDE.md`, `.claude/`, the guides, `README.md`, ...) | the full CI: tests on Linux amd64 and arm64, lint, vulncheck, builds, CodeQL | a few minutes |
+| Anything else, and the files `docs-coupled.txt` marks full (`CLAUDE.md`, `.claude/`, the guides, `README.md`, ...) | the full CI: tests on Linux amd64 and arm64, lint, vulncheck, builds, CodeQL | 10 minutes, more on a slow runner |
 
 `.github/scripts/docs-coupled.txt` is the list of which file needs which
 tests, and the one to trust over the table: each line a path pattern and the
