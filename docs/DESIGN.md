@@ -1484,6 +1484,15 @@ deviations from the fixtures' profile (D§6.8).
   the connection or changes the listing (N163, N164). A full listing (a server
   frame, an identity change) forgets every relist and drops a late reply;
   `rooms` going forgets them too.
+  A known gap, accepted (the user, 2026-12-26; not seen in use): past the
+  noted dropped rooms (the flag of D§4.6), a room the listing never named
+  reads as dropped. At the shipped limits the flag needs more than 10 080
+  joined rooms: 5 000 rows, 16 rooms with no row that the store keeps, and
+  5 064 noted. There, your own join whose result comes before its
+  `room_update` asks for that room once; a Watch of a room not joined asks
+  each time it is opened, and an answer that it is not joined says
+  `<room> is no longer joined on the server`, which is wrong, and makes a
+  room open to read load its newest page again.
 
 ### 5.4 The outbox: pending, retried, and failed writes
 
