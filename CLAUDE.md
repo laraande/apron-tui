@@ -176,6 +176,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - `internal/persist` — checkpoints and read cursors on disk. `internal/config` — config + flags.
   `internal/safeopen` — the one opener and capped reader of config and
   state files (a leaf).
+- `internal/safeget` — the one GET of a media URL that a server names.
+  `internal/preview` — fetches and decodes a file card's picture, within
+  limits.
 - `internal/out` — the CLI commands' only writer of server data to
   stdout/stderr. `internal/debuglog` — the `--debug` frame log and
   `reads.log`, redacted; only `cmd` imports it (and `client`'s tests).
@@ -197,7 +200,8 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - Markdown: no raw HTML rendered.
 - Tokens: never logged, never in URLs, files mode 0600 (or OS keychain).
 - `--debug` frame logs must redact tokens, codes, and code_verifiers.
-- Fetch embed/live URLs over https only, without credentials.
+- Fetch embed/live URLs over https only (http only when the server address
+  itself is loopback), without credentials.
 - Passkey sign-in: verify OAuth `state`; PKCE S256; loopback redirect plus
   pasted-redirect-URL fallback (§4.12.2).
 
