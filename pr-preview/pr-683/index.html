@@ -200,7 +200,7 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <nav class="reports" aria-label="Reports">
 <a href="plan.html"><span>Plan</span><b>22 of 29</b><small>increments done</small></a>
 <a href="tech-tree/"><span>Tech tree</span><b>33 of 54</b><small>techs researched</small></a>
-<a href="backlog.html"><span>Backlog</span><b>73</b><small>entries, 7 bugs</small></a>
+<a href="backlog.html"><span>Backlog</span><b>72</b><small>entries, 7 bugs</small></a>
 <a href="mockups/"><span>Mockups</span><b>36</b><small>design pages</small></a>
 <a href="journal/2026-12.html"><span>Archive</span><b>25 days</b><small>December 2026, in full</small></a>
 </nav>
@@ -208,7 +208,7 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <aside>
 <section>
  <h2>Now: M3.10 <small>Copy and links</small></h2>
- <ul class="steps"><li><span><b>l</b> terminal links</span><span class="st later">planned</span></li><li><span class="st">16 of 17 slices done</span></li></ul>
+ <ul class="steps"><li><span><b>l</b> terminal links</span><span class="st later">planned</span></li><li><span><b>m</b> link quotes</span><span class="st later">planned</span></li><li><span class="st">16 of 18 slices done</span></li></ul>
  <div class="next"><h2>Next</h2><ul class="steps"><li><span class="id">M3.11</span> <span>The window title&#39;s unread count</span></li><li><span class="id">M4.x</span> <span>One PR each</span></li><li><span class="id">M5</span> <span><code>pipe</code>; <code>send</code>; <code>login --qr</code>; the server panel&#39;s row for…</span></li><li><span class="id">M6</span> <span>Hostile server</span></li></ul></div>
 </section>
 </aside>
@@ -234,8 +234,8 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   <p><a href="https://github.com/laraande/apron-tui/pull/679">#679</a></p><ul><li><b>Code review (7 findings):</b> memory of a decode not bounded: fixed (the 320 MiB limit).</li><li><b>Security review:</b> no findings.</li><li><b>Spec review (2 findings):</b> the same memory problem: fixed.</li><li><b>Checklist pass:</b> a cancel&#39;s error could have been wrapped without a test failing (C18): test fixed.</li><li><b>Re-check of those fixes (3) and second code review (8):</b> the memory count was too low for WebP and for very wide PNGs, and its tests could not notice: fixed.</li><li><b>Last re-check (4):</b> a PNG with an extra chunk in front was counted too low: fixed.</li><li><b>Merge of main:</b> conflicts in NOTES.md, DESIGN and PLAN, both sides kept.</li></ul>
   <p><a href="https://github.com/laraande/apron-tui/pull/681">#681</a></p><ul><li><b>Code review</b> (8 findings):</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix.</li><li><b>Re-check of those fixes</b>: one finding, a wrong count in N44, fixed.</li><li><b>Second code review</b> (7 findings):</li><li><b>Last re-check</b>, of the fixes above: no findings.</li></ul></div></details>
  <details class="g"><summary><span>Checks</span><span class="n"><span class="bad">3 failed</span></span></summary><div>
-  <p><strong>CI</strong> 77 runs: 62 passed, <span class="bad">3 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52039654385">m3/image-fetch</a>; test (ubuntu-latest), test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51999302227">fix/handcheck-outside-rex</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/51997513408">main</a>), 10 cancelled, 2 running · median 9 min</p>
-  <p><strong>CodeQL</strong> 76 runs: 75 passed, 1 running · median 2 min</p>
+  <p><strong>CI</strong> 78 runs: 64 passed, <span class="bad">3 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52039654385">m3/image-fetch</a>; test (ubuntu-latest), test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51999302227">fix/handcheck-outside-rex</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/51997513408">main</a>), 10 cancelled, 1 running · median 9 min</p>
+  <p><strong>CodeQL</strong> 77 runs: 76 passed, 1 running · median 2 min</p>
   <p><strong>Conformance</strong> 15 runs: 15 passed · median 1 min</p></div></details>
  <p class="more">Open to merge: median 28 min, longest 20 h 5 min (<a href="https://github.com/laraande/apron-tui/pull/651">#651</a>)</p>
  <p class="more"><a href="journal/2026-12.html#2026-12-26">This day in the archive</a></p>
