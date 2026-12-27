@@ -24,14 +24,18 @@ import (
 //     loss or a failed write: joinSaid), OutboxChanged (the join follow),
 //     CommandList, StatusResult and MuteResult (their asks);
 //     RoomThreads ends none; an OutboxChanged that ends a later command
-//     also ends a hold (commandDone);
-//   - at Live and at NotJoined, a waiting /join line whose room is joined
-//     by then: while its follow lasts it moves the view there (joinFind,
-//     goTo), and a move to another room ends both follows (userMoved).
+//     also ends a hold (commandDone).
 //
-// Nor listed is what the user does, or what Update does after each event
-// (the follows' opens, the create checks' run, and settleAsk, which ends the
-// room ask on its RoomAsked or once the room is known). The retrying mark of a failure
+// One end reaches past its own wait: where the /join lines' ends a line, it
+// ends the server's room ask too (linesEnd, joinSaid).
+//
+// Nor listed is what the user does, or what Update does after each event:
+// the follows' opens, the create checks' run, and settleAsk, which ends the
+// room ask on its RoomAsked or once the room is known. The open of either
+// follow is a move to another room, which ends the other follow (userMoved);
+// so a /join line that waited and ended in `already in`, at Live, at
+// NotJoined or at causeLost, ends the sign-in follow with its move
+// (followJoined), though the table keeps it. The retrying mark of a failure
 // row is no wait of the list: rowsState (states.go) clears it.
 
 // endCause is a change of a server's session that ends waits.
@@ -113,7 +117,7 @@ func sessionWaits() []sessionWait {
 			causeReplaced:       keptWait,
 		}},
 		{"sign-in follow", [endCauses]waitEnd{
-			causeLost:           keptWait,
+			causeLost:           keptWait, // but a /join line's move ends it (followJoined)
 			causeSignedOut:      added,
 			causeClosed:         added,
 			causeAnotherAccount: keptWait,
