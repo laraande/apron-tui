@@ -95,6 +95,11 @@
 //   - typingsend.go: your own typing, as the server is told it.
 //   - unread.go, view.go, bell.go, identity.go, users.go, mute.go,
 //     status.go, readlog.go, classify.go: the topics they name.
+//   - previews.go: a server's image previews (HasPreview, FetchPreview),
+//     fetched one at a time. A fetch runs on its caller's goroutine, not on
+//     the session loop, and the order of the asks has its own mutex.
+//   - pictures.go: Pictures, the preview pictures kept for all sessions,
+//     within a byte bound.
 //   - bare.go: the bare connection of a page sign-in. wire.go, ws.go: the
 //     socket.
 //   - doc.go: this overview.
@@ -178,7 +183,7 @@
 // # Commands from the UI
 //
 // Session methods return at once (Run aside, which runs the session). A
-// command takes one of three shapes:
+// command takes one of four shapes:
 //
 //   - A mailbox: the method sets a field under a mutex and pokes the loop,
 //     which takes the field when it next runs. Watch and Scrolled
@@ -203,4 +208,9 @@
 //     SetMute, SetStatus, Retry, ReadRoom, AskCommands, AskNotJoined,
 //     AskThreads and AskRoom answer false when it is full; LoadOlder, LoadNewer and LoadGap drop the ask
 //     without a word.
+//   - A function the caller runs: FetchPreview (previews.go) takes its
+//     place in the order of the session's previews at once, without the
+//     loop, and the function it returns blocks its caller until the picture
+//     or a failure is there, so it runs in a Bubble Tea command, never in
+//     Update. HasPreview beside it only answers.
 package client
