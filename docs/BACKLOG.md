@@ -120,25 +120,6 @@ lost data, a crash or a stall: the §9.10 list).
   the popup with no bottom border) (`internal/ui/mute.go`,
   `completion.go`), goldens at 44x4.
 
-### Kept users have no byte cap
-
-- **Kind:** bug
-- **What goes wrong:** the client keeps up to 50 000 user objects per
-  server (`client.MaxUsers`) and stores each name whole, so the memory
-  they take has no byte limit. A server that sends 50 000 users with very
-  long names can make the process grow far past what DESIGN's limits
-  table plans: 32 MiB for all kept users of one server and 64 KiB for one
-  kept user. Records have their byte budget (128 MiB, `store.Limits`);
-  kept users do not.
-- **Where seen:** 2026-12-20, while writing the limits table for
-  fix/limits-table, by reading `internal/client/users.go`.
-- **Severity:** low: only a hostile or broken server can make the names
-  large, and the count cap still bounds the number of users.
-- **Fix:** through the fix lane: count the bytes of the kept users per
-  server, cut a name to the display maximum, and past 32 MiB drop in the
-  order of docs/DESIGN.md's limits table; then name the constants and
-  tests in its two `(planned)` rows and reword the V-S-6 row.
-
 ### A sender named only in their messages does not count by name
 
 - **Kind:** bug

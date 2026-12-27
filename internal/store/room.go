@@ -472,8 +472,8 @@ func (s *Store) MembersListed(roomID string) bool {
 // UsersHeld is the user_ids that are in a kept room's member list (as
 // Members merges it: the complete list, then the memberships above its
 // position, so one who left is not held) or wrote a kept message: the
-// session's kept user objects drop these last past their count limit
-// (docs/DESIGN.md §4.6).
+// session's kept user objects drop these last past their count limit or
+// their byte limit (docs/DESIGN.md §4.6).
 func (s *Store) UsersHeld() map[string]bool {
 	out := map[string]bool{}
 	for _, r := range s.rooms {

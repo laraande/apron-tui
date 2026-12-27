@@ -133,7 +133,7 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 		// name apart from the people of rooms named after them (N86;
 		// found by the re-check of the review fixes).
 		if _, ok := you.Name.Get(); ok {
-			l.emit(YouUpdated{You: you})
+			l.emit(YouUpdated{You: keptYou(you)})
 		}
 		return nil
 	}
@@ -170,7 +170,7 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 		l.told.room = ""   // M3.9b2 B7: and what it was told of yours
 	}
 	l.sendRooms()
-	l.emit(IdentityChanged{You: you, Previous: prev, SameAccount: same})
+	l.emit(IdentityChanged{You: keptYou(you), Previous: prev, SameAccount: same})
 	l.st.userID = you.UserID
 	l.st.loadSaved(prev, same)
 	l.newIdentity = true

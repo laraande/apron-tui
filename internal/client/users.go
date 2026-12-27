@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"encoding/json/jsontext"
 	"slices"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/store"
@@ -22,6 +24,22 @@ const MaxUsers = 50_000
 // below MaxUsers, so a full pass runs once per 5,000 users added, not on
 // every frame at the limit (§5.6; found by the code and spec reviews).
 const keepUsers = MaxUsers - MaxUsers/10
+
+// MaxUserBytes is how many bytes the kept users of one server hold at most
+// (docs/DESIGN.md §4.6): each kept user_id and name, and both ids of each
+// link to an earlier user_id. Counts alone do not bound memory (§5.6).
+const MaxUserBytes = 32 << 20
+
+// keepUserBytes is what capUsers leaves when it trims for bytes: nine
+// tenths of MaxUserBytes, so a full pass runs once per 3.2 MiB counted past
+// it, not on every frame. A name counts once more for each earlier user_id
+// linked to it, so a server that links many starts one with fewer bytes
+// received (docs/DESIGN.md §9.10).
+const keepUserBytes = MaxUserBytes / 10 * 9
+
+// MaxNameBytes is how long a kept name is at most (docs/DESIGN.md §4.6). The
+// screen shows 64 cells and 2,048 bytes of a name at most.
+const MaxNameBytes = 4096
 
 // maxOldIDs is how many earlier user_ids one account keeps linked
 // (N87, B8): each rename walks them, so a server that links more cannot
@@ -51,9 +69,13 @@ type keptUsers struct {
 	owner map[string]string
 	// pend are the ids in olds that no current object named yet: linked
 	// by a user notification before either id was kept, they take the
-	// newest's first name. At most MaxUsers: at the bound they are let go
-	// (B5).
+	// newest's first name. At most MaxUsers: at the bound, and first when
+	// the kept users pass MaxUserBytes, they are let go (B5).
 	pend map[string]bool
+	// bytes is what m and owner hold: the user_id and name of each kept
+	// user and both ids of each link, a string held twice counted twice.
+	// Every change of m and owner goes through keep, remove, own and disown.
+	bytes int
 }
 
 type keptUser struct {
@@ -62,6 +84,72 @@ type keptUser struct {
 	// field (N168); name is "". A cleared name has absent false.
 	absent bool
 	at     uint64 // seq of its last change
+}
+
+// keep holds u for uid, and remove drops it.
+func (k *keptUsers) keep(uid string, u keptUser) {
+	k.remove(uid)
+	if k.m == nil {
+		k.m = map[string]keptUser{}
+	}
+	k.m[uid] = u
+	k.bytes += len(uid) + len(u.name)
+}
+
+func (k *keptUsers) remove(uid string) {
+	if u, ok := k.m[uid]; ok {
+		k.bytes -= len(uid) + len(u.name)
+		delete(k.m, uid)
+	}
+}
+
+// own links id to nu in owner, and disown takes id's link out of it.
+func (k *keptUsers) own(id, nu string) {
+	k.disown(id)
+	k.owner[id] = nu
+	k.bytes += len(id) + len(nu)
+}
+
+func (k *keptUsers) disown(id string) {
+	if nu, ok := k.owner[id]; ok {
+		k.bytes -= len(id) + len(nu)
+		delete(k.owner, id)
+	}
+}
+
+// keptName is name as it is kept (N203: the spec sets no length): up to
+// MaxNameBytes, ending at a rune's start. A cut one is a copy, so that the
+// long one is not held; a shorter name is as it is.
+func keptName(name string) string {
+	if len(name) <= MaxNameBytes {
+		return name
+	}
+	n := MaxNameBytes
+	for n > 0 && !utf8.RuneStart(name[n]) {
+		n--
+	}
+	// Bytes that are no rune, before the cut.
+	for n > 0 {
+		if r, size := utf8.DecodeLastRuneInString(name[:n]); r != utf8.RuneError || size != 1 {
+			break
+		}
+		n--
+	}
+	return strings.Clone(name[:n])
+}
+
+// keptYou is u with its name as it is kept: what the UI is told of you, so
+// that its name for you is the one the rows show (N203).
+func keptYou(u proto.User) proto.User {
+	u.Name.V = keptName(u.Name.V)
+	return u
+}
+
+// NameHeld reports whether typed is the name held for you, exactly (N142).
+// It is never so for a name long enough to be the start of a cut one: a cut
+// leaves more than MaxNameBytes - utf8.UTFMax bytes.
+func NameHeld(held, typed string) bool {
+	return len(typed) <= MaxNameBytes-utf8.UTFMax && held == typed
 }
 
 // newest is the newest user_id of uid's account: the id whose olds hold
@@ -88,6 +176,7 @@ func (k *keptUsers) set(uid, name string) bool { return k.setAs(uid, name, false
 
 // setAs is set for a name that may be absent (N168).
 func (k *keptUsers) setAs(uid, name string, absent bool) bool {
+	name = keptName(name) // one copy for all the ids
 	changed := k.put(uid, name, absent)
 	for _, o := range k.olds[uid] {
 		k.put(o, name, absent)
@@ -101,20 +190,18 @@ func (k *keptUsers) withOlds(uid string) []string {
 	return append([]string{uid}, k.olds[uid]...)
 }
 
-// put keeps name for uid alone, and reports whether it changed.
+// put keeps name, already as it is kept (keptName), for uid alone, and
+// reports whether it changed.
 func (k *keptUsers) put(uid, name string, absent bool) bool {
 	if uid == "" {
 		return false
 	}
 	delete(k.pend, uid)
-	if k.m == nil {
-		k.m = map[string]keptUser{}
-	}
 	if u, ok := k.m[uid]; ok && u.name == name && u.absent == absent {
 		return false
 	}
 	k.seq++
-	k.m[uid] = keptUser{name, absent, k.seq}
+	k.keep(uid, keptUser{name, absent, k.seq})
 	return true
 }
 
@@ -145,7 +232,7 @@ func (k *keptUsers) merge(u proto.User) bool {
 // forget drops uid and its earlier user_ids (a removed account, B8).
 func (k *keptUsers) forget(uid string) {
 	for _, o := range k.olds[uid] {
-		delete(k.m, o)
+		k.remove(o)
 	}
 	k.drop(uid)
 }
@@ -154,12 +241,12 @@ func (k *keptUsers) forget(uid string) {
 // earlier user_ids, which no longer wait for a name.
 func (k *keptUsers) drop(uid string) {
 	k.seq++ // the name goes: the people index follows (people.go)
-	delete(k.m, uid)
+	k.remove(uid)
 	delete(k.pend, uid)
 	k.unlink(uid)
 	for _, o := range k.olds[uid] {
 		delete(k.pend, o)
-		delete(k.owner, o)
+		k.disown(o)
 	}
 	delete(k.olds, uid)
 }
@@ -171,7 +258,7 @@ func (k *keptUsers) unlink(id string) {
 		return
 	}
 	k.seq++ // id's newest user_id changes: the people index follows
-	delete(k.owner, id)
+	k.disown(id)
 	k.olds[nu] = slices.DeleteFunc(k.olds[nu], func(o string) bool { return o == id })
 	if len(k.olds[nu]) == 0 {
 		delete(k.olds, nu)
@@ -225,14 +312,14 @@ func (k *keptUsers) link(id, nu string) bool {
 		k.olds, k.owner = map[string][]string{}, map[string]string{}
 	}
 	k.olds[nu] = append(k.olds[nu], id)
-	k.owner[id] = nu
+	k.own(id, nu)
 	k.seq++ // the account's newest id changed: the people index follows (people.go)
 	return true
 }
 
 // letPendGo drops every pending link (B5): run when pend is full, so ids
-// linked before a name do not refuse every later link for the session.
-// It runs once per MaxUsers links at most.
+// linked before a name do not refuse every later link for the session, and
+// first when the kept users pass MaxUserBytes (capUsers).
 func (k *keptUsers) letPendGo() {
 	for id := range k.pend {
 		k.unlink(id)
@@ -245,8 +332,8 @@ func (k *keptUsers) letPendGo() {
 // take nu's kept name now and at each later change. A nu not kept takes
 // old's kept name, a name cleared too: the notification may leave an
 // unchanged name out (§3.3.3). When neither is kept, old is still linked,
-// not named (pend), so nu's first name reaches it; at MaxUsers such ids,
-// the earlier ones are let go (B5). Past maxOldIDs ids of nu, the others
+// not named (pend), so nu's first name reaches it; at MaxUsers such ids, or
+// past MaxUserBytes (capUsers), the earlier ones are let go (B5). Past maxOldIDs ids of nu, the others
 // are not linked, and keep the names they have. A nu that stood for a
 // newer id no longer does (N94): the notifications of a connection arrive
 // in order, so its account gave it up before, and nu is another account's
@@ -311,18 +398,35 @@ func decodeUsers(list []jsontext.Value) []proto.User {
 	return out
 }
 
-// capUsers trims the kept users to keepUsers once they are past MaxUsers
-// (B5): first those in no kept room's member list who wrote no kept
-// message (store.UsersHeld), then the least recently changed; your own is
-// never dropped. It runs after each
-// frame or result that keeps users (a listing, a room_update, a user
-// notification, the auth and me results), once their users were applied.
+// capUsers trims the kept users once they are past MaxUsers, to keepUsers,
+// or past MaxUserBytes, to keepUserBytes (B5): first those in no kept room's
+// member list who wrote no kept message (store.UsersHeld), then the least
+// recently changed. Your current user_id is never dropped; an earlier one
+// (N87) can be: were each kept, a server that links maxOldIDs long ids to
+// you would hold the bytes above the limit for ever. Past MaxUserBytes the
+// links that wait for a name go before any user, and when that brings the
+// bytes under the limit, no user goes for them. It runs after each frame or
+// result that keeps users (a listing, a room_update, a user notification,
+// the auth and me results), once their users were applied.
 func (l *loop) capUsers() {
 	k := &l.st.users
-	if len(k.m) <= MaxUsers {
+	if len(k.m) <= MaxUsers && k.bytes <= MaxUserBytes {
 		return
 	}
-	over := len(k.m) - keepUsers
+	if k.bytes > MaxUserBytes {
+		k.letPendGo()
+	}
+	// Each limit trims below itself only when it is the one passed.
+	users, size := MaxUsers, MaxUserBytes
+	if len(k.m) > MaxUsers {
+		users = keepUsers
+	}
+	if k.bytes > MaxUserBytes {
+		size = keepUserBytes
+	}
+	if len(k.m) <= users && k.bytes <= size {
+		return
+	}
 	var held map[string]bool
 	if l.store != nil {
 		held = l.store.UsersHeld()
@@ -343,7 +447,10 @@ func (l *loop) capUsers() {
 		}
 		return cmp.Compare(k.m[a].at, k.m[b].at)
 	})
-	for _, uid := range ids[:min(over, len(ids))] {
+	for _, uid := range ids {
+		if len(k.m) <= users && k.bytes <= size {
+			break
+		}
 		k.drop(uid)
 	}
 }

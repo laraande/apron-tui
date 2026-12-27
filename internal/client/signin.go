@@ -176,7 +176,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		l.st.side.newAccount()
 	}
 	l.sendRooms()
-	l.emit(SignedIn{You: *ar.You, NewIdentity: scheme == "guest", TokenIssued: issued, Previous: prev, Scheme: scheme})
+	l.emit(SignedIn{You: keptYou(*ar.You), NewIdentity: scheme == "guest", TokenIssued: issued, Previous: prev, Scheme: scheme})
 	l.seed()
 	// B3: before the listing (§4.5.3).
 	l.idle.signedIn = true
