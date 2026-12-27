@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 685,
+  "head": "a367b9c056daa4a973e69368952947f016dd1361",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "aec325fbc59d1a642b335ae1da9c58d35ccc15a7",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-26T21:53:44-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-mention-inside-escape.hc",
+      "sha256": "faffcd4df0242a12a7068efc6f8444b08d48f1174302fa7166ceb16adbb0b3f0",
+      "checks": [
+        {
+          "label": "a mention outside an escape is cyan; the message shows the escape as ␛",
+          "result": "pass"
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=685",
+  "published_by": "laraande"
+}
