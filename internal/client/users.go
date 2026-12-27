@@ -53,7 +53,8 @@ const maxOldIDs = 64
 // merged ""), shown as the user_id (B3), never the recorded name. A
 // complete object with no name field keeps no name at all (absent, N168):
 // another user's message then shows its recorded name in the pane
-// (§3.3.1); you, the people index and room titles take no name.
+// (§3.3.1), and so does the people index for a sender it knows only by their
+// messages (N86); you, its other people and room titles take no name.
 type keptUsers struct {
 	m map[string]keptUser
 	// seq counts the changes, for the least recently changed (B5).
@@ -76,6 +77,47 @@ type keptUsers struct {
 	// user and both ids of each link, a string held twice counted twice.
 	// Every change of m and owner goes through keep, remove, own and disown.
 	bytes int
+	// taken are the ids another account took over (existsAs, otherHas; N94),
+	// kept or not: messages under one may be the first account's, so the
+	// name they record does not count in the people index. A mark stays when
+	// the kept user is trimmed or the account removed, as those messages do;
+	// only the bound lets it go.
+	taken takenIDs
+}
+
+// maxTakenIDs and maxTakenBytes are how many ids taken over by another
+// account are marked, and how many bytes they have (docs/DESIGN.md §4.6):
+// past either the oldest marks go.
+const (
+	maxTakenIDs   = 4096
+	maxTakenBytes = 1 << 20
+)
+
+// takenIDs is a bounded set of user_ids: order holds those of m, the oldest
+// first, and bytes counts them once.
+type takenIDs struct {
+	m     map[string]bool
+	order []string
+	bytes int
+}
+
+func (s *takenIDs) add(id string) {
+	if s.m[id] {
+		return
+	}
+	if s.m == nil {
+		s.m = map[string]bool{}
+	}
+	s.m[id] = true
+	s.order = append(s.order, id)
+	s.bytes += len(id)
+	for len(s.order) > maxTakenIDs || s.bytes > maxTakenBytes {
+		old := s.order[0]
+		s.order[0] = "" // not held by the array
+		s.order = s.order[1:]
+		s.bytes -= len(old)
+		delete(s.m, old)
+	}
 }
 
 type keptUser struct {
@@ -201,7 +243,7 @@ func (k *keptUsers) put(uid, name string, absent bool) bool {
 		return false
 	}
 	k.seq++
-	k.keep(uid, keptUser{name, absent, k.seq})
+	k.keep(uid, keptUser{name: name, absent: absent, at: k.seq})
 	return true
 }
 
@@ -269,15 +311,38 @@ func (k *keptUsers) unlink(id string) {
 // server named it as one that exists, after it stood for a newer user_id,
 // so another account has it now, or the same one took it back (renamed
 // then links the id it left). It keeps the name it has until a current
-// object names it, or takes another account's (reused). An id not linked is left as it is.
-func (k *keptUsers) exists(id string) {
-	if _, ok := k.owner[id]; ok {
-		delete(k.pend, id)
-		k.unlink(id)
+// object names it, or takes another account's (reused). An id not linked is
+// left as it is.
+func (k *keptUsers) exists(id string) { k.existsAs(id, "") }
+
+// existsAs is exists for an id that a user notification names as the new
+// user_id of old's account ("" when it names none). Unless that is the
+// account id stood for, which took it back, id is marked as taken over.
+func (k *keptUsers) existsAs(id, old string) {
+	nu, ok := k.owner[id]
+	if !ok {
+		return
+	}
+	// Before the unlink: old may be id itself, which tells nothing.
+	back := old != "" && old != id && k.newest(old) == nu
+	delete(k.pend, id)
+	k.unlink(id)
+	if !back {
+		k.taken.add(id)
 	}
 }
 
-// reused is exists for an id that a user notification names as the new
+// otherHas reports whether id, which a user notification names as the old
+// user_id of nu's account, stands for another account's newer one: nu's
+// account took it over unseen, before it changed to nu (N94). It is asked
+// before existsAs ends nu's own link, which tells an account that moves
+// among its own ids.
+func (k *keptUsers) otherHas(id, nu string) bool {
+	owner, ok := k.owner[id]
+	return ok && owner != k.newest(nu)
+}
+
+// reused is existsAs for an id that a user notification names as the new
 // user_id of old's account, with no name: it reports whether id's kept name
 // changed. The name left out did not change (§3.3.3), so when id stood for
 // another account's newer user_id, it takes old's kept name, a cleared or
@@ -287,7 +352,7 @@ func (k *keptUsers) exists(id string) {
 // its own keeps its name.
 func (k *keptUsers) reused(id, old string) bool {
 	nu, linked := k.owner[id]
-	k.exists(id)
+	k.existsAs(id, old)
 	if !linked || old == "" || old == id || k.newest(old) == nu {
 		return false
 	}
@@ -344,7 +409,7 @@ func (k *keptUsers) renamed(old, nu string) []string {
 	if old == "" || nu == "" || old == nu {
 		return nil
 	}
-	k.exists(nu)
+	k.existsAs(nu, old)
 	var changed []string
 	cur, ok := k.m[nu]
 	if !ok {

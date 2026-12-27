@@ -144,6 +144,8 @@ type msgHead struct {
 	PrevRoom  string         `json:"prev_room_id"`
 	From      struct {
 		UserID string `json:"user_id"`
+		// Raw: a name that is no string must not drop the message.
+		Name jsontext.Value `json:"name"`
 	} `json:"from"`
 }
 
@@ -231,6 +233,9 @@ func (s *Store) applyMessage(raw jsontext.Value, delivered bool, depth int) bool
 		}
 		return changed
 	}
+	// Counted before the old snapshot goes, so that the sender's set and
+	// the name it keeps outlive a replacement of their only message.
+	s.addSender(m.RoomID, m.From, nameString(h.From.Name), id, lg)
 	if old != nil {
 		m.Delivered = m.Delivered || old.Delivered
 		s.unhome(old.RoomID, id) // a move leaves the source room (§4.4)
@@ -248,7 +253,6 @@ func (s *Store) applyMessage(raw jsontext.Value, delivered bool, depth int) bool
 		s.grown[m.RoomID] = true
 	}
 	hm[id] = m
-	s.senderSet(m.RoomID).add(m.From)
 	s.touch(m.RoomID, id)
 	return true
 }
@@ -332,6 +336,15 @@ func (s *Store) drop(kind, reason string) {
 }
 
 func isTrue(v jsontext.Value) bool { return string(v) == "true" }
+
+// nameString is v's string, "" when it is none.
+func nameString(v jsontext.Value) string {
+	var s string
+	if len(v) == 0 || v.Kind() != '"' || proto.Unmarshal(v, &s) != nil {
+		return ""
+	}
+	return s
+}
 
 // replyTarget is the message_id a reply_to object names (§3.5.4), bare or
 // a snapshot; 0 when there is none or it is not valid.

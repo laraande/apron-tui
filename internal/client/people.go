@@ -44,8 +44,12 @@ type PeopleIndex struct {
 	full bool
 	// extra holds the names of the users a room's set counts that p does
 	// not (the senders of a room with no complete list, and the members
-	// past maxPeople, M3.3a2 B4): their kept names, "" when none is known.
+	// past maxPeople, M3.3a2 B4): the kept name, else the member list's,
+	// else for a sender the recorded one (N86), "" when none is known.
 	extra map[string]string
+	// said holds the newest recorded name of each sender, as the index
+	// cuts it, by their newest user_id, for noteSenderName (N86).
+	said map[string]recordedName
 	// alike gives, for each user_id's collision key, the first two user_ids
 	// with it in byte order, the second "" when only one has it, over p and
 	// extra (M3.3a2 B8, M3.9b1 B2).
@@ -105,7 +109,7 @@ func (x *PeopleIndex) IsMember(room, uid string) bool {
 }
 
 // RoomPerson is a user a room's set counts for a mention, with the name the
-// client keeps for them ("" when none).
+// index has for them ("" when none).
 type RoomPerson struct {
 	UserID string
 	Name   string
@@ -113,7 +117,7 @@ type RoomPerson struct {
 
 // RoomPeople is the users IsMember counts for room (slice M3.3a2, B4): its
 // set and, in a public thread, its parent's, each once, sorted by user_id,
-// with their names (the index's, else the kept name of a sender). It visits
+// with their names (NameOf). It visits
 // each user once; nil for an unknown room. The slice is the caller's.
 func (x *PeopleIndex) RoomPeople(room string) []RoomPerson {
 	if x == nil {
@@ -149,7 +153,7 @@ func (x *PeopleIndex) RoomPeople(room string) []RoomPerson {
 	return out
 }
 
-// nameOf is the name the index keeps for uid: a person's, else a sender's.
+// nameOf is the name the index keeps for uid: a person's, else one of extra.
 func (x *PeopleIndex) nameOf(uid string) string {
 	if p, ok := x.ByID(uid); ok {
 		return p.Name
@@ -158,8 +162,8 @@ func (x *PeopleIndex) nameOf(uid string) string {
 }
 
 // NameOf is the name the index keeps for uid (a person's, else a sender's
-// kept name), "" when it keeps none (slice M3.3a3, B5: the name added after
-// a mention in message text).
+// kept or recorded name, N86), "" when it keeps none (slice M3.3a3, B5: the
+// name added after a mention in message text).
 func (x *PeopleIndex) NameOf(uid string) string {
 	if x == nil {
 		return ""
@@ -357,6 +361,20 @@ func buildPeopleAs(rooms []string, members func(room string) []store.Member, nam
 	}, maxPeople, maxVisits)
 }
 
+// recordedName is the from.name of a message, and the message_id and log_id
+// of its snapshot.
+type recordedName struct {
+	name    string
+	id, log store.LogID
+}
+
+// before reports whether o is of a newer message than r, or of a later
+// snapshot of the same one: after a move the room it left may still give
+// the name of an earlier one.
+func (r recordedName) before(o recordedName) bool {
+	return r.id < o.id || r.id == o.id && r.log < o.log
+}
+
 // peopleSrc is what an index is built from.
 type peopleSrc struct {
 	rooms []string
@@ -370,6 +388,10 @@ type peopleSrc struct {
 	// messages, visiting at most max, and how many it visited (B2); nil:
 	// no fallback.
 	senders func(room string, max int) ([]string, int)
+	// recorded gives the from.name of a sender's newest message in the
+	// room (store.SenderName), its id 0 for a sender whose recorded name
+	// never counts (loop.recordedName); nil: no recorded names.
+	recorded func(room, uid string) recordedName
 	// kind gives a room's parent and whether it is private (B1); nil: no
 	// room is a thread.
 	kind func(room string) (parent string, private bool)
@@ -385,6 +407,10 @@ func buildPeopleIn(src peopleSrc, maxPeople, maxVisits int) *PeopleIndex {
 	var list []indexed
 	sets := map[string]*roomSet{}
 	extra := map[string]string{}
+	// sent are the users seen as senders, under their newest user_id, and
+	// said the newest recorded name of each.
+	sent := map[string]bool{}
+	said := map[string]recordedName{}
 	visits := 0
 	newest := func(uid string) string {
 		if src.newest != nil {
@@ -440,12 +466,16 @@ func buildPeopleIn(src peopleSrc, maxPeople, maxVisits int) *PeopleIndex {
 			if n >= allowed {
 				rs.cut = true
 			}
-			for _, uid := range uids {
-				if uid != "" && !strings.HasPrefix(uid, "~") {
-					uid = newest(uid)
-					rs.ids = append(rs.ids, uid)
-					if _, ok := extra[uid]; !ok {
-						extra[uid] = src.name(store.Member{UserID: uid})
+			for _, raw := range uids {
+				if raw == "" || strings.HasPrefix(raw, "~") {
+					continue
+				}
+				uid := newest(raw)
+				rs.ids = append(rs.ids, uid)
+				sent[uid] = true
+				if src.recorded != nil {
+					if r := src.recorded(room, raw); said[uid].before(r) {
+						said[uid] = r
 					}
 				}
 			}
@@ -453,8 +483,23 @@ func buildPeopleIn(src peopleSrc, maxPeople, maxVisits int) *PeopleIndex {
 		slices.Sort(rs.ids)
 		rs.ids = slices.Compact(rs.ids)
 	}
+	// After the rooms, so that a member past the cap has the member's
+	// name, whichever room came first. A sender with no name from a member
+	// list or the kept users counts by the recorded one (N86).
+	for uid, r := range said {
+		r.name = keptName(r.name)
+		said[uid] = r
+	}
+	for uid := range sent {
+		if _, ok := extra[uid]; !ok {
+			extra[uid] = src.name(store.Member{UserID: uid})
+		}
+		if extra[uid] == "" {
+			extra[uid] = said[uid].name
+		}
+	}
 	slices.SortFunc(list, func(a, b indexed) int { return strings.Compare(a.UserID, b.UserID) })
-	x := &PeopleIndex{p: list, twins: make(map[string]int, len(list)), ids: make(map[string]int, len(list)), rooms: sets, full: full, extra: extra}
+	x := &PeopleIndex{p: list, twins: make(map[string]int, len(list)), ids: make(map[string]int, len(list)), rooms: sets, full: full, extra: extra, said: said}
 	x.alike = make(map[string][2]string, len(list))
 	note := func(uid string) (key string) {
 		k := sanitize.Key(uid)
@@ -482,6 +527,36 @@ func buildPeopleIn(src peopleSrc, maxPeople, maxVisits int) *PeopleIndex {
 		}
 	}
 	return x
+}
+
+// kept reports whether uid's account has a kept name, a cleared one too,
+// which no recorded name replaces (N86). A user kept with no name field has
+// none, but you do (shownName, N168).
+func (l *loop) kept(uid string) bool {
+	_, ok := l.st.users.shownName(l.st.users.newest(uid), l.st.userID)
+	return ok
+}
+
+// recordedName is the name that uid's newest message in room records, as the
+// people index takes it (N86): none (id 0) for a user with a kept name, and
+// for an ID taken over from another account, whose messages may be the first
+// account's (N94).
+func (l *loop) recordedName(room, uid string) recordedName {
+	if l.kept(uid) || l.st.users.taken.m[uid] {
+		return recordedName{}
+	}
+	name, id, log := l.store.SenderName(room, uid)
+	return recordedName{name, id, log}
+}
+
+// indexName is nameOf for the people index: an ID taken over from another
+// account has no name there but its kept one, as an earlier membership may
+// record the first account's too (N94).
+func (l *loop) indexName(m store.Member) string {
+	if _, kept := l.st.users.name(m.UserID); !kept && l.st.users.taken.m[m.UserID] {
+		return ""
+	}
+	return l.nameOf(m)
 }
 
 // People is the session's people index as last built: at once, from any
@@ -591,10 +666,11 @@ func (l *loop) buildPeople() {
 			ms, _ := l.store.Members(room)
 			return ms, l.store.MembersListed(room)
 		},
-		name:    l.nameOf,
-		newest:  l.st.users.newest,
-		senders: l.store.Senders,
-		kind:    l.roomKind,
+		name:     l.indexName,
+		newest:   l.st.users.newest,
+		senders:  l.store.Senders,
+		recorded: l.recordedName,
+		kind:     l.roomKind,
 	}, MaxPeople, cmp.Or(p.visits, MaxPeopleVisits)))
 	p.at = time.Now()
 	// M3.3a2, B12: a rebuild the second held back runs from peopleDueMsg,

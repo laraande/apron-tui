@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"encoding/json/jsontext"
+
+	"github.com/laraande/apron-tui/internal/proto"
 )
 
 // Slice M3.3a1, B2, B8: Senders reads at most maxVisits users of the room's
@@ -91,7 +93,9 @@ func TestSendersFollowMessagesAndLeavers(t *testing.T) {
 
 // checkSenders compares each room's sender set with the distinct non-empty
 // from of the messages homed there, with counts, and Senders with the sorted
-// set (slice M3.3a1, B2).
+// set (slice M3.3a1, B2). Each sender has one name entry, no older than
+// their homed messages, and with the name of the message it came from while
+// that one is homed there (N86).
 func checkSenders(t *testing.T, s *Store, step string) {
 	t.Helper()
 	rooms := map[string]bool{}
@@ -125,6 +129,24 @@ func checkSenders(t *testing.T, s *Store, step string) {
 		for u, n := range want {
 			if got[u] != n {
 				t.Fatalf("%s: room %s: counts %v, want %v", step, room, got, want)
+			}
+		}
+		if ss != nil {
+			if len(ss.names) != len(ss.n) {
+				t.Fatalf("%s: room %s: names %v, counts %v", step, room, ss.names, ss.n)
+			}
+			for id, m := range s.homed[room] {
+				if m.From == "" {
+					continue
+				}
+				x := ss.names[m.From]
+				var h msgHead
+				if err := proto.Unmarshal(m.Raw, &h); err != nil {
+					t.Fatalf("%s: room %s: message %d: %v", step, room, id, err)
+				}
+				if x.id < id || x.id == id && x.name != nameString(h.From.Name) {
+					t.Fatalf("%s: room %s: %s named %v, but message %d names them %q", step, room, m.From, x, id, nameString(h.From.Name))
+				}
 			}
 		}
 		var users []string

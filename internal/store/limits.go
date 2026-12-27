@@ -15,7 +15,8 @@ import (
 type Limits struct {
 	// RecordBytes is the byte budget for the records of one server:
 	// messages, reaction sets, memberships, room records. Each counts as
-	// the length of its raw JSON times two. Default 128 MiB.
+	// the length of its raw JSON times two, and so does each sender's name
+	// kept beside the messages (SenderName). Default 128 MiB.
 	RecordBytes int64
 	// RoomMessages is how many messages one room may hold before Evict
 	// trims it to RoomMessagesKeep, when its pane is at the bottom or not in
@@ -688,7 +689,7 @@ func (s *Store) dropRecord(id string) {
 	if len(s.homed[id]) == 0 && len(r.cov) == 0 && !r.mode.tracked && !r.mode.failed && len(r.mode.marks) == 0 && !s.inView(id) {
 		delete(s.rooms, id)
 		delete(s.homed, id)
-		delete(s.senders, id)
+		s.dropSenders(id)
 		delete(s.raised, id)
 		delete(s.grown, id)
 		s.bytes -= roomCost + int64(len(id))
