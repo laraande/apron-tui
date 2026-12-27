@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: a walkthrough of the quote under a message link, the open decisions switchable; same system as the M3.10f page
+/* VOICE work: a walkthrough of the quote under a message link, the decisions switchable; same system as the M3.10f page
    LAYOUT the step; the two terminals (the second with a width slider); the options; Back and Next; then every decision */
 :root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -90,29 +90,29 @@ a{color:inherit;text-decoration-color:var(--acc)}
 <div class="opts" id="opts"></div>
 
 <section class="sum">
-<h2>To decide</h2>
-<p class="lede">Nothing here is agreed yet. <b>A</b> is proposed in each of the five; all are switches above.</p>
+<h2>Agreed: the five decisions</h2>
+<p class="lede">Agreed 2026-12-26: <b>A</b> in each. The others stay to compare; all five are switches above.</p>
 <ol class="dec">
 <li><b>A message apron-tui doesn't have</b> (step 3).
-<p class="rec">Proposed: <b>A</b>, no quote, and nothing is asked of the server. The label stays, and the quote appears once the message has been loaded, for example because you scrolled up to it.</p>
-<p class="alt">B: ask the server for it. The protocol has no request for one message as it is now. A history page at the message's ID gives it as it was first sent, so the quote could show words that the author has since changed or deleted. Finding out would mean reading everything after it. It would also send a request just because a link came into view.</p></li>
+<p class="rec">Agreed: <b>A</b>, no quote, and nothing is asked of the server. The label stays, and the quote appears once the message has been loaded, for example because you scrolled up to it.</p>
+<p class="alt">B: ask the server for it. The protocol has no request for one message as it is now. A history page at the message's ID gives it as it was first sent, or nothing where the server has compacted its old history, so the quote could show words that the author has since changed or deleted. Finding out would mean reading everything after it. It would also send a request just because a link came into view.</p></li>
 <li><b>How many quotes one message may have</b> (step 6).
-<p class="rec">Proposed: <b>A</b>, three, for the first three linked messages in the order of the text; the other links keep their label only. That is at most six rows. A message linked twice is quoted once.</p>
+<p class="rec">Agreed: <b>A</b>, three, for the first three linked messages in the order of the text; the other links keep their label only. That is at most six rows. A message linked twice is quoted once.</p>
 <p class="alt">B: one. Shorter, but with two links to one room it isn't clear which of them is quoted. C: all, so one message full of links can fill a phone's screen.</p></li>
 <li><b>Long messages</b> (steps 7 and 8). A message over 30 lines is folded to its first 10.
-<p class="rec">Proposed: <b>A</b>, the quote's rows don't count, and they stay visible under the <code>more lines</code> row, as the reactions do. A quote comes and goes with another message, and that shouldn't fold the one you are reading. A folded message can then show the quote of a link in its hidden lines.</p>
+<p class="rec">Agreed: <b>A</b>, the quote's rows don't count, and they stay visible under the <code>more lines</code> row, as the reactions do. A quote comes and goes with another message, and that shouldn't fold the one you are reading. A folded message can then show the quote of a link in its hidden lines.</p>
 <p class="alt">B: they count and are hidden with the rest, as a file card is. A message of 29 lines folds by itself when its quote appears, and unfolds when the linked message is deleted.</p></li>
 <li><b>How the quote is marked</b> (step 13).
-<p class="rec">Proposed: <b>A</b>, by the arrow in the column where a message's own text has its bar <code>▏</code>, and no bar on the second row. Text can't reach that column, so nobody can type a quote of something you never said. In ASCII mode the mark is <code>^</code>; the column has no room for <code>link:</code>.</p>
+<p class="rec">Agreed: <b>A</b>, by the arrow in the column where a message's own text has its bar <code>▏</code>, and no bar on the second row. A message's text can't reach that column, so nobody can type a quote of something you never said. In ASCII mode the mark is <code>^</code>; the column has no room for <code>link:</code>.</p>
 <p class="alt">B: behind the bar, as the file card is. It then differs from typed text only by being dim.</p></li>
 <li><b>Between the room and the author</b> (step 9).
-<p class="rec">Proposed: <b>A</b>, a dot: <code>#ops · Bob · 13:31</code>.</p>
+<p class="rec">Agreed: <b>A</b>, a dot: <code>#ops · Bob · 13:31</code>.</p>
 <p class="alt">B: <code>#ops › Bob · 13:31</code>, as the request had it. That sign already means a thread in a room, <code>#ops › Friday’s deploy</code>, so Bob reads as a thread.</p></li>
 </ol>
-<h2>Also proposed</h2>
+<h2>Also agreed</h2>
 <ul class="plain">
 <li>A quote only where the link has a short label: a link to a message in a room you are in, on a server in your list. Not for one in code, one with a token, or a room you are only reading.</li>
-<li>An edit changes the quote; a delete or a sign-out removes it, and the label stays (steps 4 and 5).</li>
+<li>An edit changes the quote; a delete removes it, and the label stays (steps 4 and 5). Signing out of the linked server removes the quote, and the label turns back into the address, as now.</li>
 <li>A message from today has the time alone, an older one the day too. Another server is named in the label only. On a narrow screen the room is cut first, then the author, never the time (step 10); a thread first loses its room.</li>
 <li>A message with a file and no text shows the file's name (step 12).</li>
 <li>When a quote appears or goes, the text you are reading stays where it is on the screen.</li>
@@ -125,7 +125,7 @@ a{color:inherit;text-decoration-color:var(--acc)}
 <li>Cards for web links come later, with M4.</li>
 </ul>
 </section>
-<p class="foot">A hand-written mockup, <code>docs/mockups/m3.10m-link-quotes.html</code>. The request is "Quote the message an Apron link leads to" in <a href="https://github.com/laraande/apron-tui/blob/main/docs/BACKLOG.md" target="_blank" rel="noopener">docs/BACKLOG.md</a>. The screens are drawn by a script in this page; names, rooms and servers are made up.</p>
+<p class="foot">A hand-written mockup for slice M3.10m, <code>docs/mockups/m3.10m-link-quotes.html</code>. The plan is in <a href="https://github.com/laraande/apron-tui/blob/main/docs/PLAN.md" target="_blank" rel="noopener">docs/PLAN.md</a>, "Now: M3.10". The screens are drawn by a script in this page; names, rooms and servers are made up.</p>
 </div></div>
 
 <script>
@@ -171,13 +171,13 @@ function quote(k,W,g){
 function quotes(m,W,g){
   const seen=new Set(),ks=m.parts.filter(p=>p.q&&!(p.q.gone&&pick.ask==="A")&&!seen.has(p.msg)&&seen.add(p.msg));
   return ks.slice(0,{A:3,B:1,C:99}[pick.many]).flatMap(k=>quote(k,W,g))}
-// Wrap at spaces; a word longer than a row is broken; a kept span (1B's label) is not wrapped
+// Wrap at spaces, but never right after a label's arrow; a word longer than a row is broken
 function wrap(sp,w){
-  const c=[];for(const[t,cl,keep]of sp)for(const ch of t)c.push([ch,cl,keep]);
+  const c=[];for(const[t,cl]of sp)for(const ch of t)c.push([ch,cl]);
   const rows=[];let i=0;
   while(i<c.length){
     if(c.length-i<=w){rows.push(c.slice(i));break}
-    let e=-1;for(let j=i+w;j>i;j--)if(c[j][0]===" "&&!c[j][2]){e=j;break}
+    let e=-1;for(let j=i+w;j>i;j--)if(c[j][0]===" "&&!(c[j][1]==="lk"&&"↗:".includes(c[j-1][0]))){e=j;break}
     if(e<0){rows.push(c.slice(i,i+w));i+=w}else{rows.push(c.slice(i,e));i=e+1}}
   return rows.map(r=>{const o=[];for(const[ch,cl]of r){const z=o[o.length-1];if(z&&z[1]===cl)z[0]+=ch;else o.push([ch,cl])}return o})}
 
@@ -220,7 +220,7 @@ const LONG={id:"p",room:"#platform-engineering-weekly-reviews",on:"Garden Club",
 const STEPS=[
  {k:"Today",q:"Ada links a message in #general.",o:{old:1,msgs:[dave,ada(num),thx]},n:"The label says where the link leads, not what the message says."},
  {k:"The quote",q:"The same message, with the quote.",...three(num),n:"The room, the author and the time, then the first line, cut at the edge."},
- {k:"Not loaded",q:"The linked message is from October; apron-tui doesn't have it.",...three(at(GEN,"9",{who:"Bob",at:"Mon Oct 12 09:30",gone:1,old:"the freeze starts on Friday",text:"the freeze starts on Monday"})),n:()=>"Decision 1. "+(pick.ask==="A"?"The label alone, as today. Nothing is asked.":"The server is asked, and the quote says Friday. Bob changed that to Monday a minute later, but the page at the message's ID has only what he first sent.")},
+ {k:"Not loaded",q:"The linked message is from October; apron-tui doesn't have it.",...three(at(GEN,"9",{who:"Bob",at:"Mon Oct 12 09:30",gone:1,old:"the freeze starts on Friday",text:"the freeze starts on Monday"})),n:()=>"Decision 1. "+(pick.ask==="A"?"The label alone, as today. Nothing is asked.":"The server is asked, and the quote says Friday. Bob changed that to Monday a minute later, but the page at the message's ID has only what he first sent, or nothing.")},
  {k:"An edit",q:"Bob corrects the message in #general.",...three(at(GEN,"1",{...bob,text:"error rate was 4.2% at 14:20, back to normal by 15:00"})),n:"The quote follows. The time stays that of the message."},
  {k:"A delete",q:"Bob deletes it.",...three({...num,q:null}),n:"The quote goes and the label stays, as for a message that isn't loaded."},
  {k:"Five links",q:"Ada's message links five others.",o:{msgs:[dave,{who:"Ada",at:"10:05",on:1,parts:["last week: ",...FIVE.flatMap((k,i)=>i?[", ",k]:[k])]},thx]},n:()=>"Decision 2. "+({A:"The first three are quoted, in the order of the text.",B:"Only the first is quoted.",C:"All five, ten rows."})[pick.many]},
@@ -245,7 +245,7 @@ function draw(){
   document.querySelectorAll("#opts button").forEach(b=>b.setAttribute("aria-pressed",String(pick[b.dataset.k]===b.dataset.v)));
 }
 $("dots").innerHTML=STEPS.map((_,i)=>'<button type="button" data-i="'+i+'" aria-label="Step '+(i+1)+'">'+(i+1)+"</button>").join("");
-$("opts").innerHTML=OPTS.map(([k,t,vs])=>"<fieldset><legend>"+esc(t)+"</legend>"+vs.map(([v,l],i)=>'<button type="button" data-k="'+k+'" data-v="'+v+'">'+(k==="ascii"?"":v+" · ")+esc(l)+(i||k==="ascii"?"":" (proposed)")+"</button>").join("")+"</fieldset>").join("");
+$("opts").innerHTML=OPTS.map(([k,t,vs])=>"<fieldset><legend>"+esc(t)+"</legend>"+vs.map(([v,l],i)=>'<button type="button" data-k="'+k+'" data-v="'+v+'">'+(k==="ascii"?"":v+" · ")+esc(l)+(i||k==="ascii"?"":" (agreed)")+"</button>").join("")+"</fieldset>").join("");
 const go=i=>{cur=Math.min(STEPS.length-1,Math.max(0,i));draw()};
 $("back").addEventListener("click",()=>go(cur-1));
 $("next").addEventListener("click",()=>go(cur+1));
