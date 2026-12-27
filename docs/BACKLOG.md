@@ -77,27 +77,6 @@ later, which the fix lane does not work. That section's intro says
 which such bugs stay here (security, the wrong account, server or room,
 lost data, a crash or a stall: the §9.10 list).
 
-### A reference escape cut at a line break can show what its raw form hides
-
-- **Kind:** bug
-- **What goes wrong:** markdown cuts an unterminated control string
-  spelled with references at the line break when its first terminator
-  is a backslash-escaped reference (`\&#7;`) on a later line
-  (fix-charref-escape-markdown). When a later sequence then reads a
-  different escaped terminator, the cut still stands, so
-  `&#x9d;title\nmore \&#7; end &#x9d;\&#7; *@bob*` shows line 2
-  (`more &#7; end ␛ @bob`), where the raw-byte form hides `title`, the
-  line break and `more \`. Documented in docs/DESIGN.md §9.1 and the
-  `escapeSpans` comment, pinned by
-  TestMarkdownEscapeReferenceCutReadLater.
-- **Where seen:** the second fix round of fix-charref-escape-markdown
-  (2026-12-20), by the builder; not seen in use.
-- **Severity:** low (the user, 2026-12-20): needs a hostile sender; it
-  shows text the raw form hides, and nothing hidden parses as markdown.
-- **Fix:** fix lane: only once a linear way is found to know whether a
-  reference is read anywhere later in the text; until then, as
-  documented.
-
 ### A menu or the completion popup at 4 rows shows no choice
 
 - **Kind:** bug
