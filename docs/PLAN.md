@@ -749,8 +749,8 @@ and e are the first, f the second, built in that order (the rows agreed
 by the user, 2026-12-23). e is a slice of its own because it asks the
 server: a thread not joined is in no list until `Ctrl+K` in its room, so
 d alone leaves most of them a bare ID. After M3.12a and then l comes
-"Quote the message an Apron link leads to" (the user, 2026-12-23; l put
-between them 2026-12-26).
+m, the quote of the message a link leads to (the user, 2026-12-23; l put
+between them 2026-12-26), and after it M3.12c.
 Before M3.12 come two more requests, "Show a room's title before its ID"
 (g, out of docs/BACKLOG.md with it) and BACKLOG's "Read a room before
 joining", from links too (h to k; the user, 2026-12-24), built in that
@@ -779,6 +779,7 @@ there, takes a post or a reaction without joining its author, and answers
 | **k3** ask before joining | After k1, before k2. A message, a reply or a reaction in a room only read asks in the status bar before anything is queued: `posting joins #ops, and its members see it: join and send? y/N`. `y` joins and sends; any other key, `Enter` included, sends nothing and keeps the draft. Always, with no setting; `/join` and `R` on a failed row don't ask, nor does a second message while the first one's join runs. Reverses k1's "without a question" (the user, 2026-12-26). No mockup | none of its own; extends item 14 | done; brief `docs/briefs/M3.10k3.md`; closes no §12 item (extends item 14: a post or a reaction that joins a room open to read asks first) | #656 |
 | **k2** changes join first | After k3. In a room only read, editing and deleting your own messages and starting a thread from a message (`e`, `d`, `t`) ask k3's question, and `y` joins the room as a post does (k1), then the change goes; a deletion has one question for both. So deleting an old message of yours there joins the room, which its members see. A refused join leaves an edit or a deletion as a failed row, as a message; a thread is not made, and the status bar says why. Every command that acts on the room stays refused until you join, `/rename`, `/topic`, `/thread`, `/mute` and the server's own among them, as do moving and marking read (the user, 2026-12-26). No mockup | none of its own; extends item 14 | done; brief `docs/briefs/M3.10k2.md`; closes no §12 item (extends item 14: an edit, a deletion or a new thread in a room open to read asks, joins it, then goes) | #662 |
 | **l** terminal links | After M3.12a (the user, 2026-12-26). A web address in a message is written as a terminal link (OSC 8), so that a ⌘-click in rex on the Mac or a tap on iOS opens all of it, also where it wraps. Only on an `http` or `https` address that apron-tui can open, and only where the visible text is exactly that address: this changes the security rule of DESIGN §8.5, §9.1 and §9.3 (the user, 2026-12-26). `terminal_links` in `config.toml`, on by default, turns it off. Terminal.app and Ghostty are tried by hand in this slice, the result in docs/TERMINALS.md; a bad one goes to the user before the merge. No mockup | none of its own; changes UX-N-b and V-UX-9 (DESIGN's findings tables) | planned | |
+| **m** link quotes | After l, on a mockup first (`docs/mockups/m3.10m-link-quotes.html`). Under a message, a quote of each message it links to, for the first three, a message linked twice quoted once: two dim rows, `#ops · Bob · Sat Dec 19 13:31`, then the first line of the text (a file without text: its name). `↗` (ASCII `^`) stands in the gutter column and the second row has no gutter mark, so that a message's text can't fake one; a display name is drawn from column 0 and may start with `↗`, which the brief settles. Only where the link has a short label (f) and the client holds the message; nothing is asked of the server. It follows an edit, goes with a delete or a sign-out, and has no quote of its own. Its rows don't count towards the 30 lines that fold a message, and stay visible when it is folded. Not in a reply's quote, the `v` view, `y` or `tail`; no key and no click of its own. The names and the text are sanitized, and docs/GUIDE.md describes it. Brief and code only once l is merged, since both change the message pane. The mockup is agreed (the user, 2026-12-26) | none of its own; extends item 10 [S-L9] | planned | |
 
 The visible decisions of l, each as proposed with its row; the user agrees
 or changes them before the brief:
@@ -1127,7 +1128,9 @@ All open, for the M4.x PRs:
 3. Out-of-view renders cancelled [V-S-2].
 4. OSC 0–2, 52, 10–12 change nothing [S-L11].
 5. Live terminal and `append` embeds [UX-17, S-M9].
-6. Unknown kinds show `og` or the card.
+6. Unknown kinds show `og` or the card. A web link's card shows the host
+   from the address itself, since the title is only what the server says
+   (the user, 2026-12-26).
 6a. `/upload` (D§8.7) [D3]. The upload card is M3's item 21 (M3.12a).
 7. No fetch to another origin or over `http`.
 8. Bell and OSC 9/777 rules [S-L7, UX-22].
