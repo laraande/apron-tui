@@ -3,7 +3,8 @@
 # notice that came while it was written under it. aprond's /help answers
 # with a notice before its result, in the command's room; /kick bob
 # answers with a usage error, since without the @ it mentions no one
-# (/kick @bob names him: handcheck/m3.3a1.hc).
+# (after /kick @bob, Enter puts his ID, @guest_1, in its place; a kick
+# by ID is in handcheck/m3.3a1.hc).
 
 me    email me@hc.test
 user  bob  guest Bob

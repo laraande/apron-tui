@@ -31,7 +31,8 @@ check "/kick bob, which mentions no one without the @, shows aprond's usage on t
   see   "› /kick bob — "
   see   "Usage: /kick" in yellow
   see-not "failed"
-  see   "/kick bob" above "─"
+  type  " x"
+  see   "› /kick bob x"
 
 check "/nosuch shows aprond's error"
   key   ctrl+u

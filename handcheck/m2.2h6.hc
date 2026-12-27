@@ -21,6 +21,7 @@ check "the settings and what they do come from the file's table"
   see   "Notifications"
   see   "notify_about"
   key   j j j j j j j j j j j j j j j j
+  key   j j j j j j j j j j j j j j j j
   see   "Display"
   see   "Unset: from the locale"
   see   "(ASCII when it is not UTF-8)."

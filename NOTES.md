@@ -4348,10 +4348,11 @@ return cr|lf` or `/add-server` can never be reached from this client.
   (`handcheck/m2.3a.hc`), 2026-12-08. aprond (`3b08304`) answers a
   `/kick @bob` sent without `body.mentions` with its usage, `Usage: /kick
   @user [<reason>], mentioning exactly one user` (`kickCommand`, read
-  from its source; `handcheck/m3.1b2.hc` expects it, since M3.3a1 for
-  `/kick bob`, which mentions no one), 2026-12-16: M3.1b2
+  from its source; `handcheck/m3.1b2.hc` expects it), 2026-12-16: M3.1b2
   sends no mentions, so a command that names a user waits for the
-  mentions slice. M3.3a1 (2026-12-19) sends them: a server command that
+  mentions slice. (Since 2026-12-27 that scenario sends `/kick bob`,
+  which mentions no one: the `@` popup of M3.3a2 completes `@bob` to his
+  ID.) M3.3a1 (2026-12-19) sends them: a server command that
   names a member of the room in view as `@<user_id>` carries that
   `user_id` in `mentions` (spec 4.1's `/kick @bob`), so aprond's `/kick
   @carol` removes her where it showed the usage (observed:

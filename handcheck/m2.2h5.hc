@@ -54,6 +54,8 @@ check "dnd in the status bar once the notice goes"
 check "Preferences lists your status read-only"
   key   f2
   see   "PREFS" in bold
+  # To the end of the list: more presses than it needs today, since it
+  # grows with each setting, and one past the end does nothing.
   key   j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
   key   j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
   key   j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
