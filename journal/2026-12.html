@@ -140,7 +140,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/694">#694</a></p><ul><li><b>Code review</b> (13 findings; 12 fixed, 1 the maintainer&#39;s decision):</li><li><b>Security review</b> (1 finding, low): the same wrong guide sentence, &#34;the file itself is never fetched&#34;.</li><li><b>Spec review</b> (no must-fix, 6 should-fix; 5 fixed, 1 the maintainer&#39;s decision): the guide sentence again; files without their own id (now N204, with a test); the card width property test without the new hint; the color profile numbers, n…</li><li><b>Checklist pass</b>: nine items lacked full evidence; each now has a test.</li><li><b>Re-check of the fixes</b> (2 low test gaps): the case of a picture that comes right after an unfold at the newest message now has a test.</li><li><b>Second code review</b> (7 findings, all fixed): the pane jumped when a message lost a file whose picture was open above the top row; a message with tens of thousands of files was walked several times per draw and key; a folded message could…</li><li><b>Last re-check</b> (1 minor finding): the folded message could still say <code>p: close</code> when an earlier file finished uploading.</li><li><b>After the reviews</b>: a picture just asked for with <code>p</code> now scrolls into view (<code>a1e7984f0</code>), with tests that failed first where the behavior changes.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>36 runs: 32 passed, 3 cancelled, 1 running · median 9 min</dd>
-  <dt>CodeQL</dt><dd>35 runs: 34 passed, 1 running · median 2 min</dd>
+  <dt>CodeQL</dt><dd>35 runs: 35 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>5 runs: 4 passed, 1 cancelled · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 2 h 48 min, longest 9 h 46 min (<a href="https://github.com/laraande/apron-tui/pull/687">#687</a>)</dd>
  </dl>
@@ -409,7 +409,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/376">#376</a></p><ul><li><b>Code review</b> (the agent reviewed the worktree itself; the skill</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: (1) N149 now says a list can go stale on one</li><li><b>Checklist pass</b>: C8 asserted no &#34;asks once live&#34;: fixed (the old</li><li><b>Re-check of the fixes</b>: a test gap on hidden and local names past</li><li><b>Second code review</b>: (1) a server name typed in full completed to</li><li><b>Re-check of the last fixes</b>: (1) when a new answer replaced a</li><li><b>Re-check of that fix</b>: the <code>▶</code> index kept past the rows shown</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/380">#380</a></p><ul><li><b>Code review</b> (high):</li><li><b>Security review:</b> none.</li><li><b>Spec review:</b> M1, must-fix, test: four places that feed the</li><li><b>Re-check of the fixes:</b> no bugs.</li><li><b>Second code review</b> (high, final diff): no correctness bugs.</li><li><b>Re-check of those fixes:</b> none.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>51 runs: 48 passed, <span class="bad">1 failed</span> (ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50106990198">main</a>), 2 cancelled · median 3 min</dd>
+  <dt>CI</dt><dd>50 runs: 47 passed, <span class="bad">1 failed</span> (ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50106990198">main</a>), 2 cancelled · median 3 min</dd>
   <dt>CodeQL</dt><dd>49 runs: 49 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>6 runs: 6 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 12 min, longest 3 h 47 min (<a href="https://github.com/laraande/apron-tui/pull/383">#383</a>)</dd>
@@ -764,7 +764,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/54">#54</a></p><ul><li><b>Code review</b>, 5 findings, all fixed:</li><li><b>Security review</b>, 1 finding, fixed: the item said S-L3 holds &#34;by construction&#34;.</li><li><b>Re-check:</b> done by me only.</li><li><b>PLAN change:</b> no findings (#47 and #51 are merged).</li></ul>
   </details></dd>
   <dt>CI</dt><dd>60 runs: 48 passed, <span class="bad">1 failed</span> (lint on <a href="https://github.com/laraande/apron-tui/actions/runs/47177842998">ci/pages-previews</a>), 6 with a job cancelled before it ran or finished (test (macos-latest) on <a href="https://github.com/laraande/apron-tui/actions/runs/47179264396">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47176216817">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47161378313">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47150721390">docs/plan</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47144376686">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47135337560">m2/recovery-edges</a>), 5 cancelled · median 2 min</dd>
-  <dt>CodeQL</dt><dd>61 runs: 61 passed · median 1 min</dd>
+  <dt>CodeQL</dt><dd>60 runs: 60 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 9 min, longest 2 h 22 min (<a href="https://github.com/laraande/apron-tui/pull/43">#43</a>)</dd>
  </dl>
 <div class="note">
