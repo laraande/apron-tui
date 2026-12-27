@@ -4922,9 +4922,13 @@ Mentions (§3.5.5, A.3; decision 8):
 - On send, `body.mentions` of a message is the set of `user_id`s of **room
   members** whose `@<user_id>` token is in the text, whether it was completed
   or typed in full (token rule from A.3). The match is on the exact code
-  points of the `user_id`, never on a collision key. Nothing else in a
-  message's text is a mention; a line sent as a command carries every token
-  (N167, below).
+  points of the `user_id`, never on a collision key. A token whose `@` lies
+  inside an escape sequence that the pane draws as one `␛` (D§9.1) is not
+  listed (N202; an edit and a `//...` line too); one outside every sequence
+  is, though its ID is also hidden in one. Text that the pane draws as written
+  (not markdown, over 8 KiB, or with too many table cells: N75, N76) hides
+  nothing. Nothing else in a message's text is a mention; a line sent as a
+  command carries every token, one in a sequence too (N167, below).
   Built (slice M3.3a1, `docs/briefs/M3.3a1.md`): found once, at `Enter`, in
   the text as it is sent, for a message (a `//...` line too) and for a line
   that goes to the server as a `command` (spec 4.1's `/kick @bob`). A line
@@ -4959,11 +4963,14 @@ Mentions (§3.5.5, A.3; decision 8):
   mockup `docs/mockups/m3.3-mentions.html` (style A: cyan and bold; bold alone
   with `NO_COLOR` or without color; the same in ASCII mode). A typed `@Ada`
   that is a display name and not a `user_id` stays plain, and Tab offers the
-  completion (slice M3.3a2). One function scans the text for both the
-  highlight and the list sent, so what is highlighted is what is sent; the
-  draft is scanned once per change of the draft, of the room in view or of
-  the published index, and the result is kept in the input's own mention cache
-  (keyed by the draft, the room and the index), so a draw scans nothing.
+  completion (slice M3.3a2). A token not listed because it lies in an escape
+  sequence (N202) is plain; a command's tokens are all highlighted. One
+  function scans the text for both the highlight and the list sent, so what
+  is highlighted is what is sent; the draft is scanned once per change of the
+  draft, of the room in view, of the published index, or of whether it is an
+  edit or markdown (an edited message's format can change meanwhile), and the
+  result is kept in the input's own mention cache (keyed by all of these), so
+  a draw scans nothing.
 - On an edit, the same rule runs over the new text.
 - Incoming highlights use only `body.mentions`.
 - A token that starts with `@&` is a role (A.3). It is never matched as a
@@ -7313,8 +7320,9 @@ Recovery is built and proven headless first, then the shell on top.
 - Each row of D§8.6–D§8.9 works on apron-server-go and falls back on a
   fakeserver without the capability.
 - A completed `@user` and a fully typed `@user_id` of a member are in
-  `body.mentions` and highlighted in the input; a typed look-alike that is not
-  a member, and `@&ops`, are not [decision 8, UX-24, P-n4].
+  `body.mentions` and highlighted in the input, unless it lies in an escape
+  sequence drawn as `␛` (N202); a typed look-alike that is not a member, and
+  `@&ops`, are not [decision 8, UX-24, P-n4].
 - In a message, `@mallory` is shown as `@mallory` when Mallory's name is
   "Alice" and another Alice exists [S-M1].
 - An edit sends every client field back and **no `ext`** (session fixtures

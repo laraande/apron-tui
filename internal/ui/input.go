@@ -379,7 +379,7 @@ func (m *Shell) postDraft() tea.Cmd {
 	// sent, found once, now (slice M3.3a1, B6); the format is markdown
 	// (docs/DESIGN.md §8.6).
 	text = sanitize.Outgoing(text)
-	post := client.Post{RoomID: room, Text: text, Format: "markdown", Mentions: m.sentMentions(i, room, text, false),
+	post := client.Post{RoomID: room, Text: text, Format: "markdown", Mentions: m.sentMentions(i, room, text, m.draftMarkdown()),
 		ReplyTo: m.replyID(), Join: joins} // N169: a target deleted meanwhile is sent as is (B14)
 	var err error
 	var key uint64
@@ -557,7 +557,7 @@ func (m *Shell) serverCommand(line string) tea.Cmd {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
 	text := sanitize.Outgoing(line)
-	c := client.Command{RoomID: room, Text: text, Mentions: m.sentMentions(i, room, text, true),
+	c := client.Command{RoomID: room, Text: text, Mentions: commandMentions(room, text),
 		ReplyTo: m.replyID()} // N169: a target deleted meanwhile is sent as is (B14)
 	var key uint64
 	var err error

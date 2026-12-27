@@ -1875,6 +1875,11 @@ The list opens in a message, in a line sent to the server as a command (`/kick
 word and sends nothing; the token is then drawn in cyan as a mention, and a
 `@user_id` typed in full, your own too, sends with `Enter`. The keys, `Esc`,
 `Tab`, a paste, a cursor move and a recalled draft are those of the `#` list.
+In a message or an edit, an `@user_id` inside an escape that is drawn as `␛`
+(such as one written `&#27;]0;…`) stays plain and pings no one. One like that
+with no end takes the rest of its line, up to the next escape, so an
+`@user_id` there is inside it too. A line sent as a command keeps every
+`@user_id`.
 
 An ID that looks like another person's (`alice` and `aIice`) is marked `[≈]`
 (`[~=]` with `--ascii`) and says `looks like @…`; each inserts its own ID. One

@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/testutil/hostile"
@@ -834,6 +835,19 @@ func TestMarkdownEscapeSpansLinearWork(t *testing.T) {
 		_, wb := scanEscapes(big)
 		if wb > 3*ws || wb > 8*len(big) {
 			t.Errorf("%q: %d bytes take %d steps, %d bytes %d: more than linear", tc.unit, len(small), ws, len(big), wb)
+		}
+	}
+}
+
+// N202: EscapeRuneRanges reads each rune of its text at most once, however
+// many sequences it holds: the input asks for them on each change of the
+// draft.
+func TestN202_RuneRangesLinear(t *testing.T) {
+	for _, unit := range []string{"&#27;]0;@a&#7; é ", "&#27;[1m\r\n", "&#27;]0;é\n"} {
+		s := strings.Repeat(unit, MaxMarkdownBytes/len(unit))
+		out, steps := escapeRuneRanges(s, true)
+		if n := utf8.RuneCountInString(s); len(out) < 100 || steps == 0 || steps > n {
+			t.Errorf("%q: %d ranges, %d steps for %d runes, want hundreds in 1 to %d", unit, len(out), steps, n, n)
 		}
 	}
 }
