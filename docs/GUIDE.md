@@ -525,22 +525,29 @@ the server for that list once, with `looking for #ops…` in the status bar whil
 it waits (the line stays in the input).
 
 Once the connection is up but not yet live (connected and waiting for the
-server, signing in or syncing), the line waits with `looking for #ops…` and
-looks once it is live. Before that, a dropped connection or a sign-in as
-another account ends it as it ends a wait for the list (below), a sign-out or a
-closed session says `<server> is not signed in: nothing sent`, and a server
-that drops rooms meanwhile says `<server> has no rooms` and sends nothing.
-While the connection is still dialing or waiting to reconnect, the list can't
-be asked for: a name none of these has is joined as a room ID, as typed, if it
-has no spaces, and otherwise says `could not look up #my room on <server>: not
-connected`.
+server, signing in or syncing), only a room you are in, or the one you are
+reading without joining, is taken at once. Any other name, also one of a known
+room or in the last list, waits with `looking for #ops…` and is looked up once
+it is live, as above; `Enter` again waits the same way until you are in such a
+room. If the connection drops before that, the name is looked up in the same
+order in what was kept, and only one none of these has ends as a wait for the
+list does (below). A sign-in as another account ends it as it ends that wait, a
+sign-out or a closed session says `<server> is not signed in: nothing sent`,
+and a server that drops rooms meanwhile says `<server> has no rooms` and sends
+nothing. While the connection is still dialing or waiting to reconnect, the
+list can't be asked for: a name none of these has is joined as a room ID, as
+typed, if it has no spaces, and otherwise says `could not look up #my room on
+<server>: not connected`.
 
 Two rooms of one name say `#general matches 2 rooms: use the room_id` and send
 nothing. A found room waits in the outbox as a `/leave` does: the bar says
 `joining #ops…` and counts it in `1 unsent`. The room appears in the sidebar
 when the server says so, and opens, with no text; under an overlay (help, the
 switcher, the sidebar cursor, Preferences, …), a menu or a question it opens
-once that closes.
+once that closes. So does the move of a line that waited with `looking for` and
+found you in the room: the bar says `already in #ops` at once, and the view
+moves once nothing is open over it. A long paste that asks is kept, and any
+answer puts it in the input, which counts as typing: the view then stays.
 
 If you type or move to another room before it opens, it doesn't: if you did so
 before the server answered, the bar says `joined #ops` for 10 seconds or until

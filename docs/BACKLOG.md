@@ -77,28 +77,6 @@ later, which the fix lane does not work. That section's intro says
 which such bugs stay here (security, the wrong account, server or room,
 lost data, a crash or a stall: the §9.10 list).
 
-### `/join` before Live finds a room in the last connection's listing
-
-- **Kind:** bug
-- **What goes wrong:** while the connection is up but not live (AwaitServer,
-  SigningIn, Listing), `joinLine` (`internal/ui/join.go`) still tries the
-  joined rooms, the known rooms not joined by ID (M3.10d) and the last listing
-  (`s.nj`) before it waits for Live. The joined rooms are not complete yet, and
-  `s.nj` may be the previous connection's (the session keeps its rooms over the
-  reconnect). A hit in the listing is queued at once, and N44's order (a joined
-  room's name before a listed room's ID or title) is lost: say the old listing
-  holds a room with ID `zed`, and while offline you joined a room titled `zed`
-  from another device; after the reconnect, in Listing, `/join zed` queues
-  `room_join zed` instead of saying `already in #zed` at Live.
-- **Where seen:** the second code review of fix/join-leave-signed-out,
-  2026-12-20 (finding 2); the brief's F1 keeps the lookup before the
-  wait, so it was left as it is; not seen in use.
-- **Severity:** low: it needs a stale listing entry whose ID is the
-  name of a room joined elsewhere, during the seconds before Live.
-- **Fix:** fix lane: while up but not live, wait for Live without
-  trying the listing (or without trying anything), and look up at Live
-  as F2 of that brief does; with a test of the case above.
-
 ### A mention typed inside a reference-spelled escape rings unseen
 
 - **Kind:** bug

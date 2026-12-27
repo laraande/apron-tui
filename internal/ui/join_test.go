@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/testutil/hostile"
@@ -1243,4 +1245,305 @@ func TestJoinWaitsForLiveCases(t *testing.T) {
 		feed(m, listing(0))
 		check("no room", noteText(m), "no room "+typed+" on Example Chat; Ctrl+K lists the others")
 	})
+}
+
+// beforeLive is a joinShell in state st whose server has listed the rooms
+// before: a name typed now meets them, not yet the joined rooms of this
+// connection's room list.
+func beforeLive(t *testing.T, st client.State, lists ...serverMsg) (*Shell, *joinRec) {
+	t.Helper()
+	m, _, rec := joinShell(Options{}, 100, 30)
+	for _, l := range lists {
+		feed(m, l)
+	}
+	feed(m, serverMsg{0, client.StateChanged{State: st}})
+	return m, rec
+}
+
+// waitsBeforeLive runs line, which must wait for Live: nothing joined,
+// asked or cleared.
+func waitsBeforeLive(t *testing.T, m *Shell, rec *joinRec, name string) {
+	t.Helper()
+	joinLineRun(m, "/join "+name)
+	joinKept(t, m, rec, "/join "+name)
+	if len(rec.asks) != 0 || len(m.servers[0].joins) != 1 {
+		t.Fatalf("asks %v, waits %v", rec.asks, m.servers[0].joins)
+	}
+	if want := "looking for #" + name + m.glyphs().ell; noteText(m) != want {
+		t.Fatalf("bar %q, want %q", noteText(m), want)
+	}
+}
+
+// fix-join-before-live-listing, F1, F2 (N44): while the connection is up
+// but not live, a room the last listing or an earlier one has is not joined
+// at once: a joined room of the name, which the room list may still bring,
+// comes first.
+func TestN44_JoinBeforeLiveWaitsForTheRoomList(t *testing.T) {
+	zed := client.NotJoinedRoom{ID: "zed", Title: "Other", Members: -1}
+	for _, src := range []struct {
+		name  string
+		lists []serverMsg
+	}{
+		{"in the last listing", []serverMsg{listing(0, zed)}},
+		{"known from an earlier listing", []serverMsg{listing(0, zed), listing(0)}},
+	} {
+		for _, st := range []client.State{client.AwaitServer, client.SigningIn, client.Listing} {
+			t.Run(src.name+", "+st.String(), func(t *testing.T) {
+				m, rec := beforeLive(t, st, src.lists...)
+				waitsBeforeLive(t, m, rec, "zed")
+				feed(m, roomsPut(0, client.Room{ID: "x", Title: "zed"}), serverMsg{0, client.StateChanged{State: client.Live}})
+				if len(rec.rooms) != 0 || len(rec.asks) != 0 || noteText(m) != "already in #zed" || len(m.servers[0].joins) != 0 {
+					t.Errorf("a joined room zed: joins %v, asks %v, bar %q", rec.rooms, rec.asks, noteText(m))
+				}
+
+				m, rec = beforeLive(t, st, src.lists...)
+				waitsBeforeLive(t, m, rec, "zed")
+				feed(m, serverMsg{0, client.StateChanged{State: client.Live}})
+				if !slices.Equal(rec.rooms, []roomRef{{0, "zed"}}) || len(rec.asks) != 0 || len(m.servers[0].joins) != 0 {
+					t.Errorf("no joined room zed: joins %v, asks %v, bar %q", rec.rooms, rec.asks, noteText(m))
+				}
+			})
+		}
+	}
+}
+
+// fix-join-before-live-listing, F3: a connection that ends while the line
+// waits leaves the room the listing has for the name, which is joined by
+// its ID, not by the name as typed.
+func TestJoinBeforeLiveDropUsesTheListing(t *testing.T) {
+	for _, st := range []client.State{client.Backoff, client.Idle, client.Connecting} {
+		m, rec := beforeLive(t, client.Listing, listing(0, client.NotJoinedRoom{ID: "zed-id", Title: "Zed", Members: -1}))
+		waitsBeforeLive(t, m, rec, "Zed")
+		feed(m, serverMsg{0, client.StateChanged{State: st}})
+		if !slices.Equal(rec.rooms, []roomRef{{0, "zed-id"}}) || len(m.servers[0].joins) != 0 {
+			t.Errorf("%v: joins %v, waits %v, bar %q", st, rec.rooms, m.servers[0].joins, noteText(m))
+		}
+	}
+}
+
+// fix-join-before-live-listing, F1 (N44): a joined room's name acts at once
+// before Live, also when a listed or known room has that ID; two joined
+// matches warn. Offline, the listing is still used at once.
+func TestJoinBeforeLiveJoinedRoomActsAtOnce(t *testing.T) {
+	zed := client.NotJoinedRoom{ID: "zed", Title: "Other", Members: -1}
+	for _, lists := range [][]serverMsg{{listing(0, zed)}, {listing(0, zed), listing(0)}} {
+		for _, st := range []client.State{client.AwaitServer, client.SigningIn, client.Listing} {
+			m, rec := beforeLive(t, st, lists...)
+			feed(m, roomsPut(0, client.Room{ID: "x", Title: "zed"}))
+			joinLineRun(m, "/join zed")
+			if m.cur != (roomRef{0, "x"}) || noteText(m) != "already in #zed" || len(rec.rooms)+len(rec.asks)+len(m.servers[0].joins) != 0 {
+				t.Errorf("%v: view %v, bar %q, joins %v", st, m.cur, noteText(m), rec.rooms)
+			}
+			feed(m, roomsPut(0, client.Room{ID: "y", Title: "Zed"}))
+			joinLineRun(m, "/join zed")
+			if noteText(m) != "#zed matches 2 rooms: use the room_id" || len(rec.rooms)+len(rec.asks)+len(m.servers[0].joins) != 0 {
+				t.Errorf("%v, two: bar %q, waits %v", st, noteText(m), m.servers[0].joins)
+			}
+		}
+	}
+	for _, st := range []client.State{client.Backoff, client.Idle, client.Connecting} {
+		m, rec := beforeLive(t, st, listing(0, zed))
+		joinLineRun(m, "/join zed")
+		if !slices.Equal(rec.rooms, []roomRef{{0, "zed"}}) || len(m.servers[0].joins) != 0 {
+			t.Errorf("%v: joins %v, bar %q", st, rec.rooms, noteText(m))
+		}
+	}
+}
+
+// fix-join-before-live-listing, F2 (N44): at Live two listed matches of a
+// waiting line warn and join nothing, and lines settle in the order typed.
+// The follow of a line that waited opens its room, unless an edit ended it.
+func TestJoinBeforeLiveAtLive(t *testing.T) {
+	lists := listing(0, nj("a", "Dup"), nj("b", "dup"), nj("r1", "One"), nj("r2", "Two"))
+	live := serverMsg{0, client.StateChanged{State: client.Live}}
+	m, rec := beforeLive(t, client.Listing, lists)
+	waitsBeforeLive(t, m, rec, "dup")
+	feed(m, live)
+	if len(rec.rooms)+len(rec.asks)+len(m.servers[0].joins) != 0 || noteText(m) != "#dup matches 2 rooms: use the room_id" {
+		t.Errorf("joins %v, asks %v, bar %q", rec.rooms, rec.asks, noteText(m))
+	}
+
+	m, rec = beforeLive(t, client.Listing, lists)
+	joinLineRun(m, "/join two")
+	joinLineRun(m, "/join one")
+	if len(rec.rooms) != 0 || len(m.servers[0].joins) != 2 {
+		t.Fatalf("before Live: joins %v, waits %v", rec.rooms, m.servers[0].joins)
+	}
+	feed(m, live)
+	if !slices.Equal(rec.rooms, []roomRef{{0, "r2"}, {0, "r1"}}) || len(rec.asks) != 0 {
+		t.Errorf("order: joins %v", rec.rooms)
+	}
+
+	// A warning stays in the bar past a later line that joins, and past one
+	// that asks.
+	for _, tc := range []struct {
+		later string
+		joins []roomRef
+		asks  int
+	}{{"one", []roomRef{{0, "r1"}}, 0}, {"nope", nil, 1}} {
+		m, rec = beforeLive(t, client.Listing, lists)
+		joinLineRun(m, "/join dup")
+		joinLineRun(m, "/join "+tc.later)
+		feed(m, live)
+		if !slices.Equal(rec.rooms, tc.joins) || len(rec.asks) != tc.asks || noteText(m) != "#dup matches 2 rooms: use the room_id" {
+			t.Errorf("dup, then %s: joins %v, asks %v, bar %q", tc.later, rec.rooms, rec.asks, noteText(m))
+		}
+	}
+
+	m, rec = beforeLive(t, client.Listing, lists)
+	waitsBeforeLive(t, m, rec, "one")
+	feed(m, live)
+	feed(m, outboxOf(joinEntry(401, "r1", client.Queued)), roomsPut(0, client.Room{ID: "r1", Title: "One"}), joinEnd(401, "r1", nil), outboxOf())
+	if m.cur != (roomRef{0, "r1"}) {
+		t.Errorf("view %v, want r1; follow %+v", m.cur, m.jf)
+	}
+
+	m, rec = beforeLive(t, client.Listing, lists)
+	waitsBeforeLive(t, m, rec, "one")
+	keys(m, typed(" x")...)
+	if m.jf != nil {
+		t.Errorf("an edit during the wait leaves the follow")
+	}
+	// Its room is still joined at Live, and does not open.
+	was := m.cur
+	feed(m, live)
+	if !slices.Equal(rec.rooms, []roomRef{{0, "r1"}}) {
+		t.Errorf("after an edit: joins %v", rec.rooms)
+	}
+	feed(m, outboxOf(joinEntry(401, "r1", client.Queued)), roomsPut(0, client.Room{ID: "r1", Title: "One"}), joinEnd(401, "r1", nil), outboxOf())
+	if m.cur != was || noteText(m) != "joined #One" {
+		t.Errorf("after an edit: view %v, want %v, bar %q", m.cur, was, noteText(m))
+	}
+}
+
+// fix-join-before-live-listing, F3 (N44): at a drop the name is looked up in
+// what is kept, a known room by its ID first, a room joined meanwhile
+// before both; the view moves only while the line's follow lasts.
+func TestJoinBeforeLiveDropLooksUp(t *testing.T) {
+	drop := serverMsg{0, client.StateChanged{State: client.Backoff}}
+	m, rec := beforeLive(t, client.Listing, listing(0, nj("r9", "Rel")), listing(0, nj("evil", "r9")))
+	waitsBeforeLive(t, m, rec, "r9")
+	feed(m, drop)
+	if !slices.Equal(rec.rooms, []roomRef{{0, "r9"}}) || noteText(m) != "joining #Rel"+m.glyphs().ell {
+		t.Errorf("known: joins %v, bar %q", rec.rooms, noteText(m))
+	}
+
+	m, rec = beforeLive(t, client.Listing, listing(0, nj("a", "Dup"), nj("b", "dup")))
+	waitsBeforeLive(t, m, rec, "dup")
+	feed(m, drop)
+	if len(rec.rooms)+len(m.servers[0].joins) != 0 || noteText(m) != "#dup matches 2 rooms: use the room_id" {
+		t.Errorf("two: joins %v, bar %q", rec.rooms, noteText(m))
+	}
+
+	for _, edit := range []bool{false, true} {
+		m, rec = beforeLive(t, client.Listing, listing(0, nj("zed", "Other")))
+		was := m.cur
+		waitsBeforeLive(t, m, rec, "zed")
+		if edit {
+			keys(m, typed(" x")...)
+		}
+		feed(m, roomsPut(0, client.Room{ID: "x", Title: "zed"}), drop)
+		want := roomRef{0, "x"}
+		if edit {
+			want = was
+		}
+		if m.cur != want || noteText(m) != "already in #zed" || len(rec.rooms)+len(m.servers[0].joins) != 0 {
+			t.Errorf("edit %v: view %v, bar %q, joins %v", edit, m.cur, noteText(m), rec.rooms)
+		}
+	}
+
+	// Several lines settle in the order typed, also past one nothing has.
+	for _, tc := range []struct {
+		names []string
+		joins []roomRef
+		bar   string
+	}{
+		{[]string{"two", "one"}, []roomRef{{0, "r2"}, {0, "r1"}}, "joining #One…"},
+		{[]string{"two", "nope", "one"}, []roomRef{{0, "r2"}, {0, "nope"}, {0, "r1"}}, "joining #One…"},
+		// A warning stays in the bar past a later line's text.
+		{[]string{"two", "no such", "one"}, []roomRef{{0, "r2"}, {0, "r1"}}, "could not look up #no such on Example Chat: the connection ended before it answered"},
+		{[]string{"one", "no such"}, []roomRef{{0, "r1"}}, "could not look up #no such on Example Chat: the connection ended before it answered"},
+	} {
+		m, rec = beforeLive(t, client.Listing, listing(0, nj("r1", "One"), nj("r2", "Two")))
+		for _, name := range tc.names {
+			joinLineRun(m, "/join "+name)
+		}
+		if len(rec.rooms) != 0 || len(m.servers[0].joins) != len(tc.names) {
+			t.Fatalf("%q before the drop: joins %v, waits %v", tc.names, rec.rooms, m.servers[0].joins)
+		}
+		feed(m, drop)
+		if !slices.Equal(rec.rooms, tc.joins) || len(m.servers[0].joins) != 0 || noteText(m) != tc.bar {
+			t.Errorf("%q: joins %v, waits %v, bar %q", tc.names, rec.rooms, m.servers[0].joins, noteText(m))
+		}
+	}
+}
+
+// fix-join-before-live-listing, F1, F3: what ends a waiting line queues
+// nothing, though the listing has its name: a frame without rooms then a
+// drop, a sign-out, a Closed session, another account and a new session.
+func TestJoinBeforeLiveEndsQueueNothing(t *testing.T) {
+	state := func(st client.State) tea.Msg { return serverMsg{0, client.StateChanged{State: st}} }
+	changed := "could not look up #zed on Example Chat: you are signed in as another account now"
+	signedOut := "! Example Chat is not signed in: nothing sent"
+	for _, tc := range []struct {
+		name string
+		end  func(*Shell)
+		bar  string
+	}{
+		{"no rooms then a drop", func(m *Shell) {
+			srvFrame(m, 0, "Example Chat", "history")
+			feed(m, state(client.Backoff))
+		}, "Example Chat has no rooms"},
+		{"signed out", func(m *Shell) { feed(m, state(client.SignedOut)) }, signedOut},
+		{"closed", func(m *Shell) { feed(m, state(client.Closed)) }, signedOut},
+		{"another account told", func(m *Shell) {
+			feed(m, serverMsg{0, client.IdentityChanged{You: proto.User{UserID: "bob"}, Previous: "lars"}})
+		}, changed},
+		{"another account signed in", func(m *Shell) {
+			feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "bob"}, Previous: "lars"}})
+		}, changed},
+		{"a new session", func(m *Shell) { m.connect(0, Server{Session: m.servers[0].session}) }, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, rec := beforeLive(t, client.Listing, listing(0, nj("zed", "Other")))
+			waitsBeforeLive(t, m, rec, "zed")
+			tc.end(m)
+			if len(rec.rooms) != 0 || len(m.servers[0].joins) != 0 {
+				t.Errorf("joins %v, waits %v", rec.rooms, m.servers[0].joins)
+			}
+			if tc.bar != "" && noteText(m) != tc.bar {
+				t.Errorf("bar %q, want %q", noteText(m), tc.bar)
+			}
+			feed(m, state(client.Live))
+			if len(rec.rooms) != 0 {
+				t.Errorf("at Live: joins %v", rec.rooms)
+			}
+		})
+	}
+}
+
+// fix-join-before-live-listing, F4: quitting while a line waits for Live
+// asks nothing, though the listing has its name.
+func TestJoinBeforeLiveQuitAsksNothing(t *testing.T) {
+	m, rec := beforeLive(t, client.Listing, listing(0, nj("zed", "Other")))
+	waitsBeforeLive(t, m, rec, "zed")
+	if cmd := keys(m, "ctrl+c"); !quits(cmd) || m.confirm != nil || len(rec.rooms) != 0 {
+		t.Errorf("quit %v, question %v, joins %v", quits(cmd), m.confirm, rec.rooms)
+	}
+}
+
+// fix-join-before-live-listing, F2, F3: a listed room's hostile title is
+// sanitized in the bar, settled at Live and at a drop.
+func TestJoinBeforeLiveHostileTitle(t *testing.T) {
+	title := "my " + hostile.All
+	for _, st := range []client.State{client.Live, client.Backoff} {
+		m, rec := beforeLive(t, client.Listing, listing(0, nj("h1", title)))
+		waitsBeforeLive(t, m, rec, "h1")
+		feed(m, serverMsg{0, client.StateChanged{State: st}})
+		text := noteText(m)
+		want := "joining " + m.listedName(nj("h1", title)).String() + m.glyphs().ell
+		if strings.ContainsAny(text, "\x1b\x07\u202e\u009b") || !strings.Contains(text, "\ufffd") || text != want {
+			t.Errorf("%v: bar %q, want %q", st, text, want)
+		}
+	}
 }
