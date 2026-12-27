@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 687,
+  "head": "524f4cee1a911b13b59c02d4ba18770d36331023",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "2fb3b9f0e6fcb57354ed827ac6d46666d6559db9",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-27T08:37:44-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.10m.hc",
+      "sha256": "718c9c6cbff8f8ef7e4c7faa9694e18a18e3d3b58120739e4b87c00b2f6a9456",
+      "checks": [
+        {
+          "label": "a name with a quote's mark is followed by the ID",
+          "result": "pass"
+        },
+        {
+          "label": "a link to a message that is not held has no quote",
+          "result": "pass"
+        },
+        {
+          "label": "a link to a message in another room has its quote",
+          "result": "pass"
+        },
+        {
+          "label": "the quote follows an edit",
+          "result": "pass"
+        },
+        {
+          "label": "the quote goes with a delete",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=687",
+  "published_by": "laraande"
+}
