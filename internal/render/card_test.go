@@ -37,6 +37,10 @@ func TestCardWidthProperty(t *testing.T) {
 		if i%5 == 0 {
 			c.Desc = sanitize.LineCells("d"+pick(r.IntN(30)), 1024)
 		}
+		// M3.12c2, B11: the hint of the previews, on a finished file.
+		if !c.Pending {
+			c.Preview = []string{"", "p: preview", "p: close", "p: try again"}[r.IntN(4)]
+		}
 		row, rows := cardParts(c, o)
 		g := o.glyphs()
 		want := 1
@@ -56,7 +60,19 @@ func TestCardWidthProperty(t *testing.T) {
 			hint = g.uploading
 		}
 		room := o.width() - sanitize.StringWidth(g.gutter) - sanitize.StringWidth(g.file)
-		tw, tail := sanitize.StringWidth(c.Title.String()), 2+sanitize.StringWidth(hint)
+		tw, full := sanitize.StringWidth(c.Title.String()), true // full: with `o: link`, or no hint of the previews
+		if c.Preview != "" {
+			// `o: link` goes before the title is cut, and only then.
+			if both := c.Preview + g.cardSep + cardHint; tw+2+sanitize.StringWidth(both) <= room {
+				hint = both
+			} else {
+				hint = c.Preview
+			}
+		}
+		tail := 2 + sanitize.StringWidth(hint)
+		if c.Preview != "" && hint == c.Preview {
+			full = false
+		}
 		if wantHint := tw+tail <= room || room-tail >= cardTitleMin; wantHint != strings.HasSuffix(row, "  "+hint) {
 			t.Fatalf("width %d, room %d, title %d cells: hint %v, want %v: %q", o.Width, room, tw, !wantHint, wantHint, row)
 		}
@@ -65,7 +81,7 @@ func TestCardWidthProperty(t *testing.T) {
 		if typed && !whole {
 			t.Fatalf("width %d: the type beside a cut title: %q", o.Width, row)
 		}
-		if fits := tw+sanitize.StringWidth(g.cardSep+c.Type.String())+tail <= room; c.Type.String() != "" && fits != typed {
+		if fits := tw+sanitize.StringWidth(g.cardSep+c.Type.String())+tail <= room && full; c.Type.String() != "" && fits != typed {
 			t.Fatalf("width %d: type %v, want %v: %q", o.Width, typed, fits, row)
 		}
 	}
@@ -183,5 +199,50 @@ func TestCardOrder(t *testing.T) {
 	want := []string{"▏ hello", "▏ ▤ one  o: link", "▏ [image: a]", "▏ ▤ two  o: link", "▏   about two", "▏ [image: b]", "▏ ▤ three  o: link"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q", got)
+	}
+}
+
+// M3.12c2 C13 (B11): the first row by width, from all of it to the title
+// alone, with each hint: the type goes first, then `o: link`, then the
+// title is cut, and the hint goes where fewer than 4 cells are left.
+func TestCardPreviewHintByWidth(t *testing.T) {
+	const name, typ = "photo-of-the-lab.png", "image/png"
+	for _, ascii := range []bool{false, true} {
+		o := Options{ASCII: ascii}
+		g := o.glyphs()
+		for _, hint := range []string{"p: preview", "p: close", "p: try again"} {
+			head := g.gutter + g.file
+			both := "  " + hint + g.cardSep + cardHint
+			one := "  " + hint
+			width := func(s string) int { return sanitize.StringWidth(s) }
+			full := width(head + name + g.cardSep + typ + both)
+			for w := full + 2; w >= width(head)+1; w-- {
+				o.Width = w
+				row, _ := cardParts(Card{Title: sanitize.Ident(name), Type: sanitize.Ident(typ), Preview: hint}, o)
+				room := w - width(head)
+				var want string
+				switch {
+				case w >= full:
+					want = head + name + g.cardSep + typ + both
+				case room >= width(name+both):
+					want = head + name + both
+				case room >= width(name+one):
+					want = head + name + one
+				case room-width(one) >= cardTitleMin:
+					if !strings.HasSuffix(row, one) || !strings.Contains(row, g.ellipsis) {
+						t.Errorf("ascii %v, %d, %q: %q, want a cut title and the hint", ascii, w, hint, row)
+					}
+					continue
+				default:
+					if strings.Contains(row, hint) || strings.Contains(row, cardHint) {
+						t.Errorf("ascii %v, %d, %q: %q, want the title alone", ascii, w, hint, row)
+					}
+					continue
+				}
+				if row != want {
+					t.Errorf("ascii %v, %d, %q: %q, want %q", ascii, w, hint, row, want)
+				}
+			}
+		}
 	}
 }

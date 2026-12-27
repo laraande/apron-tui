@@ -116,6 +116,7 @@ func (it *item) message() bool { return !it.block() && !it.notice }
 // paneData is what the shell holds of one room's pane.
 type paneData struct {
 	srv     int              // the index of the room's server in m.servers
+	ref     roomRef          // the room, or the server's placeholder
 	view    *client.RoomView // the latest; nil until the first
 	notices []notice
 	own     []ownNote // the client's own notices (states.go)
@@ -155,6 +156,9 @@ type paneData struct {
 	parses  int
 	keyed   int // the users noteOwner worked out the keys of, for the tests
 	bodies  map[itemKey]paneBody
+	// files holds each item's files that have a preview, for its snapshot
+	// (previews.go).
+	files map[itemKey]itemFiles
 	// hash says whether an item's text may write a `#room_id`, as of
 	// revision hashRev-1 (mayWriteRooms, askrooms.go).
 	hash    bool
@@ -208,6 +212,8 @@ type paneBody struct {
 	// quotes are the linked messages the text draws with a label, the
 	// first three (M3.10m, B5).
 	quotes []quoteRef
+	// cards are the file cards' rows in lines (M3.12c2).
+	cards []render.CardSpan
 }
 
 // bodyKey is what a body's lines depend on: the snapshot, the width and
@@ -231,6 +237,9 @@ type bodyKey struct {
 	// rooms: the server's titleGen, for a body whose text holds a #
 	// (roomtitles.go, M3.10b B15).
 	rooms int
+	// preview: the cards' hint of the previews, and which cards have it
+	// (previews.go, M3.12c2).
+	preview string
 }
 
 // paneOf is ref's pane data, made when missing.
@@ -240,7 +249,7 @@ func (m *Shell) paneOf(ref roomRef) *paneData {
 	}
 	p := m.panes[ref]
 	if p == nil {
-		p = &paneData{srv: ref.srv, parsed: map[store.LogID]parsedMsg{}, bodies: map[itemKey]paneBody{}, divK: -1}
+		p = &paneData{srv: ref.srv, ref: ref, parsed: map[store.LogID]parsedMsg{}, bodies: map[itemKey]paneBody{}, divK: -1}
 		m.panes[ref] = p
 	}
 	return p
@@ -269,9 +278,15 @@ func (m *Shell) paneRoomView(i int, ev client.RoomView) {
 			if viewChanged(p.view, &ev) && m.pv.ahead.pend == aheadNone {
 				m.pv.ahead.pend = aheadView
 			}
-			m.keepSel(p, &ev) // M2.4a2 C9
-			return
 		}
+		m.holdView(func() { // M3.12c2, B16
+			if m.selecting() {
+				m.keepSel(p, &ev) // M2.4a2 C9
+				return
+			}
+			p.view, p.dirty = &ev, true
+		})
+		return
 	}
 	p.view, p.dirty = &ev, true
 }
@@ -344,6 +359,7 @@ func (m *Shell) addNotice(i int, msg proto.Message) {
 	m.seq++
 	p.notices = append(p.notices, notice{key: itemKey{after, m.seq, 0}, at: m.clock(), m: msg})
 	if len(p.notices) > maxNotices {
+		m.closeItemPreviews(ref, p.notices[0].key) // dropped from memory (M3.12c2, B10)
 		p.notices = p.notices[1:]
 	}
 	p.dirty = true
@@ -353,6 +369,9 @@ func (m *Shell) addNotice(i int, msg proto.Message) {
 // they may be the previous one's (N84; found by the
 // M2.2d2 code and spec reviews).
 func (m *Shell) dropPanes(i int) {
+	// M3.12c2, B10: a sign-out or another account closes the previews, the
+	// room in view's too.
+	m.closeServerPreviews(i)
 	for ref, p := range m.panes {
 		switch {
 		case ref.srv != i:
@@ -597,6 +616,11 @@ func (p *paneData) trimBodies() {
 			delete(p.bodies, k)
 		}
 	}
+	for k := range p.files {
+		if _, ok := slices.BinarySearchFunc(p.items, k, func(it item, k itemKey) int { return it.key.cmp(k) }); !ok {
+			delete(p.files, k)
+		}
+	}
 }
 
 // part is what a pane row holds (the row map for M2.4's taps, DESIGN §8.1).
@@ -624,6 +648,9 @@ type prow struct {
 	// any other row: its place among them stays the same as others come
 	// and go (holdQuotes).
 	quote int
+	// file marks the rows of a file card that has a preview, and of its
+	// preview (previews.go).
+	file *fileRow
 }
 
 // paneLayout is a room's rows at a width, for a window of its items,
@@ -778,12 +805,19 @@ func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool)
 		}
 		lines, hidden := m.foldBody(p, it, w)
 		addrs := p.bodies[it.key].addrs // foldBody rendered the body
+		under := m.cardRows(p, it, w, len(lines))
 		for j, rl := range lines {
 			pt := partBody
 			if j < it.quoteRows() {
 				pt = partQuote
 			}
 			add(fromRender(rl, m.opts.NoColor, addrs), k, pt)
+			c.rows[len(c.rows)-1].file = under.card(j)
+			// M3.12c2, B13: a preview stands under its whole card.
+			for _, r := range under.after(j) {
+				add(r.l, k, partBody)
+				c.rows[len(c.rows)-1].file = r.file
+			}
 		}
 		if hidden > 0 {
 			add(m.foldRow(hidden), k, partBody) // B2: a body row for taps
@@ -854,6 +888,7 @@ func (m *Shell) itemRows(p *paneData, w, k int, newDay, head []bool) int {
 	lines, hidden := m.foldBody(p, it, w)
 	rows := len(lines) + b2i(hidden > 0) // the marker row
 	rows += m.linkQuoteRows(p, it, w)
+	rows += m.cardRows(p, it, w, len(lines)).count()
 	if !it.notice && !it.row.Msg.Deleted {
 		rows += len(render.Reactions(reactions(it, p.you()), it.row.NotKept, m.renderOpts(w)))
 	}
@@ -924,8 +959,22 @@ func (m *Shell) body(p *paneData, it *item, w int) []render.Line {
 	// second render (linkFrame).
 	var addrs render.Addresses
 	o.Addresses = &addrs
-	lines := render.Body(rm, o)
-	p.bodies[it.key] = paneBody{key, lines, written, apron, m.labels.gen, addrs, quotes}
+	var cards []render.CardSpan
+	o.Cards = &cards
+	draw := func(hint string) []render.Line {
+		written, addrs, quotes = nil, render.Addresses{}, nil
+		m.cardHints(p, it, &rm, hint)
+		return render.Body(rm, o)
+	}
+	// M3.12c2: the hint depends on the cards that the fold leaves, known
+	// once the body is drawn. Drawn again it has the same rows.
+	files := m.countedFiles(p, it)
+	hint := m.previewHint(files)
+	lines := draw(hint)
+	if h := m.hintShown(files, cards, m.foldShown(it, len(lines))); h != hint {
+		lines = draw(h)
+	}
+	p.bodies[it.key] = paneBody{key, lines, written, apron, m.labels.gen, addrs, quotes, cards}
 	return lines
 }
 
@@ -947,6 +996,7 @@ func (m *Shell) bodyKey(p *paneData, it *item, w int) bodyKey {
 			key.replyAuthor = p.author(tm.From).String()
 		}
 	}
+	key.preview = m.previewMark(p, it)
 	key.ment = m.mentionDepsOf(p, it)
 	if (it.notice || !it.row.Msg.Deleted) && textHasHash(it) && p.srv >= 0 && p.srv < len(m.servers) {
 		key.rooms = m.servers[p.srv].titleGen

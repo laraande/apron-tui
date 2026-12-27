@@ -253,3 +253,26 @@ func TestUIOptionsUpEditsLast(t *testing.T) {
 		}
 	}
 }
+
+// M3.12c2 C21 (B18): kitty graphics are chosen for rex, with no tmux or
+// screen between; any other terminal keeps Bubble Tea's own pick.
+func TestUIOptionsKitty(t *testing.T) {
+	for _, tc := range []struct {
+		term, tmux, sty string
+		want            bool
+	}{
+		{term: "rex", want: true},
+		{term: "REX", want: true},
+		{term: "rex", tmux: "/tmp/tmux-1/default,1,0"},
+		{term: "rex", sty: "1.pts-0.host"},
+		{term: ""},
+		{term: "Apple_Terminal"},
+		{term: "rexx"},
+	} {
+		vars := map[string]string{"TERM_PROGRAM": tc.term, "TMUX": tc.tmux, "STY": tc.sty}
+		env := uiEnv{getenv: func(k string) string { return vars[k] }}
+		if got := uiOptions(env, t.TempDir(), config.Config{}).Kitty; got != tc.want {
+			t.Errorf("%+v: kitty %v", tc, got)
+		}
+	}
+}

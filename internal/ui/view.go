@@ -44,7 +44,8 @@ func (m *Shell) View() tea.View {
 		defer func() { m.lastEnter, m.crFrame = m.clock(), false }()
 	}
 	lines, cursor := m.lines()
-	m.linkFrame(lines) // on the finished rows, overlays and all (M3.10l)
+	m.linkFrame(lines)          // on the finished rows, overlays and all (M3.10l)
+	pictures := m.images(lines) // likewise (M3.12c2, B15)
 	var b strings.Builder
 	for i, l := range lines {
 		if i > 0 {
@@ -53,6 +54,7 @@ func (m *Shell) View() tea.View {
 		b.WriteString(l.styled(m.opts.NoColor, m.grapheme))
 	}
 	v := tea.NewView(b.String())
+	v.Images = pictures
 	v.AltScreen = true
 	v.WindowTitle = "apron-tui" // fixed: never server data (§8.1)
 	v.Cursor = cursor

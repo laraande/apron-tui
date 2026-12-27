@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"context"
+	"image"
 	"image/color"
 	"log/slog"
 	"os"
@@ -113,6 +115,9 @@ type Options struct {
 	// LinksOff is config.toml's terminal_links = false: no address is
 	// written as a terminal link (termlinks.go, slice M3.10l, B9).
 	LinksOff bool
+	// Kitty draws image previews with kitty graphics, whatever Bubble Tea
+	// would pick: in rex (docs/DESIGN.md §8.10, M3.12c2 B18).
+	Kitty bool
 	// Accounts signs in from inside the UI and connects the servers it
 	// asked about (signin.go, slice M2.3d2); nil: neither.
 	Accounts *Accounts
@@ -433,6 +438,9 @@ type Shell struct {
 	// messageBuilds counts renderMessage's runs, each of which cleans the
 	// message's file cards whole (tests bound the work).
 	messageBuilds int
+	// filesWalked counts the files with a preview looked at past a
+	// message's first ten (tests bound the work).
+	filesWalked int
 	// browserRuns numbers the runs of $BROWSER, and browserWait is how long
 	// each is watched (browser.go).
 	browserRuns int
@@ -746,6 +754,24 @@ type Shell struct {
 	// labels are what the short labels of Apron links are made from
 	// (apronlabel.go).
 	labels labelState
+	// The image previews (previews.go, slice M3.12c2): those open, each
+	// server's one ask, the pictures kept, and the keys in view as last
+	// handed to them.
+	previews       map[previewKey]*openPreview
+	previewGen     int // changes when a preview opens or closes
+	previewAsks    map[int]*previewAsk
+	askCount       uint64
+	pictures       *client.Pictures[previewKey]
+	previewsInView []previewKey
+	// cell is a cell's size in pixels, zero until the terminal said how it
+	// draws images, which it is asked at the first p that opens (B18);
+	// noColors: the terminal has no colors (B4).
+	cell              image.Point
+	imageSupportAsked bool
+	noColors          bool
+	// hasPreview and fetchPreview stand in for the sessions in tests.
+	hasPreview   func(i int, url string) bool
+	fetchPreview func(i int, ctx context.Context, url string) func() (client.Preview, error)
 	// titleCleans counts the room titles cleaned for `#room_id` (M3.10d,
 	// B7), titleSteps the collision keys noted and looked up for them
 	// (M3.10g, B3).
@@ -787,7 +813,8 @@ type Shell struct {
 // NewShell returns the shell for servers; with none, it opens on the
 // welcome screen (docs/DESIGN.md §7.1, UX-1).
 func NewShell(servers []Server, o Options) *Shell {
-	m := &Shell{opts: o, stack: []mode{modeInput}, welcome: len(servers) == 0, mouseOff: o.MouseOff, browserWait: browserWatch}
+	m := &Shell{opts: o, stack: []mode{modeInput}, welcome: len(servers) == 0, mouseOff: o.MouseOff, browserWait: browserWatch,
+		previews: map[previewKey]*openPreview{}, previewAsks: map[int]*previewAsk{}, pictures: client.NewPictures[previewKey]()}
 	for _, s := range servers {
 		m.addServer(s)
 	}
@@ -863,10 +890,12 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.watchCurrent()
 	cmd = tea.Batch(cmd, m.askPeek())
 	m.placePending()
+	m.closeGonePreviews() // M3.12c2, B10: before the pane settles
 	m.settle()
 	cmd = tea.Batch(cmd, m.lookForMessage()) // the message an Apron link names
 	m.ahead()                                // the load ahead, where the pane settled (M2.4a3)
 	m.scrolled()
+	cmd = tea.Batch(cmd, m.syncPreviews()) // M3.12c2, B6: what is in view
 	m.readCurrent()
 	m.saveActive()
 	m.settleInput()
@@ -999,6 +1028,16 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	case muteTick:
 		if msg.at.Equal(m.muteAt) {
 			m.muteAt = time.Time{}
+		}
+	case previewMsg:
+		m.previewDone(msg)
+	case tea.ImageSupportMsg:
+		m.imageSupport(msg)
+	case tea.ColorProfileMsg:
+		// 2 is colorprofile.ASCII, the last without colors: compared so
+		// that the indirect module stays indirect (M3.12c2, B4).
+		if none := msg.Profile <= 2; none != m.noColors {
+			m.noColors, m.lay = none, nil // the cards' hints
 		}
 	case prefsCheckMsg:
 		m.prefsCheck(msg)

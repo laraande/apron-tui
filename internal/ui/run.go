@@ -32,8 +32,12 @@ func RunShell(parent context.Context, in *os.File, out io.Writer, servers []Serv
 	m.term = in
 	// The tap finds a paste in a terminal without bracketed paste
 	// (paste_tap.go; docs/DESIGN.md §8.3, UX-9).
-	p := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(&pasteTap{File: in}), tea.WithOutput(out),
-		tea.WithoutSignalHandler())
+	program := []tea.ProgramOption{tea.WithContext(ctx), tea.WithInput(&pasteTap{File: in}), tea.WithOutput(out),
+		tea.WithoutSignalHandler()}
+	if o.Kitty {
+		program = append(program, tea.WithImageProtocol(tea.ImageProtocolKitty)) // M3.12c2, B18
+	}
+	p := tea.NewProgram(m, program...)
 	var wg sync.WaitGroup
 	run := func(i int, s *client.Session) {
 		wg.Go(func() { _ = s.Run(ctx) }) // how it ended reaches the shell as events

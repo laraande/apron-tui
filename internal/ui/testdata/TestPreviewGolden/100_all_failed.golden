@@ -1,0 +1,40 @@
+Example Chat            │                                                                           
+chat.example            │                                                                           
+1 #general              │                                                                           
+2 #ops                  │                                                                           
+                        │                                                                           
+home.example:8443/ws    │                                                                           
+signed out              │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │                                                                           
+                        │ ───────────────────────────────── Today ──────────────────────────────────
+                        │ Bob  09:01                                                                
+                        │ ▶ before and after                                                        
+                        │ ▶ ▤ before.png  p: try again · o: link                                    
+                        │ ▶   no preview: too large                                                 
+                        │ ▶ ▤ after.png  p: try again · o: link                                     
+                        │ ▶   no preview: no answer                                                 
+────────────────────────┴───────────────────────────────────────────────────────────────────────────
+›                                                                                                   
+ SELECT  live · Example Chat            p try again · r reply · j/k move · ← rooms · ? help · i back

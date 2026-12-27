@@ -20,6 +20,9 @@ type embed struct {
 	// ogTitle and desc are og.title and og.description; media is the type
 	// of og.video, else og.audio, or that word where it names none (B3).
 	ogTitle, desc, media string
+	// image is og.image.url, the server's preview, and id embed_id
+	// (M3.12c2). N205: the image's alt, type, width and height are not read.
+	image, id string
 }
 
 // readEmbed reads raw, best effort: what is not an object is an embed with
@@ -31,9 +34,19 @@ func readEmbed(raw jsontext.Value) embed {
 		Desc  jsontext.Value `json:"description"`
 		Video jsontext.Value `json:"video"`
 		Audio jsontext.Value `json:"audio"`
+		Image jsontext.Value `json:"image"`
 	}
 	_ = proto.Unmarshal(p.OG, &og) // absent or no object: nothing in it
+	var image struct {
+		URL jsontext.Value `json:"url"`
+	}
+	_ = proto.Unmarshal(og.Image, &image)
+	var own struct {
+		ID jsontext.Value `json:"embed_id"`
+	}
+	_ = proto.Unmarshal(raw, &own)
 	return embed{
+		image: proto.StringOf(image.URL), id: proto.StringOf(own.ID),
 		kind: p.Kind, title: p.Title, url: p.URL,
 		ogTitle: proto.StringOf(og.Title), desc: proto.StringOf(og.Desc),
 		media: mediaType(og.Video, og.Audio),

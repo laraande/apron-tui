@@ -1,0 +1,900 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"image"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/render"
+	"github.com/laraande/apron-tui/internal/sanitize"
+)
+
+// Image previews in the message pane (docs/DESIGN.md §8.10; slice M3.12c2,
+// docs/briefs/M3.12c2.md). `p` opens and closes the previews of a message's
+// file cards. An open preview is fetched only while it is in view, one ask
+// at a server at a time; its picture is kept in Shell.pictures, and Bubble
+// Tea draws it from View.Images where the finished screen shows its rows.
+
+const (
+	// maxPreviews is the most files of a message one p opens (B2).
+	maxPreviews = 10
+	// The box of a picture, in cells (B14).
+	maxPreviewCols = 40
+	maxPreviewRows = 12
+	// previewIndent is the cells before a preview: the gutter and two
+	// blanks (B13).
+	previewIndent = 4
+)
+
+// defaultCell is a cell's size in pixels where none is known.
+var defaultCell = image.Pt(10, 20)
+
+// previewKey names the preview of one file: its room, its message or
+// notice, and its embed_id, or the file's place among the message's cards
+// where the embed_id is missing or repeated (place is -1 with an id).
+type previewKey struct {
+	ref   roomRef
+	item  itemKey
+	id    string
+	place int
+}
+
+// previewFile is a finished file whose og.image has a preview.
+type previewFile struct {
+	key  previewKey
+	card int // its index among the message's cards
+	url  string
+}
+
+// itemFiles are an item's files with a preview, for one snapshot.
+type itemFiles struct {
+	log     uint64
+	deleted bool
+	list    []previewFile
+	// counted are the files p is about, where list has more than ten, as
+	// of the Shell's previewGen gen.
+	counted []previewFile
+	gen     int
+}
+
+// openPreview is a preview that p opened and nothing closed yet: waiting or
+// loading (neither got nor failed), drawn (got; its picture may have been
+// dropped), or failed.
+type openPreview struct {
+	url string
+	got bool
+	// size is the picture's own, which the box is worked out from (B14).
+	size   image.Point
+	failed string
+}
+
+// previewAsk is a server's one ask that is not cancelled (B6).
+type previewAsk struct {
+	key    previewKey
+	n      uint64
+	cancel context.CancelFunc
+}
+
+// previewMsg is the answer to server srv's ask n.
+type previewMsg struct {
+	srv int
+	n   uint64
+	p   client.Preview
+	err error
+}
+
+// picCells marks the cells of one row of a picture's box.
+type picCells struct {
+	key             previewKey
+	row, cols, rows int
+}
+
+// fileRow marks a pane row of a card that has a preview (row -1), or of the
+// preview under it; cols and rows are the picture's box, zero for a line.
+type fileRow struct {
+	key             previewKey
+	row, cols, rows int
+}
+
+// stayRow holds the selected message's header on its screen row (B16),
+// while the selection and the pane's size stay; paneView.asked is held as
+// long, with the pane's height without the reaction picker.
+type stayRow struct {
+	ok   bool
+	sel  itemKey
+	w, n int
+}
+
+// canShow reports whether pictures can be shown at all (B4).
+func (m *Shell) canShow() bool { return !m.opts.ASCII && !m.opts.NoColor && !m.noColors }
+
+// serverHasPreview reports whether server i's session would fetch url.
+func (m *Shell) serverHasPreview(i int, url string) bool {
+	if url == "" || i < 0 || i >= len(m.servers) {
+		return false
+	}
+	if m.hasPreview != nil {
+		return m.hasPreview(i, url)
+	}
+	s := m.servers[i].session
+	return s != nil && s.HasPreview(url)
+}
+
+// filesOf are item it's files that have a preview, in the embeds' order,
+// read once per snapshot.
+func (m *Shell) filesOf(p *paneData, it *item) []previewFile {
+	if it.block() || it.own || it.m.Body == nil || !it.notice && it.row.Msg.Deleted {
+		return nil
+	}
+	if f, ok := p.files[it.key]; ok && f.log == uint64(it.log) && f.deleted == it.row.Msg.Deleted {
+		return f.list
+	}
+	all := embeds(it.m.Body)
+	ids := map[string]int{}
+	for _, e := range all {
+		ids[e.id]++
+	}
+	var list []previewFile
+	card := 0
+	for _, e := range all {
+		if e.kind != "upload" {
+			continue
+		}
+		if _, finished := e.link(); finished && m.serverHasPreview(p.srv, e.image) {
+			k := previewKey{ref: p.ref, item: it.key, id: e.id, place: -1}
+			// N204: an id that is missing or not the file's alone names no file.
+			if e.id == "" || ids[e.id] > 1 {
+				k.id, k.place = "", card
+			}
+			list = append(list, previewFile{key: k, card: card, url: e.image})
+		}
+		card++
+	}
+	if p.files == nil {
+		p.files = map[itemKey]itemFiles{}
+	}
+	p.files[it.key] = itemFiles{log: uint64(it.log), deleted: it.row.Msg.Deleted, list: list}
+	return list
+}
+
+// countedFiles are the files p is about (B2): the first ten that have a
+// preview, and an open one past them. Those past the first ten, which a
+// record may hold by the ten thousand, are walked only when a preview opened
+// or closed since (DESIGN §9.10).
+func (m *Shell) countedFiles(p *paneData, it *item) []previewFile {
+	all := m.filesOf(p, it)
+	if len(all) <= maxPreviews {
+		return all
+	}
+	c := p.files[it.key]
+	if c.counted != nil && c.gen == m.previewGen {
+		return c.counted
+	}
+	out := slices.Clone(all[:maxPreviews])
+	for _, f := range all[maxPreviews:] {
+		m.filesWalked++
+		if m.previews[f.key] != nil {
+			out = append(out, f)
+		}
+	}
+	c.counted, c.gen = out, m.previewGen
+	p.files[it.key] = c
+	return out
+}
+
+// previewHint is the cards' hint for files (B1): what p does with them,
+// where the fold hides none (hintShown).
+func (m *Shell) previewHint(files []previewFile) string {
+	hint := "p: preview"
+	for _, f := range files {
+		switch o := m.previews[f.key]; {
+		case o == nil:
+		case o.failed == "":
+			return "p: close"
+		default:
+			hint = "p: try again"
+		}
+	}
+	return hint
+}
+
+// cardShown reports whether a body that shows its first shown rows shows
+// card i, whose rows are in spans: a card that the fold cuts is hidden, as
+// one past it is (B5).
+func cardShown(spans []render.CardSpan, i, shown int) bool {
+	return i < len(spans) && spans[i].End <= shown
+}
+
+// hintShown is the hint of files in a body that shows its first shown rows:
+// where the open ones' cards are all hidden, p closes nothing (B5). A failed
+// one counts as open here, as p closes its line too (B1).
+func (m *Shell) hintShown(files []previewFile, spans []render.CardSpan, shown int) string {
+	hint := m.previewHint(files)
+	if hint == "p: close" && !slices.ContainsFunc(files, func(f previewFile) bool {
+		return m.previews[f.key] != nil && cardShown(spans, f.card, shown)
+	}) {
+		return "p: preview"
+	}
+	return hint
+}
+
+// previewMark is what an item's cards show of the previews, for bodyKey.
+func (m *Shell) previewMark(p *paneData, it *item) string {
+	files := m.countedFiles(p, it)
+	if len(files) == 0 || !m.canShow() {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(m.previewHint(files))
+	if m.unfolded[foldKey{m.cur, it.key}] {
+		b.WriteString(",unfolded") // the hint depends on the fold (hintShown)
+	}
+	for _, f := range files {
+		b.WriteString("," + strconv.Itoa(f.card))
+		if m.previews[f.key] != nil {
+			b.WriteString("o") // and on which are open
+		}
+	}
+	return b.String()
+}
+
+// cardHints puts hint on rm's cards that p is about.
+func (m *Shell) cardHints(p *paneData, it *item, rm *render.Message, hint string) {
+	files := m.countedFiles(p, it)
+	if len(files) == 0 || !m.canShow() {
+		return
+	}
+	for _, f := range files {
+		if f.card < len(rm.Cards) {
+			rm.Cards[f.card].Preview = hint
+		}
+	}
+}
+
+// underRows are what an item's previews add to the first shown rows of its
+// body: the marks of the card rows, and the preview's rows after each card.
+type underRows struct {
+	cards map[int]*fileRow // by body row
+	under map[int][]prow   // by the card's last body row
+}
+
+func (u underRows) card(j int) *fileRow { return u.cards[j] }
+func (u underRows) after(j int) []prow  { return u.under[j] }
+
+func (u underRows) count() int {
+	n := 0
+	for _, r := range u.under {
+		n += len(r)
+	}
+	return n
+}
+
+// cardRows is underRows for item it at width w, whose body shows its first
+// shown rows: a card past the fold is hidden with its preview (B5).
+func (m *Shell) cardRows(p *paneData, it *item, w, shown int) (u underRows) {
+	if len(m.previews) == 0 {
+		return u
+	}
+	files := m.countedFiles(p, it)
+	if len(files) == 0 {
+		return u
+	}
+	m.body(p, it, w)
+	spans := p.bodies[it.key].cards
+	for _, f := range files {
+		o := m.previews[f.key]
+		if o == nil || !cardShown(spans, f.card, shown) {
+			continue
+		}
+		if u.cards == nil {
+			u = underRows{map[int]*fileRow{}, map[int][]prow{}}
+		}
+		s := spans[f.card]
+		for j := s.Start; j < s.End; j++ {
+			u.cards[j] = &fileRow{key: f.key, row: -1}
+		}
+		u.under[s.End-1] = m.previewRows(f.key, o, w)
+	}
+	return u
+}
+
+// previewRows are the rows of an open preview at width w (B13): the box of
+// its picture, blank, or one line. Until the terminal said how it draws
+// images the loading line stands, also with the picture there (B18).
+func (m *Shell) previewRows(key previewKey, o *openPreview, w int) []prow {
+	switch {
+	case o.failed != "":
+		return []prow{{l: m.previewLine("no preview: "+o.failed, stWarn), file: &fileRow{key: key}}}
+	case !o.got || m.cell == (image.Point{}):
+		return []prow{{l: m.previewLine(m.loadingWords(), stFaint), file: &fileRow{key: key}}}
+	}
+	cols, rows := previewBox(o.size, m.cell, w)
+	out := make([]prow, rows)
+	for i := range out {
+		out[i] = prow{l: m.previewLine("", stPlain), file: &fileRow{key: key, row: i, cols: cols, rows: rows}}
+	}
+	return out
+}
+
+func (m *Shell) loadingWords() string { return "loading the preview" + m.glyphs().ell }
+
+// previewLine is a preview's row behind the gutter and two blank cells.
+func (m *Shell) previewLine(text string, st style) line {
+	gut := seg{text: sanitize.Line(m.gutterGlyph() + " "), st: stFaint, gutter: true}
+	return line{gut, glyph("  ", stPlain), sp(sanitize.Line(text), st)}
+}
+
+// previewBox is the box of a picture of size in a pane w cells wide, with
+// cells of cell pixels (B14): at most 40 by 12 and the room behind the
+// indent, the picture's shape kept, at least 1 by 1; a picture that fits
+// keeps its size, to whole cells below it.
+func previewBox(size, cell image.Point, w int) (cols, rows int) {
+	maxC := max(min(maxPreviewCols, w-previewIndent), 1)
+	sx, sy := max(size.X, 1), max(size.Y, 1)
+	cw, ch := max(cell.X, 1), max(cell.Y, 1)
+	if sx <= maxC*cw && sy <= maxPreviewRows*ch {
+		// One side to whole cells below the picture and the other above,
+		// so that fitting never enlarges it: the pair that shrinks it
+		// less. A side under a cell has none below, so the other one is
+		// taken; a picture under a cell both ways gets the one cell.
+		fc, fr := sx/cw, sy/ch
+		if fr == 0 || fc > 0 && fc*cw*sy >= fr*ch*sx {
+			return max(fc, 1), (sy + ch - 1) / ch
+		}
+		return (sx + cw - 1) / cw, fr
+	}
+	scale := min(float64(maxC*cw)/float64(sx), float64(maxPreviewRows*ch)/float64(sy))
+	in := func(px, c, most int) int {
+		return min(max(int(math.Round(float64(px)*scale/float64(c))), 1), most)
+	}
+	return in(sx, cw, maxC), in(sy, ch, maxPreviewRows)
+}
+
+// drawRow is a pane row as it is drawn now: a picture's row is marked for
+// images, and a picture the store dropped leaves its rows blank but for the
+// loading line in the first (B7).
+func (m *Shell) drawRow(r prow) line {
+	f := r.file
+	if f == nil || f.cols == 0 {
+		return r.l
+	}
+	w, _ := m.paneSize()
+	if _, ok := m.pictures.Get(f.key); !ok {
+		if f.row > 0 {
+			return r.l
+		}
+		return m.previewLine(m.loadingWords(), stFaint).fit(w)
+	}
+	cells := glyph(strings.Repeat(" ", f.cols), stPlain)
+	cells.pic = &picCells{key: f.key, row: f.row, cols: f.cols, rows: f.rows}
+	l := m.previewLine("", stPlain)
+	return append(l[:len(l)-1], cells).fit(w)
+}
+
+// images are the pictures of the finished screen rows: each is shown once
+// for every rectangle of its cells that nothing covers (B15).
+func (m *Shell) images(rows []line) []tea.Image {
+	if len(m.previews) == 0 {
+		return nil
+	}
+	x := previewIndent
+	if side := sidebarWidth(m.width); side > 0 {
+		x += side + 2
+	}
+	type shown struct {
+		pic     picCells // as on row y0 of the screen
+		box     int      // the screen row of the box's first
+		visible image.Rectangle
+	}
+	var all []shown
+	for y, l := range rows {
+		at := 0
+		for i := 0; i < len(l); i++ {
+			s := l[i]
+			end := at + s.text.Width()
+			if s.pic == nil || end == at {
+				at = end
+				continue
+			}
+			for i+1 < len(l) && l[i+1].pic != nil && l[i+1].pic.key == s.pic.key {
+				i++
+				end += l[i].text.Width()
+			}
+			r := image.Rect(at, y, end, y+1)
+			k := slices.IndexFunc(all, func(o shown) bool {
+				return o.pic.key == s.pic.key && o.box == y-s.pic.row &&
+					o.visible.Min.X == r.Min.X && o.visible.Max.X == r.Max.X && o.visible.Max.Y == y
+			})
+			if k >= 0 {
+				all[k].visible.Max.Y++
+			} else {
+				all = append(all, shown{*s.pic, y - s.pic.row, r})
+			}
+			at = end
+		}
+	}
+	var out []tea.Image
+	for _, s := range all {
+		p, ok := m.pictures.Get(s.pic.key)
+		if !ok {
+			continue
+		}
+		clip := s.visible
+		out = append(out, tea.Image{Image: p.Image, X: x, Y: s.box, Width: s.pic.cols, Height: s.pic.rows, Clip: &clip})
+	}
+	return out
+}
+
+// previewKey is p on the selected row (B1 to B5).
+func (m *Shell) previewKey() tea.Cmd {
+	it := m.selItem()
+	w, n := m.paneSize()
+	if it == nil || it.block() || w <= 0 || n <= 0 {
+		return nil
+	}
+	p := m.panes[m.cur]
+	files := m.countedFiles(p, it)
+	switch {
+	case len(files) == 0:
+		return m.say("no preview in this message", stWarn)
+	case !m.canShow():
+		return m.say("no preview: this terminal can't show one", stWarn)
+	}
+	hint, folded := m.itemHint(p, it, w, files)
+	closing := hint == "p: close"
+	m.holdRows(true, func() {
+		if closing {
+			for _, f := range files {
+				m.closePreview(f.key)
+			}
+			return
+		}
+		if folded {
+			if m.unfolded == nil {
+				m.unfolded = map[foldKey]bool{}
+			}
+			m.unfolded[foldKey{m.cur, it.key}] = true
+		}
+		for _, f := range files {
+			if o := m.previews[f.key]; o == nil || o.failed != "" {
+				m.previews[f.key] = &openPreview{url: f.url}
+				m.previewGen++
+			}
+		}
+	})
+	m.showSelected()
+	// B17: p is a move after an unfold.
+	m.pv.moved, m.foldBack = true, foldBack{}
+	_, room := m.paneRoom()
+	m.pv.asked = stayRow{ok: !closing, sel: it.key, w: w, n: room}
+	if !closing && !m.imageSupportAsked {
+		m.imageSupportAsked = true
+		return tea.RequestImageSupport
+	}
+	return nil
+}
+
+// itemHint is the hint of it's cards as the pane draws it at width w, and
+// whether it is folded.
+func (m *Shell) itemHint(p *paneData, it *item, w int, files []previewFile) (hint string, folded bool) {
+	lines, hidden := m.foldBody(p, it, w)
+	return m.hintShown(files, p.bodies[it.key].cards, len(lines)), hidden > 0
+}
+
+// previewStatus is the status bar's `p preview`, `p close` or `p try again`
+// on a selected message whose cards have the hint (B12).
+func (m *Shell) previewStatus() string {
+	it := m.selItem()
+	w, _ := m.paneSize()
+	p := m.panes[m.cur]
+	if it == nil || it.block() || p == nil || w <= 0 || !m.canShow() {
+		return ""
+	}
+	files := m.countedFiles(p, it)
+	if len(files) == 0 {
+		return ""
+	}
+	hint, _ := m.itemHint(p, it, w, files)
+	return strings.Replace(hint, ":", "", 1)
+}
+
+// closePreview closes one preview: its ask is cancelled and its picture
+// freed (B9).
+func (m *Shell) closePreview(k previewKey) {
+	if m.previews[k] == nil {
+		return
+	}
+	delete(m.previews, k)
+	m.previewGen++
+	m.pictures.Drop(k)
+	if a := m.previewAsks[k.ref.srv]; a != nil && a.key == k {
+		a.cancel()
+		delete(m.previewAsks, k.ref.srv)
+	}
+}
+
+// closeItemPreviews closes the previews of one item.
+func (m *Shell) closeItemPreviews(ref roomRef, item itemKey) {
+	for k := range m.previews {
+		if k.ref == ref && k.item == item {
+			m.closePreview(k)
+		}
+	}
+}
+
+// closeServerPreviews closes server i's previews.
+func (m *Shell) closeServerPreviews(i int) {
+	var gone []previewKey
+	for k := range m.previews {
+		if k.ref.srv == i {
+			gone = append(gone, k)
+		}
+	}
+	m.closeHeld(gone)
+}
+
+// closeHeld closes gone, holding the pane's place.
+func (m *Shell) closeHeld(gone []previewKey) {
+	if len(gone) == 0 {
+		return
+	}
+	here := slices.ContainsFunc(gone, func(k previewKey) bool { return k.ref == m.cur })
+	m.holdRows(here, func() {
+		for _, k := range gone {
+			m.closePreview(k)
+		}
+	})
+}
+
+// closeGonePreviews closes each preview whose file, message or room went, or
+// whose og.image URL changed, and all of them where no picture can be shown
+// (B4, B10). A room out of view is looked at when it is back in view, with
+// its new view.
+func (m *Shell) closeGonePreviews() { m.closeHeld(m.gonePreviews()) }
+
+// gonePreviews are the previews closeGonePreviews closes.
+func (m *Shell) gonePreviews() []previewKey {
+	if len(m.previews) == 0 {
+		return nil
+	}
+	var items []item
+	if p := m.panes[m.cur]; p != nil && p.view != nil {
+		items = m.items()
+	}
+	var gone []previewKey
+	for k, o := range m.previews {
+		p := m.panes[k.ref]
+		switch {
+		case !m.canShow() || p == nil || m.viewRoom(k.ref) == nil:
+		case k.item.n > 0: // a server's notice, kept in the ring
+			if slices.ContainsFunc(p.notices, func(n notice) bool { return n.key == k.item }) {
+				continue
+			}
+		case k.ref != m.cur || p.view == nil:
+			continue
+		default:
+			i, found := slices.BinarySearchFunc(items, k.item, func(it item, k itemKey) int { return it.key.cmp(k) })
+			if found && slices.ContainsFunc(m.countedFiles(p, &items[i]), func(f previewFile) bool {
+				return f.key == k && f.url == o.url
+			}) {
+				continue
+			}
+		}
+		gone = append(gone, k)
+	}
+	return gone
+}
+
+// syncPreviews hands the pictures the keys in view, when they changed, and
+// asks for the topmost preview in view that waits, where its server has no
+// ask of ours (B6, B7).
+func (m *Shell) syncPreviews() tea.Cmd {
+	var view []previewKey
+	if w, n := m.paneSize(); len(m.previews) > 0 && w > 0 && n > 0 && m.hasPane() && !m.loadingPane() {
+		c, top, _, _ := m.paneWindow(w, n)
+		for _, r := range c.rows[top:min(top+n, len(c.rows))] {
+			if f := r.file; f != nil && m.previews[f.key] != nil && !slices.Contains(view, f.key) {
+				view = append(view, f.key)
+			}
+		}
+	}
+	if !slices.Equal(view, m.previewsInView) {
+		m.previewsInView = view
+		m.pictures.SetView(view)
+	}
+	var cmds []tea.Cmd
+	for _, k := range view {
+		o, srv := m.previews[k], k.ref.srv
+		if o.failed != "" || m.previewAsks[srv] != nil {
+			continue
+		}
+		if _, held := m.pictures.Get(k); o.got && held {
+			continue
+		}
+		cmds = append(cmds, m.askPreview(k, o.url))
+	}
+	return tea.Batch(cmds...)
+}
+
+// askPreview takes a place in the order of the server's previews, here in
+// Update, and returns the command that waits for the picture.
+func (m *Shell) askPreview(k previewKey, url string) tea.Cmd {
+	srv := k.ref.srv
+	ctx, cancel := context.WithCancel(context.Background())
+	m.askCount++
+	n := m.askCount
+	m.previewAsks[srv] = &previewAsk{key: k, n: n, cancel: cancel}
+	var fetch func() (client.Preview, error)
+	if m.fetchPreview != nil {
+		fetch = m.fetchPreview(srv, ctx, url)
+	} else {
+		fetch = m.servers[srv].session.FetchPreview(ctx, url)
+	}
+	return func() tea.Msg {
+		p, err := fetch()
+		return previewMsg{srv: srv, n: n, p: p, err: err}
+	}
+}
+
+// previewDone applies an answer; one for an ask that was cancelled is
+// dropped (B9). A cancel we did not ask for, the session having ended,
+// closes the preview with no words (B10).
+func (m *Shell) previewDone(msg previewMsg) {
+	a := m.previewAsks[msg.srv]
+	if a == nil || a.n != msg.n {
+		return
+	}
+	delete(m.previewAsks, msg.srv)
+	a.cancel()
+	o := m.previews[a.key]
+	switch {
+	case o == nil:
+	case errors.Is(msg.err, context.Canceled) || errors.Is(msg.err, client.ErrNoPreview):
+		m.closeHeld([]previewKey{a.key})
+	case msg.err != nil:
+		m.holdRows(a.key.ref == m.cur, func() { o.got, o.failed = false, sanitize.Line(msg.err.Error()).String() })
+	case o.got && o.size == msg.p.Size:
+		m.pictures.Add(a.key, msg.p) // back in the rows it had (B7)
+	default:
+		asked := !o.got && m.askedFor(a.key) // not one that was dropped (B7)
+		m.pictures.Add(a.key, msg.p)
+		m.holdRows(a.key.ref == m.cur, func() { o.got, o.size = true, msg.p.Size })
+		if asked {
+			m.showSelected()
+		}
+	}
+}
+
+// imageSupport notes a cell's size, which the boxes are worked out from
+// (B14, B18).
+func (m *Shell) imageSupport(msg tea.ImageSupportMsg) {
+	cell := image.Pt(msg.CellWidth, msg.CellHeight)
+	if cell.X <= 0 || cell.Y <= 0 {
+		cell = defaultCell
+	}
+	if cell == m.cell {
+		return
+	}
+	first := m.cell == image.Point{}
+	here, asked := false, false // a box in the room in view changes
+	for k, o := range m.previews {
+		here = here || k.ref == m.cur && o.got
+		// With the terminal's first answer the pictures that waited for it
+		// come (B18).
+		asked = asked || first && o.got && m.askedFor(k)
+	}
+	m.holdRows(here, func() { m.cell = cell })
+	if asked {
+		m.showSelected()
+	}
+}
+
+// askedFor reports whether the last p asked for preview k and the user moved
+// neither the selection nor the view since, with the newest rows out of view:
+// its picture then comes into view as p itself shows it (B16).
+func (m *Shell) askedFor(k previewKey) bool {
+	return m.pv.asked.ok && !m.pv.bottom && k.ref == m.cur && k.item == m.pv.asked.sel
+}
+
+// letGo ends what holds until the user moves the selection or the view: the
+// view before an unfold (M3.4a2 B7), a header's row and what p asked for
+// (M3.12c2, B16).
+func (m *Shell) letGo() {
+	m.foldBack, m.pv.stay, m.pv.asked = foldBack{}, stayRow{}, stayRow{}
+}
+
+// holdRows applies apply, which changes the number of a preview's rows, and
+// holds the pane's place (B16): at the newest rows they stay; scrolled back,
+// the selected message's header keeps its screen row; where it is out of
+// view, and in the input, the top row stays. With here unset the preview is
+// of another room: no row of the pane changes, and its place is let be.
+func (m *Shell) holdRows(here bool, apply func()) {
+	if !here {
+		apply()
+		return
+	}
+	done := func() {
+		apply()
+		m.lay, m.quotesFrom = nil, nil
+	}
+	w, n := m.paneSize()
+	c, top, head := m.heldAt(w, n)
+	// B17: right after an unfold the header keeps its row, also where the
+	// newest rows are in view.
+	if c == nil || m.pv.bottom && (head < 0 || !m.foldBack.ok || m.foldBack.sel != m.pv.sel) {
+		done()
+		return
+	}
+	if head >= 0 {
+		done()
+		m.pv.anchor, m.pv.delta, m.pv.anchored, m.pv.bottom = m.pv.sel, top-head, true, false
+		m.pv.stay = stayRow{ok: true, sel: m.pv.sel, w: w, n: n}
+		m.foldBack = foldBack{}
+		return
+	}
+	r := m.heldRowOf(c, top)
+	done()
+	m.keepTop(r, w, n)
+}
+
+// holdView applies apply, a new view of the room in view, and where the view
+// takes an open preview away holds the top row, unless the newest rows or
+// the selected message's header are in view, which hold by themselves (B16).
+// The top row is told before: in the new view the preview has no rows any
+// more (found by the second code review).
+func (m *Shell) holdView(apply func()) {
+	here := false
+	for k := range m.previews {
+		here = here || k.ref == m.cur
+	}
+	w, n := m.paneSize()
+	if !here {
+		apply()
+		return
+	}
+	c, top, head := m.heldAt(w, n)
+	if c == nil || m.pv.bottom || head >= 0 {
+		apply()
+		return
+	}
+	r := m.heldRowOf(c, top)
+	apply()
+	gone := m.gonePreviews()
+	if !slices.ContainsFunc(gone, func(k previewKey) bool { return k.ref == m.cur }) {
+		return
+	}
+	for _, k := range gone {
+		m.closePreview(k)
+	}
+	m.lay, m.quotesFrom = nil, nil
+	m.keepTop(r, w, n)
+}
+
+// heldAt is the pane's layout at w by n cells, its top row, and the row of
+// the selected message's header, -1 where it is out of view or nothing is
+// selected; no layout where the pane has no place to hold.
+func (m *Shell) heldAt(w, n int) (c *paneLayout, top, head int) {
+	if w <= 0 || n <= 0 || m.pv.ref != m.cur || !m.hasPane() || len(m.items()) == 0 || !m.pv.anchored {
+		return nil, 0, -1
+	}
+	items := m.items()
+	c = m.viewLayout(w, n)
+	if len(c.first) != len(items) {
+		return nil, 0, -1
+	}
+	top, head = m.paneTop(c, n), -1
+	if m.selecting() && m.pv.hasSel {
+		if f := c.first[index(items, m.pv.sel)]; f >= top && f < top+n {
+			head = f
+		}
+	}
+	return c, top, head
+}
+
+// heldRow is the pane's top row, told so that it is found again after the
+// previews' rows changed in number: its item, its distance from the item's
+// first row, how many of the item's rows stand above it that are no
+// preview's, and its place in the preview where it is one's.
+type heldRow struct {
+	ok           bool
+	key          itemKey
+	delta, above int
+	in           *fileRow
+}
+
+// heldRowOf is c's row top, or the first of an item below it.
+func (m *Shell) heldRowOf(c *paneLayout, top int) (t heldRow) {
+	k := -1
+	for r := top; r < len(c.rows) && k < 0; r++ {
+		k = c.rows[r].item
+	}
+	if k < 0 {
+		return t
+	}
+	t = heldRow{ok: true, key: m.items()[k].key, delta: top - c.first[k]}
+	for r := c.first[k]; r < top; r++ {
+		if !c.rows[r].preview() {
+			t.above++
+		}
+	}
+	if t.delta > 0 && c.rows[top].preview() {
+		t.in = c.rows[top].file
+	}
+	return t
+}
+
+// keepTop makes t the top row again; where its item is gone, the view stays
+// as it is.
+func (m *Shell) keepTop(t heldRow, w, n int) {
+	items := m.items()
+	if !t.ok || len(items) == 0 {
+		return
+	}
+	k := index(items, t.key)
+	if items[k].key != t.key {
+		return
+	}
+	delta := t.delta
+	if delta > 0 {
+		after := m.layoutAround(w, k, n, 2*n)
+		row := after.first[k]
+		for seen := 0; row <= after.last[k]; row++ {
+			if r := after.rows[row]; r.preview() {
+				if t.in != nil && seen == t.above && r.file.key == t.in.key && r.file.row == t.in.row {
+					break
+				}
+			} else if seen == t.above {
+				break
+			} else {
+				seen++
+			}
+		}
+		delta = row - after.first[k]
+	}
+	m.pv.anchor, m.pv.delta, m.pv.anchored = t.key, delta, true
+}
+
+// preview reports whether r is a row of a preview.
+func (r prow) preview() bool { return r.file != nil && r.file.row >= 0 }
+
+// showSelected moves the view as little as it takes to show all of the
+// selected message, or its header at the top where it is taller than the
+// pane (B16).
+func (m *Shell) showSelected() {
+	w, n := m.paneSize()
+	items := m.items()
+	m.pv.stay = stayRow{}
+	if w <= 0 || n <= 0 || len(items) == 0 || !m.pv.hasSel {
+		return
+	}
+	k := index(items, m.pv.sel)
+	c := m.viewLayout(w, n)
+	if len(c.first) != len(items) || c.first[k] < 0 {
+		return
+	}
+	maxTop := max(len(c.rows)-n, 0)
+	top := m.paneTop(c, n)
+	atEnd := c.end == len(items)
+	if m.pv.bottom && atEnd {
+		top = maxTop
+	}
+	a, b := c.first[k], c.last[k]
+	if k == 0 {
+		a = 0
+	}
+	if b-a+1 > n {
+		top = a
+	} else {
+		top = showRows(top, a, b, n)
+	}
+	top = min(max(top, 0), maxTop)
+	m.setTop(c, top)
+	m.pv.bottom = atEnd && top == maxTop
+}

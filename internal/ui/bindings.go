@@ -122,6 +122,8 @@ const (
 	actLinks
 	// Copy a link (slice M3.10b): L.
 	actCopyLink
+	// Image previews (slice M3.12c2): p.
+	actPreview
 )
 
 // scope is where a key has its binding.
@@ -401,6 +403,9 @@ var bindings = []row{
 	// The links view (slice M3.10a2, B15): o on a selected message or
 	// notice; its keys are its own (linksKey).
 	{act: actLinks, name: "Links", keys: []binding{always("o", inSelection)}, works: true, help: "List the links"},
+	// The image previews of the selected message's files (slice M3.12c2,
+	// B1).
+	{act: actPreview, name: "Image previews", keys: []binding{always("p", inSelection)}, works: true, help: "Show or close image previews"},
 	// Your name (slice M3.1b3, B1): the outbox's first write that sets
 	// state.
 	{act: actNick, name: "Your name", commands: []string{"/nick"}, works: true, help: "Set your name: /nick <name>", fallback: falls(fallNone, "/nick")},

@@ -40,6 +40,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Earlier messages and gaps](#earlier-messages-and-gaps)
   - [Long messages](#long-messages)
   - [Shared files](#shared-files)
+  - [Image previews](#image-previews)
   - [Rooms named in text](#rooms-named-in-text)
   - [Viewing a message as text](#viewing-a-message-as-text)
   - [Copying a message: `y`](#copying-a-message-y)
@@ -388,9 +389,10 @@ While it is open:
   when the server confirmed your join but has not listed the room yet,
   `! #ops is not listed yet, nothing sent`; when you are signed out or the
   session has ended, that you are not signed in or not connected.
-- Reading, copying (`y`, `L`), the `v` and `o` views, `/join <name>`,
-  `/create`, `/create-private`, `/nick`, `/status`, `/read all`, `/help` and
-  apron-tui's own commands (`/set return`, `/mouse`) work as usual.
+- Reading, copying (`y`, `L`), the `v` and `o` views, [image
+  previews](#image-previews) (`p`), `/join <name>`, `/create`,
+  `/create-private`, `/nick`, `/status`, `/read all`, `/help` and apron-tui's
+  own commands (`/set return`, `/mouse`) work as usual.
 - Nothing is marked read, no typing is sent, and nothing is counted or rings.
 - A post, a reaction, an edit, a deletion or a command of yours still unsent
   for the room shows there. On a selected one the status bar lists the keys
@@ -951,17 +953,20 @@ A message or server notice over 30 lines, as drawn at the pane's width, is
 folded: it shows its first 10 lines and a dim row `… 42 more lines · Enter`
 (ASCII `... 42 more lines - Enter`). The [quotes of linked
 messages](#the-quote-under-a-link-to-a-message) don't count towards the 30
-lines, and show under that row too. The rows of a [shared
-file](#shared-files)'s card count too, and they, embed labels and `(edited)`
-past those lines show once it is unfolded. In selection mode, `Enter` on it,
-or a second tap on its header, text or marker row, unfolds it (a tap on its
-reply quote or reactions row keeps its own action), and the status bar says
-`Enter unfold` or `Enter fold`.
+lines, and show under that row too. The rows of a [picture](#image-previews)
+you opened don't count either. The rows of a [shared file](#shared-files)'s
+card do, and they, embed labels and `(edited)` past those lines show once it
+is unfolded. In selection mode, `Enter` on it, or a second tap on its header,
+text or marker row, unfolds it (a tap on its reply quote or reactions row
+keeps its own action), and the status bar says `Enter unfold` or
+`Enter fold`.
 
 Unfolding keeps its header where it is; folding again puts the view back if
 you haven't moved since, and otherwise keeps the header where it is, or puts
-it at the top if it had scrolled off. It stays unfolded until you fold it or
-quit apron-tui, and `v` shows it whole either way.
+it at the top if it had scrolled off. Pressing `p` for its
+[pictures](#image-previews) counts as a move, and so does a picture that
+arrives. It stays unfolded until you fold it or quit apron-tui, and `v` shows
+it whole either way.
 
 ### Shared files
 
@@ -988,12 +993,88 @@ it, up to 1024 cells.
 
 A name over 64 cells is cut with `…`. In a narrow window the media type goes
 first, then the name is cut further; `o: link` and `uploading…` stay while at
-least 4 cells are left for the name.
+least 4 cells are left for the name. On a card that also names `p`, `o: link`
+goes before the name is cut.
 
-apron-tui fetches nothing for a card, neither the file nor a preview. Other
-embeds are shown by their kind and title, as `[image: cat.png]`, and so is a
-file in the one-line places: the status bar, the server's log, a command's
-answer and `tail`.
+apron-tui fetches nothing for a card until you press `p` for its picture
+([image previews](#image-previews)). What it fetches then is the picture that
+the server names as the preview, which may be the shared file itself; a file
+without a preview is never fetched. Other embeds are shown by their kind and
+title, as `[image: cat.png]`, and so is a file in the one-line places: the
+status bar, the server's log, a command's answer and `tail`.
+
+### Image previews
+
+A shared picture of which the server offers a preview says so on its card:
+
+```text
+▏ ▤ before.png  p: preview · o: link
+```
+
+Select the message, or a server notice, and press `p`: the pictures of its
+files are drawn under their cards, at most 40 columns wide and 12 rows high,
+in their own shape and never enlarged. `p` on the message again closes them.
+Nothing is fetched before you press `p`, and then only for the pictures on
+screen, one at a time for each server: one you scroll to later is fetched
+then. The server chooses what the preview is: some make a small picture, and
+others, aprond among them, name the shared file itself, which is then fetched
+whole, up to 20 MiB.
+
+apron-tui fetches a preview only from the chat server's own address. A server
+that keeps its files at another one, such as the public demo, has cards with
+no `p` for now; `o` opens the file in the browser.
+
+The card's hint says what `p` does: `p: preview`, `p: close` while a picture
+of the message is drawn or loading, or `p: try again` when none is and one
+failed. The status bar says `p preview`, `p close` or `p try again`. In a
+narrow window the media type goes first, then `o: link`, then the name is
+cut, and the hint goes where fewer than 4 cells would be left for the name.
+
+While a picture is on its way, a dim `loading the preview…` stands in its
+place. When it can't be shown, a line says why, such as
+`no preview: not a picture I can read`; `p` tries again, and scrolling never
+does.
+
+A picture that arrives comes into view with its whole message. Where that is
+taller than the pane, its header goes to the top, or, with the newest
+messages in view, those stay and its header moves up. If you have scrolled,
+selected another message or folded it since you pressed `p`, the message
+stays where it is, and the picture may be below the pane.
+
+One `p` opens the first ten files of a message that have a preview; a card
+past them keeps only `o: link`. On a folded message `p` unfolds it and opens
+the pictures, unless a card still shown says `p: close`: then it closes them.
+A card whose description is under the fold counts as hidden. Folding hides the
+pictures under the fold and unfolding shows them again. On a message that has
+nothing to preview, `p` says `no preview in this message`.
+
+A picture stays open while you visit another room and through a reconnect,
+except in a room open to read: its pictures close when you go to another
+room. A picture also closes with `p`, and when its file or message goes, the
+server gives the preview another address, you leave its room, you sign out,
+another account signs in, or you turn ASCII mode on. A guest whom the server
+gave no token is another account on each connection, so a reconnect closes
+that server's pictures. One still loading closes when its connection to the
+server ends for good. The `v` view shows no pictures, and a tap on a picture's
+rows selects the message as a tap on its card does.
+
+apron-tui keeps at most 64 MiB of pictures. Past that it drops those longest
+out of view, and fetches one again when you come back to it, with
+`loading the preview…` in its place meanwhile.
+
+Which terminals show what:
+
+- rex, outside tmux and screen (`TERM_PROGRAM` says `rex`): sharp pictures,
+  drawn with kitty graphics;
+- kitty and Ghostty: kitty graphics. Inside tmux only where tmux lets them
+  through (its `allow-passthrough` option is on); otherwise what tmux itself
+  can draw, Sixel or half-blocks;
+- iTerm2, WezTerm and mintty, outside tmux: their inline images;
+- a terminal that reports Sixel support, and tmux built with it: Sixel;
+- every other terminal with colors, and screen: half-block characters (`▀`),
+  two colors to a cell, so a coarse picture;
+- with ASCII mode, `NO_COLOR` or a terminal without colors, none: cards name
+  no `p`, and `p` says `no preview: this terminal can't show one`.
 
 ### Rooms named in text
 
@@ -1091,7 +1172,8 @@ nothing else. An Apron link has its address there, not its
 time (`Bob  Today 14:02`).
 
 A [shared file](#shared-files)'s card is wrapped there instead of cut to a
-row, without `o: link`, since `o` does nothing in this view; `uploading…`
+row, without `o: link` or a `p` hint, since `o` and `p` do nothing in this
+view, which shows no pictures; `uploading…`
 stays. A name over 64 cells and a description over 1024 are still cut.
 
 Characters that apron-tui removes from a message's text to keep your terminal

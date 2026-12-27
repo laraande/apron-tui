@@ -304,6 +304,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return m.linkKey(), true // copy.go, slice M3.10b
 	case actLinks:
 		return m.openLinks(), true // links.go, slice M3.10a2
+	case actPreview:
+		return m.previewKey(), true // previews.go, slice M3.12c2
 	case actCancelReply:
 		// Esc's own step (escape): the table row is for the help.
 		m.dropReply()
