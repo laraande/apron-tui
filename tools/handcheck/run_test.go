@@ -510,8 +510,8 @@ func TestStartHalfBlocks(t *testing.T) {
 		t.Fatalf("%d panes, want 3: %q", len(got), got)
 	}
 	for i, want := range []bool{true, false, true} {
-		if has := strings.Contains(got[i], " TERM_PROGRAM= "+r.client); has != want {
-			t.Errorf("pane %d: TERM_PROGRAM emptied = %t, want %t: %q", i+1, has, want, got[i])
+		if has := strings.Contains(got[i], " TERM_PROGRAM= LC_TERMINAL= "+r.client); has != want {
+			t.Errorf("pane %d: terminal names emptied = %t, want %t: %q", i+1, has, want, got[i])
 		}
 		if !strings.Contains(got[i], "XDG_CONFIG_HOME="+r.config+" ") {
 			t.Errorf("pane %d lacks the run's config folder: %q", i+1, got[i])
