@@ -544,6 +544,7 @@ func (m *Shell) forgetJoins(i int) {
 	// A new session has been handed nothing (M3.10e).
 	s.askSent, m.asked = nil, askedFrom{}
 	m.forgetLearned(i)
+	m.dropQuotes(i) // M3.10m, B17
 	m.forgetUnsent(i)
 }
 

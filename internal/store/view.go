@@ -298,6 +298,19 @@ func (s *Store) View(roomID string) (Mode, []Row) {
 	return mode, rows
 }
 
+// HasRow reports whether View(roomID) has a row for message id, a
+// tombstone too, without building the view.
+func (s *Store) HasRow(roomID string, id LogID) bool {
+	mode := s.Mode(roomID)
+	m := s.msgs[id]
+	// Only delivered messages are rows (N25).
+	if mode == Loading || m == nil || !m.Delivered || m.RoomID != roomID {
+		return false
+	}
+	r := s.rooms[roomID]
+	return mode == Direct || r == nil || len(r.cov) == 0 || r.cov.holds(id) || r.cov.holds(m.Log)
+}
+
 // closedHolds reports whether l lies in a segment, the tip ending at C.
 func (c coverage) closedHolds(l LogID) bool {
 	for _, g := range c {

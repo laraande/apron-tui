@@ -30,7 +30,8 @@ var sizeOf = eventSize
 // them and relayBytesMax of server data while send blocks. A RoomView is a
 // whole room, and the UI uses only the latest of a room: a new one
 // replaces the one held for its room and goes last, so at most one view
-// per room is held, and a busy room fills neither the queue nor memory.
+// per room is held, and a busy room fills neither the queue nor memory. So
+// does a Quotes, which tells every named message anew: one is held.
 // It returns once in is closed and every event is sent, or when ctx ends,
 // dropping what it holds. A Session holds no events itself, so its user
 // reads it through Relay.
@@ -67,13 +68,13 @@ func Relay(ctx context.Context, in <-chan Event, send func(Event)) {
 				in = nil
 				continue
 			}
-			if v, isView := ev.(RoomView); isView {
-				// A view counts for nothing: bytes stays as it is.
-				q = slices.DeleteFunc(q, func(h held) bool {
-					old, ok := h.ev.(RoomView)
-					return ok && old.RoomID == v.RoomID
-				})
-			}
+			q = slices.DeleteFunc(q, func(h held) bool {
+				if !replaces(ev, h.ev) {
+					return false
+				}
+				bytes -= h.size
+				return true
+			})
 			n := sizeOf(ev)
 			bytes += n
 			q = append(q, held{ev, n})
@@ -85,6 +86,19 @@ func Relay(ctx context.Context, in <-chan Event, send func(Event)) {
 			return
 		}
 	}
+}
+
+// replaces reports whether ev says all that old, an earlier event, does.
+func replaces(ev, old Event) bool {
+	switch ev := ev.(type) {
+	case RoomView:
+		v, ok := old.(RoomView)
+		return ok && v.RoomID == ev.RoomID
+	case Quotes:
+		_, ok := old.(Quotes)
+		return ok
+	}
+	return false
 }
 
 // eventSize is what an event counts for in Relay: the server data it holds.

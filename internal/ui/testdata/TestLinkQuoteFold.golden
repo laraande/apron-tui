@@ -1,0 +1,81 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m            [2m│[m                                                                           
+[7m1 [m[7m#General[m[7m             [m [2m│[m                                                                           
+[2m2 [m#ops                  [2m│[m                                                                           
+[2m3 [m[2m ↳ [mFriday's deploy    [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m                                                                           
+                        [2m│[m [2m─────────────────────────────────[m[1m Today [m[2m──────────────────────────────────[m
+                        [2m│[m [1;32mAda[m  [2m09:01[m                                                                
+                        [2m│[m [2m▏ [ma line                                                                  
+                        [2m│[m [2m▏ [ma line                                                                  
+                        [2m│[m [2m▏ [ma line                                                                  
+                        [2m│[m [2m▏ [ma line                                                                  
+                        [2m│[m [2m▏ [ma line                                                                  
+                        [2m│[m [2m▏ [ma line                                                                  
+                        [2m│[m [2m▏ [ma line                                                                  
+                        [2m│[m [2m▏ [ma line                                                                  
+                        [2m│[m [2m▏ [ma line                                                                  
+                        [2m│[m [2m▏ [ma line                                                                  
+                        [2m│[m [2m▏ [m[2m… 21 more lines · Enter[m                                                 
+                        [2m│[m [2;3m↗ [m[2;3m#ops · Dave · 08:02[m                                                     
+                        [2m│[m [2;3m  [m[2;3mpager handover at 11[m                                                    
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[1m› [m                                                                                                  
+[1;44;30m INSERT [m live[2m · [mExample Chat                          [2mEsc select · Ctrl+K rooms · Ctrl+Y select text[m
+-- cursor 2,78

@@ -148,14 +148,20 @@ func addOwners(owners map[string]map[string]bool, others ...client.Person) {
 // addOwner is addOwners for one user, noted as owner: the pane's owners are
 // accounts, so an earlier user_id's keys are the newest one's (N87).
 func addOwner(owners map[string]map[string]bool, owner string, o client.Person) {
+	ownKeys(owners, owner, sanitize.NameKey(o.Name, o.UserID), sanitize.Key(o.UserID))
+}
+
+// ownKeys is addOwner for the collision keys of a user's shown name and of
+// their user_id.
+func ownKeys(owners map[string]map[string]bool, owner, name, id string) {
 	note := func(k string, shown bool) {
 		if owners[k] == nil {
 			owners[k] = map[string]bool{}
 		}
 		owners[k][owner] = owners[k][owner] || shown
 	}
-	note(sanitize.NameKey(o.Name, o.UserID), true)
-	note(sanitize.Key(o.UserID), false)
+	note(name, true)
+	note(id, false)
 }
 
 // namePeople works out the names of s's rooms named after their people

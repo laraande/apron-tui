@@ -11,8 +11,8 @@ import (
 
 // LinkLabel is the lookup render asks about a link it draws: the label
 // that takes the address's place, or none. l.Text() is the address as
-// drawn. It is asked at most once for each different address in a render
-// (B13).
+// drawn. Each is asked at most once for each different address in a render
+// (B13): a message's for its text, its reply's (Reply.Link) for the quote.
 type LinkLabel func(l sanitize.Link) (label sanitize.Safe, ok bool)
 
 // linkAddress is a link as labels tell links apart: its address as drawn,
