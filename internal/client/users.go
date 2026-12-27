@@ -455,6 +455,17 @@ func (l *loop) capUsers() {
 	}
 }
 
+// shownName is uid's kept name where it is shown before the recorded one.
+// Your own absent name stays cleared (N168): your outbox rows have no
+// recorded object, so the user_id shows everywhere.
+func (k *keptUsers) shownName(uid, you string) (string, bool) {
+	u, ok := k.m[uid]
+	if !ok || u.absent && k.newest(uid) != you {
+		return "", false
+	}
+	return u.name, true
+}
+
 // namesOf is the kept names of the users rows show (RoomView.Names): the
 // authors of its messages and of the targets they quote, and the
 // reactors (not another user kept with no name field, N168: the recorded
@@ -463,13 +474,11 @@ func (l *loop) capUsers() {
 func (k *keptUsers) namesOf(rows []ViewRow, you string) map[string]string {
 	var out map[string]string
 	shownUsers(rows, func(uid string) {
-		// Your own absent name stays cleared (N168): your outbox rows
-		// have no recorded object, so the user_id shows everywhere.
-		if n, ok := k.m[uid]; ok && (!n.absent || k.newest(uid) == you) {
+		if name, ok := k.shownName(uid, you); ok {
 			if out == nil {
 				out = map[string]string{}
 			}
-			out[uid] = n.name
+			out[uid] = name
 		}
 	})
 	return out

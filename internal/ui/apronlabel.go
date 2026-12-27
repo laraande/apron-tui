@@ -35,10 +35,20 @@ type labelState struct {
 	rooms map[int]map[string]sanitize.Safe
 	// servers is what follows ` on ` for each server, likewise.
 	servers []sanitize.Safe
+	// parts is, per server, the parts of each room's name in rooms, for a
+	// quote's first row (M3.10m).
+	parts map[int]map[string]labelPart
 	// reads and works count the addresses read and the tables worked out,
 	// for the tests of B13.
 	reads, works int
 }
+
+// labelPart is a room's name in a label, in parts: its thread's room, ""
+// for no thread, its own name, and the ID that tells it apart, "" for none
+// (with the space before it). The names are cut as the label draws them. In a
+// quote's row the ID also follows a name that holds the row's separator
+// (M3.10m, B18).
+type labelPart struct{ under, own, id string }
 
 // labelServer is what a server's part of the labels depends on.
 type labelServer struct {
@@ -92,7 +102,7 @@ func (m *Shell) noteLabels() {
 		l.seen[i] = labelServer{s.addr, s.title, rooms}
 	}
 	l.gen++
-	l.rooms, l.servers = nil, nil
+	l.rooms, l.servers, l.parts = nil, nil, nil
 	for _, p := range m.panes {
 		p.dirty = true
 	}
@@ -103,6 +113,14 @@ func (m *Shell) noteLabels() {
 // server home. It sets apron when one is an Apron link. A link gets a label
 // when Enter on it in the `o` view would go to a room now (apronGo, B1).
 func (m *Shell) linkLabel(home int, apron *bool) func(sanitize.Link) (sanitize.Safe, bool) {
+	return m.labelFor(home, home, apron, nil)
+}
+
+// labelFor is linkLabel for a text of server home drawn in a pane of server
+// viewer: ` on ` names a server that is not the viewer's (M3.10m, B11).
+// found, when not nil, takes each linked message that got a label, once,
+// in the order asked, the first maxQuotes of them (B5).
+func (m *Shell) labelFor(home, viewer int, apron *bool, found *[]quoteRef) func(sanitize.Link) (sanitize.Safe, bool) {
 	return func(l sanitize.Link) (sanitize.Safe, bool) {
 		if sanitize.HostChanged(l) {
 			return sanitize.Safe{}, false // as linksOf: not the address as written
@@ -131,12 +149,16 @@ func (m *Shell) linkLabel(home int, apron *bool) func(sanitize.Link) (sanitize.S
 			s += "Message in "
 		}
 		s += name.String()
-		if ref.srv != home {
+		if ref.srv != viewer {
 			on := m.labelServers()[ref.srv]
 			if on.Width() == 0 {
 				return sanitize.Safe{}, false
 			}
 			s += " on " + on.String()
+		}
+		if q := (quoteRef{ref.srv, ref.id, k.message}); found != nil && k.message != "" &&
+			len(*found) < maxQuotes && !slices.Contains(*found, q) {
+			*found = append(*found, q)
 		}
 		return sanitize.Line(s), true
 	}
@@ -147,7 +169,7 @@ func (m *Shell) linkLabel(home int, apron *bool) func(sanitize.Link) (sanitize.S
 func (m *Shell) labelTables() *labelState {
 	l := &m.labels
 	if l.ascii != m.opts.ASCII {
-		l.ascii, l.rooms, l.servers = m.opts.ASCII, nil, nil
+		l.ascii, l.rooms, l.servers, l.parts = m.opts.ASCII, nil, nil, nil
 	}
 	return l
 }
@@ -177,7 +199,9 @@ func (m *Shell) labelRooms(i int) map[string]sanitize.Safe {
 	cut := func(t sanitize.Safe) string { return cutCells(t, labelName, g.ell).String() }
 	type entry struct {
 		whole, shown string
+		part         labelPart
 		byID         bool // it has no title, and is named by its ID
+		sep          bool // a name of it holds a quote row's separator
 	}
 	titles := make(map[string]roomTitle, len(s.rooms))
 	entries := make(map[string]entry, len(s.rooms))
@@ -194,6 +218,7 @@ func (m *Shell) labelRooms(i int) map[string]sanitize.Safe {
 		thread := p != nil && p.parent == "" // N80
 		own := r.label(g, thread)
 		e.whole, e.shown = own.String(), cut(own)
+		e.part.own = e.shown
 		if thread {
 			under, ok := parents[r.parent]
 			if !ok {
@@ -202,7 +227,10 @@ func (m *Shell) labelRooms(i int) map[string]sanitize.Safe {
 			}
 			e.whole = under.String() + g.sub + e.whole
 			e.shown = cut(under) + g.sub + e.shown
+			e.part.under = cut(under)
+			e.sep = holdsSep(under, g.sep)
 		}
+		e.sep = e.sep || holdsSep(own, g.sep)
 		name := r.name().String()
 		if r.private || thread {
 			name = unprefixed(name)
@@ -218,8 +246,11 @@ func (m *Shell) labelRooms(i int) map[string]sanitize.Safe {
 	for id, e := range entries {
 		key := titles[id].key
 		tell := key != "" && shared[key] || wholes[labelKey(e.whole)] > 1
-		if tell && !e.byID {
-			e.shown += " (" + cutMiddle(id, labelName, g.ell).String() + ")"
+		if (tell || e.sep) && !e.byID {
+			e.part.id = " (" + cutMiddle(id, labelName, g.ell).String() + ")"
+			if tell {
+				e.shown += e.part.id
+			}
 			entries[id] = e
 		}
 		flagged[id] = tell || e.byID
@@ -233,16 +264,28 @@ func (m *Shell) labelRooms(i int) map[string]sanitize.Safe {
 		}
 	}
 	out := make(map[string]sanitize.Safe, len(entries))
+	parts := make(map[string]labelPart, len(entries))
 	for id, e := range entries {
 		if !bad[labelKey(e.shown)] {
 			out[id] = sanitize.Line(e.shown)
+			parts[id] = e.part
 		}
 	}
+	if l.parts == nil {
+		l.parts = map[int]map[string]labelPart{}
+	}
+	l.parts[i] = parts
 	if l.rooms == nil {
 		l.rooms = map[int]map[string]sanitize.Safe{}
 	}
 	l.rooms[i] = out
 	return out
+}
+
+// labelParts is the parts of the names of server i's labels (labelRooms).
+func (m *Shell) labelParts(i int) map[string]labelPart {
+	m.labelRooms(i)
+	return m.labels.parts[i]
 }
 
 // labelTitle is the cells of a title that are searched for a host: one that

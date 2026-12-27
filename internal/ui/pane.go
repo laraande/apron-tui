@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -169,6 +171,11 @@ type paneData struct {
 	// names them, so that a change rebuilds (syncQuoted).
 	quoted      []*replyDraft
 	quotedStamp string
+	// authors are those the pane has quoted under a linked message, the
+	// latest last (noteQuoted; M3.10m, B12); foreign are the owners of
+	// names among those of each other server.
+	authors []quotedAuthor
+	foreign map[int]map[string]map[string]bool
 	// grouped caches groups for a build and time zone: a window is laid
 	// out on most keys scrolled back, and a room holds up to 50,000 items
 	// (found by the M2.2d3 spec review).
@@ -198,6 +205,9 @@ type paneBody struct {
 	// addrs are the addresses the lines draw, for their terminal links
 	// (M3.10l).
 	addrs render.Addresses
+	// quotes are the linked messages the text draws with a label, the
+	// first three (M3.10m, B5).
+	quotes []quoteRef
 }
 
 // bodyKey is what a body's lines depend on: the snapshot, the width and
@@ -511,6 +521,7 @@ func (p *paneData) ownNames(youID, youName string) {
 	if youID != "" {
 		own(p.shown(&proto.User{UserID: youID, Name: proto.Some(youName)}))
 	}
+	p.ownQuoted()
 	var newest map[string]string
 	if p.view != nil {
 		newest = p.view.Newest
@@ -596,7 +607,7 @@ const (
 	partDay                   // a day separator: a tap does nothing
 	partHeader                // the author and time
 	partQuote                 // a reply's ↪ quote line
-	partBody                  // the text, file cards, labels, "(edited)"
+	partBody                  // the text, file cards, labels, "(edited)", link quotes
 	partReactions             // the reactions row
 	partNewer                 // "↓ N newer messages · G": acts as G
 	partLocal                 // a state row (states.go)
@@ -609,6 +620,10 @@ type prow struct {
 	l    line
 	item int // the index of its item; -1 for none
 	part part
+	// quote counts the rows of an item's link quotes (linkQuotes), 0 for
+	// any other row: its place among them stays the same as others come
+	// and go (holdQuotes).
+	quote int
 }
 
 // paneLayout is a room's rows at a width, for a window of its items,
@@ -711,7 +726,7 @@ func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool)
 	for k := range p.items {
 		c.first[k], c.last[k] = -1, -1
 	}
-	add := func(l line, k int, pt part) { c.rows = append(c.rows, prow{l.fit(w), k, pt}) }
+	add := func(l line, k int, pt part) { c.rows = append(c.rows, prow{l: l.fit(w), item: k, part: pt}) }
 	for k := start; k < end; k++ {
 		it := &p.items[k]
 		if it.block() {
@@ -755,7 +770,11 @@ func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool)
 		}
 		c.first[k] = len(c.rows)
 		if head[k] {
-			add(m.itemHeader(p, it, at), k, partHeader)
+			l := m.itemHeader(p, it, at)
+			if !it.sys && l.width() > w {
+				l[0].text = p.authorIn(it.m.From, w, l[1:].width(), m.glyphs().ell)
+			}
+			add(l, k, partHeader)
 		}
 		lines, hidden := m.foldBody(p, it, w)
 		addrs := p.bodies[it.key].addrs // foldBody rendered the body
@@ -768,6 +787,11 @@ func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool)
 		}
 		if hidden > 0 {
 			add(m.foldRow(hidden), k, partBody) // B2: a body row for taps
+		}
+		// M3.10m, B3: body rows for taps too.
+		for _, r := range m.linkQuotes(p, it, w) {
+			add(r.l, k, partBody)
+			c.rows[len(c.rows)-1].quote = r.quote
 		}
 		if !it.notice && !it.row.Msg.Deleted {
 			for _, rl := range render.Reactions(reactions(it, p.you()), it.row.NotKept, m.renderOpts(w)) {
@@ -829,6 +853,7 @@ func (m *Shell) itemRows(p *paneData, w, k int, newDay, head []bool) int {
 	}
 	lines, hidden := m.foldBody(p, it, w)
 	rows := len(lines) + b2i(hidden > 0) // the marker row
+	rows += m.linkQuoteRows(p, it, w)
 	if !it.notice && !it.row.Msg.Deleted {
 		rows += len(render.Reactions(reactions(it, p.you()), it.row.NotKept, m.renderOpts(w)))
 	}
@@ -878,13 +903,20 @@ func (m *Shell) body(p *paneData, it *item, w int) []render.Line {
 		rm.Mentions.Written = &written
 	}
 	var apron bool
+	var quotes []quoteRef
 	// M3.10f, B2: not a command's row, nor the client's own notes: their
 	// links are a server's words about itself (its title), not a link of
 	// the pane's server to follow.
 	if !it.own && (it.out == nil || !isCommandEntry(it.out.e)) {
-		rm.Link = m.linkLabel(p.srv, &apron)
+		// M3.10m, B4, B5: a message's own links name what is quoted, not
+		// its reply quote's; an outbox row has none.
+		var found *[]quoteRef
+		if !it.block() && !rm.Deleted {
+			found = &quotes
+		}
+		rm.Link = m.labelFor(p.srv, p.srv, &apron, found)
 		if rm.Reply != nil {
-			rm.Reply.Link = rm.Link
+			rm.Reply.Link = m.linkLabel(p.srv, &apron)
 		}
 	}
 	o := m.renderOpts(w)
@@ -893,7 +925,7 @@ func (m *Shell) body(p *paneData, it *item, w int) []render.Line {
 	var addrs render.Addresses
 	o.Addresses = &addrs
 	lines := render.Body(rm, o)
-	p.bodies[it.key] = paneBody{key, lines, written, apron, m.labels.gen, addrs}
+	p.bodies[it.key] = paneBody{key, lines, written, apron, m.labels.gen, addrs, quotes}
 	return lines
 }
 
@@ -1033,9 +1065,10 @@ func (p *paneData) you() string {
 }
 
 // authorName is how an author is shown (docs/DESIGN.md §4.3): the name, or
-// the user_id when the name shows nothing. What starts with ~, @, or # is
-// followed by (@user_id), so that a user named "~server" cannot pass for a
-// notice; a system identity shows its ID. The two share MaxIdentWidth cells:
+// the user_id when the name shows nothing. What starts with ~, @, or #, or
+// as a quote does (startsLikeQuote), is followed by (@user_id), so that a
+// user named "~server" cannot pass for a notice; a system identity shows its
+// ID. The two share MaxIdentWidth cells:
 // the ID gets up to authorIDCells of them, the name the rest, so that a long
 // name never pushes the ID out (N86).
 func authorName(u *proto.User, twin bool) sanitize.Safe {
@@ -1057,6 +1090,38 @@ func nameAndID(n sanitize.Safe, id string) sanitize.Safe {
 // authorIDCells is how many cells a user_id after a name takes at most
 // (nameAndID): a UUID (36) shows whole.
 const authorIDCells = 40
+
+// headerNameLeast is the cells that authorIn leaves of a name before it cuts
+// the ID after it.
+const headerNameLeast = 6
+
+// authorIn is author for the start of a row w cells wide with after more
+// cells to follow it, such as the time. Where a name with its ID is too wide
+// for that, the end of the name goes first, down to headerNameLeast cells;
+// then nothing is left for what follows; then the end of the ID goes, so
+// that the row still says whose the name is (M3.10m, B2).
+func (p *paneData) authorIn(u *proto.User, w, after int, ell string) sanitize.Safe {
+	s := p.shown(u)
+	n, id, add := shownAuthor(s, p.twin(s))
+	if !add {
+		return n
+	}
+	if who := nameAndID(n, id); who.Width()+after <= w {
+		return who
+	}
+	uid := sanitize.IdentCells(id, authorIDCells)
+	marks := sanitize.StringWidth(" (@)")
+	least := min(n.Width(), headerNameLeast)
+	room := w - after - uid.Width() - marks
+	if room < least {
+		room = w - uid.Width() - marks
+	}
+	if room < least {
+		room = least
+		uid = cutCells(uid, max(w-room-marks, sanitize.StringWidth(ell)+1), ell)
+	}
+	return withID(cutCells(n, room, ell), uid.String())
+}
 
 // withID is name followed by (@id), both as sanitize made them and cut by the
 // caller. Line, not Ident: Ident's bounds would cut the ID at the end.
@@ -1082,8 +1147,24 @@ func shownAuthor(u *proto.User, twin bool) (n sanitize.Safe, id string, add bool
 	// (states.go, docs/DESIGN.md §9.2): the user_id follows it too.
 	// Another user's name or ID (twin) adds nothing to a name that is u's ID
 	// already (N86).
-	add = twin && !isOwnID(n, id) || strings.IndexAny(n.String(), "~@#") == 0 || sanitize.Key(n.String()) == sanitize.Key(ownName)
+	add = twin && !isOwnID(n, id) || strings.IndexAny(n.String(), "~@#") == 0 || sanitize.Key(n.String()) == sanitize.Key(ownName) ||
+		startsLikeQuote(n.String())
 	return n, id, add
+}
+
+// startsLikeQuote reports a name that would read as the first row of a
+// quote, a linked message's or a reply's: it starts with ↗ or ↪, or with ^
+// or > and a blank, or is only ^ or >, in either glyph mode (M3.10m, B2;
+// docs/DESIGN.md §9.2).
+func startsLikeQuote(n string) bool {
+	if strings.HasPrefix(n, "\u2197") || strings.HasPrefix(n, "\u21aa") {
+		return true
+	}
+	if !strings.HasPrefix(n, "^") && !strings.HasPrefix(n, ">") {
+		return false
+	}
+	r, size := utf8.DecodeRuneInString(n[1:])
+	return size == 0 || unicode.IsSpace(r) || !sanitize.Visible(string(r))
 }
 
 // isOwnID reports whether n, the shown name of the user id, is that ID as

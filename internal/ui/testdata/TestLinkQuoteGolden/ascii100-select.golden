@@ -1,0 +1,31 @@
+[1mExample Chat[m            [2m|[m                                                                           
+[2mchat.example[m            [2m|[m                                                                           
+[7m1 [m[7m#General[m[7m             [m [2m|[m                                                                           
+[2m2 [m#ops                  [2m|[m                                                                           
+[2m3 [m[2m -> [mFriday's deploy   [2m|[m                                                                           
+                        [2m|[m                                                                           
+                        [2m|[m                                                                           
+                        [2m|[m                                                                           
+                        [2m|[m [2m---------------------------------[m[1m Today [m[2m----------------------------------[m
+                        [2m|[m [1;32;48;2;50;51;54mAda[m[48;2;50;51;54m  [m[2;48;2;50;51;54m09:01[m[48;2;50;51;54m                                                                [m
+                        [2m|[m [1;48;2;50;51;54m* [m[48;2;50;51;54mthe numbers are here: [m[34;48;2;50;51;54mlink: Message in #ops[m[48;2;50;51;54m                             [m
+                        [2m|[m [1;48;2;50;51;54m^ [m[2;3;48;2;50;51;54m#ops - Bob - Thu Nov 19 13:31[m[48;2;50;51;54m                                           [m
+                        [2m|[m [2;3;48;2;50;51;54m  [m[2;3;48;2;50;51;54merror rate was 2.4% at 14:20, back to normal by 15:00[m[48;2;50;51;54m                   [m
+                        [2m|[m                                                                           
+                        [2m|[m [1;31mLars[m  [2m09:05[m                                                               
+                        [2m|[m [2m: [mthree: [34mlink: Message in #ops > Friday's deploy[m and [34mlink: Message in #ops[m
+                        [2m|[m [2m: [mand [34mlink: Message in #ops[m                                               
+                        [2m|[m [2;3m^ [m[2;3m#ops > Friday's deploy - Carol - 09:44[m                                  
+                        [2m|[m [2;3m  [m[2;3mrolled back, looking at the logs[m[2;3m...[m                                     
+                        [2m|[m [2;3m^ [m[2;3m#ops - Bob - Thu Nov 19 13:31[m                                           
+                        [2m|[m [2;3m  [m[2;3merror rate was 2.4% at 14:20, back to normal by 15:00[m                   
+                        [2m|[m [2;3m^ [m[2;3m#ops - Dave - 08:02[m                                                     
+                        [2m|[m [2;3m  [m[2;3mpager handover at 11[m                                                    
+                        [2m|[m [2m: [m[1m[👍 1][m                                                                  
+                        [2m|[m                                                                           
+                        [2m|[m [1;32mAda[m  [2m09:07[m                                                                
+                        [2m|[m [2m: [mthanks                                                                  
+[2m------------------------+---------------------------------------------------------------------------[m
+[2m> [m                                                                                                  
+[1;43;30m SELECT [m live[2m - [mExample Chat                         [2mr reply - j/k move - <- rooms - ? help - i back[m
+-- no cursor

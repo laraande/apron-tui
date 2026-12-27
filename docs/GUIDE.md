@@ -709,8 +709,9 @@ nothing is sent; when it fits no one, a valid user ID is sent as typed. A
 person who joined within the last second, or past the first 50 000 people, may
 not be found by name yet. The bar names the person as messages do (`Carol`, or
 `Carol (@u_17)` when another person has the same name, or has it as their ID,
-or the name starts with `~`, `@` or `#`). A long name is cut short, so that the
-ID after it still shows; the ID itself takes at most 20 cells.
+or the name starts with `~`, `@`, `#` or a [quote's
+mark](#the-quote-under-a-link-to-a-message)). A long name is cut short,
+so that the ID after it still shows; the ID itself takes at most 20 cells.
 
 A person found by a name that is not their user ID is asked about first, in
 the status bar, since a user ID you typed may be someone else's name: `/invite
@@ -948,7 +949,9 @@ failed) the older messages go, and the view moves to the oldest message kept.
 
 A message or server notice over 30 lines, as drawn at the pane's width, is
 folded: it shows its first 10 lines and a dim row `… 42 more lines · Enter`
-(ASCII `... 42 more lines - Enter`); the rows of a [shared
+(ASCII `... 42 more lines - Enter`). The [quotes of linked
+messages](#the-quote-under-a-link-to-a-message) don't count towards the 30
+lines, and show under that row too. The rows of a [shared
 file](#shared-files)'s card count too, and they, embed labels and `(edited)`
 past those lines show once it is unfolded. In selection mode, `Enter` on it,
 or a second tap on its header, text or marker row, unfolds it (a tap on its
@@ -1484,6 +1487,60 @@ link` or `not one of your servers` for the first two, and cuts with `…` what
 still has no room.
 
 A link never joins a room, connects to a server or signs you in.
+
+#### The quote under a link to a message
+
+Under a message or server notice that links to a message apron-tui holds,
+two dim rows quote it:
+
+```text
+↗ #ops · Bob · Sat Dec 19 13:31
+  error rate was 2.4% at 14:20, back to normal by 15:00
+```
+
+The first row names the room (a thread after its room), the author and when the
+message was sent: the time alone for one of today, the date too for another day,
+the year for another year. The second is its first line that has text, with `…`
+when there is more (`…` alone when the message starts with over a thousand blank
+characters); a message without text shows its files and other embeds, such as
+`[upload: error-rates.png]` or `[image: cat.png]`, and one with neither has the
+first row alone. In ASCII mode `^` stands for the arrow.
+
+In a narrow window the first row drops the thread's room, then cuts the room's
+name, the author's name and the author's ID, in that order, the ID to its first
+character and `…`. An ID after the room's name stays whole. Where either name
+has an ID, the time may be cut too.
+
+The quote stands in the column of the gutter `▏`, where no message's text can
+write, so text that looks like a quote stays behind the gutter. A name that
+starts with `↗` or `↪`, or with `^` or `>` and a space, or that is only `^` or
+`>`, would make its header read as a quote, so its ID always follows it. In a
+narrow window such a header loses the end of the name, then the time, before the
+ID.
+
+In the first row alone, an ID also follows an author's name or a room's or
+thread's title that holds the dot between the row's parts (` · `, in ASCII mode
+` - `): `Lars · 23:10 (@mallory)` is one name, not Lars and a time. One also
+follows an author's name of more than 24 cells, which the row cuts. Another dot,
+such as `•`, adds no ID, nor does a shorter name that a narrow window cuts.
+
+The first three messages a text links to are quoted, one linked twice once. A
+quote follows an edit of its message and goes when the message is deleted.
+There is none:
+
+- where the link has no label (see above), or its `message` is no message ID;
+- for a message apron-tui does not hold: nothing is asked of the server and no
+  history is loaded for a quote, so it may appear once you have been in that
+  room;
+- for a deleted message, one that was moved to another room, one older than
+  the loaded part of a thread just opened, or one in a room still loading;
+- under your own rows that are not yet messages, a command's row and
+  apron-tui's own notes;
+- inside a quote or a reply's quote, in `v`, `y`, `o` and `tail`.
+
+A quote's addresses are no links, `o` lists those of the message itself, and a
+click or tap on a quote does what one on the message's text does. Signing out,
+or another account, drops the quotes.
 
 ## Writing
 

@@ -100,6 +100,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 			out = m.endWaits(i, causeAnotherAccount)
 			m.forgetLearned(i) // M3.10d, B4
 			m.dropPeekOf(i)    // M3.10i, B4
+			m.dropQuotes(i)    // M3.10m, B17
 		}
 		m.roomsSignedIn(i, ev)
 		m.sideRooms(i, roomless, true)
@@ -120,6 +121,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		if cause == causeAnotherAccount {
 			m.forgetLearned(i) // M3.10d, B4
 			m.dropPeekOf(i)    // M3.10i, B4
+			m.dropQuotes(i)    // M3.10m, B17
 		}
 		m.roomsIdentity(i, ev)
 		m.sideRooms(i, roomless, true)
@@ -212,6 +214,8 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.threadsEvent(i, ev)
 	case client.RoomsNamed:
 		m.learnTold(i, ev) // M3.10e B5, B12
+	case client.Quotes:
+		m.paneQuotes(i, ev) // M3.10m
 	case client.RoomAsked:
 		m.roomAsked(i, ev) // M3.10j2
 	case client.RoomReading:
