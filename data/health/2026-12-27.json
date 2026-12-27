@@ -1,14 +1,14 @@
 {
  "date": "2026-12-27",
- "commit": "fb1f01df451756f728628815176d86b0108b8f8c",
+ "commit": "7221a03ab95ff8bb8acde0c1a97a68bf521a05be",
  "lines": {
   "ci": 1556,
-  "docs": 68627,
+  "docs": 68824,
   "integration": 1931,
-  "production": 57865,
+  "production": 58017,
   "testdata": 17379,
   "testinfra": 2924,
-  "tests": 154828,
+  "tests": 155817,
   "tooling": 21932,
   "website": 20563
  },
@@ -16,12 +16,12 @@
   {
    "path": "internal/ui",
    "code": 25819,
-   "tests": 67775
+   "tests": 67846
   },
   {
    "path": "internal/client",
-   "code": 14127,
-   "tests": 46749
+   "code": 14240,
+   "tests": 47465
   },
   {
    "path": "internal/render",
@@ -40,8 +40,8 @@
   },
   {
    "path": "internal/store",
-   "code": 2192,
-   "tests": 4144
+   "code": 2231,
+   "tests": 4346
   },
   {
    "path": "internal/sanitize",
@@ -136,7 +136,7 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3393,
+ "funcs": 3405,
  "avg_cyclo": 5.27,
  "hot": [
   {
@@ -162,6 +162,12 @@
    "pkg": "ui",
    "func": "(*Shell).switchList",
    "at": "internal/ui/switcher.go:303"
+  },
+  {
+   "score": 64,
+   "pkg": "client",
+   "func": "buildPeopleIn",
+   "at": "internal/client/people.go:405"
   },
   {
    "score": 60,
@@ -218,12 +224,6 @@
    "at": "internal/ui/select.go:288"
   },
   {
-   "score": 54,
-   "pkg": "client",
-   "func": "buildPeopleIn",
-   "at": "internal/client/people.go:383"
-  },
-  {
    "score": 52,
    "pkg": "ui",
    "func": "(*Shell).do",
@@ -263,7 +263,7 @@
    "score": 45,
    "pkg": "store",
    "func": "(*Store).evictSteps",
-   "at": "internal/store/limits.go:384"
+   "at": "internal/store/limits.go:385"
   },
   {
    "score": 44,
@@ -275,7 +275,7 @@
    "score": 43,
    "pkg": "client",
    "func": "(*loop).changeIdentity",
-   "at": "internal/client/identity.go:154"
+   "at": "internal/client/identity.go:158"
   }
  ],
  "biggest": [
