@@ -29,6 +29,10 @@ import (
 //     by then: while its follow lasts it moves the view there (joinFind,
 //     goTo), and a move to another room ends both follows (userMoved).
 //
+// One end reaches past its own wait: at causeLost the /join lines' may move
+// the view the same way (loseForLive), which ends the sign-in follow that
+// the table keeps.
+//
 // Nor listed is what the user does, or what Update does after each event
 // (the follows' opens, the create checks' run, and settleAsk, which ends the
 // room ask on its RoomAsked or once the room is known). The retrying mark of a failure
@@ -113,7 +117,7 @@ func sessionWaits() []sessionWait {
 			causeReplaced:       keptWait,
 		}},
 		{"sign-in follow", [endCauses]waitEnd{
-			causeLost:           keptWait,
+			causeLost:           keptWait, // but a /join line's move ends it (loseForLive)
 			causeSignedOut:      added,
 			causeClosed:         added,
 			causeAnotherAccount: keptWait,

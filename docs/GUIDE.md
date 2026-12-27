@@ -525,15 +525,19 @@ the server for that list once, with `looking for #ops…` in the status bar whil
 it waits (the line stays in the input).
 
 Once the connection is up but not yet live (connected and waiting for the
-server, signing in or syncing), the line waits with `looking for #ops…` and
-looks once it is live. Before that, a dropped connection or a sign-in as
-another account ends it as it ends a wait for the list (below), a sign-out or a
-closed session says `<server> is not signed in: nothing sent`, and a server
-that drops rooms meanwhile says `<server> has no rooms` and sends nothing.
-While the connection is still dialing or waiting to reconnect, the list can't
-be asked for: a name none of these has is joined as a room ID, as typed, if it
-has no spaces, and otherwise says `could not look up #my room on <server>: not
-connected`.
+server, signing in or syncing), only a room you are in, or the one you are
+reading without joining, is taken at once. Any other name, also one of a known
+room or in the last list, waits with `looking for #ops…` and is looked up once
+it is live, as above; `Enter` again waits the same way until you are in such a
+room. If the connection drops before that, the name is looked up in the same
+order in what was kept, and only one none of these has ends as a wait for the
+list does (below). A sign-in as another account ends it as it ends that wait, a
+sign-out or a closed session says `<server> is not signed in: nothing sent`,
+and a server that drops rooms meanwhile says `<server> has no rooms` and sends
+nothing. While the connection is still dialing or waiting to reconnect, the
+list can't be asked for: a name none of these has is joined as a room ID, as
+typed, if it has no spaces, and otherwise says `could not look up #my room on
+<server>: not connected`.
 
 Two rooms of one name say `#general matches 2 rooms: use the room_id` and send
 nothing. A found room waits in the outbox as a `/leave` does: the bar says

@@ -19,9 +19,13 @@ import (
 // among the joined rooms, then as the ID of a known room not joined (slice
 // M3.10d), then in the last listing of the rooms not joined; when none has
 // it, the listing is asked for once and the name looked up again (B4, B5).
-// The room joins the sidebar with its room_update joined; slice M3.1d4
-// (docs/briefs/M3.1d4.md) opens it then, unless the user edited the draft
-// or moved first (joinfollow.go).
+// While the connection is up but not live only a joined room's name acts at
+// once, or that of the room open to read (joinHere); any other line waits
+// for Live (N44), or for the end of an ask it made already, as at Live
+// before a relist. A connection that ends meanwhile looks the name of a line that
+// waits for Live up in what is kept. The room joins the sidebar with its room_update joined;
+// slice M3.1d4 (docs/briefs/M3.1d4.md) opens it then, unless the user
+// edited the draft or moved first (joinfollow.go).
 
 // joinWait is a /join line that waits for the listing of the rooms not
 // joined (B5, B6).
@@ -35,8 +39,10 @@ type joinWait struct {
 	f     *joinFollow // the follow it started (B1, joinfollow.go)
 	// forLive: the line was typed while the connection was up but not
 	// live, so it asked nothing and waits for Live (fix-join-leave-signed-out,
-	// F1, spec 4.2.1); notJoinedEvent leaves it to joinsState at Live and
-	// to the /join lines' ends in sessionWaits.
+	// F1, spec 4.2.1), whatever a known room or the last listing has under
+	// its name (N44; fix-join-before-live-listing, F1); notJoinedEvent
+	// leaves it to joinsState at Live and to the /join lines' ends in
+	// sessionWaits, which look the name up at a drop (F3).
 	forLive bool
 }
 
@@ -76,12 +82,17 @@ func (m *Shell) joinLine(text string, _ []string) tea.Cmd {
 		return m.joinHere(i, text, name == "")
 	}
 	w := joinWait{ref: m.cur, text: text, name: name, f: m.startJoinFollow(i)}
-	if cmd, found := m.joinFind(i, w, s.nj); found {
-		// Settled here: an earlier wait of the line would settle it twice.
-		if k := s.waitOf(w); k >= 0 {
-			s.joins = slices.Delete(s.joins, k, k+1)
+	// N44: before Live the joined rooms are not complete, so only a match
+	// among them acts now: one of a room not joined could be joined in the
+	// place of a joined room's name that the room list still brings.
+	if !upNotLive(s.state) || len(m.joinedMatches(i, name)) > 0 {
+		if cmd, found := m.joinFind(i, w, s.nj); found {
+			// Settled here: an earlier wait of the line would settle it twice.
+			if k := s.waitOf(w); k >= 0 {
+				s.joins = slices.Delete(s.joins, k, k+1)
+			}
+			return cmd
 		}
-		return cmd
 	}
 	return m.joinAsk(i, w)
 }
@@ -313,34 +324,54 @@ func (s *server) takeForLive() []joinWait {
 }
 
 // joinsState looks the lines of server i that wait for Live up again, in
-// order, when it is (fix-join-leave-signed-out, F2).
+// order, when it is (fix-join-leave-signed-out, F2): one that nothing has
+// asks.
 func (m *Shell) joinsState(i int) tea.Cmd {
-	s := &m.servers[i]
+	return m.settleForLive(i, func(w joinWait) tea.Cmd { return m.joinAsk(i, w) })
+}
+
+// loseForLive ends the lines of server i that wait for Live when the
+// connection ends (fix-join-leave-signed-out, F3): a name found in what is
+// kept ends its line as at Live does, and any other ends as an ask lost to
+// the connection does (joinEnded; fix-join-before-live-listing, F3).
+func (m *Shell) loseForLive(i int) tea.Cmd {
+	return m.settleForLive(i, func(w joinWait) tea.Cmd {
+		return m.joinEnded(i, w, client.NotJoined{Lost: client.LostConnection})
+	})
+}
+
+// settleForLive settles the lines of server i that wait for Live, in the
+// order typed: by joinNow, else by unfound. The bar ends with the last
+// warning among their texts, if any: its line may be in no input and no
+// history, so a later line's text must not hide it.
+func (m *Shell) settleForLive(i int, unfound func(joinWait) tea.Cmd) tea.Cmd {
 	var cmds []tea.Cmd
-	for _, w := range s.takeForLive() {
+	var warned *barNotice
+	for _, w := range m.servers[i].takeForLive() {
 		w.forLive = false
-		if cmd, ended := m.joinGatesAgain(i, false, false); ended {
-			cmds = append(cmds, cmd)
-			continue
+		cmd, ended := m.joinNow(i, w)
+		if !ended {
+			cmd = unfound(w)
 		}
-		if cmd, found := m.joinFind(i, w, s.nj); found {
-			cmds = append(cmds, cmd)
-			continue
+		cmds = append(cmds, cmd)
+		if n := m.notice; n != nil && n.st == stWarn {
+			warned = n
 		}
-		cmds = append(cmds, m.joinAsk(i, w))
+	}
+	if warned != nil {
+		m.notice = warned
 	}
 	return tea.Batch(cmds...)
 }
 
-// loseForLive ends the lines of server i that wait for Live as an ask
-// lost to the connection ends (joinEnded), gates first
-// (fix-join-leave-signed-out, F3).
-func (m *Shell) loseForLive(i int) tea.Cmd {
-	var cmds []tea.Cmd
-	for _, w := range m.servers[i].takeForLive() {
-		cmds = append(cmds, m.joinEnded(i, w, client.NotJoined{Lost: client.LostConnection}))
+// joinNow ends w, a line that waited for Live, when it can end with no
+// ask: by the gates of B3, else by the lookup in N44's order in what is kept.
+// ended is false for a name nothing has.
+func (m *Shell) joinNow(i int, w joinWait) (cmd tea.Cmd, ended bool) {
+	if cmd, ended = m.joinGatesAgain(i, false, false); ended {
+		return cmd, true
 	}
-	return tea.Batch(cmds...)
+	return m.joinFind(i, w, m.servers[i].nj)
 }
 
 // joinGatesAgain are the gates of B3 checked again after a line's wait
