@@ -210,8 +210,7 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <section>
  <h2>Now: M3.10 <small>Copy and links</small></h2>
  <ul class="steps"><li><span><b>m</b> link quotes</span><span class="st now">in review</span></li><li><span class="st">17 of 18 slices done</span></li></ul>
- <ul class="open"><li><a href="https://github.com/laraande/apron-tui/pull/697">#697</a> fix(handcheck): six scenarios match the screens on main again
- <span class="links"><a href="pr-preview/pr-697/">preview</a></span></li><li><a href="https://github.com/laraande/apron-tui/pull/694">#694</a> <span class="tag">draft</span> feat(ui): image previews drawn in the message pane (M3.12c2)
+ <ul class="open"><li><a href="https://github.com/laraande/apron-tui/pull/694">#694</a> <span class="tag">draft</span> feat(ui): image previews drawn in the message pane (M3.12c2)
  <span class="links"><a href="pr-preview/pr-694/">preview</a></span></li></ul>
  <div class="next"><h2>Next</h2><ul class="steps"><li><span class="id">M3.11</span> <span>The window title&#39;s unread count</span></li><li><span class="id">M4.x</span> <span>One PR each</span></li><li><span class="id">M5</span> <span><code>pipe</code>; <code>send</code>; <code>login --qr</code>; the server panel&#39;s row for…</span></li><li><span class="id">M6</span> <span>Hostile server</span></li></ul></div>
 </section>
@@ -219,19 +218,20 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <main>
 <section class="today">
  <h2>Today <small><a class="self" href="journal/2026-12.html#2026-12-27">Sunday 27 December</a></small></h2>
- <p class="sum"><b>6</b> merged: 1 planned, 5 other</p>
- <div class="bar" aria-hidden="true"><i class="plan" style="flex-grow:1"></i><i class="rest" style="flex-grow:5"></i></div>
+ <p class="sum"><b>7</b> merged: 1 planned, 1 fix, 5 other</p>
+ <div class="bar" aria-hidden="true"><i class="plan" style="flex-grow:1"></i><i class="fix" style="flex-grow:1"></i><i class="rest" style="flex-grow:5"></i></div>
  <details class="g" open><summary><span>In the plan</span><span class="n">1</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/687">#687</a> <span class="id">M3.10m</span> a quote of the message a link leads to</li></ul></div></details>
+ <details class="g"><summary><span>Fixes</span><span class="n">1</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/697">#697</a> six scenarios match the screens on main again</li></ul></div></details>
  <details class="g"><summary><span>Tooling, docs and the rest</span><span class="n">5</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/686">#686</a> previews made small, fetched in turn and kept (M3.12c1)</li><li><a href="https://github.com/laraande/apron-tui/pull/691">#691</a> close the escape cut that shows what the raw form hides</li><li><a href="https://github.com/laraande/apron-tui/pull/692">#692</a> entries through 2026-12-26</li><li><a href="https://github.com/laraande/apron-tui/pull/693">#693</a> build Go for CodeQL without the lint module</li><li><a href="https://github.com/laraande/apron-tui/pull/695">#695</a> move the out-of-date hand-check scenarios to Now</li></ul></div></details>
- <details class="g"><summary><span>Opened, not merged that day</span><span class="n">3</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/694">#694</a> image previews drawn in the message pane (M3.12c2)</li><li><a href="https://github.com/laraande/apron-tui/pull/696">#696</a> share a real picture, start with half-blocks</li><li><a href="https://github.com/laraande/apron-tui/pull/697">#697</a> six scenarios match the screens on main again</li></ul></div></details>
+ <details class="g"><summary><span>Opened, not merged that day</span><span class="n">2</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/694">#694</a> image previews drawn in the message pane (M3.12c2)</li><li><a href="https://github.com/laraande/apron-tui/pull/696">#696</a> share a real picture, start with half-blocks</li></ul></div></details>
  <details class="g"><summary><span>What reviews found</span><span class="n">2 PRs</span></summary><div>
   <p><a href="https://github.com/laraande/apron-tui/pull/686">#686</a></p><ul><li><b>Checklist pass.</b> One gap: no test showed that fetches are cancelled before the sign-out is reported.</li><li><b>Code review</b>, 7 findings:</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>, no must-fix findings, 3 low ones:</li><li><b>Re-check of the fixes</b>, 1 finding:</li><li><b>Second code review</b>, 10 findings, all nits by its rating:</li></ul>
   <p><a href="https://github.com/laraande/apron-tui/pull/687">#687</a></p><ul><li><b>Code review: 15 findings, all fixed.</b> The ones that mattered:</li><li><b>Security review:</b> no findings.</li><li><b>Spec review: 2 findings, both fixed:</b> the first one above, and tests missing from the NOTES.md tracker.</li><li><b>Re-check of those fixes: 3 findings, all fixed.</b> One author with a huge ID switched off the same-name check for the whole pane; a missing test; two paragraphs to rewrap.</li><li><b>Second code review: 10 findings.</b> Eight fixed:</li><li><b>Last re-check: 5 findings, no product bug, all fixed:</b> a test that did not reach its case, two missing tests, two inexact statements in the docs, and one redundant condition.</li><li><b>After the reviews:</b> the branch was rebased onto a main that had gained the image preview queue (#686).</li></ul></div></details>
  <details class="g"><summary><span>Checks</span><span class="n">none failed</span></summary><div>
-  <p><strong>CI</strong> 24 runs: 19 passed, 3 cancelled, 2 running · median 9 min</p>
-  <p><strong>CodeQL</strong> 23 runs: 23 passed · median 2 min</p>
+  <p><strong>CI</strong> 25 runs: 20 passed, 3 cancelled, 2 running · median 9 min</p>
+  <p><strong>CodeQL</strong> 24 runs: 23 passed, 1 running · median 2 min</p>
   <p><strong>Conformance</strong> 3 runs: 2 passed, 1 cancelled · median 1 min</p></div></details>
- <p class="more">Open to merge: median 6 h 6 min, longest 9 h 46 min (<a href="https://github.com/laraande/apron-tui/pull/687">#687</a>)</p>
+ <p class="more">Open to merge: median 4 h 36 min, longest 9 h 46 min (<a href="https://github.com/laraande/apron-tui/pull/687">#687</a>)</p>
  <p class="more"><a href="journal/2026-12.html#2026-12-27">This day in the archive</a></p>
 </section>
 <h2>Earlier</h2>
@@ -404,7 +404,7 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   <p><a href="https://github.com/laraande/apron-tui/pull/522">#522</a></p><ul><li><b>Code review</b> (12 findings):</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix.</li><li><b>Re-check</b> of the fixes: the docs said <code>R</code> after a sign-out shows</li><li><b>Second code review</b> (7 nits): the gate&#39;s doc comment and two</li><li><b>After the reviews</b>: the rebase onto main, the edit save brought</li><li><b>After opening</b>: main moved and the PR conflicted in</li></ul>
   <p><a href="https://github.com/laraande/apron-tui/pull/531">#531</a></p><ul><li><b>Code review</b> (high), 14 findings:</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix; six should-fix, all docs:</li></ul></div></details>
  <details class="g"><summary><span>Checks</span><span class="n"><span class="bad">2 failed</span></span></summary><div>
-  <p><strong>CI</strong> 146 runs: 120 passed, <span class="bad">2 failed</span> (docs, ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50750824060">m3/react-write</a>; test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50686663941">#697</a>), 24 cancelled · median 4 min</p>
+  <p><strong>CI</strong> 146 runs: 120 passed, <span class="bad">2 failed</span> (docs, ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50750824060">m3/react-write</a>; test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50686663941">fix/stale-handcheck-scenarios</a>), 24 cancelled · median 4 min</p>
   <p><strong>CodeQL</strong> 145 runs: 145 passed · median 2 min</p>
   <p><strong>Conformance</strong> 23 runs: 23 passed · median 1 min</p></div></details>
  <p class="more">Open to merge: median 20 min, longest 20 h 45 min (<a href="https://github.com/laraande/apron-tui/pull/455">#455</a>)</p>
