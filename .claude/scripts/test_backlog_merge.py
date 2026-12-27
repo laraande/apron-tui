@@ -298,10 +298,10 @@ class MergeTest(unittest.TestCase):
         got = backlog_merge.merge(BASE, doc([A, B], [entry("Bug")]), doc([A, B, C]), ours_last=True)
         self.assertEqual(got, doc([A, B, C], [entry("Bug")]))
 
-    def test_renamed_entry_the_other_side_removed_is_a_new_one(self):
-        # No place to keep: it goes at the end, and check names it.
-        got = backlog_merge.merge(doc([A, B, C]), doc([B, C, entry("O")]), doc([entry("A2"), B, C]), ours_last=True)
-        self.assertEqual(got, doc([B, C, entry("A2"), entry("O")]))
+    def test_same_rename_on_both_sides(self):
+        got = backlog_merge.merge(doc([A, B, C]), doc([A, entry("B2"), C, entry("O")]),
+                                  doc([A, entry("B2"), C, entry("T")]), ours_last=True)
+        self.assertEqual(got, doc([A, entry("B2"), C, entry("T"), entry("O")]))
 
     def test_one_removed_and_two_added_is_no_rename(self):
         got = backlog_merge.merge(doc([A, B, C]), doc([A, B, C, entry("O")]),
@@ -345,6 +345,10 @@ class MergeTest(unittest.TestCase):
             ("remove and edit", doc([B]), doc([entry("A", "t"), B])),
             ("edit and rename", doc([entry("A", "o"), B]), doc([entry("A2"), B])),
             ("rename and edit", doc([entry("A2"), B]), doc([entry("A", "t"), B])),
+            # Taken as a new entry, the renamed one would come back.
+            ("rename and remove", doc([entry("A2"), B]), doc([B])),
+            ("remove and rename", doc([B]), doc([entry("A2"), B])),
+            ("two renames of one entry", doc([entry("A2"), B]), doc([entry("A3"), B])),
             ("both add one title", doc([A, B, entry("N", "o")]), doc([A, B, entry("N", "t")])),
             ("reorder", doc([B, A]), doc([A, B, C])),
             ("duplicate title", doc([A, B, A]), BASE),
@@ -440,6 +444,19 @@ class CheckTest(unittest.TestCase):
                          doc([A, C, entry("D"), b2, entry("Z")]))
         self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
         self.assertEqual(res.stdout, 'docs/BACKLOG.md: "B, renamed": not in main\'s place, which is after "A"\n')
+
+    def test_entry_renamed_on_one_side_and_edited_on_the_other_asks_for_a_read(self):
+        # git merge-file keeps both changes: the lines must not ask to
+        # undo one of them.
+        b2, edited = entry("B2"), entry("B", "edited")
+        for name, branch, main in [("branch renames", b2, edited), ("main renames", edited, b2)]:
+            with self.subTest(name):
+                res = self.order(doc([A, B, C]), doc([A, branch, C]), doc([A, main, C]),
+                                 doc([A, entry("B2", "edited"), C]))
+                self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+                self.assertIn('"B2": the branch and main both changed it; read the merged entry', res.stdout)
+                self.assertNotIn("did not change it", res.stdout)
+                self.assertNotIn("has not kept", res.stdout)
 
     def test_order_the_branch_changed_passes(self):
         # The branch moved C to the front itself, and main added D.

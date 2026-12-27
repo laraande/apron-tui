@@ -28,14 +28,15 @@ conflict.
 
 `driver` is the three-way merge git runs at a rebase, merge, cherry-pick
 or pull. Each side's added, removed and changed blocks are applied; a
-renamed entry keeps its place (unless the other side removed it), and a
-new entry goes at the end of its section, the branch's own after main's
+renamed entry keeps its place, and one a side added goes at the end of
+its section, the branch's own after main's
 (at a rebase or a cherry-pick of a range, git's "ours" is main's side;
 otherwise, at a merge or a single cherry-pick, ours is taken as the
 branch). These fall back to `git merge-file` on the whole file, with
 git's conflict labels: two different changes to one block, a block one
-side changed and the other removed, a title twice in one section, an
-entry whose section the other side removed, and the blocks reordered
+side changed or renamed and the other removed, an entry the two sides
+renamed differently, a title twice in one section, an entry whose
+section the other side removed, and the blocks reordered
 (unless both sides reordered them the same way). merge-file merges
 changes on separate lines with no conflict, and stops with markers
 where they overlap. Exit 0 merged, 1 conflict.
@@ -50,8 +51,10 @@ moved itself. Each block that is not so is a problem line on stdout
 (exit 1). This catches what a merge driver or a hand resolution can
 get wrong: an entry main removed brought back, a heading left without
 its body, one of the branch's entries lost, an entry moved. A block
-both sides changed has no one right text: its line asks for a read,
-and the merge is right when the entry holds both changes.
+both sides changed (a rename is a change) has no one right text: its
+line asks for a read, and the merge is right when the entry holds both
+changes. An order line can follow a merge the driver made: it puts an
+entry main added in the middle of a section at the section's end.
 Exit 0 clean, 2 on a usage error or a git command that fails.
 
 Standard library only.
@@ -120,11 +123,10 @@ def name(key):
     return key[2][len("### "):]
 
 
-def renames(before, after, other):
+def renames(before, after):
     """{new key: old key} of the entries `after` renamed in place: one
     entry removed and one added between the same two blocks that both
-    lists of keys hold, in one section. Only for an old key that `other`,
-    the other side, still has: without it there is no place to keep."""
+    lists of keys hold, in one section."""
     kept = set(before) & set(after)
 
     def places(keys):
@@ -140,7 +142,7 @@ def renames(before, after, other):
 
     removed, added = places(before), places(after)
     return {new[0]: removed[at][0] for at, new in added.items()
-            if len(new) == 1 and len(removed.get(at, [])) == 1 and removed[at][0] in other}
+            if len(new) == 1 and len(removed.get(at, [])) == 1}
 
 
 def moved(want, got):
@@ -182,7 +184,12 @@ def merge(base, ours, theirs, ours_last):
     if (oo != ob or ot != ob) and oo != ot:
         return None
 
-    ours_renamed, theirs_renamed = renames(bd, od, td), renames(bd, td, od)
+    ours_renamed, theirs_renamed = renames(bd, od), renames(bd, td)
+    # An entry one side renamed and the other removed, or renamed to
+    # another title.
+    for renamed, other in ((ours_renamed, td), (theirs_renamed, od)):
+        if any(old not in other and new not in other for new, old in renamed.items()):
+            return None
     res = [[k, raw] for k, raw in o]
 
     def index(k):
@@ -316,12 +323,16 @@ def check(rev):
         return ['"%s": twice in one section' % e]
     own = {k: norm(own_side.get(k)) for k in set(before) | set(own_side)
            if norm(before.get(k)) != norm(own_side.get(k))}
+    # The entries one side renamed and the other changed, by the new title.
+    both = {new for side, other in ((own_side, main_side), (main_side, own_side))
+            for new, old in renames(before, side).items()
+            if new not in other and norm(other.get(old)) != norm(before[old])}
     problems = []
     keys = list(merged) + [k for k in list(main_side) + list(own) if k not in merged]
     for k in dict.fromkeys(keys):
         m, got = norm(main_side.get(k)), norm(merged.get(k))
-        if k in own:
-            if got != own[k] and m not in (own[k], norm(before.get(k))):
+        if k in both or k in own:
+            if k in both or got != own[k] and m not in (own[k], norm(before.get(k))):
                 problems.append('"%s": the branch and main both changed it; read the merged entry, '
                                 'which is right when it holds both changes' % name(k))
             elif got != own[k]:
@@ -338,9 +349,8 @@ def check(rev):
     its_own = {k for k in own_side if k not in before} | set(moved(list(before), list(own_side)))
     want = [k for k in main_side if k in merged and k not in its_own]
     for k in moved(want, list(merged)):
-        i = want.index(k)
-        problems.append('"%s": not in main\'s place, which is %s'
-                        % (name(k), 'after "%s"' % name(want[i - 1]) if i else "first"))
+        # Never the first: that is the text before the first section.
+        problems.append('"%s": not in main\'s place, which is after "%s"' % (name(k), name(want[want.index(k) - 1])))
     return problems
 
 
