@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 680,
+  "head": "16de2acccda4490a971be7d3819ff9aa4a0da0c7",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "8eade7d4c836ebe22ae4b535d508e7cb375fcbea",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-26T22:19:53-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.10l.hc",
+      "sha256": "cfaffeeed9f6641c0868f7e43315e5e986bbeacb903571934aa0439ffb5a924f",
+      "checks": [
+        {
+          "label": "a long address is shown whole over its rows",
+          "result": "pass"
+        },
+        {
+          "label": "o lists the same address",
+          "result": "pass"
+        },
+        {
+          "label": "the Preferences show terminal_links true",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=680",
+  "published_by": "laraande"
+}
