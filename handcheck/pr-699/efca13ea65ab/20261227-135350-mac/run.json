@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 699,
+  "head": "efca13ea65ab97c5360c4e468fb5a713ef74150c",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "7221a03ab95ff8bb8acde0c1a97a68bf521a05be",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-27T13:53:50-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.2h1.hc",
+      "sha256": "78f6fe3cfce01e8cf1786402c4314bf54dba490fb239a4910d0725081fba6510",
+      "checks": [
+        {
+          "label": "F2 opens Preferences: no config.toml, every setting its default",
+          "result": "pass"
+        },
+        {
+          "label": "the status record is on in Rex",
+          "result": "pass"
+        },
+        {
+          "label": "on the server: nothing set",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes it; , in selection mode opens it, q closes it",
+          "result": "pass"
+        },
+        {
+          "label": ", while typing is a comma",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m2.2h3.hc",
+      "sha256": "d7272bf54e616d3f8df0eba8052e0ff91e0f012281b7ef4f2202d84776ac413a",
+      "checks": [
+        {
+          "label": "m on the sidebar cursor opens the room's menu",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes the menu and sends nothing",
+          "result": "pass"
+        },
+        {
+          "label": "4 mutes #ops until you unmute, once the server sends it back",
+          "result": "pass"
+        },
+        {
+          "label": "m on a muted room offers Unmute first; 1 unmutes it",
+          "result": "pass"
+        },
+        {
+          "label": "a timed mute: For 1 hour, and Preferences lists it with its end",
+          "result": "pass"
+        },
+        {
+          "label": "p pauses: the pause menu names the server, 4 pauses until you resume",
+          "result": "pass"
+        },
+        {
+          "label": "paused in the status bar once the notice goes",
+          "result": "pass"
+        },
+        {
+          "label": "Resume all, first in the menu while paused, resumes",
+          "result": "pass"
+        },
+        {
+          "label": "help lists p under Preferences and m under the sidebar",
+          "result": "pass"
+        }
+      ],
+      "passed": 9,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.11a.hc",
+      "sha256": "39763bd1bee18ad1da0fa67c83b930d888135db675546e393d9804d38671c438",
+      "checks": [
+        {
+          "label": "the Preferences show title_unread false by default, and what it does",
+          "result": "pass"
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 3,
+    "paths": 1
+  },
+  "again": "make handcheck PR=699",
+  "published_by": "laraande"
+}
