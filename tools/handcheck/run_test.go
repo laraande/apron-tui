@@ -1315,7 +1315,8 @@ func TestRoomByMe(t *testing.T) {
 
 // `post ... link ROOM TEXT` ends the text with an Apron link to the newest
 // message that says exactly TEXT, of anyone's, in a room USER need not be
-// in and doesn't join. The ids are escaped as a client writes them (spec
+// in and doesn't join. A message counts by its text now, and only while it
+// is in the room. The ids are escaped as a client writes them (spec
 // A.4). When there is no such message or room, nothing is posted.
 func TestPostLink(t *testing.T) {
 	var mu sync.Mutex
@@ -1333,6 +1334,15 @@ func TestPostLink(t *testing.T) {
 				return map[string]any{"messages": []any{msg("1", "deploy"), msg("2", "deploy"), msg("3", "deploy at noon")}}, nil
 			case "r:a/b &c":
 				return map[string]any{"messages": []any{msg("m#1+=%3A", "odd")}}, nil
+			case "r-edits": // an edit or a move is a new record: the old one stays
+				moved := msg("7", "moved").(map[string]any)
+				moved["room_id"] = "r-ops"
+				back := msg("8", "back").(map[string]any)
+				back["room_id"] = "r-edits"
+				return map[string]any{"messages": []any{
+					msg("5", "deploy"), msg("6", "deploy"), msg("7", "moved"),
+					msg("6", "cancelled"), moved, back,
+				}}, nil
 			case "r-secret":
 				return nil, &apronError{Code: -32003, Message: "not yours to read"}
 			}
@@ -1357,7 +1367,7 @@ func TestPostLink(t *testing.T) {
 		r.actors[name] = a
 	}
 	r.meID = "u-me"
-	for title, id := range map[string]string{"design": "r-design", "ops": "r-ops", "odd": "r:a/b &c", "secret": "r-secret"} {
+	for title, id := range map[string]string{"design": "r-design", "ops": "r-ops", "odd": "r:a/b &c", "edits": "r-edits", "secret": "r-secret"} {
 		r.rooms[title], r.members[id] = id, map[string]bool{}
 	}
 	const link = "https://link.apron.chat/#room="
@@ -1367,6 +1377,10 @@ func TestPostLink(t *testing.T) {
 		{`post me design "" link ops "deploy"`, "r-design " + link + "r-ops&message=2 null", ""},
 		{`post bob design "hi" link ops "deploy" mention me bob`, "r-design hi " + link + `r-ops&message=2 ["u-me","u-bob"]`, ""},
 		{`post bob design "see" link odd "odd"`, "r-design see " + link + "r:a/b+%26c&message=m%231%2B%3D%253A null", ""},
+		{`post bob design "see" link edits "deploy"`, "r-design see " + link + "r-edits&message=5 null", ""},
+		{`post bob design "see" link edits "cancelled"`, "r-design see " + link + "r-edits&message=6 null", ""},
+		{`post bob design "see" link edits "back"`, "r-design see " + link + "r-edits&message=8 null", ""},
+		{`post bob design "see" link edits "moved"`, "", `no message "moved"`},
 		{`post bob design "see" link ops "deploy at"`, "", `no message "deploy at"`},
 		{`post bob design "see" link lounge "x"`, "", "no room lounge"},
 		{`post bob design "see" link secret "x"`, "", "not yours to read"},
