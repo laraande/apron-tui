@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 672,
+  "head": "2e773b7ca6e0e0787090002489e7e0aa3dad5fcb",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "035bd14e0eace8ab6bb0c59690974b613b0ca2c3",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-26T17:57:54-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.12a.hc",
+      "sha256": "1faaee562f5b67e5f8646822fd9d77008abe73687951bed2ecd448dc9f3e038b",
+      "checks": [
+        {
+          "label": "each shared file is a card",
+          "result": "pass"
+        },
+        {
+          "label": "o lists the finished file",
+          "result": "pass"
+        },
+        {
+          "label": "q closes the view",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=672",
+  "published_by": "laraande"
+}
