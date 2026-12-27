@@ -314,9 +314,26 @@ class GateTest(unittest.TestCase):
         return r.returncode == 0
 
     CI_FULL = {"CHANGES": "success", "DOCS": "skipped", "TEST": "success", "LINT": "success",
-               "VULNCHECK": "success", "BUILD": "success", "DOCS_ONLY": "false"}
+               "HOOKTEST": "success", "VULNCHECK": "success", "BUILD": "success", "DOCS_ONLY": "false"}
     CI_DOCS = {"CHANGES": "success", "DOCS": "success", "TEST": "skipped", "LINT": "skipped",
-               "VULNCHECK": "skipped", "BUILD": "skipped", "DOCS_ONLY": "true"}
+               "HOOKTEST": "skipped", "VULNCHECK": "skipped", "BUILD": "skipped", "DOCS_ONLY": "true"}
+
+    def test_gate_covers_every_job(self):
+        # A job left out of the gate could fail and the PR still merge.
+        for workflow, gate in (("ci.yml", "ci-ok"), ("codeql.yml", "codeql-ok")):
+            text = read(os.path.join(REPO, ".github", "workflows", workflow))
+            jobs = re.findall(r"^  ([\w-]+):$", text[text.index("\njobs:\n"):], re.M)
+            body = text[text.index(f"\n  {gate}:\n"):]
+            needs = re.search(r"^    needs: \[(.*)\]$", body, re.M).group(1).split(", ")
+            jobs.remove(gate)
+            self.assertIn("changes", jobs)
+            self.assertCountEqual(needs, jobs, workflow)
+            run = step_run(workflow, GATE)
+            for job in jobs:
+                with self.subTest(workflow=workflow, job=job):
+                    var = job.upper().replace("-", "_")
+                    self.assertRegex(body, rf"(?m)^ +{var}: \$\{{\{{ needs\.{re.escape(job)}\.result \}}\}}$")
+                    self.assertIn(f"{job}=${var}", run)
 
     def test_ci_ok_passes_each_path(self):
         self.assertTrue(self.gate("ci.yml", **self.CI_FULL))
