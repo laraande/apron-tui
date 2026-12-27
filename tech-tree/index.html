@@ -203,17 +203,17 @@ header{display:block}h1{margin:10px 0 8px}
 <h1>Tech tree</h1>
 <dl class="facts">
 <div><dt>Current age</dt><dd><a href="#age-3" id="now">Age of Voices (M3)</a></dd></div>
-<div><dt>Researched</dt><dd>33 of 54 techs</dd></div>
-<div><dt>Researching now</dt><dd>Copy and links, Image previews</dd></div>
+<div><dt>Researched</dt><dd>34 of 54 techs</dd></div>
+<div><dt>Researching now</dt><dd>Unread in the title, Image previews</dd></div>
 </dl>
 </header>
 <div class="tools">
 <input type="search" id="q" placeholder="Search techs" aria-label="Search techs" autocomplete="off">
 <div class="grp" role="group" aria-label="Show only one state">
-<button type="button" data-state="researched" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researched"/></svg>Researched 33</button>
+<button type="button" data-state="researched" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researched"/></svg>Researched 34</button>
 <button type="button" data-state="researching" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researching"/></svg>Researching 2</button>
 <button type="button" data-state="available" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-available"/></svg>Available 6</button>
-<button type="button" data-state="locked" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-locked"/></svg>Locked 12</button>
+<button type="button" data-state="locked" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-locked"/></svg>Locked 11</button>
 <button type="button" data-state="deferred" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-deferred"/></svg>Deferred 1</button>
 </div>
 <span id="found" role="status"></span>
@@ -238,9 +238,7 @@ header{display:block}h1{margin:10px 0 8px}
 <path d="M1826 427H1843V369H4554V404H4585" data-from="pane" data-to="versions"/>
 <path d="M2084 427H2101V1092H2596V1139H2626" data-from="unread" data-to="title"/>
 <path d="M1826 1157H1850V1085H3348V1174H3365" data-from="preferences" data-to="notifications"/>
-<path d="M2084 668H2108V479H2345V409H2368" data-from="send" data-to="links"/>
 <path d="M2084 668H2108V602H3334V660H3365" data-from="send" data-to="upload"/>
-<path d="M1826 1260H1864V486H2352V444H2368" data-from="server-panel" data-to="links"/>
 <path d="M2084 1157H2101V1099H5050V1134H5066" data-from="mouse" data-to="release"/>
 <path d="M2572 668H2603V609H3341V690H3365" data-from="commands" data-to="upload"/>
 <path d="M2572 668H2603V1106H3341V1139H3365" data-from="commands" data-to="notifications"/>
@@ -249,7 +247,6 @@ header{display:block}h1{margin:10px 0 8px}
 <path d="M3318 1019H3334V1208H4554V1242H4585" data-from="threads" data-to="rex-blocks"/>
 <path d="M2572 1019H2610V968H3348V1036H3365" data-from="presence" data-to="members"/>
 <path d="M2572 427H2589V1174H2626" data-from="links" data-to="title"/>
-<path d="M2572 427H2589V427H2626" data-from="links" data-to="file-card"/>
 <path d="M2830 427H2847V427H2870" data-from="file-card" data-to="previews"/>
 <path d="M2830 427H2847V616H3348V645H3365" data-from="file-card" data-to="upload"/>
 <path d="M3569 668H3585V1436H3836V1479H3853" data-from="upload" data-to="pipe"/>
@@ -308,7 +305,9 @@ header{display:block}h1{margin:10px 0 8px}
 <path d="M2084 668H2108V727H2345V770H2368" data-from="send" data-to="replies" class="gold"/>
 <path d="M2084 668H2108V829H2345V863H2368" data-from="send" data-to="edit" class="gold"/>
 <path d="M2084 668H2108V954H2345V1001H2368" data-from="send" data-to="presence" class="gold"/>
+<path d="M2084 668H2108V479H2345V409H2368" data-from="send" data-to="links" class="gold"/>
 <path d="M1826 1260H1864V720H2352V685H2368" data-from="server-panel" data-to="commands" class="gold"/>
+<path d="M1826 1260H1864V486H2352V444H2368" data-from="server-panel" data-to="links" class="gold"/>
 <path d="M2572 668H2603V668H2626" data-from="commands" data-to="completion" class="gold"/>
 <path d="M2572 668H2603V1001H2626" data-from="commands" data-to="join" class="gold"/>
 <path d="M2572 668H2603V954H2847V1001H2870" data-from="commands" data-to="manage" class="gold"/>
@@ -318,6 +317,7 @@ header{display:block}h1{margin:10px 0 8px}
 <path d="M3074 1019H3091V1019H3114" data-from="manage" data-to="threads" class="gold"/>
 <path d="M2572 778H2610V961H3098V1001H3114" data-from="replies" data-to="threads" class="gold"/>
 <path d="M2572 881H2596V829H2854V898H2870" data-from="edit" data-to="reactions" class="gold"/>
+<path d="M2572 427H2589V427H2626" data-from="links" data-to="file-card" class="gold"/>
 </svg>
 <section class="age t0" id="age-0" aria-labelledby="h-0" data-left="145">
 <h2 id="h-0" style="left:145px;width:474px"><span><i><span class="crest" aria-hidden="true">M0</span><span>Age of Foundations<small>3 of 3 done</small></span></i></span></h2>
@@ -419,7 +419,7 @@ header{display:block}h1{margin:10px 0 8px}
 </div>
 </section>
 <section class="age t3 cur" id="age-3" aria-labelledby="h-3" data-left="2348">
-<h2 id="h-3" style="left:2348px;width:994px"><span><i><span class="crest" aria-hidden="true">M3</span><span>Age of Voices<small>Now, 12 of 15 done</small></span></i></span></h2>
+<h2 id="h-3" style="left:2348px;width:994px"><span><i><span class="crest" aria-hidden="true">M3</span><span>Age of Voices<small>Now, 13 of 15 done</small></span></i></span></h2>
 <div class="list">
 <button type="button" class="card researched" id="n-commands" style="left:2368px;top:631px" tabindex="-1" aria-haspopup="dialog" data-id="commands" data-state="researched" data-needs="send server-panel" data-unlocks="completion join manage upload notifications" data-find="slash commands type / to run a command, here or on the server. writing age of voices m3.1b1 command table m3.1b2 server commands m3.1b3 local commands m3.1b4 command log">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-slash"/></svg></span>
@@ -465,13 +465,13 @@ header{display:block}h1{margin:10px 0 8px}
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-candle"/></svg></span>
 <span><b>Idle and typing</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researching" id="n-links" style="left:2368px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="links" data-state="researching" data-needs="send server-panel" data-unlocks="title file-card" data-find="copy and links copy a message, open its links, and share a link to a room or message. reading age of voices m3.10a1 copy m3.10a2 links view m3.10a3 apron links m3.10b links m3.10c $browser m3.10d known rooms m3.10e ask for unknown ones m3.10f short label m3.10g titles first m3.10h read without joining m3.10i open to read m3.10j1 links open to read m3.10j2 links to unknown rooms m3.10k1 posting joins m3.10k3 ask before joining m3.10k2 changes join first m3.10l terminal links m3.10m link quotes">
+<button type="button" class="card researched" id="n-links" style="left:2368px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="links" data-state="researched" data-needs="send server-panel" data-unlocks="title file-card" data-find="copy and links copy a message, open its links, and share a link to a room or message. reading age of voices m3.10a1 copy m3.10a2 links view m3.10a3 apron links m3.10b links m3.10c $browser m3.10d known rooms m3.10e ask for unknown ones m3.10f short label m3.10g titles first m3.10h read without joining m3.10i open to read m3.10j1 links open to read m3.10j2 links to unknown rooms m3.10k1 posting joins m3.10k3 ask before joining m3.10k2 changes join first m3.10l terminal links m3.10m link quotes">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-chain"/></svg></span>
-<span><b>Copy and links</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researching"/></svg>Researching 17 of 18</span></span><span class="pb" aria-hidden="true"><span style="width:94%"></span></span>
+<span><b>Copy and links</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card locked" id="n-title" style="left:2626px;top:1120px" tabindex="-1" aria-haspopup="dialog" data-id="title" data-state="locked" data-needs="unread links" data-unlocks="" data-find="unread in the title see the number of unread mentions in your terminal&#39;s tab. terminal and platform age of voices m3.11a window title">
+<button type="button" class="card researching" id="n-title" style="left:2626px;top:1120px" tabindex="-1" aria-haspopup="dialog" data-id="title" data-state="researching" data-needs="unread links" data-unlocks="" data-find="unread in the title see the number of unread mentions in your terminal&#39;s tab. terminal and platform age of voices m3.11a window title">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-pennant"/></svg></span>
-<span><b>Unread in the title</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+<span><b>Unread in the title</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researching"/></svg>Researching 0 of 1</span></span><span class="pb" aria-hidden="true"><span style="width:0%"></span></span>
 </button>
 <button type="button" class="card researched" id="n-file-card" style="left:2626px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="file-card" data-state="researched" data-needs="links" data-unlocks="previews upload" data-find="file cards see what a shared file is before you open it. reading age of voices m3.12a the file card">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-letter"/></svg></span>
@@ -738,7 +738,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="sidebar">Sidebar and switcher</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="read-sync">Read here, read everywhere</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="title">Unread in the title</button> <span class="s">(locked)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="read-sync">Read here, read everywhere</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="title">Unread in the title</button> <span class="s">(researching)</span></li></ul>
 </template>
 <template id="t-preferences">
 <h2 id="ptitle">Preferences</h2>
@@ -760,7 +760,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="paste">Paste and history</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="replies">Replies</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="edit">Edit, delete, move</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researching)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(available)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="paste">Paste and history</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="replies">Replies</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="edit">Edit, delete, move</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(available)</span></li></ul>
 </template>
 <template id="t-paste">
 <h2 id="ptitle">Paste and history</h2>
@@ -804,7 +804,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researching)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researched)</span></li></ul>
 </template>
 <template id="t-mouse">
 <h2 id="ptitle">Mouse and touch</h2>
@@ -940,24 +940,23 @@ header{display:block}h1{margin:10px 0 8px}
 </template>
 <template id="t-links">
 <h2 id="ptitle">Copy and links</h2>
-<p class="where"><b>Researching</b>, 17 of 18 parts done · Age of Voices (M3) · Reading</p>
+<p class="where"><b>Researched</b>, 18 of 18 parts done · Age of Voices (M3) · Reading</p>
 <p class="say">Copy a message, open its links, and share a link to a room or message.</p>
 <h3>Parts</h3>
-<ul><li><b>M3.10a1</b> copy <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/588">#588</a></li><li><b>M3.10a2</b> links view <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/591">#591</a></li><li><b>M3.10a3</b> Apron links <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/597">#597</a></li><li><b>M3.10b</b> links <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/601">#601</a></li><li><b>M3.10c</b> <code>$BROWSER</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/608">#608</a></li><li><b>M3.10d</b> known rooms <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/612">#612</a></li><li><b>M3.10e</b> ask for unknown ones <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/618">#618</a></li><li><b>M3.10f</b> short label <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/623">#623</a></li><li><b>M3.10g</b> titles first <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/629">#629</a></li><li><b>M3.10h</b> read without joining <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/631">#631</a></li><li><b>M3.10i</b> open to read <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/640">#640</a></li><li><b>M3.10j1</b> links open to read <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/645">#645</a></li><li><b>M3.10j2</b> links to unknown rooms <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/648">#648</a></li><li><b>M3.10k1</b> posting joins <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/651">#651</a></li><li><b>M3.10k3</b> ask before joining <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/656">#656</a></li><li><b>M3.10k2</b> changes join first <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/662">#662</a></li><li><b>M3.10l</b> terminal links <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/680">#680</a></li><li><b>M3.10m</b> link quotes <span class="s">(in review)</span> <a href="https://github.com/laraande/apron-tui/pull/687">#687</a></li></ul>
+<ul><li><b>M3.10a1</b> copy <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/588">#588</a></li><li><b>M3.10a2</b> links view <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/591">#591</a></li><li><b>M3.10a3</b> Apron links <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/597">#597</a></li><li><b>M3.10b</b> links <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/601">#601</a></li><li><b>M3.10c</b> <code>$BROWSER</code> <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/608">#608</a></li><li><b>M3.10d</b> known rooms <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/612">#612</a></li><li><b>M3.10e</b> ask for unknown ones <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/618">#618</a></li><li><b>M3.10f</b> short label <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/623">#623</a></li><li><b>M3.10g</b> titles first <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/629">#629</a></li><li><b>M3.10h</b> read without joining <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/631">#631</a></li><li><b>M3.10i</b> open to read <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/640">#640</a></li><li><b>M3.10j1</b> links open to read <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/645">#645</a></li><li><b>M3.10j2</b> links to unknown rooms <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/648">#648</a></li><li><b>M3.10k1</b> posting joins <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/651">#651</a></li><li><b>M3.10k3</b> ask before joining <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/656">#656</a></li><li><b>M3.10k2</b> changes join first <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/662">#662</a></li><li><b>M3.10l</b> terminal links <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/680">#680</a></li><li><b>M3.10m</b> link quotes <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/687">#687</a></li></ul>
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>PLAN.md M3.10a1: y on an unsent row, from M2.3b2</small></li><li><button type="button" class="go" data-go="server-panel">Server panel</button> <span class="s">(researched)</span><small>PLAN.md M3.10b: /log opens the server panel</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="title">Unread in the title</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="file-card">File cards</button> <span class="s">(researched)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="title">Unread in the title</button> <span class="s">(researching)</span></li><li><button type="button" class="go" data-go="file-card">File cards</button> <span class="s">(researched)</span></li></ul>
 </template>
 <template id="t-title">
 <h2 id="ptitle">Unread in the title</h2>
-<p class="where"><b>Locked</b>, 0 of 1 part done · Age of Voices (M3) · Terminal and platform</p>
+<p class="where"><b>Researching</b>, 0 of 1 part done · Age of Voices (M3) · Terminal and platform</p>
 <p class="say">See the number of unread mentions in your terminal&#39;s tab.</p>
-<p>The plan builds M3.10 first.</p>
 <h3>Parts</h3>
-<ul><li><b>M3.11a</b> window title <span class="s">(planned)</span></li></ul>
+<ul><li><b>M3.11a</b> window title <span class="s">(in review)</span> <a href="https://github.com/laraande/apron-tui/pull/699">#699</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="unread">Unread marks and alerts</button> <span class="s">(researched)</span><small>PLAN.md M3.11a: counts what the bell counts</small></li><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researching)</span><small>PLAN.md &#34;Planned&#34;: built after M3.10</small></li></ul>
+<ul><li><button type="button" class="go" data-go="unread">Unread marks and alerts</button> <span class="s">(researched)</span><small>PLAN.md M3.11a: counts what the bell counts</small></li><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researched)</span><small>PLAN.md &#34;Planned&#34;: built after M3.10</small></li></ul>
 <h3>Unlocks</h3>
 <p>Nothing yet.</p>
 </template>
@@ -968,7 +967,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M3.12a</b> the file card <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/672">#672</a></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researching)</span><small>PLAN.md M3.12: its hint names the o view of M3.10a2</small></li></ul>
+<ul><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researched)</span><small>PLAN.md M3.12: its hint names the o view of M3.10a2</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="previews">Image previews</button> <span class="s">(researching)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(available)</span></li></ul>
 </template>

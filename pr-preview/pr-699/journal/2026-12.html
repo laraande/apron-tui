@@ -141,9 +141,9 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/694">#694</a></p><ul><li><b>Code review</b> (13 findings; 12 fixed, 1 the maintainer&#39;s decision):</li><li><b>Security review</b> (1 finding, low): the same wrong guide sentence, &#34;the file itself is never fetched&#34;.</li><li><b>Spec review</b> (no must-fix, 6 should-fix; 5 fixed, 1 the maintainer&#39;s decision): the guide sentence again; files without their own id (now N204, with a test); the card width property test without the new hint; the color profile numbers, n…</li><li><b>Checklist pass</b>: nine items lacked full evidence; each now has a test.</li><li><b>Re-check of the fixes</b> (2 low test gaps): the case of a picture that comes right after an unfold at the newest message now has a test.</li><li><b>Second code review</b> (7 findings, all fixed): the pane jumped when a message lost a file whose picture was open above the top row; a message with tens of thousands of files was walked several times per draw and key; a folded message could…</li><li><b>Last re-check</b> (1 minor finding): the folded message could still say <code>p: close</code> when an earlier file finished uploading.</li><li><b>After the reviews</b>: a picture just asked for with <code>p</code> now scrolls into view (<code>a1e7984f0</code>), with tests that failed first where the behavior changes.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/702">#702</a></p><ul><li><b>Code review</b> (7 findings): the refresh compared names within one room only; a reused ID could show its first owner&#39;s name; five wording problems in the design document and comments.</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b> (1 finding): the same refresh problem.</li><li><b>Re-check of those fixes</b> (1 finding): the reused-ID rule covered only one of the ways the client learns of a reuse.</li><li><b>Second code review</b> (8 findings):</li><li><b>Last re-check</b> (4 findings):</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>44 runs: 39 passed, 3 cancelled, 2 running · median 8 min</dd>
-  <dt>CodeQL</dt><dd>43 runs: 42 passed, 1 running · median 2 min</dd>
-  <dt>Conformance</dt><dd>8 runs: 6 passed, 1 cancelled, 1 running · median 1 min</dd>
+  <dt>CI</dt><dd>44 runs: 41 passed, 3 cancelled · median 8 min</dd>
+  <dt>CodeQL</dt><dd>43 runs: 43 passed · median 2 min</dd>
+  <dt>Conformance</dt><dd>8 runs: 7 passed, 1 cancelled · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 21 min, longest 9 h 46 min (<a href="https://github.com/laraande/apron-tui/pull/687">#687</a>)</dd>
  </dl>
 </article>
@@ -171,7 +171,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/690">#690</a></p><ul><li><b>Code review</b>, 10 findings, 9 fixed: one long name was copied once for each earlier ID of its account (now one shared copy); <code>/nick</code> with the start of your longer name was never sent; <code>/nick</code> could refuse to set an old long name back; wro…</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix, 3 should-fix.</li><li><b>Re-check</b> of the fixes, 2 findings, both fixed: two DESIGN passages on <code>/nick</code>, and N203 not cited in the code.</li><li><b>Second code review</b>, 7 findings:</li><li><b>Last re-check</b>, of those fixes: no findings.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>100 runs: 84 passed, <span class="bad">3 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52039654385">m3/image-fetch</a>; test (ubuntu-latest), test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51999302227">fix/handcheck-outside-rex</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/51997513408">main</a>), 13 cancelled · median 9 min</dd>
-  <dt>CodeQL</dt><dd>100 runs: 100 passed · median 2 min</dd>
+  <dt>CodeQL</dt><dd>99 runs: 99 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>20 runs: 20 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 27 min, longest 20 h 5 min (<a href="https://github.com/laraande/apron-tui/pull/651">#651</a>)</dd>
  </dl>
@@ -484,8 +484,8 @@ td.miss{padding:5px 8px}
   <dt>Reviews</dt><dd><details><summary>what the reviews of 1 merged PR found</summary>
    <p><a href="https://github.com/laraande/apron-tui/pull/254">#254</a></p><ul><li><b>Security review</b> (at cb1c8a66): no findings.</li><li><b>Spec review</b> (at cb1c8a66):</li><li><b>Code review</b> (<code>high</code>, at cb1c8a66; 13 findings, all rated minor):</li><li><b>Re-check of the fixes</b> (cb1c8a66..5e50ea3f): no bugs; two stale</li><li><b>Earlier, in the build</b> (slice-build): 12 findings, some the same</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>123 runs: 115 passed, 8 cancelled · median 3 min</dd>
-  <dt>CodeQL</dt><dd>122 runs: 122 passed · median 2 min</dd>
+  <dt>CI</dt><dd>124 runs: 116 passed, 8 cancelled · median 3 min</dd>
+  <dt>CodeQL</dt><dd>123 runs: 123 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>3 runs: 3 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 8 min, longest 8 h 12 min (<a href="https://github.com/laraande/apron-tui/pull/244">#244</a>)</dd>
  </dl>
