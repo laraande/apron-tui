@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -25,6 +28,10 @@ func TestParseShare(t *testing.T) {
 		{"share bob ops", usage},
 		{"share bob ops pending", "no TITLE"}, // not a finished file named "pending"
 		{"share bob ops pending pending", ""},
+		{"share bob ops dots.png picture", ""},
+		{"share bob ops picture", "no TITLE"}, // not a file named "picture"
+		{"share bob ops dots.png picture pending", usage},
+		{"share bob ops dots.png picture type image/png", usage},
 		{"share bob ops demo.mp4 done", usage},
 		{"share bob ops demo.mp4 type", usage},
 		{"share bob ops demo.mp4 pending type video/mp4", usage},
@@ -130,6 +137,49 @@ func TestShareStep(t *testing.T) {
 	// write_url is a credential: its token stays off published pages.
 	if !slices.Equal(r.secrets, []string{"TOKEN"}) {
 		t.Errorf("secrets %q, want the write URL's token", r.secrets)
+	}
+}
+
+// `picture` writes a real PNG, so the server can name it as an image, large
+// enough to be drawn over several cells: four plain areas, each in a color
+// that `see ... in COLOR` knows.
+func TestSharePicture(t *testing.T) {
+	var body []byte
+	var mediaType string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		body, _ = io.ReadAll(req.Body)
+		mediaType = req.Header.Get("Content-Type")
+		w.WriteHeader(http.StatusCreated)
+	}))
+	defer srv.Close()
+	addr, _ := uploadServer(t, http.StatusCreated, func(string) string { return srv.URL + "/w/TOKEN" })
+	r := shareRunner(t, addr)
+	r.actors["bob"].host = strings.TrimPrefix(srv.URL, "http://")
+	if err := r.do(mustParse(t, "share bob ops dots.png picture")[0]); err != nil {
+		t.Fatal(err)
+	}
+	if mediaType != "image/png" {
+		t.Errorf("Content-Type %q, want image/png", mediaType)
+	}
+	img, err := png.Decode(bytes.NewReader(body))
+	if err != nil {
+		t.Fatalf("the file is not a PNG: %v", err)
+	}
+	size := img.Bounds().Size()
+	if size != image.Pt(320, 192) {
+		t.Errorf("size %v, want 320x192", size)
+	}
+	for _, c := range []struct {
+		x, y int
+		want string
+	}{
+		{0, 0, "red"}, {159, 95, "red"}, {160, 0, "green"}, {319, 95, "green"},
+		{0, 96, "blue"}, {159, 191, "blue"}, {160, 96, "yellow"}, {319, 191, "yellow"},
+	} {
+		R, G, B, A := img.At(c.x, c.y).RGBA()
+		if got := nearest(int(R>>8), int(G>>8), int(B>>8)); got != c.want || A != 0xffff {
+			t.Errorf("(%d,%d) is %q with alpha %#x, want opaque %s", c.x, c.y, got, A, c.want)
+		}
 	}
 }
 

@@ -405,7 +405,7 @@ func (r *runner) do(s step) error {
 	case "servers-entry":
 		return r.doServersEntry(s.args[0])
 	case "start":
-		return r.doStart(s.pane)
+		return r.doStart(s.pane, len(s.args) == 1)
 	case "quit":
 		return r.doQuit(s.pane)
 	}
@@ -709,18 +709,26 @@ func (r *runner) poster(name, room string) (act *actor, id string, err error) {
 	return act, id, nil
 }
 
-// doShare shares a file as a user or as me: finished, with the media type
-// the step names, or still pending.
+// doShare shares a file as a user or as me: finished, a line of text with
+// the media type the step names, or a real picture; or still pending.
 func (r *runner) doShare(a []string) error {
 	act, id, err := r.poster(a[0], a[1])
 	if err != nil {
 		return err
 	}
-	mediaType := ""
-	if len(a) == 5 {
+	mediaType, content := "", []byte("a file of a hand check\n")
+	switch {
+	case len(a) == 5: // type TYPE
 		mediaType = a[4]
+	case len(a) == 4 && a[3] == "picture":
+		mediaType = "image/png"
+		if content, err = pictureFile(); err != nil {
+			return err
+		}
+	case len(a) == 4: // pending
+		content = nil
 	}
-	return act.share(id, a[2], mediaType, len(a) == 4)
+	return act.share(id, a[2], mediaType, content)
 }
 
 // doPost posts as a user or as me, the text ending in a link to another
@@ -919,7 +927,10 @@ func tomlString(s string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
 
-func (r *runner) doStart(pane string) error {
+// doStart starts the client in a pane. halfBlocks empties TERM_PROGRAM, by
+// which the client knows a terminal that draws pictures itself (rex), so it
+// draws them with half-block characters, which a capture shows.
+func (r *runner) doStart(pane string, halfBlocks bool) error {
 	if b, ok := r.panes[pane]; ok {
 		done, _, err := r.rex.exited(b)
 		if err != nil {
@@ -936,6 +947,9 @@ func (r *runner) doStart(pane string) error {
 	env := r.clientEnv()
 	if err := r.checkEnv(env); err != nil {
 		return err
+	}
+	if halfBlocks {
+		env = append(env, "TERM_PROGRAM=") // after checkEnv, which takes only paths
 	}
 	argv := append(append([]string{"/usr/bin/env"}, env...), expand(r.c.vals["client-run"], r.ph(nil))...)
 	anchor, dir, ratio := r.serverBlock, "right", 70

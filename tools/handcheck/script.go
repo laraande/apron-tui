@@ -357,15 +357,15 @@ func validate(s step) error {
 		}
 	case "share":
 		switch {
-		case len(a) == 3 && a[2] == "pending":
-			return fmt.Errorf("share USER ROOM TITLE pending: no TITLE (\"\" for a file without one)")
-		case len(a) == 3, len(a) == 4 && a[3] == "pending":
+		case len(a) == 3 && (a[2] == "pending" || a[2] == "picture"):
+			return fmt.Errorf("share USER ROOM TITLE %s: no TITLE (\"\" for a file without one)", a[2])
+		case len(a) == 3, len(a) == 4 && (a[3] == "pending" || a[3] == "picture"):
 		case len(a) == 5 && a[3] == "type":
 			if !mediaTypeRE.MatchString(a[4]) {
 				return fmt.Errorf("type %q is not a media type, such as video/mp4", a[4])
 			}
 		default:
-			return fmt.Errorf("share USER ROOM TITLE [type TYPE | pending]")
+			return fmt.Errorf("share USER ROOM TITLE [type TYPE | picture | pending]")
 		}
 	case "read":
 		if len(a) != 2 && (len(a) != 4 || a[2] != "to") {
@@ -382,7 +382,11 @@ func validate(s step) error {
 		if _, err := typingSeconds(a); err != nil {
 			return err
 		}
-	case "start", "quit", "pause":
+	case "start":
+		if len(a) > 1 || len(a) == 1 && a[0] != "half-blocks" {
+			return fmt.Errorf("start [half-blocks]")
+		}
+	case "quit", "pause":
 		if len(a) != 0 {
 			return fmt.Errorf("takes no arguments")
 		}

@@ -128,7 +128,7 @@ func TestParseFileErrors(t *testing.T) {
 		{"typing bob ops 1.5\n", "not a whole number of seconds"},
 		{"typing bob ops \"\"\n", "not a whole number of seconds"},
 		{"typing bob ops 2147483648\n", "too many seconds (at most 2147483647)"},
-		{"start now\n", "takes no arguments"},
+		{"start now\n", "start [half-blocks]"},
 		{"see \"a\" on 9\n", "a pane is 1 to 4"},
 		{"key\n", "key KEY"},
 		{"type a b\n", "type TEXT"},
