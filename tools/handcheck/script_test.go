@@ -110,6 +110,11 @@ func TestParseFileErrors(t *testing.T) {
 		{"room ops by bob with\n", "with needs at least one name"},
 		{"room ops by bob say\n", "room TITLE by USER"},
 		{"post bob ops\n", "post USER ROOM TEXT"},
+		{"post bob ops x link\n", "post USER ROOM TEXT [link ROOM TEXT]"},
+		{"post bob ops x link design\n", "post USER ROOM TEXT [link ROOM TEXT]"},
+		{"post bob ops x link design y z\n", "post USER ROOM TEXT [link ROOM TEXT]"},
+		{"post bob ops x link design y mention\n", "post USER ROOM TEXT [link ROOM TEXT]"},
+		{"post bob ops x link design y link design z\n", "post USER ROOM TEXT [link ROOM TEXT]"},
 		{"read me\n", "read USER ROOM"},
 		{"read me ops from\n", "read USER ROOM"},
 		{"read me ops upto x\n", "read USER ROOM"},
@@ -189,6 +194,9 @@ user bob email bob@x.test
 room ops by bob
 room ops by bob with me carol
 room ops by bob say "x"
+post bob ops "x" link design "y"
+post bob ops "" link link "mention" mention me link
+post bob ops "x" mention link design y
 see "a" above "b" in red
 see "a" in reverse on 3
 row "#ops" has "●"
