@@ -187,6 +187,7 @@ func (m *Shell) joinFind(i int, w joinWait, nj client.NotJoined) (cmd tea.Cmd, f
 		// newest /join's follow is not ended by a move that is not made.
 		if w.f != nil && w.f == m.jf {
 			m.goTo(ref)
+			m.chosen, m.openedNow = true, true // the user's choice (M3.1d4, B6)
 		}
 		return m.say("already in "+name.String(), stFaint), true
 	}

@@ -170,6 +170,35 @@ func TestJoinFollowAlreadyInAfterWait(t *testing.T) {
 	}
 }
 
+// B6, B11: a line that waited and finds its room among the joined ones, at
+// the list, at Live or at a drop, opens it as your choice, as a followed
+// room opens: it is in view, so it is read with no key first.
+func TestJoinAlreadyInAfterWaitIsChosen(t *testing.T) {
+	state := func(st client.State) serverMsg { return serverMsg{0, client.StateChanged{State: st}} }
+	for _, tc := range []struct {
+		name   string
+		typed  client.State // the state the line is typed in
+		settle serverMsg
+	}{
+		{"the list", client.Live, listing(0)},
+		{"Live", client.Listing, state(client.Live)},
+		{"a drop", client.Listing, state(client.Backoff)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, _, _ := joinShell(Options{}, 100, 30)
+			feed(m, state(tc.typed))
+			joinLineRun(m, "/join late")
+			if tc.typed == client.Live {
+				askBegins(m)
+			}
+			feed(m, roomsPut(0, client.Room{ID: "late", Title: "Late"}), tc.settle)
+			if m.cur != (roomRef{0, "late"}) || !m.chosen || !m.inView() {
+				t.Errorf("view %v, chosen %v, in view %v", m.cur, m.chosen, m.inView())
+			}
+		})
+	}
+}
+
 // C3 (B2, B10): an edit before the row: no open, `joined #Lab` at the
 // answer, whether the row came before it or after.
 func TestJoinFollowEditEnds(t *testing.T) {
