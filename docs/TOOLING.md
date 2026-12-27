@@ -47,21 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### Three hand-check scenarios are out of date on `main`
-
-What hurt: `m3.1c1.hc`, `m2.2h5.hc` and the second check of
-`m3.1b4.hc` no longer pass against `main`'s screens, so a run that
-plays them goes red for no fault of its branch, or leaves them out.
-Evidence: fix/one-box-overlays (2026-12-21), whose brief's C8 left the
-first two out; fix/late-command-answer (2026-12-23): Enter after
-`/kick @bob` sends `/kick @guest_1`; #674 (2026-12-26): `m2.2h5.hc`
-stops at its Preferences check, whose 30 `j` no longer reach the end,
-and passes with 90. Hits: 3.
-Fix sketch: play each on `main`, find what changed, and update the
-scenario to the screen as it is now, 90 `j` for `m2.2h5.hc`; a check
-that fails because the app is wrong is a bug for `docs/BACKLOG.md`,
-not a new expectation. Size: S.
-
 ## Parked
 
 Each line: title; why parked; what un-parks it.

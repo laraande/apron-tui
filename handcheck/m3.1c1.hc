@@ -5,7 +5,7 @@
 # puts the name in the draft, Esc closes it and keeps the text, and a
 # command typed in full runs with Enter. Since M3.1c4 aprond's own
 # commands come after apron-tui's (handcheck/m3.1c4.hc), so the count in
-# the edge is not 13 and the ▶ does not wrap to /quit.
+# the edge includes them and the ▶ does not wrap to /quit.
 #
 # Not here (the scenario language cannot resize the pane, press a key
 # through a multiplexer or tap): under 60 columns the list takes the
@@ -23,7 +23,7 @@ check "typing / opens the list above the input, with the badge INSERT and its hi
   type  "/"
   see   "commands"
   see   "▶ /keys"
-  see   "/mouse"
+  see   "/unmute"
   see   "1–8 of"
   see   "INSERT"
   see   "↑↓ move · Enter choose · Esc close"
