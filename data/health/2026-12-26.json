@@ -1,22 +1,22 @@
 {
  "date": "2026-12-26",
- "commit": "8eade7d4c836ebe22ae4b535d508e7cb375fcbea",
+ "commit": "3ac84ae638309578c2003c809c46dc01cb1d998b",
  "lines": {
   "ci": 1521,
-  "docs": 67137,
+  "docs": 67395,
   "integration": 1931,
-  "production": 55629,
-  "testdata": 16515,
-  "testinfra": 2879,
-  "tests": 148158,
+  "production": 55854,
+  "testdata": 16536,
+  "testinfra": 2924,
+  "tests": 149045,
   "tooling": 21676,
   "website": 20563
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 24343,
-   "tests": 63468
+   "code": 24460,
+   "tests": 64256
   },
   {
    "path": "internal/client",
@@ -25,13 +25,13 @@
   },
   {
    "path": "internal/render",
-   "code": 3278,
-   "tests": 5515
+   "code": 3381,
+   "tests": 5529
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3120,
-   "tests": 14768
+   "code": 3122,
+   "tests": 14819
   },
   {
    "path": "internal/signin",
@@ -70,8 +70,8 @@
   },
   {
    "path": "internal/config",
-   "code": 556,
-   "tests": 1363
+   "code": 559,
+   "tests": 1397
   },
   {
    "path": "internal/debuglog",
@@ -136,14 +136,14 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3273,
+ "funcs": 3284,
  "avg_cyclo": 5.26,
  "hot": [
   {
    "score": 106,
    "pkg": "ui",
    "func": "(*Shell).prefsRows",
-   "at": "internal/ui/prefs.go:242"
+   "at": "internal/ui/prefs.go:243"
   },
   {
    "score": 93,
@@ -220,6 +220,12 @@
   {
    "score": 49,
    "pkg": "ui",
+   "func": "(*Shell).helpRows",
+   "at": "internal/ui/help.go:231"
+  },
+  {
+   "score": 49,
+   "pkg": "ui",
    "func": "(*Shell).settle",
    "at": "internal/ui/select.go:281"
   },
@@ -227,7 +233,7 @@
    "score": 48,
    "pkg": "render",
    "func": "trimEnd",
-   "at": "internal/render/links.go:655"
+   "at": "internal/render/links.go:670"
   },
   {
    "score": 48,
@@ -239,7 +245,7 @@
    "score": 47,
    "pkg": "ui",
    "func": "(*Shell).layoutItems",
-   "at": "internal/ui/pane.go:703"
+   "at": "internal/ui/pane.go:706"
   },
   {
    "score": 46,
@@ -263,29 +269,23 @@
    "score": 44,
    "pkg": "render",
    "func": "(*mdRenderer).inline",
-   "at": "internal/render/markdown.go:666"
+   "at": "internal/render/markdown.go:667"
   },
   {
    "score": 43,
    "pkg": "client",
    "func": "(*loop).changeIdentity",
    "at": "internal/client/identity.go:154"
-  },
-  {
-   "score": 43,
-   "pkg": "ui",
-   "func": "(*Shell).helpRows",
-   "at": "internal/ui/help.go:222"
   }
  ],
  "biggest": [
   {
    "file": "internal/ui/pane.go",
-   "lines": 1234
+   "lines": 1243
   },
   {
    "file": "internal/ui/outbox.go",
-   "lines": 1133
+   "lines": 1134
   },
   {
    "file": "internal/client/outbox.go",
