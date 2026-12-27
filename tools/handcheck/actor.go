@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -324,10 +325,10 @@ func (a *actor) post(room, text string, mentions ...string) error {
 }
 
 // share posts a message with one file (an upload embed, spec 4.8.4) and no
-// text, and writes the file unless it is to stay pending. The server
+// text, and writes content as the file; nil leaves it pending. The server
 // answers the write once the file is finished and the message sent again.
 // mediaType is the content's type; "" leaves it to the server.
-func (a *actor) share(room, title, mediaType string, pending bool) error {
+func (a *actor) share(room, title, mediaType string, content []byte) error {
 	embed := map[string]any{"kind": "upload"}
 	if title != "" {
 		embed["title"] = title
@@ -355,13 +356,13 @@ func (a *actor) share(room, title, mediaType string, pending bool) error {
 	if a.secret != nil {
 		a.secret(u.Path[strings.LastIndexByte(u.Path, '/')+1:])
 	}
-	if pending {
+	if content == nil {
 		return nil
 	}
 	if u.Scheme != "http" || u.Host != a.host {
 		return fmt.Errorf("%s: the file's write_url is not on the test server", a.name)
 	}
-	return a.write(u, mediaType)
+	return a.write(u, mediaType, content)
 }
 
 // writeClient writes a shared file: straight to the test server, never
@@ -373,8 +374,8 @@ var writeClient = &http.Client{
 }
 
 // write sends a file's content to its write URL (spec 4.8.3).
-func (a *actor) write(u *url.URL, mediaType string) error {
-	req, err := http.NewRequest(http.MethodPut, u.String(), strings.NewReader("a file of a hand check\n"))
+func (a *actor) write(u *url.URL, mediaType string, content []byte) error {
+	req, err := http.NewRequest(http.MethodPut, u.String(), bytes.NewReader(content))
 	if err != nil {
 		return fmt.Errorf("%s: writing the file: the request can't be made", a.name)
 	}

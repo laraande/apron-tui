@@ -495,6 +495,35 @@ func TestStartQuitAndPanes(t *testing.T) {
 	}
 }
 
+// `start half-blocks` hides the terminal's name from the client, for that
+// start only; the folders of the run stay as they are.
+func TestStartHalfBlocks(t *testing.T) {
+	f := &fakeRex{screens: []string{""}}
+	r := newTestRunner(t, f)
+	for _, line := range []string{"start half-blocks", "start on 2", "start half-blocks on 3"} {
+		if err := r.do(mustParse(t, line)[0]); err != nil {
+			t.Fatalf("%s: %v", line, err)
+		}
+	}
+	got := f.saw("split")
+	if len(got) != 3 {
+		t.Fatalf("%d panes, want 3: %q", len(got), got)
+	}
+	for i, want := range []bool{true, false, true} {
+		if has := strings.Contains(got[i], " TERM_PROGRAM= LC_TERMINAL= "+r.client); has != want {
+			t.Errorf("pane %d: terminal names emptied = %t, want %t: %q", i+1, has, want, got[i])
+		}
+		if !strings.Contains(got[i], "XDG_CONFIG_HOME="+r.config+" ") {
+			t.Errorf("pane %d lacks the run's config folder: %q", i+1, got[i])
+		}
+	}
+	for _, line := range []string{"start sixel", "start half-blocks half-blocks", "quit half-blocks", "pause half-blocks"} {
+		if _, err := parseFile(write(t, t.TempDir(), "s.hc", line), ""); err == nil {
+			t.Errorf("%s: accepted", line)
+		}
+	}
+}
+
 func TestClientEnvStaysInTheRun(t *testing.T) {
 	f := &fakeRex{screens: []string{""}}
 	r := newTestRunner(t, f)
