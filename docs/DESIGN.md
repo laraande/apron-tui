@@ -42,12 +42,16 @@ the target was v10; it moved when every server we use spoke v11 (NOTES.md).
 | Push interface restructured (`badge` → trigger `unread`); `relay` retires; webhooks (§4.9) | None. We do not use push. |
 | Byte-stream transports skip empty lines (§1) | None. We use WebSocket only. |
 | Push: trigger `unread`, `read` in a payload, unregistering a whole kind (§4.9) | None. We do not use push. |
+| Push: trigger `reactions`, and more records in a `"full"` webhook call (§4.9.2, §4.9.4) | None. We do not use push. |
+| A request `id` can be derived from the operation; a new operation has a new `id`, also after a restart (§1.2, §2.4) | None. Ours are random (D§5.3). |
+| An extension can define rules that refer to roles (§3.3.4, §5.3) | None yet. We use no such extension, so roles stay display only (D§9.9). |
 
-`git diff protocol-v10 HEAD -- PROTOCOL.md` in the submodule confirms it: outside
-§4.9, and the push text in §4's method table (`webhook`, which reaches an
-account only as an HTTPS POST, §4.9.4) and §5.5, the differences are
-editorial. `server.push` is kept undecoded (`TestServerFramePushShapesDecode`
-reads the spec's push fixture and the v10 shape). Section numbers are the same in both
+`git diff protocol-v10 HEAD -- PROTOCOL.md` in the submodule confirms it:
+outside §4.9, and the push text in §4's method table (`webhook`, which reaches
+an account only as an HTTPS POST, §4.9.4) and §5.5, the differences are
+editorial, but for the byte-stream row and the last two rows above.
+`server.push` is kept undecoded (`TestServerFramePushShapesDecode` reads the
+spec's push fixture and the v10 shape). Section numbers are the same in both
 versions; only the titles of §4.9.2–4.9.4 changed, and we use none of them.
 
 So one code path serves both versions. Rules that follow from this:
@@ -72,6 +76,29 @@ Not in scope: push (§4.9), `email` sign-in (§4.11), local WebAuthn ceremonies
 (§4.10; we always use the passkey page), `iframe`/`html` embeds beyond a
 fallback card, avatars (§4.8.7), WebRTC (C.1), an on-disk message cache
 (D§4.6), expanding `@&role` into mentions when sending (N21).
+
+### 1.1 Extensions
+
+What we do with each extension of the spec (`extensions/` upstream, read at
+`ce27370`, 2026-12-28). A new one gets a row here when the submodule moves.
+
+| Extension | Where we are |
+|---|---|
+| `ext:command_list` | Used: the `/` popup (D§8.8). |
+| `ext:settings` | `read_cursors` used (D§4.5). `read_receipts` not read: nothing here shows others' cursors. `private_rooms` not read: past the limit the server refuses. |
+| `ext:media` | `origins` used for picture previews (D§8.10). `upload` with `/upload` (M4). `avatar` and `emoji` not read. |
+| `ext:markdown` | Tables, strikethrough and bare links drawn (D§10.1). Spoilers and task lists: BACKLOG, "Spoilers and task lists in messages". |
+| `ext:editors` | Not yet: BACKLOG, "Say who edited a shared message". |
+| `ext:permissions` | Not yet: BACKLOG, "Offer only what the server lets you do" (N175). |
+| `ext:limits` | Not yet: BACKLOG, "Hold back what a rate limit covers". |
+| `ext:suggest_reactions` | Not yet: BACKLOG, "Suggested reactions". |
+| `ext:auth_external` | Not yet: BACKLOG, "Choose between a server's ways to sign in". |
+| `ext:emoji` | Not yet, a key shows as its text (D§8.5): BACKLOG, "Custom emoji". |
+| `ext:bio` | Not yet: BACKLOG, "A user's bio". |
+| `ext:text_reactions` (draft) | Waits for the final text: BACKLOG, "Text reactions, once the extension is final". |
+| `ext:access` (draft) | Waits for the final text: BACKLOG, "Who may write in a room, once the extension is final". |
+| `ext:oauth` | Not needed: it is for clients with an OAuth library and for servers. Our sign-in redeems the code on the connection (D§7.3). |
+| `ext:push_filters` | Not needed: we do not use push. |
 
 ---
 
@@ -1506,7 +1533,8 @@ deviations from the fixtures' profile (D§6.8).
 ### 5.3 Requests and replies
 
 - Every request has a string `id`: 16 random bytes from `crypto/rand`, base32
-  (§2.4 "SHOULD be random").
+  (§2.4 lets a client choose a random one), new for each operation, also
+  after a restart (§1.2).
 - `proto.Conn` keeps `pending[id] → waiter`. A frame with `id` and `result` or
   `error` resolves the waiter. A reply with an unknown `id` is logged and
   dropped.
@@ -7143,7 +7171,8 @@ S-L6. Each is clamped before use:
 
 - The address is shown with the `title` wherever a server is picked or signed
   in to (§3.1, §5.3).
-- Roles are display only (§3.3.4).
+- Roles are display only: by themselves they give no permissions (§3.3.4),
+  and we use no extension whose rules refer to them.
 - A client that asks for a private room checks `private: true` in the
   `room_update.joined` record before it posts there (§4.2.4, §5.3).
 - Frames above the read limit close the connection; the client reconnects with
