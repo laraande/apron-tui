@@ -340,7 +340,8 @@ type server struct {
 	quiet  client.Quiet
 	// scopesKnown: scopes and quiet are the server's since the latest
 	// sign-in; the session sends them once Live (N102), so not between
-	// a sign-in and Live (the Preferences, prefs.go).
+	// a sign-in and Live, nor for a new session before that (connect;
+	// the Preferences, prefs.go).
 	scopesKnown bool
 	// hasStatus: the latest server frame lists status, so its mutes can
 	// be set from here (mute.go, slice M2.2h3); hasStatusKnown: a server
