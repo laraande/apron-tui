@@ -47,6 +47,15 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
+### `start half-blocks` no longer gives half-blocks in rex
+
+Bubble Tea 2.4.1 knows rex by the name it reports, so emptying
+`TERM_PROGRAM` no longer keeps the client from kitty graphics, and the
+picture checks fail. Evidence: `m3.12c2.hc` and `m3.12e1.hc` both failed
+on main's code of #709 (2026-12-28, 1 hit). Fix sketch: a way to force
+the protocol for a hand check; then the comment in `run.go`,
+handcheck/README.md and both scenarios' notes. Size S.
+
 ### A hand-check scenario that sets its pane's size
 
 What hurt: every scenario runs at the run's `-size` (100x30), and a run at
