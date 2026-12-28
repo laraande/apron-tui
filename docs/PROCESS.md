@@ -327,7 +327,14 @@ through the fix lane. What differs from a slice:
   (`changed`). `--dry-run yes` moves nothing. `--accept-changed yes`
   moves the branch despite a changed file, once the planner has looked
   at the file. The JSON it prints has `old_head`: `git reset --keep
-  <old_head>` undoes it.
+  <old_head>`, then `git submodule update --init` (the reset leaves the
+  submodules where they are), undoes it.
+  The worktree's submodules follow the branch, from the repository's own
+  copy where it holds the commit. If that fails, the branch has moved all
+  the same: `submodules` in the JSON says `failed` and why, and stderr has
+  the command to run before anything is tested or committed in the
+  worktree, which shows `protocol` as changed until then: a `git commit
+  -a` would take main's submodule move back.
 - **A slice claimed as a draft PR** (pushed without `-u` after its
   brief commit) takes `--pushed-brief yes` at that rebase: its rebase
   rewrites commits origin holds, and it may conflict with
@@ -353,8 +360,8 @@ through the fix lane. What differs from a slice:
   and its lease is on the head rebase.py fetched. Otherwise (a file
   accepted with `--accept-changed yes`, a conflict resolution rerere
   replayed, a claim commit the fold changed) it asks the user first;
-  if the user declines, `git reset --keep <old_head>` undoes the
-  rebase before anything else is committed. A push the lease rejects
+  if the user declines, the rebase is undone (`old_head`, above)
+  before anything else is committed. A push the lease rejects
   (origin's claim moved after rebase.py fetched it) is undone the
   same way, told to the user, and the rebase run again.
 - **A fix branch** whose brief commit still holds the reproducing
@@ -667,7 +674,7 @@ and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 | `rebase.py` | the planner; pr-ready, step 4 ("Rebasing a branch"); `--dry-run yes`: the workflow's final check |
 | `fold.py` | `rehearse`: the workflow's final check and pr-ready, step 4, for a slice's claim `rebase.py` refuses; its helpers: `rebase.py` |
 | `fix_lane.py` | `rebase.py`; pr-ready, step 4 ("Fixes"); `move`: fix-brief, during pr-ready step 4; imported by `fold.py`, `worktree.py` and `check_brief.py --staged` |
-| `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune`; `scratch` by hand (CLAUDE.md, Testing standard); imported by `maintain.py` |
+| `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune`; `scratch` by hand (CLAUDE.md, Testing standard); imported by `maintain.py` and `rebase.py` |
 | `entries.py` | reads a backlog with its entries: the `tools-session`, `fix-session`, `bug-report` and `maintain` skills; imported by `fix_lane.py`, `rebase.py`, `maintain.py` and `check_brief.py` |
 | `next_pr.py` | the merge watch (pr-ready, step 5): which PR merges next; imported by `maintain.py` |
 | `maintain.py` | the `maintain` skill (`report`); `plan`: a slice's start (slice-brief, step 4), and the `tools-session` skill for a tooling milestone's row |
