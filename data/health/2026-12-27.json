@@ -1,22 +1,22 @@
 {
  "date": "2026-12-27",
- "commit": "2d17257bdbdbfc8a58c2c933dc42f1a634ff07d6",
+ "commit": "030e02542a38e3c62420ea9493a20b2e88d4bf0d",
  "lines": {
   "ci": 1556,
-  "docs": 69487,
+  "docs": 69674,
   "integration": 1931,
-  "production": 58311,
+  "production": 58312,
   "testdata": 17383,
   "testinfra": 2924,
-  "tests": 158473,
+  "tests": 158707,
   "tooling": 21932,
   "website": 20936
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 25954,
-   "tests": 69493
+   "code": 25955,
+   "tests": 69727
   },
   {
    "path": "internal/client",
@@ -289,7 +289,7 @@
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1116
+   "lines": 1117
   },
   {
    "file": "internal/client/outbox.go",
