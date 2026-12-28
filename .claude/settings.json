@@ -37,7 +37,7 @@
           {
             "type": "command",
             "command": "python3 -I -B \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session_title.py",
-            "timeout": 10
+            "timeout": 20
           }
         ]
       }
