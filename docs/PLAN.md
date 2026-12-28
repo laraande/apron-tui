@@ -843,9 +843,9 @@ one is never fetched; WebP is read too (`golang.org/x/image/webp`, a new
 dependency), and a GIF's first frame (the user, 2026-12-26). "Save an
 attachment to disk" stays undecided. A test program showed on 2026-12-22, in
 rex on the Mac, that Bubble Tea v2.3.0's `View.Images` scrolls and clips a
-picture in a pane. It does not pick kitty in rex by itself: it knows only the
-names kitty and ghostty. Mockup:
-`docs/mockups/m3.12-image-previews.html`.
+picture in a pane. That version did not pick kitty in rex by itself; 2.4.1
+does, also over ssh (tried 2026-12-28 on one machine, not yet from another:
+row c3). Mockup: `docs/mockups/m3.12-image-previews.html`.
 
 A picture over the whole screen, a request of docs/BACKLOG.md until its
 rows here, was split in two (the user, 2026-12-27): e1 shows it, e2 makes it
@@ -860,15 +860,17 @@ before M3.10's last slice; the table moved here once M3.10 was done.
 | **c2** draw it | After c1, and built once M3.10m is merged. `p` opens and closes a message's previews, the first ten files that have one; each is fetched only while its card is on screen; the hint beside `o: link`; loading and failure lines; a picture smaller than the box keeps its natural size; clipped by the pane and by what lies over it; a dropped one fetched again when back in view, its rows kept; kitty graphics also in rex where `$TERM_PROGRAM` names it, sixel or iTerm2 images where Bubble Tea finds them, half-blocks elsewhere, none in ASCII mode or without colors. One slice of about 550 lines (the user, 2026-12-27); built, it adds about 1 120 non-test lines, comments and blank ones counted; the user kept it one PR (2026-12-27). Before it a tooling PR: the hand-check runner shares a real picture and can start the client with half-blocks | item 21 (the drawing) | done; brief `docs/briefs/M3.12c2.md`; closes item 21 (the drawing) | #694 |
 | **d** pictures from the server's media addresses | After c2, before c3 (the user, 2026-12-27). Where the server lists `ext:media`, a preview is also fetched from an address in its `ext.media.origins`, under the same rules and limits as from its own: no credentials, no redirect; a loopback address only from a loopback server; nothing from a `ws://` server elsewhere. The list is that of the newest `server` frame; a picture drawn before its address left the list stays until closed, others close. The upload limits of `ext:media` are not part of it. No mockup: nothing new on screen | none of its own; widens item 21's rule on where a preview may come from | done; brief `docs/briefs/M3.12d.md`; closes no §12 item of its own (widens item 21) | #700 |
 | **e1** the picture over the screen | After d, before c3 (the user, 2026-12-27). `v` on a message whose previews are open shows its first picture over everything above the status bar, else the text as today; `p` in the view switches between the two, `Tab` and `Shift+Tab` go round the message's pictures, and closing leaves the room's previews as they were. The picture is whole, never enlarged, under one line: who, when, the file's name, which of how many. It is fetched again by the previews' rules, and one copy at its own size, at most 96 MiB (25 million pixels), is kept while it is in view; so `v` alone still fetches nothing. Loading and failure lines; `Enter` tries a failed one again. When its message or file goes, or at a sign-out, the view goes to the text. With half-blocks the same, `coarse`; only text without colors or in ASCII mode. The mockup, `docs/mockups/m3.12-picture-view.html`, is agreed (the user, 2026-12-27) | none of its own; extends item 21 | done; brief `docs/briefs/M3.12e1.md`; closes no §12 item of its own (extends item 21) | #705 |
-| **e2** its size, and moving over it | After e1. `Enter` goes on to the full width, then to actual size, then back, a step that would look about the same left out. Where the picture is larger than the screen, the keys that scroll, with `h`, `l`, Left and Right, and the wheel move over it, and the top line says how far. The mouse is apron-tui's only while there is something to move over, and the room drops what is left of a swing after such a view closes. A resize, and `p` to the text and back, keep the size and the place. On a picture a narrow status bar gives up the guest mark, the server's name and `live` for the hint that names its keys. One PR (the user, 2026-12-28). The same mockup | none of its own; extends item 21 | in review; brief `docs/briefs/M3.12e2.md`; closes no §12 item of its own (extends item 21) | #710 |
-| **c3** taps, and rex over ssh | After c2, and after e2. A tap on a card's `p` hint acts as `p`; kitty graphics in rex also over ssh, where no variable names it: the terminal is asked its name at the start | item 21 (the rest) | planned | |
+| **e2** its size, and moving over it | After e1. `Enter` goes on to the full width, then to actual size, then back, a step that would look about the same left out. Where the picture is larger than the screen, the keys that scroll, with `h`, `l`, Left and Right, and the wheel move over it, and the top line says how far. The mouse is apron-tui's only while there is something to move over, and the room drops what is left of a swing after such a view closes. A resize, and `p` to the text and back, keep the size and the place. On a picture a narrow status bar gives up the guest mark, the server's name and `live` for the hint that names its keys. One PR (the user, 2026-12-28). The same mockup | none of its own; extends item 21 | done; brief `docs/briefs/M3.12e2.md`; closes no §12 item of its own (extends item 21) | #710 |
+| **c3** taps | After c2, and after e2. A tap on a card's `p` hint acts as `p`: on the hint's own cells only, at the first tap, and only when the cell holds the same words of the same message at the release; nothing new on screen. Kitty graphics in rex over ssh, once planned here, need nothing of ours: Bubble Tea 2.4.1 finds rex by the name it answers with. Tried 2026-12-28 over an ssh login on one machine, not yet from another; dropped from the slice (the user, 2026-12-28) | item 21 (the rest) | in review; brief `docs/briefs/M3.12c3.md`; closes item 21 (the rest) | #725 |
 
 ## Planned: M4.1 and M4.2, writing
 
 Agreed 2026-12-28 (the user): editing and attaching are designed together,
 since both change the input. Mockup: `docs/mockups/m4.1-input.html`, whose
 decisions are agreed (the user, 2026-12-28). The room switcher moves to
-`Ctrl+O`, so that `Ctrl+K` can delete to the end of the line.
+`Ctrl+O`, so that `Ctrl+K` can delete to the end of the line. The key review
+later that day changed some of its keys: `docs/KEYS.md` is the agreed list,
+and holds where the two differ.
 
 The design of `/upload` (D§8.7) says that a path a terminal pastes after a
 drag and drop cannot be sent when apron-tui runs on another machine. That no
@@ -880,10 +882,11 @@ may hold several files (decision 7). `/upload` with a typed path still asks.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M4.1a** the key review | First a review of every key, agreed with the user on a mockup of its own (BACKLOG "Review every key", which it closes); then the keys that move, at once. Known so far: `Ctrl+O` opens the room switcher everywhere, and `Ctrl+K` still does too until M4.1d. By itself, for the many goldens it changes. The new keys of all four slices are checked here, in rex on the Mac and the phone and in Terminal.app, and get their steps in `keys --record` or a line in `assumedKeys` | none of its own | planned | |
-| **M4.1b** keys | Move by a word, to the start and end of the line typed (`Ctrl+A`, `Ctrl+E`) and of the row on screen (`Home`, `End`); delete a word (`Ctrl+W`, `Alt+Backspace`) and the character after the cursor. `Alt` with one of these keys edits instead of acting as `Esc`, then the key. Takes the basics out of BACKLOG "Key profiles"; `Ctrl+Y` stays | none of its own | planned | |
+| **M4.1a** the key review | First a review of every key, agreed with the user on a mockup of its own (BACKLOG "Review every key", which it closes); agreed 2026-12-28 on `docs/mockups/m4.1a-keys.html`, the list in `docs/KEYS.md`. Then the keys that need no new screen: `Ctrl+O` opens the room switcher everywhere (`Ctrl+K` still does too until M4.1d); `n` and `Alt+A` go to the next unread room, `Alt+Up` and `Alt+Down` to the previous and next room; `Down` on the newest message goes back to the input; `c` copies, `d` also drops an unsent message; `Ctrl+/` is help, `/prefs` the Preferences, and `/` on a message or in the room list lists the commands, keeping the draft; the badges say `WRITE` and `MESSAGES`. By itself, for the many goldens it changes. The new keys of all five slices are checked here, in rex on the Mac and the phone and in Terminal.app, and get their steps in `keys --record` or a line in `assumedKeys` | none of its own | planned | |
+| **M4.1e** the message menu | Right after a. `Enter` on a message, a gap or an older row opens a menu of all that can be done with it, at the message, the likeliest action first, each with its letter if it has one; on a failed row it tries again at once. `v` and the menu show a message's picture without `p` first. `L`, `M`, `R`, `x`, `S`, and `m` on a message go, since the menu, `d`, `F3` and `/log` do their work, with `c` in the room list for a room's or server's link, and `/refresh` and a menu row for a room open to read. The same mockup | none of its own | planned | |
+| **M4.1b** keys | Move by a word, to the start and end of the line typed (`Ctrl+A`, `Ctrl+E`) and of the row on screen (`Home`, `End`); delete a word (`Ctrl+W`, `Alt+Backspace`) and the character after the cursor. `Alt` with one of these keys edits instead of acting as `Esc`, then the key. Takes the basics out of BACKLOG "Key profiles" | none of its own | planned | |
 | **M4.1c** rows | The input breaks lines between words, `Up` and `Down` move by the rows on screen, and a click or tap places the cursor. Holds BACKLOG "Wrap the input at word breaks", with its tests | none of its own | planned | |
-| **M4.1d** undo and the editor | `Ctrl+Z` takes back typing, a deletion or a paste (`Ctrl+_` too, where it arrives; with the kitty protocol it has another name). `Ctrl+K` deletes to the end of the line when the input has text, and opens the switcher otherwise. `Ctrl+G` opens the draft in `$VISUAL` or `$EDITOR`, and saving puts it back without sending; zellij keeps `Ctrl+G`, so the review finds a second way in | none of its own | planned | |
+| **M4.1d** undo and the editor | `Ctrl+Z` takes back typing, a deletion or a paste (`Ctrl+/`, the same key as `Ctrl+_` in older terminals, is help). `Ctrl+K` deletes to the end of the line when text follows the cursor, and opens the switcher otherwise; `Ctrl+U` deletes to its start, and `Ctrl+Y` puts back what was deleted, so the mouse is `/mouse` alone from here. `Ctrl+X` then `Ctrl+E` opens the draft in `$VISUAL` or `$EDITOR`, and saving puts it back without sending; `Ctrl+G` does it too, where it arrives (zellij, and Chrome on a Mac, take it) | none of its own | planned | |
 | **M4.2a** `/upload` | D§8.7's steps: the checks on the file, the question, the write, progress, cancel and failures, whose errors hold no URL path or query | item 6a, item 7 (the write), [S-M7] for the PUT | planned | |
 | **M4.2b** attach by drop or paste | A paste that is only paths of existing files attaches them to the draft, shown above the text: a picture at once, any other file after a question; `Enter` sends them with the text as the caption, in one message of at most 10 files, and asks first when more than three are attached, since not all of them show. First check what rex types for a dropped file | extends item 6a | planned | |
 
@@ -1153,9 +1156,10 @@ open part goes to is in brackets (the slice lists of "Done" and "Now"):
     M3.1c1 `Esc` delay) `Esc` delay: done #372.
 21. The upload card and image previews (D§8.10, D§9.5; added 2026-12-22, the
     user; the card from M4's 6a). (M3.10a2 `o` lists its `url`; M3.12a card,
-    done; M3.12b fetch and decode, done, #679; M3.12c1 to c3 the rest;
-    M3.12d the server's media addresses, done, #700; M3.12e1, e2 the picture
-    over the screen)
+    done; M3.12b fetch and decode, done, #679; M3.12c1 its limits,
+    done, #686; M3.12c2 the drawing, done, #694; M3.12c3 the rest; M3.12d the
+    server's media addresses, done, #700; M3.12e1, e2 the picture over the
+    screen, done, #705, #710)
 Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.
 
 ### M4
@@ -1177,7 +1181,8 @@ rest for the M4.x PRs:
     message is sent (N106; added 2026-12-28).
 7. No fetch to an origin D§9.5 does not allow, or over `http`.
 8. Bell and OSC 9/777 rules [S-L7, UX-22].
-9. `Ctrl+U` members or delete line [decision 9].
+9. `/members`; `Ctrl+U` only deletes [decision 9, changed in the key review,
+   `docs/KEYS.md`].
 10. `tail` sends `status {idle: 0}` (D§8.9).
 11. Memory limits under load [S-M9, V-S-6].
 12. Room descriptions in the member list overlay (spec 4.2).

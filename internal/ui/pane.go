@@ -654,6 +654,9 @@ type prow struct {
 	// file marks the rows of a file card that has a preview, and of its
 	// preview (previews.go).
 	file *fileRow
+	// hint is the card whose first row this is, where it draws the hint of
+	// the previews, which a tap acts on (M3.12c3); zero for any other row.
+	hint render.CardSpan
 }
 
 // paneLayout is a room's rows at a width, for a window of its items,
@@ -809,6 +812,7 @@ func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool)
 		lines, hidden := m.foldBody(p, it, w)
 		addrs := p.bodies[it.key].addrs // foldBody rendered the body
 		under := m.cardRows(p, it, w, len(lines))
+		cards := p.bodies[it.key].cards // by Start, as drawn
 		for j, rl := range lines {
 			pt := partBody
 			if j < it.quoteRows() {
@@ -816,6 +820,9 @@ func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool)
 			}
 			add(fromRender(rl, m.opts.NoColor, addrs), k, pt)
 			c.rows[len(c.rows)-1].file = under.card(j)
+			if len(cards) > 0 && cards[0].Start == j {
+				c.rows[len(c.rows)-1].hint, cards = cards[0], cards[1:]
+			}
 			// M3.12c2, B13: a preview stands under its whole card.
 			for _, r := range under.after(j) {
 				add(r.l, k, partBody)

@@ -22,7 +22,7 @@
   review (2026-12-03). The default table (M2.2b, #47) and the input
   editing keys (M2.3, #116) it waited for are done; that choice alone
   holds it. The basics (`Ctrl+A`, `Ctrl+E`, `Ctrl+W` and moving by a
-  word in slice M4.1b, `Ctrl+K` to the end of the line in M4.1d) are
+  word in slice M4.1b, `Ctrl+K`, `Ctrl+U` and `Ctrl+Y` in M4.1d) are
   planned for everyone (docs/PLAN.md); this item keeps the profiles.
 - **Done when:** each profile is a binding table that passes the binding
   table test (every action has a binding that always arrives) and the
