@@ -1,9 +1,9 @@
 // Package safeget is the one HTTPS GET of a media URL that a server names
-// (docs/DESIGN.md §9.5): the server's own origin only, no credentials, no
-// redirect, no proxy, nothing retried or unpacked, within a size and a time.
-// No error of it holds a URL (§9.6, S-M7); a failure's text is fixed words
-// that hold nothing from the server but the status number. It imports only
-// internal/addr.
+// (docs/DESIGN.md §9.5): the server's own origin and those it lists for its
+// media (ext:media) only, no credentials, no redirect, no proxy, nothing
+// retried or unpacked, within a size and a time. No error of it holds a URL
+// (§9.6, S-M7); a failure's text is fixed words that hold nothing from the
+// server but the status number. It imports only internal/addr.
 package safeget
 
 import (
@@ -16,6 +16,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -54,20 +55,108 @@ type Options struct {
 	DialContext func(ctx context.Context, network, address string) (net.Conn, error)
 }
 
+// Origins are the addresses that a server lists for its media (ext:media),
+// checked and normalized once: asking takes the same work however many there
+// are. The zero value lists none. It is not changed once made.
+type Origins struct{ set map[origin]bool }
+
+// origin is a scheme, a normalized host and a port.
+type origin struct {
+	scheme, host string
+	port         int
+}
+
+// NewOrigins takes those entries of list that are https or http, a host and
+// at most a port, and nothing more, the host no other address of this
+// machine (localAlias). The others are ignored.
+func NewOrigins(list []string) Origins {
+	var o Origins
+	for _, entry := range list {
+		k, ok := parseOrigin(entry)
+		if !ok {
+			continue
+		}
+		if o.set == nil {
+			o.set = map[origin]bool{}
+		}
+		o.set[k] = true
+	}
+	return o
+}
+
+func parseOrigin(s string) (origin, bool) {
+	// No path, not even "/", no query, fragment, user name or wildcard, and
+	// no empty port: url.Parse drops some of these without a word.
+	_, rest, found := strings.Cut(s, "://")
+	if !found || strings.ContainsAny(rest, "/?#@*") || strings.HasSuffix(rest, ":") {
+		return origin{}, false
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Scheme != "https" && u.Scheme != "http" {
+		return origin{}, false
+	}
+	host, err := addr.Host(u.Hostname())
+	p := port(u, u.Scheme)
+	if err != nil || p == 0 || localAlias(host) {
+		return origin{}, false
+	}
+	return origin{u.Scheme, host, p}, true
+}
+
+// localAlias reports an IP address that reaches this machine but is not
+// loopback by docs/DESIGN.md §9.5's definition: 0.0.0.0 and ::, which a dial
+// takes for it, and the IPv4-mapped forms of those and of 127.0.0.0/8.
+// N201: as a listed address it never counts.
+func localAlias(host string) bool {
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	v4 := ip.Unmap()
+	return v4.IsUnspecified() || ip.Is4In6() && v4.IsLoopback()
+}
+
+// counts says whether k is listed and may be fetched from: one on a loopback
+// host only where the server is loopback too (local), and http for no other
+// host.
+func (o Origins) counts(k origin, local bool) bool {
+	switch {
+	case !o.set[k]:
+		return false
+	case addr.IsLoopback(k.host):
+		return local
+	}
+	return k.scheme == "https"
+}
+
+// hostPort is k's host and port as a URL writes them, a default port left out.
+func (k origin) hostPort() string {
+	h := k.host
+	if strings.Contains(h, ":") {
+		h = "[" + h + "]"
+	}
+	if k.scheme == "https" && k.port == 443 || k.scheme == "http" && k.port == 80 {
+		return h
+	}
+	return h + ":" + strconv.Itoa(k.port)
+}
+
 // Check says whether rawURL, named by the server at the normalized address
-// server, may be fetched. It makes no request. nil: it may; ErrNoPreview: it
-// is not fetched and there is nothing to report; ErrNotSecure: the server is
-// reached by ws:// from another machine, so nothing is fetched from it.
-func Check(server, rawURL string) error {
-	_, err := target(server, rawURL)
+// server, which lists list, may be fetched. It makes no request. nil: it may;
+// ErrNoPreview: it is not fetched and there is nothing to report;
+// ErrNotSecure: the server is reached by ws:// from another machine, so
+// nothing is fetched from it.
+func Check(server, rawURL string, list Origins) error {
+	_, err := target(server, rawURL, list)
 	return err
 }
 
 // target is the URL to request for rawURL: its host and port are the
-// server's own, as normalized, so what is dialed is what was checked.
-// N201: the origin of og media is that of the server's WebSocket address, and
-// a relative URL is not resolved (§4.8.1, §5.5).
-func target(server, rawURL string) (*url.URL, error) {
+// server's own or a listed entry's, as normalized, so what is dialed is what
+// was checked. N201: og media is loaded from the origin of the server's
+// WebSocket address and from those of ext.media.origins (ext:media), and a
+// relative URL is not resolved (§4.8.1, §5.5).
+func target(server, rawURL string, list Origins) (*url.URL, error) {
 	s, err := url.Parse(server)
 	if err != nil {
 		return nil, ErrNoPreview
@@ -90,7 +179,7 @@ func target(server, rawURL string) (*url.URL, error) {
 	default:
 		return nil, ErrNoPreview
 	}
-	if bad || u.Scheme != scheme || u.Opaque != "" || u.User != nil {
+	if bad || u.Opaque != "" || u.User != nil {
 		return nil, ErrNoPreview
 	}
 	host, err := addr.Host(u.Hostname())
@@ -98,10 +187,21 @@ func target(server, rawURL string) (*url.URL, error) {
 		return nil, ErrNoPreview
 	}
 	want, err := addr.Host(s.Hostname())
-	if err != nil || host != want || port(u, scheme) == 0 || port(u, scheme) != port(s, scheme) {
+	if err != nil {
 		return nil, ErrNoPreview
 	}
-	u.Host, u.Fragment, u.RawFragment = s.Host, "", ""
+	k := origin{u.Scheme, host, port(u, u.Scheme)}
+	switch {
+	case k.port == 0:
+		return nil, ErrNoPreview
+	case k.scheme == scheme && k.host == want && k.port == port(s, scheme):
+		u.Host = s.Host
+	case list.counts(k, addr.IsLoopback(s.Hostname())):
+		u.Host = k.hostPort()
+	default:
+		return nil, ErrNoPreview
+	}
+	u.Fragment, u.RawFragment = "", ""
 	// url.Parse leaves a space in the query, which breaks the request line.
 	u.RawQuery = strings.ReplaceAll(u.RawQuery, " ", "%20")
 	return u, nil
@@ -123,13 +223,13 @@ func port(u *url.URL, scheme string) int {
 	return n
 }
 
-// Get fetches rawURL, named by the server at server, once. It returns the
-// body of a 200 whole, or nothing: one of the errors of Check, a
-// *StatusError, ErrRedirect, ErrTooLarge, ErrCertificate, ErrNoAnswer, or
+// Get fetches rawURL, named by the server at server, which lists list, once.
+// It returns the body of a 200 whole, or nothing: one of the errors of Check,
+// a *StatusError, ErrRedirect, ErrTooLarge, ErrCertificate, ErrNoAnswer, or
 // ctx's own error when ctx ends.
-func Get(ctx context.Context, server, rawURL string, o Options) (body []byte, err error) {
+func Get(ctx context.Context, server, rawURL string, list Origins, o Options) (body []byte, err error) {
 	defer func() { err = Redact(err) }()
-	u, err := target(server, rawURL)
+	u, err := target(server, rawURL, list)
 	if err != nil {
 		return nil, err
 	}

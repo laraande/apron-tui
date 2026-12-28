@@ -1178,29 +1178,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   server not listed keep the address; docs/DESIGN.md §9.3 and
   docs/GUIDE.md say so.
 
-### Pictures from the media addresses a server names (`ext:media`)
-
-- **Kind:** enhancement
-- **What:** a server may keep its files at another address than its own
-  and list it in its `server` frame (`ext.media.origins`; `ext:media` in
-  the protocol's `extensions/`). apron-tui fetches a preview only from the
-  chat server's own address, so no shared picture there has `p: preview`.
-  Seen on the public demo (2026-12-27): `server.apron.chat` keeps its files
-  on `media.apron.chat`, and lists it.
-- **Proposal:** read `ext.media.origins` where the server has `ext:media`,
-  and take a preview from one of them as from the server's own address:
-  `https` only (`http` only on a loopback host, from a loopback server),
-  each entry checked on its own, no credentials, no redirect, today's
-  limits. The list is that of the connection, so a reconnect replaces it.
-  The upload limits of the same extension are not part of this. The PR
-  changes which addresses apron-tui contacts: it gets a security and a
-  spec review.
-- **When:** the next PR after M3.12c2 (#694; the user, 2026-12-27).
-- **Done when:** a picture on the demo is drawn with `p`; tests show a
-  listed address fetched, and one refused that is not listed, not `https`,
-  no origin, or listed by another server; N201 in NOTES.md, docs/DESIGN.md
-  §9.5 and docs/GUIDE.md say the new rule.
-
 ### A picture over the whole pane, large enough to read
 
 - **Kind:** feature
@@ -1219,8 +1196,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   480 pixels at most, so this fetches the picture again and keeps one large
   copy while it is open, with a limit of its own. The page's seven
   details are agreed too.
-- **When:** after pictures from the media addresses a server names (above);
-  proposed before M3.12c3.
+- **When:** after M3.12d (docs/PLAN.md); proposed before M3.12c3.
 - **Done when:** the slice is in docs/PLAN.md with its own criteria.
 
 ## When the phone can reach the Pi
