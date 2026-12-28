@@ -129,7 +129,12 @@ func tailWith(ctx context.Context, env tailEnv, args []string, o, e *out.Printer
 		case addrArg == "" && !strings.HasPrefix(p, "#"):
 			addrArg = p
 		default:
-			e.Printf("tail: unexpected argument %s", sanitize.Line(p))
+			// An argument that starts with # is a room's name, not a link.
+			shown := p
+			if !strings.HasPrefix(p, "#") {
+				shown = argShown(p)
+			}
+			e.Printf("tail: unexpected argument %s", sanitize.Line(shown))
 			return 2
 		}
 	}

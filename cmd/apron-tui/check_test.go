@@ -345,6 +345,25 @@ func TestCheckBadConfigEntryGoesOn(t *testing.T) {
 	}
 }
 
+// An entry with no address is said as servers and the UI say it, not with a
+// blank name.
+func TestCheckEntryWithNoAddress(t *testing.T) {
+	for _, tc := range []struct{ name, entry, want string }{
+		{"empty", "", "check: servers.toml: an entry has no address\n"},
+		{"blank", "  ", "check: servers.toml: an entry has no address\n"},
+		{"only a query", "?key=SECRET", "check: servers.toml: (no address): the address has no valid host name\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			serversHome(t, listOf(tc.entry))
+			var o, e bytes.Buffer
+			code := run(t.Context(), []string{"check"}, &o, &e)
+			if code != 1 || o.String() != "" || e.String() != tc.want {
+				t.Errorf("code %d, stdout %q, stderr %q; want 1, none, %q", code, o.String(), e.String(), tc.want)
+			}
+		})
+	}
+}
+
 func TestCheckSameServerOnce(t *testing.T) {
 	var dials int
 	env := checkEnv{dialBare: func(context.Context, client.Config) (*client.Bare, error) {

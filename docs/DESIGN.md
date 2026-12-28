@@ -3054,10 +3054,14 @@ address = "wss://chat.example/ws"
 ```
 
 An entry that is not a valid address (or has none) is listed too, as `not
-connected` with why, shown without its query and with `…@` in place of a
-user name or password (as `(no address)` when it has none, and as
-`(address hidden)` when which part is which is not known), and the other
-servers open (N79).
+connected` with why. The reason shows the entry without its query, with `…@`
+in place of a user name or password and with `#…` in place of a `#` and what
+follows it, which may be a link's token (a `#` that nothing follows stays as
+it is). It shows as `(no address)` when nothing but a scheme is left, and as
+`(address hidden)` when which part is which is not known, or when only its
+query is wrong and what is left is an address in its normal form. The
+server's name is the host and path of the shown entry, or the whole of it
+when it does not read as a URL. The other servers open (N79).
 
 - `apron-tui login <addr>` (and `tail --save`) adds the address after a
   successful sign-in. `apron-tui logout <addr>` removes it. Each change is

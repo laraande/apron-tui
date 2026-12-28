@@ -4,8 +4,9 @@
 [2m2 [m#ops      │                                                                          │            
 [2m3 [m#random   │ [2mRead at 09:00 from ~/.config/apron-tui/config.toml[m                       │            
             │ [31m! [m[31mChanged at 09:40. r applies it; a restart would fail:[m                  │            
-[1mhome.example[m│ [31m  [m[31m~/.config/apron-tui/servers.toml: unknown key servers[m                  │            
-[2msigned out[m  │ [2mTo change: e edits it in nano; or edit it elsewhere, then r.[m             │            
+[1mhome.example[m│ [31m  [m[31m~/.config/apron-tui/servers.toml is not a valid server list: it holds[m  │            
+[2msigned out[m  │ [31m  [m[31man unknown key; each server is a [[server]] table with an address[m      │            
+            │ [2mTo change: e edits it in nano; or edit it elsewhere, then r.[m             │            
             │                                                                          │            
             │ [1mNotifications[m                                                            │            
             │   notify         ["status"]                                      [2mdefault[m │            
@@ -19,7 +20,6 @@
             │   title_unread   false                                           [2mdefault[m │            
             │     [2mtrue: the terminal's title counts what is unread for you, such as[m    │            
             │     [2mapron-tui (3). false: it is always apron-tui.[m                        │            
-            │                                                                          │            
             │ [2mp pause[m[2m · [m[2me edit[m[2m · [m[2mr reload[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                │            
 [2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
 [2m› [m                                                                                                  

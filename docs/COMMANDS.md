@@ -44,6 +44,37 @@ address's query is hidden: type it in place of ?…)`. In the UI the note shows 
 each sign-in's pane, and in the status bar beside the command. What is
 stored and what is dialed keep the whole address.
 
+These errors leave out the secrets of an address or a link too:
+
+- **An argument that a command does not take**, an address that `check`
+  refuses, and a command that `apron-tui` does not know. Each is named
+  without its query, with `…@` in place of a user name or password, and
+  without a `#` and what follows it, where a sign-in or invite link has its
+  token. It is `(address hidden)` when it can't be told where a user name or
+  password ends, or when nothing is left to show. It may be so too when its
+  query holds an `@` or a character that no address may hold. A user name or
+  password that itself holds a `/` and then a `?` can't be told from a path
+  and a query, so its start may show. An argument with no `?`, `@` or `#` is
+  named as typed, and so is one of `tail` that starts with `#`, a room's
+  name. An empty one, or one of only blanks, is named `""`.
+- **An entry of `servers.toml` that is not a valid address**, in `check`,
+  `servers` and the UI's reason why it is not connected. It shows the same
+  way, but for these. The `#` stays, with `…` for what follows it
+  (`https://chat.example/login#…`), or alone when nothing does. An entry
+  without `wss://` or another scheme shows with `wss://`. One with nothing
+  left but a scheme shows as `(no address)`: only a query, `ann:pw@` or
+  `wss://`. The UI's name for the server, in the sidebar, the pane and the
+  status bar, is only the host and path when the shown entry reads as a URL
+  (`chat.example/login`).
+- **A `servers.toml` that does not parse**, or holds an unknown key or a
+  value of the wrong type. The error never holds the file's text. It gives
+  the path, and which of the last two it is or, for a syntax mistake, the
+  line where reading stopped, which may be after the mistake.
+
+Other errors may still quote what they refuse, such as the value of a flag
+(`--callback-port wss://…`) or a mistake in `config.toml`, neither of which
+is a place for an address.
+
 ## `apron-tui login`
 
 ```text
@@ -397,8 +428,9 @@ Without an address, every server in `servers.toml` is checked, with a blank
 line between them; two spellings of one address are checked once, and an entry
 that is not a valid address is reported and skipped. An address is printed
 without its query (`?...`), which may carry a secret. An entry that is not a
-valid address is printed as the UI shows it: without a user name or password
-(`…@` in their place), or as `(address hidden)`. A server that cannot be
+valid address is printed as the UI shows it, with `#…` for a `#` and what
+follows it; [Server addresses](#server-addresses) has the whole rule, and
+how an address given that is refused is named. A server that cannot be
 reached, or that is not an Apron server, is reported on stderr, and the next
 one is checked. The exit code is 0 when every server answered; 1 when one
 could not be reached, or you said no to an insecure address; and 2 for a usage
@@ -446,11 +478,9 @@ differ only in the query have the same first line.
 - `files` is the directory of the server's state and `logs` that of its
   logs, each only when it is there.
 - An entry that is not a valid address is one line, `servers.toml:`, the
-  entry and what is wrong with it. The entry is shown without its query, and
-  with `…@` in place of a user name or password. What follows a `#` stays,
-  so a sign-in or invite link listed by mistake shows its token. Where it
-  can't be told where a user name or password ends, or only the query is
-  wrong, `(address hidden)` stands for the whole entry. An empty entry is
+  entry and what is wrong with it. The entry is shown without its secrets,
+  with `#…` for a `#` and what follows it
+  ([Server addresses](#server-addresses)). An empty entry is
   `servers.toml: an entry has no address`.
 
 The command can't tell whether a stored token still works: only
@@ -461,13 +491,13 @@ With no server listed, it says so on stderr and prints nothing on stdout.
 When `servers.toml` can't be read, it prints one `servers:` line on stderr
 and no list; so it does when the file, or any directory above it, is a link
 whose target is missing. For a file that is not a valid server list, that
-line gives the path and either the line number of the syntax mistake, or
-that the file holds an unknown key or a value of the wrong type. It quotes
-none of the file's text, which may hold a secret.
+line gives the path and either the line where reading stopped, for a syntax
+mistake (it may be after the mistake), or that the file holds an unknown key
+or a value of the wrong type. It quotes none of the file's text, which may
+hold a secret.
 
 The command takes no argument. One that you give is named in the error
-without its query, user name or password, as an entry is, and without what
-follows a `#`, where a sign-in or invite link has its token.
+without its secrets ([Server addresses](#server-addresses)).
 
 Exit status: 0 when all was read, no server listed included, and for
 `--help`; 1 when an account or an entry could not be read (the whole list is
