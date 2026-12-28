@@ -118,9 +118,6 @@ type Options struct {
 	// LinksOff is config.toml's terminal_links = false: no address is
 	// written as a terminal link (termlinks.go, slice M3.10l, B9).
 	LinksOff bool
-	// Kitty draws image previews with kitty graphics, whatever Bubble Tea
-	// would pick: in rex (docs/DESIGN.md §8.10, M3.12c2 B18).
-	Kitty bool
 	// Accounts signs in from inside the UI and connects the servers it
 	// asked about (signin.go, slice M2.3d2); nil: neither.
 	Accounts *Accounts

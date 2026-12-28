@@ -1097,8 +1097,10 @@ out of view, and fetches one again when you come back to it, with
 
 Which terminals show what:
 
-- rex, kitty and Ghostty: sharp pictures, drawn with kitty graphics (kitty and
-  Ghostty with 256 colors or more);
+- rex, kitty and Ghostty, with 256 colors or more: sharp pictures, drawn with
+  kitty graphics. Where the terminal doesn't say that it draws them, as when a
+  program between it and apron-tui doesn't pass the question on, pictures are
+  Sixel or half-blocks, as below;
 - iTerm2, WezTerm and mintty: their inline images;
 - another terminal that reports Sixel support: Sixel;
 - every other terminal with colors: half-block characters (`▀`), two colors to
