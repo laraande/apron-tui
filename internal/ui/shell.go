@@ -195,7 +195,10 @@ type server struct {
 	// quoteNamed are the linked messages last named to the session, and
 	// quoted those it told it holds (M3.10m; linkquote.go).
 	quoteNamed []client.QuoteRef
-	quoted     map[client.QuoteRef]*quoted
+	// authorsNamed are the user_ids of its quoted authors last named to
+	// the session (nameAuthors).
+	authorsNamed []string
+	quoted       map[client.QuoteRef]*quoted
 	// askWaitTo is when a retry_after's wait for Enter's ask about a room
 	// ends (apronask.go; M3.10j2, B10).
 	askWaitTo time.Time
@@ -532,6 +535,10 @@ type Shell struct {
 	askRooms func(i int, ids []string)
 	// nameQuotes stands in for the session's NameQuotes (slice M3.10m).
 	nameQuotes func(i int, refs []client.QuoteRef)
+	// nameQuoteAuthors stands in for the session's NameQuoteAuthors.
+	nameQuoteAuthors func(i int, ids []string)
+	// quoteRefs are the linked messages laid out, as last named.
+	quoteRefs []quoteRef
 	// quotesFrom is the layout whose linked messages were last named;
 	// quoteReads, quoteRenders and quoteHeads count the quoted messages
 	// read, their text rendered and their first rows worked out, for the
