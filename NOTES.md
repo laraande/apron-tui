@@ -299,7 +299,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N201 | Which origin a client that is no web page may load `og` media from, and a relative `og.image.url` (§4.8.1, §5.5) | upstream | M3 | `TestN201_PreviewOnlyFromTheServersOwnOrigin`, `TestN201_PreviewFromAListedOrigin`, `TestOriginEntries`, `TestLoopbackEntries`, `TestServerMediaOrigins`, `TestMediaListOfASession`, `TestHasPreview`, `TestPreviewNoneTakesNoPlace` | open, interim (M3.12b, B2; M3.12d): that of the server's WebSocket address, `https` for `wss` and `http` for `ws`, and with `ext:media` those of `ext.media.origins`, an entry with anything after the port (even `/`) ignored, a loopback entry counted only from a loopback server, an entry on `0.0.0.0`, `::`, or the IPv4-mapped form of those or of `127.0.0.0/8` never counted (confirmed by the user, 2026-12-27), and the last list kept through a reconnect; a relative one is not resolved; otherwise there is no preview, and no failure is said; aprond (`b9ca7aa`) sends its base address and a path, so an absolute one (read from its code, not observed); observed: the demo (2026-12-27) sends absolute ones on `media.apron.chat`, which its `ext.media.origins` lists |
 | N202 | An `@id` that apron-tui draws inside a removed escape sequence: is it a mention (§3.5.5, A.3) | ours | M3 | `TestN202_HiddenMentionNotSent`, `TestN202_PickedHiddenMentionNotSent`, `TestN202_EditHiddenMentionNotSent`, `TestN202_PlainEditKeepsEveryMention`, `TestN202_EditFollowsFormatChange`, `TestN202_DeletedEditKeepsItsFormat`, `TestN202_SentTextDecidesMarkdown`, `TestN202_CommandKeepsEveryMention`, `TestN202_LinkTitleMentionSent` | open, interim: no, so it is not in `body.mentions` (the user, 2026-12-26) |
 | N203 | A name with no length limit (§3.3.1, §5.6) | upstream | M3 | `TestN203_KeptNameCut`, `TestN203_YourNameIsToldCut` | open, interim: a name is kept up to 4 096 bytes (the user, 2026-12-26: fix-kept-users-byte-cap's F2) |
-| N204 | Files in one message without an `embed_id`, or with the same one (§4.8.1, §4.8.2) | upstream | M3 | `TestN204_FilesWithoutTheirOwnID` | open, interim (M3.12c2): told apart by their place among the message's files; not observed |
+| N204 | Files in one message without an `embed_id`, or with the same one (§4.8.1, §4.8.2) | upstream | M3 | `TestN204_FilesWithoutTheirOwnID`, `TestN204_ViewPictureFollowsThePlace` | open, interim (M3.12c2; the `v` view's picture, M3.12e1): told apart by their place among the message's files; not observed |
 | N205 | Whether a client that shows `og.image` also shows its `alt`, and uses its `width` and `height` (§4.8.1) | upstream | M3 | `TestN205_PreviewAltAndSizeNotUsed` | open, interim (M3.12c2): only `url` is read; the box is worked out from the picture that came; not observed |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
@@ -6640,9 +6640,11 @@ spec review, 2026-12-27.
   with another embed of the message, it belongs to the file in that place
   among the message's files.
 - Cost: when an edit moves such a file, its open preview closes, since the
-  file in its place has another address.
-- Code and test: `filesOf` in `internal/ui/previews.go`;
-  `TestN204_FilesWithoutTheirOwnID`.
+  file in its place has another address; the `v` view's picture of it goes to
+  the text the same way (M3.12e1).
+- Code and tests: `eachFile` in `internal/ui/previews.go`, which `filesOf`
+  there and `findFile` in `internal/ui/viewpicture.go` use;
+  `TestN204_FilesWithoutTheirOwnID`, `TestN204_ViewPictureFollowsThePlace`.
 
 ### N205. The `alt` and the size of `og.image` (§4.8.1)
 

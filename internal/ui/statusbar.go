@@ -269,7 +269,7 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 		if m.links != nil {
 			return m.linkHints(g) // slice M3.10a2, B14
 		}
-		return []string{"q close"} // slice M2.4f2, B9
+		return m.viewHints(g) // slices M2.4f2, B9 and M3.12e1, B8
 	case modeReact:
 		return m.reactHints(g)
 	}

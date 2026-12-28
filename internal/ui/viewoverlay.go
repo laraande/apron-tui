@@ -43,6 +43,9 @@ type viewState struct {
 	// a long message again.
 	body  paneBody
 	drawn []line
+	// pic is the picture the view shows in place of the text
+	// (viewpicture.go, slice M3.12e1).
+	pic viewPic
 }
 
 // viewPiece is a piece of the who-reacted line: text, after sep when it
@@ -56,16 +59,25 @@ type viewPiece struct {
 // tombstone; on an unsent or state row it does nothing (B6). It opens at
 // the first line, or with who set at who reacted (a tap on the reactions,
 // slice M2.4g B3): the blank line above them first, or the last page when
-// what follows that line is shorter than the overlay.
+// what follows that line is shorter than the overlay. Where `v` shows the
+// picture (opensPicture, slice M3.12e1, B1) it opens on the first file;
+// with who it is always the text (B2).
 func (m *Shell) openView(who bool) {
 	it := m.selItem()
 	if it == nil || !it.viewable() {
 		return
 	}
+	picture := !who && m.opensPicture()
 	m.links = nil // the VIEW mode is `v`'s here, not `o`'s
+	m.viewText()
 	m.viewer = viewState{ref: m.cur, key: it.key}
 	m.snapView(m.panes[m.cur], it)
 	m.push(modeView)
+	if picture {
+		if files := m.viewFiles(); len(files) > 0 {
+			m.showFile(files[0])
+		}
+	}
 	if who && len(m.viewer.who) > 0 {
 		lines := m.viewLines(m.width)
 		blank := len(lines) - len(wrapPieces(m.viewer.who, m.width)) - 1
@@ -180,13 +192,7 @@ func (m *Shell) whoReacted(p *paneData, it *item, owners map[string]map[string]b
 // copy (B7).
 func (m *Shell) viewLines(w int) []line {
 	v := &m.viewer
-	if v.ref == m.cur {
-		if items := m.items(); len(items) > 0 {
-			if it := &items[index(items, v.key)]; it.key == v.key && !it.block() {
-				m.snapView(m.panes[m.cur], it)
-			}
-		}
-	}
+	m.refreshView()
 	key := v.bkey
 	key.width = w
 	if v.body.key != key || v.body.lines == nil {
@@ -206,6 +212,20 @@ func (m *Shell) viewLines(w int) []line {
 		out = append(out, wrapPieces(v.who, w)...)
 	}
 	return out
+}
+
+// refreshView takes the latest snapshot of the message, while it is in the
+// room's view (B7).
+func (m *Shell) refreshView() {
+	v := &m.viewer
+	if v.ref != m.cur {
+		return
+	}
+	if items := m.items(); len(items) > 0 {
+		if it := &items[index(items, v.key)]; it.key == v.key && !it.block() {
+			m.snapView(m.panes[m.cur], it)
+		}
+	}
 }
 
 // wrapPieces lays pieces out in lines of at most w cells (w below 1
@@ -276,6 +296,10 @@ func (m *Shell) overlayView(out []line, w, h int) {
 		m.overlayLinks(out, w, h) // `o`'s list (links.go)
 		return
 	}
+	if m.viewer.pic.on {
+		m.overlayPicture(out, w, h) // viewpicture.go
+		return
+	}
 	lines := m.viewLines(w)
 	page := h - 1
 	m.viewer.top = min(m.viewer.top, max(len(lines)-page, 0)) // B7: cut to the new end
@@ -290,18 +314,25 @@ func (m *Shell) overlayView(out []line, w, h int) {
 
 // viewKey handles a key while the overlay is open (B8): j/k and Up/Down a
 // line, Space/b and PgDn/PgUp a page, g/G the first and last page; Esc,
-// q or v close it; Ctrl+C, Ctrl+L and Ctrl+T work as anywhere. Every other
-// key does nothing, and nothing opens over it but a question (Ctrl+C's,
-// with posts in the outbox; a sign-in question).
+// q or v close it; Ctrl+C, Ctrl+L and Ctrl+T work as anywhere; p goes to
+// the picture (slice M3.12e1, B3). Every other key does nothing, and
+// nothing opens over it but a question (Ctrl+C's, with posts in the outbox;
+// a sign-in question). On a picture the keys are pictureKey's.
 func (m *Shell) viewKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	if m.links != nil {
 		return m.linksKey(msg, k)
+	}
+	if m.viewer.pic.on {
+		return m.pictureKey(msg, k)
 	}
 	page := max(m.height-1, 1)
 	scroll := 0
 	switch k {
 	case "esc", "q", "v":
+		m.viewText()
 		m.pop()
+	case "p":
+		return m.viewPictureKey()
 	case "ctrl+c", "ctrl+l", "ctrl+t":
 		cmd, _ := m.do(lookupAnywhere(k), k, msg)
 		return cmd

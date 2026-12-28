@@ -41,6 +41,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Long messages](#long-messages)
   - [Shared files](#shared-files)
   - [Image previews](#image-previews)
+  - [The picture over the whole screen](#the-picture-over-the-whole-screen)
   - [Rooms named in text](#rooms-named-in-text)
   - [Viewing a message as text](#viewing-a-message-as-text)
   - [Copying a message: `y`](#copying-a-message-y)
@@ -968,7 +969,7 @@ you haven't moved since, and otherwise keeps the header where it is, or puts
 it at the top if it had scrolled off. Pressing `p` for its
 [pictures](#image-previews) counts as a move, and so does a picture that
 arrives. It stays unfolded until you fold it or quit apron-tui, and `v` shows
-it whole either way.
+its text whole either way (after `p` there, while its pictures are open).
 
 ### Shared files
 
@@ -1071,9 +1072,8 @@ and its card says `p: close`; one still loading or failed closes. If such a
 picture was dropped to save memory (below), it closes when it would be fetched
 again. A guest whom the server gave no token is another account on each
 connection, so a reconnect closes that server's pictures. One still loading
-closes when its connection to the server ends for good. The `v` view shows no
-pictures, and a tap on a picture's rows selects the message as a tap on its
-card does.
+closes when its connection to the server ends for good. A tap on a picture's
+rows selects the message as a tap on its card does.
 
 apron-tui keeps at most 64 MiB of pictures. Past that it drops those longest
 out of view, and fetches one again when you come back to it, with
@@ -1092,6 +1092,47 @@ Which terminals show what:
   two colors to a cell, so a coarse picture;
 - with ASCII mode, `NO_COLOR` or a terminal without colors, none: cards name
   no `p`, and `p` says `no preview: this terminal can't show one`.
+
+### The picture over the whole screen
+
+When a message's pictures are open in the room (its card says `p: close`), `v`
+shows the first one over everything above the status bar, whole and never
+enlarged. One is left out: a picture whose address the server no longer lists,
+when the room keeps it only made smaller; `v` then shows the next one, or the
+text if none is left. Elsewhere `v` shows the
+[text](#viewing-a-message-as-text), and a tap on the reactions always does. In
+the view `p` switches between the picture and the text (`p` in the text shows
+the picture even if none is open in the room, and opens none there), `Tab` and
+`Shift+Tab` go round the message's pictures (the first ten, and open ones past
+them), and `Esc`, `q` or `v` closes the view, leaving the room's pictures as
+they were.
+
+The first line says who, when, the file's name and, with several pictures,
+which one of them (`1 of 3`), and at the right `whole picture` where it is made
+smaller, else `actual size`. In a narrow window the size goes first, then
+`coarse: no graphics in this terminal` (which shows where only half-blocks are
+drawn) is cut to `coarse`, then the time, then the author, and the name is cut.
+
+The picture is fetched again, at its own size, under the same rules as a
+preview, unless the room keeps it at that size (no larger than 800 by 480
+pixels). One such copy is kept, at most 96 MiB, only while it is shown; it is
+let go when you close the view, go to the text or go to another picture. It
+takes its turn after a preview of the room that is being fetched, and the room
+fetches no other while the view shows a picture. While it is on its way the
+view says `loading the preview…`; when it fails, `no preview: ` and why, and
+`Enter` tries again.
+
+The view goes back to the text, saying nothing, when:
+
+- the message is deleted, or is no longer loaded;
+- the file is removed from the message, or its address changes;
+- the message's room is no longer the one you are in;
+- you sign out, the connection ends for good, or it is signed in anew or as
+  another account;
+- pictures can no longer be shown.
+
+It also does when the server stops listing the address of a picture that is
+still loading or has failed; one already on screen stays.
 
 ### Rooms named in text
 
@@ -1186,12 +1227,14 @@ the first column, so that your terminal's own selection copies the text and
 nothing else. An Apron link has its address there, not its
 [short label](#apron-links), and a room its `#<room_id>`, not its
 [title](#rooms-named-in-text). The first line is the author with the day and
-time (`Bob  Today 14:02`).
+time (`Bob  Today 14:02`). While the message's pictures are open in the room,
+`v` shows [the picture](#the-picture-over-the-whole-screen) first, and `p`
+there this text.
 
 A [shared file](#shared-files)'s card is wrapped there instead of cut to a
-row, without `o: link` or a `p` hint, since `o` and `p` do nothing in this
-view, which shows no pictures; `uploading…`
-stays. A name over 64 cells and a description over 1024 are still cut.
+row, without `o: link`, since `o` does nothing in this view, and without a
+`p` hint, which the status bar has instead; `uploading…` stays. A name over 64
+cells and a description over 1024 are still cut.
 
 Characters that apron-tui removes from a message's text to keep your terminal
 safe show as placeholders in reverse video, `⟨U+202E⟩` and `⟨ESC⟩` (ASCII
@@ -1201,7 +1244,9 @@ quote, the file cards and the embed labels show without them.
 Under the message is who reacted, `🎉 bob, sam · 👀 carol`. It follows edits,
 deletes, reactions and renames while open, and keeps the last copy if the
 message is dropped meanwhile. `j`/`k`, `Space`/`b`, `g` and `G` scroll it;
-`Esc`, `q` or `v` closes it. `v` does nothing on an unsent message or on a row
+`p` shows the message's
+[pictures](#the-picture-over-the-whole-screen) where it has any. `Esc`, `q` or
+`v` closes it. `v` does nothing on an unsent message or on a row
 about the room (a gap, earlier messages, a failure).
 
 ### Copying a message: `y`
@@ -1236,14 +1281,16 @@ text pasted into a shell runs line by line. The question ignores keys for its
 first half second, so that a quick `yy` doesn't answer it (`Ctrl+C` says no at
 once); then `y` copies the text as it was when you first pressed `y`, and any
 other key says `not copied`. Text over 100 KiB is not copied (`too large to
-copy; press v`). A deleted message can't be copied, and a row with no text
-says `no text to copy`. On a gap, earlier-messages or failure row `y` does
-nothing.
+copy; press v`, or `press v, then p` where `v` would show the picture). A
+deleted message can't be copied, and a row with no text says `no text to copy`.
+On a gap, earlier-messages or failure row `y` does nothing.
 
 apron-tui copies through the terminal (OSC 52) and can't tell whether it
 arrived, so it says `copied — if nothing was copied, press v` (in a narrow
 window, `copied — no paste? press v`). If nothing was copied, press `v` and
-select the text there with your terminal. It says only `copied` when `v` would
+select the text there with your terminal. Where `v` would show the
+[picture](#the-picture-over-the-whole-screen), it says `press v, then p`
+instead, since `p` there goes to the text. It says only `copied` when `v` would
 not open on the message any more: it is gone or deleted, or you left its room,
 by the time you answer the question. In tmux, set `set -g set-clipboard on` in
 `~/.tmux.conf`. To copy one web address from a message, use
