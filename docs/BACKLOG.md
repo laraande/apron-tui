@@ -1140,6 +1140,126 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   server not listed keep the address; docs/DESIGN.md §9.3 and
   docs/GUIDE.md say so.
 
+### Say who edited a shared message
+
+- **Kind:** feature
+- **What:** with `ext:editors` the sender of a message lets the users it
+  mentions save its text too, such as a lunch list. apron-tui reads
+  nothing of it: a text that Bob saved in Ada's message shows as Ada's
+  words, marked only `(edited)`, or not at all on a message with a file
+  (N7), and Bob cannot edit it from here.
+- **Proposal:** in two steps. First show `edited_by`: `(edited by Bob)` in
+  the pane, also on a message with a file, and in the `v` view, the name
+  through the same rules as an author's (sanitized, look-alikes marked).
+  Then let `e` open a message whose sender shared `body.text` with you,
+  sending the text alone; `d` stays for your own messages.
+- **Why later:** found in the review of the spec's extensions
+  (2026-12-28); M3 comes first. The first of them to do, since the pane
+  can show one user's words as another's. aprond lists the extension.
+- **Done when:** a save by a mentioned user shows who saved it, live and
+  from history, and only on a server that lists `ext:editors`; `e` works
+  on a shared message and still refuses one that is not; an unknown
+  value shares nothing; a `handcheck/*.hc` scenario shows it.
+
+### Offer only what the server lets you do
+
+- **Kind:** enhancement
+- **What:** `ext:permissions` says in `you` whether you may write, add
+  members, and move or delete others' messages. apron-tui does not read
+  it: a guest who may only read is offered the input and learns of it
+  from an error, and a moderator cannot delete another's message (`d`
+  is for your own; N175). `M` is tried on anyone's message already.
+- **Proposal:** where the server lists the extension: with `write:
+  false` say so in place of the input's hint, still taking commands, and
+  offer no reaction, join, leave or room change either (the `write` row
+  of `ext:limits`); without `add_members` offer to add users only to the
+  private rooms you are in;
+  offer `d` on others' messages with `delete_any`, asking first and
+  naming the author; offer `M` on others' only with `move_any`. Without
+  the extension nothing changes.
+- **Why later:** found in the review of the spec's extensions
+  (2026-12-28); the server's `denied` already refuses what is not
+  allowed. No server we use is known to list it.
+- **Done when:** tests show each permission on, off and absent, and a
+  change of it while signed in; N175 and docs/GUIDE.md say the new rule.
+
+### Hold back what a rate limit covers
+
+- **Kind:** enhancement
+- **What:** `ext:limits` adds to a `retry_after` error which requests
+  the limit counts (`read`, `write` or `upload`). In apron-tui a refused
+  write holds its own room's queue only, so the first write of each other
+  room can be sent just to be refused, and a third refusal in a row fails
+  a write (N113).
+- **Proposal:** on an error with a category we know and that counts the
+  refused request, hold until the wait ends what its row says: every
+  request that `write` or `upload` counts, but for `read` only the
+  refused method.
+  Any other error is handled as now. The wait keeps its clamp (DESIGN
+  §9.8).
+- **Why later:** found in the review of the spec's extensions
+  (2026-12-28); today's wait works, only with more refusals. No server
+  we use is known to list it.
+- **Done when:** a fakeserver test queues writes in several rooms, refuses
+  one with `write`, and sees none sent in any room before the wait ends;
+  `command` is not held; an unknown category, and one that does not count
+  the request, change nothing.
+
+### Spoilers and task lists in messages
+
+- **Kind:** enhancement
+- **What:** `ext:markdown` is the common syntax for messages, on any
+  server. Tables, strikethrough and bare links are drawn; `||text||`
+  and `- [ ]` are not. So a spoiler is shown in the clear, and a task
+  list as brackets.
+- **Proposal:** draw a spoiler as a block of its own width until it is
+  revealed, by a key on the selected message, and as a placeholder in
+  the quote of a reply, in `tail` and in notifications; draw a task's
+  box. Ticking a box, which edits the message, is left out at first.
+  The user decides how a spoiler looks and which key reveals it.
+- **Why later:** found in the review of the spec's extensions
+  (2026-12-28); it needs a choice about how it looks.
+- **Done when:** goldens show both, a spoiler in a table and one in
+  code (which stays as written); no place shows a hidden text before it
+  is revealed; `FuzzXxx` covers the new parser; docs/GUIDE.md has the
+  key.
+
+### Suggested reactions
+
+- **Kind:** feature
+- **What:** `ext:suggest_reactions` lets a message suggest reactions
+  with a label each, such as a bot's 👍 Publish, 👎 Don't publish. It is
+  for clients only: shown on messages from any server. apron-tui shows
+  nothing of it, so the choices are known only if the text names them.
+- **Proposal:** for a user it is offered to (`scope`), show the entries
+  first in the reactions row, faint with a count of 0, and first in the
+  `+` picker with their labels. Choosing one is a reaction like any
+  other. Labels and entries go through `sanitize`, with a limit on how
+  many are shown. Sending suggestions is left out.
+- **Why later:** found in the review of the spec's extensions
+  (2026-12-28), and new upstream (2026-12-14).
+- **Done when:** goldens show the row and the picker for `all`, for
+  `mentioned` with and without you, and for an unknown `scope` (shown
+  to nobody); the suggestions go when the sender clears them; a
+  malformed `ext` shows none.
+
+### Choose between a server's ways to sign in
+
+- **Kind:** enhancement
+- **What:** with `ext:auth_external` a server lists, in its `server`
+  frame, the ways its sign-in page offers, such as GitHub and Google.
+  apron-tui offers the one `external` choice, and the page asks.
+- **Proposal:** show one choice for each option, in the server's order,
+  with its label through `sanitize`, in `login` and in the UI's sign-in,
+  and send its `id` as `prefer`. That is the first `ext` the client
+  sends, so DESIGN §1 ("The client never sends `ext`") changes with it.
+- **Why later:** found in the review of the spec's extensions
+  (2026-12-28); signing in works without it, one step longer. No server
+  we use is known to list it.
+- **Done when:** both sign-ins show the options and send the chosen
+  one; without the extension, or with fewer than two valid options, they
+  are as now; `make conform` passes; docs/COMMANDS.md says it.
+
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the
@@ -1580,6 +1700,71 @@ legacy-safe set (docs/DESIGN.md §8.3).
 - **Done when:** the trial's findings are written down and the user has
   picked which parts become blocks; those parts work as blocks in Rex on the
   Mac and the phone, and the UI is unchanged outside Rex.
+
+### Custom emoji
+
+- **Kind:** feature
+- **What:** `ext:emoji` gives a server its own emoji: images named
+  `:name:`, listed in a catalog at a URL. apron-tui shows such a key as
+  its text, in messages and in reactions. Of these keys the `+` picker
+  offers only those the message already has.
+- **Proposal:** first the names without pictures: fetch the catalog when
+  it is first needed, under the rules for picture previews (DESIGN §9.5,
+  with a size limit), and offer its keys in the picker's `:` search and
+  in completion. Then, if wanted, the images, where the terminal can
+  draw them. The user decides whether they are worth it at one row high.
+- **Why later:** the text form is readable, and it brings a new fetch.
+  aprond lists the extension when it has a catalog. Found in the review
+  of the spec's extensions (2026-12-28).
+- **Done when:** a key of the catalog can be found and sent as a
+  reaction and in a text; a hidden key is not offered; a catalog that is
+  too large, broken or at an address we do not allow leaves everything
+  as now.
+
+### A user's bio
+
+- **Kind:** feature
+- **What:** `ext:bio` adds a short text about a user, at most 250
+  characters. apron-tui neither shows nor sets it.
+- **Proposal:** show it with the user in the member list, as plain text
+  through `sanitize`, cut to its limit; set yours with a command such as
+  `/bio <text>`. A server that lists `ext` keeps it.
+- **When:** after the member list (M4), which is where it is shown. Found
+  in the review of the spec's extensions (2026-12-28).
+- **Done when:** a bio set in the web client is shown here, and one set
+  here is shown there; a long one, one with control characters and one
+  with line breaks are drawn safely.
+
+### Text reactions, once the extension is final
+
+- **Kind:** enhancement
+- **What:** `ext:text_reactions` (a draft) makes a reaction such as
+  `[Accept]` a label. apron-tui shows it as written, with its brackets.
+- **Proposal:** draw the text without the brackets, on one line and cut
+  when long, told apart from the brackets that mark your own reactions
+  (DESIGN §8.5). They are other entries than an emoji of the same look.
+- **When:** the extension is no longer a draft upstream. Found in the
+  review of the spec's extensions (2026-12-28).
+- **Done when:** goldens show one of yours and one of another's; a text
+  that breaks the extension's rules is shown as written.
+
+### Who may write in a room, once the extension is final
+
+- **Kind:** enhancement
+- **What:** `ext:access` (a draft) gives a room rules for who may read,
+  post, react and edit it, such as an announcements room. apron-tui
+  offers every write and shows the server's `denied`.
+- **Proposal:** compare the rules with your roles and `user_id`; where
+  you may not post, say who can in place of the input's hint, still
+  taking commands, and offer only the writes you may make. Setting the
+  rules is left out. Roles are display only today (DESIGN §9.9), so that
+  rule changes with it. It shares its hint with "Offer only what the
+  server lets you do".
+- **When:** the extension is no longer a draft upstream. Found in the
+  review of the spec's extensions (2026-12-28).
+- **Done when:** a read-only room, one with open threads and one with
+  named posters each offer what their rules allow; a change of the rules
+  or of your roles applies at once; the server's `denied` still works.
 
 ## Servers without `rooms`
 

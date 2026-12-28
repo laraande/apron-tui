@@ -1143,6 +1143,9 @@ All open, for the M4.x PRs:
    from the address itself, since the title is only what the server says
    (the user, 2026-12-26).
 6a. `/upload` (D§8.7) [D3]. The upload card is M3's item 21 (M3.12a).
+    Where the server gives `ext.media.upload` (`ext:media`), a file over its
+    `max_bytes`, or of a type it does not accept, is refused before the
+    message is sent (N106; added 2026-12-28).
 7. No fetch to an origin D§9.5 does not allow, or over `http`.
 8. Bell and OSC 9/777 rules [S-L7, UX-22].
 9. `Ctrl+U` members or delete line [decision 9].
