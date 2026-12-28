@@ -77,10 +77,12 @@ B is the rows above the status bar (the height less 1).
 - **F2** Where not all choices fit, the window of choices keeps the
   cursor's in view (the last row once it moves down past the first
   window), and the top border's right end says which show, `1–2 of 4`
-  (ASCII `1-2 of 4`); with all in view, no count. The box keeps the full
-  box's width and its column. A title too long for the border is cut with
-  the ellipsis; the count stays whole. The keys are as today: a digit
-  chooses its choice also when that is not in view.
+  (ASCII `1-2 of 4`); with all in view, no count. The box is as
+  wide as the full box, or wider, up to the menu's usual maximum, where
+  the title and the count need it (the user, 2026-12-28); it is placed as
+  the full box is. A title too long even for that is cut with the
+  ellipsis; the count stays whole. The keys are as today: a digit chooses
+  its choice also when that is not in view.
 - **F3** The completion popup with exactly two pane rows (4 rows; 5 with
   the reply bar or a bar in its place) opens with its top border and one
   row, without its bottom border: the row is on the pane's last row, and
@@ -133,6 +135,7 @@ B is the rows above the status bar (the height less 1).
 | C9 | `handcheck/m2.2h3.hc` passes: at 100×30 the menus are as before | F1 | hc handcheck/m2.2h3.hc |
 | C10 | By hand in rex, a local aprond running, empty `XDG_CONFIG_HOME` and `XDG_STATE_HOME` echoed in the pane: `stty rows 4 cols 44`, start apron-tui and open a room. `F2` `p`: two choices, `j` scrolls to the last, `Esc` closes. `/`: one command and its position; `↓` moves; `Enter` takes it | F3 | by-hand |
 | C11 | DESIGN §8.1 and §8.14 and the GUIDE say F1 to F4; the BACKLOG entry removed | F5 | by-hand read the diff |
+| C12 | A room name the full menu shows whole at 100×5, the count beside it, is whole in the short form too, in a wider box; one past the maximum width is cut there, the count whole; the grid holds, also at 44×4 and 72×4 | F2 | test |
 
 ## Out of scope
 
