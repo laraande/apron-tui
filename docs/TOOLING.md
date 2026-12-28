@@ -34,10 +34,19 @@ The entries moved in on 2026-12-14 came from the backlog and the ledger,
 and are kept without a recorded hit where none was written down. Rule 1
 applies to every new entry.
 
-A Now entry is 3 to 5 lines under its `###` title: what hurt; the
-evidence (the run or PR that hit it) and the hit count; a fix sketch; a
-size (S, M or L). A Parked entry is one line: the title, why it is
-parked, and what un-parks it.
+Each entry is a file of its own in the folder that its section's
+"Entries" line names: a name of lower-case words joined by `-`, `#
+<title>` on the first line, a blank line, then its text. To close an
+entry, delete its file; to park one or take it up, move the file. The
+folder's empty `.gitkeep` stays (`docs/BACKLOG.md`'s intro says why).
+`python3 -I -B .claude/scripts/entries.py tooling` prints this file with
+every entry in its place (`--rev origin/main`: as main has it, after a
+`git fetch origin`), and `TestEntryFiles` (`internal/archtest`) checks
+the form and rule 2's limit.
+
+A Now entry is 3 to 5 lines: what hurt; the evidence (the run or PR that
+hit it) and the hit count; a fix sketch; a size (S, M or L). A Parked
+entry says in a line or a few why it is parked and what un-parks it.
 
 This file replaces the proposals ledger, the nit patterns and the chore
 entries of BACKLOG.md as the one queue for tooling work; the ledger
@@ -47,17 +56,9 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### One file per entry for docs/BACKLOG.md and docs/TOOLING.md
-
-What hurt: PRs that add or close entries conflict on GitHub, which can't use
-the local BACKLOG merge driver; each conflict is a merge and a CI run.
-Evidence: #721, #723, #724 on 2026-12-28. Hits: 3. Fix sketch: a folder of
-entries for each file, their readers (scripts, skills, archtest) moved over,
-the driver removed; best with few PRs open. Size: M.
+Entries: [tooling/now/](tooling/now/)
 
 ## Parked
-
-Each line: title; why parked; what un-parks it.
 
 ### The chain (parked 2026-12-14; it comes back by the user's decision)
 
@@ -65,227 +66,18 @@ Its code was removed in #307 (git's history has it): an entry below
 that names a removed script or the workflow applies only if the chain
 is restored.
 
-- **A planner, builder and validator chain for each slice (the user
-  decides).** Stage 3 of the parked chain; un-parks if the user revives it.
-- **An animated timeline of a slice-build run.** Shows chain runs; un-parks
-  with the chain.
-- **Fixes and BACKLOG items through slice-build.** The thin workflow
-  takes over fix runs; un-parks if its trial shows a gap.
-- **slice-build: less repeated work inside a run** (R18, R21, R97).
-  Chain-only; un-parks with the chain.
-- **slice-build: run a scenario check a fixer adds before the reviews.**
-  Chain gate order; un-parks with the chain.
-- **One way to push a branch's claim.** Hit once by the chain preflight
-  (2026-12-14); un-parks on a claim push that fails in a real run.
-- **The chain's review checks guide claims a branch makes false
-  indirectly.** Chain prompts; un-parks with the chain or a review miss.
-- **slice-build runners: stdout from a file, past the preflight** (R102).
-  The relay is removed; un-parks with the chain.
-- **slice-build prompts: builder, fixer and review lines from the
-  sweeps.** Chain prompts (12 ledger rows); un-parks with the chain.
-- **audit_run: fewer false flags.** The command audit is removed; un-parks
-  with the chain.
-- **pr-ready's own triage takes the workflow's labeling rules.** Rewrite
-  with the new review depths; un-parks on a review finding mislabeled.
-- **The run audit keeps a scratch worktree the add never made.** Audit
-  only; un-parks with the chain.
-- **A resumed slice-build run sends an expected-to-fail item to a fixer.**
-  Chain resume; un-parks with the chain.
-- **The run audit misreads some `$(` forms the shells run.** Audit only;
-  un-parks with the chain.
+Entries: [tooling/parked/chain/](tooling/parked/chain/)
 
 ### The hand-check runner
 
-- **Hand-check windows are fixed one case at a time.** When a window
-  opens, goes stale and closes was patched in 5 PRs in two days (#464,
-  #466, #478, #502, #507; hits: 5). Parked 2026-12-21 to make room in
-  Now; un-parks on the next stale window, with one design in
-  handcheck/README.md (which run owns which window, its states, what
-  closes it in each) that the runner and `maintain` follow.
-- **An independent hand-check runner.** No hit;
-  un-parks when a PR's report is lost or trusted wrongly.
-- **Use a PR's own runner whenever it changes the runner.** `RUNNER=pr`
-  exists, but is suggested only when a scenario fails on a command the
-  runner lacks; a change to an existing command still runs on the old
-  runner. No hit; un-parks when a runner change passes with the old
-  runner.
-- **Hand-check runners on the Mac, Linux and the Pi, isolated.** No hit;
-  un-parks when a check differs on the Pi or the Mac.
-- **Log lines beside each frame of a hand-check recording.** No hit;
-  un-parks when a check fails with no way to see why.
-- **Export a hand-check recording as asciicast.** No hit; un-parks when a
-  recording must be played outside the report.
-- **Approved screen baselines for hand checks.** No hit; un-parks on a
-  screen change that no check noticed.
-- **A `shell` step in hand-check scenarios.** No hit; un-parks when a
-  scenario needs a command the steps cannot run.
-- **`edit` and `thread` steps in hand-check scenarios.** No hit; un-parks
-  when a slice needs to check an edit or a thread by hand.
-- **The hand check can publish a host's domain split at its dot.**
-  Found while fixing the cut and split shapes (2026-12-13), not seen in a
-  real report; un-parks when a report shows a name split that way.
-- **A `wait` step in hand-check scenarios.** A check that nothing
-  happens 31 s after an answer (fix-stalled-command-no-row, C11) can't
-  be written: `see-not` looks a second later (hits: 1; checked by
-  hand). Un-parks on a second scenario that needs a wait.
-- **A hand-check step that cuts the connection.** Reconnect states are
-  checked behind an `ncat` proxy by hand; un-parks on a reconnect slice.
-- **A hand-check step that reaches a signed-out server's sign-in.** One
-  hit (run wf_a5d283b7-1f4, 2026-12-15), checked by hand; un-parks on a
-  second sign-in screen change.
-- **`see A above B` can pass on lines a check doesn't mean.** It compares
-  A's first line with B's last, so a header higher up satisfied a check
-  of the pending row's name and the scenario passed without the fix (run
-  wf_c9482ddc-6a3, #426, caught by the reviews; hits: 1). Parked: the
-  check was rewritten to match its own line; un-parks on a second
-  scenario that passes without its fix.
+Entries: [tooling/parked/handcheck/](tooling/parked/handcheck/)
 
 ### Gate and hook parsing bugs
 
 Un-park for all: a real PR or run is refused, or let through, by the case.
 
-- **The gates misread a `)` that closes no group inside `$(...)`.**
-- **The gates read a heredoc in `$(...)` as zsh ends it, not bash.**
-  Hits: 1 (pull request #305's `gh pr create --body "$(cat <<'EOF' ...)"`
-  was refused as unparsable on 2026-12-14; `--body-file` went through).
-- **The gates take a `#` in a `[[ =~ ]]` group for a comment.**
-- **The PR gate refuses a double quote that spans lines.**
-- **The push gate takes a `#` in a quoted `${...}` for a comment.**
-- **The gates miss zsh's `=cmd` and brace expansion.**
-- **The push gate reads `\$` in a `"..."` script as written.**
-- **The push gate refuses a `$'\0'` beside a read-only git command.**
+Entries: [tooling/parked/gates/](tooling/parked/gates/)
 
 ### Other
 
-- **The protect-paths hook stops a builder for a change that is not its
-  own.** It reads the whole branch, so a `CLAUDE.md` line the user had
-  agreed, committed by the main session, blocked the fixer's hand-back
-  twice. Hit once (#717, 2026-12-28); the way round is to commit such a
-  line after the last fix round. Un-parks on a second hit.
-- **brief-to-pr runs main's workflow against the branch's older
-  scripts.** The workflow is read from the main checkout, which another
-  session may have pulled; its steps call the worktree's scripts, which
-  stay at the branch's base. Hit once (#513, 2026-12-20: #506 added
-  `check_brief.py --closed` during the run, the worktree's copy had no
-  such option, the checks went red and no review ran; the reviews ran by
-  hand after a rebase). Un-parks on a second hit.
-- **`check_brief.py` finds a misplaced `(in part)` only after the
-  build.** The mark must come directly after the entry's quoted title;
-  one placed elsewhere passes `--draft` and `--staged`, and only
-  `--closed` in the run's checks refuses it. Hit once (#544,
-  2026-12-21: red at the checks, a second run). Parked: Now is full;
-  un-parks on a second hit.
-- **`check_brief.py` asks a test-only fix for an `hc` item.** Its rule
-  fires on `internal/ui` anywhere in the Code section, also for a
-  `_test.go` file whose fix changes nothing on screen. Hit once
-  (fix-pastetap-race-flake, 2026-12-20: the brief named the test file
-  without its folder to pass). Un-parks on a second hit.
-- **A fix branch has no claim until pr-ready.** The red test keeps it
-  unpushed, so nothing on GitHub shows the fix is taken and PLAN can
-  only guess its PR number. Hit once (fix-signin-welcome-markdown,
-  2026-12-15: PLAN said #316 before the PR existed). Sketch: a draft PR
-  of the brief alone, the red test kept local until pr-ready. Un-parks
-  on a second hit or a fix that two sessions take.
-- **A merge queue, in an organization.** Needs a GitHub organization (the
-  user, 2026-12-28: not yet); un-parks before the first release, when the
-  move is to be considered.
-- **Trim the per-call context floor (the user decides).** Waits for the
-  user; un-parks when a session's cost is raised again. Hit 2026-12-15
-  (#340: fix-session to merge in one session, main median 230k; the
-  workflow's result and the pr-ready text read whole), and 2026-12-17
-  (pr-ready of #380: main median 189k, two fix rounds and a by-hand
-  check in the main thread).
-- **Docs that tests read, generated or checked as docs.** No hit; un-parks
-  when an edit to a coupled doc breaks a test in CI.
-- **`make check` closer to CI's checks.** Found by the 2026-12-11 docs
-  review. Hit once (#623: goldens in local time; `make check` now runs
-  the race tests in UTC); un-parks when another branch passes `make
-  check` and fails CI.
-- **`apron-tui` hard-coded in `tools/`.** Matters with a second repository;
-  un-parks when a tool is used for one.
-- **Check that agent instructions carry the right amount of detail.** No
-  hit; un-parks at a milestone boundary review of the skills.
-- **Archive finished memories regularly.** No hit; un-parks when the
-  memory index loads too much.
-- **rebase.py reads another branch's ref as the branch on origin.** No
-  hit; un-parks on a wrong rebase in a real PR.
-- **A hand-check `post` step can't send markdown.** It posts plain
-  text, so a scenario that checks rendered markdown sees the asterisks;
-  run wf_073e4024-075 (#418) failed its first hand check on it, and
-  its fixer typed the message in the composer instead (hits: 1).
-  Parked: Now is full; un-parks on a second hit, with a markdown
-  option for `post`.
-- **A builder's BACKLOG removal took the next section's heading.**
-  Removing the last Bugs entry, the builder of #415's widened brief
-  also deleted `## Before the first release` and its intro; archtest
-  caught it, and a commit restored it (hits: 1). Parked: Now is full;
-  un-parks on a second hit, with the builder prompt naming the
-  section ends.
-- **A fix_lane.py test fails when its temp folder holds "red".**
-  `test_fix_lane.py` checks that "red" is not in `git worktree list`,
-  so a random temp name such as `tmp…wred` fails `make check` (once in
-  pr-ready of #405, passed on the rerun; hits: 1). Parked: Now is full;
-  un-parks on a second hit, with the check matching the scratch path.
-- **A handoff prompt that resumes a skill doesn't lead with it.**
-  handoff's step 4 shows the short `/skill args` form only for
-  `/tools-session` and `/fix-session`; a session after the build, or
-  in the middle of pr-ready, gets the long form, which says "go on
-  with pr-ready" in prose. Hit once (the handoff of
-  fix/charref-escape-markdown, 2026-12-20: the user asked why it no
-  longer led with a skill call). Parked: Now is full; un-parks on a
-  second hit, with step 4 starting such a prompt with the skill's
-  slash command.
-- **A docs-only tooling draft is left with no owner.** handoff's
-  step 1 pushes a session's TOOLING notes and opens a draft PR, but
-  skips their pr-ready past about 150k tokens, and the next prompt
-  names one task, so nothing comes back to the draft. Hit once
-  (2026-12-21: #503, #518 and #525 sat as drafts until the user asked
-  why; one session readied them). Parked: Now is full; un-parks on a
-  second hit, with handoff running a docs-only branch's pr-ready
-  whatever the context (the docs fast path is cheap) or the next
-  prompt naming open drafts.
-- **A forked code-review skill names lines that don't exist.** In a
-  brief-to-pr run the skill returned findings without its HEAD and
-  shortstat lines, two of them on lines past the end of their files
-  (a 28-line `.hc` file's line 160), so the reviewer redid the review
-  by hand. Hit once (2026-12-21: the fix-edit-load-keeps-tabs run).
-  Parked: Now is full; un-parks on a second hit.
-- **A session that resumes a worktree leaves no claim another session
-  can see.** Only `worktree.py add` locks a worktree, and handoff
-  unlocks it, so pr-ready in a fresh session works in an unlocked one;
-  its tab name is the only sign, and a name out of format
-  (`slice-M3.6a1-...`, not `slice-m36a1-...`; pr-ready step 0 doesn't
-  spell the row id out) is not copied to the session by
-  `session_title.py`, which left it listed as `idle-slice`. Hit once
-  (2026-12-21: a handoff prompt named M3.6a1's pr-ready while another
-  session ran it). Sketch: a resuming skill locks the worktree with its
-  session id; handoff and the session skills skip a worktree locked by
-  a live session; stale locks reported; the hook warns on a malformed
-  name of ours. Parked: Now is full; un-parks on a second hit.
-- **brief-to-pr's token count leaves out cache reads.** Its
-  `totalTokens` said 1.1M for the #535 run, whose 12 agent transcripts
-  hold 25.8M; the session-usage notes and the cost comparisons copied
-  the run's figure (hits: 1). Sketch: the run reports the transcripts'
-  totals, or handoff measures them. Parked: Now is full; un-parks on
-  the next cost review that uses a run's figure.
-- **`make conform` can lose its ports twice in a row.** In the
-  fix-debug-quoted-secret run another bind took a port in the first try
-  and in the one retry, so the run went red; a rerun passed. In #600 it
-  ran beside `go test ./...`, whose servers took the ports. In #623 it
-  failed once with "address already in use" while hand checks and
-  another session's tests ran; which took the port is not known, and a
-  rerun without the hand checks passed. In the
-  fix-image-label-mention run it lost both tries in `listener` mode, and
-  a rerun passed; that run ran nothing beside it, but whether another
-  session ran tests or a hand check was not noted, so what took the
-  ports is not known. In the M3.11a run it lost both tries in `paste`
-  mode after `listener` passed, and a rerun passed; what else ran then
-  was not noted. In the fix-address-query-errors run it failed in
-  `paste` mode; in the rerun `listener` lost its first try and the
-  retry passed, and so did `paste`; what else ran on the machine was
-  not noted. In #720 it lost both tries in `paste` mode again; another
-  session's `go test -race ./...` was running minutes later, and a rerun
-  once that had ended passed (hits: 7).
-  Parked: the rule never to run it beside `go test ./...`
-  (docs/CONFORMANCE.md) covers the second; un-parks on a hit with no
-  other test or hand check running.
+Entries: [tooling/parked/other/](tooling/parked/other/)

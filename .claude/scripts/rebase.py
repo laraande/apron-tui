@@ -20,8 +20,8 @@ conflicts and its draft is about to be made ready (CONTRIBUTING.md).
 The one exception, with --pushed-brief yes: a slice claimed as a draft
 PR (pushed without -u), whose origin head, fetched fresh, holds only
 the branch's leading pre-build commits: each changes docs/PLAN.md,
-docs/BACKLOG.md, tools/pages-index/techtree.json (the tech tree's data,
-whose tests need new slice rows in it) or slice briefs and nothing
+docs/BACKLOG.md or an entry of it, tools/pages-index/techtree.json (the
+tech tree's data, whose tests need new slice rows in it) or slice briefs and nothing
 else, and none is a merge or a fixup!, squash! or amend! commit.
 Merging main in can't get past
 a conflict in one of those: the fold must still rewrite the commits origin holds
@@ -126,6 +126,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import entries  # noqa: E402
 import fix_lane  # noqa: E402
 import fold  # noqa: E402
 import worktree  # noqa: E402
@@ -321,8 +322,8 @@ def names_in(wt, commit):
 
 def pre_build(wt, commit):
     """Whether a commit is one the planner makes before a slice's build:
-    it changes docs/PLAN.md, docs/BACKLOG.md (the claim may rename or
-    decide an entry the slice takes; any BACKLOG-only commit counts),
+    it changes docs/PLAN.md, docs/BACKLOG.md or its entries (the claim
+    may rename or decide one the slice takes; any BACKLOG-only commit counts),
     the tech tree's data (its tests need new slice rows in it) or slice
     briefs and nothing else. Not a merge,
     not an empty commit, and not a fix brief (whose commit carries code,
@@ -330,7 +331,7 @@ def pre_build(wt, commit):
     if len(git(wt, "rev-list", "--parents", "-n", "1", commit).split()) > 2:
         return False
     names = names_in(wt, commit)
-    return bool(names) and all(n in (PLAN, BACKLOG, TECHTREE) or (BRIEF.match(n) and not FIX_BRIEF.match(n)) for n in names)
+    return bool(names) and all(n in (PLAN, TECHTREE) or entries.owns(BACKLOG, n) or (BRIEF.match(n) and not FIX_BRIEF.match(n)) for n in names)
 
 
 def leading_pre_build(wt, commits):
@@ -386,8 +387,7 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushe
     if branch in ("", "main"):
         raise fix_lane.Refused("not on a slice or fix branch: %r" % branch)
     pushed = ("the branch was pushed (claimed, or its PR open): merge main in " + MERGE_WHEN + " "
-              "(git merge origin/main; after one that touched docs/BACKLOG.md, "
-              "python3 -I -B .claude/scripts/backlog_merge.py check)")
+              "(git merge origin/main)")
     pushed_hint = ("; if origin holds only its claim (PLAN, BACKLOG, techtree.json and brief edits; a slice claimed as a draft PR, nothing "
                    "built pushed), --pushed-brief yes")
     if pushed_brief and not fetch:

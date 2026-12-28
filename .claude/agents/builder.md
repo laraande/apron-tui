@@ -45,8 +45,8 @@ the trailer rule, the question rule or the data rule drifts.
   can't be built without it, say so at the end. If you did not make the
   change it reports, leave it and say so at the end.
 - A fix brief with `### Bug <n>` headings is a batch: one fix commit
-  per bug, in the brief's order. Each removes its own bug's
-  `docs/BACKLOG.md` entry and no other bug's, and changes no test file
+  per bug, in the brief's order. Each deletes its own bug's entry file
+  under `docs/backlog/` and no other bug's, and changes no test file
   of a later bug. When a later bug's test doesn't build, its whole
   package fails: check the commit in a scratch worktree (CLAUDE.md,
   Testing standard, `worktree.py scratch`) with the later bugs' test

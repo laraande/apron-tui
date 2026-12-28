@@ -713,9 +713,23 @@ class Closed(Base):
     def test_an_entry_still_listed_is_a_problem(self):
         got = self.closed(self.NAMES)
         self.assertEqual(len(got), 2, got)
-        self.assertIn('the Symptom names the docs/BACKLOG.md entry "`/help` says "This help" where the server answers it"', got[0])
+        self.assertIn('the Symptom names the BACKLOG entry "`/help` says "This help" where the server answers it"', got[0])
         self.assertIn("still listed", got[0])
         self.assertIn("A long word in an outbox row's error can never be read", got[1])
+
+    def test_an_entry_in_a_file_of_its_own_is_read(self):
+        folder = os.path.join(self.tmp.name, "docs", "backlog", "bugs")
+        os.makedirs(folder)
+        with open(self.backlog, "w") as f:
+            f.write("# Backlog\n\n## Bugs\n\nEntries: [backlog/bugs/](backlog/bugs/)\n")
+        entry = os.path.join(folder, "help.md")
+        with open(entry, "w") as f:
+            f.write('# `/help` says "This help" where the server answers it\n\n- **Kind:** bug\n')
+        got = self.closed(self.NAMES)
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("`/help` says", got[0])
+        os.remove(entry)
+        self.assertEqual(self.closed(self.NAMES), [])
 
     def test_entries_gone_pass(self):
         self.drop("`/help` says \"This help\" where the server answers it")
@@ -1266,6 +1280,14 @@ class StagedPlanPaths(StagedRepo):
         self.assertEqual(len(got), 1, got)
         self.assertIn("docs/BACKLOG.md:1: `docs/mockups/m9.9-x.html` does not exist", got[0])
 
+    def test_a_backlog_entry_commit(self):
+        self.write("docs/backlog/any-time/x.md", "# X\n\nMockup `docs/mockups/m9.9-x.html`.\n")
+        self.git("add", "docs/backlog/any-time/x.md")
+        self.commit("docs(backlog): entry")
+        got = self.problems()
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("docs/backlog/any-time/x.md:3: `docs/mockups/m9.9-x.html` does not exist", got[0])
+
     def test_an_unpushed_merge(self):
         # The merge's own PLAN names a path neither side named.
         start = self.git("rev-parse", "HEAD").strip()
@@ -1294,7 +1316,7 @@ class StagedPlanPaths(StagedRepo):
         self.hide_go()
         got = self.problems()
         self.assertEqual(len(got), 1, got)
-        self.assertIn("--staged: cannot check the paths docs/PLAN.md and docs/BACKLOG.md name", got[0])
+        self.assertIn("--staged: cannot check the paths docs/PLAN.md and docs/BACKLOG.md and docs/backlog name", got[0])
         self.assertIn("'go'", got[0])
 
     def test_a_pushed_plan_commit_passes(self):

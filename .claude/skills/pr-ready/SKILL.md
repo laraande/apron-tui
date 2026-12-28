@@ -41,7 +41,8 @@ output to agents and take back only result lines and findings.
   guides for the old behavior's wording and its names, and fix each
   claim that is no longer true (docs/review/STANDARDS.md, Docs). The
   guides: README.md, CLAUDE.md and the other top-level `*.md`,
-  `docs/*.md`, `docs/review/STANDARDS.md`, `handcheck/README.md`,
+  `docs/*.md`, the entries in `docs/backlog/` and `docs/tooling/`,
+  `docs/review/STANDARDS.md`, `handcheck/README.md`,
   `tools/README.md`, `.claude/skills/`, `.claude/agents/`, the
   workflow's prompts (`.claude/workflows/`), and scripts' usage text
   and docstrings (`.claude/scripts/guide_dupes.py` lists a rule's
@@ -548,7 +549,7 @@ they are what they are, and other guides point here:
   use, input typed on purpose to break it); and, in a fix PR, each
   one past the first, or on lines the PR didn't change (the BACKLOG
   Bugs intro). Each other deferred
-  bug becomes a `docs/BACKLOG.md` entry, in this PR's docs commit:
+  bug becomes a BACKLOG entry, a new file, in this PR's docs commit:
   under Bugs, a small fix/ PR candidate (its Kind line and fields: the
   BACKLOG intro); a finding docs/DESIGN.md §9.10 makes a known gap,
   whatever its label, gets a row there instead, in that commit; and
@@ -644,17 +645,13 @@ they are what they are, and other guides point here:
   usage text; `--deadline 3600`), which tests each commit, gives
   verdict `ok`, and merge main in only if it conflicts (no CI runs on
   a PR that does; one that is only behind waits for its turn:
-  CONTRIBUTING.md, "Pull requests and CI"). GitHub's answer counts, and
-  it doesn't have the BACKLOG merge driver: it conflicts when `git
-  merge-tree --write-tree HEAD origin/main` says so, and is taken to
-  when both sides changed `docs/BACKLOG.md` (after a merge that touched
-  `docs/BACKLOG.md`, `python3 -I -B .claude/scripts/backlog_merge.py
-  check` passes); `git log --format=%s origin/main..HEAD`
-  then shows no `fixup!` or `amend!` subject. The checks agent of step
-  2.1 does not run again: `mark-ready.sh` (below) repeats all its
-  checks but `make conform` and `go test -cover ./...`. For a UI
-  change whose fixes changed code, run the hand check (step 1) again,
-  before the PR opens.
+  CONTRIBUTING.md, "Pull requests and CI"). It conflicts when `git
+  merge-tree --write-tree HEAD origin/main` says so; `git log --format=%s
+  origin/main..HEAD` then shows no `fixup!` or `amend!` subject. The checks
+  agent of step 2.1 does not run again: `mark-ready.sh` (below) repeats all
+  its checks but `make conform` and `go test -cover ./...`. For a UI change
+  whose fixes changed code, run the hand check (step 1) again, before the PR
+  opens.
 - A fix-lane branch (its brief, `docs/briefs/fix-<slug>.md`, says
   `Kind: fix`): its brief commit still holds the red reproducing test,
   so that commit fails `go test` (`rebase.py` expects it, and checks
@@ -890,9 +887,8 @@ they are what they are, and other guides point here:
   updates the next PR when it is behind, whichever session's it is, and
   listens to it while it waits, so that its merge wakes the loop.
   Nothing tells the loop that the user accepted a PR, so it reads again
-  every 2 minutes. GitHub updates a PR without the BACKLOG merge driver,
-  so the loop checks each update with `backlog_merge.py check`. Both
-  scripts run from the main checkout, which this skill is read from too:
+  every 2 minutes. The script runs from the main checkout, which this
+  skill is read from too:
 
   ```sh
   n=<n>; skip=; ev=com.github.pull_request; bad=0
@@ -909,8 +905,6 @@ they are what they are, and other guides point here:
       unknown*) sleep 20; continue ;;
       "update $skip") ;;
       update*) if gh pr update-branch $m >/dev/null; then bad=0; sleep 30
-          git fetch -q origin "pull/$m/head" && { python3 -I -B "$dir/backlog_merge.py" check FETCH_HEAD 2>/dev/null; r=$?; }
-          [ $r -ne 1 ] || { w="backlog $m"; break; }
         else bad=$((bad+1)); [ $bad -lt 3 ] || break; sleep 60; fi; continue ;;
     esac
     bad=0; case $m in [0-9]*) ;; *) m=$n ;; esac
@@ -923,13 +917,8 @@ they are what they are, and other guides point here:
   - `MERGED`: run the `handoff` skill. `CLOSED`: stop and tell the user.
   - `fix`: this PR conflicts and it is its turn. `git pull --ff-only`,
     `git fetch origin`, then merge `origin/main` in, without asking when
-    git merges it cleanly (the BACKLOG merge driver can, where GitHub
-    can't). Resolve a plain conflict; ask the user when the resolution
-    isn't plain. When the merge touched `docs/BACKLOG.md`, run `python3
-    -I -B .claude/scripts/backlog_merge.py check`; on a problem line, fix
-    the file as it says and amend the merge before pushing (a line saying
-    both sides changed an entry asks for a read: the entry is right when
-    it holds both changes). Then push, tell the user the PR waits for CI
+    git merges it cleanly. Resolve a plain conflict; ask the user when
+    the resolution isn't plain. Then push, tell the user the PR waits for CI
     again, and watch CI, as above.
   - `red`: a check failed after an update. Look at main's own CI first
     (`gh run list --branch main`): when main fails the same way, tell the
@@ -940,13 +929,6 @@ they are what they are, and other guides point here:
     once: #m holds up the queue until its auto-merge is turned off or its
     branch is updated by hand. Then start the loop again with `skip=m`,
     which watches on without trying #m.
-  - `backlog m`: the lines above it say what the update of #m may have got
-    wrong in `docs/BACKLOG.md`, and #m merges by itself once CI is green.
-    Read the entries at once. Right as they are (both sides' changes are
-    there): start the loop again. Wrong in this PR: `git pull --ff-only`,
-    fix the file in a new commit, push, and watch CI, as above. Wrong in
-    another's: tell the user, who can turn off its auto-merge, and start
-    the loop again.
   - `next_pr.py did not run`: the main checkout has no such script yet:
     pull it (handoff, step 1, says when), and start the loop again.
 

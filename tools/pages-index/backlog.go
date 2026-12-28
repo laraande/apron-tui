@@ -7,19 +7,19 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 )
 
-// Backlog is what the backlog page draws: docs/BACKLOG.md as it is now,
-// the counts of docs/TOOLING.md, and how the counts moved.
+// Backlog is what the backlog page draws: docs/BACKLOG.md and its entries
+// as they are now, the counts of docs/TOOLING.md, and how the counts moved.
 type Backlog struct {
 	Sections []*BacklogSection
 	Total    int
 	Bugs     int
-	Decide   []*Entry // the entries that wait for the user, in the file's order
+	Decide   []*Entry // the entries that wait for the user, in the page's order
 	Tooling  *Tooling // nil without docs/TOOLING.md
 
 	Date  string // the day of the counts
@@ -31,18 +31,27 @@ type Backlog struct {
 // BacklogSection is a "## " section that has entries.
 type BacklogSection struct {
 	Name    string // without a part in parentheses at its end
-	Anchor  string
 	Entries []*Entry
 }
 
-// Entry is a "### " entry of docs/BACKLOG.md.
+// Entry is an entry of docs/BACKLOG.md: a file of its own in the folder
+// its section names.
 type Entry struct {
 	Title    string // without userDecides
-	Anchor   string // GitHub's anchor of its heading
+	Path     string // its file, from docs/; empty when it is in no file of its own
 	Kind     string
 	Severity string // a bug's: the first word, "low"
 	Reason   string // the first sentence after it
 	Decide   bool   // it waits for the user
+}
+
+// File is e's file from the repository's root, or the backlog's own when
+// it has none.
+func (e *Entry) File() string {
+	if e.Path == "" {
+		return "docs/BACKLOG.md"
+	}
+	return "docs/" + e.Path
 }
 
 // userDecides ends the title of an entry that waits for the user.
@@ -50,30 +59,60 @@ const userDecides = " (the user decides)"
 
 // Tooling is the counts of docs/TOOLING.md.
 type Tooling struct {
-	Now    []*Entry // title and anchor only
+	Now    []*Entry // title and path only
 	Parked int
 }
 
-// anchors gives headings the anchors GitHub gives them: lower case,
-// spaces as "-", no punctuation, and "-1", "-2" on a repeat.
-type anchors map[string]int
+// entriesLine is the line of a section, or of a group in one, that names
+// the folder of its entries, relative to the file.
+var entriesLine = regexp.MustCompile(`^Entries: \[([a-z0-9/-]+)/\]\(([a-z0-9/-]+)/\)$`)
 
-func (a anchors) next(heading string) string {
-	s := strings.Map(func(r rune) rune {
-		switch {
-		case r == ' ':
-			return '-'
-		case r == '-' || r == '_' || unicode.IsLetter(r) || unicode.IsMark(r) || unicode.IsDigit(r):
-			return unicode.ToLower(r)
-		}
-		return -1
-	}, heading)
-	n := a[s]
-	a[s]++
-	if n > 0 {
-		return fmt.Sprintf("%s-%d", s, n)
+// readEntries returns the backlog file with the entries of each folder
+// it names in that line's place, the title of each ("# " on its file's
+// first line) a heading one level below its section's; and each entry's
+// path from the file's folder, by title. .claude/scripts/entries.py
+// reads the same form for the scripts, and TestEntryFiles
+// (internal/archtest) holds it, unique titles included.
+func readEntries(file string) (text string, paths map[string]string, err error) {
+	src, err := os.ReadFile(file)
+	if err != nil {
+		return "", nil, err
 	}
-	return s
+	var out strings.Builder
+	paths = map[string]string{}
+	level, fenced := 2, false
+	for line := range strings.Lines(string(src)) {
+		if strings.HasPrefix(line, "```") {
+			fenced = !fenced
+		}
+		if l, _ := headingLine(line); l > 0 && !fenced {
+			level = l
+		}
+		m := entriesLine.FindStringSubmatch(strings.TrimRight(line, "\n"))
+		if m == nil || fenced || m[1] != m[2] {
+			out.WriteString(line)
+			continue
+		}
+		dir := filepath.Join(filepath.Dir(file), filepath.FromSlash(m[1]))
+		files, err := os.ReadDir(dir) // sorted
+		if err != nil && !os.IsNotExist(err) {
+			return "", nil, err
+		}
+		for _, f := range files {
+			if !f.Type().IsRegular() || !strings.HasSuffix(f.Name(), ".md") {
+				continue
+			}
+			src, err := os.ReadFile(filepath.Join(dir, f.Name()))
+			if err != nil {
+				return "", nil, err
+			}
+			entry := strings.Trim(string(src), "\n")
+			title, _, _ := strings.Cut(entry, "\n")
+			paths[strings.TrimSpace(strings.TrimPrefix(title, "#"))] = m[1] + "/" + f.Name()
+			out.WriteString(strings.Repeat("#", level) + entry + "\n\n")
+		}
+	}
+	return out.String(), paths, nil
 }
 
 // errFence is a file whose last ``` fence never closes: what follows it
@@ -107,13 +146,13 @@ func headingLine(line string) (level int, text string) {
 	return level, strings.TrimSpace(line[level:])
 }
 
-// ParseBacklog reads docs/BACKLOG.md. The entries' form is held by
+// ParseBacklog reads docs/BACKLOG.md's text and paths (readEntries): an
+// entry is a "### " heading. The entries' form is held by
 // internal/archtest (TestBacklogKinds, TestBacklogFields); an entry
 // without a Kind is kept, and counted as one. A file with no entries is
 // an error: its form changed.
-func ParseBacklog(src string) (*Backlog, error) {
+func ParseBacklog(src string, paths map[string]string) (*Backlog, error) {
 	b := &Backlog{}
-	seen := anchors{}
 	var sec *BacklogSection
 	var e *Entry
 	var severity []string // the lines of the entry's Severity field
@@ -126,15 +165,11 @@ func ParseBacklog(src string) (*Backlog, error) {
 	}
 	err := proseLines(src, func(line string) {
 		level, h := headingLine(line)
-		anchor := ""
-		if level > 0 {
-			anchor = seen.next(h) // GitHub numbers repeats over every level
-		}
 		switch level {
 		case 0:
 		case 2:
 			end()
-			sec = &BacklogSection{Name: h, Anchor: anchor}
+			sec = &BacklogSection{Name: h}
 			if i := strings.LastIndex(h, " ("); i > 0 && strings.HasSuffix(h, ")") {
 				sec.Name = h[:i]
 			}
@@ -145,7 +180,7 @@ func ParseBacklog(src string) (*Backlog, error) {
 			if sec == nil {
 				return
 			}
-			e = &Entry{Anchor: anchor}
+			e = &Entry{Path: paths[h]}
 			e.Title, e.Decide = strings.CutSuffix(h, userDecides)
 			sec.Entries = append(sec.Entries, e)
 			return
@@ -202,28 +237,24 @@ func splitSeverity(s string) (level, reason string) {
 	return level, strings.TrimSuffix(reason, ".")
 }
 
-// ParseTooling reads the entries of docs/TOOLING.md: "### " under Now,
-// a bold list item each under Parked.
-func ParseTooling(src string) (*Tooling, error) {
+// ParseTooling reads docs/TOOLING.md's text and paths (readEntries): an
+// entry is a "### " heading under Now, and a "#### " one, in a group,
+// under Parked.
+func ParseTooling(src string, paths map[string]string) (*Tooling, error) {
 	t := &Tooling{}
-	seen := anchors{}
 	section := ""
 	found := 0
 	err := proseLines(src, func(line string) {
-		if level, h := headingLine(line); level > 0 {
-			anchor := seen.next(h)
-			switch {
-			case level == 2:
-				section = h
-				if h == "Now" || h == "Parked" {
-					found++
-				}
-			case level == 3 && section == "Now":
-				t.Now = append(t.Now, &Entry{Title: h, Anchor: anchor})
+		level, h := headingLine(line)
+		switch {
+		case level == 2:
+			section = h
+			if h == "Now" || h == "Parked" {
+				found++
 			}
-			return
-		}
-		if section == "Parked" && strings.HasPrefix(line, "- **") {
+		case level == 3 && section == "Now":
+			t.Now = append(t.Now, &Entry{Title: h, Path: paths[h]})
+		case level == 4 && section == "Parked":
 			t.Parked++
 		}
 	})
@@ -444,27 +475,27 @@ func moved(a, b int) string {
 	return fmt.Sprintf("stayed at %d", a)
 }
 
-// loadBacklog reads the page's two files; no backlogFile is no page, and
+// loadBacklog reads the page's two files and their entries; no backlogFile is no page, and
 // no toolingFile leaves its part out.
 func loadBacklog(backlogFile, toolingFile string) (*Backlog, error) {
 	if backlogFile == "" {
 		return nil, nil
 	}
-	src, err := os.ReadFile(backlogFile)
+	src, paths, err := readEntries(backlogFile)
 	if err != nil {
 		return nil, err
 	}
-	b, err := ParseBacklog(string(src))
+	b, err := ParseBacklog(src, paths)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", backlogFile, err)
 	}
 	if toolingFile == "" {
 		return b, nil
 	}
-	if src, err = os.ReadFile(toolingFile); err != nil {
+	if src, paths, err = readEntries(toolingFile); err != nil {
 		return nil, err
 	}
-	if b.Tooling, err = ParseTooling(string(src)); err != nil {
+	if b.Tooling, err = ParseTooling(src, paths); err != nil {
 		return nil, fmt.Errorf("%s: %w", toolingFile, err)
 	}
 	return b, nil

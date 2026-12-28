@@ -58,12 +58,12 @@ func TestRealTree(t *testing.T) {
 // A deferred one is deferred there too.
 func TestTreeBacklog(t *testing.T) {
 	_, d := realTree(t)
-	src, err := os.ReadFile("../../docs/BACKLOG.md")
+	src, _, err := readEntries("../../docs/BACKLOG.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	entries := map[string]string{}
-	for _, e := range strings.Split(string(src), "\n### ")[1:] {
+	for _, e := range strings.Split(src, "\n### ")[1:] {
 		title, body, _ := strings.Cut(e, "\n")
 		entries[title] = strings.Join(strings.Fields(body), " ")
 	}

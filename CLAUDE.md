@@ -156,10 +156,11 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - The user merges PRs. Don't merge them yourself.
 - Start new work from an up-to-date `origin/main`, in its own worktree
   (`make worktree BRANCH=<type>/<slug>`; CONTRIBUTING.md).
-- New product bugs and requests go to docs/BACKLOG.md, at the end of their
-  section; a tooling problem (skills, hooks, the workflow, the hand-check
-  runner, CI, the Makefile, `tools/`, process docs) that a run or PR
-  really hit goes to docs/TOOLING.md, under the rules in its header;
+- New product bugs and requests go to the backlog, each a file of its own
+  in the folder its section of docs/BACKLOG.md names; a tooling problem
+  (skills, hooks, the workflow, the hand-check runner, CI, the Makefile,
+  `tools/`, process docs) that a run or PR really hit goes to the tooling
+  backlog the same way, under the rules in docs/TOOLING.md's header;
   docs/PLAN.md changes only when a slice is agreed, in that
   slice's PR (its first PLAN commit also sets each merged slice's row
   still `in review` to `done`) or in a plan PR the maintainer asks for.

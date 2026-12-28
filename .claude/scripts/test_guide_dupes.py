@@ -117,7 +117,8 @@ class Main(unittest.TestCase):
             with open(os.path.join(d, ".claude/skills/x/SKILL.md"), "w") as f:
                 f.write(RULE)
             os.makedirs(os.path.join(d, "docs"))
-            for rec in ("NOTES.md", "docs/PLAN.md", "docs/BACKLOG.md"):
+            os.makedirs(os.path.join(d, "docs/backlog/bugs"))
+            for rec in ("NOTES.md", "docs/PLAN.md", "docs/backlog/bugs/a.md"):
                 with open(os.path.join(d, rec), "w") as f:
                     f.write(RULE)  # a record, not a guide
             with open(os.path.join(d, "README.md"), "w") as f:
@@ -127,7 +128,7 @@ class Main(unittest.TestCase):
         self.assertIn(".claude/skills/x/SKILL.md:1:", out)
         self.assertIn("CLAUDE.md:1:", out)
         self.assertIn("README.md:1:", out)
-        for rec in ("NOTES.md", "PLAN.md", "BACKLOG.md"):
+        for rec in ("NOTES.md", "PLAN.md", "a.md"):
             self.assertNotIn(rec, out)
         self.assertNotIn("\x1b", out)
         self.assertIn("1 groups in 3 files", out)

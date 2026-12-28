@@ -34,7 +34,7 @@ status` fails, the lists fed by GitHub say "incomplete"; say so.
 Show the output as it is, lists 1 to 8: it is short
 lines, readable on a phone. Don't re-sort or drop lines. List 4 is the
 tooling backlog (`docs/TOOLING.md`): each Now entry with its size and
-hit count, and the number of Parked lines. List 7 is the PLAN rows
+hit count, and the number of Parked entries. List 7 is the PLAN rows
 left `in review` whose pull requests merged: the next slice's start
 sets them to `done` (slice-brief, step 4), so it is nothing to decide.
 List 8 is the hand-check windows (`hc-*`) whose pull requests merged
@@ -43,12 +43,12 @@ or closed, in this rex session; outside rex it says "not looked at".
 At a milestone boundary (a milestone's last increment merged, as
 `docs/TOOLING.md`'s header defines it; or when the user says so), add
 the tooling backlog's grooming as things to
-decide, never done here (read the Parked lines with
-`git show origin/main:docs/TOOLING.md`; the script only counts
-them): each Parked line with no new hit since the
+decide, never done here (read the Parked entries with
+`python3 -I -B .claude/scripts/entries.py tooling --rev origin/main`;
+the script only counts them): each Parked entry with no new hit since the
 last boundary, to drop (its rule 3: first at the end of M3, not of
 M2); and, when Now holds fewer than 5,
-the Parked lines that were hit again, to move up.
+the Parked entries that were hit again, to move up.
 
 Then, in at most five lines,
 what stands out, for example:

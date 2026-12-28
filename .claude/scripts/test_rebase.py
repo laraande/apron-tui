@@ -781,36 +781,31 @@ class RebaseTest(unittest.TestCase):
         self.assertEqual(got["push"], "git push --force-with-lease=refs/heads/m2/x:%s origin %s:refs/heads/m2/x"
                          % (brief, self.rev("HEAD~1")))
 
-    def test_a_claim_that_renames_a_backlog_entry_main_also_changed(self):
-        # M3.1d3, #399: the claim renames an entry of an existing BACKLOG
-        # while main adds one, merged by the BACKLOG driver.
+    def test_a_claim_that_renames_a_backlog_entry_while_main_adds_one(self):
+        # M3.1d3, #399: the claim renames an entry while main changes the
+        # backlog. Each entry is a file, so git merges them on its own.
         sh(self.wt, "git", "reset", "-q", "--hard", "main")
         sh(self.wt, "git", "switch", "-q", "main")
-        self.write(".gitattributes", "docs/BACKLOG.md merge=backlog\n")
-        self.write("docs/BACKLOG.md", "## Bugs\n\n### A\n\na\n\n### B\n\nb\n\n### C\n\nc\n")
+        self.write("docs/BACKLOG.md", "## Bugs\n\nEntries: [backlog/bugs/](backlog/bugs/)\n")
+        for name in "abc":
+            self.write("docs/backlog/bugs/%s.md" % name, "# %s\n\n%s\n" % (name.upper(), name))
         self.commit("backlog")
         sh(self.wt, "git", "switch", "-q", "m2/x")
         sh(self.wt, "git", "reset", "-q", "--hard", "main")
-        driver = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backlog_merge.py")
-        sh(self.wt, "git", "config", "merge.backlog.driver",
-           "python3 -I -B %s driver %%O %%A %%B %%L %%S %%X %%Y" % shlex.quote(driver))
         self.write("docs/PLAN.md", "| e3 |\n")
-        self.write("docs/BACKLOG.md", "## Bugs\n\n### A\n\na\n\n### B (taken by e3)\n\nb\n\n### C\n\nc\n")
+        self.write("docs/backlog/bugs/b.md", "# B (taken by e3)\n\nb\n")
         self.commit("docs(plan): e3 row")
         self.write("docs/briefs/M2.9a.md", "# brief\n")
         brief = self.commit("docs(briefs): M2.9a")
         self.write("pkg/b.go", "package pkg\n")
         self.commit("feat(pkg): b")
         self.push_to_origin(brief)
-        self.on_main("docs/BACKLOG.md", "## Bugs\n\n### A\n\na\n\n### B\n\nb\n\n### C\n\nc\n\n### D\n\nd\n")
-        # The renamed entry keeps its place, so the branch's change is the
-        # same after the rebase and nothing stops for a look.
+        self.on_main("docs/backlog/bugs/d.md", "# D\n\nd\n")
         code, got, err = self.run_it("--pushed-brief", "yes", fetch=True)
         self.assertEqual((code, got["verdict"], got["changed"], got["applied"]), (0, "ok", [], True), err)
-        self.assertEqual(got["push"], "git push --force-with-lease=refs/heads/m2/x:%s origin %s:refs/heads/m2/x"
-                         % (brief, self.rev("HEAD~1")))
-        self.assertEqual(sh(self.wt, "git", "show", "HEAD~1:docs/BACKLOG.md"),
-                         "## Bugs\n\n### A\n\na\n\n### B (taken by e3)\n\nb\n\n### C\n\nc\n\n### D\n\nd\n")
+        self.assertEqual(sh(self.wt, "git", "ls-tree", "-r", "--name-only", "HEAD", "docs/backlog/").split(),
+                         ["docs/backlog/bugs/%s.md" % n for n in "abcd"])
+        self.assertEqual(sh(self.wt, "git", "show", "HEAD:docs/backlog/bugs/b.md"), "# B (taken by e3)\n\nb\n")
 
     def test_a_pushed_backlog_change_with_code_is_built(self):
         _, brief = self.built_on_a_pushed_brief()

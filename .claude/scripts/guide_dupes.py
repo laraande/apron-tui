@@ -38,8 +38,7 @@ from printsafe import clean  # noqa: E402
 # The guides: what an agent or a person reads to learn how work is done,
 # pr-ready's list (step 0) plus the review standards, tools/README.md and
 # the workflow's prompts. Records are not guides: they cite rules, they
-# don't hold them. NOTES.md, PLAN and BACKLOG are records (BACKLOG's intro
-# holds rules, but its entries would bury them), and so is everything
+# don't hold them. NOTES.md and PLAN are records, and so is everything
 # under docs/ below its top level but STANDARDS.md. Scripts' usage text
 # and docstrings are not read: each describes its own script.
 GUIDES = [
@@ -52,7 +51,7 @@ GUIDES = [
     ".claude/skills/*/SKILL.md",
     ".claude/workflows/*.js",
 ]
-RECORDS = frozenset({"NOTES.md", "docs/PLAN.md", "docs/BACKLOG.md"})
+RECORDS = frozenset({"NOTES.md", "docs/PLAN.md"})
 
 STOP = frozenset(
     """a an and are as at be been but by can do does each for from has have

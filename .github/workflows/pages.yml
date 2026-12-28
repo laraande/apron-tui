@@ -5,7 +5,7 @@ name: Pages
 # pages built by tools/pages-index: the project journal, from GitHub's
 # pull requests and workflow runs and the notes in docs/journal; the
 # plan, from docs/PLAN.md, and the same plan as a tech tree; the backlog,
-# from docs/BACKLOG.md and docs/TOOLING.md; and the list of every mockup, among others:
+# from docs/BACKLOG.md, docs/TOOLING.md and their entries; and the list of every mockup, among others:
 #   main          https://<owner>.github.io/<repo>/  (the journal)
 #                 https://<owner>.github.io/<repo>/journal/<yyyy-mm>.html  (a month's days in full;
 #                                     the tool rebuilds journal/ each run)
@@ -34,7 +34,9 @@ on:
       - docs/mockups/**
       - docs/PLAN.md
       - docs/BACKLOG.md
+      - docs/backlog/**
       - docs/TOOLING.md
+      - docs/tooling/**
       - docs/journal/**
       - docs/health/**
       - tools/pages-index/**
@@ -203,7 +205,7 @@ jobs:
             ((.previous_filename // "") | startswith("docs/mockups/"))))' \
             "$RUNNER_TEMP/files.lines" > "$RUNNER_TEMP/mockup-changes.json"
           echo "PAGES_CHANGES=$RUNNER_TEMP/mockup-changes.json" >> "$GITHUB_ENV"
-          if grep -qE '^(docs/mockups/|docs/PLAN\.md$|docs/(BACKLOG|TOOLING)\.md$|docs/journal/|tools/pages-index/|\.github/workflows/pages\.yml$|\.github/scripts/pages-publish\.sh$)' <<<"$files"; then
+          if grep -qE '^(docs/mockups/|docs/PLAN\.md$|docs/(BACKLOG|TOOLING)\.md$|docs/(backlog|tooling)/|docs/journal/|tools/pages-index/|\.github/workflows/pages\.yml$|\.github/scripts/pages-publish\.sh$)' <<<"$files"; then
             echo "yes=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Publish the preview

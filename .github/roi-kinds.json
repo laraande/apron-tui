@@ -17,6 +17,7 @@
     "docs/CHAIN*.md",
     "docs/PROCESS.md",
     "docs/TOOLING.md",
+    "docs/tooling/",
     "docs/review/",
     "docs/reviews/",
     "docs/health/",

@@ -29,7 +29,7 @@ commit after the brief commit (the builder's fix commit) and HEAD's tree
 does not change. A batch (a brief whose Reproducing test section has a
 `### Bug <n>: "<BACKLOG title>"` heading per bug) has one fix commit per
 bug: each bug's test files land in the commit that removes that bug's
-docs/BACKLOG.md entry (when none does, the first that changes it: one
+BACKLOG entry, a file under docs/backlog/ (when none does, the first that changes it: one
 closed in part), and every commit before it has them as base does. A file
 belongs to the bug whose test it declares, else to the one whose part of
 the brief names it or, failing that, its nearest folder, else it goes with
@@ -52,6 +52,9 @@ import signal
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import entries  # noqa: E402
 
 REV = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._/~^-]*$")
 TEST = re.compile(r"^Test[A-Z0-9_]\w*$")
@@ -383,15 +386,20 @@ def bug_files(wt, base, pin, bugs):
     return out
 
 
+def backlog_at(wt, commit):
+    """The whole text of the backlog at a commit (entries.py); "" without one."""
+    return entries.rev_text(lambda *args: git(wt, *args, check=False), commit, BACKLOG)
+
+
 def bug_entries(wt, commit, bugs):
-    """The text of each bug's docs/BACKLOG.md entry at a commit (its lines),
+    """The text of each bug's BACKLOG entry at a commit (its lines),
     by the bug's number. Refused for a bug whose entry isn't there."""
-    entries = dict(check_brief().backlog_entries(git(wt, "show", commit + ":" + BACKLOG, check=False)))
+    listed = dict(check_brief().backlog_entries(backlog_at(wt, commit)))
     for g in bugs:
-        if g["title"] not in entries:
+        if g["title"] not in listed:
             raise BatchRefused("bug %d: docs/BACKLOG.md has no entry \"%s\" at the brief commit: a wrong title, or main closed or "
                                "renamed it; the planner corrects the brief, or takes the bug out of it" % (g["n"], g["title"]))
-    return {g["n"]: entries[g["title"]] for g in bugs}
+    return {g["n"]: listed[g["title"]] for g in bugs}
 
 
 def bug_commits(wt, pin, later, bugs):
@@ -404,22 +412,23 @@ def bug_commits(wt, pin, later, bugs):
     cb = check_brief()
     removed, changed = {}, {}
     for c in later:
-        if BACKLOG not in git(wt, "diff-tree", "-z", "--no-commit-id", "--name-only", "-r", "--no-renames", c).split("\0"):
+        if not any(entries.owns(BACKLOG, p) for p in
+                   git(wt, "diff-tree", "-z", "--no-commit-id", "--name-only", "-r", "--no-renames", c).split("\0")):
             continue
-        entries = dict(cb.backlog_entries(git(wt, "show", c + ":" + BACKLOG, check=False)))
+        listed = dict(cb.backlog_entries(backlog_at(wt, c)))
         for g in bugs:
-            if g["title"] not in entries:
+            if g["title"] not in listed:
                 removed.setdefault(g["n"], c)
-            elif entries[g["title"]] != was[g["n"]]:
+            elif listed[g["title"]] != was[g["n"]]:
                 changed.setdefault(g["n"], c)
     out = {**changed, **removed}
     for g in bugs:
         if g["n"] not in out:
-            raise BatchRefused("bug %d: no commit after the brief commit removes or changes its docs/BACKLOG.md entry \"%s\"; "
+            raise BatchRefused("bug %d: no commit after the brief commit removes or changes its BACKLOG entry \"%s\"; "
                                "each bug's fix commit does that" % (g["n"], g["title"]))
         same = [n for n in sorted(out) if out[n] == out[g["n"]]]
         if len(same) > 1:
-            raise BatchRefused("bugs %s: commit %s removes or changes the docs/BACKLOG.md entry of each; "
+            raise BatchRefused("bugs %s: commit %s removes or changes the BACKLOG entry of each; "
                                "each bug has a fix commit of its own, which removes its own entry"
                                % (" and ".join(map(str, same)), out[g["n"]][:12]))
     return out
