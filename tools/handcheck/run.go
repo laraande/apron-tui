@@ -929,8 +929,10 @@ func tomlString(s string) string {
 
 // doStart starts the client in a pane. halfBlocks empties TERM_PROGRAM
 // and LC_TERMINAL, which name a terminal that draws pictures itself (such as
-// rex), so that the client will draw them (M3.12c2) with half-block
-// characters, which a capture shows.
+// rex), and sets STY, so that the client will draw them (M3.12c2) with
+// half-block characters, which a capture shows: Bubble Tea takes STY for GNU
+// screen, and there it doesn't ask the terminal its name or for kitty
+// graphics, which rex would answer.
 func (r *runner) doStart(pane string, halfBlocks bool) error {
 	if b, ok := r.panes[pane]; ok {
 		done, _, err := r.rex.exited(b)
@@ -950,7 +952,7 @@ func (r *runner) doStart(pane string, halfBlocks bool) error {
 		return err
 	}
 	if halfBlocks {
-		env = append(env, "TERM_PROGRAM=", "LC_TERMINAL=") // after checkEnv, which takes only paths
+		env = append(env, "TERM_PROGRAM=", "LC_TERMINAL=", "STY=half-blocks") // after checkEnv, which takes only paths
 	}
 	argv := append(append([]string{"/usr/bin/env"}, env...), expand(r.c.vals["client-run"], r.ph(nil))...)
 	anchor, dir, ratio := r.serverBlock, "right", 70
