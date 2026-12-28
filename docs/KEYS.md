@@ -1,6 +1,6 @@
 # Keys
 
-Every key in apron-tui, what it does, and why it is that key. Agreed on
+The keys of apron-tui, what each does, and why it is that key. Agreed on
 2026-12-28 after a review of all the keys together.
 
 **This page is ahead of the app.** A row marked **M4.1** is agreed but not
@@ -42,8 +42,8 @@ follows the shell, since a terminal cannot receive the `Cmd` keys that chat
 apps use for editing.
 
 1. **`Enter` on a message opens a menu of all its actions**, each with its
-   letter. People recognize an action in a list more easily than they
-   recall a letter, and the menu teaches the letters.
+   letter, if it has one. People recognize an action in a list more easily
+   than they recall a letter, and the menu teaches the letters.
 2. **No action needs a capital letter**, except `G` for the newest message.
    A phone keyboard capitalizes by itself, and `r` and `R` doing different
    things is a trap.
@@ -56,8 +56,11 @@ apps use for editing.
    puts text back.
 6. **Every action has a key or command that every terminal sends.** Keys
    with `Alt`, `Shift`, `F1`–`F12`, `Home`, `End`, `PgUp` and `PgDn` are
-   extras (docs/DESIGN.md §8.3).
-7. **What cannot be undone asks first.**
+   extras (docs/DESIGN.md §8.3). Two actions have only extras: moving by a
+   word, and to the start or end of the row on screen. Without those keys,
+   `←` and `→` get there a character at a time.
+7. **Deleting a message asks first**, since it cannot be undone. Dropping an
+   unsent one does not ask: nobody else has seen it.
 
 ## Writing
 
@@ -67,14 +70,15 @@ The status bar says `WRITE` here (`INSERT` until M4.1).
 |---|---|---|---|
 | Send | `Enter` | now | Every chat app |
 | New line | `Ctrl+J`; `Shift+Enter`, `Alt+Enter` | now | Chat apps use `Shift+Enter`, which not every terminal sends |
+| Cancel a reply, an edit or a thread's title | `Esc` | now | The first `Esc` only cancels |
 | Go to the messages | `Esc`; `↑` in an empty input | now | `↑` needs no wait in tmux, which holds `Esc` for a moment |
-| Edit your last message | `↑`, then `e` | now | In most chat apps `↑` edits at once: `up_edits_last = true` does that |
+| Edit your last message | `↑` until it is selected, then `e` | now | In most chat apps `↑` edits it at once: `up_edits_last = true` does that |
 | Start, end of the line | `Ctrl+A`, `Ctrl+E` | M4.1 | Every shell |
 | Start, end of the row on screen | `Home`, `End` | M4.1 | A long line takes several rows |
 | A word left, right | `Alt+←`, `Alt+→`, `Ctrl+←`, `Ctrl+→`, `Alt+B`, `Alt+F` | M4.1 | The Mac's and the shell's keys |
 | Delete the word before | `Ctrl+W`; `Alt+Backspace` | M4.1 | Every shell |
 | Delete the character after | `Delete` | M4.1 | Its usual meaning |
-| Delete to the end of the line | `Ctrl+K`, with text after the cursor | M4.1 | Every shell. With nothing after the cursor it opens the room switcher: see [below](#choices-that-were-close) |
+| Delete to the end of the line | `Ctrl+K`, with text after the cursor | M4.1 | Every shell. With no text after the cursor it opens the room switcher: see [below](#choices-that-were-close). At the end of a line with more lines under it, it does nothing |
 | Delete to the start of the line | `Ctrl+U` | M4.1 | Most shells; pairs with `Ctrl+K`. Today it deletes the whole line |
 | Put back what was deleted | `Ctrl+Y` | M4.1 | Bash, Claude Code, WeeChat and irssi. Today it turns the mouse on or off |
 | Undo | `Ctrl+Z` | M4.1 | `Cmd+Z` everywhere else |
@@ -93,7 +97,7 @@ M4.1). A letter works directly or in the menu that `Enter` opens.
 | **Everything you can do** | `Enter` | M4.1 | One key instead of ten letters. The likeliest action comes first, so `Enter` twice does it. Today `Enter` unfolds a long message |
 | Older, newer | `↑`, `↓`; `k`, `j` | now | The arrows for everyone, the letters from vim |
 | Oldest, newest | `g`, `G` | now | From vim; the one capital, and harmless |
-| A page down, up | `Space`, `b`; `PgDn`, `PgUp` | now | As in `less` |
+| A page down, up | `Space`, `b`; `PgDn`, `PgUp` | now | As in `less`. `PgUp`, `PgDn`, `Shift+↑` and `Shift+↓` also scroll from the input |
 | Back to writing | `Esc`, `i` | now | `Esc` as in Discord and Telegram |
 | Back to writing | `↓` on the newest message | M4.1 | Undoes the `↑` that got you here |
 | Reply | `r` | now | Discord. (`R` reacts in Slack, so one of them had to lose) |
@@ -103,11 +107,13 @@ M4.1). A letter works directly or in the menu that `Enter` opens.
 | Delete yours, or drop an unsent one | `d` | M4.1 for unsent | One key to get rid of a message. Today an unsent one is `x`. Deleting asks first |
 | Copy the text | `c`; `y` | M4.1 for `c` | `c` for copy; `y` is vim's and stays |
 | Open a link | `o` | now | "Open"; also in the menu |
-| Read as plain text, or see the picture large | `v` | now | "View"; also in the menu |
+| See the picture large | `v` | M4.1 | "View"; also in the menu. It downloads the picture. Today only after `p` has shown it in the room |
+| Read as plain text | `v` on a message without a picture; `p` in the picture view | now | Also in the menu |
 | Show the picture in the room | `p` | now | "Picture"; also in the menu |
 | Copy a link to the message | in the menu | M4.1 | Rare. Today `L` |
 | Move to another room | in the menu | M4.1 | Rare. Today `M` |
-| Try again, on a failed row | `Enter` | M4.1 | The only thing you want there. Today `R` |
+| Try again, on a failed row | `Enter` | M4.1 | The likeliest thing to want there. Today `R` |
+| Read the room again, when it is open to read | `/refresh`; in the menu | M4.1 | New messages do not arrive by themselves there. Today `R` |
 | Load a gap | `Enter`, then `Enter` | M4.1 | The menu, as on a message, with "Load them" first. Today `Enter` loads at once |
 | Mark read past a gap | `/read`; in the menu | M4.1 for the menu | Rare. Today also `m`, which mutes in the room list |
 
@@ -115,16 +121,18 @@ M4.1). A letter works directly or in the menu that `Enter` opens.
 
 | Action | Key | Built | Why |
 |---|---|---|---|
-| **Go to a room by name** | `Ctrl+O` | M4.1 | Works anywhere, whatever you have typed |
+| **Go to a room by name** | `Ctrl+O` | M4.1 | Works whatever you have typed. A view and the reactions need `Esc` first |
 | The same | `Ctrl+K`, unless there is text after the cursor | M4.1 | Slack, Discord, Element and gomuks. Today it always does this |
 | Next, previous room | `Ctrl+N`, `Ctrl+P` | now | WeeChat and irssi |
 | Next, previous room | `Alt+↓`, `Alt+↑` | M4.1 | Five of the six chat apps. Today they step through what you sent; `Ctrl+R` still finds it |
 | Next unread room | `n` on a message or in the room list; `Alt+A` | M4.1 | A common action that had no key. `Alt+A` as in WeeChat, irssi and gomuks |
 | Room by number | `1`–`9` on a message or in the room list; `Alt+1`–`Alt+9` | now | As the sidebar numbers them |
-| Into the room list | `←` or `h` on a message | now | The list is on the left |
+| Into the room list | `←` or `h` on a message | now | The list is on the left. In a narrow window without it, this opens the switcher |
+| First, last in the room list | `g`, `G` | now | As in the messages |
 | Out of the room list | `→` or `l`; `Esc` or `i` to write | now | |
 | Go to the selected room | `Enter` | now | |
 | Mute the selected room | `m`; `/mute` | now | From M4.1 the only meaning of `m` |
+| Copy a link to the selected room or server | `c` | M4.1 | `c` copies, as on a message. Today `L` |
 | Your status, on a server's name | `s`; `/status` | now | |
 
 ## Lists, views and questions
@@ -136,11 +144,12 @@ M4.1). A letter works directly or in the menu that `Enter` opens.
 | Help | `/` filters, `q` closes | now |
 | Menus | also `1`–`9` | now |
 | Reactions | `1`–`5` pick, `:` searches | now |
-| Links | `Enter` opens, `y` copies (and `c`, M4.1), `q` or `o` closes | now |
+| Links | `Enter` copies the link, and opens it where a browser can be reached; `y` copies (and `c`, M4.1); `q` or `o` closes | now |
 | Text view | `Space`, `b`, `g`, `G` scroll, `p` the picture, `q` or `v` closes | now |
-| Picture view | the arrows move over it, `Tab` the next file, `Enter` the next size, `p` the text, `q` or `v` closes | now |
+| Picture view | the arrows move over it, `Tab` the next file, `Shift+Tab` the one before, `Enter` the next size, `p` the text, `q` or `v` closes | now |
 | Preferences | `e` edits the file, `r` reloads it, `p` pauses notifications, `q` closes | now |
-| Server panel | `Tab` the next server, `q` closes | now |
+| Server panel | `Tab` the next server, `Shift+Tab` the one before, `q` closes | now |
+| Long lists and views | also `j`, `k`, `Space`, `b`, `g`, `G`, `PgUp`, `PgDn`, where there is something to scroll | now |
 | A yes or no question | `y` yes, `n` or `Esc` no | now |
 
 ## The app
@@ -149,32 +158,34 @@ M4.1). A letter works directly or in the menu that `Enter` opens.
 |---|---|---|---|
 | Help | `?` outside the input; `F1`; `/keys` | now | `?` as in lazygit and k9s |
 | Help while writing | `Ctrl+/` | M4.1 | `Cmd+/` in four of the six chat apps |
-| Commands, keeping your draft | `/` on a message | M4.1 | So a rare command is reachable with a draft in the input |
+| Commands, keeping your draft | `/` on a message or in the room list | M4.1 | So a rare command is reachable with a draft in the input |
 | Preferences | `,` outside the input; `F2` | now | `Cmd+,` in Slack, Element and Signal |
 | Preferences | `/prefs` | M4.1 | Works while writing in every terminal |
 | Server panel and log | `F3`, `/log` | now | Rare. `S` goes in M4.1 |
 | Mouse on or off | `/mouse` | now | Rare. `Ctrl+Y` goes in M4.1 |
-| Reconnect now | `/reconnect`; `Ctrl+T` | now | Rare. From M4.1 `Ctrl+T` works only while disconnected, when the status bar names it |
+| Reconnect now | `/reconnect`; `Ctrl+T` | now | Rare. `Ctrl+T` does something only while a server is disconnected, when the status bar names it |
 | Redraw | `Ctrl+L` | now | Every shell |
 | Quit | `Ctrl+C`; `/quit` | now | Asks first when something is unsent |
 
 ## What changes in M4.1
 
-The keys move together, so there is one change to learn, before the first
-release.
+All of this lands before the first release, so nobody has to learn a key
+twice.
 
 | Today | From M4.1 |
 |---|---|
 | `Ctrl+K` always opens the room switcher | `Ctrl+O` always does; `Ctrl+K` deletes when there is text after the cursor |
 | `Ctrl+U` deletes the whole line | Deletes to its start |
 | `Ctrl+Y` turns the mouse on or off | Puts back deleted text; the mouse is `/mouse` |
-| `Ctrl+T` always reconnects | Only while disconnected |
 | `Alt+↑`, `Alt+↓` step through what you sent | Previous and next room |
 | `Enter` unfolds a message, or loads a gap | Opens the menu, with that first |
 | `R` tries again | `Enter` |
+| `R` reads a room open to read again | `/refresh`, or the menu |
+| `v` shows a picture only after `p` | It shows the picture at once |
 | `x` drops an unsent message | `d` |
 | `m` on a message marks read past a gap | `/read`, or the menu |
 | `L`, `M` copy a message's link, move it | In the menu |
+| `L` in the room list copies a link | `c` |
 | `S` opens the server panel | `F3` or `/log` |
 
 `Ctrl+U` was also to open a member list in an empty input. That was never
@@ -280,15 +291,17 @@ What the guidance says:
 | Chrome on a Mac, in every app | `Ctrl+G`, for Gemini | `Ctrl+X` `Ctrl+E`; or turn it off in Chrome: Settings, Gemini in Chrome, "Show Gemini in Mac menu bar and turn on keyboard shortcut on Mac" |
 | screen | `Ctrl+A` | `Home`, or `Ctrl+A` then `a` |
 | tmux | `Ctrl+B`; holds `Esc` for a moment | `↑` in an empty input |
-| Terminal.app | `Alt`, until "Use Option as Meta key" is on; `Home`, `End`, `PgUp` and `PgDn` | the key in the same table without them |
+| Terminal.app | `Alt`, until "Use Option as Meta key" is on; `Home`, `End`, `PgUp` and `PgDn` | the key in the same table without them, if it has one |
 
 What each terminal was seen to send is in [TERMINALS.md](TERMINALS.md).
 **Seen in rex on the Mac on 2026-12-28:** `Ctrl+` `A` `E` `O` `W` `X` `Z` and
 `/`, and `Alt+↑`. `Ctrl+G` did not arrive: Chrome's shortcut for Gemini took
 it.
 
-**Not yet seen to arrive:** those keys in Terminal.app and Ghostty, and any
-key at all from rex on the phone. They are checked in slice M4.1a, before the
+**Not yet seen to arrive:** those `Ctrl` keys in Terminal.app and Ghostty
+([TERMINALS.md](TERMINALS.md) has `Alt+↑` for both), the other new `Alt`,
+`Ctrl+←`, `Ctrl+→`, `Home`, `End` and `Delete` keys, and any key at all from
+rex on the phone. They are checked in slice M4.1a, before the
 keys move; a key that does not arrive is changed here.
 
 ## Sources

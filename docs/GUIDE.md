@@ -4,7 +4,7 @@ How the chat UI works, in detail. To try it first, start with the
 [README](../README.md). In the app, `?` (or `F1`) lists the keys that work
 now, and you can filter the list.
 
-Every key on one page, with the reason for each and the changes agreed for
+The keys on one page, with the reason for each and the changes agreed for
 M4.1, is in [KEYS.md](KEYS.md).
 
 The other commands (`login`, `tail`, `check`, ...) are in
