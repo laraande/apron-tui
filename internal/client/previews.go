@@ -20,8 +20,9 @@ import (
 
 // Preview is a preview's picture as the client hands it out.
 type Preview struct {
-	// Image is the picture made small: at most 800 by 480 pixels of 4
-	// bytes each, its bounds starting at (0,0).
+	// Image is the picture in pixels of 4 bytes each, its bounds starting
+	// at (0,0): made small to at most 800 by 480 (FetchPreview), or at its
+	// own size, at most preview.MaxPixels (FetchPicture).
 	Image image.Image
 	// Size is the picture's own, upright, before it was made small.
 	Size image.Point
@@ -46,6 +47,8 @@ type previewQueue struct {
 	// fetch is preview.Fetcher.Fetch with the session's roots and dialer;
 	// tests replace it.
 	fetch func(ctx context.Context, server, url string, list preview.Origins) (image.Image, image.Point, error)
+	// whole is as fetch, keeping the picture at its own size.
+	whole func(ctx context.Context, server, url string, list preview.Origins) (image.Image, image.Point, error)
 	// media are the addresses that the newest server frame lists (ext:media):
 	// none before the first. read is preview.NewOrigins, which tests wrap.
 	media preview.Origins
@@ -95,6 +98,21 @@ func (s *Session) HasPreview(url string) bool {
 // ended since the ask. One that a server frame drops after the ask keeps its
 // place: ErrNoPreview then comes at its turn, with no request.
 func (s *Session) FetchPreview(ctx context.Context, url string) func() (Preview, error) {
+	return s.fetchPicture(ctx, url, s.previews.fetch)
+}
+
+// FetchPicture is FetchPreview for the picture at its own size, never made
+// small (DESIGN §4.6, §8.10): at most preview.MaxPixels pixels. It takes its
+// turn in the same order.
+func (s *Session) FetchPicture(ctx context.Context, url string) func() (Preview, error) {
+	return s.fetchPicture(ctx, url, s.previews.whole)
+}
+
+// fetchPicture takes the place in the order and waits for it (FetchPreview),
+// then fetches with get.
+func (s *Session) fetchPicture(ctx context.Context, url string,
+	get func(ctx context.Context, server, url string, list preview.Origins) (image.Image, image.Point, error),
+) func() (Preview, error) {
 	var called atomic.Bool
 	q := &s.previews
 	a, err := q.ask(ctx, s.HasPreview(url))
@@ -115,7 +133,7 @@ func (s *Session) FetchPreview(ctx context.Context, url string) func() (Preview,
 		}
 		// The list is looked at again, right before the request: an address
 		// dropped since the ask is not requested (ErrNoPreview).
-		img, size, err := q.fetch(a.ctx, s.cfg.Address, url, q.listed())
+		img, size, err := get(a.ctx, s.cfg.Address, url, q.listed())
 		// A cancel is no failure, and wins over one that came with it.
 		if cancelled := q.cancelled(a); cancelled != nil {
 			return Preview{}, cancelled

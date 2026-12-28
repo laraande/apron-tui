@@ -149,7 +149,9 @@ func (f *Fetcher) Fetch(ctx context.Context, server, url string, list Origins) (
 	if err != nil {
 		return nil, image.Point{}, err
 	}
-	// Still under the slot: at most one full-size picture is in memory.
+	// Still under the slot: at most one decoder's picture is in memory, with
+	// the copy of it that shrink makes. A copy kept at its own size
+	// (MaxWidth, MaxHeight) outlives the slot.
 	m, err := f.shrink(ctx, full)
 	if err != nil {
 		return nil, image.Point{}, err

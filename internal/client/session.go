@@ -247,6 +247,10 @@ func New(cfg Config) (*Session, error) {
 	}
 	s := &Session{cfg: cfg, log: l, events: make(chan Event), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), askPoke: make(chan struct{}, 1), quotePoke: make(chan struct{}, 1), rand: rand.Float64}
 	s.previews.fetch = (&preview.Fetcher{RootCAs: cfg.RootCAs, DialContext: cfg.DialContext}).Fetch
+	// A side of the most pixels holds every picture a fetch takes, so none
+	// is made small.
+	s.previews.whole = (&preview.Fetcher{RootCAs: cfg.RootCAs, DialContext: cfg.DialContext,
+		MaxWidth: preview.MaxPixels, MaxHeight: preview.MaxPixels}).Fetch
 	s.previews.read = preview.NewOrigins
 	return s, nil
 }

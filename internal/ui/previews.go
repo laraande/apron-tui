@@ -59,13 +59,27 @@ type previewFile struct {
 // itemFiles are an item's files with a preview, for one snapshot, until a
 // server frame or the closing of a drawn preview clears them.
 type itemFiles struct {
-	log     uint64
-	deleted bool
-	list    []previewFile
+	snap snapshot
+	list []previewFile
 	// counted are the files p is about, where list has more than ten, as
 	// of the Shell's previewGen gen.
 	counted []previewFile
 	gen     int
+}
+
+// snapshot tells a message's snapshots apart: a tombstone may have the
+// log_id of the one it replaces (§4.4, store.wins).
+type snapshot struct {
+	log     uint64
+	deleted bool
+}
+
+func (it *item) snapshot() snapshot { return snapshot{uint64(it.log), it.row.Msg.Deleted} }
+
+// hasFiles reports whether item it can have files with a preview: not a row
+// of your own, nor a tombstone.
+func (it *item) hasFiles() bool {
+	return !it.block() && !it.own && it.m.Body != nil && (it.notice || !it.row.Msg.Deleted)
 }
 
 // openPreview is a preview that p opened and nothing closed yet: waiting or
@@ -135,18 +149,36 @@ func (m *Shell) serverHasPreview(i int, url string) bool {
 // read once per snapshot, and again after a server frame (mediaFrame) and
 // after a drawn preview of it closed (closePreview).
 func (m *Shell) filesOf(p *paneData, it *item) []previewFile {
-	if it.block() || it.own || it.m.Body == nil || !it.notice && it.row.Msg.Deleted {
+	if !it.hasFiles() {
 		return nil
 	}
-	if f, ok := p.files[it.key]; ok && f.log == uint64(it.log) && f.deleted == it.row.Msg.Deleted {
+	if f, ok := p.files[it.key]; ok && f.snap == it.snapshot() {
 		return f.list
 	}
+	var list []previewFile
+	eachFile(p, it, func(f previewFile) {
+		// M3.12d, B7: a drawn one stays when its address is no longer
+		// listed, for what is shown is not removed (§3.1).
+		o := m.previews[f.key]
+		if m.serverHasPreview(p.srv, f.url) || o != nil && o.got && o.url == f.url {
+			list = append(list, f)
+		}
+	})
+	if p.files == nil {
+		p.files = map[itemKey]itemFiles{}
+	}
+	p.files[it.key] = itemFiles{snap: it.snapshot(), list: list}
+	return list
+}
+
+// eachFile calls do for each finished file of item it, in the embeds' order,
+// with its key, its index among the cards and its og.image URL.
+func eachFile(p *paneData, it *item, do func(previewFile)) {
 	all := embeds(it.m.Body)
 	ids := map[string]int{}
 	for _, e := range all {
 		ids[e.id]++
 	}
-	var list []previewFile
 	card := 0
 	for _, e := range all {
 		if e.kind != "upload" {
@@ -158,20 +190,10 @@ func (m *Shell) filesOf(p *paneData, it *item) []previewFile {
 			if e.id == "" || ids[e.id] > 1 {
 				k.id, k.place = "", card
 			}
-			// M3.12d, B7: a drawn one stays when its address is no longer
-			// listed, for what is shown is not removed (§3.1).
-			o := m.previews[k]
-			if m.serverHasPreview(p.srv, e.image) || o != nil && o.got && o.url == e.image {
-				list = append(list, previewFile{key: k, card: card, url: e.image})
-			}
+			do(previewFile{key: k, card: card, url: e.image})
 		}
 		card++
 	}
-	if p.files == nil {
-		p.files = map[itemKey]itemFiles{}
-	}
-	p.files[it.key] = itemFiles{log: uint64(it.log), deleted: it.row.Msg.Deleted, list: list}
-	return list
 }
 
 // countedFiles are the files p is about (B2): the first ten that have a
@@ -343,13 +365,18 @@ func (m *Shell) previewLine(text string, st style) line {
 
 // previewBox is the box of a picture of size in a pane w cells wide, with
 // cells of cell pixels (B14): at most 40 by 12 and the room behind the
-// indent, the picture's shape kept, at least 1 by 1; a picture that fits
-// keeps its size, to whole cells below it.
+// indent (boxIn).
 func previewBox(size, cell image.Point, w int) (cols, rows int) {
-	maxC := max(min(maxPreviewCols, w-previewIndent), 1)
+	return boxIn(size, cell, max(min(maxPreviewCols, w-previewIndent), 1), maxPreviewRows)
+}
+
+// boxIn is the box of a picture of size within maxC by maxR cells of cell
+// pixels: the picture's shape kept, at least 1 by 1; a picture that fits
+// keeps its size, to whole cells below it.
+func boxIn(size, cell image.Point, maxC, maxR int) (cols, rows int) {
 	sx, sy := max(size.X, 1), max(size.Y, 1)
 	cw, ch := max(cell.X, 1), max(cell.Y, 1)
-	if sx <= maxC*cw && sy <= maxPreviewRows*ch {
+	if sx <= maxC*cw && sy <= maxR*ch {
 		// One side to whole cells below the picture and the other above,
 		// so that fitting never enlarges it: the pair that shrinks it
 		// less. A side under a cell has none below, so the other one is
@@ -360,11 +387,11 @@ func previewBox(size, cell image.Point, w int) (cols, rows int) {
 		}
 		return (sx + cw - 1) / cw, fr
 	}
-	scale := min(float64(maxC*cw)/float64(sx), float64(maxPreviewRows*ch)/float64(sy))
+	scale := min(float64(maxC*cw)/float64(sx), float64(maxR*ch)/float64(sy))
 	in := func(px, c, most int) int {
 		return min(max(int(math.Round(float64(px)*scale/float64(c))), 1), most)
 	}
-	return in(sx, cw, maxC), in(sy, ch, maxPreviewRows)
+	return in(sx, cw, maxC), in(sy, ch, maxR)
 }
 
 // drawRow is a pane row as it is drawn now: a picture's row is marked for
@@ -546,6 +573,7 @@ func (m *Shell) closeItemPreviews(ref roomRef, item itemKey) {
 
 // closeServerPreviews closes server i's previews.
 func (m *Shell) closeServerPreviews(i int) {
+	m.dropViewPicture(i) // M3.12e1, B15: a sign-out or another account
 	var gone []previewKey
 	for k := range m.previews {
 		if k.ref.srv == i {
@@ -655,6 +683,11 @@ func (m *Shell) syncPreviews() tea.Cmd {
 		m.previewsInView = view
 		m.pictures.SetView(view)
 	}
+	// M3.12e1, B12: while the view shows a picture or its lines, the room
+	// asks for no other.
+	if m.viewer.pic.on {
+		return m.askViewPicture()
+	}
 	var cmds []tea.Cmd
 	for _, k := range view {
 		o, srv := m.previews[k], k.ref.srv
@@ -721,6 +754,7 @@ func (m *Shell) previewDone(msg previewMsg) {
 // imageSupport notes a cell's size, which the boxes are worked out from
 // (B14, B18).
 func (m *Shell) imageSupport(msg tea.ImageSupportMsg) {
+	m.halfBlocks = msg.Protocol == tea.ImageProtocolHalfBlocks // M3.12e1, B5
 	cell := image.Pt(msg.CellWidth, msg.CellHeight)
 	if cell.X <= 0 || cell.Y <= 0 {
 		cell = defaultCell

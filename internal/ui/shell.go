@@ -784,9 +784,13 @@ type Shell struct {
 	cell              image.Point
 	imageSupportAsked bool
 	noColors          bool
+	// halfBlocks: the terminal draws images with half-blocks (M3.12e1, B5).
+	halfBlocks bool
 	// hasPreview and fetchPreview stand in for the sessions in tests.
 	hasPreview   func(i int, url string) bool
 	fetchPreview func(i int, ctx context.Context, url string) func() (client.Preview, error)
+	// fetchPicture is as fetchPreview, for the view's picture.
+	fetchPicture func(i int, ctx context.Context, url string) func() (client.Preview, error)
 	// titleCleans counts the room titles cleaned for `#room_id` (M3.10d,
 	// B7), titleSteps the collision keys noted and looked up for them
 	// (M3.10g, B3).
@@ -910,6 +914,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd = tea.Batch(cmd, m.lookForMessage()) // the message an Apron link names
 	m.ahead()                                // the load ahead, where the pane settled (M2.4a3)
 	m.scrolled()
+	m.checkViewPicture()                   // M3.12e1, B15, B16
 	cmd = tea.Batch(cmd, m.syncPreviews()) // M3.12c2, B6: what is in view
 	m.readCurrent()
 	m.saveActive()
@@ -1046,6 +1051,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		}
 	case previewMsg:
 		m.previewDone(msg)
+	case pictureMsg:
+		m.pictureDone(msg)
 	case tea.ImageSupportMsg:
 		m.imageSupport(msg)
 	case tea.ColorProfileMsg:
