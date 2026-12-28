@@ -1,21 +1,21 @@
 {
  "date": "2026-12-28",
- "commit": "f11bf3e0ae4f0a6ebd7bcea9469a52a4e6473965",
+ "commit": "2fdace2093860e02041abd5f01563f6100c63451",
  "lines": {
   "ci": 1582,
-  "docs": 71200,
+  "docs": 71302,
   "integration": 1931,
-  "production": 59497,
+  "production": 59492,
   "testdata": 17717,
   "testinfra": 2924,
-  "tests": 162575,
+  "tests": 162797,
   "tooling": 21932,
   "website": 20936
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 26900,
+   "code": 26896,
    "tests": 72531
   },
   {
@@ -30,8 +30,8 @@
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3303,
-   "tests": 15829
+   "code": 3302,
+   "tests": 16051
   },
   {
    "path": "internal/signin",
@@ -295,7 +295,7 @@
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1132
+   "lines": 1129
   },
   {
    "file": "internal/client/outbox.go",
