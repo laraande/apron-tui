@@ -5211,12 +5211,13 @@ Mentions (§3.5.5, A.3; decision 8):
     the server but the status number. A cancel is no failure and has no
     words.
   - **How it is drawn.** apron-tui sends the terminal a picture it encoded
-    itself: the sender's bytes never reach the terminal. Kitty graphics where
-    Bubble Tea finds them, and in rex (`TERM_PROGRAM` is `rex`, any case, with
-    neither `TMUX` nor `STY` set); else what Bubble Tea picks: iTerm2 images,
-    sixel or half-blocks. The terminal is asked at the first `p` that opens,
-    not before; until it answers the loading line stands. In ASCII mode, or
-    without colors (`NO_COLOR`, or a terminal with none), no card has a `p`
+    itself: the sender's bytes never reach the terminal. Bubble Tea picks how,
+    in every terminal, apron-tui having no rule of its own: kitty graphics
+    where it finds them (rex among them), with 256 colors or more; else iTerm2
+    images, sixel or half-blocks. The terminal is asked at the first `p` that
+    opens, not before; the loading line stands until it answers or a second has
+    passed, and a later answer still makes the picture sharp. In ASCII mode,
+    or without colors (`NO_COLOR`, or a terminal with none), no card has a `p`
     hint, nothing is fetched, and `p` says `no preview: this terminal can't
     show one` in the status bar; turning ASCII mode on closes every preview.
   - **What is fetched.** Only an open preview that is in view, one ask at each
