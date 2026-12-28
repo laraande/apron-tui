@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 706,
+  "head": "71fef971924426709121decda5de56264eb2f49f",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "2d17257bdbdbfc8a58c2c933dc42f1a634ff07d6",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-27T21:35:46-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-quiet-after-new-sign-in.hc",
+      "sha256": "57925e2a19561716e8f64973f47c5ed156ba727668a4e71cef65ed88045b8aa4",
+      "checks": [
+        {
+          "label": "a pause and Do not disturb show in the status bar and on the heading",
+          "result": "pass"
+        },
+        {
+          "label": "server restart signs the account out",
+          "result": "pass"
+        },
+        {
+          "label": "after a sign-in as a guest nothing says paused or dnd",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=706",
+  "published_by": "laraande"
+}
