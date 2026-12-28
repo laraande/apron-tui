@@ -1,22 +1,22 @@
 {
  "date": "2026-12-28",
- "commit": "5d9ea2a9282870210803e77f6864f4986c3e7d51",
+ "commit": "f4e18a0efb1696a92071b83f264d26e2b8619066",
  "lines": {
   "ci": 1582,
-  "docs": 71727,
+  "docs": 71902,
   "integration": 1931,
-  "production": 59506,
+  "production": 59537,
   "testdata": 17744,
   "testinfra": 2924,
-  "tests": 163122,
+  "tests": 163671,
   "tooling": 22132,
   "website": 21402
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 26896,
-   "tests": 72535
+   "code": 26913,
+   "tests": 73058
   },
   {
    "path": "internal/client",
@@ -25,8 +25,8 @@
   },
   {
    "path": "internal/render",
-   "code": 3435,
-   "tests": 5584
+   "code": 3449,
+   "tests": 5610
   },
   {
    "path": "cmd/apron-tui",
@@ -117,7 +117,7 @@
  "clones": [
   [
    "internal/ui/input.go:610,617",
-   "internal/ui/mouse.go:459,466"
+   "internal/ui/mouse.go:478,485"
   ],
   [
    "cmd/apron-tui/signals.go:70,82",
@@ -182,6 +182,12 @@
    "at": "internal/render/mention.go:359"
   },
   {
+   "score": 60,
+   "pkg": "ui",
+   "func": "(*Shell).layoutItems",
+   "at": "internal/ui/pane.go:754"
+  },
+  {
    "score": 59,
    "pkg": "client",
    "func": "(*sidebar).capListing",
@@ -204,12 +210,6 @@
    "pkg": "client",
    "func": "(*loop).liveRoomUpdate",
    "at": "internal/client/live.go:362"
-  },
-  {
-   "score": 56,
-   "pkg": "ui",
-   "func": "(*Shell).layoutItems",
-   "at": "internal/ui/pane.go:751"
   },
   {
    "score": 55,
@@ -287,7 +287,7 @@
  "biggest": [
   {
    "file": "internal/ui/pane.go",
-   "lines": 1377
+   "lines": 1384
   },
   {
    "file": "internal/ui/outbox.go",
