@@ -99,7 +99,9 @@ and adds something the user can run or check.
 | **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log` — sliced | Copy a message link | done |
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | done |
 | **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10, but for M3.12a and b, which come before M3.10l, and c1 to c3, built beside M3.10l and before M3.10m (the user, 2026-12-26) | See a shared picture in the message pane | in progress |
-| **M4.x** | One PR each: `/upload`; append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
+| **M4.1** | Editing the input: word keys, `Home` and `End`; lines broken between words, `Up` and `Down` by the rows on screen; undo, and the text in your editor — sliced | Fix a word in the middle of a long message without retyping it | next |
+| **M4.2** | Sending files: `/upload`, then a picture dropped or pasted into the terminal — sliced | Drop a screenshot on the terminal, type a caption, press `Enter` | next |
+| **M4.x** | One PR each: append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
 | **M7** | Pi performance and compatibility: M5's owed Pi checks moved here, and the time budgets measured on the Pi 5 in rex, driven by M6's load mode (see Next) — sliced | Run the load scenarios on the Pi; each budget's number is in its PR | next |
@@ -861,11 +863,37 @@ before M3.10's last slice; the table moved here once M3.10 was done.
 | **e2** its size, and moving over it | After e1. `Enter` goes on to the full width, then to actual size, then back, a step that would look about the same left out. Where the picture is larger than the screen, the keys that scroll, with `h`, `l`, Left and Right, and the wheel move over it, and the top line says how far. The mouse is apron-tui's only while there is something to move over, and the room drops what is left of a swing after such a view closes. A resize, and `p` to the text and back, keep the size and the place. On a picture a narrow status bar gives up the guest mark, the server's name and `live` for the hint that names its keys. One PR (the user, 2026-12-28). The same mockup | none of its own; extends item 21 | in review; brief `docs/briefs/M3.12e2.md`; closes no §12 item of its own (extends item 21) | #710 |
 | **c3** taps, and rex over ssh | After c2, and after e2. A tap on a card's `p` hint acts as `p`; kitty graphics in rex also over ssh, where no variable names it: the terminal is asked its name at the start | item 21 (the rest) | planned | |
 
+## Planned: M4.1 and M4.2, writing
+
+Agreed 2026-12-28 (the user): editing and attaching are designed together,
+since both change the input. Mockup: `docs/mockups/m4.1-input.html`, whose
+decisions are agreed (the user, 2026-12-28). The room switcher moves to
+`Ctrl+O`, so that `Ctrl+K` can delete to the end of the line.
+
+The design of `/upload` (D§8.7) says that a path a terminal pastes after a
+drag and drop cannot be sent when apron-tui runs on another machine. That no
+longer holds in rex, whose Mac, iOS and Windows apps copy a dropped or pasted
+file to the terminal's host and type its path there. M4.2 corrects D§8.7, and
+changes two more of its rules: an attached file is sent without the question,
+since its name and size are in view (the mockup's decision 6), and a message
+may hold several files (decision 7). `/upload` with a typed path still asks.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M4.1a** the key review | First a review of every key, agreed with the user on a mockup of its own (BACKLOG "Review every key", which it closes); then the keys that move, at once. Known so far: `Ctrl+O` opens the room switcher everywhere, and `Ctrl+K` still does too until M4.1d. By itself, for the many goldens it changes. The new keys of all four slices are checked here, in rex on the Mac and the phone and in Terminal.app, and get their steps in `keys --record` or a line in `assumedKeys` | none of its own | planned | |
+| **M4.1b** keys | Move by a word, to the start and end of the line typed (`Ctrl+A`, `Ctrl+E`) and of the row on screen (`Home`, `End`); delete a word (`Ctrl+W`, `Alt+Backspace`) and the character after the cursor. `Alt` with one of these keys edits instead of acting as `Esc`, then the key. Takes the basics out of BACKLOG "Key profiles"; `Ctrl+Y` stays | none of its own | planned | |
+| **M4.1c** rows | The input breaks lines between words, `Up` and `Down` move by the rows on screen, and a click or tap places the cursor. Holds BACKLOG "Wrap the input at word breaks", with its tests | none of its own | planned | |
+| **M4.1d** undo and the editor | `Ctrl+Z` takes back typing, a deletion or a paste (`Ctrl+_` too, where it arrives; with the kitty protocol it has another name). `Ctrl+K` deletes to the end of the line when the input has text, and opens the switcher otherwise. `Ctrl+G` opens the draft in `$VISUAL` or `$EDITOR`, and saving puts it back without sending; zellij keeps `Ctrl+G`, so the review finds a second way in | none of its own | planned | |
+| **M4.2a** `/upload` | D§8.7's steps: the checks on the file, the question, the write, progress, cancel and failures, whose errors hold no URL path or query | item 6a, item 7 (the write), [S-M7] for the PUT | planned | |
+| **M4.2b** attach by drop or paste | A paste that is only paths of existing files attaches them to the draft, shown above the text: a picture at once, any other file after a question; `Enter` sends them with the text as the caption, in one message of at most 10 files, and asks first when more than three are attached, since not all of them show. First check what rex types for a dropped file | extends item 6a | planned | |
+
 ## Next
 
-- **M4.x** `/upload` (the card is M3.12a); append embeds, with `actions`
-  embeds; VT pre-filter and terminal embeds; notifications; member list and
-  status, with room descriptions.
+- **M4.1** and **M4.2**, writing, come first in M4, once M3 is done (the
+  user, 2026-12-28): the slices are in "Planned" above. The card of an
+  upload is M3.12a.
+- **M4.x** Append embeds, with `actions` embeds; VT pre-filter and terminal
+  embeds; notifications; member list and status, with room descriptions.
 - **M5** `pipe`, `send` and `login --qr`.
   With it, the phone hand checks owed from M2.2, M2.3 and M2.4, moved
   here from the M2 review on 2026-12-14 (the user): the whole UI on the
@@ -1132,7 +1160,8 @@ Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass
 
 ### M4
 
-All open, for the M4.x PRs:
+All open: item 6a, the write of item 7 and [S-M7] for the PUT for M4.2, the
+rest for the M4.x PRs:
 
 1. `terminal.json` with the pre-filter.
 2. Pre-filter bounds [S-H1, V-S-1].

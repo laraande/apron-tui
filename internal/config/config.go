@@ -206,8 +206,9 @@ func readServers(dir string) ([]Server, error) {
 
 // ContentError is a file that was read and does not parse, or holds a value
 // of the wrong type or a key this build does not know. Err's text may quote
-// the file (a key, a word), so a caller that must not show what is in it
-// leaves Err out; every other field is safe to show.
+// the file (a key, a word). Error() is safe to show for servers.toml, whose
+// addresses may hold a secret: it says what is wrong without Err. For
+// config.toml it holds Err. Every other field is safe to show.
 type ContentError struct {
 	Path string
 	Line int // 0 when not known
@@ -218,9 +219,31 @@ type ContentError struct {
 	// its key takes, such as [server] for [[server]].
 	WrongType bool
 	Err       error
+	// serverList: the file is servers.toml, so Error leaves Err out.
+	serverList bool
 }
 
-func (e *ContentError) Error() string { return e.Path + ": " + e.Err.Error() }
+// Error is what is wrong with the file. For servers.toml it gives the path
+// and what else is known without quoting the file: the line number of a
+// syntax mistake, or that a key is unknown or a value has the wrong type
+// (those two have no line number).
+func (e *ContentError) Error() string {
+	if !e.serverList {
+		return e.Path + ": " + e.Err.Error()
+	}
+	msg := e.Path + " is not a valid server list"
+	const want = "; each server is a [[server]] table with an address"
+	switch {
+	case e.UnknownKey:
+		msg += ": it holds an unknown key" + want
+	case e.WrongType:
+		msg += ": it holds a value of the wrong type" + want
+	}
+	if e.Line > 0 {
+		msg += " (line " + strconv.Itoa(e.Line) + ")"
+	}
+	return msg
+}
 
 // Unwrap returns the parser's error.
 func (e *ContentError) Unwrap() error { return e.Err }
@@ -434,7 +457,7 @@ func decode(path string, v any, strict bool) ([]byte, bool, error) {
 	}
 	md, err := toml.Decode(string(b), v)
 	if err != nil {
-		ce := &ContentError{Path: path, Err: err}
+		ce := &ContentError{Path: path, Err: err, serverList: strict}
 		var pe toml.ParseError
 		if errors.As(err, &pe) {
 			ce.Line = pe.Position.Line
@@ -447,7 +470,7 @@ func decode(path string, v any, strict bool) ([]byte, bool, error) {
 		return nil, false, ce
 	}
 	if u := md.Undecoded(); strict && len(u) > 0 {
-		return nil, false, &ContentError{Path: path, UnknownKey: true, Err: fmt.Errorf("unknown key %s", u[0].String())}
+		return nil, false, &ContentError{Path: path, UnknownKey: true, Err: fmt.Errorf("unknown key %s", u[0].String()), serverList: strict}
 	}
 	return b, true, nil
 }
