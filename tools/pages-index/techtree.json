@@ -347,14 +347,22 @@
    "stated": {"file-card": "PLAN.md \"Now: M3.12, image previews\": they hang from the file card"}
   },
   {
+   "id": "editing",
+   "name": "Easy editing",
+   "lane": "writing",
+   "icon": "inkwell",
+   "benefit": "Move by words, undo a slip, or finish a long message in your own editor.",
+   "covers": ["M4.1"],
+   "inferred": ["send"]
+  },
+  {
    "id": "upload",
    "name": "Send files",
    "lane": "writing",
    "icon": "cart",
-   "benefit": "Send a picture or a file from the machine apron-tui runs on.",
-   "covers": ["M4.x"],
-   "feature": "`/upload`",
-   "stated": {"commands": "PLAN.md M3.1b2: /upload kept back until M4", "file-card": "PLAN.md \"Next\": the card is M3.12a"},
+   "benefit": "Drop a picture on the terminal, or name a file, and send it to the room.",
+   "covers": ["M4.2"],
+   "stated": {"commands": "PLAN.md M3.1b2: /upload kept back until M4", "file-card": "PLAN.md \"Next\": the card of an upload is M3.12a"},
    "inferred": ["send"]
   },
   {
@@ -460,7 +468,7 @@
    "icon": "wheel",
    "benefit": "Ready-made programs to download that you can check are genuine.",
    "backlog": ["Release workflow and 0.1.0", "The release archives carry the third-party notices"],
-   "stated": {"name": "BACKLOG.md \"Release workflow and 0.1.0\": after the name is chosen"}
+   "stated": {"name": "BACKLOG.md \"Release workflow and 0.1.0\": after the name is chosen", "editing": "BACKLOG.md \"Release workflow and 0.1.0\": after \"Review every key\", which M4.1a closes"}
   },
   {
    "id": "release",
@@ -470,7 +478,7 @@
    "benefit": "The first release: install apron-tui with one command and use it every day.",
    "backlog": ["Release workflow and 0.1.0", "Our glyphs with `RUNEWIDTH_EASTASIAN`"],
    "wonder": true,
-   "stated": {"mouse": "BACKLOG.md \"Before the first release\": once M2 is done (M2.4g was its last slice)", "name": "BACKLOG.md \"Before the first release\": the name comes first", "release-workflow": "BACKLOG.md \"Release workflow and 0.1.0\""}
+   "stated": {"mouse": "BACKLOG.md \"Before the first release\": a client used day to day (M2.4g was M2's last slice)", "editing": "BACKLOG.md \"Before the first release\": once its keys are reviewed (M4.1a)", "name": "BACKLOG.md \"Before the first release\": the name comes first", "release-workflow": "BACKLOG.md \"Release workflow and 0.1.0\""}
   },
   {
    "id": "skills",

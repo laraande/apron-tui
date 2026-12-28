@@ -118,9 +118,6 @@ type Options struct {
 	// LinksOff is config.toml's terminal_links = false: no address is
 	// written as a terminal link (termlinks.go, slice M3.10l, B9).
 	LinksOff bool
-	// Kitty draws image previews with kitty graphics, whatever Bubble Tea
-	// would pick: in rex (docs/DESIGN.md §8.10, M3.12c2 B18).
-	Kitty bool
 	// Accounts signs in from inside the UI and connects the servers it
 	// asked about (signin.go, slice M2.3d2); nil: neither.
 	Accounts *Accounts
@@ -786,6 +783,13 @@ type Shell struct {
 	noColors          bool
 	// halfBlocks: the terminal draws images with half-blocks (M3.12e1, B5).
 	halfBlocks bool
+	// imagesOver: it draws them over the text, with sixel or iTerm2, so an
+	// enlarged picture is one cut-out (M3.12e2, B13).
+	imagesOver bool
+	// wheelHeld: the room drops wheel events, the last one at wheelAt, after
+	// an enlarged picture closed (M3.12e2, B15).
+	wheelHeld bool
+	wheelAt   time.Time
 	// hasPreview and fetchPreview stand in for the sessions in tests.
 	hasPreview   func(i int, url string) bool
 	fetchPreview func(i int, ctx context.Context, url string) func() (client.Preview, error)
@@ -969,6 +973,7 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 			m.tickAt = time.Time{}
 		}
 	case tea.KeyPressMsg:
+		m.wheelHeld = false // M3.12e2, B15
 		return m.key(msg)
 	case tea.MouseClickMsg, tea.MouseReleaseMsg, tea.MouseMotionMsg, tea.MouseWheelMsg:
 		switch msg.(type) {

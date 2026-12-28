@@ -34,9 +34,6 @@ func RunShell(parent context.Context, in *os.File, out io.Writer, servers []Serv
 	// (paste_tap.go; docs/DESIGN.md §8.3, UX-9).
 	program := []tea.ProgramOption{tea.WithContext(ctx), tea.WithInput(&pasteTap{File: in}), tea.WithOutput(out),
 		tea.WithoutSignalHandler()}
-	if o.Kitty {
-		program = append(program, tea.WithImageProtocol(tea.ImageProtocolKitty)) // M3.12c2, B18
-	}
 	p := tea.NewProgram(m, program...)
 	var wg sync.WaitGroup
 	run := func(i int, s *client.Session) {

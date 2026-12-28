@@ -755,6 +755,7 @@ func (m *Shell) previewDone(msg previewMsg) {
 // (B14, B18).
 func (m *Shell) imageSupport(msg tea.ImageSupportMsg) {
 	m.halfBlocks = msg.Protocol == tea.ImageProtocolHalfBlocks // M3.12e1, B5
+	m.imagesOver = msg.Protocol == tea.ImageProtocolSixel || msg.Protocol == tea.ImageProtocolITerm2
 	cell := image.Pt(msg.CellWidth, msg.CellHeight)
 	if cell.X <= 0 || cell.Y <= 0 {
 		cell = defaultCell

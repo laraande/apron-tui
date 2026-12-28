@@ -109,6 +109,9 @@ func TestPrefsReloadGolden(t *testing.T) {
 		o.Prefs.Edit = func() (*exec.Cmd, bool, error) { return nil, false, errors.New(msg) }
 		return o
 	}
+	// config's words for a servers.toml with a key it does not know.
+	const unknownKeyList = "~/.config/apron-tui/servers.toml is not a valid server list: " +
+		"it holds an unknown key; each server is a [[server]] table with an address"
 	unknown := reloadable(same)
 	unknown.Prefs.Unknown = []string{"notfy", "theme"}
 	for _, tc := range []struct {
@@ -124,7 +127,9 @@ func TestPrefsReloadGolden(t *testing.T) {
 		{"wontload", withCheck(PrefsChange{Changed: true, At: paneNow.Add(-10 * time.Minute), Settings: true,
 			Err: `idle_after must be a time such as "10s" or "5m", above 0 and at most 24h`}), 100, 26, []string{"f2"}, nil},
 		{"serversbroken", withCheck(PrefsChange{Changed: true, At: paneNow.Add(-10 * time.Minute),
-			Err: `~/.config/apron-tui/servers.toml: unknown key servers`}), 100, 26, []string{"f2"}, nil},
+			Err: unknownKeyList}), 100, 26, []string{"f2"}, nil},
+		{"serversphone", withCheck(PrefsChange{Changed: true, At: paneNow.Add(-10 * time.Minute),
+			Err: unknownKeyList}), 44, 26, []string{"f2"}, nil},
 		{"unknown", unknown, 100, 26, []string{"f2"}, nil},
 		{"quickeditor", reloadable(same), 100, 26, []string{"f2", "e"}, func(m *Shell) { fakeExec(m, nil, 200*time.Millisecond) }},
 		{"phone", reloadable(same), 44, 26, []string{"f2"}, nil},

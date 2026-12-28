@@ -191,7 +191,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | `TestN76_PaneFormatMapping` | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark`, `TestN77_EmphasizedMentionNotStyled` | open, interim |
 | N78 | Which form of "the server's address" is shown, and where | upstream | M2 | `TestN78_HostShownWithTitle`, `TestN78_HostCutFromTheLeft`, `TestN78_StatusBarKeepsTheHostsEnd`, `TestLoginHidesAddressQuery`, `TestSignInNotesHideAddressQuery`, `TestAddServerHidesAddressQuery`, `TestAddServerAlreadyListedNamesHost`, `TestAddServerAlreadyListedSameTitle`, `TestAddServerAlreadyListedHostForms`, `TestN78_AlreadyListedKeepsTheHost`, `TestN78_AlreadyListedEdges`, `TestN78_AlreadyListedFittedAtEachDraw`, `TestN78_AlreadyListedHostileAtEachWidth`, `TestN78_AlreadyListedChangesNothingElse`, `TestN78_AlreadyListedWidthProperty`, `TestAddServerListedNarrowGolden`, `TestN78_LabelNamesServer`, `TestLabelServers`, `FuzzLabelNames` | open, interim (as the web client, the user's call, 2026-12-03) |
-| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestN79_InvalidEntryListed`, `TestN79_BadEntryShown`, `TestN79_BadEntryDoesNotHideAServer`, `TestN79_BadEntryNeverEqualsNormalized`, `TestN79_QueryOnlyFaultIsHidden`, `TestN79_AddServerNeverMatchesABadRow`, `TestN79_OnlyBadEntriesOpenTheUI`, `TestN79_InvalidEntryTextIsSanitized`, `TestN79_InvalidEntryGolden`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`, `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`, `TestN79_UIConnectAfterYes`, `TestN79_UISignInNamesNoFlag`, `TestN79_UIYesLine`, `TestN79_UIYesDials`, `TestN79_FlagLineWinsOverUIYes`, `TestN79_UIYesHoldsForRun`, `TestN79_UIPasteWhileAskingLeavesAddress`, `TestN79_UIQuestionIgnoresEarlyKeys`, `TestN79_UIQuestionCtrlCQuitsWhileSettling`, `TestN79_UINoAsksAgain`, `TestN79_AddServerInsecureAsks`, `TestN79_AddServerInsecureYesHolds`, `TestN79_AddServerAsksAgain`, `TestN79_AddServerAsksQueuedNow`, `TestN79_AddServerQuestionsSettle`, `TestN79_ProblemBeforeStateReason` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI asks in its status bar (M2.3d2); `/add-server` asks for a new address, and again for a server refused by a no (M2.3f) |
+| N79 | A listed server the UI cannot connect | ours | M2 | `TestN79_OneServerDoesNotStopTheUI`, `TestN79_InvalidEntryListed`, `TestN79_BadEntryShown`, `TestN79_BadEntryDoesNotHideAServer`, `TestN79_BadEntryNeverEqualsNormalized`, `TestN79_QueryOnlyFaultIsHidden`, `TestListedLinkHidesToken`, `TestN79_ListedLinksDifferingAfterHash`, `TestN79_AddServerNeverMatchesABadRow`, `TestN79_OnlyBadEntriesOpenTheUI`, `TestN79_InvalidEntryTextIsSanitized`, `TestN79_InvalidEntryGolden`, `TestServerStates`, `TestN79_TailAsksBeforeInsecure`, `TestN79_TailInsecureWithoutAsking`, `TestN79_AskedEveryRun`, `TestN79_LoginAsksBeforeInsecure`, `TestN79_NotAskedUnseen`, `TestN79_CommandsNotAskedUnseen`, `TestN79_CancelledWhileAsking`, `TestN79_NotConnectedNotice`, `TestN79_CheckAsksBeforeInsecure`, `TestN79_CheckInsecureWithoutAsking`, `TestN79_CheckSkipsInsecureGoesOn`, `TestN79_UIAsksBeforeSignIn`, `TestN79_UIAsksAtStart`, `TestN79_UIAskWaitsForOtherQuestion`, `TestN79_UIConnectAfterYes`, `TestN79_UISignInNamesNoFlag`, `TestN79_UIYesLine`, `TestN79_UIYesDials`, `TestN79_FlagLineWinsOverUIYes`, `TestN79_UIYesHoldsForRun`, `TestN79_UIPasteWhileAskingLeavesAddress`, `TestN79_UIQuestionIgnoresEarlyKeys`, `TestN79_UIQuestionCtrlCQuitsWhileSettling`, `TestN79_UINoAsksAgain`, `TestN79_AddServerInsecureAsks`, `TestN79_AddServerInsecureYesHolds`, `TestN79_AddServerAsksAgain`, `TestN79_AddServerAsksQueuedNow`, `TestN79_AddServerQuestionsSettle`, `TestN79_ProblemBeforeStateReason` | open, interim; decided for `ws://` to another machine (the user, 2026-12-03): ask every time, default no; `login`/`tail`/`check` ask; the UI asks in its status bar (M2.3d2); `/add-server` asks for a new address, and again for a server refused by a no (M2.3f). A bad entry shows `#…` for what follows a `#` (decided, the user, 2026-12-28) |
 | N80 | A thread whose parent is not joined, is a thread, is not a valid id, or is the room itself | upstream | M2 | `TestN80_RoomsListedCarryParentAndPrivate`, `TestN80_ThreadWithoutJoinedParentIsARoom`, `TestN80_ThreadMentionsUseDirectParentOnly`, `TestN80_NewThreadParent`, `TestSwitchThreadsAsk`, `TestSwitchThreadsName`, `TestN80_LearnedThreadWithoutItsRoom`, `TestLabelRoomNames` | open, interim; the switcher asks for the threads of the room a new thread would go under, and names a thread whose room is not joined by its own name alone (M3.7a3), as the `o` view and a room it opens do (M3.10d, M3.10j1) and the short label of an Apron link (M3.10f); a public thread counts its direct parent's members for a mention, not a grandparent's, and a parent the client does not hold counts no one, M3.3a1, 2026-12-19 (the user's OK) |
 | N81 | An identity change on a server without `rooms` | ours | M2 | — (nothing to list the new identity's rooms) | open, interim |
 | N82 | A room title that starts with `#` | observe | M2 | `TestN82_TitleWithHashNotDoubled` | open, interim; observe on apron-go/11 and the demo |
@@ -2666,18 +2666,22 @@ first stopped the whole UI for any of them.
   (U+2026, then `@`) in place of a user name or password (`(no address)`
   for an empty one), with the problem
   `servers.toml: <entry>: <error>` as `check` words it; entries shown
-  alike are one row (the user, 2026-12-15). A query inside the kept
-  fragment goes too. A shown entry is never an address `addr.Normalize`
-  returns, so a valid entry of the same server is its own row and
-  `/add-server` never matches a bad row (the user, 2026-12-15). An entry
-  in which any part may be a user name, password or query (its host is
-  not known, or an @ is left outside its query) shows as
-  `(address hidden)` (the user, 2026-12-15, keeping the fix's interim
+  alike are one row (the user, 2026-12-15). What follows the first `#`
+  shows as `…` (`#…`), since a pasted sign-in or invite link has its token
+  there, and a `#` with nothing after it shows as `#` (the user,
+  2026-12-28); so entries that differ only there are one row, and
+  `servers` and `check` print a line for each. The other rules are decided
+  on the whole entry, before the `#` is cut. A shown entry is never an address
+  `addr.Normalize` returns, so a valid entry of the same server is its own
+  row and `/add-server` never matches a bad row (the user, 2026-12-15). An entry
+  in which any part may be a user name, password or query (which part is
+  its host is not known, as when a `?` or `#` comes right after the host
+  and an `@` anywhere after that, or an @ is left outside its query) shows
+  as `(address hidden)` (the user, 2026-12-15, keeping the fix's interim
   answer; the rule's home is `entryShown`, `cmd/apron-tui/ui.go`). An
-  entry refused for its query alone (a control character in it) would
-  show as the address it is without the
-  query, which `addr.Normalize` returns, so it shows as
-  `(address hidden)` too. A row shown with `…@` does not parse as a URL
+  entry refused for its query alone (a control character in it) shows as
+  `(address hidden)` too when it is, without the query, an address as
+  `addr.Normalize` returns it. A row shown with `…@` does not parse as a URL
   (Go refuses a non-ASCII user name), so its sidebar name is the whole
   shown entry, not host and path. The `…` is drawn as it is, also under
   the ASCII locale.
@@ -2734,6 +2738,7 @@ first stopped the whole UI for any of them.
 - Tests: `TestN79_OneServerDoesNotStopTheUI`, `TestN79_InvalidEntryListed`,
   `TestN79_BadEntryShown`, `TestN79_BadEntryDoesNotHideAServer`,
   `TestN79_BadEntryNeverEqualsNormalized`, `TestN79_QueryOnlyFaultIsHidden`,
+  `TestListedLinkHidesToken`, `TestN79_ListedLinksDifferingAfterHash`,
   `TestN79_AddServerNeverMatchesABadRow`,
   `TestN79_OnlyBadEntriesOpenTheUI`,
   `TestN79_InvalidEntryTextIsSanitized`, `TestN79_InvalidEntryGolden`,
@@ -6676,7 +6681,8 @@ spec review, 2026-12-27.
   among the message's files.
 - Cost: when an edit moves such a file, its open preview closes, since the
   file in its place has another address; the `v` view's picture of it goes to
-  the text the same way (M3.12e1).
+  the text the same way (M3.12e1), and its size and place are forgotten
+  (M3.12e2).
 - Code and tests: `eachFile` in `internal/ui/previews.go`, which `filesOf`
   there and `findFile` in `internal/ui/viewpicture.go` use;
   `TestN204_FilesWithoutTheirOwnID`, `TestN204_ViewPictureFollowsThePlace`.

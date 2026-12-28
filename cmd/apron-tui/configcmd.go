@@ -56,11 +56,11 @@ func configWith(env configEnv, args []string, o, e *out.Printer) int {
 		fs.Usage()
 		return 2
 	case pos[0] != "init":
-		e.Printf("config: unknown subcommand %s", sanitize.Line(pos[0]))
+		e.Printf("config: unknown subcommand %s", sanitize.Line(argShown(pos[0])))
 		fs.Usage()
 		return 2
 	case len(pos) > 1:
-		e.Printf("config init: unexpected argument %s", sanitize.Line(pos[1]))
+		e.Printf("config init: unexpected argument %s", sanitize.Line(argShown(pos[1])))
 		return 2
 	}
 	dir, err := env.configDir()
