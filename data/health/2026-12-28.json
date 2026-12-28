@@ -1,22 +1,22 @@
 {
  "date": "2026-12-28",
- "commit": "f5b14f893638509c290aece2a33073acee3f3128",
+ "commit": "f11bf3e0ae4f0a6ebd7bcea9469a52a4e6473965",
  "lines": {
   "ci": 1582,
-  "docs": 70838,
+  "docs": 71200,
   "integration": 1931,
-  "production": 59034,
-  "testdata": 17641,
+  "production": 59497,
+  "testdata": 17717,
   "testinfra": 2924,
-  "tests": 161294,
+  "tests": 162575,
   "tooling": 21932,
   "website": 20936
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 26437,
-   "tests": 71250
+   "code": 26900,
+   "tests": 72531
   },
   {
    "path": "internal/client",
@@ -117,7 +117,7 @@
  "clones": [
   [
    "internal/ui/input.go:610,617",
-   "internal/ui/mouse.go:412,419"
+   "internal/ui/mouse.go:459,466"
   ],
   [
    "cmd/apron-tui/signals.go:70,82",
@@ -136,20 +136,20 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3467,
+ "funcs": 3496,
  "avg_cyclo": 5.27,
  "hot": [
+  {
+   "score": 118,
+   "pkg": "ui",
+   "func": "(*Shell).fitStatus",
+   "at": "internal/ui/statusbar.go:546"
+  },
   {
    "score": 106,
    "pkg": "ui",
    "func": "(*Shell).prefsRows",
    "at": "internal/ui/prefs.go:244"
-  },
-  {
-   "score": 93,
-   "pkg": "ui",
-   "func": "(*Shell).fitStatus",
-   "at": "internal/ui/statusbar.go:542"
   },
   {
    "score": 69,
@@ -295,7 +295,7 @@
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1124
+   "lines": 1132
   },
   {
    "file": "internal/client/outbox.go",
