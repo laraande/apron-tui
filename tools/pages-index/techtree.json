@@ -326,7 +326,7 @@
    "icon": "pennant",
    "benefit": "See the number of unread mentions in your terminal's tab.",
    "covers": ["M3.11"],
-   "stated": {"unread": "PLAN.md M3.11a: counts what the bell counts", "links": "PLAN.md \"Planned\": built after M3.10"}
+   "stated": {"unread": "PLAN.md M3.11a: counts what the bell counts", "links": "PLAN.md M3.11: built after M3.10"}
   },
   {
    "id": "file-card",
