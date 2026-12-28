@@ -1013,3 +1013,47 @@ func BenchmarkDecode(b *testing.B) {
 		})
 	}
 }
+
+// M3.12e1, C11: a Fetcher whose sides are the most pixels keeps a picture at
+// its own size in 4 bytes a pixel, the most a fetch takes among them; one
+// pixel more is too large. A 16-bit PNG and a JPEG turned upright keep their
+// size too.
+func TestKeptAtItsOwnSize(t *testing.T) {
+	gray := image.NewGray(image.Rect(0, 0, 32, 16))
+	turned := withExif(jpegOf(t, gray), tiffOf(binary.BigEndian, 0x0112, 3, 1, 6))
+	for name, tc := range map[string]struct {
+		data []byte
+		size image.Point
+		err  error
+	}{
+		"25 million": {blankPNG(5000, 5000, 8, 0), image.Pt(5000, 5000), nil},
+		// A row of sums for each column would take eight times the copy.
+		"very wide": {blankPNG(13_900_000, 1, 8, 0), image.Pt(13_900_000, 1), nil},
+		"one more":  {pngHeader(25_000_001, 1), image.Point{}, ErrTooLarge},
+		"16-bit":    {pngOf(t, image.NewRGBA64(image.Rect(0, 0, 1000, 600))), image.Pt(1000, 600), nil},
+		"turned":    {turned, image.Pt(16, 32), nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := serve(t, bodyOf(tc.data))
+			p.f.MaxWidth, p.f.MaxHeight = MaxPixels, MaxPixels
+			var m image.Image
+			var size image.Point
+			var err error
+			n := allocated(func() { m, size, err = p.f.Fetch(t.Context(), p.server, p.URL+"/p", Origins{}) })
+			if !errors.Is(err, tc.err) {
+				t.Fatalf("err %v, want %v", err, tc.err)
+			}
+			// DESIGN §4.6: the decode, and the copy beside it.
+			if most := uint64(MaxMemory + 4*tc.size.X*tc.size.Y); n > most {
+				t.Errorf("%d bytes allocated, at most %d", n, most)
+			}
+			if tc.err != nil {
+				return
+			}
+			rgba, ok := m.(*image.RGBA)
+			if !ok || size != tc.size || m.Bounds() != (image.Rectangle{Max: tc.size}) || len(rgba.Pix) != 4*tc.size.X*tc.size.Y {
+				t.Errorf("%T %v of %v", m, m.Bounds(), size)
+			}
+		})
+	}
+}

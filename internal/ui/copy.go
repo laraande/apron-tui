@@ -40,6 +40,9 @@ func (m *Shell) copyKey() tea.Cmd {
 		why := "too large to copy"
 		if viewable {
 			why += "; press v"
+			if m.opensPicture() {
+				why += ", then p" // M3.12e1, B17
+			}
 		}
 		return m.say(why, stWarn)
 	}
@@ -78,8 +81,13 @@ func (m *Shell) copyNow(text string, viewable bool) tea.Cmd {
 		return tea.Batch(tea.Raw(seq), m.say("copied", stPlain))
 	}
 	start := "copied" + m.glyphs().dash
-	said := m.say(start+"if nothing was copied, press v", stPlain)
-	m.notice.short = sanitize.Line(start + "no paste? press v")
+	long, short := "if nothing was copied, press v", "no paste? press v"
+	if m.opensPicture() {
+		// M3.12e1, B17: with the picture open, v shows that first.
+		long, short = "if nothing was copied, press v, then p", "no paste? v, then p"
+	}
+	said := m.say(start+long, stPlain)
+	m.notice.short = sanitize.Line(start + short)
 	return tea.Batch(tea.Raw(seq), said)
 }
 

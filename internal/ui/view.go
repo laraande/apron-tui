@@ -46,6 +46,9 @@ func (m *Shell) View() tea.View {
 	lines, cursor := m.lines()
 	m.linkFrame(lines)          // on the finished rows, overlays and all (M3.10l)
 	pictures := m.images(lines) // likewise (M3.12c2, B15)
+	if im, ok := m.viewImage(); ok {
+		pictures = append(pictures, im) // M3.12e1: the view's picture
+	}
 	var b strings.Builder
 	for i, l := range lines {
 		if i > 0 {

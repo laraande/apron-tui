@@ -3,6 +3,7 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/x509"
 	"errors"
 	"image"
 	"image/color"
@@ -688,5 +689,36 @@ func TestPreviewsEndWithTheSession(t *testing.T) {
 			noCall(t, calls)
 			h.runEnded()
 		})
+	}
+}
+
+// M3.12e1, B10: FetchPicture keeps the picture at its own size, where
+// FetchPreview makes it small.
+func TestFetchPictureKeepsItsSize(t *testing.T) {
+	var body bytes.Buffer
+	if err := png.Encode(&body, image.NewGray(image.Rect(0, 0, 1000, 600))); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(body.Bytes())
+	}))
+	t.Cleanup(server.Close)
+	pool := x509.NewCertPool()
+	pool.AddCert(server.Certificate())
+	s, err := New(Config{Address: "wss" + strings.TrimPrefix(server.URL, "https") + "/ws", RootCAs: pool})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		fetch func() (Preview, error)
+		size  image.Point
+	}{
+		{s.FetchPreview(t.Context(), server.URL+"/p"), image.Pt(800, 480)},
+		{s.FetchPicture(t.Context(), server.URL+"/p"), image.Pt(1000, 600)},
+	} {
+		r := got(t, run(tc.fetch))
+		if r.err != nil || r.p.Image.Bounds().Size() != tc.size || r.p.Size != image.Pt(1000, 600) {
+			t.Errorf("%v of %v, %v, want %v", r.p.Image, r.p.Size, r.err, tc.size)
+		}
 	}
 }

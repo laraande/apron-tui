@@ -1,6 +1,7 @@
 package preview
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -138,6 +139,29 @@ func TestShrinkMeanByAlpha(t *testing.T) {
 	}
 }
 
+// A picture that is not made small keeps each pixel, its alpha too, and one
+// whose decoder's picture panics is no picture there either.
+func TestShrinkCopies(t *testing.T) {
+	r := rand.New(rand.NewPCG(4, 5))
+	img := image.NewRGBA(image.Rect(3, 2, 40, 25))
+	for i := range img.Pix {
+		img.Pix[i] = uint8(r.IntN(256))
+	}
+	m := shrunk(t, &Fetcher{}, img)
+	if m.Bounds() != image.Rect(0, 0, 37, 23) || !bytes.Equal(m.Pix, img.Pix) {
+		t.Errorf("%v: other pixels", m.Bounds())
+	}
+	clear := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+	clear.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 128})
+	if got := shrunk(t, &Fetcher{}, clear).RGBAAt(0, 0); got != (color.RGBA{R: 128, A: 128}) {
+		t.Errorf("half transparent: %v", got)
+	}
+	bad := flat{w: 2, h: 2, read: new(int), after: func(int) { panic("bad pixel") }}
+	if m, err := (&Fetcher{}).shrink(t.Context(), bad); m != nil || !errors.Is(err, ErrNotPicture) {
+		t.Errorf("a panic: %v, %v", m, err)
+	}
+}
+
 // A JPEG stored on its side comes out upright and small.
 func TestShrinkTurned(t *testing.T) {
 	stored := image.NewGray(image.Rect(0, 0, 1600, 1000))
@@ -209,8 +233,9 @@ func BenchmarkShrink(b *testing.B) {
 }
 
 func TestShrinkCancel(t *testing.T) {
-	for _, size := range []image.Point{{5000, 5000}, {25_000_000, 1}, {1, 25_000_000}} {
-		for _, at := range []int{1, 200_000, 1_000_003} {
+	check := func(size image.Point, at int) {
+		// Made small, and copied at its own size (M3.12e1).
+		for _, f := range []*Fetcher{{}, {MaxWidth: MaxPixels, MaxHeight: MaxPixels}} {
 			ctx, cancel := context.WithCancel(t.Context())
 			read := 0
 			img := flat{w: size.X, h: size.Y, read: &read, after: func(n int) {
@@ -218,13 +243,20 @@ func TestShrinkCancel(t *testing.T) {
 					cancel()
 				}
 			}}
-			m, err := (&Fetcher{}).shrink(ctx, img)
+			m, err := f.shrink(ctx, img)
 			if m != nil || !errors.Is(err, context.Canceled) || read-at > 100_000 {
-				t.Errorf("%v, cancel at %d: %d read after it, %v", size, at, read-at, err)
+				t.Errorf("%v within %d, cancel at %d: %d read after it, %v", size, f.MaxWidth, at, read-at, err)
 			}
 			cancel()
 		}
 	}
+	for _, size := range []image.Point{{5000, 5000}, {25_000_000, 1}, {1, 25_000_000}} {
+		for _, at := range []int{1, 200_000, 1_000_003} {
+			check(size, at)
+		}
+	}
+	// At the last pixel, on a small picture: each one costs a whole pass.
+	check(image.Point{1000, 1000}, 1_000_000)
 }
 
 // A second picture is not decoded until the first has been made small.
