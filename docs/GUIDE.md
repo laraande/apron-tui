@@ -1081,17 +1081,22 @@ out of view, and fetches one again when you come back to it, with
 
 Which terminals show what:
 
-- rex, outside tmux and screen (`TERM_PROGRAM` says `rex`): sharp pictures,
-  drawn with kitty graphics;
-- kitty and Ghostty: kitty graphics. Inside tmux only where tmux lets them
-  through (its `allow-passthrough` option is on); otherwise what tmux itself
-  can draw, Sixel or half-blocks;
-- iTerm2, WezTerm and mintty, outside tmux: their inline images;
-- a terminal that reports Sixel support, and tmux built with it: Sixel;
-- every other terminal with colors, and screen: half-block characters (`▀`),
-  two colors to a cell, so a coarse picture;
+- rex, kitty and Ghostty: sharp pictures, drawn with kitty graphics (kitty and
+  Ghostty with 256 colors or more);
+- iTerm2, WezTerm and mintty: their inline images;
+- another terminal that reports Sixel support: Sixel;
+- every other terminal with colors: half-block characters (`▀`), two colors to
+  a cell, so a coarse picture;
 - with ASCII mode, `NO_COLOR` or a terminal without colors, none: cards name
   no `p`, and `p` says `no preview: this terminal can't show one`.
+
+In screen, pictures are always half-blocks. In tmux on the computer where
+apron-tui runs, they are too, unless `~/.tmux.conf` has `set -g
+allow-passthrough on` (tmux before 3.3 needs no line). With it, rex, kitty and
+Ghostty get kitty graphics, and any other terminal Sixel, if both it and tmux
+support that. The option lets every program in a tmux pane send to your terminal
+directly, as it could without tmux. apron-tui looks once, at the first `p`:
+start it again after a change, or after attaching tmux from another terminal.
 
 ### The picture over the whole screen
 
@@ -2359,6 +2364,8 @@ round, `Esc` then a key typed quickly can arrive as `Alt` and that key: in the
 input, apron-tui takes an `Alt` key it has no use for as `Esc`, then the key.
 For [`y`](#copying-a-message-y), [`o`](#the-links-of-a-message-o) and the
 sign-in link to reach your clipboard, tmux needs `set -g set-clipboard on`.
+For sharp pictures it needs `set -g allow-passthrough on`: see [Image
+previews](#image-previews).
 
 ### zellij
 
