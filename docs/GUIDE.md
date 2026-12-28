@@ -159,6 +159,22 @@ not both fit, the count takes the name's place, never the place of the reason
 or `Ctrl+T now` shown while the server is not connected: the count shows
 beside those when it fits and gives way to them when it does not.
 
+In a short terminal the menus and the completion list are smaller. Where the
+box of a mute, status or pause menu would cut off a choice, the menu puts its
+title in the top border and lists the choices under it, with no blank rows and
+no line of keys; the line under the title and the bottom border stay where
+there are rows left. When not all choices fit (a 4-row screen shows two), the
+list follows the cursor and the top border says which show (`1–2 of 4`). The
+box widens for a long title, which is cut only where the menu can be no wider.
+`1`–`9`, `j`/`k`, `Enter` and `Esc` work as ever, also for a choice out of
+view. At 4 rows (5 with the reply bar, or another bar in its place) the
+completion list is its top border and one row, and the border says which row
+and how to close it (`1 of 23 · Esc close`; where both do not fit, the
+position alone; with one match, only `Esc close`). At 4 rows with such a bar it
+does not open, and `Enter` does what the bar is for with the text as typed: it
+sends the reply (a `/` line still runs as a command), saves the edit or
+creates the thread (for these two a `/` line is text).
+
 In that compact layout under 60 columns nothing names the room: the switcher
 (`←`) does. Below 30 columns or 4 rows, only `apron-tui: terminal too small`.
 
@@ -2062,7 +2078,8 @@ except when it is dropped because the server stopped offering its commands:
 then nothing is asked until the server offers them again, and a dim `asking
 <server>…` row shows under the list until it answers, unless a list kept from
 an earlier connection is shown (shown alone, as for `/emb`, `Enter` sends the
-line as typed).
+line as typed). In a short terminal, a list with room for one row leaves the
+`asking` row out while a command matches.
 
 A server command whose first word is one apron-tui always runs itself (`/keys`,
 `/log`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`, `/nick`),
