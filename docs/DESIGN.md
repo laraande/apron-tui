@@ -42,12 +42,16 @@ the target was v10; it moved when every server we use spoke v11 (NOTES.md).
 | Push interface restructured (`badge` → trigger `unread`); `relay` retires; webhooks (§4.9) | None. We do not use push. |
 | Byte-stream transports skip empty lines (§1) | None. We use WebSocket only. |
 | Push: trigger `unread`, `read` in a payload, unregistering a whole kind (§4.9) | None. We do not use push. |
+| Push: trigger `reactions`, and more records in a `"full"` webhook call (§4.9.2, §4.9.4) | None. We do not use push. |
+| A request `id` can be derived from the operation; a new operation has a new `id`, also after a restart (§1.2, §2.4) | None. Ours are random (D§5.3). |
+| An extension can define rules that refer to roles (§3.3.4, §5.3) | None yet. We use no such extension, so roles stay display only (D§9.9). |
 
-`git diff protocol-v10 HEAD -- PROTOCOL.md` in the submodule confirms it: outside
-§4.9, and the push text in §4's method table (`webhook`, which reaches an
-account only as an HTTPS POST, §4.9.4) and §5.5, the differences are
-editorial. `server.push` is kept undecoded (`TestServerFramePushShapesDecode`
-reads the spec's push fixture and the v10 shape). Section numbers are the same in both
+`git diff protocol-v10 HEAD -- PROTOCOL.md` in the submodule confirms it:
+outside §4.9, and the push text in §4's method table (`webhook`, which reaches
+an account only as an HTTPS POST, §4.9.4) and §5.5, the differences are
+editorial, but for the byte-stream row and the last two rows above.
+`server.push` is kept undecoded (`TestServerFramePushShapesDecode` reads the
+spec's push fixture and the v10 shape). Section numbers are the same in both
 versions; only the titles of §4.9.2–4.9.4 changed, and we use none of them.
 
 So one code path serves both versions. Rules that follow from this:
@@ -1529,7 +1533,8 @@ deviations from the fixtures' profile (D§6.8).
 ### 5.3 Requests and replies
 
 - Every request has a string `id`: 16 random bytes from `crypto/rand`, base32
-  (§2.4 "SHOULD be random").
+  (§2.4 lets a client choose a random one), new for each operation, also
+  after a restart (§1.2).
 - `proto.Conn` keeps `pending[id] → waiter`. A frame with `id` and `result` or
   `error` resolves the waiter. A reply with an unknown `id` is logged and
   dropped.
@@ -7147,7 +7152,8 @@ S-L6. Each is clamped before use:
 
 - The address is shown with the `title` wherever a server is picked or signed
   in to (§3.1, §5.3).
-- Roles are display only (§3.3.4).
+- Roles are display only: by themselves they give no permissions (§3.3.4),
+  and we use no extension whose rules refer to them.
 - A client that asks for a private room checks `private: true` in the
   `room_update.joined` record before it posts there (§4.2.4, §5.3).
 - Frames above the read limit close the connection; the client reconnects with
