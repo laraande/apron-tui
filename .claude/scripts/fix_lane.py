@@ -61,6 +61,9 @@ BACKLOG = "docs/BACKLOG.md"
 # reproducing test may be red because it hangs.
 RED_TIMEOUT = "120s"
 
+# Holds a submodule's commit in its clone while submodules() updates it.
+PIN_REF = "refs/fix-lane/pin"
+
 
 class UsageError(Exception):
     pass
@@ -85,7 +88,7 @@ def env():
 
 
 def submodules(checkout, also=(), timeout=None):
-    """git submodule update --init in a scratch checkout, from the
+    """git submodule update --init in a checkout, from the
     repository's own copy of each submodule (<common git dir>/modules/<name>)
     where it has one: the shared config may point the submodule at GitHub
     over SSH, which fails when the agent refuses (memory, 2026-12-10).
@@ -94,19 +97,24 @@ def submodules(checkout, also=(), timeout=None):
     first copy that holds the commit the checkout needs is used, else the
     first that exists. A local copy without the commit needed falls back
     to the configured URL.
+    A clone the checkout already has (a branch's worktree, rebase.py) is
+    given the commit from that copy first: git fetches a missing one from
+    the clone's own origin, not from the URL set here.
     The clone keeps the local copy as origin: fine for a scratch checkout;
-    worktree.py, which also calls it for branch worktrees, points origin
-    back at the .gitmodules URL afterwards.
+    worktree.py and rebase.py, which also call it for branch worktrees,
+    point origin back at the .gitmodules URL afterwards
+    (worktree.reset_origins).
     timeout (seconds, the caller's time left: fold.py
-    rehearse): the two `submodule update` runs, the ones that clone, share
-    it; each runs in its own process group, killed with it once the time
-    is up, and TimedOut is raised (an interrupt, which no longer reaches
-    that group, kills it too and is raised as it is). The other git commands only read local copies. Without it
-    the updates run in this process group, as before (worktree.py: an
-    SSH passphrase prompt needs the terminal)."""
+    rehearse; rebase.py): the fetch into a clone already there and the two
+    `submodule update` runs, the ones that copy objects, share it; each
+    runs in its own process group, killed with it once the time is up,
+    and TimedOut is raised (an interrupt, which no longer reaches that
+    group, kills it too and is raised as it is). The other git commands
+    copy nothing. Without it these run in this process group, as before
+    (worktree.py: an SSH passphrase prompt needs the terminal)."""
     end = None if timeout is None else time.monotonic() + timeout
     common = os.path.abspath(os.path.join(checkout, git(checkout, "rev-parse", "--git-common-dir").strip()))
-    urls, local_ones = [], []
+    urls, local_ones, given = [], [], []
     # -z: "submodule.<name>.path\n<path>\0", a name may hold spaces
     for entry in git(checkout, "config", "-z", "-f", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$", check=False).split("\0"):
         key, _, path = entry.partition("\n")
@@ -124,6 +132,23 @@ def submodules(checkout, also=(), timeout=None):
         local = (has or copies)[0]
         urls += ["-c", "submodule.%s.url=%s" % (name, local)]
         local_ones.append((name, path))
+        clone = os.path.join(checkout, path)
+        if has and os.path.exists(os.path.join(clone, ".git")):
+            given.append((clone, local, sha))
+    try:
+        for clone, local, sha in given:
+            # Under a ref: git also fetches a commit that no ref reaches.
+            # A failure is left to the updates, which ask the URL.
+            update(clone, ["fetch", "-q", "--no-tags", "--no-recurse-submodules", local, "+%s:%s" % (sha, PIN_REF)], end)
+        update_twice(checkout, urls, local_ones, end)
+    finally:
+        for clone, _, _ in given:  # after a success its HEAD keeps the commit
+            git(clone, "update-ref", "-d", PIN_REF, check=False)
+
+
+def update_twice(checkout, urls, local_ones, end):
+    """submodules()' update: from the local copies (urls, the -c options
+    that name them), then, when that fails, from the configured URLs."""
     if urls and update(checkout, [*urls, "submodule", "update", "-q", "--init"], end)[0] == 0:
         return
     # The failed try left clones whose origin is the local copy: point
