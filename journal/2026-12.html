@@ -142,9 +142,9 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/700">#700</a></p><ul><li><b>Code review</b> (11 findings):</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b> (2 findings): the missing limit, as above; and the N201 notes lacked some interim choices, open questions and test names.</li><li><b>Re-check of the fixes</b> (1 finding): two sentences promised more protection than the code gives.</li><li><b>Second code review</b> (5 findings):</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/702">#702</a></p><ul><li><b>Code review</b> (7 findings): the refresh compared names within one room only; a reused ID could show its first owner&#39;s name; five wording problems in the design document and comments.</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b> (1 finding): the same refresh problem.</li><li><b>Re-check of those fixes</b> (1 finding): the reused-ID rule covered only one of the ways the client learns of a reuse.</li><li><b>Second code review</b> (8 findings):</li><li><b>Last re-check</b> (4 findings):</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>55 runs: 51 passed, 3 cancelled, 1 running · median 3 min</dd>
-  <dt>CodeQL</dt><dd>54 runs: 53 passed, 1 running · median 2 min</dd>
-  <dt>Conformance</dt><dd>12 runs: 11 passed, 1 cancelled · median 1 min</dd>
+  <dt>CI</dt><dd>56 runs: 51 passed, 3 cancelled, 2 running · median 3 min</dd>
+  <dt>CodeQL</dt><dd>55 runs: 53 passed, 2 running · median 2 min</dd>
+  <dt>Conformance</dt><dd>13 runs: 11 passed, 1 cancelled, 1 running · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 23 min, longest 9 h 46 min (<a href="https://github.com/laraande/apron-tui/pull/687">#687</a>)</dd>
  </dl>
 </article>
@@ -331,8 +331,8 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/522">#522</a></p><ul><li><b>Code review</b> (12 findings):</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix.</li><li><b>Re-check</b> of the fixes: the docs said <code>R</code> after a sign-out shows</li><li><b>Second code review</b> (7 nits): the gate&#39;s doc comment and two</li><li><b>After the reviews</b>: the rebase onto main, the edit save brought</li><li><b>After opening</b>: main moved and the PR conflicted in</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/531">#531</a></p><ul><li><b>Code review</b> (high), 14 findings:</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix; six should-fix, all docs:</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>147 runs: 121 passed, <span class="bad">2 failed</span> (docs, ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50750824060">m3/react-write</a>; test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50686663941">fix/stale-handcheck-scenarios</a>), 24 cancelled · median 4 min</dd>
-  <dt>CodeQL</dt><dd>146 runs: 146 passed · median 2 min</dd>
+  <dt>CI</dt><dd>146 runs: 120 passed, <span class="bad">2 failed</span> (docs, ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50750824060">m3/react-write</a>; test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50686663941">fix/stale-handcheck-scenarios</a>), 24 cancelled · median 4 min</dd>
+  <dt>CodeQL</dt><dd>145 runs: 145 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>23 runs: 23 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 20 min, longest 20 h 45 min (<a href="https://github.com/laraande/apron-tui/pull/455">#455</a>)</dd>
  </dl>
@@ -412,7 +412,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/376">#376</a></p><ul><li><b>Code review</b> (the agent reviewed the worktree itself; the skill</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: (1) N149 now says a list can go stale on one</li><li><b>Checklist pass</b>: C8 asserted no &#34;asks once live&#34;: fixed (the old</li><li><b>Re-check of the fixes</b>: a test gap on hidden and local names past</li><li><b>Second code review</b>: (1) a server name typed in full completed to</li><li><b>Re-check of the last fixes</b>: (1) when a new answer replaced a</li><li><b>Re-check of that fix</b>: the <code>▶</code> index kept past the rows shown</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/380">#380</a></p><ul><li><b>Code review</b> (high):</li><li><b>Security review:</b> none.</li><li><b>Spec review:</b> M1, must-fix, test: four places that feed the</li><li><b>Re-check of the fixes:</b> no bugs.</li><li><b>Second code review</b> (high, final diff): no correctness bugs.</li><li><b>Re-check of those fixes:</b> none.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>50 runs: 47 passed, <span class="bad">1 failed</span> (ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50106990198">main</a>), 2 cancelled · median 3 min</dd>
+  <dt>CI</dt><dd>51 runs: 48 passed, <span class="bad">1 failed</span> (ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50106990198">main</a>), 2 cancelled · median 3 min</dd>
   <dt>CodeQL</dt><dd>49 runs: 49 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>6 runs: 6 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 12 min, longest 3 h 47 min (<a href="https://github.com/laraande/apron-tui/pull/383">#383</a>)</dd>
@@ -469,7 +469,7 @@ td.miss{padding:5px 8px}
   <dt>Reviews</dt><dd><details><summary>what the reviews of 1 merged PR found</summary>
    <p><a href="https://github.com/laraande/apron-tui/pull/296">#296</a></p><ul><li><b>Security:</b> no findings.</li><li><b>Spec:</b> no must-fix.</li><li><b>Code review (high):</b></li><li><b>Re-check of the fixes:</b> no bugs; it confirmed each new test fails</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>74 runs: 63 passed, <span class="bad">1 failed</span> (test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/49392151128">feat/crash-reports</a>), 10 cancelled · median 3 min</dd>
+  <dt>CI</dt><dd>75 runs: 64 passed, <span class="bad">1 failed</span> (test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/49392151128">feat/crash-reports</a>), 10 cancelled · median 3 min</dd>
   <dt>CodeQL</dt><dd>74 runs: 74 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>9 runs: 9 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 31 min, longest 10 h 34 min (<a href="https://github.com/laraande/apron-tui/pull/285">#285</a>)</dd>
@@ -702,7 +702,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/82">#82</a></p><ul><li><b>Code review</b> (<code>/code-review high</code>): 1 important and 7 nits, all fixed, each with a test.</li><li><b>Re-check of the fix commit:</b> no bugs.</li><li><b>Security review</b> (<code>/security-review</code>): no findings.</li><li><b>Change after the reviews</b> (capabilities in alphabetical order, asked for after the PR opened): its own short review found no problems.</li><li><b>Spec review:</b> not run.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>47 runs: 43 passed, <span class="bad">3 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest) on <a href="https://github.com/laraande/apron-tui/actions/runs/47611512270">tools/publish-pages</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/47561932360">tools/handcheck-comment</a>; test (ubuntu-latest), test (ubuntu-24.04-arm) on <a href="https://github.com/laraande/apron-tui/actions/runs/47601246538">tools/publish-render</a>), 1 cancelled · median 2 min</dd>
-  <dt>CodeQL</dt><dd>47 runs: 47 passed · median 1 min</dd>
+  <dt>CodeQL</dt><dd>46 runs: 46 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 31 min, longest 9 h 15 min (<a href="https://github.com/laraande/apron-tui/pull/71">#71</a>)</dd>
  </dl>
 </article>
