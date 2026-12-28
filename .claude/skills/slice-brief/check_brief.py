@@ -74,8 +74,9 @@ is in, as --plan does.
 
 Exit status 0 with no output (or the brief as JSON with --json) when the
 brief passes; 1 with one problem per line on stderr when it does not; 2 on
-a usage error. `Agreed: pending` passes only with --draft: a brief the
-user has not agreed is never built from. Standard library only.
+a usage error. `Agreed: pending` passes only with --draft: a brief that
+is not agreed (docs/PROCESS.md, "Who decides") is never built from.
+Standard library only.
 """
 
 import contextlib
@@ -398,9 +399,9 @@ def check(path, plan_path, draft=False):
     agreed = b["fields"].get("Agreed")
     if agreed == "pending":
         if not draft:
-            problems.append("Agreed: pending: the user has not agreed the brief yet (check a draft with --draft)")
+            problems.append("Agreed: pending: the brief is not agreed yet (check a draft with --draft)")
     elif agreed is not None and not valid_date(agreed):
-        problems.append("Agreed: must be 'pending' or start with the date the user agreed the brief, YYYY-MM-DD")
+        problems.append("Agreed: must be 'pending' or start with the date the brief was agreed, YYYY-MM-DD")
     mockup = b["fields"].get("Mockup")
     if mockup is not None and mockup != "none":
         mp = mockup.split()[0].strip("`")

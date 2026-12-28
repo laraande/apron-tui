@@ -12,9 +12,9 @@ test that fails now, committed with the brief, so the bug is proved
 before anything is built (docs/PROCESS.md, "Fixes", for the red-test
 rule; step 5 says who builds).
 
-The brief is agreed with the user before the build starts, never
-changed by the builder, kept after the merge and not edited then, as a
-slice's.
+The brief is agreed before the build starts (by the planner when every
+choice in it is routine: docs/PROCESS.md, "Who decides"), never changed
+by the builder, kept after the merge and not edited then, as a slice's.
 
 ## 1. Read
 
@@ -60,13 +60,18 @@ needs an API the fix adds fails to build; that counts as red.
   files set aside: a test that doesn't build makes every test in its
   package red, and proves only its own bug.
 
-## 3. Decide with the user
+## 3. Decide, and ask what is the user's
 
 What the fix changes that a user would notice: a message's exact words,
-an exit code, a new warning, what happens on the error. Settle the words
-here (in Intended behavior, quoted), not in a review round: in the trial
-a reviewer found the agreed line unclear, a fix round a question at the
-brief would have saved. Internal choices stay the builder's.
+an exit code, a new warning, what happens on the error. Take your own
+recommendation for a routine choice, and ask the user only in the cases
+docs/PROCESS.md, "Who decides", lists, together and with a
+recommendation each. An F you decided that a user would notice ends with
+`(planner, <date>)`, one the user decided with `(user, <date>)`. Settle
+the words here (in Intended behavior, quoted), not in a review round: in
+the trial a reviewer found the agreed line unclear, a fix round a
+question at the brief would have saved. Internal choices stay the
+builder's.
 
 A settled text the UI draws (in a box, a row or the status bar; a CLI
 command's output is wrapped by the terminal and is not counted) gets its
@@ -75,18 +80,18 @@ it shows: on the phone's 44 columns, and at the cap of each box it is in
 (the `*BoxMax` constants and the menus' `maxW` in `internal/ui`, such as
 60 for the help overlay and the command popup, 52 for the room menu),
 less the borders, the padding and any column before the text. A text
-that doesn't fit says how it wraps or is cut, and the user agrees to
-that too. Either way the Checklist gets a golden item at that narrowest
-width. fix-help-text-server's
-agreed `/help` text took 53 cells, was cut at every width, and only the
-second code review found it.
+that doesn't fit says how it wraps or is cut, which is settled the same
+way. Either way the Checklist gets a golden item at that narrowest
+width. fix-help-text-server's agreed `/help` text took 53 cells, was cut
+at every width, and only the second code review found it.
 
 A start or threshold value the fix compares with (where a count starts,
-which cursor or time a record is measured against) that has more than one
-plausible source in the code is the user's choice too: name the sources,
-recommend one, and ask. The thread-edit fix measured moved-in messages
-against the thread's newest one, and both reviews found a case where
-that was wrong: a question the brief could have asked.
+which cursor or time a record is measured against) that has more than
+one plausible source in the code is such a choice too: name the sources
+and pick one, or ask when none is the clear pick. The thread-edit fix
+measured moved-in messages against the thread's newest one, and both
+reviews found a case where that was wrong: a question the brief could
+have asked.
 
 A fix in a path that waits, asks, reads keys, handles signals or has
 work in flight gets the tables of slice-brief, "Stateful work": its
@@ -137,7 +142,8 @@ test reach the code under test. The builder may tighten it, never weaken it.
 
 - **F1** `uiState.Close` returns the final write's error; nil when nothing
   changed, with no lock, and after a lost lock.
-- **F2** One line per failed server on stderr, after the UI exits:
+- **F2** One line per failed server on stderr, after the UI exits
+  (planner, 2026-12-10):
 
   ```text
   apron-tui: <address>: the latest room and read positions were not saved: <error>
@@ -199,8 +205,8 @@ Rules for the parts (slice-brief's rules for the checklist, Stop and
 ask, the protected paths, the 80-column lines and "nothing private" hold
 as they are):
 
-- **Header lines**: `Agreed:` (`pending`, then the date) and `Kind: fix`.
-  No `Mockup:`.
+- **Header lines**: `Agreed:` (`pending`, then the date, step 5) and
+  `Kind: fix`. No `Mockup:`.
 - **Reproducing test** names each test as `` `TestX` `` (backticks):
   exactly those must fail at the brief commit (`check_brief.py
   --staged` runs them before it, step 5, and `rebase.py` runs them
@@ -210,7 +216,8 @@ as they are):
   mention for context without backticks, or in another section. A name
   in a code block is not read.
 - **Intended behavior**: `- **F1** ...`, one per behavior the code must
-  have; each is the Source of some item.
+  have; each is the Source of some item. One that a user would notice
+  says who decided it (step 3): pr-ready lists the planner's in the PR.
 - **NOTES.md**: the builder keeps each entry the fix touches current
   (its text, Tests list and Tracker row), whether the brief names it or
   not.
@@ -238,14 +245,17 @@ as they are):
 - `python3 -I -B .claude/skills/slice-brief/check_brief.py --draft docs/briefs/fix-<slug>.md`
   until it prints nothing.
 - **The read for undecided cases**, for a fix in a stateful path (step
-  3): as slice-brief, step 4, says, with its prompt, before the user
-  agrees the brief.
+  3): as slice-brief, step 4, says, with its prompt, before the brief is
+  agreed.
 - Play each existing scenario an `hc` item names, as slice-brief, step 4,
   says ("Play each existing scenario an `hc` item names"), in the fix's
   worktree (made as below, if it isn't there yet). The red test changes
   no product code, so the worktree still builds the base's.
-- Show the user the Symptom, Intended behavior, Checklist and Stop and
-  ask; on their OK set `Agreed:` and check again without `--draft`.
+- With every question that is the user's answered, set `Agreed:`
+  (`<date> (planner)` when there was none) and check again without
+  `--draft`. Don't wait for an OK on the brief as a whole: tell the
+  user, in a few lines, what goes wrong today, what the fix does that
+  they would notice, and that the build starts.
 - Branch and worktree as CLAUDE.md says (`fix/<slug>`, `make worktree
   BRANCH=fix/<slug>`), unless `fix-session` made them already. Stage
   the brief and the red test alone, run `check_brief.py --staged

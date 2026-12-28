@@ -9,7 +9,8 @@ this page is the other side of it.
 > "Phases" table). Today the maintainer is the owner of the repository.
 
 Contributors propose; the maintainer decides. An agent can draft any of
-the things below, never decide them.
+the things below, never decide them, except the routine choices in a
+slice or fix that `docs/PROCESS.md`, "Who decides", leaves to it.
 
 The `maintain` skill (`/maintain`) gathers what below waits on the
 maintainer into one view: pull requests ready to merge, in a suggested
@@ -90,12 +91,13 @@ comment. Only the maintainer moves an issue into Ready.
   backlog: a parked entry that no run or PR hit again since the last
   boundary is dropped, and Now is refilled from the parked entries
   that were hit. The first such drop is at the end of M3.
-- **Slices and fixes** are built from their briefs by the
-  `brief-to-pr` workflow the planner session starts (the `slice-brief`
-  and `fix-brief` skills); the run's open questions come to the
-  maintainer at its end, each with the interim answer the run took,
-  and the PR stays a draft until they are answered
-  (`docs/PROCESS.md`, "The workflow").
+- **Slices and fixes** are built from their briefs by the `brief-to-pr`
+  workflow the planner session starts (the `slice-brief` and `fix-brief`
+  skills). The planner decides routine choices and lists them in the PR
+  under "Decided for you", to read before the merge. The questions that
+  are the maintainer's (`docs/PROCESS.md`, "Who decides") come before
+  the build, or at the run's end, each with the interim answer the run
+  took, and the PR stays a draft until those are answered.
 
 ## Work in progress
 

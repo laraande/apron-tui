@@ -6,9 +6,9 @@ Usage:
   fix_lane.py move --worktree DIR --base REV --brief-commit REV --brief docs/briefs/fix-<slug>.md
 
 A fix's reproducing test is committed red with its brief (the brief
-commit, which the user agrees by its SHA), so the run can prove it fails
-before the fix; at the fold it moves into the fix's commit, so that every
-commit of the PR passes `go test`.
+commit), so the run can prove it fails before the fix; at the fold it
+moves into the fix's commit, so that every commit of the PR passes `go
+test`.
 
 red (the removed slice-build chain's preflight ran it, on an input its
 check_validation.py prepared; nothing writes that input now): checks out

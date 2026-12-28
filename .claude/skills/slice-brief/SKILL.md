@@ -1,6 +1,6 @@
 ---
 name: slice-brief
-description: Write the brief and acceptance checklist for an apron-tui slice (docs/briefs/<row-id>.md), which the slice's builder agent (Sonnet, started by the brief-to-pr workflow in the slice's worktree) works from, and against which its diff is checked. Use at a slice's start, once its PLAN row is agreed and the start-of-slice decisions are made with the user, before any code; or when the user types /slice-brief. Not for tooling or docs PRs, which have no PLAN slice row, nor for fixes (fix-brief).
+description: Write the brief and acceptance checklist for an apron-tui slice (docs/briefs/<row-id>.md), which the slice's builder agent (Sonnet, started by the brief-to-pr workflow in the slice's worktree) works from, and against which its diff is checked. Use at a slice's start, once its PLAN row is agreed and the start-of-slice decisions are to be made, before any code; or when the user types /slice-brief. Not for tooling or docs PRs, which have no PLAN slice row, nor for fixes (fix-brief).
 ---
 
 # slice-brief: the brief and its checklist
@@ -8,16 +8,17 @@ description: Write the brief and acceptance checklist for an apron-tui slice (do
 The brief is everything a builder needs that is not already in the repo,
 and the checklist is what "done" means for this slice. A builder agent
 that meets a choice the brief leaves open takes an interim answer, or
-leaves the part undone, and returns a question for the user (step 5);
-each one leaves the PR a draft until it is answered. So the work here
-is to find those choices now and put them to the user.
+leaves the part undone, and returns a question to you (step 5);
+one that is the user's leaves the PR a draft until it is answered. So
+the work here is to find those choices now, decide the routine ones and
+put the rest to the user (docs/PROCESS.md, "Who decides").
 
 A brief is written once per slice, kept after the merge and not edited
-then (as mockups are). You agree it with the user
-in the check-in, before the build starts. The builder never changes
-it. If the slice changes
-after the build, the user agrees the change and the planner edits the
-brief in a commit of its own, before the change is built.
+then (as mockups are). It is agreed before the build starts: by you when
+every choice in it is routine, else once the user has answered the ones
+that are theirs. The builder never changes it. If the slice changes
+after the build, the change is agreed the same way and the planner edits
+the brief in a commit of its own, before the change is built.
 
 Step 5 says who builds from the brief; docs/PROCESS.md has the whole
 path from the PLAN row to the merged PR.
@@ -69,17 +70,22 @@ built size. A brief that keeps a size stop with a named split ("past N
 lines, stop: the rest is <row>") also says which part the builder
 builds last, so a stop leaves a finished first part for a PR.
 
-## 2. Decide with the user
+## 2. Decide, and ask what is the user's
 
 List every choice the builder would otherwise make that the user would
 notice: a key, a word on screen, a layout, what happens on an error,
-what a command is called. Ask them together, with a recommendation each
-(`AskUserQuestion`, or one message with the options). Internal choices
-(names of types and functions, test layout) stay the builder's.
+what a command is called. Pick an outcome for each, then sort them by
+docs/PROCESS.md, "Who decides": a routine one is a decision now, marked
+`(planner, <date>)`; one in a case that section lists is asked. Ask
+those together, once this step's lists are worked through, with a
+recommendation each (`AskUserQuestion`, or one message with the
+options), and say what makes each one theirs. With none to ask, go on
+without a stop. Internal choices (names of types and functions, test
+layout) stay the builder's.
 
 For a choice that depends on a state, or that starts an effect that
 lasts (waits for something, follows, retries, holds until ...), settle
-all of it at the check-in, not with an "any other state" catch-all and a
+all of it now, not with an "any other state" catch-all and a
 Stop-and-ask on it:
 
 - every state the code has for that thing: read the type and its fields
@@ -119,13 +125,12 @@ and M2.4a1's spec review on a page cap against DESIGN 6.4 step 7 and a
 load asked during a server wait; all could have been asked at the brief.
 
 Then go through each decision and each by-hand item with this checklist
-before the check-in, and put what it turns up to the user with the
-rest:
+before you ask or go on, and settle what it turns up with the rest:
 
 - **Its own examples.** A decision with a rule and examples (a key list,
-  named cases): apply the rule to each example. Where they disagree, one
-  of them changes, the user's call (M2.4a3's B13: the rule and its key
-  list said different things).
+  named cases): apply the rule to each example. Where they disagree,
+  settle which one changes (the user, when the decision is theirs;
+  M2.4a3's B13: the rule and its key list said different things).
 - **The earlier slices' tests.** Grep the tests of earlier slices for
   what the decision changes, by the behavior they pin: the data shape,
   field, key or text the decision changes, not only `TestNxx_` names.
@@ -165,11 +170,11 @@ rest:
   no decision said what a tap on a sidebar heading does when no server
   lists a room (B6 settled it later). Each took a brief change and a
   new run.
-- **Cases for Stop and ask.** For each case Stop and ask would name
-  ("a row kind or state the rule doesn't cover"), check whether it can
-  happen (the store, the client). Each that can is a question for the
-  user now, and its answer a decision; only what nobody foresaw stays
-  in Stop and ask (M2.4b's run stopped on two named cases, both
+- **Cases for Stop and ask.** For each case Stop and ask would name ("a
+  row kind or state the rule doesn't cover"), check whether it can
+  happen (the store, the client). Each that can is a choice to settle
+  now, yours or the user's, and a decision; only what nobody foresaw
+  stays in Stop and ask (M2.4b's run stopped on two named cases, both
   reachable, each a one-line decision).
 - **A fixed text.** A decision that fixes a text on screen (a hint, a
   label, a value) says whether that text holds in every case (such as
@@ -194,10 +199,9 @@ rest:
   bounded too, and the brief says how. The checklist items these need
   are checked in step 4.
 
-Never invent a decision the user didn't make (a planner's cell of a
-table, marked as one, is shown to them: "Stateful work"), and never move
-a criterion to another slice without the user (PLAN's "Keeping it
-current").
+Never write a decision as the user's that they didn't make: yours are
+marked `(planner, <date>)`. And never move a criterion to another slice
+without the user (PLAN's "Keeping it current").
 
 Before you write a doubt about the current code into Stop and ask (does
 this function exist, does that test already cover it, what does this key
@@ -212,11 +216,11 @@ A path is stateful when what an input or a frame does depends on what
 the code is in the middle of: it waits (for a lock, a server's reply, a
 dial or redial), asks a question or reads keys, handles signals, or has
 a request or a write in flight. For each stateful path the brief
-touches, draw the tables below that fit it, from the code, before the
-check-in. Most cases that briefs left open were in such paths (#486's
-sign-in keys, M3.6a1's kept reactions), and each became a question or a
-regression in the middle of the PR. A brief with no such path gets no
-table: say so in one line at the check-in.
+touches, draw the tables below that fit it, from the code, before you
+ask or go on. Most cases that briefs left open were in such paths
+(#486's sign-in keys, M3.6a1's kept reactions), and each became a
+question or a regression in the middle of the PR. A brief with no such
+path gets no table: say so in one line in its Scope.
 
 - **States against inputs**, for every stateful path. A row per state:
   each wait, each question, each piece of work in flight, and what comes
@@ -245,16 +249,16 @@ Every cell is decided, in a few words, in one of three forms:
 - `as today: <outcome>`, with the function it was read in;
 - `can't happen: <why>`, checked in the code or the spec.
 
-Never a blank, a question mark or "any other state". A cell the user
-would notice goes to them with the other choices, cells with the same
-recommendation in one question. The rest you decide: each is a decision
-too, marked `(planner, <date>)`, which the user sees with the others in
-step 4. The tables go in the brief's Decisions (a fix's Intended
-behavior), after the list. A checklist item with `test` evidence covers
-each cell whose outcome the change sets, and each `as today` cell that
-now runs through code the change adds or edits. One table test may cover
-many cells: its item then names them (the state and the input), since
-the checklist pass doesn't see the tables:
+Never a blank, a question mark or "any other state". A cell in a case
+that docs/PROCESS.md, "Who decides", lists goes to the user with the
+other questions, cells with the same recommendation in one question. The
+rest you decide: each is a decision too, marked `(planner, <date>)`. The
+tables go in the brief's Decisions (a fix's Intended behavior), after
+the list. A checklist item with `test` evidence covers each cell whose
+outcome the change sets, and each `as today` cell that now runs through
+code the change adds or edits. One table test may cover many cells: its
+item then names them (the state and the input), since the checklist pass
+doesn't see the tables:
 
 ```markdown
 The replace question, states against inputs:
@@ -331,17 +335,18 @@ DESIGN references, so the builder doesn't need to re-derive it.
 Rules for the parts:
 
 - **Header lines**, after the title and before the first section, and
-  only these two: `Agreed:` `pending` while
-  drafting, then the date the user agreed the brief (step 4); `Mockup:`
-  `none` or `docs/mockups/<file>.html`.
+  only these two: `Agreed:` `pending` while drafting, then the date the
+  brief was agreed (step 4), as `<date> (planner)` when the user was
+  asked nothing; `Mockup:` `none` or `docs/mockups/<file>.html`.
 - **Decisions** are numbered `B1`, `B2`, ... (`B` for brief, so they
   never clash with DESIGN's `D1` or NOTES's `N79`), each with who made
-  it and when. They are the choices made for this slice that change what
-  the code does or shows: those made at its start, and those the PLAN
-  row records as decided (restated, so an item can point at one). A
-  choice about the process ("no mockup") is not a decision here: it
-  goes in Scope. The mockup's agreed decisions are not copied: name the
-  mockup, and add a decision only for what it leaves open.
+  it and when (`(user, <date>)` or `(planner, <date>)`: pr-ready lists
+  the planner's in the PR). They are the choices made for this slice
+  that change what the code does or shows: those made at its start, and
+  those the PLAN row records as decided (restated, so an item can point
+  at one). A choice about the process ("no mockup") is not a decision
+  here: it goes in Scope. The mockup's agreed decisions are not copied:
+  name the mockup, and add a decision only for what it leaves open.
 - **Checklist**: one row per thing that can be looked for in the
   diff. `C1`, `C2`, ... in order.
   - *Item*: one observable behavior or artifact, stated so it can be
@@ -416,16 +421,17 @@ Rules for the parts:
     removes the payload's CR, or the paste ends there);
     the help item (`TestHelpListsWorkingBindings`) for every new key,
     and for a key that does something new where it already worked.
-- **Stop and ask** names choices that are the user's, never the
-  bookkeeping around them: the builder leaves undone what it names, and
-  the user gets a question for it. So it, Code and the Checklist never
-  hold back:
+- **Stop and ask** names choices the builder must not make, not even
+  with an interim answer, never the bookkeeping around them: the builder
+  leaves undone what it names, and returns a question for it, which the
+  planner sorts by docs/PROCESS.md, "Who decides", as any other. So it,
+  Code and the Checklist never hold back:
   - a NOTES.md entry the build touches: the builder updates its text,
     its Tests list and its Tracker row, whether the brief names the
     entry or not (a changed interim answer the brief doesn't decide is
     a question);
   - a new NOTES.md entry: the builder adds it with an interim answer,
-    and the user is asked about it once, with the run's other questions
+    and the planner settles it once, with the run's other questions
     (pr-ready, "After a workflow run"). Never write "or a new NOTES
     entry" here;
   - a file the Code section expects to stay unchanged: say so as an
@@ -448,13 +454,13 @@ Rules for the parts:
 
 - Read each checklist item that names a mode or a width, or is checked
   at one (a `hc` item runs at the hand-check runner's default 100
-  columns, `tools/handcheck -size`), against every decision in that
-  mode and at that width: work out what the decisions put on screen
-  there. Where the item and a decision differ, ask the user which one
-  changes, and fix the brief before showing it. M2.4g's C21 said the
-  hint shows in SELECT; its hand check ran at 100 columns, where B5
-  drops it, and C21 was fixed with B7's reach, in the same brief
-  change.
+  columns, `tools/handcheck -size`), against every decision in that mode
+  and at that width: work out what the decisions put on screen there.
+  Where the item and a decision differ, settle which one changes (the
+  user, when the decision is theirs), and fix the brief. M2.4g's C21
+  said the hint shows in SELECT; its hand check ran at 100 columns,
+  where B5 drops it, and C21 was fixed with B7's reach, in the same
+  brief change.
 - Read the items against these too, here and at every brief change
   (below, "To change the brief later"):
   - an item that cites a test already on main is checked against that
@@ -496,11 +502,11 @@ Rules for the parts:
   ```
 
   Check each case in the code, add those that hold to the tables, and
-  decide them as "Stateful work" says, the user's with the user, each
-  with its checklist item. Then read the items it added or changed as
-  the first two bullets of this step say, and run the check with
-  `--draft` again. It is one read per brief: no second agent for the
-  cells it added, nor at a later brief change.
+  decide them as "Stateful work" says, the user's asked, each with its
+  checklist item. Then read the items it added or changed as the first
+  two bullets of this step say, and run the check with `--draft` again.
+  It is one read per brief: no second agent for the cells it added, nor
+  at a later brief change.
 - **Play each existing scenario an `hc` item names**, in the branch's
   worktree while its product code is still the base's:
   `make handcheck HC=handcheck/<file>`, one at a time (inside rex), then
@@ -514,11 +520,14 @@ Rules for the parts:
   `internal/render` keeps at least one `hc` item: `check_brief.py`
   refuses it otherwise). Tell the user which scenario fails and on which
   check, and run the check with `--draft` again. A file the build is to
-  add has nothing to play yet. A scenario the user's changes (next)
-  add is played too, before the commit.
-- Show the user the Decisions, the Checklist and Stop and ask, and get
-  their OK. Then set `Agreed:` to that day, and run the check again
-  without `--draft`: it refuses `pending`.
+  add has nothing to play yet. A scenario that an answer of the user
+  adds is played too, before the commit.
+- With every question that is the user's answered, set `Agreed:` to that
+  day (`2026-12-28 (planner)` when there was none), and run the check
+  again without `--draft`: it refuses `pending`. Don't wait for an OK on
+  the brief as a whole: tell the user, in a few lines, what the slice
+  builds, what you decided that they would notice, and that the build
+  starts. A comment they make then is a brief change (below).
 - Commit it on the slice's branch as the first commit (after a PLAN row
   edit, if any, below), `docs: brief for M2.3e`, holding the brief
   alone, with no `Co-Authored-By` line naming Claude, no
@@ -591,18 +600,17 @@ Rules for the parts:
   in, only on a conflict or once its PR is ready and behind main.
 - Then the build, step 5. `check_brief.py --json` gives the checklist
   as data.
-- To change the brief later (a builder's question, or at a rebase too:
-  a decision reworded, a NOTES number moved), get the user's OK on the
-  change, read the changed items as step 4's first two bullets say (a
-  change to a stateful path changes its tables first: "Stateful work";
-  the agent's read is not repeated), check it with
-  `check_brief.py --staged` before its commit (the commands below
-  serve a rebase too; no `Revised:` header: the format is closed),
-  and commit it on its own, right after the last
-  commit that changed the brief, with the branch's later
-  commits replayed onto it, so the brief's commits stay together at
-  the start of the branch. In the slice's worktree,
-  with a clean tree:
+- To change the brief later (a builder's question, or at a rebase too: a
+  decision reworded, a NOTES number moved), agree the change as
+  docs/PROCESS.md, "Who decides", says, read the changed items as step
+  4's first two bullets say (a change to a stateful path changes its
+  tables first: "Stateful work"; the agent's read is not repeated),
+  check it with `check_brief.py --staged` before its commit (the
+  commands below serve a rebase too; no `Revised:` header: the format is
+  closed), and commit it on its own, right after the last commit that
+  changed the brief, with the branch's later commits replayed onto it,
+  so the brief's commits stay together at the start of the branch. In
+  the slice's worktree, with a clean tree:
 
   ```sh
   branch=$(git branch --show-current)
@@ -652,10 +660,12 @@ checklist pass, the reviews and their fixes:
   with that section, which says what each result means and does the
   fold, `mark-ready.sh`, the description and the PR.
 - **A question never ends the run** (docs/PROCESS.md, "The workflow",
-  rule 1). The planner puts the run's questions to the user once the
-  PR is up as a draft (pr-ready, "After a workflow run"). An answer
-  that changes the brief is a brief change; on the pushed branch it is
-  a commit at the tip, as that section says, not the replay above.
+  rule 1). The planner answers the routine ones, and puts the others to
+  the user once the PR is up as a draft (pr-ready, "After a workflow
+  run"). An answer that changes the brief is a brief change: the replay
+  above for one the planner gives before the fold, and for one given
+  once the branch is pushed for the PR a commit at the tip, as that
+  section says.
 - **The agents that write code are `builder` agents**
   (`.claude/agents/builder.md`, model `sonnet` for the build; the
   workflow gives the fixer of the reviews' findings `opus`, or
