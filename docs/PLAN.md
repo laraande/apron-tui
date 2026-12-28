@@ -1081,12 +1081,13 @@ open part goes to is in brackets (the slice lists of "Done" and "Now"):
    (M3.1b2 `/help`, `/keys`; M3.6a3 `:100`) `/help`, `/keys`: done #368;
    `:100`: done #549.
 8. `o` view and copy limits [V-S-7, V-UX-9]. (M3.10a1 `y`'s limit; a2 the view)
+   Done #588, #591.
 9. No bidi controls into the input; `⟨U+202E⟩` in the view [S-M11, decision 6].
    (M3.1c2 completion; M3.5a2 edit load; M3.7a2 thread prefill) Completion: done
    #373; edit load: done #504; the view: done #293 (`TestViewGolden`);
    thread prefill: done #562.
 10. `y` copies drawn text; `o` lists what it copies; Apron links [S-M10, S-M4,
-    S-L9]. (M3.10a1 `y`; a2 `o`; a3 Apron links)
+    S-L9]. (M3.10a1 `y`; a2 `o`; a3 Apron links) Done #588, #591, #597.
 11. Unread and mention counts survive; read cursor via `activity` [P-n6, N14];
     the thread mark from `T`: item 13. (M3.8a1, a2) Received: done #570;
     sent: done #574.
@@ -1110,9 +1111,9 @@ open part goes to is in brackets (the slice lists of "Done" and "Now"):
 16. Idle status with `status` (spec 4.5.3, N107). (M3.9a)
 17. Links: copy a room or message link without the address's query (spec A.4,
     N125); `/log`; `#room_id` with its title (spec A.3).
-    (M3.10b)
+    (M3.10b) Done #601.
 18. The unread count in the window title, opt-in with `title_unread` (D§8.1,
-    UX-N-f). (M3.11a)
+    UX-N-f). (M3.11a) Done #699.
 19. The session fixtures D§6.8 holds until M3, `loadRoom` among them, and
     `status.json`'s idle cases. (M3.1b2, d1; M3.2a1, M3.3a1, a3, M3.5a1, M3.6a1,
     M3.7a1, M3.9a, M3.9b1: each slice's row names its fixtures) `commands.json`
