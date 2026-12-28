@@ -178,13 +178,52 @@ func Load(dir string) (Config, error) {
 	if err != nil {
 		return c, err
 	}
+	c.Servers, err = readServers(dir)
+	return c, err
+}
+
+// LoadServers reads servers.toml in dir, as Load does, without
+// config.toml: what `apron-tui servers` lists, also when the settings do
+// not load. The directory is checked as Load checks it.
+func LoadServers(dir string) ([]Server, error) {
+	if err := checkOwned(dir, true); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return readServers(dir)
+}
+
+// readServers reads servers.toml in dir, which the caller has checked.
+func readServers(dir string) ([]Server, error) {
 	var sf serversFile
 	if _, _, err := decode(filepath.Join(dir, ServersFile), &sf, true); err != nil {
-		return c, err
+		return nil, err
 	}
-	c.Servers = sf.Server
-	return c, nil
+	return sf.Server, nil
 }
+
+// ContentError is a file that was read and does not parse, or holds a value
+// of the wrong type or a key this build does not know. Err's text may quote
+// the file (a key, a word), so a caller that must not show what is in it
+// leaves Err out; every other field is safe to show.
+type ContentError struct {
+	Path string
+	Line int // 0 when not known
+	// UnknownKey is set when the file parses but holds a key this build
+	// does not know, such as [[servers]] for [[server]].
+	UnknownKey bool
+	// WrongType is set when the file parses but a value is not of the type
+	// its key takes, such as [server] for [[server]].
+	WrongType bool
+	Err       error
+}
+
+func (e *ContentError) Error() string { return e.Path + ": " + e.Err.Error() }
+
+// Unwrap returns the parser's error.
+func (e *ContentError) Unwrap() error { return e.Err }
 
 // LoadSettings reads config.toml in dir, as Load does, without
 // servers.toml: what a reload applies (slice M2.2h2). The directory is
@@ -395,10 +434,20 @@ func decode(path string, v any, strict bool) ([]byte, bool, error) {
 	}
 	md, err := toml.Decode(string(b), v)
 	if err != nil {
-		return nil, false, fmt.Errorf("%s: %w", path, err)
+		ce := &ContentError{Path: path, Err: err}
+		var pe toml.ParseError
+		if errors.As(err, &pe) {
+			ce.Line = pe.Position.Line
+		} else {
+			// The parser took the file, so the decoder refused a value: for
+			// the types decode is given, each such error is a value of the
+			// wrong type. Its line is only in its text.
+			ce.WrongType = true
+		}
+		return nil, false, ce
 	}
 	if u := md.Undecoded(); strict && len(u) > 0 {
-		return nil, false, fmt.Errorf("%s: unknown key %s", path, u[0].String())
+		return nil, false, &ContentError{Path: path, UnknownKey: true, Err: fmt.Errorf("unknown key %s", u[0].String())}
 	}
 	return b, true, nil
 }

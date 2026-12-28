@@ -44,6 +44,7 @@ commands:
   tail    print live messages of a server (apron-tui tail --help)
   logout  remove the stored account and state of a server (apron-tui logout --help)
   check   show a server's protocol version and capabilities, without signing in (apron-tui check --help)
+  servers list the servers set up here, with their accounts and folders (apron-tui servers --help)
   keys    show what this terminal sends for keys, pastes, mouse, and focus (apron-tui keys --help)
   config  create a config.toml with every setting commented out (apron-tui config --help)
 `
@@ -77,6 +78,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runLogout(ctx, rest[1:], o, e, stderr)
 	case "check":
 		return runCheck(ctx, rest[1:], o, e, stderr)
+	case "servers":
+		return runServers(rest[1:], o, e)
 	case "keys":
 		return runKeys(ctx, rest[1:], o, e, stdout)
 	case "config":

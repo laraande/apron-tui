@@ -437,27 +437,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   context with their bindings, runs one on `Enter`, has golden tests like
   the switcher's, and docs/GUIDE.md and the help list its key.
 
-### `apron-tui servers`: the server list on the command line
-
-- **Kind:** feature
-- **What:** a command that prints, for each server in `servers.toml`, what
-  the UI's server panel shows at its top (docs/DESIGN.md §8.13): the
-  address (without its query, which may carry a secret), whether an account is stored (scheme and `user_id`, never the
-  token), and where its files are. Useful over SSH,
-  and when the UI does not start.
-- **Proposal:** offline (the files only). What the server says about
-  itself (`title`, protocol version, capabilities) is already
-  `apron-tui check`, moved forward on its own (the user, 2026-12-05): it
-  connects without signing in, also to a server that is not listed, and
-  follows the insecure-connection rule (N79). Output through
-  `internal/out` and `sanitize`, like `tail`.
-- **Why later:** the user chose it as an optional extra to the server
-  panel (2026-12-04); the panel is merged (#254, with its top section in
-  #269), so it is unblocked and waits to be picked.
-- **Done when:** docs/COMMANDS.md lists the command; golden tests
-  for one, several,
-  and no servers, and an address with a query printed without it.
-
 ### Start on the defaults when `config.toml` does not load
 
 - **Kind:** enhancement
