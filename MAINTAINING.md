@@ -184,9 +184,10 @@ days after its release (Dependabot's default is 3), which gives a hijacked
 release time to be retracted or get an advisory; security fixes don't wait.
 Dependabot's pull requests run the same CI as any other and are merged by hand
 once it is green. Actions are pinned by commit SHA with a `# vX.Y.Z` comment,
-which Dependabot updates along with the SHA. It does not bump uv's version or
-`UV_EXCLUDE_NEWER` in `.github/workflows/conformance.yml`; those are bumped by
-hand. Modules required at a pseudo-version (`v0.0.0-…`) may get no updates, so
+which Dependabot updates along with the SHA. It does not bump uv's version,
+`UV_EXCLUDE_NEWER` or the apron-server-go commit in
+`.github/workflows/conformance.yml`; those are bumped by hand.
+Modules required at a pseudo-version (`v0.0.0-…`) may get no updates, so
 check them by hand too. A new Go release gets its own pull request; a
 Dependabot pull request that raises the `go` line in `go.mod` (a module needs
 a newer Go) waits until Go is bumped, then Dependabot rebases it.

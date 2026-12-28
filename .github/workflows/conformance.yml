@@ -1,9 +1,10 @@
 name: Conformance
 
 # Sign-in conformance (docs/CONFORMANCE.md): the spec's conform_client.py
-# against the real apron-tui, both modes, about 75 s. Only on pull requests
-# that change something sign-in depends on, so that other pull requests start
-# no runner at all; by hand for any branch.
+# against the real apron-tui, both modes, about 75 s, and the passkey sign-in
+# in a real browser. Only on pull requests that change something sign-in
+# depends on, so that other pull requests start no runner at all; by hand for
+# any branch.
 #
 # The paths below are SIGNIN_PATHS in the Makefile, as filter patterns
 # (a directory D is D/**), plus this file. TestSigninPathsInSync
@@ -65,3 +66,27 @@ jobs:
           # new release on PyPI changes runs only when this is bumped.
           UV_EXCLUDE_NEWER: "2026-12-08T00:00:00Z"
         run: go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter
+
+  # The passkey paths of login against the real server, its passkey page in
+  # the runner's Chrome (docs/DESIGN.md, section 11).
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: apron-chat/apron-server-go
+          ref: b9ca7aa55c6cd87c188f9412786c82b483994dcb # main on 2026-12-14; change it by hand
+          path: apron-server-go
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # The test looks for the server beside this repository; the checkout
+      # action writes only inside it.
+      - run: mv apron-server-go ../apron-server-go
+      - name: passkey sign-in in Chrome
+        run: go test -count=1 -v -timeout 5m -tags browser -run TestBrowser ./cmd/apron-tui
