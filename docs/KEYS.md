@@ -108,7 +108,7 @@ M4.1). A letter works directly or in the menu that `Enter` opens.
 | Copy a link to the message | in the menu | M4.1 | Rare. Today `L` |
 | Move to another room | in the menu | M4.1 | Rare. Today `M` |
 | Try again, on a failed row | `Enter` | M4.1 | The only thing you want there. Today `R` |
-| Load a gap | `Enter` | now | As above |
+| Load a gap | `Enter`, then `Enter` | M4.1 | The menu, as on a message, with "Load them" first. Today `Enter` loads at once |
 | Mark read past a gap | `/read`; in the menu | M4.1 for the menu | Rare. Today also `m`, which mutes in the room list |
 
 ## Rooms
@@ -170,7 +170,7 @@ release.
 | `Ctrl+Y` turns the mouse on or off | Puts back deleted text; the mouse is `/mouse` |
 | `Ctrl+T` always reconnects | Only while disconnected |
 | `Alt+↑`, `Alt+↓` step through what you sent | Previous and next room |
-| `Enter` unfolds a message | Opens its menu, with "Unfold" first |
+| `Enter` unfolds a message, or loads a gap | Opens the menu, with that first |
 | `R` tries again | `Enter` |
 | `x` drops an unsent message | `d` |
 | `m` on a message marks read past a gap | `/read`, or the menu |
@@ -208,6 +208,13 @@ key in terminals without the newer keyboard protocol. The shell's undo is
 **`↑` selects, though most chat apps edit.** Reading and replying are more
 common than editing, and `↑` is the sure way to the messages where `Esc` is
 slow. `up_edits_last` is there for the chat habit.
+
+**`Enter` on a gap opens the menu**, though loading at once would save a key
+press. "Mark read past them" is then in the same place, and nobody has to
+know `/read`.
+
+**The menu opens at the message**, not at the bottom of the screen, so it is
+clear which message it is about. The bottom is nearer the thumb on a phone.
 
 **No command palette yet.** The message menu and `/` do its work.
 
