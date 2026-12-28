@@ -113,9 +113,10 @@ The runner already captures the panes after steps and while it waits for
 something to appear. It keeps every capture that differs from the one
 before as a **frame**, with its time since the start and the step it
 belongs to (`key ctrl+k`, `see "new messages"`, with the scenario line),
-and also captures once after every step that sends input. Frames are
-rex's own screens, already drawn, so nothing has to emulate a terminal
-again and the client's raw output is never replayed.
+and also captures once after every step that sends input, starts
+apron-tui or sets a pane's size. Frames are rex's own
+screens, already drawn, so nothing has to emulate a terminal again and
+the client's raw output is never replayed.
 
 The report page shows them in a **frame stepper**: the panes side by
 side as the report draws them, a frame at a time, with the step and the

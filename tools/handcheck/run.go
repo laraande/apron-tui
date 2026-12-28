@@ -53,8 +53,10 @@ type runner struct {
 	sleep     func(time.Duration) // how a sign-in waits out a server's retry_after (nil: time.Sleep)
 
 	panes map[string]string // pane → block
-	// startedAt is, by pane, the last frame ID before its latest start.
+	// startedAt is, by pane, the last frame ID before its latest start, or
+	// before its latest `size` step while its client ran.
 	startedAt map[string]int
+	sizes     map[string]paneSize // pane → the size its last `size` step set
 	actors    map[string]*actor
 	rooms     map[string]string          // title → room id
 	members   map[string]map[string]bool // room id → actor names in it
@@ -406,6 +408,9 @@ func (r *runner) do(s step) error {
 		return r.doServersEntry(s.args[0])
 	case "start":
 		return r.doStart(s.pane, len(s.args) == 1)
+	case "size":
+		z, _ := parseSize(s.args[0]) // validate checked its form
+		return r.doSize(s.pane, z)
 	case "quit":
 		return r.doQuit(s.pane)
 	}
@@ -934,6 +939,9 @@ func tomlString(s string) string {
 // screen, where it always draws half-blocks and doesn't ask the terminal its
 // name or for kitty graphics, which rex would answer. TMUX is emptied since
 // Bubble Tea looks at it before STY.
+//
+// The pane gets the size its last `size` step set, and the start fails if
+// it can't; without one, the run's (-size), as far as rex allows.
 func (r *runner) doStart(pane string, halfBlocks bool) error {
 	if b, ok := r.panes[pane]; ok {
 		done, _, err := r.rex.exited(b)
@@ -971,15 +979,64 @@ func (r *runner) doStart(pane string, halfBlocks bool) error {
 		return err
 	}
 	r.panes[pane] = b
-	if r.rec != nil {
-		if r.startedAt == nil {
-			r.startedAt = map[string]int{}
-		}
-		r.startedAt[pane] = r.rec.nextID
+	r.newScreen(pane)
+	if z, ok := r.sizes[pane]; ok {
+		return r.setSize(pane, z)
 	}
 	// The size applies when no rex app owns the pane; otherwise the app's
 	// size stands, and the checks do not depend on it.
 	_ = r.rex.resize(b, r.cols, r.rows) // best effort, see above
+	return nil
+}
+
+// newScreen makes `seen` ignore the pane's frames so far.
+func (r *runner) newScreen(pane string) {
+	if r.rec == nil {
+		return
+	}
+	if r.startedAt == nil {
+		r.startedAt = map[string]int{}
+	}
+	r.startedAt[pane] = r.rec.nextID
+}
+
+// doSize sets a pane's size: at once when its client runs, and for each
+// later start of the pane.
+func (r *runner) doSize(pane string, z paneSize) error {
+	if r.sizes == nil {
+		r.sizes = map[string]paneSize{}
+	}
+	r.sizes[pane] = z
+	b, ok := r.panes[pane]
+	if !ok {
+		return nil
+	}
+	if done, _, err := r.rex.exited(b); err != nil || done {
+		return err
+	}
+	r.newScreen(pane)
+	return r.setSize(pane, z)
+}
+
+// setSize resizes a started pane and checks that rex did: a rex app that
+// shows the pane owns its size, and the checks after a `size` step depend
+// on it.
+func (r *runner) setSize(pane string, z paneSize) error {
+	b := r.panes[pane]
+	if err := r.rex.resize(b, z.cols, z.rows); err != nil {
+		return err
+	}
+	got, owned, err := r.rex.size(b)
+	if err != nil {
+		return err
+	}
+	if got != z && !owned {
+		return fmt.Errorf("pane %s is %s, not %s, though no rex app owns its size", pane, got, z)
+	}
+	if got != z {
+		return fmt.Errorf("pane %s is %s, not %s: a rex app that shows the run's window owns its size; "+
+			"leave the window closed while a run goes on", pane, got, z)
+	}
 	return nil
 }
 

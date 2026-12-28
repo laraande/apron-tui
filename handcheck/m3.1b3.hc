@@ -3,9 +3,9 @@
 # the other three run the requests of the s and m menus. Each check is a
 # checkbox of the PR's "Try it by hand".
 #
-# Not here (the scenario language cannot resize the pane or drop the
-# connection): under 60 columns, with no sidebar, /status dnd and /mute 30m
-# work and the Preferences name them; /nick typed while disconnected waits
+# Not here (left to hand checks; written before the runner had `size`):
+# under 60 columns, with no sidebar, /status dnd and /mute 30m work and
+# the Preferences name them; /nick typed while disconnected waits
 # as `N unsent` and runs on reconnect. The PR's checkboxes say so.
 # aprond has a #General room of its own, current at the start.
 

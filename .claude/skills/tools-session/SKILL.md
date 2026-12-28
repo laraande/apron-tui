@@ -86,8 +86,10 @@ items are fixed or hidden. Then go to step 2.
    the name without `origin/`) is closed
    or merged: a dropped claim's branch stays until a person deletes
    it. HISTORY.md's standing PR and its branch
-   (`docs/history-nightly-<date>`, a nightly job's) hide nothing: they
-   are open most of the time, and nobody is working on an item there.
+   (`docs/history-nightly-<date>`, a nightly job's), and the shared
+   entries PR with its branch and worktrees (`docs/entries-<slug>`;
+   CONTRIBUTING.md), hide nothing: they are open most of the time, and
+   nobody is working on an item there.
    What to read:
    - each worktree but the main checkout (`git worktree list`):
      `git -C <wt> diff --name-only origin/main...HEAD` and
