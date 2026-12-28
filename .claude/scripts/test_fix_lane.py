@@ -624,6 +624,40 @@ class SubmodulesTest(unittest.TestCase):
             fix_lane.submodules(scratch, also=[stale])
             self.assertTrue(os.path.exists(os.path.join(scratch, "protocol", "f2")))
 
+    def test_a_clone_already_there_takes_a_moved_pin_from_the_local_copy(self):
+        # A branch worktree's own clone, once main moved the submodule
+        # (#717): git submodule update fetches from the clone's origin,
+        # whatever submodule.<name>.url says, so the commit must be put
+        # there first.
+        with tempfile.TemporaryDirectory() as d:
+            d = os.path.realpath(d)
+            run = lambda cwd, *a: subprocess.run(a, cwd=cwd, check=True, capture_output=True, text=True).stdout
+            c = ["-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false"]
+            sub, top, wt = (os.path.join(d, x) for x in ("sub", "top", "wt"))
+            for r in (sub, top):
+                os.makedirs(r)
+                run(r, "git", "init", "-q", "-b", "main")
+            run(sub, "git", *c, "commit", "-q", "--allow-empty", "-m", "a")
+            run(top, "git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "spec dir")
+            run(top, "git", *c, "commit", "-q", "-m", "1")
+            run(top, "git", "worktree", "add", "-q", "--detach", wt, "HEAD")
+            fix_lane.submodules(wt)
+            run(sub, "git", *c, "commit", "-q", "--allow-empty", "-m", "b")
+            new = run(sub, "git", "rev-parse", "HEAD").strip()
+            run(os.path.join(top, "spec dir"), "git", "fetch", "-q", "origin")
+            run(top, "git", "update-index", "--cacheinfo", "160000,%s,spec dir" % new)
+            run(top, "git", *c, "commit", "-q", "-m", "bump")
+            shutil.rmtree(sub)
+            gone, clone = os.path.join(d, "gone"), os.path.join(wt, "spec dir")
+            run(top, "git", "config", "submodule.spec dir.url", gone)
+            run(clone, "git", "remote", "set-url", "origin", gone)
+            refs = run(clone, "git", "for-each-ref")
+            run(wt, "git", "checkout", "-q", "--detach", "main")
+            fix_lane.submodules(wt)
+            self.assertEqual(run(clone, "git", "rev-parse", "HEAD").strip(), new)
+            self.assertEqual(run(clone, "git", "remote", "get-url", "origin").strip(), gone)
+            self.assertEqual(run(clone, "git", "for-each-ref"), refs)  # no ref of ours left
+
     def test_a_commit_the_local_copy_lacks_comes_from_the_configured_url(self):
         # Short review: a submodule bumped in another worktree is in that
         # worktree's own copy only; the update falls back to the URL.

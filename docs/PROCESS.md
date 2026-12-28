@@ -328,6 +328,10 @@ through the fix lane. What differs from a slice:
   moves the branch despite a changed file, once the planner has looked
   at the file. The JSON it prints has `old_head`: `git reset --keep
   <old_head>` undoes it.
+  The worktree's submodules follow the branch, from the repository's own
+  copy where it holds the commit. If that fails, the branch has moved all
+  the same: `submodules` in the JSON says `failed` and why, and stderr has
+  the command to run before anything is tested in the worktree.
 - **A slice claimed as a draft PR** (pushed without `-u` after its
   brief commit) takes `--pushed-brief yes` at that rebase: its rebase
   rewrites commits origin holds, and it may conflict with

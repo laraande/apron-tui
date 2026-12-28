@@ -61,6 +61,9 @@ BACKLOG = "docs/BACKLOG.md"
 # reproducing test may be red because it hangs.
 RED_TIMEOUT = "120s"
 
+# Holds a submodule's commit in its clone while submodules() updates it.
+PIN_REF = "refs/fix-lane/pin"
+
 
 class UsageError(Exception):
     pass
@@ -85,7 +88,7 @@ def env():
 
 
 def submodules(checkout, also=(), timeout=None):
-    """git submodule update --init in a scratch checkout, from the
+    """git submodule update --init in a checkout, from the
     repository's own copy of each submodule (<common git dir>/modules/<name>)
     where it has one: the shared config may point the submodule at GitHub
     over SSH, which fails when the agent refuses (memory, 2026-12-10).
@@ -94,9 +97,13 @@ def submodules(checkout, also=(), timeout=None):
     first copy that holds the commit the checkout needs is used, else the
     first that exists. A local copy without the commit needed falls back
     to the configured URL.
+    A clone the checkout already has (a branch's worktree, rebase.py) is
+    given the commit from that copy first: git fetches a missing one from
+    the clone's own origin, not from the URL set here.
     The clone keeps the local copy as origin: fine for a scratch checkout;
-    worktree.py, which also calls it for branch worktrees, points origin
-    back at the .gitmodules URL afterwards.
+    worktree.py and rebase.py, which also call it for branch worktrees,
+    point origin back at the .gitmodules URL afterwards
+    (worktree.reset_origins).
     timeout (seconds, the caller's time left: fold.py
     rehearse): the two `submodule update` runs, the ones that clone, share
     it; each runs in its own process group, killed with it once the time
@@ -106,7 +113,7 @@ def submodules(checkout, also=(), timeout=None):
     SSH passphrase prompt needs the terminal)."""
     end = None if timeout is None else time.monotonic() + timeout
     common = os.path.abspath(os.path.join(checkout, git(checkout, "rev-parse", "--git-common-dir").strip()))
-    urls, local_ones = [], []
+    urls, local_ones, given = [], [], []
     # -z: "submodule.<name>.path\n<path>\0", a name may hold spaces
     for entry in git(checkout, "config", "-z", "-f", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$", check=False).split("\0"):
         key, _, path = entry.partition("\n")
@@ -124,8 +131,17 @@ def submodules(checkout, also=(), timeout=None):
         local = (has or copies)[0]
         urls += ["-c", "submodule.%s.url=%s" % (name, local)]
         local_ones.append((name, path))
-    if urls and update(checkout, [*urls, "submodule", "update", "-q", "--init"], end)[0] == 0:
-        return
+        clone = os.path.join(checkout, path)
+        if has and os.path.exists(os.path.join(clone, ".git")):
+            # Under a ref: git also fetches a commit that no ref reaches.
+            git(clone, "fetch", "-q", "--no-tags", "--no-recurse-submodules", local, "+%s:%s" % (sha, PIN_REF), check=False)
+            given.append(clone)
+    try:
+        if urls and update(checkout, [*urls, "submodule", "update", "-q", "--init"], end)[0] == 0:
+            return
+    finally:
+        for clone in given:  # its HEAD keeps the commit now
+            git(clone, "update-ref", "-d", PIN_REF, check=False)
     # The failed try left clones whose origin is the local copy: point
     # each at the configured URL, in the clone only (git submodule sync
     # would write the shared config every worktree reads).

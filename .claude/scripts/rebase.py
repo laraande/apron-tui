@@ -81,7 +81,11 @@ rerere can't record, such as a file one side deleted). A dry run
 leaves by_hand out: the workflow's agents run it, and never rebase.
 
 Only when all of that passes is the branch moved (`git reset --keep`, the
-worktree being clean), unless --dry-run yes.
+worktree being clean), unless --dry-run yes. Then the worktree's submodules
+follow it, each from the repository's own copy, or the scratch worktree's,
+where one holds the commit, else from its URL. When that fails the branch
+stays moved and the JSON is printed all the same: submodules says why, and
+stderr has the command to run once the URL can be reached.
 
 The review mark (refs/chain/reviewed/<branch>, a ref only the archived
 slice-build workflow wrote: docs/chain/CHAIN-2026-12-14.md,
@@ -94,7 +98,8 @@ replay. Any difference leaves the old mark. A branch with no such ref
 Prints one JSON object: verdict (ok, conflict, changed, fail, not_red), applied,
 old_base, old_head, onto, new_head, commits (short SHA, subject, go_test),
 changed (files), rerere (files rerere resolved), range_diff (same,
-differs), mark (carried, none, or kept: why), brief_commit and red (a
+differs), mark (carried, none, or kept: why), submodules (null unless the
+run moved the branch: updated, or failed: why), brief_commit and red (a
 fix: each test's verdict, or "moved" once the fold moved it), with
 --pushed-brief yes remote_head (null when origin has no such branch)
 and push (null unless the run moved the branch and origin holds some
@@ -106,8 +111,9 @@ back, after both rebases or an abort). On a fail, the failing commit's go
 test output tail. Undo an applied rebase with `git reset
 --keep <old_head>`.
 
-Exit 0 ok, 1 conflict, changed, fail or not_red, 2 a usage error or a command that
-could not run. Standard library only.
+Exit 0 ok (also when only the submodules failed), 1 conflict, changed, fail
+or not_red, 2 a usage error or a command that could not run. Standard
+library only.
 """
 
 import json
@@ -121,6 +127,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fix_lane  # noqa: E402
 import fold  # noqa: E402
+import worktree  # noqa: E402
 
 PLAN = "docs/PLAN.md"
 BACKLOG = "docs/BACKLOG.md"
@@ -256,6 +263,23 @@ def go_test(scratch, commits):
     return rows, None
 
 
+def update_submodules(wt, scratch):
+    """The moved worktree's submodules at the commits it now pins:
+    "updated", or "failed: why", since the branch has moved by then and
+    the caller's JSON must still be printed. The scratch worktree's own
+    copy may be the only one with a commit go_test had to fetch."""
+    try:
+        try:
+            fix_lane.submodules(wt, also=[git(scratch, "rev-parse", "--absolute-git-dir").strip()])
+        finally:
+            worktree.reset_origins(wt)
+    except (fix_lane.Refused, worktree.Refused, OSError) as e:
+        print("rebase.py: the branch was moved, but not its submodules: %s\nonce their URL can be reached, run: "
+              "git -C %s submodule update --init" % (e, shlex.quote(os.path.abspath(wt))), file=sys.stderr)
+        return "failed: %s" % e
+    return "updated"
+
+
 def carry_mark(wt, scratch, branch, old_base, old_head, onto, new_head):
     """The review mark replayed onto the rebased branch, or (None, why)."""
     ref = "refs/chain/reviewed/" + branch
@@ -382,7 +406,7 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushe
     old_base = git(wt, "merge-base", head, onto).strip()
     remote_head, n_public = pushed_part(wt, branch, head, onto) if pushed_brief else (None, 0)
     out = {"verdict": "ok", "applied": False, "old_base": old_base, "old_head": head, "onto": onto, "new_head": None,
-           "commits": [], "changed": [], "rerere": [], "range_diff": None, "mark": None}
+           "commits": [], "changed": [], "rerere": [], "range_diff": None, "mark": None, "submodules": None}
     if pushed_brief:
         out.update(remote_head=remote_head, push=None)
     os.makedirs(os.path.dirname(os.path.abspath(scratch)), exist_ok=True)
@@ -510,13 +534,13 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushe
         if git(wt, "rev-parse", "HEAD").strip() != head or git(wt, "status", "--porcelain").strip():
             raise fix_lane.Refused("the worktree moved while the rebase ran")
         git(wt, "reset", "-q", "--keep", new)
-        git(wt, "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init")  # the real worktree: its own config, no local override
         out["applied"] = True
         if pushed_brief:
             out["push"] = push  # only now: an unapplied run's commits are not the branch's
         if mark:
             git(wt, "update-ref", "refs/chain/reviewed/" + branch, mark)
             out["mark"] = "carried " + mark[:12]
+        out["submodules"] = update_submodules(wt, scratch)  # last: it may need the network
         return out
     finally:
         git(wt, "worktree", "remove", "--force", scratch, check=False)
