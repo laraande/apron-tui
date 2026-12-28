@@ -141,10 +141,11 @@ lost data, a crash or a stall: the §9.10 list).
 
 ## Before the first release
 
-The first release waits for a real UX: 0.1.0, once M2 is done and
-apron-tui is a chat client used day to day in rex (the user's call; there
-is no earlier release of `login` and `tail` alone). Later versions follow
-M3, M4, and M5. The name comes first because the release depends on it.
+The first release waits for a real UX: 0.1.0, once apron-tui is a chat
+client used day to day in rex and its keys are reviewed ("Review every key"
+below, in slice M4.1a; the user's call, 2026-12-28; there is no earlier
+release of `login` and `tail` alone). Later versions follow M4 and M5. The
+name comes first because the release depends on it.
 The rules for how one version reads another's files are in docs/DESIGN.md
 §7.7.
 
@@ -162,9 +163,11 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   meanings in two modes; and keys that a terminal or a multiplexer takes.
   Each finding gets a proposed key, and the user decides on a mockup.
 - **When:** the start of slice M4.1a (docs/PLAN.md), which moves the keys.
-- **Done when:** the user has agreed the whole table, it is in DESIGN §8.3,
-  the help and docs/GUIDE.md, and the keys work in rex on the Mac and the
-  phone and in Terminal.app.
+- **Done when:** the user has agreed the whole table and it is in DESIGN
+  §8.3, with the keys that a later slice builds marked so; the keys that
+  move have moved, in the help and docs/GUIDE.md too; and every key in the
+  table was seen to arrive in rex on the Mac and the phone and in
+  Terminal.app.
 
 ### Name the binary (the user decides)
 
@@ -465,9 +468,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** the user chose to backlog it during the M2.2b mockup
   review (2026-12-03). The default table (M2.2b, #47) and the input
   editing keys (M2.3, #116) it waited for are done; that choice alone
-  holds it. The basics (`Ctrl+A`, `Ctrl+E`, `Ctrl+W`, `Ctrl+K` to the
-  end of the line, moving by a word) are planned for everyone in slices
-  M4.1a and M4.1b (docs/PLAN.md); this item keeps the profiles.
+  holds it. The basics (`Ctrl+A`, `Ctrl+E`, `Ctrl+W` and moving by a
+  word in slice M4.1b, `Ctrl+K` to the end of the line in M4.1d) are
+  planned for everyone (docs/PLAN.md); this item keeps the profiles.
 - **Done when:** each profile is a binding table that passes the binding
   table test (every action has a binding that always arrives) and the
   recording-script check; docs/GUIDE.md lists the profiles; a
@@ -1507,7 +1510,7 @@ legacy-safe set (docs/DESIGN.md §8.3).
   `/avatar`, with one `upload` embed whose `title` is the base name (the
   spec 4.1 example); the path is never sent, as for `/upload`. The server
   sets `avatar` and sends `user` when the write finishes.
-- **Why later:** it needs `/upload` (M4.x); `command` is in (#368).
+- **Why later:** it needs `/upload` (M4.2a); `command` is in (#368).
 - **Done when:** `/avatar ~/me.png` changes the avatar in the web client;
   the file checks of `/upload` hold.
 
