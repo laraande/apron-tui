@@ -12,8 +12,9 @@
   Then let `e` open a message whose sender shared `body.text` with you,
   sending the text alone; `d` stays for your own messages.
 - **Why later:** found in the review of the spec's extensions
-  (2026-12-28); M3 comes first. The first of them to do, since the pane
-  can show one user's words as another's. aprond lists the extension.
+  (2026-12-28); it waits only to be picked (the user, 2026-12-28). The
+  first of them to do, since the pane can show one user's words as
+  another's. aprond lists the extension.
 - **Done when:** a save by a mentioned user shows who saved it, live and
   from history, and only on a server that lists `ext:editors`; `e` works
   on a shared message and still refuses one that is not; an unknown

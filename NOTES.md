@@ -213,7 +213,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
 | N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_SwitchInInputPlacesEditedMention`, `TestN99_ReadKeepsEditedMentionCount`, `TestN99_EditedMentionInDirectRoomSurvivesOpening`, `TestN99_EditedMentionAboveSavedCursorCountsOnce`, `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`, `TestN99_EditedMentionAsFirstChangeOfDirectRoom`, `TestN99_EditedMentionSurvivesSettleJoined`, `TestN99_EditMentionStartsDirectRoomOnlyWhenLive`, `TestServerCursorEditedMention`, `TestN99_EditedReadOfOldLogDropped`, `TestN99_EditedReadOfOldAccountDropped`, `TestN99_EditedMentionWaitsForTheViewOfTheUnreadsEpoch`, `TestN99_EditedMentionDrawnIsReadByTheSession` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h), and one opened from the input places it in view once a view brings it (fix-ctrl-k-reads-at-once); M2.4b: `/read` and `m` clear edited mentions without drawing (`TestMarkReadRoom`); M3.8a1: the server's cursor leaves edited mentions until drawn; M3.11a: the window title counts it the same (`TestTitleUnreadIsRecordSum`) |
 | N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`, `TestN100_MissedReplyCounted` | open, interim; the user's decision (M2.2f2); the status record counts recovered replies (M2.2f4) |
-| N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered`, `TestSavedReadsKeptAcrossReconnect`, `TestSessionSavesMarkedRooms`, `TestSessionSavesNothingForNewGuest`, `TestStateSecondProcessKeepsReadsInMemory`, `TestN101_NoWriteKeepsThisRunsReads`, `TestSessionReadOfAnotherAccountNotSaved` | open, interim; the session saves it since D-M1, 2026-12-16; revisit with M3 |
+| N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered`, `TestSavedReadsKeptAcrossReconnect`, `TestSessionSavesMarkedRooms`, `TestSessionSavesNothingForNewGuest`, `TestStateSecondProcessKeepsReadsInMemory`, `TestN101_NoWriteKeepsThisRunsReads`, `TestSessionReadOfAnotherAccountNotSaved` | open, interim; the session saves it since D-M1, 2026-12-16; looked at again with M3 built, 2026-12-28: kept |
 | N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`, `TestN102_StatusDroppedBeforeLive`, `TestN102_StatusFrameAgainBeforeLive`, `TestStatusMuteLimitAtSignIn`, `TestN102_QuietToldAtNewSignIn`, `TestQuietForgottenAtNewSignIn`, `TestStatusForgottenAtNewSignIn`, `TestRecordCountsAfterNewSignIn`, `TestPrefsNotKnownAfterNewSignIn`, `TestQuietKeptWithoutNewSession` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1); a new session after a sign-in from the UI starts with nothing silenced and the status not known; M3.11a: the window title counts the same, so a number may show for a moment at a start or sign-in (`TestTitleUnreadIsRecordSum`) |
 | N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally`, `TestStatusMuteLimitLineAfterDrop` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) echoes the seconds asked and sends `mute: false` at the end, 2026-12-06; observe the demo; M3.11a: the window title counts the same (`TestTitleUnreadIsRecordSum`, `TestTitleUnreadMutes`) |
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom`, `TestN104_UnmuteLineUnmutesTheRoom` | open, interim; clarification needed |
@@ -2414,7 +2414,8 @@ was shown; another account was shown nothing.
   are kept in memory for the connection but not written under the new one
   (as before D-M1; found by the spec review). A guest without a token
   that becomes an account this way still saves nothing for the rest of
-  the connection (interim; revisit with M3). A Read the UI makes names
+  the connection (interim; looked at again with M3 built, 2026-12-28:
+  kept). A Read the UI makes names
   the user_id it acts as; the session applies one made as an earlier
   user_id of the same account, also after a reconnect, and drops one of
   another account (found by the spec review). Test:
@@ -3827,7 +3828,9 @@ user_id, and drops `C0` for rooms not listed; it does not say how long a
   account (found by the spec review: the UI may still draw the previous
   account's events). A Read or mark dropped for its epoch (N3) saves
   nothing.
-- Revisit with M3 (server-kept read cursors, checkpoints in the UI).
+- Looked at again with M3 built, 2026-12-28: kept. A cursor the server
+  sends is saved as a `read` too (M3.8a1); checkpoints are saved beside it
+  and forgotten when the room is left (M3.1a).
 - Code: `internal/client/saved.go`, `internal/ui/state.go` (the divider),
   `cmd/apron-tui/state.go`.
 - Tests: `TestN101_RestartForgetsSavedRead` (client and ui),

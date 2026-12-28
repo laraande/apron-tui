@@ -20,9 +20,10 @@
   no room is joined, left or marked as read. The user decides the key,
   and whether an address in the quote itself becomes a terminal link
   too.
-- **Why later:** M3 comes first. It changes what slice M3.10m chose (its
-  brief, B3 and B16: no links in a quote, none of it in `v`), so the
-  brief settles the new wording with the user, on a mockup first.
+- **Why later:** after M4.1, which moves the keys (the user, 2026-12-28).
+  It changes what slice M3.10m chose (its brief, B3 and B16: no links in a
+  quote, none of it in `v`), so the brief settles the new wording with the
+  user, on a mockup first.
 - **Done when:** tests show the linked message whole in the view, for
   one in another room and one on another server; its links opened and
   copied from there; two quotes stepped through; an edit followed, and

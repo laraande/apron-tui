@@ -107,7 +107,7 @@ What we do with each extension of the spec (`extensions/` upstream, read at
 Package names are unchanged from revision 1.
 
 ```text
-cmd/apron-tui/               main: login, logout, tail, pipe, keys, check, config, servers, default UI
+cmd/apron-tui/               main: login, logout, tail, keys, check, config, servers, default UI; pipe is planned (M5)
 cmd/apron-conform-adapter/   adapter for protocol/tests/conformance/conform_client.py (not shipped)
 internal/proto/      frame types, envelope codec, request/response matching, dispatch
 internal/store/      in-memory record store: replay rule, coverage segments, page validation, unread (pure, no I/O)
@@ -130,7 +130,7 @@ internal/notify/     everything the client itself writes out of band: bell, OSC 
 internal/ui/         Bubble Tea models only
 internal/testutil/fakeserver/   scripted in-process Apron server (tests only)
 internal/testutil/hostile/      hostile server text (escapes, controls, bidi) and Check, for tests that draw server text
-tools/pages-index/   repo tooling, not part of apron-tui: the GitHub Pages front pages (the journal, the plan from docs/PLAN.md)
+tools/pages-index/   repo tooling, not part of apron-tui: the GitHub Pages front pages (the journal, the plan from docs/PLAN.md); the other tools: tools/README.md
 lint/                a module of its own that pins golangci-lint (`make lint`, config in .golangci.yml); outside tools/, which is standard library only
 ```
 
@@ -190,7 +190,8 @@ Rules that tests enforce (`internal/archtest`):
 - A package under `tools/` (repo tooling, not part of apron-tui) imports only
   the standard library, in its code and its tests, and nothing outside
   `tools/` imports one: a tool may move to a module of its own and serve
-  other projects. Project specifics (repo name, file paths) are flags.
+  other projects. Project specifics (repo name, file paths) are meant to
+  be flags; `tools/README.md` says how far they are, and lists the tools.
 - A package under `internal/testutil/` is imported only from `_test.go`
   files (or another testutil package). `hostile` imports only the
   standard library, so any package's tests can use it, `sanitize`'s too.
@@ -7337,7 +7338,7 @@ used.
 | IDNA for URL hosts (D§9.3) | `golang.org/x/net/idna` | v0.63.0 |
 | Pseudo-terminal for `pipe` (M5) | `github.com/creack/pty` | v1.1.24 |
 
-Go 1.27 (installed: 1.27.4). `glamour` requires Go 1.26 and `x/vt` 1.24.2.
+Go: the version in `go.mod`. `glamour` requires Go 1.26 and `x/vt` 1.24.2.
 
 Library defaults that the design overrides, each with a test:
 

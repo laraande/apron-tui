@@ -11,7 +11,8 @@
   `gh attestation verify`); only the release job has `contents: write`;
   the tap's formula pins each binary's sha256. It lands early enough to
   be tried before the release that matters.
-- **When:** after the name is chosen and "Review every key" is done.
+- **When:** after the name is chosen and all of M4.1 is merged (the user,
+  2026-12-28).
 - **Done when:** `v0.1.0` is tagged, the release has the four binaries
   and checksums, and the Pi and the Mac install it from the release and the
   tap, with README saying how.

@@ -344,7 +344,7 @@
    "icon": "picture",
    "benefit": "Look at a shared picture right in the message pane.",
    "covers": ["M3.12"],
-   "stated": {"file-card": "PLAN.md \"Now: M3.12, image previews\": they hang from the file card"}
+   "stated": {"file-card": "PLAN.md M3.12: they hang from the file card"}
   },
   {
    "id": "editing",
@@ -468,7 +468,7 @@
    "icon": "wheel",
    "benefit": "Ready-made programs to download that you can check are genuine.",
    "backlog": ["Release workflow and 0.1.0", "The release archives carry the third-party notices"],
-   "stated": {"name": "BACKLOG.md \"Release workflow and 0.1.0\": after the name is chosen", "editing": "BACKLOG.md \"Release workflow and 0.1.0\": after \"Review every key\", which M4.1a closes"}
+   "stated": {"name": "BACKLOG.md \"Release workflow and 0.1.0\": after the name is chosen", "editing": "BACKLOG.md \"Release workflow and 0.1.0\": after all of M4.1"}
   },
   {
    "id": "release",
@@ -478,7 +478,7 @@
    "benefit": "The first release: install apron-tui with one command and use it every day.",
    "backlog": ["Release workflow and 0.1.0", "Our glyphs with `RUNEWIDTH_EASTASIAN`"],
    "wonder": true,
-   "stated": {"mouse": "BACKLOG.md \"Before the first release\": a client used day to day (M2.4g was M2's last slice)", "editing": "BACKLOG.md \"Before the first release\": once its keys are reviewed (M4.1a)", "name": "BACKLOG.md \"Before the first release\": the name comes first", "release-workflow": "BACKLOG.md \"Release workflow and 0.1.0\""}
+   "stated": {"mouse": "BACKLOG.md \"Before the first release\": a client used day to day (M2.4g was M2's last slice)", "editing": "BACKLOG.md \"Before the first release\": once its keys are reviewed and moved (all of M4.1)", "name": "BACKLOG.md \"Before the first release\": the name comes first", "release-workflow": "BACKLOG.md \"Release workflow and 0.1.0\""}
   },
   {
    "id": "skills",

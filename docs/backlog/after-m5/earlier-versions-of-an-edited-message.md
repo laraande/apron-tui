@@ -20,7 +20,8 @@
   move), so the list shows the text changes only. (Asked again
   2026-12-21, with the request to keep what an edit didn't touch: the
   list shows what a save changed.)
-- **Why later:** it needs M3.5's edits (the view overlay is in, #293).
+- **Why later:** it waits for after M7, as this section does. The view overlay
+  (#293) and M3.5's edits, which it needs, are in.
   A server that sets no `prev_log_id` gets no list: a NOTES.md
   question when the item is picked up.
 - **Done when:** `v` on an edited message lists its earlier texts

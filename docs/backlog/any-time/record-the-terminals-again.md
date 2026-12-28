@@ -26,6 +26,8 @@
   compatibility entry records it with these steps when it is picked.
 - **Why later:** the user chose to be optimistic about `i` in M2.2b
   (2026-12-03) rather than block the slice on new recordings.
+- **When:** with M4.1a, which checks the new keys in rex and
+  Terminal.app; Ghostty waits for its own entry.
 - **Done when:** the recordings in `internal/ui/testdata/terminals/` have
   the steps, they are required, `assumedKeys` is empty, and
   docs/TERMINALS.md is regenerated.

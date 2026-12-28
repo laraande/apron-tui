@@ -95,8 +95,8 @@ Before it says `publishable:` and where the copy would go, it:
   `main`, changes in the runner's `tools/handcheck`, `handcheck.conf`,
   `Makefile`, `go.mod` or `go.sum` (the runner is the checkout you run
   `make` in, whatever `-client` names), a runner at a commit not on
-  `origin/main`, a fork's pull request, or an aprond commit not on its
-  public repository's `main`.
+  `origin/main`, a runner that is not a Mac (for now), a fork's pull
+  request, or an aprond commit not on its public repository's `main`.
 
 A refused run prints why, one line each, and keeps the copy for you to
 read. Both programs are built with `-trimpath`, so no local path is in a

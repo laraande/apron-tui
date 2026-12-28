@@ -25,14 +25,14 @@ optional parts and uses what the terminal grants (docs/DESIGN.md §8.3).
   - **Return as `\n`** (some phone keyboards) is such a gap: the reason is
     the `return_key = "lf"` setting. `\r\n` is one press and passes.
   - **Backspace as `^H`** passes: it arrives as Ctrl+H, which deletes
-    backward by default (a binding the config can change).
+    backward.
 - **Optional: the extras.** Shift+Return, Alt+key, Shift+Tab, Shift+arrows,
   F1, Page Up/Down, Home/End, bracketed paste, focus reports, mouse wheel
   and clicks. A binding that needs one of these always has a legacy-safe
   twin, and the help shows only the extras that arrive.
 
-These are defaults: `return_key` and every key binding can be changed in
-the config (docs/DESIGN.md §8.3).
+`return_key` can be changed in the config (docs/DESIGN.md §8.3); the key
+bindings can't be changed yet.
 
 ## Recording a terminal
 
