@@ -946,7 +946,8 @@ func TestViewOrders(t *testing.T) {
 }
 
 // C15, N204: the view's picture of a file without an id of its own belongs to
-// the file's place, so an upload added before it takes the view to the text.
+// the file's place, so an upload added before it takes the view to the text,
+// and `p` then starts whole at the top left.
 func TestN204_ViewPictureFollowsThePlace(t *testing.T) {
 	files := pics("a", "b")
 	r := picRec(1, "x", files...)
@@ -956,6 +957,11 @@ func TestN204_ViewPictureFollowsThePlace(t *testing.T) {
 	m, _ := picShell(Options{}, 100, 40, r)
 	keys(m, "up", "v", "p")
 	viewAnswer(t, m, largeSize)
+	atSize(t, m, zoomActual)
+	keys(m, "j", "l")
+	if g := geom(t, m); g.x == 0 || g.y == 0 {
+		t.Fatalf("not moved: %d,%d", g.x, g.y)
+	}
 	moved := picRec(1, "x", pics("z", "a", "b")...)
 	for _, e := range moved.extra["body"].(map[string]any)["embeds"].([]any) {
 		delete(e.(map[string]any), "embed_id")
@@ -963,6 +969,9 @@ func TestN204_ViewPictureFollowsThePlace(t *testing.T) {
 	moved.log = r.id + 100
 	feed(m, serverMsg{0, viewOf(moved)})
 	wantView(t, "text", m, "text", "")
+	keys(m, "p")
+	viewAnswer(t, m, largeSize)
+	wantPlace(t, "after p", m, zoomWhole, 0, 0)
 }
 
 // C12: at no moment two large pictures, none while closed or in the text.
