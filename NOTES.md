@@ -6676,7 +6676,8 @@ spec review, 2026-12-27.
   among the message's files.
 - Cost: when an edit moves such a file, its open preview closes, since the
   file in its place has another address; the `v` view's picture of it goes to
-  the text the same way (M3.12e1).
+  the text the same way (M3.12e1), and its size and place are forgotten
+  (M3.12e2).
 - Code and tests: `eachFile` in `internal/ui/previews.go`, which `filesOf`
   there and `findFile` in `internal/ui/viewpicture.go` use;
   `TestN204_FilesWithoutTheirOwnID`, `TestN204_ViewPictureFollowsThePlace`.
