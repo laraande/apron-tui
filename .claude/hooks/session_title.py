@@ -16,19 +16,29 @@ never while Claude works. So a prompt that starts work names the tab
 itself, before Claude does: when the tab is free (an idle name, or
 rex's generated `Window aa9e87a1`), the hook takes the name from the
 prompt (`name_from_prompt`), renames the tab, and gives the session the
-same title. In order, it takes: the `rex window rename <name>` a
-handoff prompt asks for; `BRANCH=<branch>`; the row or item title after
-`/slice-brief`, `/tools-session`, `/fix-session` or `/fix-brief`; the
-first branch named that exists; the one pull request named, if open. A
-branch gets its open PR's number; one whose newest PR is merged or
-closed names nothing. The prompt is only read for these forms, and only
-a name in the format below reaches rex. A tab with any other name is
-never renamed, but for the dots of a slice's row id
-(`slice-m3.12c3-tap` becomes `slice-m312c3-tap`).
+same title. It reads only these forms:
+
+- a `rex window rename <name>` the prompt asks for;
+- the row or item after `/slice-brief`, `/tools-session`,
+  `/fix-session` or `/fix-brief` (an existing branch there names itself);
+- the one branch it names: `BRANCH=<branch>`, or one that exists. After
+  `/pr-ready`, the first line is read before the rest;
+- with no branch named, the one pull request it starts with, or, after
+  `/pr-ready`, names.
+
+A branch gets its open PR's number. A slice's row id comes from the PR's
+title, or is the only one in the prompt; without it there is no name.
+A wrong name is worse than none, since other sessions read it, so these
+name nothing: two candidates, a question (it ends with `?`), any other
+slash command, a branch whose newest PR is merged or closed or could not
+be read, and text that is not the user's (an agent's report, another
+session's message, a summary). Only a name in the format below reaches
+rex. A tab with any other name is never renamed, but for a slice's row
+id (`slice-M3.12c3-tap` becomes `slice-m312c3-tap`).
 
 `session_title.py worktree <branch>` (`make worktree`) names a free tab
-for the branch, for work that no prompt named; the title follows on the
-next prompt.
+for the branch, for work that no prompt named (not for a slice, whose
+row id it doesn't know); the title follows on the next prompt.
 
 Only a label in the session-name format is taken: one of the kinds
 `slice`, `fix`, `tools` or `docs`, a hyphen, then lower-case letters,
@@ -43,8 +53,8 @@ A title already set and out of that format (a name the user gave with
 
 Never blocks and never fails a prompt: outside rex (no `REX_BLOCK`),
 without `rex`, when `rex` fails, times out or prints something else,
-or on unreadable input, it prints nothing and exits 0. When git or gh
-fails, the name does without what they would have said.
+or on unreadable input, it prints nothing and exits 0. When gh fails,
+a branch or pull request names nothing.
 """
 
 import json
@@ -68,7 +78,7 @@ ROW = r"[Mm](\d+)\.(\d+)([a-z]\d*)?"
 BRANCH = r"(?:feat|fix|docs|refactor|test|chore|ci|build|perf|style|revert|design|m\d+)/[a-z0-9][a-z0-9.-]*"
 ITEM_KINDS = {"tools-session": "tools", "fix-session": "fix", "fix-brief": "fix"}
 ITEM_WORDS = 5
-MAX_BRANCHES = 2  # branches of one prompt looked up
+NOT_THE_USERS = ("<", "[", "Another Claude session", "This session is being continued")  # how text Claude Code sends starts
 
 
 def valid_label(label):
@@ -78,11 +88,22 @@ def valid_label(label):
     return LABEL.fullmatch(label) is not None or IDLE.fullmatch(label) is not None
 
 
+def row_id(match):
+    """The id of a ROW match as names write it: `M3.12c3` is `m312c3`."""
+    return "m" + "".join(g or "" for g in match.groups())
+
+
+def only_row(text):
+    """The slice row text names, as names write it; "" when it names none, or several."""
+    rows = {row_id(r) for r in re.finditer(r"\b%s\b" % ROW, text)}
+    return rows.pop() if len(rows) == 1 else ""
+
+
 def fix_row_id(label):
-    """label with the dots of a slice's row id taken out; any other label as it is."""
+    """label with a slice's row id in lower case without dots; any other label as it is."""
     if not isinstance(label, str):
         return label
-    return re.sub(r"\Aslice-%s(?=-|\Z)" % ROW, lambda r: "slice-m" + "".join(g or "" for g in r.groups()), label)
+    return re.sub(r"\Aslice-%s(?=-|\Z)" % ROW.replace(r"\.", r"\.?"), lambda r: "slice-" + row_id(r), label)
 
 
 def free_tab(label):
@@ -98,60 +119,110 @@ def make_label(kind, text, number=None):
     return label if slug and valid_label(label) else None
 
 
-def name_for_branch(branch, repo, number=None, row=""):
-    """The session name of a branch's work (docs/PROCESS.md, "Session names").
+def name_for_branch(branch, repo, number=None, row="", tooling=False):
+    """The session name of a branch's work (docs/PROCESS.md, "Session names"), or None for a slice with no row.
 
     `fix` is for a branch that changes product code; one with no commits
-    yet goes by its type.
+    yet goes by its type, but `fix/` is tooling in a tooling session's tab.
     """
     kind, _, slug = branch.partition("/")
     if re.fullmatch(r"m\d+", kind):
-        return make_label("slice", row + " " + slug, number)
+        return make_label("slice", row + " " + slug, number) if row else None
     if kind in ("docs", "design"):
         return make_label("docs", slug, number)
     product = repo.product_code(branch)
     if product is None:
-        product = kind in ("fix", "feat")
+        product = kind in ("fix", "feat") and not tooling
     return make_label("fix" if product else "tools", slug, number)
 
 
-def name_from_prompt(text, repo):
-    """The name of the work a prompt starts, or None when it names none (the module's docstring has the order)."""
-    text = re.sub(r"\A\s*<pasted_content[^>]*>", "", text).strip()
-    rename = re.search(r"\brex window rename\s+([\w.-]+)", text)
-    if rename:
-        label = fix_row_id(rename[1].rstrip(".-"))
-        if len(label) <= MAX_LEN and LABEL.fullmatch(label):
-            return label
-    rows = re.search(r"\b%s\b" % ROW, text)
-    row = "m" + "".join(g or "" for g in rows.groups()) if rows else ""
+def name_with_pr(branch, pr, repo, text, tooling):
+    """The name of a branch that exists; pr is what repo.pr_of gave for it."""
+    if pr is None or pr[1] not in ("OPEN", "NONE"):
+        return None
+    number, _, title = pr
+    return name_for_branch(branch, repo, number, only_row(title) or only_row(text), tooling)
 
-    new = re.search(r"\bBRANCH=(%s)(?![\w/])" % BRANCH, text)
+
+def branches_in(text, repo):
+    """(new, known, named): the branches after `BRANCH=`, the others that exist, and whether any other is named.
+
+    A token counts only whole, so no part of a path or of a longer name
+    does; one with a file's extension is a path.
+    """
+    new, known, named = set(), set(), False
+    for start, token in re.findall(r"(\bBRANCH=)?([^\s`'\"“”‘’()\[\],;:!?]+)", text):
+        token = token.rstrip(".")
+        if not re.fullmatch(BRANCH, token) or (not start and re.search(r"\.[a-z]+\Z", token)):
+            continue
+        if start:
+            new.add(token)
+        elif repo.exists(token):
+            known.add(token)
+        else:
+            named = True
+    return new, known - new, named
+
+
+def name_from_work(text, whole, repo, tooling, pr_anywhere=False):
+    """The name of the one branch, or else the one pull request (at text's start, or anywhere), text is about."""
+    new, known, named = branches_in(text, repo)
+    if len(new) + len(known) > 1:
+        return None
     if new:
-        return name_for_branch(new[1].rstrip(".-"), repo, row=row)
-
-    skill, _, item = text.partition("\n")[0].partition(" ")
-    skill = skill.lstrip("/") if skill.startswith("/") else ""
-    if skill == "slice-brief":
-        return make_label("slice", row) if re.search(r"\b%s\b" % ROW, item) else None
-    if skill in ITEM_KINDS:
-        words = re.findall(r"[a-z0-9]+", item.lower())[:ITEM_WORDS]
-        if not words or (len(words) == 1 and words[0].isdigit()):  # a line of a list shown earlier
-            return None
-        return make_label(ITEM_KINDS[skill], " ".join(words))
-
-    named = (b.rstrip(".-") for b in re.findall(r"(?<![\w./-])(%s)(?![\w/])" % BRANCH, text))
-    for branch in list(dict.fromkeys(named))[:MAX_BRANCHES]:
-        if repo.exists(branch):
-            number, state = repo.pr_of(branch) or (None, "OPEN")
-            return name_for_branch(branch, repo, number, row) if state == "OPEN" else None
-
+        return name_for_branch(new.pop(), repo, row=only_row(whole), tooling=tooling)
+    if known:
+        branch = known.pop()
+        return name_with_pr(branch, repo.pr_of(branch), repo, whole, tooling)
+    first = re.match(r"(?:PR\s+)?(?:https://github\.com/[\w-]+/apron-tui/pull/|#)\d", text)
     numbers = set(re.findall(r"(?:/apron-tui/pull/|(?<![\w/])#)(\d{1,6})\b", text))
-    if len(numbers) == 1:
-        number = int(numbers.pop())
-        branch, state = repo.branch_of(number) or (None, None)
-        if state == "OPEN" and re.fullmatch(BRANCH, branch):
-            return name_for_branch(branch, repo, number, row)
+    if named or not (first or pr_anywhere) or len(numbers) != 1:
+        return None
+    branch, pr = repo.branch_of(int(numbers.pop())) or (None, None)
+    if branch is None or not re.fullmatch(BRANCH, branch):
+        return None
+    return name_with_pr(branch, pr, repo, whole, tooling)
+
+
+def name_from_item(kind, item, repo, tooling):
+    """The name of the item a session command starts: its first words, or the branch it names."""
+    _, known, _ = branches_in(item, repo)
+    if known:
+        return name_from_work(item, item, repo, tooling)
+    words = re.findall(r"[a-z0-9]+", item.lower())[:ITEM_WORDS]
+    if "/" in item.split(" ")[0] or all(w.isdigit() for w in words):  # a path; lines of a list shown earlier
+        return None
+    return make_label(kind, " ".join(words))
+
+
+def name_from_prompt(text, repo, tooling=False):
+    """The name of the work a prompt starts, or None when it names none (the module's docstring has the forms)."""
+    text = re.sub(r"\A\s*<pasted_content[^>]*>", "", text)
+    text = re.sub(r"</pasted_content[^>]*>\s*\Z", "", text).strip()
+    if text.startswith(NOT_THE_USERS):
+        return None
+    command = re.match(r"/([\w:-]+)(?:[ \t]+(.*))?", text)
+    if not command and text.endswith("?"):
+        return None
+    renames = {fix_row_id(r.rstrip(".")) for r in re.findall(r"\brex window rename\s+[`'\"]?([^\s`'\",;:)]+)", text)}
+    renames = [r for r in renames if len(r) <= MAX_LEN and LABEL.fullmatch(r)]
+    if renames:
+        return renames[0] if len(renames) == 1 else None
+    if not command:
+        return name_from_work(text, text, repo, tooling)
+
+    skill, item = command[1], (command[2] or "").strip()
+    if skill == "slice-brief":
+        row = only_row(item)
+        slugs = [b.partition("/")[2] for b in branches_in(text, repo)[0] if re.match(r"m\d", b)]
+        return make_label("slice", row + " " + (slugs[0] if len(slugs) == 1 else "")) if row else None
+    if skill in ITEM_KINDS:
+        return name_from_item(ITEM_KINDS[skill], item, repo, tooling)
+    if skill == "pr-ready":
+        rest = text[len("/pr-ready"):].strip()
+        if any(branches_in(item, repo)) or re.search(r"#\d|/pull/\d", item):
+            rest = item
+        return name_from_work(rest, text, repo, tooling, pr_anywhere=True)
     return None
 
 
@@ -160,6 +231,7 @@ class Repo:
 
     def __init__(self, path, env):
         self.path = path
+        self.refs = None
         self.env = {k: v for k, v in env.items() if not k.startswith("GIT_") and k != "GH_TOKEN"}  # gh: the keyring's sign-in
 
     def _run(self, timeout, *argv):
@@ -178,10 +250,10 @@ class Repo:
 
     def _ref(self, branch):
         """The branch's ref here, else on origin as last fetched, or None."""
-        for ref in ("refs/heads/" + branch, "refs/remotes/origin/" + branch):
-            if self._run(GIT_TIMEOUT, "git", "show-ref", "--verify", "--quiet", ref) is not None:
-                return ref
-        return None
+        if self.refs is None:
+            out = self._run(GIT_TIMEOUT, "git", "for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin")
+            self.refs = set((out or "").split("\n"))
+        return next((r for r in ("refs/heads/" + branch, "refs/remotes/origin/" + branch) if r in self.refs), None)
 
     def exists(self, branch):
         return self._ref(branch) is not None
@@ -195,25 +267,25 @@ class Repo:
         return any(p.startswith(("internal/", "cmd/")) for p in out.split("\0"))
 
     def pr_of(self, branch):
-        """(number, state) of the newest pull request from the branch, or None."""
-        prs = self._json("gh", "pr", "list", "--state=all", "--head=" + branch, "--json=number,state,isCrossRepository")
-        ours = [p for p in prs if isinstance(p, dict) and p.get("isCrossRepository") is False
-                and isinstance(p.get("number"), int)] if isinstance(prs, list) else []
-        newest = max(ours, key=lambda p: p["number"], default=None)
-        return (newest["number"], newest.get("state")) if newest else None
+        """(number, state, title) of the newest pull request from the branch, state NONE when it has none; None when gh fails."""
+        prs = self._json("gh", "pr", "list", "--state=all", "--head=" + branch, "--json=number,state,title,isCrossRepository")
+        if not isinstance(prs, list) or not all(isinstance(p, dict) and isinstance(p.get("number"), int) for p in prs):
+            return None
+        newest = max((p for p in prs if p.get("isCrossRepository") is False), key=lambda p: p["number"], default=None)
+        return (newest["number"], newest.get("state"), str(newest.get("title"))) if newest else (None, "NONE", "")
 
     def branch_of(self, number):
-        """(branch, state) of a pull request from this repository, or None."""
-        pr = self._json("gh", "pr", "view", str(number), "--json=headRefName,state,isCrossRepository")
+        """(branch, what pr_of gives) of a pull request from this repository, or None."""
+        pr = self._json("gh", "pr", "view", str(number), "--json=headRefName,state,title,isCrossRepository")
         if not isinstance(pr, dict) or pr.get("isCrossRepository") is not False or not isinstance(pr.get("headRefName"), str):
             return None
-        return pr["headRefName"], pr.get("state")
+        return pr["headRefName"], (number, pr.get("state"), str(pr.get("title")))
 
 
-def rename_tab(label, env):
-    """Rename the rex window holding this pane; whether it worked. Only for a valid_label."""
+def rename_tab(window, label, env):
+    """Rename the rex window with this id; whether it worked. Only for a valid_label."""
     try:
-        r = subprocess.run(["rex", "window", "rename", label, "--autostart=false", "--timeout", "%ds" % REX_TIMEOUT],
+        r = subprocess.run(["rex", "window", "rename", window, label, "--autostart=false", "--timeout", "%ds" % REX_TIMEOUT],
                            env=env, stdin=subprocess.DEVNULL, start_new_session=True, capture_output=True,
                            timeout=REX_TIMEOUT + 1)
     except (OSError, subprocess.SubprocessError):
@@ -221,31 +293,37 @@ def rename_tab(label, env):
     return r.returncode == 0
 
 
-def rex_label(env):
-    """The label of the rex window (tab) holding this pane, or None.
+def rex_window(env):
+    """(id, label) of the rex window (tab) holding this pane, or (None, None).
 
     `rex window inspect` with no window uses the one holding
-    REX_BLOCK; without REX_BLOCK the pane is not in rex. rex is told
+    REX_BLOCK, but the active one when that pane is gone, so the answer
+    counts only if it lists the pane. Without REX_BLOCK the pane is not
+    in rex. rex is told
     not to start a server (`--autostart=false`) and to give up within
     REX_TIMEOUT, and runs in its own process group with no stdin, so
     nothing it leaves behind can hold the hook's pipes open.
     """
     if not env.get("REX_BLOCK"):
-        return None
+        return None, None
     try:
         out = subprocess.run(["rex", "window", "inspect", "--json", "--autostart=false",
                               "--timeout", "%ds" % REX_TIMEOUT], env=env,
                              stdin=subprocess.DEVNULL, start_new_session=True,
                              capture_output=True, text=True, timeout=REX_TIMEOUT + 1)
     except (OSError, subprocess.SubprocessError):
-        return None
+        return None, None
     if out.returncode != 0:
-        return None
+        return None, None
     try:
-        label = json.loads(out.stdout).get("label")
-    except (ValueError, AttributeError):
-        return None
-    return label if isinstance(label, str) else None
+        window = json.loads(out.stdout)
+        panes = [b["block_id"] for layer in window["layers"] for b in layer["blocks"]]
+        found = window["window_id"], window["label"]
+    except (ValueError, KeyError, TypeError):
+        return None, None
+    if env["REX_BLOCK"] not in panes or not all(isinstance(f, str) for f in found):
+        return None, None
+    return found
 
 
 def title_output(hook_input, label):
@@ -270,21 +348,22 @@ def main(stdin, env):
         return None
     if not isinstance(hook_input, dict):
         return None
-    label = rex_label(env)
+    window, label = rex_window(env)
     text = hook_input.get("prompt")
     if hook_input.get("hook_event_name") == "UserPromptSubmit" and isinstance(text, str):
-        want = name_from_prompt(text, Repo(ROOT, env)) if free_tab(label) else fix_row_id(label)
-        if want != label and valid_label(want) and rename_tab(want, env):
+        want = name_from_prompt(text, Repo(ROOT, env), label == "idle-tools") if free_tab(label) else fix_row_id(label)
+        if want != label and valid_label(want) and rename_tab(window, want, env):
             label = want
     return title_output(hook_input, label)
 
 
 def name_worktree(branch, env):
     """Name a free tab for the branch `make worktree` just made."""
-    if re.fullmatch(BRANCH, branch) and free_tab(rex_label(env)):
-        label = name_for_branch(branch, Repo(ROOT, env))
-        if label:
-            rename_tab(label, env)
+    window, label = rex_window(env)
+    if re.fullmatch(BRANCH, branch) and free_tab(label):
+        want = name_for_branch(branch, Repo(ROOT, env), tooling=label == "idle-tools")
+        if want:
+            rename_tab(window, want, env)
 
 
 def run(stdin, env, out):

@@ -102,10 +102,11 @@ class TitleOutputTest(unittest.TestCase):
 
 
 class FakeRepo:
-    """What name_from_prompt asks of git and GitHub, scripted."""
+    """What name_from_prompt asks of git and GitHub, scripted: prs maps a number to (branch, state[, title])."""
 
-    def __init__(self, branches=(), product=(), prs=None):
-        self.branches, self.product, self.prs = set(branches), set(product), prs or {}
+    def __init__(self, branches=(), product=(), prs=None, offline=False):
+        self.branches, self.product, self.offline = set(branches), set(product), offline
+        self.prs = {n: (p[0], (n, p[1], p[2] if len(p) > 2 else "")) for n, p in (prs or {}).items()}
 
     def exists(self, branch):
         return branch in self.branches
@@ -114,7 +115,7 @@ class FakeRepo:
         return (branch in self.product) if branch in self.branches else None
 
     def pr_of(self, branch):
-        return next(((n, st) for n, (b, st) in self.prs.items() if b == branch), None)
+        return None if self.offline else next((pr for b, pr in self.prs.values() if b == branch), (None, "NONE", ""))
 
     def branch_of(self, number):
         return self.prs.get(number)
@@ -124,9 +125,10 @@ class FixRowIDTest(unittest.TestCase):
     def test_dots_in_a_slice_row_id_go(self):
         self.assertEqual(m.fix_row_id("slice-m3.12c3-preview-tap-pr725"), "slice-m312c3-preview-tap-pr725")
         self.assertEqual(m.fix_row_id("slice-M3.6a1-x"), "slice-m36a1-x")
+        self.assertEqual(m.fix_row_id("slice-M312c3-x"), "slice-m312c3-x")
 
     def test_other_labels_are_left(self):
-        for label in ("slice-m312c3-x", "tools-go-1.27", "Window aa9e87a1", "my m3.12 notes", None, 7):
+        for label in ("slice-m312c3-x", "slice-m3-x", "tools-go-1.27", "Window aa9e87a1", "my m3.12 notes", None, 7):
             self.assertEqual(m.fix_row_id(label), label)
 
 
@@ -144,9 +146,16 @@ class NameForBranchTest(unittest.TestCase):
     def test_the_kind_of_each_branch(self):
         repo = FakeRepo(["fix/a", "fix/b", "chore/c", "chore/d", "refactor/e"], ["fix/a", "chore/d", "refactor/e"])
         for branch, want in (("fix/a", "fix-a"), ("fix/b", "tools-b"), ("chore/c", "tools-c"), ("chore/d", "fix-d"),
-                             ("refactor/e", "fix-e"), ("docs/f", "docs-f"), ("design/g", "docs-g"),
-                             ("m3/preview-tap", "slice-preview-tap")):
+                             ("refactor/e", "fix-e"), ("docs/f", "docs-f"), ("design/g", "docs-g")):
             self.assertEqual(m.name_for_branch(branch, repo), want, branch)
+
+    def test_a_slice_needs_its_row_id(self):
+        self.assertEqual(m.name_for_branch("m3/preview-tap", FakeRepo(), row="m312c3"), "slice-m312c3-preview-tap")
+        self.assertIsNone(m.name_for_branch("m3/preview-tap", FakeRepo()))
+
+    def test_a_new_fix_branch_is_tooling_in_a_tooling_tab(self):
+        self.assertEqual(m.name_for_branch("fix/a", FakeRepo(), tooling=True), "tools-a")
+        self.assertEqual(m.name_for_branch("fix/a", FakeRepo(["fix/a"], ["fix/a"]), tooling=True), "fix-a")
 
     def test_a_branch_with_no_commits_goes_by_its_type(self):
         repo = FakeRepo()
@@ -171,6 +180,58 @@ class NameFromPromptTest(unittest.TestCase):
     def test_a_worktree_line_names_a_branch_that_does_not_exist_yet(self):
         text = "/slice-brief M3.12c3\n\nM3.12e2 is merged (#710).\nmake worktree BRANCH=m3/preview-tap\nRead"
         self.assertEqual(self.name(text), "slice-m312c3-preview-tap")
+        self.assertEqual(self.name("M3.12c3 next: make worktree BRANCH=m3/preview-tap"), "slice-m312c3-preview-tap")
+        self.assertEqual(self.name("make worktree BRANCH=docs/keys. #731 also edits it"), "docs-keys")
+
+    def test_a_slices_row_is_the_prs_own_or_the_only_one(self):
+        prs = {725: ("m3/tap", "OPEN", "feat(ui): a tap (M3.12c3)"), 9: ("m3/old", "OPEN")}
+        repo = dict(branches=["m3/tap", "m3/old"], prs=prs)
+        self.assertEqual(self.name("M3.12e2 is merged. Go on with m3/tap", **repo), "slice-m312c3-tap-pr725")
+        self.assertEqual(self.name("/pr-ready PR #725, branch m3/tap", **repo), "slice-m312c3-tap-pr725")
+        self.assertEqual(self.name("M3.6a1: go on with m3/old", **repo), "slice-m36a1-old-pr9")
+        for text in ("M3.12e2 is merged, now M3.6a1: m3/old", "go on with m3/old", "/slice-brief After M3.12e2: M3.12c3",
+                     "M3.12e2 is merged. Next: M3.12c3. make worktree BRANCH=m3/new"):
+            self.assertIsNone(self.name(text, **repo), text)
+
+    def test_two_candidates_name_nothing(self):
+        prs = {731: ("chore/a", "OPEN"), 732: ("fix/b", "OPEN")}
+        for text in ("Do not touch chore/a. Work on fix/b (#732).", "work on fix/b, later make worktree BRANCH=docs/c",
+                     "make worktree BRANCH=docs/c or make worktree BRANCH=docs/d",
+                     "rex window rename docs-c, or rex window rename docs-d"):
+            self.assertIsNone(self.name(text, branches=["chore/a", "fix/b"], prs=prs), text)
+
+    def test_pr_ready_reads_its_first_line_before_the_rest(self):
+        prs = {731: ("chore/a", "OPEN"), 732: ("fix/b", "OPEN")}
+        repo = dict(branches=["chore/a", "fix/b"], prs=prs)
+        self.assertEqual(self.name("/pr-ready PR #732, branch fix/b\nchore/a (#731) also edits it", **repo), "tools-b-pr732")
+        self.assertEqual(self.name("/pr-ready\nbranch fix/b", **repo), "tools-b-pr732")
+        self.assertEqual(self.name("/pr-ready the tab names (#732)\n#731 also edits it", **repo), "tools-b-pr732")
+
+    def test_a_pr_only_mentioned_names_nothing(self):
+        prs = {731: ("chore/a", "OPEN")}
+        for text in ("Start fix/new-thing (not made yet). #731 also edits it", "Wait until #731 merges, then write the docs",
+                     "#731: rebase it on fix/new-thing"):
+            self.assertIsNone(self.name(text, prs=prs), text)
+
+    def test_branches_that_are_gone_dont_count(self):
+        self.assertEqual(self.name("fix/x and fix/y are merged; read docs/a.json. Go on with fix/z", branches=["fix/z"]), "tools-z")
+
+    def test_a_question_names_nothing(self):
+        prs = {732: ("fix/b", "OPEN")}
+        for text in ("PR #732: did it pass?", "is fix/b done?", "is `rex window rename docs-x` right?"):
+            self.assertIsNone(self.name(text, branches=["fix/b"], prs=prs), text)
+
+    def test_text_that_is_not_the_users_names_nothing(self):
+        for start in ("<task-notification>\n", "[SYSTEM NOTIFICATION]\n", "Another Claude session sent a message:\n",
+                      "This session is being continued from a previous conversation.\n"):
+            self.assertIsNone(self.name(start + "fix/b is open", branches=["fix/b"]), start)
+
+    def test_other_commands_name_nothing(self):
+        for text in ("/handoff fix/b", "/bug-report the divider, see fix/b", "/code-review fix/b"):
+            self.assertIsNone(self.name(text, branches=["fix/b"]), text)
+
+    def test_gh_failing_names_nothing(self):
+        self.assertIsNone(self.name("go on with fix/b", branches=["fix/b"], offline=True))
 
     def test_a_branch_with_its_open_pr(self):
         text = ('<pasted_content id="efc7">\n/pr-ready PR #726, branch chore/pane-size, worktree ../apron-tui-pane-size '
@@ -183,20 +244,21 @@ class NameFromPromptTest(unittest.TestCase):
             self.assertIsNone(self.name("did fix/a go in?", branches=["fix/a"], prs={7: ("fix/a", state)}))
 
     def test_a_path_or_an_unknown_branch_is_no_branch(self):
-        for text in ("read docs/review and docs/briefs/x.md", "see fix/unknown", "a/fix/a", "fix/a/b", "fix/a.md"):
-            self.assertIsNone(self.name(text, branches=["fix/a"]), text)
+        for text in ("read docs/review and docs/briefs/x.md", "see fix/unknown", "a/fix/a", "fix/a/b", "fix/a.md",
+                     "docs/a-b/README.md", "BRANCH=fix/a-b_c", "fix/a-B"):
+            self.assertIsNone(self.name(text, branches=["fix/a", "docs/a"]), text)
 
     def test_a_branch_at_the_end_of_a_sentence(self):
         self.assertEqual(self.name("go on with fix/a.", branches=["fix/a"], product=["fix/a"]), "fix-a")
 
     def test_a_pr_alone_gives_its_branch(self):
         prs = {723: ("docs/shared", "OPEN")}
-        for text in ("https://github.com/laraande/apron-tui/pull/723 - resolve the conflict", "/pr-ready #723", "PR #723?"):
+        for text in ("https://github.com/laraande/apron-tui/pull/723 - resolve the conflict", "/pr-ready #723", "PR #723: go on"):
             self.assertEqual(self.name(text, prs=prs), "docs-shared-pr723", text)
 
     def test_several_prs_a_merged_one_or_another_repos_name_nothing(self):
         prs = {1: ("docs/a", "OPEN"), 2: ("docs/b", "OPEN"), 3: ("docs/c", "MERGED")}
-        for text in ("compare #1 and #2", "what was #3?", "https://github.com/shazow/apron/pull/1"):
+        for text in ("#1 and #2: compare", "#3: go on", "https://github.com/shazow/apron/pull/1"):
             self.assertIsNone(self.name(text, prs=prs), text)
 
     def test_a_slice_row_before_it_has_a_branch(self):
@@ -207,8 +269,13 @@ class NameFromPromptTest(unittest.TestCase):
                          "tools-one-file-per-entry-for")
         self.assertEqual(self.name('/fix-session "Pictures in rex are forced to kitty"'), "fix-pictures-in-rex-are-forced")
 
+    def test_an_item_that_names_a_branch(self):
+        self.assertEqual(self.name("/tools-session resume fix/b (#732)", branches=["fix/b"], prs={732: ("fix/b", "OPEN")}),
+                         "tools-b-pr732")
+        self.assertEqual(self.name("/tools-session Rebase\n\nLater make worktree BRANCH=chore/o"), "tools-rebase")
+
     def test_a_skill_with_no_item_or_a_list_number_names_nothing(self):
-        for text in ("/tools-session", "/tools-session 2", "/fix-session\n", "/handoff", "/maintain now"):
+        for text in ("/tools-session", "/tools-session 2", "/fix-session 1, 3", "/fix-brief docs/briefs/fix-wrap.md", "/fix-session\n", "/handoff", "/maintain now"):
             self.assertIsNone(self.name(text), text)
 
     def test_plain_text_names_nothing(self):
@@ -217,9 +284,15 @@ class NameFromPromptTest(unittest.TestCase):
 
     def test_what_is_named_is_always_a_valid_label(self):
         for text in ("/tools-session \x1b]0;x\x07 ; rm -rf $(x) `y`", "rex window rename 'x; y'", "rex window rename hc-pr1",
+                     "rex window rename docs-entries-<slug>",
                      "BRANCH=fix/$(x)", "BRANCH=--help", "/fix-session \u202e\u00e9\u00e9", "/tools-session " + "a" * 200):
             got = self.name(text)
             self.assertTrue(got is None or m.valid_label(got), (text, got))
+
+
+def window(label, pane="block:test"):
+    """What `rex window inspect --json` prints of a window with this pane, as far as the hook reads it."""
+    return json.dumps({"window_id": "window:1", "label": label, "layers": [{"blocks": [{"block_id": pane}]}]})
 
 
 class ScriptTest(unittest.TestCase):
@@ -241,18 +314,18 @@ class ScriptTest(unittest.TestCase):
 
     def test_prints_the_title_from_rex(self):
         self.fake_rex("""[ "$*" = "window inspect --json --autostart=false --timeout 3s" ] || exit 9
-printf '{"label":"fix-lower-bound","windows":[]}'""")
+printf '%s'""" % window("fix-lower-bound"))
         r = self.run_hook(json.dumps(prompt()))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout)["hookSpecificOutput"]["sessionTitle"], "fix-lower-bound")
 
-    def tab(self, label, rename="exit 0"):
+    def tab(self, label, rename="exit 0", pane="block:test"):
         """A rex whose tab has label, and which logs each rename."""
         self.log = os.path.join(self.bin, "renames")
         self.fake_rex("""case "$2" in
-inspect) printf '{"label":"%s"}' ;;
+inspect) printf '%s' ;;
 rename) echo "$*" >> "%s"; %s ;;
-esac""" % (label, self.log, rename))
+esac""" % (window(label, pane), self.log, rename))
 
     def renames(self):
         if not os.path.exists(self.log):
@@ -268,11 +341,18 @@ esac""" % (label, self.log, rename))
     def test_the_prompt_names_an_idle_tab_and_the_session_at_once(self):
         self.tab("idle-tools")
         self.assertEqual(self.ask("/tools-session One file per entry"), "tools-one-file-per-entry")
-        self.assertEqual(self.renames(), ["window rename tools-one-file-per-entry --autostart=false --timeout 3s"])
+        self.assertEqual(self.renames(), ["window rename window:1 tools-one-file-per-entry --autostart=false --timeout 3s"])
 
     def test_a_tab_named_for_work_keeps_its_name(self):
         self.tab("fix-other")
         self.assertEqual(self.ask("/tools-session One file per entry"), "fix-other")
+        self.assertEqual(self.renames(), [])
+
+    def test_a_tab_that_does_not_hold_the_pane_is_left_alone(self):
+        self.tab("idle-tools", pane="block:other")
+        self.assertIsNone(self.ask("/tools-session One file per entry"))
+        self.tab("fix-other", pane="block:other")
+        self.assertIsNone(self.ask("go on"))
         self.assertEqual(self.renames(), [])
 
     def test_a_rename_that_fails_leaves_the_tabs_name(self):
@@ -282,7 +362,7 @@ esac""" % (label, self.log, rename))
     def test_a_row_id_with_a_dot_is_corrected_on_the_tab_too(self):
         self.tab("slice-m3.12c3-tap")
         self.assertEqual(self.ask("go on"), "slice-m312c3-tap")
-        self.assertEqual(self.renames(), ["window rename slice-m312c3-tap --autostart=false --timeout 3s"])
+        self.assertEqual(self.renames(), ["window rename window:1 slice-m312c3-tap --autostart=false --timeout 3s"])
 
     def test_session_start_takes_no_name_from_a_prompt(self):
         self.tab("idle-docs")
@@ -295,12 +375,12 @@ esac""" % (label, self.log, rename))
             r = subprocess.run([sys.executable, "-I", "-B", SCRIPT, "worktree", "docs/no-such-branch-here"],
                                capture_output=True, text=True, env=self.env, timeout=30)
             self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""), label)
-            self.assertEqual(self.renames(), ["window rename docs-no-such-branch-here --autostart=false --timeout 3s"] * want)
+            self.assertEqual(self.renames(), ["window rename window:1 docs-no-such-branch-here --autostart=false --timeout 3s"] * want)
             if want:
                 os.remove(self.log)
 
     def test_worktree_never_fails(self):
-        for body, args in (("exit 1", ["docs/a"]), ("echo '{\"label\":\"idle\"}'", ["--help"]), ("exit 1", [])):
+        for body, args in (("exit 1", ["docs/a"]), ("printf '%s'" % window("idle"), ["--help"]), ("exit 1", [])):
             self.fake_rex(body)
             r = subprocess.run([sys.executable, "-I", "-B", SCRIPT, "worktree", *args],
                                capture_output=True, text=True, env=self.env, timeout=30)
@@ -314,7 +394,7 @@ esac""" % (label, self.log, rename))
         self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
 
     def test_rex_failing_or_odd_prints_nothing(self):
-        for body in ("exit 1", "echo not json", "echo '[1]'", 'echo \'{"label": 5}\''):
+        for body in ("exit 1", "echo not json", "echo '[1]'", "printf '%s'" % window(5), "echo '{\"label\":\"fix-x\"}'"):
             self.fake_rex(body)
             r = self.run_hook(json.dumps(prompt()))
             self.assertEqual((r.returncode, r.stdout), (0, ""), body)
@@ -339,7 +419,7 @@ esac""" % (label, self.log, rename))
         self.assertEqual((r.returncode, r.stdout), (0, ""))
 
     def test_bad_input_prints_nothing(self):
-        self.fake_rex("""printf '{"label":"fix-x"}'""")
+        self.fake_rex("printf '%s'" % window("fix-x"))
         for stdin in ("", "not json", "[]"):
             r = self.run_hook(stdin)
             self.assertEqual((r.returncode, r.stdout), (0, ""), stdin)
@@ -389,16 +469,18 @@ class RepoTest(unittest.TestCase):
             self.git("checkout", "-qb", branch, "main")
             if path:
                 self.commit(path)
-            self.assertEqual(self.repo.product_code(branch), want, branch)
+            self.assertEqual(m.Repo(self.dir, self.env).product_code(branch), want, branch)
         self.assertIsNone(self.repo.product_code("fix/none"))
 
     def test_gh_gives_the_newest_pr_without_the_token(self):
         self.fake_gh("""[ -z "$GH_TOKEN" ] || exit 9
-echo '[{"number":7,"state":"CLOSED","isCrossRepository":false},{"number":9,"state":"OPEN","isCrossRepository":false},
+echo '[{"number":7,"state":"CLOSED","title":"x","isCrossRepository":false},{"number":9,"state":"OPEN","title":"t (M3.6a1)","isCrossRepository":false},
 {"number":11,"state":"MERGED","isCrossRepository":true}]'""")
-        self.assertEqual(self.repo.pr_of("fix/a"), (9, "OPEN"))
-        self.fake_gh("""echo '{"headRefName":"fix/a","state":"OPEN","isCrossRepository":false}'""")
-        self.assertEqual(self.repo.branch_of(9), ("fix/a", "OPEN"))
+        self.assertEqual(self.repo.pr_of("fix/a"), (9, "OPEN", "t (M3.6a1)"))
+        self.fake_gh("""echo '{"headRefName":"fix/a","state":"OPEN","title":"t","isCrossRepository":false}'""")
+        self.assertEqual(self.repo.branch_of(9), ("fix/a", (9, "OPEN", "t")))
+        self.fake_gh("echo '[]'")
+        self.assertEqual(self.repo.pr_of("fix/a"), (None, "NONE", ""))
 
     def test_a_forks_pr_gives_no_branch(self):
         self.fake_gh("""echo '{"headRefName":"fix/a","state":"OPEN","isCrossRepository":true}'""")

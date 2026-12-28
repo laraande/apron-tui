@@ -608,17 +608,21 @@ tab's name alone. The rex session is left alone: it holds many tabs.
 `.claude/hooks/session_title.py` (SessionStart and UserPromptSubmit)
 copies the tab's name to the Claude Code session, on the next prompt
 after a rename, since Claude can't rename its own session. When the
-prompt itself says what the work is (a branch, an open PR, a slice's
-row, or the item after `/tools-session`, `/fix-session` or
-`/fix-brief`), the hook names a free tab and the session at once; the
-skill's own rename then only corrects the name. A tab is free when its
-name is an idle one or one rex generated (`Window 6f04a05b`); so
-`make worktree` names a free tab after its branch, for work that began
-as a plain question. The hook also takes the dots out of a slice's row
-id (`slice-m3.12c3-tap`), on the tab too. It copies
+prompt itself says what the work is, the hook names a free tab and the
+session at once, and the skill's own rename then only corrects the
+name. It reads a `rex window rename <name>` line, the row after
+`/slice-brief`, the item after `/tools-session`, `/fix-session` or
+`/fix-brief`, the one branch the prompt names, or the open PR it starts
+with (after `/pr-ready`, names); two candidates, or a question, name
+nothing (the hook's docstring has the rules). A tab is free when its name is an idle one or one rex
+generated (`Window 6f04a05b`); so `make worktree` names a free tab after
+its branch (a slice's apart, whose row id it doesn't know), for work
+that began as a plain question. A branch with no commits yet goes by its
+type: `fix/` and `feat/` are product fixes, but tooling in a tab named
+`idle-tools`. The hook also puts a slice's row id in this format
+(`slice-M3.12c3-tap` becomes `slice-m312c3-tap`), on the tab too. It copies
 only a name in this format (an idle name too), so rex's own tab
-names are never copied,
-and it never replaces a title out of this format, so a name given
+names are never copied, and it never replaces a title out of this format, so a name given
 with `/rename` is kept; outside rex it does nothing.
 
 ## Safety
