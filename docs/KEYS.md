@@ -1,0 +1,312 @@
+# Keys
+
+Every key in apron-tui, what it does, and why it is that key. Agreed on
+2026-12-28 after a review of all the keys together.
+
+**This page is ahead of the app.** A row marked **M4.1** is agreed but not
+built yet. A row marked **now** works today. For what works in your copy,
+press `?` in selection mode, or `F1`; [GUIDE.md](GUIDE.md) describes it in
+detail.
+
+- [The five to remember](#the-five-to-remember)
+- [How the keys were chosen](#how-the-keys-were-chosen)
+- [Writing](#writing)
+- [On a message](#on-a-message)
+- [Rooms](#rooms)
+- [Lists, views and questions](#lists-views-and-questions)
+- [The app](#the-app)
+- [What changes in M4.1](#what-changes-in-m41)
+- [Choices that were close](#choices-that-were-close)
+- [What other apps do](#what-other-apps-do)
+- [Keys that something else takes](#keys-that-something-else-takes)
+- [Sources](#sources)
+
+## The five to remember
+
+| Key | What it does |
+|---|---|
+| `Esc` | From writing to the messages, and back |
+| `Enter` | Sends what you wrote; on a message, everything you can do with it |
+| `Ctrl+O` | Go to a room |
+| `/` | The commands, for everything done now and then |
+| `?` | All the keys (`Ctrl+/` while writing) |
+
+The rest are shortcuts. The menus show them beside each action, so they can
+be learned by use.
+
+## How the keys were chosen
+
+The people we choose for know **chat apps first and shells second**. So a
+key for a room or a message follows chat apps, and a key that edits text
+follows the shell, since a terminal cannot receive the `Cmd` keys that chat
+apps use for editing.
+
+1. **`Enter` on a message opens a menu of all its actions**, each with its
+   letter. People recognize an action in a list more easily than they
+   recall a letter, and the menu teaches the letters.
+2. **No action needs a capital letter**, except `G` for the newest message.
+   A phone keyboard capitalizes by itself, and `r` and `R` doing different
+   things is a trap.
+3. **A letter means one thing** on messages and in the room list. The
+   Preferences and the views have a few letters of their own, always named
+   on the screen.
+4. **A rare action is a slash command**, not a `Ctrl` key. There are few
+   good `Ctrl` keys.
+5. **A well-known key keeps its meaning.** `Ctrl+Z` is undo and `Ctrl+Y`
+   puts text back.
+6. **Every action has a key or command that every terminal sends.** Keys
+   with `Alt`, `Shift`, `F1`–`F12`, `Home`, `End`, `PgUp` and `PgDn` are
+   extras (docs/DESIGN.md §8.3).
+7. **What cannot be undone asks first.**
+
+## Writing
+
+The status bar says `WRITE` here (`INSERT` until M4.1).
+
+| Action | Key | Built | Why |
+|---|---|---|---|
+| Send | `Enter` | now | Every chat app |
+| New line | `Ctrl+J`; `Shift+Enter`, `Alt+Enter` | now | Chat apps use `Shift+Enter`, which not every terminal sends |
+| Go to the messages | `Esc`; `↑` in an empty input | now | `↑` needs no wait in tmux, which holds `Esc` for a moment |
+| Edit your last message | `↑`, then `e` | now | In most chat apps `↑` edits at once: `up_edits_last = true` does that |
+| Start, end of the line | `Ctrl+A`, `Ctrl+E` | M4.1 | Every shell |
+| Start, end of the row on screen | `Home`, `End` | M4.1 | A long line takes several rows |
+| A word left, right | `Alt+←`, `Alt+→`, `Ctrl+←`, `Ctrl+→`, `Alt+B`, `Alt+F` | M4.1 | The Mac's and the shell's keys |
+| Delete the word before | `Ctrl+W`; `Alt+Backspace` | M4.1 | Every shell |
+| Delete the character after | `Delete` | M4.1 | Its usual meaning |
+| Delete to the end of the line | `Ctrl+K`, with text after the cursor | M4.1 | Every shell. With nothing after the cursor it opens the room switcher: see [below](#choices-that-were-close) |
+| Delete to the start of the line | `Ctrl+U` | M4.1 | Most shells; pairs with `Ctrl+K`. Today it deletes the whole line |
+| Put back what was deleted | `Ctrl+Y` | M4.1 | Bash, Claude Code, WeeChat and irssi. Today it turns the mouse on or off |
+| Undo | `Ctrl+Z` | M4.1 | `Cmd+Z` everywhere else |
+| Write in your editor | `Ctrl+G`; `Ctrl+X` then `Ctrl+E` | M4.1 | Both as in Claude Code; zellij takes the first |
+| Search what you sent | `Ctrl+R` | now | Every shell |
+| Complete a name or command | `Tab` | now | Every shell |
+| Commands | `/` in an empty input | now | Chat apps and Claude Code |
+
+## On a message
+
+`Esc` or `↑` gets here, and the status bar says `MESSAGES` (`SELECT` until
+M4.1). A letter works directly or in the menu that `Enter` opens.
+
+| Action | Key | Built | Why |
+|---|---|---|---|
+| **Everything you can do** | `Enter` | M4.1 | One key instead of ten letters. The likeliest action comes first, so `Enter` twice does it. Today `Enter` unfolds a long message |
+| Older, newer | `↑`, `↓`; `k`, `j` | now | The arrows for everyone, the letters from vim |
+| Oldest, newest | `g`, `G` | now | From vim; the one capital, and harmless |
+| A page down, up | `Space`, `b`; `PgDn`, `PgUp` | now | As in `less` |
+| Back to writing | `Esc`, `i` | now | `Esc` as in Discord and Telegram |
+| Back to writing | `↓` on the newest message | M4.1 | Undoes the `↑` that got you here |
+| Reply | `r` | now | Discord. (`R` reacts in Slack, so one of them had to lose) |
+| React | `+` | now | Discord |
+| Start a thread | `t` | now | Slack |
+| Edit yours | `e` | now | Slack and Discord |
+| Delete yours, or drop an unsent one | `d` | M4.1 for unsent | One key to get rid of a message. Today an unsent one is `x`. Deleting asks first |
+| Copy the text | `c`; `y` | M4.1 for `c` | `c` for copy; `y` is vim's and stays |
+| Open a link | `o` | now | "Open"; also in the menu |
+| Read as plain text, or see the picture large | `v` | now | "View"; also in the menu |
+| Show the picture in the room | `p` | now | "Picture"; also in the menu |
+| Copy a link to the message | in the menu | M4.1 | Rare. Today `L` |
+| Move to another room | in the menu | M4.1 | Rare. Today `M` |
+| Try again, on a failed row | `Enter` | M4.1 | The only thing you want there. Today `R` |
+| Load a gap | `Enter` | now | As above |
+| Mark read past a gap | `/read`; in the menu | M4.1 for the menu | Rare. Today also `m`, which mutes in the room list |
+
+## Rooms
+
+| Action | Key | Built | Why |
+|---|---|---|---|
+| **Go to a room by name** | `Ctrl+O` | M4.1 | Works anywhere, whatever you have typed |
+| The same | `Ctrl+K`, unless there is text after the cursor | M4.1 | Slack, Discord, Element and gomuks. Today it always does this |
+| Next, previous room | `Ctrl+N`, `Ctrl+P` | now | WeeChat and irssi |
+| Next, previous room | `Alt+↓`, `Alt+↑` | M4.1 | Five of the six chat apps. Today they step through what you sent; `Ctrl+R` still finds it |
+| Next unread room | `n` on a message or in the room list; `Alt+A` | M4.1 | A common action that had no key. `Alt+A` as in WeeChat, irssi and gomuks |
+| Room by number | `1`–`9` on a message or in the room list; `Alt+1`–`Alt+9` | now | As the sidebar numbers them |
+| Into the room list | `←` or `h` on a message | now | The list is on the left |
+| Out of the room list | `→` or `l`; `Esc` or `i` to write | now | |
+| Go to the selected room | `Enter` | now | |
+| Mute the selected room | `m`; `/mute` | now | From M4.1 the only meaning of `m` |
+| Your status, on a server's name | `s`; `/status` | now | |
+
+## Lists, views and questions
+
+| Where | Keys | Built |
+|---|---|---|
+| Anywhere with a list | `↑` `↓` move, `Enter` chooses, `Esc` closes | now |
+| Switcher, sent messages, completion | also `Ctrl+P`, `Ctrl+N` to move, and type to filter | now |
+| Help | `/` filters, `q` closes | now |
+| Menus | also `1`–`9` | now |
+| Reactions | `1`–`5` pick, `:` searches | now |
+| Links | `Enter` opens, `y` copies (and `c`, M4.1), `q` or `o` closes | now |
+| Text view | `Space`, `b`, `g`, `G` scroll, `p` the picture, `q` or `v` closes | now |
+| Picture view | the arrows move over it, `Tab` the next file, `Enter` the next size, `p` the text, `q` or `v` closes | now |
+| Preferences | `e` edits the file, `r` reloads it, `p` pauses notifications, `q` closes | now |
+| Server panel | `Tab` the next server, `q` closes | now |
+| A yes or no question | `y` yes, `n` or `Esc` no | now |
+
+## The app
+
+| Action | Key | Built | Why |
+|---|---|---|---|
+| Help | `?` outside the input; `F1`; `/keys` | now | `?` as in lazygit and k9s |
+| Help while writing | `Ctrl+/` | M4.1 | `Cmd+/` in four of the six chat apps |
+| Commands, keeping your draft | `/` on a message | M4.1 | So a rare command is reachable with a draft in the input |
+| Preferences | `,` outside the input; `F2` | now | `Cmd+,` in Slack, Element and Signal |
+| Preferences | `/prefs` | M4.1 | Works while writing in every terminal |
+| Server panel and log | `F3`, `/log` | now | Rare. `S` goes in M4.1 |
+| Mouse on or off | `/mouse` | now | Rare. `Ctrl+Y` goes in M4.1 |
+| Reconnect now | `/reconnect`; `Ctrl+T` | now | Rare. From M4.1 `Ctrl+T` works only while disconnected, when the status bar names it |
+| Redraw | `Ctrl+L` | now | Every shell |
+| Quit | `Ctrl+C`; `/quit` | now | Asks first when something is unsent |
+
+## What changes in M4.1
+
+The keys move together, so there is one change to learn, before the first
+release.
+
+| Today | From M4.1 |
+|---|---|
+| `Ctrl+K` always opens the room switcher | `Ctrl+O` always does; `Ctrl+K` deletes when there is text after the cursor |
+| `Ctrl+U` deletes the whole line | Deletes to its start |
+| `Ctrl+Y` turns the mouse on or off | Puts back deleted text; the mouse is `/mouse` |
+| `Ctrl+T` always reconnects | Only while disconnected |
+| `Alt+↑`, `Alt+↓` step through what you sent | Previous and next room |
+| `Enter` unfolds a message | Opens its menu, with "Unfold" first |
+| `R` tries again | `Enter` |
+| `x` drops an unsent message | `d` |
+| `m` on a message marks read past a gap | `/read`, or the menu |
+| `L`, `M` copy a message's link, move it | In the menu |
+| `S` opens the server panel | `F3` or `/log` |
+
+`Ctrl+U` was also to open a member list in an empty input. That was never
+built, and is dropped: the list, once built, is `/members`.
+
+## Choices that were close
+
+**`Ctrl+K`: rooms or delete?** Three of the six chat apps open the room
+switcher with it, and every shell deletes to the end of the line. While you
+write, the cursor is almost always at the end, where there is nothing to
+delete. So there it opens the switcher and loses nothing, and it deletes
+only when text follows the cursor. `Ctrl+Y` and `Ctrl+Z` bring that back.
+
+**`Ctrl+O` for rooms.** No chat app we looked at uses it for this, but it
+is the one key that works whatever is in the input. zellij takes it: there,
+use `Ctrl+K`.
+
+**`Alt+↑` and `Alt+↓` for rooms.** The risk is tmux, where `Esc` and a
+quick `↑` can arrive as `Alt+↑` and change the room. Your draft stays in
+the room you left.
+
+**`Ctrl+Y` for putting text back, not the mouse.** On the writing mockup
+it stayed the mouse, since undo covers a deletion. But every shell-like
+input we looked at uses it to put text back, and it also moves text, which
+undo cannot.
+
+**`Ctrl+/` is help, not a second undo.** `Ctrl+/` and `Ctrl+_` are the same
+key in terminals without the newer keyboard protocol. The shell's undo is
+`Ctrl+_`; ours is `Ctrl+Z`.
+
+**`↑` selects, though most chat apps edit.** Reading and replying are more
+common than editing, and `↑` is the sure way to the messages where `Esc` is
+slow. `up_edits_last` is there for the chat habit.
+
+**No command palette yet.** The message menu and `/` do its work.
+
+Where this page and the writing mockup (`docs/mockups/m4.1-input.html`)
+differ, this page is newer.
+
+## What other apps do
+
+Read on 2026-12-28 from official pages and source code. `Cmd` is `Ctrl` on
+Windows and Linux, unless noted. An empty cell means we found nothing, not
+that the app has nothing.
+
+| Action | Slack | Discord | Teams | Telegram | Element | Signal |
+|---|---|---|---|---|---|---|
+| Go to a room | `Cmd+K` | `Cmd+K` | `Cmd+E` (search) | | `Cmd+K` | |
+| Next, previous room | `Alt+↑↓` | `Alt+↑↓` | | `Alt+↑↓` | `Alt+↑↓` | `Alt+↑↓` |
+| Next, previous unread | `Alt+Shift+↑↓` | `Alt+Shift+↑↓` | | | `Alt+Shift+↑↓` | `Alt+Shift+↑↓` |
+| Edit your last | `↑` | `↑` (1) | `Alt+Shift+E` | `↑` | `↑` | `↑` |
+| Reply | | `R` | `Shift+Cmd+R` | `Cmd+↑↓` | | `Cmd+Shift+R` |
+| React | `R` | `+` | `Alt+Cmd+R` | | | `Cmd+Shift+E` |
+| Thread | `T` | | | | | |
+| Delete | `Delete` | `Backspace` | | `Delete` | | `Cmd+Shift+D` |
+| Message actions | | | `Enter` | | | |
+| Shortcut list | `Cmd+/` | `Cmd+/` | `Cmd+.` | | `Cmd+/` | `Cmd+/` |
+
+(1) From a help page we could only see in search results.
+
+| Action | WeeChat | irssi | gomuks | iamb |
+|---|---|---|---|---|
+| Go to a room | | | `Ctrl+K` | `:join` |
+| Next, previous room | `Ctrl+N`, `Ctrl+P` | `Ctrl+N`, `Ctrl+P` | `Ctrl+↑↓`, `Alt+↑↓` | `gt`, `gT` |
+| Next unread | `Alt+A` | `Alt+A` | `Alt+A` | `:unreads` |
+| New line | `Alt+Enter` | | `Alt+Enter` | `Shift+Enter` |
+| Reply | | | `/reply` | `:reply` |
+| Put back deleted text | `Ctrl+Y` | `Ctrl+Y` | | |
+
+How well-liked terminal apps teach their keys:
+
+- **lazygit** names the panel's keys in the bottom row. `?` lists them all,
+  and `Enter` in that list runs one.
+- **k9s** keeps the current view's keys at the top; `?` is help.
+- **Helix** shows what can follow, once you press the first key of a pair.
+- **Claude Code** has `?` for its shortcuts and `/` for a filtered list of
+  commands.
+
+What the guidance says:
+
+- Apple: "don't repurpose standard keyboard shortcuts for custom actions".
+- Microsoft: "Don't make a shortcut key the only way to perform a task."
+- Nielsen Norman Group: show the current mode in at least two ways; make
+  "elements, actions, and options visible"; ask before what cannot be
+  undone, but not for routine actions.
+- WCAG 2.1.4 allows single-letter shortcuts that are active only while the
+  thing they act on has the focus. That is our reading of selection mode:
+  its letters never act while you write.
+- lazygit's author: "Don't require the user to memorise keybindings".
+
+## Keys that something else takes
+
+| What | Takes | Use instead |
+|---|---|---|
+| zellij, unless locked | `Ctrl+` `G` `P` `T` `N` `H` `S` `O` `B` `Q`; `Alt+↑↓` and several letters | `Ctrl+K` for rooms, `Ctrl+X` `Ctrl+E` for the editor, `n` and `1`–`9` on a message |
+| screen | `Ctrl+A` | `Home`, or `Ctrl+A` then `a` |
+| tmux | `Ctrl+B`; holds `Esc` for a moment | `↑` in an empty input |
+| Terminal.app | `Alt`, until "Use Option as Meta key" is on; `Home`, `End`, `PgUp` and `PgDn` | the key in the same table without them |
+
+What each terminal was seen to send is in [TERMINALS.md](TERMINALS.md).
+**Not yet seen to arrive:** in rex, Terminal.app or Ghostty, `Ctrl+` `A` `E`
+`G` `O` `W` `X` `Z` and `/`; and any key at all from rex on the phone. They
+are checked in slice M4.1a, before the keys move; a key that does not arrive
+is changed here.
+
+## Sources
+
+Chat apps:
+[Slack](https://slack.com/help/articles/201374536-Slack-keyboard-shortcuts),
+[Discord](https://discord.com/blog/how-to-navigate-discord-using-only-your-keyboard),
+[Teams](https://support.microsoft.com/en-us/accessibility/teams/keyboard-shortcuts-for-microsoft-teams),
+[Telegram Desktop's source](https://github.com/telegramdesktop/tdesktop),
+[Element's source](https://github.com/element-hq/element-web),
+[Signal Desktop's source](https://github.com/signalapp/Signal-Desktop).
+
+Terminal apps:
+[WeeChat](https://github.com/weechat/weechat/blob/main/doc/en/includes/key_bindings.en.adoc),
+[irssi](https://github.com/irssi/irssi/blob/master/src/fe-text/gui-readline.c),
+[gomuks 0.3.1](https://github.com/gomuks/gomuks/tree/v0.3.1),
+[iamb](https://github.com/ulyssa/iamb),
+[Claude Code](https://code.claude.com/docs/en/interactive-mode),
+[lazygit](https://github.com/jesseduffield/lazygit/blob/master/docs/keybindings/Keybindings_en.md),
+[k9s](https://k9scli.io/topics/commands/),
+[Helix](https://github.com/helix-editor/helix/blob/master/book/src/keymap.md),
+[bash](https://www.gnu.org/software/bash/manual/bash.html),
+[zellij](https://github.com/zellij-org/zellij/tree/main/zellij-utils/assets/keybinds).
+
+Guidance:
+[Apple, Keyboards](https://developer.apple.com/design/human-interface-guidelines/keyboards),
+[Microsoft, Keyboard](https://learn.microsoft.com/en-us/windows/win32/uxguide/inter-keyboard),
+Nielsen Norman Group on [modes](https://www.nngroup.com/articles/modes/),
+[heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/) and
+[confirmation](https://www.nngroup.com/articles/confirmation-dialog/),
+[WCAG 2.1.4](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html),
+[lazygit's vision](https://github.com/jesseduffield/lazygit/blob/master/VISION.md).

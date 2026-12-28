@@ -4110,6 +4110,10 @@ handled as `Esc` followed by the key.
 
 ### 8.3 Keys
 
+The tables here say what is built. The whole set agreed in the key review
+(the user, 2026-12-28), with the reason for each key and the ones that move
+in M4.1, is in [KEYS.md](KEYS.md); each slice that moves a key updates both.
+
 Decision 9, with UX-3. **Every action has at least one binding from the
 legacy-safe set**: Ctrl+letter (other than the ones a terminal keeps), Enter,
 Tab, Esc, the arrow keys, plain keys in selection mode, and slash commands.

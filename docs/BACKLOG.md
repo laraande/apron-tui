@@ -94,6 +94,10 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **What:** the keys were chosen one slice at a time, and together they are
   hard to remember. A solid set of keys is a condition for the first
   release (the user, 2026-12-28).
+- **Research, done 2026-12-28:** before any key was proposed, what chat apps,
+  terminal apps and the keyboard guidance of Apple, Microsoft, Nielsen Norman
+  Group and WCAG do and say. The findings, their sources and the agreed table
+  are in docs/KEYS.md.
 - **Proposal:** one page with every key in every mode, from the binding
   table, checked for: a key that does something else in a shell or another
   chat client; a good key spent on a rare action (`Ctrl+T` reconnects,
