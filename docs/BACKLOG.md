@@ -447,7 +447,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** the user chose to backlog it during the M2.2b mockup
   review (2026-12-03). The default table (M2.2b, #47) and the input
   editing keys (M2.3, #116) it waited for are done; that choice alone
-  holds it.
+  holds it. The basics (`Ctrl+A`, `Ctrl+E`, `Ctrl+W`, moving by a word)
+  are planned for everyone in slice M4.1a (docs/PLAN.md); this item keeps
+  the profiles.
 - **Done when:** each profile is a binding table that passes the binding
   table test (every action has a binding that always arrives) and the
   recording-script check; docs/GUIDE.md lists the profiles; a
@@ -622,9 +624,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   otherwise, so every rune of the draft still has a row (the cursor and
   the paste dimming, `dimRange`, rely on that). The layout stays one
   linear pass: it runs on every keystroke, over drafts up to `maxDraft`.
-- **Why later:** an enhancement, not in a slice; small. Through the fix
-  lane (`internal/ui`): its fix brief's red test is the first Done-when
-  test below, a long word moving whole to the next row.
+- **Why later:** planned as part of slice M4.1b (docs/PLAN.md); the entry
+  goes when that slice is built.
 - **Done when:** tests show a long word moving whole to the next row, a
   word wider than the row still split, the cursor at the right row and
   column before, on and after the space at a break, and paste dimming
