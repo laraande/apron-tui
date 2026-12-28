@@ -93,7 +93,8 @@ func checkWith(ctx context.Context, env checkEnv, args []string, o, e *out.Print
 			a, err := addr.Normalize(s.Address)
 			if err != nil {
 				// One bad entry does not stop the others (N79).
-				e.Printf("check: servers.toml: %s: %s", sanitize.Line(entryShown(s.Address)), sanitize.Line(err.Error()))
+				_, problem := badEntry(s.Address, err)
+				e.Printf("check: %s", sanitize.Line(problem))
 				code = 1
 				continue
 			}
