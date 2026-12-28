@@ -73,6 +73,29 @@ Not in scope: push (§4.9), `email` sign-in (§4.11), local WebAuthn ceremonies
 fallback card, avatars (§4.8.7), WebRTC (C.1), an on-disk message cache
 (D§4.6), expanding `@&role` into mentions when sending (N21).
 
+### 1.1 Extensions
+
+What we do with each extension of the spec (`extensions/` upstream, read at
+`ce27370`, 2026-12-28). A new one gets a row here when the submodule moves.
+
+| Extension | Where we are |
+|---|---|
+| `ext:command_list` | Used: the `/` popup (D§8.8). |
+| `ext:settings` | `read_cursors` used (D§4.5). `read_receipts` not read: nothing here shows others' cursors. `private_rooms` not read: past the limit the server refuses. |
+| `ext:media` | `origins` used for picture previews (D§8.10). `upload` with `/upload` (M4). `avatar` and `emoji` not read. |
+| `ext:markdown` | Tables, strikethrough and bare links drawn (D§10.1). Spoilers and task lists: BACKLOG, "Spoilers and task lists in messages". |
+| `ext:editors` | Not yet: BACKLOG, "Say who edited a shared message". |
+| `ext:permissions` | Not yet: BACKLOG, "Offer only what the server lets you do" (N175). |
+| `ext:limits` | Not yet: BACKLOG, "Hold back what a rate limit covers". |
+| `ext:suggest_reactions` | Not yet: BACKLOG, "Suggested reactions". |
+| `ext:auth_external` | Not yet: BACKLOG, "Choose between a server's ways to sign in". |
+| `ext:emoji` | Not yet, a key shows as its text (D§8.5): BACKLOG, "Custom emoji". |
+| `ext:bio` | Not yet: BACKLOG, "A user's bio". |
+| `ext:text_reactions` (draft) | Waits for the final text: BACKLOG, "Text reactions, once the extension is final". |
+| `ext:access` (draft) | Waits for the final text: BACKLOG, "Who may write in a room, once the extension is final". |
+| `ext:oauth` | Not needed: it is for clients with an OAuth library and for servers. Our sign-in redeems the code on the connection (D§7.3). |
+| `ext:push_filters` | Not needed: we do not use push. |
+
 ---
 
 ## 2. Package layout
