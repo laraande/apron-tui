@@ -292,7 +292,9 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   was not noted. In the fix-address-query-errors run it failed in
   `paste` mode; in the rerun `listener` lost its first try and the
   retry passed, and so did `paste`; what else ran on the machine was
-  not noted (hits: 6).
+  not noted. In #720 it lost both tries in `paste` mode again; another
+  session's `go test -race ./...` was running minutes later, and a rerun
+  once that had ended passed (hits: 7).
   Parked: the rule never to run it beside `go test ./...`
   (docs/CONFORMANCE.md) covers the second; un-parks on a hit with no
   other test or hand check running.
