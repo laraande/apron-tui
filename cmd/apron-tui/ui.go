@@ -365,8 +365,9 @@ func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
 		MouseOff: cfg.Mouse != nil && !*cfg.Mouse,
 		LinksOff: cfg.TerminalLinks != nil && !*cfg.TerminalLinks, UpEditsLast: cfg.UpEditsLast != nil && *cfg.UpEditsLast}
 	// docs/DESIGN.md §8.10 (M3.12c2, B18): rex draws kitty graphics, which
-	// Bubble Tea does not pick for it; a tmux or screen in between does not
-	// pass them on.
+	// Bubble Tea picks for it only once the terminal has answered its check
+	// and with 256 colors or more; a tmux (by default) or screen in between
+	// does not pass them on.
 	opts.Kitty = strings.EqualFold(env.getenv("TERM_PROGRAM"), "rex") && env.getenv("TMUX") == "" && env.getenv("STY") == ""
 	// docs/DESIGN.md §8.11: the record in the terminal unless notify
 	// leaves it out, the bell when notify names it; OSC 9 and 777 come
