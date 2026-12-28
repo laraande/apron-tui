@@ -872,6 +872,21 @@ decisions are agreed (the user, 2026-12-28). The room switcher moves to
 later that day changed some of its keys: `docs/KEYS.md` is the agreed list,
 and holds where the two differ.
 
+From the repo health review of 2026-12-28 (`docs/health/2026-12-28-m3.md`,
+all six accepted by the user that day), refactors that change nothing on
+screen:
+
+- before M4.1a, a small pull request of its own: a map of `internal/ui`
+  (its `doc.go`), the client's brought up to date, and a test that both name
+  every file (#6);
+- M4.1a's first commit: an unsent row's keys written once (#2). In the same
+  slice, the menu, the switcher and the completion popup take the switcher's
+  key from the binding table;
+- M4.1e's first commits: one list of what the selected row offers (#1), then
+  what gives way in the status bar, as data, each piece under cognitive
+  complexity 40 (#4);
+- M4.1b's first commit: the draft as a type of its own (#3).
+
 The design of `/upload` (D§8.7) says that a path a terminal pastes after a
 drag and drop cannot be sent when apron-tui runs on another machine. That no
 longer holds in rex, whose Mac, iOS and Windows apps copy a dropped or pasted
@@ -897,6 +912,8 @@ may hold several files (decision 7). `/upload` with a typed path still asks.
   upload is M3.12a.
 - **M4.x** Append embeds, with `actions` embeds; VT pre-filter and terminal
   embeds; notifications; member list and status, with room descriptions.
+  The append embeds slice opens with a refactor: an item's rows made once
+  (`docs/health/2026-12-28-m3.md`, #5).
 - **M5** `pipe`, `send` and `login --qr`.
   With it, the phone hand checks owed from M2.2, M2.3 and M2.4, moved
   here from the M2 review on 2026-12-14 (the user): the whole UI on the
