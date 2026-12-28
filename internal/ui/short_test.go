@@ -187,12 +187,8 @@ func TestShortScreenTapsAndCursor(t *testing.T) {
 
 // F5, C6: the history popup, the server panel, Preferences, a menu, the
 // completion popup and a question each draw the whole grid at 44×4 and
-// 57×6, with a row of their list where it has room for one. A menu at 4
-// rows shows only its title, and the completion popup has no room there
-// and stays closed (TestShortScreenCompletionRoom): each would need a form
-// of its own, which the brief's Stop and ask leaves to the user
-// (docs/BACKLOG.md, "A menu or the completion popup at 4 rows shows no
-// choice").
+// 57×6, with a row of their list: a menu and the completion popup in their
+// short forms at 4 rows (fix-menu-choice-four-rows).
 func TestShortScreenOtherOverlaysFit(t *testing.T) {
 	for _, sz := range [][2]int{{44, 4}, {57, 6}} {
 		w, h := sz[0], sz[1]
@@ -224,16 +220,10 @@ func TestShortScreenOtherOverlaysFit(t *testing.T) {
 		check("prefs", m, "No config.toml")
 		m, _ = outShell(Options{}, w, h)
 		m.menu = &muteMenu{title: line{glyph("Menu", stBold)}, items: []menuItem{{label: "Mute"}}}
-		if h > minHeight {
-			check("menu", m, "1  Mute")
-		} else {
-			check("menu", m, "Menu")
-		}
-		if h > minHeight {
-			m, _ = outShell(Options{}, w, h)
-			keys(m, "/")
-			check("completion", m, "▶ /")
-		}
+		check("menu", m, "1  Mute")
+		m, _ = outShell(Options{}, w, h)
+		keys(m, "/")
+		check("completion", m, "▶ /")
 		m, _ = outShell(Options{}, w, h)
 		m.ask(&confirmState{question: "paste 21 lines as a code block? y/N", short: "21 lines"})
 		if bar := statusBar(m); !strings.Contains(bar, "paste 21 lines") {
@@ -278,51 +268,67 @@ func TestShortScreenOverlayListRow(t *testing.T) {
 	}
 }
 
-// F5: the completion popup lists a row wherever one fits under its top
-// border (no room header in the compact layout), and where none fits it
-// stays closed: its keys and its status-bar hint never act for a popup
-// that is not drawn (Esc is selection mode, Enter sends the draft as
-// typed). The reply bar takes one of its rows.
+// The completion popup lists a row wherever one fits under its top border
+// (no room header in the compact layout; at 4 rows without its bottom
+// border, fix-menu-choice-four-rows F3), and where none fits, at 4 rows
+// under the reply bar, it stays closed: its keys and its status-bar hint
+// never act for a popup that is not drawn (Esc ends the reply, Enter
+// sends the draft as typed).
 func TestShortScreenCompletionRoom(t *testing.T) {
-	for _, sz := range [][2]int{{57, 5}, {44, 5}, {57, 7}} {
-		m, _ := outShell(Options{}, sz[0], sz[1])
+	replying := func(t *testing.T, w, h int) (*Shell, *outbox) {
+		t.Helper()
+		m, s := outShell(Options{}, w, h)
+		m.reply = &replyDraft{id: proto.LogID(at(4, 14, 25))}
+		if !m.replying() {
+			t.Fatal("not replying")
+		}
+		keys(m, typed("#gen")...)
+		return m, s
+	}
+	for _, sz := range [][2]int{{57, 5}, {44, 5}, {57, 7}, {57, 4}, {44, 4}, {100, 4}} {
+		m, s := outShell(Options{}, sz[0], sz[1])
 		keys(m, typed("#gen")...)
 		if !m.compShown() || !strings.Contains(plainScreen(m), "▶ #general") {
 			t.Errorf("%d×%d: no room row:\n%s", sz[0], sz[1], plainScreen(m))
 		}
-	}
-	for _, sz := range [][2]int{{57, 4}, {44, 4}, {100, 4}} {
-		m, _ := outShell(Options{}, sz[0], sz[1])
+		// Enter takes the ▶ row, and sends nothing.
+		if keys(m, "enter"); len(s.posts) != 0 || string(m.draft) == "#gen" {
+			t.Errorf("%d×%d: Enter sent %+v, draft %q; want the row chosen", sz[0], sz[1], s.posts, string(m.draft))
+		}
+		// Esc closes it, the text staying.
+		m, _ = outShell(Options{}, sz[0], sz[1])
 		keys(m, typed("#gen")...)
+		if cpress(m, "esc"); m.compShown() || badges(m) != "INSERT" || string(m.draft) != "#gen" {
+			t.Errorf("%d×%d: Esc: shown %v, stack %s, draft %q", sz[0], sz[1], m.compShown(), badges(m), string(m.draft))
+		}
+	}
+	// The reply bar takes a row from the popup: at 5 rows it has the short
+	// form, the reply bar and the input still drawn.
+	for _, w := range []int{44, 57, 100} {
+		m, _ := replying(t, w, 5)
+		rows := shortRows(m)
+		if !m.compShown() || !strings.Contains(rows[0], " rooms ") || !strings.Contains(rows[1], "▶ #general") || !strings.HasPrefix(rows[3], "› #gen") {
+			t.Errorf("%d×5, replying: want the short form over the pane's two rows:\n%s", w, plainScreen(m))
+		}
+		checkGrid(t, m, w, 5)
+	}
+	// At 4 rows one row is left: it stays closed.
+	for _, w := range []int{44, 57, 100} {
+		m, _ := replying(t, w, 4)
 		if m.compShown() {
-			t.Errorf("%d×%d: the popup counts as shown with no row drawn:\n%s", sz[0], sz[1], plainScreen(m))
+			t.Errorf("%d×4, replying: the popup counts as shown with no row drawn:\n%s", w, plainScreen(m))
 		}
 		if bar := statusBar(m); strings.Contains(bar, "choose") {
-			t.Errorf("%d×%d: status bar %q has the popup's keys", sz[0], sz[1], bar)
+			t.Errorf("%d×4, replying: status bar %q has the popup's keys", w, bar)
 		}
-		// Esc is the input's: selection mode, not a close of the
-		// popup that is not drawn.
-		if cpress(m, "esc"); badges(m) != "INSERT>SELECT" || string(m.draft) != "#gen" {
-			t.Errorf("%d×%d: Esc: stack %s, draft %q", sz[0], sz[1], badges(m), string(m.draft))
+		// Esc is the reply's: it ends it, the text staying.
+		if cpress(m, "esc"); m.replying() || string(m.draft) != "#gen" {
+			t.Errorf("%d×4, replying: Esc: stack %s, draft %q", w, badges(m), string(m.draft))
 		}
-		// Enter sends the draft as typed, not the hidden popup's row.
-		m, s := outShell(Options{}, sz[0], sz[1])
-		keys(m, typed("#gen")...)
-		keys(m, "enter")
-		if len(s.posts) != 1 || s.posts[0].Text != "#gen" {
-			t.Errorf("%d×%d: Enter sent %+v, want #gen as typed", sz[0], sz[1], s.posts)
+		m, s := replying(t, w, 4)
+		if keys(m, "enter"); len(s.posts) != 1 || s.posts[0].Text != "#gen" {
+			t.Errorf("%d×4, replying: Enter sent %+v, want #gen as typed", w, s.posts)
 		}
-	}
-	// The reply bar takes a row from the popup: at 5 rows, while
-	// replying, none is left for a list row.
-	m, _ := outShell(Options{}, 57, 5)
-	keys(m, typed("#gen")...)
-	m.reply = &replyDraft{id: proto.LogID(at(4, 14, 25))}
-	if !m.replying() {
-		t.Fatal("not replying")
-	}
-	if m.compShown() {
-		t.Errorf("57×5, replying: the popup counts as shown with no row drawn:\n%s", plainScreen(m))
 	}
 }
 
@@ -436,6 +442,12 @@ func TestShortScreenGolden(t *testing.T) {
 			return histShellAt(Options{}, w, h, "good morning", "see you")
 		}, 57, 5, append(typed("dr"), "ctrl+r")},
 		{"inputmore57x6", roomShell, 57, 6, typed(strings.Repeat("word ", 30))},
+		{"pausemenu44x4", pauseMenuShell(Options{}), 44, 4, nil},
+		{"pausemenuascii44x4", pauseMenuShell(Options{ASCII: true}), 44, 4, nil},
+		{"roommenu44x4", roomMenuShell, 44, 4, nil},
+		{"roommenu72x4", roomMenuShell, 72, 4, nil},
+		{"statusmenu44x4", statusMenuShell, 44, 4, nil},
+		{"completion44x4", func(w, h int) *Shell { m, _ := outShell(Options{}, w, h); return m }, 44, 4, []string{"/"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := tc.make(tc.w, tc.h)

@@ -78,28 +78,6 @@ later, which the fix lane does not work. That section's intro says
 which such bugs stay here (security, the wrong account, server or room,
 lost data, a crash or a stall: the §9.10 list).
 
-### A menu or the completion popup at 4 rows shows no choice
-
-- **Kind:** bug
-- **What goes wrong:** at 44x4 the mute and status menus (`overlayMenu`)
-  draw a box of title, blank row, items and keys; with three rows above
-  the status bar only the top border and the title are drawn, so no
-  choice shows. The completion popup (`/`, `#`, `@`, `:`) needs its two
-  borders and a row in the two pane rows of a 4-row screen, so there it
-  stays closed and Enter sends the draft as typed. Found while building
-  fix-short-screen-compact-layout, whose brief held each to one list row
-  "as far as its own fallback allows" and stops at an overlay that needs
-  a layout of its own.
-- **Where seen:** 2026-12-20, `TestShortScreenOtherOverlaysFit`,
-  `TestShortScreenCompletionRoom`.
-- **Severity:** low: 4-row screens are rare; the menu's keys (1-9, Esc)
-  still work, and at 5 rows both show a row.
-- **Fix:** left so for now (the user, 2026-12-20); the fix lane if
-  someone meets it: a compact form for each under 5 rows (the menu with
-  no sub rows, blank rows or border, the choice at the cursor shown;
-  the popup with no bottom border) (`internal/ui/mute.go`,
-  `completion.go`), goldens at 44x4.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
