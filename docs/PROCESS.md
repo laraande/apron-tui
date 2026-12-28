@@ -607,7 +607,15 @@ tab's name alone. The rex session is left alone: it holds many tabs.
 
 `.claude/hooks/session_title.py` (SessionStart and UserPromptSubmit)
 copies the tab's name to the Claude Code session, on the next prompt
-after a rename, since Claude can't rename its own session. It copies
+after a rename, since Claude can't rename its own session. When the
+prompt itself says what the work is (a branch, an open PR, a slice's
+row, or the item after `/tools-session`, `/fix-session` or
+`/fix-brief`), the hook names a free tab and the session at once; the
+skill's own rename then only corrects the name. A tab is free when its
+name is an idle one or one rex generated (`Window 6f04a05b`); so
+`make worktree` names a free tab after its branch, for work that began
+as a plain question. The hook also takes the dots out of a slice's row
+id (`slice-m3.12c3-tap`), on the tab too. It copies
 only a name in this format (an idle name too), so rex's own tab
 names are never copied,
 and it never replaces a title out of this format, so a name given

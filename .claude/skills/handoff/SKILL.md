@@ -134,7 +134,10 @@ records row), so a fresh session costs more than it saves.
    idle`. Only these fixed names go on the command line, never the
    label read. Outside rex, or when the read fails or gives no
    label, skip this step. The hook copies the name to the session's
-   title on the next prompt. The next session renames the tab when
+   title on the next prompt. When the next prompt says what
+   the work is (its branch, open PR, slice row or item), that hook
+   names the tab from it at once (docs/PROCESS.md, "Session names"), so
+   say it near the top. Otherwise the next session renames the tab when
    it starts with a skill that names it (tools-session, fix-session,
    slice-brief, bug-report, pr-ready); a long-form prompt whose
    first step runs none of them begins with naming the tab

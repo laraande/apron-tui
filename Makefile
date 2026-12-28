@@ -103,6 +103,8 @@ handcheck-close:
 # never pasted into the recipe. The fetch prunes, so a branch GitHub
 # deleted on merge can be made again. A failed fetch only warns: the worktree
 # then starts from the origin/main this checkout already has.
+# Then it names the rex tab after the branch, if the tab is free
+# (session_title.py; docs/PROCESS.md, "Session names").
 # It sets up the merge driver first (merge-drivers, below), so every
 # worktree merges docs/BACKLOG.md by entry.
 worktree: export WT_BRANCH = $(if $(filter command line,$(origin BRANCH)),$(BRANCH))
@@ -111,7 +113,8 @@ worktree:
 	$(if $(WT_BRANCH),,$(error usage: make worktree BRANCH=<type>/<slug> [DIR=<dir>]))
 	python3 -I -B .claude/scripts/backlog_merge.py install
 	@git fetch -q --prune origin || echo "make worktree: git fetch origin failed; starting from the origin/main this checkout has" >&2; \
-	python3 -I -B .claude/scripts/worktree.py add "$$WT_BRANCH" "$$WT_DIR"
+	python3 -I -B .claude/scripts/worktree.py add "$$WT_BRANCH" "$$WT_DIR" && \
+	python3 -I -B .claude/hooks/session_title.py worktree "$$WT_BRANCH"
 
 # Remove a branch's worktree and the branch once its pull request has
 # merged, after the checks .claude/scripts/worktree.py lists (done), or offer

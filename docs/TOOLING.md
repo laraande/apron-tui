@@ -263,15 +263,12 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
 - **A session that resumes a worktree leaves no claim another session
   can see.** Only `worktree.py add` locks a worktree, and handoff
   unlocks it, so pr-ready in a fresh session works in an unlocked one;
-  its tab name is the only sign, and a name out of format
-  (`slice-M3.6a1-...`, not `slice-m36a1-...`; pr-ready step 0 doesn't
-  spell the row id out) is not copied to the session by
-  `session_title.py`, which left it listed as `idle-slice`. Hit once
+  its tab name is the only sign. Hit once
   (2026-12-21: a handoff prompt named M3.6a1's pr-ready while another
   session ran it). Sketch: a resuming skill locks the worktree with its
   session id; handoff and the session skills skip a worktree locked by
-  a live session; stale locks reported; the hook warns on a malformed
-  name of ours. Parked: Now is full; un-parks on a second hit.
+  a live session; stale locks reported. Parked: Now is full; un-parks on
+  a second hit.
 - **brief-to-pr's token count leaves out cache reads.** Its
   `totalTokens` said 1.1M for the #535 run, whose 12 agent transcripts
   hold 25.8M; the session-usage notes and the cost comparisons copied
