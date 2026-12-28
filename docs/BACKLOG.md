@@ -80,12 +80,33 @@ lost data, a crash or a stall: the §9.10 list).
 
 ## Before the first release
 
-The first release waits for a real UX: 0.1.0, once M2 is done and
-apron-tui is a chat client used day to day in rex (the user's call; there
-is no earlier release of `login` and `tail` alone). Later versions follow
-M3, M4, and M5. The name comes first because the release depends on it.
+The first release waits for a real UX: 0.1.0, once apron-tui is a chat
+client used day to day in rex and its keys are reviewed ("Review every key"
+below, in slice M4.1a; the user's call, 2026-12-28; there is no earlier
+release of `login` and `tail` alone). Later versions follow M4 and M5. The
+name comes first because the release depends on it.
 The rules for how one version reads another's files are in docs/DESIGN.md
 §7.7.
+
+### Review every key
+
+- **Kind:** enhancement
+- **What:** the keys were chosen one slice at a time, and together they are
+  hard to remember. A solid set of keys is a condition for the first
+  release (the user, 2026-12-28).
+- **Proposal:** one page with every key in every mode, from the binding
+  table, checked for: a key that does something else in a shell or another
+  chat client; a good key spent on a rare action (`Ctrl+T` reconnects,
+  `Ctrl+Y` turns the mouse off); keys for one thing spread over several
+  letters (`o`, `v` and `p` on a message); one letter with different
+  meanings in two modes; and keys that a terminal or a multiplexer takes.
+  Each finding gets a proposed key, and the user decides on a mockup.
+- **When:** the start of slice M4.1a (docs/PLAN.md), which moves the keys.
+- **Done when:** the user has agreed the whole table and it is in DESIGN
+  §8.3, with the keys that a later slice builds marked so; the keys that
+  move have moved, in the help and docs/GUIDE.md too; and every key in the
+  table was seen to arrive in rex on the Mac and the phone and in
+  Terminal.app.
 
 ### Name the binary (the user decides)
 
@@ -138,7 +159,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   `gh attestation verify`); only the release job has `contents: write`;
   the tap's formula pins each binary's sha256. It lands early enough to
   be tried before the release that matters.
-- **When:** after the name is chosen.
+- **When:** after the name is chosen and "Review every key" is done.
 - **Done when:** `v0.1.0` is tagged, the release has the four binaries
   and checksums, and the Pi and the Mac install it from the release and the
   tap, with README saying how.
@@ -386,7 +407,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** the user chose to backlog it during the M2.2b mockup
   review (2026-12-03). The default table (M2.2b, #47) and the input
   editing keys (M2.3, #116) it waited for are done; that choice alone
-  holds it.
+  holds it. The basics (`Ctrl+A`, `Ctrl+E`, `Ctrl+W` and moving by a
+  word in slice M4.1b, `Ctrl+K` to the end of the line in M4.1d) are
+  planned for everyone (docs/PLAN.md); this item keeps the profiles.
 - **Done when:** each profile is a binding table that passes the binding
   table test (every action has a binding that always arrives) and the
   recording-script check; docs/GUIDE.md lists the profiles; a
@@ -561,9 +584,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   otherwise, so every rune of the draft still has a row (the cursor and
   the paste dimming, `dimRange`, rely on that). The layout stays one
   linear pass: it runs on every keystroke, over drafts up to `maxDraft`.
-- **Why later:** an enhancement, not in a slice; small. Through the fix
-  lane (`internal/ui`): its fix brief's red test is the first Done-when
-  test below, a long word moving whole to the next row.
+- **Why later:** planned as part of slice M4.1c (docs/PLAN.md); the entry
+  goes when that slice is built.
 - **Done when:** tests show a long word moving whole to the next row, a
   word wider than the row still split, the cursor at the right row and
   column before, on and after the space at a break, and paste dimming
@@ -1427,7 +1449,7 @@ legacy-safe set (docs/DESIGN.md §8.3).
   `/avatar`, with one `upload` embed whose `title` is the base name (the
   spec 4.1 example); the path is never sent, as for `/upload`. The server
   sets `avatar` and sends `user` when the write finishes.
-- **Why later:** it needs `/upload` (M4.x); `command` is in (#368).
+- **Why later:** it needs `/upload` (M4.2a); `command` is in (#368).
 - **Done when:** `/avatar ~/me.png` changes the avatar in the web client;
   the file checks of `/upload` hold.
 
