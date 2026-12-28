@@ -281,7 +281,10 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   session ran tests or a hand check was not noted, so what took the
   ports is not known. In the M3.11a run it lost both tries in `paste`
   mode after `listener` passed, and a rerun passed; what else ran then
-  was not noted (hits: 5).
+  was not noted. In the fix-address-query-errors run it failed in
+  `paste` mode; in the rerun `listener` lost its first try and the
+  retry passed, and so did `paste`; what else ran on the machine was
+  not noted (hits: 6).
   Parked: the rule never to run it beside `go test ./...`
   (docs/CONFORMANCE.md) covers the second; un-parks on a hit with no
   other test or hand check running.

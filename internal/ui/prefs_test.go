@@ -412,11 +412,11 @@ func TestPrefsMuteEnds(t *testing.T) {
 // servers.toml) is said too (the code review).
 func TestPrefsRestartWouldFail(t *testing.T) {
 	p, o := samplePrefs()
-	p.Recheck = func() PrefsChange { return PrefsChange{Err: "servers.toml: unknown key servers"} }
+	p.Recheck = func() PrefsChange { return PrefsChange{Err: "servers.toml is not a valid server list (line 2)"} }
 	m := prefsShell(o, 100, 26)
 	keys(m, "f2")
 	rechecked(m)
-	if s := ansi.Strip(m.View().Content); !strings.Contains(s, "! A restart would fail: servers.toml: unknown key servers") {
+	if s := ansi.Strip(m.View().Content); !strings.Contains(s, "! A restart would fail: servers.toml is not a valid server list (line 2)") {
 		t.Errorf("no notice:\n%s", s)
 	}
 }

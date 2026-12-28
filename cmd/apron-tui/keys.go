@@ -85,7 +85,7 @@ func keysWith(ctx context.Context, env keysEnv, args []string, o, e *out.Printer
 		return 2
 	}
 	if fs.NArg() > 0 {
-		e.Printf("keys: unexpected argument %s", sanitize.Line(fs.Arg(0)))
+		e.Printf("keys: unexpected argument %s", sanitize.Line(argShown(fs.Arg(0))))
 		return 2
 	}
 	if (*name != "" || *skip != "") && *record == "" {

@@ -1,0 +1,27 @@
+ [1mPreferences[m                         [2m↓ more[m 
+                                            
+ [2mRead at 09:00 from[m                         
+ [2m~/.config/apron-tui/config.toml[m            
+ [31m! [m[31mChanged at 09:40. r applies it; a[m        
+ [31m  [m[31mrestart would fail:[m                      
+ [31m  [m[31m~/.config/apron-tui/servers.toml is not[m  
+ [31m  [m[31ma valid server list: it holds an unknown[m 
+ [31m  [m[31mkey; each server is a [[server]] table[m   
+ [31m  [m[31mwith an address[m                          
+ [2mTo change: e edits it in nano; or edit it[m  
+ [2melsewhere, then r.[m                         
+                                            
+ [1mNotifications[m                              
+   notify         ["status"]        [2mdefault[m 
+     [2mHow you are told: "status", a mark on[m  
+     [2mthe terminal's tab (where the terminal[m 
+     [2mkeeps one, such as Rex); "bell". [][m    
+     [2mfor none.[m                              
+   notify_about   mentions, private         
+     [2mconfig.toml · What for, one or more[m    
+     [2mof: "mentions", "replies" (to you),[m    
+     [2m"private" (rooms), "joined" (every[m     
+     [2mroom you joined).[m                      
+ [2mEsc or q close[m                             
+[1;47;30m PREFS [m live[2m · [mExample Chat        [2mEsc close[m
+-- no cursor
