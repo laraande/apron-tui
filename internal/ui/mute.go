@@ -541,27 +541,77 @@ func (m *Shell) muteTimer() tea.Cmd {
 
 // overlayMenu draws the open menu: beside the sidebar cursor's row for a
 // room, else in the middle of the screen; under 60 columns at the bottom,
-// across the screen.
+// across the screen. Where the box would cut a choice, it has the short
+// form (shortMenu; D§8.14).
 func (m *Shell) overlayMenu(out []line, w, h int) {
 	mn := m.menu
-	rows, first := m.menuRows()
-	b, iw := m.menuBox(w, h, rows)
+	full, first := m.menuRows()
+	body := max(h-1, 0) // above the status bar
+	rows, sel, need := full, first+mn.sel, 0
+	f := boxFrame{st: stPlain, pad: " "}
+	var name sanitize.Safe
+	// The top border, the rows down to the first choice and the choices.
+	short := body < 1+first+len(mn.items)
+	if short {
+		rows, sel, name, f.right = m.shortMenu(full, first, body)
+		// The corners, a rule at each end, the title's two spaces and the
+		// whole count.
+		need = 6 + sanitize.Line(f.right).Width()
+	}
+	b, iw := m.menuBox(w, h, full, need+name.Width(), len(rows)+2)
+	if short {
+		f.title = " " + cutCells(name, b.bw-need, m.glyphs().ell).String() + " "
+	}
 	for i, r := range rows {
 		r = r.fit(iw)
-		if i-first == mn.sel && i >= first && i < first+len(mn.items) {
+		if i == sel {
 			for j := range r {
 				r[j].st = stChosen
 			}
 		}
 		rows[i] = r
 	}
-	body := min(max(h-1, 0), len(out)) // above the status bar
-	m.drawBox(out[:body], w, b, boxFrame{st: stPlain, pad: " "}, rows)
+	// In the short form the bottom border is cut where it has no row.
+	m.drawBox(out[:min(body, len(out))], w, b, f, rows)
 }
 
-// menuBox is where the open menu's box goes on a w × h screen, its rows
-// given, and the rows' width inside it.
-func (m *Shell) menuBox(w, h int, rows []line) (box, int) {
+// shortMenu is the menu's short form with body rows above the status bar,
+// from the full form's rows: the title, not cut, and, where not all
+// choices show, their count for the top border, and under it the window of
+// choices that keeps the cursor's in view, with no blank rows and no keys
+// row; sel is the cursor's row in shown. Spare rows take the rows under
+// the title first, all or none.
+func (m *Shell) shortMenu(rows []line, first, body int) (shown []line, sel int, title sanitize.Safe, count string) {
+	mn := m.menu
+	n := len(mn.items)
+	k := max(min(n, body-1), 0)
+	top := max(mn.sel-k+1, 0)
+	// rows is the title, the rows under it, a blank row, the choices.
+	if sub := rows[1 : first-1]; body-1-k >= len(sub) {
+		shown = append(shown, sub...)
+	}
+	sel = len(shown) + mn.sel - top
+	shown = append(shown, rows[first+top:first+top+k]...)
+	if k < n {
+		dash := "–"
+		if m.opts.ASCII {
+			dash = "-"
+		}
+		count = " " + strconv.Itoa(top+1) + dash + strconv.Itoa(top+k) + " of " + strconv.Itoa(n) + " "
+	}
+	var t strings.Builder
+	for _, s := range mn.title {
+		t.WriteString(s.text.String())
+	}
+	// The title holds a server's room name: overlayMenu cuts it by cells.
+	return shown, sel, sanitize.Line(t.String()), count
+}
+
+// menuBox is where the open menu's box, bh rows high with its borders,
+// goes on a w × h screen, and the rows' width inside it. Its full form's
+// rows give the width, or need, the cells the short form's top border
+// takes, where that is more; never more than the menu's maximum.
+func (m *Shell) menuBox(w, h int, rows []line, need, bh int) (box, int) {
 	side := sidebarWidth(w)
 	maxW := w
 	if w >= narrowWidth {
@@ -571,13 +621,13 @@ func (m *Shell) menuBox(w, h int, rows []line) (box, int) {
 			maxW = min(w-side-3, 60)
 		}
 	}
-	iw := 0
+	iw := need - 4
 	for _, r := range rows {
 		iw = max(iw, r.width())
 	}
 	iw = min(iw, maxW-4)
 	body := h - 1 // above the status bar
-	b := box{bw: iw + 4, bh: len(rows) + 2}
+	b := box{bw: iw + 4, bh: bh}
 	b.x = max((w-b.bw)/2, 0)
 	b.y = max((body-b.bh)/2, 0)
 	if !m.menu.pause && side > 0 && m.inRooms() {
