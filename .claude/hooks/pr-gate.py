@@ -129,8 +129,7 @@ def strip_heredocs(cmd):
     indented # inside backquotes, ${...}, $[...] or a [[ =~ ( ]] group
     is misread so, where the shell ends the comment sooner or reads
     text. A `)` closes the innermost $(, <( or (, so one in a case
-    pattern or ${...} inside $(...) is misread (docs/TOOLING.md, "Gate
-    and hook parsing bugs").
+    pattern or ${...} inside $(...) is misread.
 
     Raises ValueError, for the gate's "could not parse" rule, where this
     reading may differ from bash's: at an opener whose word isn't plain
@@ -374,9 +373,9 @@ def glued_hash(line, stack=None):
     counts and bash does not.
 
     Not read: a ) that closes no group, as in a case pattern inside
-    $(...), which still closes one, as in strip_heredocs
-    (docs/TOOLING.md, "Gate and hook parsing bugs"); gh_calls also walks commands()' whole reading,
-    and its reading with no stack carried. Nor is $'...': gh_calls
+    $(...), which still closes one, as in strip_heredocs; gh_calls
+    also walks commands()' whole reading, and its reading with no stack
+    carried. Nor is $'...': gh_calls
     reads it in a reading of its own (ansi_c_quotes)."""
     # stack: the open quotes and groups, innermost last: ' and " (quotes),
     # ` (backquotes), $( (command substitution), ( (any other group), ${

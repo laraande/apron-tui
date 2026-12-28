@@ -18,12 +18,12 @@ only `/tools-session <item>`.
 The tooling backlog's four rules are in its header, and hold here: an
 entry needs a hit (a real run or PR ran into it; a repeat raises its
 hit count); Now holds at most 5 entries; a parked entry not hit again
-by the next milestone boundary is dropped there (the first such drop
-is at the end of M3); and at most one tooling PR that works an entry
-per merged product PR (a slice, an increment or a product fix;
-entry-only docs PRs, Go version bumps and Dependabot PRs don't
-count). That last rule applies from M3 on, and never to a row of the
-tooling milestone (`docs/PLAN.md`, M2.5): those are planned work.
+by the next milestone boundary is dropped there; and at most one
+tooling PR that works an entry per merged product PR (a slice, an
+increment or a product fix; entry-only docs PRs, Go version bumps and
+Dependabot PRs don't count). That last rule applies from M3 on, and
+never to a row of the tooling milestone (`docs/PLAN.md`, M2.5): those
+are planned work.
 So from M3 on, for an entry that is no M2.5 row, before step 2, look
 at the open and merged PRs since the last product PR merged: if a
 tooling PR that is no M2.5 row is already among them, say so and ask

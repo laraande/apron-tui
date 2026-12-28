@@ -46,8 +46,7 @@ the tooling backlog's grooming as things to
 decide, never done here (read the Parked entries with
 `python3 -I -B .claude/scripts/entries.py tooling --rev origin/main`;
 the script only counts them): each Parked entry with no new hit since the
-last boundary, to drop (its rule 3: first at the end of M3, not of
-M2); and, when Now holds fewer than 5,
+last boundary, to drop (its rule 3); and, when Now holds fewer than 5,
 the Parked entries that were hit again, to move up.
 
 Then, in at most five lines,

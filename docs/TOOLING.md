@@ -16,8 +16,7 @@ The four rules:
 2. "Now" holds at most 5 entries.
 3. A parked entry that no run or PR hits again by the next milestone
    boundary is dropped there. A milestone boundary is a milestone's last
-   increment merged (M2, M3, ...), not an increment's last slice. The
-   first boundary that drops entries is the end of M3, not of M2.
+   increment merged (M2, M3, ...), not an increment's last slice.
 4. At most one tooling PR that works an entry per merged product PR (a
    slice, an increment or a product fix); it applies from M3 on. The
    tooling milestone's rows are planned work and don't count, before M3
@@ -52,7 +51,9 @@ This file replaces the proposals ledger, the nit patterns and the chore
 entries of BACKLOG.md as the one queue for tooling work; the ledger
 (docs/chain/proposals.md) stays as a frozen archive. The full text of the
 entries moved here is in the history of docs/BACKLOG.md, before the change
-that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
+that created this file (`git log -S'<title>' -- docs/BACKLOG.md`); that
+of an entry dropped since, in the history of this file and of
+`docs/tooling/`.
 
 ## Now
 
@@ -62,9 +63,8 @@ Entries: [tooling/now/](tooling/now/)
 
 ### The chain (parked 2026-12-14; it comes back by the user's decision)
 
-Its code was removed in #307 (git's history has it): an entry below
-that names a removed script or the workflow applies only if the chain
-is restored.
+Its code was removed in #307, and its entries were dropped at the end of
+M3 (2026-12-28); git's history has both.
 
 Entries: [tooling/parked/chain/](tooling/parked/chain/)
 
@@ -73,8 +73,6 @@ Entries: [tooling/parked/chain/](tooling/parked/chain/)
 Entries: [tooling/parked/handcheck/](tooling/parked/handcheck/)
 
 ### Gate and hook parsing bugs
-
-Un-park for all: a real PR or run is refused, or let through, by the case.
 
 Entries: [tooling/parked/gates/](tooling/parked/gates/)
 
