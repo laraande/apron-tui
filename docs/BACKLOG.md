@@ -78,24 +78,6 @@ later, which the fix lane does not work. That section's intro says
 which such bugs stay here (security, the wrong account, server or room,
 lost data, a crash or a stall: the §9.10 list).
 
-### Pictures in rex are forced to kitty graphics where they can't be drawn
-
-- **Kind:** bug
-- **What goes wrong:** where `TERM_PROGRAM` is `rex`, outside tmux and
-  screen, apron-tui forces kitty graphics (`uiOptions`), whatever the
-  terminal answers. With only 16 colors the picture's number, sent as a
-  256-color code, is lost; in zellij inside rex, which inherits the
-  variable, the graphics may not get through. The picture is then likely
-  blank or garbled instead of coarse.
-- **Where seen:** 2026-12-28, the code review of docs/tmux-pictures, by
-  reading the code; not tried.
-- **Severity:** low: rex has more colors by default, and only pictures
-  are affected.
-- **Fix:** the fix lane: Bubble Tea 2.4.1 finds rex by itself, so drop
-  the override (`Options.Kitty`; `cmd/apron-tui/ui.go`,
-  `internal/ui/run.go`), after trying `p` in rex, over ssh and in
-  zellij; DESIGN 8.10 and the guide's list updated.
-
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
