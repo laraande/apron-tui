@@ -2,6 +2,7 @@ package ui
 
 import (
 	"slices"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -14,7 +15,8 @@ import (
 // and Ctrl+Y or /mouse turns it off and on until apron-tui quits, so that
 // the terminal's own text selection works. The view overlay and the
 // server panel turn it off while they are open: they hold text worth
-// copying.
+// copying. The view's picture takes it back while it has something to move
+// over (M3.12e2, docs/briefs/M3.12e2.md, B8).
 //
 // The wheel (B1) acts as k or j in selection mode, wherever the pointer
 // is. A tap (B8) is a release of the left button, with no movement since
@@ -139,8 +141,10 @@ func (m *Shell) mouse(msg tea.MouseMsg) tea.Cmd {
 	plain := mo.Mod&(tea.ModShift|tea.ModCtrl|tea.ModAlt) == 0
 	switch msg.(type) {
 	case tea.MouseClickMsg:
-		m.pressed = nil
-		if mo.Button == tea.MouseLeft && plain {
+		m.pressed, m.wheelHeld = nil, false
+		// A press in the view is not noted: its release after the view
+		// closed is no tap in the room (M3.12e2, B9).
+		if mo.Button == tea.MouseLeft && plain && !slices.Contains(m.stack, modeView) {
 			m.pressed = &mousePress{x: mo.X, y: mo.Y, what: m.tapTarget(mo.X, mo.Y)}
 		}
 	case tea.MouseMotionMsg:
@@ -159,7 +163,13 @@ func (m *Shell) mouse(msg tea.MouseMsg) tea.Cmd {
 			}
 		}
 	case tea.MouseWheelMsg:
-		if plain && m.capturing() && m.mouseTakes() {
+		switch {
+		case m.dropsWheel():
+		case slices.Contains(m.stack, modeView):
+			if plain && m.top() == modeView && m.capturing() {
+				m.pictureWheel(mo.Button)
+			}
+		case plain && m.capturing() && m.mouseTakes():
 			switch mo.Button {
 			case tea.MouseWheelUp:
 				m.wheel(actScrollUp)
@@ -169,6 +179,41 @@ func (m *Shell) mouse(msg tea.MouseMsg) tea.Cmd {
 		}
 	}
 	return nil
+}
+
+// pictureWheel is a wheel event on a picture that moves: as a key (M3.12e2,
+// B9).
+func (m *Shell) pictureWheel(b tea.MouseButton) {
+	switch b {
+	case tea.MouseWheelUp:
+		m.movePicture(0, -2)
+	case tea.MouseWheelDown:
+		m.movePicture(0, 2)
+	case tea.MouseWheelLeft:
+		m.movePicture(-4, 0)
+	case tea.MouseWheelRight:
+		m.movePicture(4, 0)
+	}
+}
+
+// wheelRest is how long the wheel must be still before the room takes it
+// again (M3.12e2, B15).
+const wheelRest = 300 * time.Millisecond
+
+// holdWheel has the room drop wheel events until wheelRest passed with none,
+// or a key or a click came: what is left of a trackpad's swing over a
+// picture does not move the room's selection (M3.12e2, B15).
+func (m *Shell) holdWheel() { m.wheelHeld, m.wheelAt = true, m.clock() }
+
+// dropsWheel reports whether holdWheel still holds for a wheel event now.
+func (m *Shell) dropsWheel() bool {
+	now := m.clock()
+	if !m.wheelHeld || now.Sub(m.wheelAt) >= wheelRest {
+		m.wheelHeld = false
+		return false
+	}
+	m.wheelAt = now
+	return true
 }
 
 // mouseTakes reports whether taps and the wheel do anything now (B7): not
@@ -382,9 +427,11 @@ func (m *Shell) loadingPane() bool {
 }
 
 // capturing reports whether the View asks for mouse events: the session's
-// setting, unless the view overlay or the server panel is on the stack.
+// setting, unless the server panel is on the stack, or the view overlay with
+// anything but a shown picture that moves (M3.12e2, B8).
 func (m *Shell) capturing() bool {
-	return !m.mouseOff && !slices.Contains(m.stack, modeView) && !slices.Contains(m.stack, modeServer)
+	return !m.mouseOff && !slices.Contains(m.stack, modeServer) &&
+		(!slices.Contains(m.stack, modeView) || m.pictureMoves())
 }
 
 // mouseMode is the View's mouse mode (capturing).

@@ -6,6 +6,7 @@ import (
 	"image"
 	"slices"
 	"strconv"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -15,8 +16,9 @@ import (
 
 // The view's picture (docs/DESIGN.md §8.10; slice M3.12e1, brief
 // docs/briefs/M3.12e1.md): where `p` has a message's previews open, `v`
-// shows the picture over everything above the status bar, whole and never
-// enlarged, and `p` switches between it and the text. One copy at the
+// shows the picture over everything above the status bar, whole at first (its
+// other sizes, and moving over it: picturesize.go), and `p` switches between
+// it and the text. One copy at the
 // picture's own size is kept, while it is shown (B10); the room's previews
 // are fetched no further meanwhile (B12).
 
@@ -37,6 +39,13 @@ type viewPic struct {
 	size   image.Point
 	failed string
 	ask    *previewAsk // the view's one ask, nil with none
+	// zoom is the size chosen and atX, atY the place, in the picture's
+	// pixels, both for a picture of dims pixels of this file (M3.12e2, B10,
+	// B11); parts is what Bubble Tea was given of an enlarged one (B12).
+	zoom     zoom
+	atX, atY float64
+	dims     image.Point
+	parts    pictureParts
 	// look is the last findFile, for the snapshot look.snap.
 	look struct {
 		ok    bool
@@ -168,7 +177,7 @@ func (m *Shell) viewText() {
 		v.ask.cancel()
 		v.ask = nil
 	}
-	v.on, v.img, v.size, v.failed = false, nil, image.Point{}, ""
+	v.on, v.img, v.size, v.failed, v.parts = false, nil, image.Point{}, "", pictureParts{}
 }
 
 // dropViewPicture is viewText where the view is on a message of server i,
@@ -184,10 +193,23 @@ func (m *Shell) dropViewPicture(i int) {
 func (m *Shell) showFile(f previewFile) {
 	m.viewText()
 	v := &m.viewer.pic
+	if f.key != v.key || f.url != v.url {
+		v.zoom, v.atX, v.atY, v.dims = zoomWhole, 0, 0, image.Point{} // B11
+	}
 	v.on, v.key, v.url = true, f.key, f.url
 	if p, ok := m.roomCopy(f.key, f.url); ok {
-		v.img, v.size = p.Image, p.Size
+		m.holdPicture(p)
 	}
+}
+
+// holdPicture takes p as the view's picture. One of other dimensions than
+// the last starts whole (M3.12e2, B11).
+func (m *Shell) holdPicture(p client.Preview) {
+	v := &m.viewer.pic
+	if v.dims != p.Size {
+		v.zoom, v.atX, v.atY, v.dims = zoomWhole, 0, 0, p.Size
+	}
+	v.img, v.size = p.Image, p.Size
 }
 
 // askViewPicture asks for the view's picture where it waits and its server
@@ -198,7 +220,7 @@ func (m *Shell) askViewPicture() tea.Cmd {
 		return nil
 	}
 	if p, ok := m.roomCopy(v.key, v.url); ok {
-		v.img, v.size = p.Image, p.Size // it came to the room (B11)
+		m.holdPicture(p) // it came to the room (B11)
 		return nil
 	}
 	srv := v.key.ref.srv
@@ -237,7 +259,7 @@ func (m *Shell) pictureDone(msg pictureMsg) {
 	case msg.err != nil:
 		v.failed = sanitize.Line(msg.err.Error()).String()
 	default:
-		v.img, v.size = msg.p.Image, msg.p.Size
+		m.holdPicture(msg.p)
 	}
 }
 
@@ -296,6 +318,9 @@ func (m *Shell) pictureKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	}
 	switch k {
 	case "esc", "q", "v":
+		if m.pictureMoves() {
+			m.holdWheel() // M3.12e2, B15
+		}
 		m.viewText()
 		m.pop()
 	case "p":
@@ -308,7 +333,13 @@ func (m *Shell) pictureKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	case "shift+tab":
 		m.stepPicture(-1)
 	case "enter":
-		m.viewer.pic.failed = "" // asked again after this update
+		if m.viewer.pic.failed != "" {
+			m.viewer.pic.failed = "" // asked again after this update
+			break
+		}
+		m.nextSize()
+	default:
+		m.pictureMoveKey(k)
 	}
 	return nil
 }
@@ -341,27 +372,36 @@ func (m *Shell) overlayPicture(out []line, w, h int) {
 	for i := range h - 1 {
 		out[i] = line{}.fit(w)
 	}
-	size := ""
+	size, short := "", ""
 	switch {
 	case v.failed != "":
 		out[1] = line{sp(sanitize.Line("no preview: "+v.failed), stWarn)}.fit(w)
 	case v.img == nil || m.cell == (image.Point{}):
 		out[1] = line{glyph(m.loadingWords(), stFaint)}.fit(w)
 	default:
-		size = "actual size"
-		if _, _, smaller := m.pictureBox(w, h); smaller {
-			size = "whole picture"
+		g, ok := m.pictureGeom()
+		_, _, smaller := m.pictureBox(w, h)
+		switch {
+		case ok && g.moves():
+			size, short = pictureFar(g, m.glyphs().sep)
+		case ok && g.zoom != zoomWhole:
+			size = g.zoom.name()
+		case smaller:
+			size = zoomWhole.name()
+		default:
+			size = zoomActual.name()
 		}
 	}
-	out[0] = m.pictureTitle(w, size).fit(w)
+	out[0] = m.pictureTitle(w, size, short).fit(w)
 }
 
 // pictureTitle is the first line of the picture (B5): the author, day and
 // time, the file's name, its place among the message's and, at the right,
 // size. Where that does not fit w cells the size goes first, then the reason
 // for half-blocks is cut, then the time, then the author, then the name is
-// cut.
-func (m *Shell) pictureTitle(w int, size string) line {
+// cut. short is given for a picture that moves (M3.12e2, B6): it takes
+// size's place first and stays.
+func (m *Shell) pictureTitle(w int, size, short string) line {
 	v := &m.viewer
 	g := m.glyphs()
 	name := sanitize.Line("")
@@ -380,27 +420,38 @@ func (m *Shell) pictureTitle(w int, size string) line {
 	// and the time.
 	whole := append(slices.Clone(v.head), sep)
 	author := append(slices.Clone(v.head[:max(len(v.head)-2, 0)]), sep)
-	long, short := "", ""
+	long, coarse := "", ""
 	if m.halfBlocks {
-		long, short = g.sep+"coarse: no graphics in this terminal", g.sep+"coarse"
+		long, coarse = g.sep+"coarse: no graphics in this terminal", g.sep+"coarse"
 	}
 	// Each form drops one part more, and a dropped one never comes back.
 	for _, f := range []struct {
 		left         line
 		reason, size string
-	}{{whole, long, size}, {whole, long, ""}, {whole, short, ""}, {author, short, ""}, {nil, short, ""}} {
+	}{{whole, long, size}, {whole, long, short}, {whole, coarse, short}, {author, coarse, short}, {nil, coarse, short}} {
 		l := append(slices.Clone(f.left), sp(name, stPlain), glyph(of+f.reason, stFaint))
 		need := l.width()
 		if f.size != "" {
-			need += len(f.size) + 2
+			need += glyph(f.size, stFaint).text.Width() + 2
 		}
 		if need <= w {
 			return rightOf(l, f.size, w)
 		}
 	}
-	tail := glyph(of+short, stFaint)
-	cut := sanitize.Fit(name, max(w-tail.text.Width(), 4))
-	return line{sp(cut, stPlain), tail}
+	tail := glyph(of+coarse, stFaint)
+	room := w
+	if short != "" {
+		room -= glyph(short, stFaint).text.Width() + 2
+	}
+	cut := sanitize.Fit(name, max(room-tail.text.Width(), 4))
+	l := line{sp(cut, stPlain), tail}
+	if short == "" {
+		return l
+	}
+	if l.width() > room {
+		l = l.fit(room) // the short part stays (B6)
+	}
+	return rightOf(l, short, w)
 }
 
 // rightOf is l with s at the right end of w cells.
@@ -408,21 +459,8 @@ func rightOf(l line, s string, w int) line {
 	if s == "" {
 		return l
 	}
-	gap := max(w-l.width()-len(s), 0)
+	gap := max(w-l.width()-glyph(s, stFaint).text.Width(), 0)
 	return append(l.fit(l.width()+gap), glyph(s, stFaint))
-}
-
-// viewImage is the view's picture for Bubble Tea, over the blank rows under
-// the first line; the same value on every frame (B6).
-func (m *Shell) viewImage() (tea.Image, bool) {
-	v := &m.viewer.pic
-	w, h := m.width, m.height
-	if !v.on || v.img == nil || m.cell == (image.Point{}) || m.welcome || w < minWidth || h < minHeight {
-		return tea.Image{}, false
-	}
-	cols, rows, _ := m.pictureBox(w, h)
-	clip := image.Rect(0, 1, cols, 1+rows)
-	return tea.Image{Image: v.img, Y: 1, Width: cols, Height: rows, Clip: &clip}, true
 }
 
 // viewHints is the view's key hint, longest first (B8).
@@ -433,6 +471,11 @@ func (m *Shell) viewHints(g glyphs) []string {
 			return []string{"p picture" + g.sep + "q close", "q close"}
 		}
 		return []string{"q close"}
+	}
+	if on, ok := m.pictureGeom(); ok {
+		if _, more := on.after(); more {
+			return largerHints(g, on, len(m.viewFiles()) > 1)
+		}
 	}
 	full := []string{"p text" + g.sep + "q close", "q close"}
 	if len(m.viewFiles()) > 1 {
@@ -446,4 +489,53 @@ func (m *Shell) viewHints(g glyphs) []string {
 		full = slices.Insert(full, len(full)-1, "Enter try again"+g.sep+"q close")
 	}
 	return full
+}
+
+// pictureNames is the shortest of hints, the view's on a picture, that names
+// all there is to do on it: the keys that move where it moves, and Enter for
+// a next size or to try again (M3.12e2, B17). "" where there is none, and
+// while other hints stand in the picture's place.
+func (m *Shell) pictureNames(top mode, hints []string) string {
+	if top != modeView || m.links != nil || !m.viewer.pic.on {
+		return ""
+	}
+	g, ok := m.pictureGeom()
+	moves := ok && g.moves()
+	for _, h := range slices.Backward(hints) {
+		// A form with the move starts with its keys.
+		if strings.Contains(h, "Enter ") && (!moves || strings.HasPrefix(h, "h/j/k/l") || strings.HasPrefix(h, "j/k")) {
+			return h
+		}
+	}
+	return ""
+}
+
+// largerHints are the hints of a shown picture with more sizes than one,
+// longest first (M3.12e2, B7): the keys that move where it does, Enter and
+// the next size, and what M3.12e1's bar has.
+func largerHints(g glyphs, on picGeom, files bool) []string {
+	next, _ := on.after()
+	enter, tab := "Enter "+next.next(), ""
+	if files {
+		tab = "Tab next"
+	}
+	join := func(parts ...string) string {
+		return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), g.sep)
+	}
+	var out []string
+	if on.moves() {
+		keys := "h/j/k/l"
+		if on.maxX() == 0 {
+			keys = "j/k"
+		}
+		move := keys + " move"
+		out = []string{
+			join(move, enter, tab, "p text", "q close"),
+			join(move, enter, "p text", "q close"),
+			join(move, enter, "q close"),
+			join(keys, enter, "q close"),
+		}
+	}
+	out = append(out, join(enter, tab, "p text", "q close"), join(enter, "p text", "q close"), join(enter, "q close"), "q close")
+	return slices.Compact(out)
 }
