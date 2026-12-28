@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
@@ -46,14 +47,17 @@ type previewKey struct {
 	place int
 }
 
-// previewFile is a finished file whose og.image has a preview.
+// previewFile is a finished file whose og.image has a preview, or whose
+// preview is open and drawn from an address no longer listed (filesOf): only
+// serverHasPreview says whether it may be asked for.
 type previewFile struct {
 	key  previewKey
 	card int // its index among the message's cards
 	url  string
 }
 
-// itemFiles are an item's files with a preview, for one snapshot.
+// itemFiles are an item's files with a preview, for one snapshot, until a
+// server frame or the closing of a drawn preview clears them.
 type itemFiles struct {
 	log     uint64
 	deleted bool
@@ -128,7 +132,8 @@ func (m *Shell) serverHasPreview(i int, url string) bool {
 }
 
 // filesOf are item it's files that have a preview, in the embeds' order,
-// read once per snapshot.
+// read once per snapshot, and again after a server frame (mediaFrame) and
+// after a drawn preview of it closed (closePreview).
 func (m *Shell) filesOf(p *paneData, it *item) []previewFile {
 	if it.block() || it.own || it.m.Body == nil || !it.notice && it.row.Msg.Deleted {
 		return nil
@@ -147,13 +152,18 @@ func (m *Shell) filesOf(p *paneData, it *item) []previewFile {
 		if e.kind != "upload" {
 			continue
 		}
-		if _, finished := e.link(); finished && m.serverHasPreview(p.srv, e.image) {
+		if _, finished := e.link(); finished {
 			k := previewKey{ref: p.ref, item: it.key, id: e.id, place: -1}
 			// N204: an id that is missing or not the file's alone names no file.
 			if e.id == "" || ids[e.id] > 1 {
 				k.id, k.place = "", card
 			}
-			list = append(list, previewFile{key: k, card: card, url: e.image})
+			// M3.12d, B7: a drawn one stays when its address is no longer
+			// listed, for what is shown is not removed (§3.1).
+			o := m.previews[k]
+			if m.serverHasPreview(p.srv, e.image) || o != nil && o.got && o.url == e.image {
+				list = append(list, previewFile{key: k, card: card, url: e.image})
+			}
 		}
 		card++
 	}
@@ -508,8 +518,13 @@ func (m *Shell) previewStatus() string {
 // closePreview closes one preview: its ask is cancelled and its picture
 // freed (B9).
 func (m *Shell) closePreview(k previewKey) {
-	if m.previews[k] == nil {
+	o := m.previews[k]
+	if o == nil {
 		return
+	}
+	// M3.12d, B8: a drawn one may be listed only for being open (filesOf).
+	if p := m.panes[k.ref]; o.got && p != nil {
+		delete(p.files, k.item)
 	}
 	delete(m.previews, k)
 	m.previewGen++
@@ -551,6 +566,37 @@ func (m *Shell) closeHeld(gone []previewKey) {
 			m.closePreview(k)
 		}
 	})
+}
+
+// mediaFrame brings server i's cards and previews to its session's list
+// after a server frame (M3.12d, B7, B8), in every room: a preview whose
+// address has none any more closes, but for a drawn one that is not being
+// fetched again, and the files are read again. A server that never had
+// ext:media has nothing to bring up to date.
+func (m *Shell) mediaFrame(i int, srv proto.Server) {
+	s := &m.servers[i]
+	had := s.listsMedia
+	s.listsMedia = srv.HasCapability("ext:media")
+	if !had && !s.listsMedia {
+		return
+	}
+	var gone []previewKey
+	for k, o := range m.previews {
+		if k.ref.srv != i || m.serverHasPreview(i, o.url) {
+			continue
+		}
+		if a := m.previewAsks[i]; !o.got || a != nil && a.key == k {
+			gone = append(gone, k)
+		}
+	}
+	// Closed first: the place is held by the rows that still have them.
+	m.closeHeld(gone)
+	for ref, p := range m.panes {
+		if ref.srv == i {
+			p.files = nil
+		}
+	}
+	m.lay, m.quotesFrom = nil, nil
 }
 
 // closeGonePreviews closes each preview whose file, message or room went, or

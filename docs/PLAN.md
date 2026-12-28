@@ -845,7 +845,8 @@ first ten files that have a preview, the cards after them keeping only
 `o: link` (the user, 2026-12-26; M3.12c2); one stays open until
 closed, or until its file or message goes (M3.12c2); a failure is one line,
 and `p` tries again; only `og.image` on
-the server's origin is fetched, which loosens D§9.5, also where it names the
+the server's origin is fetched (M3.12d adds the addresses that the server
+lists, the user, 2026-12-27), which loosens D§9.5, also where it names the
 file itself (the user, 2026-12-26: aprond makes no thumbnails); a file without
 one is never fetched; WebP is read too (`golang.org/x/image/webp`, a new
 dependency), and a GIF's first frame (the user, 2026-12-26). "Save an
@@ -860,7 +861,8 @@ names kitty and ghostty. Mockup:
 | **M3.12a** the file card | The `upload` row of D§8.10 in place of the label `upload: <title>`: title, the type of `og.video` or `og.audio`, the hint `o: link`, `uploading…` without a `url` that `o` lists, `og.description` in a second row. The `v` view draws it without the hint; one-line places keep the label. Nothing fetched, and other embeds keep their label. No mockup of its own (the previews' step 8). Brief `docs/briefs/M3.12a.md` | item 21 (the card) | done | #672 |
 | **M3.12b** fetch and decode | `og.image` fetched under D§9.5's rules, also where it names the shared file itself, as aprond's does: the server's own origin only, `http` only from a loopback server, one GET with no credentials, proxy or redirect. Within 20 MiB, 25 million pixels, 30 s and 320 MiB of memory for a decode (the last from the code review; interim, docs/BACKLOG.md), its header checked before the decode, one decode at a time, then decoded (PNG, WebP, a GIF's first frame, and JPEG, turned upright as its EXIF orientation says); fixed words for a failure; fuzz tests and a decompression bomb. Two packages that nothing calls yet: c connects them to the client. Built in parallel with a, an agreed exception (the user, 2026-12-26). Nothing on screen yet. Turning upright is in: 487 non-test lines without comments and blank lines (614 with them), against the brief's 500; 596 (769) with the reviews' fixes (it stays: the user, 2026-12-26) | item 21 (fetch and decode) | done | #679 |
 | **M3.12c1** shrink, queue, keep | c split into three (the user, 2026-12-26), built in this order. Nothing on screen yet. A decoded picture is made small enough to keep before the next one is decoded; the client fetches one preview at a time for each server's session, in the order asked, and stops when the caller cancels or the session ends; the pictures kept have one memory limit for all servers, those longest out of view dropped first (D§4.6). Connects b's packages to the client | item 21 (its limits) | done; brief `docs/briefs/M3.12c1.md`; closes item 21 (its limits) | #686 |
-| **M3.12c2** draw it | After c1, and built once M3.10m is merged. `p` opens and closes a message's previews, the first ten files that have one; each is fetched only while its card is on screen; the hint beside `o: link`; loading and failure lines; a picture smaller than the box keeps its natural size; clipped by the pane and by what lies over it; a dropped one fetched again when back in view, its rows kept; kitty graphics also in rex where `$TERM_PROGRAM` names it, sixel or iTerm2 images where Bubble Tea finds them, half-blocks elsewhere, none in ASCII mode or without colors. One slice of about 550 lines (the user, 2026-12-27); built, it adds about 1 120 non-test lines, comments and blank ones counted; the user kept it one PR (2026-12-27). Before it a tooling PR: the hand-check runner shares a real picture and can start the client with half-blocks | item 21 (the drawing) | in review; brief `docs/briefs/M3.12c2.md`; closes item 21 (the drawing) | #694 |
+| **M3.12c2** draw it | After c1, and built once M3.10m is merged. `p` opens and closes a message's previews, the first ten files that have one; each is fetched only while its card is on screen; the hint beside `o: link`; loading and failure lines; a picture smaller than the box keeps its natural size; clipped by the pane and by what lies over it; a dropped one fetched again when back in view, its rows kept; kitty graphics also in rex where `$TERM_PROGRAM` names it, sixel or iTerm2 images where Bubble Tea finds them, half-blocks elsewhere, none in ASCII mode or without colors. One slice of about 550 lines (the user, 2026-12-27); built, it adds about 1 120 non-test lines, comments and blank ones counted; the user kept it one PR (2026-12-27). Before it a tooling PR: the hand-check runner shares a real picture and can start the client with half-blocks | item 21 (the drawing) | done; brief `docs/briefs/M3.12c2.md`; closes item 21 (the drawing) | #694 |
+| **M3.12d** pictures from the server's media addresses | After c2, before c3 (the user, 2026-12-27). Where the server lists `ext:media`, a preview is also fetched from an address in its `ext.media.origins`, under the same rules and limits as from its own: no credentials, no redirect; a loopback address only from a loopback server; nothing from a `ws://` server elsewhere. The list is that of the newest `server` frame; a picture drawn before its address left the list stays until closed, others close. The upload limits of `ext:media` are not part of it. No mockup: nothing new on screen | none of its own; widens item 21's rule on where a preview may come from | in review; brief `docs/briefs/M3.12d.md`; closes no §12 item of its own (widens item 21) | #700 |
 | **M3.12c3** taps, and rex over ssh | After c2. A tap on a card's `p` hint acts as `p`; kitty graphics in rex also over ssh, where no variable names it: the terminal is asked its name at the start | item 21 (the rest) | planned | |
 
 ## Next
@@ -1127,7 +1129,8 @@ open part goes to is in brackets (the slice lists of "Done", "Now" and
     M3.1c1 `Esc` delay) `Esc` delay: done #372.
 21. The upload card and image previews (D§8.10, D§9.5; added 2026-12-22, the
     user; the card from M4's 6a). (M3.10a2 `o` lists its `url`; M3.12a card,
-    done; M3.12b fetch and decode, done, #679; M3.12c1 to c3 the rest)
+    done; M3.12b fetch and decode, done, #679; M3.12c1 to c3 the rest;
+    M3.12d the server's media addresses)
 Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.
 
 ### M4
@@ -1143,7 +1146,7 @@ All open, for the M4.x PRs:
    from the address itself, since the title is only what the server says
    (the user, 2026-12-26).
 6a. `/upload` (D§8.7) [D3]. The upload card is M3's item 21 (M3.12a).
-7. No fetch to another origin or over `http`.
+7. No fetch to an origin D§9.5 does not allow, or over `http`.
 8. Bell and OSC 9/777 rules [S-L7, UX-22].
 9. `Ctrl+U` members or delete line [decision 9].
 10. `tail` sends `status {idle: 0}` (D§8.9).

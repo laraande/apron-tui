@@ -69,7 +69,7 @@ func TestShrinkSizes(t *testing.T) {
 func TestFetchGivesTheFirstSize(t *testing.T) {
 	for _, size := range []image.Point{{1600, 1200}, {32, 32}} {
 		p := serve(t, bodyOf(pngOf(t, gradient(size.X, size.Y))))
-		m, got, err := p.f.Fetch(t.Context(), p.server, p.URL+"/a")
+		m, got, err := p.f.Fetch(t.Context(), p.server, p.URL+"/a", Origins{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -148,7 +148,7 @@ func TestShrinkTurned(t *testing.T) {
 	}
 	data := withExif(jpegOf(t, stored), tiffOf(binary.BigEndian, 0x0112, 3, 1, 6))
 	p := serve(t, bodyOf(data))
-	m, size, err := p.f.Fetch(t.Context(), p.server, p.URL+"/a")
+	m, size, err := p.f.Fetch(t.Context(), p.server, p.URL+"/a", Origins{})
 	if err != nil {
 		t.Fatal(err)
 	}

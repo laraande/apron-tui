@@ -48,7 +48,7 @@ func bodyOf(data []byte) http.HandlerFunc {
 }
 
 func (p pictures) fetch(ctx context.Context) (image.Image, error) {
-	m, _, err := p.f.Fetch(ctx, p.server, p.URL+"/s3cr3tpath?key=s3cr3tquery")
+	m, _, err := p.f.Fetch(ctx, p.server, p.URL+"/s3cr3tpath?key=s3cr3tquery", Origins{})
 	return m, err
 }
 
@@ -128,10 +128,10 @@ func TestFetchTheSharedFileItself(t *testing.T) {
 	p := serve(t, bodyOf(pngOf(t, gradient(4, 3))))
 	url := p.URL + "/file.png"
 	// The embed's url and og.image.url are this one string.
-	if err := Check(p.server, url); err != nil {
+	if err := Check(p.server, url, Origins{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := p.f.Fetch(t.Context(), p.server, url); err != nil {
+	if _, _, err := p.f.Fetch(t.Context(), p.server, url, Origins{}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -144,10 +144,10 @@ func TestCheckAndFetchAgree(t *testing.T) {
 		{"wss://chat.example/", "https://other.example/a", ErrNoPreview},
 		{"ws://chat.example/", "http://chat.example/a", ErrNotSecure},
 	} {
-		if got := Check(tc.server, tc.url); !errors.Is(got, tc.want) {
+		if got := Check(tc.server, tc.url, Origins{}); !errors.Is(got, tc.want) {
 			t.Errorf("Check = %v, want %v", got, tc.want)
 		}
-		if _, _, err := new(Fetcher).Fetch(t.Context(), tc.server, tc.url); !errors.Is(err, tc.want) {
+		if _, _, err := new(Fetcher).Fetch(t.Context(), tc.server, tc.url, Origins{}); !errors.Is(err, tc.want) {
 			t.Errorf("Fetch = %v, want %v", err, tc.want)
 		}
 	}
