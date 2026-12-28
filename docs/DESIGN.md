@@ -254,12 +254,14 @@ room without a row that gets one when it is watched or yours, a thread's
 changed mark, a private room's people, and a recovery that fails again, which
 is not reported. A new session for the server (a sign-in from the UI) is
 seeded with the rooms the sidebar shows (`SeedRooms`), and goes on from them
-as one session does across a reconnect. `Unread` comes per room, with its read
-cursor and counts. The UI names the room its pane shows with `Watch`: that
-room's `RoomView` (rows of messages, gaps, pending posts and local notices,
-D§4.4) comes at once, also between connections, then after each change, and
-its recovery goes first in the queue. The session loop coalesces `RoomView`
-events to at most about 30 per second per session.
+as one session does across a reconnect. It keeps nothing of the old one's
+pause, `dnd` or your chosen status: it starts with nothing silenced and the
+status not known, and what it sends is all that counts (N102). `Unread` comes
+per room, with its read cursor and counts. The UI names the room its pane
+shows with `Watch`: that room's `RoomView` (rows of messages, gaps, pending
+posts and local notices, D§4.4) comes at once, also between connections, then
+after each change, and its recovery goes first in the queue. The session loop
+coalesces `RoomView` events to at most about 30 per second per session.
 
 All strings in events are raw server data. The UI converts each one through
 `sanitize` or `render` before it draws it (D§9.1).
@@ -5228,7 +5230,7 @@ Mentions (§3.5.5, A.3; decision 8):
 | Suppressed by | My chosen status `dnd` (from `you`, §4.5.1); a global mute; a room mute, except for mentions (the suggested convention of §4.5.3, as the web client). M2.2f2 honors the ones the server sends; M2.2h3 sets them from the terminal: `p` in the Preferences, `m` in the sidebar cursor (D§8.14). |
 | Rate | At most one per room in 10 s; further ones are counted into the next (`3 mentions in #ops`). At most one bell per second overall (S-L7). |
 | Output | `notify` in config.toml: `"status"`, the default (M2.2f4); `"bell"`, the terminal's bell (M2.2f2); `notify = []` for neither. OSC 9 and OSC 777 by config (`notify = ["status", "osc9", "osc777"]`), from M4; until then the UI says once that they do not work yet. Their text is fixed words plus a sanitized, truncated room title and sender name, with `;`, `<`, and `&` removed. |
-| Status record | With `"status"`, while something that would ring under `notify_about` is unread (in a muted room only mentions; nothing while `dnd` or a global mute is on), the UI keeps one Program Status Protocol (OSC 7501, Rex's, revision 0.4) record in the terminal, so the terminal can show it on the tab and in its panels while another tab is in front (the M2.2f4 mockup's agreed options). **Only if the terminal answers:** the UI asks once at start (`OSC 7501 ; ?`), followed by a primary device attributes query (`CSI c`), which every terminal answers; that answer first, or none within 2 s, means no record in that run (tmux does not answer: passthrough waits for `notify_passthrough`, M4). Bubble Tea reads the reply and writes the record (`tea.View.ProgramStatus`); any reply means yes, whatever states it lists (a terminal that does not take `done` ignores the report). **The record:** `state=done`, `id=unread` (a clear of it leaves other programs' records), `app=apron-tui`, and a message of counts in fixed words, each message counted once (a mention, else a reply to me, else a message of a private room, else one of a joined room when `joined` is chosen): `2 mentions · 1 reply · 1 private message`. No room title or other server text. Whether a message is a reply is decided when it is counted, from what the store holds then (N100). A read message that an edit made mention me counts as a mention only (N99). From a sign-in until the connection is Live, the dnd and mutes last told to the UI stay, as the server's mutes come after the `auth` result with no end marker (N102). It stays while the UI is in front, and goes when nothing counts. **When:** only when the message changes, at most once a second, the last always; fewer at once. A clear of `id=unread` right after the terminal answers (what a killed run left), and on every exit (a quit, a signal, an error): a `done` record outlives the program. |
+| Status record | With `"status"`, while something that would ring under `notify_about` is unread (in a muted room only mentions; nothing while `dnd` or a global mute is on), the UI keeps one Program Status Protocol (OSC 7501, Rex's, revision 0.4) record in the terminal, so the terminal can show it on the tab and in its panels while another tab is in front (the M2.2f4 mockup's agreed options). **Only if the terminal answers:** the UI asks once at start (`OSC 7501 ; ?`), followed by a primary device attributes query (`CSI c`), which every terminal answers; that answer first, or none within 2 s, means no record in that run (tmux does not answer: passthrough waits for `notify_passthrough`, M4). Bubble Tea reads the reply and writes the record (`tea.View.ProgramStatus`); any reply means yes, whatever states it lists (a terminal that does not take `done` ignores the report). **The record:** `state=done`, `id=unread` (a clear of it leaves other programs' records), `app=apron-tui`, and a message of counts in fixed words, each message counted once (a mention, else a reply to me, else a message of a private room, else one of a joined room when `joined` is chosen): `2 mentions · 1 reply · 1 private message`. No room title or other server text. Whether a message is a reply is decided when it is counted, from what the store holds then (N100). A read message that an edit made mention me counts as a mention only (N99). From a sign-in until the connection is Live, the dnd and mutes last told to the UI stay, as the server's mutes come after the `auth` result with no end marker (N102); a new session, after a sign-in from the UI, starts with nothing silenced. It stays while the UI is in front, and goes when nothing counts. **When:** only when the message changes, at most once a second, the last always; fewer at once. A clear of `id=unread` right after the terminal answers (what a killed run left), and on every exit (a quit, a signal, an error): a `done` record outlives the program. |
 | In a multiplexer | tmux swallows OSC 9 and 777 unless they are wrapped. `notify_passthrough = "tmux"` wraps them; docs/GUIDE.md is to name the tmux setting. Whether rex passes them is a hand check in M4. `/notify test` shows what arrives. |
 | Status bar | D§8.1 |
 
@@ -5789,7 +5791,10 @@ it (D§7.1).
   false` (§4.5.3, N103; the session sends no event of its own then). A
   server not signed in, or signed out, says `Not known until signed in`;
   between a sign-in and Live, `Not known until the connection is live`
-  (N102); while disconnected, the last values, `As of the last
+  (N102), and so does a server signed in to again from the UI, from the
+  new session's start, before its sign-in is in: nothing of the old
+  session's pause, `dnd` or status is kept. While disconnected after it was
+  Live since its latest sign-in, the last values, `As of the last
   connection`, in the warning color: `Not connected: p and m send
   nothing.` A server whose frame lists no `status` says `No status or
   mutes on this server (no status capability).` The overlay ends with `s

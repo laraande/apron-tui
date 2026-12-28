@@ -198,7 +198,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_SwitchInInputPlacesEditedMention`, `TestN99_ReadKeepsEditedMentionCount`, `TestN99_EditedMentionInDirectRoomSurvivesOpening`, `TestN99_EditedMentionAboveSavedCursorCountsOnce`, `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`, `TestN99_EditedMentionAsFirstChangeOfDirectRoom`, `TestN99_EditedMentionSurvivesSettleJoined`, `TestN99_EditMentionStartsDirectRoomOnlyWhenLive`, `TestServerCursorEditedMention`, `TestN99_EditedReadOfOldLogDropped`, `TestN99_EditedReadOfOldAccountDropped`, `TestN99_EditedMentionWaitsForTheViewOfTheUnreadsEpoch`, `TestN99_EditedMentionDrawnIsReadByTheSession` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h), and one opened from the input places it in view once a view brings it (fix-ctrl-k-reads-at-once); M2.4b: `/read` and `m` clear edited mentions without drawing (`TestMarkReadRoom`); M3.8a1: the server's cursor leaves edited mentions until drawn; M3.11a: the window title counts it the same (`TestTitleUnreadIsRecordSum`) |
 | N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`, `TestN100_MissedReplyCounted` | open, interim; the user's decision (M2.2f2); the status record counts recovered replies (M2.2f4) |
 | N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered`, `TestSavedReadsKeptAcrossReconnect`, `TestSessionSavesMarkedRooms`, `TestSessionSavesNothingForNewGuest`, `TestStateSecondProcessKeepsReadsInMemory`, `TestN101_NoWriteKeepsThisRunsReads`, `TestSessionReadOfAnotherAccountNotSaved` | open, interim; the session saves it since D-M1, 2026-12-16; revisit with M3 |
-| N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`, `TestN102_StatusDroppedBeforeLive`, `TestN102_StatusFrameAgainBeforeLive`, `TestStatusMuteLimitAtSignIn` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1); M3.11a: the window title counts the same, so a number may show for a moment at a start or sign-in (`TestTitleUnreadIsRecordSum`) |
+| N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`, `TestN102_StatusDroppedBeforeLive`, `TestN102_StatusFrameAgainBeforeLive`, `TestStatusMuteLimitAtSignIn`, `TestN102_QuietToldAtNewSignIn`, `TestQuietForgottenAtNewSignIn`, `TestStatusForgottenAtNewSignIn`, `TestRecordCountsAfterNewSignIn`, `TestPrefsNotKnownAfterNewSignIn`, `TestQuietKeptWithoutNewSession` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1); a new session after a sign-in from the UI starts with nothing silenced and the status not known; M3.11a: the window title counts the same, so a number may show for a moment at a start or sign-in (`TestTitleUnreadIsRecordSum`) |
 | N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally`, `TestStatusMuteLimitLineAfterDrop` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) echoes the seconds asked and sends `mute: false` at the end, 2026-12-06; observe the demo; M3.11a: the window title counts the same (`TestTitleUnreadIsRecordSum`, `TestTitleUnreadMutes`) |
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom`, `TestN104_UnmuteLineUnmutesTheRoom` | open, interim; clarification needed |
 | N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
@@ -3839,14 +3839,26 @@ tell "no mutes" from "the mutes have not come yet".
   mutes (N159), and the cleared state goes out at Live. So do the mutes
   that the first frame to list `status` puts in force during the hold
   (N159 (c), `TestN159_HeldListedBeforeLive`).
+  A new session, after a sign-in from the UI, keeps nothing of the old
+  one's: from its start the UI has nothing silenced and the chosen status
+  not known, and the Preferences say "Not known until the connection is
+  live" (before its sign-in is in too, on a server signed in to before). A
+  pause still in force shows once it is Live. A `dnd` still in force shows
+  from the sign-in in the status bar and on the server's heading, which
+  read the status that `you` carries, and once Live in the status record
+  and the Preferences.
   The window title (M3.11a, `title_unread`) counts what the record counts
   (`TestTitleUnreadIsRecordSum`), so at a start or a sign-in it may show a
   number for a moment before the mutes are in; nothing waits to avoid it.
 - Code: `internal/client/loop.go` (`sessionState.holdScope`), set in
   `internal/client/signin.go` (`authResult`, `goLive`),
-  `internal/client/unread.go` (`syncUnread`), `internal/ui/prefs.go`.
+  `internal/client/unread.go` (`syncUnread`), `internal/ui/signin.go`
+  (`connect`), `internal/ui/prefs.go`.
 - Tests: `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`,
-  `TestN102_StatusDroppedBeforeLive`, `TestN102_StatusFrameAgainBeforeLive`.
+  `TestN102_StatusDroppedBeforeLive`, `TestN102_StatusFrameAgainBeforeLive`,
+  `TestN102_QuietToldAtNewSignIn`, `TestQuietForgottenAtNewSignIn`,
+  `TestStatusForgottenAtNewSignIn`, `TestRecordCountsAfterNewSignIn`,
+  `TestPrefsNotKnownAfterNewSignIn`, `TestQuietKeptWithoutNewSession`.
 
 ### N103. Whether a timed mute ends by the client's clock (§4.5.3)
 

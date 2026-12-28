@@ -394,6 +394,10 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	if srv.Session == nil {
 		return nil
 	}
+	// N102: a new session says only what differs from nothing silenced and
+	// no status, so what the old one said goes now; its mutes are in once
+	// it is Live.
+	s.quiet, s.status, s.statusKnown, s.scopesKnown = client.Quiet{}, "", false, false
 	// M3.1a B3: a new session sends only the marks it sets, and none
 	// before it has a room, so the old marks go now, the same user's too (found by the second code review).
 	for _, r := range s.rooms {
