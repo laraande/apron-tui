@@ -115,7 +115,9 @@ servers.toml: an entry has no address
   whole list printed, and for F7; 2 for wrong usage: an unknown flag, or
   an argument, `servers: unexpected argument <arg>` (user, 2026-12-28).
   An argument that holds a query, a user name or a password prints without
-  them, as an entry of the file does (`entryShown`). A list that could not
+  them, as an entry of the file does (`entryShown`); it also prints without
+  what follows a `#`, where a pasted sign-in or invite link has its token.
+  A list that could not
   be written (a full disk) is status 1, with `servers: output failed:
   <error>` on stderr (planner, 2026-12-28).
 - **F10** The only flag is `--help`: status 0, on stderr, first line
@@ -156,7 +158,7 @@ servers.toml: an entry has no address
 | C7 | A `config.toml` that `config.Load` refuses (asserted in the test) changes nothing | F6 | test TestServersIgnoresBrokenSettings |
 | C8 | An invalid, an unsafe and a newer `servers.toml`, and an unsafe config directory: one `servers:` line, no stdout, status 1; no home directory too; no text of the file in the line, which names an unknown key or a wrong type as such | F7 | test |
 | C9 | No file, no directory and an empty file each print the F8 line, status 0; a link to a missing target at `servers.toml`, its directory, and the parent of that (`~/.config`) each print the F7 line, status 1 | F8 | test |
-| C10 | An argument and an unknown flag are status 2, and an argument's query, user name and password are not printed; a list that can't be written is status 1; `--help` is 0 and says that a stored token may no longer work; the top usage lists the command | F9; F10 | test |
+| C10 | An argument and an unknown flag are status 2, and an argument's query, user name, password and what follows a `#` are not printed; a list that can't be written is status 1; `--help` is 0 and says that a stored token may no longer work; the top usage lists the command | F9; F10 | test |
 | C11 | A run changes nothing under the home directory: the tree (names, modes, contents) is the same before and after, and no missing directory is made | F11 | test |
 | C12 | Hostile data: a `user_id` and an address with ESC, C1 and bidi controls print none of them; no output of any test holds the token | F12 | test |
 | C13 | `config.Load` behaves as before; its tests pass unchanged | F6 | test |
