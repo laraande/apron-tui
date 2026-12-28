@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -26,7 +27,13 @@ import (
 
 // picTerminal is a fake terminal: it keeps what the UI writes and answers
 // the UI's queries into in, in their order, as a terminal does.
+//
+// It is a real one for its size alone: Bubble Tea reads that from it before
+// anything is drawn. For an output that is no terminal Bubble Tea reports the
+// size 0x0 from a goroutine of its own, which can come after a size written
+// into in and undo it: then nothing is ever drawn.
 type picTerminal struct {
+	*os.File
 	in    *os.File
 	kitty bool // answers the kitty graphics query, as rex does
 	sixel bool // its device attributes report Sixel
@@ -52,6 +59,13 @@ func (p *picTerminal) String() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.out.String()
+}
+
+// tail is the end of what the UI wrote, quoted, for a failure's message.
+func (p *picTerminal) tail() string {
+	const most = 2000
+	s := p.String()
+	return fmt.Sprintf("%d bytes written, the last: %q", len(s), s[max(0, len(s)-most):])
 }
 
 // answer answers the queries written since the last call.
@@ -179,7 +193,8 @@ func TestRexPicturesFollowTheTerminal(t *testing.T) {
 			}
 			defer r.Close()
 			defer w.Close()
-			term := &picTerminal{in: w, kitty: tc.answers, sixel: tc.sixel}
+			_, tty := openPTY(t, 100, 30)
+			term := &picTerminal{File: tty, in: w, kitty: tc.answers, sixel: tc.sixel}
 			opts := uiOptions(uiEnv{getenv: os.Getenv}, t.TempDir(), config.Config{})
 			ctx, cancel := context.WithCancel(t.Context())
 			done := make(chan error, 1)
@@ -200,7 +215,7 @@ func TestRexPicturesFollowTheTerminal(t *testing.T) {
 				t.Helper()
 				for deadline := time.Now().Add(20 * time.Second); !ok(term.String()); time.Sleep(10 * time.Millisecond) {
 					if time.Now().After(deadline) {
-						t.Fatalf("no %s", what)
+						t.Fatalf("no %s; %s", what, term.tail())
 					}
 					if !hold {
 						term.answer(t)
@@ -214,7 +229,6 @@ func TestRexPicturesFollowTheTerminal(t *testing.T) {
 				}
 			}
 
-			send("\x1b[48;30;100;600;800t") // the terminal's size
 			c := fs.Accept()
 			c.SendServer(`{"apron":11,"auth":["guest"],"capabilities":["rooms","history"],"title":"Fake"}`)
 			c.Reply(c.Expect("auth").ID, `{"you":{"user_id":"ada"}}`)
