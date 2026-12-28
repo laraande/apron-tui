@@ -132,7 +132,7 @@ td.miss{padding:5px 8px}
  <dl>
   <dt>Merged</dt><dd><ul class="chips"><li title="feat(ui): a shared picture over the whole screen (M3.12e1)"><a href="https://github.com/laraande/apron-tui/pull/705">#705</a> <span class="id">M3.12e1</span> a shared picture over the whole screen</li><li class="off" title="feat(skills): decide routine choices without asking"><a href="https://github.com/laraande/apron-tui/pull/707">#707</a> decide routine choices without asking</li><li class="off" title="docs(history): entries through 2026-12-27"><a href="https://github.com/laraande/apron-tui/pull/708">#708</a> entries through 2026-12-27</li><li class="off" title="build(deps): bump the go-modules group with 4 updates"><a href="https://github.com/laraande/apron-tui/pull/709">#709</a> bump the go-modules group with 4 updates</li><li class="off" title="docs(backlog): plan for the spec&#39;s extensions"><a href="https://github.com/laraande/apron-tui/pull/711">#711</a> plan for the spec&#39;s extensions</li><li class="off" title="chore: update the spec to ce27370"><a href="https://github.com/laraande/apron-tui/pull/712">#712</a> update the spec to ce27370</li><li class="off" title="fix(ui): show a choice in the menus and the completion popup at 4 rows"><a href="https://github.com/laraande/apron-tui/pull/714">#714</a> show a choice in the menus and the completion popup at 4 rows</li></ul></dd>
   <dt>To plan</dt><dd>1 of 7 in the plan</dd>
-  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="feat(ui): enlarge a shared picture and move over it (M3.12e2)"><a href="https://github.com/laraande/apron-tui/pull/710">#710</a> enlarge a shared picture and move over it (M3.12e2)</li><li class="off" title="docs(guide): say when tmux shows real pictures"><a href="https://github.com/laraande/apron-tui/pull/713">#713</a> say when tmux shows real pictures</li><li class="off" title="fix(handcheck): draw half-blocks in rex again"><a href="https://github.com/laraande/apron-tui/pull/715">#715</a> draw half-blocks in rex again</li></ul></dd>
+  <dt>Opened</dt><dd><ul class="chips"><li class="off" title="feat(ui): enlarge a shared picture and move over it (M3.12e2)"><a href="https://github.com/laraande/apron-tui/pull/710">#710</a> enlarge a shared picture and move over it (M3.12e2)</li><li class="off" title="docs(guide): say when tmux shows real pictures"><a href="https://github.com/laraande/apron-tui/pull/713">#713</a> say when tmux shows real pictures</li><li class="off" title="fix(handcheck): draw half-blocks in rex again"><a href="https://github.com/laraande/apron-tui/pull/715">#715</a> draw half-blocks in rex again</li><li class="off" title="test(login): sign in with passkeys in a real browser"><a href="https://github.com/laraande/apron-tui/pull/716">#716</a> sign in with passkeys in a real browser</li></ul></dd>
   <dt>Fixes</dt><dd><a href="https://github.com/laraande/apron-tui/pull/714">#714</a> show a choice in the menus and the completion popup at 4 rows</dd>
   <dt>Reviews</dt><dd><details><summary>what the reviews of 4 merged PRs found</summary>
    <p><a href="https://github.com/laraande/apron-tui/pull/705">#705</a></p><ul><li><b>Checklist pass</b> (the brief&#39;s items against the branch): five tests did not assert all their item says (the first line at each width, the terminal asked once only, some states and orders, the narrow copy sentence, the author in the hand c…</li><li><b>Code review</b></li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: the same two code problems as above, and the N204 test was not named after its question.</li><li><b>Re-check of the fixes</b>: no findings.</li><li><b>Second code review</b> of the final diff: ten small points.</li></ul>
@@ -140,9 +140,9 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/712">#712</a></p><ul><li><b>Code review</b> (high): no important findings.</li><li><b>Security:</b> no findings.</li><li><b>Spec review:</b> no code, test or interim answer has to change.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/714">#714</a></p><ul><li><b>Code review:</b> 10 findings, all rated minor, all fixed: four inexact claims in the guide and the design, untested completion cases, a Unicode <code>…</code> in the short menu&#39;s title with <code>--ascii</code>, a tooling record, the missing hand-check scenari…</li><li><b>Security review:</b> no findings.</li><li><b>Re-check of those fixes:</b> 3 findings, all fixed: the scenario&#39;s menu checks could not tell the full form from the short one, the design&#39;s list of frames without an exit key was incomplete, and the tooling entry was a line too long.</li><li><b>Second code review:</b> 5 findings, all fixed; two repeat the re-check&#39;s.</li><li><b>Last re-check, of the widened box:</b> no findings.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>23 runs: 16 passed, 4 cancelled, 3 running · median 3 min</dd>
-  <dt>CodeQL</dt><dd>24 runs: 22 passed, 2 running · median 2 min</dd>
-  <dt>Conformance</dt><dd>7 runs: 7 passed · median 1 min</dd>
+  <dt>CI</dt><dd>25 runs: 18 passed, 4 cancelled, 3 running · median 3 min</dd>
+  <dt>CodeQL</dt><dd>26 runs: 23 passed, 3 running · median 2 min</dd>
+  <dt>Conformance</dt><dd>9 runs: 7 passed, 2 running · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 46 min, longest 10 h 59 min (<a href="https://github.com/laraande/apron-tui/pull/705">#705</a>)</dd>
  </dl>
 </article>
@@ -353,7 +353,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/531">#531</a></p><ul><li><b>Code review</b> (high), 14 findings:</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix; six should-fix, all docs:</li></ul>
   </details></dd>
   <dt>CI</dt><dd>146 runs: 120 passed, <span class="bad">2 failed</span> (docs, ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50750824060">m3/react-write</a>; test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50686663941">fix/stale-handcheck-scenarios</a>), 24 cancelled · median 4 min</dd>
-  <dt>CodeQL</dt><dd>145 runs: 145 passed · median 2 min</dd>
+  <dt>CodeQL</dt><dd>146 runs: 146 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>23 runs: 23 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 20 min, longest 20 h 45 min (<a href="https://github.com/laraande/apron-tui/pull/455">#455</a>)</dd>
  </dl>
@@ -382,8 +382,8 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/476">#476</a></p><ul><li><b>Code review (high)</b>, 7 findings:</li><li><b>Security review</b>: no findings.</li><li><b>Re-check of the fixes</b>, 1 finding: the help, the Preferences and the</li><li><b>Second code review (high)</b>, 7 findings:</li><li><b>Re-check of the last fixes</b>: no bugs.</li><li><b>Added after the reviews, at the maintainer&#39;s request</b> (the keys some</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/477">#477</a></p><ul><li><b>Security review:</b> no findings.</li><li><b>Code review:</b></li><li><b>Re-check of the fixes:</b> no bugs; one nit (a lone <code>·</code> after a line</li><li><b>Second code review:</b></li><li><b>Re-checks after the second review:</b> the first found text whose words</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>119 runs: 106 passed, <span class="bad">1 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50567159199">chore/handcheck-user-id</a>), 12 cancelled · median 4 min</dd>
-  <dt>CodeQL</dt><dd>118 runs: 118 passed · median 2 min</dd>
+  <dt>CI</dt><dd>118 runs: 105 passed, <span class="bad">1 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50567159199">chore/handcheck-user-id</a>), 12 cancelled · median 4 min</dd>
+  <dt>CodeQL</dt><dd>117 runs: 117 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>25 runs: 25 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 40 min, longest 9 h 23 min (<a href="https://github.com/laraande/apron-tui/pull/433">#433</a>)</dd>
  </dl>
@@ -506,8 +506,8 @@ td.miss{padding:5px 8px}
   <dt>Reviews</dt><dd><details><summary>what the reviews of 1 merged PR found</summary>
    <p><a href="https://github.com/laraande/apron-tui/pull/254">#254</a></p><ul><li><b>Security review</b> (at cb1c8a66): no findings.</li><li><b>Spec review</b> (at cb1c8a66):</li><li><b>Code review</b> (<code>high</code>, at cb1c8a66; 13 findings, all rated minor):</li><li><b>Re-check of the fixes</b> (cb1c8a66..5e50ea3f): no bugs; two stale</li><li><b>Earlier, in the build</b> (slice-build): 12 findings, some the same</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>124 runs: 116 passed, 8 cancelled · median 3 min</dd>
-  <dt>CodeQL</dt><dd>123 runs: 123 passed · median 2 min</dd>
+  <dt>CI</dt><dd>123 runs: 115 passed, 8 cancelled · median 3 min</dd>
+  <dt>CodeQL</dt><dd>122 runs: 122 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>3 runs: 3 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 8 min, longest 8 h 12 min (<a href="https://github.com/laraande/apron-tui/pull/244">#244</a>)</dd>
  </dl>
