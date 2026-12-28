@@ -7,7 +7,6 @@ import (
 	iofs "io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 
@@ -72,7 +71,7 @@ func serversWith(env serversEnv, args []string, o, e *out.Printer) int {
 	}
 	list, err := config.LoadServers(cfgDir)
 	if err != nil {
-		e.Printf("servers: %s", sanitize.Line(listError(err)))
+		e.Printf("servers: %s", sanitize.Line(err.Error()))
 		return 1
 	}
 	if len(list) == 0 {
@@ -140,9 +139,13 @@ func serversWith(env serversEnv, args []string, o, e *out.Printer) int {
 // may be an address with a query, a user name or a password, or a pasted
 // sign-in or invite link, whose token follows the #. It shows without them:
 // as an entry of servers.toml does (addrLabel, entryShown), but cut at the #,
-// which entryShown keeps, and without the wss:// they add when it has no
-// scheme. Any other is as typed.
+// which entryShown marks with #…, and without the wss:// they add when it
+// has no scheme. An empty one, or one of only blanks, is "" (two quotes), so
+// that the error names something. Any other is as typed.
 func argShown(arg string) string {
+	if strings.TrimSpace(arg) == "" {
+		return `""`
+	}
 	if !strings.ContainsAny(arg, "?@#") {
 		return arg
 	}
@@ -162,30 +165,6 @@ func argShown(arg string) string {
 		shown = strings.TrimPrefix(shown, "wss://")
 	}
 	return shown
-}
-
-// listError is why servers.toml does not load, as this command says it. A
-// parser's words may quote the file, an address with its query among them,
-// so they are left out. The line gives the path, and what else is known: the
-// line number of a syntax mistake, or that a key is unknown or a value has
-// the wrong type (config.ContentError has no line number for those two).
-func listError(err error) string {
-	var ce *config.ContentError
-	if !errors.As(err, &ce) {
-		return err.Error()
-	}
-	msg := ce.Path + " is not a valid server list"
-	const want = "; each server is a [[server]] table with an address"
-	switch {
-	case ce.UnknownKey:
-		msg += ": it holds an unknown key" + want
-	case ce.WrongType:
-		msg += ": it holds a value of the wrong type" + want
-	}
-	if ce.Line > 0 {
-		msg += " (line " + strconv.Itoa(ce.Line) + ")"
-	}
-	return msg
 }
 
 // accountRow is the account row's value for the server at address: the

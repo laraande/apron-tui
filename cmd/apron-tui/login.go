@@ -115,7 +115,7 @@ func loginOutcome(ctx context.Context, env loginEnv, args []string, o, e *out.Pr
 		return signin.Outcome{Code: 2}
 	}
 	if len(pos) > 1 {
-		e.Printf("login: unexpected argument %s", sanitize.Line(pos[1]))
+		e.Printf("login: unexpected argument %s", sanitize.Line(argShown(pos[1])))
 		return signin.Outcome{Code: 2}
 	}
 	if f.CallbackPort < 0 || f.CallbackPort > 65535 {

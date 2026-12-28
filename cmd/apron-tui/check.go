@@ -77,7 +77,7 @@ func checkWith(ctx context.Context, env checkEnv, args []string, o, e *out.Print
 	for _, p := range pos {
 		a, err := addr.Normalize(p)
 		if err != nil {
-			e.Printf("check: %s: %s", sanitize.Line(addr.Label(p)), sanitize.Line(err.Error()))
+			e.Printf("check: %s: %s", sanitize.Line(argShown(p)), sanitize.Line(err.Error()))
 			return 2
 		}
 		add(a)

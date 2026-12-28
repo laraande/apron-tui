@@ -78,49 +78,6 @@ later, which the fix lane does not work. That section's intro says
 which such bugs stay here (security, the wrong account, server or room,
 lost data, a crash or a stall: the §9.10 list).
 
-### Commands print an address with its query in some errors
-
-- **Kind:** bug
-- **What goes wrong:** three kinds of error print a secret that an address or a
-  link holds: its query, user name or password, or the token after a link's
-  `#`. docs/COMMANDS.md ("Server addresses") says that the query is not
-  printed.
-  - A mistake in `servers.toml`: the parser's error is printed as it is, and
-    it quotes the file. An address where a key belongs
-    (`"wss://h.example/?key=SECRET" = 1`) gives `unknown key
-    "wss://h.example/?key=SECRET"`, and a key set twice gives `Key
-    '"?key=SECRET"' has already been defined`. `login`, `logout`, `tail`,
-    `check` and the UI's start print it, and so does the notice in the UI's
-    Preferences (`config.Recheck`, then `errText` in `cmd/apron-tui/ui.go`).
-  - An argument too many, or one that is no command: `login`, `logout`,
-    `keys`, `tail` and `config init` print `unexpected argument
-    wss://h.example/?key=SECRET`, `config` prints `unknown subcommand` with
-    it, and `apron-tui wss://h.example/?key=SECRET` prints `unknown command`
-    with it. A pasted sign-in or invite link is printed whole too, with the
-    token after its `#` (`https://chat.example/login#token=SECRET`).
-  - A pasted sign-in or invite link as an entry of `servers.toml`
-    (`address = "https://chat.example/login#token=SECRET"`): `servers` and
-    `check` print the entry with its token, and so does the UI (`badEntry`).
-    The query goes, but `entryShown` (`cmd/apron-tui/ui.go`) keeps what
-    follows the `#`.
-
-  `apron-tui servers` does only the third (for the others: `listError` and
-  `argShown`, `cmd/apron-tui/serverscmd.go`).
-- **Where seen:** 2026-12-28, the reviews of fix-servers-command, then by
-  hand with each command named above. What the UI shows (its start, its
-  Preferences and a bad entry) is read from the code (`loadConfig`,
-  `cmd/apron-tui/setup.go`; `badEntry`, `cmd/apron-tui/ui.go`), not tried.
-- **Severity:** medium: a secret is shown, but only after a mistake in the
-  file or on the command line, and only on the user's own terminal or in a
-  log of its stderr.
-- **Fix:** the fix lane. Word a `config.ContentError` of `servers.toml` in
-  one place for every caller, as `listError` does; an error of `config.toml`
-  keeps its words. `config.UpdateServers`' callers read the same file. Print
-  each argument through `argShown`. `entryShown` keeps the fragment on
-  purpose, since it can be what is wrong with the entry, so what to show in
-  its place is part of the fix. A test for each command, and one each for
-  the Preferences notice and a bad entry in the UI.
-
 ### Pictures in rex are forced to kitty graphics where they can't be drawn
 
 - **Kind:** bug
