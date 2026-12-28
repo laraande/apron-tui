@@ -47,6 +47,14 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
+### A hand-check scenario that sets its pane's size
+
+What hurt: every scenario runs at the run's `-size` (100x30), and a run at
+another size can't be published, so a small pane's screen is checked by hand.
+Evidence: fix-short-screen-compact-layout (C8) and fix-menu-choice-four-rows
+(C10), both at 4 rows. Hits: 2. Fix sketch: a scenario line that sets the
+pane's columns and rows, kept in the published report. Size: M.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
@@ -120,11 +128,6 @@ is restored.
   happens 31 s after an answer (fix-stalled-command-no-row, C11) can't
   be written: `see-not` looks a second later (hits: 1; checked by
   hand). Un-parks on a second scenario that needs a wait.
-- **A hand-check scenario that sets its pane's size.** Every scenario
-  runs at the run's `-size` (100x30), and a run at another size can't
-  be published, so the compact layout of 4 to 7 rows
-  (fix-short-screen-compact-layout, C8) was checked by hand (hits: 1).
-  Un-parks on a second screen change that only a small pane shows.
 - **A hand-check step that cuts the connection.** Reconnect states are
   checked behind an `ncat` proxy by hand; un-parks on a reconnect slice.
 - **A hand-check step that reaches a signed-out server's sign-in.** One
