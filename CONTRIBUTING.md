@@ -30,7 +30,7 @@ taken when it is needed:
 
 | Phase | When | What changes |
 |---|---|---|
-| 1 | now | a nit is fixed in its PR or dropped, with no shared file; `main` is merged into an open PR only on a conflict, or when it is ready and behind `main`; planning files run only their own tests; tooling work has its own backlog, `docs/TOOLING.md` |
+| 1 | now | a nit is fixed in its PR or dropped, with no shared file; `main` is merged into an open PR only when it is its turn; planning files run only their own tests; tooling work has its own backlog, `docs/TOOLING.md` |
 | 2 | when the backlog outgrows one file | the backlog moves to Linear: a triage inbox, states that say whether an item is ready, assignment as the claim |
 | 3 | when users send feedback | the TUI sends feedback straight to the Linear triage inbox |
 
@@ -105,8 +105,8 @@ or a draft PR is seen everywhere. At the end of a session, `handoff`
 pushes the new commits to it.
 
 Once pushed, the branch counts as opened: later changes are new commits,
-and `main` is merged in only on a conflict, or when the PR is ready and
-behind `main` (below, "Pull requests and CI"), except for a slice's
+and `main` is merged in only when it is the PR's turn
+(below, "Pull requests and CI"), except for a slice's
 claim (below). `.claude/scripts/rebase.py` refuses a pushed branch. A
 fix-lane bug stays unpushed until `pr-ready` opens its PR (fix-brief);
 its claim is its worktree and its brief. A slice is claimed by pushing
@@ -342,22 +342,37 @@ command of the tests that read it, or `full`. Two checks are required to merge:
 `ci-ok` and `codeql-ok`. Each passes when everything that ran passed;
 work that didn't need to run counts as passed.
 
-**Merge `main` into an open PR only when it conflicts, or when it is
-ready and behind `main`.** The ruleset on `main` requires a branch to be
-up to date before it merges, so that CI has tested the PR together with
-everything merged before it: two PRs green alone can break `main`
-together. A draft that doesn't conflict waits until it is about to be
-made ready (the `pr-ready` skill, step 4), since each update reruns
-CI. Who rebases a branch before its PR opens, and how, is in
-`docs/PROCESS.md`, "Rebasing a branch". After a merge that touched
-`docs/BACKLOG.md`, `python3 -I -B .claude/scripts/backlog_merge.py
-check` confirms that the
-branch's changes to it against `main` are its own entries, no more; it
-names each one that isn't (an entry `main` removed brought back, a
-title left without its body, one of the branch's entries lost, an entry
-not in `main`'s place that the branch didn't put there). An entry both
-the branch and `main` changed is named for a read: git may have merged
-the two changes line by line, and the entry is right when it holds both.
+**Merge `main` into an open PR only when it is its turn.** The ruleset
+on `main` requires a branch to be up to date before it merges, so that
+CI has tested the PR together with everything merged before it: two PRs
+green alone can break `main` together. So each merge leaves every other
+open PR behind, and updating them all each time reruns CI for nothing.
+Only the next one is updated:
+
+- The maintainer **accepts** a PR by turning on its auto-merge. The
+  accepted PRs are a queue, the first accepted first; a draft, or one
+  with a failed check, is not in it.
+- **Behind `main`:** the first of the queue that doesn't conflict is the
+  next to merge. Any session watching a PR updates it (`gh pr
+  update-branch`), whoever's it is, and GitHub merges it once CI is
+  green. The others stay behind, and so does a PR not accepted yet.
+- **In conflict:** its own session merges `main` in when it is first in
+  the queue; until then the others pass it over, so it holds up none
+  that could merge. One not accepted yet waits until the queue is empty.
+  A draft about to be made ready takes `main` in at once if it
+  conflicts, since no CI runs on it before that.
+
+`.claude/scripts/next_pr.py <n>` says whose turn it is; the `pr-ready`
+skill, step 5, is the watch that asks it. Who rebases a branch before its PR
+opens, and how, is in `docs/PROCESS.md`, "Rebasing a branch". After a merge
+that touched `docs/BACKLOG.md`, `python3 -I -B
+.claude/scripts/backlog_merge.py check` confirms that the branch's changes
+to it against `main` are its own entries, no more; it names each one that
+isn't (an entry `main` removed brought back, a title left without its body,
+one of the branch's entries lost, an entry not in `main`'s place that the
+branch didn't put there). An entry both the branch and `main` changed is
+named for a read: git may have merged the two changes line by line, and the
+entry is right when it holds both.
 
 Before opening a PR, run the checks CLAUDE.md, "Git workflow", lists
 for its kind (which PR is docs-only is what

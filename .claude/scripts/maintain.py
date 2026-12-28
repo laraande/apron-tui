@@ -15,7 +15,8 @@ Eight lists:
    (only Markdown no line of docs-coupled.txt lists), then by lines changed. Each
    with its CI state, whether it conflicts with main or is behind it
    (the ruleset refuses both; GitHub says behind only once the checks
-   passed, so until then the line says it isn't known), and its Deferred
+   passed, so until then the line says it isn't known), its turn among
+   the accepted PRs (auto-merge on; next_pr.py), and its Deferred
    section's items, each with the entry it names (a BACKLOG entry, found
    at origin/main or on the PR's branch, a Now entry of the tooling
    backlog, or a known gap: a row of docs/DESIGN.md §9.10) or "no entry
@@ -76,8 +77,10 @@ import tempfile
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import next_pr  # noqa: E402
 import printsafe  # noqa: E402
 import worktree  # noqa: E402
+from next_pr import ci_state  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BRANCH = re.compile(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")  # a plain branch name
@@ -89,8 +92,7 @@ OPEN_LIMIT = 100
 ALL_LIMIT = 300
 ACTIVITY_EVENTS = 10  # a branch's newest events: enough to pass its deletions
 OPEN_FIELDS = ("number,title,isDraft,mergeable,mergeStateStatus,statusCheckRollup,files,additions,deletions,body,"
-               "headRefName,isCrossRepository")
-RED = {"FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "ERROR"}
+               "headRefName,isCrossRepository,autoMergeRequest,baseRefName")
 ITEM_ID = re.compile(r"\**([A-Z]{1,3}[0-9]+)\b")
 FIELD = re.compile(r"- \*\*([^*]+?):\*\* ?(.*)")
 
@@ -117,23 +119,6 @@ def docs_only(paths, patterns):
         if not p.endswith(".md") or any(fnmatch.fnmatchcase(p, pat) for pat in patterns):
             return False
     return True
-
-
-def ci_state(rollup):
-    if not rollup:
-        return "no checks"
-    running = False
-    for c in rollup:
-        if c.get("__typename") == "StatusContext":
-            state = c.get("state") or ""
-            if state in RED:
-                return "red"
-            running = running or state in ("PENDING", "EXPECTED")
-        else:
-            if (c.get("conclusion") or "") in RED:
-                return "red"
-            running = running or c.get("status") != "COMPLETED"
-    return "running" if running else "green"
 
 
 def _paths(pr):
@@ -385,17 +370,33 @@ def _read(snap, rel):
         return None
 
 
-def merge_state(p):
-    """How an open PR stands to main, from GitHub's two fields."""
-    if p.get("mergeable") == "CONFLICTING":
-        return "conflicts with main"
-    if p.get("mergeStateStatus") == "BEHIND":
-        return "behind main: needs main merged in"
-    if p.get("mergeable") != "MERGEABLE":
-        return "conflicts unknown (GitHub still checking)"
-    if p.get("mergeStateStatus") in ("CLEAN", "UNSTABLE", "HAS_HOOKS"):
-        return "merges cleanly"
-    return "no conflict; behind main or not: known once ci is green"  # BLOCKED hides it
+def merge_state(p, queue):
+    """How an open PR stands to main, from GitHub's two fields, and its turn
+    in next_pr's `queue` of accepted PRs (CONTRIBUTING.md, "Pull requests and CI")."""
+    conflict = next_pr.conflicts(p)
+    behind = p.get("mergeStateStatus") == "BEHIND"
+    if conflict:
+        state = "conflicts with main"
+    elif behind:
+        state = "behind main"
+    elif p.get("mergeable") != "MERGEABLE":
+        state = "conflicts unknown (GitHub still checking)"
+    elif p.get("mergeStateStatus") in ("CLEAN", "UNSTABLE", "HAS_HOOKS"):
+        state = "merges cleanly"
+    else:
+        state = "no conflict; behind main or not: known once ci is green"  # BLOCKED hides it
+    if not next_pr.accepted(p):
+        if conflict:
+            return state + ": its session fixes it once no accepted PR waits"
+        return state + (": updated once you accept it (auto-merge)" if behind else "")
+    if p not in queue:
+        red = ci_state(p.get("statusCheckRollup")) == "red"
+        return state + ", accepted, but not in the queue: " + ("ci is red" if red else "a draft, or not into main")
+    if conflict:
+        return state + (", accepted: its session's turn to fix it (none watching: it needs you)" if p is queue[0]
+                        else ", accepted: waits its turn")
+    first = next(q for q in queue if not next_pr.conflicts(q))
+    return state + (", accepted: next to merge" if p is first else ", accepted: waits its turn")
 
 
 def report(run, snap, now, days, worktrees=None, windows=None):
@@ -413,6 +414,7 @@ def report(run, snap, now, days, worktrees=None, windows=None):
     open_prs = _json(run(["gh", "pr", "list", "--state", "open", "--limit", str(OPEN_LIMIT), "--json", OPEN_FIELDS]))
     if not isinstance(open_prs, list):
         failed, open_prs = True, None
+    queue = next_pr.queue(open_prs or [])
     at_limit = "   (the first %d open PRs: there may be more)" % OPEN_LIMIT
     # An entry may be drafted in an open backlog PR (MAINTAINING.md): its titles count.
     pending = []
@@ -434,7 +436,7 @@ def report(run, snap, now, days, worktrees=None, windows=None):
             kind = "docs-only" if docs_only(_paths(p), patterns) else "code or tooling"
             print("   #%d %s" % (p["number"], c(p.get("title", ""), 90)))
             print("      %s, +%d/-%d, ci %s, %s" % (kind, p.get("additions", 0), p.get("deletions", 0),
-                                                   ci_state(p.get("statusCheckRollup")), merge_state(p)))
+                                                   ci_state(p.get("statusCheckRollup")), merge_state(p, queue)))
             items = deferred_items(p.get("body"))
             if items is None:
                 print("      no Deferred section")
@@ -472,7 +474,7 @@ def report(run, snap, now, days, worktrees=None, windows=None):
         for p in sorted(bl, key=lambda p: p["number"]):
             print("   #%d %s (+%d/-%d, ci %s%s)" % (p["number"], c(p.get("title", ""), 90), p.get("additions", 0),
                                                   p.get("deletions", 0), ci_state(p.get("statusCheckRollup")),
-                                                  ", draft" if p.get("isDraft") else ", " + merge_state(p)))
+                                                  ", draft" if p.get("isDraft") else ", " + merge_state(p, queue)))
 
     print()
     print("3. Waiting on your decision (BACKLOG)")

@@ -148,20 +148,25 @@ is never posted without the maintainer approving its text.
 
 The maintainer merges; nobody merges their own PR.
 
-- **Smallest first.** When several PRs are ready, merge the docs-only
-  and small ones first: they rarely conflict with the ones left.
-- **One at a time.** The ruleset requires a branch to be up to date
-  with `main` before it merges, since two green PRs can break `main`
-  together without a conflict (a test and a helper it reads, changed
-  apart). So each merge leaves the other ready PRs behind: `main` is
-  merged into them and their CI runs again. The session watching a PR
-  does that by itself (the `pr-ready` skill, step 5). For a PR without
-  one (HISTORY.md's, a contributor's), press "Update branch" on GitHub,
-  or, when it changes `docs/BACKLOG.md`, merge `main` in locally and run
-  the check CONTRIBUTING.md names ("Pull requests and CI"); for
-  Dependabot's, comment `@dependabot rebase`. A draft waits until it is
-  about to be made ready. A red `main` is still fixed before anything
-  else merges.
+- **Smallest first.** When several PRs are ready, accept the docs-only
+  and small ones first: they rarely conflict with the ones left, and
+  they merge in the order you accept them.
+- **Accept with auto-merge.** Turn on auto-merge for each PR you
+  accept, all at once if you like (GitHub offers a plain merge in its
+  place when the PR could merge now). The ruleset requires a branch to
+  be up to date with `main` before it merges, since two green PRs can
+  break `main` together without a conflict (a test and a helper it
+  reads, changed apart). So they merge one at a time: the sessions
+  watching PRs (the `pr-ready` skill, step 5) bring only the next one up
+  to date, and leave the rest behind until their turn (CONTRIBUTING.md,
+  "Pull requests and CI", has the rule). `/maintain` shows which is
+  next.
+- **What still needs you.** With no session watching any PR, press
+  "Update branch" on the next one. An accepted PR in conflict whose
+  session has ended: merge `main` in locally, and when it changes
+  `docs/BACKLOG.md`, run the check CONTRIBUTING.md names there. For
+  Dependabot's, comment `@dependabot rebase`. A red `main` is still
+  fixed before anything else merges.
 - **HISTORY.md's standing PR** (a `docs/history-nightly-<date>` branch)
   is a nightly job's: each night adds the entries of what merged since.
   Merge it whenever its entries read right; the next night with an entry

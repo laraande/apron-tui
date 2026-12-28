@@ -134,8 +134,9 @@ PLAN = """# Plan
 
 
 def pr(number, title="feat(x): a change", draft=False, files=("internal/x.go",), add=10, rm=2,
-       mergeable="MERGEABLE", checks=None, body="", head=None, state="CLEAN"):
+       mergeable="MERGEABLE", checks=None, body="", head=None, state="CLEAN", accepted=None):
     return {
+        "baseRefName": "main", "autoMergeRequest": {"enabledAt": accepted} if accepted else None,
         "number": number, "title": title, "isDraft": draft, "mergeable": mergeable, "mergeStateStatus": state,
         "files": [{"path": p} for p in files], "additions": add, "deletions": rm,
         "statusCheckRollup": [{"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "SUCCESS"}]
@@ -369,6 +370,34 @@ class ReportTest(unittest.TestCase):
         self.assertIn("conflicts with main", one.split("#20")[1])
         fields = next(a[a.index("--json") + 1] for a in self.calls if a[:3] == ["gh", "pr", "list"] and "open" in a)
         self.assertIn("mergeStateStatus", fields.split(","))
+
+    def test_the_queue_of_accepted_prs(self):
+        red = [{"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE"}]
+        self.open_prs = [pr(31, state="BEHIND", accepted="2026-12-28T20:02:00Z"),
+                         pr(32, state="BEHIND", accepted="2026-12-28T20:03:00Z"),
+                         pr(33, state="BEHIND"),
+                         pr(34, state="DIRTY", mergeable="CONFLICTING", accepted="2026-12-28T20:01:00Z"),
+                         pr(35, state="DIRTY", mergeable="CONFLICTING", accepted="2026-12-28T20:04:00Z"),
+                         pr(36, state="DIRTY", mergeable="CONFLICTING"),
+                         pr(37, state="BLOCKED", checks=red, accepted="2026-12-28T20:00:00Z"),
+                         pr(38, title="docs(backlog): x", files=("docs/BACKLOG.md",), state="BEHIND")]
+        _, out = self.report()
+        line = {n: out.split("#%d " % n)[1].split("\n   #")[0].split("deferred")[0] for n in range(31, 39)}
+        self.assertIn("behind main, accepted: next to merge", line[31])
+        self.assertIn("behind main, accepted: waits its turn", line[32])
+        self.assertIn("behind main: updated once you accept it", line[33])
+        self.assertIn("conflicts with main, accepted: its session's turn to fix it", line[34])
+        self.assertIn("conflicts with main, accepted: waits its turn", line[35])
+        self.assertIn("conflicts with main: its session fixes it once no accepted PR waits", line[36])
+        self.assertIn("accepted, but not in the queue: ci is red", line[37])
+        self.assertIn("behind main: updated once you accept it", line[38])
+
+    def test_an_accepted_pr_waiting_for_ci_is_next(self):
+        self.open_prs = [pr(31, state="BLOCKED", accepted="2026-12-28T20:02:00Z")]
+        _, out = self.report()
+        self.assertIn("known once ci is green, accepted: next to merge", out)
+        fields = next(a[a.index("--json") + 1] for a in self.calls if a[:3] == ["gh", "pr", "list"] and "open" in a)
+        self.assertLessEqual({"autoMergeRequest", "baseRefName"}, set(fields.split(",")))
 
     def test_blocked_says_behind_is_not_known(self):
         # GitHub answers BLOCKED, not BEHIND, while the checks run or fail.
