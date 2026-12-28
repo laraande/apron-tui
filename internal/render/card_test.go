@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
@@ -241,6 +243,35 @@ func TestCardPreviewHintByWidth(t *testing.T) {
 				}
 				if row != want {
 					t.Errorf("ascii %v, %d, %q: %q, want %q", ascii, w, hint, row, want)
+				}
+			}
+		}
+	}
+}
+
+// M3.12c3 (B3): for each of these cards at each width, the cells a CardSpan names
+// hold the hint as the first row draws it, and it names none where the row
+// draws none.
+func TestCardHintCells(t *testing.T) {
+	titles := []string{"a", "report.pdf", "写真の名前", "p: preview", strings.Repeat("long name ", 12), "e\u0301 👩‍👩‍👧"}
+	for _, title := range titles {
+		for _, typ := range []string{"", "image/png"} {
+			for w := 8; w <= 100; w++ {
+				for _, hint := range []string{"p: preview", "p: close", "p: try again"} {
+					var cards []CardSpan
+					o := Options{Width: w, Cards: &cards}
+					lines := Body(Message{Cards: []Card{{Title: sanitize.Ident(title), Type: sanitize.Ident(typ), Preview: hint}}}, o)
+					s := cards[0]
+					row := lines[s.Start].Text()
+					if s.Hint == "" {
+						if s.From != 0 || s.To != 0 || strings.Contains(row, "  "+hint) {
+							t.Errorf("%q at %d: no cells for %q", title, w, row)
+						}
+						continue
+					}
+					if got := ansi.Cut(row, s.From, s.To); got != hint || s.Hint != hint {
+						t.Errorf("%q at %d: cells %d to %d hold %q of %q", title, w, s.From, s.To, got, row)
+					}
 				}
 			}
 		}

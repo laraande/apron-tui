@@ -844,8 +844,8 @@ dependency), and a GIF's first frame (the user, 2026-12-26). "Save an
 attachment to disk" stays undecided. A test program showed on 2026-12-22, in
 rex on the Mac, that Bubble Tea v2.3.0's `View.Images` scrolls and clips a
 picture in a pane. That version did not pick kitty in rex by itself; 2.4.1
-does, also over ssh (tried 2026-12-28). Mockup:
-`docs/mockups/m3.12-image-previews.html`.
+does, also over ssh (tried 2026-12-28 on one machine, not yet from another:
+row c3). Mockup: `docs/mockups/m3.12-image-previews.html`.
 
 A picture over the whole screen, a request of docs/BACKLOG.md until its
 rows here, was split in two (the user, 2026-12-27): e1 shows it, e2 makes it
@@ -861,7 +861,7 @@ before M3.10's last slice; the table moved here once M3.10 was done.
 | **d** pictures from the server's media addresses | After c2, before c3 (the user, 2026-12-27). Where the server lists `ext:media`, a preview is also fetched from an address in its `ext.media.origins`, under the same rules and limits as from its own: no credentials, no redirect; a loopback address only from a loopback server; nothing from a `ws://` server elsewhere. The list is that of the newest `server` frame; a picture drawn before its address left the list stays until closed, others close. The upload limits of `ext:media` are not part of it. No mockup: nothing new on screen | none of its own; widens item 21's rule on where a preview may come from | done; brief `docs/briefs/M3.12d.md`; closes no §12 item of its own (widens item 21) | #700 |
 | **e1** the picture over the screen | After d, before c3 (the user, 2026-12-27). `v` on a message whose previews are open shows its first picture over everything above the status bar, else the text as today; `p` in the view switches between the two, `Tab` and `Shift+Tab` go round the message's pictures, and closing leaves the room's previews as they were. The picture is whole, never enlarged, under one line: who, when, the file's name, which of how many. It is fetched again by the previews' rules, and one copy at its own size, at most 96 MiB (25 million pixels), is kept while it is in view; so `v` alone still fetches nothing. Loading and failure lines; `Enter` tries a failed one again. When its message or file goes, or at a sign-out, the view goes to the text. With half-blocks the same, `coarse`; only text without colors or in ASCII mode. The mockup, `docs/mockups/m3.12-picture-view.html`, is agreed (the user, 2026-12-27) | none of its own; extends item 21 | done; brief `docs/briefs/M3.12e1.md`; closes no §12 item of its own (extends item 21) | #705 |
 | **e2** its size, and moving over it | After e1. `Enter` goes on to the full width, then to actual size, then back, a step that would look about the same left out. Where the picture is larger than the screen, the keys that scroll, with `h`, `l`, Left and Right, and the wheel move over it, and the top line says how far. The mouse is apron-tui's only while there is something to move over, and the room drops what is left of a swing after such a view closes. A resize, and `p` to the text and back, keep the size and the place. On a picture a narrow status bar gives up the guest mark, the server's name and `live` for the hint that names its keys. One PR (the user, 2026-12-28). The same mockup | none of its own; extends item 21 | done; brief `docs/briefs/M3.12e2.md`; closes no §12 item of its own (extends item 21) | #710 |
-| **c3** taps | After c2, and after e2. A tap on a card's `p` hint acts as `p`. Kitty graphics in rex over ssh, once planned here, need nothing of ours: Bubble Tea 2.4.1 finds rex by the name it answers with. Tried 2026-12-28 over an ssh login on one machine, not yet from another; dropped from the slice (the user, 2026-12-28) | item 21 (the rest) | in progress (m3/preview-tap) | |
+| **c3** taps | After c2, and after e2. A tap on a card's `p` hint acts as `p`: on the hint's own cells only, at the first tap, and only when the cell holds the same words of the same message at the release; nothing new on screen. Kitty graphics in rex over ssh, once planned here, need nothing of ours: Bubble Tea 2.4.1 finds rex by the name it answers with. Tried 2026-12-28 over an ssh login on one machine, not yet from another; dropped from the slice (the user, 2026-12-28) | item 21 (the rest) | in review; brief `docs/briefs/M3.12c3.md`; closes item 21 (the rest) | #725 |
 
 ## Planned: M4.1 and M4.2, writing
 
@@ -1153,9 +1153,10 @@ open part goes to is in brackets (the slice lists of "Done" and "Now"):
     M3.1c1 `Esc` delay) `Esc` delay: done #372.
 21. The upload card and image previews (D§8.10, D§9.5; added 2026-12-22, the
     user; the card from M4's 6a). (M3.10a2 `o` lists its `url`; M3.12a card,
-    done; M3.12b fetch and decode, done, #679; M3.12c1 to c3 the rest;
-    M3.12d the server's media addresses, done, #700; M3.12e1, e2 the picture
-    over the screen)
+    done; M3.12b fetch and decode, done, #679; M3.12c1 its limits,
+    done, #686; M3.12c2 the drawing, done, #694; M3.12c3 the rest; M3.12d the
+    server's media addresses, done, #700; M3.12e1, e2 the picture over the
+    screen, done, #705, #710)
 Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.
 
 ### M4

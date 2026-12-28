@@ -24,11 +24,13 @@ import (
 // there, on a heading it puts the cursor there (B6); on a pane row it
 // selects (a gap or older row asks for its page, B2), a second tap acts
 // as Enter, the reactions open the view at who reacted (B3), a quote goes
-// to the quoted message, the newer row acts as G; a tap on the input goes
-// back to it. Hit tests read the rows shellLines draws (sideLayout,
+// to the quoted message, the hint `p: preview` and the like of a file card
+// acts as p there (slice M3.12c3, docs/briefs/M3.12c3.md), the newer row
+// acts as G; a tap on the input goes back to it. Hit tests read the rows shellLines draws (sideLayout,
 // paneWindow; DESIGN §8.1: no second layout). A tap acts only when the
 // cell still holds what the press found there (tapTarget: the same message
-// and part, newer row, sidebar room or server heading); anything else that
+// and part, the hint in the same words, newer row, sidebar room or server
+// heading); anything else that
 // moved in between is not acted on. Taps and the wheel do
 // nothing where B7 says (mouseTakes), and the pane takes neither while
 // it has no room or is still loading (paneIdle).
@@ -57,6 +59,10 @@ type tapTarget struct {
 	pane   roomRef // pane, newer: the room in view
 	key    itemKey // pane: the item
 	part   part    // pane: the item's row
+	// hint is the words of a file card's preview hint where the cell is one
+	// of its own (M3.12c3, B3): the release acts only on the same words, on
+	// whichever card of the message (B4).
+	hint string
 }
 
 // tapTarget reads what cell x, y holds now (B8): the input's rows; a
@@ -90,7 +96,10 @@ func (m *Shell) tapTarget(x, y int) tapTarget {
 	case side == 0 && !m.compact():
 		y-- // under the header
 	}
-	return m.paneTarget(y)
+	if side > 0 {
+		x -= side + 2
+	}
+	return m.paneTarget(x, y)
 }
 
 // sideTarget is what row y of a sidebar side wide holds, read from the rows
@@ -113,10 +122,10 @@ func (m *Shell) sideTarget(side, y int) tapTarget {
 	}
 }
 
-// paneTarget is what row y of the pane holds, read from the rows paneLines
-// draws (paneWindow). A day separator, the divider, a blank row and a
+// paneTarget is what cell x of row y of the pane holds, read from the rows
+// paneLines draws (paneWindow). A day separator, the divider, a blank row and a
 // state row the selection does not stop on hold nothing.
-func (m *Shell) paneTarget(y int) tapTarget {
+func (m *Shell) paneTarget(x, y int) tapTarget {
 	w, n := m.paneSize()
 	c, top, pad, newer := m.paneWindow(w, n)
 	r := top + y - pad
@@ -128,7 +137,11 @@ func (m *Shell) paneTarget(y int) tapTarget {
 	}
 	items := m.items()
 	if k := c.rows[r].item; k < len(items) && items[k].selectable() {
-		return tapTarget{region: "pane", pane: m.cur, key: items[k].key, part: c.rows[r].part}
+		t := tapTarget{region: "pane", pane: m.cur, key: items[k].key, part: c.rows[r].part}
+		if h := c.rows[r].hint; x >= h.From && x < h.To {
+			t.hint = h.Hint
+		}
+		return t
 	}
 	return tapTarget{}
 }
@@ -323,7 +336,9 @@ func (m *Shell) tapSide(t tapTarget) tea.Cmd {
 // cursor's Right that is the user moving: a server /add-server added no
 // longer takes the view (B8 of M2.3f; do). The newer row acts as G; a
 // message's reactions select it and open the view at who reacted (B3); a
-// reply's quote goes to the quoted message (B8); any other row of an item
+// reply's quote goes to the quoted message (B8); a card's preview hint
+// selects the message and does what p does (M3.12c3, B1), also at the
+// first tap and never as Enter (B2); any other row or cell of an item
 // selects it (tapSelect).
 func (m *Shell) tapPane(t tapTarget) tea.Cmd {
 	if m.top() == modeRooms {
@@ -340,6 +355,10 @@ func (m *Shell) tapPane(t tapTarget) tea.Cmd {
 	}
 	items := m.items()
 	k := index(items, t.key) // the target's item: the release found it
+	if t.hint != "" {
+		m.tapSelect(k, false)
+		return m.previewKey()
+	}
 	switch t.part {
 	case partQuote:
 		it := &items[k]
