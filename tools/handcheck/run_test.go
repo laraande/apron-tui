@@ -495,8 +495,9 @@ func TestStartQuitAndPanes(t *testing.T) {
 	}
 }
 
-// `start half-blocks` hides the terminal's name from the client, for that
-// start only; the folders of the run stay as they are.
+// `start half-blocks` empties the variables that name the terminal, and sets
+// STY, so that the client draws half-blocks as inside GNU screen; for that
+// start only. The folders of the run stay as they are.
 func TestStartHalfBlocks(t *testing.T) {
 	f := &fakeRex{screens: []string{""}}
 	r := newTestRunner(t, f)
@@ -510,8 +511,8 @@ func TestStartHalfBlocks(t *testing.T) {
 		t.Fatalf("%d panes, want 3: %q", len(got), got)
 	}
 	for i, want := range []bool{true, false, true} {
-		if has := strings.Contains(got[i], " TERM_PROGRAM= LC_TERMINAL= "+r.client); has != want {
-			t.Errorf("pane %d: terminal names emptied = %t, want %t: %q", i+1, has, want, got[i])
+		if has := strings.Contains(got[i], " TERM_PROGRAM= LC_TERMINAL= TMUX= STY=half-blocks "+r.client); has != want {
+			t.Errorf("pane %d: half-blocks forced = %t, want %t: %q", i+1, has, want, got[i])
 		}
 		if !strings.Contains(got[i], "XDG_CONFIG_HOME="+r.config+" ") {
 			t.Errorf("pane %d lacks the run's config folder: %q", i+1, got[i])
