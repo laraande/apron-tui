@@ -51,6 +51,12 @@ var (
 	ErrNoAnswer    = safeget.ErrNoAnswer
 )
 
+// Origins are the addresses a server lists for its media (safeget.Origins).
+type Origins = safeget.Origins
+
+// NewOrigins is safeget.NewOrigins.
+func NewOrigins(list []string) Origins { return safeget.NewOrigins(list) }
+
 // slot is the right to decode: one picture at a time in the whole program.
 var slot = make(chan struct{}, 1)
 
@@ -89,17 +95,19 @@ type Fetcher struct {
 }
 
 // Check says whether url may be fetched for the server at the normalized
-// address server, with no request: nil, ErrNoPreview or ErrNotSecure.
-func Check(server, url string) error { return safeget.Check(server, url) }
+// address server, which lists list, with no request: nil, ErrNoPreview or
+// ErrNotSecure.
+func Check(server, url string, list Origins) error { return safeget.Check(server, url, list) }
 
-// Fetch fetches the picture at url, which the server at server named,
-// decodes it and makes it small (see shrink): a new *image.RGBA of at most
-// MaxWidth by MaxHeight, its bounds starting at (0,0), never without a pixel.
+// Fetch fetches the picture at url, which the server at server, which lists
+// list, named, decodes it and makes it small (see shrink): a new *image.RGBA
+// of at most MaxWidth by MaxHeight, its bounds starting at (0,0), never
+// without a pixel.
 // size is that of the picture before, upright. It blocks, waiting too while
 // another picture is decoded or made small; neither that wait nor the making
 // small counts towards the time. When ctx ends it returns ctx's error, which
 // is no failure and has no words.
-func (f *Fetcher) Fetch(ctx context.Context, server, url string) (small image.Image, size image.Point, err error) {
+func (f *Fetcher) Fetch(ctx context.Context, server, url string, list Origins) (small image.Image, size image.Point, err error) {
 	if err := ctx.Err(); err != nil {
 		return nil, image.Point{}, err
 	}
@@ -116,7 +124,7 @@ func (f *Fetcher) Fetch(ctx context.Context, server, url string) (small image.Im
 		max = MaxBytes
 	}
 	start := now()
-	data, err := safeget.Get(ctx, server, url, safeget.Options{
+	data, err := safeget.Get(ctx, server, url, list, safeget.Options{
 		MaxBytes: max, Timeout: limit, RootCAs: f.RootCAs, DialContext: f.DialContext,
 	})
 	if err != nil {

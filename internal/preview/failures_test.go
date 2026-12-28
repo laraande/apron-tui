@@ -140,7 +140,7 @@ func TestFailureWords(t *testing.T) {
 			if strings.Contains(tc.name, "stall") || strings.Contains(tc.name, "never") {
 				f.Timeout = 500 * time.Millisecond // the others end by themselves
 			}
-			_, _, err := f.Fetch(t.Context(), server, url)
+			_, _, err := f.Fetch(t.Context(), server, url, Origins{})
 			checkError(t, err, tc.words)
 			if tc.is != nil && !errors.Is(err, tc.is) {
 				t.Errorf("is not %v", tc.is)
@@ -153,7 +153,7 @@ func TestFailureWords(t *testing.T) {
 	}
 	t.Run("no length, a clean end", func(t *testing.T) {
 		server, url := raw(t, send("HTTP/1.0 200 OK\r\n\r\n"+whole))
-		if _, _, err := new(Fetcher).Fetch(t.Context(), server, url); err != nil {
+		if _, _, err := new(Fetcher).Fetch(t.Context(), server, url, Origins{}); err != nil {
 			t.Error(err)
 		}
 	})
@@ -167,7 +167,7 @@ func TestFailureWordsOfConnections(t *testing.T) {
 		}
 		host := l.Addr().String()
 		l.Close()
-		_, _, err = new(Fetcher).Fetch(t.Context(), "wss://"+host+"/", "https://"+host+secret)
+		_, _, err = new(Fetcher).Fetch(t.Context(), "wss://"+host+"/", "https://"+host+secret, Origins{})
 		checkError(t, err, "no answer")
 	})
 	t.Run("an invalid certificate", func(t *testing.T) {
@@ -180,7 +180,7 @@ func TestFailureWordsOfConnections(t *testing.T) {
 		s := httptest.NewServer(bodyOf(nil))
 		defer s.Close()
 		host := s.Listener.Addr().String()
-		_, _, err := new(Fetcher).Fetch(t.Context(), "wss://"+host+"/", "https://"+host+secret)
+		_, _, err := new(Fetcher).Fetch(t.Context(), "wss://"+host+"/", "https://"+host+secret, Origins{})
 		checkError(t, err, "no answer")
 	})
 	t.Run("time up while connecting", func(t *testing.T) {
@@ -188,11 +188,11 @@ func TestFailureWordsOfConnections(t *testing.T) {
 			<-ctx.Done()
 			return nil, ctx.Err()
 		}}
-		_, _, err := f.Fetch(t.Context(), "wss://chat.example/", "https://chat.example"+secret)
+		_, _, err := f.Fetch(t.Context(), "wss://chat.example/", "https://chat.example"+secret, Origins{})
 		checkError(t, err, "no answer")
 	})
 	t.Run("not secure", func(t *testing.T) {
-		_, _, err := new(Fetcher).Fetch(t.Context(), "ws://chat.example/", "http://chat.example"+secret)
+		_, _, err := new(Fetcher).Fetch(t.Context(), "ws://chat.example/", "http://chat.example"+secret, Origins{})
 		checkError(t, err, "the connection is not secure")
 	})
 	t.Run("time up while decoding", func(t *testing.T) {
@@ -222,7 +222,7 @@ func TestCancel(t *testing.T) {
 				<-dctx.Done()
 				return nil, dctx.Err()
 			}}
-			_, _, err := f.Fetch(ctx, "wss://chat.example/", "https://chat.example"+secret)
+			_, _, err := f.Fetch(ctx, "wss://chat.example/", "https://chat.example"+secret, Origins{})
 			return err
 		},
 		"waiting for headers": func(t *testing.T, ctx context.Context, cancel context.CancelFunc) error {
@@ -230,7 +230,7 @@ func TestCancel(t *testing.T) {
 				cancel()
 				_, _ = io.Copy(io.Discard, c)
 			})
-			_, _, err := new(Fetcher).Fetch(ctx, server, url)
+			_, _, err := new(Fetcher).Fetch(ctx, server, url, Origins{})
 			return err
 		},
 		"reading the body": func(t *testing.T, ctx context.Context, cancel context.CancelFunc) error {
@@ -240,7 +240,7 @@ func TestCancel(t *testing.T) {
 				cancel()
 				_, _ = io.Copy(io.Discard, c)
 			})
-			_, _, err := new(Fetcher).Fetch(ctx, server, url)
+			_, _, err := new(Fetcher).Fetch(ctx, server, url, Origins{})
 			return err
 		},
 		"waiting for the slot": func(t *testing.T, ctx context.Context, cancel context.CancelFunc) error {

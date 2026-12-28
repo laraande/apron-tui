@@ -296,7 +296,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N198 | Two frames with one `id` on one connection: one reply or two (§1.1, §1.2) | upstream | M3 | `TestN198_ErrorThenOtherReply`, `TestN198_OddReplyThenOtherReply`, `TestN145_OpenWriteOddReplies` | open, interim; clarification needed; a result is final, and after an error one more reply is awaited, never more than frames written (the user, 2026-12-23); observe: what aprond answers to `R` on a stalled write (not observed yet) |
 | N199 | Whether `history` answers for a visible room that is not joined (§4.3, §4.2.1, §5.3) | upstream | M3 | `TestN199_HistoryOfRoomNotJoined`, `TestN199_ReadRefusedOrUnanswered`, `TestN199_ReadRoomEditIsNotNewer`, `TestOpenToReadFailed`, `TestApronOpenTable`, `TestApronOpenWaitTable`, `TestApronOpenOrders`, `TestApronOpenFakeserver`, `TestPostJoinsFirst`, `TestN199_OddJoinAnswerFailsTheWrite`, `TestChangeJoinsFirst`, `TestThreadJoinsFirst`, `TestJoinChangeAsks` | open, interim (M3.10h): asked (by the UI since M3.10i, which shows the message, and by an Apron link since M3.10j1), and any refusal fails the read with the server's message apart; `nothing new` means that no newer message came, also when an edit changed the pane (the user, 2026-12-24); observed: aprond (2026-12-24) answers for a room and a thread not joined, and refuses an unknown room with `Unknown room "<id>"`; the public demo (2026-12-24) answers for both too |
 | N200 | What a file card shows of an `upload` that has `og`: which title, whose media type, and whether it is still pending (§4.8.1, §4.8.4) | upstream | M3 | `TestN200_CardTitle`, `TestN200_CardType`, `TestN200_CardPending` | open, interim; the brief's decisions, 2026-12-26 (M3.12a, B2 to B4): `title` before `og.title`; the type of `og.video`, else `og.audio`, as the file's; pending until `url`, also with `og`; not observed on aprond or the demo |
-| N201 | Which origin a client that is no web page may load `og` media from, and a relative `og.image.url` (§4.8.1, §5.5) | upstream | M3 | `TestN201_PreviewOnlyFromTheServersOwnOrigin`, `TestHasPreview`, `TestPreviewNoneTakesNoPlace` | open, interim (M3.12b, B2): only that of the server's WebSocket address, `https` for `wss` and `http` for `ws`; a relative one is not resolved; otherwise there is no preview, and no failure is said; aprond (`b9ca7aa`) sends its base address and a path, so an absolute one (read from its code, not observed); observed: the demo (2026-12-27) sends absolute ones on `media.apron.chat`, which its `ext.media.origins` lists, so its files have no preview yet (docs/BACKLOG.md) |
+| N201 | Which origin a client that is no web page may load `og` media from, and a relative `og.image.url` (§4.8.1, §5.5) | upstream | M3 | `TestN201_PreviewOnlyFromTheServersOwnOrigin`, `TestN201_PreviewFromAListedOrigin`, `TestOriginEntries`, `TestLoopbackEntries`, `TestServerMediaOrigins`, `TestMediaListOfASession`, `TestHasPreview`, `TestPreviewNoneTakesNoPlace` | open, interim (M3.12b, B2; M3.12d): that of the server's WebSocket address, `https` for `wss` and `http` for `ws`, and with `ext:media` those of `ext.media.origins`, an entry with anything after the port (even `/`) ignored, a loopback entry counted only from a loopback server, an entry on `0.0.0.0`, `::`, or the IPv4-mapped form of those or of `127.0.0.0/8` never counted (confirmed by the user, 2026-12-27), and the last list kept through a reconnect; a relative one is not resolved; otherwise there is no preview, and no failure is said; aprond (`b9ca7aa`) sends its base address and a path, so an absolute one (read from its code, not observed); observed: the demo (2026-12-27) sends absolute ones on `media.apron.chat`, which its `ext.media.origins` lists |
 | N202 | An `@id` that apron-tui draws inside a removed escape sequence: is it a mention (§3.5.5, A.3) | ours | M3 | `TestN202_HiddenMentionNotSent`, `TestN202_PickedHiddenMentionNotSent`, `TestN202_EditHiddenMentionNotSent`, `TestN202_PlainEditKeepsEveryMention`, `TestN202_EditFollowsFormatChange`, `TestN202_DeletedEditKeepsItsFormat`, `TestN202_SentTextDecidesMarkdown`, `TestN202_CommandKeepsEveryMention`, `TestN202_LinkTitleMentionSent` | open, interim: no, so it is not in `body.mentions` (the user, 2026-12-26) |
 | N203 | A name with no length limit (§3.3.1, §5.6) | upstream | M3 | `TestN203_KeptNameCut`, `TestN203_YourNameIsToldCut` | open, interim: a name is kept up to 4 096 bytes (the user, 2026-12-26: fix-kept-users-byte-cap's F2) |
 | N204 | Files in one message without an `embed_id`, or with the same one (§4.8.1, §4.8.2) | upstream | M3 | `TestN204_FilesWithoutTheirOwnID` | open, interim (M3.12c2): told apart by their place among the message's files; not observed |
@@ -6496,11 +6496,36 @@ link to `url`. It does not say what a card shows with `og`.
   for `wss` and `http` for `ws`? And is a relative URL allowed, and against
   what is it resolved? A web client's browser resolves one against its page,
   so a server tried only with that client may send one.
-- Interim (M3.12b, brief B2): that origin only, the scheme, host and port
-  once normalized. A relative URL, one without a scheme included, is not
-  resolved. Such a card, and one whose server keeps its files on another
-  host, has no preview, and no failure is said. From a `ws://` server that is
-  not loopback nothing is fetched at all (B3; docs/DESIGN.md §9.5).
+- Interim (M3.12b, brief B2; M3.12d): that origin, and with `ext:media`
+  those that the newest `server` frame lists in `ext.media.origins`, the
+  scheme, host and port once normalized. A relative URL, one without a
+  scheme included, is not resolved. A card whose picture is anywhere else
+  has no preview, and no failure is said. From a `ws://` server that is not
+  loopback nothing is fetched at all (B3; docs/DESIGN.md §9.5).
+- The extension's rule, and what is built (M3.12d): an origin is
+  `scheme://host[:port]`, `https:`, or `http:` on a loopback host, and
+  clients ignore other entries. We also ignore an entry with anything more
+  (a path, even `/`). Entries and URLs are compared with scheme, host and
+  port normalized (case, a default port, an international name in its ASCII
+  form), which the extension does not say. A frame replaces the list (spec
+  3.1); a picture already drawn is not removed when its address leaves it.
+- Question: may a server on another machine list a loopback address, which is
+  then the reader's own machine? The extension allows `http:` on a loopback
+  host and does not say whose. Interim (M3.12d, brief B2): it counts only
+  where the server's own address is loopback.
+- Question: which entries lead to the reader's machine? `0.0.0.0` and `::`
+  do when dialed, and so do the IPv4-mapped forms of those and of
+  `127.0.0.0/8`, though none is loopback by DESIGN 9.5's definition, so the
+  rule for a loopback host does not reach them. Interim (M3.12d, brief B2;
+  from a security finding, confirmed by the user 2026-12-27): such an entry
+  never counts, from any server. The machine's address on its network, and a
+  name that leads to this machine, still count over `https`, and need a
+  certificate valid for them (B2).
+- Question: does the list outlive its connection? Spec 3.1 scopes a frame's
+  replacement to "that connection", and the extension says nothing. Interim
+  (M3.12d, brief B6): the last list holds through a dropped connection and
+  its retries, until the next connection's first frame, so a preview asked
+  for meanwhile may still go to an address that only the old one named.
 - Read from aprond's code (`b9ca7aa`, `fileURL`), not observed: its
   `og.image.url` is its base address and a path, so absolute.
 - Observed (the demo, `apron-cloudflare-demo/11`, 2026-12-27): connected to
@@ -6508,16 +6533,22 @@ link to `url`. It does not say what a card shows with `og`.
   `https://media.apron.chat`. Its `server` frame lists that origin in
   `ext.media.origins`; `ext:media` says that clients may load `og` media
   from there, and only from the server's own origin without the extension.
-  apron-tui does not read it yet (docs/BACKLOG.md, "Pictures from the media
-  addresses a server names").
+  apron-tui reads it (M3.12d); its picture on the demo is not yet observed.
 - What would settle it: the spec naming the origin for such a client, and
-  saying that the URLs of `og` are absolute, or what they are relative to
-  (the user raises it).
+  saying that the URLs of `og` are absolute, or what they are relative to;
+  and `ext_media.md` saying from which servers a loopback origin counts, how
+  origins are compared, and whether a list holds until the next `server`
+  frame (the user raises it).
 - Related: N194, the same for an upload's `url`; N23, for `write_url`.
-- Code and test: `target` in `internal/safeget/safeget.go`;
-  `TestN201_PreviewOnlyFromTheServersOwnOrigin`, and more forms in
-  `TestCheck`. The client asks the same helper (`Session.HasPreview`,
-  M3.12c1): `TestHasPreview`, `TestPreviewNoneTakesNoPlace`.
+- Code and test: `target` and `NewOrigins` in `internal/safeget/safeget.go`,
+  `Server.MediaOrigins` in `internal/proto/types.go`;
+  `TestN201_PreviewOnlyFromTheServersOwnOrigin`,
+  `TestN201_PreviewFromAListedOrigin`, and more forms in `TestCheck`,
+  `TestOriginEntries` and `TestLoopbackEntries`; the capability and the
+  shapes of `ext`: `TestServerMediaOrigins`; the list through frames and a
+  dropped connection: `TestMediaListOfASession`. The client asks the same
+  helper (`Session.HasPreview`, M3.12c1): `TestHasPreview`,
+  `TestPreviewNoneTakesNoPlace`.
 
 ### N202. An `@id` inside an escape that apron-tui draws as `␛` (§3.5.5, A.3)
 

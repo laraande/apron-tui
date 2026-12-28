@@ -746,6 +746,8 @@ func (l *loop) applyServer(srv proto.Server) error {
 	l.server = &srv
 	l.readCursors = srv.ReadCursors()
 	l.st.side.server(&srv)
+	// ext:media: before ServerChanged, so the UI finds the new list.
+	l.s.previews.list(srv.MediaOrigins())
 	if !srv.HasCapability("rooms") {
 		l.forgetRelists() // N161: no listing names a room now
 		l.relisted = nil
