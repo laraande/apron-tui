@@ -61,8 +61,8 @@ the tests of two bugs, or a title BACKLOG doesn't have. A later change to the br
 not run: the fix may be in HEAD by then.
 
 --closed checks a built fix branch instead, and nothing else: each
-docs/BACKLOG.md entry the brief's Symptom names, by its whole `### `
-title in double quotes (whitespace runs and line breaks count as one
+BACKLOG entry the brief's Symptom names, by its whole title in
+double quotes (whitespace runs and line breaks count as one
 space; curly double quotes count as straight ones), must be gone from
 BACKLOG. The brief-to-pr workflow's checks run it: the fixed entry
 still listed came up in the reviews of 6 of 9 fix PRs (#476, #481,
@@ -70,7 +70,7 @@ still listed came up in the reviews of 6 of 9 fix PRs (#476, #481,
 Symptom, is not read; nor is one followed by "(in part)" (a space
 before it or none), an entry the fix closes only in part and leaves
 listed. --backlog defaults to BACKLOG.md in the docs/ folder the brief
-is in, as --plan does.
+is in, as --plan does; its entries are read beside it (entries.py).
 
 Exit status 0 with no output (or the brief as JSON with --json) when the
 brief passes; 1 with one problem per line on stderr when it does not; 2 on
@@ -688,7 +688,7 @@ def plan_line_problems(root, env, base="origin/main"):
 
 PATHS_TEST = "TestDocPathsExist"
 # What a claim's commits change beside the brief (slice-brief, step 4).
-CLAIM_DOCS = (PLAN_PATH, "docs/BACKLOG.md")
+CLAIM_DOCS = (PLAN_PATH, "docs/BACKLOG.md", "docs/backlog")
 
 
 def plan_path_problems(path):
@@ -726,14 +726,15 @@ def plan_path_problems(path):
                 problems.append(at + "%s did not pass; the end of go test's output:\n%s"
                                 % (PATHS_TEST, "\n".join(output.strip().splitlines()[-20:])))
     except (fix_lane.Refused, OSError) as e:
-        return problems + ["--staged: cannot check the paths %s name: %s" % (" and ".join(CLAIM_DOCS), e)]
+        return problems + ["--staged: cannot check the paths %s name: %s" % (" and ".join(CLAIM_DOCS[:2]), e)]
     return problems
 
 
 def backlog_entries(text):
     """Every `### ` heading of a BACKLOG text outside code fences, its
     whitespace runs one space, with the lines up to the next heading of
-    its level or above: (title, lines) pairs in the text's order."""
+    its level or above, but for blank ones at its end (those change with
+    the entry after it): (title, lines) pairs in the text's order."""
     entries = []
     fence = open_entry = False
     for line in text.splitlines():
@@ -747,6 +748,9 @@ def backlog_entries(text):
             continue
         if open_entry:
             entries[-1][1].append(line)
+    for _, lines in entries:
+        while lines and not lines[-1].strip():
+            lines.pop()
     return entries
 
 
@@ -768,8 +772,7 @@ def closed_problems(path, backlog_path):
         b = parse(f.read())
     if not FIX_ID.match(os.path.basename(path)[:-3] if path.endswith(".md") else "") or "Symptom" not in b["body"]:
         return ["--closed takes a fix brief (docs/briefs/fix-<slug>.md, with a ## Symptom)"]
-    with open(backlog_path, encoding="utf-8") as f:
-        titles = backlog_titles(f.read())
+    titles = backlog_titles(_load("scripts", "entries", "entries.py").tree_text(backlog_path))
     problems = []
     for t in titles:
         if t and t not in problems and any(m.group(1) is None for m in named_in(b["body"]["Symptom"], t)):

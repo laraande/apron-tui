@@ -94,13 +94,19 @@ Each line: title; why parked; what un-parks it.
 
 ### The chain
 
-- **A chain for each slice (the user
-  decides).** Stage 3; un-parks if revived.
-- **A timeline.** Shows runs; un-parks with the chain.
+#### A chain for each slice (the user decides)
+
+Stage 3; un-parks if revived.
+
+#### A timeline
+
+Shows runs; un-parks with the chain.
 
 ### Other
 
-- **One way to push a claim.** Hit once; un-parks on a failure.
+#### One way to push a claim
+
+Hit once; un-parks on a failure.
 """
 
 PLAN = """# Plan
@@ -175,7 +181,10 @@ class PureTest(unittest.TestCase):
     def test_backlog_pr_by_title_or_files(self):
         self.assertTrue(maintain.is_backlog_pr(pr(1, title="docs(backlog): a bug entry", files=("docs/BACKLOG.md", "docs/review/nits/x.md"))))
         self.assertTrue(maintain.is_backlog_pr(pr(2, title="docs: an entry", files=("docs/BACKLOG.md",))))
+        self.assertTrue(maintain.is_backlog_pr(pr(4, files=("docs/backlog/bugs/a.md", "docs/BACKLOG.md"))))
         self.assertFalse(maintain.is_backlog_pr(pr(3, files=("docs/BACKLOG.md", "internal/x.go"))))
+        self.assertFalse(maintain.is_backlog_pr(pr(5, files=("docs/backlog/bugs/a.md", "docs/tooling/now/b.md"))))
+        self.assertFalse(maintain.is_backlog_pr(pr(6, files=())))
 
     def test_merge_order_docs_only_then_small_and_skips_drafts_and_backlog(self):
         prs = [
@@ -324,7 +333,7 @@ class ReportTest(unittest.TestCase):
         self.calls = []
         self.fail = set()
         self.activity = {}  # branch -> its activity events
-        self.shows = {}  # git show argument -> its output
+        self.titles = {}  # a branch's ref -> git grep's title lines
         # gh pr view <n> --json state, by number
         self.states = {"70": "OPEN", "307": "MERGED", "308": "OPEN", "309": "MERGED", "310": "OPEN",
                        "296": "MERGED"}
@@ -349,8 +358,8 @@ class ReportTest(unittest.TestCase):
             return json.dumps(self.activity.get(ref, []))
         if argv[:2] == ["git", "for-each-ref"]:
             return self.refs
-        if argv[:2] == ["git", "show"]:
-            return self.shows.get(argv[2])  # none by default: main's titles only
+        if argv[:2] == ["git", "grep"]:
+            return self.titles.get(argv[argv.index("--") - 1])  # none by default: main's titles only
         raise AssertionError("unexpected call %r" % argv)
 
     def report(self):
@@ -450,7 +459,7 @@ class ReportTest(unittest.TestCase):
         self.report()
         for argv in self.calls:
             self.assertIn(argv[:3], (["gh", "pr", "list"], ["gh", "pr", "view"], ["gh", "api", argv[2]],
-                                     ["git", "for-each-ref", argv[2]], ["git", "show", argv[2]]))
+                                     ["git", "for-each-ref", argv[2]], ["git", "grep", "-h"]))
             if argv[:2] == ["gh", "api"]:
                 self.assertNotIn("-X", argv)
                 self.assertNotIn("--method", argv)
@@ -573,7 +582,7 @@ class ReportTest(unittest.TestCase):
 
     def test_entry_in_an_open_backlog_pr_is_found(self):
         self.open_prs[0]["body"] = "## Deferred\n\n- C1: Sidebar flickers, in a backlog PR.\n"
-        self.shows["refs/remotes/origin/fix/b22:docs/BACKLOG.md"] = "## Bugs\n\n### Sidebar flickers\n"
+        self.titles["refs/remotes/origin/fix/b22"] = "# Sidebar flickers\n"
         _, out = self.report()
         self.assertIn('C1: entry "Sidebar flickers"', out)
 
@@ -586,8 +595,7 @@ class ReportTest(unittest.TestCase):
     def test_fork_pr_branch_is_not_read(self):
         self.open_prs[0]["isCrossRepository"] = True
         self.report()
-        self.assertNotIn("refs/remotes/origin/m2/sidebar:docs/BACKLOG.md",
-                         [a[2] for a in self.calls if a[:2] == ["git", "show"]])
+        self.assertNotIn("refs/remotes/origin/m2/sidebar", [w for a in self.calls for w in a])
 
     def test_a_list_at_its_limit_says_so(self):
         self.open_prs = [pr(100 + i, head="fix/n%d" % i) for i in range(maintain.OPEN_LIMIT)]
@@ -624,6 +632,18 @@ class ReportTest(unittest.TestCase):
         more = "".join("### Extra %d\n\nSize: S.\n\n" % i for i in range(3))
         self.put("docs/TOOLING.md", TOOLING.replace("## Parked", more + "## Parked"))
         self.assertIn("Now: 6 of at most 5: over its limit", self.four()[1])
+
+    def test_entries_in_files_of_their_own_count(self):
+        self.put("docs/TOOLING.md", "# T\n\n## Now\n\nEntries: [tooling/now/](tooling/now/)\n\n## Parked\n\n"
+                 "### Other\n\nEntries: [tooling/parked/other/](tooling/parked/other/)\n")
+        self.put("docs/tooling/now/a.md", "# A hook is red\n\nWhat hurt: x. Hits: 2.\nSize: S.\n")
+        self.put("docs/tooling/parked/other/b.md", "# B\n\nNo hit.\n")
+        self.put("docs/tooling/parked/other/c.md", "# C\n")
+        code, four = self.four()
+        self.assertEqual(code, 0)
+        self.assertIn("A hook is red [S; hits: ", four)
+        self.assertIn("Now: 1 of at most 5", four)
+        self.assertIn("Parked: 2", four)
 
     def test_tooling_missing_is_incomplete(self):
         os.remove(os.path.join(self.snap, "docs/TOOLING.md"))

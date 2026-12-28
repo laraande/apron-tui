@@ -53,6 +53,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import entries  # noqa: E402
+
 REV = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._/~^-]*$")
 TEST = re.compile(r"^Test[A-Z0-9_]\w*$")
 ZERO = "0" * 40
@@ -358,15 +361,20 @@ def bug_files(wt, base, pin, bugs):
     return out
 
 
+def backlog_at(wt, commit):
+    """The whole text of the backlog at a commit (entries.py); "" without one."""
+    return entries.rev_text(lambda *args: git(wt, *args, check=False), commit, BACKLOG)
+
+
 def bug_entries(wt, commit, bugs):
-    """The text of each bug's docs/BACKLOG.md entry at a commit (its lines),
+    """The text of each bug's BACKLOG entry at a commit (its lines),
     by the bug's number. Refused for a bug whose entry isn't there."""
-    entries = dict(check_brief().backlog_entries(git(wt, "show", commit + ":" + BACKLOG, check=False)))
+    listed = dict(check_brief().backlog_entries(backlog_at(wt, commit)))
     for g in bugs:
-        if g["title"] not in entries:
+        if g["title"] not in listed:
             raise BatchRefused("bug %d: docs/BACKLOG.md has no entry \"%s\" at the brief commit: a wrong title, or main closed or "
                                "renamed it; the planner corrects the brief, or takes the bug out of it" % (g["n"], g["title"]))
-    return {g["n"]: entries[g["title"]] for g in bugs}
+    return {g["n"]: listed[g["title"]] for g in bugs}
 
 
 def bug_commits(wt, pin, later, bugs):
@@ -379,13 +387,14 @@ def bug_commits(wt, pin, later, bugs):
     cb = check_brief()
     removed, changed = {}, {}
     for c in later:
-        if BACKLOG not in git(wt, "diff-tree", "-z", "--no-commit-id", "--name-only", "-r", "--no-renames", c).split("\0"):
+        if not any(entries.owns(BACKLOG, p) for p in
+                   git(wt, "diff-tree", "-z", "--no-commit-id", "--name-only", "-r", "--no-renames", c).split("\0")):
             continue
-        entries = dict(cb.backlog_entries(git(wt, "show", c + ":" + BACKLOG, check=False)))
+        listed = dict(cb.backlog_entries(backlog_at(wt, c)))
         for g in bugs:
-            if g["title"] not in entries:
+            if g["title"] not in listed:
                 removed.setdefault(g["n"], c)
-            elif entries[g["title"]] != was[g["n"]]:
+            elif listed[g["title"]] != was[g["n"]]:
                 changed.setdefault(g["n"], c)
     out = {**changed, **removed}
     for g in bugs:

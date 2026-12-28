@@ -79,7 +79,7 @@ records row), so a fresh session costs more than it saves.
    ranks first). Side work found this session is
    queued, never put in the prompt ("after this, separately: ..."):
    - a product bug: the `bug-report` skill drafts its BACKLOG entry for
-     the user to accept, in the shared entries PR (a bug a product
+     the user to accept, in its own `docs(backlog)` PR (a bug a product
      review found is filed as pr-ready step 3 says); another product
      follow-up: a BACKLOG entry of its Kind, the same way;
    - a tooling problem (skills, hooks, the workflow, the hand-check
@@ -88,13 +88,11 @@ records row), so a fresh session costs more than it saves.
      its header. If an entry (Now or Parked) already covers it, raise
      that entry's hit count and name this run or PR in its evidence;
      if none does, add one: under Now, in the entry format its header
-     gives, while Now holds fewer than 5, else one line under Parked. A
-     problem nothing ran
-     into gets no entry. All of a session's tooling entries go in one
-     commit: on this branch if it is a tooling or docs branch whose PR
-     hasn't merged, else in the shared entries PR (CONTRIBUTING.md, "The
-     shared entries PR": add to the open one, or open it, with
-     pr-ready's docs row).
+     gives, while Now holds fewer than 5, else a short one under Parked (a new
+     file: the header has the form). A problem nothing ran into gets no entry.
+     All of a session's tooling entries go in at most one docs PR
+     (`docs(tooling): ...`, pr-ready's docs row), or on this branch if it is a
+     tooling or docs branch whose PR hasn't merged.
    No retro and no nits file is written (docs/PROCESS.md, "Nit
    patterns").
    Say in step 6 where each went. In a tools session (the `session-scope-tools`

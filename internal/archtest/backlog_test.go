@@ -2,8 +2,6 @@ package archtest
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -23,7 +21,8 @@ const roomlessSection = "Servers without `rooms`"
 
 var kindLine = regexp.MustCompile(`^- \*\*Kind:\*\* (.*)$`)
 
-// backlogKindProblems returns one line per entry of a BACKLOG text whose
+// backlogKindProblems returns one line per entry of a BACKLOG text (with
+// its entries: withEntries) whose
 // first line after its ### title (blank lines skipped) is not a known
 // `- **Kind:**`, or whose Kind is bug outside "## Bugs" and
 // roomlessSection, or another kind inside "## Bugs", or that has a
@@ -103,11 +102,7 @@ func backlogKindProblems(text string) (problems []string, entries int) {
 // Kind as its first line. It is here, not in make hooktest, because a
 // pull request that changes only BACKLOG runs only this package in CI.
 func TestBacklogKinds(t *testing.T) {
-	text, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "BACKLOG.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	problems, entries := backlogKindProblems(string(text))
+	problems, entries := backlogKindProblems(backlogText(t))
 	// A broken parse must not pass by finding nothing.
 	if entries < 10 {
 		t.Errorf("found %d entries in docs/BACKLOG.md; is the parse broken?", entries)
@@ -236,11 +231,7 @@ func backlogFieldProblems(text string) []string {
 // TestBacklogFields fails when an entry of docs/BACKLOG.md lacks a field
 // its section needs (backlogFields).
 func TestBacklogFields(t *testing.T) {
-	text, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "BACKLOG.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range backlogFieldProblems(string(text)) {
+	for _, p := range backlogFieldProblems(backlogText(t)) {
 		t.Errorf("docs/BACKLOG.md: %s", p)
 	}
 }

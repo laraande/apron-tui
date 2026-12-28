@@ -717,6 +717,20 @@ class Closed(Base):
         self.assertIn("still listed", got[0])
         self.assertIn("A long word in an outbox row's error can never be read", got[1])
 
+    def test_an_entry_in_a_file_of_its_own_is_read(self):
+        folder = os.path.join(self.tmp.name, "docs", "backlog", "bugs")
+        os.makedirs(folder)
+        with open(self.backlog, "w") as f:
+            f.write("# Backlog\n\n## Bugs\n\nEntries: [backlog/bugs/](backlog/bugs/)\n")
+        entry = os.path.join(folder, "help.md")
+        with open(entry, "w") as f:
+            f.write('# `/help` says "This help" where the server answers it\n\n- **Kind:** bug\n')
+        got = self.closed(self.NAMES)
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("`/help` says", got[0])
+        os.remove(entry)
+        self.assertEqual(self.closed(self.NAMES), [])
+
     def test_entries_gone_pass(self):
         self.drop("`/help` says \"This help\" where the server answers it")
         got = self.closed(self.NAMES)

@@ -1,0 +1,33 @@
+# Key profiles: readline/Emacs and vim
+
+- **Kind:** feature
+- **What:** the default bindings (docs/DESIGN.md §8.3) take keys that
+  readline and Emacs users type without thinking: `Ctrl+K` (switcher;
+  readline: delete to the end of the line), `Ctrl+Y` (mouse; readline:
+  paste what was deleted), `Ctrl+U`, `Ctrl+H`, `Ctrl+T`. `Ctrl+A`,
+  `Ctrl+E`, `Ctrl+W` and `Ctrl+G` (Emacs's cancel) are unbound. Bindings
+  cannot be changed in the config yet (DESIGN §8.3 says they can: this
+  item, or a smaller one before it, builds that, one binding at a time).
+- **Proposal:** a named profile in the config, `keys = "default"`,
+  `"emacs"` or `"vim"`, that sets the whole binding table at once: for
+  `emacs`, readline editing in the input, `Ctrl+G` as a second `Esc` that
+  only closes and cancels (rules 1 and 2 of the `Esc` rule, never entering
+  selection mode), and the actions moved off those keys onto other keys
+  or slash commands; for `vim`, today's table plus vim's habits in
+  selection mode. A profile may also say whether the badge shows while
+  typing (Emacs users expect no `INSERT` badge; asked on the M2.2b
+  mockup, 2026-12-03). Single bindings in the config still override the
+  profile.
+- **Why later:** the user chose to backlog it during the M2.2b mockup
+  review (2026-12-03). The default table (M2.2b, #47) and the input
+  editing keys (M2.3, #116) it waited for are done; that choice alone
+  holds it. The basics (`Ctrl+A`, `Ctrl+E`, `Ctrl+W` and moving by a
+  word in slice M4.1b, `Ctrl+K` to the end of the line in M4.1d) are
+  planned for everyone (docs/PLAN.md); this item keeps the profiles.
+- **Done when:** each profile is a binding table that passes the binding
+  table test (every action has a binding that always arrives) and the
+  recording-script check; docs/GUIDE.md lists the profiles; a
+  profile is chosen
+  in `config.toml`. With bindings in the config comes the `^H` notice of
+  DESIGN §8.3: `Ctrl+H` bound to something else, and `^H` arrives for
+  Backspace, says so once (moved here from slice M2.3a, 2026-12-08).

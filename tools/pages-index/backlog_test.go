@@ -20,7 +20,7 @@ const backlogSample = "# Backlog\n\nIntro.\n\n## Bugs\n\nWords.\n\n" +
 
 func sampleBacklog(t *testing.T) *Backlog {
 	t.Helper()
-	b, err := ParseBacklog(backlogSample)
+	b, err := ParseBacklog(backlogSample, map[string]string{"The `#` popup <b>": "backlog/bugs/popup.md", "Name it (the user decides)": "backlog/any-time/name.md"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,16 +33,16 @@ func TestParseBacklog(t *testing.T) {
 		t.Fatalf("backlog %+v", b)
 	}
 	bugs, any := b.Sections[0], b.Sections[1]
-	if e := *bugs.Entries[0]; e != (Entry{Title: "The `#` popup <b>", Anchor: "the--popup-b", Kind: "bug", Severity: "low", Reason: "needs a hostile sender"}) {
+	if e := *bugs.Entries[0]; e != (Entry{Title: "The `#` popup <b>", Path: "backlog/bugs/popup.md", Kind: "bug", Severity: "low", Reason: "needs a hostile sender"}) {
 		t.Errorf("entry %+v", e)
 	}
-	if e := bugs.Entries[1]; e.Severity != "medium" || e.Reason != "" || e.Anchor != "same" {
+	if e := bugs.Entries[1]; e.Severity != "medium" || e.Reason != "" || e.File() != "docs/BACKLOG.md" {
 		t.Errorf("entry %+v", e)
 	}
-	if any.Name != "Any time" || any.Anchor != "any-time-small-whenever" || any.Entries[0].Anchor != "same-1" {
+	if any.Name != "Any time" {
 		t.Errorf("section %+v, entry %+v", any, any.Entries[0])
 	}
-	if len(b.Decide) != 1 || b.Decide[0].Title != "Name it" || b.Decide[0].Anchor != "name-it-the-user-decides" {
+	if len(b.Decide) != 1 || b.Decide[0].Title != "Name it" || b.Decide[0].File() != "docs/backlog/any-time/name.md" {
 		t.Errorf("decide %+v", b.Decide)
 	}
 	if got := bugs.Mix(); got != "1 low, 1 medium" {
@@ -51,15 +51,14 @@ func TestParseBacklog(t *testing.T) {
 	if got := any.Mix(); got != "1 chore, 1 feature, 1 without a kind" {
 		t.Errorf("any time %q", got)
 	}
-	if _, err := ParseBacklog("# Backlog\n\n## Bugs\n"); err == nil {
+	if _, err := ParseBacklog("# Backlog\n\n## Bugs\n", nil); err == nil {
 		t.Error("a backlog with no entries is no error")
 	}
-	if _, err := ParseBacklog("## Bugs\n\n### One\n\n  ``` starts a line\n\n### Two\n"); err == nil {
+	if _, err := ParseBacklog("## Bugs\n\n### One\n\n  ``` starts a line\n\n### Two\n", nil); err == nil {
 		t.Error("a fence left open, which hides the entries after it, is no error")
 	}
-	// GitHub numbers a repeated anchor over headings of every level.
-	b, err := ParseBacklog("## Bugs\n\n### One\n\n#### Notes\n\n### Notes\n")
-	if err != nil || b.Total != 2 || b.Sections[0].Entries[1].Anchor != "notes-1" {
+	b, err := ParseBacklog("## Bugs\n\n### One\n\n#### Notes\n\n### Notes\n", nil)
+	if err != nil || b.Total != 2 {
 		t.Errorf("a deeper heading: %+v %v", b, err)
 	}
 }
@@ -76,14 +75,14 @@ func TestBacklogMix(t *testing.T) {
 }
 
 func TestParseTooling(t *testing.T) {
-	got, err := ParseTooling("# T\n\n## Now\n\n### Fix `it`\n\n- **not parked**\n\n## Parked\n\n### Runner\n\n- **One.** x\n  - **sub**\n- **Two.**\n\n## Later\n\n- **Three.**\n")
-	if err != nil || len(got.Now) != 1 || got.Now[0].Title != "Fix `it`" || got.Now[0].Anchor != "fix-it" || got.Parked != 2 {
+	got, err := ParseTooling("# T\n\n## Now\n\n### Fix `it`\n\n- **not parked**\n\n## Parked\n\n### Runner\n\n#### One\n\nx\n\n#### Two\n\n## Later\n\n#### Three\n", map[string]string{"Fix `it`": "tooling/now/it.md"})
+	if err != nil || len(got.Now) != 1 || got.Now[0].Title != "Fix `it`" || got.Now[0].File() != "docs/tooling/now/it.md" || got.Parked != 2 {
 		t.Fatalf("tooling %+v %v", got, err)
 	}
-	if _, err := ParseTooling("# T\n\n## Now\n"); err == nil {
+	if _, err := ParseTooling("# T\n\n## Now\n", nil); err == nil {
 		t.Error("a file without Parked is no error")
 	}
-	if _, err := ParseTooling("# T\n\n## Now\n\n## Parked\n\n```\n"); err == nil {
+	if _, err := ParseTooling("# T\n\n## Now\n\n## Parked\n\n```\n", nil); err == nil {
 		t.Error("a fence left open is no error")
 	}
 }
@@ -96,8 +95,14 @@ func TestRealBacklog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(b.Tooling.Now) > 0 && b.Tooling.Now[0].Path == "" || b.Tooling.Parked < 10 {
+		t.Errorf("tooling %+v", b.Tooling)
+	}
 	for _, s := range b.Sections {
 		for _, e := range s.Entries {
+			if _, err := os.Stat(filepath.Join("../../docs", e.Path)); e.Path == "" || err != nil {
+				t.Errorf("%q: file %q: %v", e.Title, e.Path, err)
+			}
 			if e.Kind == "" {
 				t.Errorf("%q has no kind", e.Title)
 			}
@@ -188,6 +193,45 @@ func read(t *testing.T, file string) string {
 	return string(b)
 }
 
+// Entries in files of their own go under the heading above the line that
+// names their folder, and link to their files.
+func TestReadEntries(t *testing.T) {
+	dir := t.TempDir()
+	for name, src := range map[string]string{
+		"BACKLOG.md": "# B\n\n```\nEntries: [backlog/no/](backlog/no/)\n```\n\n## Bugs\n\nIntro.\n\nEntries: [backlog/bugs/](backlog/bugs/)\n\n" +
+			"## Later\n\nEntries: [backlog/later/](backlog/later/)\n\n## Parked\n\n### Other\n\nEntries: [backlog/other/](backlog/other/)\n",
+		"backlog/bugs/b.md":     "# B\n\n- **Kind:** bug\n",
+		"backlog/bugs/a.md":     "# A (the user decides)\n\n- **Kind:** bug\n",
+		"backlog/bugs/note.txt": "no entry\n",
+		"backlog/other/c.md":    "# C\n",
+	} {
+		file := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	text, paths, err := readEntries(filepath.Join(dir, "BACKLOG.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var heads []string
+	for line := range strings.Lines(text) {
+		if level, _ := headingLine(line); level > 0 {
+			heads = append(heads, strings.TrimSpace(line))
+		}
+	}
+	want := []string{"# B", "## Bugs", "### A (the user decides)", "### B", "## Later", "## Parked", "### Other", "#### C"}
+	if !slices.Equal(heads, want) {
+		t.Errorf("headings %q, want %q", heads, want)
+	}
+	if len(paths) != 3 || paths["C"] != "backlog/other/c.md" || paths["A (the user decides)"] != "backlog/bugs/a.md" {
+		t.Errorf("paths %q", paths)
+	}
+}
+
 // main's run writes the page and keeps the day's counts, in the zone's
 // day; a preview writes its own page and keeps nothing; a file whose form
 // changed costs only this page, an old copy of it included.
@@ -213,7 +257,7 @@ func TestRunBacklog(t *testing.T) {
 		t.Errorf("a preview kept counts: %v", err)
 	}
 	page := read(t, filepath.Join(site, "pr-preview", "pr-7", "backlog.html"))
-	for _, want := range []string{"Preview of", "https://github.com/a/b/blob/x/y/docs/BACKLOG.md#the--popup-b", "The <code>#</code> popup &lt;b&gt;", "Low: needs a hostile sender", "Since 17 Dec"} {
+	for _, want := range []string{"Preview of", "https://github.com/a/b/blob/x/y/docs/BACKLOG.md", "The <code>#</code> popup &lt;b&gt;", "Low: needs a hostile sender", "Since 17 Dec"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the preview lacks %q", want)
 		}

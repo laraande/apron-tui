@@ -39,7 +39,7 @@
 <details class="d"><summary><span class="when">{{inline .Name}} <small>{{len .Entries}}</small></span><span class="n">{{.Mix}}</span></summary><div>
  <ul class="entries">
  {{- range .Entries}}
-  <li><a href="{{docurl "docs/BACKLOG.md"}}#{{.Anchor}}">{{inline .Title}}</a>{{if ne .Kind "bug"}} <span class="tag">{{or .Kind "no kind"}}</span>{{end}}{{if .Decide}} <span class="tag now">to decide</span>{{end}}
+  <li><a href="{{docurl .File}}">{{inline .Title}}</a>{{if ne .Kind "bug"}} <span class="tag">{{or .Kind "no kind"}}</span>{{end}}{{if .Decide}} <span class="tag now">to decide</span>{{end}}
   {{- if .Severity}}<small>{{title .Severity}}{{with .Reason}}: {{inline .}}{{end}}</small>{{end}}</li>
  {{- end}}
  </ul>
@@ -47,7 +47,7 @@
 {{- end}}
 {{- with .Decide}}
 <h2>Waiting on a decision <small>{{len .}}</small></h2>
-<ul class="entries">{{range .}}<li><a href="{{docurl "docs/BACKLOG.md"}}#{{.Anchor}}">{{inline .Title}}</a></li>{{end}}</ul>
+<ul class="entries">{{range .}}<li><a href="{{docurl .File}}">{{inline .Title}}</a></li>{{end}}</ul>
 {{- end}}
 <h2>Outside these counts</h2>
 <ul class="entries">
@@ -58,7 +58,7 @@
 {{- end}}
 {{- with .Tooling}}
  <li><a href="{{docurl "docs/TOOLING.md"}}">Tooling backlog</a>: {{len .Now}} to do now, {{.Parked}} parked.
- {{- range .Now}}<small><a href="{{docurl "docs/TOOLING.md"}}#{{.Anchor}}">{{inline .Title}}</a></small>{{end}}</li>
+ {{- range .Now}}<small><a href="{{docurl .File}}">{{inline .Title}}</a></small>{{end}}</li>
 {{- end}}
 </ul>
 </main>

@@ -217,7 +217,8 @@ class MoveTest(Repo):
             self.move(pin)
 
 
-BACKLOG = "# Backlog\n\n## Bugs\n\n### `Two` is one\n\n- Fix: two.\n\n### `Three` is one\n\n- Fix: three.\n\n### Other\n\n- Fix: no.\n"
+BACKLOG = "# Backlog\n\n## Bugs\n\nEntries: [backlog/bugs/](backlog/bugs/)\n"
+ENTRIES = {"two": "# `Two` is one\n\n- Fix: two.\n", "three": "# `Three` is one\n\n- Fix: three.\n", "other": "# Other\n\n- Fix: no.\n"}
 BATCH = """# fix-a: a
 
 ## Symptom
@@ -249,6 +250,8 @@ class BatchTest(Repo):
         super().setUp()
         sh(self.wt, "git", "switch", "-q", "main")
         self.write("docs/BACKLOG.md", BACKLOG)
+        for name, text in ENTRIES.items():
+            self.write("docs/backlog/bugs/%s.md" % name, text)
         self.write("pkg/a.go", self.code(1, 1))
         self.base = self.commit("base 2")
         sh(self.wt, "git", "branch", "-f", "fix/a", "main")
@@ -258,10 +261,8 @@ class BatchTest(Repo):
         return "package pkg\n\nfunc Two() int { return %d }\n\n// between\n\nfunc Three() int { return %d }\n" % (two, three)
 
     def drop(self, title):
-        with open(os.path.join(self.wt, "docs/BACKLOG.md")) as f:
-            text = f.read()
-        start = text.index("### " + title)
-        self.write("docs/BACKLOG.md", text[:start] + text[text.index("### ", start + 4):])
+        name = next(n for n, text in ENTRIES.items() if text.startswith("# %s\n" % title))
+        os.remove(os.path.join(self.wt, "docs/backlog/bugs/%s.md" % name))
 
     def brief(self, text=BATCH):
         self.write(BRIEF, text)
@@ -304,8 +305,8 @@ class BatchTest(Repo):
         self.assertEqual(self.rev("HEAD^{tree}"), tree)
         self.assertEqual([self.files(c) for c in log], [
             [BRIEF],
-            ["docs/BACKLOG.md", "pkg/a.go", "pkg/testdata/any", "pkg/two_test.go"],
-            ["docs/BACKLOG.md", "pkg/a.go", "pkg/testdata/three", "pkg/three_test.go"],
+            ["docs/backlog/bugs/two.md", "pkg/a.go", "pkg/testdata/any", "pkg/two_test.go"],
+            ["docs/backlog/bugs/three.md", "pkg/a.go", "pkg/testdata/three", "pkg/three_test.go"],
             ["README"]])
         self.assertIn("bug 1: moved pkg/testdata/any, pkg/two_test.go into " + log[1][:12], err)
         self.assertIn("bug 2: moved pkg/testdata/three, pkg/three_test.go into " + log[2][:12], err)
@@ -338,9 +339,7 @@ class BatchTest(Repo):
         pin = self.brief()
         self.fix_two()
         self.write("pkg/a.go", self.code(2, 3))
-        with open(os.path.join(self.wt, "docs/BACKLOG.md")) as f:
-            text = f.read()
-        self.write("docs/BACKLOG.md", text.replace("- Fix: three.", "- Fix: what is left of three."))
+        self.write("docs/backlog/bugs/three.md", ENTRIES["three"].replace("three.", "what is left of three."))
         self.commit("fix(pkg): three, in part")
         log, _ = self.move(pin)
         self.assertIn("pkg/three_test.go", self.files(log[2]))
@@ -368,9 +367,7 @@ class BatchTest(Repo):
         pin = self.brief()
         self.write("pkg/a.go", self.code(2, 1))
         self.drop("`Two` is one")
-        with open(os.path.join(self.wt, "docs/BACKLOG.md")) as f:
-            text = f.read()
-        self.write("docs/BACKLOG.md", text.replace("- Fix: three.", "- Fix: three, alone."))
+        self.write("docs/backlog/bugs/three.md", ENTRIES["three"].replace("three.", "three, alone."))
         self.commit("fix(pkg): two")
         self.fix_three()
         log, _ = self.move(pin)
