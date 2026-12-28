@@ -10,6 +10,7 @@ Each also answers `--help`.
 | [`apron-tui tail`](#apron-tui-tail) | Prints a server's live messages, one line each, or as JSON. |
 | [`apron-tui logout`](#apron-tui-logout) | Removes the stored account and local state of a server. |
 | [`apron-tui check`](#apron-tui-check) | Shows a server's protocol version and capabilities, without signing in. |
+| [`apron-tui servers`](#apron-tui-servers) | Lists the servers set up on this machine, with their accounts and folders, without connecting. |
 | [`apron-tui keys`](#apron-tui-keys) | Shows what your terminal sends for keys, pastes and the mouse. |
 | [`apron-tui config init`](#apron-tui-config) | Creates a `config.toml` that lists every setting, commented out. |
 
@@ -36,10 +37,10 @@ answer is never saved. Without a terminal to ask on (stdin and stderr), the
 answer is no. `--insecure` answers yes ahead of time, for development.
 
 An address may carry a secret in its query (`wss://chat.example/ws?key=…`).
-`login`, `tail`, `logout` and `check` print an address without its query,
-and so do the UI's own lines. A command printed for you to copy shows `?…`
-in its place, and the first one in a run is followed by `(the address's
-query is hidden: type it in place of ?…)`. In the UI the note shows in
+`login`, `tail`, `logout`, `check` and `servers` print an address without
+its query, and so do the UI's own lines. A command printed for you to copy
+shows `?…` in its place, and the first one in a run is followed by `(the
+address's query is hidden: type it in place of ?…)`. In the UI the note shows in
 each sign-in's pane, and in the status bar beside the command. What is
 stored and what is dialed keep the whole address.
 
@@ -403,6 +404,75 @@ one is checked. The exit code is 0 when every server answered; 1 when one
 could not be reached, or you said no to an insecure address; and 2 for a usage
 error, or an insecure address with no terminal to ask on (see [Server
 addresses](#server-addresses)).
+
+## `apron-tui servers`
+
+```text
+apron-tui servers
+```
+
+Lists the servers in `servers.toml` from the files on this machine. It
+connects to nothing and creates or changes nothing, so it works over SSH,
+and also when `config.toml` is broken and the UI does not start: this
+command does not read it.
+
+```text
+$ apron-tui servers
+wss://chat.example/ws
+  account  token, @alice
+  files    ~/.local/state/apron-tui/servers/<key>
+  logs     ~/.local/state/apron-tui/logs/<key>
+
+wss://other.example/
+  account  none stored
+
+wss://third.example/ws
+  account  can't be read: <reason>
+  files    ~/.local/state/apron-tui/servers/<key>
+
+servers.toml: an entry has no address
+```
+
+Each entry is one block, in the order of the file; two spellings of one
+address are listed once. The address is printed without its query
+([Server addresses](#server-addresses)), so two servers whose addresses
+differ only in the query have the same first line.
+
+- `account` is the sign-in scheme and the `user_id` of the stored account,
+  never its token: `token, @alice` (a passkey sign-in stores a token, so
+  it shows so too), `guest, new each connection, last @guest_1` for a
+  guest without a token, or `none stored`. Before a `user_id` is stored,
+  that part is left out. An account file that can't be read says why.
+- `files` is the directory of the server's state and `logs` that of its
+  logs, each only when it is there.
+- An entry that is not a valid address is one line, `servers.toml:`, the
+  entry and what is wrong with it. The entry is shown without its query, and
+  with `…@` in place of a user name or password. What follows a `#` stays,
+  so a sign-in or invite link listed by mistake shows its token. Where it
+  can't be told where a user name or password ends, or only the query is
+  wrong, `(address hidden)` stands for the whole entry. An empty entry is
+  `servers.toml: an entry has no address`.
+
+The command can't tell whether a stored token still works: only
+connecting tells. What a server says about itself is
+[`apron-tui check`](#apron-tui-check).
+
+With no server listed, it says so on stderr and prints nothing on stdout.
+When `servers.toml` can't be read, it prints one `servers:` line on stderr
+and no list; so it does when the file, or any directory above it, is a link
+whose target is missing. For a file that is not a valid server list, that
+line gives the path and either the line number of the syntax mistake, or
+that the file holds an unknown key or a value of the wrong type. It quotes
+none of the file's text, which may hold a secret.
+
+The command takes no argument. One that you give is named in the error
+without its query, user name or password, as an entry is, and without what
+follows a `#`, where a sign-in or invite link has its token.
+
+Exit status: 0 when all was read, no server listed included, and for
+`--help`; 1 when an account or an entry could not be read (the whole list is
+still printed), when `servers.toml` or the directories could not, or when
+the list could not be written (a full disk); 2 for a usage error.
 
 ## `apron-tui keys`
 

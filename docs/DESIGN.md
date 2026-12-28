@@ -107,7 +107,7 @@ What we do with each extension of the spec (`extensions/` upstream, read at
 Package names are unchanged from revision 1.
 
 ```text
-cmd/apron-tui/               main: login, logout, tail, pipe, keys, check, config, default UI
+cmd/apron-tui/               main: login, logout, tail, pipe, keys, check, config, servers, default UI
 cmd/apron-conform-adapter/   adapter for protocol/tests/conformance/conform_client.py (not shipped)
 internal/proto/      frame types, envelope codec, request/response matching, dispatch
 internal/store/      in-memory record store: replay rule, coverage segments, page validation, unread (pure, no I/O)
@@ -211,14 +211,14 @@ Rules that tests enforce (`internal/archtest`):
   input widgets take plain strings, so every path that puts text into an input
   calls `sanitize` explicitly; D§9.1 lists those paths, and a test covers them.
 - The CLI commands (`login`, also when the UI runs it; `logout`; `tail`;
-  `pipe`; `keys`) print server data (`title`, `labels`, `welcome`, room
-  titles, error messages, message text) only through `out`, whose functions
-  take `sanitize.Safe` (and `render.Line`, below). A test fails when a file
-  under `cmd/` or of `signin` writes to `os.Stdout` or `os.Stderr` in any
-  other way (V-S-5). The one exception is
-  `notify`'s out-of-band sequences, such as the OSC 52 copy of the sign-in
-  link: they carry text only base64-encoded, so nothing in it can end the
-  sequence or reach the screen.
+  `pipe`; `keys`; `servers`) print server data (`title`, `labels`,
+  `welcome`, room titles, error messages, message text) only through `out`,
+  whose functions take `sanitize.Safe` (and `render.Line`, below). A test
+  fails when a file under `cmd/` or of `signin` writes to `os.Stdout` or
+  `os.Stderr` in any other way (V-S-5). The one exception is `notify`'s
+  out-of-band sequences, such as the OSC 52 copy of the sign-in link: they
+  carry text only base64-encoded, so nothing in it can end the sequence or
+  reach the screen.
   `out` also writes `render.Line`s (`Lines`, for the sign-in's welcome, D§7.2):
   on a terminal the line's text goes through `out`'s own final
   `sanitize.Block` pass as a whole (a second guard: `render` already keeps
@@ -5719,8 +5719,14 @@ mockup; this is what it must cover.
 - Editing is by actions, not by an editor of the files: adding a server is
   the sign-in (D§7.1), removing it is signing out, with a confirmation. The
   UI never rewrites `config.toml` (D§7.1). Opening it in `$EDITOR` is
-  Preferences' `e` (slice M2.2h2, docs/PLAN.md); an `apron-tui servers`
-  command that prints the panel is in docs/BACKLOG.md.
+  Preferences' `e` (slice M2.2h2, docs/PLAN.md).
+- `apron-tui servers` (`docs/briefs/fix-servers-command.md`) lists, from
+  the files alone, each server's address without its query, the stored
+  account's scheme and `user_id` (never the token), and its state and log
+  directories. The panel differs: its `Account` row is this run's latest
+  sign-in, not the stored account, and it has no row for the logs. The
+  command reads no `config.toml`, connects to nothing, takes no lock and
+  writes nothing.
 - `apron-tui check [<address> ...]` (2026-12-05, ahead of the panel)
   prints what the panel's top shows of the server frame (title, protocol
   version, `agent`, sign-in schemes, capabilities) without signing in:
@@ -6301,7 +6307,7 @@ Where it is applied:
 | Terminal embed bytes | Only into the VT emulator (D§9.4) |
 | `append` live text | Decoded, edited (U+0008, U+000C), then treated as message text above |
 | Window title | D§8.1. Never server data. |
-| Everything a CLI command prints (`login`, `logout`, `tail`, `pipe`, `check`) | `out`, which takes `Safe` and `render.Line` (D§2; besides, the echo of what is typed, printable ASCII only): a line's SGR is `render`'s own (the sign-in's welcome, D§7.2). The sign-in URL is printed as `sanitize.URL` gives it. A raw-mode prompt echoes printable ASCII only. |
+| Everything a CLI command prints (`login`, `logout`, `tail`, `pipe`, `check`, `servers`) | `out`, which takes `Safe` and `render.Line` (D§2; besides, the echo of what is typed, printable ASCII only): a line's SGR is `render`'s own (the sign-in's welcome, D§7.2). The sign-in URL is printed as `sanitize.URL` gives it. A raw-mode prompt echoes printable ASCII only. |
 | Notification text (OSC 9/777) | D§8.11 |
 
 **The input widgets are outside the `Safe` type** (S-M11). Bubbles' textarea
