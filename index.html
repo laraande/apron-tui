@@ -218,17 +218,18 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <main>
 <section class="today">
  <h2>Today <small><a class="self" href="journal/2026-12.html#2026-12-28">Monday 28 December</a></small></h2>
- <p class="sum"><b>1</b> merged: 1 planned</p>
- <div class="bar" aria-hidden="true"><i class="plan" style="flex-grow:1"></i></div>
+ <p class="sum"><b>2</b> merged: 1 planned, 1 other</p>
+ <div class="bar" aria-hidden="true"><i class="plan" style="flex-grow:1"></i><i class="rest" style="flex-grow:1"></i></div>
  <details class="g" open><summary><span>In the plan</span><span class="n">1</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/705">#705</a> <span class="id">M3.12e1</span> a shared picture over the whole screen</li></ul></div></details>
- <details class="g"><summary><span>Opened, not merged that day</span><span class="n">2</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/708">#708</a> entries through 2026-12-27</li><li><a href="https://github.com/laraande/apron-tui/pull/709">#709</a> bump the go-modules group with 4 updates</li></ul></div></details>
+ <details class="g"><summary><span>Tooling, docs and the rest</span><span class="n">1</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/708">#708</a> entries through 2026-12-27</li></ul></div></details>
+ <details class="g"><summary><span>Opened, not merged that day</span><span class="n">1</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/709">#709</a> bump the go-modules group with 4 updates</li></ul></div></details>
  <details class="g"><summary><span>What reviews found</span><span class="n">1 PR</span></summary><div>
   <p><a href="https://github.com/laraande/apron-tui/pull/705">#705</a></p><ul><li><b>Checklist pass</b> (the brief&#39;s items against the branch): five tests did not assert all their item says (the first line at each width, the terminal asked once only, some states and orders, the narrow copy sentence, the author in the hand c…</li><li><b>Code review</b></li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: the same two code problems as above, and the N204 test was not named after its question.</li><li><b>Re-check of the fixes</b>: no findings.</li><li><b>Second code review</b> of the final diff: ten small points.</li></ul></div></details>
  <details class="g"><summary><span>Checks</span><span class="n">none failed</span></summary><div>
-  <p><strong>CI</strong> 6 runs: 3 passed, 3 running · median 4 min</p>
-  <p><strong>CodeQL</strong> 6 runs: 3 passed, 3 running · median 2 min</p>
+  <p><strong>CI</strong> 8 runs: 5 passed, 1 cancelled, 2 running · median 3 min</p>
+  <p><strong>CodeQL</strong> 8 runs: 7 passed, 1 running · median 2 min</p>
   <p><strong>Conformance</strong> 2 runs: 2 passed · median 1 min</p></div></details>
- <p class="more">Open to merge: median 10 h 59 min, longest 10 h 59 min (<a href="https://github.com/laraande/apron-tui/pull/705">#705</a>)</p>
+ <p class="more">Open to merge: median 7 h 50 min, longest 10 h 59 min (<a href="https://github.com/laraande/apron-tui/pull/705">#705</a>)</p>
  <p class="more"><a href="journal/2026-12.html#2026-12-28">This day in the archive</a></p>
 </section>
 <h2>Earlier</h2>
@@ -398,8 +399,8 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   <p><a href="https://github.com/laraande/apron-tui/pull/563">#563</a></p><ul><li><b>Code review</b>, 15 findings, all fixed:</li><li><b>Security review</b>, one low finding, fixed: the README said links &#34;never open by themselves&#34;, but <code>login</code> opens the sign-in link in a local browser.</li><li><b>Spec review</b>, no must-fix.</li></ul>
   <p><a href="https://github.com/laraande/apron-tui/pull/566">#566</a></p><ul><li><b>Code review</b> (9 findings).</li><li><b>Security review:</b> no findings.</li><li><b>Spec review</b> (2 findings, both fixed): the N25 test name, as above, and a</li><li><b>Checklist against the brief:</b> every item found.</li><li><b>No re-check or second code review:</b> the fixes changed only tests, docs</li><li><b>After the reviews:</b> the brief&#39;s correction, the removal of the backlog</li></ul></div></details>
  <details class="g"><summary><span>Checks</span><span class="n">none failed</span></summary><div>
-  <p><strong>CI</strong> 100 runs: 93 passed, 7 cancelled · median 5 min</p>
-  <p><strong>CodeQL</strong> 100 runs: 100 passed · median 2 min</p>
+  <p><strong>CI</strong> 99 runs: 92 passed, 7 cancelled · median 5 min</p>
+  <p><strong>CodeQL</strong> 99 runs: 99 passed · median 2 min</p>
   <p><strong>Conformance</strong> 12 runs: 11 passed, 1 cancelled · median 1 min</p></div></details>
  <p class="more">Open to merge: median 34 min, longest 15 h 55 min (<a href="https://github.com/laraande/apron-tui/pull/534">#534</a>)</p>
  <p class="more"><a href="journal/2026-12.html#2026-12-21">This day in the archive</a></p>
