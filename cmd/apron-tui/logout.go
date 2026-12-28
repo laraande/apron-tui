@@ -75,7 +75,7 @@ func logoutWith(ctx context.Context, env logoutEnv, args []string, o, e *out.Pri
 		return 2
 	}
 	if len(pos) > 1 {
-		e.Printf("logout: unexpected argument %s", sanitize.Line(pos[1]))
+		e.Printf("logout: unexpected argument %s", sanitize.Line(argShown(pos[1])))
 		return 2
 	}
 	var arg string

@@ -85,7 +85,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	case "config":
 		return runConfig(rest[1:], o, e)
 	}
-	e.Printf("apron-tui: unknown command %s", sanitize.Line(rest[0]))
+	e.Printf("apron-tui: unknown command %s", sanitize.Line(argShown(rest[0])))
 	fs.Usage()
 	return 2
 }

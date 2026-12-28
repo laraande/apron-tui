@@ -160,15 +160,15 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 const noAddress = "(no address)"
 
 // hiddenAddress is the row of an entry in which any part may be a user
-// name, password or query: its host is not known, or an @ is left
-// outside its query (N79).
+// name, password or query: which part is its host is not known, or an @ is
+// left outside its query (N79).
 const hiddenAddress = "(address hidden)"
 
 // badEntry is how an entry of servers.toml that addr.Normalize refused
-// (err) shows in the UI: the entry without its query and any user name
-// or password (shown as "…@"), and its problem in check's words (check
-// shows the entry the same way). An entry with no address shows as
-// "(no address)", one in which any part may be a secret as
+// (err) shows in the UI: the entry without its query, any user name or
+// password (shown as "…@") and what follows a # ("#…"), and its problem in
+// check's words (check shows the entry the same way). An entry with no
+// address shows as "(no address)", one in which any part may be a secret as
 // "(address hidden)".
 func badEntry(raw string, err error) (shown, problem string) {
 	raw = strings.TrimSpace(raw)
@@ -182,30 +182,39 @@ func badEntry(raw string, err error) (shown, problem string) {
 	return shown, "servers.toml: " + shown + ": " + err.Error()
 }
 
-// entryShown is raw (trimmed) without its query and with "…@" in place
-// of a user name or password, which may be secrets (docs/DESIGN.md
-// §8.13), so that it never equals an address addr.Normalize returns (a
-// valid entry of the same server is its own row, and /add-server never
-// matches a bad one). "" when no host is left and hiddenAddress when
+// entryShown is raw (trimmed) without its query, with "…@" in place of a
+// user name or password and with "…" in place of what follows a # (a pasted
+// sign-in or invite link has its token there), which may be secrets
+// (docs/DESIGN.md §8.13), so that it never equals an address addr.Normalize
+// returns (a valid entry of the same server is its own row, and /add-server
+// never matches a bad one). "" when no host is left and hiddenAddress when
 // the host is not known, or when the cut entry is itself an address
-// addr.Normalize returns (the entry was refused for its query alone). An address
-// without a scheme shows with the wss:// that addr.Normalize would add.
-// It is cut without a URL parser, since the entry may not parse.
-// It does not use addr.Label for the query: the entry may not parse, and
-// a query before a fragment is cut while the fragment stays, which Label's
-// rules (everything from the first ? of an address that does not parse)
-// do not give.
+// addr.Normalize returns (the entry was refused for its query alone). An
+// address without a scheme shows with the wss:// that addr.Normalize would
+// add. It is cut without a URL parser, since the entry may not parse. It
+// does not use addr.Label for the query: the entry may not parse, and a
+// query before a fragment is cut while the # stays, which Label's rules
+// (everything from the first ? of an address that does not parse) do not
+// give.
 //
-// The user name and password end at the last @ of the authority. RFC
-// 3986 §3.2 ends the authority at the first / ? or #, but a password
-// typed with a ? or # in it would then show, and an @ in a query with no
-// path would end it at the query. So the authority is read both ways (up
-// to the first / ? or #, and up to the first /), and the entry is shown
-// only when both give the same host and that host is a host with at most
-// a numeric port: otherwise any part of it may be a secret. Then each ?
-// goes, up to the next # or the end. A fragment stays, it is the problem.
-// An @ left after that, in the path or fragment, may end a user name or
-// password that a / or # cut short, so the entry is hidden then too.
+// The user name and password end at the last @ of the authority. RFC 3986
+// §3.2 ends the authority at the first / ? or #, but a password typed with a
+// ? or # in it would then show, and an @ in a query with no path would end
+// it at the query. So the authority is read both ways (up to the first / ?
+// or #, and up to the first /), and the entry is shown only when both give
+// the same host and that host is a host with at most a numeric port:
+// otherwise any part of it may be a secret. A ? or # that ends the authority
+// with an @ anywhere after it hides the entry too: it may be part of a
+// password that also holds a /. After a path the @ is taken as the query's,
+// so a user name or password with a / and then a ? in it, where what comes
+// before the / reads as a host (https://ann:12/SE?CRET@h.example), shows up
+// to the ? or #: it can't be told from an address with a path and a query.
+//
+// Then each ? goes, up to the next # or the end. An @ left after that, in
+// the path or fragment, may end a user name or password that a / or # cut
+// short, so the entry is hidden then too. Only then is the fragment cut: the
+// # stays, it is the problem, with "…" for whatever follows the first one
+// (N79).
 func entryShown(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if !addr.HasScheme(raw) {
@@ -218,6 +227,10 @@ func entryShown(raw string) string {
 	if rest != withoutUserinfo(rest, "/") || !plainHost(rest) {
 		return hiddenAddress
 	}
+	if i := strings.IndexAny(rest, "/?#"); i >= 0 && rest[i] != '/' && strings.Contains(rest[i:], "@") {
+		return hiddenAddress
+	}
+	_, fragment, _ := strings.Cut(rest, "#") // as typed, its query too
 	var b strings.Builder
 	for {
 		before, after, ok := strings.Cut(rest, "?")
@@ -237,10 +250,14 @@ func entryShown(raw string) string {
 	if strings.Contains(b.String(), "@") {
 		return hiddenAddress
 	}
-	shown := scheme + "://" + b.String()
-	if cut {
-		return scheme + "://…@" + b.String()
+	kept := b.String()
+	if before, _, ok := strings.Cut(kept, "#"); ok && fragment != "" {
+		kept = before + "#…"
 	}
+	if cut {
+		return scheme + "://…@" + kept
+	}
+	shown := scheme + "://" + kept
 	// An entry refused for its query alone (a control character in it)
 	// is a valid address once the query is cut. Normalize is idempotent,
 	// so its outputs are its fixed points: a shown form it returns
@@ -364,11 +381,6 @@ func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
 		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, ReturnLF: cfg.ReturnKey == "lf",
 		MouseOff: cfg.Mouse != nil && !*cfg.Mouse,
 		LinksOff: cfg.TerminalLinks != nil && !*cfg.TerminalLinks, UpEditsLast: cfg.UpEditsLast != nil && *cfg.UpEditsLast}
-	// docs/DESIGN.md §8.10 (M3.12c2, B18): rex draws kitty graphics, which
-	// Bubble Tea picks for it only once the terminal has answered its check
-	// and with 256 colors or more; a tmux (by default) or screen in between
-	// does not pass them on.
-	opts.Kitty = strings.EqualFold(env.getenv("TERM_PROGRAM"), "rex") && env.getenv("TMUX") == "" && env.getenv("STY") == ""
 	// docs/DESIGN.md §8.11: the record in the terminal unless notify
 	// leaves it out, the bell when notify names it; OSC 9 and 777 come
 	// with M4, and say so once.
