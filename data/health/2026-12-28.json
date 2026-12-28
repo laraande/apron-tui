@@ -1,14 +1,14 @@
 {
  "date": "2026-12-28",
- "commit": "533e28f52b2327cdbe8afa0c5702ca71bb34a461",
+ "commit": "f5b14f893638509c290aece2a33073acee3f3128",
  "lines": {
-  "ci": 1556,
-  "docs": 70837,
+  "ci": 1582,
+  "docs": 70838,
   "integration": 1931,
   "production": 59034,
   "testdata": 17641,
   "testinfra": 2924,
-  "tests": 160877,
+  "tests": 161294,
   "tooling": 21932,
   "website": 20936
  },
@@ -31,7 +31,7 @@
   {
    "path": "cmd/apron-tui",
    "code": 3303,
-   "tests": 15412
+   "tests": 15829
   },
   {
    "path": "internal/signin",
