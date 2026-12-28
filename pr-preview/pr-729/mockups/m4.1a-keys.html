@@ -135,7 +135,7 @@ table.k th{font-weight:500;color:var(--mut)}
 
 <h2 class="sec">What this page leaves out</h2>
 <ul class="plain">
-<li>Several lines in the input, moving by words, and the editor: they are in <a href="m4.1-input.html" target="_blank" rel="noopener">the writing mockup</a>. Where the two differ, this one is newer.</li>
+<li>Several lines in the input (<kbd>Shift+Enter</kbd>, <kbd>Ctrl+J</kbd>), moving by words, and the editor: they are in <a href="m4.1-input.html" target="_blank" rel="noopener">the writing mockup</a>. Where the two differ, this one is newer.</li>
 <li>Pictures, links and threads only say that they would open, and <kbd>p</kbd>, which shows a picture in the room, is left out.</li>
 <li>Whether each key reaches apron-tui in rex, on the phone and in Terminal.app: that is checked in the terminals, not here.</li>
 </ul>
@@ -165,7 +165,7 @@ function reset(){
       msg("Ada","a1","14:15","and this is how it looked at the worst moment",{pic:"errors.png"}),
       msg("you","a4","14:18","thanks both, I will tell the tema",{mine:true}),
       msg("Bob","a2","14:21","can someone tell me when it is safe to deploy again?")]},
-     {n:"ops",un:0,d:draft(),m:[msg("Bob","a2","13:58","deploy of 0.4.1 is out")]},
+     {n:"ops",un:0,d:draft(),m:[msg("Bob","a2","13:58","deploy of 0.4.1 is out"),msg("you","a4","14:05","is the runbook up to date?",{mine:true,failed:true})]},
      {n:"design",un:3,d:draft(),m:[msg("Cleo","a3","14:19","new icons are ready to look at"),msg("Cleo","a3","14:20","the old ones stay until Friday"),msg("Cleo","a3","14:20","tell me what you think")]},
      {n:"random",un:0,d:draft(),m:[msg("Ada","a1","11:40","lunch at noon?")]}];
   cur=0;mode="write";under="write";sel=5;rcur=0;pick=0;q="";note="";quit=false;ask=null;done={};count=0;view=null;cut0=[];mouse=true;off=0;lines.length=0}
@@ -177,20 +177,21 @@ const TASKS=[
  ["copy","Copy the text of Bob's message about the graph","Select it, Enter, Copy text (or c)."],
  ["pic","Open Ada's picture","Select it, then Enter twice (or v)."],
  ["unread","Go to the room that has unread messages","n on a message or in the room list, or Ctrl+O and Enter."],
- ["keep","Write half a message, visit #ops, and come back to find it still there","Ctrl+O (or Ctrl+K), type ops, Enter. Then the same with general."],
+ ["keep","Write half a message, visit #ops, and come back to find it still there","Ctrl+O (or Ctrl+K), type ops, Enter. Then the same for the room you came from."],
  ["yank","Delete the end of something you wrote, then put it back","Type a few words, ← a few times, Ctrl+K, then Ctrl+Y or Ctrl+Z."],
  ["mouse","Turn the mouse off, as if to select text with it","/ and mouse, Enter. With a draft in the input: Esc first, then /."]];
 function did(k){if(!done[k]){done[k]=count;log("Task done: "+TASKS.find(t=>t[0]===k)[1])}}
 
 // ---- actions ----
-function go(i,keep){D().typing=false;cur=i;rm().un=0;sel=rm().m.length-1;rcur=i;off=0;mode=keep;
-  if(rm().n==="design")did("unread");if(rm().n==="ops"&&R[0].d.t.length)R[0].d.away=true;if(i===0&&D().away&&D().t.length)did("keep");log("now in #"+rm().n)}
+function go(i,keep){D().typing=false;if(R[i].n==="ops"&&i!==cur&&D().t.length)D().away=true;cur=i;rm().un=0;sel=rm().m.length-1;rcur=i;off=0;mode=keep;
+  if(rm().n==="design")did("unread");if(D().away&&D().t.length)did("keep");log("now in #"+rm().n)}
 function nextUnread(){for(let k=1;k<=R.length;k++){const i=(cur+k)%R.length;if(R[i].un){go(i,mode==="write"?"write":"msgs");return}}note="no unread room"}
 const step=d=>go((cur+d+R.length)%R.length,mode==="write"?"write":"msgs");
 function openSwitch(){under=mode==="write"?"write":"msgs";mode="switch";q="";pick=0}
 const hits=()=>R.map((r,i)=>({r,i})).filter(x=>x.r.n.includes(q.toLowerCase())).sort((a,b)=>(a.i===cur)-(b.i===cur)||(b.r.un>0)-(a.r.un>0));
 function setText(s){const d=D();d.t=[...s];d.pos=d.t.length;d.undo=[];d.typing=false}
-function startEdit(m){const d=D();d.hold=d.t.join("");d.edit=m;d.reply=null;setText(m.body);mode="write"}
+function endEdit(){const d=D();if(d.edit){d.edit=null;setText(d.hold||"");d.hold=null}}
+function startEdit(m){endEdit();const d=D();d.hold=d.t.join("");d.edit=m;d.reply=null;setText(m.body);mode="write"}
 function say(s){note=s;log(s)}
 function acts(m){
   if(m.gap)return[["","Load them",()=>load(m)],["","Mark read past them",()=>say("marked read past the gap")]];
@@ -199,7 +200,7 @@ function acts(m){
   if(m.long)a.push(["",m.fold?"Unfold":"Fold",()=>{m.fold=!m.fold}]);
   if(m.pic)a.push(["v","View picture",()=>{view={t:m.pic,l:["","   (the picture, as large as the screen)"]};mode="view";did("pic")}]);
   if(m.link)a.push(["o","Open link",()=>say("opens "+m.link+" in your browser")]);
-  a.push(["r","Reply",()=>{D().reply=m;mode="write"}],["+","React…",()=>{mode="react"}],["t","Start a thread",()=>say("a thread would open here")]);
+  a.push(["r","Reply",()=>{endEdit();D().reply=m;mode="write"}],["+","React…",()=>{mode="react"}],["t","Start a thread",()=>say("a thread would open here")]);
   a.push(["c","Copy text",()=>{say("copied the text");if(m.link)did("copy")}]);
   if(m.mine)a.push(["e","Edit",()=>startEdit(m)],["d","Delete",()=>{ask={q:"delete this message? y/N",yes:()=>{drop(m);say("deleted")}}}]);
   if(!m.pic)a.push(["v","Read as plain text",()=>{view={t:m.who+"  "+m.t,l:wrap(m.body,Math.min(+S.size-4,70))};mode="view"}]);
@@ -209,13 +210,13 @@ function drop(m){const a=rm().m;a.splice(a.indexOf(m),1);sel=Math.min(sel,a.leng
 function load(m){const a=rm().m,i=a.indexOf(m);a.splice(i,1,msg("Cleo","a3","13:40","is the deploy still on for two?"),msg("Ada","a1","13:41","yes"));sel=i+1;say("loaded the earlier messages")}
 const CMDS=[["/keys","every key",()=>{mode="help"}],["/log","the server's log",()=>say("the server panel would open")],["/mouse","mouse on or off",()=>{mouse=!mouse;say(mouse?"mouse on":"mouse off: select text with it; /mouse turns it on");if(!mouse)did("mouse")}],
  ["/mute","mute this room",()=>{rm().mute=!rm().mute;say(rm().mute?"muted":"no longer muted")}],["/prefs","the Preferences",()=>say("the Preferences would open")],["/quit","leave apron-tui",()=>{quit=true}],
- ["/read","mark this room read",()=>say("marked read")],["/reconnect","connect again now",()=>say("still connected")]];
+ ["/read","mark this room read",()=>say("marked read")],["/refresh","read a room you have not joined again",()=>say("nothing new")],["/reconnect","connect again now",()=>say("still connected")]];
 const cmds=()=>CMDS.filter(c=>c[0].slice(1).startsWith(q.toLowerCase()));
 function openCmds(){under=mode;mode="cmds";q="";pick=0}
 
 // ---- editing: one line ----
 function mark(typing){const d=D();if(!(typing&&d.typing))d.undo.push([d.t.slice(),d.pos]);d.typing=typing;if(d.undo.length>50)d.undo.shift()}
-function del(a,b,keep){const d=D();if(a>=b)return;mark(false);const x=d.t.splice(a,b-a);d.pos=a;if(keep){cut0=x;d.cutdone=true}}
+function del(a,b,keep){const d=D();if(a>=b)return;mark(false);const x=d.t.splice(a,b-a);d.pos=a;if(keep){cut0=x;d.undo[d.undo.length-1][2]=true}}
 function send(){const d=D(),t=d.t.join("").trim();if(!t){note="nothing to send";return}
   if(d.edit){d.edit.body=t;d.edit.ed=true;if(/\bteam\b/.test(t)&&!/tema/.test(t))did("fix");d.edit=null;setText(d.hold||"");d.hold=null;say("saved");return}
   rm().m.push(msg("you","a4","14:30",t,{mine:true,re:d.reply}));if(d.reply&&d.reply.who==="Bob"&&/safe to deploy/.test(d.reply.body))did("reply");
@@ -223,7 +224,7 @@ function send(){const d=D(),t=d.t.join("").trim();if(!t){note="nothing to send";
 function writeKey(k){const d=D();
   switch(k){
   case"Enter":send();break;
-  case"Escape":if(d.edit){d.edit=null;setText(d.hold||"");d.hold=null}else if(d.reply)d.reply=null;else{mode="msgs";sel=rm().m.length-1}break;
+  case"Escape":if(d.edit)endEdit();else if(d.reply)d.reply=null;else{mode="msgs";sel=rm().m.length-1}break;
   case"ArrowUp":if(!d.t.length){mode="msgs";sel=rm().m.length-1}else d.pos=0;break;
   case"ArrowDown":d.pos=d.t.length;break;
   case"ArrowLeft":d.pos=Math.max(0,d.pos-1);d.typing=false;break;
@@ -235,8 +236,8 @@ function writeKey(k){const d=D();
   case"Ctrl+W":{let a=d.pos;while(a&&d.t[a-1]===" ")a--;while(a&&d.t[a-1]!==" ")a--;del(a,d.pos,true);break}
   case"Ctrl+U":del(0,d.pos,true);break;
   case"Ctrl+K":if(d.pos<d.t.length){del(d.pos,d.t.length,true);note="deleted to the end · Ctrl+Y puts it back"}else openSwitch();break;
-  case"Ctrl+Y":if(cut0.length){mark(false);d.t.splice(d.pos,0,...cut0);d.pos+=cut0.length;if(d.cutdone)did("yank")}else note="nothing to put back";break;
-  case"Ctrl+Z":{const u=d.undo.pop();if(u){[d.t,d.pos]=u;d.typing=false;if(d.cutdone)did("yank")}else note="nothing to undo";break}
+  case"Ctrl+Y":if(cut0.length){mark(false);d.t.splice(d.pos,0,...cut0);d.pos+=cut0.length;did("yank")}else note="nothing to put back";break;
+  case"Ctrl+Z":{const u=d.undo.pop();if(u){[d.t,d.pos]=u;d.typing=false;if(u[2])did("yank")}else note="nothing to undo";break}
   case"/":if(!d.t.length){openCmds();break} // falls through
   default:if(len(k)===1){mark(true);d.t.splice(d.pos++,0,k)}else return false}
   return true}
@@ -260,7 +261,8 @@ function roomKey(k){if(len(k)===1)k=k.toLowerCase();
   switch(k){case"ArrowUp":case"k":rcur=Math.max(0,rcur-1);break;case"ArrowDown":case"j":rcur=Math.min(R.length-1,rcur+1);break;
   case"Enter":go(rcur,"msgs");break;case"ArrowRight":case"l":mode="msgs";break;case"Escape":case"i":mode="write";break;
   case"m":R[rcur].mute=!R[rcur].mute;say(`#${R[rcur].n} ${R[rcur].mute?"muted":"no longer muted"}`);break;
-  case"n":nextUnread();break;case"/":mode="msgs";openCmds();break;case"?":mode="help";break;default:return false}return true}
+  case"c":say("copied a link to #"+R[rcur].n);break;case",":say("the Preferences would open");break;
+  case"n":nextUnread();break;case"/":openCmds();break;case"?":mode="help";break;default:return false}return true}
 function listKey(k,n,run,back){
   switch(k){case"ArrowUp":case"Ctrl+P":pick=(pick-1+n)%Math.max(1,n);break;case"ArrowDown":case"Ctrl+N":pick=(pick+1)%Math.max(1,n);break;
   case"Enter":if(n)run(pick);break;case"Escape":back();break;default:return false}return true}
@@ -270,6 +272,7 @@ function key(k){
   let ok=true;
   if(ask){const a=ask;ask=null;if(k.toLowerCase()==="y")a.yes();else log("answered no")}
   else if(k==="Ctrl+C")quit=true;
+  else if(k==="Ctrl+O"&&(mode==="help"||mode==="cmds")){mode=under;openSwitch()}
   else if(mode==="view"){if(/^(Escape|q|v)$/.test(k))mode="msgs"}
   else if(mode==="help"){if(/^(Escape|q|\?)$/.test(k)||k==="Ctrl+/")mode=under}
   else if(mode==="react"){if(/^[1-5]$/.test(k)){M().re2="👍❤️😂🎉👀".match(/\p{Extended_Pictographic}\uFE0F?/gu)[k-1];mode="msgs";log("reacted")}else if(k==="Escape")mode="msgs"}
@@ -285,12 +288,12 @@ function key(k){
   else if(k==="Ctrl+P"||k==="Alt+ArrowUp")step(-1);
   else if(k==="Alt+A")nextUnread();
   else if(k==="F1"||k==="Ctrl+/"){under=mode;mode="help"}
-  else if(k==="Ctrl+T")note="connected; Ctrl+T works while disconnected";
+  else if(k==="Ctrl+T")note="connected already";
   else{const was=mode;ok=mode==="write"?writeKey(k):mode==="rooms"?roomKey(k):msgKey(k);if(mode==="help")under=was}
   render();return ok}
 
 // ---- drawing ----
-function box(title,rows,foot,w){const o=[[["┌─ ","f"],[title,"b"],[" "+"─".repeat(Math.max(0,w-5-len(title)))+"┐","f"]]];
+function box(title,rows,foot,w){title=cut(title,w-6);const o=[[["┌─ ","f"],[title,"b"],[" "+"─".repeat(Math.max(0,w-5-len(title)))+"┐","f"]]];
   rows.forEach(r=>o.push([["│","f"],...fit(r,w-2),["│","f"]]));o.push([["└"+"─".repeat(Math.max(0,w-5-len(foot)))+" ","f"],[foot,"f"],[" ─┘","f"]]);return o}
 const row=(on,l,r,w)=>[[on?" ▶ ":"   ","b"],[l+" ".repeat(Math.max(1,w-6-len(l)-len(r))),on?"cy":""],[r,"f"]];
 function screen(){
@@ -306,6 +309,7 @@ function screen(){
     const l=wrap(m.body,PW-5);(m.fold?l.slice(0,2):l).forEach(x=>pl.push([[["   ",""],[x,""]],mi]));
     if(m.fold)pl.push([[["   ",""],[`… ${Math.max(1,l.length-2)} more lines`,"y"]],mi]);
     if(m.pic)pl.push([[["   ",""],["▤ "+m.pic,"g"],["  340 KB","f"]],mi]);
+    if(m.failed)pl.push([[["   ",""],["! not sent · Enter tries again · d drops it","r"]],mi]);
     if(m.re2)pl.push([[["   ",""],["["+m.re2+" 1]","f"]],mi])});
   const max=Math.max(0,pl.length-BH);
   if(mode==="write")off=max;else{const a=pl.findIndex(x=>x[1]===sel);let b=a;while(pl[b+1]&&pl[b+1][1]===sel)b++;if(b>=off+BH)off=b-BH+1;if(a<off)off=a}
@@ -319,7 +323,7 @@ function screen(){
   if(mode==="cmds"){const h=cmds();ov=box("/"+q,h.length?h.map((x,i)=>row(i===pick,x[0],x[1],bw)):[[["   no such command","f"]]],"Enter runs it · Esc",bw);top=low()}
   if(mode==="react"){ov=box("react",[[["  1 👍 2 ❤️ 3 😂 4 🎉 5 👀","" ]]],"1–5 pick · Esc",bw);top=low()}
   if(mode==="help"){const w=PW-2,L=[["b","Writing"],["Esc","to the messages, and back"],["Ctrl+O","go to a room"],["/","the commands"],["Ctrl+K  Ctrl+U","cut to end, start"],["Ctrl+Y  Ctrl+Z","put it back, undo"],
-     ["b","On a message"],["Enter","all its actions"],["r + t e c d","as in that menu"],["o v","open link, view"],["n","next unread room"],["1–9","room by number"],["b","In the room list ( ← )"],["Enter  m","go there, mute"],["b","Anywhere"],["Ctrl+N Ctrl+P","next, previous room"],["Ctrl+/  ?","this list"],["Ctrl+C","quit"]];
+     ["b","On a message"],["Enter","all its actions"],["r + t e c d","as in that menu"],["o v","open link, view"],["n","next unread room"],["1–9","room by number"],["b","In the room list ( ← )"],["Enter m c","go there, mute, copy link"],["b","Anywhere"],["Ctrl+N Ctrl+P","next, previous room"],["Ctrl+/  ?","this list"],["Ctrl+C","quit"]];
     const kw=phone()?13:16;ov=box("keys",L.map(([a,b])=>a==="b"?[[" "+b,"b"]]:[["  "+a+" ".repeat(Math.max(1,kw-len(a))),"y"],[b,""]]),"Esc closes",w);top=0}
   const side=[[["Example Chat","b"]],...R.map((r,i)=>[[mode==="rooms"&&i===rcur?"▶":" ","b"],[`${i+1} `,"f"],["#"+r.n,i===cur?"cy":r.un?"b":r.mute?"f":""],[r.un?` ${r.un}`:r.mute?" muted":"",r.un?"r":"f"]])];
   let out;
@@ -329,9 +333,9 @@ function screen(){
     shown.forEach((r,i)=>out.push(html([[from+i===0?"› ":"  ","b"],...r])))}
   const B={write:d.edit?" EDIT ":d.reply?` REPLY → ${d.reply.who} `:" WRITE ",msgs:" MESSAGES ",rooms:" ROOMS ",menu:" MENU ",switch:" SWITCH ",cmds:" COMMANDS ",react:" REACT ",help:" HELP ",view:" VIEW "};
   const p=phone(),h={write:d.edit?"Enter save · Esc cancel":d.reply?"Enter send · Esc cancel":p?"Esc messages · / commands":"Esc messages · Ctrl+O rooms · / commands",
-    msgs:p?"Enter actions · Esc write":"Enter actions · r reply · ↑↓ move · ← rooms · ? keys · Esc write",rooms:"Enter go · m mute · n unread · → messages · Esc write",menu:"↑↓ move · Enter · Esc",switch:"type a name · Enter · Esc",cmds:"↑↓ move · Enter · Esc",react:"1–5 · Esc",help:"Esc closes",view:"q close"}[mode];
+    msgs:p?"Enter actions · Esc write":"Enter actions · Esc write · ? keys · ↑↓ move · ← rooms · r reply",rooms:"Enter go · m mute · n unread · → messages · Esc write",menu:"↑↓ move · Enter · Esc",switch:"type a name · Enter · Esc",cmds:"↑↓ move · Enter · Esc",react:"1–5 · Esc",help:"Esc closes",view:"q close"}[mode];
   const badge=ask?[" CONFIRM ","rv"]:[B[mode],mode==="write"?"bi":"bs"],mid=ask?ask.q:note||(p?"#"+rm().n:""),right=ask?"y yes · n no":h;
-  const room=W-len(badge[0])-1;let r=right;if(len(mid)+len(r)+2>room&&mid&&(ask||note))r=r.split(" · ").pop();if(len(mid)+len(r)+2>room)r="";
+  const room=W-len(badge[0])-1;let r=right;while(r&&len(mid)+len(r)+2>room)r=r.split(" · ").slice(0,-1).join(" · ");
   out.push(html([badge,...fit([[" "+mid,ask||note?"y":""]],room-len(r)),[" "+r,"f"]]));
   return out}
 const KEYS={write:["Enter","Escape","ArrowUp","ArrowLeft","ArrowRight","Backspace","/","Ctrl+O","Ctrl+K","Ctrl+A","Ctrl+E","Ctrl+W","Ctrl+U","Ctrl+Y","Ctrl+Z","Ctrl+/","Ctrl+N","Ctrl+P","Alt+A"],
