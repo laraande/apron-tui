@@ -27,7 +27,8 @@ type Options struct {
 	// quote.
 	Addresses *Addresses
 	// Cards, when not nil, takes each card's rows in the lines Body
-	// returns (M3.12c2).
+	// returns (M3.12c2), and the cells of its preview hint, which a tap is
+	// tested against (M3.12c3).
 	Cards *[]CardSpan
 	// noTarget: the text drawn is that of a link with no destination, which
 	// draws nothing else, so its URLs go to Addresses too.
