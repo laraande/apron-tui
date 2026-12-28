@@ -143,8 +143,8 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/716">#716</a></p><ul><li><b>Code review</b></li><li><b>Security review</b>: no findings.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/717">#717</a></p><ul><li><b>Code review</b> (10 findings): nine fixed (among them the exit status of a list that could not be written, a link to a missing <code>servers.toml</code>, folder rows for paths that are not there, and the README&#39;s list).</li><li><b>Security review</b>: no findings.</li><li><b>Re-check of those fixes</b> (5 findings, all low) <b>and second code review</b> (7 findings, two of them important, some the same).</li><li><b>Last re-check</b> (3 findings).</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>42 runs: 35 passed, 5 cancelled, 2 running · median 3 min</dd>
-  <dt>CodeQL</dt><dd>43 runs: 41 passed, 2 running · median 2 min</dd>
+  <dt>CI</dt><dd>42 runs: 36 passed, <span class="bad">1 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52372444291">#720</a>), 5 cancelled · median 3 min</dd>
+  <dt>CodeQL</dt><dd>43 runs: 43 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>13 runs: 13 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 28 min, longest 10 h 59 min (<a href="https://github.com/laraande/apron-tui/pull/705">#705</a>)</dd>
  </dl>
@@ -355,7 +355,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/522">#522</a></p><ul><li><b>Code review</b> (12 findings):</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix.</li><li><b>Re-check</b> of the fixes: the docs said <code>R</code> after a sign-out shows</li><li><b>Second code review</b> (7 nits): the gate&#39;s doc comment and two</li><li><b>After the reviews</b>: the rebase onto main, the edit save brought</li><li><b>After opening</b>: main moved and the PR conflicted in</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/531">#531</a></p><ul><li><b>Code review</b> (high), 14 findings:</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix; six should-fix, all docs:</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>147 runs: 120 passed, <span class="bad">2 failed</span> (docs, ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50750824060">m3/react-write</a>; test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50686663941">fix/stale-handcheck-scenarios</a>), 25 cancelled · median 4 min</dd>
+  <dt>CI</dt><dd>146 runs: 120 passed, <span class="bad">2 failed</span> (docs, ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50750824060">m3/react-write</a>; test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50686663941">fix/stale-handcheck-scenarios</a>), 24 cancelled · median 4 min</dd>
   <dt>CodeQL</dt><dd>145 runs: 145 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>23 runs: 23 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 20 min, longest 20 h 45 min (<a href="https://github.com/laraande/apron-tui/pull/455">#455</a>)</dd>
@@ -526,8 +526,8 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/220">#220</a></p><ul><li><b>Security review:</b> no findings.</li><li><b>Code review</b>, important:</li><li><b>Re-check of the fixes:</b> the new rerun trigger could never be true, because a brief change goes right after the brief, before the earlier run&#39;s commits.</li><li><b>Outsider read of this description:</b> Why and What rewritten without internal terms.</li><li><b>Short review of the re-check fixes and the ledger commit:</b> all three fixes confirmed, the ledger commit changes exactly the 13 rows.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/221">#221</a></p><ul><li><b>Code review</b>, two real gaps, both fixed with a failing test first:</li><li><b>Code review</b>, guide wording the branch left out of step, all fixed:</li><li><b>Code review</b>, nits: the backlog field check matched names by prefix (now whole); a backticked path before a quoted name is now read; unquoted new section names quoted; the wrap prompt line names the rule&#39;s inputs; a &#34;the rule above&#34; poin…</li><li><b>Security review</b>: no findings; nothing private in the diff or the description.</li><li><b>Re-check of the fixes</b>: no bugs.</li><li><b>After the reviews</b>: the ledger status commit (ten rows <code>open</code> → <code>applied #221</code>); <code>proposals.py check</code> passes and <code>make check</code> passed again.</li><li><b>The outsider read</b> of this description asked for plainer words; rewritten.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>103 runs: 92 passed, <span class="bad">1 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/49005510736">main</a>), 10 cancelled · median 3 min</dd>
-  <dt>CodeQL</dt><dd>102 runs: 102 passed · median 2 min</dd>
+  <dt>CI</dt><dd>104 runs: 93 passed, <span class="bad">1 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/49005510736">main</a>), 10 cancelled · median 3 min</dd>
+  <dt>CodeQL</dt><dd>103 runs: 103 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>9 runs: 9 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 28 min, longest 6 h 39 min (<a href="https://github.com/laraande/apron-tui/pull/218">#218</a>)</dd>
  </dl>
@@ -553,7 +553,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/210">#210</a></p><ul><li><b>Code review</b>, important: (1) docs/HANDCHECK.md said the hand-check runner always comes from <code>main</code>; only publishing enforces that, and <code>RUNNER=pr</code> runs the PR&#39;s own.</li><li><b>Code review</b>, nits (C3–C11): the <code>/add-server</code> follow-ups held a spec bug filed as a chore (split into a Bugs entry, the maintainer&#39;s choice); the chain entry credited the ruleset to #190; CHAIN.md linked the chain entry by its old tit…</li><li><b>Code review</b>, description: nine unexplained terms above &#34;How it was tested&#34;; rewritten.</li><li><b>Security review</b>: no findings (no private data; review rules only made stricter; changed security claims checked against the code).</li><li><b>Re-check</b> of the fix commits: none.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>105 runs: 94 passed, <span class="bad">1 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/48928155041">chore/backlog-kind-field</a>), 10 cancelled · median 3 min</dd>
-  <dt>CodeQL</dt><dd>104 runs: 104 passed · median 2 min</dd>
+  <dt>CodeQL</dt><dd>105 runs: 105 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>4 runs: 3 passed, 1 cancelled · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 36 min, longest 16 h 51 min (<a href="https://github.com/laraande/apron-tui/pull/184">#184</a>)</dd>
  </dl>
