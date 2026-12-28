@@ -78,7 +78,7 @@ The status bar says `WRITE` here (`INSERT` until M4.1).
 | Delete to the start of the line | `Ctrl+U` | M4.1 | Most shells; pairs with `Ctrl+K`. Today it deletes the whole line |
 | Put back what was deleted | `Ctrl+Y` | M4.1 | Bash, Claude Code, WeeChat and irssi. Today it turns the mouse on or off |
 | Undo | `Ctrl+Z` | M4.1 | `Cmd+Z` everywhere else |
-| Write in your editor | `Ctrl+G`; `Ctrl+X` then `Ctrl+E` | M4.1 | Both as in Claude Code; zellij takes the first |
+| Write in your editor | `Ctrl+X` then `Ctrl+E`; `Ctrl+G` | M4.1 | Both as in Claude Code, the first also in bash. zellij, and Chrome on a Mac, take `Ctrl+G` |
 | Search what you sent | `Ctrl+R` | now | Every shell |
 | Complete a name or command | `Tab` | now | Every shell |
 | Commands | `/` in an empty input | now | Chat apps and Claude Code |
@@ -277,15 +277,19 @@ What the guidance says:
 | What | Takes | Use instead |
 |---|---|---|
 | zellij, unless locked | `Ctrl+` `G` `P` `T` `N` `H` `S` `O` `B` `Q`; `Alt+↑↓` and several letters | `Ctrl+K` for rooms, `Ctrl+X` `Ctrl+E` for the editor, `n` and `1`–`9` on a message |
+| Chrome on a Mac, in every app | `Ctrl+G`, for Gemini | `Ctrl+X` `Ctrl+E`; or turn it off in Chrome: Settings, Gemini in Chrome, "Show Gemini in Mac menu bar and turn on keyboard shortcut on Mac" |
 | screen | `Ctrl+A` | `Home`, or `Ctrl+A` then `a` |
 | tmux | `Ctrl+B`; holds `Esc` for a moment | `↑` in an empty input |
 | Terminal.app | `Alt`, until "Use Option as Meta key" is on; `Home`, `End`, `PgUp` and `PgDn` | the key in the same table without them |
 
 What each terminal was seen to send is in [TERMINALS.md](TERMINALS.md).
-**Not yet seen to arrive:** in rex, Terminal.app or Ghostty, `Ctrl+` `A` `E`
-`G` `O` `W` `X` `Z` and `/`; and any key at all from rex on the phone. They
-are checked in slice M4.1a, before the keys move; a key that does not arrive
-is changed here.
+**Seen in rex on the Mac on 2026-12-28:** `Ctrl+` `A` `E` `O` `W` `X` `Z` and
+`/`, and `Alt+↑`. `Ctrl+G` did not arrive: Chrome's shortcut for Gemini took
+it.
+
+**Not yet seen to arrive:** those keys in Terminal.app and Ghostty, and any
+key at all from rex on the phone. They are checked in slice M4.1a, before the
+keys move; a key that does not arrive is changed here.
 
 ## Sources
 
@@ -307,7 +311,8 @@ Terminal apps:
 [k9s](https://k9scli.io/topics/commands/),
 [Helix](https://github.com/helix-editor/helix/blob/master/book/src/keymap.md),
 [bash](https://www.gnu.org/software/bash/manual/bash.html),
-[zellij](https://github.com/zellij-org/zellij/tree/main/zellij-utils/assets/keybinds).
+[zellij](https://github.com/zellij-org/zellij/tree/main/zellij-utils/assets/keybinds),
+[Gemini in Chrome](https://support.google.com/chrome/answer/16988996).
 
 Guidance:
 [Apple, Keyboards](https://developer.apple.com/design/human-interface-guidelines/keyboards),
