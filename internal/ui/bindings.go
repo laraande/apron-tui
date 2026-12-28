@@ -399,7 +399,7 @@ var bindings = []row{
 	{act: actCopyLink, name: "Copy a link", keys: []binding{always("L", inSelection), always("L", inRooms)}, works: true},
 	// The view overlay (slice M2.4f2, B6, B8): v on a selected message,
 	// notice or tombstone; its keys are its own (viewKey).
-	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View as plain text"},
+	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View the picture that p opened, or the text"},
 	// The links view (slice M3.10a2, B15): o on a selected message or
 	// notice; its keys are its own (linksKey).
 	{act: actLinks, name: "Links", keys: []binding{always("o", inSelection)}, works: true, help: "List the links"},

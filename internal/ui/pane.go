@@ -330,6 +330,9 @@ func (m *Shell) paneState(i int, ev client.StateChanged) {
 		// Its rooms are gone from the sidebar; so are their panes.
 		m.dropPanes(i)
 	}
+	if ev.State == client.Closed {
+		m.dropViewPicture(i) // M3.12e1, B15; the room's drawn previews stay
+	}
 }
 
 // addNotice keeps a notice of server i in the room of the sidebar it
