@@ -5,6 +5,7 @@ import io
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1061,11 +1062,17 @@ class RebaseTest(unittest.TestCase):
 
     def test_a_submodule_main_moved_comes_from_the_local_copy(self):
         new = self.moved_submodule(copy_has_it=True)
+        old = sh(os.path.join(self.wt, "protocol"), "git", "rev-parse", "HEAD").strip()
         os.rename(self.fork, self.fork + "-away")  # no URL answers
         code, got, err = self.run_it()
         self.assertEqual((code, err), (0, ""))
         self.assertEqual((got["verdict"], got["applied"], got["submodules"]), ("ok", True, "updated"))
         self.assertSubmoduleAt(new)
+        # The documented undo.
+        sh(self.wt, "git", "reset", "-q", "--keep", got["old_head"])
+        self.assertIn("protocol", sh(self.wt, "git", "status", "--porcelain"))
+        sh(self.wt, "git", "submodule", "update", "-q", "--init")
+        self.assertSubmoduleAt(old)
 
     def test_a_submodule_commit_only_the_scratch_worktree_fetched_is_taken_from_it(self):
         new = self.moved_submodule(copy_has_it=False)
@@ -1091,6 +1098,49 @@ class RebaseTest(unittest.TestCase):
         self.assertIn("the branch was moved", err)
         self.assertIn("git -C %s submodule update --init" % self.wt, err)
         self.assertFalse(os.path.exists(self.scratch))
+
+    def test_a_submodule_update_that_hangs_still_prints_the_json(self):
+        self.moved_submodule(copy_has_it=False)
+        real = rebase.fix_lane.submodules
+
+        def hangs(checkout, *a, **kw):
+            if checkout == self.wt:
+                self.assertEqual(kw.get("timeout"), rebase.SUBMODULE_TIMEOUT)
+                raise rebase.fix_lane.TimedOut("git submodule: past the deadline, killed")
+            return real(checkout, *a, **kw)
+        with mock.patch.object(rebase.fix_lane, "submodules", hangs):
+            code, got, err = self.run_it()
+        self.assertEqual((code, got["applied"]), (0, True), err)
+        self.assertEqual(got["submodules"], "failed: git submodule: past the deadline, killed")
+
+    def test_a_submodule_not_checked_out_yet_gets_the_gitmodules_origin(self):
+        # Its clone is made from a local copy, which must not stay its
+        # origin: the scratch worktree's is deleted at the end.
+        new = self.moved_submodule(copy_has_it=False)
+        gitdir = sh(self.wt, "git", "rev-parse", "--absolute-git-dir").strip()
+        sh(self.wt, "git", "submodule", "deinit", "-q", "-f", "protocol")
+        shutil.rmtree(os.path.join(gitdir, "modules"))
+        sh(self.wt, "git", "config", "submodule.protocol.url", self.fork)  # deinit dropped it from the shared config
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["submodules"]), (0, "updated"), err)
+        self.assertSubmoduleAt(new)
+
+    def test_a_submodule_the_branch_moved_comes_from_its_own_worktree(self):
+        # `git submodule update --remote` there leaves the commit in that
+        # worktree's own copy only.
+        self.moved_submodule(copy_has_it=True)
+        sh(self.wt, "git", "rebase", "-q", "main")
+        rebase.fix_lane.submodules(self.wt)
+        clone = os.path.join(self.wt, "protocol")
+        sh(clone, "git", "remote", "set-url", "origin", self.gone)
+        sh(clone, "git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+           "commit", "-q", "--allow-empty", "-m", "c")
+        new = sh(clone, "git", "rev-parse", "HEAD").strip()
+        self.commit("chore: bump the spec")
+        os.rename(self.fork, self.fork + "-away")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got and got["submodules"]), (0, "updated"), err)
+        self.assertSubmoduleAt(new)
 
     def test_a_dry_run_leaves_the_submodule_alone(self):
         self.moved_submodule(copy_has_it=True)

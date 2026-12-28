@@ -153,10 +153,11 @@ def rehearse(wt, base, scratch, report, pin=None, brief=None, deadline=540.0, co
             return out, detail
         for c, was in zip(commits, before):
             out["commits"].append({"sha": c[:12], "was": was[:12], "go_test": "not run"})
+        own = git(wt, "rev-parse", "--absolute-git-dir").strip()  # may alone hold a submodule commit the branch moved to
         for i, c in enumerate(commits):
             git(scratch, "checkout", "-q", "--detach", c)
             try:
-                fix_lane.submodules(scratch, timeout=max(0.1, end - time.monotonic()))
+                fix_lane.submodules(scratch, also=[own], timeout=max(0.1, end - time.monotonic()))
             except fix_lane.TimedOut:
                 out["verdict"] = out["commits"][i]["submodule"] = "timeout"
                 detail["timeout"] = {"sha": c, "was": before[i], "deadline": deadline, "step": "submodule"}

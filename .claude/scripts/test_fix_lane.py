@@ -651,12 +651,45 @@ class SubmodulesTest(unittest.TestCase):
             gone, clone = os.path.join(d, "gone"), os.path.join(wt, "spec dir")
             run(top, "git", "config", "submodule.spec dir.url", gone)
             run(clone, "git", "remote", "set-url", "origin", gone)
+            run(clone, "git", "config", "protocol.file.allow", "never")
             refs = run(clone, "git", "for-each-ref")
             run(wt, "git", "checkout", "-q", "--detach", "main")
             fix_lane.submodules(wt)
             self.assertEqual(run(clone, "git", "rev-parse", "HEAD").strip(), new)
             self.assertEqual(run(clone, "git", "remote", "get-url", "origin").strip(), gone)
             self.assertEqual(run(clone, "git", "for-each-ref"), refs)  # no ref of ours left
+
+    def test_a_commit_given_to_a_clone_is_kept_for_the_second_try(self):
+        # Two submodules main moved: z's commit is in the local copy only,
+        # b's at its configured URL only. The first update fails on b; the
+        # second must still find z's commit in the clone.
+        with tempfile.TemporaryDirectory() as d:
+            d = os.path.realpath(d)
+            run = lambda cwd, *a: subprocess.run(a, cwd=cwd, check=True, capture_output=True, text=True).stdout
+            c = ["-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false"]
+            top, wt = os.path.join(d, "top"), os.path.join(d, "wt")
+            for n in ("top", "b", "z"):
+                os.makedirs(os.path.join(d, n))
+                run(os.path.join(d, n), "git", "init", "-q", "-b", "main")
+            for n in ("b", "z"):
+                run(os.path.join(d, n), "git", *c, "commit", "-q", "--allow-empty", "-m", "1")
+                run(top, "git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", os.path.join(d, n), n)
+            run(top, "git", *c, "commit", "-q", "-m", "1")
+            run(top, "git", "worktree", "add", "-q", "--detach", wt, "HEAD")
+            fix_lane.submodules(wt)
+            new = {}
+            for n in ("b", "z"):
+                run(os.path.join(d, n), "git", *c, "commit", "-q", "--allow-empty", "-m", "2")
+                new[n] = run(os.path.join(d, n), "git", "rev-parse", "HEAD").strip()
+                run(top, "git", "update-index", "--cacheinfo", "160000,%s,%s" % (new[n], n))
+            run(os.path.join(top, "z"), "git", "fetch", "-q", "origin")
+            run(top, "git", *c, "commit", "-q", "-m", "bump")
+            shutil.rmtree(os.path.join(d, "z"))
+            run(wt, "git", "checkout", "-q", "--detach", "main")
+            fix_lane.submodules(wt)
+            for n in ("b", "z"):
+                self.assertEqual(run(os.path.join(wt, n), "git", "rev-parse", "HEAD").strip(), new[n])
+                self.assertNotIn("fix-lane", run(os.path.join(wt, n), "git", "for-each-ref"))
 
     def test_a_commit_the_local_copy_lacks_comes_from_the_configured_url(self):
         # Short review: a submodule bumped in another worktree is in that

@@ -31,8 +31,8 @@ origin's commits there with --force-with-lease (built commits stay
 local). rebase.py never pushes: the planner runs the push right after
 the rebase, without asking when the rebase is clean (docs/PROCESS.md,
 "Rebasing a branch", says what that is: not only verdict ok), else on
-the user's go; a declined or rejected push is undone with `git reset
---keep <old_head>`, before anything else is committed. Refused:
+the user's go; a declined or rejected push is undone as below, before
+anything else is committed. Refused:
 a fix branch (it stays unpushed until pr-ready, fix-brief); origin
 holding a built commit, a merge, a fixup or a commit HEAD doesn't
 have; --no-fetch; and a rebase whose counterparts of origin's commits
@@ -108,8 +108,9 @@ of its commits), and on a conflict its step and files and, unless
 after each stop; forget: with a file added, at a stop, drops its recorded
 resolution; abort: ends a rebase stopped partway; set_back: puts the branch
 back, after both rebases or an abort). On a fail, the failing commit's go
-test output tail. Undo an applied rebase with `git reset
---keep <old_head>`.
+test output tail. Undo an applied rebase with `git reset --keep
+<old_head>`, then `git submodule update --init`: the reset leaves the
+submodules where the rebase put them, and the worktree dirty.
 
 Exit 0 ok (also when only the submodules failed), 1 conflict, changed, fail
 or not_red, 2 a usage error or a command that could not run. Standard
@@ -130,6 +131,7 @@ import fold  # noqa: E402
 import worktree  # noqa: E402
 
 PLAN = "docs/PLAN.md"
+SUBMODULE_TIMEOUT = 120.0  # seconds, for the moved worktree's submodules
 BACKLOG = "docs/BACKLOG.md"
 TECHTREE = "tools/pages-index/techtree.json"
 FIX_BRIEF = re.compile(r"^docs/briefs/fix-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
@@ -249,13 +251,15 @@ def patch_id(wt, c):
     return (r.stdout.split() or [b""])[0]
 
 
-def go_test(scratch, commits):
-    """go test on each commit, oldest first; returns (rows, failure or None)."""
+def go_test(scratch, commits, wt):
+    """go test on each commit, oldest first; returns (rows, failure or None).
+    wt's own copy of a submodule may alone hold the commit its branch moved it to."""
+    own = git(wt, "rev-parse", "--absolute-git-dir").strip()
     rows = [{"sha": c[:12], "subject": git(scratch, "log", "-1", "--no-show-signature", "--format=%s", c).strip(),
              "go_test": "not run"} for c in commits]
     for i, c in enumerate(commits):
         git(scratch, "checkout", "-q", "--detach", c)
-        fix_lane.submodules(scratch)
+        fix_lane.submodules(scratch, also=[own])
         p = subprocess.run(["go", "test", "./..."], cwd=scratch, capture_output=True, text=True, env=fold.go_env())
         rows[i]["go_test"] = "pass" if p.returncode == 0 else "fail"
         if p.returncode != 0:
@@ -267,10 +271,12 @@ def update_submodules(wt, scratch):
     """The moved worktree's submodules at the commits it now pins:
     "updated", or "failed: why", since the branch has moved by then and
     the caller's JSON must still be printed. The scratch worktree's own
-    copy may be the only one with a commit go_test had to fetch."""
+    copy may be the only one with a commit go_test had to fetch. A fetch
+    that hangs (a key agent nobody answers) is stopped at SUBMODULE_TIMEOUT."""
     try:
         try:
-            fix_lane.submodules(wt, also=[git(scratch, "rev-parse", "--absolute-git-dir").strip()])
+            fix_lane.submodules(wt, also=[git(scratch, "rev-parse", "--absolute-git-dir").strip()],
+                                timeout=SUBMODULE_TIMEOUT)
         finally:
             worktree.reset_origins(wt)
     except (fix_lane.Refused, worktree.Refused, OSError) as e:
@@ -501,7 +507,7 @@ def do(wt, scratch, onto, fetch=True, accept_changed=False, dry_run=False, pushe
                 out.update(verdict="fail", go_test=str(e))
                 return out
             as_tested = [m for m, c in zip(moved, commits) if c not in red_range]
-        out["commits"], failure = go_test(scratch, as_tested)
+        out["commits"], failure = go_test(scratch, as_tested, wt)
         for row, c in zip(out["commits"], tested):
             row["sha"] = c[:12]
         if failure is not None:

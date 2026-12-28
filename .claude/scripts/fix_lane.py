@@ -105,12 +105,13 @@ def submodules(checkout, also=(), timeout=None):
     point origin back at the .gitmodules URL afterwards
     (worktree.reset_origins).
     timeout (seconds, the caller's time left: fold.py
-    rehearse): the two `submodule update` runs, the ones that clone, share
-    it; each runs in its own process group, killed with it once the time
-    is up, and TimedOut is raised (an interrupt, which no longer reaches
-    that group, kills it too and is raised as it is). The other git commands only read local copies. Without it
-    the updates run in this process group, as before (worktree.py: an
-    SSH passphrase prompt needs the terminal)."""
+    rehearse; rebase.py): the fetch into a clone already there and the two
+    `submodule update` runs, the ones that copy objects, share it; each
+    runs in its own process group, killed with it once the time is up,
+    and TimedOut is raised (an interrupt, which no longer reaches that
+    group, kills it too and is raised as it is). The other git commands
+    copy nothing. Without it these run in this process group, as before
+    (worktree.py: an SSH passphrase prompt needs the terminal)."""
     end = None if timeout is None else time.monotonic() + timeout
     common = os.path.abspath(os.path.join(checkout, git(checkout, "rev-parse", "--git-common-dir").strip()))
     urls, local_ones, given = [], [], []
@@ -133,15 +134,23 @@ def submodules(checkout, also=(), timeout=None):
         local_ones.append((name, path))
         clone = os.path.join(checkout, path)
         if has and os.path.exists(os.path.join(clone, ".git")):
-            # Under a ref: git also fetches a commit that no ref reaches.
-            git(clone, "fetch", "-q", "--no-tags", "--no-recurse-submodules", local, "+%s:%s" % (sha, PIN_REF), check=False)
-            given.append(clone)
+            given.append((clone, local, sha))
     try:
-        if urls and update(checkout, [*urls, "submodule", "update", "-q", "--init"], end)[0] == 0:
-            return
+        for clone, local, sha in given:
+            # Under a ref: git also fetches a commit that no ref reaches.
+            # A failure is left to the updates, which ask the URL.
+            update(clone, ["fetch", "-q", "--no-tags", "--no-recurse-submodules", local, "+%s:%s" % (sha, PIN_REF)], end)
+        update_twice(checkout, urls, local_ones, end)
     finally:
-        for clone in given:  # its HEAD keeps the commit now
+        for clone, _, _ in given:  # after a success its HEAD keeps the commit
             git(clone, "update-ref", "-d", PIN_REF, check=False)
+
+
+def update_twice(checkout, urls, local_ones, end):
+    """submodules()' update: from the local copies (urls, the -c options
+    that name them), then, when that fails, from the configured URLs."""
+    if urls and update(checkout, [*urls, "submodule", "update", "-q", "--init"], end)[0] == 0:
+        return
     # The failed try left clones whose origin is the local copy: point
     # each at the configured URL, in the clone only (git submodule sync
     # would write the shared config every worktree reads).
