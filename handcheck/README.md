@@ -196,19 +196,19 @@ and the server's log. Open the window after the run to look at the panes
 as they ended.
 
 At the top of the page is the run's **recording**: the client panes,
-side by side, after each step that sends input and at each change seen
-while a check waits, a frame at a time. A `seen` that held on an earlier
-screen shows it again, with the time of that screen. Step through it
-with the buttons, the step list beside it, or (after a click on a frame)
-the arrow keys; ▶ plays it a frame a second from the frame shown (0.5×,
-1×, 2×), and pause leaves you there; `Home` and `End` go to the ends. ◆
-marks a frame a check was judged on, and each check links to its frames.
-A run with a failed check opens at the first failed check's last frame.
-A scenario keeps up to 600 frames and 8 MiB of them; past that, each
-step keeps its last frame, the frames between are thinned, and the page
-says how many were left out. The page runs no script but the playback
-(its Content Security Policy allows only that one), and works without
-it.
+side by side, after each step that sends input, starts apron-tui or sets
+a pane's size, and at each change seen while a check waits, a frame at a
+time. A `seen` that held on an earlier screen shows it again, with the
+time of that screen. Step through it with the buttons, the
+step list beside it, or (after a click on a frame) the arrow keys; ▶
+plays it a frame a second from the frame shown (0.5×, 1×, 2×), and pause
+leaves you there; `Home` and `End` go to the ends. ◆ marks a frame a
+check was judged on, and each check links to its frames. A run with a
+failed check opens at the first failed check's last frame. A scenario
+keeps up to 600 frames and 8 MiB of them; past that, each step keeps its
+last frame, the frames between are thinned, and the page says how many
+were left out. The page runs no script but the playback (its Content
+Security Policy allows only that one), and works without it.
 
 ## What a run starts from
 
@@ -294,6 +294,7 @@ scenario.
 | `typing USER ROOM [SECONDS]` | USER is typing in the room for SECONDS (a whole number; 8 without it), or stops with `0`. It is sent once and not refreshed, and USER doesn't join the room. The server answers nothing, so only a `see` or `seen` after it shows that it arrived; a `see-not` passes too when the server dropped it, so it proves something only after a `see` or `seen` has shown the typing (it stopped, or ran out). `typing me ROOM` (after `me email`) is you typing in another client; if apron-tui rightly shows nothing, the runner can't tell whether it arrived |
 | `servers-entry ADDRESS` | adds a `[[server]]` with `address = ADDRESS`, as written, to the end of apron-tui's `servers.toml` in the run's config folder: before `me`, it comes before the account's own address (login keeps it, adds its own after); a running apron-tui reads it at its next `start`. For an entry apron-tui refuses, such as `servers-entry "https://x.example/ws?key=s"`; no control characters |
 | `start`, `start half-blocks` | starts apron-tui in a pane (a pane whose apron-tui has exited is replaced). `half-blocks` is for the image previews (docs/GUIDE.md): it starts apron-tui with `TERM_PROGRAM`, `LC_TERMINAL` and `TMUX` empty and `STY` set, as inside GNU screen, where pictures are always half-blocks, so that in rex it draws them with half-block characters (`▀`), which a check and the report can show, not with kitty graphics, which they can't; it holds for that start only |
+| `size COLUMNSxROWS` | sets the pane's size, such as `size 44x4` (each 1 to 999), for a screen that is short or narrow: at once when apron-tui runs in it, and for each later `start` of the pane, until another `size`. The other panes, and a scenario without the step, have the run's `-size` (100x30), unless a rex app that shows the window owns their size, which nothing checks. It fails when the pane doesn't get that size: a rex app that shows the run's window owns it (above). The report lists the step, and a run with it can be published, unlike one with another `-size` |
 | `quit` | presses the quit keys and waits for apron-tui to exit; fails if it had exited already, or exits with an error |
 | `key KEY...` | presses keys: rex names such as `ctrl+k`, `enter`, `esc`, `up`, `g`. A capital letter A to Z alone is typed as one: `L` is `shift+l`. With a modifier the case doesn't count: `ctrl+K` is `ctrl+k` |
 | `type TEXT` | types text as it is, in one write: `type "a\nb\n"` is what a terminal without bracketed paste sends for a paste |
@@ -301,13 +302,13 @@ scenario.
 | `see TEXT above OTHER` | both shown, a line with TEXT above a line with OTHER |
 | `see TEXT in COLOR` | TEXT shown in red, green, yellow, blue, magenta, cyan, or `reverse` or `bold` (from rex's HTML capture). For a picture drawn with half-blocks, `see "▀▀▀▀" in red` finds a red area at least four cells wide; the color is that of a cell's upper half |
 | `see-not TEXT` | the pane does not show TEXT on one row, and still does not a second later |
-| `seen TEXT` | a screen of the pane showed TEXT on one row, though it may not any more: the one the check began with, or one captured since; else waits for it, as `see`. For a text a later step may clear, such as a status-bar notice, which ends at the next key. A text left from the check before counts, as with `see`; one from before the pane's last `start` doesn't. The runner captures the first change after each `start`, `quit`, `key` and `type`, and a pane's changes while a check waits on it, not every screen: use `seen` where the text comes more than once, else `see` with no key before it |
+| `seen TEXT` | a screen of the pane showed TEXT on one row, though it may not any more: the one the check began with, or one captured since; else waits for it, as `see`. For a text a later step may clear, such as a status-bar notice, which ends at the next key. A text left from the check before counts, as with `see`; one from before the pane's last `start` or `size` doesn't. The runner captures the first change after each `start`, `size`, `quit`, `key` and `type`, and a pane's changes while a check waits on it, not every screen: use `seen` where the text comes more than once, else `see` with no key before it |
 | `row TEXT has MARK`, `row TEXT lacks MARK` | the line holding TEXT, up to the next `│`, has or lacks MARK: a sidebar row without the pane beside it |
 | `status TEXT`, `status none` | the terminal holds apron-tui's program status record (OSC 7501, id `unread`, as `rex block call program_status` shows it): done, from apron-tui, saying TEXT; or none (waits to be sure, as `see-not`) |
 | `pause` | waits for Enter, to look at the panes |
 
-`start`, `quit`, `key`, `type`, `see`, `see-not`, `seen`, `row` and `status`
-act on pane 1; add `on 2` (up to 4) for another apron-tui: `start on 2`
+`start`, `size`, `quit`, `key`, `type`, `see`, `see-not`, `seen`, `row` and
+`status` act on pane 1; add `on 2` (up to 4) for another apron-tui: `start on 2`
 opens it below the one before. A check waits for the screen up to the
 timeout (and a second more), so scenarios need no sleeps.
 

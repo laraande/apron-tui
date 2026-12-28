@@ -1,8 +1,8 @@
 # fix-menu-choice-four-rows: at 4 rows the menus and the completion popup
 # have a short form with a choice in it; at full height nothing changed.
-# The runner draws every scenario at 100x30, so this checks only that the
-# pause menu, a room's menu and the / popup still have their full form
-# there; the short screen itself is checked by hand.
+# The first three checks are at the runner's 100x30, where the pause menu,
+# a room's menu and the / popup have their full form; the last two are at
+# 44 columns and 4 rows.
 
 me    email me@hc.test
 user  bob guest Bob
@@ -33,3 +33,24 @@ check "the / popup has its position in the bottom border"
   type  "/"
   see   "Esc close" above "▶ /keys"
   see   "▶ /keys" above "1–8 of"
+
+check "at 4 rows the / popup shows one command and its position"
+  size  44x4
+  see   "─ 1 of" above "▶ /keys"
+  see   "▶ /keys" above "› /"
+  key   down
+  see   "─ 2 of" above "▶ /help"
+  key   enter
+  see   "› /help"
+  see-not "─ commands"
+
+check "at 4 rows the pause menu shows two choices, and j reaches the last"
+  key   esc
+  see   "SELECT" in bold
+  key   f2 p
+  see   "Pause notifications  1–2 of 4" above "1  For 1 hour"
+  see   "2  For 8 hours"
+  key   j j j
+  see   "Pause notifications  3–4 of 4" above "4  Until I resume"
+  key   esc
+  see-not "Pause notifications"
