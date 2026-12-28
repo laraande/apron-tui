@@ -3927,7 +3927,7 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     that row**; a second tap on the selected row acts as `Enter` (expand,
     fold or unfold, load);
   - a tap on a card's `p: preview`, `p: close` or `p: try again` acts as `p`
-    (D§8.10; planned, M3.12c3);
+    (D§8.10; slice M3.12c3, `docs/briefs/M3.12c3.md`);
   - a tap on the input returns to it;
   - taps on parts of a message (agreed on the M2.2d mockup; the details
     are settled on the M2.4 mockup): the reactions row opens the `v` view
@@ -3935,8 +3935,9 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     exist (docs/BACKLOG.md); a reply's `↪` quote line goes to the quoted
     message when it is loaded; `↓ N newer messages · G` acts as `G`; a day
     separator does nothing. The pane records what each row it draws holds
-    (message, and header, body, reactions, quote, or the newer row), so
-    that taps need no second layout;
+    (message, and header, body, reactions, quote, or the newer row; on a
+    card's first row also the cells of its preview hint, D§8.10), so that
+    taps need no second layout;
   - a tap never opens a link, never joins, and never sends. The terminal
     itself opens a terminal link (D§9.3; slice M3.10l,
     `docs/briefs/M3.10l.md`): a click that reaches apron-tui on an address
@@ -3966,12 +3967,13 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   - A tap is a release of the left button in the cell of its press, with
     no movement between, and the cell must still hold what the press
     found there (`tapTarget`, `internal/ui/mouse.go`): the same message
-    and part of it in the same room, the newer row of the same room, the
-    same sidebar room, or the same server's heading. Anything else that
-    moved in between (a message arrived, a room was listed) is not acted
-    on, and the release does nothing. Middle and right buttons, the
-    horizontal wheel (but over a picture that moves, D§8.10), and a click
-    or wheel with Shift, Ctrl or Alt do nothing.
+    and part of it in the same room, on a card's preview hint the same
+    words (D§8.10), the newer row of the same room, the same sidebar room,
+    or the same server's heading. Anything else that moved in between (a
+    message arrived, a room was listed) is not acted on, and the release
+    does nothing. Middle and right buttons, the horizontal wheel (but over
+    a picture that moves, D§8.10), and a click or wheel with Shift, Ctrl or
+    Alt do nothing.
   - Sidebar: a tap on a room switches to it and keeps the mode, as the
     number keys do (from the cursor, selection mode). A heading, its host
     row and its state row count as the heading: a tap puts the cursor on
@@ -4653,7 +4655,7 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Reactions row `👍 2  [🎉 1]` | Reaction sets (§4.7). My own reactions are in brackets, a glyph rather than color (D§8.1). A key that is not an emoji shows as its text, such as `:partyparrot: 1`. That is the terminal's form of §4.7's "placeholder, with the key as its hover text": there is no hover. Who reacted is listed in the `v` view (D§8.6), not in the pane. | `reactions` | Row hidden |
 | Notices | `~server`, `~room`, `~private` (A.1) styled as notices; `~private` is transient. A notice has its own header naming the sender ID, never its free-text name: `~server`, `~room`, `~private (only you)`, in a color of its own; its text is italic and behind the gutter like any message (M2.2d mockup). | - | - |
 | Newer messages below | Scrolled up in selection mode, the pane does not move when messages arrive; its last row says `↓ 2 newer messages · G`, right-aligned, in reverse video, counting those that arrived since the newest was last in view. It goes when they come into view. Back to the input (`i`, `Esc`) goes to the newest message (M2.2d mockup). | - | - |
-| Long messages | A message or notice whose body is over 30 lines as drawn at the pane's width (the text wrapped, the file cards (D§8.10) and embed labels, and an `(edited)` line of its own; not the reply quote, the link quotes, a preview's rows (D§8.10), the header or the reactions) is folded: the pane draws the quote, the first 10 body lines, a dim row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`; behind the gutter, `▶` and the tint when selected) and then the reactions row. Your own messages and the server's notices (`~server`, `~room`, `~private`) fold by the same rule; an outbox row (a post that waits, or one sent whose message the room lacks), a tombstone, a state row, a command's echo and the client's own notices never do. Folded, the body lines past the tenth are hidden with all they hold, the file cards' rows, the embed labels and the `(edited)` mark among them, until it is unfolded or shown with `v` (N170). `Enter` in selection mode on one unfolds it and folds it again, and so does a second tap on its header, body or marker row (a tap on its reply quote or its reactions row keeps its own action: the quoted message, or who reacted); the status bar's hint starts `Enter unfold` or `Enter fold`. Unfolding keeps the view's top row, so the header stays on its screen row and the rest runs down past the pane's bottom (a pane at its newest rows is held there, and a message that arrives brings the `↓ newer` row); folding again puts the view back where it was before the unfold when it has not moved since (`p`, and a preview's picture or failure that comes with the header in view, count as a move: slice M3.12c2, B17), else keeps the header's screen row, or makes the header the top row when it is above the view. The state is the set of messages unfolded, by room and message (a message's `message_id`, a notice's place), for the run: it holds across width changes, room switches, a reconnect and a new snapshot, and is not saved, so a restart folds again; a message of 30 lines or fewer at the current width is drawn whole and offers no Enter. `j`/`k` treat a folded message as one stop, and `v` shows it whole (slice M3.4a2, `docs/briefs/M3.4a2.md`, B1 to B10). | - | - |
+| Long messages | A message or notice whose body is over 30 lines as drawn at the pane's width (the text wrapped, the file cards (D§8.10) and embed labels, and an `(edited)` line of its own; not the reply quote, the link quotes, a preview's rows (D§8.10), the header or the reactions) is folded: the pane draws the quote, the first 10 body lines, a dim row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`; behind the gutter, `▶` and the tint when selected) and then the reactions row. Your own messages and the server's notices (`~server`, `~room`, `~private`) fold by the same rule; an outbox row (a post that waits, or one sent whose message the room lacks), a tombstone, a state row, a command's echo and the client's own notices never do. Folded, the body lines past the tenth are hidden with all they hold, the file cards' rows, the embed labels and the `(edited)` mark among them, until it is unfolded or shown with `v` (N170). `Enter` in selection mode on one unfolds it and folds it again, and so does a second tap on its header, body or marker row (a tap on its reply quote or its reactions row keeps its own action: the quoted message, or who reacted; one on a card's preview hint is `p`, D§8.10); the status bar's hint starts `Enter unfold` or `Enter fold`. Unfolding keeps the view's top row, so the header stays on its screen row and the rest runs down past the pane's bottom (a pane at its newest rows is held there, and a message that arrives brings the `↓ newer` row); folding again puts the view back where it was before the unfold when it has not moved since (`p`, and a preview's picture or failure that comes with the header in view, count as a move: slice M3.12c2, B17), else keeps the header's screen row, or makes the header the top row when it is above the view. The state is the set of messages unfolded, by room and message (a message's `message_id`, a notice's place), for the run: it holds across width changes, room switches, a reconnect and a new snapshot, and is not saved, so a restart folds again; a message of 30 lines or fewer at the current width is drawn whole and offers no Enter. `j`/`k` treat a folded message as one stop, and `v` shows it whole (slice M3.4a2, `docs/briefs/M3.4a2.md`, B1 to B10). | - | - |
 | "New messages" divider | Read cursor `R` (D§4.5). A heavy red rule across the pane with `new messages` at its right, `━` (ASCII `=`), after a blank row and before the first unread message's header (M2.2f mockup, decision 2A). | - | Local cursor |
 | Gap, older, start, discarded, no-history rows | D§4.4 | `history` | - |
 | Loading | `loading…` until the room's first page arrives | `history` | - |
@@ -5150,7 +5152,7 @@ Mentions (§3.5.5, A.3; decision 8):
 
 - **Image previews** (fetch and decode built, M3.12b; made small, fetched in
   turn and kept, M3.12c1; drawn with `p`, M3.12c2, `docs/briefs/M3.12c2.md`; a
-  tap on the hint and rex over ssh planned, M3.12c3; mockup
+  tap on the hint built, M3.12c3, `docs/briefs/M3.12c3.md`; mockup
   `docs/mockups/m3.12-image-previews.html`). `p` in selection mode, on a
   message or server notice with a card whose `og.image` is on the server's
   origin or one it lists (`ext:media`), fetches that preview (D§9.5) and draws
@@ -5169,6 +5171,14 @@ Mentions (§3.5.5, A.3; decision 8):
   those in a narrow bar. With no preview in the message `p` says
   `no preview in this message`; on a state, outbox or command row it does
   nothing.
+  - **A tap on the hint** (slice M3.12c3, `docs/briefs/M3.12c3.md`). Only the
+    hint's own cells count, from the `p` to the end of its words, as the
+    card's row was drawn (never found by a search of its text). A tap there
+    selects the message and does what `p` does, at the first tap, never as the
+    `Enter` of a second one. The release acts only when its cell holds the
+    same words of the same message in the same room, on whichever card;
+    otherwise it does nothing. The rest of the card is tapped as before, and
+    taps do nothing where D§8.1 says.
   - **The server's media addresses** (`ext:media`; built in slice M3.12d,
     `docs/briefs/M3.12d.md`). Each valid `server` frame replaces the list of
     `ext.media.origins` whole, and it holds through a dropped connection

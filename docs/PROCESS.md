@@ -305,8 +305,7 @@ through the fix lane. What differs from a slice:
   --dry-run yes`, or `fold.py rehearse` for a claim it refuses, and
   neither moves a branch ("The workflow"). Once a branch is
   pushed (a draft PR's claim, or the PR), `main` is merged in only
-  when it conflicts, or when the PR is ready and behind `main`
-  (CONTRIBUTING.md, "Pull requests and CI").
+  when it is its turn (CONTRIBUTING.md, "Pull requests and CI").
   `rebase.py` refuses a pushed branch, except a slice's claim (below).
 - **The planner rebases with `rebase.py`**, never by hand, except to
   record how a conflict is resolved (below):
@@ -668,10 +667,12 @@ watches for the merge the same way. An event is only a wake-up: on each
 wake the loop reads the PR and its checks and decides from that read
 alone, and a failed read means wait. CI is done when no check is
 pending and the two required ones (`ci-ok`, `codeql-ok`) have reported
-on the commit last pushed. A failed check is fixed without being asked,
-with a new commit. `main` is merged in when the PR conflicts with it or
-is behind it, which leaves the PR waiting for CI again. The watch reads a
-PR only as fields (state, mergeable, mergeStateStatus, checks), never a
+on the commit last pushed, or on a later one from another session's
+update. A failed check is fixed without being asked,
+with a new commit. The merge watch brings only the next PR to merge up to
+date with `main`, its own or another session's (`next_pr.py`;
+CONTRIBUTING.md, "Pull requests and CI"). The watch reads a PR only as
+fields (state, mergeable, mergeStateStatus, checks, auto-merge), never a
 body, comment, review or CI log, which anyone can write to.
 
 ## The scripts under `.claude/scripts/`
@@ -688,7 +689,8 @@ and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 | `fold.py` | `rehearse`: the workflow's final check and pr-ready, step 4, for a slice's claim `rebase.py` refuses; its helpers: `rebase.py` |
 | `fix_lane.py` | `rebase.py`; pr-ready, step 4 ("Fixes"); `move`: fix-brief, during pr-ready step 4; imported by `fold.py`, `worktree.py` and `check_brief.py --staged` |
 | `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune`; `scratch` by hand (CLAUDE.md, Testing standard); imported by `maintain.py` |
-| `backlog_merge.py` | the BACKLOG merge driver and its `check`; `install`: `make worktree` and `make merge-drivers` |
+| `backlog_merge.py` | the BACKLOG merge driver and its `check` (also run by the merge watch: pr-ready, step 5); `install`: `make worktree` and `make merge-drivers` |
+| `next_pr.py` | the merge watch (pr-ready, step 5): which PR merges next; imported by `maintain.py` |
 | `maintain.py` | the `maintain` skill (`report`); `plan`: a slice's start (slice-brief, step 4), and the `tools-session` skill for a tooling milestone's row |
 | `notes_numbers.py` | `check`: `mark-ready.sh`, and pr-ready, step 5, before `gh pr ready`; `next`: whoever adds a NOTES.md entry (e.g. the builder; pr-ready, step 3) or names a new one in a brief |
 | `nits.py`, `proposals.py` | the archives' checks in `make hooktest`; `nits.py find` |

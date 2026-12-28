@@ -14,8 +14,8 @@ workflow's final check runs one onto the branch's own base after the
 review fixes, with --no-fetch yes for a fix and --pushed-brief yes
 (which fetches origin) for a slice (docs/PROCESS.md, "The workflow"). A branch with an
 upstream, or on origin (pushed: a claim, a draft or an open PR), is
-refused: once pushed, merge main in, and only if it conflicts, or its
-PR is ready, or about to be, and behind main (CONTRIBUTING.md).
+refused: once pushed, merge main in, and only when it is its turn, or it
+conflicts and its draft is about to be made ready (CONTRIBUTING.md).
 
 The one exception, with --pushed-brief yes: a slice claimed as a draft
 PR (pushed without -u), whose origin head, fetched fresh, holds only
@@ -136,7 +136,7 @@ def brief_tests(text):
 
 REV = fix_lane.REV
 # When a pushed branch takes main in (CONTRIBUTING.md, "Pull requests and CI").
-MERGE_WHEN = "only if it conflicts, or its PR is ready (or about to be) and behind main"
+MERGE_WHEN = "only when it is its turn (next_pr.py), or it conflicts and its draft is about to be made ready"
 TAIL = 40
 # rebase.updateRefs off: the user's config must not move other branches
 # from the scratch worktree, a dry run included.
