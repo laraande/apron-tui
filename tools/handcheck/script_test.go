@@ -129,6 +129,15 @@ func TestParseFileErrors(t *testing.T) {
 		{"typing bob ops \"\"\n", "not a whole number of seconds"},
 		{"typing bob ops 2147483648\n", "too many seconds (at most 2147483647)"},
 		{"start now\n", "start [half-blocks]"},
+		{"size\n", "size COLUMNSxROWS"},
+		{"size 44\n", "size COLUMNSxROWS"},
+		{"size 44 4\n", "size COLUMNSxROWS"},
+		{"size 44x4x1\n", "size COLUMNSxROWS"},
+		{"size 0x4\n", "size COLUMNSxROWS"},
+		{"size 44x0\n", "size COLUMNSxROWS"},
+		{"size -44x4\n", "size COLUMNSxROWS"},
+		{"size 1000x30\n", "size COLUMNSxROWS"},
+		{"size 44x4 on 5\n", "a pane is 1 to 4"},
 		{"see \"a\" on 9\n", "a pane is 1 to 4"},
 		{"key\n", "key KEY"},
 		{"type a b\n", "type TEXT"},
@@ -205,6 +214,8 @@ servers-entry ""
 typing bob ops
 typing bob ops 0
 typing me ops 30
+size 44x4
+size 999x999 on 4
 pause
 `)
 	if _, err := parseFile(p, ""); err != nil {

@@ -188,6 +188,22 @@ func (d *rexDriver) resize(block string, cols, rows int) error {
 	return err
 }
 
+// size is the block's size as rex has it.
+func (d *rexDriver) size(block string) (paneSize, error) {
+	out, err := d.r.run("block", "call", "-s", d.session, "-b", block, "size")
+	if err != nil {
+		return paneSize{}, err
+	}
+	var z struct {
+		Columns int `json:"columns"`
+		Rows    int `json:"rows"`
+	}
+	if err := json.Unmarshal(out, &z); err != nil {
+		return paneSize{}, fmt.Errorf("rex size: %w", err)
+	}
+	return paneSize{z.Columns, z.Rows}, nil
+}
+
 // keys presses keys in the block. rex reads a key name without its case, so
 // a capital letter A to Z alone (L) is sent as shift+l; the rest goes as
 // written.
