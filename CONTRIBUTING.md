@@ -359,8 +359,15 @@ Only the next one is updated:
 - **In conflict:** its own session merges `main` in when it is first in
   the queue; until then the others pass it over, so it holds up none
   that could merge. One not accepted yet waits until the queue is empty.
+  An accepted one whose session has ended keeps the others in conflict
+  waiting until the maintainer fixes it or turns its auto-merge off
+  (`/maintain` shows it).
   A draft about to be made ready takes `main` in at once if it
   conflicts, since no CI runs on it before that.
+- **Red because `main` is:** its own session merges in `main`'s fix, in
+  the queue or not.
+- **HISTORY.md's standing PR:** the nightly job merges `main` in along
+  with each commit it adds, which runs CI anyway.
 
 `.claude/scripts/next_pr.py <n>` says whose turn it is; the `pr-ready`
 skill, step 5, is the watch that asks it. Who rebases a branch before its PR

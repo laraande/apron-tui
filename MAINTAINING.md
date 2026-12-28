@@ -162,11 +162,14 @@ The maintainer merges; nobody merges their own PR.
   "Pull requests and CI", has the rule). `/maintain` shows which is
   next.
 - **What still needs you.** With no session watching any PR, press
-  "Update branch" on the next one. An accepted PR in conflict whose
-  session has ended: merge `main` in locally, and when it changes
-  `docs/BACKLOG.md`, run the check CONTRIBUTING.md names there. For
-  Dependabot's, comment `@dependabot rebase`. A red `main` is still
-  fixed before anything else merges.
+  "Update branch" on the next one, or, when it changes
+  `docs/BACKLOG.md`, merge `main` in locally and run the check
+  CONTRIBUTING.md names there. The same for an accepted PR in conflict
+  whose session has ended. A session updates Dependabot's PRs like any
+  other; for one in conflict, comment `@dependabot recreate` (it doesn't
+  rebase a branch that others added commits to). A PR that GitHub refuses
+  to update holds up the queue until you turn its auto-merge off. A red
+  `main` is still fixed before anything else merges.
 - **HISTORY.md's standing PR** (a `docs/history-nightly-<date>` branch)
   is a nightly job's: each night adds the entries of what merged since.
   Merge it whenever its entries read right; the next night with an entry

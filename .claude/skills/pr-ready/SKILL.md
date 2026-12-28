@@ -644,7 +644,10 @@ they are what they are, and other guides point here:
   usage text; `--deadline 3600`), which tests each commit, gives
   verdict `ok`, and merge main in only if it conflicts (no CI runs on
   a PR that does; one that is only behind waits for its turn:
-  CONTRIBUTING.md, "Pull requests and CI"; after a merge that touched
+  CONTRIBUTING.md, "Pull requests and CI"). GitHub's answer counts, and
+  it doesn't have the BACKLOG merge driver: it conflicts when `git
+  merge-tree --write-tree HEAD origin/main` says so, and is taken to
+  when both sides changed `docs/BACKLOG.md` (after a merge that touched
   `docs/BACKLOG.md`, `python3 -I -B .claude/scripts/backlog_merge.py
   check` passes); `git log --format=%s origin/main..HEAD`
   then shows no `fixup!` or `amend!` subject. The checks agent of step
@@ -836,26 +839,26 @@ they are what they are, and other guides point here:
   create`, it exits with "no checks reported" before GitHub registers them;
   here, no checks yet means wait. Each workflow (CI, CodeQL, Pages) sends its
   own event, so CI is done only when no check is pending and the two required
-  ones (`ci-ok`, `codeql-ok`) have reported. The loop first waits until GitHub
-  shows the commit last pushed (`@{u}`), since right after a push it still
-  shows the old one's checks for a moment; a later commit is another session's
-  update, and counts too. A check that registers only after both have finished
-  is not waited for. The loop also ends when the PR has a conflict (no CI runs
-  then) or is no longer open. The listener exits after one event, so the loop
-  listens again; events before it attaches are lost, so `--timeout 10m` reads
-  again at least every 10 minutes (a result can come that late). If `gh event
-  listen` is missing or fails (an older gh), the loop says so and polls every
-  5 minutes. The reads in the loop send stderr to `/dev/null`: gh prints a
-  7-line hint there on every `gh pr view` of an open PR, and a failed read
-  already means wait. The read of the URL before the loop keeps its stderr,
-  the only clue when the PR can't be read at all. Each block stands alone (a
-  new Bash call has a new shell): run it in the worktree with `<n>` replaced
-  by the PR number.
+  ones (`ci-ok`, `codeql-ok`) have reported. The loop first waits, at most 2
+  minutes, until GitHub shows the commit last pushed (`@{u}`), since right
+  after a push it still shows the old one's checks for a moment; a later
+  commit is another session's update, and counts too. A check that registers
+  only after both have finished is not waited for. The loop also ends when the
+  PR has a conflict (no CI runs then) or is no longer open. The listener exits
+  after one event, so the loop listens again; events before it attaches are
+  lost, so `--timeout 10m` reads again at least every 10 minutes (a result can
+  come that late). If `gh event listen` is missing or fails (an older gh), the
+  loop says so and polls every 5 minutes. The reads in the loop send stderr to
+  `/dev/null`: gh prints a 7-line hint there on every `gh pr view` of an open
+  PR, and a failed read already means wait. The read of the URL before the
+  loop keeps its stderr, the only clue when the PR can't be read at all. Each
+  block stands alone (a new Bash call has a new shell): run it in the worktree
+  with `<n>` replaced by the PR number.
 
   ```sh
-  n=<n>; ev=com.github.pull_request; head=$(git rev-parse '@{u}')
+  git fetch -q origin; n=<n>; ev=com.github.pull_request; head=$(git rev-parse '@{u}')
   until url=$(gh pr view $n --json url -q .url); do sleep 60; done
-  until [ "$(gh pr view $n --json headRefOid -q .headRefOid 2>/dev/null)" = "$head" ]; do sleep 5; done
+  i=0; until [ "$(gh pr view $n --json headRefOid -q .headRefOid 2>/dev/null)" = "$head" ] || [ $i -ge 24 ]; do i=$((i+1)); sleep 5; done
   q='length>0 and all(.[];.bucket!="pending") and any(.[];.name=="ci-ok") and any(.[];.name=="codeql-ok")'
   while :; do
     s=$(gh pr view $n --json state,mergeable -q '.state+" "+.mergeable' 2>/dev/null)
@@ -887,23 +890,27 @@ they are what they are, and other guides point here:
   updates the next PR when it is behind, whichever session's it is, and
   listens to it while it waits, so that its merge wakes the loop.
   Nothing tells the loop that the user accepted a PR, so it reads again
-  every 2 minutes. The script runs from the main checkout, which this
-  skill is read from too:
+  every 2 minutes. GitHub updates a PR without the BACKLOG merge driver,
+  so the loop checks each update with `backlog_merge.py check`. Both
+  scripts run from the main checkout, which this skill is read from too:
 
   ```sh
-  n=<n>; ev=com.github.pull_request; bad=0
-  next="$(git rev-parse --path-format=absolute --git-common-dir)/../.claude/scripts/next_pr.py"
+  n=<n>; skip=; ev=com.github.pull_request; bad=0
+  dir="$(git rev-parse --path-format=absolute --git-common-dir)/../.claude/scripts"
   until url=$(gh pr view $n --json url -q .url); do sleep 60; done
   while :; do
     s=$(gh pr view $n --json state -q .state 2>/dev/null)
     case $s in MERGED|CLOSED) w=; break ;; esac
-    w=$(python3 -I -B "$next" $n); r=$?
+    w=$(python3 -I -B "$dir/next_pr.py" $n); r=$?
     [ $r -ne 2 ] || { w="next_pr.py did not run"; break; }
     m=${w#* }
     case $w in
       red*|fix*) break ;;
       unknown*) sleep 20; continue ;;
+      "update $skip") ;;
       update*) if gh pr update-branch $m >/dev/null; then bad=0; sleep 30
+          git fetch -q origin "pull/$m/head" && { python3 -I -B "$dir/backlog_merge.py" check FETCH_HEAD 2>/dev/null; r=$?; }
+          [ $r -ne 1 ] || { w="backlog $m"; break; }
         else bad=$((bad+1)); [ $bad -lt 3 ] || break; sleep 60; fi; continue ;;
     esac
     bad=0; case $m in [0-9]*) ;; *) m=$n ;; esac
@@ -929,7 +936,17 @@ they are what they are, and other guides point here:
     user and wait for main's fix, then merge that in. When main is green,
     it is the clash the update is for (or a flaky test: rerun it once):
     fix it in this PR, as above.
-  - `update m`: GitHub refused to update #m three times: tell the user.
+  - `update m`: GitHub refused to update #m three times. Tell the user at
+    once: #m holds up the queue until its auto-merge is turned off or its
+    branch is updated by hand. Then start the loop again with `skip=m`,
+    which watches on without trying #m.
+  - `backlog m`: the lines above it say what the update of #m may have got
+    wrong in `docs/BACKLOG.md`, and #m merges by itself once CI is green.
+    Read the entries at once. Right as they are (both sides' changes are
+    there): start the loop again. Wrong in this PR: `git pull --ff-only`,
+    fix the file in a new commit, push, and watch CI, as above. Wrong in
+    another's: tell the user, who can turn off its auto-merge, and start
+    the loop again.
   - `next_pr.py did not run`: the main checkout has no such script yet:
     pull it (handoff, step 1, says when), and start the loop again.
 

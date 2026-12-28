@@ -68,12 +68,10 @@ the JSON whatever that step does. Size: S.
 ### One file per entry for docs/BACKLOG.md and docs/TOOLING.md
 
 What hurt: PRs that add or close entries conflict on GitHub, which can't use
-the local BACKLOG merge driver, and each conflict is a merge and a CI run.
-Evidence: #721, #723 and #724 on 2026-12-28; of the 44 merges of main into
-PRs since 2026-12-26, both sides had changed BACKLOG.md in 14 and TOOLING.md
-in 4. Hits: 3. Fix sketch: a folder of entries for each file, their readers
-(scripts, skills, archtest) moved over, the driver removed; best with few PRs
-open. Size: M.
+the local BACKLOG merge driver; each conflict is a merge and a CI run.
+Evidence: #721, #723, #724 on 2026-12-28. Hits: 3. Fix sketch: a folder of
+entries for each file, their readers (scripts, skills, archtest) moved over,
+the driver removed; best with few PRs open. Size: M.
 
 ## Parked
 

@@ -15,8 +15,10 @@ check. Prints one line, a word and a PR's number (- for none):
     fix n      #n conflicts with main and it is its turn: its session merges
                main in. An accepted one's turn is when it is the first of
                the queue; another's, when the queue is empty
-    update m   #m is next and behind main: any session updates it
-               (`gh pr update-branch m`)
+    update m   #m is next and behind main, or has no checks (none ran: it
+               was pushed in conflict; GitHub then doesn't say behind): any
+               session updates it (`gh pr update-branch m`, which does
+               nothing to one that is up to date)
     unknown m  GitHub has not worked out yet whether #m conflicts: ask again
                in some seconds
     wait m     nothing to do for now; #m is next
@@ -40,11 +42,20 @@ RED = {"FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"
 
 
 def ci_state(rollup):
-    """A PR's checks as one word: no checks, red, running or green."""
+    """A PR's checks as one word: no checks, red, running or green. Of a
+    check that ran more than once on the commit only the newest run counts,
+    as in `gh pr checks`; one not finished is the newest."""
     if not rollup:
         return "no checks"
-    running = False
+    newest = {}
     for c in rollup:
+        key = c.get("workflowName"), c.get("name") or c.get("context")
+        waits = c.get("__typename") != "StatusContext" and c.get("status") != "COMPLETED"
+        rank = waits, c.get("startedAt") or ""
+        if key not in newest or rank >= newest[key][0]:
+            newest[key] = rank, c
+    running = False
+    for _, c in newest.values():
         if c.get("__typename") == "StatusContext":
             state = c.get("state") or ""
             if state in RED:
@@ -94,7 +105,9 @@ def decide(prs, n):
         return "wait", q[0]["number"] if q else None
     if unknown(nxt):
         return "unknown", nxt["number"]
-    return "update" if nxt.get("mergeStateStatus") == "BEHIND" else "wait", nxt["number"]
+    state = nxt.get("mergeStateStatus")
+    behind = state == "BEHIND" or state == "BLOCKED" and ci_state(nxt.get("statusCheckRollup")) == "no checks"
+    return "update" if behind else "wait", nxt["number"]
 
 
 def open_prs():

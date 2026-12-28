@@ -160,12 +160,12 @@ class PureTest(unittest.TestCase):
         self.assertFalse(maintain.docs_only([], self.pats))
 
     def test_ci_state(self):
-        ok = {"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "SUCCESS"}
-        skip = {"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "SKIPPED"}
-        bad = {"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE"}
-        run = {"__typename": "CheckRun", "status": "IN_PROGRESS", "conclusion": ""}
-        ctx_pending = {"__typename": "StatusContext", "state": "PENDING"}
-        ctx_ok = {"__typename": "StatusContext", "state": "SUCCESS"}
+        ok = {"__typename": "CheckRun", "name": "a", "status": "COMPLETED", "conclusion": "SUCCESS"}
+        skip = {"__typename": "CheckRun", "name": "b", "status": "COMPLETED", "conclusion": "SKIPPED"}
+        bad = {"__typename": "CheckRun", "name": "c", "status": "COMPLETED", "conclusion": "FAILURE"}
+        run = {"__typename": "CheckRun", "name": "d", "status": "IN_PROGRESS", "conclusion": ""}
+        ctx_pending = {"__typename": "StatusContext", "context": "e", "state": "PENDING"}
+        ctx_ok = {"__typename": "StatusContext", "context": "f", "state": "SUCCESS"}
         self.assertEqual(maintain.ci_state([ok, skip, ctx_ok]), "green")
         self.assertEqual(maintain.ci_state([ok, bad, run]), "red")
         self.assertEqual(maintain.ci_state([ok, run]), "running")

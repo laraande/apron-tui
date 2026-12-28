@@ -40,7 +40,9 @@ removed only when every check passes (`check`):
     head has merged, asked of GitHub (`gh pr list`) at the time; when gh
     fails (no auth, a GH_TOKEN without access, no network) the check
     fails with gh's error;
-  - the local branch tip is that PR's head commit, so nothing is unpushed;
+  - the local branch tip is that PR's head commit, or GitHub says it is
+    an earlier commit of it (`gh pr update-branch` adds a merge of main
+    there only), so nothing is unpushed;
   - the tree and each submodule have no changes, untracked files counted
     (and a submodule at a commit other than the one recorded);
   - the worktree is not locked (a locked one is not probed at all: no
@@ -257,6 +259,19 @@ def _some(paths):
     return ", ".join(paths[:SHOWN]) + (" and %d more" % more if more > 0 else "")
 
 
+def pushed(here, tip, head):
+    """The PR's head commit holds the local tip: it is that commit, or
+    GitHub's comparison says the head is only ahead of it."""
+    if not tip or not head:
+        return False
+    if tip == head:
+        return True
+    try:
+        return gh(here, "api", "repos/{owner}/{repo}/compare/%s...%s" % (tip, head), "--jq", ".status").strip() == "ahead"
+    except Refused:  # GitHub doesn't have the tip, or gives no answer
+        return False
+
+
 def check(here, entry):
     """Why `entry` (from worktrees) can't be removed, as a list of reasons
     (empty: it can), its ignored files, and the merged PR's number."""
@@ -283,8 +298,8 @@ def check(here, entry):
             state = str(newest.get("state", "")).lower()
             if state != "merged":
                 reasons.append("its pull request #%d is %s" % (newest["number"], state or "of no known state"))
-            elif newest.get("headRefOid") != entry["head"]:
-                reasons.append("the branch tip %s is not the head of #%d (%s): commits not pushed"
+            elif not pushed(here, entry["head"], newest.get("headRefOid")):
+                reasons.append("the branch tip %s is not in #%d (head %s): commits not pushed, or GitHub did not say"
                                % ((entry["head"] or "?")[:12], newest["number"], str(newest.get("headRefOid"))[:12]))
             else:
                 pr = newest["number"]
