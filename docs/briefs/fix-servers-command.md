@@ -100,13 +100,24 @@ servers.toml: an entry has no address
   config directory another user may write, prints nothing on stdout and one
   line on stderr, `servers: <error>`, with status 1 (user, 2026-12-28). So
   does a config or state directory that can't be named (no home directory)
-  (planner, 2026-12-28).
+  (planner, 2026-12-28). For a file that does not parse, or holds a key or
+  a value that does not belong there, the parser's words are left out, as
+  they can quote an address with its query: the line is `servers: <path>
+  is not a valid server list`, with the kind of mistake and the line number
+  when they are known (planner, 2026-12-28).
 - **F8** No server listed (no file, no directory, or no entry) prints
   `no servers yet: apron-tui login <address> adds one` on stderr, nothing on
-  stdout, status 0 (user, 2026-12-28).
+  stdout, status 0 (user, 2026-12-28). A `servers.toml`, or a directory
+  above it, that is a link to a missing target is F7 and not this: one
+  line that names the link and its target, status 1, since `login` could
+  not add a server there (planner, 2026-12-28).
 - **F9** Status 0 when all was read; 1 after an F4 or F5 line, with the
   whole list printed, and for F7; 2 for wrong usage: an unknown flag, or
   an argument, `servers: unexpected argument <arg>` (user, 2026-12-28).
+  An argument that holds a query, a user name or a password prints without
+  them, as an entry of the file does (`entryShown`). A list that could not
+  be written (a full disk) is status 1, with `servers: output failed:
+  <error>` on stderr (planner, 2026-12-28).
 - **F10** The only flag is `--help`: status 0, on stderr, first line
   `usage: apron-tui servers`. It says what is printed, that nothing is
   connected to or changed, and that a stored token may no longer work,
@@ -143,9 +154,9 @@ servers.toml: an entry has no address
 | C5 | An invalid, a newer and an unsafe (0644) account file, and an unsafe server directory, each say why in `account`; a server after them still prints; status 1 | F4; F9 | test |
 | C6 | Bad entries in their places, no user name, password or query shown; two alike give two lines; status 1 | F5; F9 | test |
 | C7 | A `config.toml` that `config.Load` refuses (asserted in the test) changes nothing | F6 | test TestServersIgnoresBrokenSettings |
-| C8 | An invalid, an unsafe and a newer `servers.toml`, and an unsafe config directory: one `servers:` line, no stdout, status 1; no home directory too | F7 | test |
-| C9 | No file, no directory and an empty file each print the F8 line, status 0 | F8 | test |
-| C10 | An argument and an unknown flag are status 2; `--help` is 0 and says that a stored token may no longer work; the top usage lists the command | F9; F10 | test |
+| C8 | An invalid, an unsafe and a newer `servers.toml`, and an unsafe config directory: one `servers:` line, no stdout, status 1; no home directory too; no text of the file in the line, which names an unknown key or a wrong type as such | F7 | test |
+| C9 | No file, no directory and an empty file each print the F8 line, status 0; a link to a missing target at `servers.toml`, its directory, and the parent of that (`~/.config`) each print the F7 line, status 1 | F8 | test |
+| C10 | An argument and an unknown flag are status 2, and an argument's query, user name and password are not printed; a list that can't be written is status 1; `--help` is 0 and says that a stored token may no longer work; the top usage lists the command | F9; F10 | test |
 | C11 | A run changes nothing under the home directory: the tree (names, modes, contents) is the same before and after, and no missing directory is made | F11 | test |
 | C12 | Hostile data: a `user_id` and an address with ESC, C1 and bidi controls print none of them; no output of any test holds the token | F12 | test |
 | C13 | `config.Load` behaves as before; its tests pass unchanged | F6 | test |
