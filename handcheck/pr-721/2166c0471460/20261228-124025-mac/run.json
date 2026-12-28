@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 721,
+  "head": "2166c0471460fa18f82c2a2b92b28dc45318bbd7",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "2fdace2093860e02041abd5f01563f6100c63451",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-28T12:40:25-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-address-query-errors.hc",
+      "sha256": "251362f8be00f04ca1dfdf64157eaf8e8cb8b79f922a8d23fee4b8711da58031",
+      "checks": [
+        {
+          "label": "a listed sign-in link shows with #… and no token",
+          "result": "pass"
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 0,
+    "paths": 1
+  },
+  "again": "make handcheck PR=721",
+  "published_by": "laraande"
+}
