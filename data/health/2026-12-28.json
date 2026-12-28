@@ -1,14 +1,14 @@
 {
  "date": "2026-12-28",
- "commit": "2fdace2093860e02041abd5f01563f6100c63451",
+ "commit": "c0edc816ae8a3ad784a6af7871512e118af43cbe",
  "lines": {
   "ci": 1582,
-  "docs": 71302,
+  "docs": 71454,
   "integration": 1931,
-  "production": 59492,
-  "testdata": 17717,
+  "production": 59506,
+  "testdata": 17744,
   "testinfra": 2924,
-  "tests": 162797,
+  "tests": 163122,
   "tooling": 21932,
   "website": 20936
  },
@@ -16,7 +16,7 @@
   {
    "path": "internal/ui",
    "code": 26896,
-   "tests": 72531
+   "tests": 72535
   },
   {
    "path": "internal/client",
@@ -30,8 +30,8 @@
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3302,
-   "tests": 16051
+   "code": 3299,
+   "tests": 16317
   },
   {
    "path": "internal/signin",
@@ -65,8 +65,8 @@
   },
   {
    "path": "internal/config",
-   "code": 590,
-   "tests": 1434
+   "code": 607,
+   "tests": 1489
   },
   {
    "path": "cmd/apron-conform-adapter",
@@ -136,7 +136,7 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3496,
+ "funcs": 3495,
  "avg_cyclo": 5.27,
  "hot": [
   {
@@ -171,6 +171,12 @@
   },
   {
    "score": 60,
+   "pkg": "main",
+   "func": "tailWith",
+   "at": "cmd/apron-tui/tail.go:91"
+  },
+  {
+   "score": 60,
    "pkg": "render",
    "func": "(*mentionCtx).scan",
    "at": "internal/render/mention.go:359"
@@ -192,12 +198,6 @@
    "pkg": "client",
    "func": "(*Session).syncUnread",
    "at": "internal/client/unread.go:849"
-  },
-  {
-   "score": 57,
-   "pkg": "main",
-   "func": "tailWith",
-   "at": "cmd/apron-tui/tail.go:91"
   },
   {
    "score": 56,
