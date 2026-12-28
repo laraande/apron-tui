@@ -41,7 +41,8 @@ output to agents and take back only result lines and findings.
   guides for the old behavior's wording and its names, and fix each
   claim that is no longer true (docs/review/STANDARDS.md, Docs). The
   guides: README.md, CLAUDE.md and the other top-level `*.md`,
-  `docs/*.md`, `docs/review/STANDARDS.md`, `handcheck/README.md`,
+  `docs/*.md`, the entries in `docs/backlog/` and `docs/tooling/`,
+  `docs/review/STANDARDS.md`, `handcheck/README.md`,
   `tools/README.md`, `.claude/skills/`, `.claude/agents/`, the
   workflow's prompts (`.claude/workflows/`), and scripts' usage text
   and docstrings (`.claude/scripts/guide_dupes.py` lists a rule's

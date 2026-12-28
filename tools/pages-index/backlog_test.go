@@ -232,6 +232,30 @@ func TestReadEntries(t *testing.T) {
 	}
 }
 
+// Each entry on the page links to its own file, at the ref.
+func TestRunBacklogEntryLink(t *testing.T) {
+	site, docs := t.TempDir(), t.TempDir()
+	for name, src := range map[string]string{
+		"BACKLOG.md":            "# B\n\n## Bugs\n\nEntries: [backlog/bugs/](backlog/bugs/)\n",
+		"backlog/bugs/a-bug.md": "# A bug (the user decides)\n\n- **Kind:** bug\n- **Severity:** medium\n",
+	} {
+		file := filepath.Join(docs, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := run([]string{"-site", site, "-plan", "testdata/plan.md", "-repo", "a/b", "-backlog", filepath.Join(docs, "BACKLOG.md"),
+		"-now", "2026-12-25T04:00:00Z", "-zone", "America/Los_Angeles"}); err != nil {
+		t.Fatal(err)
+	}
+	if want := `href="https://github.com/a/b/blob/main/docs/backlog/bugs/a-bug.md"`; !strings.Contains(read(t, filepath.Join(site, "backlog.html")), want) {
+		t.Errorf("the page lacks %s", want)
+	}
+}
+
 // main's run writes the page and keeps the day's counts, in the zone's
 // day; a preview writes its own page and keeps nothing; a file whose form
 // changed costs only this page, an old copy of it included.

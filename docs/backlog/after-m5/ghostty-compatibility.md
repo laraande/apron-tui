@@ -10,7 +10,7 @@
   M2.3 were checked by hand in Ghostty too; M2.4a1 and a2 were not.
 - **Proposal:** record Ghostty again with `apron-tui keys --record` (with
   the steps of "Record the terminals again for `i`, `h`, `l`, `,`, `p`,
-  `s`, `S` and `M`" above, so that item's Ghostty recording is this
+  `s`, `S` and `M`", so that item's Ghostty recording is this
   one),
   then hand-check the whole UI in it
   (paging and scrolling, selection, Alt+Up and Alt+Down as

@@ -27,6 +27,14 @@ var entriesLine = regexp.MustCompile(`^Entries: \[([a-z0-9/-]+)/\]\(([a-z0-9/-]+
 // entryName is an entry's file name.
 var entryName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*\.md$`)
 
+// keepFile is the empty file each folder keeps, so that it outlives its
+// last entry: git takes a folder whose only file moved for a renamed one,
+// and puts an entry another branch adds there in conflict.
+const keepFile = ".gitkeep"
+
+// nowMax is docs/TOOLING.md's rule 2.
+const nowMax = 5
+
 // withEntries returns the text of a backlog (doc, a key of
 // entryFolders) with its entries in place of the lines that name their
 // folders, each title a heading one level below its section's, and one
@@ -39,6 +47,13 @@ func withEntries(doc string, files map[string]string) (string, []string) {
 	named := map[string]bool{}
 	titles := map[string]string{} // each entry's file, by title
 	level, fenced := 1, false
+	section, group := "", "" // the "## " heading, and docs/TOOLING.md's "### " group until its Entries line
+	endGroup := func() {
+		if group != "" {
+			problem("%s: %q names no folder of entries; an entry is a file of its own in %s/", doc, group, folder)
+		}
+		group = ""
+	}
 	paths := slices.Sorted(maps.Keys(files))
 	for line := range strings.Lines(files[doc]) {
 		if strings.HasPrefix(line, "```") {
@@ -53,6 +68,18 @@ func withEntries(doc string, files map[string]string) (string, []string) {
 			if doc == "docs/BACKLOG.md" && level > 2 || level > 3 {
 				problem("%s: %q is a heading in the file; an entry is a file of its own in %s/", doc, m[1], folder)
 			}
+			if level <= 3 {
+				endGroup()
+			}
+			if level == 2 {
+				section = m[1]
+			}
+			if doc == "docs/TOOLING.md" && level == 3 {
+				group = m[1]
+			}
+		}
+		if doc == "docs/TOOLING.md" && section != "" && strings.HasPrefix(line, "- **") {
+			problem("%s: %q is an entry in the file; it is a file of its own in %s/", doc, strings.TrimSpace(line), folder)
 		}
 		m := entriesLine.FindStringSubmatch(strings.TrimRight(line, "\n"))
 		if m == nil {
@@ -68,10 +95,19 @@ func withEntries(doc string, files map[string]string) (string, []string) {
 			continue
 		}
 		named[dir] = true
+		if doc == "docs/TOOLING.md" && section == "Now" && group != "" {
+			problem("%s: %q is a group under Now, which has none", doc, group)
+		}
+		group = ""
+		if _, ok := files[dir+"/"+keepFile]; !ok {
+			problem("%s: no %s in it: git would take the folder for a renamed one once its last entry moves", dir, keepFile)
+		}
+		count := 0
 		for _, p := range paths {
 			if path.Dir(p) != dir || !strings.HasSuffix(p, ".md") {
 				continue
 			}
+			count++
 			text := files[p]
 			first, rest, _ := strings.Cut(text, "\n")
 			title, ok := strings.CutPrefix(first, "# ")
@@ -94,7 +130,11 @@ func withEntries(doc string, files map[string]string) (string, []string) {
 			}
 			out.WriteString(strings.Repeat("#", level) + strings.Trim(text, "\n") + "\n\n")
 		}
+		if dir == "docs/tooling/now" && count > nowMax {
+			problem("%s: %d entries; Now holds at most %d (rule 2)", dir, count, nowMax)
+		}
 	}
+	endGroup()
 	for _, p := range paths {
 		if !strings.HasPrefix(p, folder+"/") {
 			continue
@@ -102,7 +142,7 @@ func withEntries(doc string, files map[string]string) (string, []string) {
 		if !named[path.Dir(p)] {
 			problem("%s: no section of %s names its folder", p, doc)
 		}
-		if !entryName.MatchString(path.Base(p)) {
+		if path.Base(p) != keepFile && !entryName.MatchString(path.Base(p)) {
 			problem("%s: an entry's file name is lower-case words joined by `-`, then .md", p)
 		}
 	}
@@ -149,7 +189,8 @@ func backlogText(t *testing.T) string {
 // TestEntryFiles fails when an entry of either backlog would not be
 // read: a file in a folder no section names, an entry written into the
 // .md file itself, no title, or a title two entries share (readers find
-// an entry by its title).
+// an entry by its title); and when a folder lacks its .gitkeep, or Now of
+// docs/TOOLING.md holds too many.
 func TestEntryFiles(t *testing.T) {
 	for doc := range entryFolders {
 		text, problems := withEntries(doc, backlogFiles(t, doc))
@@ -173,7 +214,8 @@ func TestWithEntries(t *testing.T) {
 	}{
 		{"good", map[string]string{"": "# B\n\n## Bugs\n\n" + bugs, "bugs/b.md": "# B\n\nb\n", "bugs/a.md": "# A\n"},
 			"# B\n\n## Bugs\n\n### A\n\n### B\n\nb\n\n", nil},
-		{"no entries, no folder", map[string]string{"": "## Bugs\n\n" + bugs}, "## Bugs\n\n", nil},
+		{"no entries", map[string]string{"": "## Bugs\n\n" + bugs}, "## Bugs\n\n", nil},
+		{"no .gitkeep", map[string]string{"": "## Bugs\n\n" + bugs, "bugs/.gitkeep": "-"}, "", []string{"docs/backlog/bugs: no .gitkeep"}},
 		{"fenced", map[string]string{"": "```\nEntries: x\n### y\n```\n## Bugs\n" + bugs, "bugs/a.md": "# A\n\n```\n# x\n```\n"}, "", nil},
 		{"an entry in the file", map[string]string{"": "## Bugs\n\n### A\n\n" + bugs}, "", []string{`docs/BACKLOG.md: "A" is a heading in the file`}},
 		{"a folder no section names", map[string]string{"": "## Bugs\n\n" + bugs, "bug/a.md": "# A\n"}, "", []string{"docs/backlog/bug/a.md: no section"}},
@@ -191,6 +233,9 @@ func TestWithEntries(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			files := map[string]string{}
+			if strings.Contains(tc.files[""], bugs) {
+				files["docs/backlog/bugs/.gitkeep"] = ""
+			}
 			for name, text := range tc.files {
 				if name == "" {
 					files["docs/BACKLOG.md"] = text
@@ -198,10 +243,47 @@ func TestWithEntries(t *testing.T) {
 					files["docs/backlog/"+name] = text
 				}
 			}
+			if files["docs/backlog/bugs/.gitkeep"] == "-" {
+				delete(files, "docs/backlog/bugs/.gitkeep")
+			}
 			text, got := withEntries("docs/BACKLOG.md", files)
 			if tc.text != "" && text != tc.text {
 				t.Errorf("text %q, want %q", text, tc.text)
 			}
+			if len(got) != len(tc.want) {
+				t.Fatalf("got %q, want %d problems like %q", got, len(tc.want), tc.want)
+			}
+			for i, w := range tc.want {
+				if !strings.HasPrefix(got[i], w) {
+					t.Errorf("problem %d = %q, want it to start %q", i, got[i], w)
+				}
+			}
+		})
+	}
+}
+
+// docs/TOOLING.md has groups under Parked, so its own rules differ.
+func TestWithToolingEntries(t *testing.T) {
+	const now = "Entries: [tooling/now/](tooling/now/)\n"
+	const parked = "\n## Parked\n\n### Other\n\nEntries: [tooling/parked/other/](tooling/parked/other/)\n"
+	for _, tc := range []struct {
+		name, doc string
+		now       int // entries in Now
+		want      []string
+	}{
+		{"good", "- **a rule** above the sections\n\n## Now\n\n" + now + parked, 5, nil},
+		{"too many", "## Now\n\n" + now + parked, 6, []string{"docs/tooling/now: 6 entries"}},
+		{"a heading under Now", "## Now\n\n### X\n\ntext\n\n" + now + parked, 1, []string{`docs/TOOLING.md: "X" is a group under Now`}},
+		{"a heading after Now's line", "## Now\n\n" + now + "\n### X\n\ntext\n" + parked, 1, []string{`docs/TOOLING.md: "X" names no folder`}},
+		{"a heading at the end", "## Now\n\n" + now + parked + "\n### X\n\ntext\n", 1, []string{`docs/TOOLING.md: "X" names no folder`}},
+		{"a list item, the old form", "## Now\n\n" + now + parked + "\n- **X.** Hit once.\n", 1, []string{`docs/TOOLING.md: "- **X.** Hit once." is an entry`}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := map[string]string{"docs/TOOLING.md": tc.doc, "docs/tooling/now/.gitkeep": "", "docs/tooling/parked/other/.gitkeep": ""}
+			for i := range tc.now {
+				files[fmt.Sprintf("docs/tooling/now/e%d.md", i)] = fmt.Sprintf("# E%d\n", i)
+			}
+			_, got := withEntries("docs/TOOLING.md", files)
 			if len(got) != len(tc.want) {
 				t.Fatalf("got %q, want %d problems like %q", got, len(tc.want), tc.want)
 			}

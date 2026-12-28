@@ -39,9 +39,9 @@ once the brief is built, a long line turns the run's checks red, which
 stopped one run before its reviews (M3.1b1, #366). Without an
 origin/main ref it refuses: it cannot tell which lines the branch adds.
 And it runs archtest's TestDocPathsExist at each commit the branch has
-not pushed, merges included, that changes docs/PLAN.md or
-docs/BACKLOG.md (what a claim holds beside the brief), in a scratch
-worktree, and refuses one where a doc names a repo path the commit
+not pushed, merges included, that changes docs/PLAN.md,
+docs/BACKLOG.md or an entry under docs/backlog/ (what a claim holds
+beside the brief), in a scratch worktree, and refuses one where a doc names a repo path the commit
 lacks: the brief itself, which the next commit adds (#566), or another
 pull request's mockup (#535). The run's final check tests each commit
 alone, when that commit is pushed as the claim and can't be mended; one
@@ -726,7 +726,7 @@ def plan_path_problems(path):
                 problems.append(at + "%s did not pass; the end of go test's output:\n%s"
                                 % (PATHS_TEST, "\n".join(output.strip().splitlines()[-20:])))
     except (fix_lane.Refused, OSError) as e:
-        return problems + ["--staged: cannot check the paths %s name: %s" % (" and ".join(CLAIM_DOCS[:2]), e)]
+        return problems + ["--staged: cannot check the paths %s name: %s" % (" and ".join(CLAIM_DOCS), e)]
     return problems
 
 
@@ -777,8 +777,8 @@ def closed_problems(path, backlog_path):
     for t in titles:
         if t and t not in problems and any(m.group(1) is None for m in named_in(b["body"]["Symptom"], t)):
             problems.append(t)
-    return ["the Symptom names the docs/BACKLOG.md entry \"%s\", which is still listed: "
-            "the fix removes the entry it closes" % t for t in problems]
+    return ["the Symptom names the BACKLOG entry \"%s\", which is still listed: "
+            "the fix deletes the entry's file under docs/backlog/" % t for t in problems]
 
 
 def main(argv):

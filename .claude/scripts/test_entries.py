@@ -1,6 +1,7 @@
 """Tests for entries.py. Run by `make hooktest`."""
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -107,20 +108,43 @@ class EntriesTest(unittest.TestCase):
         self.assertEqual([line for line in self.tree().splitlines() if line.startswith("### ")],
                          ["### B `x`", "### Main", "### Side", "### Other"])
 
+    def test_the_only_entry_of_a_folder_moves_while_another_is_added(self):
+        # Without .gitkeep git takes the folder for a renamed one: a conflict.
+        self.put({"docs/BACKLOG.md": HEAD, "docs/backlog/bugs/.gitkeep": "", "docs/backlog/other/.gitkeep": "",
+                  "docs/backlog/bugs/a.md": "# A\n\nSome text that is the same after the move.\n"})
+        self.commit()
+        self.git("switch", "-q", "-c", "side")
+        self.git("mv", "docs/backlog/bugs/a.md", "docs/backlog/other/a.md")
+        self.commit()
+        self.git("switch", "-q", "main")
+        self.put({"docs/backlog/bugs/main.md": "# Main\n"})
+        self.commit()
+        self.git("merge", "-q", "--no-edit", "side")
+        self.assertEqual([line for line in self.tree().splitlines() if line.startswith("###")],
+                         ["### Main", "### Other", "#### A"])
+
     def test_owns(self):
         for path, want in (("docs/BACKLOG.md", True), ("docs/backlog/bugs/a.md", True), ("docs/backlog/bugs/a.txt", False),
                            ("docs/backlogs/a.md", False), ("docs/TOOLING.md", False), ("docs/tooling/now/a.md", False)):
             self.assertEqual(entries.owns("docs/BACKLOG.md", path), want, path)
 
     def test_cli(self):
+        # A copy of the script, over files of the test's own: the script reads the checkout it is in.
+        script = os.path.join(self.root, ".claude", "scripts", "entries.py")
+        os.makedirs(os.path.dirname(script))
+        shutil.copy(os.path.join(HERE, "entries.py"), script)
+        self.put(FILES)
+        self.put({"docs/TOOLING.md": "# Tooling\n\n## Now\n\nEntries: [tooling/now/](tooling/now/)\n", "docs/tooling/now/x.md": "# X\n"})
+        self.commit()
+        whole = {"backlog": WHOLE, "tooling": "# Tooling\n\n## Now\n\n### X\n"}
+
         def run(*args):
-            return subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "entries.py")] + list(args),
+            return subprocess.run([sys.executable, "-I", "-B", script] + list(args),
                                   capture_output=True, encoding="utf-8")
-        for name, title in (("backlog", "# Backlog\n"), ("tooling", "# Tooling backlog\n")):
-            r = run(name)
-            self.assertEqual((r.returncode, r.stderr), (0, ""))
-            self.assertTrue(r.stdout.startswith(title))
-            self.assertNotIn("\nEntries: ", r.stdout)
+        for name, text in whole.items():
+            for args in ((name,), (name, "--rev", "HEAD")):
+                r = run(*args)
+                self.assertEqual((r.returncode, r.stderr, r.stdout), (0, "", text), args)
         for args in ((), ("plan",), ("backlog", "--rev"), ("backlog", "--rev", "--all"), ("backlog", "--rev", "no-such-rev")):
             r = run(*args)
             self.assertEqual((r.returncode, r.stdout), (2, ""), args)

@@ -37,10 +37,12 @@ applies to every new entry.
 Each entry is a file of its own in the folder that its section's
 "Entries" line names: a name of lower-case words joined by `-`, `#
 <title>` on the first line, a blank line, then its text. To close an
-entry, delete its file; to park one or take it up, move the file.
+entry, delete its file; to park one or take it up, move the file. The
+folder's empty `.gitkeep` stays (`docs/BACKLOG.md`'s intro says why).
 `python3 -I -B .claude/scripts/entries.py tooling` prints this file with
-every entry in its place (`--rev origin/main`: as main has it), and
-`TestEntryFiles` (`internal/archtest`) checks the form.
+every entry in its place (`--rev origin/main`: as main has it, after a
+`git fetch origin`), and `TestEntryFiles` (`internal/archtest`) checks
+the form and rule 2's limit.
 
 A Now entry is 3 to 5 lines: what hurt; the evidence (the run or PR that
 hit it) and the hit count; a fix sketch; a size (S, M or L). A Parked

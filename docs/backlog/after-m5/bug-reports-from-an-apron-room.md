@@ -13,7 +13,7 @@
   draft until the user acts on it there.
   - Pushing branches and opening PRs is a power of its own, with its
     own limit (a repository, a branch prefix, a rate); the allowed-rooms
-    and no-token rules of "Agent skills for the CLI" (above) cover only
+    and no-token rules of "Agent skills for the CLI" cover only
     the posting side.
   - A reply in the room holds no evidence from the user's logs (other
     rooms' titles, read times, other servers): only that the report was

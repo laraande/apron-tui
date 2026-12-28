@@ -15,7 +15,7 @@
   `/dev/null`) wait for M7 (PLAN, Next).
 - **Proposal:** record LXTerminal with `apron-tui keys --record` (with the
   steps of "Record the terminals again for `i`, `h`, `l`, `,`, `p`, `s`,
-  `S` and `M`" above), measure its widths with the script in TERMINALS.md,
+  `S` and `M`"), measure its widths with the script in TERMINALS.md,
   then hand-check the whole UI in it and file what differs as Bugs.
 - **Why later:** the user deferred it on 2026-12-15, with no date.
 - **Done when:** an LXTerminal recording is replayed in CI and

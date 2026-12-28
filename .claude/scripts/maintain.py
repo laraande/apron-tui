@@ -228,25 +228,24 @@ def decides(text):
 
 def tooling(text):
     """([(title, size, hits)] of the Now entries, the number of Parked entries) of the
-    tooling backlog's whole text (entries.py). size: S, M or L from the entry's `Size:` line, else None; hits:
-    the text after `hits:` up to a `;` or the sentence's end, else None."""
+    tooling backlog's whole text (entries.py). size: S, M or L after the entry's `Size:`, else None; hits:
+    the text after its `Hits:` up to a `;` or the sentence's end, else None."""
     now, parked, section = [], 0, None
     for line in text.splitlines():
         if line.startswith("## "):
             section = line[3:].strip()
         elif section == "Now" and line.startswith("### "):
-            now.append([line[4:].strip(), None, []])
+            now.append([line[4:].strip(), []])
         elif section == "Now" and now:
-            m = re.match(r"Size: ([SML])\b", line)
-            if m:
-                now[-1][1] = m.group(1)
-            now[-1][2].append(line.strip())
+            now[-1][1].append(line.strip())
         elif section == "Parked" and line.startswith("#### "):
             parked += 1
     out = []
-    for title, size, body in now:
-        m = re.search(r"\bhits: (.*?)(?:;|\.(?:\s|$)|$)", " ".join(body))
-        out.append((title, size, m.group(1).strip() if m and m.group(1).strip() else None))
+    for title, body in now:
+        body = " ".join(body)
+        size = re.search(r"\bSize: ([SML])\b", body)
+        m = re.search(r"\bhits: (.*?)(?:;|\.(?:\s|$)|$)", body, re.I)
+        out.append((title, size.group(1) if size else None, m.group(1).strip() if m and m.group(1).strip() else None))
     return out, parked
 
 
@@ -627,9 +626,15 @@ def _windows():
 
 
 def snapshot(rev, into):
-    """Extract SNAPSHOT's paths as `rev` has them into `into`; False when git can't."""
+    """Extract those of SNAPSHOT's paths that `rev` has (one from before the backlogs'
+    entries were files lacks their folders) into `into`; False when git can't."""
     try:
-        r = subprocess.run(["git", "archive", "--format=tar", rev, "--"] + list(SNAPSHOT),
+        r = subprocess.run(["git", "ls-tree", "-z", "--name-only", "--full-tree", rev, "--"] + list(SNAPSHOT),
+                           cwd=REPO, capture_output=True, timeout=120)
+        paths = [p for p in os.fsdecode(r.stdout).split("\0") if p]
+        if r.returncode != 0 or not paths:
+            return False
+        r = subprocess.run(["git", "archive", "--format=tar", rev, "--"] + paths,
                            cwd=REPO, capture_output=True, timeout=120)
     except (OSError, subprocess.TimeoutExpired):
         return False

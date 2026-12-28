@@ -9,7 +9,7 @@
   - `(*Shell).prefsRows` (prefs.go, cognitive complexity 103): the
     `setting` closure a method, and the file and change lines at the
     top one step; with "Change settings on the Preferences screen (the
-    user decides)" (above), and not before.
+    user decides)", and not before.
   - `(*mdRenderer).table` (markdown.go, 57): done 2026-12-24, in its
     own PR: `tableCells`, `tableRows` (the narrow fallback) and
     `tableGrid`.

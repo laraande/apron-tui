@@ -4,6 +4,9 @@
 Usage:
   entries.py backlog|tooling [--rev REV]    default: the checkout this script is in
 
+REV is read as this checkout has it, with no fetch: run `git fetch origin`
+before `--rev origin/main`.
+
 Each entry is a file of its own, so that two branches that add or close
 entries change different files and merge with no conflict. The two .md
 files hold the rules, the sections and their intros. A section with
@@ -13,7 +16,9 @@ entries has a line
 
 which names their folder, relative to docs/. An entry is a .md file in
 it: its title on the first line (`# <title>`), a blank line, its text. A
-folder with no entries does not exist (git keeps no empty folder).
+folder also holds an empty .gitkeep, which stays when its last entry goes:
+without it git takes a folder whose only entry moved for a renamed one, and
+an entry another branch adds there conflicts.
 
 The text printed is the file with each such line replaced by the
 folder's entries, in the order of their file names, each title a heading

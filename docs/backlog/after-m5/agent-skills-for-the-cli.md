@@ -26,7 +26,7 @@
      the existing meaning of 2 stays, as scripts may test for it.
   5. Less repetition under `--json`: an option to skip a snapshot that
      shows nothing new for the same `message_id` (every upload prints
-     twice). "Quieter `tail`" (below) keeps `--json` unchanged, so this is
+     twice). "Quieter `tail`" keeps `--json` unchanged, so this is
      a decision of its own.
   6. Discovery: `rooms --json` (ids and titles) and `whoami`.
   7. Filters: mentions of me, private messages, one author.

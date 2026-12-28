@@ -94,7 +94,7 @@ func readEntries(file string) (text string, paths map[string]string, err error) 
 			continue
 		}
 		dir := filepath.Join(filepath.Dir(file), filepath.FromSlash(m[1]))
-		files, err := os.ReadDir(dir) // sorted; git keeps no empty folder
+		files, err := os.ReadDir(dir) // sorted
 		if err != nil && !os.IsNotExist(err) {
 			return "", nil, err
 		}

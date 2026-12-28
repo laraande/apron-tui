@@ -13,7 +13,7 @@
   in the switcher, opening it to read (M3.10i; never because the cursor passed
   it, A.4). Unjoined rooms take no number. Sections like the web client's
   "Rooms" and "Private" may come with it; that, and whether it belongs with
-  "Room order in the sidebar" above, is decided on the item's mockup.
+  "Room order in the sidebar", is decided on the item's mockup.
 - **Why later:** raised by the user on the M2.2d4 mockup (2026-12-04);
   the not-joined listing and joining it needed came with M3.1d (#384,
   #399, #412), so it waits only to be picked, mockup first.

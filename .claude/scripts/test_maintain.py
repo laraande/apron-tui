@@ -297,6 +297,26 @@ text
         self.assertEqual([src for _, _, _, src in got], ["commit", "commit", "push", "commit", "commit"])
 
 
+class SnapshotTest(unittest.TestCase):
+    def test_a_revision_from_before_the_entry_files(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        with tempfile.TemporaryDirectory() as repo, tempfile.TemporaryDirectory() as snap, \
+                unittest.mock.patch.object(maintain, "REPO", repo), unittest.mock.patch.dict(os.environ, env, clear=True):
+            def git(*args):
+                subprocess.run(("git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+                                "-C", repo) + args, check=True, capture_output=True)
+            git("init", "-q")
+            os.mkdir(os.path.join(repo, "docs"))
+            for name in ("PLAN.md", "other.md"):
+                with open(os.path.join(repo, "docs", name), "w", encoding="utf-8") as f:
+                    f.write("x\n")
+            git("add", "-A")
+            git("commit", "-q", "-m", "x")
+            self.assertTrue(maintain.snapshot("HEAD", snap))
+            self.assertEqual(os.listdir(os.path.join(snap, "docs")), ["PLAN.md"])
+            self.assertFalse(maintain.snapshot("no-such-rev", snap))
+
+
 class ReportTest(unittest.TestCase):
     """report() over a fake gh and git, and a snapshot folder."""
 
@@ -636,12 +656,12 @@ class ReportTest(unittest.TestCase):
     def test_entries_in_files_of_their_own_count(self):
         self.put("docs/TOOLING.md", "# T\n\n## Now\n\nEntries: [tooling/now/](tooling/now/)\n\n## Parked\n\n"
                  "### Other\n\nEntries: [tooling/parked/other/](tooling/parked/other/)\n")
-        self.put("docs/tooling/now/a.md", "# A hook is red\n\nWhat hurt: x. Hits: 2.\nSize: S.\n")
+        self.put("docs/tooling/now/a.md", "# A hook is red\n\nWhat hurt: x. Hits: 2. Fix\nsketch: y. Size: S.\n")
         self.put("docs/tooling/parked/other/b.md", "# B\n\nNo hit.\n")
         self.put("docs/tooling/parked/other/c.md", "# C\n")
         code, four = self.four()
         self.assertEqual(code, 0)
-        self.assertIn("A hook is red [S; hits: ", four)
+        self.assertIn("A hook is red [S; hits: 2]", four)
         self.assertIn("Now: 1 of at most 5", four)
         self.assertIn("Parked: 2", four)
 

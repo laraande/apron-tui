@@ -11,13 +11,14 @@ with the first release (below).
 
 Each entry is a file of its own, so that two pull requests that add or
 close entries don't conflict. A section's "Entries" line names their
-folder (one with no entries does not exist). To add an entry, add a file
+folder; its empty `.gitkeep` stays when the last entry goes, so that
+git never takes the folder for a renamed one. To add an entry, add a file
 there: a name of lower-case words joined by `-`, `# <title>` on the
 first line, a blank line, then the fields below. To close one, delete its
 file; to move one to another section, move the file.
 `python3 -I -B .claude/scripts/entries.py backlog` prints this file with
-every entry in its place (`--rev origin/main`: as main has it), and
-`TestEntryFiles` (`internal/archtest`) checks the form.
+every entry in its place (`--rev origin/main`: as main has it, after a
+`git fetch origin`), and `TestEntryFiles` (`internal/archtest`) checks the form.
 
 File an item under the section whose heading it fits: only bugs go
 under "Bugs", and an item tied to the first release, to the phone
