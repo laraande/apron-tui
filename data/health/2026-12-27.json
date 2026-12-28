@@ -1,27 +1,27 @@
 {
  "date": "2026-12-27",
- "commit": "2d1776eccccf57f740319530aebbf079e0e3d4cc",
+ "commit": "2d17257bdbdbfc8a58c2c933dc42f1a634ff07d6",
  "lines": {
   "ci": 1556,
-  "docs": 69284,
+  "docs": 69487,
   "integration": 1931,
-  "production": 58214,
+  "production": 58311,
   "testdata": 17383,
   "testinfra": 2924,
-  "tests": 157651,
+  "tests": 158473,
   "tooling": 21932,
   "website": 20936
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 25895,
-   "tests": 69089
+   "code": 25954,
+   "tests": 69493
   },
   {
    "path": "internal/client",
-   "code": 14255,
-   "tests": 47706
+   "code": 14293,
+   "tests": 48124
   },
   {
    "path": "internal/render",
@@ -136,7 +136,7 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3418,
+ "funcs": 3425,
  "avg_cyclo": 5.27,
  "hot": [
   {
@@ -289,7 +289,7 @@
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1109
+   "lines": 1116
   },
   {
    "file": "internal/client/outbox.go",
@@ -301,7 +301,7 @@
   },
   {
    "file": "internal/client/loop.go",
-   "lines": 1059
+   "lines": 1067
   }
  ]
 }
