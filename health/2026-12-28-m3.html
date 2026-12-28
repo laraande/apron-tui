@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui: Repo health review: 2026-12-28, M3 done, before M4</title>
+<style>
+ 
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20);--ok:light-dark(#1d7a3a,#6cc88a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(24px,4vw,48px) max(5vw,16px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:8px}
+.top h1{margin:0}
+.repo{font-size:15px;font-weight:500}
+.lede{color:var(--mut);margin:0 0 28px;max-width:70ch}
+.banner{background:var(--acc);color:#fff;padding:10px max(5vw,16px);font-weight:500}
+.banner a{text-decoration-color:#fff}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:40px;align-items:start}
+@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.id{font:600 15px ui-monospace,Menlo,monospace}
+.tag{font-size:13px;border-radius:99px;padding:0 9px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.tag.done{border-color:var(--ok);color:var(--ok)}
+.tag.now{background:var(--acc);border-color:var(--acc);color:#fff}
+.tag.warn{border-color:light-dark(#9a3412,#fdba74);color:light-dark(#9a3412,#fdba74)}
+.wrap>h2{font-size:19px;margin:24px 0 6px}
+.key{font-size:14px;color:var(--mut);margin:-16px 0 24px}
+.mock{font-size:14px;font-weight:500}
+.links{display:block;font-size:14px}
+.slices{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.slices>li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.slices .name{font-weight:500}
+.mocks{max-width:820px}
+aside section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:18px}
+aside h2{font-size:17px;margin:0 0 8px}
+aside ul{margin:0;padding-left:18px}
+aside p{margin:0;color:var(--mut);font-size:14px}
+code{font:.9em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+details{margin-top:6px;font-size:14px}
+summary{cursor:pointer;color:var(--mut)}
+.nav{font-size:15px;margin:-16px 0 24px}
+.crumbs{font-size:14px;color:var(--mut);margin:0 0 14px}
+.crumbs .sep{margin:0 8px}
+.crumbs [aria-current]{color:var(--ink);font-weight:600}
+.day{border-top:2px solid var(--ink);padding:12px 0 18px}
+.day h2{font-size:19px;margin:0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.day dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:10px 0 0}
+.day dt{color:var(--mut);font-size:14px;padding-top:2px}
+.day dd{margin:0}
+.day dd ul{margin:0;padding-left:18px}
+.chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 8px}
+.chips li{border:1px solid var(--line);border-radius:6px;padding:0 7px;font-size:14px}
+.chips li.off{border-style:dashed;border-color:var(--mut)}
+.quiet{color:var(--mut);margin:8px 0 0}
+.ok{color:var(--ok)}
+.bad{color:light-dark(#b3261e,#ff8a80)}
+.note{border-left:3px solid var(--acc);padding:6px 12px;margin-top:12px;background:light-dark(#fff,#202226);border-radius:0 6px 6px 0}
+.note h3{font-size:16px;margin:0}
+.note h4{font-size:14px;margin:10px 0 2px}
+.note p,.note ul{margin:4px 0 0}
+.note small{color:var(--mut)}
+.months{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 18px;font-size:14px}
+.months a[rel=prev]{margin-left:auto}
+.day h2 a.self{color:inherit;text-decoration:none}
+.day h2 a.self:hover{text-decoration:underline}
+.day:target{background:var(--card);box-shadow:-12px 0 0 var(--card),12px 0 0 var(--card)}
+.tag.off{border-style:dashed}
+main>h2,.mocks>section>h2{font-size:19px;margin:26px 0 8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--mut)}
+.tile .k{font-size:13px}
+.tile .v{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;color:var(--ink)}
+.tile .d{font-size:13px;font-variant-numeric:tabular-nums}
+.tile .d.up{color:light-dark(#9a3412,#fdba74)}
+.tile svg{display:block;width:100%;height:34px;margin-top:4px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:500}
+td.n,th.n{text-align:right}
+.barcell{width:38%}
+.hbar{display:flex;height:10px;border-radius:3px;overflow:hidden;background:var(--line)}
+.hbar span{display:block;height:100%}
+.hbar .p,.key .p{background:var(--ink)}.hbar .t,.key .t{background:var(--mut)}
+table+.key,.quiet+.key{margin-top:8px}  
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+.changes{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.changes li{border-left:3px solid var(--acc);background:light-dark(#fff,#202226);padding:5px 10px;border-radius:0 6px 6px 0;font-size:14px}
+.about{color:var(--mut);font-size:15px;margin:-16px 0 20px}
+.verdict{border:2px solid var(--ink);border-radius:10px;padding:2px 16px 12px;margin:18px 0}
+.rec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:10px}
+.rec header{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.rec h3{margin:0;font-size:17px}
+.rec .num{font:600 15px ui-monospace,Menlo,monospace;color:var(--mut)}
+.rec dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:8px 0 0;font-size:15px}
+.rec dt{color:var(--mut);font-size:14px;padding-top:1px}
+.rec dd{margin:0}
+.scroll{overflow-x:auto}
+.roi table th small{font-weight:400}
+.miss{font-style:normal;color:light-dark(#9a3412,#fdba74);background:light-dark(#f8e6dc,#2a1f19);border-radius:4px;padding:0 4px}
+td.miss{padding:5px 8px}
+.roi h3{font-size:16px;margin:18px 0 4px}
+.roi .key{margin:8px 0 18px}
+.roi-chart{display:block;width:100%;max-width:760px;height:auto;font:11px system-ui,sans-serif;fill:var(--mut)}
+.roi-chart line{stroke:var(--line)}
+.roi-chart .hit{fill:transparent}
+.roi-chart g:hover .hit{fill:var(--line);fill-opacity:.4}
+.roi-product{fill:var(--acc);background:var(--acc)}
+.roi-tooling{fill:var(--mut);background:var(--mut)}
+.roi-docs{fill:light-dark(#c3c6cb,#53575e);background:light-dark(#c3c6cb,#53575e)}
+.roi-green{fill:light-dark(#5f9a6e,#5c9c6c);background:light-dark(#5f9a6e,#5c9c6c)}
+.roi-decision{fill:light-dark(#9da1a9,#6b6f77);background:light-dark(#9da1a9,#6b6f77)}
+.roi-chain{fill:light-dark(#b8665f,#c27a72);background:light-dark(#b8665f,#c27a72)}
+.how{padding-left:18px;max-width:80ch}
+.how li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../">apron-tui</a><span class="sep" aria-hidden="true">›</span><a href="../health.html">Health</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">2026-12-28, M3 done, before M4</span></nav>
+<header class="top"><h1>Repo health review: 2026-12-28, M3 done, before M4</h1><a class="repo" href="https://github.com/laraande/apron-tui/blob/main/docs/health/2026-12-28-m3.md">The review on GitHub</a></header>
+<p class="lede">To decide on a recommendation, change its <code>Decision:</code> line in <code>docs/health/2026-12-28-m3.md</code>, in a pull request, to <code>accepted</code> (it becomes a backlog item or a plan row) or <code>ignored: &lt;reason&gt;</code>.
+ <span class="tag">0 open</span> <span class="tag done">6 accepted</span> <span class="tag off">0 ignored</span></p>
+<ul class="about"><li><b>Commit:</b> <code>f4e18a0ef</code> (main after #725, M3&#39;s last slice)</li><li><b>Milestone:</b> M3 done, M4 next. M4 starts with M4.1a (the keys), then M4.1e (the message menu); the keys are agreed in docs/KEYS.md, which #729 brought to main after this review was measured</li><li><b>Since:</b> the 2026-12-20 review at <code>5717370</code> (main after #513), 925 commits ago (289 merges): that review&#39;s six refactors, M3.5 to M3.12 and the fix lane</li><li><b>How:</b> <code>.github/scripts/health-measure.sh</code> on <code>origin/main</code>, the brief in README.md, next to this file</li></ul>
+<div class="mocks">
+<section>
+<h2>Numbers</h2>
+<p>Go lines are code lines: not blank and not comments. Other files are raw lines. <code>protocol/</code> (the spec submodule) is left out.</p>
+<table><thead><tr><th>Type</th><th class="n">2026-12-20</th><th class="n">Now</th><th class="n">Change</th></tr></thead><tbody><tr><td>Production Go (<code>cmd/</code>, <code>internal/</code>)</td><td class="n">41,900</td><td class="n">59,537</td><td class="n">+17,637</td></tr><tr><td>Unit tests (with fuzz and property tests)</td><td class="n">91,207</td><td class="n">163,671</td><td class="n">+72,464</td></tr><tr><td>Test infrastructure (fakeserver, hostile, archtest)</td><td class="n">2,222</td><td class="n">2,924</td><td class="n">+702</td></tr><tr><td>Integration and conformance tests</td><td class="n">953</td><td class="n">1,931</td><td class="n">+978</td></tr><tr><td>Test data, goldens, fuzz seeds</td><td class="n">13,139</td><td class="n">17,744</td><td class="n">+4,605</td></tr><tr><td>Tooling Go (<code>tools/</code>, code and tests)</td><td class="n">18,643</td><td class="n">22,132</td><td class="n">+3,489</td></tr><tr><td>Website (mockups, page templates)</td><td class="n">18,268</td><td class="n">21,402</td><td class="n">+3,134</td></tr><tr><td>CI (workflows, scripts)</td><td class="n">1,477</td><td class="n">1,582</td><td class="n">+105</td></tr><tr><td>Docs (markdown)</td><td class="n">46,915</td><td class="n">71,902</td><td class="n">+24,987</td></tr>
+</tbody></table>
+<ul><li>Production code grew by 42% in eight days, the tests by 79%: tests per production line 2.18, now 2.75. <code>internal/ui</code> has 26,913 code lines (was 17,199) at 2.71, <code>internal/client</code> 14,304 (was 10,049) at 3.37. <code>cmd/apron-tui</code> went from 4,728 to 3,299 with the sign-in&#39;s move. Lowest by package: <code>internal/signin</code> 0.71 (many of its tests stayed beside the commands in <code>cmd/apron-tui</code>, which has 4.95), <code>internal/addr</code> 0.96, <code>internal/sanitize</code> 1.24.</li><li><code>internal/ui</code> has 85 production files, was 60.</li><li>Clone groups (dupl, 60 tokens, production): 8, now 5, of 6 to 13 lines each. At 100 tokens: 1, now none.</li><li>Functions: 2,392, now 3,495; average cyclomatic complexity 5.32, now 5.27.</li><li>Functions over cognitive complexity 40: 22, now 24. Grown: <code>(*Shell).fitStatus</code> 118 (was 63), <code>(*Shell).switchList</code> 67 (was 46), <code>buildPeopleIn</code> 64 (was 57), <code>tailWith</code> 60 (was 56), <code>(*Shell).layoutItems</code> 60 (was 46), <code>(*Session).syncUnread</code> 58 (was 47), <code>(*loop).liveRoomUpdate</code> 56 (was 50), <code>(*Shell).settle</code> 55 (was 47), <code>(*Shell).do</code> 52 (was 46). About as before: <code>(*Shell).prefsRows</code> 106, <code>(*mentionCtx).scan</code> 60, <code>(*sidebar).capListing</code> 59, <code>scanVersion</code> 59, <code>(*Store).applyDelivery</code> 55, <code>(*Shell).panelRows</code> 48, <code>scanEscapes</code> 46, <code>(*Store).evictSteps</code> 45. New: <code>(*Session).sendCursors</code> 69 (cursorsend.go:384), <code>(*Fetcher).shrink</code> 49 (shrink.go:34), <code>(*Shell).helpRows</code> 49 (help.go:231), <code>trimEnd</code> 48 (links.go:670), <code>(*pageSignIn).attempt</code> 45 (signin.go:732), <code>(*mdRenderer).inline</code> 44 (markdown.go:667), <code>(*loop).changeIdentity</code> 43 (identity.go:158). Left the list: <code>(*loop).writable</code> (89), <code>(*pageSignIn).wait</code> (70), <code>(*mdRenderer).table</code> (57), <code>(*Shell).overlayComplete</code> (55) and <code>(*loop).outboxReplyLocked</code> (42), each by a refactor that a review recommended.</li><li>Biggest production files (raw lines): <code>internal/ui/pane.go</code> 1,384 (was 1,149), <code>internal/ui/outbox.go</code> 1,134, <code>internal/ui/shell.go</code> 1,129 (was 836), <code>internal/client/outbox.go</code> 1,103 (was 1,600), <code>internal/ui/input.go</code> 1,095, <code>internal/client/loop.go</code> 1,067.</li></ul>
+</section>
+<section class="verdict">
+<h2>Verdict</h2>
+<p>Refactor at named boundaries, as first commits of M4&#39;s slices. Only one small thing should come before M4.1a: a map of <code>internal/ui</code> (#6). All six recommendations of the last review are done. I found nothing in <code>client</code>, the outbox or the sign-in that M4.1 needs changed first.</p>
+<p>The weight has moved to <code>internal/ui</code>, and M4.1 lands on it. M3 added one action on a message per slice, and each brought its own guard, refusal, hint and row words. M4.1e puts all of them in one menu, which needs a list that the code does not have (#1). M4.1a and M4.1e change keys that are written out by hand in four functions (#2). M4.1b to M4.1d change an input whose draft is assigned in 12 files (#3).</p>
+<p>One result to learn from: the last refactor of the status bar changed the shape of <code>fitStatus</code> and not its complexity (73 before it, 74 after), and the slices since took it to 118. That is why #4 names a target number.</p>
+<ul><li><b>Before M4.1a:</b> a map of <code>internal/ui</code> (#6).</li><li><b>M4.1a, first commit:</b> an outbox row&#39;s keys (#2).</li><li><b>M4.1e, first commits:</b> what a selected row offers (#1), then what gives way in the status bar (#4).</li><li><b>M4.1b, first commit:</b> the draft as a type (#3).</li><li><b>M4.x, append embeds, first commit:</b> an item&#39;s rows made once (#5).</li></ul>
+</section>
+<section>
+<h2>Following a frame from the socket to the screen</h2>
+<p>A newcomer can follow it: the package comment in <code>internal/client/doc.go</code> gives the road, and it matches the code. A live <code>message</code> frame, at <code>f4e18a0ef</code>:</p>
+<ul><li><code>(*Conn).Run</code> (<code>internal/proto/conn.go:219</code>) reads the frame, and <code>dispatch</code> (conn.go:230) hands it to the loop&#39;s handler; <code>postFrame</code> (client/loop.go:61) waits until its bytes fit the queue;</li><li><code>(*loop).run</code> (loop.go:480) calls <code>handle</code> (loop.go:625), then <code>notification</code> (loop.go:685), then <code>messageFrame</code> (message.go:14);</li><li><code>liveMessage</code> (live.go:202) buffers it or calls <code>liveApply</code> (bell.go:59), which applies it with <code>applyDecoded</code> (message.go:72);</li><li><code>viewChanged</code> (view.go:232) and <code>sendView</code> (view.go:174) send the <code>RoomView</code>; <code>Relay</code> (relay.go:39), started in ui/run.go:42, passes it to Bubble Tea as a <code>serverMsg</code>;</li><li><code>(*Shell).event</code> (ui/events.go:56) calls <code>paneRoomView</code> (pane.go:262); then the pane is built (<code>build</code>, pane.go:431) and laid out (<code>layoutItems</code>, pane.go:754).</li></ul>
+<p>The road is well marked in <code>client</code> and unmarked in <code>ui</code>, which has no overview (#6). Two things in <code>doc.go</code> have drifted: its file list lacks <code>outboxunanswered.go</code> (added 2026-12-23), and it says that the UI&#39;s <code>RoomReading</code> case &#34;does nothing until slice M3.10i&#34; (doc.go:181–182), while ui/events.go:226 handles it. #6 fixes both.</p>
+</section>
+<section>
+<h2>Accepted, still to do</h2>
+<p>Every recommendation of 2026-12-20 is done, checked in the code:</p>
+<ul><li><b>#1, the outbox&#39;s step in named steps:</b> #532 and #533. <code>writable</code> applies the outcome that <code>step</code> finds (client/outboxstep.go), a write says its own end through interfaces (client/outbox.go:420), the type tests are gone, and the outbox is four files.</li><li><b>#2, one way a UI wait ends:</b> #554; one table of eight waits by six causes (ui/sessionwaits.go).</li><li><b>#3, the command row says what it falls back on:</b> #556; the row&#39;s <code>fallback</code> field (ui/bindings.go).</li><li><b>#4, one box for overlays and popups:</b> #544; <code>drawBox</code> (ui/box.go:31).</li><li><b>#5, the sign-in in a package of its own:</b> #646, then the paste loop and the key reader (#653, #657), which also closes 2026-12-10 #3.</li><li><b>#6, the escape pre-pass in a file of its own:</b> #551 (render/escapes.go).</li></ul>
+<p>From the older reviews:</p>
+<ul><li><b>2026-12-15 #3, the status bar&#39;s fit as a list of parts:</b> done in M3.9a (#578), without lowering the complexity; see #4.</li><li><b>2026-12-10 #5, named steps in four long functions:</b> <code>table</code> is done (#643). <code>prefsRows</code> (ui/prefs.go:244, 106) waits for &#34;Change settings on the Preferences screen&#34;, and <code>applyDelivery</code> (store/room.go:187, 55) for M4&#39;s member list, both in docs/BACKLOG.md &#34;Named steps in four long functions&#34;. Neither is due before M4.1.</li></ul>
+</section>
+<section>
+<h2>Recommendations</h2>
+<article class="rec" id="rec-1">
+ <header><span class="num">1</span><h3>One list of what the selected row offers</h3><span class="tag done">accepted</span></header>
+ <dl><dt>Rank</dt><dd>1 of 6</dd><dt>What</dt><dd>what you can do with the selected row is worked out action by action. Each key has its own function with its own guard and refusal words (<code>replyKey</code> reply.go:248, <code>copyKey</code> copy.go:26, <code>linkKey</code> copy.go:100, <code>openLinks</code> links.go:97, <code>previewKey</code> previews.go:473, <code>deleteKey</code> delete.go:64, <code>moveKey</code> move.go:86, <code>threadKey</code> thread.go:134, <code>reactOpen</code> react.go:162, <code>editKey</code> edit.go:226). The status bar&#39;s <code>selectionHints</code> works it out again with other functions (<code>selReplyable</code>, <code>selReactHint</code>, <code>foldHint</code>, <code>previewStatus</code>, <code>selOut</code>, <code>selRetry</code>). The test for &#34;a message on the server&#34; is written out seven times (reply.go:233, react.go:117, edit.go:113, edit.go:289, delete.go:75, move.go:97, thread.go:143), and <code>selReply</code>, <code>selReactable</code> and <code>selEditable</code> are the same function under three names. Make one function that returns the row&#39;s actions in order: the action, its words, and if it is refused, why. The hints read it, and the keys take their guard from it. With it, let a menu item carry the step it runs: <code>choose</code> (mute.go:323) knows only mutes, pauses and your status.</dd><dt>Why</dt><dd>M4.1e&#39;s menu is this list. Built beside the present guards, the menu would be a third copy, and could show an action that the key refuses, or the reverse. By estimate about 60 lines fewer and 200 moved; a new action is one entry.</dd><dt>Risk</dt><dd>medium: ten keys, each with refusals that tests pin, and the rules of a room open to read (<code>peekKey</code>, openread.go:689) lie over them. The goldens must not change in the refactor&#39;s commit. No client or sign-in code.</dd><dt>When</dt><dd>at M4.1e, its first commits.</dd>
+ <dt>Decision</dt><dd>accepted: the first commits of M4.1e; [docs/PLAN.md, M4.1](../PLAN.md#planned-m41-and-m42-writing) (2026-12-28)</dd>
+ </dl>
+</article>
+<article class="rec" id="rec-2">
+ <header><span class="num">2</span><h3>An outbox row&#39;s keys written once</h3><span class="tag done">accepted</span></header>
+ <dl><dt>Rank</dt><dd>2 of 6</dd><dt>What</dt><dd>four functions give a waiting or failed row its words and its keys: <code>entryRow</code> (outbox.go:464), <code>saveRowOf</code> (edit.go:606), <code>deleteRowOf</code> (delete.go:275) and <code>reactRowOf</code> (react.go:864). They share their shape (failed, joining, rate limited, no reply yet, under way), each has its own copy of the <code>keys</code> closure (outbox.go:477, edit.go:612, delete.go:278, react.go:867), and together they spell <code>x discard</code>, <code>e edit</code> and <code>R retry</code> by hand in about 40 lines. The row already says what it offers as booleans (<code>retry</code>, <code>discard</code>, <code>edit</code>, outbox.go:57), which the strings match by care alone. Work the keys out from what the row offers, in one function that also holds the key names, and share the cases that are the same but for a word.</dd><dt>Why</dt><dd>M4.1a gives <code>d</code> the work of <code>x</code>, and M4.1e removes <code>x</code> and makes <code>R</code> into <code>Enter</code>: 40 lines in four files to change, and then change again. There is a trap as well: a narrow status bar shows the first letter of each key&#39;s text (<code>s[:1]</code>), so <code>Enter retry</code> would show as <code>E</code>. M4.1e&#39;s menu needs the same facts as data. By estimate about 70 lines fewer.</dd><dt>Risk</dt><dd>low: about 110 test lines and 13 test data files name these keys; none changes in the refactor&#39;s commit. No client code.</dd><dt>When</dt><dd>at M4.1a, its first commit. In the same slice, the menu, the switcher and the completion popup should ask the binding table for the switcher&#39;s key: they name <code>ctrl+k</code> themselves (mute.go:295, switcher.go:530, completion.go:691), so a <code>Ctrl+O</code> added to the table alone would not do the same there.</dd>
+ <dt>Decision</dt><dd>accepted: the first commit of M4.1a; [docs/PLAN.md, M4.1](../PLAN.md#planned-m41-and-m42-writing) (2026-12-28)</dd>
+ </dl>
+</article>
+<article class="rec" id="rec-3">
+ <header><span class="num">3</span><h3>The draft as a type of its own</h3><span class="tag done">accepted</span></header>
+ <dl><dt>Rank</dt><dd>3 of 6</dd><dt>What</dt><dd>the text in the input is three fields of <code>Shell</code> (<code>draft</code>, <code>back</code>, <code>inTop</code>), and 12 files assign the text, in 23 places; the line that empties it is written out eight times (connstate.go:205, input.go:420, 604, 615, 632, markread.go:133, mouse.go:483, serverpanel.go:78). Give it a type with the text and the cursor, and methods for what is done to it: insert, delete a range, move, clear, replace whole. The rule that the text is never changed in place (input.go:117–119, which the layout&#39;s cache relies on) then holds in one file. <code>draftState</code> (input.go:35), which holds the drafts of other rooms, keeps a value of the type.</dd><dt>Why</dt><dd>M4.1b adds movements and deletions, M4.1d adds undo and putting back deleted text, and M4.2b attaches files to the draft. Undo has to see every change of the text; one missed assignment is an undo that brings back the wrong text, or another room&#39;s. By estimate about 30 lines fewer, and 250 moved out of <code>input.go</code> (1,095 lines).</dd><dt>Risk</dt><dd>medium-low: the input, paste, history and edit tests cover it. <code>wrote</code>, which leads to the server being told that you type, must be set by the same changes as now (typing, deleting and completing, not recalling a message or switching rooms).</dd><dt>When</dt><dd>at M4.1b, its first commit.</dd>
+ <dt>Decision</dt><dd>accepted: the first commit of M4.1b; [docs/PLAN.md, M4.1](../PLAN.md#planned-m41-and-m42-writing) (2026-12-28)</dd>
+ </dl>
+</article>
+<article class="rec" id="rec-4">
+ <header><span class="num">4</span><h3>What gives way in the status bar, as data</h3><span class="tag done">accepted</span></header>
+ <dl><dt>Rank</dt><dd>4 of 6</dd><dt>What</dt><dd><code>fitStatus</code> (statusbar.go:546, 118) is the most complex function in the code. Its parts are a list since #578, but the rules on what gives way to a hint are written beside the list: three pieces that each add up the widths again (the hint, statusbar.go:577; the draft&#39;s count, 596; the picture&#39;s keys, 612), and a second try with the held hint&#39;s short form. <code>pictureNames</code> (viewpicture.go:498) even reads the hint&#39;s text to learn what it means (<code>strings.HasPrefix(h, &#34;h/j/k/l&#34;)</code>). Let a hint say how many of the left&#39;s items it may push out, and choose the hint and the items in one loop. Then place the parts in a function of its own.</dd><dt>Why</dt><dd>M4.1a renames badges and M4.1e changes the hints of a selected message, so both pass through this function. Two features alone took it up by 41 points (typing 16, the picture&#39;s keys 25). By estimate about 30 lines fewer.</dd><dt>Risk</dt><dd>medium: most screens&#39; goldens include the bar (341 test data files name one of the two main badges), but an odd width can hide a slip: compare the old and the new bar at every width from 1 to 120 in each mode before the old one goes.</dd><dt>When</dt><dd>at M4.1e, right after #1, which gives the hints their parts. Done when <code>fitStatus</code> and what it is split into are each under 40.</dd>
+ <dt>Decision</dt><dd>accepted: in M4.1e right after #1; [docs/PLAN.md, M4.1](../PLAN.md#planned-m41-and-m42-writing) (2026-12-28)</dd>
+ </dl>
+</article>
+<article class="rec" id="rec-5">
+ <header><span class="num">5</span><h3>An item&#39;s rows made once</h3><span class="tag done">accepted</span></header>
+ <dl><dt>Rank</dt><dd>5 of 6</dd><dt>What</dt><dd><code>layoutItems</code> (pane.go:754, 60) makes the rows of each item in the pane, and <code>itemRows</code> (pane.go:882) counts them again on its own: the blank rows, the day, the divider, the header, the body, the fold line, link quotes, cards, pictures and reactions, in two lists that must agree. Tests check that for folds and link quotes (fold_test.go:539, linkquote_test.go:1258). Make one function that gives an item&#39;s rows, and have the count come from it, with the body and cards from the cache as now.</dd><dt>Why</dt><dd>M3 added folds, link quotes, cards and previews, each in both places. M4.x adds append embeds, <code>actions</code> embeds and terminals. A count that is off moves the text under the reader. By estimate about 40 lines fewer.</dd><dt>Risk</dt><dd>medium: <code>itemRows</code> is how the layout stops early, so the work must stay bounded: a test that counts the items laid out in a room with 5,000 messages has to come with it. The pane&#39;s goldens pin the rest.</dd><dt>When</dt><dd>at M4.x, the first commit of the append embeds slice.</dd>
+ <dt>Decision</dt><dd>accepted: the first commit of M4.x&#39;s append embeds slice; [docs/PLAN.md, Next](../PLAN.md#next) (2026-12-28)</dd>
+ </dl>
+</article>
+<article class="rec" id="rec-6">
+ <header><span class="num">6</span><h3>A map of <code>internal/ui</code></h3><span class="tag done">accepted</span></header>
+ <dl><dt>Rank</dt><dd>6 of 6</dd><dt>What</dt><dd><code>internal/client</code> has <code>doc.go</code>; <code>internal/ui</code>, almost twice its size with 85 files, has a two-line package comment, in the file of the <code>keys</code> diagnostic command (ui/keys.go:1). Write a <code>doc.go</code> there: how a key press travels (<code>key</code>, <code>lookup</code>, <code>do</code>), how an event does (<code>event</code>, then the steps), how a frame is drawn, the stack of modes, and one line for each file. Correct the two things in the client&#39;s <code>doc.go</code> named above. Add a small test that each production file of the two packages is named in its <code>doc.go</code>: the client&#39;s list was brought up to date on 2026-12-20 and missed a file three days later.</dd><dt>Why</dt><dd>M4.1 changes the keys, the modes, the input and the status bar in five slices, and each starts by finding them. About 150 lines of comment and 30 of test; no change to how the app behaves.</dd><dt>Risk</dt><dd>none for the app. The test fails a pull request that adds a file without its line, a small cost for each new file.</dd><dt>When</dt><dd>before M4.1a, in a small pull request of its own.</dd>
+ <dt>Decision</dt><dd>accepted: a pull request of its own before M4.1a; [docs/PLAN.md, M4.1](../PLAN.md#planned-m41-and-m42-writing) (2026-12-28)</dd>
+ </dl>
+</article>
+</section>
+<section>
+<h2>Carried over and dropped</h2>
+<ul><li><b>Carried over:</b> none open. All six of 2026-12-20 were accepted, and all are done.</li><li><b>Dropped:</b> none.</li></ul>
+</section>
+<section>
+<h2>Not worth doing</h2>
+<ul><li><code>(*Session).sendCursors</code> (client/cursorsend.go:384, 69): each branch is a rule about a read position the server may or may not hold, and the comments number them. No M4 slice in the plan touches it.</li><li><code>(*Shell).switchList</code> (ui/switcher.go:303, 67): the switcher&#39;s groups in the order they are drawn. M4.1a changes its key, not its list.</li><li><code>tailWith</code> (cmd/apron-tui/tail.go:91, 60): most of it is the checks on the flags, each with its own message, in order. If M5&#39;s <code>pipe</code> and <code>send</code> take the same account flags, share them then.</li><li><code>(*Fetcher).shrink</code> (preview/shrink.go:34, 49), <code>trimEnd</code> (render/links.go:670, 48), <code>(*mentionCtx).scan</code> (render/mention.go:359, 60), <code>scanEscapes</code> (render/escapes.go:322, 46) and <code>scanVersion</code> (persist/positions.go:505, 59): a pixel loop and four scanners. Named steps would not make them easier to follow.</li><li><code>buildPeopleIn</code> (client/people.go:405, 64), <code>(*sidebar).capListing</code> (client/roomlist.go:240, 59), <code>(*loop).liveRoomUpdate</code> (client/live.go:362, 56), <code>(*Session).syncUnread</code> (client/unread.go:849, 58) and <code>(*Shell).settle</code> (ui/select.go:288, 55): as in the last review, rules in order; only their scores were looked at again. The first splits when M4&#39;s member list changes it.</li><li><code>(*Shell).do</code> (ui/keymap.go:151, 52): one switch from an action to its step, long but flat.</li><li>One type for the text fields of the switcher, the history, the help filter, the reaction search and the address field: five copies of Backspace and &#34;add typed text&#34; (switcher.go:570, history_popup.go:154, help.go:589, react.go:268, keymap.go:444), about 10 lines each. M4.1b&#39;s editing keys are for the input alone. If they are wanted in these fields later, #3&#39;s type can serve them.</li><li>One handler for the scrolling keys of the views (<code>j</code>, <code>k</code>, <code>Space</code>, <code>b</code>, <code>g</code>, <code>G</code> in <code>serverKey</code>, <code>viewKey</code>, <code>linksKey</code>, <code>helpKey</code>, <code>prefsKey</code>): they look alike, but each scrolls something else.</li><li>Splitting <code>internal/ui</code> into packages: nearly every file works on <code>Shell</code>. #1 to #3 make the seams first.</li><li>The five clones that dupl reports: 6 to 13 lines each.</li></ul>
+</section>
+<section>
+<h2>Docs</h2>
+<p>Each finding gives the doc and line, the drift, and the fix it suggests; kind 1 is stale entries, 2 restated rules, 3 claims about tooling. The pass changed nothing. <b>[checked]</b> means that the reviewer read both sides, not only the agent that found it; <b>[agent]</b> that the agent reports it checked, and the reviewer did not repeat it; <b>[unsure]</b> that a part is not settled. <b>[user]</b> marks what the user decides. Line numbers are those at <code>f4e18a0ef</code>; #729, merged since, moved some. Draft #731 moves every BACKLOG and TOOLING entry to a file of its own, so the docs pull request and #731 will conflict: <b>[agent]</b> merge one before starting the other. Decided 2026-12-28 (the user): the fixes go in one docs pull request after #731, whose session asks about each finding marked <b>[user]</b>.</p>
+<ul><li><b>(1) CONTRIBUTING.md:63–65, MAINTAINING.md:79–81, docs/PROCESS.md:481–483 and .claude/skills/fix-session/SKILL.md:101:</b> low bugs are held &#34;until M3 ends&#34;, and M3 has ended. docs/BACKLOG.md has no open Bugs entry, so nothing is held today. Fix: drop the hold in all four, or give it a new end in the skill and point there. <b>[checked] [user]</b></li><li><b>(1) docs/PROCESS.md:99–101:</b> the trial of deciding routine choices without asking is to be looked at &#34;once M3.12e2 and M3.12c3 are merged&#34;. Both are (#710, #725), and neither description has a line marked reversed. Fix: confirm, then say the rule is kept. <b>[checked] [user]</b></li><li><b>(1) docs/TOOLING.md:17–20 and MAINTAINING.md:94–98:</b> the first drop of parked entries is due &#34;at the end of M3&#34;, so now; twelve parked entries say they had no hit. Fix: groom the section, then remove the sentence about the first drop. The rule is <b>[checked]</b>, the twelve entries <b>[agent]</b>. <b>[user]</b></li><li><b>(1) docs/TOOLING.md:186 and eight more parked entries:</b> parked because &#34;Now is full&#34;; Now holds 2 of 5. Fix: drop the reason. Line 186 and Now <b>[checked]</b>, the rest <b>[agent]</b>.</li><li><b>(1) docs/BACKLOG.md:780–809, &#34;Read a room before joining&#34;:</b> done in M3.10g to k2, still listed. Fix: remove it, after a look at its &#34;Done when&#34;. <b>[agent]</b></li><li><b>(1) docs/BACKLOG.md:734–755, &#34;Outbox writes in the UI and their results&#34;:</b> lists the rows of the delete and move saves as left; they are built (ui/delete.go:275). Fix: keep the <code>embeds</code> and N143 parts only. <b>[checked]</b></li><li><b>(1) docs/BACKLOG.md:1557, &#34;Earlier versions of an edited message&#34;:</b> &#34;needs M3.5&#39;s edits&#34;, which are in. Fix: it waits only to be picked. <b>[checked]</b></li><li><b>(1) docs/BACKLOG.md:433–441, &#34;Command palette&#34;:</b> waits for slash commands and for the actions of M3.5 to M3.10, all merged; docs/KEYS.md in #729 says &#34;No command palette yet&#34;. Fix: point to that, or close the entry. <b>[checked] [user]</b></li><li><b>(1) docs/BACKLOG.md:1075, 1118–1119, 1247:</b> three entries wait because &#34;M3 comes first&#34;. Fix: say what each waits for now. <b>[checked] [user]</b></li><li><b>(1) docs/BACKLOG.md:719–732, &#34;A tap in the input puts the cursor at the tapped column&#34;:</b> does not say that M4.1c does it (docs/PLAN.md:885). Fix: say so, and name the entry in that row. <b>[checked]</b></li><li>**(1) docs/BACKLOG.md:651–681 and 1290–1309, the terminal recordings and the phone checks of <code>apron-tui keys</code>:<b> M4.1a checks the new keys in rex on the Mac and the phone and in Terminal.app, and neither entry mentions it. Fix: &#34;with M4.1a&#34;, or say why not. Whether the phone checks can be done now is </b>[unsure]<b>. </b>[user]**</li><li><b>(1) docs/PLAN.md:1085–1159, Design coverage, M3:</b> closed parts are not tagged as done: item 16 has no tag, and item 15 still says &#34;All but moving a message&#34; (#526 did that) <b>[checked]</b>; items 1, 12, 19 and 20 in part <b>[agent]</b>. Fix: tag them, in the pull request that sets c3 to done.</li><li><b>(1) docs/PLAN.md:50 and 898–910:</b> line 50 plans a check in Terminal.app and on the phone after each increment, and the M5 item lists what is owed from M2 only. The agent found unticked by-hand boxes in some 35 M3 pull requests (#725&#39;s phone box is one, <b>[checked]</b>; the rest <b>[agent]</b>; some may have been done and not ticked). Fix: add M3&#39;s to the M5 item. <b>[user]</b></li><li><b>(1) docs/PLAN.md:109 and 890–946, Next:</b> does not mention the first release, which docs/BACKLOG.md:81–89 places after the key review and the name. Fix: one line in Next. <b>[checked] [user]</b></li><li><b>(1) docs/TERMINALS.md:28 and 34:</b> say that the config can change every key binding; it has only <code>return_key</code> (<code>internal/config/settings.go:42</code>), and README.md:89 says so. Fix: say that bindings can&#39;t be changed yet, before M4.1a uses the page. <b>[checked]</b></li><li><b>(1) NOTES.md:2417 (N70) and 3830 (N101):</b> &#34;revisit with M3&#34;, with no revisit recorded. Fix: confirm each interim answer with a date, or name a new time. The lines are <b>[checked]</b>; whether the answers still hold is <b>[unsure]</b>. <b>[user]</b></li><li><b>(1) CLAUDE.md:192 and docs/DESIGN.md:110:</b> list <code>pipe</code> among the commands; it does not exist yet (cmd/apron-tui/main.go:72–87) and is M5. Fix: mark it *(planned)*. <b>[checked] [user: CLAUDE.md]</b></li><li><b>(1) CLAUDE.md:188:</b> <code>internal/notify</code> is &#34;bell/OSC 9/777&#34;; it has the bell and the OSC 52 copy, and OSC 9 and 777 come with M4 (<code>internal/notify/bell.go:6</code>). Fix: &#34;bell, OSC 52 copy; OSC 9/777 *(planned)*&#34;. <b>[checked] [user: CLAUDE.md]</b></li><li><b>(2) CLAUDE.md:222 and 305:</b> &#34;M0.1 … M5&#34; and &#34;Later (after M5)&#34;; docs/PLAN.md:106–109 has M6 and M7 first, and docs/BACKLOG.md:8–10 puts release binaries and a Homebrew tap with the first release. CONTRIBUTING.md:61 has the same &#34;After M5&#34;. Fix: point to the plan. The last review left the &#34;after M5&#34; line as the user&#39;s open call. <b>[checked] [user: CLAUDE.md]</b></li><li><b>(2) .claude/agents/security-reviewer.md:76–77:</b> &#34;over anything but https&#34; leaves out the exception of CLAUDE.md&#39;s Security rules (http when the server address itself is loopback). Fix: add it. <b>[checked]</b></li><li><b>(2) docs/review/STANDARDS.md:35:</b> names slice-brief step 5 as where the builder is given this file; it is <code>.claude/agents/builder.md:15</code>, and slice-brief does not mention it. Fix: cite the agent. Low. <b>[agent]</b></li><li><b>(2) docs/health/README.md:134–137:</b> a short list of the rules&#39; homes; docs/PROCESS.md:3–19 has the full one. Fix: point there. Low. <b>[agent]</b></li><li><b>(2) docs/DESIGN.md:7336:</b> &#34;Go 1.27 (installed: 1.27.4)&#34;; <code>go.mod</code> has 1.27.5. Fix: &#34;the version in go.mod&#34;. Low. <b>[checked]</b></li><li><b>(3) CONTRIBUTING.md:261–262:</b> a pull request that changes only docs/BACKLOG.md runs &#34;archtest alone&#34;; it also runs the tests of <code>tools/pages-index</code> (<code>.github/scripts/docs-coupled.txt:51</code>). Fix: &#34;archtest and the tests that read it&#34;. <b>[checked]</b></li><li><b>(3) .claude/skills/maintain/SKILL.md:36–37:</b> says that each Now entry is shown with its size and hits; <code>maintain.py:232–240</code> takes <code>Size:</code> only at the start of a line and <code>hits:</code> only in lower case, and both entries write them otherwise, so neither shows. Fix: let the patterns take what the entries write, with a test. <b>[checked] [user: the code or the entries&#39; format]</b></li><li><b>(3) docs/DESIGN.md:133 and 190–193:</b> &#34;Project specifics … are flags&#34;, under rules that tests enforce, and only <code>pages-index</code> listed; tools/README.md calls it an aim. Fix: a pointer to tools/README.md. Low. <b>[agent]</b></li><li><b>(3) handcheck/README.md:92–99:</b> the list of runs that are not published leaves out a runner that is not a Mac (<code>tools/handcheck/publish.go:323–325</code>). Fix: add it. Low. <b>[checked]</b></li><li><b>(3) docs/HANDCHECK.md:71–76:</b> the list of what the Pages tools own leaves out <code>journal/</code>. Fix: add it. Low. <b>[agent]</b></li></ul>
+<p>None of the last review&#39;s kind 2 and 3 findings is still true as written (<b>[agent]</b>). Of kind 1, the M3 list of Design coverage is behind again, and three BACKLOG entries it named have gone stale once more.</p>
+</section>
+<section>
+<h2>Checked by hand</h2>
+<p>The numbers come from one run of <code>health-measure.sh</code> at <code>f4e18a0ef</code>; the 100-token dupl count and the older scores of <code>fitStatus</code> were run by hand with the pinned tools. The recommendations&#39; file:line citations, the frame path and the state of the last review&#39;s six were read in the code. The lines a change saves are estimates.</p>
+<p>Not checked: the refactors were not tried, and no hand check was run. The functions listed under &#34;Not worth doing&#34; as unchanged in kind were not all read again. The docs pass ran as three read-only agents, one per kind; they searched the long docs (DESIGN, NOTES, the user guides) and did not read them whole.</p>
+</section>
+</div>
+</div>
+</body>
+</html>
+
