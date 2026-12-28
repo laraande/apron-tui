@@ -370,6 +370,7 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 		// of view until then (paneState drops the panes on SignedOut).
 		return nil
 	}
+	m.dropViewPicture(i) // M3.12e1, B15: the session is replaced
 	s.session, s.problem, s.askInsecure = srv.Session, srv.Problem, false
 	// What an adopted outbox holds, its first event shows; with none adopted
 	// the keys start again.

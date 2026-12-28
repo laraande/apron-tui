@@ -1140,27 +1140,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   server not listed keep the address; docs/DESIGN.md §9.3 and
   docs/GUIDE.md say so.
 
-### A picture over the whole pane, large enough to read
-
-- **Kind:** feature
-- **What:** a preview is at most 40 by 12 cells, too small to read the text
-  in a screenshot (the user, 2026-12-27, in rex). The user pressed `v` on
-  the message to see it larger, and that view shows no pictures.
-- **Proposal:** the mockup `docs/mockups/m3.12-picture-view.html`, its six
-  decisions agreed on 2026-12-27 (the user). `v` shows the picture over
-  everything above the status bar when `p` has it open, else the text as
-  today; `p` in the view switches between the two, so `v` alone still fetches
-  nothing. It opens whole; `Enter` goes on to the full width, then to actual
-  size. Wherever it is larger than the screen, the keys that scroll, with `h`
-  and `l`, and the wheel move over it. `Tab` is the next picture of the
-  message, `Esc` goes back. With half-blocks the same view, too coarse for
-  text. Pictures are kept at 800 by
-  480 pixels at most, so this fetches the picture again and keeps one large
-  copy while it is open, with a limit of its own. The page's seven
-  details are agreed too.
-- **When:** after M3.12d (docs/PLAN.md); proposed before M3.12c3.
-- **Done when:** the slice is in docs/PLAN.md with its own criteria.
-
 ## When the phone can reach the Pi
 
 Waits on the user's home network and Tailscale to the Pi; nothing in the

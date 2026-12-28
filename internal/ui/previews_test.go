@@ -38,7 +38,11 @@ type picAsk struct {
 	ctx context.Context
 }
 
-type fetcher struct{ asks []picAsk }
+type fetcher struct {
+	asks []picAsk
+	// large are the asks for the view's picture (M3.12e1).
+	large []picAsk
+}
 
 func (f *fetcher) urls() []string {
 	var out []string
@@ -67,6 +71,10 @@ func picShell(o Options, w, h int, recs ...rec) (*Shell, *fetcher) {
 	m.hasPreview = func(_ int, url string) bool { return strings.HasPrefix(url, picOrigin) }
 	m.fetchPreview = func(i int, ctx context.Context, url string) func() (client.Preview, error) {
 		f.asks = append(f.asks, picAsk{i, url, ctx})
+		return func() (client.Preview, error) { return client.Preview{}, nil }
+	}
+	m.fetchPicture = func(i int, ctx context.Context, url string) func() (client.Preview, error) {
+		f.large = append(f.large, picAsk{i, url, ctx})
 		return func() (client.Preview, error) { return client.Preview{}, nil }
 	}
 	feed(m, tea.ImageSupportMsg{Protocol: tea.ImageProtocolKitty, CellWidth: 10, CellHeight: 20})
@@ -1357,6 +1365,15 @@ func TestPreviewClipsInPane(t *testing.T) {
 		x := m.width - pw
 		pane := image.Rect(x, 0, m.width, m.height-2)
 		ims := m.View().Images
+		if m.viewer.pic.on {
+			// M3.12e1, B6: the view's picture is over all but the first
+			// line and the status bar.
+			screen := image.Rect(0, 1, m.width, m.height-1)
+			if len(ims) != 1 || ims[0].Clip == nil || !ims[0].Clip.In(screen) {
+				t.Fatalf("step %d: %d images in the view:\n%s", step, len(ims), plainScreen(m))
+			}
+			continue
+		}
 		if len(ims) > 2*ph {
 			t.Fatalf("step %d: %d images in %d rows", step, len(ims), ph)
 		}
@@ -1807,16 +1824,22 @@ func TestPreviewWorkBounds(t *testing.T) {
 	}
 }
 
-// C22 is in TestPreviewOrders; C23: the v view has no hint and no picture,
-// and a tap on a picture's rows acts as one on the card (B19).
+// C22 is in TestPreviewOrders; C23: v shows the picture, and p there the text
+// with no card hint and no picture (M3.12e1); a tap on a picture's rows acts
+// as one on the card (B19).
 func TestPreviewViewAndTap(t *testing.T) {
 	m, _ := picShell(Options{}, 100, 40, picRec(1, "x", pics("a")...), picRec(2, "last"))
 	keys(m, "up", "k", "p")
 	picAnswer(t, m, pictureSize)
 	keys(m, "v")
-	hasNot(t, "view", m, "p: ")
+	has(t, "view", m, "p text")
+	if ims := m.View().Images; len(ims) != 1 || ims[0].Y != 1 {
+		t.Errorf("no picture in the view:\n%s", plainScreen(m))
+	}
+	keys(m, "p")
+	hasNot(t, "text", m, "p: ")
 	if len(m.View().Images) != 0 {
-		t.Error("a picture in the view")
+		t.Error("a picture in the text")
 	}
 	keys(m, "esc")
 	im := m.View().Images[0]
