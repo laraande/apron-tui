@@ -57,6 +57,14 @@ no JSON, `protocol` left behind, and looks like a refusal. Evidence: #717
 (after #712). Hits: 1. Fix sketch: `fix_lane.submodules` there too, and print
 the JSON whatever that step does. Size: S.
 
+### One file per entry for docs/BACKLOG.md and docs/TOOLING.md
+
+What hurt: PRs that add or close entries conflict on GitHub, which can't use
+the local BACKLOG merge driver; each conflict is a merge and a CI run.
+Evidence: #721, #723, #724 on 2026-12-28. Hits: 3. Fix sketch: a folder of
+entries for each file, their readers (scripts, skills, archtest) moved over,
+the driver removed; best with few PRs open. Size: M.
+
 ## Parked
 
 Each line: title; why parked; what un-parks it.
@@ -188,8 +196,9 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   2026-12-15: PLAN said #316 before the PR existed). Sketch: a draft PR
   of the brief alone, the red test kept local until pr-ready. Un-parks
   on a second hit or a fix that two sessions take.
-- **A merge queue, in an organization.** Needs a GitHub organization;
-  un-parks on a red `main` that two PRs broke together.
+- **A merge queue, in an organization.** Needs a GitHub organization (the
+  user, 2026-12-28: not yet); un-parks before the first release, when the
+  move is to be considered.
 - **Trim the per-call context floor (the user decides).** Waits for the
   user; un-parks when a session's cost is raised again. Hit 2026-12-15
   (#340: fix-session to merge in one session, main median 230k; the
