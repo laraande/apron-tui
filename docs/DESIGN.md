@@ -1346,7 +1346,7 @@ inside a segment (N37).
 | Terminal embeds | D§9.4 | | (planned) | (planned) |
 | One image preview (D§8.10): bytes fetched, bytes of the answer's headers, pixels its header states, time of the fetch and the decode (the wait for a decode not counted), memory of one decode | 20 MiB; 64 KiB; 25 000 000; 30 s; 320 MiB (slice M3.12b, `docs/briefs/M3.12b.md`). The memory is the most the decode allocates, but for a PNG's garbage (below), worked out from the file before it, for the sender picks the bytes a pixel takes. So these are refused under 25 million pixels: a progressive JPEG over about 22.2 million (4:2:2), 17.6 million (4:4:4), 18.5 million (CMYK with two parts sampled at half) or 13.9 million (other CMYK); a 16-bit PNG over about 20.9 million, or 13.9 million interlaced, less with a large file (18.8 and 12.5 million at 20 MiB); an 8-bit PNG only when very wide: one row over about 13.9 million, two over 20.9 million, interlaced under a dozen rows over 11.9 (one row) to 24 million, and at 25 million pixels with a file of over 16 MiB also three rows, or interlaced and wider than about 26,000 pixels (`TestWidePNGs`); a lossless WebP over about 17.1 million, and a lossy one with alpha over about 12.5 million, less by the file's own size (14.0 and 10.2 million at 20 MiB), for either can hold 218 MB of Huffman tables whatever its size. A WebP counts as long as it says it is, for that much is taken before it is read. The other common kinds reach 25 million (`TestLargestPictures`). A PNG with another chunk before its header counts as 16-bit and interlaced, a WebP whose chunks can't be followed to its picture as one with alpha. For a PNG, twice what it uses is counted: its file can have small tables and buffers made again and again, and Go lets such garbage grow by about as much as is in use before it collects it. In use is what the whole program holds, not only the picture, and the rest of it is not counted: a PNG of 1 by 1 pixel and 19 MiB of empty chunks, counted as 34 MiB, grew the heap by 36 MiB in a program with nothing else, and by 233 MiB in one that held 200 MiB. The pictures kept (the row below) are in use too, so beside them that garbage can grow the heap by about as much again. Go may still hold the last picture's garbage beside it. A preview in the room is then kept at 800 by 480 pixels at most (the `v` view's picture at its own size: its row below), its shape unchanged, each side at least 1, never enlarged, as 4 bytes a pixel, each the mean, by alpha, of the pixels it stands for (`preview.MaxWidth`, `preview.MaxHeight`, `TestShrinkSizes`; slice M3.12c1, `docs/briefs/M3.12c1.md`). It is made small while the decode's turn is still held, so at most one decoder's picture is in memory, beside the `v` view's kept one; that, like the end of a decode, does not count towards the 30 s. | No picture: `preview`'s error says `too large`, or `no answer` when the time ends before the last byte or the answer's headers are over their limit; the UI says it in a line `no preview: …` under the card (M3.12c2). | `preview.MaxBytes`, `preview.MaxPixels`, `preview.Timeout`, `preview.MaxMemory`, `safeget.maxHeaderBytes` | `TestFailureWords`, `TestDecompressionBombs`, `TestReadsAreSmallAndStop`, `TestDecodeMemoryLimit`, `TestDecodeMemoryCounted`, `TestLargestPictures`, `TestWebPPart`, `TestHeaderLimit` |
 | Image previews kept, all servers (slice M3.12c1, `docs/briefs/M3.12c1.md`) | 64 MiB, counted by the pictures' pixels, 4 bytes each: 43 of the largest. A PNG's decode can grow the heap by about as much again as they take (the row above) | Those longest out of view are dropped first; one in view never is, also when that leaves the limit passed, which the screen's size bounds. A dropped one is fetched again when back in view while still open (M3.12c2). | `client.MaxPictureBytes` | `TestPicturesKept`, `TestPicturesLimit`, `TestPicturesProperty` |
-| The `v` view's picture, one for the whole program (D§8.10; slice M3.12e1, `docs/briefs/M3.12e1.md`) | At its own size, 4 bytes a pixel, never made small: at most 25 000 000 pixels, the most a preview may have, so at most 96 MiB. It is held beside the 64 MiB above and not counted there. The decode that makes it takes up to 320 MiB (the fetch row above), and while it is copied to 4 bytes a pixel the decoder's own picture and the copy are both held, and nothing more for a very wide one. While it is shown, Bubble Tea also keeps it fitted to its box (`picture.canvas`, `image_render.go` of `charm.land/bubbletea/v2`): 4 bytes a pixel, the box's cells (at most 297 by 297) times the pixels it draws in each (the cell's own; 1 by 2 with half-blocks). The box is wider and higher than the picture by less than a cell at most, so that canvas is at most about 96 MiB more. What is encoded from it for the terminal is held beside it while it is sent, and with Sixel and iTerm2 as long as the canvas | One past the pixel limit is `too large`. It is let go when the view closes, or goes to the text or to another file, before the next one is asked for. | `preview.MaxPixels` | `TestKeptAtItsOwnSize`, `TestViewHoldsOne` |
+| The `v` view's picture, one for the whole program (D§8.10; slice M3.12e1, `docs/briefs/M3.12e1.md`), and its pieces while it is enlarged (slice M3.12e2, `docs/briefs/M3.12e2.md`) | At its own size, 4 bytes a pixel, never made small: at most 25 000 000 pixels, the most a preview may have, so at most 96 MiB. It is held beside the 64 MiB above and not counted there. The decode that makes it takes up to 320 MiB (the fetch row above), and while it is copied to 4 bytes a pixel the decoder's own picture and the copy are both held, and nothing more for a very wide one. While it is shown, Bubble Tea also keeps it fitted to its box (`picture.canvas`, `image_render.go` of `charm.land/bubbletea/v2`): 4 bytes a pixel, the box's cells (at most 297 by 297) times the pixels it draws in each (the cell's own; 1 by 2 with half-blocks). The box is wider and higher than the picture by less than a cell at most, so that canvas is at most about 96 MiB more. Enlarged (slice M3.12e2, `docs/briefs/M3.12e2.md`), no other copy of the picture is made: Bubble Tea keeps a canvas for each piece on screen, and for those seen last as many as have no more cells than one screen, about two screens of cells in all beside the pieces that stick out past its edges (on a full Retina screen about 60 MB in apron-tui, and as much in the terminal); with sixel and iTerm2 images one canvas of what is on screen. What is encoded from it for the terminal is held beside it while it is sent, and with Sixel and iTerm2 as long as the canvas | One past the pixel limit is `too large`. It is let go when the view closes, or goes to the text or to another file, before the next one is asked for. | `preview.MaxPixels` | `TestKeptAtItsOwnSize`, `TestViewHoldsOne`, `TestViewPiecesBound` |
 | Image previews one `p` opens for a message (D§8.10) | 10 | The first ten files that have a preview open; the cards after them keep only `o: link`. | `ui.maxPreviews` | `TestPreviewFirstTen` |
 | Rooms learned without a listing (from messages, or the probe's partial listing) | the room limit above | As the Rooms row above says. | `store.Limits.Rooms` | `TestRoomListLearnedRoomsCapped` |
 | Joined rooms of one server | the room limit above; the session notes at most 64 more joined rooms with no row (`client.droppedExtra`) | As the Rooms row above says. | `store.Limits.Rooms`, `client.droppedExtra` | `TestRoomListJoinedFloodBoundsStoreAndSession` |
@@ -1445,7 +1445,7 @@ Three additions to the state:
   half-open connection is not detected until the ping timeout, and
   `live` alone over a dead link would mislead (V-UX-12).
 - `guest (new identity)` next to the title while the account is a guest
-  account without a token (decision D1; D§5.7).
+  account without a token (decision D1; D§5.7; but D§8.1 on a picture).
 - `reconnected 14:02 (1012 service restart)` in live's place for a
   minute after a connection that was live goes live again in the same
   session, so a restart is noticed at the time. The time is when it went
@@ -2273,7 +2273,8 @@ account's saved positions.
 reconnect, automatically: stopping at "signed out" after each network blip
 would strand a phone user. What makes the churn visible:
 
-- the status bar shows `guest (new identity)` (D§5.1);
+- the status bar shows `guest (new identity)` (D§5.1; but D§8.1 on a
+  picture);
 - each room that the new guest is in gets one local notice: `you are now
   @guest-42 · messages sent as @guest-17 can no longer be edited from here`;
 - unsent messages are `failed`, with `R send as @guest-42` (D§5.4).
@@ -3873,6 +3874,19 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   mode badge, connection state, server title, outbox count, key hint, typing.
   The typing part (slice M3.9b1, `docs/briefs/M3.9b1.md`; D§8.9) is drawn last
   on the left, in the room the rest leaves, and the rest is fitted without it.
+  On a picture in the `v` view (slice M3.12e2, `docs/briefs/M3.12e2.md`),
+  a hint that names all there is to do (the keys that move it, where it
+  moves, and `Enter` with a next size or `try again`) is worth more than a
+  server that is fine: where none that long fits, and the server is `live`
+  with no reason, notice or other line in its place, the guest mark goes,
+  then the title, then `live`, only as many as it takes, and the longest
+  form that then fits is drawn; at 44 columns ` VIEW  live  h/j/k/l · Enter
+  whole · q close`. The outbox count, `dnd` and a pause stay. In any other
+  state of the server, and under a notice, the hint gives way as above. So
+  it does where no such hint fits even beside the badge and what stays (the
+  outbox count, `dnd`, a pause): nothing on the left makes way for it.
+  `j/k · Enter actual size · q close` needs 41 columns, so under that the
+  bar of a full-width picture that moves shows at most `q close`.
   Only the badge has a background, in the mode's color (`INSERT` blue,
   `SELECT` yellow); without color it is reverse video. While notifications are
   paused (D§8.14), `paused until 15:30`, in the warning color, after the
@@ -3935,14 +3949,20 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   terminal's own selection and copy work. The status-bar hint names it:
   `Ctrl+Y select text` while capture is on, `mouse off · Ctrl+Y` while it
   is off. The view overlays (`v`, `o`) and the server panel turn capture
-  off while they are open.
+  off while they are open; the `v` view's picture takes it back while it
+  has something to move over (D§8.10; slice M3.12e2,
+  `docs/briefs/M3.12e2.md`).
 
   As built in slice M2.4g (docs/briefs/M2.4g.md):
   - The wheel: each event is `k` (up) or `j` (down) in selection mode,
     with all those keys do (the load ahead, a gap or older row asking for
     its page), wherever the pointer is. From the input the first event
     selects the newest message and moves no further, as `Shift+Up` does;
-    from the sidebar cursor it leaves the cursor, then moves.
+    from the sidebar cursor it leaves the cursor, then moves. Two
+    exceptions (D§8.10, "Its size, and moving over it"; slice M3.12e2): over
+    a picture that moves in the `v` view it moves the picture, and after
+    such a view closes events are dropped until 300 ms pass with none, or a
+    key or a click comes.
   - A tap is a release of the left button in the cell of its press, with
     no movement between, and the cell must still hold what the press
     found there (`tapTarget`, `internal/ui/mouse.go`): the same message
@@ -3950,8 +3970,8 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     same sidebar room, or the same server's heading. Anything else that
     moved in between (a message arrived, a room was listed) is not acted
     on, and the release does nothing. Middle and right buttons, the
-    horizontal wheel, and a click or wheel with Shift, Ctrl or Alt do
-    nothing.
+    horizontal wheel (but over a picture that moves, D§8.10), and a click
+    or wheel with Shift, Ctrl or Alt do nothing.
   - Sidebar: a tap on a room switches to it and keeps the mode, as the
     number keys do (from the cursor, selection mode). A heading, its host
     row and its state row count as the heading: a tap puts the cursor on
@@ -4041,7 +4061,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
 | Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor, `/log` | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
 | Menu (mute, status, pause) | (as below it) | `m` on a room or `s` on a server's heading in the sidebar cursor, `p` in the Preferences | `Esc`, `q`, a choice, `Ctrl+K` (sending nothing; the switcher opens over the cursor, or in the Preferences' place) | Only `Ctrl+C`, `Ctrl+Y`, `Ctrl+L`, `Ctrl+T` and `Ctrl+K` work as anywhere: `Ctrl+L` redraws and `Ctrl+T` reconnects, the menu staying open; the other anywhere keys do nothing (D§8.14) |
-| View | `VIEW` | `v` in selection, `o` | `Esc`, `q`; `v` closes the `v` view, `o` the `o` view | Plain text, no mouse capture (D§8.6). Covers the screen above the status bar, whose hint is `q close` (in the `v` view of a message with a file, `p picture · q close` in the text where pictures can be shown, and on a picture `Tab next · p text · q close`, without `Tab next` for a single file and with `Enter try again · ` first after a failure; narrower ones drop parts, D§8.10), or for `o` `Enter go · y copy · q close` on an Apron link to a joined room (slice M3.10a3) and `Enter read · y copy · q close` on one that opens a room to read (slice M3.10j1) or asks about a room not known (slice M3.10j2), `Enter open · y copy · q close` on a link Enter opens here and else `Enter copy · q close` (`q close` where that has no room; slice M3.10a2); nothing opens over it but a question (Confirm: `Ctrl+C`'s quit question when posts wait in the outbox, a sign-in question), and only `Ctrl+C`, `Ctrl+L` and `Ctrl+T` work as anywhere (slice M2.4f2, B8, B9) |
+| View | `VIEW` | `v` in selection, `o` | `Esc`, `q`; `v` closes the `v` view, `o` the `o` view | Plain text, no mouse capture but over a picture that moves (D§8.6, D§8.10). Covers the screen above the status bar, whose hint is `q close` (in the `v` view of a message with a file, `p picture · q close` in the text where pictures can be shown, and on a picture `Tab next · p text · q close`, without `Tab next` for a single file and with `Enter try again · ` first after a failure; a picture with more than one size adds `Enter` with the next size and, where it moves, the keys that move it; narrower ones drop parts, D§8.10, and on a picture a live server's guest mark, title and `live` make way for the move and `Enter`, D§8.1), or for `o` `Enter go · y copy · q close` on an Apron link to a joined room (slice M3.10a3) and `Enter read · y copy · q close` on one that opens a room to read (slice M3.10j1) or asks about a room not known (slice M3.10j2), `Enter open · y copy · q close` on a link Enter opens here and else `Enter copy · q close` (`q close` where that has no room; slice M3.10a2); nothing opens over it but a question (Confirm: `Ctrl+C`'s quit question when posts wait in the outbox, a sign-in question), and only `Ctrl+C`, `Ctrl+L` and `Ctrl+T` work as anywhere (slice M2.4f2, B8, B9) |
 | Expanded embed | `EMBED` | Enter on a terminal embed | `Esc`, `q` | D§8.10 |
 
 **One rule for `Esc`**, in this order:
@@ -4124,7 +4144,7 @@ A test walks the binding table and fails if an action has only extras.
 | Server panel | `S` in selection mode and in the sidebar cursor, `/log` (slice M3.10b); in it `Tab` the next server (D§8.13) | `F3`; in it `Shift+Tab` the previous server |
 | Copy a link | `L` in selection mode, on a message or a row of yours about one, and in the sidebar cursor, on a room, a thread or a server's heading (D§8.6, D§8.4, slice M3.10b) | - |
 | Copy | `y` in selection mode, on a selected message, notice or row of yours (D§8.6, slice M3.10a1) | - |
-| View | `v` in selection mode, on a selected message, notice or tombstone (D§8.6); in the text `j`/`k`, `Up`/`Down`, `Space`/`b`, `g`/`G` scroll and `p` shows the picture; on a picture `p` shows the text, `Tab`/`Shift+Tab` the next or previous file, `Enter` tries a failed one again (D§8.10; slice M3.12e1) | In the text `PgUp`/`PgDn` |
+| View | `v` in selection mode, on a selected message, notice or tombstone (D§8.6); in the text `j`/`k`, `Up`/`Down`, `Space`/`b`, `g`/`G` scroll and `p` shows the picture; on a picture `p` shows the text, `Tab`/`Shift+Tab` the next or previous file, `Enter` tries a failed one again and on a shown one with more than one size goes to the next, which the status bar names; on a picture larger than the screen `h`/`j`/`k`/`l`, the arrows, `Space`/`b`, `g`/`G` and the wheel move over it (D§8.10; slices M3.12e1 and M3.12e2) | In the text and on a picture `PgUp`/`PgDn` |
 | Links | `o` in selection mode, on a selected message or notice (D§8.6, slice M3.10a2); in it `j`/`k`, `Up`/`Down` select, `g`/`G` first and last, `Space`/`b` scroll, `Enter` copies and opens, `y` copies, `o` closes | In it `PgUp`/`PgDn` |
 | Open or close image previews | `p` in selection mode, on a message with a file card that has a preview (D§8.10; slice M3.12c2); in the `v` view it switches between the text and the picture (slice M3.12e1) | - |
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
@@ -5226,8 +5246,9 @@ Mentions (§3.5.5, A.3; decision 8):
     The files are those `p` counts (the first ten, and open ones past them)
     whose address the server lists, that the room keeps at its own size, or
     that the view is at. Line one is `Ada  Today 10:05 · deploys.png · 1 of 3`
-    and, at the right, `whole picture` where it is made smaller, else
-    `actual size`; with half-blocks `coarse: no graphics in this terminal`
+    and, at the right, `whole picture` where the whole is made smaller,
+    `full width` at that size (below), else `actual size`; with half-blocks
+    `coarse: no graphics in this terminal`
     follows the count. Where that does not fit, the size goes, then the
     reason is cut to `coarse`, then the time goes, then the author, then the
     name is cut. Under it the picture, at the left edge, as large as the rows
@@ -5244,8 +5265,39 @@ Mentions (§3.5.5, A.3; decision 8):
     session ends for good, another account or session comes, or pictures can't
     be shown; when the address leaves the server's list, a shown one stays
     until the view leaves it, and a waiting, loading or failed one goes to the
-    text, as does one whose fetch answers that its address has no preview. The
-    view takes no mouse events.
+    text, as does one whose fetch answers that its address has no preview.
+  - **Its size, and moving over it** (slice M3.12e2,
+    `docs/briefs/M3.12e2.md`). `Enter` on a shown picture goes on to the full
+    width, then to actual size (one of its pixels to one of the screen), then
+    back to the whole, which starts at the top left. The full width is a size
+    only where it is more than 1.1 times as large as the whole and actual size
+    more than 1.1 times as large as it; actual size only where it is more than
+    1.1 times as large as the size before it; none is larger than actual size.
+    Where the picture then has more columns than the screen or rows than the
+    picture rows, `j`/`k` and `Up`/`Down` move two rows, `h`/`l` and
+    `Left`/`Right` four columns, `Space`/`PgDn` and `b`/`PgUp` the picture
+    rows less two, `g` and `G` go to the top and the bottom. Line one then has
+    at the right `actual size · 40% down, 0% across`, `0%` only at the very
+    start and `100%` only at the very end; where it does not fit, that is
+    `40%↓ 0%→`, which stays, and the rest goes as above. The status bar names
+    the keys that move and `Enter` with the next size, the first form that
+    fits. Where the server is fine, the left of the bar makes way for a hint
+    that names the move and `Enter` (also `Enter try again`; D§8.1). The
+    mouse is apron-tui's only while a shown picture moves and
+    capture is on: a wheel event moves as a key does, one with a modifier or
+    under a question does nothing, and clicks and drags do nothing. After a
+    picture that moved closes with the view, the room drops wheel events
+    until 300 ms pass with none, or a key or a click comes. The size and the
+    place are kept, in the picture's pixels, through a resize (a size that is
+    no longer one shows the one the picture is now about as large as), `p` to
+    the text and back, and a fetch made again; `Tab`, opening the view,
+    another file or URL, and other dimensions start whole. In a terminal too
+    small to draw the room `Enter` and the moving keys do nothing. With kitty
+    graphics and half-blocks an enlarged picture is drawn in pieces, each at
+    most a quarter of the screen each way and 297 cells, sent when first on
+    screen; those seen last are kept, up to a screenful of cells (D§4.6). With
+    sixel and iTerm2 images it is one cut-out of what is on screen, made anew
+    at each move.
   - **How long.** It stays open through a reconnect and in another room, by
     server, room, message and `embed_id` (the file's place where that is
     missing or repeated: N204). It closes, and its picture is freed, with its
@@ -7235,12 +7287,13 @@ listed cost worse updates its Worst case, and its review reports it.
 | The store's per-room sender index (`senderSet`, slice M3.3a1) is counted in the store's byte budget (`s.bytes`) only for its names (N86), not for the rest, and a room's set keeps its peak capacity (Go maps do not shrink) while any message of the room stays; a hostile server that fills many joined rooms with messages from distinct senders could hold memory past the budget. | `internal/store/senders.go`, the store | a set holds one map entry and one sorted-slice entry per distinct sender, so a few dozen bytes each; bounded only by the messages and rooms the store keeps, so it adds to the budget's real size without being checked against it. | Account a fixed cost per distinct sender in `s.bytes`, or rebuild a set that falls well below its peak. | the re-check, slice M3.3a1 (2026-12-19) |
 | An unterminated control string (a `U+009D` or `ESC ]` with no BEL or ST after it) is scanned to the end of the text each time one starts, so `sanitize.Block` and `sanitize.EscapeRanges` (M3.3a3 adds two passes for each scanned text run of a message: the mention scan's and the URL split's; markdown adds one more over its whole source, before it parses: the marker pass, over a reference view of the source (`controlView`: no longer than the source, as a reference is at least four bytes and reads as at most two), and the source is at most `MaxMarkdownBytes` with its line ends normalized (twice that with `Options.Placeholders`, which keeps each `\r\n`), so no worse than one more linear pass on a text without such strings, the scan for sequences (`escapeSpans`), on a source that holds a control reference, linear steps over it whatever the backslashes and unterminated strings in it (`TestMarkdownEscapeSpansLinearWork`): it finds each control string's end with cursors that only move on, over the view and, once a string's terminator is a backslash-escaped reference, over one more view with those references unread, and a string cut at a line end is settled when the scan reaches its reference; a source without one is `sanitize.EscapeRanges`, quadratic as here; each sequence becomes a marker of at most 10 bytes, so goldmark parses at most ten times `MaxMarkdownBytes`, 80 KiB, a loose bound: copies of one sequence share a marker, so a text of lone ESCs parses seven times, 56 KiB) are quadratic in a text of repeated ones. | `stringLen`, `internal/sanitize/escape.go`; in markdown, `escapeSpans` (`internal/render/escapes.go`) only on a source without control references | About 1 s each for 120 KB of repeated `\u009d\n` on the Mac, several times that on the Pi, in each view build of such a message. | Remember the offset from which no terminator exists and stop rescanning. | Re-check of slice M3.3a3, 2026-12-20. |
 | A thread's full name (`#room › thread`) cuts the room's part by cells only (`threadUnder`), while `sanitize.Ident` also cuts the whole at 2 048 bytes. Not a cost in CPU or memory: a row by the user's decision, 2026-12-21. | `threadUnder`, `internal/ui/rooms.go` | A room title of about 2 000 bytes or more in few cells (Hangul clusters of many leading jamo, say) can push part or all of the thread's title out of the name: the thread then reads as its room in the header, the switcher and `/leave`'s question, and in `/thread`'s texts. The text stays sanitized and within 64 cells; what is sent goes to the right room. | Cut the room's part by bytes too, leaving room for the thread's; a case of such a title in `TestFullNameKeepsThread`. | Re-check of slice M3.7a1, 2026-12-21; older than the slice |
-| `addOwners` takes `sanitize.Key` of the whole `user_id` of each user whose names are told apart (fix `fix/name-is-another-id`, N86), and a `user_id` has no length cap. | `addOwners`, `internal/ui/rooms.go`, on the UI goroutine: for each author and quoted author once per pane build (`ownNames`), each reactor once per draw of the `v` view and, while it shows a picture, once per update, though none is drawn (`reactorOwners`; slice M3.12e1), and each member of the rooms named after their people (`namePeople`) | One ID of 4 MiB costs about 45 ms per pane build on the Mac, one near the read limit (16 MiB, N13) about four times that, several times more on the Pi; the same again for each such user, and on each draw while the `v` view shows one as a reactor, or each update while it shows that message's picture. | Take the key from a bounded prefix of the ID (`sanitize.Ident` shows 64 cells of it), or keep each user's key between builds; a test of the bytes cleaned per build, not time. | Second code review of `fix/name-is-another-id`, 2026-12-22 |
+| `addOwners` takes `sanitize.Key` of the whole `user_id` of each user whose names are told apart (fix `fix/name-is-another-id`, N86), and a `user_id` has no length cap. | `addOwners`, `internal/ui/rooms.go`, on the UI goroutine: for each author and quoted author once per pane build (`ownNames`), each reactor once per draw of the `v` view and, while it shows a picture, once per update, though none is drawn (`reactorOwners`; slice M3.12e1), a wheel event, click or drag over a picture that moves among them (slice M3.12e2), and each member of the rooms named after their people (`namePeople`) | One ID of 4 MiB costs about 45 ms per pane build on the Mac, one near the read limit (16 MiB, N13) about four times that, several times more on the Pi; the same again for each such user, and on each draw while the `v` view shows one as a reactor, or each update while it shows that message's picture: over one that moves, each event of the wheel or a drag, dozens a second in a trackpad's swing (slice M3.12e2), so the picture lags behind it. | Take the key from a bounded prefix of the ID (`sanitize.Ident` shows 64 cells of it), or keep each user's key between builds; a test of the bytes cleaned per build, not time. | Second code review of `fix/name-is-another-id`, 2026-12-22 |
 | Each change of a room's title or of the set of rooms draws again every message on screen, and those the layout reads above it, whose text holds a `#` (in markdown also an `&`), and compares the titles of all the server's rooms, once for each room list (slice M3.10b, `docs/briefs/M3.10b.md`, B15), with the up to 1 500 learned rooms not joined worked out again with them (M3.10d, `docs/briefs/M3.10d.md`; an answer to an ask and a new title in `updated`, M3.10e, do the same); nothing limits how often, while the people index is published at most once a second. The short labels of Apron links (slice M3.10f, `docs/briefs/M3.10f.md`, B10, B13) add to it: each change of a room's title, parent, privacy or people's name, of the set of rooms, or of a server's title, on any listed server, draws again, in the pane in view whatever its server, every message on screen or above it that the layout reads whose text or quote has an Apron link; and it compares the rooms of all listed servers and names all the rooms of each server a link leads to again. | `noteTitles` (`titleGen`), `internal/ui/roomtitles.go`; `noteLabels`, `labelRooms`, `internal/ui/apronlabel.go`; on the UI goroutine | A server that keeps renaming a room: each `room_update`, about 100 bytes, costs a render of those messages (up to about 20 ms each on the Mac for hostile markdown of `render.MaxMarkdownBytes`) and steps linear in the rooms (`Limits.Rooms`, 5 000, and the up to 1 500 learned ones), so typing lags while the stream lasts; it ends when the updates stop. With the labels, a server not in view costs the same renders of another server's messages with Apron links, and steps linear in the rooms and titles of every listed server, for each such update (M3.10f). Measured on this Mac for one `labelRooms` with 5 000 threads: titles of one-letter words 244 ms; one-letter Cyrillic words 430 ms; 8-letter words 225 ms. That work is once per change, linear in the rooms. The rest is not measured. | Work the titles out at most once a second, as the people index, the last change kept for the second's end; a test of the renders per burst of renames, not time. | Second code review of slice M3.10b, 2026-12-23; the labels: the code and spec reviews of slice M3.10f, 2026-12-23 |
 | An ID that an account changed from stays linked to that account's newest one when another account has it and only posts: no `user` notification, live join or sign-in named it (N94). Not a cost in CPU or memory: a row by the user's decision, 2026-12-23. | `keptUsers.exists`, `internal/client/users.go` | The pane counts the two accounts as one person: with the same name, both show as plain `Ada`, against spec 3.3.1, until the server names the ID or apron-tui is started again. It needs a server that gives a `user_id` to a second account; aprond never does. | None yet: a message under the old ID can also be the first account's own, delivered just after the change. To end the link at a message, tell the two apart, as by a `log_id` well past the change's. | Second code review of `fix/shared-names-count`, 2026-12-23 |
 | Images nested in each other's alt text: `inlines` copies the spans of what is inside at each level, so drawing them costs the square of the depth. A text beside a link reads the link's label by drawing it (`label`, fix `fix/image-label-mention`), so a link with such a label and a text on both sides is drawn three times. | `inline`, `inlines`, `label`, `internal/render/markdown.go` | One message of 8 KiB (`MaxMarkdownBytes`) with three such links of 450 nested images each: about 45 ms and 280 MiB allocated, not kept, each time it is drawn on the Mac (15 ms and 100 MiB before that fix), several times longer on the Pi. | Append to one list of spans instead of copying at each level, or keep each link's label once read; a test that twice the depth allocates about twice the bytes. | fix-image-label-mention code review, 2026-12-26 |
 | A picture is decoded until its time is up, and one is decoded at a time in the whole program (slice M3.12b, `docs/briefs/M3.12b.md`, B6, B7); the wait for that has no limit. A session fetches one preview at a time, in the order asked (slice M3.12c1, `docs/briefs/M3.12c1.md`, B4), so at most one picture of each server waits, with the bytes it fetched, and one more while a server's old session, just signed out, stops decoding. The UI has at most one ask at each server (slice M3.12c2, `docs/briefs/M3.12c2.md`, B6), for the topmost open preview in view, so none waits in the session's order but behind one just cancelled: the previews that wait in the UI are only those in view, bounded by the screen's rows. | `Fetcher.Fetch`, `slot`, `internal/preview/preview.go`; `Session.FetchPreview`, `Session.FetchPicture`, `internal/client/previews.go` | A small progressive JPEG of very many passes over 25 million pixels keeps one core busy for the 30 s (by its design, not measured), then says `too large`; a message with several, opened by the user, takes 30 s for each. A picture that decodes in time is then made small in the same turn, outside the 30 s, or copied at its own size for the `v` view (`Session.FetchPicture`, slice M3.12e1: up to 96 MiB, kept while it is shown): one more pass over its pixels, at most 25 million (`preview.MaxPixels`), stopped by a cancel; not measured on the Pi (M7). A preview of an honest server waits for at most one of each other server (`TestPreviewsOfAnotherServerNotBehindAll`); one of the same server waits for the one that runs, as the UI asks one at a time. Each one waiting holds up to 32 MiB: a body of up to 20 MiB, in the array that grew with it. | A shorter time for a decode. | M3.12b code review, 2026-12-26 |
 | A server's list of media addresses (`ext.media.origins`, slice M3.12d, `docs/briefs/M3.12d.md`, B1, B10) has no cap on its entries but the read limit (16 MiB, N13): each is parsed, and each well-formed one kept until the next `server` frame, `http` ones of other hosts, which never count, too. And each `server` frame of a server with `ext:media`, one that changes nothing too, makes the UI read again the files of the messages on screen. | `NewOrigins`, `internal/safeget`, on the session's loop, kept in `previewQueue.media`, `internal/client/previews.go`; `mediaFrame`, `internal/ui/previews.go`, on the UI goroutine | One frame of about 1 050 000 short entries: about 0.5 s of that session's loop and about 100 MiB held until its next frame, several times longer on the Pi; each such frame repeats the work. With a message of 10 000 files in view, about 25 ms of the UI for each small repeated frame, against 0.15 ms without `ext:media` (both on the Mac). | Count only the first N entries (it changes B1, so the user decides) and keep none that can't count, with a test of the entries kept; read the files again only where the list changed. | M3.12d code and spec reviews, 2026-12-27 |
+| The pieces of an enlarged picture kept out of sight are bounded by their cells, one screen of them, not by their number (slice M3.12e2, `docs/briefs/M3.12e2.md`, B12), and Bubble Tea compares the images of each frame with those of the last pairwise. | `letPiecesGo`, `internal/ui/picturesize.go`; `layoutImages`, `image_render.go` of `charm.land/bubbletea/v2`, for each frame drawn | A picture one cell wide and very tall, such as 1 by 25 million pixels, which has to be made for it: about four pieces a column of the screen are kept, once about as many screens as it has columns were paged through. 400 pieces at 100 by 30 cells cost 0.8 ms a frame, 1 170 at 300 by 80 6.6 ms (measured on the Mac), several times longer on the Pi. It ends with a move to another size, `p` or closing the view. | Bound their number too, with a test of the images listed. | M3.12e2 reviews, 2026-12-28 |
 
 ---
 
@@ -7629,7 +7682,8 @@ Recovery is built and proven headless first, then the shell on top.
   outbox intact [V-UX-1]. An unreachable address on the welcome screen shows
   the reason and keeps the text [V-UX-11].
 - A guest without a token reconnects on its own; the status bar shows `guest
-  (new identity)` and each room gets the one-line notice [D1].
+  (new identity)` (but D§8.1 on a picture) and each room gets the one-line
+  notice [D1].
 - `Alt+k` in the input acts as `Esc`, `k`; `Ctrl+C` with the switcher open
   asks to quit [V-UX-8, V-UX-14].
 - Hostile-data UI test passes, including the input paths that exist [S-M11].
@@ -7891,7 +7945,7 @@ The three questions that revision 2 raised were decided on the same day
 
 | # | Decision | Where |
 |---|---|---|
-| D1 | A guest without a token reconnects automatically as a new guest. The status bar shows `guest (new identity)`, and each room gets a one-line notice that earlier messages can no longer be edited. | D§5.2, D§5.7, D§7.2 |
+| D1 | A guest without a token reconnects automatically as a new guest. The status bar shows `guest (new identity)` (but D§8.1 on a picture), and each room gets a one-line notice that earlier messages can no longer be edited. | D§5.2, D§5.7, D§7.2 |
 | D2 | Mouse capture is on by default: wheel or swipe scrolls, a tap selects a room or a message. `Ctrl+Y` (or `/mouse`) turns capture off and on, and the status-bar hint names it. `mouse` in the config sets the default. | D§8.1, D§8.3 |
 | D3 | `pipe` writes only to the server's origin, or to an origin in that server's `write_origins`. A refusal names the origin and how to allow it, and deletes the empty embed message (for `/upload` and `send`, added later: what is left follows N106). The key was named `pipe_write_origins` in the decision; renamed on 2026-12-06, before any code, because uploads use it too. | D§9.7, D§8.12 |
 
