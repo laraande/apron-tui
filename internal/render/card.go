@@ -27,7 +27,15 @@ type Card struct {
 
 // CardSpan is the rows of one card in the lines Body returns: from Start up
 // to End, its description's row included (M3.12c2, B13).
-type CardSpan struct{ Start, End int }
+type CardSpan struct {
+	Start, End int
+	// Hint is Card.Preview where the card's first row draws it, in the
+	// cells from From up to To of that line, the gutter's included; all
+	// three are zero where it draws none (M3.12c3,
+	// docs/briefs/M3.12c3.md, B3).
+	Hint     string
+	From, To int
+}
 
 const (
 	// cardHint names the key that lists a finished file's address.
@@ -42,8 +50,9 @@ const (
 // cardLines are c's rows behind gutter. With no gutter (View) there is no
 // hint, since `o` does nothing there, and nothing is cut: title and
 // description wrap (B10). Otherwise the card is one row, and a second for
-// a description, whatever the size of its strings.
-func cardLines(c Card, o Options, gutter []span) []Line {
+// a description, whatever the size of its strings. The CardSpan says where
+// the first row has the hint of the previews, its Start and End unset.
+func cardLines(c Card, o Options, gutter []span) ([]Line, CardSpan) {
 	g := o.glyphs()
 	view := gutter == nil
 	title := c.Title.String()
@@ -61,8 +70,17 @@ func cardLines(c Card, o Options, gutter []span) []Line {
 			tail = pv + g.cardSep + cardHint
 		}
 	}
+	var hint CardSpan
 	if !view {
 		title, typ, tail = fitCard(title, typ, tail, pv, o, gutter)
+		// M3.12c3, B3: fitCard drops pv whole or keeps it at tail's start.
+		if pv != "" && strings.HasPrefix(tail, pv) {
+			from := spansWidth(gutter) + sanitize.StringWidth(g.file) +
+				sanitize.StringWidth(title) + sanitize.StringWidth(typ) + len("  ")
+			if to := from + sanitize.StringWidth(c.Preview); to <= o.width() {
+				hint = CardSpan{Hint: c.Preview, From: from, To: to}
+			}
+		}
 	}
 	first := slices.DeleteFunc([]span{{g.file, attrMark}, {title, attrBold}, {typ, attrMark}, {tail, attrMark}},
 		func(s span) bool { return s.text == "" })
@@ -80,14 +98,14 @@ func cardLines(c Card, o Options, gutter []span) []Line {
 	}
 	desc := c.Desc.String()
 	if strings.TrimSpace(desc) == "" {
-		return out
+		return out, hint
 	}
 	indent := append(clone(gutter), span{cardIndent, 0})
 	if view {
-		return append(out, wrap([]span{{desc, attrMark}}, o.width(), indent, indent, wordWrap)...)
+		return append(out, wrap([]span{{desc, attrMark}}, o.width(), indent, indent, wordWrap)...), hint
 	}
 	row := Line{spans: append(indent, span{desc, attrMark})}
-	return append(out, cut(row, o.width(), g.ellipsis))
+	return append(out, cut(row, o.width(), g.ellipsis)), hint
 }
 
 // fitCard fits the first row's pieces to the width: the type goes first,

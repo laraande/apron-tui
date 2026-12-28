@@ -94,6 +94,10 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **What:** the keys were chosen one slice at a time, and together they are
   hard to remember. A solid set of keys is a condition for the first
   release (the user, 2026-12-28).
+- **Research, done 2026-12-28:** before any key was proposed, what chat apps,
+  terminal apps and the keyboard guidance of Apple, Microsoft, Nielsen Norman
+  Group and WCAG do and say. The findings, their sources and the agreed table
+  are in docs/KEYS.md.
 - **Proposal:** one page with every key in every mode, from the binding
   table, checked for: a key that does something else in a shell or another
   chat client; a good key spent on a rare action (`Ctrl+T` reconnects,
@@ -102,8 +106,8 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   meanings in two modes; and keys that a terminal or a multiplexer takes.
   Each finding gets a proposed key, and the user decides on a mockup.
 - **When:** the start of slice M4.1a (docs/PLAN.md), which moves the keys.
-- **Done when:** the user has agreed the whole table and it is in DESIGN
-  §8.3, with the keys that a later slice builds marked so; the keys that
+- **Done when:** the user has agreed the whole table and it is in
+  docs/KEYS.md, with the keys that a later slice builds marked so; the keys that
   move have moved, in the help and docs/GUIDE.md too; and every key in the
   table was seen to arrive in rex on the Mac and the phone and in
   Terminal.app.
@@ -408,7 +412,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   review (2026-12-03). The default table (M2.2b, #47) and the input
   editing keys (M2.3, #116) it waited for are done; that choice alone
   holds it. The basics (`Ctrl+A`, `Ctrl+E`, `Ctrl+W` and moving by a
-  word in slice M4.1b, `Ctrl+K` to the end of the line in M4.1d) are
+  word in slice M4.1b, `Ctrl+K`, `Ctrl+U` and `Ctrl+Y` in M4.1d) are
   planned for everyone (docs/PLAN.md); this item keeps the profiles.
 - **Done when:** each profile is a binding table that passes the binding
   table test (every action has a binding that always arrives) and the

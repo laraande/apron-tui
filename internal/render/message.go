@@ -294,8 +294,10 @@ func body(m Message, o Options, gutter []span) []Line {
 	for i := 0; i <= len(m.Labels); i++ {
 		for len(cards) > 0 && (cards[0].After <= i || i == len(m.Labels)) {
 			start := len(out) + len(text)
-			text = append(text, cardLines(cards[0], o, gutter)...)
-			spans = append(spans, CardSpan{start, len(out) + len(text)})
+			rows, s := cardLines(cards[0], o, gutter)
+			text = append(text, rows...)
+			s.Start, s.End = start, len(out)+len(text)
+			spans = append(spans, s)
 			cards = cards[1:]
 		}
 		if i < len(m.Labels) {

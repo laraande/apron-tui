@@ -4,6 +4,9 @@ How the chat UI works, in detail. To try it first, start with the
 [README](../README.md). In the app, `?` (or `F1`) lists the keys that work
 now, and you can filter the list.
 
+The keys on one page, with the reason for each and the changes agreed for
+M4.1, is in [KEYS.md](KEYS.md).
+
 The other commands (`login`, `tail`, `check`, ...) are in
 [COMMANDS.md](COMMANDS.md); `config.toml` and the files on disk are in
 [CONFIGURATION.md](CONFIGURATION.md).
@@ -280,6 +283,12 @@ load (not the earlier-messages row at the memory limit, nor once a row says
 `R` where it offers `R retry`. A tap on a message's reactions shows who reacted
 (the `v` view), and a tap on `↓ N newer messages` goes to the newest. A tap on
 the input goes back to it.
+
+A tap on a file card's `p: preview`, `p: close` or `p: try again` does what
+[`p`](#image-previews) does on that card's message, at the first tap, also
+when the message was not selected, and a draft stays in the input. Only those
+words count; a tap elsewhere on the card selects, and a second acts as
+`Enter`.
 
 A tap on a reply's `↪` quote goes to the quoted message. One in another room you
 have joined is not opened: the bar says `quoted message is in <room>`. It says
@@ -981,9 +990,9 @@ lines, and show under that row too. The rows of a [picture](#image-previews)
 you opened don't count either. The rows of a [shared file](#shared-files)'s
 card do, and they, embed labels and `(edited)` past those lines show once it
 is unfolded. In selection mode, `Enter` on it, or a second tap on its header,
-text or marker row, unfolds it (a tap on its reply quote or reactions row
-keeps its own action), and the status bar says `Enter unfold` or
-`Enter fold`.
+text or marker row, unfolds it (a tap on its reply quote, its reactions row
+or a card's [`p` hint](#image-previews) keeps its own action), and the status
+bar says `Enter unfold` or `Enter fold`.
 
 Unfolding keeps its header where it is; folding again puts the view back if
 you haven't moved since, and otherwise keeps the header where it is, or puts
@@ -1095,6 +1104,14 @@ again. A guest whom the server gave no token is another account on each
 connection, so a reconnect closes that server's pictures. One still loading
 closes when its connection to the server ends for good. A tap on a picture's
 rows selects the message as a tap on its card does.
+
+A tap on the card's hint selects the message and does what `p` does for it,
+also the first time, and is never `Enter`. Only the hint's own words count: a
+tap elsewhere on the card selects, and a second acts as `Enter`. So a second
+tap in the same place closes the pictures only if it lands on `p: close`: that
+is shorter than `p: preview`, and the card may have moved. If something moves
+or changes under your finger, so that the cell no longer holds the same words
+of the same message, lifting it does nothing.
 
 apron-tui keeps at most 64 MiB of pictures. Past that it drops those longest
 out of view, and fetches one again when you come back to it, with

@@ -3927,7 +3927,7 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     that row**; a second tap on the selected row acts as `Enter` (expand,
     fold or unfold, load);
   - a tap on a card's `p: preview`, `p: close` or `p: try again` acts as `p`
-    (D§8.10; planned, M3.12c3);
+    (D§8.10; slice M3.12c3, `docs/briefs/M3.12c3.md`);
   - a tap on the input returns to it;
   - taps on parts of a message (agreed on the M2.2d mockup; the details
     are settled on the M2.4 mockup): the reactions row opens the `v` view
@@ -3935,8 +3935,9 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     exist (docs/BACKLOG.md); a reply's `↪` quote line goes to the quoted
     message when it is loaded; `↓ N newer messages · G` acts as `G`; a day
     separator does nothing. The pane records what each row it draws holds
-    (message, and header, body, reactions, quote, or the newer row), so
-    that taps need no second layout;
+    (message, and header, body, reactions, quote, or the newer row; on a
+    card's first row also the cells of its preview hint, D§8.10), so that
+    taps need no second layout;
   - a tap never opens a link, never joins, and never sends. The terminal
     itself opens a terminal link (D§9.3; slice M3.10l,
     `docs/briefs/M3.10l.md`): a click that reaches apron-tui on an address
@@ -3966,12 +3967,13 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   - A tap is a release of the left button in the cell of its press, with
     no movement between, and the cell must still hold what the press
     found there (`tapTarget`, `internal/ui/mouse.go`): the same message
-    and part of it in the same room, the newer row of the same room, the
-    same sidebar room, or the same server's heading. Anything else that
-    moved in between (a message arrived, a room was listed) is not acted
-    on, and the release does nothing. Middle and right buttons, the
-    horizontal wheel (but over a picture that moves, D§8.10), and a click
-    or wheel with Shift, Ctrl or Alt do nothing.
+    and part of it in the same room, on a card's preview hint the same
+    words (D§8.10), the newer row of the same room, the same sidebar room,
+    or the same server's heading. Anything else that moved in between (a
+    message arrived, a room was listed) is not acted on, and the release
+    does nothing. Middle and right buttons, the horizontal wheel (but over
+    a picture that moves, D§8.10), and a click or wheel with Shift, Ctrl or
+    Alt do nothing.
   - Sidebar: a tap on a room switches to it and keeps the mode, as the
     number keys do (from the cursor, selection mode). A heading, its host
     row and its state row count as the heading: a tap puts the cursor on
@@ -4056,7 +4058,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
 | Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft), `Ctrl+K` (the draft stays; the switcher opens in its place) | The switcher's box, D§8.3 |
-| Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
+| Member list *(planned)* | `MEMBERS` | `/members` | `Esc`, `q` | |
 | Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters; the scroll keys (`PgUp`/`PgDn`, `Shift+Up`/`Down`) do nothing under it, whichever mode opened it |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
 | Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor, `/log` | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
@@ -4110,6 +4112,10 @@ handled as `Esc` followed by the key.
 
 ### 8.3 Keys
 
+The tables here say what is built. The whole set agreed in the key review
+(the user, 2026-12-28), with the reason for each key and the ones that move
+in M4.1, is in [KEYS.md](KEYS.md); each slice that moves a key updates both.
+
 Decision 9, with UX-3. **Every action has at least one binding from the
 legacy-safe set**: Ctrl+letter (other than the ones a terminal keeps), Enter,
 Tab, Esc, the arrow keys, plain keys in selection mode, and slash commands.
@@ -4123,7 +4129,7 @@ A test walks the binding table and fails if an action has only extras.
 | Room switcher | `Ctrl+K` (always the switcher) | - |
 | Next / previous room | `Ctrl+N` / `Ctrl+P` | - |
 | Room by number | `1`–`9` in selection mode and in the sidebar cursor | `Alt+1`–`Alt+9` |
-| Member list | `Ctrl+U` when the input is empty (otherwise it deletes the line), `/members` | - |
+| Member list *(planned)* | `/members` | - |
 | Selection mode | `Esc`; `Up` in an empty input (unless `up_edits_last`, D§8.3) | - |
 | Scroll the pane | `j`/`k`, `g`/`G`, `Space`/`b` in selection mode; mouse wheel | `PgUp`/`PgDn`, `Shift+Up`/`Shift+Down` |
 | Sidebar cursor | `Left`/`h` in selection mode; in it `Up`/`Down`, `k`/`j`, `g`/`G`, `Enter`, `Right`/`l` (D§8.4) | - |
@@ -4649,7 +4655,7 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Reactions row `👍 2  [🎉 1]` | Reaction sets (§4.7). My own reactions are in brackets, a glyph rather than color (D§8.1). A key that is not an emoji shows as its text, such as `:partyparrot: 1`. That is the terminal's form of §4.7's "placeholder, with the key as its hover text": there is no hover. Who reacted is listed in the `v` view (D§8.6), not in the pane. | `reactions` | Row hidden |
 | Notices | `~server`, `~room`, `~private` (A.1) styled as notices; `~private` is transient. A notice has its own header naming the sender ID, never its free-text name: `~server`, `~room`, `~private (only you)`, in a color of its own; its text is italic and behind the gutter like any message (M2.2d mockup). | - | - |
 | Newer messages below | Scrolled up in selection mode, the pane does not move when messages arrive; its last row says `↓ 2 newer messages · G`, right-aligned, in reverse video, counting those that arrived since the newest was last in view. It goes when they come into view. Back to the input (`i`, `Esc`) goes to the newest message (M2.2d mockup). | - | - |
-| Long messages | A message or notice whose body is over 30 lines as drawn at the pane's width (the text wrapped, the file cards (D§8.10) and embed labels, and an `(edited)` line of its own; not the reply quote, the link quotes, a preview's rows (D§8.10), the header or the reactions) is folded: the pane draws the quote, the first 10 body lines, a dim row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`; behind the gutter, `▶` and the tint when selected) and then the reactions row. Your own messages and the server's notices (`~server`, `~room`, `~private`) fold by the same rule; an outbox row (a post that waits, or one sent whose message the room lacks), a tombstone, a state row, a command's echo and the client's own notices never do. Folded, the body lines past the tenth are hidden with all they hold, the file cards' rows, the embed labels and the `(edited)` mark among them, until it is unfolded or shown with `v` (N170). `Enter` in selection mode on one unfolds it and folds it again, and so does a second tap on its header, body or marker row (a tap on its reply quote or its reactions row keeps its own action: the quoted message, or who reacted); the status bar's hint starts `Enter unfold` or `Enter fold`. Unfolding keeps the view's top row, so the header stays on its screen row and the rest runs down past the pane's bottom (a pane at its newest rows is held there, and a message that arrives brings the `↓ newer` row); folding again puts the view back where it was before the unfold when it has not moved since (`p`, and a preview's picture or failure that comes with the header in view, count as a move: slice M3.12c2, B17), else keeps the header's screen row, or makes the header the top row when it is above the view. The state is the set of messages unfolded, by room and message (a message's `message_id`, a notice's place), for the run: it holds across width changes, room switches, a reconnect and a new snapshot, and is not saved, so a restart folds again; a message of 30 lines or fewer at the current width is drawn whole and offers no Enter. `j`/`k` treat a folded message as one stop, and `v` shows it whole (slice M3.4a2, `docs/briefs/M3.4a2.md`, B1 to B10). | - | - |
+| Long messages | A message or notice whose body is over 30 lines as drawn at the pane's width (the text wrapped, the file cards (D§8.10) and embed labels, and an `(edited)` line of its own; not the reply quote, the link quotes, a preview's rows (D§8.10), the header or the reactions) is folded: the pane draws the quote, the first 10 body lines, a dim row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`; behind the gutter, `▶` and the tint when selected) and then the reactions row. Your own messages and the server's notices (`~server`, `~room`, `~private`) fold by the same rule; an outbox row (a post that waits, or one sent whose message the room lacks), a tombstone, a state row, a command's echo and the client's own notices never do. Folded, the body lines past the tenth are hidden with all they hold, the file cards' rows, the embed labels and the `(edited)` mark among them, until it is unfolded or shown with `v` (N170). `Enter` in selection mode on one unfolds it and folds it again, and so does a second tap on its header, body or marker row (a tap on its reply quote or its reactions row keeps its own action: the quoted message, or who reacted; one on a card's preview hint is `p`, D§8.10); the status bar's hint starts `Enter unfold` or `Enter fold`. Unfolding keeps the view's top row, so the header stays on its screen row and the rest runs down past the pane's bottom (a pane at its newest rows is held there, and a message that arrives brings the `↓ newer` row); folding again puts the view back where it was before the unfold when it has not moved since (`p`, and a preview's picture or failure that comes with the header in view, count as a move: slice M3.12c2, B17), else keeps the header's screen row, or makes the header the top row when it is above the view. The state is the set of messages unfolded, by room and message (a message's `message_id`, a notice's place), for the run: it holds across width changes, room switches, a reconnect and a new snapshot, and is not saved, so a restart folds again; a message of 30 lines or fewer at the current width is drawn whole and offers no Enter. `j`/`k` treat a folded message as one stop, and `v` shows it whole (slice M3.4a2, `docs/briefs/M3.4a2.md`, B1 to B10). | - | - |
 | "New messages" divider | Read cursor `R` (D§4.5). A heavy red rule across the pane with `new messages` at its right, `━` (ASCII `=`), after a blank row and before the first unread message's header (M2.2f mockup, decision 2A). | - | Local cursor |
 | Gap, older, start, discarded, no-history rows | D§4.4 | `history` | - |
 | Loading | `loading…` until the room's first page arrives | `history` | - |
@@ -5146,7 +5152,7 @@ Mentions (§3.5.5, A.3; decision 8):
 
 - **Image previews** (fetch and decode built, M3.12b; made small, fetched in
   turn and kept, M3.12c1; drawn with `p`, M3.12c2, `docs/briefs/M3.12c2.md`; a
-  tap on the hint and rex over ssh planned, M3.12c3; mockup
+  tap on the hint built, M3.12c3, `docs/briefs/M3.12c3.md`; mockup
   `docs/mockups/m3.12-image-previews.html`). `p` in selection mode, on a
   message or server notice with a card whose `og.image` is on the server's
   origin or one it lists (`ext:media`), fetches that preview (D§9.5) and draws
@@ -5165,6 +5171,14 @@ Mentions (§3.5.5, A.3; decision 8):
   those in a narrow bar. With no preview in the message `p` says
   `no preview in this message`; on a state, outbox or command row it does
   nothing.
+  - **A tap on the hint** (slice M3.12c3, `docs/briefs/M3.12c3.md`). Only the
+    hint's own cells count, from the `p` to the end of its words, as the
+    card's row was drawn (never found by a search of its text). A tap there
+    selects the message and does what `p` does, at the first tap, never as the
+    `Enter` of a second one. The release acts only when its cell holds the
+    same words of the same message in the same room, on whichever card;
+    otherwise it does nothing. The rest of the card is tapped as before, and
+    taps do nothing where D§8.1 says.
   - **The server's media addresses** (`ext:media`; built in slice M3.12d,
     `docs/briefs/M3.12d.md`). Each valid `server` frame replaces the list of
     `ext.media.origins` whole, and it holds through a dropped connection
@@ -7865,8 +7879,7 @@ Recovery is built and proven headless first, then the shell on top.
   at most six times per room; notification text holds no `<`, `&`, or `;`
   [S-L7]. `notify_passthrough = "tmux"` wraps the sequences; `/notify test`
   [UX-22].
-- `Ctrl+U` on an empty input shows members with status; with text it deletes
-  the line [decision 9].
+- `/members` shows members with status; `Ctrl+U` only deletes [decision 9].
 - `tail` (and later `pipe`) sends `status {idle: 0}` after sign-in, when the
   server has `status` (D§8.9).
 - The memory limits of D§4.6 hold under a fakeserver that sends 100 000
@@ -8047,7 +8060,7 @@ The review's list "spec §5 items the design omits" is covered by S-M1, S-M2
 | UX-11 | `?` on an empty input | fixed | D§8.3, D§8.7 | `?` only in selection; `/keys`. `/help` goes to the server, and the client adds a line that points to `/keys` (V-UX-10). |
 | UX-12 | `Up` and input history | fixed | D§8.3 | Decision 1. History on `Ctrl+R`: the suggested `Ctrl+Up`/`Alt+Up` do not always arrive. |
 | UX-13 | `Ctrl+N`/`Ctrl+P`/`Tab` in popups | fixed | D§8.3 | M3. |
-| UX-14 | `Ctrl+U` shadows kill-line | fixed | D§8.3 | Decision 9. M4. |
+| UX-14 | `Ctrl+U` shadows kill-line | fixed | D§8.3 | Decision 9; since the key review (2026-12-28) `Ctrl+U` only deletes. M4. |
 | UX-15 | Mouse | fixed | D§8.1 | Decision D2: on by default, tap selects, `Ctrl+Y` toggles (V-UX-4). M2. |
 | UX-16 | Reaction picker | fixed | D§8.6 | M3. |
 | UX-17 | Expanded terminal embed | fixed | D§8.10 | M4. |
