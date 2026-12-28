@@ -26,7 +26,9 @@ paths you checked exist, quoted.
 
 **With an argument:** match it against the `###` titles under
 `## Bugs` (a slug, or words of the title). More than one fits: ask
-with AskUserQuestion; none: say so and show the list. A bare number is
+with AskUserQuestion; none: say so (and if it waits in the shared entries
+PR, CONTRIBUTING.md, that the user merges that first) and show the
+list. A bare number is
 a line of a list shown earlier in this session; in a fresh session,
 build the list and confirm the title first. An entry the hold of
 step 1 keeps out of the list (low, not seen in use, before M3 ends)
@@ -48,7 +50,10 @@ only those, and says which fit. Then step 2.
    When it is unclear which entry such a new worktree is for, show the
    entry with `maybe taken by <worktree>` rather than hide it. One that
    only changes a file the entry names doesn't hide it: note
-   `shares <file> with <branch>`. What to read (after `gh auth status`;
+   `shares <file> with <branch>`. The shared entries PR
+   (`docs/entries-<slug>`; CONTRIBUTING.md), its worktree and a scratch
+   checkout of it hide nothing: a sighting there is no work on the bug;
+   note `seen again, in #<n>`. What to read (after `gh auth status`;
    if it fails, say so and read worktrees only):
    - `git worktree list`, and for each worktree but the main checkout
      `git -C <wt> diff origin/main...HEAD -- docs/BACKLOG.md` (the
