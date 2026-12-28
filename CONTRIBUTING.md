@@ -169,7 +169,9 @@ run them, the expected result, and what to do when one fails.
 The passkey paths of `login` also have a test in a real browser. It needs
 Chrome and a checkout of
 [apron-server-go](https://github.com/apron-chat/apron-server-go) beside this
-one, and takes a few seconds:
+one, and takes a few seconds. CI runs it with the server at the commit named
+in `.github/workflows/conformance.yml`; check that one out if the test fails
+with another:
 
 ```sh
 go test -count=1 -v -tags browser -run TestBrowser ./cmd/apron-tui

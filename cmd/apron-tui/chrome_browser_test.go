@@ -60,27 +60,14 @@ var devToolsRe = regexp.MustCompile(`DevTools listening on (ws://\S+)`)
 // test.
 func startChrome(t *testing.T) *chrome {
 	t.Helper()
+	path := findChrome(t)
 	// Not t.TempDir(): Chrome's helpers may still write there for a moment
 	// after it ends, which would fail the test's own cleanup.
 	profile, err := os.MkdirTemp("", "apron-tui-chrome-")
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(findChrome(t), "--headless=new", "--remote-debugging-port=0",
-		"--user-data-dir="+filepath.Join(profile, "profile"), "--no-first-run", "--no-default-browser-check",
-		"--disable-background-networking", "--disable-component-update", "--disable-sync", "--use-mock-keychain", "about:blank")
-	log := &syncBuf{}
-	cmd.Stderr = log
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	c := &chrome{waiting: map[int]chan cdpReply{}}
 	t.Cleanup(func() {
-		if c.ws != nil {
-			_ = c.ws.CloseNow()
-		}
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
 		for range 20 {
 			if os.RemoveAll(profile) == nil {
 				return
@@ -88,6 +75,30 @@ func startChrome(t *testing.T) *chrome {
 			time.Sleep(100 * time.Millisecond)
 		}
 		t.Logf("left behind: %s", profile)
+	})
+	cmd := exec.Command(path, "--headless=new", "--remote-debugging-port=0",
+		"--user-data-dir="+filepath.Join(profile, "profile"), "--no-first-run", "--no-default-browser-check",
+		"--disable-background-networking", "--disable-component-update", "--disable-sync", "--use-mock-keychain", "about:blank")
+	log := &syncBuf{}
+	cmd.Stderr = log
+	// A helper of Chrome may outlive it and hold stderr open.
+	cmd.WaitDelay = 2 * time.Second
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	c := &chrome{waiting: map[int]chan cdpReply{}}
+	t.Cleanup(func() {
+		// Asked first: when $CHROME is a script that runs Chrome, Kill
+		// would end only the script.
+		if c.ws != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			_ = c.call(ctx, "", "Browser.close", map[string]any{}, nil)
+			cancel()
+			_ = c.ws.CloseNow()
+		}
+		kill := time.AfterFunc(3*time.Second, func() { _ = cmd.Process.Kill() })
+		_ = cmd.Wait()
+		kill.Stop()
 	})
 	var m []string
 	for deadline := time.Now().Add(30 * time.Second); m == nil; time.Sleep(50 * time.Millisecond) {
@@ -220,7 +231,9 @@ func (d *device) follow(ctx context.Context, t *testing.T, link, button string) 
 	if err := d.c.call(ctx, d.session, "Page.navigate", map[string]any{"url": link}, nil); err != nil {
 		t.Fatal(err)
 	}
+	// Complete: before that, the page's script may not listen to it yet.
 	d.until(ctx, t, "the button "+strconv.Quote(button), `(() => {
+		if (document.readyState !== "complete") return "";
 		const b = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === `+strconv.Quote(button)+`);
 		if (!b || b.disabled || location.href !== `+strconv.Quote(link)+`) return "";
 		b.click();
@@ -243,7 +256,7 @@ func (d *device) until(ctx context.Context, t *testing.T, what, js string) {
 			last, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 			defer cancel()
 			page, _ := d.eval(last, `document.body ? document.body.innerText : ""`)
-			t.Fatalf("no %s (last error %v); the page says:\n%s", what, err, page)
+			t.Fatalf("timed out waiting for %s (last error %v); the page says:\n%s", what, err, page)
 		case <-time.After(50 * time.Millisecond):
 		}
 	}

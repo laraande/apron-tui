@@ -68,14 +68,21 @@ func newPasskeyBench(t *testing.T) *passkeyBench {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	ended := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(ended) }()
 	t.Cleanup(func() {
 		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
+		<-ended
 		if t.Failed() {
 			t.Logf("aprond:\n%s", log.String())
 		}
 	})
 	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		select {
+		case <-ended:
+			t.Fatal("aprond ended at its start")
+		default:
+		}
 		if c, err := net.Dial("tcp", listen); err == nil {
 			c.Close()
 			break
@@ -159,7 +166,9 @@ func (b *passkeyBench) signIn(t *testing.T, d *device) auth.Account {
 
 func (b *passkeyBench) tokenLogin(t *testing.T, stateDir, token string) auth.Account {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), b.bin, "login", "--token-stdin", b.addr)
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, b.bin, "login", "--token-stdin", b.addr)
 	home := t.TempDir()
 	cmd.Env = []string{"HOME=" + home, "XDG_CONFIG_HOME=" + filepath.Join(home, "config"), "XDG_STATE_HOME=" + stateDir}
 	cmd.Stdin = strings.NewReader(token + "\n")
