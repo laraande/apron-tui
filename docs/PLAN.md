@@ -867,7 +867,8 @@ before M3.10's last slice; the table moved here once M3.10 was done.
 
 Agreed 2026-12-28 (the user): editing and attaching are designed together,
 since both change the input. Mockup: `docs/mockups/m4.1-input.html`, whose
-decisions are still open; the scopes below are its proposals.
+decisions are agreed (the user, 2026-12-28). The room switcher moves to
+`Ctrl+O`, so that `Ctrl+K` can delete to the end of the line.
 
 The design of `/upload` (D§8.7) says that a path a terminal pastes after a
 drag and drop cannot be sent when apron-tui runs on another machine. That no
@@ -876,11 +877,12 @@ file to the terminal's host and type its path there. M4.2 corrects D§8.7.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M4.1a** keys | Move by a word, to the start and end of the row (`Ctrl+A`, `Ctrl+E`, `Home`, `End`), delete a word (`Ctrl+W`, `Alt+Backspace`) and the character after the cursor. `Alt` with one of these keys edits instead of acting as `Esc`, then the key. Takes the basics out of BACKLOG "Key profiles"; `Ctrl+K` and `Ctrl+Y` stay | none of its own | planned | |
-| **M4.1b** rows | The input breaks lines between words, `Up` and `Down` move by the rows on screen, and a click or tap places the cursor. Holds BACKLOG "Wrap the input at word breaks", with its tests | none of its own | planned | |
-| **M4.1c** undo and the editor | `Ctrl+_` takes back typing, a deletion or a paste; `Ctrl+G` opens the draft in `$VISUAL` or `$EDITOR`, and saving puts it back without sending | none of its own | planned | |
+| **M4.1a** the key review | First a review of every key, agreed with the user on a mockup of its own (BACKLOG "Review every key", which it closes); then all the keys that move, at once, so that they are learned again only once. Known so far: `Ctrl+O` opens the room switcher everywhere; `Ctrl+K` still does when the input is empty or not in use, and until M4.1b with text too. By itself, for the many goldens it changes. Each new key is first checked in rex on the Mac and the phone | none of its own | planned | |
+| **M4.1b** keys | Move by a word, to the start and end of the line typed (`Ctrl+A`, `Ctrl+E`) and of the row on screen (`Home`, `End`); delete a word (`Ctrl+W`, `Alt+Backspace`), to the end of the line (`Ctrl+K`, with text in the input) and the character after the cursor. `Alt` with one of these keys edits instead of acting as `Esc`, then the key. Takes the basics out of BACKLOG "Key profiles"; `Ctrl+Y` stays | none of its own | planned | |
+| **M4.1c** rows | The input breaks lines between words, `Up` and `Down` move by the rows on screen, and a click or tap places the cursor. Holds BACKLOG "Wrap the input at word breaks", with its tests | none of its own | planned | |
+| **M4.1d** undo and the editor | `Ctrl+_` takes back typing, a deletion or a paste; `Ctrl+G` opens the draft in `$VISUAL` or `$EDITOR`, and saving puts it back without sending | none of its own | planned | |
 | **M4.2a** `/upload` | D§8.7's steps: the checks on the file, the question, the write, progress, cancel and failures | item 6a, item 7 (the write) | planned | |
-| **M4.2b** attach by drop or paste | A paste that is only paths of existing files attaches them to the draft, shown above the text: a picture at once, any other file after a question; `Enter` sends them with the text as the caption | extends item 6a | planned | |
+| **M4.2b** attach by drop or paste | A paste that is only paths of existing files attaches them to the draft, shown above the text: a picture at once, any other file after a question; `Enter` sends them with the text as the caption, in one message of at most 10 files. First check what rex types for a dropped file | extends item 6a | planned | |
 
 ## Next
 

@@ -148,6 +148,24 @@ M3, M4, and M5. The name comes first because the release depends on it.
 The rules for how one version reads another's files are in docs/DESIGN.md
 §7.7.
 
+### Review every key
+
+- **Kind:** enhancement
+- **What:** the keys were chosen one slice at a time, and together they are
+  hard to remember. A solid set of keys is a condition for the first
+  release (the user, 2026-12-28).
+- **Proposal:** one page with every key in every mode, from the binding
+  table, checked for: a key that does something else in a shell or another
+  chat client; a good key spent on a rare action (`Ctrl+T` reconnects,
+  `Ctrl+Y` turns the mouse off); keys for one thing spread over several
+  letters (`o`, `v` and `p` on a message); one letter with different
+  meanings in two modes; and keys that a terminal or a multiplexer takes.
+  Each finding gets a proposed key, and the user decides on a mockup.
+- **When:** the start of slice M4.1a (docs/PLAN.md), which moves the keys.
+- **Done when:** the user has agreed the whole table, it is in DESIGN §8.3,
+  the help and docs/GUIDE.md, and the keys work in rex on the Mac and the
+  phone and in Terminal.app.
+
 ### Name the binary (the user decides)
 
 - **Kind:** chore
@@ -199,7 +217,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   `gh attestation verify`); only the release job has `contents: write`;
   the tap's formula pins each binary's sha256. It lands early enough to
   be tried before the release that matters.
-- **When:** after the name is chosen.
+- **When:** after the name is chosen and "Review every key" is done.
 - **Done when:** `v0.1.0` is tagged, the release has the four binaries
   and checksums, and the Pi and the Mac install it from the release and the
   tap, with README saying how.
@@ -447,9 +465,9 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Why later:** the user chose to backlog it during the M2.2b mockup
   review (2026-12-03). The default table (M2.2b, #47) and the input
   editing keys (M2.3, #116) it waited for are done; that choice alone
-  holds it. The basics (`Ctrl+A`, `Ctrl+E`, `Ctrl+W`, moving by a word)
-  are planned for everyone in slice M4.1a (docs/PLAN.md); this item keeps
-  the profiles.
+  holds it. The basics (`Ctrl+A`, `Ctrl+E`, `Ctrl+W`, `Ctrl+K` to the
+  end of the line, moving by a word) are planned for everyone in slices
+  M4.1a and M4.1b (docs/PLAN.md); this item keeps the profiles.
 - **Done when:** each profile is a binding table that passes the binding
   table test (every action has a binding that always arrives) and the
   recording-script check; docs/GUIDE.md lists the profiles; a
@@ -624,7 +642,7 @@ The rules for how one version reads another's files are in docs/DESIGN.md
   otherwise, so every rune of the draft still has a row (the cursor and
   the paste dimming, `dimRange`, rely on that). The layout stays one
   linear pass: it runs on every keystroke, over drafts up to `maxDraft`.
-- **Why later:** planned as part of slice M4.1b (docs/PLAN.md); the entry
+- **Why later:** planned as part of slice M4.1c (docs/PLAN.md); the entry
   goes when that slice is built.
 - **Done when:** tests show a long word moving whole to the next row, a
   word wider than the row still split, the cursor at the right row and
