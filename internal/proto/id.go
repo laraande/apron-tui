@@ -8,8 +8,9 @@ import (
 	"unicode/utf8"
 )
 
-// NewRequestID returns a random request id (§2.4: request ids SHOULD be
-// random): 128 bits from crypto/rand, base32 (docs/DESIGN.md §5.3).
+// NewRequestID returns a random request id, new for each operation, also
+// after a restart (§1.2; §2.4 allows a random one): 128 bits from
+// crypto/rand, base32 (docs/DESIGN.md §5.3).
 func NewRequestID() string { return rand.Text() }
 
 // LogID is a parsed log_id (§2.1): positive and below 2^53. Compare log_ids

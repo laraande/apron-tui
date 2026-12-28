@@ -89,6 +89,22 @@ reference servers' error messages, DEVELOPMENT.md, and schema, conformance
 (server driver) and `tests/fixtures/push.json` additions for push; none is
 used here. No new question.
 
+The submodule moved from `52d7bd6` to `ce27370` on 2026-12-28 (shazow/apron
+#149, #152–#161, #163, and FAQ edits). Changes to PROTOCOL.md: in push
+(§4.9), none used here, the trigger `reactions` and more records in a
+`"full"` webhook call; a request `id` can be derived from the operation, and
+a new operation needs a new `id` also after a restart (§1.2, §2.4; ours are
+random); an extension can define rules that refer to roles (§3.3.4, §5.3),
+which give no permissions by themselves. New extensions:
+`ext:push_filters`, `ext:suggest_reactions`, and the drafts
+`ext:text_reactions` and `ext:access`. `ext:permissions` gained
+`delete_any` (N175), and `ext:emoji` a line on text reactions. Outside
+those: recipes, the FAQ, instructions for agents, descriptions in the
+schema, the server driver of the conformance tests, and a request `id` in
+`tests/fixtures/push.json` (read by `TestServerFramePushShapesDecode`,
+which still passes); none of these changes affects us. No new question;
+N105, N106, N126 and N175 say what the extensions answer of them.
+
 ## Tracker
 
 One row per entry. **How** says how the entry can be resolved: *observe*
@@ -201,8 +217,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`, `TestN102_StatusDroppedBeforeLive`, `TestN102_StatusFrameAgainBeforeLive`, `TestStatusMuteLimitAtSignIn`, `TestN102_QuietToldAtNewSignIn`, `TestQuietForgottenAtNewSignIn`, `TestStatusForgottenAtNewSignIn`, `TestRecordCountsAfterNewSignIn`, `TestPrefsNotKnownAfterNewSignIn`, `TestQuietKeptWithoutNewSession` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1); a new session after a sign-in from the UI starts with nothing silenced and the status not known; M3.11a: the window title counts the same, so a number may show for a moment at a start or sign-in (`TestTitleUnreadIsRecordSum`) |
 | N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally`, `TestStatusMuteLimitLineAfterDrop` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) echoes the seconds asked and sends `mute: false` at the end, 2026-12-06; observe the demo; M3.11a: the window title counts the same (`TestTitleUnreadIsRecordSum`, `TestTitleUnreadMutes`) |
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom`, `TestN104_UnmuteLineUnmutesTheRoom` | open, interim; clarification needed |
-| N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
-| N106 | An upload limit learned only after the message is published | upstream | M4 | — | open, interim; clarification needed; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
+| N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | — | open, interim; clarification needed; answered in part by `ext:media`, 2026-12-28; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
+| N106 | An upload limit learned only after the message is published | upstream | M4 | — | open, interim; clarification needed; answered in part by `ext:media` (`upload`), 2026-12-28; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
 | N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing`, `TestN107_EditorReturnSendsNoCursor`, `TestN107_EditorReturnAndIdle` | closed; decided by the user, 2026-12-22 (M3.8a2, B15; M3.9a, B5): the return reads nothing and sends no cursor; no new idle report while the terminal is handed over |
 | N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | — | open, interim; observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
 | N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | — | open, interim; clarification needed |
@@ -222,7 +238,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N123 | The older row holding a room with nothing missing | ours | M2 | `TestN123_OlderRowHoldsWithNothingMissing` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
 | N124 | A room asked for as private that comes back without `private: true` | upstream | M3 | `TestN124_PublicRoomNotOpened`, `TestN124_CheckAfterFollowEnds`, `TestN124_CheckEnds`, `TestN124_CheckKeepsOtherServersFollow`, `TestN124_PublicThreadNotOpened` | open, interim; found in the plan PR's spec review, 2026-12-11; interim answer: not opened, warned about, not left, M3.2a2, 2026-12-18; unchecked: a result with no valid `room_id` and a lost reply (the sidebar's lock the only sign; kept, the user), found in a2's spec review |
 | N125 | The `server` value of a copied link when the address's query holds a secret | ours | M3 | `TestN125_LinkLeavesTheQueryOut`, `TestN125_LinkFindsServerWithAQuery`, `TestN125_LabelFindsServerWithAQuery` | answered (the user, 2026-12-23; M3.10b, B6, B7): copied without the query, and said; a followed link without one finds the listed server that has one, and so does its short label (M3.10f); found in the plan PR's spec review, 2026-12-11 |
-| N126 | Learning in advance whether `room_join {user_id}` is supported | upstream | M3 | `TestN126_UnsupportedEndsMemberWrite` (the client's half, M3.2a1), `TestN126_InviteRemoveUnsupported` (the words, M3.2a4) | open; clarification needed; found in the plan PR's spec review, 2026-12-11; observed: aprond (`3b08304`) takes `room_join` and `room_leave` with a `user_id` and answers an unknown user with an error (`Unknown user "nobody"`), not `unsupported` (`handcheck/m3.2a4.hc`), M3.2a4, 2026-12-19 |
+| N126 | Learning in advance whether `room_join {user_id}` is supported | upstream | M3 | `TestN126_UnsupportedEndsMemberWrite` (the client's half, M3.2a1), `TestN126_InviteRemoveUnsupported` (the words, M3.2a4) | open; clarification needed; answered in part by `ext:permissions` (`add_members`), 2026-12-28; found in the plan PR's spec review, 2026-12-11; observed: aprond (`3b08304`) takes `room_join` and `room_leave` with a `user_id` and answers an unknown user with an error (`Unknown user "nobody"`), not `unsupported` (`handcheck/m3.2a4.hc`), M3.2a4, 2026-12-19 |
 | N127 | Order of a new thread's `updated` and its first moved snapshot | upstream | M2 | `TestN127_RoomWithoutRecordTakesWatermarkAtFirstChange`, `TestN127_NoRoomsServerStartsAtZero`, `TestN127_ProvisionalMarkRetakenOnce`, `TestN127_RecordDoesNotMoveReadBackOrTrackedRoom`, `TestN127_ProvisionalFlagGoesWithMark`, `TestN127_ProvisionalFlagGoesAtAccountChange`, `TestN127_ProvisionalThreadThenJoined`, `TestN127_ProvisionalThreadThenRelisted`, `TestN127_RoomsAppearingEndsNoRoomsFallback`, `TestN127_RoomsDisappearingStartsNoRoomsFallback` | open, interim; clarification needed; found by the spec review of fix-thread-edit-unread, 2026-12-11 |
 | N128 | The divider and your own messages after the saved cursor | ours | M2 | `TestN128_OwnMessageMovesDivider`, `TestN128_OwnMessageMovesDividerBackInView`, `TestN128_OwnMessageAfterViewComes`, `TestN128_OwnMessageAfterViewMovesSelection`, `TestN128_OwnMessageNoCursorOrAtR`, `TestN128_NewestOwnMessageCounts`, `TestN128_OwnMessageBounds`, `TestN128_YouFromTheView`, `TestN128_SwitchInInputDividerAfterOwnMessage`, `TestReadLogDividerOwn` | open, interim; refines N96; found in reads.log, 2026-12-10 |
 | N129 | A message of the view part shown only by an edit in a middle trim's cut | ours | M2 | `TestN129_ViewPartShownByLogHidesUntilGapLoads` | open, interim; found in the M2.4c spec review, 2026-12-12; (a) a known limit |
@@ -270,7 +286,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N172 | A top-level member of a snapshot that the client does not know, in a save: client field or not (§4.4, §4.13) | upstream | M3 | `TestN172_UnknownTopLevelKeyNotSent` | open, interim; the user, 2026-12-20 (M3.5a1, B8): not sent, as the wire README's exact save params require (PROTOCOL.md does not say); a save carries `message_id`, `room_id`, `body`, a bare `reply_to` and `deleted` only; not yet seen on apron-go/11 or the demo |
 | N173 | An escape spelled with control references in a code span, code block (kept as written by CommonMark), autolink or bare URL (kept by goldmark): drawn as written or taken out as one `␛` (§3.5.2, §5.4, A.3) | ours | M3 | `TestN173_ReferenceEscapeTakenOutInCode` | open, interim; the user, 2026-12-20 (fix-charref-escape-markdown, F3): taken out there too, except after a backslash; what the web client draws is not observed |
 | N174 | What a save sends as `body.mentions`: the new text's mentions, or the snapshot's kept (§4.4, §3.5.5, A.3) | upstream | M3 | `TestN174_EditMentionsFromNewText` | open, interim; the user, 2026-12-20 (M3.5a2, B8): the mentions of the new text by a post's rule (M3.3a1), the list replacing the snapshot's; found in the M3.5a2 spec review, 2026-12-20; decided by the user, 2026-12-20: the new text only, snapshot mentions without a token dropped; not yet seen on apron-go/11 or the demo |
-| N175 | Whose messages a client may save (edit, delete, move): the spec does not say (§4.4) | upstream | M3 | `TestN175_OwnMessagesOnly`, `TestN175_MoveLeftToServer` | open, interim; the user, 2026-12-20 (M3.5a3, B15): your own messages only (`can't edit someone else's message`, `can't delete someone else's message`), any other case left to the server's `denied`; M3.5a4, B2 (the user, 2026-12-20): `M` is tried on anyone's message, the server decides and its `denied` is the failure row; found in the M3.5a3 reviews, 2026-12-20; not yet seen on apron-go/11 or the demo |
+| N175 | Whose messages a client may save (edit, delete, move): the spec does not say (§4.4) | upstream | M3 | `TestN175_OwnMessagesOnly`, `TestN175_MoveLeftToServer` | open, interim; the user, 2026-12-20 (M3.5a3, B15): your own messages only (`can't edit someone else's message`, `can't delete someone else's message`), any other case left to the server's `denied`; M3.5a4, B2 (the user, 2026-12-20): `M` is tried on anyone's message, the server decides and its `denied` is the failure row; found in the M3.5a3 reviews, 2026-12-20; not yet seen on apron-go/11 or the demo; answered in part by `ext:permissions` (`move_any`, `delete_any`) and `ext:editors`, 2026-12-28: `M` on anyone's message goes past the extension's fallback, by the user's choice above |
 | N176 | A move the server answers with a result and does not do: the message stays in its room (§4.4) | upstream | M3 | `TestN176_KeptInRoomWarns`, `TestMoveDoneAfterLeaving` | open, interim; the user, 2026-12-20 (M3.5a4, B9, B10): the bar warns `not moved: the server kept the message in #design` when the message is still in the watched room's view 2 s after the answer (after you left the room it says `moved to`); read from aprond's code (`aprond/messages.go`, a shared-text editor's move under `ext:editors`), not observed; not yet seen on apron-go/11 or the demo |
 | N177 | An edit loads a message's text with its tabs and without what it can't hold (§4.4) | ours | M3 | `TestN177_EditLoadKeepsTabsDropsEscapes` | open, interim; decided by the user, 2026-12-21 (fix-edit-load-keeps-tabs): `e` loads `body.text` with only removals (escape sequences, controls, bidi controls, U+FEFF, prepended concatenation marks such as U+0600) and line ends made `\n` (`\r\n`, a lone `\r`, U+2028/2029), no `␛` or `◌`; a tab stays and is drawn to the next stop of 4 from its row's start; a tab typed or pasted stays a space; the bar warns `hidden characters removed` once when the load differs in more than line ends; found in the spec review of M3.5a2 |
 | N178 | Whether a reaction's broadcast comes before or after its result (§4.7) | upstream | M3 | `TestN178_ResultBeforeBroadcast`, `TestN178_ThreeQuickPicks`, `TestN178_RecordBeforeResult`, `TestN178_EchoOfLaterSet`, `TestN178_UnansweredNotMine`, `TestN178_ListYieldsToCutSet`, `TestN178_OtherClientAfterEchoes` | open, interim; the user, 2026-12-20 (M3.6a1, B7), the list 2026-12-21: per message, the sets my reactions wrote and got their result for that no record has shown yet; a record equal to one is its echo, equal to none another client's (the list cleared, the store's set wins); my set is the list's newest, else the store's; the list ends with the connection; not observed on apron-go/11 or the demo (the spec's example and `reactions.json` put the broadcast first) |
@@ -3932,6 +3948,10 @@ offers `og.image`, and how a browser treats the file when a reader opens
   `log`, `md`, `json`, `csv`, `zip`, `gz`, `mp4`, `mp3`, ...), not the
   system's MIME files, which differ between machines. An unknown extension
   sends no `Content-Type`, so the server can sniff.
+- Answered in part by `ext:media`: a file's type is the `Content-Type` of
+  its write, and a server that lists the types it accepts refuses another
+  with 415. So there a client sends one. A file whose extension we do not
+  know, sent without one, may match no pattern: to settle with `/upload`.
 - Also open: §5.4 has the server forbid content sniffing for live text
   only; nothing says how uploads are served, which is why "may a server
   trust it" matters.
@@ -3952,6 +3972,13 @@ message sent with no caption is left with no text and no embed.
 - Question (upstream, clarification needed): should the server advertise
   its upload limit, or remove a message that is left empty when its only
   upload fails?
+- Answered in part by `ext:media`: a server that lists it can give, in
+  `server.ext.media.upload`, the largest size (`max_bytes`) and the accepted
+  types of an upload (by its `Content-Type`, N105), so a client can refuse
+  such a file before it publishes the message. Still open: a server that sends
+  no `upload` there, the limits it has no field for (a total per message, the
+  time a write may take), and a message left empty by an upload that fails for
+  another reason.
 - Interim: the client acts on the server's snapshot of the embed after the
   write (§4.8.3), not on the `PUT` alone. When a failed upload, or a
   `write_url` refused by origin (N23), would leave the message with no text
@@ -4702,6 +4729,10 @@ same spec review.
 
 - Question (upstream, clarification needed): should a capability, or a
   field of the room record, say whether a user may add others?
+- Answered in part by `ext:permissions`: where a server lists it,
+  `add_members` says whether the user may add others in any room; when it
+  is false, clients offer it only in the private rooms the user is in. Not
+  used here yet.
 - Interim, until answered: offer it with `rooms`, and show `unsupported`
   when the server answers it (D§12 M3, room management).
 - The client's half (slice M3.2a1, B3): an add or remove answered with
@@ -7170,6 +7201,14 @@ does not allow with `denied`.
   anything; any other case is left to the server's `denied` error.
 - Cost: a user the server would let delete or edit others' messages (a
   moderator) cannot, with this client.
+- `ext:permissions` answers it in part, where a server lists it:
+  `you.ext.permissions` says whether the user may move (`move_any`) and,
+  since `ce27370`, delete (`delete_any`) others' messages. Without the
+  extension it has clients offer to move and delete only the user's own; our
+  `M` on anyone's message goes past that, by the choice below. It is not
+  used here yet. For edits, `ext:editors` lets the users a message mentions
+  save its text where the sender shares it, and without it only the sender
+  is offered an edit, as here. A moderator's edit stays open.
 - Moves (M3.5a4, B2, the user, 2026-12-20): `M` is offered on anyone's
   message and the server decides who may move what; its refusal (`denied`)
   is the failed move's row, `R retry · x discard`. A move is left to the
