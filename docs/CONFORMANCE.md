@@ -40,8 +40,9 @@ depends on (the `Conformance` workflow, `.github/workflows/conformance.yml`),
 and the PR shows a failing check on any unexpected result (it is not a
 required check, so it does not block the merge button). Pull requests that
 touch none of those paths start no runner for it; a change to the workflow
-itself runs it too. Run it by hand from the Actions tab (`workflow_dispatch`) for
-any branch.
+itself runs it too. The workflow's second job, `browser`, is another test: the
+passkey sign-in in a real Chrome (CONTRIBUTING.md). Run the workflow
+by hand from the Actions tab (`workflow_dispatch`) for any branch.
 
 Run it locally too, before every PR that touches those paths (CLAUDE.md): a
 failure found here costs 75 s instead of a red PR. `make conform` checks the paths

@@ -10,10 +10,11 @@
 # default is 3): time for a hijacked release to be retracted or get an
 # advisory. Security updates do not wait.
 # Actions are pinned by commit SHA with a "# vX.Y.Z" comment, and Dependabot
-# rewrites the comment with the SHA. It does not bump uv's version or
-# UV_EXCLUDE_NEWER in conformance.yml: those are bumped by hand. Go gets its
-# own pull request (CLAUDE.md): a Dependabot pull request that raises the
-# go line in go.mod (a module needs a newer Go) waits until Go is bumped.
+# rewrites the comment with the SHA. It does not bump uv's version,
+# UV_EXCLUDE_NEWER or the apron-server-go commit in conformance.yml: those
+# are bumped by hand. Go gets its own pull request (CLAUDE.md): a Dependabot
+# pull request that raises the go line in go.mod (a module needs a newer Go)
+# waits until Go is bumped.
 # Modules required at a pseudo-version (v0.0.0-...) may get no updates:
 # check them by hand too.
 #
