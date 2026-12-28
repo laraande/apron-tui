@@ -168,9 +168,10 @@ return, deletes it, and goes on from where it says. In that session,
 before each fix round and before the fold, look at the main context:
 past about 150k tokens, hand off again, first writing to the same file
 the run's object with what this session did since (each round's
-return, the triage, the user's answers, and where to go on: an item of
-`built`, or a step, such as step 5's CI watch on PR #n, which the next
-session starts again).
+return, the triage, the user's answers, your own answers to the routine
+questions, each with the other option and why, and where to go on: an
+item of `built`, or a step, such as step 5's CI watch on PR #n, which
+the next session starts again).
 
 What the run returned says where to start:
 
@@ -222,15 +223,19 @@ What the run returned says where to start:
      answer). A missing draft description is no gap: the run's
      reviews read the diff only, and step 5's last read covers the
      description.
+     Then sort `questions` (item 8) and settle the routine ones now, so
+     that the re-check, the hand check and the fold cover what they
+     change. A routine one that a later round returns is settled then.
   4. The one re-check after the run (step 4's last), in one agent, of
      every non-test change no review of the run looked at: the entry of
      `fixes` named `fix final check` when its `nontest_changed` is true,
-     and each fix round since (item 3's) whose `nontest_changed` is
-     true. Its findings are settled as step 4 says, and what is fixed
-     then gets no re-check. When nothing needs it here, the first later
-     non-test change (such as item 5's or item 6's round, an answer in
-     item 8, or a CI fix in step 5) gets it; once it has run, a non-test
-     change gets `mark-ready.sh` and a line in Reviews only.
+     and each fix round since (item 3's, the routine answers' among
+     them) whose `nontest_changed` is true. Its findings are settled as
+     step 4 says, and what is fixed then gets no re-check. When nothing
+     needs it here, the first later non-test change (such as item 5's or
+     item 6's round, an answer in item 8, or a CI fix in step 5) gets
+     it; once it has run, a non-test change gets `mark-ready.sh` and a
+     line in Reviews only.
   5. The hand check the run could not do (step 1), which for a
      workflow-built branch comes after the reviews: a change with no
      `.hc` scenario is tried against a local aprond, and each id in
@@ -241,26 +246,28 @@ What the run returned says where to start:
      HC=handcheck/<file>`) once its item is built, here or after an
      answer (item 8); while the item stays undone, name the scenario
      under Deferred with the item's question.
-  6. First the routine questions (item 8), so what they change is folded
-     and checked here. Then step 4 from "Fold and rebase": `rebase.py`,
-     a fix's `fix_lane.py move`, `mark-ready.sh`, then the agent for
-     `make conform` and the coverage. The run's checks are not the
-     record: `mark-ready.sh` is. The push `rebase.py --pushed-brief yes`
-     prints for a slice's claim runs without asking only when
-     docs/PROCESS.md ("Rebasing a branch") calls the rebase clean, as
-     step 4 says.
+  6. Step 4 from "Fold and rebase": `rebase.py`, a fix's `fix_lane.py
+     move`, `mark-ready.sh`, then the agent for `make conform` and the
+     coverage. The run's checks are not the record: `mark-ready.sh` is.
+     The push `rebase.py --pushed-brief yes` prints for a slice's claim
+     runs without asking only when docs/PROCESS.md ("Rebasing a branch")
+     calls the rebase clean, as step 4 says.
   7. Step 5. Reviews is written from the run's `reviews` and `fixes`
      (which row, each finding and what was done, the nit counts),
-     Deferred from the fixes' `deferred` and from `questions`. The
-     files changed that the brief expected to stay unchanged (step 5's
-     What this PR does) are in the `summary` of `build` and of each
-     fix: they are no question.
+     Deferred from the fixes' `deferred` and from the `questions` that
+     wait for the user. The files changed that the brief expected to
+     stay unchanged (step 5's What this PR does) are in the `summary` of
+     `build` and of each fix: they are no question.
   8. **The user's questions decide how the PR opens.** Sort `questions`
      by docs/PROCESS.md, "Who decides". A routine one you answer, before
-     item 6: the run's interim answer, unless you have a better one,
+     item 4: the run's interim answer, unless you have a better one,
      which is a fix round. A part the brief's Stop and ask left undone
      is built in one too. Each goes under Decided for you, and its NOTES
-     or BACKLOG record stays. With none left: ready (`gh pr create`; a
+     or BACKLOG record is brought in line with the answer (an entry for
+     a part that is now built goes). A routine answer that changes the
+     brief is a brief change made before the fold: slice-brief's replay
+     onto the brief's commits ("To change the brief later"), before the
+     round that builds it. With none left: ready (`gh pr create`; a
      slice's draft claim, `gh pr edit` and `gh pr ready`, after step 5's
      push and wait). With any that is the user's: a draft (`gh pr create
      --draft` with the title and the body file; a slice's claim stays a
@@ -269,8 +276,8 @@ What the run returned says where to start:
      (AskUserQuestion). An answer that changes something is a new commit
      (with item 4's re-check only if it changes non-test code and that
      re-check has not run yet), then `mark-ready.sh` again and a line in
-     Reviews. An answer that changes the brief changes it in a commit of
-     its own at the branch's tip, checked with `check_brief.py
+     Reviews. A user's answer that changes the brief changes it in a
+     commit of its own at the branch's tip, checked with `check_brief.py
      --staged`, before the commit that builds it: the branch is pushed,
      so slice-brief's replay of the later commits is not used, and a
      fix's test, already moved, changes with the code. When every
@@ -508,19 +515,21 @@ they are what they are, and other guides point here:
   path meets it (what its brief sets out to do fails, not an edge of it;
   a PR with no brief always defers) is there a choice: fix here, or
   defer. A workflow's fixer defers it with its entry and returns it in
-  `questions`. The planner has it fixed here when the fix is small (step
-  4 says what small is), else asks the user, as the questions bullet
-  below says. One fixed here is fixed as the Fix bullet says, with no
-  brief commit, and its entry goes. A bug in lines the branch changed is
-  the branch's, whatever its brief's scope. A deferred one is instead
-  fixed when its fix is a one-line change: that one is a commit of its
-  own (a fixup has no commit to aim at), with its failing test first,
-  named in Reviews. Apart from the main-path choice, don't offer to fold
-  it into this PR, and add no brief commit for it; if the user asks for
-  the fold anyway, say once what it costs (docs/PROCESS.md, "Triage"),
-  and a fold they still want changes the brief as fix-brief says. A
-  tooling PR's found bug: the tooling bullet below.
-- Nits: fix at most 5, about 15 minutes, in a batch, no failing-first
+  `questions`. The planner has it fixed here when the fix is small
+  (here: within one function, with no new state, wait or limit), else
+  asks the user, as the questions bullet below says. One fixed here is
+  fixed as the Fix bullet says, with no brief commit, and its entry
+  goes. A bug in lines the branch changed is the branch's, whatever its
+  brief's scope. A deferred one is instead fixed when its fix is a
+  one-line change: that one is a commit of its own (a fixup has no
+  commit to aim at), with its failing test first, named in Reviews.
+  Apart from the main-path choice, don't offer to fold it into this PR,
+  and add no brief commit for it; if the user asks for the fold anyway,
+  say once what it costs (docs/PROCESS.md, "Triage"), and a fold they
+  still want changes the brief as fix-brief says. A tooling PR's found
+  bug: the tooling bullet below.
+- Nits (the last re-check's apart: step 4): fix at most 5, about 15
+  minutes, in a batch, no failing-first
   test each; **drop** the rest. Only a finding the reviewer called
   minor (nit, minor, low, style, cosmetic, trivial) is dropped, never
   a known gap (DESIGN §9.10); one
@@ -581,15 +590,18 @@ they are what they are, and other guides point here:
   BACKLOG entry). That round reruns the checks and gets a re-check only
   if it changes non-test code. That re-check is the last (after a
   workflow run, the only one: "After a workflow run", item 4), and you
-  settle its findings without asking. Fixed, in one round: each finding,
-  low ones and nits included, that is confirmed (a test shows it, or you
-  traced it in the code), in lines the branch changed, and small. Small
-  means that the fix stays in functions the branch already changed, adds
-  no state, wait or limit, and changes nothing a brief decided. The rest
-  is deferred or dropped by step 3's rules. The user is asked, in one
-  question for all of them (AskUserQuestion; fix, defer or drop, with
-  your pick), only about a finding that step 3's Fix list names whose
-  fix is not small, or one in a case of docs/PROCESS.md, "Who decides".
+  settle its findings, asking only as below. Fixed, in one round: each
+  finding, low ones and nits included (these don't count against step
+  3's 5), that is confirmed (a test shows it, or you traced it in the
+  code), small, and either in lines the branch changed or of a kind that
+  step 3's Fix list names. Small means that the fix is a guide's text,
+  or stays in functions the branch already changed, adds no state, wait
+  or limit, and changes nothing a brief decided. The user is asked, in
+  one question for all of them (AskUserQuestion; fix, defer or drop,
+  with your pick), about each finding that step 3's Fix list names and
+  this round doesn't fix, because its fix is not small or it is not
+  confirmed, and each one in another case of docs/PROCESS.md, "Who
+  decides". The rest is deferred or dropped by step 3's rules.
   What is fixed gets no review, only `mark-ready.sh` and a line in
   Reviews: there is no third review. A product PR whose fixes changed
   only tests or docs gets neither.
@@ -731,8 +743,8 @@ they are what they are, and other guides point here:
     the brief's decisions, table cells and F items marked `(planner,
     <date>)`, the run's questions the planner answered, and the last
     re-check's findings left unfixed. A choice no user would notice is
-    left out. "None" when there are none; a PR with no brief leaves the
-    part out;
+    left out. "None" when there are none; a PR with no brief in which
+    the planner decided no such choice leaves the part out;
   - **Not done here**: anything the PR queues for later, deferred
     findings included, in plain words, a line each (leave it out when
     there's none); each deferred finding still gets its full entry
@@ -770,9 +782,10 @@ they are what they are, and other guides point here:
   - **Deferred**: each finding deferred (a product PR's; a tooling
     PR's findings are fixed or dropped): its id, kind, a line on its impact,
     why it waits, and where it went (the BACKLOG line, or "a known gap
-    in DESIGN 9.10" and the row's first words); and each question
-    taken with an interim answer, with its record. "None" when there
-    are none.
+    in DESIGN 9.10" and the row's first words); and each question that
+    waits for the user, with its interim answer and its record (one the
+    planner settled is under Decided for you). "None" when there are
+    none.
 - Each item above is a `## ` heading, named as written (`## Why`, `##
   What this PR does`, ..., `## Deferred`), except the line on whether
   the app changes and the `HISTORY.md:` lines, plain paragraphs after

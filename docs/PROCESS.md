@@ -74,17 +74,24 @@ asks the user, before it acts on the choice, in these cases only:
 - **Security or data.** The pick loosens a Security rule of CLAUDE.md,
   changes how sign-in or tokens work, or could lose a user's data or
   send it to the wrong account, server or room.
-- **Scope.** The pick splits a slice, moves or drops a criterion, or
-  builds or leaves out something its PLAN row or Bugs entry does not
-  say.
+- **Scope.** The pick splits a slice, moves or drops a criterion, builds
+  something its PLAN row or Bugs entry does not say, or leaves out
+  something it does say.
+- **A fix that is not small, or not sure.** A finding of the last
+  re-check that is always fixed (security, a spec rule, a guide claim:
+  pr-ready, step 3) but whose fix is not small, or that is not
+  confirmed; and a bug on the work's main path, in lines the branch
+  didn't change, whose fix is not small (pr-ready, steps 3 and 4).
 
 When it is unsure whether a choice is one of these, it is: ask. One
 question asked holds back only what depends on it; the routine choices
 beside it are still the planner's.
 
-What was the user's alone stays so: which work is next, a slice list, a
-mockup, the wording of CLAUDE.md, a post outside this repository, a
-rebase or conflict that isn't plain, and the merge.
+What was the user's alone stays so: accepting a backlog entry, which
+work is next, a slice list, a mockup, the wording of CLAUDE.md, a post
+outside this repository, dismissing a CodeQL alert, a rebase or conflict
+that isn't plain, the merge, and whatever else a guide says to ask the
+user about.
 
 A decision the user reverses before the merge is a change like an answer
 to a question (pr-ready, "After a workflow run", item 8); after it, a PR

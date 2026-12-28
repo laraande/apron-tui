@@ -74,8 +74,9 @@ is in, as --plan does.
 
 Exit status 0 with no output (or the brief as JSON with --json) when the
 brief passes; 1 with one problem per line on stderr when it does not; 2 on
-a usage error. `Agreed: pending` passes only with --draft: a brief the
-user has not agreed is never built from. Standard library only.
+a usage error. `Agreed: pending` passes only with --draft: a brief that
+is not agreed (docs/PROCESS.md, "Who decides") is never built from.
+Standard library only.
 """
 
 import contextlib

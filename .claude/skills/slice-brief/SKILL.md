@@ -8,7 +8,7 @@ description: Write the brief and acceptance checklist for an apron-tui slice (do
 The brief is everything a builder needs that is not already in the repo,
 and the checklist is what "done" means for this slice. A builder agent
 that meets a choice the brief leaves open takes an interim answer, or
-leaves the part undone, and returns a question for the user (step 5);
+leaves the part undone, and returns a question to you (step 5);
 one that is the user's leaves the PR a draft until it is answered. So
 the work here is to find those choices now, decide the routine ones and
 put the rest to the user (docs/PROCESS.md, "Who decides").
@@ -128,9 +128,9 @@ Then go through each decision and each by-hand item with this checklist
 before you ask or go on, and settle what it turns up with the rest:
 
 - **Its own examples.** A decision with a rule and examples (a key list,
-  named cases): apply the rule to each example. Where they disagree, one
-  of them changes, the user's call (M2.4a3's B13: the rule and its key
-  list said different things).
+  named cases): apply the rule to each example. Where they disagree,
+  settle which one changes (the user, when the decision is theirs;
+  M2.4a3's B13: the rule and its key list said different things).
 - **The earlier slices' tests.** Grep the tests of earlier slices for
   what the decision changes, by the behavior they pin: the data shape,
   field, key or text the decision changes, not only `TestNxx_` names.
@@ -421,10 +421,11 @@ Rules for the parts:
     removes the payload's CR, or the paste ends there);
     the help item (`TestHelpListsWorkingBindings`) for every new key,
     and for a key that does something new where it already worked.
-- **Stop and ask** names choices that are the user's, never the
-  bookkeeping around them: the builder leaves undone what it names, and
-  returns a question for it. So it, Code and the Checklist never hold
-  back:
+- **Stop and ask** names choices the builder must not make, not even
+  with an interim answer, never the bookkeeping around them: the builder
+  leaves undone what it names, and returns a question for it, which the
+  planner sorts by docs/PROCESS.md, "Who decides", as any other. So it,
+  Code and the Checklist never hold back:
   - a NOTES.md entry the build touches: the builder updates its text,
     its Tests list and its Tracker row, whether the brief names the
     entry or not (a changed interim answer the brief doesn't decide is
@@ -519,8 +520,8 @@ Rules for the parts:
   `internal/render` keeps at least one `hc` item: `check_brief.py`
   refuses it otherwise). Tell the user which scenario fails and on which
   check, and run the check with `--draft` again. A file the build is to
-  add has nothing to play yet. A scenario the user's changes (next)
-  add is played too, before the commit.
+  add has nothing to play yet. A scenario that an answer of the user
+  adds is played too, before the commit.
 - With every question that is the user's answered, set `Agreed:` to that
   day (`2026-12-28 (planner)` when there was none), and run the check
   again without `--draft`: it refuses `pending`. Don't wait for an OK on
@@ -661,9 +662,10 @@ checklist pass, the reviews and their fixes:
 - **A question never ends the run** (docs/PROCESS.md, "The workflow",
   rule 1). The planner answers the routine ones, and puts the others to
   the user once the PR is up as a draft (pr-ready, "After a workflow
-  run"). An answer that changes the brief is a brief change; on the
-  pushed branch it is a commit at the tip, as that section says, not the
-  replay above.
+  run"). An answer that changes the brief is a brief change: the replay
+  above for one the planner gives before the fold, and for one given
+  once the branch is pushed for the PR a commit at the tip, as that
+  section says.
 - **The agents that write code are `builder` agents**
   (`.claude/agents/builder.md`, model `sonnet` for the build; the
   workflow gives the fixer of the reviews' findings `opus`, or

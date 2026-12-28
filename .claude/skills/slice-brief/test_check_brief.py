@@ -827,7 +827,8 @@ class WhoDecides(Base):
         self.assertIn("\n### Who decides\n", text)
         start = text.index("\n### Who decides\n")
         section = text[start: text.index("\n### ", start + 5)]
-        for case in ("No clear pick", "Against an earlier decision", "Security or data", "Scope"):
+        for case in ("No clear pick", "Against an earlier decision", "Security or data", "Scope",
+                     "A fix that is not small, or not sure"):
             self.assertIn("- **%s.**" % case, section)
 
     def test_each_skill_cites_the_rule(self):

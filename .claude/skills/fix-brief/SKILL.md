@@ -142,7 +142,8 @@ test reach the code under test. The builder may tighten it, never weaken it.
 
 - **F1** `uiState.Close` returns the final write's error; nil when nothing
   changed, with no lock, and after a lost lock.
-- **F2** One line per failed server on stderr, after the UI exits:
+- **F2** One line per failed server on stderr, after the UI exits
+  (planner, 2026-12-10):
 
   ```text
   apron-tui: <address>: the latest room and read positions were not saved: <error>
@@ -215,7 +216,8 @@ as they are):
   mention for context without backticks, or in another section. A name
   in a code block is not read.
 - **Intended behavior**: `- **F1** ...`, one per behavior the code must
-  have; each is the Source of some item.
+  have; each is the Source of some item. One that a user would notice
+  says who decided it (step 3): pr-ready lists the planner's in the PR.
 - **NOTES.md**: the builder keeps each entry the fix touches current
   (its text, Tests list and Tracker row), whether the brief names it or
   not.

@@ -9,7 +9,8 @@ this page is the other side of it.
 > "Phases" table). Today the maintainer is the owner of the repository.
 
 Contributors propose; the maintainer decides. An agent can draft any of
-the things below, never decide them.
+the things below, never decide them, except the routine choices in a
+slice or fix that `docs/PROCESS.md`, "Who decides", leaves to it.
 
 The `maintain` skill (`/maintain`) gathers what below waits on the
 maintainer into one view: pull requests ready to merge, in a suggested
