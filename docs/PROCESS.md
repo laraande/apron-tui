@@ -44,15 +44,54 @@ a fresh session runs `pr-ready`. The maintainer merges.
 
 ### The brief
 
-The brief holds what the builder needs that the repository does not
-say, and its checklist says what done means. The planner settles every
-choice a user would notice with the user before any code. For a stateful
-path (slice-brief, "Stateful work"), the brief holds tables of its
-states and event orders, and one Opus agent reads the draft for
-undecided cases. The planner checks the brief with `check_brief.py`, and
-commits it as the branch's first commit (after a PLAN row edit, if any).
-The steps and the format are in the `slice-brief` and `fix-brief`
-skills. A brief is kept after the merge and never edited then.
+The brief holds what the builder needs that the repository does not say,
+and its checklist says what done means. The planner settles every choice
+a user would notice before any code: it decides the routine ones and
+asks the user the rest ("Who decides", below). For a stateful path
+(slice-brief, "Stateful work"), the brief holds tables of its states and
+event orders, and one Opus agent reads the draft for undecided cases.
+The planner checks the brief with `check_brief.py`, and commits it as
+the branch's first commit (after a PLAN row edit, if any). The steps and
+the format are in the `slice-brief` and `fix-brief` skills. A brief is
+kept after the merge and never edited then.
+
+### Who decides
+
+A routine choice does not wait for the user (agreed 2026-12-27: over the
+eleven days before, about nine in ten answers were the recommendation).
+The planner takes its own recommendation, marks it `(planner, <date>)`
+where it is recorded, and goes on; the PR lists it under `## Decided for
+you` (pr-ready, step 5). This holds for a brief and a change to one, the
+questions a run returns, and what the last re-check finds. The planner
+asks the user, before it acts on the choice, in these cases only:
+
+- **No clear pick.** Two outcomes a user could fairly want, and nothing
+  that settles it: the spec, DESIGN, NOTES, an agreed mockup, what the
+  app does in a like case, or what the web client does.
+- **Against an earlier decision.** The pick contradicts one the user
+  made or agreed: in DESIGN, a mockup, a PLAN row, a merged brief, or
+  their own words.
+- **Security or data.** The pick loosens a Security rule of CLAUDE.md,
+  changes how sign-in or tokens work, or could lose a user's data or
+  send it to the wrong account, server or room.
+- **Scope.** The pick splits a slice, moves or drops a criterion, or
+  builds or leaves out something its PLAN row or Bugs entry does not
+  say.
+
+When it is unsure whether a choice is one of these, it is: ask. One
+question asked holds back only what depends on it; the routine choices
+beside it are still the planner's.
+
+What was the user's alone stays so: which work is next, a slice list, a
+mockup, the wording of CLAUDE.md, a post outside this repository, a
+rebase or conflict that isn't plain, and the merge.
+
+A decision the user reverses before the merge is a change like an answer
+to a question (pr-ready, "After a workflow run", item 8); after it, a PR
+of its own. Either way the line under `## Decided for you` gets
+`(reversed <date>)`, with `gh pr edit`. The rule is on trial: once
+M3.12e2 and M3.12c3 are merged, the user looks at what was reversed. No
+more than one reversal in the two keeps it.
 
 ### The workflow
 
@@ -65,11 +104,12 @@ the result and hands off, and the next session does what is left
 passes about 150k tokens. Three rules:
 
 1. **A run never ends for a question.** The agents do what does not
-   depend on the answer. For what does, a part the brief's Stop and
-   ask names is left undone, and anything else gets the simplest
-   interim answer, recorded (NOTES.md or `docs/BACKLOG.md`). The run
-   returns the questions, and the planner puts them to the user at
-   the end, with the PR up as a draft until they are answered.
+   depend on the answer. For what does, a part the brief's Stop and ask
+   names is left undone, and anything else gets the simplest interim
+   answer, recorded (NOTES.md or `docs/BACKLOG.md`). The run returns the
+   questions. The planner answers the routine ones itself ("Who
+   decides", above) and puts the others to the user at the end, with the
+   PR up as a draft until they are answered.
 2. **It never checks an agent by parsing its text or its commands.**
    The script reads only the fields an agent returns. A step passes
    when `make check`, the tests or the hand check pass, and the check
@@ -150,9 +190,10 @@ they are:
   co-author line or a session link (`commit_trailers.py`), and the
   push gate a push or `gh pr create` that brings one ("Hooks",
   below).
-- A question never ends its work ("The workflow", rule 1). The
-  planner puts each question to the user at the end and records the
-  answer (a brief change, if it is a decision).
+- A question never ends its work ("The workflow", rule 1). At the end
+  the planner answers each question or puts it to the user ("Who
+  decides", above), and records the answer (a brief change, if it is a
+  decision).
 
 The checklist pass reads the branch against the checklist, not the
 builder's account of it. The protected paths are held by a hook that
@@ -374,10 +415,10 @@ through the fix lane. What differs from a slice:
   merge the driver made, which puts an entry main added in the middle
   of a section at the section's end: move it to main's place.
 - **A brief changed at a rebase** (a decision reworded, a NOTES number
-  moved) is a brief change like any other (slice-brief's procedure):
-  the user agrees it, and `check_brief.py --staged` runs on it before
-  its commit. The header format stays closed: such a note goes in the
-  brief's Scope (a fix's Symptom), never a header line.
+  moved) is a brief change like any other (slice-brief's procedure): it
+  is agreed as "Who decides" (above) says, and `check_brief.py --staged`
+  runs on it before its commit. The header format stays closed: such a
+  note goes in the brief's Scope (a fix's Symptom), never a header line.
 - **The `mark` field** of `rebase.py`'s JSON is `none` on every branch
   built this way: it reports a ref (`refs/chain/reviewed/<branch>`)
   that only the archived workflow wrote.
@@ -410,20 +451,21 @@ they are what they are.
   pushed the main thread's context past 180k. Its own Bugs entry and
   fix session cost less, unless the fix is one line.
 - **One fix round per PR.** On 2026-12-20 a fix PR cost 23M to 70M
-  tokens, most of it in fix rounds, code reviews and re-checks, and
-  each round's fixes drew another re-check. So the round after the
-  reviews is the only one: what a later review finds is fixed only if
-  a user can meet it in lines the branch changed or it is a kind that
-  is always fixed (security, a spec rule, a guide claim: pr-ready,
-  step 4), a round whose findings touch only tests or docs runs on
-  Sonnet, and the session that started a run hands off before
-  pr-ready, whose tail had run at 250k tokens and more. On 2026-12-21
-  pr-ready of #535 still ran three more rounds after its run, each
-  re-check's findings leading to the next, on gaps already on `main`
-  that the new code only exposed. So after a run there is one
-  re-check, whose findings go to the user as one scope-down question,
-  and a bug in lines the branch didn't change is deferred, the user
-  asked only when the work's main path meets it (pr-ready, step 3).
+  tokens, most of it in fix rounds, code reviews and re-checks, and each
+  round's fixes drew another re-check. So the round after the reviews is
+  the only one: what a later review finds is fixed only if a user can
+  meet it in lines the branch changed or it is a kind that is always
+  fixed (security, a spec rule, a guide claim: pr-ready, step 4), a
+  round whose findings touch only tests or docs runs on Sonnet, and the
+  session that started a run hands off before pr-ready, whose tail had
+  run at 250k tokens and more. On 2026-12-21 pr-ready of #535 still ran
+  three more rounds after its run, each re-check's findings leading to
+  the next, on gaps already on `main` that the new code only exposed. So
+  after a run there is one re-check, whose small confirmed findings get
+  one last round (until 2026-12-27 the user was asked about each, and
+  mostly chose to fix them), and a bug in lines the branch didn't change
+  is deferred unless the work's main path meets it (pr-ready, steps 3
+  and 4).
 - **A bug no one can meet is not filed.** On 2026-12-20, 30 of the
   32 open Bugs entries came from reviews, and in that day the reviews
   of fixes filed 7 new ones while 17 were fixed. A fix cost more than
@@ -442,8 +484,9 @@ they are what they are.
   what a real run or PR ran into (its rule 1), so an edge case nothing
   met is fixed in its PR or dropped.
 - **Questions don't hold the work.** An interim answer, recorded, lets
-  the work go on; the user is asked once, with the PR up as a draft
-  when a workflow run asked.
+  the work go on; the planner decides the routine ones ("Who decides",
+  above), and the user is asked the others once, with the PR up as a
+  draft when a workflow run asked.
 
 ## Hooks
 

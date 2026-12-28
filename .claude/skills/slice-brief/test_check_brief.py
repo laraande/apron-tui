@@ -207,7 +207,7 @@ class Refusals(Base):
 
     def test_pending_only_as_a_draft(self):
         text = GOOD.replace("Agreed: 2026-12-10", "Agreed: pending")
-        self.assertProblem(text, "the user has not agreed the brief yet")
+        self.assertProblem(text, "the brief is not agreed yet")
         problems, _ = check_brief.check(self.write(text), self.plan, draft=True)
         self.assertEqual(problems, [])
         r = subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "check_brief.py"), "--draft", self.write(text)], capture_output=True, text=True)
@@ -361,7 +361,7 @@ class LineLength(Base):
 class StatefulWork(Base):
     """slice-brief's "Stateful work": its example tables pass the checker
     where a brief holds them, with every cell decided, and both skills
-    have the draft read for undecided cases before the user agrees it."""
+    have the draft read for undecided cases before it is agreed."""
 
     READ = "**The read for undecided cases**"
 
@@ -408,10 +408,10 @@ class StatefulWork(Base):
         for form in ("as today: ", "can't happen: "):
             self.assertIn(form, cells)
 
-    def test_the_draft_is_read_before_the_user_agrees_it(self):
+    def test_the_draft_is_read_before_it_is_agreed(self):
         for name in ("slice-brief", "fix-brief"):
             text = self.skill(name)
-            draft, read, show = (text.find(s) for s in ("check_brief.py --draft", self.READ, "\n- Show the user the "))
+            draft, read, show = (text.find(s) for s in ("check_brief.py --draft", self.READ, "\n- With every question that is the user's answered"))
             self.assertTrue(0 < draft < read < show, (name, draft, read, show))
 
     def test_fix_brief_asks_for_the_tables(self):
@@ -595,7 +595,7 @@ class FixBrief(Base):
 
     def test_pending_only_as_a_draft(self):
         text = FIX.replace("Agreed: 2026-12-10", "Agreed: pending")
-        self.assertFixProblem(text, "the user has not agreed the brief yet")
+        self.assertFixProblem(text, "the brief is not agreed yet")
         problems, _ = check_brief.check(self.write(text, self.NAME), self.plan, draft=True)
         self.assertEqual(problems, [])
 
@@ -805,6 +805,52 @@ class Closed(Base):
             skill = " ".join(f.read().split())
         for want in ("check_brief.py --closed", "in double quotes"):
             self.assertTrue(want in skill, "fix-brief/SKILL.md lacks %r" % want)
+
+
+class WhoDecides(Base):
+    """A routine choice does not wait for the user (agreed 2026-12-27): the
+    planner takes its recommendation and the PR lists it. The cases that
+    are still asked have one home, docs/PROCESS.md, "Who decides"."""
+
+    PLANNER = "Agreed: 2026-12-28 (planner)"
+
+    def text(self, *parts):
+        with open(os.path.join(REPO, *parts), encoding="utf-8") as f:
+            return " ".join(f.read().split())
+
+    def skill(self, name):
+        return self.text(".claude", "skills", name, "SKILL.md")
+
+    def test_the_rule_names_each_case_that_is_asked(self):
+        with open(os.path.join(REPO, "docs", "PROCESS.md"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("\n### Who decides\n", text)
+        start = text.index("\n### Who decides\n")
+        section = text[start: text.index("\n### ", start + 5)]
+        for case in ("No clear pick", "Against an earlier decision", "Security or data", "Scope"):
+            self.assertIn("- **%s.**" % case, section)
+
+    def test_each_skill_cites_the_rule(self):
+        for name in ("slice-brief", "fix-brief", "pr-ready"):
+            self.assertIn('"Who decides"', self.skill(name), name)
+
+    def test_no_skill_waits_for_an_ok_on_every_brief(self):
+        for name, old in (("slice-brief", "and get their OK. Then set `Agreed:`"),
+                          ("fix-brief", "on their OK set `Agreed:`"),
+                          ("pr-ready", "scope-down question")):
+            self.assertNotIn(old, self.skill(name), name)
+        self.assertNotIn("scope-down question", self.text("docs", "PROCESS.md"))
+
+    def test_the_pr_lists_what_was_decided(self):
+        self.assertIn("`## Decided for you`", self.skill("pr-ready"))
+
+    def test_a_brief_the_planner_agreed_passes(self):
+        slice_brief = GOOD.replace("Agreed: 2026-12-10", self.PLANNER)
+        self.assertNotEqual(slice_brief, GOOD)
+        self.assertEqual(self.problems(slice_brief), [])
+        fix = FIX.replace("Agreed: 2026-12-10", self.PLANNER)
+        self.assertNotEqual(fix, FIX)
+        self.assertEqual(self.problems(fix, FixBrief.NAME), [])
 
 
 class BriefChanges(Base):

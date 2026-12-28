@@ -398,9 +398,9 @@ def check(path, plan_path, draft=False):
     agreed = b["fields"].get("Agreed")
     if agreed == "pending":
         if not draft:
-            problems.append("Agreed: pending: the user has not agreed the brief yet (check a draft with --draft)")
+            problems.append("Agreed: pending: the brief is not agreed yet (check a draft with --draft)")
     elif agreed is not None and not valid_date(agreed):
-        problems.append("Agreed: must be 'pending' or start with the date the user agreed the brief, YYYY-MM-DD")
+        problems.append("Agreed: must be 'pending' or start with the date the brief was agreed, YYYY-MM-DD")
     mockup = b["fields"].get("Mockup")
     if mockup is not None and mockup != "none":
         mp = mockup.split()[0].strip("`")
