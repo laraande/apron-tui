@@ -138,7 +138,7 @@ table.k th{font-weight:500;color:var(--mut)}
 <tr><td>A word left or right</td><td>the arrows, a character at a time</td><td><kbd>Option+←</kbd>, <kbd>Option+→</kbd>, <kbd>Ctrl+←</kbd>, <kbd>Ctrl+→</kbd>, <kbd>Alt+B</kbd>, <kbd>Alt+F</kbd></td><td><kbd>Option+←</kbd> leaves the input</td></tr>
 <tr><td>Delete the word before</td><td><kbd>Ctrl+W</kbd></td><td><kbd>Option+Backspace</kbd></td><td>nothing</td></tr>
 <tr><td>Delete the character after</td><td><kbd>→</kbd>, then <kbd>Backspace</kbd></td><td><kbd>Delete</kbd></td><td>nothing</td></tr>
-<tr><td>Undo</td><td><kbd>Ctrl+_</kbd></td><td></td><td>nothing</td></tr>
+<tr><td>Undo</td><td><kbd>Ctrl+Z</kbd></td><td><kbd>Ctrl+_</kbd></td><td>nothing</td></tr>
 <tr><td>Open the text in your editor</td><td><kbd>Ctrl+G</kbd></td><td></td><td>nothing</td></tr>
 <tr><td>Place the cursor</td><td></td><td>a click or tap in the text</td><td>only goes back to the input</td></tr>
 </table></div>
@@ -147,7 +147,7 @@ table.k th{font-weight:500;color:var(--mut)}
 <h2 class="sec">Decisions</h2>
 <section class="dec"><h3>1. How far to follow the shell's keys</h3><p>A shell uses <kbd>Ctrl+K</kbd> to delete to the end of the line and <kbd>Ctrl+Y</kbd> to put it back. Until now they open the room switcher and turn the mouse off here. Type something, go to its middle and press <kbd>Ctrl+K</kbd>; then try it in an empty input, and <kbd>Ctrl+O</kbd> in either.</p><div class="opts" id="dec1"></div></section>
 <section class="dec"><h3>2. What Up and Down move by</h3><p>Press "Type a long paragraph", then <kbd>↑</kbd>, and switch with "Up and Down". Long lines now break between words, in both.</p><div class="opts" id="dec2"></div></section>
-<section class="dec"><h3>3. How much one undo takes back</h3><p>Type a few words, delete the line with <kbd>Ctrl+U</kbd>, and press <kbd>Ctrl+_</kbd> a few times.</p><div class="opts" id="dec3"></div></section>
+<section class="dec"><h3>3. How much one undo takes back</h3><p>Type a few words, delete the line with <kbd>Ctrl+U</kbd>, and press <kbd>Ctrl+Z</kbd> a few times.</p><div class="opts" id="dec3"></div></section>
 <section class="dec"><h3>4. Where an attached file shows</h3><p>Drop <code>shot.png</code>, type a caption, and switch with "Attachment".</p><div class="opts" id="dec4"></div></section>
 <section class="dec"><h3>5. What a dropped file does</h3><p>Any text you paste could hold a path, so a file must never be attached without your seeing it. Try the picture, then the private key.</p><div class="opts" id="dec5"></div></section>
 <section class="dec"><h3>6. Whether Enter asks before it sends a file</h3><p>The design so far asks <code>send shot.png (2.1 MB) to #general? y/N</code> before every upload, because until now nothing on screen would have shown the file first.</p><div class="opts" id="dec6"></div></section>
@@ -157,8 +157,8 @@ table.k th{font-weight:500;color:var(--mut)}
 <p class="lede">Agreed with the decisions, without alternatives drawn.</p>
 <ul class="plain">
 <li><b>A word</b> is a run of letters and digits; spaces and punctuation before it go with it. <kbd>Ctrl+W</kbd> deletes back to a space, as in a shell, and <kbd>Option+Backspace</kbd> deletes one word.</li>
-<li><b><kbd>Esc</kbd>, then a key, very fast.</b> Many terminals send <kbd>Alt+B</kbd> as <kbd>Esc</kbd> and <kbd>b</kbd>, so the two cannot be told apart when they arrive together. In the input these now edit the text; <kbd>Alt+</kbd> any other key still means <kbd>Esc</kbd>, then the key.</li>
-<li><b>Keys another program takes.</b> In <code>screen</code>, <kbd>Ctrl+A</kbd> is that program's own: use <kbd>Home</kbd>. In zellij, <kbd>Ctrl+O</kbd> is: use <kbd>Ctrl+K</kbd> in an empty input.</li>
+<li><b><kbd>Esc</kbd>, then a key, very fast.</b> Many terminals send <kbd>Alt+B</kbd> as <kbd>Esc</kbd> and <kbd>b</kbd>, so the two cannot be told apart when they arrive together. In the input these now edit the text; <kbd>Alt+</kbd> a key that does nothing by itself still means <kbd>Esc</kbd>, then the key.</li>
+<li><b>Keys another program takes.</b> In <code>screen</code>, <kbd>Ctrl+A</kbd> is that program's own: use <kbd>Home</kbd> (<kbd>Shift+Home</kbd> in Terminal.app). In zellij, <kbd>Ctrl+O</kbd> is: use <kbd>Ctrl+K</kbd> in an empty input. zellij also takes <kbd>Ctrl+G</kbd>, always, so the editor needs a second way in there: the key review finds one.</li>
 <li><b>Undo</b> covers typing, deleting, pasting, a chosen completion and a visit to the editor. Each room's draft has its own, kept while apron-tui runs and gone once the message is sent. There is no redo.</li>
 <li><b>The editor</b> is <code>$VISUAL</code>, then <code>$EDITOR</code>, then <code>vi</code>, as for the Preferences. Saving puts the text back in the input and sends nothing; leaving without saving changes nothing.</li>
 <li><b>Removing a file:</b> <kbd>Backspace</kbd> at the very start of the text removes the last one. Files stay with their room's draft when you switch rooms.</li>
@@ -172,9 +172,9 @@ table.k th{font-weight:500;color:var(--mut)}
 <h2 class="sec">In what order it is built</h2>
 <ul class="plain">
 <li><b>M4.1a</b> a review of every key in apron-tui, then all the keys that move, at once: the switcher to <kbd>Ctrl+O</kbd>, and what the review adds. The review may still change a key on this page.</li>
-<li><b>M4.1b</b> the keys that move and delete, <kbd>Ctrl+K</kbd> among them.</li>
+<li><b>M4.1b</b> the keys that move and delete.</li>
 <li><b>M4.1c</b> breaking lines between words, <kbd>Up</kbd> and <kbd>Down</kbd>, and a click in the text.</li>
-<li><b>M4.1d</b> undo, and the editor.</li>
+<li><b>M4.1d</b> undo, the editor, and <kbd>Ctrl+K</kbd> to the end of the line: it comes with undo, so that a slip of habit can be taken back.</li>
 <li><b>M4.2a</b> <code>/upload</code>, with its progress and failures.</li>
 <li><b>M4.2b</b> the attachment row, and dropping or pasting a file.</li>
 </ul>
@@ -197,15 +197,16 @@ function fit(l,w){const o=[];let left=w;for(const[t,c]of l){if(left<=0)break;let
 const html=l=>l.map(([t,c])=>c?`<span class="${c}">${esc(t)}</span>`:esc(t)).join("");
 
 // ---- state ----
-const FILES={"/tmp/shot.png":{n:"shot.png",s:"2.1 MB",img:true},"/tmp/error-rates.png":{n:"error-rates.png",s:"340 KB",img:true},"/tmp/notes.pdf":{n:"notes.pdf",s:"84 KB"},"/home/lars/.ssh/id_ed25519":{n:"id_ed25519",s:"411 B"}};
-const DROPS={shot:"/tmp/shot.png",two:"/tmp/shot.png /tmp/error-rates.png",pdf:"/tmp/notes.pdf",key:"/home/lars/.ssh/id_ed25519",away:"/Users/ada/Desktop/shot.png",mixed:"the graph is in /tmp/shot.png on the server"};
+const FILES={"/tmp/shot.png":{n:"shot.png",s:"2.1 MB",img:true},"/tmp/error-rates.png":{n:"error-rates.png",s:"340 KB",img:true},"/tmp/notes.pdf":{n:"notes.pdf",s:"84 KB"},"/home/ada/.ssh/id_ed25519":{n:"id_ed25519",s:"411 B"}};
+const fileAt=p=>Object.hasOwn(FILES,p)?FILES[p]:undefined;
+const DROPS={shot:"/tmp/shot.png",two:"/tmp/shot.png /tmp/error-rates.png",pdf:"/tmp/notes.pdf",key:"/home/ada/.ssh/id_ed25519",away:"/Users/ada/Desktop/shot.png",mixed:"the graph is in /tmp/shot.png on the server"};
 const ROOMS=["general","ops"];
-let R,cur,prev,swat,mode,sel,ask,note,clock,saved,quit,gen=0,want=null,scrollAt=0,geo={w:98};
+let R,cur,prev,swat,under,mode,sel,ask,note,clock,saved,quit,gen=0,want=null,scrollAt=0,geo={w:98};
 const draft=()=>({text:[],pos:0,files:[],undo:[],last:""});
 function reset(){gen++;
   R={general:{msgs:[{who:"Ada",c:"a1",t:"14:12",body:"the error rate jumped after the deploy, did anyone get a picture of the graph?"},{who:"Bob",c:"a2",t:"14:21",body:"not me, it was back to normal when I looked"}],d:draft()},
      ops:{msgs:[{who:"Bob",c:"a2",t:"13:58",body:"deploy of 0.4.1 is out"}],d:draft()}};
-  cur=0;prev=1;swat=0;mode="input";sel=0;ask=null;note="";clock=30;saved=null;quit=false;want=null;scrollAt=0}
+  cur=0;prev=1;swat=0;under="input";mode="input";sel=0;ask=null;note="";clock=30;saved=null;quit=false;want=null;scrollAt=0}
 reset();
 const rm=()=>R[ROOMS[cur]],D=()=>rm().d;
 const now=()=>"14:"+String(clock).padStart(2,"0");
@@ -252,11 +253,11 @@ function attach(fs){const d=D();mark("file");for(const f of fs)d.files.push(f);
   log("attached: "+fs.map(f=>f.n).join(", ")+". Nothing is sent yet")}
 function paste(s){
   if(mode==="editor"){put(s,"paste");return}
-  if(ask){note="answer the question first";return}
+  if(ask){log("not taken: a question is open");return}
   if(mode==="switch"){note="the switcher is open";return}
   mode="input";want=null;
   const parts=s.split(" ");
-  const found=parts.map(p=>FILES[p]);
+  const found=parts.map(fileAt);
   if(found.every(Boolean)){
     const asText=()=>{put(s,"paste");log("no: the path went in as text")};
     if(D().files.length+found.length>10){asText();note="at most 10 files in a message";return}
@@ -266,29 +267,31 @@ function paste(s){
   put(s,"paste");
   if(parts.length===1&&/^\/.*\.(png|jpe?g|gif|webp)$/i.test(s)){note="not on build-box: the path stays text";log("that file is not on the machine apron-tui runs on")}
   else log("pasted as text: it is not only paths")}
-function sendNow(){const d=D(),r=rm(),g=gen;let text=d.text.join("").trim();const files=S.chip==="inline"?d.files.filter(f=>text.includes(`[${f.n}]`)):d.files;
+const SHOWN=3;
+function going(){const d=D(),t=d.text.join("");return S.chip==="inline"?d.files.filter(f=>t.includes(`[${f.n}]`)):d.files}
+function sendNow(){const d=D(),r=rm(),g=gen;let text=d.text.join("").trim();const files=going();
   if(S.chip==="inline")for(const f of files)text=text.replace(`[${f.n}]`,"").trim();
   r.d=draft();clock++;scrollAt=0;
   const m={who:"Lars",c:"a4",t:now(),body:text,files:files.map(f=>({...f,at:0}))};r.msgs.push(m);
   log(files.length?`one message with ${files.length===1?"a file":files.length+" files"}: the upload starts`:"sent");
   const step=()=>{if(g!==gen)return;const f=m.files.find(x=>x.at<4);if(!f)return;f.at++;if(f.at===4)log(f.n+" arrived");render();setTimeout(step,450)};
   setTimeout(step,450)}
-function send(){const d=D(),t=d.text.join("").trim();
-  if(!t&&!d.files.length)return"sends nothing: the draft is empty";
+function send(){const d=D(),t=d.text.join("").trim(),fs=going();
+  if(!t&&!fs.length)return"sends nothing: the draft is empty";
   if(/^\/(?!\/)/.test(t)){
-    if(d.files.length){note="a command can't carry a file";return"not sent, the draft stays"}
+    if(fs.length){note="a command can't carry a file";return"not sent, the draft stays"}
     const m=t.match(/^\/upload\s+(\S+)\s*([\s\S]*)$/);
     if(!m){note=t.startsWith("/upload")?"/upload <path> [caption]":"this page only has /upload";return"not sent, the draft stays"}
-    const p=m[1].replace(/^~/,"/home/lars"),f=FILES[p];
+    const p=m[1].replace(/^~/,"/home/ada"),f=fileAt(p);
     if(!f){note="not found on build-box: "+m[1];return"not sent, the draft stays"}
     ask={q:`send ${label(f)} to #${ROOMS[cur]}? y/N`,yes:()=>{d.files=[f];d.text=[...(S.chip==="inline"?`[${f.n}] `:"")+m[2]];sendNow()},no:()=>log("nothing sent, the draft stays")};
     return"asks: you typed the path"}
-  if(d.files.length&&S.enter==="ask"){ask={q:`send ${d.files.length===1?label(d.files[0]):d.files.length+" files"} to #${ROOMS[cur]}? y/N`,yes:sendNow,no:()=>log("nothing sent, the draft stays")};return"asks first"}
+  if(fs.length&&(S.enter==="ask"||S.chip==="row"&&fs.length>SHOWN)){ask={q:`send ${fs.length===1?label(fs[0]):fs.length+" files"} to #${ROOMS[cur]}? y/N`,yes:sendNow,no:()=>log("nothing sent, the draft stays")};return"asks first"}
   sendNow();return""}
 
 // ---- keys ----
-function goRoom(i){if(i!==cur){prev=cur;cur=i;scrollAt=0}mode="input"}
-function openSwitch(){mode="switch";swat=prev;return"opens the room switcher, on the room before"}
+function goRoom(i){if(i!==cur){prev=cur;cur=i;scrollAt=0;sel=rm().msgs.length-1}}
+function openSwitch(){under=mode;mode="switch";swat=prev;return"opens the room switcher, on the room before"}
 function key(k){
   if(quit)return false;
   let what="";const d=D();
@@ -296,7 +299,7 @@ function key(k){
   if(ask){const a=ask;if(k==="Ctrl+C"){quit=true}else{ask=null;(k==="y"||k==="Y"?a.yes:a.no)()}render();return true}
   note="";
   if(mode==="editor"){
-    if(k==="Save"){mode="input";const same=d.text.join("")===saved.text.join("");if(!same){d.undo.push(saved);d.last=""}saved=null;what="saved: the text is back in the input"}
+    if(k==="Save"){mode="input";const same=d.text.join("")===saved.text.join("");d.undo=saved.undo;if(!same)d.undo.push({text:saved.text,pos:saved.pos,files:saved.files});d.last="";saved=null;what="saved: the text is back in the input"}
     else if(k==="Abandon"){d.text=saved.text;d.pos=saved.pos;d.undo=saved.undo;d.last="";saved=null;mode="input";what="left without saving: nothing changed"}
     else if(k==="Enter")put("\n","type");
     else if(k==="Backspace")del(d.pos-1<0?0:d.pos-1,d.pos,"back");
@@ -306,8 +309,8 @@ function key(k){
     else if(len(k)===1)put(k,"type");else return false;
     if(what)log(what);render();return true}
   if(mode==="switch"){
-    if(k==="Escape"||k==="Ctrl+O"||k==="Ctrl+K"){mode="input";what="closes the switcher"}
-    else if(k==="Enter"){goRoom(swat);what="goes to #"+ROOMS[cur]}
+    if(k==="Escape"||k==="Ctrl+O"||k==="Ctrl+K"){mode=under;what="closes the switcher"}
+    else if(k==="Enter"){goRoom(swat);mode=under;what="goes to #"+ROOMS[cur]}
     else if(k==="ArrowUp"||k==="ArrowDown")swat=(swat+(k==="ArrowUp"?ROOMS.length-1:1))%ROOMS.length;
     else if(k==="Ctrl+C")quit=true;else return false;
     if(what)log(k+": "+what);render();return true}
@@ -342,7 +345,7 @@ function key(k){
   case"Ctrl+W":what=del(shellWord(d.pos),d.pos,"word")?"deletes back to a space":"nothing before the cursor";break;
   case"Word+Backspace":what=del(wordLeft(d.pos),d.pos,"word")?"deletes a word":"nothing before the cursor";break;
   case"Ctrl+U":{let[a,b]=lineEnds();if(b<d.text.length)b++;else if(a>0)a--;what=del(a,b,"line")?"deletes the line":"nothing to delete";break}
-  case"Ctrl+_":what=undo();break;
+  case"Ctrl+Z":case"Ctrl+_":what=undo();break;
   case"Ctrl+G":saved={text:[...d.text],pos:d.pos,files:[...d.files],undo:[...d.undo]};mode="editor";what="opens the text in your editor";break;
   case"Ctrl+N":goRoom((cur+1)%ROOMS.length);what="goes to #"+ROOMS[cur]+"; each room keeps its draft and files";break;
   case"Ctrl+C":quit=true;what="quits";break;
@@ -370,7 +373,7 @@ function screen(){
   geo={w:W-3};
   const SW=phone?0:W>=100?22:14,PW=phone?W:W-SW-1;
   const rows=layout(d.text,geo.w),cr=rowOf(rows,d.pos),cap=Math.max(1,Math.floor((H-2)/3));
-  const chips=S.chip==="row"&&d.files.length?[...d.files.slice(0,3).map(f=>[["  "+G("file")+" "+f.n,"g"],["  "+f.s,"f"]]),...(d.files.length>3?[[[`  and ${d.files.length-3} more`,"f"]]]:[])]:[];
+  const chips=S.chip==="row"&&d.files.length?[...d.files.slice(0,SHOWN).map(f=>[["  "+G("file")+" "+f.n,"g"],["  "+f.s,"f"]]),...(d.files.length>SHOWN?[[[`  and ${d.files.length-SHOWN} more`,"f"]]]:[])]:[];
   if(chips.length)chips[chips.length-1].push([phone?"":"   Backspace at the start removes","f"]);
   const shown=Math.min(rows.length,Math.max(1,cap-chips.length));
   if(cr<scrollAt)scrollAt=cr;if(cr>=scrollAt+shown)scrollAt=cr-shown+1;scrollAt=Math.max(0,Math.min(scrollAt,rows.length-shown));
@@ -407,16 +410,16 @@ function render(){
   $("term").classList.toggle("phone",W<60);$("term").classList.toggle("nocolor",S.color==="off");
   $("hint").textContent=ask?"A question waits in the bottom row: y is yes, any other key is no.":mode==="editor"?"Your editor is open on the draft. Change the text, then save or leave.":mode==="switch"?"The room switcher. The arrows move, Enter goes there, Esc closes it.":mode==="select"?"A message is selected. i or Esc goes back to the input.":"Type here, or click in the text to place the cursor.";
   const ks=ask?[["y","y"],["n","n"]]:mode==="editor"?[["Save","save and quit"],["Abandon","quit without saving"],["Backspace","⌫"],["ArrowLeft","←"],["ArrowRight","→"]]:mode==="switch"?[["ArrowUp","↑"],["ArrowDown","↓"],["Enter","Return"],["Escape","Esc"]]:mode==="select"?[["Ctrl+O","Ctrl+O"],["k","k ↑"],["j","j ↓"],["i","i"],["Escape","Esc"]]
-    :[["Enter","Return"],["Ctrl+J","Ctrl+J"],["Word+Left","Option+←"],["Word+Right","Option+→"],["Ctrl+A","Ctrl+A"],["Ctrl+E","Ctrl+E"],["Home","Home"],["End","End"],["ArrowUp","↑"],["ArrowDown","↓"],["ArrowLeft","←"],["ArrowRight","→"],["Backspace","⌫"],["Delete","Delete"],["Word+Backspace","Option+⌫"],["Ctrl+W","Ctrl+W"],["Ctrl+K","Ctrl+K"],["Ctrl+U","Ctrl+U"],["Ctrl+_","Ctrl+_ undo"],["Ctrl+G","Ctrl+G editor"],["Ctrl+O","Ctrl+O rooms"],["Ctrl+N","Ctrl+N"],["Escape","Esc"]];
+    :[["Enter","Return"],["Ctrl+J","Ctrl+J"],["Word+Left","Option+←"],["Word+Right","Option+→"],["Ctrl+A","Ctrl+A"],["Ctrl+E","Ctrl+E"],["Home","Home"],["End","End"],["ArrowUp","↑"],["ArrowDown","↓"],["ArrowLeft","←"],["ArrowRight","→"],["Backspace","⌫"],["Delete","Delete"],["Word+Backspace","Option+⌫"],["Ctrl+W","Ctrl+W"],["Ctrl+K","Ctrl+K"],["Ctrl+U","Ctrl+U"],["Ctrl+Z","Ctrl+Z undo"],["Ctrl+G","Ctrl+G editor"],["Ctrl+O","Ctrl+O rooms"],["Ctrl+N","Ctrl+N"],["Escape","Esc"]];
   $("keys").innerHTML=ks.map(([k,l])=>`<button type="button" data-key="${esc(k)}">${esc(l)}</button>`).join("");
   document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(S[g.dataset.k]===b.dataset.v))))}
 function keyName(e){
   const alt=e.altKey,c=e.key.toLowerCase();
-  if(e.metaKey)return null;
+  if(e.metaKey||/^(Shift|Control|Alt|AltGraph|Meta|CapsLock|Fn)$/.test(e.key))return null;
   if(e.key==="ArrowLeft"&&(alt||e.ctrlKey)||alt&&e.code==="KeyB")return"Word+Left";
   if(e.key==="ArrowRight"&&(alt||e.ctrlKey)||alt&&e.code==="KeyF")return"Word+Right";
   if(e.key==="Backspace"&&alt)return"Word+Backspace";
-  if(e.ctrlKey){if(e.key==="_"||e.key==="/"||e.key==="-")return"Ctrl+_";if(c==="h")return"Backspace";return/^[aejugwncko]$/.test(c)?"Ctrl+"+c.toUpperCase():null}
+  if(e.ctrlKey){if(e.key==="_"||e.key==="/"||e.key==="-")return"Ctrl+_";if(c==="h")return"Backspace";return/^[aejugwnckoz]$/.test(c)?"Ctrl+"+c.toUpperCase():null}
   if(e.key==="Enter")return e.shiftKey||alt?"Shift+Enter":"Enter";
   return e.key}
 const focusTerm=()=>$("term").focus({preventScroll:true});
@@ -446,11 +449,11 @@ dec2:[["A · the rows you see",1,"Up goes to the row above, also inside one long
  ["B · the lines you typed, as today",0,"In a paragraph without line breaks, Up does nothing: you cross it a character or a word at a time."]],
 dec3:[["A · a word of typing, or one deletion",1,"Typing goes back a word at a time; a deleted line or word, a paste, or an attached file comes back in one step."],
  ["B · one key at a time",0,"Exact, but taking back a sentence is a key press for every letter."]],
-dec4:[["A · a row above the text",1,"The file is beside the message, not inside it, which is how the server keeps it too. Its name and size are always in view.","  ▤ shot.png  2.1 MB   Backspace at the start removes\n› here is the graph from this morning"],
+dec4:[["A · a row above the text",1,"The file is beside the message, not inside it, which is how the server keeps it too. Its name and size are in view until you send.","  ▤ shot.png  2.1 MB   Backspace at the start removes\n› here is the graph from this morning"],
  ["B · a word in the text",0,"As Claude Code shows a picture. It looks as if the file's place in the sentence mattered, but the room shows files below the text whatever its place.","› here is [shot.png] the graph from this morning"]],
 dec5:[["A · a picture attaches, any other file asks",1,"One step for what you drop most often. For any other file the bottom row asks, and anything but y puts the path in as text, so a pasted path to a key is never attached quietly."," CONFIRM  attach id_ed25519 (411 B)? y/N        y yes · n no"],
  ["B · every file asks",0,"The same for all files, and one more key press for each screenshot."]],
-dec6:[["A · Enter sends, when the file is in view",1,"You have seen its name and size above the text. /upload with a typed path still asks, since there the file was never shown."],
+dec6:[["A · Enter sends, when the file is in view",1,"You have seen its name and size above the text. With more than three files not all of them show, so then it asks. /upload with a typed path still asks, since there the file was never shown."],
  ["B · Enter always asks",0,"A second look before a file reaches the room, on every picture you send."]],
 dec7:[["A · one message, up to 10 files",1,"The files go up one after another, and each has its own progress and its own failure. Ten is also how many pictures a message shows."],
  ["B · one message for each file",0,"Simpler to build. The caption goes with the first, and four screenshots fill the room with four messages."]]};
