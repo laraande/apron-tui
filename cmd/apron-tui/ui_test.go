@@ -588,18 +588,18 @@ func TestN79_BadEntryShown(t *testing.T) {
 		{"https://x.example/ws?key=S", "https://x.example/ws"},
 		{"ann:pw@y.example/ws?k=S", "wss://…@y.example/ws"},
 		{"wss://ann:pw@y.example/ws?k=S", "wss://…@y.example/ws"},
-		{"wss://x.example/ws#frag", "wss://x.example/ws#frag"},
+		{"wss://x.example/ws#frag", "wss://x.example/ws#…"},
 		{"wss://x.example:99999/ws?k=S", "wss://x.example:99999/ws"},
 		{"wss://a:b c@z.example/ws?k=S", "wss://…@z.example/ws"},
 		{"  wss://x.example/%zz?k=S  ", "wss://x.example/%zz"},
 		// No scheme, and :// later in the entry: wss:// is added as
 		// addr.Normalize adds it, so the user name and password show as …@.
 		{"ann:pw@x.example/ws?r=https://b", "wss://…@x.example/ws"},
-		{"ann@x.example/ws#a://b", "wss://…@x.example/ws#a://b"},
+		{"ann@x.example/ws#a://b", "wss://…@x.example/ws#…"},
 		// An @ after the host in a query: only the query goes.
 		{"https://x.example/ws?user=ann@mail.example&token=SECRET", "https://x.example/ws"},
 		{"wss://x.example:99999/ws?k=pa@SECRET", "wss://x.example:99999/ws"},
-		{"wss://x.example/ws#f?k=a@SECRET", "wss://x.example/ws#f"},
+		{"wss://x.example/ws#f?k=a@SECRET", "wss://x.example/ws#…"},
 		// An @ left outside the query: it may end a user name or
 		// password that a / or # cut short, so none is shown, whether
 		// the part before it looks like a numeric port or not.
@@ -615,9 +615,30 @@ func TestN79_BadEntryShown(t *testing.T) {
 		{"https://ann:p/SECRET@h.example/ws", "(address hidden)"},
 		{"https://x.example?k=pa@SECRET", "(address hidden)"},
 		{"https://x.example#f?k=a@SECRET", "(address hidden)"},
-		// A fragment is kept, but not a query in it; an empty one shows.
-		{"wss://x.example/ws#f?key=SECRET", "wss://x.example/ws#f"},
+		// The same with a / after the ?: up to the first / there is no @.
+		{"https://ann:12?SECRET/x@h.example", "(address hidden)"},
+		{"https://ann?SECRET/x@h.example", "(address hidden)"},
+		{"https://ann:12?x#/SECRET@h.example", "(address hidden)"},
+		{"https://ann:pw@h.example?SECRET/x@y.example", "(address hidden)"},
+		{"?k=SECRET/x@y.example", "(address hidden)"},
+		// A # ends the authority, and the @ is in a query after it.
+		{"https://ann:12#SECRET?x/y@h.example", "(address hidden)"},
+		{"https://ann#SECRET?x/y@h.example", "(address hidden)"},
+		{"ann:12#SECRET?x/y@h.example", "(address hidden)"},
+		// With no @ after it, only the query goes.
+		{"https://x.example?k=SECRET/x", "https://x.example"},
+		// What follows a # may be a link's token: it shows as …, and an
+		// empty one as the # alone.
+		{"wss://x.example/ws#f?key=SECRET", "wss://x.example/ws#…"},
+		{"https://chat.example/login#token=SECRET&state=q8", "https://chat.example/login#…"},
+		{"https://chat.example/login?x=1#token=SECRET", "https://chat.example/login#…"},
+		{"https://link.apron.chat/#server=wss://chat.example/ws&token=SECRET", "https://link.apron.chat/#…"},
+		{"wss://x.example/#?k=SECRET", "wss://x.example/#…"},
+		{"wss://#token=SECRET", "wss://#…"},
+		{"wss://x.example/ws#a#SECRET", "wss://x.example/ws#…"},
 		{"wss://a.example/#", "wss://a.example/#"},
+		{"ann@a.example/ws#", "wss://…@a.example/ws#"},
+		{"wss://x.example/ws#token=a@SECRET", "(address hidden)"},
 		// Nothing but a query: no address.
 		{"?k=S", "(no address)"},
 	} {
@@ -656,6 +677,11 @@ func TestN79_BadEntryNeverEqualsNormalized(t *testing.T) {
 		{"a.example/?k=\x7f", "a.example"},
 		{"wss://[::1]:8080/?\x01", "wss://[::1]:8080/"},
 		{"ws://localhost:8080/ws?t=\x01", "ws://localhost:8080/ws"},
+		// With a fragment.
+		{"wss://a.example/#token=SECRET", "wss://a.example/"},
+		{"a.example/ws?k=\x01#SECRET", "a.example/ws"},
+		{"wss://a.example/#", "wss://a.example/"},
+		{"wss://ann@a.example/ws#SECRET", "a.example/ws"},
 	} {
 		want, err := addr.Normalize(tc.valid)
 		if err != nil {

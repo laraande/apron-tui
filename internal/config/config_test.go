@@ -289,8 +289,8 @@ func TestServersVersion(t *testing.T) {
 		{"2", "version = 2\nlater = true\n[server]\naddress = 7\n", "newer apron-tui (version 2); update apron-tui"},
 		// Or use TOML syntax this build cannot parse.
 		{"2 new syntax", "# servers\nversion = 2 # new\nlater = @future\n", "newer apron-tui (version 2); update apron-tui"},
-		{"1 bad syntax", "version = 1\nlater = @future\n", ServersFile + ": toml"},
-		{"no version bad syntax", "[[server]\n", ServersFile + ": toml"},
+		{"1 bad syntax", "version = 1\nlater = @future\n", ServersFile + " is not a valid server list (line 2)"},
+		{"no version bad syntax", "[[server]\n", ServersFile + " is not a valid server list (line 2)"},
 	} {
 		d := cfgDir(t)
 		p := filepath.Join(d, ServersFile)
