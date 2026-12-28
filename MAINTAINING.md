@@ -38,9 +38,13 @@ the Makefile, `tools/`, process docs). Work reaches them from four places:
 | An idea or request, from anyone | an entry drafted by hand |
 | A tooling problem a run or PR ran into | an entry in `docs/TOOLING.md`, or one more hit on an existing one, where the `handoff` skill's step 4 puts it |
 
-The first three arrive as entries in `docs/BACKLOG.md`, in a small docs
-PR or inside the PR where they were found; the fourth follows the
-tooling backlog's rules (below, "Standards and proposals"). For each
+All four arrive in the shared entries PR (CONTRIBUTING.md, "The shared
+entries PR") or inside a PR that is open anyway: the first three as
+entries in `docs/BACKLOG.md`, the fourth under the tooling backlog's
+rules (below, "Standards and proposals"). Merge the shared PR about
+daily: until then other sessions don't see its entries on `main`.
+Sessions add to it until you turn on its auto-merge, so do that first or
+reload the page and look for new commits just before you merge. For each
 entry the maintainer decides:
 
 - **Accept**: merge it. Check its Kind (bug, feature, enhancement or
@@ -53,7 +57,8 @@ entry the maintainer decides:
   missing, or the section it waits in ("After M5").
 - **Batch**: accept it, and name the related entry it should be fixed
   with.
-- **Decline**: close the PR, or ask for the entry to be dropped, with a
+- **Decline**: ask for the entry to be dropped, with a commit of its own
+  so the others go on, or close the PR when it holds nothing else; with a
   one-line reason in the PR.
 
 An accepted entry is approved work, but not yet a decision to do it now:

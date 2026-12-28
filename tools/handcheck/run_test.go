@@ -196,6 +196,8 @@ type fakeRex struct {
 	exitOnKeys bool // the quit keys end the program
 	newID      int
 	records    []string // program_status answers, one per call; the last repeats
+	size       string   // the size every pane has, as the last resize asked
+	owned      string   // the size of a pane that a rex app shows: a resize changes nothing
 }
 
 func (f *fakeRex) run(args ...string) ([]byte, error) {
@@ -235,6 +237,14 @@ func (f *fakeRex) run(args ...string) ([]byte, error) {
 			f.records = f.records[1:]
 		}
 		return []byte(s), nil
+	case args[0] == "block" && args[1] == "call" && args[len(args)-2] == "resize":
+		f.size = args[len(args)-1]
+		return []byte("{}"), nil
+	case args[0] == "block" && args[1] == "call" && args[len(args)-1] == "size":
+		if f.owned != "" {
+			return []byte(f.owned), nil
+		}
+		return []byte(f.size), nil
 	case args[0] == "block" && args[1] == "call" && args[len(args)-1] == "process":
 		if f.exited {
 			return []byte(fmt.Sprintf(`{"last_exit":{"exit_code":%d}}`, f.exitCode)), nil
@@ -525,6 +535,114 @@ func TestStartHalfBlocks(t *testing.T) {
 	}
 }
 
+// `size` resizes a running pane at once, and holds for the pane's later
+// starts; the other panes keep the run's size.
+func TestSizeStep(t *testing.T) {
+	f := &fakeRex{screens: []string{""}, exitOnKeys: true}
+	r := newTestRunner(t, f)
+	resized := func(line string, want ...string) {
+		t.Helper()
+		f.calls = nil
+		if err := r.do(mustParse(t, line)[0]); err != nil {
+			t.Fatalf("%s: %v", line, err)
+		}
+		var got []string
+		for _, c := range f.saw("block call") {
+			if _, a, ok := strings.Cut(c, " resize "); ok {
+				got = append(got, strings.Fields(c)[5]+" "+a)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: resized %q, want %q", line, got, want)
+		}
+	}
+	resized("size 44x4") // no pane yet: for its start
+	resized("start", `block:new1 {"columns":44,"rows":4}`)
+	resized("start on 2", `block:new2 {"columns":100,"rows":30}`)
+	resized("size 57x6 on 2", `block:new2 {"columns":57,"rows":6}`)
+	resized("size 100x30", `block:new1 {"columns":100,"rows":30}`)
+	resized("size 60x5", `block:new1 {"columns":60,"rows":5}`)
+	resized("quit")
+	resized("size 44x4") // its program has ended: for the next start
+	resized("start", `block:new3 {"columns":44,"rows":4}`)
+}
+
+// A rex app that shows a pane owns its size: a step that sets one fails
+// there, at once or at the pane's start, and a start without one goes on.
+func TestSizeStepFailsInAPaneAnAppShows(t *testing.T) {
+	f := &fakeRex{screens: []string{""}, owned: `{"columns":161,"rows":53,"owner":"client:x"}`}
+	r := newTestRunner(t, f)
+	if err := r.do(mustParse(t, "start")[0]); err != nil {
+		t.Fatalf("a start at the run's size: %v", err)
+	}
+	for _, line := range []string{"size 44x4", "start on 2"} {
+		if line == "start on 2" {
+			if err := r.do(mustParse(t, "size 44x4 on 2")[0]); err != nil {
+				t.Fatalf("a size before the start: %v", err)
+			}
+		}
+		err := r.do(mustParse(t, line)[0])
+		if err == nil || !strings.Contains(err.Error(), "is 161x53, not 44x4") || !strings.Contains(err.Error(), "rex app") {
+			t.Errorf("%s: %v", line, err)
+		}
+	}
+}
+
+// The failure names a rex app only when one owns the pane's size.
+func TestSizeStepSaysWhyItFailed(t *testing.T) {
+	for _, c := range []struct{ answer, want string }{
+		{`{"columns":161,"rows":53,"owner":"client:x"}`, "rex app that shows the run's window owns its size"},
+		{`{"columns":100,"rows":30,"owner":null}`, "is 100x30, not 44x4, though no rex app owns its size"},
+		{`{}`, "rex gave no size: {}"},
+	} {
+		r := newTestRunner(t, &fakeRex{screens: []string{""}, owned: c.answer})
+		if err := r.do(mustParse(t, "start")[0]); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.do(mustParse(t, "size 44x4")[0]); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.answer, err, c.want)
+		}
+	}
+}
+
+// A `seen` after a `size` step doesn't hold on a screen of the old size,
+// in the same check or the next one.
+func TestSeenIgnoresScreensBeforeASize(t *testing.T) {
+	for _, src := range []string{
+		"check \"c\"\n  start\n  see \"tall\"\n  size 44x4\n  seen \"tall\"\n",
+		"check \"b\"\n  start\n  see \"tall\"\ncheck \"c\"\n  size 44x4\n  seen \"tall\"\n",
+	} {
+		r := newTestRunner(t, &fakeRex{screens: []string{"tall", "tall", "tall", "short"}})
+		r.inputWait = time.Second
+		r.play(mustParse(t, src))
+		steps := r.checks[len(r.checks)-1].Steps
+		if last := steps[len(steps)-1]; last.Step != "seen tall" || last.Err == "" {
+			t.Errorf("%q: the last step is %+v, want a failed seen", src, last)
+		}
+	}
+}
+
+// The report keeps the step, with a frame of the pane as it redrew.
+func TestSizeStepIsInTheReport(t *testing.T) {
+	f := &fakeRex{screens: []string{"tall", "tall", "short"}}
+	r := newTestRunner(t, f)
+	r.inputWait = time.Second
+	r.play(mustParse(t, "check \"c\"\n  start\n  size 44x4\n  see \"short\"\n"))
+	var steps, frames []string
+	for _, s := range r.checks[len(r.checks)-1].Steps {
+		steps = append(steps, s.Step)
+	}
+	for _, fr := range r.rec.frames {
+		frames = append(frames, fr.Step+"="+screenText(string(fr.Panes[0].Screen)))
+	}
+	if got := strings.Join(steps, ","); got != "start,size 44x4,see short" {
+		t.Errorf("steps: %q", got)
+	}
+	if got := strings.Join(frames, ","); got != "start=tall,size 44x4=short,see short=short" {
+		t.Errorf("frames: %q", got)
+	}
+}
+
 func TestClientEnvStaysInTheRun(t *testing.T) {
 	f := &fakeRex{screens: []string{""}}
 	r := newTestRunner(t, f)
@@ -579,6 +697,8 @@ func TestRunFlags(t *testing.T) {
 		{[]string{"-session", "s", "-pr", "12a"}, "not a pull request number"},
 		{[]string{"-session", "s", "-pr", "7", "-ref", "x"}, "give one"},
 		{[]string{"-size", "10", "x.hc"}, "COLUMNSxROWS"},
+		{[]string{"-size", "100x30x9", "x.hc"}, "COLUMNSxROWS"},
+		{[]string{"-size", "44x4", "x.hc"}, "20x5 to 999x999"},
 		{[]string{"-session", "", "x.hc"}, "no rex session"},
 		{[]string{"-session", "s", filepath.Join(t.TempDir(), "missing.hc")}, "no such file"},
 	} {

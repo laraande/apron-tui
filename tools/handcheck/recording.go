@@ -164,7 +164,8 @@ func (r *runner) pin(s step, h string) *frame {
 // shown is the newest frame whose capture of pane shows text on one row,
 // or nil: of the current check, or the last one before it, which is the
 // screen the check began with. One from before the pane's latest start
-// shows a client that has quit. Frames are samples: a text drawn and
+// shows a client that has quit, and one from before its latest `size` step
+// a screen of another size. Frames are samples: a text drawn and
 // cleared between two captures is in none.
 func (r *runner) shown(pane, text string) *frame {
 	if r.rec == nil {

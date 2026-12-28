@@ -47,14 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### A hand-check scenario that sets its pane's size
-
-What hurt: every scenario runs at the run's `-size` (100x30), and a run at
-another size can't be published, so a small pane's screen is checked by hand.
-Evidence: fix-short-screen-compact-layout (C8) and fix-menu-choice-four-rows
-(C10), both at 4 rows. Hits: 2. Fix sketch: a scenario line that sets the
-pane's columns and rows, kept in the published report. Size: M.
-
 ### rebase.py stops after its reset when main moved the submodule
 
 What hurt: once main has a newer `protocol` commit, `rebase.py` passes every
@@ -301,7 +293,9 @@ Un-park for all: a real PR or run is refused, or let through, by the case.
   was not noted. In the fix-address-query-errors run it failed in
   `paste` mode; in the rerun `listener` lost its first try and the
   retry passed, and so did `paste`; what else ran on the machine was
-  not noted (hits: 6).
+  not noted. In #720 it lost both tries in `paste` mode again; another
+  session's `go test -race ./...` was running minutes later, and a rerun
+  once that had ended passed (hits: 7).
   Parked: the rule never to run it beside `go test ./...`
   (docs/CONFORMANCE.md) covers the second; un-parks on a hit with no
   other test or hand check running.
