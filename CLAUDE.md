@@ -96,8 +96,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - Following main: only the planner rebases a slice or fix branch, with
   `.claude/scripts/rebase.py`, never an agent (docs/PROCESS.md,
   "Rebasing a branch", says when). After a PR opens, merge main in only
-  when it conflicts, or when it is ready and behind main: the ruleset
-  requires an up-to-date branch (CONTRIBUTING.md, "Pull requests and CI").
+  when it is its turn: the ruleset requires an up-to-date branch, and
+  only the next PR to merge is updated (CONTRIBUTING.md, "Pull
+  requests and CI").
 - Finish a PR with the `pr-ready` skill: it holds the steps in order, the
   review table and the PR description template, and runs the checks and
   reviews in background agents. A hook refuses

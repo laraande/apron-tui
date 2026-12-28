@@ -251,15 +251,21 @@ class TestFallback(unittest.TestCase):
             self.assertIn("could not remove %s and branch chore/x" % wt, err)
 
 
-def gh_says(prs=None, error=None):
+def gh_says(prs=None, error=None, compare=None):
     """A stand-in for worktree.gh: the PR list as GitHub would give it, or
-    gh failing with `error`. prs: branch -> [(number, state, head sha)]."""
+    gh failing with `error`. prs: branch -> [(number, state, head sha)];
+    compare: the status GitHub gives for <tip>...<head>, None for a tip
+    it doesn't have."""
     calls = []
 
     def fake(here, *args):
         calls.append(args)
         if error:
             raise worktree.Refused("gh %s: %s" % (args[0], error))
+        if args[0] == "api":
+            if compare is None:
+                raise worktree.Refused("gh api: Not Found (HTTP 404)")
+            return compare + "\n"
         head = [a for a in args if a.startswith("--head=")][0][len("--head="):]
         return json.dumps([{"number": n, "state": st, "headRefOid": sha, "isCrossRepository": False}
                            for n, st, sha in (prs or {}).get(head, [])])
@@ -361,8 +367,25 @@ class Done(unittest.TestCase):
         run(wt, "git", *C, "commit", "-q", "--allow-empty", "-m", "after the merge")
         code, _, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", tip)]}))
         self.assertEqual(code, 1)
-        self.assertIn("not the head of #7", err)
+        self.assertIn("not in #7", err)
         self.assertKept(wt)
+
+    def test_a_branch_only_behind_its_merged_pr_is_removed(self):
+        # `gh pr update-branch` added a merge of main on GitHub.
+        wt, tip = self.branch()
+        gh = gh_says({"chore/x": [(7, "MERGED", "f" * 40)]}, compare="ahead")
+        code, _, err = self.done("chore/x", gh)
+        self.assertEqual(code, 0, err)
+        self.assertFalse(os.path.exists(wt))
+        self.assertIn("compare/%s...%s" % (tip, "f" * 40), " ".join(gh.calls[-1]))
+
+    def test_a_tip_the_merged_pr_does_not_hold_is_refused(self):
+        wt, _ = self.branch()
+        for status in ("diverged", "behind", "", None):
+            code, _, err = self.done("chore/x", gh_says({"chore/x": [(7, "MERGED", "f" * 40)]}, compare=status))
+            self.assertEqual(code, 1, status)
+            self.assertIn("not in #7", err)
+            self.assertKept(wt)
 
     def test_a_dirty_tree_is_refused(self):
         wt, tip = self.branch()
