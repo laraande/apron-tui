@@ -159,6 +159,22 @@ not both fit, the count takes the name's place, never the place of the reason
 or `Ctrl+T now` shown while the server is not connected: the count shows
 beside those when it fits and gives way to them when it does not.
 
+In a short terminal the menus and the completion list are smaller. Where the
+box of a mute, status or pause menu would cut off a choice, the menu puts its
+title in the top border and lists the choices under it, with no blank rows and
+no line of keys; the line under the title and the bottom border stay where
+there are rows left. When not all choices fit (a 4-row screen shows two), the
+list follows the cursor and the top border says which show (`1–2 of 4`). The
+box widens for a long title, which is cut only where the menu can be no wider.
+`1`–`9`, `j`/`k`, `Enter` and `Esc` work as ever, also for a choice out of
+view. At 4 rows (5 with the reply bar, or another bar in its place) the
+completion list is its top border and one row, and the border says which row
+and how to close it (`1 of 23 · Esc close`; where both do not fit, the
+position alone; with one match, only `Esc close`). At 4 rows with such a bar it
+does not open, and `Enter` does what the bar is for with the text as typed: it
+sends the reply (a `/` line still runs as a command), saves the edit or
+creates the thread (for these two a `/` line is text).
+
 In that compact layout under 60 columns nothing names the room: the switcher
 (`←`) does. Below 30 columns or 4 rows, only `apron-tui: terminal too small`.
 
@@ -1081,17 +1097,22 @@ out of view, and fetches one again when you come back to it, with
 
 Which terminals show what:
 
-- rex, outside tmux and screen (`TERM_PROGRAM` says `rex`): sharp pictures,
-  drawn with kitty graphics;
-- kitty and Ghostty: kitty graphics. Inside tmux only where tmux lets them
-  through (its `allow-passthrough` option is on); otherwise what tmux itself
-  can draw, Sixel or half-blocks;
-- iTerm2, WezTerm and mintty, outside tmux: their inline images;
-- a terminal that reports Sixel support, and tmux built with it: Sixel;
-- every other terminal with colors, and screen: half-block characters (`▀`),
-  two colors to a cell, so a coarse picture;
+- rex, kitty and Ghostty: sharp pictures, drawn with kitty graphics (kitty and
+  Ghostty with 256 colors or more);
+- iTerm2, WezTerm and mintty: their inline images;
+- another terminal that reports Sixel support: Sixel;
+- every other terminal with colors: half-block characters (`▀`), two colors to
+  a cell, so a coarse picture;
 - with ASCII mode, `NO_COLOR` or a terminal without colors, none: cards name
   no `p`, and `p` says `no preview: this terminal can't show one`.
+
+In screen, pictures are always half-blocks. In tmux on the computer where
+apron-tui runs, they are too, unless `~/.tmux.conf` has `set -g
+allow-passthrough on` (tmux before 3.3 needs no line). With it, rex, kitty and
+Ghostty get kitty graphics, and any other terminal Sixel, if both it and tmux
+support that. The option lets every program in a tmux pane send to your terminal
+directly, as it could without tmux. apron-tui looks once, at the first `p`:
+start it again after a change, or after attaching tmux from another terminal.
 
 ### The picture over the whole screen
 
@@ -2057,7 +2078,8 @@ except when it is dropped because the server stopped offering its commands:
 then nothing is asked until the server offers them again, and a dim `asking
 <server>…` row shows under the list until it answers, unless a list kept from
 an earlier connection is shown (shown alone, as for `/emb`, `Enter` sends the
-line as typed).
+line as typed). In a short terminal, a list with room for one row leaves the
+`asking` row out while a command matches.
 
 A server command whose first word is one apron-tui always runs itself (`/keys`,
 `/log`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`, `/nick`),
@@ -2359,6 +2381,8 @@ round, `Esc` then a key typed quickly can arrive as `Alt` and that key: in the
 input, apron-tui takes an `Alt` key it has no use for as `Esc`, then the key.
 For [`y`](#copying-a-message-y), [`o`](#the-links-of-a-message-o) and the
 sign-in link to reach your clipboard, tmux needs `set -g set-clipboard on`.
+For sharp pictures it needs `set -g allow-passthrough on`: see [Image
+previews](#image-previews).
 
 ### zellij
 

@@ -577,7 +577,8 @@ func (m *Shell) compShown() bool {
 
 // compRule is the row the popup's bottom border stands on: the rule above
 // the input, or in the compact layout, which has none, the pane's last
-// row (overlayComplete).
+// row (overlayComplete). In the short form (compOpenForm) that row holds
+// the list's one row, and the border, one lower, is not drawn.
 func (m *Shell) compRule() int { return m.height - 2 - m.inputHeight() - m.replyBarHeight() }
 
 // compHead is the rows the room header takes above the pane: one without
@@ -585,9 +586,20 @@ func (m *Shell) compRule() int { return m.height - 2 - m.inputHeight() - m.reply
 func (m *Shell) compHead() int { return b2i(sidebarWidth(m.width) == 0 && !m.compact()) }
 
 // compRoom is the rows of its list the popup has room for under its top
-// border; with none (a 4-row screen) it is not drawn, and so not shown:
-// its keys and its hint never act for a popup that is not on the screen.
-func (m *Shell) compRoom() int { return m.compRule() - m.compHead() - 1 }
+// border; with none (a 4-row screen with a bar over the input) it is not
+// drawn, and so not shown: its keys and its hint never act for a popup
+// that is not on the screen.
+func (m *Shell) compRoom() int {
+	if m.compOpenForm(m.compRule()) {
+		return 1
+	}
+	return m.compRule() - m.compHead() - 1
+}
+
+// compOpenForm reports whether the popup, its rule on row rule, has its
+// short form (D§8.1): the compact layout's pane of exactly two rows takes
+// the top border and one row, without the bottom border.
+func (m *Shell) compOpenForm(rule int) bool { return m.compact() && rule-m.compHead() == 1 }
 
 // compTab is Tab with the popup closed (B6): on a word it would open
 // for, it opens it, also after Esc; elsewhere nothing.
@@ -711,12 +723,14 @@ func (m *Shell) compChoose(start int, name string) bool {
 
 // compLayout is where the popup goes on a w × h screen: the box with its
 // borders, its left cell and the rule it stands on, the rows it lists
-// and the first of them; ok is false when it has no room.
+// and the first of them; ok is false when it has no room. open is the
+// short form: the bottom border, on row bottom, is not drawn.
 type compLayout struct {
 	box             // x, bw: the box with its borders (y, bh: list and the two edges)
-	bottom      int // the rule it stands on
+	bottom      int // the rule it stands on; with open, the row under it
 	list, first int
 	colW        int
+	open        bool
 }
 
 // compBox places the popup (B12): its bottom edge on the rule above the
@@ -789,6 +803,9 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 		return
 	}
 	sel := m.compSel(len(rows))
+	if g.open {
+		out = out[:g.bottom] // the bottom border has no row
+	}
 	lines := g.list // the lines of rows, then the `asking` row
 	// With room for one line only, a row goes before the `asking` row
 	// (found by the second code review: no row, and a ` 2–1 of N` edge).
@@ -811,7 +828,35 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 		say := sanitize.Fit(sanitize.Line("  asking "+m.servers[m.currentIndex()].name().String()+m.glyphs().ell), inner)
 		body = append(body, line{sp(say, stFaint)})
 	}
-	m.drawBox(out, w, g.box, boxFrame{st: stFaint, title: title, right: " Esc close ", footer: m.compMore(set, g.first, lines)}, body)
+	f := boxFrame{st: stFaint, title: title, right: " Esc close ", footer: m.compMore(set, g.first, lines)}
+	if g.open {
+		f.right = m.compOpenRight(set, g.first, g.bw, title)
+	}
+	m.drawBox(out, w, g.box, f, body)
+}
+
+// compOpenRight is the top edge's right end in the popup's short form, bw
+// wide: the position the bottom edge would hold, then `Esc close`, which
+// gives way where both do not fit beside the title. With one row in all,
+// only `Esc close`.
+func (m *Shell) compOpenRight(set compSet, first, bw int, title string) string {
+	if len(set.rows) <= 1 {
+		return " Esc close "
+	}
+	pos := " " + strconv.Itoa(first+1) + " of " + compTotal(set)
+	right := pos + m.glyphs().sep + "Esc close "
+	if sanitize.Line(title).Width()+sanitize.Line(right).Width() > bw-4 {
+		return pos + " "
+	}
+	return right
+}
+
+// compTotal is how many rows the set has, as the popup's edge says it.
+func compTotal(set compSet) string {
+	if set.more {
+		return strconv.Itoa(len(set.rows)) + "+" // 200 rows kept, more matched (c2, B4)
+	}
+	return strconv.Itoa(len(set.rows))
 }
 
 // compPlace is the popup's layout for the set on a w-wide screen of n
@@ -839,6 +884,13 @@ func (m *Shell) compPlace(set compSet, w, n int) (g compLayout, title string, ok
 		// The `asking` row is the last line of the box, under the rows (c4,
 		// B4): the box is laid out with one more row, of no width.
 		lay = append(slices.Clone(rows), compRow{})
+	}
+	if m.compOpenForm(rule) {
+		// Laid out with the bottom border one row lower, which is not
+		// drawn.
+		g, ok = compBoxAt(lay, m.comp.sel, col, w, sidebarWidth(w), rule+1, m.compHead(), compNameMax(set, w))
+		g.open = true
+		return g, title, ok
 	}
 	g, ok = compBoxAt(lay, m.comp.sel, col, w, sidebarWidth(w), rule, m.compHead(), compNameMax(set, w))
 	return g, title, ok
@@ -928,9 +980,5 @@ func (m *Shell) compMore(set compSet, first, lines int) string {
 	if m.opts.ASCII {
 		dash = "-"
 	}
-	plus := ""
-	if set.more {
-		plus = "+" // 200 rows kept, more matched (c2, B4)
-	}
-	return " " + strconv.Itoa(first+1) + dash + strconv.Itoa(first+lines) + " of " + strconv.Itoa(len(set.rows)) + plus + " "
+	return " " + strconv.Itoa(first+1) + dash + strconv.Itoa(first+lines) + " of " + compTotal(set) + " "
 }
