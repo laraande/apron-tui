@@ -68,7 +68,9 @@ func startAprondWith(t *testing.T, args ...string) (string, *aprondLog) {
 	}
 	addr := l.Addr().String()
 	l.Close()
-	cmd := exec.Command(bin, append([]string{"--addr=" + addr, "--store=memory"}, args...)...)
+	// At start aprond deletes the files in its upload folder that its store
+	// doesn't know: never the default folder, which may be the user's own.
+	cmd := exec.Command(bin, append([]string{"--addr=" + addr, "--store=memory", "--upload.dir=" + t.TempDir()}, args...)...)
 	log := &aprondLog{}
 	cmd.Stderr = log
 	if testing.Verbose() {
