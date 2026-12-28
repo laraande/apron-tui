@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 714,
+  "head": "345a8daebd59584a0cbf20a7b7653a54e686bbf3",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "f0f812b6602ff06e4e5de8bce736f95b58edeca5",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-28T08:59:36-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-menu-choice-four-rows.hc",
+      "sha256": "7ffa7c9a8b1d38c83537020f4b93d7db6e130853ee370bf2f6dd3d0d55b8a35d",
+      "checks": [
+        {
+          "label": "at full height the pause menu has its keys row and no count",
+          "result": "pass"
+        },
+        {
+          "label": "a room's menu has its keys row and no count too",
+          "result": "pass"
+        },
+        {
+          "label": "the / popup has its position in the bottom border",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=714",
+  "published_by": "laraande"
+}
