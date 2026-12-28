@@ -188,20 +188,25 @@ func (d *rexDriver) resize(block string, cols, rows int) error {
 	return err
 }
 
-// size is the block's size as rex has it.
-func (d *rexDriver) size(block string) (paneSize, error) {
+// size is the block's size as rex has it, and whether a rex app that shows
+// the block owns it.
+func (d *rexDriver) size(block string) (z paneSize, owned bool, err error) {
 	out, err := d.r.run("block", "call", "-s", d.session, "-b", block, "size")
 	if err != nil {
-		return paneSize{}, err
+		return paneSize{}, false, err
 	}
-	var z struct {
-		Columns int `json:"columns"`
-		Rows    int `json:"rows"`
+	var a struct {
+		Columns int     `json:"columns"`
+		Rows    int     `json:"rows"`
+		Owner   *string `json:"owner"`
 	}
-	if err := json.Unmarshal(out, &z); err != nil {
-		return paneSize{}, fmt.Errorf("rex size: %w", err)
+	if err := json.Unmarshal(out, &a); err != nil {
+		return paneSize{}, false, fmt.Errorf("rex size: %w", err)
 	}
-	return paneSize{z.Columns, z.Rows}, nil
+	if a.Columns < 1 || a.Rows < 1 {
+		return paneSize{}, false, fmt.Errorf("rex gave no size: %s", strings.TrimSpace(string(out)))
+	}
+	return paneSize{a.Columns, a.Rows}, a.Owner != nil, nil
 }
 
 // keys presses keys in the block. rex reads a key name without its case, so

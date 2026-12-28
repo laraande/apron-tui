@@ -588,6 +588,40 @@ func TestSizeStepFailsInAPaneAnAppShows(t *testing.T) {
 	}
 }
 
+// The failure names a rex app only when one owns the pane's size.
+func TestSizeStepSaysWhyItFailed(t *testing.T) {
+	for _, c := range []struct{ answer, want string }{
+		{`{"columns":161,"rows":53,"owner":"client:x"}`, "rex app that shows the run's window owns its size"},
+		{`{"columns":100,"rows":30,"owner":null}`, "is 100x30, not 44x4, though no rex app owns its size"},
+		{`{}`, "rex gave no size: {}"},
+	} {
+		r := newTestRunner(t, &fakeRex{screens: []string{""}, owned: c.answer})
+		if err := r.do(mustParse(t, "start")[0]); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.do(mustParse(t, "size 44x4")[0]); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.answer, err, c.want)
+		}
+	}
+}
+
+// A `seen` after a `size` step doesn't hold on a screen of the old size,
+// in the same check or the next one.
+func TestSeenIgnoresScreensBeforeASize(t *testing.T) {
+	for _, src := range []string{
+		"check \"c\"\n  start\n  see \"tall\"\n  size 44x4\n  seen \"tall\"\n",
+		"check \"b\"\n  start\n  see \"tall\"\ncheck \"c\"\n  size 44x4\n  seen \"tall\"\n",
+	} {
+		r := newTestRunner(t, &fakeRex{screens: []string{"tall", "tall", "tall", "short"}})
+		r.inputWait = time.Second
+		r.play(mustParse(t, src))
+		steps := r.checks[len(r.checks)-1].Steps
+		if last := steps[len(steps)-1]; last.Step != "seen tall" || last.Err == "" {
+			t.Errorf("%q: the last step is %+v, want a failed seen", src, last)
+		}
+	}
+}
+
 // The report keeps the step, with a frame of the pane as it redrew.
 func TestSizeStepIsInTheReport(t *testing.T) {
 	f := &fakeRex{screens: []string{"tall", "tall", "short"}}
@@ -663,6 +697,8 @@ func TestRunFlags(t *testing.T) {
 		{[]string{"-session", "s", "-pr", "12a"}, "not a pull request number"},
 		{[]string{"-session", "s", "-pr", "7", "-ref", "x"}, "give one"},
 		{[]string{"-size", "10", "x.hc"}, "COLUMNSxROWS"},
+		{[]string{"-size", "100x30x9", "x.hc"}, "COLUMNSxROWS"},
+		{[]string{"-size", "44x4", "x.hc"}, "20x5 to 999x999"},
 		{[]string{"-session", "", "x.hc"}, "no rex session"},
 		{[]string{"-session", "s", filepath.Join(t.TempDir(), "missing.hc")}, "no such file"},
 	} {

@@ -387,9 +387,12 @@ func validate(s step) error {
 			return fmt.Errorf("start [half-blocks]")
 		}
 	case "size":
-		if len(a) != 1 || !sizeRE.MatchString(a[0]) {
-			return fmt.Errorf("size COLUMNSxROWS, each 1 to 999, such as 44x4")
+		if len(a) == 1 {
+			if _, ok := parseSize(a[0]); ok {
+				return nil
+			}
 		}
+		return fmt.Errorf("size COLUMNSxROWS, each 1 to 999, such as 44x4")
 	case "quit", "pause":
 		if len(a) != 0 {
 			return fmt.Errorf("takes no arguments")
@@ -476,7 +479,7 @@ func postOptions(rest []string) (link, mentions []string, ok bool) {
 // without parameters.
 var mediaTypeRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+_-]*/[A-Za-z0-9][A-Za-z0-9.+_-]*$`)
 
-// sizeRE is what `size COLUMNSxROWS` takes.
+// sizeRE is what the `size` step and the -size flag take.
 var sizeRE = regexp.MustCompile(`^([1-9][0-9]{0,2})x([1-9][0-9]{0,2})$`)
 
 // paneSize is a pane's size in columns and rows.
@@ -484,12 +487,15 @@ type paneSize struct{ cols, rows int }
 
 func (z paneSize) String() string { return fmt.Sprintf("%dx%d", z.cols, z.rows) }
 
-// stepSize is the size a `size` step names; validate checked its form.
-func stepSize(a string) paneSize {
+// parseSize reads COLUMNSxROWS, each 1 to 999.
+func parseSize(a string) (paneSize, bool) {
 	m := sizeRE.FindStringSubmatch(a)
-	cols, _ := strconv.Atoi(m[1])
+	if m == nil {
+		return paneSize{}, false
+	}
+	cols, _ := strconv.Atoi(m[1]) // at most three digits
 	rows, _ := strconv.Atoi(m[2])
-	return paneSize{cols, rows}
+	return paneSize{cols, rows}, true
 }
 
 // typingSeconds is how long a `typing USER ROOM [SECONDS]` step says the

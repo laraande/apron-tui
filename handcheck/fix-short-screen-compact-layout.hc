@@ -9,9 +9,13 @@ check "at full height the sidebar and the rule are drawn as before"
   see   "#General"
   see   "┴"
 
+check "at 6 rows, beside the sidebar, the rule is gone"
+  size  100x6
+  see   "│"
+  see-not "┴"
+
 check "at 6 rows the messages, the input and the status bar show"
   size  57x6
-  see-not "┴"
   key   esc i
   see   "INSERT" in bold
   type  "hi from a short screen"

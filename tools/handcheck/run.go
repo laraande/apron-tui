@@ -53,7 +53,8 @@ type runner struct {
 	sleep     func(time.Duration) // how a sign-in waits out a server's retry_after (nil: time.Sleep)
 
 	panes map[string]string // pane → block
-	// startedAt is, by pane, the last frame ID before its latest start.
+	// startedAt is, by pane, the last frame ID before its latest start, or
+	// before its latest `size` step while its client ran.
 	startedAt map[string]int
 	sizes     map[string]paneSize // pane → the size its last `size` step set
 	actors    map[string]*actor
@@ -408,7 +409,8 @@ func (r *runner) do(s step) error {
 	case "start":
 		return r.doStart(s.pane, len(s.args) == 1)
 	case "size":
-		return r.doSize(s.pane, stepSize(s.args[0]))
+		z, _ := parseSize(s.args[0]) // validate checked its form
+		return r.doSize(s.pane, z)
 	case "quit":
 		return r.doQuit(s.pane)
 	}
@@ -977,12 +979,7 @@ func (r *runner) doStart(pane string, halfBlocks bool) error {
 		return err
 	}
 	r.panes[pane] = b
-	if r.rec != nil {
-		if r.startedAt == nil {
-			r.startedAt = map[string]int{}
-		}
-		r.startedAt[pane] = r.rec.nextID
-	}
+	r.newScreen(pane)
 	if z, ok := r.sizes[pane]; ok {
 		return r.setSize(pane, z)
 	}
@@ -990,6 +987,17 @@ func (r *runner) doStart(pane string, halfBlocks bool) error {
 	// size stands, and the checks do not depend on it.
 	_ = r.rex.resize(b, r.cols, r.rows) // best effort, see above
 	return nil
+}
+
+// newScreen makes `seen` ignore the pane's frames so far.
+func (r *runner) newScreen(pane string) {
+	if r.rec == nil {
+		return
+	}
+	if r.startedAt == nil {
+		r.startedAt = map[string]int{}
+	}
+	r.startedAt[pane] = r.rec.nextID
 }
 
 // doSize sets a pane's size: at once when its client runs, and for each
@@ -1006,6 +1014,7 @@ func (r *runner) doSize(pane string, z paneSize) error {
 	if done, _, err := r.rex.exited(b); err != nil || done {
 		return err
 	}
+	r.newScreen(pane)
 	return r.setSize(pane, z)
 }
 
@@ -1017,9 +1026,12 @@ func (r *runner) setSize(pane string, z paneSize) error {
 	if err := r.rex.resize(b, z.cols, z.rows); err != nil {
 		return err
 	}
-	got, err := r.rex.size(b)
+	got, owned, err := r.rex.size(b)
 	if err != nil {
 		return err
+	}
+	if got != z && !owned {
+		return fmt.Errorf("pane %s is %s, not %s, though no rex app owns its size", pane, got, z)
 	}
 	if got != z {
 		return fmt.Errorf("pane %s is %s, not %s: a rex app that shows the run's window owns its size; "+
