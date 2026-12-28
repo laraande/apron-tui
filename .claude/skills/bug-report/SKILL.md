@@ -1,6 +1,6 @@
 ---
 name: bug-report
-description: Turn something odd the user saw in apron-tui into a BACKLOG "Bugs" entry (or, for a bug only a server without rooms meets, one under "Servers without `rooms`"). Reads the logs, state and code, explains the cause in plain words, adds a new sighting to an existing entry instead of a duplicate, drafts the entry for the user to accept, then opens a docs(backlog) PR through pr-ready. Writes a fix brief (fix-brief) only on request. Works from a phone. Use when the user describes unexpected behavior ("the divider was in the wrong place", "the thread showed unread") or types /bug-report. Not for fixing the bug, for a bug a review found (pr-ready step 3 files those), or for a problem in the tooling (skills, hooks, CI, the hand-check runner: docs/TOOLING.md, under its rules).
+description: Turn something odd the user saw in apron-tui into a BACKLOG "Bugs" entry (or, for a bug only a server without rooms meets, one under "Servers without `rooms`"). Reads the logs, state and code, explains the cause in plain words, adds a new sighting to an existing entry instead of a duplicate, drafts the entry for the user to accept, then adds it to the open shared entries PR, or opens a docs(backlog) PR through pr-ready. Writes a fix brief (fix-brief) only on request. Works from a phone. Use when the user describes unexpected behavior ("the divider was in the wrong place", "the thread showed unread") or types /bug-report. Not for fixing the bug, for a bug a review found (pr-ready step 3 files those), or for a problem in the tooling (skills, hooks, CI, the hand-check runner: docs/TOOLING.md, under its rules).
 ---
 
 # bug-report: from "what I saw" to a Bugs entry
@@ -106,7 +106,9 @@ Evidence as ids and log fields only (`"why":"opened"`, `"r":0`).
 
 ## 4. Look for the same bug
 
-Read every entry in BACKLOG "Bugs" and "Servers without `rooms`", the
+Read every entry in BACKLOG "Bugs" and "Servers without `rooms`", those
+waiting in the shared entries PR if one is open (CONTRIBUTING.md, "The
+shared entries PR", has the command that finds it), the
 known gaps in docs/DESIGN.md §9.10, and NOTES entries marked "Known
 bug". A known gap seen on a
 real server moves back to Bugs as its entry (§9.10 says so). Same
@@ -140,12 +142,16 @@ nothing is written.
 
 ## 6. On `ok`: the PR
 
-- A new worktree from `origin/main` (CLAUDE.md, git workflow; never the
-  main checkout): `make worktree BRANCH=docs/backlog-<slug>`, which
-  makes `../apron-tui-backlog-<slug>` with the submodule from the local
-  copy. Name the rex tab `rex window rename docs-backlog-<slug>`
-  (docs/PROCESS.md, "Session names"), unless this session works on
-  another branch (a slice, a fix): then its tab keeps its name.
+- The entry goes in the shared entries PR (CONTRIBUTING.md, "The shared
+  entries PR"). If one is open, follow its steps: one commit from a
+  scratch checkout, no new branch or PR.
+- If none is, open it: a new worktree from `origin/main` (CLAUDE.md, git
+  workflow; never the main checkout) with `make worktree
+  BRANCH=docs/entries-<slug>`, which makes `../apron-tui-entries-<slug>`
+  with the submodule from the local copy. Name the rex tab `rex window
+  rename docs-entries-<slug>` (docs/PROCESS.md, "Session names"), unless
+  this session works on another branch (a slice, a fix): then its tab
+  keeps its name.
 - One commit changing only `docs/BACKLOG.md`:
   `docs(backlog): <what goes wrong>`, or for a sighting
   `docs(backlog): <entry>, seen again`, with
@@ -153,17 +159,19 @@ nothing is written.
   and no claude.ai session link in its message, whatever an
   attribution note says (the user's instructions forbid them; the
   push gate refuses a push or `gh pr create` that brings one).
-- Before the commit, and again on the PR body before `gh pr create`,
-  search the diff (`git diff main...HEAD`), the commit message and the
-  body for the server's address and its bare host (`grep -F -f` from a
+- Before the push, and again on the PR body before `gh pr create` or `gh
+  pr edit`, search the commit (`git show HEAD`: its diff and message) and
+  the body for the server's address and its bare host (`grep -F -f` from a
   file holding both, taken from the `opened` lines), and for titles or
   text from the logs that the user didn't see in the draft.
-- Then `pr-ready`, its "Review table"'s docs rows, in this session.
+- Then, for a new PR, `pr-ready`, its "Review table"'s docs rows, in
+  this session.
 
 ## 7. A fix brief only on request
 
 When the user says to fix it soon: a bug in `internal/` or `cmd/` goes
-to `fix-brief` (its own branch `fix/<slug>`, after the backlog PR),
+to `fix-brief` (its own branch `fix/<slug>`, from a `main` that has the
+entry: ask the user to merge the shared entries PR first),
 except one filed under "Servers without `rooms`": say that support is
 kept for later, and write no brief unless the user takes it up anyway; a
 tooling problem gets a line in the reply that it belongs in
