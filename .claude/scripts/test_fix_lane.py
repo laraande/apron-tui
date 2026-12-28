@@ -217,7 +217,8 @@ class MoveTest(Repo):
             self.move(pin)
 
 
-BACKLOG = "# Backlog\n\n## Bugs\n\n### `Two` is one\n\n- Fix: two.\n\n### `Three` is one\n\n- Fix: three.\n\n### Other\n\n- Fix: no.\n"
+BACKLOG = "# Backlog\n\n## Bugs\n\nEntries: [backlog/bugs/](backlog/bugs/)\n"
+ENTRIES = {"two": "# `Two` is one\n\n- Fix: two.\n", "three": "# `Three` is one\n\n- Fix: three.\n", "other": "# Other\n\n- Fix: no.\n"}
 BATCH = """# fix-a: a
 
 ## Symptom
@@ -249,6 +250,8 @@ class BatchTest(Repo):
         super().setUp()
         sh(self.wt, "git", "switch", "-q", "main")
         self.write("docs/BACKLOG.md", BACKLOG)
+        for name, text in ENTRIES.items():
+            self.write("docs/backlog/bugs/%s.md" % name, text)
         self.write("pkg/a.go", self.code(1, 1))
         self.base = self.commit("base 2")
         sh(self.wt, "git", "branch", "-f", "fix/a", "main")
@@ -258,10 +261,8 @@ class BatchTest(Repo):
         return "package pkg\n\nfunc Two() int { return %d }\n\n// between\n\nfunc Three() int { return %d }\n" % (two, three)
 
     def drop(self, title):
-        with open(os.path.join(self.wt, "docs/BACKLOG.md")) as f:
-            text = f.read()
-        start = text.index("### " + title)
-        self.write("docs/BACKLOG.md", text[:start] + text[text.index("### ", start + 4):])
+        name = next(n for n, text in ENTRIES.items() if text.startswith("# %s\n" % title))
+        os.remove(os.path.join(self.wt, "docs/backlog/bugs/%s.md" % name))
 
     def brief(self, text=BATCH):
         self.write(BRIEF, text)
@@ -304,8 +305,8 @@ class BatchTest(Repo):
         self.assertEqual(self.rev("HEAD^{tree}"), tree)
         self.assertEqual([self.files(c) for c in log], [
             [BRIEF],
-            ["docs/BACKLOG.md", "pkg/a.go", "pkg/testdata/any", "pkg/two_test.go"],
-            ["docs/BACKLOG.md", "pkg/a.go", "pkg/testdata/three", "pkg/three_test.go"],
+            ["docs/backlog/bugs/two.md", "pkg/a.go", "pkg/testdata/any", "pkg/two_test.go"],
+            ["docs/backlog/bugs/three.md", "pkg/a.go", "pkg/testdata/three", "pkg/three_test.go"],
             ["README"]])
         self.assertIn("bug 1: moved pkg/testdata/any, pkg/two_test.go into " + log[1][:12], err)
         self.assertIn("bug 2: moved pkg/testdata/three, pkg/three_test.go into " + log[2][:12], err)
@@ -338,9 +339,7 @@ class BatchTest(Repo):
         pin = self.brief()
         self.fix_two()
         self.write("pkg/a.go", self.code(2, 3))
-        with open(os.path.join(self.wt, "docs/BACKLOG.md")) as f:
-            text = f.read()
-        self.write("docs/BACKLOG.md", text.replace("- Fix: three.", "- Fix: what is left of three."))
+        self.write("docs/backlog/bugs/three.md", ENTRIES["three"].replace("three.", "what is left of three."))
         self.commit("fix(pkg): three, in part")
         log, _ = self.move(pin)
         self.assertIn("pkg/three_test.go", self.files(log[2]))
@@ -368,9 +367,7 @@ class BatchTest(Repo):
         pin = self.brief()
         self.write("pkg/a.go", self.code(2, 1))
         self.drop("`Two` is one")
-        with open(os.path.join(self.wt, "docs/BACKLOG.md")) as f:
-            text = f.read()
-        self.write("docs/BACKLOG.md", text.replace("- Fix: three.", "- Fix: three, alone."))
+        self.write("docs/backlog/bugs/three.md", ENTRIES["three"].replace("three.", "three, alone."))
         self.commit("fix(pkg): two")
         self.fix_three()
         log, _ = self.move(pin)
@@ -623,6 +620,73 @@ class SubmodulesTest(unittest.TestCase):
             run(top, "git", "worktree", "add", "-q", "--detach", scratch, "HEAD")
             fix_lane.submodules(scratch, also=[stale])
             self.assertTrue(os.path.exists(os.path.join(scratch, "protocol", "f2")))
+
+    def test_a_clone_already_there_takes_a_moved_pin_from_the_local_copy(self):
+        # A branch worktree's own clone, once main moved the submodule
+        # (#717): git submodule update fetches from the clone's origin,
+        # whatever submodule.<name>.url says, so the commit must be put
+        # there first.
+        with tempfile.TemporaryDirectory() as d:
+            d = os.path.realpath(d)
+            run = lambda cwd, *a: subprocess.run(a, cwd=cwd, check=True, capture_output=True, text=True).stdout
+            c = ["-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false"]
+            sub, top, wt = (os.path.join(d, x) for x in ("sub", "top", "wt"))
+            for r in (sub, top):
+                os.makedirs(r)
+                run(r, "git", "init", "-q", "-b", "main")
+            run(sub, "git", *c, "commit", "-q", "--allow-empty", "-m", "a")
+            run(top, "git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "spec dir")
+            run(top, "git", *c, "commit", "-q", "-m", "1")
+            run(top, "git", "worktree", "add", "-q", "--detach", wt, "HEAD")
+            fix_lane.submodules(wt)
+            run(sub, "git", *c, "commit", "-q", "--allow-empty", "-m", "b")
+            new = run(sub, "git", "rev-parse", "HEAD").strip()
+            run(os.path.join(top, "spec dir"), "git", "fetch", "-q", "origin")
+            run(top, "git", "update-index", "--cacheinfo", "160000,%s,spec dir" % new)
+            run(top, "git", *c, "commit", "-q", "-m", "bump")
+            shutil.rmtree(sub)
+            gone, clone = os.path.join(d, "gone"), os.path.join(wt, "spec dir")
+            run(top, "git", "config", "submodule.spec dir.url", gone)
+            run(clone, "git", "remote", "set-url", "origin", gone)
+            run(clone, "git", "config", "protocol.file.allow", "never")
+            refs = run(clone, "git", "for-each-ref")
+            run(wt, "git", "checkout", "-q", "--detach", "main")
+            fix_lane.submodules(wt)
+            self.assertEqual(run(clone, "git", "rev-parse", "HEAD").strip(), new)
+            self.assertEqual(run(clone, "git", "remote", "get-url", "origin").strip(), gone)
+            self.assertEqual(run(clone, "git", "for-each-ref"), refs)  # no ref of ours left
+
+    def test_a_commit_given_to_a_clone_is_kept_for_the_second_try(self):
+        # Two submodules main moved: z's commit is in the local copy only,
+        # b's at its configured URL only. The first update fails on b; the
+        # second must still find z's commit in the clone.
+        with tempfile.TemporaryDirectory() as d:
+            d = os.path.realpath(d)
+            run = lambda cwd, *a: subprocess.run(a, cwd=cwd, check=True, capture_output=True, text=True).stdout
+            c = ["-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false"]
+            top, wt = os.path.join(d, "top"), os.path.join(d, "wt")
+            for n in ("top", "b", "z"):
+                os.makedirs(os.path.join(d, n))
+                run(os.path.join(d, n), "git", "init", "-q", "-b", "main")
+            for n in ("b", "z"):
+                run(os.path.join(d, n), "git", *c, "commit", "-q", "--allow-empty", "-m", "1")
+                run(top, "git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", os.path.join(d, n), n)
+            run(top, "git", *c, "commit", "-q", "-m", "1")
+            run(top, "git", "worktree", "add", "-q", "--detach", wt, "HEAD")
+            fix_lane.submodules(wt)
+            new = {}
+            for n in ("b", "z"):
+                run(os.path.join(d, n), "git", *c, "commit", "-q", "--allow-empty", "-m", "2")
+                new[n] = run(os.path.join(d, n), "git", "rev-parse", "HEAD").strip()
+                run(top, "git", "update-index", "--cacheinfo", "160000,%s,%s" % (new[n], n))
+            run(os.path.join(top, "z"), "git", "fetch", "-q", "origin")
+            run(top, "git", *c, "commit", "-q", "-m", "bump")
+            shutil.rmtree(os.path.join(d, "z"))
+            run(wt, "git", "checkout", "-q", "--detach", "main")
+            fix_lane.submodules(wt)
+            for n in ("b", "z"):
+                self.assertEqual(run(os.path.join(wt, n), "git", "rev-parse", "HEAD").strip(), new[n])
+                self.assertNotIn("fix-lane", run(os.path.join(wt, n), "git", "for-each-ref"))
 
     def test_a_commit_the_local_copy_lacks_comes_from_the_configured_url(self):
         # Short review: a submodule bumped in another worktree is in that

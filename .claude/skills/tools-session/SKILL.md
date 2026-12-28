@@ -51,8 +51,9 @@ never inline.
 
 First `git fetch --prune origin` (a deleted branch must not stay
 as a stale `origin/` ref), and read the tooling backlog as main has it now
-(`git show origin/main:docs/TOOLING.md`), never from the checkout
-you are in: another session may have merged a fix, or a new entry,
+(`python3 -I -B .claude/scripts/entries.py tooling --rev origin/main`
+prints it with every entry, each a file under `docs/tooling/`), never from the
+checkout you are in: another session may have merged a fix, or a new entry,
 since that checkout was made.
 
 **With an argument:** match it against the `###` titles under
@@ -70,7 +71,7 @@ items are fixed or hidden. Then go to step 2.
    nothing from `docs/BACKLOG.md`.
 2. **Rank:** first the item the newest "Next tools item recommended"
    line of the `session-scope-tools` memory names (if it is still
-   under Now at `origin/main`); then the others in the file's order.
+   under Now at `origin/main`); then the others in the order printed.
 3. **Hide** what is already being worked on. An item's files are the
    paths its entry names plus its area's paths (the table in step 3).
    An item is hidden
@@ -86,10 +87,8 @@ items are fixed or hidden. Then go to step 2.
    the name without `origin/`) is closed
    or merged: a dropped claim's branch stays until a person deletes
    it. HISTORY.md's standing PR and its branch
-   (`docs/history-nightly-<date>`, a nightly job's), and the shared
-   entries PR with its branch and worktrees (`docs/entries-<slug>`;
-   CONTRIBUTING.md), hide nothing: they are open most of the time, and
-   nobody is working on an item there.
+   (`docs/history-nightly-<date>`, a nightly job's) hide nothing: they
+   are open most of the time, and nobody is working on an item there.
    What to read:
    - each worktree but the main checkout (`git worktree list`):
      `git -C <wt> diff --name-only origin/main...HEAD` and
@@ -132,10 +131,8 @@ items are fixed or hidden. Then go to step 2.
 
   Once pushed, the branch follows the after-opening rules: later changes
   are new commits, and `main` is merged in only when it is the PR's turn
-  (`rebase.py` refuses it; after a
-  merge that touched `docs/BACKLOG.md`, `backlog_merge.py check`:
-  CONTRIBUTING.md, "Pull requests and CI"). The draft PR opens after the
-  first commit (step 4e).
+  (`rebase.py` refuses it: CONTRIBUTING.md, "Pull requests and CI"). The draft
+  PR opens after the first commit (step 4e).
 - Name the rex tab: `rex window rename tools-<slug>`, or
   `docs-<slug>` for a `docs/` branch (docs/PROCESS.md, "Session
   names").
@@ -184,7 +181,7 @@ d. **Green**: `go test ./...` for every area (its archtest checks
    BACKLOG's entries and scans `.md` and `.py` files), `make hooktest`
    for `.claude/`, and the area check.
 e. **One commit** with the tests, the fix, its docs, and the entry
-   removed from `docs/TOOLING.md` (or updated, when the PR does only a
+   deleted, its file under `docs/tooling/` (or updated, when the PR does only a
    part: what is left, its evidence and hit count kept):
    `<type>(<scope>): <what it now does>`, with `fix`
    for something broken and `feat`, `chore`, `ci`, `build` or `docs` as the

@@ -5,6 +5,7 @@ import io
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -780,36 +781,31 @@ class RebaseTest(unittest.TestCase):
         self.assertEqual(got["push"], "git push --force-with-lease=refs/heads/m2/x:%s origin %s:refs/heads/m2/x"
                          % (brief, self.rev("HEAD~1")))
 
-    def test_a_claim_that_renames_a_backlog_entry_main_also_changed(self):
-        # M3.1d3, #399: the claim renames an entry of an existing BACKLOG
-        # while main adds one, merged by the BACKLOG driver.
+    def test_a_claim_that_renames_a_backlog_entry_while_main_adds_one(self):
+        # M3.1d3, #399: the claim renames an entry while main changes the
+        # backlog. Each entry is a file, so git merges them on its own.
         sh(self.wt, "git", "reset", "-q", "--hard", "main")
         sh(self.wt, "git", "switch", "-q", "main")
-        self.write(".gitattributes", "docs/BACKLOG.md merge=backlog\n")
-        self.write("docs/BACKLOG.md", "## Bugs\n\n### A\n\na\n\n### B\n\nb\n\n### C\n\nc\n")
+        self.write("docs/BACKLOG.md", "## Bugs\n\nEntries: [backlog/bugs/](backlog/bugs/)\n")
+        for name in "abc":
+            self.write("docs/backlog/bugs/%s.md" % name, "# %s\n\n%s\n" % (name.upper(), name))
         self.commit("backlog")
         sh(self.wt, "git", "switch", "-q", "m2/x")
         sh(self.wt, "git", "reset", "-q", "--hard", "main")
-        driver = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backlog_merge.py")
-        sh(self.wt, "git", "config", "merge.backlog.driver",
-           "python3 -I -B %s driver %%O %%A %%B %%L %%S %%X %%Y" % shlex.quote(driver))
         self.write("docs/PLAN.md", "| e3 |\n")
-        self.write("docs/BACKLOG.md", "## Bugs\n\n### A\n\na\n\n### B (taken by e3)\n\nb\n\n### C\n\nc\n")
+        self.write("docs/backlog/bugs/b.md", "# B (taken by e3)\n\nb\n")
         self.commit("docs(plan): e3 row")
         self.write("docs/briefs/M2.9a.md", "# brief\n")
         brief = self.commit("docs(briefs): M2.9a")
         self.write("pkg/b.go", "package pkg\n")
         self.commit("feat(pkg): b")
         self.push_to_origin(brief)
-        self.on_main("docs/BACKLOG.md", "## Bugs\n\n### A\n\na\n\n### B\n\nb\n\n### C\n\nc\n\n### D\n\nd\n")
-        # The renamed entry keeps its place, so the branch's change is the
-        # same after the rebase and nothing stops for a look.
+        self.on_main("docs/backlog/bugs/d.md", "# D\n\nd\n")
         code, got, err = self.run_it("--pushed-brief", "yes", fetch=True)
         self.assertEqual((code, got["verdict"], got["changed"], got["applied"]), (0, "ok", [], True), err)
-        self.assertEqual(got["push"], "git push --force-with-lease=refs/heads/m2/x:%s origin %s:refs/heads/m2/x"
-                         % (brief, self.rev("HEAD~1")))
-        self.assertEqual(sh(self.wt, "git", "show", "HEAD~1:docs/BACKLOG.md"),
-                         "## Bugs\n\n### A\n\na\n\n### B (taken by e3)\n\nb\n\n### C\n\nc\n\n### D\n\nd\n")
+        self.assertEqual(sh(self.wt, "git", "ls-tree", "-r", "--name-only", "HEAD", "docs/backlog/").split(),
+                         ["docs/backlog/bugs/%s.md" % n for n in "abcd"])
+        self.assertEqual(sh(self.wt, "git", "show", "HEAD:docs/backlog/bugs/b.md"), "# B (taken by e3)\n\nb\n")
 
     def test_a_pushed_backlog_change_with_code_is_built(self):
         _, brief = self.built_on_a_pushed_brief()
@@ -1009,6 +1005,144 @@ class RebaseTest(unittest.TestCase):
         code, got, err = self.run_it("--dry-run", "yes")
         self.assertEqual((code, got["verdict"]), (0, "ok"), err)
         self.assertEqual(self.rev("m2/x-backup"), backup)
+
+    def moved_submodule(self, copy_has_it):
+        """main moves the submodule `protocol` after the branch's worktree
+        checked it out. The clone's origin and .gitmodules name a URL that
+        fails; the repository's own copy holds the new commit or not, and
+        the shared config's URL (self.fork) does. Returns the new commit."""
+        root = os.path.dirname(self.wt)
+        sub, self.fork, self.gone = (os.path.join(root, x) for x in ("sub", "fork", "gone"))
+        top, allow = self.wt, ("-c", "protocol.file.allow=always")
+        c = ("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false")
+        os.makedirs(sub)
+        sh(sub, "git", "init", "-q", "-b", "main")
+        sh(sub, "git", *c, "commit", "-q", "--allow-empty", "-m", "a")
+        sh(top, "git", "switch", "-q", "main")
+        sh(top, "git", *allow, "submodule", "add", "-q", sub, "protocol")
+        sh(top, "git", "config", "-f", ".gitmodules", "submodule.protocol.url", self.gone)
+        self.commit("the spec")
+        sh(top, "git", "branch", "-D", "m2/x")
+        self.wt = os.path.join(root, "branch")
+        sh(top, "git", "worktree", "add", "-q", "-b", "m2/x", self.wt, "main")
+        rebase.fix_lane.submodules(self.wt)
+        sh(os.path.join(self.wt, "protocol"), "git", "remote", "set-url", "origin", self.gone)
+        self.write("docs/briefs/M2.9a.md", "# brief\n")
+        self.commit("docs(briefs): M2.9a")
+        sh(sub, "git", *c, "commit", "-q", "--allow-empty", "-m", "b")
+        new = sh(sub, "git", "rev-parse", "HEAD").strip()
+        if copy_has_it:
+            sh(os.path.join(top, "protocol"), "git", "fetch", "-q", "origin")
+        os.rename(sub, self.fork)
+        sh(top, "git", "config", "submodule.protocol.url", self.fork)
+        sh(top, "git", "update-index", "--cacheinfo", "160000,%s,protocol" % new)
+        sh(top, "git", "commit", "-q", "-m", "bump")
+        return new
+
+    def assertSubmoduleAt(self, sha):
+        clone = os.path.join(self.wt, "protocol")
+        self.assertEqual(sh(clone, "git", "rev-parse", "HEAD").strip(), sha)
+        self.assertEqual(sh(clone, "git", "remote", "get-url", "origin").strip(), self.gone)
+        self.assertEqual(sh(self.wt, "git", "status", "--porcelain"), "")
+
+    def go_test_then(self, after):
+        """rebase.go_test, then `after`: what the worktree's own step meets."""
+        real = rebase.go_test
+
+        def f(*a):
+            r = real(*a)
+            after()
+            return r
+        return mock.patch.object(rebase, "go_test", f)
+
+    def test_a_submodule_main_moved_comes_from_the_local_copy(self):
+        new = self.moved_submodule(copy_has_it=True)
+        old = sh(os.path.join(self.wt, "protocol"), "git", "rev-parse", "HEAD").strip()
+        os.rename(self.fork, self.fork + "-away")  # no URL answers
+        code, got, err = self.run_it()
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual((got["verdict"], got["applied"], got["submodules"]), ("ok", True, "updated"))
+        self.assertSubmoduleAt(new)
+        # The documented undo.
+        sh(self.wt, "git", "reset", "-q", "--keep", got["old_head"])
+        self.assertIn("protocol", sh(self.wt, "git", "status", "--porcelain"))
+        sh(self.wt, "git", "submodule", "update", "-q", "--init")
+        self.assertSubmoduleAt(old)
+
+    def test_a_submodule_commit_only_the_scratch_worktree_fetched_is_taken_from_it(self):
+        new = self.moved_submodule(copy_has_it=False)
+        with self.go_test_then(lambda: os.rename(self.fork, self.fork + "-away")):
+            code, got, err = self.run_it()
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual((got["applied"], got["submodules"]), (True, "updated"))
+        self.assertSubmoduleAt(new)
+
+    def test_a_failed_submodule_update_still_prints_the_json(self):
+        self.moved_submodule(copy_has_it=False)
+        real = rebase.fix_lane.submodules
+
+        def fails(checkout, *a, **kw):
+            if checkout == self.wt:
+                raise rebase.fix_lane.Refused("git submodule: no key")
+            return real(checkout, *a, **kw)
+        with mock.patch.object(rebase.fix_lane, "submodules", fails):
+            code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"], got["applied"]), (0, "ok", True), err)
+        self.assertEqual(got["submodules"], "failed: git submodule: no key")
+        self.assertEqual(self.rev("HEAD"), got["new_head"])
+        self.assertIn("the branch was moved", err)
+        self.assertIn("git -C %s submodule update --init" % self.wt, err)
+        self.assertFalse(os.path.exists(self.scratch))
+
+    def test_a_submodule_update_that_hangs_still_prints_the_json(self):
+        self.moved_submodule(copy_has_it=False)
+        real = rebase.fix_lane.submodules
+
+        def hangs(checkout, *a, **kw):
+            if checkout == self.wt:
+                self.assertEqual(kw.get("timeout"), rebase.SUBMODULE_TIMEOUT)
+                raise rebase.fix_lane.TimedOut("git submodule: past the deadline, killed")
+            return real(checkout, *a, **kw)
+        with mock.patch.object(rebase.fix_lane, "submodules", hangs):
+            code, got, err = self.run_it()
+        self.assertEqual((code, got["applied"]), (0, True), err)
+        self.assertEqual(got["submodules"], "failed: git submodule: past the deadline, killed")
+
+    def test_a_submodule_not_checked_out_yet_gets_the_gitmodules_origin(self):
+        # Its clone is made from a local copy, which must not stay its
+        # origin: the scratch worktree's is deleted at the end.
+        new = self.moved_submodule(copy_has_it=False)
+        gitdir = sh(self.wt, "git", "rev-parse", "--absolute-git-dir").strip()
+        sh(self.wt, "git", "submodule", "deinit", "-q", "-f", "protocol")
+        shutil.rmtree(os.path.join(gitdir, "modules"))
+        sh(self.wt, "git", "config", "submodule.protocol.url", self.fork)  # deinit dropped it from the shared config
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["submodules"]), (0, "updated"), err)
+        self.assertSubmoduleAt(new)
+
+    def test_a_submodule_the_branch_moved_comes_from_its_own_worktree(self):
+        # `git submodule update --remote` there leaves the commit in that
+        # worktree's own copy only.
+        self.moved_submodule(copy_has_it=True)
+        sh(self.wt, "git", "rebase", "-q", "main")
+        rebase.fix_lane.submodules(self.wt)
+        clone = os.path.join(self.wt, "protocol")
+        sh(clone, "git", "remote", "set-url", "origin", self.gone)
+        sh(clone, "git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+           "commit", "-q", "--allow-empty", "-m", "c")
+        new = sh(clone, "git", "rev-parse", "HEAD").strip()
+        self.commit("chore: bump the spec")
+        os.rename(self.fork, self.fork + "-away")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got and got["submodules"]), (0, "updated"), err)
+        self.assertSubmoduleAt(new)
+
+    def test_a_dry_run_leaves_the_submodule_alone(self):
+        self.moved_submodule(copy_has_it=True)
+        old = sh(os.path.join(self.wt, "protocol"), "git", "rev-parse", "HEAD").strip()
+        code, got, err = self.run_it("--dry-run", "yes")
+        self.assertEqual((code, got["applied"], got["submodules"]), (0, False, None), err)
+        self.assertSubmoduleAt(old)
 
     def test_refusals(self):
         self.write("x", "dirty\n")

@@ -3,6 +3,7 @@ package archtest
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -246,6 +247,11 @@ func TestDocSectionsExist(t *testing.T) {
 	if !strings.Contains(files["docs/PROCESS.md"], "## Safety") || files[".claude/scripts/rebase.py"] == "" {
 		t.Fatalf("listed %d .md files, without docs/PROCESS.md's Safety: the listing is wrong", len(files))
 	}
+	// A backlog's entries are parts of it, each in a file of its own.
+	named := maps.Clone(files)
+	for doc := range entryFolders {
+		named[doc], _ = withEntries(doc, files)
+	}
 	refs := 0
 	for _, d := range slices.Sorted(func(yield func(string) bool) {
 		for p := range files {
@@ -255,7 +261,7 @@ func TestDocSectionsExist(t *testing.T) {
 		}
 	}) {
 		refs += len(sectionRef.FindAllString(unfenced(files[d]), -1))
-		for _, p := range docSectionProblems(d, files[d], files) {
+		for _, p := range docSectionProblems(d, files[d], named) {
 			t.Error(p)
 		}
 	}

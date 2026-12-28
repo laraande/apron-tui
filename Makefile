@@ -14,7 +14,7 @@ SIGNIN_PATHS := cmd internal/addr internal/auth internal/client internal/proto i
 # lists the targets.
 .DEFAULT_GOAL := build
 
-.PHONY: build help check lint hooktest conform handcheck handcheck-close worktree worktree-done worktree-prune merge-drivers roi pi
+.PHONY: build help check lint hooktest conform handcheck handcheck-close worktree worktree-done worktree-prune roi pi
 
 build:
 	go build -o apron-tui ./cmd/apron-tui
@@ -37,7 +37,6 @@ help:
 	@echo "make worktree-done BRANCH=fix/x  in the main checkout: remove fix/x's worktree and branch once its PR has merged and nothing is left in it"
 	@echo "make worktree-prune       in the main checkout: offer, one by one, each branch worktree worktree-done would remove,"
 	@echo "                          then (in rex) each hand-check window whose PRs merged or closed, to close"
-	@echo "make merge-drivers        set up the docs/BACKLOG.md merge driver in this repository's git config (make worktree runs it)"
 	@echo "make roi                  the maintainer's machine: measure the last 28 days for the site's tooling ROI page and push the numbers to gh-pages"
 	@echo "make pi                   the Raspberry Pi build: ./apron-tui-linux-arm64"
 
@@ -105,13 +104,10 @@ handcheck-close:
 # then starts from the origin/main this checkout already has.
 # Then it names the rex tab after the branch, if the tab is free
 # (session_title.py; docs/PROCESS.md, "Session names").
-# It sets up the merge driver first (merge-drivers, below), so every
-# worktree merges docs/BACKLOG.md by entry.
 worktree: export WT_BRANCH = $(if $(filter command line,$(origin BRANCH)),$(BRANCH))
 worktree: export WT_DIR = $(if $(filter command line,$(origin DIR)),$(DIR),../apron-tui-$(notdir $(BRANCH)))
 worktree:
 	$(if $(WT_BRANCH),,$(error usage: make worktree BRANCH=<type>/<slug> [DIR=<dir>]))
-	python3 -I -B .claude/scripts/backlog_merge.py install
 	@git fetch -q --prune origin || echo "make worktree: git fetch origin failed; starting from the origin/main this checkout has" >&2; \
 	python3 -I -B .claude/scripts/worktree.py add "$$WT_BRANCH" "$$WT_DIR" && \
 	python3 -I -B .claude/hooks/session_title.py worktree "$$WT_BRANCH"
@@ -135,12 +131,6 @@ worktree-prune:
 	@env -u GH_TOKEN python3 -I -B .claude/scripts/worktree.py prune; s=$$?; \
 	if [ -n "$$REX_BLOCK" ]; then env -u GH_TOKEN go run ./tools/handcheck stale -close || s=1; fi; \
 	exit $$s
-
-# The merge driver .gitattributes names for docs/BACKLOG.md, in the shared
-# git config, so every worktree has it: the main checkout's copy of
-# .claude/scripts/backlog_merge.py, by absolute path, never a branch's.
-merge-drivers:
-	python3 -I -B .claude/scripts/backlog_merge.py install
 
 # The site's tooling ROI page (roi.html): tools/roi measures the last 28
 # days (today and the 27 before) from what only the maintainer's machine

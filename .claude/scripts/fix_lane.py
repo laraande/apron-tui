@@ -29,7 +29,7 @@ commit after the brief commit (the builder's fix commit) and HEAD's tree
 does not change. A batch (a brief whose Reproducing test section has a
 `### Bug <n>: "<BACKLOG title>"` heading per bug) has one fix commit per
 bug: each bug's test files land in the commit that removes that bug's
-docs/BACKLOG.md entry (when none does, the first that changes it: one
+BACKLOG entry, a file under docs/backlog/ (when none does, the first that changes it: one
 closed in part), and every commit before it has them as base does. A file
 belongs to the bug whose test it declares, else to the one whose part of
 the brief names it or, failing that, its nearest folder, else it goes with
@@ -53,6 +53,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import entries  # noqa: E402
+
 REV = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._/~^-]*$")
 TEST = re.compile(r"^Test[A-Z0-9_]\w*$")
 ZERO = "0" * 40
@@ -60,6 +63,9 @@ BACKLOG = "docs/BACKLOG.md"
 # go test's own limit for one package's tests, builds not counted: a
 # reproducing test may be red because it hangs.
 RED_TIMEOUT = "120s"
+
+# Holds a submodule's commit in its clone while submodules() updates it.
+PIN_REF = "refs/fix-lane/pin"
 
 
 class UsageError(Exception):
@@ -85,7 +91,7 @@ def env():
 
 
 def submodules(checkout, also=(), timeout=None):
-    """git submodule update --init in a scratch checkout, from the
+    """git submodule update --init in a checkout, from the
     repository's own copy of each submodule (<common git dir>/modules/<name>)
     where it has one: the shared config may point the submodule at GitHub
     over SSH, which fails when the agent refuses (memory, 2026-12-10).
@@ -94,19 +100,24 @@ def submodules(checkout, also=(), timeout=None):
     first copy that holds the commit the checkout needs is used, else the
     first that exists. A local copy without the commit needed falls back
     to the configured URL.
+    A clone the checkout already has (a branch's worktree, rebase.py) is
+    given the commit from that copy first: git fetches a missing one from
+    the clone's own origin, not from the URL set here.
     The clone keeps the local copy as origin: fine for a scratch checkout;
-    worktree.py, which also calls it for branch worktrees, points origin
-    back at the .gitmodules URL afterwards.
+    worktree.py and rebase.py, which also call it for branch worktrees,
+    point origin back at the .gitmodules URL afterwards
+    (worktree.reset_origins).
     timeout (seconds, the caller's time left: fold.py
-    rehearse): the two `submodule update` runs, the ones that clone, share
-    it; each runs in its own process group, killed with it once the time
-    is up, and TimedOut is raised (an interrupt, which no longer reaches
-    that group, kills it too and is raised as it is). The other git commands only read local copies. Without it
-    the updates run in this process group, as before (worktree.py: an
-    SSH passphrase prompt needs the terminal)."""
+    rehearse; rebase.py): the fetch into a clone already there and the two
+    `submodule update` runs, the ones that copy objects, share it; each
+    runs in its own process group, killed with it once the time is up,
+    and TimedOut is raised (an interrupt, which no longer reaches that
+    group, kills it too and is raised as it is). The other git commands
+    copy nothing. Without it these run in this process group, as before
+    (worktree.py: an SSH passphrase prompt needs the terminal)."""
     end = None if timeout is None else time.monotonic() + timeout
     common = os.path.abspath(os.path.join(checkout, git(checkout, "rev-parse", "--git-common-dir").strip()))
-    urls, local_ones = [], []
+    urls, local_ones, given = [], [], []
     # -z: "submodule.<name>.path\n<path>\0", a name may hold spaces
     for entry in git(checkout, "config", "-z", "-f", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$", check=False).split("\0"):
         key, _, path = entry.partition("\n")
@@ -124,6 +135,23 @@ def submodules(checkout, also=(), timeout=None):
         local = (has or copies)[0]
         urls += ["-c", "submodule.%s.url=%s" % (name, local)]
         local_ones.append((name, path))
+        clone = os.path.join(checkout, path)
+        if has and os.path.exists(os.path.join(clone, ".git")):
+            given.append((clone, local, sha))
+    try:
+        for clone, local, sha in given:
+            # Under a ref: git also fetches a commit that no ref reaches.
+            # A failure is left to the updates, which ask the URL.
+            update(clone, ["fetch", "-q", "--no-tags", "--no-recurse-submodules", local, "+%s:%s" % (sha, PIN_REF)], end)
+        update_twice(checkout, urls, local_ones, end)
+    finally:
+        for clone, _, _ in given:  # after a success its HEAD keeps the commit
+            git(clone, "update-ref", "-d", PIN_REF, check=False)
+
+
+def update_twice(checkout, urls, local_ones, end):
+    """submodules()' update: from the local copies (urls, the -c options
+    that name them), then, when that fails, from the configured URLs."""
     if urls and update(checkout, [*urls, "submodule", "update", "-q", "--init"], end)[0] == 0:
         return
     # The failed try left clones whose origin is the local copy: point
@@ -358,15 +386,20 @@ def bug_files(wt, base, pin, bugs):
     return out
 
 
+def backlog_at(wt, commit):
+    """The whole text of the backlog at a commit (entries.py); "" without one."""
+    return entries.rev_text(lambda *args: git(wt, *args, check=False), commit, BACKLOG)
+
+
 def bug_entries(wt, commit, bugs):
-    """The text of each bug's docs/BACKLOG.md entry at a commit (its lines),
+    """The text of each bug's BACKLOG entry at a commit (its lines),
     by the bug's number. Refused for a bug whose entry isn't there."""
-    entries = dict(check_brief().backlog_entries(git(wt, "show", commit + ":" + BACKLOG, check=False)))
+    listed = dict(check_brief().backlog_entries(backlog_at(wt, commit)))
     for g in bugs:
-        if g["title"] not in entries:
+        if g["title"] not in listed:
             raise BatchRefused("bug %d: docs/BACKLOG.md has no entry \"%s\" at the brief commit: a wrong title, or main closed or "
                                "renamed it; the planner corrects the brief, or takes the bug out of it" % (g["n"], g["title"]))
-    return {g["n"]: entries[g["title"]] for g in bugs}
+    return {g["n"]: listed[g["title"]] for g in bugs}
 
 
 def bug_commits(wt, pin, later, bugs):
@@ -379,22 +412,23 @@ def bug_commits(wt, pin, later, bugs):
     cb = check_brief()
     removed, changed = {}, {}
     for c in later:
-        if BACKLOG not in git(wt, "diff-tree", "-z", "--no-commit-id", "--name-only", "-r", "--no-renames", c).split("\0"):
+        if not any(entries.owns(BACKLOG, p) for p in
+                   git(wt, "diff-tree", "-z", "--no-commit-id", "--name-only", "-r", "--no-renames", c).split("\0")):
             continue
-        entries = dict(cb.backlog_entries(git(wt, "show", c + ":" + BACKLOG, check=False)))
+        listed = dict(cb.backlog_entries(backlog_at(wt, c)))
         for g in bugs:
-            if g["title"] not in entries:
+            if g["title"] not in listed:
                 removed.setdefault(g["n"], c)
-            elif entries[g["title"]] != was[g["n"]]:
+            elif listed[g["title"]] != was[g["n"]]:
                 changed.setdefault(g["n"], c)
     out = {**changed, **removed}
     for g in bugs:
         if g["n"] not in out:
-            raise BatchRefused("bug %d: no commit after the brief commit removes or changes its docs/BACKLOG.md entry \"%s\"; "
+            raise BatchRefused("bug %d: no commit after the brief commit removes or changes its BACKLOG entry \"%s\"; "
                                "each bug's fix commit does that" % (g["n"], g["title"]))
         same = [n for n in sorted(out) if out[n] == out[g["n"]]]
         if len(same) > 1:
-            raise BatchRefused("bugs %s: commit %s removes or changes the docs/BACKLOG.md entry of each; "
+            raise BatchRefused("bugs %s: commit %s removes or changes the BACKLOG entry of each; "
                                "each bug has a fix commit of its own, which removes its own entry"
                                % (" and ".join(map(str, same)), out[g["n"]][:12]))
     return out

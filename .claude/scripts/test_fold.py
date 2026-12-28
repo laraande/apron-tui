@@ -236,6 +236,26 @@ class FoldTest(Repo):
         self.assertTrue(test_fix_lane.gone(pidfile))
         self.assertUntouched(head)
 
+    def test_a_submodule_the_branch_moved_comes_from_its_own_worktree(self):
+        # The commit is in the branch worktree's own copy only, and no URL
+        # answers.
+        root = os.path.dirname(self.wt)
+        sub, top = os.path.join(root, "sub"), self.wt
+        c = ("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false")
+        os.makedirs(sub)
+        sh(sub, "git", "init", "-q", "-b", "main")
+        sh(sub, "git", *c, "commit", "-q", "--allow-empty", "-m", "a")
+        sh(top, "git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "protocol")
+        self.base = self.commit("the spec")
+        self.wt = os.path.join(root, "branch")
+        sh(top, "git", "worktree", "add", "-q", "-b", "m2/y", self.wt, "HEAD")
+        fold.fix_lane.submodules(self.wt)
+        sh(os.path.join(self.wt, "protocol"), "git", *c, "commit", "-q", "--allow-empty", "-m", "b")
+        self.commit("chore: bump the spec")
+        os.rename(sub, sub + "-away")
+        code, got, err = self.rehearse()
+        self.assertEqual((code, got and got["verdict"]), (0, "ok"), err)
+
     def main_moves(self, text):
         """main gains a commit changing pkg/a.go; the branch stays on the old base. Returns main's head."""
         head = self.rev("HEAD")

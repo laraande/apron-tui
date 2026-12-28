@@ -39,7 +39,8 @@
 #   PAGES_HEALTH_MAIN    set when main's tool draws the health page: it
 #                        gets main's docs/health
 #   PAGES_BACKLOG_MAIN   set when main's tool draws the backlog page: it
-#                        gets main's docs/BACKLOG.md and docs/TOOLING.md,
+#                        gets main's docs/BACKLOG.md and docs/TOOLING.md
+#                        with their entries (docs/backlog, docs/tooling),
 #                        and keeps the day's counts in the site's
 #                        data/backlog/<date>.json
 #   PAGES_CHANGES        a preview publish: the pull request's changes to
@@ -49,8 +50,8 @@
 #                        site's list of proposed mockups
 #   PAGES_INDEX_PREVIEW  the pull request's build, PAGES_PLAN_PREVIEW its
 #                        PLAN.md, PAGES_NOTES_PREVIEW its docs/journal,
-#                        PAGES_BACKLOG_PREVIEW its docs (for BACKLOG.md
-#                        and TOOLING.md) and
+#                        PAGES_BACKLOG_PREVIEW its docs (for BACKLOG.md,
+#                        TOOLING.md and their entries) and
 #                        PAGES_REF_PREVIEW its branch (the plan page's
 #                        brief links and the backlog page's links;
 #                        main when unset):
@@ -233,10 +234,17 @@ for attempt in 1 2 3 4 5; do
 		fi
 		if [ -n "${PAGES_BACKLOG_MAIN:-}" ]; then
 			# A file that moved costs its part of the page, not the publish.
-			if git show FETCH_HEAD:docs/BACKLOG.md > "$work/backlog.md"; then
-				args+=(-backlog "$work/backlog.md")
-				if git show FETCH_HEAD:docs/TOOLING.md > "$work/tooling.md"; then
-					args+=(-tooling "$work/tooling.md")
+			rm -rf "$work/backlogs"
+			mkdir "$work/backlogs"
+			for f in docs/BACKLOG.md docs/backlog docs/TOOLING.md docs/tooling; do
+				if git cat-file -e "FETCH_HEAD:$f" 2>/dev/null; then
+					git archive FETCH_HEAD "$f" | tar -x -C "$work/backlogs"
+				fi
+			done
+			if [ -f "$work/backlogs/docs/BACKLOG.md" ]; then
+				args+=(-backlog "$work/backlogs/docs/BACKLOG.md")
+				if [ -f "$work/backlogs/docs/TOOLING.md" ]; then
+					args+=(-tooling "$work/backlogs/docs/TOOLING.md")
 				else
 					echo "::warning::no docs/TOOLING.md on main: the backlog page has no tooling counts" >&2
 				fi

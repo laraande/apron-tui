@@ -146,7 +146,8 @@ class DocsOnlyTest(unittest.TestCase):
     def test_planning_files_run_the_tests_that_read_them(self):
         cmds = list_commands()
         for path, pattern in (("docs/PLAN.md", "docs/PLAN.md"), ("docs/TERMINALS.md", "docs/TERMINALS.md"),
-                              ("docs/BACKLOG.md", "docs/BACKLOG.md"),
+                              ("docs/BACKLOG.md", "docs/BACKLOG.md"), ("docs/backlog/bugs/x.md", "docs/backlog/*"),
+                              ("docs/tooling/parked/other/x.md", "docs/tooling/*"),
                               ("docs/health/2026-12-04-m2.2.md", "docs/health/*"), ("docs/journal/x.md", "docs/journal/*"),
                               ("docs/chain/nits.md", "docs/chain/*"), ("docs/chain/proposals.md", "docs/chain/*"),
                               ("docs/review/STANDARDS.md", "docs/review/*"), ("docs/review/nits/fix/x.md", "docs/review/*"),

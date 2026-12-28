@@ -327,7 +327,14 @@ through the fix lane. What differs from a slice:
   (`changed`). `--dry-run yes` moves nothing. `--accept-changed yes`
   moves the branch despite a changed file, once the planner has looked
   at the file. The JSON it prints has `old_head`: `git reset --keep
-  <old_head>` undoes it.
+  <old_head>`, then `git submodule update --init` (the reset leaves the
+  submodules where they are), undoes it.
+  The worktree's submodules follow the branch, from the repository's own
+  copy where it holds the commit. If that fails, the branch has moved all
+  the same: `submodules` in the JSON says `failed` and why, and stderr has
+  the command to run before anything is tested or committed in the
+  worktree, which shows `protocol` as changed until then: a `git commit
+  -a` would take main's submodule move back.
 - **A slice claimed as a draft PR** (pushed without `-u` after its
   brief commit) takes `--pushed-brief yes` at that rebase: its rebase
   rewrites commits origin holds, and it may conflict with
@@ -337,14 +344,10 @@ through the fix lane. What differs from a slice:
   the flag is needed whenever origin holds them. `rebase.py` asks
   origin fresh and goes on only when origin holds nothing but the
   branch's leading pre-build commits (each changes `docs/PLAN.md`,
-  `docs/BACKLOG.md`, `tools/pages-index/techtree.json` or slice briefs
-  and nothing else; no merge, no fixup, nothing HEAD lacks). It
+  `docs/BACKLOG.md` or its entries, `tools/pages-index/techtree.json`
+  or slice briefs and nothing else; no merge, no fixup, nothing HEAD lacks). It
   refuses a fix branch, and a rebase that drops one of those commits
-  or folds other files into one. A claim that renames two BACKLOG
-  entries next to each other, or renames one and adds one beside it,
-  still stops as `changed` when main has changed the file too: no
-  rename to the merge driver, they move to the end of the section.
-  Look, then `--accept-changed yes`. Once the branch has moved, its
+  or folds other files into one. Once the branch has moved, its
   JSON's `push` is the `git push --force-with-lease=...` that puts the
   rebased counterparts of origin's commits there; the built commits
   stay local. The planner runs it without asking when the rebase is
@@ -357,8 +360,8 @@ through the fix lane. What differs from a slice:
   and its lease is on the head rebase.py fetched. Otherwise (a file
   accepted with `--accept-changed yes`, a conflict resolution rerere
   replayed, a claim commit the fold changed) it asks the user first;
-  if the user declines, `git reset --keep <old_head>` undoes the
-  rebase before anything else is committed. A push the lease rejects
+  if the user declines, the rebase is undone (`old_head`, above)
+  before anything else is committed. A push the lease rejects
   (origin's claim moved after rebase.py fetched it) is undone the
   same way, told to the user, and the rebase run again.
 - **A fix branch** whose brief commit still holds the reproducing
@@ -397,29 +400,12 @@ through the fix lane. What differs from a slice:
     file one side deleted. The next run then stops with `conflict`
     again, or with `fail` when a test catches the missing edit, and
     otherwise says nothing. The planner asks the user how to go on.
-- **`docs/BACKLOG.md` merges by entry** (`.gitattributes`,
-  `.claude/scripts/backlog_merge.py`; `make worktree` sets the driver up,
-  `make merge-drivers` in any other checkout). The driver applies each
-  side's added, removed and changed entries, a new one at the end of
-  its section and the branch's after main's, in a local rebase and a
-  local merge of main alike. One entry removed and one added at the
-  same place in a section are a rename, which keeps its place. Two
-  different changes to one entry, an entry one side changed or renamed
-  and the other removed, an entry the two sides renamed differently, a
-  title twice in one section, an entry whose section the other side
-  removed, and entries reordered (unless both sides did it the same
-  way) fall back to `git merge-file`, which stops with
-  markers where the changes overlap; a clone without the driver stops
-  on any conflict. GitHub runs no merge drivers: its PR page shows two
-  appends as a conflict, resolved by a local merge of main. The driver
-  git runs is the main checkout's copy, so a rebase in a worktree
-  never runs a branch's changed copy. After a merge of main,
-  `backlog_merge.py check` reads the merge commit and names each entry
-  where it differs from main other than by the branch's own changes,
-  each of those changes it lost, and each entry not in main's place,
-  unless the branch added or moved it itself. It can name one after a
-  merge the driver made, which puts an entry main added in the middle
-  of a section at the section's end: move it to main's place.
+- **A backlog entry is a file of its own** (`docs/BACKLOG.md`'s intro),
+  so branches that add, change or close different entries merge with no
+  conflict, here and on GitHub. A conflict in one entry is two changes
+  to it, or one side's change to an entry the other closed: resolve it
+  by what each side did, never by keeping a closed entry because the
+  merge offers it.
 - **A brief changed at a rebase** (a decision reworded, a NOTES number
   moved) is a brief change like any other (slice-brief's procedure): it
   is agreed as "Who decides" (above) says, and `check_brief.py --staged`
@@ -700,8 +686,8 @@ and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 | `rebase.py` | the planner; pr-ready, step 4 ("Rebasing a branch"); `--dry-run yes`: the workflow's final check |
 | `fold.py` | `rehearse`: the workflow's final check and pr-ready, step 4, for a slice's claim `rebase.py` refuses; its helpers: `rebase.py` |
 | `fix_lane.py` | `rebase.py`; pr-ready, step 4 ("Fixes"); `move`: fix-brief, during pr-ready step 4; imported by `fold.py`, `worktree.py` and `check_brief.py --staged` |
-| `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune`; `scratch` by hand (CLAUDE.md, Testing standard); imported by `maintain.py` |
-| `backlog_merge.py` | the BACKLOG merge driver and its `check` (also run by the merge watch: pr-ready, step 5); `install`: `make worktree` and `make merge-drivers` |
+| `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune`; `scratch` by hand (CLAUDE.md, Testing standard); imported by `maintain.py` and `rebase.py` |
+| `entries.py` | reads a backlog with its entries: the `tools-session`, `fix-session`, `bug-report` and `maintain` skills; imported by `fix_lane.py`, `rebase.py`, `maintain.py` and `check_brief.py` |
 | `next_pr.py` | the merge watch (pr-ready, step 5): which PR merges next; imported by `maintain.py` |
 | `maintain.py` | the `maintain` skill (`report`); `plan`: a slice's start (slice-brief, step 4), and the `tools-session` skill for a tooling milestone's row |
 | `notes_numbers.py` | `check`: `mark-ready.sh`, and pr-ready, step 5, before `gh pr ready`; `next`: whoever adds a NOTES.md entry (e.g. the builder; pr-ready, step 3) or names a new one in a brief |

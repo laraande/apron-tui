@@ -4058,7 +4058,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+K` | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
 | Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft), `Ctrl+K` (the draft stays; the switcher opens in its place) | The switcher's box, D§8.3 |
-| Member list | `MEMBERS` | `Ctrl+U` on an empty input, `/members` | `Esc`, `q` | |
+| Member list *(planned)* | `MEMBERS` | `/members` | `Esc`, `q` | |
 | Help | `HELP` | `F1`, `?` in selection, `/keys` | `Esc`, `q` | `/` filters; the scroll keys (`PgUp`/`PgDn`, `Shift+Up`/`Down`) do nothing under it, whichever mode opened it |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
 | Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor, `/log` | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
@@ -4112,6 +4112,10 @@ handled as `Esc` followed by the key.
 
 ### 8.3 Keys
 
+The tables here say what is built. The whole set agreed in the key review
+(the user, 2026-12-28), with the reason for each key and the ones that move
+in M4.1, is in [KEYS.md](KEYS.md); each slice that moves a key updates both.
+
 Decision 9, with UX-3. **Every action has at least one binding from the
 legacy-safe set**: Ctrl+letter (other than the ones a terminal keeps), Enter,
 Tab, Esc, the arrow keys, plain keys in selection mode, and slash commands.
@@ -4125,7 +4129,7 @@ A test walks the binding table and fails if an action has only extras.
 | Room switcher | `Ctrl+K` (always the switcher) | - |
 | Next / previous room | `Ctrl+N` / `Ctrl+P` | - |
 | Room by number | `1`–`9` in selection mode and in the sidebar cursor | `Alt+1`–`Alt+9` |
-| Member list | `Ctrl+U` when the input is empty (otherwise it deletes the line), `/members` | - |
+| Member list *(planned)* | `/members` | - |
 | Selection mode | `Esc`; `Up` in an empty input (unless `up_edits_last`, D§8.3) | - |
 | Scroll the pane | `j`/`k`, `g`/`G`, `Space`/`b` in selection mode; mouse wheel | `PgUp`/`PgDn`, `Shift+Up`/`Shift+Down` |
 | Sidebar cursor | `Left`/`h` in selection mode; in it `Up`/`Down`, `k`/`j`, `g`/`G`, `Enter`, `Right`/`l` (D§8.4) | - |
@@ -7875,8 +7879,7 @@ Recovery is built and proven headless first, then the shell on top.
   at most six times per room; notification text holds no `<`, `&`, or `;`
   [S-L7]. `notify_passthrough = "tmux"` wraps the sequences; `/notify test`
   [UX-22].
-- `Ctrl+U` on an empty input shows members with status; with text it deletes
-  the line [decision 9].
+- `/members` shows members with status; `Ctrl+U` only deletes [decision 9].
 - `tail` (and later `pipe`) sends `status {idle: 0}` after sign-in, when the
   server has `status` (D§8.9).
 - The memory limits of D§4.6 hold under a fakeserver that sends 100 000
@@ -8057,7 +8060,7 @@ The review's list "spec §5 items the design omits" is covered by S-M1, S-M2
 | UX-11 | `?` on an empty input | fixed | D§8.3, D§8.7 | `?` only in selection; `/keys`. `/help` goes to the server, and the client adds a line that points to `/keys` (V-UX-10). |
 | UX-12 | `Up` and input history | fixed | D§8.3 | Decision 1. History on `Ctrl+R`: the suggested `Ctrl+Up`/`Alt+Up` do not always arrive. |
 | UX-13 | `Ctrl+N`/`Ctrl+P`/`Tab` in popups | fixed | D§8.3 | M3. |
-| UX-14 | `Ctrl+U` shadows kill-line | fixed | D§8.3 | Decision 9. M4. |
+| UX-14 | `Ctrl+U` shadows kill-line | fixed | D§8.3 | Decision 9; since the key review (2026-12-28) `Ctrl+U` only deletes. M4. |
 | UX-15 | Mouse | fixed | D§8.1 | Decision D2: on by default, tap selects, `Ctrl+Y` toggles (V-UX-4). M2. |
 | UX-16 | Reaction picker | fixed | D§8.6 | M3. |
 | UX-17 | Expanded terminal embed | fixed | D§8.10 | M4. |

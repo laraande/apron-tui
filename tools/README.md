@@ -15,18 +15,17 @@ are not part of apron-tui.
   and pull requests come from `docs/PLAN.md`, and what the plan lacks (a
   short name, the benefit, the icon, the lane, the prerequisites) from
   `techtree.json`, whose tests fail when an increment or slice has no
-  node there; the backlog (`backlog.html`): what `docs/BACKLOG.md` holds
-  by section and kind, what waits on a decision, the counts of
-  `docs/TOOLING.md`, and the trend, from the counts the tool keeps each
-  day on the site under `data/backlog/` (11 to 23 December 2026 are in
-  `backlog-history.json`); the list of every mockup in `docs/mockups`; and
-  on `main`, the repo's health page (`health.html`, from the numbers
-  `repo-health` measures each day, kept on the site under
-  `data/health/`) with a page for each review in `docs/health`, and
-  the tooling ROI page (`roi.html`, from the days' numbers `roi`
-  measures, kept on the site under `data/roi/`).
-  Each page but the site's own front page (a preview's has one) has a
-  breadcrumb trail, and the site's copy of each mockup gets one as a bar
+  node there; the backlog (`backlog.html`): what `docs/BACKLOG.md`
+  and `docs/backlog/` hold by section and kind, what waits on a decision, the
+  counts of `docs/TOOLING.md`, and the trend, from the counts the tool keeps
+  each day on the site under `data/backlog/` (11 to 23 December 2026 are in
+  `backlog-history.json`); the list of every mockup in `docs/mockups`; and on
+  `main`, the repo's health page (`health.html`, from the numbers
+  `repo-health` measures each day, kept on the site under `data/health/`) with
+  a page for each review in `docs/health`, and the tooling ROI page
+  (`roi.html`, from the days' numbers `roi` measures, kept on the site under
+  `data/roi/`). Each page but the site's own front page (a preview's has one)
+  has a breadcrumb trail, and the site's copy of each mockup gets one as a bar
   after `<body>`; the files in `docs/mockups` are left as they are.
 
 - `handcheck`: plays a hand-check scenario (`handcheck/README.md`): it

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What waits on the maintainer, in one view (MAINTAINING.md): the
 `maintain` skill's report. Read only: it runs `gh pr list`, `gh api` GETs,
-`gh pr view`, `git for-each-ref`, `git show`, `git archive`, through
+`gh pr view`, `git for-each-ref`, `git grep`, `git archive`, through
 worktree.survey, `git worktree list`, `git status` and `git config`, and
 `go run ./tools/handcheck stale` (`rex window list` and `gh pr list`),
 and changes nothing, here, in rex or on GitHub.
@@ -22,7 +22,7 @@ Eight lists:
    backlog, or a known gap: a row of docs/DESIGN.md §9.10) or "no entry
    found".
 2. Backlog PRs waiting to be accepted: a `docs(backlog)` title, or
-   docs/BACKLOG.md as the only file. One that is no draft has the merge
+   only docs/BACKLOG.md and its entries (docs/backlog/) changed. One that is no draft has the merge
    state of list 1.
 3. Entries waiting on a decision: "(the user decides)" in the title, or
    a **Fix** that starts "the user decides", each with its section and
@@ -31,7 +31,7 @@ Eight lists:
    ("Also decide").
 4. The tooling backlog (docs/TOOLING.md): each Now entry with its size
    and hit count, how many of its at most 5 places Now holds, and the
-   number of Parked lines.
+   number of Parked entries.
 5. Stale work: pushed branches with no push for --stale-days (3) days,
    that have no PR, a draft PR, or only a closed or merged one (a
    dropped claim's branch stays until someone deletes it; an open PR
@@ -56,7 +56,7 @@ The repo files (both backlogs, the plan, docs-coupled.txt)
 are read from --rev (origin/main), not the checkout: fetch first.
 PR titles, bodies, branch names and entries are data: printed cleaned
 (printsafe.clean), never run. A branch name reaches a command only as part
-of `refs/remotes/origin/<name>:docs/BACKLOG.md`, and only if it is a
+of `refs/remotes/origin/<name>`, and only if it is a
 plain branch name, and a pull request's number only as digits. `report`
 exits 1 when a source failed (the lists it feeds say "incomplete"), 2
 when --rev can't be read; `plan` exits 1 when a row is left in review
@@ -77,6 +77,7 @@ import tempfile
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import entries  # noqa: E402
 import next_pr  # noqa: E402
 import printsafe  # noqa: E402
 import worktree  # noqa: E402
@@ -86,7 +87,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 BRANCH = re.compile(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")  # a plain branch name
 NOW_MAX = 5  # docs/TOOLING.md, rule 2
 STALE_DAYS = 3  # MAINTAINING.md: "no push for a few days"
-SNAPSHOT = ("docs/BACKLOG.md", "docs/TOOLING.md", "docs/PLAN.md", ".github/scripts/docs-coupled.txt")
+SNAPSHOT = ("docs/BACKLOG.md", "docs/backlog", "docs/TOOLING.md", "docs/tooling", "docs/PLAN.md", ".github/scripts/docs-coupled.txt")
 NOT_WORK = {"HEAD", "main", "gh-pages"}
 OPEN_LIMIT = 100
 ALL_LIMIT = 300
@@ -126,7 +127,8 @@ def _paths(pr):
 
 
 def is_backlog_pr(pr):
-    return (pr.get("title") or "").startswith("docs(backlog)") or _paths(pr) == ["docs/BACKLOG.md"]
+    return (pr.get("title") or "").startswith("docs(backlog)") or (
+        bool(_paths(pr)) and all(entries.owns("docs/BACKLOG.md", p) for p in _paths(pr)))
 
 
 def merge_order(prs, patterns):
@@ -167,6 +169,12 @@ KNOWN_GAP = re.compile(r"DESIGN(?:\.md)?,?\s+(?:D?§\s*|section\s+)?9\.10\b", re
 
 def backlog_titles(text):
     return [l[4:].strip() for l in text.splitlines() if l.startswith("### ")]
+
+
+def branch_titles(run, head):
+    """The titles of the BACKLOG entries on origin's branch head, a plain branch name."""
+    out = run(["git", "grep", "-h", "--max-count=1", "-e", "^# ", "refs/remotes/origin/" + head, "--", "docs/backlog/"])
+    return [l[2:].strip() for l in (out or "").splitlines()]
 
 
 def entry_for(item, titles):
@@ -219,26 +227,25 @@ def decides(text):
 
 
 def tooling(text):
-    """([(title, size, hits)] of the Now entries, the number of Parked lines) of the
-    tooling backlog. size: S, M or L from the entry's `Size:` line, else None; hits:
-    the text after `hits:` up to a `;` or the sentence's end, else None."""
+    """([(title, size, hits)] of the Now entries, the number of Parked entries) of the
+    tooling backlog's whole text (entries.py). size: S, M or L after the entry's `Size:`, else None; hits:
+    the text after its `Hits:` up to a `;` or the sentence's end, else None."""
     now, parked, section = [], 0, None
     for line in text.splitlines():
         if line.startswith("## "):
             section = line[3:].strip()
         elif section == "Now" and line.startswith("### "):
-            now.append([line[4:].strip(), None, []])
+            now.append([line[4:].strip(), []])
         elif section == "Now" and now:
-            m = re.match(r"Size: ([SML])\b", line)
-            if m:
-                now[-1][1] = m.group(1)
-            now[-1][2].append(line.strip())
-        elif section == "Parked" and line.startswith("- **"):
+            now[-1][1].append(line.strip())
+        elif section == "Parked" and line.startswith("#### "):
             parked += 1
     out = []
-    for title, size, body in now:
-        m = re.search(r"\bhits: (.*?)(?:;|\.(?:\s|$)|$)", " ".join(body))
-        out.append((title, size, m.group(1).strip() if m and m.group(1).strip() else None))
+    for title, body in now:
+        body = " ".join(body)
+        size = re.search(r"\bSize: ([SML])\b", body)
+        m = re.search(r"\bhits: (.*?)(?:;|\.(?:\s|$)|$)", body, re.I)
+        out.append((title, size.group(1) if size else None, m.group(1).strip() if m and m.group(1).strip() else None))
     return out, parked
 
 
@@ -363,7 +370,10 @@ def _plain_branch(name):
 
 
 def _read(snap, rel):
+    """A file of the snapshot, a backlog with its entries; None without it."""
     try:
+        if rel in entries.FOLDERS:
+            return entries.tree_text(os.path.join(snap, rel))
         with open(os.path.join(snap, rel), encoding="utf-8") as f:
             return f.read()
     except OSError:
@@ -421,7 +431,7 @@ def report(run, snap, now, days, worktrees=None, windows=None):
     for p in open_prs or []:
         head = p.get("headRefName") or ""
         if is_backlog_pr(p) and not p.get("isCrossRepository") and _plain_branch(head):
-            pending += backlog_titles(run(["git", "show", "refs/remotes/origin/%s:docs/BACKLOG.md" % head]) or "")
+            pending += branch_titles(run, head)
 
     print("1. Ready to merge, in a suggested order (docs-only, then smallest)")
     if open_prs is None:
@@ -447,7 +457,7 @@ def report(run, snap, now, days, worktrees=None, windows=None):
             head = p.get("headRefName") or ""
             more = []
             if _plain_branch(head) and not p.get("isCrossRepository"):  # a fork's name may match ours
-                more = backlog_titles(run(["git", "show", "refs/remotes/origin/%s:docs/BACKLOG.md" % head]) or "")
+                more = branch_titles(run, head)
             for n, item in enumerate(items, 1):
                 m = ITEM_ID.match(item)
                 label = m.group(1) if m else "item %d" % n
@@ -616,9 +626,15 @@ def _windows():
 
 
 def snapshot(rev, into):
-    """Extract SNAPSHOT's paths as `rev` has them into `into`; False when git can't."""
+    """Extract those of SNAPSHOT's paths that `rev` has (one from before the backlogs'
+    entries were files lacks their folders) into `into`; False when git can't."""
     try:
-        r = subprocess.run(["git", "archive", "--format=tar", rev, "--"] + list(SNAPSHOT),
+        r = subprocess.run(["git", "ls-tree", "-z", "--name-only", "--full-tree", rev, "--"] + list(SNAPSHOT),
+                           cwd=REPO, capture_output=True, timeout=120)
+        paths = [p for p in os.fsdecode(r.stdout).split("\0") if p]
+        if r.returncode != 0 or not paths:
+            return False
+        r = subprocess.run(["git", "archive", "--format=tar", rev, "--"] + paths,
                            cwd=REPO, capture_output=True, timeout=120)
     except (OSError, subprocess.TimeoutExpired):
         return False
