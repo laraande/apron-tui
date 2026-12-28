@@ -78,6 +78,49 @@ later, which the fix lane does not work. That section's intro says
 which such bugs stay here (security, the wrong account, server or room,
 lost data, a crash or a stall: the §9.10 list).
 
+### Commands print an address with its query in some errors
+
+- **Kind:** bug
+- **What goes wrong:** three kinds of error print a secret that an address or a
+  link holds: its query, user name or password, or the token after a link's
+  `#`. docs/COMMANDS.md ("Server addresses") says that the query is not
+  printed.
+  - A mistake in `servers.toml`: the parser's error is printed as it is, and
+    it quotes the file. An address where a key belongs
+    (`"wss://h.example/?key=SECRET" = 1`) gives `unknown key
+    "wss://h.example/?key=SECRET"`, and a key set twice gives `Key
+    '"?key=SECRET"' has already been defined`. `login`, `logout`, `tail`,
+    `check` and the UI's start print it, and so does the notice in the UI's
+    Preferences (`config.Recheck`, then `errText` in `cmd/apron-tui/ui.go`).
+  - An argument too many, or one that is no command: `login`, `logout`,
+    `keys`, `tail` and `config init` print `unexpected argument
+    wss://h.example/?key=SECRET`, `config` prints `unknown subcommand` with
+    it, and `apron-tui wss://h.example/?key=SECRET` prints `unknown command`
+    with it. A pasted sign-in or invite link is printed whole too, with the
+    token after its `#` (`https://chat.example/login#token=SECRET`).
+  - A pasted sign-in or invite link as an entry of `servers.toml`
+    (`address = "https://chat.example/login#token=SECRET"`): `servers` and
+    `check` print the entry with its token, and so does the UI (`badEntry`).
+    The query goes, but `entryShown` (`cmd/apron-tui/ui.go`) keeps what
+    follows the `#`.
+
+  `apron-tui servers` does only the third (for the others: `listError` and
+  `argShown`, `cmd/apron-tui/serverscmd.go`).
+- **Where seen:** 2026-12-28, the reviews of fix-servers-command, then by
+  hand with each command named above. What the UI shows (its start, its
+  Preferences and a bad entry) is read from the code (`loadConfig`,
+  `cmd/apron-tui/setup.go`; `badEntry`, `cmd/apron-tui/ui.go`), not tried.
+- **Severity:** medium: a secret is shown, but only after a mistake in the
+  file or on the command line, and only on the user's own terminal or in a
+  log of its stderr.
+- **Fix:** the fix lane. Word a `config.ContentError` of `servers.toml` in
+  one place for every caller, as `listError` does; an error of `config.toml`
+  keeps its words. `config.UpdateServers`' callers read the same file. Print
+  each argument through `argShown`. `entryShown` keeps the fragment on
+  purpose, since it can be what is wrong with the entry, so what to show in
+  its place is part of the fix. A test for each command, and one each for
+  the Preferences notice and a bad entry in the UI.
+
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once M2 is done and
@@ -436,27 +479,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** the palette lists the commands that work in the current
   context with their bindings, runs one on `Enter`, has golden tests like
   the switcher's, and docs/GUIDE.md and the help list its key.
-
-### `apron-tui servers`: the server list on the command line
-
-- **Kind:** feature
-- **What:** a command that prints, for each server in `servers.toml`, what
-  the UI's server panel shows at its top (docs/DESIGN.md §8.13): the
-  address (without its query, which may carry a secret), whether an account is stored (scheme and `user_id`, never the
-  token), and where its files are. Useful over SSH,
-  and when the UI does not start.
-- **Proposal:** offline (the files only). What the server says about
-  itself (`title`, protocol version, capabilities) is already
-  `apron-tui check`, moved forward on its own (the user, 2026-12-05): it
-  connects without signing in, also to a server that is not listed, and
-  follows the insecure-connection rule (N79). Output through
-  `internal/out` and `sanitize`, like `tail`.
-- **Why later:** the user chose it as an optional extra to the server
-  panel (2026-12-04); the panel is merged (#254, with its top section in
-  #269), so it is unblocked and waits to be picked.
-- **Done when:** docs/COMMANDS.md lists the command; golden tests
-  for one, several,
-  and no servers, and an address with a query printed without it.
 
 ### Start on the defaults when `config.toml` does not load
 

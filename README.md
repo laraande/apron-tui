@@ -94,7 +94,7 @@ there yet. [HISTORY.md](HISTORY.md) has what's new each week, and
 
 - [Using apron-tui](docs/GUIDE.md): every part of the chat UI, in detail
 - [Commands](docs/COMMANDS.md): `login`, `tail`, `logout`, `check`, `keys`,
-  `config`, and how server addresses work
+  `config`, `servers`, and how server addresses work
 - [Configuration](docs/CONFIGURATION.md): settings, and where files are kept
 
 ## Settings
