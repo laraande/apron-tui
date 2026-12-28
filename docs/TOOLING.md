@@ -47,14 +47,6 @@ that created this file (`git log -S'<title>' -- docs/BACKLOG.md`).
 
 ## Now
 
-### A hand-check scenario that sets its pane's size
-
-What hurt: every scenario runs at the run's `-size` (100x30), and a run at
-another size can't be published, so a small pane's screen is checked by hand.
-Evidence: fix-short-screen-compact-layout (C8) and fix-menu-choice-four-rows
-(C10), both at 4 rows. Hits: 2. Fix sketch: a scenario line that sets the
-pane's columns and rows, kept in the published report. Size: M.
-
 ### rebase.py stops after its reset when main moved the submodule
 
 What hurt: once main has a newer `protocol` commit, `rebase.py` passes every

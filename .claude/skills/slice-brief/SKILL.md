@@ -454,8 +454,9 @@ Rules for the parts:
 
 - Read each checklist item that names a mode or a width, or is checked
   at one (a `hc` item runs at the hand-check runner's default 100
-  columns, `tools/handcheck -size`), against every decision in that mode
-  and at that width: work out what the decisions put on screen there.
+  columns and 30 rows, unless its scenario has a `size` step), against
+  every decision in that mode and at that width: work out what the
+  decisions put on screen there.
   Where the item and a decision differ, settle which one changes (the
   user, when the decision is theirs), and fix the brief. M2.4g's C21
   said the hint shows in SELECT; its hand check ran at 100 columns,

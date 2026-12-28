@@ -87,10 +87,11 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 			return err
 		}
 	}
-	var cols, rows int
-	if _, err := fmt.Sscanf(*size, "%dx%d", &cols, &rows); err != nil || cols < 20 || rows < 5 {
-		return fmt.Errorf("-size %q: want COLUMNSxROWS, such as 100x30", *size)
+	z, ok := parseSize(*size)
+	if !ok || z.cols < 20 || z.rows < 5 {
+		return fmt.Errorf("-size %q: want COLUMNSxROWS, 20x5 to 999x999, such as 100x30 (a scenario's `size` step takes a smaller one)", *size)
 	}
+	cols, rows := z.cols, z.rows
 	*session = sessionOr(*session)
 	if *session == "" {
 		return fmt.Errorf("no rex session: REX_BLOCK is not set; run it in a rex terminal, or pass -session")

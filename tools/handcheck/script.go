@@ -40,7 +40,7 @@ func (s step) String() string {
 // clientCmds take `on N` and act on a client pane.
 var clientCmds = map[string]bool{
 	"start": true, "quit": true, "key": true, "type": true,
-	"see": true, "see-not": true, "seen": true, "row": true, "status": true,
+	"see": true, "see-not": true, "seen": true, "row": true, "status": true, "size": true,
 }
 
 // parseFile reads a scenario, with its includes, into steps.
@@ -386,6 +386,13 @@ func validate(s step) error {
 		if len(a) > 1 || len(a) == 1 && a[0] != "half-blocks" {
 			return fmt.Errorf("start [half-blocks]")
 		}
+	case "size":
+		if len(a) == 1 {
+			if _, ok := parseSize(a[0]); ok {
+				return nil
+			}
+		}
+		return fmt.Errorf("size COLUMNSxROWS, each 1 to 999, such as 44x4")
 	case "quit", "pause":
 		if len(a) != 0 {
 			return fmt.Errorf("takes no arguments")
@@ -471,6 +478,25 @@ func postOptions(rest []string) (link, mentions []string, ok bool) {
 // mediaTypeRE is what `share ... type TYPE` takes: a type and a subtype,
 // without parameters.
 var mediaTypeRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+_-]*/[A-Za-z0-9][A-Za-z0-9.+_-]*$`)
+
+// sizeRE is what the `size` step and the -size flag take.
+var sizeRE = regexp.MustCompile(`^([1-9][0-9]{0,2})x([1-9][0-9]{0,2})$`)
+
+// paneSize is a pane's size in columns and rows.
+type paneSize struct{ cols, rows int }
+
+func (z paneSize) String() string { return fmt.Sprintf("%dx%d", z.cols, z.rows) }
+
+// parseSize reads COLUMNSxROWS, each 1 to 999.
+func parseSize(a string) (paneSize, bool) {
+	m := sizeRE.FindStringSubmatch(a)
+	if m == nil {
+		return paneSize{}, false
+	}
+	cols, _ := strconv.Atoi(m[1]) // at most three digits
+	rows, _ := strconv.Atoi(m[2])
+	return paneSize{cols, rows}, true
+}
 
 // typingSeconds is how long a `typing USER ROOM [SECONDS]` step says the
 // user types: 8 (the spec's example, 4.6) when it gives no number, 0 to

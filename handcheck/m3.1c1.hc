@@ -7,11 +7,11 @@
 # commands come after apron-tui's (handcheck/m3.1c4.hc), so the count in
 # the edge includes them and the ▶ does not wrap to /quit.
 #
-# Not here (the scenario language cannot resize the pane, press a key
-# through a multiplexer or tap): under 60 columns the list takes the
-# whole width; in rex, a lone Esc closes it and Esc then k typed quickly
-# closes it and types k (item 20); taps and the wheel do nothing while
-# it is open. The PR's checkboxes say so.
+# Not here (left to hand checks; written before the runner had `size`, and
+# it cannot press a key through a multiplexer or tap): under 60 columns
+# the list takes the whole width; in rex, a lone Esc closes it and Esc
+# then k typed quickly closes it and types k (item 20); taps and the
+# wheel do nothing while it is open. The PR's checkboxes say so.
 
 me    email me@hc.test
 user  bob guest Bob
