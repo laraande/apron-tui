@@ -1998,6 +1998,9 @@ client cannot ask beforehand whether the account has a passkey.
   settings), 2026-12-02: `login --register` with a stored token account
   that had a passkey was refused at the finish, after the browser had made
   the new passkey; the browser's password manager may keep it, unused.
+- Observed on a local apron-go/11 (aprond at `b9ca7aa`), 2026-12-28: the
+  same refusal at the finish. `TestBrowserPasskeys` (build tag `browser`)
+  runs both kinds of addition against it, with its page in Chrome.
 - Question 1: should the spec name this refusal (for example a `data` key,
   as `retry_after` is named), and let a client know before the ceremony
   that a passkey sign-in is needed, so that no passkey is made in vain?

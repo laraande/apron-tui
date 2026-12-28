@@ -166,6 +166,15 @@ make conform      # the same, only when the branch changes sign-in code
 [docs/CONFORMANCE.md](docs/CONFORMANCE.md) explains what they check, when to
 run them, the expected result, and what to do when one fails.
 
+The passkey paths of `login` also have a test in a real browser. It needs
+Chrome and a checkout of
+[apron-server-go](https://github.com/apron-chat/apron-server-go) beside this
+one, and takes a few seconds:
+
+```sh
+go test -count=1 -v -tags browser -run TestBrowser ./cmd/apron-tui
+```
+
 `make lint` runs [golangci-lint](https://golangci-lint.run) with the linters
 named in [.golangci.yml](.golangci.yml) (staticcheck among them); `make check`
 and CI run it. Its version is pinned in `lint/go.mod`, a module of its own so

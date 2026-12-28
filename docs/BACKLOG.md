@@ -228,23 +228,6 @@ The rules for how one version reads another's files are in docs/DESIGN.md
 - **Done when:** an entry unused for 90 days goes at the next write, with a
   test on a fake clock.
 
-### End-to-end sign-in tests with a browser
-
-- **Kind:** chore
-- **What:** the passkey paths of `login` (sign-in, `--register`, additions
-  with N59's passkey sign-in first) are checked against fakeserver and by
-  hand in a real browser. Nothing drives the real server's page.
-- **Proposal:** an opt-in test (build tag, like `integration`) that starts
-  a local aprond, runs `apron-tui login`, opens the printed link in
-  headless Chrome with a virtual authenticator (Chrome DevTools'
-  WebAuthn domain), and lets the redirect reach the loopback listener.
-  chromedp keeps it in Go; Playwright is the alternative if a separate
-  test project is wanted. Either needs Chrome on the CI runner.
-- **Why later:** the user asked for it, 2026-12-02, after hand checks with
-  several look-alike "localhost" passkeys in 1Password.
-- **Done when:** the opt-in test covers a new account, a sign-in, and both
-  N59 addition paths, and CI runs it (or the PR says why not yet).
-
 ### tmux as a tested terminal
 
 - **Kind:** chore
