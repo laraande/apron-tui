@@ -263,6 +263,9 @@ works. In selection mode the status bar says `? help`.
 The wheel, or a swipe on the phone, scrolls the messages: each step up or down
 is `k` or `j` in selection mode, wherever the pointer is on the main screen;
 from the input the first step selects the newest message, as `Shift+Up` does.
+Just after you close the view from a picture that moves, the steps left of a
+swipe are dropped ([The picture over the whole
+screen](#the-picture-over-the-whole-screen)).
 
 A tap on a room in the sidebar switches to it; a tap on a server's name puts
 the sidebar cursor there, and a second tap signs in to a signed-out server
@@ -302,7 +305,9 @@ message](#copying-a-message-y)); the status bar says `mouse off · Ctrl+Y turns
 it back on`, then `mouse on`, and its hint ends with `Ctrl+Y select text`, or
 `mouse off · Ctrl+Y` while it is off (where the bar is wide enough). The views
 (`v`, `o`) and the server panel give the mouse to the terminal while they are
-open, and `Ctrl+Y` does nothing there or while a yes/no question is open.
+open (but while there is a
+[picture to move over](#the-picture-over-the-whole-screen)), and `Ctrl+Y` does
+nothing there or while a yes/no question is open.
 
 Taps and the wheel do nothing on the welcome screen, on a terminal too small,
 under a yes/no question, the help, Preferences, the room switcher, the history
@@ -1097,8 +1102,10 @@ out of view, and fetches one again when you come back to it, with
 
 Which terminals show what:
 
-- rex, kitty and Ghostty: sharp pictures, drawn with kitty graphics (kitty and
-  Ghostty with 256 colors or more);
+- rex, kitty and Ghostty, with 256 colors or more: sharp pictures, drawn with
+  kitty graphics. Where the terminal doesn't say that it draws them, as when a
+  program between it and apron-tui doesn't pass the question on, pictures are
+  Sixel or half-blocks, as below;
 - iTerm2, WezTerm and mintty: their inline images;
 - another terminal that reports Sixel support: Sixel;
 - every other terminal with colors: half-block characters (`▀`), two colors to
@@ -1129,10 +1136,11 @@ them), and `Esc`, `q` or `v` closes the view, leaving the room's pictures as
 they were.
 
 The first line says who, when, the file's name and, with several pictures,
-which one of them (`1 of 3`), and at the right `whole picture` where it is made
-smaller, else `actual size`. In a narrow window the size goes first, then
-`coarse: no graphics in this terminal` (which shows where only half-blocks are
-drawn) is cut to `coarse`, then the time, then the author, and the name is cut.
+which one of them (`1 of 3`), and at the right its size: `whole picture` where
+the whole is made smaller to fit, `full width` (below), else `actual size`. In a
+narrow window the size goes first, then `coarse: no graphics in this terminal`
+(which shows where only half-blocks are drawn) is cut to `coarse`, then the
+time, then the author, and the name is cut.
 
 The picture is fetched again, at its own size, under the same rules as a
 preview, unless the room keeps it at that size (no larger than 800 by 480
@@ -1142,6 +1150,38 @@ takes its turn after a preview of the room that is being fetched, and the room
 fetches no other while the view shows a picture. While it is on its way the
 view says `loading the preview…`; when it fails, `no preview: ` and why, and
 `Enter` tries again.
+
+On a picture that is on screen, `Enter` goes on to the full width of the
+screen, then to actual size (one of its pixels to one of the screen), then back
+to the whole. A size that would look about the same as the one before or after
+it is left out, and a picture is never enlarged: one that fits at its actual
+size has no `Enter`. Where the picture is then larger than the screen:
+
+- `j`/`k` or `Down`/`Up` move two rows, `l`/`h` or `Right`/`Left` four columns;
+- `Space`/`b` or `PgDn`/`PgUp` move a screenful less two rows;
+- `g` goes to the top and `G` to the bottom;
+- the mouse wheel, or a swipe on a trackpad, moves as the keys do.
+
+The first line says at the right how far you are, such as
+`actual size · 40% down, 0% across`, or in a narrow window `40%↓ 0%→`. While
+there is something to move over, the mouse is apron-tui's, so your terminal
+can't select then; `Ctrl+Y` does nothing in the view. With the mouse off before
+you opened it, apron-tui does not take the wheel; a terminal that sends arrow
+keys for the wheel then still moves the picture. On the whole picture, on one
+that fits and in the text, the mouse stays with your terminal. Clicks and taps
+do nothing on a picture. On a narrow screen, such as a phone's, the status bar
+leaves out the guest mark, the server's name and then `live`, as far as it takes
+to name the keys that move and `Enter`; it keeps them where the connection is
+not simply live, such as while reconnecting, and where those keys would not fit
+even so: under 41 columns the bar of a picture at full width that moves shows at
+most `q close`. The unsent count, `dnd`, a pause and a notice always stay, so
+the keys may not be named beside them. When you close the view from a picture
+that moves, what is left of a swipe is dropped, so that it does not move the
+selection in the room.
+
+A resize keeps the size and the place as far as the screen allows, and so does
+`p` to the text and back. `Tab`, opening the view again, and another picture
+start whole.
 
 The view goes back to the text, saying nothing, when:
 

@@ -528,7 +528,11 @@ func barParts(left statusParts, items []sanitize.Safe, sepW int) []barPart {
 // it, and a notice or the held hint is cut to that room. The longest hint
 // that leaves every part whole (a notice without a room: its least) is drawn;
 // where none does while the hint is a warning or the mode is selection,
-// the held hint takes its short form and the hints are tried again. Then
+// the held hint takes its short form and the hints are tried again. On a
+// picture in the view, where the server is fine (serverFine), the guest
+// mark, the name and `live` give way, from the right and only as many as
+// it takes, to a hint that names the move and Enter (pictureNames;
+// M3.12e2, B17). Then
 // the parts are placed in the order they are kept: items are dropped from
 // the right until they fit, the reason of `reconnected` (slice M2.4d) and
 // the reason are cut to the room left or left out, `Ctrl+T now` is dropped
@@ -603,6 +607,35 @@ func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []
 			if k >= 1 && need-p.lead-p.width <= w {
 				maxItems, withHint = k, true
 			}
+		}
+	}
+	if named := m.pictureNames(top, hints); named != "" && serverFine(left) &&
+		(!withHint || sanitize.Line(hint).Width() < sanitize.Line(named).Width()) {
+		// M3.12e2, B17: on a picture the guest mark, the server's name and
+		// then `live` make way, only as many as it takes, for a hint that
+		// names the move and Enter.
+		for k := len(items) - 1; k >= 0; k-- {
+			need := badge.text.Width() + 2
+			for _, p := range parts[:k] {
+				need += p.lead + p.width
+			}
+			if len(left.paused) > 0 {
+				lead := sepW
+				if k == 0 {
+					lead = 1
+				}
+				need += lead + left.paused.width()
+			}
+			if need+sanitize.Line(named).Width() > w {
+				continue
+			}
+			for _, h := range hints {
+				if need+sanitize.Line(h).Width() <= w {
+					hint, maxItems, withHint = h, k, true
+					break
+				}
+			}
+			break
 		}
 	}
 	if left.held && !withHint && (hintSt == stWarn || top == modeSelection) && items[0].Width() > heldShortHint(g).Width() {
@@ -805,6 +838,13 @@ func (m *Shell) askStatus(w int, badge seg) line {
 		short = c.narrow(room)
 	}
 	return line{pad, glyph(short, stAsk)}.fit(w)
+}
+
+// serverFine reports whether the left of the bar is a server that is live
+// with no reason, no notice and no other line in its place (M3.12e2, B17).
+func serverFine(left statusParts) bool {
+	return !left.cut && len(left.items) > 0 && left.items[0].String() == client.Live.String() &&
+		left.reason.Width() == 0 && left.tail.Width() == 0 && left.stateWhy.Width() == 0 && left.note.Width() == 0
 }
 
 // minReason is the fewest cells worth showing of a reason cut to fit the
