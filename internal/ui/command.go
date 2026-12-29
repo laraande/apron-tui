@@ -159,11 +159,16 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 	p.dirty = true
 	// M3.7a2, B17: a line never goes into a thread's title, but into the
 	// draft it set aside.
+	// M4.1a2, B14: likewise never into the command line.
 	draft, back, reply := &m.draft, &m.back, &m.reply
-	if m.titling() {
+	switch {
+	case m.titling():
 		draft, back, reply = &m.edit.aside.text, &m.edit.aside.back, &m.edit.aside.reply
+	case m.slash != nil:
+		draft, back, reply = &m.slash.aside.text, &m.slash.aside.back, &m.slash.aside.reply
 	}
-	if d.Err != nil && ref == m.cur && len(*draft) == 0 && !d.OtherUser {
+	lineElsewhere := m.slash != nil && m.draftAt != ref
+	if d.Err != nil && ref == m.cur && !lineElsewhere && len(*draft) == 0 && !d.OtherUser {
 		// B6, UX-10: with the input empty the line goes back into it; a
 		// draft there is left as it is. S-M11: through Block and cleanTyped.
 		// Not another user's (refused after the connection changed user):
@@ -175,7 +180,7 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 		r := m.entryReply(i, client.OutboxEntry{Key: d.Key, Method: proto.MethodCommand, Command: d.Command})
 		if *reply == nil || r != nil && (*reply).id == r.id {
 			*draft, *back = []rune(cleanTyped(sanitize.Block(d.Command.Text).String())), 0
-			if !m.titling() {
+			if draft == &m.draft {
 				m.inTop = 0
 			}
 			if r != nil && *reply == nil {

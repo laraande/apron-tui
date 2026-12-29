@@ -939,7 +939,7 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 	if !o.edit {
 		return nil
 	}
-	if m.edit != nil {
+	if m.edit != nil || m.slash != nil {
 		return m.editBusy() // one edit at a time (M3.5a2)
 	}
 	if o.e.Save != nil {

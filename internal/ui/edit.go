@@ -181,9 +181,13 @@ func (m *Shell) editRefusal(it *item) string {
 	return why
 }
 
-// editBusy is `e`, `r` or `t` with an edit or a thread's title open (B1:
+// editBusy is `e`, `r` or `t` with an edit, a thread's title or the command
+// line open (B1:
 // each refusal has its words): one at a time, ended by Enter or Esc.
 func (m *Shell) editBusy() tea.Cmd {
+	if m.slash != nil {
+		return m.say("finish or Esc the command first", stWarn) // M4.1a2, B15
+	}
 	what := "edit"
 	if m.edit.thread {
 		what = "thread title" // M3.7a2, B13
@@ -228,7 +232,7 @@ func (m *Shell) editKey() tea.Cmd {
 	if it == nil {
 		return nil
 	}
-	if m.edit != nil {
+	if m.edit != nil || m.slash != nil {
 		return m.editBusy()
 	}
 	why, saves := m.editWhy(it)
@@ -351,7 +355,7 @@ func (m *Shell) startEdit(it *item, text string, base store.Message) tea.Cmd {
 // failed text otherwise. it is the message's item, nil for a save whose
 // message the view lacks (B12): the text goes into the input as a draft.
 func (m *Shell) saveAgain(e client.OutboxEntry, it *item) tea.Cmd {
-	if m.edit != nil {
+	if m.edit != nil || m.slash != nil {
 		return m.editBusy()
 	}
 	sv := e.Save

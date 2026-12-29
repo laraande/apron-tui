@@ -84,7 +84,8 @@ func TestCompletionRows(t *testing.T) {
 	if got := badges(m); got != "WRITE" {
 		t.Errorf("stack %s", got)
 	}
-	if bar := statusBar(m); !strings.HasPrefix(bar, " WRITE ") || !strings.HasSuffix(strings.TrimRight(bar, " "), "↑↓ move · Enter choose · Esc close") {
+	// The ▶ is on /keys, which Enter runs (M4.1a2, B18).
+	if bar := statusBar(m); !strings.HasPrefix(bar, " WRITE ") || !strings.HasSuffix(strings.TrimRight(bar, " "), "↑↓ move · Enter run · Esc close") {
 		t.Errorf("status bar %q", bar)
 	}
 	for _, n := range []string{"/members", "/upload", "/notify"} {
@@ -114,7 +115,7 @@ func TestCompletionRows(t *testing.T) {
 	}
 	// The status bar's own hint comes back when it is closed.
 	keys(m, "esc")
-	if bar := statusBar(m); strings.Contains(bar, "Enter choose") {
+	if bar := statusBar(m); strings.Contains(bar, "Enter run") {
 		t.Errorf("closed, status bar %q", bar)
 	}
 }
@@ -196,9 +197,9 @@ func TestCompletionChoose(t *testing.T) {
 	}
 	m, _ = compShell()
 	keys(m, typed("/read")...)
-	cpress(m, "down", "enter") // /read all, not what is typed: chosen
-	if string(m.draft) != "/read all " {
-		t.Errorf("draft %q", string(m.draft))
+	cpress(m, "down", "enter") // /read all takes no words: it runs (M4.1a2, B7)
+	if len(m.draft) != 0 || !slices.Equal(m.historyHere(), []string{"/read all"}) {
+		t.Errorf("draft %q, history %q", string(m.draft), m.historyHere())
 	}
 	// A command run here, typed after a choice: /nick Ada runs and is saved.
 	m, _ = compShell()
@@ -762,26 +763,28 @@ func TestCompletionReturnLF(t *testing.T) {
 }
 
 // C4 (B5, B7): a chosen name holds the popup closed, so the next Enter
-// sends what was chosen: /read chosen, then Enter runs /read here, not
-// /read all, which the popup would list for `/read ` (found by the code
-// review).
+// sends what was chosen: /join chosen, then Enter runs /join here (M4.1a2,
+// B6: /read runs at once, so it is chosen only with text after the
+// cursor).
 func TestCompletionChosenStaysClosed(t *testing.T) {
 	m, s := compShell()
-	keys(m, typed("/rea")...)
+	keys(m, typed("/jo")...)
 	cpress(m, "enter")
-	if string(m.draft) != "/read " || m.compShown() {
+	if string(m.draft) != "/join " || m.compShown() {
 		t.Fatalf("draft %q, shown %v", string(m.draft), m.compShown())
 	}
 	cpress(m, "enter")
-	if len(m.draft) != 0 || len(s.cmds) != 0 || !slices.Equal(m.historyHere(), []string{"/read"}) {
+	if len(m.draft) != 0 || len(s.cmds) != 0 || !slices.Equal(m.historyHere(), []string{"/join"}) {
 		t.Errorf("draft %q, commands %q, history %q", string(m.draft), s.cmdTexts(), m.historyHere())
 	}
 	// Tab opens it again on the word (B6).
 	m, _ = compShell()
-	keys(m, typed("/rea")...)
+	m.draft = []rune("/reax")
+	m.setPos(4)
+	feed(m)
 	cpress(m, "enter", "tab")
 	if _, ch := compNames(m); !m.compShown() || ch != "/read all" {
-		t.Errorf("Tab after a choice: shown %v, ▶ %q", m.compShown(), ch)
+		t.Errorf("Tab after a choice: draft %q, shown %v, ▶ %q", string(m.draft), m.compShown(), ch)
 	}
 }
 
@@ -791,7 +794,7 @@ func TestCompletionHintOverLFHint(t *testing.T) {
 	m, _ := compShell()
 	m.lfHint = true
 	keys(m, "/")
-	if bar := statusBar(m); !strings.HasSuffix(strings.TrimRight(bar, " "), "↑↓ move · Enter choose · Esc close") {
+	if bar := statusBar(m); !strings.HasSuffix(strings.TrimRight(bar, " "), "↑↓ move · Enter run · Esc close") {
 		t.Errorf("bar %q", bar)
 	}
 }

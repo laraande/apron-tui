@@ -30,14 +30,14 @@
                     │                                                          │                    
                     │ [1mCommand list (/)[m                                         │                    
                     │   [1m↑[m[2m, [m[1m↓[m[2m, [m[1mCtrl+P[m[2m, [m[1mCtrl+N[m[2m, [m[1mTab[m[2m, [m[2mShift+Tab[m  Move in the list │                    
-                    │   [1mEnter[m                         Put the name in the dra… │                    
+                    │   [1mEnter[m                         Choose; most commands w… │                    
                     │   [1mEsc[m                           Close the list, the tex… │                    
                     │                                                          │                    
                     │ [1mMessages (Esc)[m                                           │                    
                     │   [1mn[m                             Next unread room         │                    
                     │   [1m1-9[m                           Room by number           │                    
                     │   [1mEsc[m[2m, [m[1mi[m                        Back to the input        │                    
-                    │   [1mk[m[2m, [m[1m↑[m                          Older message            │                    
+                    │   [1m/[m                             Commands, keeping your … │                    
                     │ [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                   │                    
 [2m────────────────────[m└──────────────────────────────────────────────────────────┘[2m────────────────────[m
 [2m› [m                                                                                                  

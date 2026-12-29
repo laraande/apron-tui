@@ -15,7 +15,7 @@
   selection mode), and the actions moved off those keys onto other keys
   or slash commands; for `vim`, today's table plus vim's habits in
   selection mode. A profile may also say whether the badge shows while
-  typing (Emacs users expect no `INSERT` badge; asked on the M2.2b
+  typing (Emacs users expect no `WRITE` badge; asked on the M2.2b
   mockup, 2026-12-03). Single bindings in the config still override the
   profile.
 - **Why later:** the user chose to backlog it during the M2.2b mockup

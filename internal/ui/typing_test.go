@@ -2,6 +2,7 @@ package ui
 
 import (
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -472,7 +473,8 @@ func barSides(m *Shell, bar string) (left, hint string) {
 // C12, B10: at every width and in every mode, over random states of the
 // bar, the typing part changes nothing else, takes the longest form that
 // fits beside the hint drawn, and is not drawn where a part, hint or
-// notice of the left side is not as a bar with room for all has it.
+// notice of the left side is not as a bar with room for all has it. The
+// hint's `/ commands` alone gives way to it (M4.1a2, B19).
 func TestTypingFitProperty(t *testing.T) {
 	r := rand.New(rand.NewPCG(9, 1))
 	words := []string{"connection", "refused", "日本語の理由", "x", strings.Repeat("y", 40), "🙂🙂", "é"}
@@ -511,11 +513,29 @@ func TestTypingFitProperty(t *testing.T) {
 		}
 		who := [][]client.Typist{{tAda}, {tAda, tBob}, {tAda, tBob, tCarol, tDave}}[r.IntN(3)]
 		w := 1 + r.IntN(200)
-		without := barText(m, w)
-		left, hint := barSides(m, without)
-		whole, _ := barSides(m, barText(m, 450)) // nothing cut or dropped
+		before := barText(m, w)
 		typingNow(m, who...)
 		with := barText(m, w)
+		// The same bar with typists whose words never fit: as with none,
+		// but for the hint's `/ commands` (M4.1a2, B19).
+		k := &m.servers[m.cur.srv].typingKept
+		kept := k.forms
+		k.forms = []sanitize.Safe{sanitize.Line(strings.Repeat("w", 500))}
+		without := barText(m, w)
+		left, hint := barSides(m, without)
+		same := without == before
+		if lead, _, named := strings.Cut(before, "Esc messages"); named && strings.Contains(before, "/ commands") {
+			// Only the hint differs, and it is one of the forms without it.
+			sep := m.glyphs().sep
+			full := "Esc messages" + sep + "Ctrl+O rooms"
+			same = strings.TrimRight(lead, " ") == left &&
+				slices.Contains([]string{full + m.mouseHint(), full, "Esc messages"}, hint)
+		}
+		if !same {
+			t.Fatalf("%s, %d columns: typing changed the bar:\n%q\n%q", mode, w, before, without)
+		}
+		whole, _ := barSides(m, barText(m, 450)) // nothing cut or dropped
+		k.forms = kept
 		sep := m.glyphs().sep
 		want := ""
 		var forms []string
@@ -697,7 +717,7 @@ func TestTypingGolden(t *testing.T) {
 	}{{"unicode", Options{NoColor: true}}, {"ascii", Options{ASCII: true, NoColor: true}}} {
 		t.Run(o.name, func(t *testing.T) {
 			var out strings.Builder
-			for _, w := range []int{44, 72, 100} {
+			for _, w := range []int{44, 72, 80, 100} {
 				m := typingShell(o.o, w, 20)
 				for _, who := range [][]client.Typist{{tAda}, {tAda, tBob}, {tAda, tBob, tCarol, tDave}} {
 					typingNow(m, who...)

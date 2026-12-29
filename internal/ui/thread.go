@@ -143,7 +143,7 @@ func (m *Shell) threadKey() tea.Cmd {
 	} else if !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
 		return nil
 	}
-	if m.edit != nil {
+	if m.edit != nil || m.slash != nil {
 		return m.editBusy()
 	}
 	switch {

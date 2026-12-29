@@ -25,7 +25,7 @@ type typingDraft struct {
 // post joins it first: no typing is sent before (M3.10k1, B18).
 func (m *Shell) messageDraft() bool {
 	blank, command := draftKind(m.draft)
-	return !blank && !command && !m.asideOpen() && m.roomOf(m.cur) != nil
+	return !blank && !command && !m.asideOpen() && m.slash == nil && m.roomOf(m.cur) != nil
 }
 
 // reportTyping ends Update: it hands the end of the message draft to the

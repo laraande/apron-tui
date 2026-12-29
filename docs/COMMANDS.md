@@ -16,6 +16,13 @@ commit when you built it with `go build` in a git checkout;
 | [`apron-tui keys`](#apron-tui-keys) | Shows what your terminal sends for keys, pastes and the mouse. |
 | [`apron-tui config init`](#apron-tui-config) | Creates a `config.toml` that lists every setting, commented out. |
 
+The commands you type inside the chat UI, such as `/join`, are in
+[GUIDE.md](GUIDE.md#commands). With a draft in the input, press `Esc`, then
+`/`, to run one and keep the draft; while you reply, `Shift+↑`, then `/`, since
+`Esc` would cancel the reply. In the list of commands one `Enter` runs
+`/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/unmute`, `/read`
+and `/read all`; on another command it only puts the name in.
+
 ## Server addresses
 
 An address is a WebSocket URL such as `wss://chat.example/ws`. A bare host name
