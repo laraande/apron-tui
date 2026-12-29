@@ -1,0 +1,18 @@
+=== handcheck/m2.3b2.hc
+time=2026-12-29T15:53:01.819-08:00 level=INFO msg=serving store=memory static_dir="" upload_dir=$CACHE/handcheck/runs/hc-pr751/state/aprond-uploads
+time=2026-12-29T15:53:01.819-08:00 level=WARN msg="webpush has no VAPID subject, which some push services refuse; set --push.vapid-subject or an https --public-url"
+time=2026-12-29T15:53:01.819-08:00 level=WARN msg="email sign-in codes are written to this log, not sent; use --email.sender smtp in a deployment"
+time=2026-12-29T15:53:01.819-08:00 level=INFO msg="apron server listening" addr=127.0.0.1:62607
+2026/12/29 15:53:02 INFO email sign-in code (not sent; development sender) to=me@hc.test server=ws://127.0.0.1:62607/ws code=… link=""
+=== handcheck/m2.4c.hc
+time=2026-12-29T15:53:10.310-08:00 level=INFO msg=serving store=memory static_dir="" upload_dir=$CACHE/handcheck/runs/hc-pr751/state/aprond-uploads
+time=2026-12-29T15:53:10.310-08:00 level=WARN msg="webpush has no VAPID subject, which some push services refuse; set --push.vapid-subject or an https --public-url"
+time=2026-12-29T15:53:10.310-08:00 level=WARN msg="email sign-in codes are written to this log, not sent; use --email.sender smtp in a deployment"
+time=2026-12-29T15:53:10.310-08:00 level=INFO msg="apron server listening" addr=127.0.0.1:62614
+2026/12/29 15:53:10 INFO email sign-in code (not sent; development sender) to=me@hc.test server=ws://127.0.0.1:62614/ws code=… link=""
+=== handcheck/m4.1e4.hc
+time=2026-12-29T15:53:47.299-08:00 level=INFO msg=serving store=memory static_dir="" upload_dir=$CACHE/handcheck/runs/hc-pr751/state/aprond-uploads
+time=2026-12-29T15:53:47.299-08:00 level=WARN msg="webpush has no VAPID subject, which some push services refuse; set --push.vapid-subject or an https --public-url"
+time=2026-12-29T15:53:47.299-08:00 level=WARN msg="email sign-in codes are written to this log, not sent; use --email.sender smtp in a deployment"
+time=2026-12-29T15:53:47.299-08:00 level=INFO msg="apron server listening" addr=127.0.0.1:62624
+2026/12/29 15:53:47 INFO email sign-in code (not sent; development sender) to=me@hc.test server=ws://127.0.0.1:62624/ws code=… link=""

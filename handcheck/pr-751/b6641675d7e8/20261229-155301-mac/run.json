@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 751,
+  "head": "b6641675d7e8150d628d0cfda44fff41f53927b4",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "f4add3d6bbb2b2fc4149221241b4724d6eb46995",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-29T15:53:01-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.3b2.hc",
+      "sha256": "ab7bfa110e47e4d4334e2485ea08720b2a7e8af472b374cae2cee14fae71a3e6",
+      "checks": [
+        {
+          "label": "the first post goes; the second is rate limited, its row counting down in yellow",
+          "result": "pass"
+        },
+        {
+          "label": "a third post waits behind it, and the count says 2 unsent",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+C asks first, in yellow in the status bar, the count said once; n keeps both",
+          "result": "pass"
+        },
+        {
+          "label": "Up selects the newest unsent post, and the status bar lists its keys",
+          "result": "pass"
+        },
+        {
+          "label": "the rate-limited row offers its menu, d and e",
+          "result": "pass"
+        },
+        {
+          "label": "d discards the post behind it at once, and says so",
+          "result": "pass"
+        },
+        {
+          "label": "e puts the rate-limited text back into the input, and it leaves the outbox",
+          "result": "pass"
+        }
+      ],
+      "passed": 7,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m2.4c.hc",
+      "sha256": "62ab3d0abf0d1c0ddbbc9e60c627eef6854e85754267a1da1300dcf338916c3a",
+      "checks": [
+        {
+          "label": "#archive opens on its newest page, with nothing about memory or missing history",
+          "result": "pass"
+        },
+        {
+          "label": "moving to the top loads the earlier pages up to the start row, with nothing about memory or missing history",
+          "result": "pass"
+        },
+        {
+          "label": "paging up from the newest message reaches the start row, with no memory limit row on the way",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m4.1e4.hc",
+      "sha256": "63ba7ced8008de7c05232d2f3ef6280f6dc1aed9137fb5c772415d3a4c44b98e",
+      "checks": [
+        {
+          "label": "the post that waits behind a rate limited one: the menu tries the one above first",
+          "result": "pass"
+        },
+        {
+          "label": "the rate limited post: Edit first, Discard last, and no retry",
+          "result": "pass"
+        },
+        {
+          "label": "Discard in the menu drops the post behind",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 3,
+    "paths": 1
+  },
+  "again": "make handcheck PR=751",
+  "published_by": "laraande"
+}
