@@ -412,8 +412,9 @@ var bindings = []row{
 	// (slice M4.1a1, B10), for every server.
 	{act: actCopy, name: "Copy", keys: []binding{always("y", inSelection), always("c", inSelection)}, works: true, help: "Copy the text"},
 	// Copy an Apron link (A.4; slice M3.10b, B1, B3): L, to the selected
-	// message, or to the room or server under the sidebar cursor.
-	{act: actCopyLink, name: "Copy a link", keys: []binding{always("L", inSelection), always("L", inRooms)}, works: true},
+	// message, or to the room or server under the sidebar cursor. There c
+	// does the same (slice M4.1e1, B5): no hint names either.
+	{act: actCopyLink, name: "Copy a link", keys: []binding{always("L", inSelection), always("L", inRooms), always("c", inRooms)}, works: true},
 	// The view overlay (slice M2.4f2, B6, B8): v on a selected message,
 	// notice or tombstone; its keys are its own (viewKey).
 	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View the picture that p opened, or the text"},

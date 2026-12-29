@@ -561,8 +561,8 @@ back to the messages without switching; `Esc` (or `i`) goes back to typing.
 `Shift+↑`/`Shift+↓` and `PgUp`/`PgDn` scroll the messages as in selection
 mode, the `▶` staying on its room. `/` opens the line for one command
 ([A command with a draft in the
-input](#a-command-with-a-draft-in-the-input)). `L` copies a link to the room
-under the `▶`, or to the server on its heading
+input](#a-command-with-a-draft-in-the-input)). `c` (or `L`) copies a link to
+the room under the `▶`, or to the server on its heading
 ([Copying a link](#copying-a-link-l)).
 
 When rooms are cut off, the sidebar says how many: `↑ 3 more`, `↓ 5 more`.
@@ -1453,9 +1453,10 @@ none.
 `L` puts an [Apron link](#apron-links) on your clipboard. In selection mode it
 links to the selected message, in the room or thread in view, and the bar says
 `copied a link to this message`. In the [sidebar cursor](#the-sidebar-cursor)
-it links to the room or thread under the `▶` (`copied a link to #ops`), and on
-a server's heading to the server itself. apron-tui does not follow a link to a
-server alone: it says `that link names no room`.
+`c` does the same as `L`: it links to the room or thread under the `▶`
+(`copied a link to #ops`), and on a server's heading to the server itself.
+apron-tui does not follow a link to a server alone: it says `that link names
+no room`.
 
 On your own row that is about a message that has an ID (just sent, an edit, a
 delete, a move, a reaction), `L` links to that message, in its own room: also

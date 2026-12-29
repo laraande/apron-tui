@@ -78,7 +78,8 @@ func (m *Shell) copyNow(text string, viewable bool) tea.Cmd {
 	return tea.Batch(tea.Raw(seq), said)
 }
 
-// linkKey is `L` (slice M3.10b, brief docs/briefs/M3.10b.md): it copies an
+// linkKey is `L`, and `c` in the sidebar cursor (slices M3.10b and M4.1e1,
+// briefs docs/briefs/M3.10b.md and M4.1e1.md): it copies an
 // Apron link (A.4) to the room or thread under the sidebar cursor, or to
 // the server on a heading (B3), and in selection mode to the selected
 // message (B1, B2). It sends the server nothing, and works in every

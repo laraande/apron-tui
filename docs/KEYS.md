@@ -132,7 +132,7 @@ directly or in the menu that `Enter` opens.
 | Out of the room list | `→` or `l`; `Esc` or `i` to write | now | |
 | Go to the selected room | `Enter` | now | |
 | Mute the selected room | `m`; `/mute` | now | From M4.1 the only meaning of `m` |
-| Copy a link to the selected room or server | `c` | M4.1 | `c` copies, as on a message. Today `L` |
+| Copy a link to the selected room or server | `c` | now | `c` copies, as on a message. `L` does it too until M4.1 is done |
 | Your status, on a server's name | `s`; `/status` | now | |
 
 ## Lists, views and questions

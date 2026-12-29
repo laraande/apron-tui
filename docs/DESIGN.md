@@ -4156,7 +4156,7 @@ A test walks the binding table and fails if an action has only extras.
 | Mute a room | `m` in the sidebar cursor (D§8.4), `/mute`, `/unmute` | - |
 | Your status | `s` on a server's heading in the sidebar cursor (D§8.4), `/status` | - |
 | Server panel | `S` in selection mode and in the sidebar cursor, `/log` (slice M3.10b); in it `Tab` the next server (D§8.13) | `F3`; in it `Shift+Tab` the previous server |
-| Copy a link | `L` in selection mode, on a message or a row of yours about one, and in the sidebar cursor, on a room, a thread or a server's heading (D§8.6, D§8.4, slice M3.10b) | - |
+| Copy a link | `L` in selection mode, on a message or a row of yours about one, and in the sidebar cursor, on a room, a thread or a server's heading, where `c` does the same (D§8.6, D§8.4, slice M3.10b; `c` there: slice M4.1e1, `docs/briefs/M4.1e1.md`) | - |
 | Copy | `y` or `c` (slice M4.1a1) in selection mode, on a selected message, notice or row of yours (D§8.6, slice M3.10a1) | - |
 | View | `v` in selection mode, on a selected message, notice or tombstone (D§8.6); in the text `j`/`k`, `Up`/`Down`, `Space`/`b`, `g`/`G` scroll and `p` shows the picture; on a picture `p` shows the text, `Tab`/`Shift+Tab` the next or previous file, `Enter` tries a failed one again and on a shown one with more than one size goes to the next, which the status bar names; on a picture larger than the screen `h`/`j`/`k`/`l`, the arrows, `Space`/`b`, `g`/`G` and the wheel move over it (D§8.10; slices M3.12e1 and M3.12e2) | In the text and on a picture `PgUp`/`PgDn` |
 | Links | `o` in selection mode, on a selected message or notice (D§8.6, slice M3.10a2); in it `j`/`k`, `Up`/`Down` select, `g`/`G` first and last, `Space`/`b` scroll, `Enter` copies and opens, `y` copies, `o` closes | In it `PgUp`/`PgDn` |
@@ -4615,7 +4615,9 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   `L` copies a link (A.4; D§9.3 "Apron links") to the room or thread under the
   cursor (`copied a link to #ops`, a thread's name with its room), or to the
   server on its heading (`copied a link to Chat Example`); the cursor stays
-  (slice M3.10b, `docs/briefs/M3.10b.md`).
+  (slice M3.10b, `docs/briefs/M3.10b.md`). `c` does the same there; no hint
+  names either key, and the help lists both (slice M4.1e1,
+  `docs/briefs/M4.1e1.md`).
 - **Scrolling.** With more rows than fit, the sidebar keeps its focus row
   in view: the cursor's in `ROOMS`, else the current room's. It moves from
   where it was only as far as that row needs. Where rooms are cut off, the

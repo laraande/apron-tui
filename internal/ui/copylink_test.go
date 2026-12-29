@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -799,5 +800,64 @@ func TestCopyLinkHostile(t *testing.T) {
 		if !strings.Contains(ansi.Strip(screens[1]), marker) {
 			t.Errorf("%s not on screen:\n%s", marker, ansi.Strip(screens[1]))
 		}
+	}
+}
+
+// C8 (M4.1e1, B5, docs/briefs/M4.1e1.md): c in the sidebar cursor copies
+// what L copies there, with its words, and nothing with no row; on a
+// message c still copies the text.
+func TestRoomListCopyLink(t *testing.T) {
+	m, _ := linkRooms(Options{}, 100, 30)
+	keys(m, "esc", "h")
+	for _, tc := range []struct {
+		ref  roomRef
+		head bool
+		note string
+		link string
+	}{
+		{roomRef{0, "general"}, false, "copied a link to #General", linkBase + "&room=general"},
+		{roomRef{0, "t1"}, false, "copied a link to #General › Plans", linkBase + "&room=t1"},
+		{roomRef{srv: 0}, true, "copied a link to Chat Example", linkBase},
+		{roomRef{0, "gone"}, false, "", ""},
+	} {
+		for _, key := range []string{"c", "L"} {
+			m.cursor, m.cursorHead, m.notice = tc.ref, tc.head, nil
+			got, ok := payloadOf(t, keys(m, key))
+			if ok != (tc.link != "") || got != tc.link || noteText(m) != tc.note {
+				t.Errorf("%s on %+v: %q %q", key, tc.ref, got, noteText(m))
+			}
+			if m.top() != modeRooms {
+				t.Fatalf("%s left the sidebar: %v", key, m.top())
+			}
+		}
+	}
+
+	open, _, _ := readingShell(t, Options{}, 100, 30)
+	keys(open, "esc", "h")
+	open.cursor, open.cursorHead = labRef, false
+	byC, _ := payloadOf(t, keys(open, "c"))
+	note := noteText(open)
+	byL, _ := payloadOf(t, keys(open, "L"))
+	if byC == "" || byC != byL || note != noteText(open) || !strings.HasSuffix(byC, "&room=lab") {
+		t.Errorf("open to read: c %q, L %q, %q", byC, byL, note)
+	}
+
+	text, _ := copyShell(Options{}, 100, 30, adaRec)
+	got, ok := payloadOf(t, keys(text, "esc", "up", "c"))
+	if !ok || strings.Contains(got, "link.apron.chat") {
+		t.Errorf("c on a message copies %q", got)
+	}
+
+	// C9: help lists c beside L in the sidebar's group.
+	var listed []string
+	for _, e := range helpGroups()[4].entries {
+		if e.name == "Copy a link" {
+			for _, b := range e.keys {
+				listed = append(listed, b.key)
+			}
+		}
+	}
+	if !slices.Equal(listed, []string{"L", "c"}) {
+		t.Errorf("help lists %q in the sidebar", listed)
 	}
 }
