@@ -522,8 +522,9 @@ func (m *Shell) itemHint(p *paneData, it *item, w int, files []previewFile) (hin
 	return m.hintShown(files, p.bodies[it.key].cards, len(lines)), hidden > 0
 }
 
-// previewStatus is the status bar's `p preview`, `p close` or `p try again`
-// on a selected message whose cards have the hint (B12).
+// previewStatus is what p does on a selected message whose cards have the
+// hint: `p preview`, `p close` or `p try again` (B12). The message menu's
+// row for p follows it (previewWords; M4.1e2, B8).
 func (m *Shell) previewStatus() string {
 	it := m.selItem()
 	w, _ := m.paneSize()

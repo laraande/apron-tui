@@ -1,5 +1,5 @@
 ## joined, your message, live
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     mode=WRITE  draft="mine, with a link https://example.org/a"  edit=true
@@ -15,9 +15,9 @@ L     note=0 copied a link to this message /
 M     mode=WRITE>MESSAGES>SWITCH  move=true
 R     -
 m     -
-enter -
+enter menu: Open link, Reply, React…, Start a thread, Copy text, Edit, Delete, Read as plain text, Copy link to message, Move to another room…
 ## joined, your message, offline
-hint:  MESSAGES  reconnecting · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  reconnecting · Example Chat                                                                              Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     mode=WRITE  draft="mine, with a link https://example.org/a"  edit=true
@@ -33,9 +33,9 @@ L     note=0 copied a link to this message /
 M     mode=WRITE>MESSAGES>SWITCH  move=true
 R     -
 m     -
-enter -
+enter menu: Open link, Reply, React…, Start a thread, Copy text, Edit, Delete, Read as plain text, Copy link to message, Move to another room…
 ## joined, your message, ended
-hint:  MESSAGES  disconnected · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  disconnected · Example Chat                                                                              Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     note=22 Example Chat is not signed in: nothing sent / 
@@ -51,9 +51,9 @@ L     note=0 copied a link to this message /
 M     mode=WRITE>MESSAGES>SWITCH  move=true
 R     -
 m     -
-enter -
+enter menu: Open link, Reply, React…, Start a thread, Copy text, Edit, Delete, Read as plain text, Copy link to message, Move to another room…
 ## joined, your message, editing
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     note=22 finish or Esc the edit first / 
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     note=22 finish or Esc the edit first / 
@@ -69,9 +69,9 @@ L     note=0 copied a link to this message /
 M     mode=WRITE>MESSAGES>SWITCH  move=true
 R     -
 m     -
-enter -
+enter menu: Open link, Reply, React…, Start a thread, Copy text, Edit, Delete, Read as plain text, Copy link to message, Move to another room…
 ## joined, your message, title
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     note=22 finish or Esc the thread title first / 
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     note=22 finish or Esc the thread title first / 
@@ -87,9 +87,9 @@ L     note=0 copied a link to this message /
 M     mode=WRITE>MESSAGES>SWITCH  move=true
 R     -
 m     -
-enter -
+enter menu: Open link, Reply, React…, Start a thread, Copy text, Edit, Delete, Read as plain text, Copy link to message, Move to another room…
 ## joined, your message, command line
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     note=22 finish or Esc the command first / 
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     note=22 finish or Esc the command first / 
@@ -105,9 +105,9 @@ L     note=0 copied a link to this message /
 M     mode=WRITE>MESSAGES>SWITCH  move=true
 R     -
 m     -
-enter -
+enter menu: Open link, Reply, React…, Start a thread, Copy text, Edit, Delete, Read as plain text, Copy link to message, Move to another room…
 ## joined, their message, live
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     mode=WRITE  draft="theirs"  edit=true
@@ -123,9 +123,9 @@ L     note=0 copied a link to this message /
 M     mode=WRITE>MESSAGES>SWITCH  move=true
 R     -
 m     -
-enter -
+enter menu: Reply, React…, Start a thread, Copy text, Read as plain text, Copy link to message, Move to another room…
 ## joined, their message, offline
-hint:  MESSAGES  reconnecting · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  reconnecting · Example Chat                                                                              Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     mode=WRITE  draft="theirs"  edit=true
@@ -141,9 +141,9 @@ L     note=0 copied a link to this message /
 M     mode=WRITE>MESSAGES>SWITCH  move=true
 R     -
 m     -
-enter -
+enter menu: Reply, React…, Start a thread, Copy text, Read as plain text, Copy link to message, Move to another room…
 ## joined, their message, ended
-hint:  MESSAGES  disconnected · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  disconnected · Example Chat                                                                              Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     note=22 Example Chat is not signed in: nothing sent / 
@@ -159,9 +159,9 @@ L     note=0 copied a link to this message /
 M     mode=WRITE>MESSAGES>SWITCH  move=true
 R     -
 m     -
-enter -
+enter menu: Reply, React…, Start a thread, Copy text, Read as plain text, Copy link to message, Move to another room…
 ## joined, their message, editing
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     note=22 finish or Esc the edit first / 
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     note=22 finish or Esc the edit first / 
@@ -177,9 +177,9 @@ L     note=0 copied a link to this message /
 M     mode=WRITE>MESSAGES>SWITCH  move=true
 R     -
 m     -
-enter -
+enter menu: Reply, React…, Start a thread, Copy text, Read as plain text, Copy link to message, Move to another room…
 ## joined, their message, title
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     note=22 finish or Esc the thread title first / 
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     note=22 finish or Esc the thread title first / 
@@ -195,9 +195,9 @@ L     note=0 copied a link to this message /
 M     mode=WRITE>MESSAGES>SWITCH  move=true
 R     -
 m     -
-enter -
+enter menu: Reply, React…, Start a thread, Copy text, Read as plain text, Copy link to message, Move to another room…
 ## joined, their message, command line
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     note=22 finish or Esc the command first / 
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     note=22 finish or Esc the command first / 
@@ -213,9 +213,9 @@ L     note=0 copied a link to this message /
 M     mode=WRITE>MESSAGES>SWITCH  move=true
 R     -
 m     -
-enter -
+enter menu: Reply, React…, Start a thread, Copy text, Read as plain text, Copy link to message, Move to another room…
 ## joined, folding, live
-hint:  MESSAGES  live · Example Chat                                                   Enter unfold · r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     mode=WRITE  draft="line 1"  edit=true
@@ -231,9 +231,9 @@ L     note=0 copied a link to this message /
 M     mode=WRITE>MESSAGES>SWITCH  move=true
 R     -
 m     -
-enter unfolded=1
+enter menu: Unfold, Reply, React…, Start a thread, Copy text, Edit, Delete, Read as plain text, Copy link to message, Move to another room…
 ## joined, with a file, live
-hint:  MESSAGES  live · Example Chat                                                      p preview · r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     mode=WRITE  draft="a file"  edit=true
@@ -249,9 +249,9 @@ L     note=0 copied a link to this message /
 M     mode=WRITE>MESSAGES>SWITCH  move=true
 R     -
 m     -
-enter -
+enter menu: Show picture in the room, Open link, Reply, React…, Start a thread, Copy text, Read as plain text, Copy link to message, Move to another room…
 ## joined, deleted, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     note=22 can't reply to a deleted message / 
 +     note=22 can't react to a deleted message / 
 t     note=22 can't start a thread from a deleted message / 
@@ -267,9 +267,9 @@ L     note=0 copied a link to this message /
 M     note=22 can't move a deleted message / 
 R     -
 m     -
-enter -
+enter menu: Read as plain text, Copy link to message
 ## joined, deleted, editing
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     note=22 finish or Esc the edit first / 
 +     note=22 can't react to a deleted message / 
 t     note=22 finish or Esc the edit first / 
@@ -285,9 +285,9 @@ L     note=0 copied a link to this message /
 M     note=22 can't move a deleted message / 
 R     -
 m     -
-enter -
+enter menu: Read as plain text, Copy link to message
 ## joined, deleted, title
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     note=22 finish or Esc the thread title first / 
 +     note=22 can't react to a deleted message / 
 t     note=22 finish or Esc the thread title first / 
@@ -303,9 +303,9 @@ L     note=0 copied a link to this message /
 M     note=22 can't move a deleted message / 
 R     -
 m     -
-enter -
+enter menu: Read as plain text, Copy link to message
 ## joined, deleted, command line
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     note=22 finish or Esc the command first / 
 +     note=22 can't react to a deleted message / 
 t     note=22 finish or Esc the command first / 
@@ -321,9 +321,9 @@ L     note=0 copied a link to this message /
 M     note=22 can't move a deleted message / 
 R     -
 m     -
-enter -
+enter menu: Read as plain text, Copy link to message
 ## joined, server notice, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     -
 +     -
 t     -
@@ -339,9 +339,9 @@ L     note=22 a notice has no link /
 M     -
 R     -
 m     -
-enter -
+enter menu: Open link, Copy text, Read as plain text
 ## joined, own notice, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     -
 +     -
 t     -
@@ -357,7 +357,7 @@ L     note=22 a notice has no link /
 M     -
 R     -
 m     -
-enter -
+enter menu: Copy text, Read as plain text
 ## joined, retry notice, live
 hint:  MESSAGES  live · Example Chat                                                                                                                                              R retry · j/k move · i write
 r     -
@@ -917,7 +917,7 @@ R     -
 m     -
 enter -
 ## reading, your message, live
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     mode=WRITE  draft="mine, with a link https://example.org/a"  edit=true
@@ -933,9 +933,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Open link, Reply, React…, Start a thread, Copy text, Edit, Delete, Read as plain text, Copy link to message, Read the room again
 ## reading, your message, offline
-hint:  MESSAGES  reconnecting · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  reconnecting · Example Chat                                                                              Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     note=22 ! not connected, nothing sent / 
 t     mode=WRITE  draft="mine, with a link https://example.org/a"  edit=true
@@ -951,9 +951,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reads again once connected /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Open link, Reply, React…, Start a thread, Copy text, Edit, Delete, Read as plain text, Copy link to message, Read the room again
 ## reading, your message, ended
-hint:  MESSAGES  disconnected · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  disconnected · Example Chat                                                                              Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     note=22 ! Example Chat is not signed in: nothing sent / 
 t     note=22 ! Example Chat is not signed in: nothing sent / 
@@ -969,9 +969,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! Example Chat is not signed in: nothing sent / 
 R     note=22 ! Example Chat is not signed in: nothing sent / 
 m     note=0 not connected / 
-enter -
+enter menu: Open link, Reply, React…, Start a thread, Copy text, Edit, Delete, Read as plain text, Copy link to message, Read the room again
 ## reading, your message, editing
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     note=22 finish or Esc the edit first / 
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     note=22 finish or Esc the edit first / 
@@ -987,9 +987,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Open link, Reply, React…, Start a thread, Copy text, Edit, Delete, Read as plain text, Copy link to message, Read the room again
 ## reading, your message, title
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     note=22 finish or Esc the thread title first / 
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     note=22 finish or Esc the thread title first / 
@@ -1005,9 +1005,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Open link, Reply, React…, Start a thread, Copy text, Edit, Delete, Read as plain text, Copy link to message, Read the room again
 ## reading, your message, command line
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     note=22 finish or Esc the command first / 
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     note=22 finish or Esc the command first / 
@@ -1023,9 +1023,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Open link, Reply, React…, Start a thread, Copy text, Edit, Delete, Read as plain text, Copy link to message, Read the room again
 ## reading, their message, live
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     mode=WRITE  draft="theirs"  edit=true
@@ -1041,9 +1041,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Reply, React…, Start a thread, Copy text, Read as plain text, Copy link to message, Read the room again
 ## reading, their message, offline
-hint:  MESSAGES  reconnecting · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  reconnecting · Example Chat                                                                              Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     note=22 ! not connected, nothing sent / 
 t     mode=WRITE  draft="theirs"  edit=true
@@ -1059,9 +1059,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reads again once connected /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Reply, React…, Start a thread, Copy text, Read as plain text, Copy link to message, Read the room again
 ## reading, their message, ended
-hint:  MESSAGES  disconnected · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  disconnected · Example Chat                                                                              Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     note=22 ! Example Chat is not signed in: nothing sent / 
 t     note=22 ! Example Chat is not signed in: nothing sent / 
@@ -1077,9 +1077,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! Example Chat is not signed in: nothing sent / 
 R     note=22 ! Example Chat is not signed in: nothing sent / 
 m     note=0 not connected / 
-enter -
+enter menu: Reply, React…, Start a thread, Copy text, Read as plain text, Copy link to message, Read the room again
 ## reading, their message, editing
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     note=22 finish or Esc the edit first / 
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     note=22 finish or Esc the edit first / 
@@ -1095,9 +1095,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Reply, React…, Start a thread, Copy text, Read as plain text, Copy link to message, Read the room again
 ## reading, their message, title
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     note=22 finish or Esc the thread title first / 
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     note=22 finish or Esc the thread title first / 
@@ -1113,9 +1113,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Reply, React…, Start a thread, Copy text, Read as plain text, Copy link to message, Read the room again
 ## reading, their message, command line
-hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     note=22 finish or Esc the command first / 
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     note=22 finish or Esc the command first / 
@@ -1131,9 +1131,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Reply, React…, Start a thread, Copy text, Read as plain text, Copy link to message, Read the room again
 ## reading, folding, live
-hint:  MESSAGES  live · Example Chat                                                   Enter unfold · r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     mode=WRITE  draft="line 1"  edit=true
@@ -1149,9 +1149,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter unfolded=1
+enter menu: Unfold, Reply, React…, Start a thread, Copy text, Edit, Delete, Read as plain text, Copy link to message, Read the room again
 ## reading, with a file, live
-hint:  MESSAGES  live · Example Chat                                                      p preview · r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                      Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text
 r     mode=WRITE  reply=true
 +     mode=WRITE>MESSAGES>REACT  react=true
 t     mode=WRITE  draft="a file"  edit=true
@@ -1167,9 +1167,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Show picture in the room, Open link, Reply, React…, Start a thread, Copy text, Read as plain text, Copy link to message, Read the room again
 ## reading, deleted, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     note=22 can't reply to a deleted message / 
 +     note=22 can't react to a deleted message / 
 t     note=22 can't start a thread from a deleted message / 
@@ -1185,9 +1185,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Read as plain text, Copy link to message, Read the room again
 ## reading, deleted, editing
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     note=22 finish or Esc the edit first / 
 +     note=22 can't react to a deleted message / 
 t     note=22 finish or Esc the edit first / 
@@ -1203,9 +1203,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Read as plain text, Copy link to message, Read the room again
 ## reading, deleted, title
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     note=22 finish or Esc the thread title first / 
 +     note=22 can't react to a deleted message / 
 t     note=22 finish or Esc the thread title first / 
@@ -1221,9 +1221,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Read as plain text, Copy link to message, Read the room again
 ## reading, deleted, command line
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     note=22 finish or Esc the command first / 
 +     note=22 can't react to a deleted message / 
 t     note=22 finish or Esc the command first / 
@@ -1239,9 +1239,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Read as plain text, Copy link to message, Read the room again
 ## reading, server notice, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     -
 +     -
 t     -
@@ -1257,9 +1257,9 @@ L     note=22 a notice has no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Open link, Copy text, Read as plain text, Read the room again
 ## reading, own notice, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     -
 +     -
 t     -
@@ -1275,7 +1275,7 @@ L     note=22 a notice has no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Copy text, Read as plain text, Read the room again
 ## reading, retry notice, live
 hint:  MESSAGES  live · Example Chat                                                                                                                                              R retry · j/k move · i write
 r     -

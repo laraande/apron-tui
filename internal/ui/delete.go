@@ -24,38 +24,38 @@ import (
 const deleteAsk = "Delete this message? y/N"
 
 // deleteRefusal is why `d` does not ask about the message of item it (B1),
-// "" when it may: the first match wins. It checks a message row; the
-// others are deleteKey's.
-func (m *Shell) deleteRefusal(it *item) string {
+// "" when it may: the first match wins; and whether that is for good
+// (M4.1e2, B7). It checks a message row; the others are deleteKey's.
+func (m *Shell) deleteRefusal(it *item) (string, sorting) {
 	if it.row.Msg.Deleted {
-		return "already deleted"
+		return "already deleted", forGood
 	}
 	if it.userID == "" || it.userID != m.youIn(m.cur) {
 		// N175: your own messages only; the server's denied is the other
 		// path.
-		return "can't delete someone else's message"
+		return "can't delete someone else's message", forGood
 	}
 	s := m.current()
 	switch {
 	case s == nil || !s.hasStatusKnown: // no server frame yet
-		return "not connected yet"
+		return "not connected yet", forNow
 	case !s.has("edit"):
-		return "this server doesn't allow deleting"
+		return "this server doesn't allow deleting", forGood
 	case m.edit != nil && m.edit.base.ID == it.row.Msg.ID:
-		return "finish or Esc the edit first"
+		return "finish or Esc the edit first", forNow
 	}
 	id := it.row.Msg.ID
 	for _, e := range m.saveEntries(m.cur.srv, id, client.SaveEdit) {
 		if e.State != client.Failed {
-			return "still saving your edit"
+			return "still saving your edit", forNow
 		}
 	}
 	for _, e := range m.saveEntries(m.cur.srv, id, client.SaveDelete) {
 		if e.State != client.Failed {
-			return "still deleting this message"
+			return "still deleting this message", forNow
 		}
 	}
-	return ""
+	return "", unsorted
 }
 
 // within reports whether t is just now: less than wait ago.
@@ -63,9 +63,9 @@ func (m *Shell) within(t time.Time, wait time.Duration) bool {
 	return !t.IsZero() && m.clock().Sub(t) < wait
 }
 
-// justClosed reports that a question, or the reaction picker by itself,
-// closed just now, for n (M4.1a1, B22); d on an unsent row waits longer
-// (discardWait).
+// justClosed reports that a question closed just now, the reaction picker or
+// a message's menu by itself, or that a command ran, for n (M4.1a1, B22); d
+// on an unsent row waits longer (discardWait).
 func (m *Shell) justClosed() bool { return m.within(m.closedAt, settleTime) }
 
 // deleteKey is `d` on the selected item (B1): it asks, or says why not, or

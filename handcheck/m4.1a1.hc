@@ -27,7 +27,7 @@ check "n goes to the unread room, in the messages"
   row   "#ops" has "●"
   key   esc
   see   "MESSAGES"
-  see   "? help · i write"
+  see   "Enter actions · i write · ? help"
   see-not "SELECT"
   key   n
   see   "ops two"

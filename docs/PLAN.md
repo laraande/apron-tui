@@ -67,6 +67,28 @@ checked in the PR. The plan page shows the detail as a list, one line
 per `; ` part, with the brief linked. The pages-index tests fail on a
 Status that starts otherwise, or that runs past 200 characters.
 
+### Two lanes
+
+A trial, agreed 2026-12-29 (the user): slices are built in two lanes side
+by side, with at most one slice in progress in each. The next slice of a
+lane starts once the one before it there is merged. This order, not the
+tables', is the build order:
+
+- **Messages:** M4.1e4, M4.1e3.
+- **Input and files:** M4.1b, M4.2a, M4.2b, M4.1c, M4.1d.
+
+M4.1d also waits for M4.1e3, since M4.1d is the last slice that moves keys
+and closes the key review. A slice that is split puts its new part in its
+lane too, right after the first. A session works in one lane only, and bugs
+still come before the next slice of either (MAINTAINING.md, "Scheduling").
+Once M4.1e4, M4.1e3, M4.1b and M4.2a are merged, the user looks at the
+conflicts and the cost, and keeps the lanes or goes back to one slice at a
+time; until that is decided, the lanes go on.
+
+M4.2's rows stay under "Planned", with their Status kept there, until M4.1
+is done: the site's plan page shows one increment's slices, and its tech
+tree says that M4.1 is built first.
+
 ## Increments
 
 Each increment is one PR (or several, when split), leaves `main` working,
@@ -899,9 +921,10 @@ may hold several files (decision 7). `/upload` with a typed path still asks.
 |---|---|---|---|---|
 | **a1** the keys | The key review, agreed 2026-12-28 on `docs/mockups/m4.1a-keys.html`, the list in `docs/KEYS.md` (BACKLOG "Review every key", which d closes); split in two that day, before the build (the user). The keys that need no new screen: `Ctrl+O` opens the room switcher everywhere (`Ctrl+K` still does too until d); `n` and `Alt+A` go to the next unread room, but not to a muted one without a mention; `Alt+Up` and `Alt+Down` to the previous and next room; `Down` on the newest message goes back to the input; `c` copies, `d` also drops an unsent message; `Ctrl+/` is help, `/prefs` the Preferences; the badges say `WRITE` and `MESSAGES`, and the hints and the help name the new keys (`Esc messages`, `i write`, `d discard`); `x` still drops an unsent message, and `Alt+Up` and `Alt+Down` no longer step through what you sent. The new keys of all the slices are checked here, in rex on the Mac and the phone and in Terminal.app, and get their steps in `keys --record`. With that check go BACKLOG "Phone checks of `apron-tui keys`", which this slice closes, and "Record the terminals again" for rex and Terminal.app, which stays open for Ghostty | none of its own | done; brief `docs/briefs/M4.1a1.md`; closes no §12 item of its own | #738 |
 | **a2** the `/` list | Right after a1. `/` on a message or in the room list lists the commands, and runs one while the draft stays in the input. The same mockup. A command that takes words gets them in the line, then `Enter`; most that take none run with one `Enter` from the list, in an empty input's list too (not `/leave` and `/quit`) | none of its own | done; brief `docs/briefs/M4.1a2.md`; closes no §12 item of its own | #742 |
-| **e1** what a row offers | Right after a2. The message menu, split in three before the build (the user, 2026-12-29), so that a key goes only once what replaces it is merged. First the two refactors above, which change nothing on screen: one list of what the selected row offers, read by the keys and the hints, and what gives way in the status bar, as data. Then two small additions: `c` in the room list copies a room's or server's link (`L` still does too until e3), and `/refresh` reads a room open to read again (`R` still does too until e3). | none of its own | in review; brief `docs/briefs/M4.1e1.md`; closes no §12 item of its own | #744 |
-| **e2** the message menu | Right after e1. `Enter` on a message, a gap or an older row opens a menu of all that can be done with it, at the message, the likeliest action first, each with its letter if it has one, with a row for reading a room open to read again; on a failed row it tries again at once. The hints name `Enter`. Every old letter still works. The same mockup | none of its own | planned | |
-| **e3** the letters that go | Right after e2. `v` and the menu show a message's picture without `p` first. Then `L`, `M`, `R`, `x`, `S`, and `m` on a message go, since the menu, `Enter`, `d`, `F3`, `/log`, `/read`, `/refresh` and `c` do their work. The same mockup | none of its own | planned | |
+| **e1** what a row offers | Right after a2. The message menu, split in three before the build (the user, 2026-12-29), so that a key goes only once what replaces it is merged. First the two refactors above, which change nothing on screen: one list of what the selected row offers, read by the keys and the hints, and what gives way in the status bar, as data. Then two small additions: `c` in the room list copies a room's or server's link (`L` still does too until e3), and `/refresh` reads a room open to read again (`R` still does too until e3). | none of its own | done; brief `docs/briefs/M4.1e1.md`; closes no §12 item of its own | #744 |
+| **e2** the message menu | Right after e1. `Enter` on a message or a notice, or a second tap on it, opens a menu of what can be done with it, at the message, the likeliest action first, each with its letter if it has one, with a row for reading a room open to read again. What can never be done to the message is left out; what is refused only for now stays, and says why when chosen (the user, 2026-12-29). A tap on a row chooses it. The hints name `Enter`. Every old letter still works. The rows that are no message are e4's: the slice was split for its size before the build (the user, 2026-12-29). The same mockup | none of its own | in review; brief `docs/briefs/M4.1e2.md`; closes no §12 item of its own | #746 |
+| **e4** the menu on the other rows | Right after e2, before e3. `Enter` on a gap or an older row opens the menu, `Load them` first, then `Mark read past them`; on a failed row it tries again at once, but opens the menu where `R` would send as another account or retry the message above, that action first (the user, 2026-12-29); on the other unsent rows it opens the menu too. The hints and the rows' own words name `Enter`. Every old letter still works. The same mockup | none of its own | planned | |
+| **e3** the letters that go | Right after e4. `v` and the menu show a message's picture without `p` first. Then `L`, `M`, `R`, `x`, `S`, and `m` on a message go, since the menu, `Enter`, `d`, `F3`, `/log`, `/read`, `/refresh` and `c` do their work. The same mockup | none of its own | planned | |
 | **b** keys | Move by a word, to the start and end of the line typed (`Ctrl+A`, `Ctrl+E`) and of the row on screen (`Home`, `End`); delete a word (`Ctrl+W`, `Alt+Backspace`) and the character after the cursor. `Alt` with one of these keys edits instead of acting as `Esc`, then the key. Takes the basics out of BACKLOG "Key profiles" | none of its own | planned | |
 | **c** rows | The input breaks lines between words, `Up` and `Down` move by the rows on screen, and a click or tap places the cursor. Holds BACKLOG "Wrap the input at word breaks" and "A tap in the input puts the cursor at the tapped column", with their tests | none of its own | planned | |
 | **d** undo and the editor | `Ctrl+Z` takes back typing, a deletion or a paste (`Ctrl+/`, the same key as `Ctrl+_` in older terminals, is help). `Ctrl+K` deletes to the end of the line when text follows the cursor, and opens the switcher otherwise; `Ctrl+U` deletes to its start, and `Ctrl+Y` puts back what was deleted, so the mouse is `/mouse` alone from here. `Ctrl+X` then `Ctrl+E` opens the draft in `$VISUAL` or `$EDITOR`, and saving puts it back without sending; `Ctrl+G` does it too, where it arrives (zellij, and Chrome on a Mac, take it). The last slice that moves keys: closes BACKLOG "Review every key" | none of its own | planned | |
@@ -917,10 +940,10 @@ may hold several files (decision 7). `/upload` with a typed path still asks.
 
 - **M4.1** and **M4.2**, writing, come first in M4, now that M3 is done
   (the user, 2026-12-28): the slices are in "Now" and "Planned"
-  above. The card of an upload is M3.12a.
+  above, their order in "Two lanes". The card of an upload is M3.12a.
 - **The first release**, 0.1.0, comes once all of M4.1 is merged and the
   binary has its name (the user, 2026-12-28): docs/BACKLOG.md, "Before the
-  first release".
+  first release". In the lanes' order that is after M4.2a and M4.2b too.
 - **M4.x** Append embeds, with `actions` embeds; VT pre-filter and terminal
   embeds; notifications; member list and status, with room descriptions.
   The append embeds slice opens with a refactor: an item's rows made once

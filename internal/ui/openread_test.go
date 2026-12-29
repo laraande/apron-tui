@@ -425,7 +425,7 @@ func TestOpenToReadWorks(t *testing.T) {
 			t.Errorf("L copies %q", link)
 		}
 		folded := plainScreen(m)
-		if keys(m, "enter"); strings.Contains(folded, "line 12") || !strings.Contains(plainScreen(m), "line 12") {
+		if keys(m, "enter", "1"); strings.Contains(folded, "line 12") || !strings.Contains(plainScreen(m), "line 12") {
 			t.Errorf("Enter does not unfold:\n%s", plainScreen(m))
 		}
 		if keys(m, "v"); m.top() != modeView {

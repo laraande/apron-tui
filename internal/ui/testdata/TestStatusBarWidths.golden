@@ -2725,28 +2725,28 @@
 96-96  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server re…{35}  S log{2}
 97-97  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server res…{35}  S log{2}
 98-98  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server rest…{35}  S log{2}
-99-99  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the se…{35}  r reply · S log{2}
-100-100  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the ser…{35}  r reply · S log{2}
-101-101  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serv…{35}  r reply · S log{2}
-102-102  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serve…{35}  r reply · S log{2}
-103-103  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server…{35}  r reply · S log{2}
-104-104  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server …{35}  r reply · S log{2}
-105-105  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server r…{35}  r reply · S log{2}
-106-106  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server re…{35}  r reply · S log{2}
-107-107  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server res…{35}  r reply · S log{2}
-108-108  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server rest…{35}  r reply · S log{2}
-109-109  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the se…{35}  r reply · S log · i write{2}
-110-110  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the ser…{35}  r reply · S log · i write{2}
-111-111  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serv…{35}  r reply · S log · i write{2}
-112-112  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serve…{35}  r reply · S log · i write{2}
-113-113  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server…{35}  r reply · S log · i write{2}
-114-114  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server …{35}  r reply · S log · i write{2}
-115-115  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server r…{35}  r reply · S log · i write{2}
-116-116  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server re…{35}  r reply · S log · i write{2}
-117-117  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server res…{35}  r reply · S log · i write{2}
-118-118  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server rest…{35}  r reply · S log · i write{2}
-119-119  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server resta…{35}  r reply · S log · i write{2}
-120-120  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server restar…{35}  r reply · S log · i write{2}
+99-99  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server resta…{35}  S log{2}
+100-100  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server restar…{35}  S log{2}
+101-101  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server restart…{35}  S log{2}
+102-102  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server restarts…{35}  S log{2}
+103-103  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server restarts …{35}  S log{2}
+104-104  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server restarts a…{35}  S log{2}
+105-105  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the se…{35}  Enter actions · S log{2}
+106-106  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the ser…{35}  Enter actions · S log{2}
+107-107  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serv…{35}  Enter actions · S log{2}
+108-108  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serve…{35}  Enter actions · S log{2}
+109-109  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server…{35}  Enter actions · S log{2}
+110-110  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server …{35}  Enter actions · S log{2}
+111-111  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server r…{35}  Enter actions · S log{2}
+112-112  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server re…{35}  Enter actions · S log{2}
+113-113  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server res…{35}  Enter actions · S log{2}
+114-114  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server rest…{35}  Enter actions · S log{2}
+115-115  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the se…{35}  Enter actions · S log · i write{2}
+116-116  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the ser…{35}  Enter actions · S log · i write{2}
+117-117  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serv…{35}  Enter actions · S log · i write{2}
+118-118  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serve…{35}  Enter actions · S log · i write{2}
+119-119  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server…{35}  Enter actions · S log · i write{2}
+120-120  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server …{35}  Enter actions · S log · i write{2}
 ## rooms, draft count
 1-1 …{4}
 2-2  …{4}
@@ -2801,37 +2801,43 @@
 59-59  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server re…{35}  S log{2}
 60-60  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server res…{35}  S log{2}
 61-61  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server rest…{35}  S log{2}
-62-62  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the se…{35}  r reply · S log{2}
-63-63  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the ser…{35}  r reply · S log{2}
-64-64  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serv…{35}  r reply · S log{2}
-65-65  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serve…{35}  r reply · S log{2}
-66-66  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server…{35}  r reply · S log{2}
-67-67  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server …{35}  r reply · S log{2}
-68-68  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server r…{35}  r reply · S log{2}
-69-69  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server re…{35}  r reply · S log{2}
-70-70  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server res…{35}  r reply · S log{2}
-71-71  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server rest…{35}  r reply · S log{2}
-72-72  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the se…{35}  r reply · S log · i write{2}
-73-73  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the ser…{35}  r reply · S log · i write{2}
-74-74  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serv…{35}  r reply · S log · i write{2}
-75-75  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serve…{35}  r reply · S log · i write{2}
-76-76  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server…{35}  r reply · S log · i write{2}
-77-77  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server …{35}  r reply · S log · i write{2}
-78-78  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server r…{35}  r reply · S log · i write{2}
-79-79  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server re…{35}  r reply · S log · i write{2}
-80-80  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server res…{35}  r reply · S log · i write{2}
-81-81  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server rest…{35}  r reply · S log · i write{2}
-82-82  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server resta…{35}  r reply · S log · i write{2}
-83-83  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restar…{35}  r reply · S log · i write{2}
-84-84  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restart…{35}  r reply · S log · i write{2}
-85-85  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts…{35}  r reply · S log · i write{2}
-86-86  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts …{35}  r reply · S log · i write{2}
-87-87  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts a…{35}  r reply · S log · i write{2}
-88-88  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at…{35}  r reply · S log · i write{2}
-89-89  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at …{35}  r reply · S log · i write{2}
-90-90  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at n…{35}  r reply · S log · i write{2}
-91-91  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at no…{35}  r reply · S log · i write{2}
-92-120  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at noon{35}  r reply · S log · i write{2}
+62-62  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server resta…{35}  S log{2}
+63-63  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restar…{35}  S log{2}
+64-64  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restart…{35}  S log{2}
+65-65  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts…{35}  S log{2}
+66-66  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts …{35}  S log{2}
+67-67  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts a…{35}  S log{2}
+68-68  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the se…{35}  Enter actions · S log{2}
+69-69  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the ser…{35}  Enter actions · S log{2}
+70-70  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serv…{35}  Enter actions · S log{2}
+71-71  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serve…{35}  Enter actions · S log{2}
+72-72  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server…{35}  Enter actions · S log{2}
+73-73  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server …{35}  Enter actions · S log{2}
+74-74  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server r…{35}  Enter actions · S log{2}
+75-75  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server re…{35}  Enter actions · S log{2}
+76-76  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server res…{35}  Enter actions · S log{2}
+77-77  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server rest…{35}  Enter actions · S log{2}
+78-78  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the se…{35}  Enter actions · S log · i write{2}
+79-79  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the ser…{35}  Enter actions · S log · i write{2}
+80-80  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serv…{35}  Enter actions · S log · i write{2}
+81-81  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serve…{35}  Enter actions · S log · i write{2}
+82-82  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server…{35}  Enter actions · S log · i write{2}
+83-83  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server …{35}  Enter actions · S log · i write{2}
+84-84  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server r…{35}  Enter actions · S log · i write{2}
+85-85  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server re…{35}  Enter actions · S log · i write{2}
+86-86  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server res…{35}  Enter actions · S log · i write{2}
+87-87  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server rest…{35}  Enter actions · S log · i write{2}
+88-88  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server resta…{35}  Enter actions · S log · i write{2}
+89-89  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restar…{35}  Enter actions · S log · i write{2}
+90-90  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restart…{35}  Enter actions · S log · i write{2}
+91-91  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts…{35}  Enter actions · S log · i write{2}
+92-92  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts …{35}  Enter actions · S log · i write{2}
+93-93  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts a…{35}  Enter actions · S log · i write{2}
+94-94  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at…{35}  Enter actions · S log · i write{2}
+95-95  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at …{35}  Enter actions · S log · i write{2}
+96-96  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at n…{35}  Enter actions · S log · i write{2}
+97-97  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at no…{35}  Enter actions · S log · i write{2}
+98-120  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at noon{35}  Enter actions · S log · i write{2}
 ## rooms, notice
 1-1 …{4}
 2-2  …{4}
@@ -2885,10 +2891,13 @@
 50-50  MESSAGES {4} a notice that needs some room on the b…{22}
 51-51  MESSAGES {4} a notice that needs some room on the bar{22}
 52-52  MESSAGES {4} a notice that needs some room on the bar{22} 
-53-68  MESSAGES {4} a notice that needs some room on the bar{22}  
-69-78  MESSAGES {4} a notice that needs some room on the bar{22}  ? help · i write{2}
-79-99  MESSAGES {4} a notice that needs some room on the bar{22}  r reply · ? help · i write{2}
-100-120  MESSAGES {4} a notice that needs some room on the bar{22}  r reply · j/k move · ← rooms · ? help · i write{2}
+53-65  MESSAGES {4} a notice that needs some room on the bar{22}  
+66-75  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions{2}
+76-84  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write{2}
+85-95  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help{2}
+96-105  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help · j/k move{2}
+106-115  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+116-120  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
 ## rooms, paused
 1-1 …{4}
 2-2  …{4}
@@ -2907,11 +2916,14 @@
 17-29  MESSAGES {4} live{0}  
 30-30  MESSAGES {4} live{0} · {2}Example Chat{0}
 31-31  MESSAGES {4} live{0} · {2}Example Chat{0} 
-32-47  MESSAGES {4} live{0} · {2}Example Chat{0}  
-48-57  MESSAGES {4} live{0} · {2}Example Chat{0}  ? help · i write{2}
-58-78  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · ? help · i write{2}
-79-104  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · j/k move · ← rooms · ? help · i write{2}
-105-120  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write{2}
+32-44  MESSAGES {4} live{0} · {2}Example Chat{0}  
+45-54  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions{2}
+55-63  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write{2}
+64-74  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help{2}
+75-84  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move{2}
+85-94  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+95-115  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
+116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text{2}
 ## rooms, plain
 1-1 …{4}
 2-2  …{4}
@@ -2930,11 +2942,14 @@
 17-29  MESSAGES {4} live{0}  
 30-30  MESSAGES {4} live{0} · {2}Example Chat{0}
 31-31  MESSAGES {4} live{0} · {2}Example Chat{0} 
-32-47  MESSAGES {4} live{0} · {2}Example Chat{0}  
-48-57  MESSAGES {4} live{0} · {2}Example Chat{0}  ? help · i write{2}
-58-78  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · ? help · i write{2}
-79-104  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · j/k move · ← rooms · ? help · i write{2}
-105-120  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write{2}
+32-44  MESSAGES {4} live{0} · {2}Example Chat{0}  
+45-54  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions{2}
+55-63  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write{2}
+64-74  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help{2}
+75-84  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move{2}
+85-94  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+95-115  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
+116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text{2}
 ## rooms, reason
 1-1 …{4}
 2-2  …{4}
@@ -2959,10 +2974,11 @@
 56-66  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0}  
 67-67  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}
 68-68  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} 
-69-84  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  
-85-94  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  ? help · i write{2}
-95-115  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  r reply · ? help · i write{2}
-116-120  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  r reply · j/k move · ← rooms · ? help · i write{2}
+69-81  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  
+82-91  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  Enter actions{2}
+92-100  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  Enter actions · i write{2}
+101-111  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  Enter actions · i write · ? help{2}
+112-120  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  Enter actions · i write · ? help · j/k move{2}
 ## rooms, reconnected
 1-1 …{4}
 2-2  …{4}
@@ -2987,10 +3003,12 @@
 60-60  MESSAGES {4} reconnected 14:30 (connection lo…){0} · {2}Example Chat{0}
 61-61  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}
 62-62  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0} 
-63-78  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  
-79-88  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  ? help · i write{2}
-89-109  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  r reply · ? help · i write{2}
-110-120  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  r reply · j/k move · ← rooms · ? help · i write{2}
+63-75  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  
+76-85  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  Enter actions{2}
+86-94  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  Enter actions · i write{2}
+95-105  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  Enter actions · i write · ? help{2}
+106-115  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move{2}
+116-120  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms{2}
 ## rooms, short notice
 1-1 …{4}
 2-2  …{4}
@@ -3031,10 +3049,13 @@
 37-45  MESSAGES {4} not loaded above · /read{22}  
 46-46  MESSAGES {4} copied, without the address's query{22}
 47-47  MESSAGES {4} copied, without the address's query{22} 
-48-63  MESSAGES {4} copied, without the address's query{22}  
-64-73  MESSAGES {4} copied, without the address's query{22}  ? help · i write{2}
-74-94  MESSAGES {4} copied, without the address's query{22}  r reply · ? help · i write{2}
-95-120  MESSAGES {4} copied, without the address's query{22}  r reply · j/k move · ← rooms · ? help · i write{2}
+48-60  MESSAGES {4} copied, without the address's query{22}  
+61-70  MESSAGES {4} copied, without the address's query{22}  Enter actions{2}
+71-79  MESSAGES {4} copied, without the address's query{22}  Enter actions · i write{2}
+80-90  MESSAGES {4} copied, without the address's query{22}  Enter actions · i write · ? help{2}
+91-100  MESSAGES {4} copied, without the address's query{22}  Enter actions · i write · ? help · j/k move{2}
+101-110  MESSAGES {4} copied, without the address's query{22}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+111-120  MESSAGES {4} copied, without the address's query{22}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
 ## rooms, typing
 1-1 …{4}
 2-2  …{4}
@@ -3058,18 +3079,17 @@
 41-41  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}typing…{2} 
 42-42  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}
 43-43  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2} 
-44-47  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  
-48-57  MESSAGES {4} live{0} · {2}Example Chat{0}  ? help · i write{2}
-58-67  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · ? help · i write{2}
-68-69  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}typing…{2}  r reply · ? help · i write{2}
-70-78  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  r reply · ? help · i write{2}
-79-88  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · j/k move · ← rooms · ? help · i write{2}
-89-90  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}typing…{2}  r reply · j/k move · ← rooms · ? help · i write{2}
-91-101  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  r reply · j/k move · ← rooms · ? help · i write{2}
-102-104  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 people are typing…{2}  r reply · j/k move · ← rooms · ? help · i write{2}
-105-114  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write{2}
-115-116  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}typing…{2}  r reply · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write{2}
-117-120  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  r reply · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write{2}
+44-44  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  
+45-54  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions{2}
+55-63  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write{2}
+64-73  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help{2}
+74-74  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}typing…{2}  Enter actions · i write · ? help{2}
+75-84  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move{2}
+85-94  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+95-104  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
+105-106  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}typing…{2}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
+107-115  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
+116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text{2}
 ## selection, all
 1-1 …{4}
 2-2  …{4}
@@ -3112,28 +3132,28 @@
 96-96  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server re…{35}  S log{2}
 97-97  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server res…{35}  S log{2}
 98-98  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server rest…{35}  S log{2}
-99-99  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the se…{35}  r reply · S log{2}
-100-100  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the ser…{35}  r reply · S log{2}
-101-101  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serv…{35}  r reply · S log{2}
-102-102  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serve…{35}  r reply · S log{2}
-103-103  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server…{35}  r reply · S log{2}
-104-104  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server …{35}  r reply · S log{2}
-105-105  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server r…{35}  r reply · S log{2}
-106-106  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server re…{35}  r reply · S log{2}
-107-107  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server res…{35}  r reply · S log{2}
-108-108  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server rest…{35}  r reply · S log{2}
-109-109  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the se…{35}  r reply · S log · i write{2}
-110-110  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the ser…{35}  r reply · S log · i write{2}
-111-111  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serv…{35}  r reply · S log · i write{2}
-112-112  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serve…{35}  r reply · S log · i write{2}
-113-113  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server…{35}  r reply · S log · i write{2}
-114-114  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server …{35}  r reply · S log · i write{2}
-115-115  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server r…{35}  r reply · S log · i write{2}
-116-116  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server re…{35}  r reply · S log · i write{2}
-117-117  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server res…{35}  r reply · S log · i write{2}
-118-118  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server rest…{35}  r reply · S log · i write{2}
-119-119  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server resta…{35}  r reply · S log · i write{2}
-120-120  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server restar…{35}  r reply · S log · i write{2}
+99-99  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server resta…{35}  S log{2}
+100-100  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server restar…{35}  S log{2}
+101-101  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server restart…{35}  S log{2}
+102-102  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server restarts…{35}  S log{2}
+103-103  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server restarts …{35}  S log{2}
+104-104  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server restarts a…{35}  S log{2}
+105-105  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the se…{35}  Enter actions · S log{2}
+106-106  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the ser…{35}  Enter actions · S log{2}
+107-107  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serv…{35}  Enter actions · S log{2}
+108-108  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serve…{35}  Enter actions · S log{2}
+109-109  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server…{35}  Enter actions · S log{2}
+110-110  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server …{35}  Enter actions · S log{2}
+111-111  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server r…{35}  Enter actions · S log{2}
+112-112  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server re…{35}  Enter actions · S log{2}
+113-113  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server res…{35}  Enter actions · S log{2}
+114-114  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server rest…{35}  Enter actions · S log{2}
+115-115  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the se…{35}  Enter actions · S log · i write{2}
+116-116  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the ser…{35}  Enter actions · S log · i write{2}
+117-117  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serv…{35}  Enter actions · S log · i write{2}
+118-118  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the serve…{35}  Enter actions · S log · i write{2}
+119-119  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server…{35}  Enter actions · S log · i write{2}
+120-120  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} · {2}bob: the server …{35}  Enter actions · S log · i write{2}
 ## selection, draft count
 1-1 …{4}
 2-2  …{4}
@@ -3188,37 +3208,43 @@
 59-59  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server re…{35}  S log{2}
 60-60  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server res…{35}  S log{2}
 61-61  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server rest…{35}  S log{2}
-62-62  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the se…{35}  r reply · S log{2}
-63-63  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the ser…{35}  r reply · S log{2}
-64-64  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serv…{35}  r reply · S log{2}
-65-65  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serve…{35}  r reply · S log{2}
-66-66  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server…{35}  r reply · S log{2}
-67-67  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server …{35}  r reply · S log{2}
-68-68  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server r…{35}  r reply · S log{2}
-69-69  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server re…{35}  r reply · S log{2}
-70-70  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server res…{35}  r reply · S log{2}
-71-71  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server rest…{35}  r reply · S log{2}
-72-72  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the se…{35}  r reply · S log · i write{2}
-73-73  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the ser…{35}  r reply · S log · i write{2}
-74-74  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serv…{35}  r reply · S log · i write{2}
-75-75  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serve…{35}  r reply · S log · i write{2}
-76-76  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server…{35}  r reply · S log · i write{2}
-77-77  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server …{35}  r reply · S log · i write{2}
-78-78  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server r…{35}  r reply · S log · i write{2}
-79-79  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server re…{35}  r reply · S log · i write{2}
-80-80  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server res…{35}  r reply · S log · i write{2}
-81-81  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server rest…{35}  r reply · S log · i write{2}
-82-82  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server resta…{35}  r reply · S log · i write{2}
-83-83  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restar…{35}  r reply · S log · i write{2}
-84-84  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restart…{35}  r reply · S log · i write{2}
-85-85  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts…{35}  r reply · S log · i write{2}
-86-86  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts …{35}  r reply · S log · i write{2}
-87-87  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts a…{35}  r reply · S log · i write{2}
-88-88  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at…{35}  r reply · S log · i write{2}
-89-89  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at …{35}  r reply · S log · i write{2}
-90-90  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at n…{35}  r reply · S log · i write{2}
-91-91  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at no…{35}  r reply · S log · i write{2}
-92-120  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at noon{35}  r reply · S log · i write{2}
+62-62  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server resta…{35}  S log{2}
+63-63  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restar…{35}  S log{2}
+64-64  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restart…{35}  S log{2}
+65-65  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts…{35}  S log{2}
+66-66  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts …{35}  S log{2}
+67-67  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts a…{35}  S log{2}
+68-68  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the se…{35}  Enter actions · S log{2}
+69-69  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the ser…{35}  Enter actions · S log{2}
+70-70  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serv…{35}  Enter actions · S log{2}
+71-71  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serve…{35}  Enter actions · S log{2}
+72-72  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server…{35}  Enter actions · S log{2}
+73-73  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server …{35}  Enter actions · S log{2}
+74-74  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server r…{35}  Enter actions · S log{2}
+75-75  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server re…{35}  Enter actions · S log{2}
+76-76  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server res…{35}  Enter actions · S log{2}
+77-77  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server rest…{35}  Enter actions · S log{2}
+78-78  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the se…{35}  Enter actions · S log · i write{2}
+79-79  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the ser…{35}  Enter actions · S log · i write{2}
+80-80  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serv…{35}  Enter actions · S log · i write{2}
+81-81  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the serve…{35}  Enter actions · S log · i write{2}
+82-82  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server…{35}  Enter actions · S log · i write{2}
+83-83  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server …{35}  Enter actions · S log · i write{2}
+84-84  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server r…{35}  Enter actions · S log · i write{2}
+85-85  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server re…{35}  Enter actions · S log · i write{2}
+86-86  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server res…{35}  Enter actions · S log · i write{2}
+87-87  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server rest…{35}  Enter actions · S log · i write{2}
+88-88  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server resta…{35}  Enter actions · S log · i write{2}
+89-89  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restar…{35}  Enter actions · S log · i write{2}
+90-90  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restart…{35}  Enter actions · S log · i write{2}
+91-91  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts…{35}  Enter actions · S log · i write{2}
+92-92  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts …{35}  Enter actions · S log · i write{2}
+93-93  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts a…{35}  Enter actions · S log · i write{2}
+94-94  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at…{35}  Enter actions · S log · i write{2}
+95-95  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at …{35}  Enter actions · S log · i write{2}
+96-96  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at n…{35}  Enter actions · S log · i write{2}
+97-97  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at no…{35}  Enter actions · S log · i write{2}
+98-120  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}bob: the server restarts at noon{35}  Enter actions · S log · i write{2}
 ## selection, notice
 1-1 …{4}
 2-2  …{4}
@@ -3272,10 +3298,13 @@
 50-50  MESSAGES {4} a notice that needs some room on the b…{22}
 51-51  MESSAGES {4} a notice that needs some room on the bar{22}
 52-52  MESSAGES {4} a notice that needs some room on the bar{22} 
-53-68  MESSAGES {4} a notice that needs some room on the bar{22}  
-69-78  MESSAGES {4} a notice that needs some room on the bar{22}  ? help · i write{2}
-79-99  MESSAGES {4} a notice that needs some room on the bar{22}  r reply · ? help · i write{2}
-100-120  MESSAGES {4} a notice that needs some room on the bar{22}  r reply · j/k move · ← rooms · ? help · i write{2}
+53-65  MESSAGES {4} a notice that needs some room on the bar{22}  
+66-75  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions{2}
+76-84  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write{2}
+85-95  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help{2}
+96-105  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help · j/k move{2}
+106-115  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+116-120  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
 ## selection, paused
 1-1 …{4}
 2-2  …{4}
@@ -3294,11 +3323,14 @@
 17-29  MESSAGES {4} live{0}  
 30-30  MESSAGES {4} live{0} · {2}Example Chat{0}
 31-31  MESSAGES {4} live{0} · {2}Example Chat{0} 
-32-47  MESSAGES {4} live{0} · {2}Example Chat{0}  
-48-57  MESSAGES {4} live{0} · {2}Example Chat{0}  ? help · i write{2}
-58-78  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · ? help · i write{2}
-79-104  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · j/k move · ← rooms · ? help · i write{2}
-105-120  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write{2}
+32-44  MESSAGES {4} live{0} · {2}Example Chat{0}  
+45-54  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions{2}
+55-63  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write{2}
+64-74  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help{2}
+75-84  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move{2}
+85-94  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+95-115  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
+116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text{2}
 ## selection, plain
 1-1 …{4}
 2-2  …{4}
@@ -3317,11 +3349,14 @@
 17-29  MESSAGES {4} live{0}  
 30-30  MESSAGES {4} live{0} · {2}Example Chat{0}
 31-31  MESSAGES {4} live{0} · {2}Example Chat{0} 
-32-47  MESSAGES {4} live{0} · {2}Example Chat{0}  
-48-57  MESSAGES {4} live{0} · {2}Example Chat{0}  ? help · i write{2}
-58-78  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · ? help · i write{2}
-79-104  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · j/k move · ← rooms · ? help · i write{2}
-105-120  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write{2}
+32-44  MESSAGES {4} live{0} · {2}Example Chat{0}  
+45-54  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions{2}
+55-63  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write{2}
+64-74  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help{2}
+75-84  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move{2}
+85-94  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+95-115  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
+116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text{2}
 ## selection, reason
 1-1 …{4}
 2-2  …{4}
@@ -3346,10 +3381,11 @@
 56-66  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0}  
 67-67  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}
 68-68  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2} 
-69-84  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  
-85-94  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  ? help · i write{2}
-95-115  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  r reply · ? help · i write{2}
-116-120  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  r reply · j/k move · ← rooms · ? help · i write{2}
+69-81  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  
+82-91  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  Enter actions{2}
+92-100  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  Enter actions · i write{2}
+101-111  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  Enter actions · i write · ? help{2}
+112-120  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}closed{0} · {2}Ctrl+T now{2}  Enter actions · i write · ? help · j/k move{2}
 ## selection, reconnected
 1-1 …{4}
 2-2  …{4}
@@ -3374,10 +3410,12 @@
 60-60  MESSAGES {4} reconnected 14:30 (connection lo…){0} · {2}Example Chat{0}
 61-61  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}
 62-62  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0} 
-63-78  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  
-79-88  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  ? help · i write{2}
-89-109  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  r reply · ? help · i write{2}
-110-120  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  r reply · j/k move · ← rooms · ? help · i write{2}
+63-75  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  
+76-85  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  Enter actions{2}
+86-94  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  Enter actions · i write{2}
+95-105  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  Enter actions · i write · ? help{2}
+106-115  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move{2}
+116-120  MESSAGES {4} reconnected 14:30 (connection lost){0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms{2}
 ## selection, short notice
 1-1 …{4}
 2-2  …{4}
@@ -3418,10 +3456,13 @@
 37-45  MESSAGES {4} not loaded above · /read{22}  
 46-46  MESSAGES {4} copied, without the address's query{22}
 47-47  MESSAGES {4} copied, without the address's query{22} 
-48-63  MESSAGES {4} copied, without the address's query{22}  
-64-73  MESSAGES {4} copied, without the address's query{22}  ? help · i write{2}
-74-94  MESSAGES {4} copied, without the address's query{22}  r reply · ? help · i write{2}
-95-120  MESSAGES {4} copied, without the address's query{22}  r reply · j/k move · ← rooms · ? help · i write{2}
+48-60  MESSAGES {4} copied, without the address's query{22}  
+61-70  MESSAGES {4} copied, without the address's query{22}  Enter actions{2}
+71-79  MESSAGES {4} copied, without the address's query{22}  Enter actions · i write{2}
+80-90  MESSAGES {4} copied, without the address's query{22}  Enter actions · i write · ? help{2}
+91-100  MESSAGES {4} copied, without the address's query{22}  Enter actions · i write · ? help · j/k move{2}
+101-110  MESSAGES {4} copied, without the address's query{22}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+111-120  MESSAGES {4} copied, without the address's query{22}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
 ## selection, typing
 1-1 …{4}
 2-2  …{4}
@@ -3445,18 +3486,17 @@
 41-41  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}typing…{2} 
 42-42  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}
 43-43  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2} 
-44-47  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  
-48-57  MESSAGES {4} live{0} · {2}Example Chat{0}  ? help · i write{2}
-58-67  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · ? help · i write{2}
-68-69  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}typing…{2}  r reply · ? help · i write{2}
-70-78  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  r reply · ? help · i write{2}
-79-88  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · j/k move · ← rooms · ? help · i write{2}
-89-90  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}typing…{2}  r reply · j/k move · ← rooms · ? help · i write{2}
-91-101  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  r reply · j/k move · ← rooms · ? help · i write{2}
-102-104  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 people are typing…{2}  r reply · j/k move · ← rooms · ? help · i write{2}
-105-114  MESSAGES {4} live{0} · {2}Example Chat{0}  r reply · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write{2}
-115-116  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}typing…{2}  r reply · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write{2}
-117-120  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  r reply · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write{2}
+44-44  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  
+45-54  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions{2}
+55-63  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write{2}
+64-73  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help{2}
+74-74  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}typing…{2}  Enter actions · i write · ? help{2}
+75-84  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move{2}
+85-94  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+95-104  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
+105-106  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}typing…{2}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
+107-115  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
+116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text{2}
 ## server, all
 1-1 …{29}
 2-2  …{29}
@@ -4565,10 +4605,13 @@
 32-52  MESSAGES {4} live{0} · {2}Example Chat{0}  
 53-53  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}
 54-54  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}guest (new identity){0} 
-55-70  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  
-71-80  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  ? help · i write{2}
-81-101  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  r reply · ? help · i write{2}
-102-120  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  r reply · j/k move · ← rooms · ? help · i write{2}
+55-67  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  
+68-77  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  Enter actions{2}
+78-86  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  Enter actions · i write{2}
+87-97  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  Enter actions · i write · ? help{2}
+98-107  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  Enter actions · i write · ? help · j/k move{2}
+108-117  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+118-120  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
 ## guest selection, notice
 1-1 …{4}
 2-2  …{4}
@@ -4622,10 +4665,13 @@
 50-50  MESSAGES {4} a notice that needs some room on the b…{22}
 51-51  MESSAGES {4} a notice that needs some room on the bar{22}
 52-52  MESSAGES {4} a notice that needs some room on the bar{22} 
-53-68  MESSAGES {4} a notice that needs some room on the bar{22}  
-69-78  MESSAGES {4} a notice that needs some room on the bar{22}  ? help · i write{2}
-79-99  MESSAGES {4} a notice that needs some room on the bar{22}  r reply · ? help · i write{2}
-100-120  MESSAGES {4} a notice that needs some room on the bar{22}  r reply · j/k move · ← rooms · ? help · i write{2}
+53-65  MESSAGES {4} a notice that needs some room on the bar{22}  
+66-75  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions{2}
+76-84  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write{2}
+85-95  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help{2}
+96-105  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help · j/k move{2}
+106-115  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+116-120  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
 ## guest selection, reason
 1-1 …{4}
 2-2  …{4}
@@ -4653,9 +4699,9 @@
 79-89  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}guest (new identity){0} · {2}closed{0}  
 90-90  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}guest (new identity){0} · {2}closed{0} · {2}Ctrl+T now{2}
 91-91  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}guest (new identity){0} · {2}closed{0} · {2}Ctrl+T now{2} 
-92-107  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}guest (new identity){0} · {2}closed{0} · {2}Ctrl+T now{2}  
-108-117  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}guest (new identity){0} · {2}closed{0} · {2}Ctrl+T now{2}  ? help · i write{2}
-118-120  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}guest (new identity){0} · {2}closed{0} · {2}Ctrl+T now{2}  r reply · ? help · i write{2}
+92-104  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}guest (new identity){0} · {2}closed{0} · {2}Ctrl+T now{2}  
+105-114  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}guest (new identity){0} · {2}closed{0} · {2}Ctrl+T now{2}  Enter actions{2}
+115-120  MESSAGES {4} reconnecting in 30s{0} · {2}Example Chat{0} · {2}guest (new identity){0} · {2}closed{0} · {2}Ctrl+T now{2}  Enter actions · i write{2}
 ## guest selection, draft count
 1-1 …{4}
 2-2  …{4}
@@ -4872,12 +4918,15 @@
 34-34  MESSAGES {4} not loaded above · /re…{22}
 35-35  MESSAGES {4} not loaded above · /read{22}
 36-36  MESSAGES {4} not loaded above · /read{22} 
-37-52  MESSAGES {4} not loaded above · /read{22}  
-53-62  MESSAGES {4} not loaded above · /read{22}  ? help · i write{2}
-63-83  MESSAGES {4} not loaded above · /read{22}  r reply · ? help · i write{2}
-84-93  MESSAGES {4} not loaded above · /read{22}  r reply · j/k move · ← rooms · ? help · i write{2}
-94-103  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  ? help · i write{2}
-104-120  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  r reply · ? help · i write{2}
+37-49  MESSAGES {4} not loaded above · /read{22}  
+50-59  MESSAGES {4} not loaded above · /read{22}  Enter actions{2}
+60-68  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write{2}
+69-79  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write · ? help{2}
+80-89  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write · ? help · j/k move{2}
+90-90  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+91-100  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  Enter actions{2}
+101-109  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  Enter actions · i write{2}
+110-120  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  Enter actions · i write · ? help{2}
 ## held selection, notice
 1-1 …{4}
 2-2  …{4}
@@ -4931,10 +4980,13 @@
 50-50  MESSAGES {4} a notice that needs some room on the b…{22}
 51-51  MESSAGES {4} a notice that needs some room on the bar{22}
 52-52  MESSAGES {4} a notice that needs some room on the bar{22} 
-53-68  MESSAGES {4} a notice that needs some room on the bar{22}  
-69-78  MESSAGES {4} a notice that needs some room on the bar{22}  ? help · i write{2}
-79-99  MESSAGES {4} a notice that needs some room on the bar{22}  r reply · ? help · i write{2}
-100-120  MESSAGES {4} a notice that needs some room on the bar{22}  r reply · j/k move · ← rooms · ? help · i write{2}
+53-65  MESSAGES {4} a notice that needs some room on the bar{22}  
+66-75  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions{2}
+76-84  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write{2}
+85-95  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help{2}
+96-105  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help · j/k move{2}
+106-115  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+116-120  MESSAGES {4} a notice that needs some room on the bar{22}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
 ## held selection, paused
 1-1 …{4}
 2-2  …{4}
@@ -4958,12 +5010,15 @@
 34-34  MESSAGES {4} not loaded above · /re…{22}
 35-35  MESSAGES {4} not loaded above · /read{22}
 36-36  MESSAGES {4} not loaded above · /read{22} 
-37-52  MESSAGES {4} not loaded above · /read{22}  
-53-62  MESSAGES {4} not loaded above · /read{22}  ? help · i write{2}
-63-83  MESSAGES {4} not loaded above · /read{22}  r reply · ? help · i write{2}
-84-93  MESSAGES {4} not loaded above · /read{22}  r reply · j/k move · ← rooms · ? help · i write{2}
-94-103  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  ? help · i write{2}
-104-120  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  r reply · ? help · i write{2}
+37-49  MESSAGES {4} not loaded above · /read{22}  
+50-59  MESSAGES {4} not loaded above · /read{22}  Enter actions{2}
+60-68  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write{2}
+69-79  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write · ? help{2}
+80-89  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write · ? help · j/k move{2}
+90-90  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+91-100  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  Enter actions{2}
+101-109  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  Enter actions · i write{2}
+110-120  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  Enter actions · i write · ? help{2}
 ## held selection, note
 1-1 …{4}
 2-2  …{4}
@@ -4987,12 +5042,15 @@
 34-34  MESSAGES {4} not loaded above · /re…{22}
 35-35  MESSAGES {4} not loaded above · /read{22}
 36-36  MESSAGES {4} not loaded above · /read{22} 
-37-52  MESSAGES {4} not loaded above · /read{22}  
-53-62  MESSAGES {4} not loaded above · /read{22}  ? help · i write{2}
-63-83  MESSAGES {4} not loaded above · /read{22}  r reply · ? help · i write{2}
-84-93  MESSAGES {4} not loaded above · /read{22}  r reply · j/k move · ← rooms · ? help · i write{2}
-94-103  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  ? help · i write{2}
-104-120  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  r reply · ? help · i write{2}
+37-49  MESSAGES {4} not loaded above · /read{22}  
+50-59  MESSAGES {4} not loaded above · /read{22}  Enter actions{2}
+60-68  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write{2}
+69-79  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write · ? help{2}
+80-89  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write · ? help · j/k move{2}
+90-90  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+91-100  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  Enter actions{2}
+101-109  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  Enter actions · i write{2}
+110-120  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  Enter actions · i write · ? help{2}
 ## held selection, typing
 1-1 …{4}
 2-2  …{4}
@@ -5016,14 +5074,16 @@
 34-34  MESSAGES {4} not loaded above · /re…{22}
 35-35  MESSAGES {4} not loaded above · /read{22}
 36-36  MESSAGES {4} not loaded above · /read{22} 
-37-52  MESSAGES {4} not loaded above · /read{22}  
-53-62  MESSAGES {4} not loaded above · /read{22}  ? help · i write{2}
-63-83  MESSAGES {4} not loaded above · /read{22}  r reply · ? help · i write{2}
-84-93  MESSAGES {4} not loaded above · /read{22}  r reply · j/k move · ← rooms · ? help · i write{2}
-94-103  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  ? help · i write{2}
-104-113  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  r reply · ? help · i write{2}
-114-115  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22} · {2}typing…{2}  r reply · ? help · i write{2}
-116-120  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22} · {2}3 typing…{2}  r reply · ? help · i write{2}
+37-49  MESSAGES {4} not loaded above · /read{22}  
+50-59  MESSAGES {4} not loaded above · /read{22}  Enter actions{2}
+60-68  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write{2}
+69-79  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write · ? help{2}
+80-89  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write · ? help · j/k move{2}
+90-90  MESSAGES {4} not loaded above · /read{22}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+91-100  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  Enter actions{2}
+101-109  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  Enter actions · i write{2}
+110-119  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  Enter actions · i write · ? help{2}
+120-120  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22} · {2}typing…{2}  Enter actions · i write · ? help{2}
 ## picture small, step 0, plain
 1-1 …{29}
 2-2  …{29}

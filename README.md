@@ -78,6 +78,7 @@ single letters act on the selected one.
 | `/` `#` `@` `:` | Complete a command, room, person or emoji |
 | `Esc` | Select messages (`i` goes back to typing) |
 | `j` / `k` | Move down or up through messages |
+| `Enter` | On a message: everything you can do with it |
 | `r` / `+` | Reply, react |
 | `e` / `d` | Edit or delete your own message |
 | `Ctrl+/` or `F1` | All the keys (`?` while selecting) |

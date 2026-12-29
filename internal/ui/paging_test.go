@@ -348,10 +348,10 @@ func TestPagingScrollUpOnOlderRow(t *testing.T) {
 
 // C7, B4: Enter on a selected gap row loads it from the side of the last
 // move, from above by default; on the older row, LoadOlder; after a
-// failure it tries again. On a message it does nothing.
+// failure it tries again. On a message it loads nothing.
 func TestPagingEnter(t *testing.T) {
 	m, asks := pagingShell(100, 40, gapView(true, nil))
-	keys(m, "esc", "enter")
+	keys(m, "esc", "enter", "esc") // M4.1e2: the menu
 	if len(*asks) != 0 {
 		t.Fatalf("Enter on a message asked %+v", *asks)
 	}

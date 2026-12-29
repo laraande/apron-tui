@@ -475,7 +475,7 @@ func TestReplyBadge(t *testing.T) {
 func TestReplyHints(t *testing.T) {
 	m, _ := replyShell(Options{}, 100, 30)
 	keys(m, "up")
-	if st := lastRow(m); !strings.Contains(st, "r reply · j/k move") {
+	if st := lastRow(m); !strings.Contains(st, "← rooms · r reply") {
 		t.Errorf("selection mode: %q", st)
 	}
 	keys(m, "r")

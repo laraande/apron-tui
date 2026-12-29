@@ -305,7 +305,8 @@ func TestPreviewKeptAfterAddressWent(t *testing.T) {
 		x := mediaShell(100, 60, picRec(1, "one", far("a")))
 		keys(x.m, "up")
 		drawn(t, x)
-		has(t, "kept", x.m, "▤ a  p: close", "p close")
+		has(t, "kept", x.m, "▤ a  p: close")
+		pSays(t, "kept", x.m, "p close")
 		var k previewKey
 		for k = range x.m.previews {
 		}
@@ -313,7 +314,8 @@ func TestPreviewKeptAfterAddressWent(t *testing.T) {
 		if _, ok := x.m.pictures.Get(k); ok || len(x.m.previews) != 0 {
 			t.Error("not freed")
 		}
-		hasNot(t, "closed", x.m, "p: ", "p close", "p preview")
+		hasNot(t, "closed", x.m, "p: ")
+		pSays(t, "closed", x.m, "")
 		keys(x.m, "p")
 		has(t, "again", x.m, "no preview in this message")
 	})
@@ -353,8 +355,9 @@ func TestPreviewKeptAfterAddressWent(t *testing.T) {
 		keys(x.m, "up")
 		drawn(t, x)
 		has(t, "open", x.m, "▤ a  p: close")
-		keys(x.m, "enter")
-		has(t, "folded", x.m, "more lines", "▤ a  p: preview", "p preview")
+		keys(x.m, "enter", "1")
+		has(t, "folded", x.m, "more lines", "▤ a  p: preview")
+		pSays(t, "folded", x.m, "p preview")
 		keys(x.m, "p")
 		hasNot(t, "unfolded", x.m, "more lines")
 		has(t, "unfolded", x.m, "▤ a  p: close")

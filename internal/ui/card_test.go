@@ -224,7 +224,7 @@ func TestN170_CardFolds(t *testing.T) {
 	if s := plainScreen(m); !strings.Contains(s, "… 21 more lines · Enter") || strings.Contains(s, "▤") || strings.Contains(s, "about") {
 		t.Errorf("29 lines and a card of two rows:\n%s", s)
 	}
-	keys(m, "esc", "enter")
+	keys(m, "esc", "enter", "1")
 	if s := plainScreen(m); !strings.Contains(s, "▤ x") || !strings.Contains(s, "about") {
 		t.Errorf("unfolded:\n%s", s)
 	}

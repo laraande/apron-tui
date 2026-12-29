@@ -74,9 +74,9 @@ comment. Only the maintainer moves an issue into Ready.
 - **Bugs** first, in the order `fix-session` lists them (its step 1:
   by severity), unless one waits on a slice.
 - **Planned work** follows `docs/PLAN.md`: one increment at a time, the
-  next starting when the last is merged. Before a sliced increment
-  starts, the maintainer agrees its slice list (CLAUDE.md, "Milestones
-  and increments").
+  next starting when the last is merged, except as its "Two lanes" says.
+  Before a sliced increment starts, the maintainer agrees its slice list
+  (CLAUDE.md, "Milestones and increments").
 - **Moving an entry into the plan**: when an entry is scheduled as part
   of an increment, the slice PR that does it adds its PLAN row and
   deletes the entry. The plan holds only what is agreed.

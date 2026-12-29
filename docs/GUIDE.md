@@ -162,22 +162,26 @@ not both fit, the count takes the name's place, never the place of the reason
 or `Ctrl+T now` shown while the server is not connected: the count shows
 beside those when it fits and gives way to them when it does not.
 
-In a short terminal the menus and the completion list are smaller. Where the
-box of a mute, status or pause menu would cut off a choice, the menu puts its
-title in the top border and lists the choices under it, with no blank rows and
-no line of keys; the line under the title and the bottom border stay where
-there are rows left. When not all choices fit (a 4-row screen shows two), the
-list follows the cursor and the top border says which show (`1–2 of 4`). The
-box widens for a long title, which is cut only where the menu can be no wider.
-`1`–`9`, `j`/`k`, `Enter` and `Esc` work as ever, also for a choice out of
-view. At 4 rows (5 with the reply bar, or another bar in its place) the
-completion list is its top border and one row, and the border says which row
-and how to close it (`1 of 23 · Esc close`; where both do not fit, the
-position alone; with one match, only `Esc close`). At 4 rows with such a bar it
-does not open, and `Enter` does what the bar is for with the text as typed: it
-sends the reply (a `/` line still runs as a command), saves the edit or
-creates the thread (for these two a `/` line is text), or in the [line for one
-command](#a-command-with-a-draft-in-the-input) runs the command typed in full.
+In a short terminal the menus and the completion list are smaller. [A message's
+menu](#the-message-menu) covers the header and the input where it needs their
+rows; where the rows above the status bar can't hold it all, it shows as many of
+its rows as fit, keeps the chosen one in view, and says which show in its top
+border (`1–9 of 13`). Where the box of a mute, status or pause menu would cut
+off a choice, the menu puts its title in the top border and lists the choices
+under it, with no blank rows and no line of keys; the line under the title and
+the bottom border stay where there are rows left. When not all choices fit (a
+4-row screen shows two), the list follows the cursor and the top border says
+which show (`1–2 of 4`). The box widens for a long title, which is cut only
+where the menu can be no wider. `1`–`9`, `j`/`k`, `Enter` and `Esc` work as
+ever, also for a choice out of view. At 4 rows (5 with the reply bar, or another
+bar in its place) the completion list is its top border and one row, and the
+border says which row and how to close it (`1 of 23 · Esc close`; where both do
+not fit, the position alone; with one match, only `Esc close`). At 4 rows with
+such a bar it does not open, and `Enter` does what the bar is for with the text
+as typed: it sends the reply (a `/` line still runs as a command), saves the
+edit or creates the thread (for these two a `/` line is text), or in the [line
+for one command](#a-command-with-a-draft-in-the-input) runs the command typed in
+full.
 
 In that compact layout under 60 columns nothing names the room: the switcher
 (`←`) does. Below 30 columns or 4 rows, only `apron-tui: terminal too small`.
@@ -238,24 +242,22 @@ to turn it off.
 ### Modes
 
 `WRITE` (typing in the input), `MESSAGES` (selection mode, for moving through
-messages once they are there), `ROOMS` (the sidebar cursor), `COMMANDS` (the
-line for one command: see [A command with a draft in the
-input](#a-command-with-a-draft-in-the-input)), `SWITCH` (the
-room switcher), and the overlays `HELP`, `PREFS`, `SERVER` (the server panel)
-and `VIEW` (a message as text, or its links). `EDIT` (editing your message: see
-[Editing](#editing)), `REACT` (the reaction picker: see
+messages once they are there), `MENU` ([a message's menu](#the-message-menu)),
+`ROOMS` (the sidebar cursor), `COMMANDS` (the line for one command: see [A
+command with a draft in the input](#a-command-with-a-draft-in-the-input)),
+`SWITCH` (the room switcher), and the overlays `HELP`, `PREFS`, `SERVER` (the
+server panel) and `VIEW` (a message as text, or its links). `EDIT` (editing your
+message: see [Editing](#editing)), `REACT` (the reaction picker: see
 [Reactions](#reactions)) and `THREAD` (typing a new thread's title: see [A
-thread from a message](#a-thread-from-a-message-t)). `Esc` switches between
-them (while you reply, the first `Esc` cancels the reply: see
-[Replies](#replies); while you edit, it cancels the edit: see
-[Editing](#editing); while you type a thread's title, it cancels the title;
-in the line for one command, it ends the line),
-and so does `Up` in an empty input (unless `up_edits_last` in
+thread from a message](#a-thread-from-a-message-t)). `Esc` switches between them
+(while you reply, the first `Esc` cancels the reply: see [Replies](#replies);
+while you edit, it cancels the edit: see [Editing](#editing); while you type a
+thread's title, it cancels the title; in the line for one command, it ends the
+line), and so does `Up` in an empty input (unless `up_edits_last` in
 [Settings](CONFIGURATION.md#settings) makes it edit your newest message); `i`
 returns to the input, and so does `Down` on the newest message, or in a room
 with no messages (`j` stays there). `Esc` never deletes what you typed, except
-the edit or the thread's title it cancels, or the line for one command it
-ends.
+the edit or the thread's title it cancels, or the line for one command it ends.
 
 ### Help
 
@@ -280,7 +282,8 @@ help: use `--version`.
 ### Mouse
 
 The wheel, or a swipe on the phone, scrolls the messages: each step up or down
-is `k` or `j` in selection mode, wherever the pointer is on the main screen;
+is `k` or `j` in selection mode, wherever the pointer is on the main screen
+(with [a message's menu](#the-message-menu) open, it moves the choice there);
 from the input the first step selects the newest message, as `Shift+Up` does.
 Just after you close the view from a picture that moves, the steps left of a
 swipe are dropped ([The picture over the whole
@@ -292,13 +295,14 @@ the sidebar cursor there, and a second tap signs in to a signed-out server
 the empty input signs in to the first signed-out server).
 
 A tap on a message or an unsent message selects it, and a second tap acts as
-`Enter`. A tap on a gap row or the earlier-messages row selects it and asks for
-its messages, and a second tap asks again, as `Enter` does, while the row can
-load (not the earlier-messages row at the memory limit, nor once a row says
-`not available`). A tap on a failure row (`history unavailable`) selects it, for
-`R` where it offers `R retry`. A tap on a message's reactions shows who reacted
-(the `v` view), and a tap on `↓ N newer messages` goes to the newest. A tap on
-the input goes back to it.
+`Enter`: on a message it opens [its menu](#the-message-menu). A tap on a gap row
+or the earlier-messages row selects it and asks for its messages, and a second
+tap asks again, as `Enter` does, while the row can load (not the
+earlier-messages row at the memory limit, nor once a row says `not available`).
+A tap on a failure row (`history unavailable`) selects it, for `R` where it
+offers `R retry`. A tap on a message's reactions shows who reacted (the `v`
+view), and a tap on `↓ N newer messages` goes to the newest. A tap on the input
+goes back to it.
 
 A tap on a file card's `p: preview`, `p: close` or `p: try again` does what
 [`p`](#image-previews) does on that card's message, at the first tap, also
@@ -340,7 +344,8 @@ input.
 
 Taps and the wheel do nothing on the welcome screen, on a terminal too small,
 under a yes/no question, the help, Preferences, the room switcher, the history
-list or a menu; on a room still loading, or with no room, taps on the messages
+list or the mute, pause or status menu ([a message's menu](#the-message-menu)
+takes them); on a room still loading, or with no room, taps on the messages
 and the wheel do nothing, while taps on the sidebar and the input work. `mouse
 = false` in [Settings](CONFIGURATION.md#settings) starts with it off.
 
@@ -1005,6 +1010,60 @@ between as a `not loaded: …` row that loads again when you scroll down to it;
 otherwise (for example, no history on the server, or a room whose history
 failed) the older messages go, and the view moves to the oldest message kept.
 
+### The message menu
+
+In selection mode, `Enter` on a message or a notice, or a second tap on it,
+opens a box at the message with what you can do with it, so `Enter` twice does
+the first of them:
+
+| Row | Key | When it is there |
+|---|---|---|
+| `Unfold` or `Fold` | | on a [long message](#long-messages) |
+| `View picture` | `v` | while [`v` shows the picture](#the-picture-over-the-whole-screen) |
+| `Show picture in the room`, `Close picture in the room`, `Try the picture again` | `p` | on a [picture](#image-previews), unless this terminal can't show one (no colors, or ASCII mode) |
+| `Open link` | `o` | when it has a link |
+| `Reply` | `r` | on a message |
+| `React…` | `+` | on a message, where the server has reactions; not when it has more of them than apron-tui keeps |
+| `Start a thread` | `t` | on a message, where the server has rooms |
+| `Copy text` | `c` | when it has text |
+| `Edit`, `Delete` | `e`, `d` | on your own message |
+| `Read as plain text` | `v` | when `v` shows the text |
+| `Copy link to message` | | on a message |
+| `Move to another room…` | | on a message, when there is another room |
+| `Read the room again` | | in a room you have not joined |
+
+A deleted message has only `Read as plain text`, `Copy link to message` and, in
+a room you have not joined, `Read the room again`. `Edit`, `Delete` and `Move
+to another room…` need a server that allows editing, and the last is not there
+in a room you have not joined.
+
+A row does what its key does. A row that can't work just now (not connected, an
+edit open) stays, and choosing it says why. Move with `↑`/`↓`, `j`/`k` or
+`Ctrl+P`/`Ctrl+N`, and `Enter` chooses; a row's letter chooses it at once (`y`
+is `c`, and capitals count as small letters), as does `1` to `9` for the first
+nine rows. Tap a row to choose it, swipe to move, and `Esc`, `q` or a tap
+outside closes it. `L` and `M` work on the message, without the menu. After
+`Enter` chose a row, another `Enter` within a second does nothing, so that one
+held down goes no further. It is the same in the messages after an `Enter` that
+brought you there: from the room list or the switcher, from a question, or from
+the reactions; and after one that closed a mute or status menu over the
+messages, where the terminal became too narrow for the room list while it was
+open. Another key, a paste, a click or the wheel ends that second.
+
+A room you are waiting for after `/join` or `/add-server` shows once the menu is
+closed, unless you chose `Reply`, `Edit` or `Start a thread`. The menu closes by
+itself when its message goes, another room comes into view, or you are signed
+out or signed in as another. For half a second after that, the keys the menu
+takes (letters, digits, `+`, `Enter`, `Esc` and the keys that move) and a tap on
+the messages do nothing; the wheel scrolls. Any other key ends that, so what you
+type in the switcher or after `/` is not lost.
+
+A gap, the earlier-messages row, a failure, a notice that offers `R retry`, an
+unsent message, one just sent and a command's line have no menu yet: their keys
+work as before.
+
+The status bar on a message says `Enter actions`.
+
 ### Long messages
 
 A message or server notice over 30 lines, as drawn at the pane's width, is
@@ -1014,10 +1073,11 @@ messages](#the-quote-under-a-link-to-a-message) don't count towards the 30
 lines, and show under that row too. The rows of a [picture](#image-previews)
 you opened don't count either. The rows of a [shared file](#shared-files)'s
 card do, and they, embed labels and `(edited)` past those lines show once it
-is unfolded. In selection mode, `Enter` on it, or a second tap on its header,
-text or marker row, unfolds it (a tap on its reply quote, its reactions row
-or a card's [`p` hint](#image-previews) keeps its own action), and the status
-bar says `Enter unfold` or `Enter fold`.
+is unfolded. In selection mode, `Unfold` is the first row of its
+[menu](#the-message-menu): press `Enter` twice, or tap it twice (header, text
+or marker row) and tap `Unfold` (a tap on its reply quote, its reactions row
+or a card's [`p` hint](#image-previews) keeps its own action). `Fold` is there
+once it is unfolded.
 
 Unfolding keeps its header where it is; folding again puts the view back if
 you haven't moved since, and otherwise keeps the header where it is, or puts
@@ -1095,7 +1155,7 @@ encryption, no picture is fetched at all: `p` is there on its cards, and says
 
 The card's hint says what `p` does: `p: preview`, `p: close` while a picture
 of the message is drawn or loading, or `p: try again` when none is and one
-failed. The status bar says `p preview`, `p close` or `p try again`. In a
+failed. The [message menu](#the-message-menu) has a row for `p`. In a
 narrow window the media type goes first, then `o: link`, then the name is
 cut, and the hint goes where fewer than 4 cells would be left for the name.
 

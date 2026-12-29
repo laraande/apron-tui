@@ -1,0 +1,31 @@
+[1mExample Chat[m            [2m│[m [2m─────────────────────────────────[m[1m Today [m[2m──────────────────────────────────[m
+[2mchat.example[m            [2m│[m [1;33mCarol[m  [2m08:00[m                                                              
+[7m1 [m[7m#general[m[7m             [m [2m│[m [1;7m▶ [mline 0                                                                  
+[2m2 [m#ops                  [2m│[m [2m▏ [m┌─ Carol's message ────────────────────────┐                            
+                        [2m│[m [2m▏ [m│[7m ▶ [m[7mReply[m[7m                               [m[7m [m[7mr[m[7m [m│                            
+[1mhome.example:8443/ws[m    [2m│[m [2m▏ [m│   Copy text                            [2mc[m │                            
+[2msigned out[m              [2m│[m [2m▏ [m│   Read as plain text                   [2mv[m │                            
+                        [2m│[m [2m▏ [m│   Copy link to message                   │                            
+                        [2m│[m   └────────────── Enter or its letter · Esc ─┘                            
+                        [2m│[m [1;33mCarol[m  [2m08:06[m                                                              
+                        [2m│[m [2m▏ [mline 6                                                                  
+                        [2m│[m [2m▏ [mline 7                                                                  
+                        [2m│[m [2m▏ [mline 8                                                                  
+                        [2m│[m [2m▏ [mline 9                                                                  
+                        [2m│[m [2m▏ [mline 10                                                                 
+                        [2m│[m [2m▏ [mline 11                                                                 
+                        [2m│[m                                                                           
+                        [2m│[m [1;33mCarol[m  [2m08:12[m                                                              
+                        [2m│[m [2m▏ [mline 12                                                                 
+                        [2m│[m [2m▏ [mline 13                                                                 
+                        [2m│[m [2m▏ [mline 14                                                                 
+                        [2m│[m [2m▏ [mline 15                                                                 
+                        [2m│[m [2m▏ [mline 16                                                                 
+                        [2m│[m [2m▏ [mline 17                                                                 
+                        [2m│[m                                                                           
+                        [2m│[m [1;33mCarol[m  [2m08:18[m                                                              
+                        [2m│[m [2m▏ [mline 18                                                                 
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[2m› [m                                                                                                  
+[1;43;30m MENU [m live[2m · [mExample Chat                                                     [2m↑↓ move · Enter · Esc[m
+-- no cursor

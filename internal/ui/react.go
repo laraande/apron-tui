@@ -110,23 +110,24 @@ func (m *Shell) recentFront(e string) {
 }
 
 // reactRefusal is why a reaction to a message of server s is refused (B2,
-// B3), "" when it may: the first match wins. deleted and mine are what the
-// room's view says of the message.
-func reactRefusal(s *server, deleted bool, mine client.MySet) string {
+// B3), "" when it may: the first match wins; and whether that is for good
+// (M4.1e2, B7). deleted and mine are what the room's view says of the
+// message.
+func reactRefusal(s *server, deleted bool, mine client.MySet) (string, sorting) {
 	switch {
 	case deleted:
-		return "can't react to a deleted message"
+		return "can't react to a deleted message", forGood
 	case s == nil || !s.hasStatusKnown: // no server frame yet
-		return "not connected yet"
+		return "not connected yet", forNow
 	case !s.has("reactions"):
-		return "this server doesn't allow reactions"
+		return "this server doesn't allow reactions", forGood
 	case mine.Cut:
 		// N37: a set the session holds cut would fail SetCut.
-		return "can't react: this message has more reactions than the client keeps"
+		return "can't react: this message has more reactions than the client keeps", forGood
 	case mine.Behind:
-		return reactBehind // N179: it would fail SetBehind
+		return reactBehind, forNow // N179: it would fail SetBehind
 	}
-	return ""
+	return "", unsorted
 }
 
 // sayRefusal says why a reaction is refused (reactRefusal) in the status
@@ -534,7 +535,7 @@ func (m *Shell) reactDo(emoji, recent string) tea.Cmd {
 			return cmd
 		}
 	}
-	switch why := reactRefusal(s, deleted, held); {
+	switch why, _ := reactRefusal(s, deleted, held); {
 	case why != "":
 		return m.sayRefusal(why)
 	case !m.sameWriter(st.ref, st.you):
@@ -562,7 +563,7 @@ func (m *Shell) reactDo(emoji, recent string) tea.Cmd {
 		if r := m.heldRow(st.ref, id); r != nil {
 			held, deleted = r.Mine, r.Msg.Deleted
 		}
-		if why := reactRefusal(&m.servers[i], deleted, held); why != "" {
+		if why, _ := reactRefusal(&m.servers[i], deleted, held); why != "" {
 			return m.sayRefusal(why)
 		}
 		return m.reactWrite(st, emoji, recent, remove, func() {
