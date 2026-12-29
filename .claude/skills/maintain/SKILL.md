@@ -48,8 +48,8 @@ decide, never done here (read the Parked entries with
 the script only counts them): each Parked entry with no new hit since the
 last boundary, to drop (its rule 3); and, when Now holds fewer than 5,
 the Parked entries that were hit again, to move up. Add too that every
-hand-check scenario is to be played once, and the failing ones repaired
-or deleted (MAINTAINING.md, "Scheduling").
+hand-check scenario is to be played once, and each failing one repaired,
+or filed as a bug when apron-tui is wrong (MAINTAINING.md, "Scheduling").
 
 Then, in at most five lines,
 what stands out, for example:

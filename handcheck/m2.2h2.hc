@@ -27,7 +27,7 @@ check "r with no file: read again, nothing has changed"
 check "r and e are keys of the Preferences only: r while typing is an r"
   key   esc
   type  "re"
-  see   "re"
+  see   "› re"
   see-not "Read again"
 
 check "help lists e and r under Preferences (F2)"

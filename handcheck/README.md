@@ -332,21 +332,28 @@ on the phone, how something feels) stays a checkbox without a scenario.
 
 ## Playing every scenario
 
-A run plays only the scenarios a change touches, so an old one can stop
-passing unseen when the screens it waits for change. At each milestone
-boundary (MAINTAINING.md) all of them are played, from an up-to-date
-checkout of `main`:
+Without `HC=`, a run plays only the scenarios the pull request or the
+checkout adds or changes, so an old one can stop passing unseen when the
+screens it waits for change. At each milestone boundary (MAINTAINING.md)
+all of them are played, from an up-to-date checkout of `main`, in a shell
+that sets neither `$VISUAL` nor `$EDITOR` (some scenarios type into vi,
+the default editor):
 
 ```sh
 make handcheck HC='handcheck/*.hc'
 ```
 
-It goes on after a failure and lists at the end which passed; it takes
-about ten minutes. The screen of each failed check is in the output: keep
-that, since only the newest 20 reports stay, and a full run pushes out
-the older ones, those of other sessions too. Play a failed one again on
-its own before changing it. Then repair it to check the same thing on
-today's screens, or delete it when a newer scenario checks that.
+It goes on to the next scenario after a failure and lists at the end
+which passed; it takes about ten minutes. Keep the output: a failed check
+of what the pane shows prints the screen there, and only the newest 20
+reports stay (a full run pushes out the older ones, those of other
+sessions too).
+
+Play a failed scenario again on its own before changing it. Then find out
+why it fails. If apron-tui is wrong, the scenario stays as it is and the
+bug goes to `docs/BACKLOG.md`. If the screens changed on purpose, repair
+the scenario to check the same thing on today's screens, and play it to
+its end: the checks after the failed one had not run.
 
 ## `handcheck.conf`
 

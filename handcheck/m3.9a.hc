@@ -22,7 +22,7 @@ check "idle_after = 3s is set in the editor"
   see   "Preferences"
   see   "applied: idle_after."
   key   j j j j j j j j j j
-  see   "idle_after     3s"
+  see   "✓ idle_after     3s"
   key   esc
   see   "WRITE"
 

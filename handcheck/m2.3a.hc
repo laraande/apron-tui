@@ -1,9 +1,9 @@
 # M2.3a: typing and sending. Enter sends through the outbox, and the
 # message shows when the server's broadcast of it comes back; Ctrl+J
 # makes a new line, and the input grows to a third of the pane; a line
-# that starts with one / is a command, not a message; /set return lf; a draft per room;
-# Alt+k as Esc, then k. Each check is a checkbox of the PR's "Try it by
-# hand". Ctrl+C with unsent posts, a failed post, a terminal that sends
+# that starts with one / is a command, not a message; /set return lf; a
+# draft per room; Alt+k as Esc, then k. Each check is a checkbox of the
+# PR's "Try it by hand". Ctrl+C with unsent posts, a failed post, a terminal that sends
 # \n for Return, and typing on the phone keyboard are checked by hand
 # (the PR's checkboxes): the scenario language cannot stop the server or
 # choose the bytes Return sends.
@@ -103,6 +103,7 @@ check "/set return lf says how to keep it, and Preferences show it"
 check "Alt+k is Esc, then k: the messages, one message up"
   key   alt+k
   see   "MESSAGES" in bold
+  see   "▶ /shrug" above "Return sends now"
   key   i
   see   "WRITE" in bold
 
