@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 742,
+  "head": "06c95920884041f1d9df6ad25898206dd524a136",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "04ff1a383fba3d1b190b7524468a4e5ce5797930",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-29T07:47:07-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-menu-choice-four-rows.hc",
+      "sha256": "063519d9796dbb0a7575d690a4423cf06766e8a12ec8fec84a2c39d82eec34b0",
+      "checks": [
+        {
+          "label": "at full height the pause menu has its keys row and no count",
+          "result": "pass"
+        },
+        {
+          "label": "a room's menu has its keys row and no count too",
+          "result": "pass"
+        },
+        {
+          "label": "the / popup has its position in the bottom border",
+          "result": "pass"
+        },
+        {
+          "label": "at 4 rows the / popup shows one command and its position",
+          "result": "pass"
+        },
+        {
+          "label": "at 4 rows the pause menu shows two choices, and j reaches the last",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m2.4g.hc",
+      "sha256": "4be60117eda98a830bdebb26db94976fd2f987395024acbfc06726be02d8409c",
+      "checks": [
+        {
+          "label": "Ctrl+Y shows the notice and mouse off · Ctrl+Y in WRITE",
+          "result": "pass"
+        },
+        {
+          "label": "/mouse brings Ctrl+Y select text back",
+          "result": "pass"
+        },
+        {
+          "label": "/mouse with a word after it says it takes none",
+          "result": "pass"
+        },
+        {
+          "label": "in MESSAGES the mode's keys show, the mouse's hint dropped first at 100 columns",
+          "result": "pass"
+        },
+        {
+          "label": "VIEW's bar has q close and no hint",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.1c1.hc",
+      "sha256": "39f24069482ec983553338968e710120718067ef68322bf87c9e336c46270030",
+      "checks": [
+        {
+          "label": "typing / opens the list above the input, with the badge WRITE and its hint",
+          "result": "pass"
+        },
+        {
+          "label": "typing narrows it to the names that start with the text",
+          "result": "pass"
+        },
+        {
+          "label": "Down, Tab and Ctrl+N move the ▶ and wrap",
+          "result": "pass"
+        },
+        {
+          "label": "Enter puts the chosen name in the draft with a space and sends nothing",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes it and keeps the text; typing on keeps it closed; Tab opens it again",
+          "result": "pass"
+        },
+        {
+          "label": "a command typed in full runs with Enter, the popup or not",
+          "result": "pass"
+        }
+      ],
+      "passed": 6,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m4.1a2.hc",
+      "sha256": "b39432dee04e4bc8e7dbd320758cbceb9cdf8b4385cb5cecae26610065121fbc",
+      "checks": [
+        {
+          "label": "the hint names / only while the input is empty",
+          "result": "pass"
+        },
+        {
+          "label": "/ on a message opens the line and its list, naming the room",
+          "result": "pass"
+        },
+        {
+          "label": "Esc brings the draft back, in the messages",
+          "result": "pass"
+        },
+        {
+          "label": "/mouse runs with one Enter and the draft stays",
+          "result": "pass"
+        },
+        {
+          "label": "a command takes its words in the line",
+          "result": "pass"
+        },
+        {
+          "label": "from another row of the room list it acts on the room in view",
+          "result": "pass"
+        }
+      ],
+      "passed": 6,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 4,
+    "paths": 1
+  },
+  "again": "make handcheck PR=742",
+  "published_by": "laraande"
+}
