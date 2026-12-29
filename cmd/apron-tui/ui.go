@@ -377,7 +377,7 @@ func displayFlags(getenv func(string) string, cfg config.Config) (ascii, noColor
 // slice M2.2h2) makes them again from the file as read then.
 func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
 	ascii, noColor := displayFlags(env.getenv, cfg)
-	opts := ui.Options{ASCII: ascii, NoColor: noColor,
+	opts := ui.Options{ASCII: ascii, NoColor: noColor, Version: versionText(),
 		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, ReturnLF: cfg.ReturnKey == "lf",
 		MouseOff: cfg.Mouse != nil && !*cfg.Mouse,
 		LinksOff: cfg.TerminalLinks != nil && !*cfg.TerminalLinks, UpEditsLast: cfg.UpEditsLast != nil && *cfg.UpEditsLast}
