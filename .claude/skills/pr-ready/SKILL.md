@@ -347,9 +347,7 @@ reviews with the draft description's path.
 1. **Checks** (general-purpose agent, model `sonnet`): `make check`, then on
    a Mac `GOOS=linux go vet ./...`, `make conform`, and
    `go test -cover ./...` (on the docs fast path, its commands
-   instead), each to its end whatever the one before did. `make
-   conform` never runs beside `go test ./...`, in this worktree or
-   another: they take each other's ports (#600). The agent
+   instead), each to its end whatever the one before did. The agent
    is launched in the background with the others, but inside it every
    command runs in the foreground, one after the other: no
    `run_in_background`, no `&`, the longest Bash timeout (10
