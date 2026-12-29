@@ -5,6 +5,7 @@
 # .golangci.yml and runs staticcheck among its linters.
 GOLANGCI_LINT := go run -modfile=lint/go.mod github.com/golangci/golangci-lint/v2/cmd/golangci-lint
 GOVULNCHECK := golang.org/x/vuln/cmd/govulncheck@v1.10.0
+PKGSITE := golang.org/x/pkgsite/cmd/pkgsite@v0.8.0
 # A change to any of these needs the sign-in conformance run. The same list is
 # the paths filter of .github/workflows/conformance.yml and in docs/CONFORMANCE.md;
 # TestSigninPathsInSync (internal/archtest) keeps the three the same.
@@ -14,7 +15,7 @@ SIGNIN_PATHS := cmd internal/addr internal/auth internal/client internal/proto i
 # lists the targets.
 .DEFAULT_GOAL := build
 
-.PHONY: build help check lint hooktest conform handcheck handcheck-close worktree worktree-done worktree-prune roi pi
+.PHONY: build help check lint hooktest conform handcheck handcheck-close worktree worktree-done worktree-prune docs roi pi
 
 build:
 	go build -o apron-tui ./cmd/apron-tui
@@ -37,6 +38,7 @@ help:
 	@echo "make worktree-done BRANCH=fix/x  in the main checkout: remove fix/x's worktree and branch once its PR has merged and nothing is left in it"
 	@echo "make worktree-prune       in the main checkout: offer, one by one, each branch worktree worktree-done would remove,"
 	@echo "                          then (in rex) each hand-check window whose PRs merged or closed, to close"
+	@echo "make docs                 the package comments as web pages, for a browser on this machine: how internal/ui and internal/client work; DOCS_PORT=<port> if 6060 is taken"
 	@echo "make roi                  the maintainer's machine: measure the last 28 days for the site's tooling ROI page and push the numbers to gh-pages"
 	@echo "make pi                   the Raspberry Pi build: ./apron-tui-linux-arm64"
 
@@ -156,6 +158,18 @@ roi:
 		-prs "$$tmp/prs.json" -files "$$tmp/files" -kinds .github/roi-kinds.json -since "$$since" -zone $(ROI_ZONE) -out "$$tmp/roi" && \
 	.github/scripts/roi-push.sh "$$tmp/roi" && \
 	{ env -u GH_TOKEN gh workflow run pages.yml --ref main || echo "make roi: warning: could not start the Pages workflow; roi.html redraws on its next run" >&2; }
+
+# The package comments of this checkout in a browser, as pkg.go.dev shows
+# them. It listens on this machine only; Ctrl+C stops it. The port is not
+# 8080, aprond's default. GOPRIVATE keeps pkgsite from asking deps.dev about
+# this module each time one of its pages is opened.
+DOCS_PORT := 6060
+DOCS_URL := http://localhost:$(DOCS_PORT)/github.com/laraande/apron-tui/internal
+docs:
+	@echo "The maps of the code, once the server listens (Ctrl+C stops it):"
+	@echo "  $(DOCS_URL)/ui"
+	@echo "  $(DOCS_URL)/client"
+	GOPRIVATE=github.com/laraande/apron-tui go run $(PKGSITE) -http localhost:$(DOCS_PORT) .
 
 pi:
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o apron-tui-linux-arm64 ./cmd/apron-tui

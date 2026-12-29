@@ -268,7 +268,9 @@ One `client.Session` per configured server (D§7.1). Its goroutines, the
 path of a frame from the socket to the screen, the commands the UI sends and
 their four shapes, and the events with the `ui` handler that takes each are
 in the package comment of `internal/client` (`client/doc.go`). New commands
-and events are named there as they land.
+and events are named there as they land. How the UI handles a key press and
+an event, and how it draws a frame, is in the package comment of
+`internal/ui` (`ui/doc.go`).
 
 Events carry snapshots, never pointers into live state. `RoomList` is the
 joined rooms of a server, the sidebar is drawn from it (each row: the room,

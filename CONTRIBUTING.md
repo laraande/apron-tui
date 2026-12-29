@@ -130,6 +130,12 @@ holds the spec (`git submodule update --init`). The design is in
 [docs/PLAN.md](docs/PLAN.md), and open spec questions in
 [NOTES.md](NOTES.md).
 
+Two package comments are maps of the code: `internal/ui/doc.go` (how a key
+press, an event and a frame go through the UI) and `internal/client/doc.go`
+(from the socket to the screen). Each says what its files are for. Read them
+with `go doc ./internal/ui` and `go doc ./internal/client`, or run `make docs`
+and open the links it prints, in a browser on the same machine.
+
 ```sh
 go test -race ./...
 make check        # most of CI's checks (make help lists the targets)
