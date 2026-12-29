@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 741,
+  "head": "9643b1f7b112703c8fddba8a1437393e6cee44cd",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "4b6d53208410ef1cb2f3226ff03f8b8e4cc28f53",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-28T18:39:35-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/show-version.hc",
+      "sha256": "f2d3515008803d01385aaeb9329f27e1b3c95a83b15cdd5262ab5220978c7e31",
+      "checks": [
+        {
+          "label": "F1, then /version: the About group shows the version",
+          "result": "pass"
+        }
+      ],
+      "passed": 1,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=741",
+  "published_by": "laraande"
+}
