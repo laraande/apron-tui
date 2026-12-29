@@ -122,11 +122,12 @@ Other driver options: `--list` lists the tests; `--json PATH` writes a
 report; `--listen HOST:PORT` moves the servers when 38765–38767 are taken.
 The Go test (and so `make conform`) passes `--listen` with three free
 ports in a row on 127.0.0.1, for each mode, picked by chance from
-20000–32767. The kernel hands out ports above those (from 32768 on Linux,
-from 49152 on macOS), so a program that asks for any free port, as the
-tests of `go test ./...` do, doesn't take one before the driver binds it,
-and runs in two worktrees at once rarely clash. When a port is taken all
-the same, the driver stops with "address already in use" before its
+20000–32767. By default the kernel hands out ports above those (from 32768
+on Linux, from 49152 on macOS), so a program that asks for any free port,
+as the servers in the tests of `go test ./...` do, doesn't take one before
+the driver binds it. Two runs at once, or a test that binds one of these
+ports by number, rarely clash. When a port is taken all the same, the
+driver stops with "address already in use" before its
 `servers:` line, and the test runs that mode once more on new ports,
 logging the first run's output. The `uv run` forms above still use
 38765–38767 unless given `--listen`.

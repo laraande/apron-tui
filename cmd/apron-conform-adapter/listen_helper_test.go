@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"strconv"
+	"time"
 )
 
 // driverPorts is how many ports in a row conform_client.py takes for
@@ -31,12 +32,25 @@ const listenTries = 20
 // that two conformance runs at once (two worktrees' `make conform`)
 // rarely bind the same ports, and every port of the run is bound once
 // and closed again before it is returned. The driver binds them only
-// once uv has started it; since the kernel hands out none of them, a
-// program that asks for any free port (the servers `go test ./...`
-// starts) doesn't take one in between.
+// once uv has started it; since the kernel by default hands out none of
+// them, a program that asks for any free port (the servers `go test
+// ./...` starts) doesn't take one in between.
 func freeListen() (string, error) {
 	return freeListenWith(func() int { return pickPort(rand.IntN) },
-		func(addr string) (net.Listener, error) { return net.Listen("tcp", addr) })
+		func(addr string) (net.Listener, error) { return net.Listen("tcp", addr) }, answers)
+}
+
+// answers reports whether a program accepts connections at addr. A bind
+// alone doesn't tell: macOS lets 127.0.0.1:PORT be bound beside another
+// program's listener on all addresses, whose local connections would
+// then go to the driver.
+func answers(addr string) bool {
+	c, err := net.DialTimeout("tcp", addr, time.Second)
+	if err != nil {
+		return false
+	}
+	_ = c.Close()
+	return true
 }
 
 // pickPort returns the first port of a run of driverPorts ports, all
@@ -45,17 +59,23 @@ func pickPort(intn func(n int) int) int {
 	return firstPort + intn(endPort-firstPort-driverPorts+1)
 }
 
-// freeListenWith is freeListen with the pick and the bind given, so that
-// tests can mark ports as taken without binding real ones. The error
-// after the last try wraps the last bind's.
-func freeListenWith(pick func() int, listen func(addr string) (net.Listener, error)) (string, error) {
+// freeListenWith is freeListen with the pick, the bind and answers given,
+// so that tests can mark ports as taken without binding real ones. The
+// error after the last try wraps the last port's.
+func freeListenWith(pick func() int, listen func(addr string) (net.Listener, error),
+	inUse func(addr string) bool) (string, error) {
 	var last error
 	for range listenTries {
 		port := pick()
 		var held []net.Listener
 		last = nil
 		for i := range driverPorts {
-			l, err := listen("127.0.0.1:" + strconv.Itoa(port+i))
+			addr := "127.0.0.1:" + strconv.Itoa(port+i)
+			if inUse(addr) {
+				last = fmt.Errorf("a program answers on %s", addr)
+				break
+			}
+			l, err := listen(addr)
 			if err != nil {
 				last = err
 				break
@@ -69,7 +89,7 @@ func freeListenWith(pick func() int, listen func(addr string) (net.Listener, err
 			return "127.0.0.1:" + strconv.Itoa(port), nil
 		}
 	}
-	return "", fmt.Errorf("found no %d free ports in a row on 127.0.0.1 in %d tries: %w",
+	return "", fmt.Errorf("could not bind %d ports in a row on 127.0.0.1 in %d tries: %w",
 		driverPorts, listenTries, last)
 }
 

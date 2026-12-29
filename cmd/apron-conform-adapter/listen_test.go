@@ -32,12 +32,42 @@ func bindRun(t *testing.T, listen string) {
 	}
 }
 
+// freeListen itself picks below the kernel's ports, and its run is free.
+// One call: it binds real ports of the range another worktree's `make
+// conform` may be using.
 func TestFreeListen_RunIsFree(t *testing.T) {
 	listen, err := freeListen()
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, p, err := net.SplitHostPort(listen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, err := strconv.Atoi(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if port < 20000 || port+driverPorts-1 >= 32768 {
+		t.Fatalf("freeListen = %q, want its %d ports in 20000-32767", listen, driverPorts)
+	}
 	bindRun(t, listen)
+}
+
+func TestAnswers(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	addr := l.Addr().String()
+	if !answers(addr) {
+		t.Errorf("answers(%s) = false with a listener there", addr)
+	}
+	_ = l.Close()
+	if answers(addr) {
+		t.Errorf("answers(%s) = true with the listener closed", addr)
+	}
 }
 
 // fakeListener is a bound port in fakePorts.
@@ -52,11 +82,13 @@ func (l *fakeListener) Addr() net.Addr            { return &net.TCPAddr{IP: net.
 
 // fakePorts stands in for the kernel and for chance: pick returns the next
 // port of picks (the last one again once they run out), and a bind to a
-// port in taken fails. It binds no real port, so the tests never hold
-// the driver's default ports while another worktree's run needs them.
+// port in taken fails. A port in served binds, as on macOS, but a program
+// answers there. It binds no real port, so the tests never hold one that
+// another worktree's run picked.
 type fakePorts struct {
 	picks  []int
 	taken  map[int]bool
+	served map[int]bool
 	picked int // picks so far
 	open   int // listeners not yet closed
 }
@@ -83,7 +115,13 @@ func (f *fakePorts) listen(addr string) (net.Listener, error) {
 	return &fakeListener{ports: f, port: port}, nil
 }
 
-// The kernel gives a bind to port 0, or an outgoing connection, a port
+func (f *fakePorts) answers(addr string) bool {
+	_, p, _ := net.SplitHostPort(addr)
+	port, _ := strconv.Atoi(p)
+	return f.served[port]
+}
+
+// By default the kernel gives a bind to port 0, or an outgoing connection, a port
 // from 32768 up on Linux and from 49152 up on macOS. The driver's ports
 // all stay below both, at each end of what chance can give.
 func TestPickPort_BelowKernelPorts(t *testing.T) {
@@ -107,27 +145,6 @@ func TestPickPort_BelowKernelPorts(t *testing.T) {
 	}
 }
 
-// freeListen itself picks there, not from the kernel's ports.
-func TestFreeListen_BelowKernelPorts(t *testing.T) {
-	for range 20 {
-		listen, err := freeListen()
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, p, err := net.SplitHostPort(listen)
-		if err != nil {
-			t.Fatal(err)
-		}
-		port, err := strconv.Atoi(p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if port < 20000 || port+driverPorts-1 >= 32768 {
-			t.Fatalf("freeListen = %q, want its %d ports in 20000-32767", listen, driverPorts)
-		}
-	}
-}
-
 // freeListen skips a run with a taken port, whichever of its ports it
 // is, and closes every port it bound.
 func TestFreeListenWith_SkipsRun(t *testing.T) {
@@ -141,7 +158,7 @@ func TestFreeListenWith_SkipsRun(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &fakePorts{picks: []int{21000, 22000}, taken: map[int]bool{tc.taken: true}}
-			got, err := freeListenWith(f.pick, f.listen)
+			got, err := freeListenWith(f.pick, f.listen, f.answers)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -155,12 +172,30 @@ func TestFreeListenWith_SkipsRun(t *testing.T) {
 	}
 }
 
+// A program that listens on all addresses doesn't stop the bind on macOS,
+// but the driver would take its connections: its port counts as taken.
+func TestFreeListenWith_SkipsServedPort(t *testing.T) {
+	for _, served := range []int{21000, 21001, 21002} {
+		f := &fakePorts{picks: []int{21000, 22000}, served: map[int]bool{served: true}}
+		got, err := freeListenWith(f.pick, f.listen, f.answers)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != "127.0.0.1:22000" {
+			t.Errorf("port %d served: freeListenWith = %q, want 127.0.0.1:22000", served, got)
+		}
+		if f.open != 0 {
+			t.Errorf("port %d served: %d ports left bound", served, f.open)
+		}
+	}
+}
+
 func TestFreeListenWith_GivesUp(t *testing.T) {
 	f := &fakePorts{picks: []int{21000}, taken: map[int]bool{21001: true}}
-	_, err := freeListenWith(f.pick, f.listen)
-	if err == nil || !strings.Contains(err.Error(), "no 3 free ports in a row") ||
+	_, err := freeListenWith(f.pick, f.listen, f.answers)
+	if err == nil || !strings.Contains(err.Error(), "could not bind 3 ports in a row") ||
 		!strings.Contains(err.Error(), "address already in use") {
-		t.Fatalf("err = %v, want one naming 3 free ports and the last bind's error", err)
+		t.Fatalf("err = %v, want one naming 3 ports and the last bind's error", err)
 	}
 	if f.picked != listenTries {
 		t.Errorf("tried %d ports, want %d", f.picked, listenTries)
@@ -175,7 +210,7 @@ func TestFreeListenWith_GivesUp(t *testing.T) {
 func TestFreeListenWith_BindError(t *testing.T) {
 	want := errors.New("no sockets")
 	f := &fakePorts{picks: []int{21000}}
-	_, err := freeListenWith(f.pick, func(string) (net.Listener, error) { return nil, want })
+	_, err := freeListenWith(f.pick, func(string) (net.Listener, error) { return nil, want }, f.answers)
 	if !errors.Is(err, want) {
 		t.Fatalf("err = %v, want %v", err, want)
 	}
