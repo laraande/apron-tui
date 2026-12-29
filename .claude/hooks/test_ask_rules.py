@@ -4,6 +4,9 @@
 them when -S or --server points rex at another machine. Claude Code does
 the matching, so this models it: `*` stands for any text, newlines too,
 and everything else for itself, case included.
+
+Accepted: a flag with a quote inside it (`-"S"`, `--"server"`) does not
+ask, and a local command whose text holds -S (`-s my-Session`) still does.
 """
 
 import itertools
@@ -24,7 +27,7 @@ SWITCHES = "vqA"
 def rules(kind):
     with open(os.path.join(HERE, "..", "settings.json"), encoding="utf-8") as f:
         found = json.load(f)["permissions"][kind]
-    return [r[len("Bash("):-1] for r in found if r.startswith("Bash(rex ")]
+    return [r[len("Bash("):-1] for r in found if r.startswith("Bash(rex")]
 
 
 def matches(kind, command):
@@ -38,9 +41,8 @@ class RexAskRules(unittest.TestCase):
     def test_another_machine_asks(self):
         flags = ["-S box", "-Sbox", "-S=box", '"-S" box', "'-S' box", '-S "$HOST"', "--server box", "--server=box"]
         for n in range(1, len(SWITCHES) + 1):
-            for bundle in itertools.permutations(SWITCHES, n):
+            for bundle in itertools.product(SWITCHES, repeat=n):
                 flags += ["-%sS box" % "".join(bundle), "-%sSbox" % "".join(bundle)]
-        flags.append("-vvS box")
         for flag in flags:
             for command in ALLOWED:
                 for line in ("rex %s %s" % (command, flag), "rex %s -b x %s --trim" % (command, flag),
@@ -61,6 +63,12 @@ class RexAskRules(unittest.TestCase):
         ):
             with self.subTest(line):
                 self.assertFalse(matches("ask", line))
+
+    def test_accepted_limits(self):
+        for flag in ('-"S" box', '--"server" box'):
+            with self.subTest(flag):
+                self.assertFalse(matches("ask", "rex capture " + flag))
+        self.assertTrue(matches("ask", "rex window ls -s my-Session"))
 
 
 if __name__ == "__main__":

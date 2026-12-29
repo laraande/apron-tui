@@ -19,6 +19,7 @@
       "Bash(rex *-AS*)",
       "Bash(rex *-*vAS*)",
       "Bash(rex *-*qAS*)",
+      "Bash(rex *-*AAS*)",
       "Bash(rex *--server*)",
       "Bash(gh run watch *-R*)",
       "Bash(gh run watch *--repo*)"
