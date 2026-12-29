@@ -1,4 +1,5 @@
-# M3.4a2 (PR #488): folding long messages, against aprond. bob posts a
+# M3.4a2 (PR #488; M4.1e2 moved it into the message menu): folding long
+# messages, against aprond. bob posts a
 # 40-line message in #design; you select it, unfold it and fold it again.
 # Unfolding keeps the header on its screen row (B6), so the message runs
 # down past the pane's bottom: the scenario looks only at its first lines.
@@ -16,16 +17,21 @@ check "a 40-line message shows its first 10 lines and the marker"
   see-not "line 11"
   see   "… 30 more lines · Enter"
 
-check "in selection mode the hint offers Enter unfold, and Enter unfolds"
+check "in selection mode Enter opens the message's menu, whose first row unfolds it"
   key   esc
-  see   "Enter unfold"
+  see   "Enter actions"
+  key   enter
+  see   "▶ Unfold"
   key   enter
   see   "line 11"
   see-not "more lines"
-  see   "Enter fold"
 
-check "Enter again folds it, and the marker is back"
+check "Enter twice again folds it, and the marker is back"
+  # The k in between: a second Enter right after the one that chose does
+  # nothing.
+  key   k j
+  key   enter
+  see   "▶ Fold"
   key   enter
   see-not "line 11"
   see   "… 30 more lines · Enter"
-  see   "Enter unfold"

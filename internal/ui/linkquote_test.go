@@ -219,6 +219,7 @@ func TestLinkQuoteIsNoLink(t *testing.T) {
 		// The first row's taps unfold the message, the second's fold it.
 		was := len(m.unfolded)
 		tapText(t, m, row)
+		keys(m, "1") // M4.1e2: the menu's first row
 		if len(m.unfolded) == was {
 			t.Errorf("%q: a second tap does nothing", row)
 		}
@@ -419,13 +420,13 @@ func TestLinkQuoteFold(t *testing.T) {
 			golden.RequireEqual(t, screen(m))
 			keys(m, "esc")
 			before := screen(m)
-			keys(m, "enter")
+			keys(m, "enter", "1")
 			rows = strings.Split(quotePane(m), "\n")
 			i = slices.IndexFunc(rows, func(s string) bool { return strings.HasPrefix(s, "↗ #ops") })
 			if i < 1 || !strings.Contains(rows[i-1], "Message in") {
 				t.Errorf("unfolded: the quote is not under the text:\n%s", quotePane(m))
 			}
-			keys(m, "enter")
+			keys(m, "enter", "1")
 			if screen(m) != before {
 				t.Errorf("folded again:\n%s\nwant\n%s", plainScreen(m), ansi.Strip(before))
 			}

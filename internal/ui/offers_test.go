@@ -27,6 +27,13 @@ func TestHintsMatchOffers(t *testing.T) {
 		g := m.glyphs()
 		hint := m.selectionHints(g, true, false)[0]
 		for part := range strings.SplitSeq(hint, g.sep) {
+			if part == "Enter actions" {
+				// M4.1e2, B15: the menu, not an offer.
+				if !m.menuRowHere(m.selItem()) {
+					t.Errorf("%s: the menu is hinted on a row that has none", c.name)
+				}
+				continue
+			}
 			key, _, _ := strings.Cut(part, " ")
 			a, ok := hintKeys[key]
 			if !ok {
@@ -55,8 +62,6 @@ func TestHintsMatchOffers(t *testing.T) {
 		}
 	}
 	want := []string{
-		"+ refused: ! Example Chat is not signed in: nothing sent", // ended, open to read
-		"+ refused: ! not connected, nothing sent",                 // open to read, not live
 		"R refused: ! Example Chat is not signed in: nothing sent",
 		"R: reads the room again",
 		"R: waited out",

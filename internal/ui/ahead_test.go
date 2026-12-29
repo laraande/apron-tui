@@ -151,7 +151,7 @@ func TestAheadOutOfRange(t *testing.T) {
 	feed(m, serverMsg{0, gapView(true, nil, append(gapRecs(), rec{id: at(0, 9, 44), from: "bob", name: "Bob", text: "live"})...)})
 	keys(m, "esc")
 	feed(m, serverMsg{0, gapView(true, nil)})
-	keys(m, "enter") // on a message
+	keys(m, "enter", "esc") // on a message: the menu (M4.1e2)
 	feed(m, serverMsg{0, gapView(true, nil, append(gapRecs(), rec{id: at(0, 9, 43), from: "bob", name: "Bob", text: "live"})...)})
 	if len(*asks) != 0 {
 		t.Fatalf("asked %+v before a move", *asks)

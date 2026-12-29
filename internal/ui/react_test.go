@@ -659,66 +659,45 @@ func TestReactHelpGating(t *testing.T) {
 	}
 }
 
-// C15: the selection hint has `+ react` after `r reply`, only with
-// reactions and on a message `+` works on.
+// C15, M4.1e2: the menu has `React…`, only with reactions and on a
+// message `+` works on; the selection hint names no `+` (B15).
 func TestReactSelectionHint(t *testing.T) {
+	has := func(m *Shell) bool {
+		keys(m, "enter")
+		defer func() { keys(m, "esc") }()
+		return strings.Contains(plainScreen(m), "React"+m.glyphs().ell)
+	}
 	gone := bobRec
 	gone.log, gone.extra = at(4, 14, 40), map[string]any{"deleted": true}
 	m, _, _ := reactShell(Options{}, 100, 30, nil)
 	keys(m, "up")
-	if st := lastRow(m); !strings.Contains(st, "r reply · + react · j/k move") {
+	if st := lastRow(m); strings.Contains(st, "+ react") || !strings.Contains(st, "r reply") {
 		t.Errorf("status %q", st)
 	}
+	if !has(m) {
+		t.Errorf("no React row:\n%s", plainScreen(m))
+	}
 	feed(m, outboxOf(post(1, "waiting", client.Queued)))
-	keys(m, "j")
-	if st := lastRow(m); strings.Contains(st, "+ react") {
-		t.Errorf("on an unsent post: %q", st)
+	keys(m, "j", "enter")
+	if m.msgMenu != nil {
+		t.Errorf("a menu on an unsent post:\n%s", plainScreen(m))
 	}
 	m, _, _ = reactShell(Options{}, 100, 30, nil)
 	m.servers[0].caps = []string{"rooms"}
 	keys(m, "up")
-	if st := lastRow(m); strings.Contains(st, "+ react") || !strings.Contains(st, "r reply") {
-		t.Errorf("without reactions: %q", st)
+	if has(m) {
+		t.Errorf("a React row without reactions")
 	}
 	m, _, _ = reactShell(Options{}, 100, 30, nil, adaRec, gone)
 	keys(m, "up")
-	if st := lastRow(m); strings.Contains(st, "+ react") || strings.Contains(st, "r reply") {
-		t.Errorf("on a tombstone: %q", st)
+	if has(m) {
+		t.Errorf("a React row on a tombstone")
 	}
-	// My set held cut (N37): `+` is refused, so the hint lacks it.
+	// My set held cut (N37): `+` is refused for good, so the row is out.
 	m, _, _ = reactShell(Options{}, 100, 30, mineOf(bobRec.id, true))
 	keys(m, "up")
-	if st := lastRow(m); strings.Contains(st, "+ react") || !strings.Contains(st, "r reply") {
-		t.Errorf("on a cut set: %q", st)
-	}
-	// Too narrow for both: `r reply` stays, as it did without reactions.
-	m, _, _ = reactShell(Options{}, 60, 24, nil)
-	keys(m, "up")
-	if st := lastRow(m); strings.Contains(st, "+ react") || !strings.Contains(st, "r reply · ? help · i write") {
-		t.Errorf("at 60 columns: %q", st)
-	}
-	// On a message that folds, a bar too narrow for all three drops
-	// `+ react` first: the fold hint stays where it fitted before (found
-	// by the second code review).
-	long := bobRec
-	long.text = lines(40)
-	for _, tc := range []struct {
-		w    int
-		want string
-	}{
-		{74, "Enter unfold · r reply · ? help · i write"},
-		{78, "Enter unfold · r reply · ? help · i write"},
-		{100, "Enter unfold · r reply · + react · "},
-	} {
-		m, _, _ = reactShell(Options{}, tc.w, 30, nil, adaRec, long)
-		keys(m, "up")
-		if st := lastRow(m); !strings.Contains(st, tc.want) {
-			t.Errorf("a long message at %d columns: %q, want %q", tc.w, st, tc.want)
-		}
-		keys(m, "enter")
-		if st, want := lastRow(m), strings.Replace(tc.want, "unfold", "fold", 1); !strings.Contains(st, want) {
-			t.Errorf("unfolded at %d columns: %q, want %q", tc.w, st, want)
-		}
+	if has(m) {
+		t.Errorf("a React row on a cut set")
 	}
 }
 
@@ -1142,7 +1121,7 @@ func TestReactKeepsFoldBack(t *testing.T) {
 		}
 		keys(m, "k", "k", "j", "j") // its header lower in the pane
 		want := plainScreen(m)
-		keys(m, "enter")
+		keys(m, "enter", "1")
 		if plainScreen(m) == want {
 			t.Fatal("not unfolded")
 		}
@@ -1150,7 +1129,7 @@ func TestReactKeepsFoldBack(t *testing.T) {
 		if m.top() != modeReact {
 			t.Fatalf("no picker: %s", badges(m))
 		}
-		keys(m, k, "enter")
+		keys(m, k, "enter", "1")
 		if got := plainScreen(m); got != want {
 			t.Errorf("after %q, folded again:\n%s\nwant\n%s", k, got, want)
 		}

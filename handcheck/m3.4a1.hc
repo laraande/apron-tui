@@ -16,6 +16,7 @@ check "r on Bob's message: the badge says REPLY → Bob, the bar sits above the 
   start
   see   "can we ship today?"
   key   esc
+  see   "Enter actions"
   see   "r reply"
   key   r
   see   "REPLY → Bob"

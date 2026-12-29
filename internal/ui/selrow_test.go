@@ -328,6 +328,13 @@ func skOutcome(m *Shell, f *skFx, k string) string {
 			diff = append(diff, after[i])
 		}
 	}
+	if m.msgMenu != nil {
+		var rows []string
+		for _, r := range m.msgMenu.rows {
+			rows = append(rows, r.words)
+		}
+		diff = append(diff, "menu: "+strings.Join(rows, ", "))
+	}
 	if len(diff) == 0 {
 		return "-"
 	}

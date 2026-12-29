@@ -27,19 +27,48 @@ type offer struct {
 	// note is what the key does that its hint does not say (B2); "" for
 	// none.
 	note string
-	// refused is why the action is refused now, nil where it is not; nil
-	// itself for one that never is. It is asked at the press, and by the
-	// hint for a named action, since some of it costs a render.
-	refused func() *refusal
+	// refused are the reasons the action may be refused for, in the order
+	// the key tries them; nil for one that never is. They are asked at the
+	// press, by the hint for a named action and by the message menu, since
+	// some of it costs a render.
+	refused checks
 }
 
-// no is why o is refused now, nil where it is not.
+// checks are reasons an action may be refused for: each says why, or nil.
+type checks []func() *refusal
+
+// no is why o is refused now, nil where it is not: the first reason.
 func (o offer) no() *refusal {
-	if o.refused == nil {
-		return nil
+	for _, c := range o.refused {
+		if r := c(); r != nil {
+			return r
+		}
 	}
-	return o.refused()
+	return nil
 }
+
+// gone is why o can never be done to its row, nil where it may be done
+// some time: the first reason for good (M4.1e2, B7), also behind one for
+// now.
+func (o offer) gone() *refusal {
+	for _, c := range o.refused {
+		if r := c(); r != nil && r.sort == forGood {
+			return r
+		}
+	}
+	return nil
+}
+
+// sorting says whether a refusal of a message's action is for good or
+// only for now (M4.1e2, B7): the message menu leaves out what is refused
+// for good.
+type sorting uint8
+
+const (
+	unsorted sorting = iota // of no message's action
+	forGood                 // can never be done to this message
+	forNow                  // may be done later
+)
 
 // refusal is why an action is refused: the status bar's words, their style,
 // and their short form ("" for none).
@@ -49,10 +78,22 @@ type refusal struct {
 	short string
 	// hinted: the selection hint names the action all the same (B2).
 	hinted bool
+	sort   sorting
 }
 
 // warn is a refusal in the warning color.
 func warn(why string) *refusal { return &refusal{why: why, st: stWarn} }
+
+// sorted is warn of the sort s.
+func sorted(why string, s sorting) *refusal {
+	r := warn(why)
+	r.sort = s
+	return r
+}
+
+// goodRefusal is a refusal for good; nowRefusal one for now.
+func goodRefusal(why string) *refusal { return sorted(why, forGood) }
+func nowRefusal(why string) *refusal  { return sorted(why, forNow) }
 
 // errRefusal is warn with the `! ` of an error.
 func errRefusal(why string) *refusal { return warn("! " + why) }
@@ -69,7 +110,7 @@ func (m *Shell) sayRefused(r *refusal) tea.Cmd {
 // offerList collects the offers of a row.
 type offerList []offer
 
-func (l *offerList) add(a action, words string, refused func() *refusal) {
+func (l *offerList) add(a action, words string, refused ...func() *refusal) {
 	*l = append(*l, offer{act: a, words: words, refused: refused})
 }
 
@@ -123,7 +164,7 @@ func (m *Shell) retryOffer(l *offerList, it *item) {
 		if !o.retry {
 			return
 		}
-		x := offer{act: actRetry, words: o.does("R", "retry"), refused: m.retryRefusal(gaRetryPost)}
+		x := offer{act: actRetry, words: o.does("R", "retry"), refused: checks{m.retryRefusal(gaRetryPost)}}
 		if strings.HasPrefix(x.words, "in ") {
 			// B2: `R in 5s` is shown while the press is waited out.
 			x.note = "waited out"
@@ -144,9 +185,9 @@ func (m *Shell) retryOffer(l *offerList, it *item) {
 		} else {
 			x.words = "read again"
 		}
-		x.refused = m.readRefusal
+		x.refused = checks{m.readRefusal}
 	case failure:
-		x.refused = m.retryRefusal(gaRetryRow)
+		x.refused = checks{m.retryRefusal(gaRetryRow)}
 	default:
 		return
 	}
@@ -182,16 +223,12 @@ func (m *Shell) readRefusal() *refusal {
 // rowOffers adds Enter (fold, unfold or load) and p.
 func (m *Shell) rowOffers(l *offerList, it *item) {
 	if h := m.foldHint(); h != "" {
-		*l = append(*l, offer{act: actLoad, words: strings.TrimPrefix(h, "Enter "), named: "Enter"})
+		l.add(actLoad, strings.TrimPrefix(h, "Enter "))
 	} else if it.loadable() {
-		l.add(actLoad, "load", nil)
+		l.add(actLoad, "load")
 	}
 	if w, _ := m.paneSize(); w > 0 && !it.block() {
-		x := offer{act: actPreview, words: "preview", refused: func() *refusal { _, r := m.previewFiles(it); return r }}
-		if h := m.previewStatus(); h != "" {
-			x.words, x.named = strings.TrimPrefix(h, "p "), "p"
-		}
-		*l = append(*l, x)
+		l.add(actPreview, "preview", func() *refusal { _, r := m.previewFiles(it); return r })
 	}
 }
 
@@ -200,9 +237,9 @@ func (m *Shell) previewFiles(it *item) ([]previewFile, *refusal) {
 	files := m.countedFiles(m.panes[m.cur], it)
 	switch {
 	case len(files) == 0:
-		return nil, warn("no preview in this message")
+		return nil, goodRefusal("no preview in this message")
 	case !m.canShow():
-		return nil, warn("no preview: this terminal can't show one")
+		return nil, goodRefusal("no preview: this terminal can't show one")
 	}
 	return files, nil
 }
@@ -216,12 +253,12 @@ func (it *item) onServer() bool {
 // messageOffers adds r, +, t, e, d and x.
 func (m *Shell) messageOffers(l *offerList, it *item) {
 	if it.onServer() {
-		*l = append(*l, offer{act: actReply, words: "reply", named: "r", refused: func() *refusal { return m.replyRefusal(it) }})
-		*l = append(*l, offer{act: actReact, words: "react", named: "+", refused: func() *refusal { return m.reactOffer(it) }})
+		*l = append(*l, offer{act: actReply, words: "reply", named: "r", refused: m.replyChecks(it)})
+		l.add(actReact, "react", m.reactChecks(it)...)
 	}
 	out := m.selOut()
 	if it.onServer() || it.out != nil && !it.out.sent && it.out.e.Save == nil && it.out.e.React == nil && !isCommandEntry(it.out.e) {
-		l.add(actThreadFrom, "start a thread", func() *refusal { return m.threadRefusal(it) })
+		l.add(actThreadFrom, "start a thread", m.threadChecks(it)...)
 	}
 	switch {
 	case out != nil && out.edit:
@@ -235,105 +272,142 @@ func (m *Shell) messageOffers(l *offerList, it *item) {
 			return r
 		})
 	case it.onServer():
-		l.add(actEditPost, "edit", func() *refusal { return m.editOffer(it) })
+		l.add(actEditPost, "edit", m.editChecks(it)...)
 	}
 	switch {
 	case out != nil:
-		l.add(actDelete, "discard", nil)
-		l.add(actDiscard, "discard", nil)
+		l.add(actDelete, "discard")
+		l.add(actDiscard, "discard")
 	case it.onServer():
-		l.add(actDelete, "delete", func() *refusal { return m.deleteOffer(it) })
+		l.add(actDelete, "delete", m.deleteChecks(it)...)
 	}
 }
 
-// replyRefusal is why r does not reply to the message of item it.
-func (m *Shell) replyRefusal(it *item) *refusal {
+// replyChecks are why r does not reply to the message of item it.
+func (m *Shell) replyChecks(it *item) checks {
 	deleted := it.row.Msg.Deleted
-	if r := m.busyRefusal(); r != nil {
-		// An edit is no draft to reply from (M3.5a2). B2: `r reply` is shown
-		// all the same.
-		r.hinted = !deleted
-		return r
+	return checks{
+		func() *refusal {
+			r := m.busyRefusal()
+			if r != nil {
+				// An edit is no draft to reply from (M3.5a2). B2: `r reply`
+				// is shown all the same.
+				r.hinted = !deleted
+			}
+			return r
+		},
+		func() *refusal {
+			if deleted {
+				return goodRefusal("can't reply to a deleted message")
+			}
+			return nil
+		},
 	}
-	if deleted {
-		return warn("can't reply to a deleted message")
-	}
-	return nil
 }
 
-// reactOffer is why + does not open the picker on the message of item it
+// reactChecks are why + does not open the picker on the message of item it
 // (B2, B3).
-func (m *Shell) reactOffer(it *item) *refusal {
-	why := reactRefusal(m.current(), it.row.Msg.Deleted, it.row.Mine)
-	if m.reading() {
-		if r := m.joinRefused(m.cur, gaReactSend); r != nil {
-			// M3.10k1, B6. B2: `+ react` is shown in a room open to read
-			// that is not live.
-			r.hinted = why == ""
+func (m *Shell) reactChecks(it *item) checks {
+	why := func() (string, sorting) {
+		return reactRefusal(m.current(), it.row.Msg.Deleted, it.row.Mine)
+	}
+	return checks{
+		func() *refusal {
+			if !m.reading() {
+				return nil
+			}
+			return m.joinRefused(m.cur, gaReactSend) // M3.10k1, B6
+		},
+		func() *refusal {
+			w, sort := why()
+			if w == "" {
+				return nil
+			}
+			r := reactRefused(w)
+			r.sort = sort
 			return r
-		}
+		},
 	}
-	if why == "" {
-		return nil
-	}
-	return reactRefused(why)
 }
 
-// threadRefusal is why t does not start a thread from item it; the first
-// match wins.
-func (m *Shell) threadRefusal(it *item) *refusal {
-	if r := m.busyRefusal(); r != nil {
-		return r
-	}
-	switch {
-	case it.out != nil:
-		return warn("not sent yet: no thread can start from it")
-	case it.row.Msg.Deleted:
-		return warn("can't start a thread from a deleted message")
-	}
+// threadChecks are why t does not start a thread from item it, in order.
+func (m *Shell) threadChecks(it *item) checks {
 	i := m.cur.srv
-	if m.reading() {
-		// M3.10k2, B6, B8.
-		if r := m.joinStops(m.cur, gaCreate); r != nil {
-			return r
-		}
-		if m.threadStranded() {
-			return warn(strandedText)
-		}
+	return checks{
+		m.busyRefusal,
+		func() *refusal {
+			switch {
+			case it.out != nil:
+				return nowRefusal("not sent yet: no thread can start from it")
+			case it.row.Msg.Deleted:
+				return goodRefusal("can't start a thread from a deleted message")
+			}
+			return nil
+		},
+		func() *refusal {
+			if !m.reading() {
+				return nil
+			}
+			// M3.10k2, B6, B8.
+			if r := m.joinStops(m.cur, gaCreate); r != nil {
+				return r
+			}
+			if m.threadStranded() {
+				return nowRefusal(strandedText)
+			}
+			return nil
+		},
+		func() *refusal {
+			if m.lacksRooms(i) {
+				return goodRefusal(m.servers[i].name().String() + " has no rooms")
+			}
+			return nil
+		},
+		func() *refusal {
+			if s := &m.servers[i]; m.refused(s, gaCreate) {
+				return nowRefusal(s.name().String() + " is not signed in: nothing sent")
+			}
+			return nil
+		},
 	}
-	if m.lacksRooms(i) {
-		return warn(m.servers[i].name().String() + " has no rooms")
-	}
-	if s := &m.servers[i]; m.refused(s, gaCreate) {
-		return warn(s.name().String() + " is not signed in: nothing sent")
-	}
-	return nil
 }
 
-// editOffer is why e does not edit the message of item it (B1, B2).
-func (m *Shell) editOffer(it *item) *refusal {
-	if r := m.busyRefusal(); r != nil {
-		return r
+// editChecks are why e does not edit the message of item it (B1, B2).
+func (m *Shell) editChecks(it *item) checks {
+	return checks{
+		m.busyRefusal,
+		func() *refusal {
+			if why, sort, _ := m.editWhy(it); why != "" {
+				return sorted(why, sort)
+			}
+			return nil
+		},
+		func() *refusal {
+			if m.reading() {
+				// M3.10k2, B6: opened while not live, Enter then refuses.
+				return m.joinStops(m.cur, gaEditSave)
+			}
+			return nil
+		},
 	}
-	if why, _ := m.editWhy(it); why != "" {
-		return warn(why)
-	}
-	if m.reading() {
-		// M3.10k2, B6: opened while not live, Enter then refuses.
-		return m.joinStops(m.cur, gaEditSave)
-	}
-	return nil
 }
 
-// deleteOffer is why d does not ask about the message of item it.
-func (m *Shell) deleteOffer(it *item) *refusal {
-	if why := m.deleteRefusal(it); why != "" {
-		return warn(why)
+// deleteChecks are why d does not ask about the message of item it.
+func (m *Shell) deleteChecks(it *item) checks {
+	return checks{
+		func() *refusal {
+			if why, sort := m.deleteRefusal(it); why != "" {
+				return sorted(why, sort)
+			}
+			return nil
+		},
+		func() *refusal {
+			if m.reading() {
+				return m.joinRefused(m.cur, gaDeleteSave)
+			}
+			return nil
+		},
 	}
-	if m.reading() {
-		return m.joinRefused(m.cur, gaDeleteSave)
-	}
-	return nil
 }
 
 // textOffers adds y (and c), L, o and v.
@@ -346,18 +420,18 @@ func (m *Shell) textOffers(l *offerList, it *item) {
 	}
 	if it.viewable() {
 		l.add(actLinks, "list the links", func() *refusal { _, r := m.linksIn(it); return r })
-		l.add(actView, "view", nil)
+		l.add(actView, "view")
 	}
 }
 
 // copyTextOf is what y copies of item it, or why it copies nothing (B8).
 func (m *Shell) copyTextOf(it *item) (string, *refusal) {
 	if it.message() && it.row.Msg.Deleted {
-		return "", warn("can't copy a deleted message")
+		return "", goodRefusal("can't copy a deleted message")
 	}
 	text := m.copyText(it)
 	if text == "" {
-		return "", warn("no text to copy")
+		return "", goodRefusal("no text to copy")
 	}
 	if len(text) > notify.MaxCopy {
 		why := "too large to copy"
@@ -367,7 +441,7 @@ func (m *Shell) copyTextOf(it *item) (string, *refusal) {
 				why += ", then p" // M3.12e1, B17
 			}
 		}
-		return "", warn(why)
+		return "", nowRefusal(why)
 	}
 	return text, nil
 }
@@ -376,13 +450,13 @@ func (m *Shell) copyTextOf(it *item) (string, *refusal) {
 func linkRefusal(it *item) *refusal {
 	switch {
 	case it.echo != nil || it.out != nil && !it.out.sent && isCommandEntry(it.out.e):
-		return warn("a command has no link")
+		return goodRefusal("a command has no link")
 	case it.out != nil && (it.out.sent || aboutID(it.out.e) != 0):
 		return nil
 	case it.out != nil:
-		return warn("not sent yet: no link")
+		return nowRefusal("not sent yet: no link")
 	case it.notice:
-		return warn("a notice has no link")
+		return goodRefusal("a notice has no link")
 	}
 	return nil
 }
@@ -391,7 +465,7 @@ func linkRefusal(it *item) *refusal {
 func (m *Shell) linksIn(it *item) ([]linkItem, *refusal) {
 	list := m.linksOf(it)
 	if len(list) == 0 {
-		return nil, warn("no links in this message")
+		return nil, goodRefusal("no links in this message")
 	}
 	return list, nil
 }
@@ -401,17 +475,26 @@ func (m *Shell) placeOffers(l *offerList, it *item) {
 	switch {
 	case m.reading():
 		// M3.10i B7; M3.10k1, B18: a move and a mark are refused on any row.
-		l.add(actMove, "move", func() *refusal { return m.peekRefused(gaMessage) })
+		l.add(actMove, "move", func() *refusal {
+			r := m.peekRefused(gaMessage)
+			r.sort = forGood // M4.1e2, B7: any move in a room open to read
+			return r
+		})
 		l.add(actMarkRead, "mark read", func() *refusal { return m.peekRefused(gaMarkRead) })
 		return
 	case it.out != nil:
 		if !it.out.sent && (it.out.e.Save != nil || !isCommandEntry(it.out.e)) {
-			l.add(actMove, "move", func() *refusal { return warn("not sent" + m.glyphs().dash + "d discards it") })
+			l.add(actMove, "move", func() *refusal { return nowRefusal("not sent" + m.glyphs().dash + "d discards it") })
 		}
 	case it.onServer():
 		l.add(actMove, "move", func() *refusal {
-			if why := m.moveRefusal(it); why != "" {
-				return warn(why)
+			if why, sort := m.moveRefusal(it); why != "" {
+				return sorted(why, sort)
+			}
+			return nil
+		}, func() *refusal {
+			if len(m.moveStops(m.cur, nil)) == 0 {
+				return goodRefusal("no other room to move to")
 			}
 			return nil
 		})
@@ -454,7 +537,9 @@ func namedHints(offers []offer) map[action]string {
 
 // notSignedInRefusal is notSignedIn's words.
 func notSignedInRefusal(s *server) *refusal {
-	return errRefusal(s.name().String() + " is not signed in: nothing sent")
+	r := errRefusal(s.name().String() + " is not signed in: nothing sent")
+	r.sort = forNow
+	return r
 }
 
 // joinRefused is joinRefusal's words, nil where the write may start.
@@ -463,7 +548,9 @@ func (m *Shell) joinRefused(ref roomRef, a gateAct) *refusal {
 		return r
 	}
 	if m.servers[ref.srv].state != client.Live {
-		return errRefusal("not connected, nothing sent")
+		r := errRefusal("not connected, nothing sent")
+		r.sort = forNow
+		return r
 	}
 	return nil
 }
@@ -475,7 +562,7 @@ func (m *Shell) joinStops(ref roomRef, a gateAct) *refusal {
 	case m.signedOff(ref, a):
 		return notSignedInRefusal(s)
 	case m.lacksRooms(ref.srv):
-		return warn(s.name().String() + " has no rooms")
+		return goodRefusal(s.name().String() + " has no rooms")
 	}
 	return nil
 }

@@ -29,6 +29,7 @@ const (
 type helpEntry struct {
 	keys []binding
 	name string
+	find string // the row's (bindings.go)
 }
 
 // helpGroup is a heading and its entries.
@@ -59,7 +60,7 @@ func helpGroupsFor(has func(string) bool) []helpGroup {
 		name := r.helpText()
 		add := func(g int, keys []binding, name string) {
 			if len(keys) > 0 {
-				groups[g].entries = append(groups[g].entries, helpEntry{keys: keys, name: name})
+				groups[g].entries = append(groups[g].entries, helpEntry{keys: keys, name: name, find: r.find})
 			}
 		}
 		add(0, by[anywhere], name)
@@ -189,9 +190,9 @@ func shownKeys(keys []binding) []binding {
 }
 
 // helpMatches reports whether an entry matches the filter f (lower case):
-// part of its name or of a key's label.
+// part of its name, of its row's find or of a key's label.
 func helpMatches(e helpEntry, f string, ascii bool) bool {
-	if f == "" || strings.Contains(strings.ToLower(e.name), f) {
+	if f == "" || strings.Contains(strings.ToLower(e.name), f) || strings.Contains(e.find, f) {
 		return true
 	}
 	for _, b := range slices.Concat(e.keys, shownKeys(e.keys)) {

@@ -187,7 +187,7 @@ func (m *Shell) linkAnswer(i int, msg proto.Message) bool {
 // what covers it.
 func (m *Shell) barNote(top mode) *barNote {
 	s := m.current()
-	if s == nil || s.latest == nil || m.clock().Sub(s.latest.at) >= noteFor || m.notice != nil || m.menu != nil {
+	if s == nil || s.latest == nil || m.clock().Sub(s.latest.at) >= noteFor || m.notice != nil || m.menuOpen() {
 		return nil
 	}
 	switch top {

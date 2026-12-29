@@ -70,8 +70,8 @@ func TestFoldGolden(t *testing.T) {
 		{"selectnocolor44", Options{NoColor: true}, 44, 24, func(m *Shell) { keys(m, "esc") }},
 		{"selectascii100", Options{ASCII: true, NoColor: true}, 100, 30, func(m *Shell) { keys(m, "esc") }},
 		{"foldascii44", Options{ASCII: true, NoColor: true}, 44, 24, func(m *Shell) {}},
-		{"unfold100", Options{}, 100, 30, func(m *Shell) { feed(m, dark()); keys(m, "esc", "enter") }},
-		{"unfoldascii44", Options{ASCII: true, NoColor: true}, 44, 24, func(m *Shell) { keys(m, "esc", "enter") }},
+		{"unfold100", Options{}, 100, 30, func(m *Shell) { feed(m, dark()); keys(m, "esc", "enter", "1") }},
+		{"unfoldascii44", Options{ASCII: true, NoColor: true}, 44, 24, func(m *Shell) { keys(m, "esc", "enter", "1") }},
 		{"notice100", Options{}, 100, 30, func(m *Shell) { feed(m, notice); feed(m, dark()); keys(m, "esc") }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -212,25 +212,25 @@ func TestFoldEnterToggles(t *testing.T) {
 	m := paneShell(Options{}, 100, 30, foldRecs(40)...)
 	keys(m, "esc")
 	folded := plainScreen(m)
-	keys(m, "enter")
+	keys(m, "enter", "1")
 	open := plainScreen(m)
 	if !strings.Contains(open, "line 12") || strings.Contains(open, "more lines") {
 		t.Errorf("Enter did not unfold:\n%s", open)
 	}
-	keys(m, "enter")
+	keys(m, "enter", "1")
 	if got := plainScreen(m); got != folded {
 		t.Errorf("Enter again did not fold it back:\n%s\nwant\n%s", got, folded)
 	}
 	keys(m, "k") // bob's short message
 	before := plainScreen(m)
-	keys(m, "enter")
+	keys(m, "enter", "esc") // M4.1e2: the menu, with no fold row
 	if got := plainScreen(m); got != before || len(m.unfolded) != 0 {
 		t.Errorf("Enter on a short message changed something:\n%s", got)
 	}
 }
 
-// C6: a second tap on the selected message, on its marker too, toggles; a
-// first tap only selects.
+// C6: a second tap on the selected message, on its marker too, opens the
+// menu, whose first row toggles (M4.1e2); a first tap only selects.
 func TestFoldTapToggles(t *testing.T) {
 	for _, on := range []string{"line 3", marker40} {
 		t.Run(on, func(t *testing.T) {
@@ -240,11 +240,13 @@ func TestFoldTapToggles(t *testing.T) {
 			if k := index(m.items(), m.pv.sel); k != 1 || len(m.unfolded) != 0 || !strings.Contains(plainScreen(m), marker40) {
 				t.Fatalf("the first tap: item %d selected, %d unfolded", k, len(m.unfolded))
 			}
-			tapText(t, m, on)
+			tapText(t, m, on) // M4.1e2: the menu
+			tapRow(t, m, "Unfold")
 			if len(m.unfolded) != 1 || strings.Contains(plainScreen(m), "more lines") {
 				t.Fatalf("the second tap did not unfold:\n%s", plainScreen(m))
 			}
 			tapText(t, m, "line 3")
+			tapRow(t, m, "Fold")
 			if len(m.unfolded) != 0 || !strings.Contains(plainScreen(m), marker40) {
 				t.Errorf("the third tap did not fold:\n%s", plainScreen(m))
 			}
@@ -257,7 +259,7 @@ func TestFoldTapToggles(t *testing.T) {
 func TestFoldStateLasts(t *testing.T) {
 	recs := foldRecs(40)
 	m := paneShell(Options{}, 100, 30, recs...)
-	keys(m, "esc", "enter")
+	keys(m, "esc", "enter", "1")
 	feed(m, tea.WindowSizeMsg{Width: 90, Height: 30})
 	if strings.Contains(plainScreen(m), "more lines") {
 		t.Errorf("a width change folded it:\n%s", plainScreen(m))
@@ -295,7 +297,7 @@ func TestFoldWidthChange(t *testing.T) {
 	if h := m.foldHint(); h != "Enter unfold" {
 		t.Fatalf("hint %q", h)
 	}
-	keys(m, "enter")
+	keys(m, "enter", "1")
 	if h := m.foldHint(); h != "Enter fold" || strings.Contains(plainScreen(m), "more lines") {
 		t.Fatalf("hint %q:\n%s", h, plainScreen(m))
 	}
@@ -303,7 +305,7 @@ func TestFoldWidthChange(t *testing.T) {
 	if h := m.foldHint(); h != "" || strings.Contains(plainScreen(m), "more lines") {
 		t.Errorf("wide: hint %q:\n%s", h, plainScreen(m))
 	}
-	keys(m, "enter") // nothing: it does not fold here
+	keys(m, "enter", "esc") // the menu has no fold row here
 	if len(m.unfolded) != 1 {
 		t.Errorf("Enter at 200 columns changed the state")
 	}
@@ -320,7 +322,7 @@ func TestFoldUnfoldKeepsHeader(t *testing.T) {
 	m := paneShell(Options{}, 100, 30, recs...)
 	keys(m, "esc")
 	row := paneRow(m, "Alice")
-	keys(m, "enter")
+	keys(m, "enter", "1")
 	if got := paneRow(m, "Alice"); got != row {
 		t.Fatalf("the header moved from row %d to %d:\n%s", row, got, plainScreen(m))
 	}
@@ -358,16 +360,16 @@ func TestFoldFoldAgainRestores(t *testing.T) {
 		m := paneShell(Options{}, 100, 30, recs...)
 		keys(m, "esc")
 		want := plainScreen(m)
-		keys(m, "enter", "enter")
+		keys(m, "enter", "1", "enter", "1")
 		if got := plainScreen(m); got != want || !m.pv.bottom {
 			t.Errorf("not put back (bottom %v):\n%s\nwant\n%s", m.pv.bottom, got, want)
 		}
 	})
 	t.Run("an arrival meanwhile", func(t *testing.T) {
 		m := paneShell(Options{}, 100, 30, recs...)
-		keys(m, "esc", "enter")
+		keys(m, "esc", "enter", "1")
 		feed(m, serverMsg{0, viewOf(append(recs, rec{id: at(0, 9, 40), from: "carol", name: "Carol", text: "new one"})...)})
-		keys(m, "enter")
+		keys(m, "enter", "1")
 		if s := plainScreen(m); !m.pv.bottom || !strings.Contains(s, "new one") {
 			t.Errorf("the pane is not at its newest rows (bottom %v):\n%s", m.pv.bottom, s)
 		}
@@ -389,7 +391,7 @@ func TestFoldFoldAgainRestores(t *testing.T) {
 			keys(m, "j")
 		}
 		want := plainScreen(m)
-		keys(m, "enter", "enter")
+		keys(m, "enter", "1", "enter", "1")
 		if got := plainScreen(m); got != want {
 			t.Errorf("not put back:\n%s\nwant\n%s", got, want)
 		}
@@ -401,21 +403,21 @@ func TestFoldFoldAgainRestores(t *testing.T) {
 func TestFoldFoldAgainAfterMove(t *testing.T) {
 	t.Run("a Space puts the header above the view", func(t *testing.T) {
 		m := paneShell(Options{}, 100, 16, fillRecs()...)
-		keys(m, "esc", "enter", "space")
+		keys(m, "esc", "enter", "1", "space")
 		if paneRow(m, "Alice") >= 0 {
 			t.Fatalf("the header is still in view:\n%s", plainScreen(m))
 		}
-		keys(m, "enter")
+		keys(m, "enter", "1")
 		if got := paneRow(m, "Alice"); got != 0 {
 			t.Errorf("the header is at %d, want the top row:\n%s", got, plainScreen(m))
 		}
 	})
 	t.Run("a move out and back keeps the header's row", func(t *testing.T) {
 		m := paneShell(Options{}, 100, 16, fillRecs()...)
-		keys(m, "esc", "enter")
+		keys(m, "esc", "enter", "1")
 		keys(m, "k", "j")
 		row := paneRow(m, "Alice")
-		keys(m, "enter")
+		keys(m, "enter", "1")
 		if got := paneRow(m, "Alice"); got != row {
 			t.Errorf("the header moved from %d to %d:\n%s", row, got, plainScreen(m))
 		}
@@ -428,7 +430,7 @@ func TestFoldFoldAgainAfterMove(t *testing.T) {
 		m := paneShell(Options{}, 100, 30, fillRecs()...)
 		keys(m, "esc")
 		want := plainScreen(m)
-		keys(m, "enter")
+		keys(m, "enter", "1")
 		row, unfolded := paneRow(m, "Alice"), plainScreen(m)
 		keys(m, "j")
 		if got := plainScreen(m); got != unfolded {
@@ -437,14 +439,14 @@ func TestFoldFoldAgainAfterMove(t *testing.T) {
 		if !m.foldBack.ok {
 			t.Errorf("the saved view did not survive a key that changed nothing")
 		}
-		keys(m, "enter")
+		keys(m, "enter", "1")
 		if got := plainScreen(m); got != want || !m.pv.bottom {
 			t.Errorf("not put back (bottom %v):\n%s\nwant\n%s", m.pv.bottom, got, want)
 		}
 	})
 	t.Run("a resize is a move", func(t *testing.T) {
 		m := paneShell(Options{}, 100, 30, fillRecs()...)
-		keys(m, "esc", "enter")
+		keys(m, "esc", "enter", "1")
 		feed(m, tea.WindowSizeMsg{Width: 100, Height: 26})
 		feed(m, tea.WindowSizeMsg{Width: 100, Height: 30})
 		if m.foldBack.ok {
@@ -453,43 +455,43 @@ func TestFoldFoldAgainAfterMove(t *testing.T) {
 	})
 	t.Run("leaving selection mode is a move", func(t *testing.T) {
 		m := paneShell(Options{}, 100, 30, fillRecs()...)
-		keys(m, "esc", "enter", "i", "esc")
+		keys(m, "esc", "enter", "1", "i", "esc")
 		if m.foldBack.ok {
 			t.Errorf("the saved view survived leaving selection mode")
 		}
 	})
 }
 
-// C12: the hint, longest first: Enter first, before r reply; the narrow
-// forms drop Enter first, then r reply.
+// C12: the hint names Enter and, last, r reply (M4.1e2, B15); what Enter's
+// first row does follows the fold.
 func TestFoldHint(t *testing.T) {
 	m := paneShell(Options{}, 100, 30, foldRecs(40)...)
 	keys(m, "esc")
 	g := unicodeShell
 	h := m.selectionHints(g, true, false)
-	if !strings.HasPrefix(h[0], "Enter unfold · r reply · j/k move") {
+	if !strings.HasPrefix(h[0], "Enter actions · i write · ? help · j/k move · ← rooms · r reply") {
 		t.Errorf("hint %q", h[0])
 	}
-	if !strings.HasPrefix(h[3], "Enter unfold · r reply · ? help") || !strings.HasPrefix(h[4], "r reply · j/k move") {
+	if h[len(h)-1] != "Enter actions" {
 		t.Errorf("forms %q", h)
 	}
-	if !strings.Contains(plainScreen(m), "Enter unfold · r reply") {
-		t.Errorf("status bar:\n%s", plainScreen(m))
+	if !strings.Contains(plainScreen(m), "Enter actions · i write") || m.foldHint() != "Enter unfold" {
+		t.Errorf("status bar, fold %q:\n%s", m.foldHint(), plainScreen(m))
 	}
-	keys(m, "enter")
-	if h := m.selectionHints(g, true, false); !strings.HasPrefix(h[0], "Enter fold · r reply") {
-		t.Errorf("unfolded hint %q", h[0])
+	keys(m, "enter", "1")
+	if h := m.foldHint(); h != "Enter fold" {
+		t.Errorf("unfolded %q", h)
 	}
 	keys(m, "k")
-	if h := m.selectionHints(g, true, false); strings.Contains(h[0], "Enter") {
-		t.Errorf("a short message offers Enter: %q", h[0])
+	if h := m.foldHint(); h != "" {
+		t.Errorf("a short message folds: %q", h)
 	}
 	// A notice has no r reply.
 	n := paneShell(Options{}, 100, 30, rec{id: at(0, 9, 20), from: "bob", name: "Bob", text: "hi"})
 	feed(n, serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{
 		RoomID: "g", From: &proto.User{UserID: "~private"}, Body: &proto.Body{Text: proto.Some(lines(40))}}}})
 	keys(n, "esc")
-	if h := n.selectionHints(g, true, false); !strings.HasPrefix(h[0], "Enter unfold · j/k move") || strings.Contains(h[0], "reply") {
+	if h := n.selectionHints(g, true, false); !strings.HasPrefix(h[0], "Enter actions · i write") || strings.Contains(h[0], "reply") {
 		t.Errorf("notice hint %q", h[0])
 	}
 }
@@ -526,7 +528,7 @@ func TestFoldWorkBound(t *testing.T) {
 	}
 	it := &p.items[k]
 	a := m.body(p, it, w)
-	keys(m, "esc", "enter", "enter")
+	keys(m, "esc", "enter", "1", "enter", "1")
 	b := m.body(p, it, w)
 	if len(a) < 5000 || &a[0] != &b[0] {
 		t.Errorf("the body was rendered again (%d lines)", len(a))
@@ -551,7 +553,7 @@ func TestFoldItemRowsAgree(t *testing.T) {
 		if total != len(c.rows) {
 			t.Errorf("itemRows sum %d, layout %d rows", total, len(c.rows))
 		}
-		keys(m, "esc", "enter")
+		keys(m, "esc", "enter", "1")
 	}
 }
 
@@ -592,7 +594,7 @@ func TestN170_FoldHidesLabelsAndEdited(t *testing.T) {
 	if strings.Contains(s, "pic") || strings.Contains(s, "(edited)") {
 		t.Errorf("folded, the labels or (edited) show:\n%s", s)
 	}
-	keys(m, "esc", "enter")
+	keys(m, "esc", "enter", "1")
 	s = plainScreen(m)
 	if !strings.Contains(s, "pic0") || !strings.Contains(s, "pic1") || !strings.Contains(s, "(edited)") {
 		t.Errorf("unfolded, the labels or (edited) are missing:\n%s", s)

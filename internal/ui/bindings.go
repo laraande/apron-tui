@@ -190,6 +190,8 @@ type row struct {
 	// action up sets it.
 	works bool
 	help  string // the help's name for it, when not name
+	// find is one more word the help's filter finds the row by.
+	find string
 	// capHelp is a second help entry for the row's selection-mode keys,
 	// listed only while the focused room's server frame lists cap (slice
 	// M3.5a2, B14); the first is always listed.
@@ -456,9 +458,9 @@ var bindings = []row{
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}, atOnce: []string{"/mouse"}, works: true, fallback: falls(fallNone, "/mouse")},
 	// Enter loads a selected gap or older row, and tries again after a
 	// failure (slice M2.4a2 B4); on a selected message or server notice
-	// over 30 drawn lines it folds or unfolds it (slice M3.4a2 B4); on
-	// other rows it does nothing.
-	{act: actLoad, name: "Load the gap or earlier messages; fold or unfold a long message", keys: []binding{always("enter", inSelection)}, works: true},
+	// it opens the message menu (slice M4.1e2), whose first row folds or
+	// unfolds one over 30 drawn lines; on other rows it does nothing.
+	{act: actLoad, name: "Load the gap or earlier messages; fold or unfold a long message", keys: []binding{always("enter", inSelection)}, works: true, help: "All you can do with a message; load a gap", find: "unfold"},
 	// m acts on a selected gap, older or failure row only, and /read and
 	// /read all run locally (slice M2.4b, B4, B7); m in the sidebar
 	// cursor mutes.

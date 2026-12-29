@@ -684,9 +684,9 @@ type Shell struct {
 	// droppedAt: when a paste question closed because its room went
 	// (dropPaste); an answer key right after is swallowed.
 	droppedAt time.Time
-	// closedAt: when a question closed, or the reaction picker by itself:
-	// an n (settleTime) or a d (discardWait) just after was meant for it
-	// (M4.1a1, B22).
+	// closedAt: when a question closed, a command ran, or the reaction picker
+	// or a message's menu (checkMsgMenu) closed by itself: an n (settleTime)
+	// or a d (discardWait) just after was meant for it (M4.1a1, B22).
 	closedAt time.Time
 	// cameSel is the row the selection came to by itself, the one it was on
 	// or its room gone, and cameAt when, or when a d last did nothing on it
@@ -738,6 +738,12 @@ type Shell struct {
 	notice  *barNotice
 	muteAt  time.Time
 	setMute func(i int, room string, mu client.Mute) bool
+	// The message menu (msgmenu.go, slice M4.1e2): the open one; when it
+	// closed by itself, until a key not meant for it (B4); and the Enter that
+	// chose a row, until another key, a paste, a click or the wheel (B10).
+	msgMenu   *msgMenu
+	menuGone  time.Time
+	menuEnter time.Time
 	// Marking read on purpose (markread.go, slice M2.4b): the asks made,
 	// the one the status bar waits on, and in tests the MarkRead in place
 	// of the sessions.
@@ -761,9 +767,9 @@ type Shell struct {
 	pressed  *mousePress
 
 	// The Apron links of the links view (apronlink.go, slice M3.10a3):
-	// the wait for a link's message; the Enter that followed a link, until
-	// another input (B12); and for the tests, the addresses read as links
-	// and the lookups of where one leads.
+	// the wait for a link's message; the Enter that followed a link (B12) or
+	// came to MESSAGES (M4.1e2, B10), until another input; and for the tests,
+	// the addresses read as links and the lookups of where one leads.
 	msgWait *msgWait
 	goEnter time.Time
 	// roomAsk is the ask about a room not known, nil for none, askN the number of
@@ -936,6 +942,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// first room's newest row is selected (M4.1a1, B20).
 		m.cameSel, m.cameAt = m.pv.sel, m.clock()
 	}
+	m.checkMsgMenu()                         // M4.1e2, B4: not in settle, which an empty pane leaves early
 	cmd = tea.Batch(cmd, m.lookForMessage()) // the message an Apron link names
 	m.ahead()                                // the load ahead, where the pane settled (M2.4a3)
 	m.scrolled()
@@ -995,11 +1002,18 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		}
 	case tea.KeyPressMsg:
 		m.wheelHeld = false // M3.12e2, B15
-		return m.key(msg)
+		away := !m.inMessages()
+		cmd := m.key(msg)
+		if away && m.inMessages() && m.isReturn(msg.String()) {
+			// M4.1e2, B10: held down, it opens no menu there.
+			m.goEnter = m.clock()
+		}
+		return cmd
 	case tea.MouseClickMsg, tea.MouseReleaseMsg, tea.MouseMotionMsg, tea.MouseWheelMsg:
 		switch msg.(type) {
 		case tea.MouseClickMsg, tea.MouseWheelMsg:
-			m.inputAfterLink("") // M3.10a3, B11
+			m.inputAfterLink("")      // M3.10a3, B11
+			m.menuEnter = time.Time{} // M4.1e2, B10: as another key
 		}
 		return m.mouse(msg.(tea.MouseMsg)) // mouse.go, slice M2.4g
 	case signInDone:
@@ -1007,7 +1021,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	case browserEnded:
 		return m.browserFailed(msg)
 	case tea.PasteMsg:
-		m.inputAfterLink("") // M3.10a3, B11
+		m.inputAfterLink("")      // M3.10a3, B11
+		m.menuEnter = time.Time{} // M4.1e2, B10: as another key
 		if m.welcome && m.top() != modeConfirm {
 			// The first line only: an address has none after it. While the
 			// N79 question is open the paste is left out (below), as typed

@@ -514,7 +514,7 @@ func (m *Shell) endMsgWait() {
 func (m *Shell) keepsMsgWait(k string) bool {
 	w := m.msgWait
 	return w != nil && !w.read && w.ref == m.cur && m.reading() &&
-		m.top() == modeSelection && m.menu == nil && !m.welcome &&
+		m.top() == modeSelection && !m.menuOpen() && !m.welcome &&
 		lookup(k, modeSelection, len(m.draft) == 0) == actRetry
 }
 
@@ -530,12 +530,22 @@ func (m *Shell) inputAfterLink(k string) {
 	m.endMsgWait()
 }
 
+// isReturn reports that the key k is Return, also as the \n of a terminal
+// that sends that for it.
+func (m *Shell) isReturn(k string) bool {
+	return k == "enter" || k == "ctrl+j" && !m.enhanced && m.returnLF()
+}
+
+// inMessages reports MESSAGES on top, with no mute, pause or status menu
+// over it.
+func (m *Shell) inMessages() bool { return m.top() == modeSelection && m.menu == nil }
+
 // heldAfterLink reports an Enter in MESSAGES within enterAgain of the Enter
-// before it, the first of which followed a link: it does nothing, also as
-// the \n of a terminal that sends that for Return (B12).
+// before it, the first of which followed a link (B12) or came to MESSAGES
+// from another mode, such as ROOMS or the switcher, or closed another menu
+// over it (M4.1e2, B10; update): it does nothing.
 func (m *Shell) heldAfterLink(k string) bool {
-	enter := k == "enter" || k == "ctrl+j" && !m.enhanced && m.returnLF()
-	if !enter || m.top() != modeSelection || m.goEnter.IsZero() || m.clock().Sub(m.goEnter) >= enterAgain {
+	if !m.isReturn(k) || m.top() != modeSelection || m.goEnter.IsZero() || m.clock().Sub(m.goEnter) >= enterAgain {
 		return false
 	}
 	m.goEnter = m.clock()

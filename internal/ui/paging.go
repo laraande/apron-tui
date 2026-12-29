@@ -152,9 +152,13 @@ func (m *Shell) selItem() *item {
 // loadSelected is Enter on a selected gap or older row (B4): it asks for a
 // page, and after a failure tries again (M2.4a3 B7). A gap row loads from
 // the side the last move set, from above with no move yet (B13). On a
-// message or notice that folds it folds or unfolds it (M3.4a2 B4).
+// message or notice it opens the menu (M4.1e2, B1).
 func (m *Shell) loadSelected() {
-	if it, _ := m.allowed(actLoad); it == nil || m.toggleFold() {
+	if m.menuRowHere(m.selItem()) {
+		m.openMsgMenu()
+		return
+	}
+	if it, _ := m.allowed(actLoad); it == nil {
 		return
 	}
 	if it := m.selItem(); it != nil && it.loadable() {

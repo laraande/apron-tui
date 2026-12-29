@@ -1174,7 +1174,7 @@ func TestApronLinkHeldEnter(t *testing.T) {
 				keys(m, "up", "o")
 				return m
 			}
-			folded := func(m *Shell) bool { return !m.foldBack.ok && strings.Contains(plainScreen(m), "Enter unfold") }
+			folded := func(m *Shell) bool { return !m.foldBack.ok && strings.Contains(plainScreen(m), "more lines") }
 			m := fresh()
 			asks := 0
 			m.loadPage = func(int, loadAsk) { asks++ }
@@ -1194,12 +1194,12 @@ func TestApronLinkHeldEnter(t *testing.T) {
 				t.Errorf("bar %q, folded %v", noteText(m), folded(m))
 			}
 			now = now.Add(time.Second)
-			keys(m, "enter")
+			keys(m, "enter", "enter") // M4.1e2: the menu, then Unfold
 			if folded(m) {
 				t.Errorf("an Enter a second later:\n%s", plainScreen(m))
 			}
 			m = fresh()
-			keys(m, "enter", "k", "j", "enter")
+			keys(m, "enter", "k", "j", "enter", "enter")
 			if folded(m) {
 				t.Errorf("an Enter after k and j:\n%s", plainScreen(m))
 			}

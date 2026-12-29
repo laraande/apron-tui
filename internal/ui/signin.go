@@ -737,7 +737,7 @@ func (m *Shell) editChoosesRoom(msg tea.Msg, was []rune) {
 // or a question the move waits (B11 here; M3.1d4's B5 for /join).
 func (m *Shell) viewMayMove() bool {
 	top := m.top()
-	return (top == modeInput || top == modeSelection) && m.menu == nil
+	return (top == modeInput || top == modeSelection) && !m.menuOpen()
 }
 
 // followAdded moves the view to the first room of the server /add-server

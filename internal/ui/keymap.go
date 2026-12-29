@@ -46,13 +46,30 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	case k == "ctrl+j" && m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow:
 		return nil // the \n of a \r\n
 	}
+	// M4.1e2, B10: another Enter within enterAgain of one that chose a menu
+	// row does nothing, wherever it lands; any other key, a paste, a click
+	// or the wheel ends that.
+	if !m.menuEnter.IsZero() {
+		if (m.isReturn(k) || k == "alt+enter") && m.within(m.menuEnter, enterAgain) {
+			m.menuEnter = m.clock()
+			return nil
+		}
+		m.menuEnter = time.Time{}
+	}
+	// M4.1e2, B4: keys meant for a menu that closed by itself do nothing in
+	// MESSAGES; the first other one ends that.
+	if m.menuJustGone() && meantForMenu(k) {
+		return nil
+	}
+	m.menuGone = time.Time{}
 	// M4.1a2, B8: a Return just after a command ran, or the line ended,
 	// does nothing where it would open, unfold, send or sign in.
 	if (k == "enter" || k == "ctrl+j" && !m.enhanced) && m.within(m.ranAt, settleTime) && m.enterWaits() {
 		return nil
 	}
-	// M3.10a3, B12: a held Enter that followed an Apron link does nothing
-	// in MESSAGES, and keeps the bar's text; any other key ends that.
+	// M3.10a3, B12, and M4.1e2, B10: a held Enter that followed an Apron link
+	// or came to MESSAGES does nothing there, and keeps the bar's text; any
+	// other key ends that.
 	if m.heldAfterLink(k) {
 		return nil
 	}
@@ -81,6 +98,9 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		// The menu is the topmost popup: it has the keys, and Esc closes
 		// it (docs/DESIGN.md §8.2).
 		return m.menuKey(k)
+	}
+	if m.msgMenu != nil {
+		return m.msgMenuKey(k) // M4.1e2
 	}
 	switch m.top() {
 	case modeHelp:
@@ -138,7 +158,7 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 func (m *Shell) enterWaits() bool {
 	switch m.top() {
 	case modeInput, modeSelection, modeRooms:
-		return !m.welcome && m.menu == nil
+		return !m.welcome && !m.menuOpen()
 	}
 	return false
 }

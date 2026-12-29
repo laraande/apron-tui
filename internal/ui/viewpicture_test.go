@@ -189,7 +189,7 @@ func TestViewOpens(t *testing.T) {
 		}, true},
 		{"the open one is hidden by the fold", func(t *testing.T) *Shell {
 			m, _ := picShell(Options{}, 100, 60, foldedPic(40, "a"))
-			keys(m, "up", "p", "enter")
+			keys(m, "up", "p", "enter", "1")
 			return m
 		}, false},
 		{"a failed one shown, a loading one hidden", func(t *testing.T) *Shell {
@@ -200,7 +200,7 @@ func TestViewOpens(t *testing.T) {
 			m, _ := picShell(Options{}, 100, 80, picRec(1, "", append(embeds, pics("b")[0])...))
 			keys(m, "up", "p")
 			picFail(t, m, "no answer")
-			keys(m, "enter")
+			keys(m, "enter", "1")
 			wantStates(t, "folded", m, map[string]string{"a": "failed", "b": "asked"})
 			return m
 		}, true},

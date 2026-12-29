@@ -117,6 +117,10 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 		m.overlayMenu(out, w, h)
 		cur = nil
 	}
+	if m.msgMenu != nil {
+		m.overlayMsgMenu(out, w, h)
+		cur = nil
+	}
 	if m.asking() {
 		cur = nil
 	}
