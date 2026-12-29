@@ -128,6 +128,8 @@ const (
 	actNextUnread
 	// The command line over the draft (slice M4.1a2): `/`.
 	actCommandLine
+	// /refresh (slice M4.1e1): read a room open to read again.
+	actRefresh
 )
 
 // scope is where a key has its binding.
@@ -277,6 +279,7 @@ func init() {
 		actAddServer:     (*Shell).addServerLine,
 		actMarkRead:      (*Shell).markLine,
 		actReconnect:     (*Shell).reconnectLine,
+		actRefresh:       (*Shell).refreshLine,
 		actMouse:         (*Shell).mouseLine,
 		actServerPanel:   (*Shell).logCommandLine,
 		actHelp:          (*Shell).helpLine,
@@ -445,6 +448,9 @@ var bindings = []row{
 	{act: actInvite, name: "Add someone", commands: []string{"/invite"}, works: true, help: "Add someone to this room: /invite @user", fallback: falls(fallRooms, "/invite")},
 	{act: actRemove, name: "Remove someone", commands: []string{"/remove"}, works: true, help: "Remove someone from this room: /remove @user (a server's own /kick may do the same)", fallback: falls(fallRooms, "/remove")},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, atOnce: []string{"/reconnect"}, works: true, fallback: falls(fallNone, "/reconnect")},
+	// Read a room open to read again, as R does there (slice M4.1e1, B6,
+	// B10, B11): local in every room, N116.
+	{act: actRefresh, name: "Read again", commands: []string{"/refresh"}, atOnce: []string{"/refresh"}, works: true, help: "Read a room you have not joined again", fallback: falls(fallNone, "/refresh")},
 	// Mouse capture (slice M2.4g, B4, B5): Ctrl+Y and /mouse, for the
 	// session; nothing in the view overlay, the server panel or a question.
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}, atOnce: []string{"/mouse"}, works: true, fallback: falls(fallNone, "/mouse")},

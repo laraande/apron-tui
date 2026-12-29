@@ -331,10 +331,11 @@ func (m *Shell) sendDraft() tea.Cmd {
 	}
 	if command {
 		cmd := m.command(text)
-		if len(m.draft) == 0 {
+		if len(m.draft) == 0 && strings.Fields(text)[0] != "/refresh" {
 			// A local command ran: the line the client took ends the
 			// reply (M3.4a1, B4), but not a thread's link (M3.7a4, B4).
-			// A refused one keeps its text.
+			// A refused one keeps its text. /refresh leaves the reply open
+			// (M4.1e1, B8).
 			m.reply = keptByCommand(m.reply)
 		}
 		return cmd
@@ -428,8 +429,8 @@ func (m *Shell) accepted(typed string) bool {
 }
 
 // command runs a line that starts with one /. N116: the client runs
-// /set return cr|lf, /add-server, /read, /read all, /reconnect, /mouse,
-// /keys and /quit itself, and /help where the server has no commands;
+// /set return cr|lf, /add-server, /read, /read all, /reconnect, /refresh,
+// /mouse, /keys and /quit itself, and /help where the server has no commands;
 // none matches a request, so running them here departs from §4.1, which
 // lets a client handle only a command that matches one and sends the
 // others as a command. /nick (me, §3.3.2), /status (me {status}, §4.5.1)
@@ -439,8 +440,8 @@ func (m *Shell) accepted(typed string) bool {
 // (statusToServer). Every other line goes to the server as a command
 // (serverCommand; slice M3.1b2, B1), and keeps its line breaks (B4,
 // N144). /add-server is never sent (slice M2.3f, B9), nor /read and /read
-// all (slice M2.4b, B7), /reconnect (slice M2.4d, B10), /mouse (slice
-// M2.4g, B4), /keys and /quit (slice M3.1b2, B11); /upload and /notify
+// all (slice M2.4b, B7), /reconnect (slice M2.4d, B10), /refresh (slice
+// M4.1e1, B11), /mouse (slice M2.4g, B4), /keys and /quit (slice M3.1b2, B11); /upload and /notify
 // are kept back until M4 (B13).
 func (m *Shell) command(text string) tea.Cmd {
 	f := strings.Fields(text)

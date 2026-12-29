@@ -215,8 +215,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		m.userEmptiedSlash()
 	case actCommandLine:
 		return m.openSlash(), true
-	case actSetReturn, actAddServer, actNick, actJoin, actCreate, actCreatePrivate, actThread, actLeave, actRename, actTopic, actInvite, actRemove:
-		// A command (/set return, /add-server, /nick, /join, /create,
+	case actSetReturn, actAddServer, actNick, actJoin, actRefresh, actCreate, actCreatePrivate, actThread, actLeave, actRename, actTopic, actInvite, actRemove:
+		// A command (/set return, /add-server, /nick, /join, /refresh, /create,
 		// /create-private, /thread, /leave, /rename, /topic, /invite, /remove), run from the input
 		// (input.go).
 	case actComplete:

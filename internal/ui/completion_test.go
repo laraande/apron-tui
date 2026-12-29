@@ -64,7 +64,7 @@ func compNames(m *Shell) ([]string, string) {
 }
 
 // helpOrder is the commands apron-tui runs itself, in the help's order.
-var helpOrder = []string{"/keys", "/help", "/prefs", "/mute", "/unmute", "/status", "/log", "/nick", "/join", "/create", "/create-private", "/thread", "/leave", "/rename", "/topic", "/invite", "/remove", "/reconnect", "/mouse", "/read", "/read all", "/set return", "/add-server", "/quit"}
+var helpOrder = []string{"/keys", "/help", "/prefs", "/mute", "/unmute", "/status", "/log", "/nick", "/join", "/create", "/create-private", "/thread", "/leave", "/rename", "/topic", "/invite", "/remove", "/reconnect", "/refresh", "/mouse", "/read", "/read all", "/set return", "/add-server", "/quit"}
 
 // C1 (B1, B2, B13): `/` as the first character shows the popup with the
 // help's commands in its order, the badge stays WRITE and the status
@@ -223,7 +223,7 @@ func TestCompletionMatch(t *testing.T) {
 		{"/", helpOrder},
 		{"/s", []string{"/status", "/set return"}},
 		{"/se", []string{"/set return"}},
-		{"/re", []string{"/rename", "/remove", "/reconnect", "/read", "/read all"}},
+		{"/re", []string{"/rename", "/remove", "/reconnect", "/refresh", "/read", "/read all"}},
 		{"/read ", []string{"/read all"}},
 		{"/read a", []string{"/read all"}},
 		{"/set ", []string{"/set return"}},

@@ -20,8 +20,8 @@ The commands you type inside the chat UI, such as `/join`, are in
 [GUIDE.md](GUIDE.md#commands). With a draft in the input, press `Esc`, then
 `/`, to run one and keep the draft; while you reply, `Shift+↑`, then `/`, since
 `Esc` would cancel the reply. In the list of commands one `Enter` runs
-`/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/unmute`, `/read`
-and `/read all`; on another command it only puts the name in.
+`/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`,
+`/unmute`, `/read` and `/read all`; on another command it only puts the name in.
 
 ## Server addresses
 

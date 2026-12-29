@@ -32,8 +32,9 @@ type openRead struct {
 	room *room
 	// ask: ReadRoom is to be asked, once the session watches the room.
 	ask bool
-	// byKey: R or Enter asked the running read, so its end says
-	// `nothing new` when nothing newer came (B13).
+	// byKey: the running read's end answers the user, so it says `nothing
+	// new` when nothing newer came (B13): R or Enter asked it, or /refresh,
+	// also one typed while a read ran that nobody asked for (M4.1e1, B9).
 	byKey bool
 	// quiet: a link naming a message asked for the read, or found it
 	// running: its end says no `nothing new` (M3.10j1, B7).
@@ -257,32 +258,60 @@ func (m *Shell) waitText() string {
 // readAgain is R, or Enter on the room open (B2, B12, B13): the read runs
 // again, or the bar says why not.
 func (m *Shell) readAgain() tea.Cmd {
+	cmd, _ := m.askAgain(false)
+	return cmd
+}
+
+// refreshLine is /refresh (slice M4.1e1, B6 to B9,
+// docs/briefs/M4.1e1.md): a local command (N116) that reads the room in
+// view again where it is open to read, with R's words. Its line goes and is
+// saved where a read was asked or already runs; refused, it stays.
+func (m *Shell) refreshLine(text string, f []string) tea.Cmd {
+	if len(f) != 1 {
+		return m.say("/refresh takes nothing after it", stWarn)
+	}
+	if !m.reading() {
+		return m.say("only in a room not joined", stWarn)
+	}
+	cmd, asked := m.askAgain(true)
+	if asked {
+		m.remember(text)
+		m.draft, m.back, m.inTop = nil, 0, 0
+	}
+	return cmd
+}
+
+// askAgain is readAgain, and whether a read was asked for or already runs.
+// Typed as /refresh it also answers for a running read that no key asked
+// for, whose end is then said as if one had (M4.1e1, B9).
+func (m *Shell) askAgain(typed bool) (tea.Cmd, bool) {
 	p := m.peek
 	s := &m.servers[p.ref.srv]
 	switch gateStateOf(s, m.gateStub(gaRetryRow) || m.askRead != nil) {
 	case gsEnded, gsSignedOut:
-		return m.notSignedIn(s)
+		return m.notSignedIn(s), false
 	}
 	switch {
 	case s.state != client.Live:
 		// The session keeps the ask and reads once it is live.
 		if !m.sendRead(p.ref.srv, p.ref.id) {
-			return m.readSay(busyText)
+			return m.readSay(busyText), false
 		}
-		return m.readSay("reads again once connected")
+		return m.readSay("reads again once connected"), true
 	case p.unavailable:
-		return m.readSay(unavailableText)
+		return m.readSay(unavailableText), false
 	case p.running:
-		if p.byKey {
+		if p.byKey || typed {
 			// The key took the text away; the read still runs.
-			return m.readSay("reading again" + m.glyphs().ell)
+			p.byKey = true
+			return m.readSay("reading again" + m.glyphs().ell), true
 		}
-		return nil
+		return nil, true
 	case p.waitTo.After(m.clock()):
-		return m.readSay(m.waitText())
+		return m.readSay(m.waitText()), false
 	}
 	if !m.sendRead(p.ref.srv, p.ref.id) {
-		return m.readSay(busyText)
+		return m.readSay(busyText), false
 	}
 	p.running, p.byKey = true, true
 	if p.failed {
@@ -290,7 +319,7 @@ func (m *Shell) readAgain() tea.Cmd {
 			pane.retrying, pane.dirty = true, true
 		}
 	}
-	return m.readSay("reading again" + m.glyphs().ell)
+	return m.readSay("reading again" + m.glyphs().ell), true
 }
 
 // roomReading applies how the read of server i's open room goes (B11,

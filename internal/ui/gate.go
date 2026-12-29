@@ -56,7 +56,7 @@ const (
 	gaCommandList                // the / command list's ask
 	gaListRooms                  // the rooms-not-joined listing
 	gaRetryPost                  // R on an outbox row
-	gaRetryRow                   // R on a failure row
+	gaRetryRow                   // R on a failure row; R and /refresh in a room open to read
 	gateActs
 )
 

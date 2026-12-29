@@ -421,10 +421,10 @@ While it is open:
 
 - The line `not joined: new messages don't show · /join` is above the input
   (`not joined · /join` in a narrow window; none under 8 rows). New messages
-  don't arrive by themselves: `R` in selection mode reads the room again, and
-  says `nothing new` when no newer message came (an older one may have
-  changed), unless a link to one of its messages was followed during that
-  read or its message is still looked for.
+  don't arrive by themselves: `/refresh`, or `R` in selection mode, reads the
+  room again, and says `nothing new` when no newer message came (an older one
+  may have changed), unless a link to one of its messages was followed during
+  that read or its message is still looked for.
 - The sidebar has a dim, italic row for it, without a number: under its room
   for a thread of a room you are in, else after the server's rooms.
   `Ctrl+N`/`Ctrl+P` and the sidebar cursor reach it; the number keys skip it.
@@ -454,7 +454,7 @@ While it is open:
   that act on it: `d` (or `x`), and by its state `R`, which joins first, and
   `e` on a post or an edit. A move or a command left from when you were in the
   room offers only `d`, and a row waiting behind it no `R`. On any other row,
-  or none, `R` reads the room again.
+  or none, `R` reads the room again. `/refresh` reads it again on any row.
 
 It goes away when you open another room; open it again and what was loaded is
 there, with what is newer read. It stays through a reconnect, is not the room
@@ -1866,7 +1866,8 @@ In selection mode, `r` on a message makes what you type a reply to it: the
 badge says `REPLY → <name>`, and a dim bar above the input says `↪ reply to
 <name>: “first line…” (Esc cancels)`. `Enter` sends it, with the quoted line
 under it; a `/command` the server runs carries the reply too, and one apron-tui
-runs itself ends it (but not [a new thread's link](#a-thread-from-a-message-t)).
+runs itself ends it (but not [a new thread's link](#a-thread-from-a-message-t)),
+except `/refresh`, which leaves the reply open.
 `Esc` cancels the reply and keeps the text; a second `Esc` enters selection
 mode. The reply stays with the room's draft when you switch rooms and back. `r`
 on a deleted message says `can't reply to a deleted message`.
@@ -2015,7 +2016,10 @@ A line that starts with `/` is a command (not while you edit a message: see
 [Editing](#editing)). The commands that run in apron-tui are
 `/add-server <address>` ([Adding a server](#adding-a-server)), `/read` and
 `/read all` ([Unread messages](#unread-messages)), `/reconnect` (as `Ctrl+T`:
-[Other keys](#other-keys)), `/mouse` (as `Ctrl+Y`: [Mouse](#mouse)), `/prefs`
+[Other keys](#other-keys)), `/refresh` (reads a room you have not joined
+again: [Reading without joining](#reading-without-joining); in any other room
+it says `only in a room not joined`), `/mouse` (as `Ctrl+Y`:
+[Mouse](#mouse)), `/prefs`
 (the [Preferences](#preferences-f2), as `F2`), `/keys` (the help, as `?` or
 `F1`), `/log` (opens the [server panel](#server-panel-f3), as `F3`), `/quit`
 (as `Ctrl+C`, with its question when messages are unsent), `/nick` ([Your
@@ -2167,8 +2171,8 @@ Typing `/` as the first character of the draft (or pressing `/` in the
 messages or the sidebar cursor, above) opens a small list right above
 the input of apron-tui's own commands, each with its help text (some of them
 go to the server instead when it takes them, as above); typing narrows it to
-the names that start with what you typed (`/re` lists `/reconnect`, `/read`
-and `/read all`), and a space keeps it open only while the text still starts a
+the names that start with what you typed (`/rea` lists `/read` and
+`/read all`), and a space keeps it open only while the text still starts a
 listed name (`/set ` lists `/set return`; `/nick ` closes it).
 
 `↑`/`↓`, `Ctrl+P`/`Ctrl+N` and `Tab`/`Shift+Tab` move the `▶` and wrap at the
@@ -2176,18 +2180,17 @@ ends (`Ctrl+N` and `Ctrl+P` switch no room while the list is open), and
 `Esc` closes it and keeps your text (in the line for one command, above, it
 ends the line).
 
-`Enter` runs these commands, which take no words, at once: `/keys`,
-`/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/unmute`, `/read` and
+`Enter` runs these commands, which take no words, at once: `/keys`, `/help`,
+`/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`, `/unmute`, `/read` and
 `/read all`. For half a second after that, `Enter` does nothing, so that a
 second press does no harm. With text after the cursor nothing is run. On any
 other command, `/leave` and `/quit` too, `Enter` puts the chosen name in the
 draft, followed by a space, and sends nothing; the list stays closed after the
-choice, so the next `Enter` sends what you chose. The bar says
-`Enter run` or `Enter choose` accordingly.
-With the whole name typed (`/quit`), `Enter` sends the line as it does with no
-list.
-Once closed with `Esc`, it stays closed while you go on typing that word;
-`Tab` opens it again on a word it completes, and does nothing elsewhere.
+choice, so the next `Enter` sends what you chose. The bar says `Enter run` or
+`Enter choose` accordingly. With the whole name typed (`/quit`), `Enter` sends
+the line as it does with no list. Once closed with `Esc`, it stays closed while
+you go on typing that word; `Tab` opens it again on a word it completes, and
+does nothing elsewhere.
 
 In any of these lists, a choice that doesn't fit in what is left of the input
 (it holds 256 Ki characters) is not put in: the list stays open, and the bar
@@ -2219,7 +2222,8 @@ line as typed). In a short terminal, a list with room for one row leaves the
 `asking` row out while a command matches.
 
 A server command whose first word is one apron-tui always runs itself (`/keys`,
-`/log`, `/quit`, `/mouse`, `/reconnect`, `/read`, `/add-server`, `/nick`),
+`/log`, `/quit`, `/mouse`, `/reconnect`, `/refresh`, `/read`, `/add-server`,
+`/nick`),
 `/upload`, `/notify` or `/set return` is not listed; `/help`, `/status`,
 `/mute`, `/unmute`, `/join`, `/create`, `/create-private`, `/thread`, `/leave`,
 `/rename`, `/topic`, `/invite` and `/remove` show once, as apron-tui's; other

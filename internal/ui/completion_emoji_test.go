@@ -549,7 +549,7 @@ func TestEmojiHostile(t *testing.T) {
 // C14: `/` and `#` words are not read as `:` words.
 func TestEmojiSlashAndHashUnchanged(t *testing.T) {
 	m := typeIn("/re")
-	if rows, _ := emojiRows(m); !slices.Contains(rows, "/read") || len(rows) != 5 {
+	if rows, _ := emojiRows(m); !slices.Contains(rows, "/read") || len(rows) != 6 {
 		t.Errorf("rows %q", rows)
 	}
 	m = typeIn("#gen")
