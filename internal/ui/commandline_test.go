@@ -253,7 +253,7 @@ func TestCommandLineSendsNoMessage(t *testing.T) {
 
 // C7 (B6): which rows run with one Enter.
 func TestListEnterRunsOrChooses(t *testing.T) {
-	want := []string{"/keys", "/help", "/prefs", "/log", "/mouse", "/reconnect", "/unmute", "/read", "/read all"}
+	want := []string{"/keys", "/help", "/prefs", "/log", "/mouse", "/reconnect", "/refresh", "/unmute", "/read", "/read all"}
 	var got []string
 	for _, r := range compCommands() {
 		if r.atOnce {
@@ -285,6 +285,16 @@ func TestListEnterRunsOrChooses(t *testing.T) {
 	cpress(m, "enter")
 	if string(m.draft) != "/embed " || len(s.cmds) != 0 {
 		t.Errorf("server row: draft %q", string(m.draft))
+	}
+	// /refresh's row runs it at one Enter, and a second Enter within 500 ms
+	// does nothing (M4.1e1, B10).
+	r, sent, rec := readingShell(t, Options{}, 100, 30)
+	rec.reads = nil
+	keys(r, typed("/ref")...)
+	cpress(r, "enter")
+	cpress(r, "enter")
+	if len(rec.reads) != 1 || len(r.draft) != 0 || len(sent.cmds)+len(sent.posts) != 0 || noteText(r) != readingAgain {
+		t.Errorf("/refresh: reads %v, draft %q, bar %q", rec.reads, string(r.draft), noteText(r))
 	}
 }
 
@@ -330,14 +340,21 @@ func TestListEnterInAnEmptyInput(t *testing.T) {
 }
 
 // N116 (M4.1a2, B6): a strict start of the name of a command that takes no
-// words runs it on Enter, as its name in full does: /reconnect here, and
-// /help and /unmute as the server's own commands where it has those.
+// words runs it on Enter, as its name in full does: /reconnect and /refresh
+// here, and /help and /unmute as the server's own commands where it has
+// those.
 func TestN116_StartOfNoWordsCommandRuns(t *testing.T) {
 	m, s, got := reconnectShell(t, true)
 	keys(m, typed("/rec")...)
 	cpress(m, "enter")
 	if len(*got) == 0 || len(m.draft) != 0 || len(s.cmds) != 0 {
 		t.Errorf("/rec: asked %v, draft %q, commands %q", *got, string(m.draft), s.cmdTexts())
+	}
+	m, s, rec := refreshShell(t) // M4.1e1, B10
+	keys(m, typed("/ref")...)
+	cpress(m, "enter")
+	if len(rec.reads) != 1 || len(m.draft) != 0 || len(s.cmds) != 0 {
+		t.Errorf("/ref: reads %v, draft %q, commands %q", rec.reads, string(m.draft), s.cmdTexts())
 	}
 	for _, tc := range []struct {
 		start, sent string

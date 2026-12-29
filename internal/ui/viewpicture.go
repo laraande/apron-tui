@@ -465,12 +465,20 @@ func rightOf(l line, s string, w int) line {
 
 // viewHints is the view's key hint, longest first (B8).
 func (m *Shell) viewHints(g glyphs) []string {
+	hints, _ := m.viewForms(g)
+	return hints
+}
+
+// viewForms is viewHints, and how many of its forms, from the first, name
+// all there is to do on a picture: the keys that move where it moves, and
+// Enter for a next size or to try again (M3.12e2, B17).
+func (m *Shell) viewForms(g glyphs) (hints []string, naming int) {
 	v := &m.viewer.pic
 	if !v.on {
 		if m.canShow() && len(m.viewFiles()) > 0 {
-			return []string{"p picture" + g.sep + "q close", "q close"}
+			return []string{"p picture" + g.sep + "q close", "q close"}, 0
 		}
-		return []string{"q close"}
+		return []string{"q close"}, 0
 	}
 	if on, ok := m.pictureGeom(); ok {
 		if _, more := on.after(); more {
@@ -487,33 +495,30 @@ func (m *Shell) viewHints(g glyphs) []string {
 			full[i] = "Enter try again" + g.sep + full[i]
 		}
 		full = slices.Insert(full, len(full)-1, "Enter try again"+g.sep+"q close")
+		return full, len(full) - 1
 	}
-	return full
+	return full, 0
 }
 
-// pictureNames is the shortest of hints, the view's on a picture, that names
-// all there is to do on it: the keys that move where it moves, and Enter for
-// a next size or to try again (M3.12e2, B17). "" where there is none, and
+// pictureNames is how many of hints, from the first, name all there is to
+// do on the view's picture (viewForms): 0 where there is no picture, and
 // while other hints stand in the picture's place.
-func (m *Shell) pictureNames(top mode, hints []string) string {
+func (m *Shell) pictureNames(top mode, hints []string) int {
 	if top != modeView || m.links != nil || !m.viewer.pic.on {
-		return ""
+		return 0
 	}
-	g, ok := m.pictureGeom()
-	moves := ok && g.moves()
-	for _, h := range slices.Backward(hints) {
-		// A form with the move starts with its keys.
-		if strings.Contains(h, "Enter ") && (!moves || strings.HasPrefix(h, "h/j/k/l") || strings.HasPrefix(h, "j/k")) {
-			return h
-		}
+	forms, naming := m.viewForms(m.glyphs())
+	if !slices.Equal(hints, forms) {
+		return 0
 	}
-	return ""
+	return naming
 }
 
 // largerHints are the hints of a shown picture with more sizes than one,
 // longest first (M3.12e2, B7): the keys that move where it does, Enter and
-// the next size, and what M3.12e1's bar has.
-func largerHints(g glyphs, on picGeom, files bool) []string {
+// the next size, and what M3.12e1's bar has. naming is viewForms's: with a
+// picture that moves, the forms with its keys; else the forms with Enter.
+func largerHints(g glyphs, on picGeom, files bool) (hints []string, naming int) {
 	next, _ := on.after()
 	enter, tab := "Enter "+next.next(), ""
 	if files {
@@ -522,20 +527,22 @@ func largerHints(g glyphs, on picGeom, files bool) []string {
 	join := func(parts ...string) string {
 		return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), g.sep)
 	}
-	var out []string
-	if on.moves() {
-		keys := "h/j/k/l"
-		if on.maxX() == 0 {
-			keys = "j/k"
-		}
-		move := keys + " move"
-		out = []string{
-			join(move, enter, tab, "p text", "q close"),
-			join(move, enter, "p text", "q close"),
-			join(move, enter, "q close"),
-			join(keys, enter, "q close"),
-		}
+	sized := []string{join(enter, tab, "p text", "q close"), join(enter, "p text", "q close"), join(enter, "q close")}
+	if !on.moves() {
+		sized = slices.Compact(sized)
+		return append(sized, "q close"), len(sized)
 	}
-	out = append(out, join(enter, tab, "p text", "q close"), join(enter, "p text", "q close"), join(enter, "q close"), "q close")
-	return slices.Compact(out)
+	keys := "h/j/k/l"
+	if on.maxX() == 0 {
+		keys = "j/k"
+	}
+	move := keys + " move"
+	out := slices.Compact([]string{
+		join(move, enter, tab, "p text", "q close"),
+		join(move, enter, "p text", "q close"),
+		join(move, enter, "q close"),
+		join(keys, enter, "q close"),
+	})
+	naming = len(out)
+	return slices.Compact(append(append(out, sized...), "q close")), naming
 }

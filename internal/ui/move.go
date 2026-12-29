@@ -84,21 +84,9 @@ func (m *Shell) moveRefusal(it *item) string {
 // moveKey is `M` on the selected item (B1): it opens the picker, or says
 // why not, or does nothing on the rows that are no message.
 func (m *Shell) moveKey() tea.Cmd {
-	it := m.selItem()
+	it, cmd := m.allowed(actMove)
 	if it == nil {
-		return nil
-	}
-	if o := it.out; o != nil {
-		if o.sent || o.e.Save == nil && isCommandEntry(o.e) {
-			return nil
-		}
-		return m.say("not sent"+m.glyphs().dash+"d discards it", stWarn)
-	}
-	if !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
-		return nil
-	}
-	if why := m.moveRefusal(it); why != "" {
-		return m.say(why, stWarn)
+		return cmd
 	}
 	m.push(modeSwitch)
 	m.move = &moveState{from: m.cur, base: it.row.Msg, you: m.writerIn(m.cur)}

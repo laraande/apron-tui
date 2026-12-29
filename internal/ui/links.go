@@ -95,13 +95,13 @@ const (
 // notice's links (B1, B2). On any other row, and with none selected, it
 // does nothing.
 func (m *Shell) openLinks() tea.Cmd {
-	it := m.selItem()
-	if it == nil || !it.viewable() {
+	it, o := m.offerOf(actLinks)
+	if o == nil {
 		return nil
 	}
-	list := m.linksOf(it)
-	if len(list) == 0 {
-		return m.say("no links in this message", stWarn)
+	list, no := m.linksIn(it)
+	if no != nil {
+		return m.sayRefused(no)
 	}
 	m.links = &linksState{list: list, srv: m.cur.srv}
 	m.push(modeView)

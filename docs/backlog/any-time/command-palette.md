@@ -16,7 +16,7 @@
   once they exist (M3.x). Which key opens it, and whether the switcher and
   the palette are one box with a prefix (as `>` in some editors), is
   decided on a mockup.
-- **Why later:** the message menu (M4.1e) and `/` do its work
+- **Why later:** the message menu (M4.1e2) and `/` do its work
   (docs/KEYS.md, "Choices that were close"); look again once M4.1 is in
   use (the user, 2026-12-28).
 - **Done when:** the palette lists the commands that work in the current

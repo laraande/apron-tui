@@ -331,17 +331,17 @@ func (m *Shell) withMouse(hints []string) []string {
 // note, the status bar notice's (slice M2.4e2, B8), which a selected
 // row's R and outbox keys win over.
 func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
-	// selRetry before selOut, in the old order: both sync the pane's rows.
-	retry := m.selRetry()
+	offers := m.offers() // syncs the pane's rows
 	if o := m.selOut(); o != nil {
 		// An outbox row: its keys (the M2.3b2 mockup's decision 2B), also
 		// in a room open to read (M3.10k1, B15).
 		return []string{o.keys, o.short}
 	}
-	if retry {
+	named := namedHints(offers)
+	if r := named[actRetry]; r != "" {
 		// The M2.2e mockup: R first while a row that offers it is
 		// selected.
-		return []string{"R retry" + g.sep + "j/k move" + g.sep + "i write", "R retry" + g.sep + "i write", "R retry"}
+		return []string{r + g.sep + "j/k move" + g.sep + "i write", r + g.sep + "i write", r}
 	}
 	var forms []string
 	if note {
@@ -365,23 +365,20 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 	// M3.4a2, B8: `Enter unfold` or `Enter fold` on a message that folds,
 	// before `r reply`: the narrower forms drop it first, but after
 	// `+ react`.
-	fold := m.foldHint()
+	fold := named[actLoad]
 	// M3.12c2, B12: `p preview`, `p close` or `p try again` after the fold
 	// hint; a narrower bar drops it after `+ react`, before the fold hint
 	// and `r reply`.
-	preview := m.previewStatus()
+	preview := named[actPreview]
 	// M3.6a2, C15: `+ react` after `r reply`, on a message `+` opens the
 	// picker on, while the server lists reactions.
-	keys, react := "", m.selReactHint()
-	if m.selReplyable() {
-		keys = "r reply"
-	}
+	keys, react := named[actReply], named[actReact] != ""
 	reply := keys
 	if react {
 		if keys != "" {
 			keys += g.sep
 		}
-		keys += "+ react"
+		keys += named[actReact]
 	}
 	join := func(parts ...string) string {
 		return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), g.sep)
@@ -540,240 +537,329 @@ func barParts(left statusParts, items []sanitize.Safe, sepW int) []barPart {
 	return parts
 }
 
+// barHint is a form of the status bar's hint, and how many of the left's
+// items, from the last, it may push out to be drawn (M4.1e1, B4).
+type barHint struct {
+	text string
+	push int
+}
+
+func (h barHint) width() int { return sanitize.Line(h.text).Width() }
+
+// barHints are hints with what each may push out. The count of the draft's
+// rows out of view (compact layout) is worth more than the name and the
+// guest mark: all but the state, but never with a reason or `Ctrl+T now`,
+// which go with the name: with one of them the count is the key hint, and
+// gives way. On a picture in the view, where the server is fine
+// (serverFine), the forms that name the move and Enter (pictureNames;
+// M3.12e2, B17) may push out the guest mark, the name and then `live`.
+func (m *Shell) barHints(top mode, left statusParts, hints []string) []barHint {
+	out := make([]barHint, len(hints))
+	for i, h := range hints {
+		out[i].text = h
+	}
+	more := m.moreOnStatus(top, note0(left))
+	if more != "" && len(hints) == 1 && hints[0] == more && left.reason.Width() == 0 && left.tail.Width() == 0 && left.stateWhy.Width() == 0 {
+		out[0].push = len(left.items) - 1
+	}
+	if serverFine(left) {
+		for i := range m.pictureNames(top, hints) {
+			out[i].push = len(left.items)
+		}
+	}
+	return out
+}
+
+// barFit is what fitStatus chose to draw: the hint, when with, and at most
+// items of the left's items, among parts.
+type barFit struct {
+	parts []barPart
+	hint  barHint
+	with  bool
+	items int
+}
+
+// barRoom is what fitStatus fits into: the width, the badge's cells, the
+// separator's, and the pause's with no separator (0 with no pause).
+type barRoom struct {
+	w, badge, sep, paused int
+}
+
+// held is the cells the pause takes beside its separator.
+func (r barRoom) held() int {
+	if r.paused == 0 {
+		return 0
+	}
+	return r.sep + r.paused
+}
+
 // fitStatus fits the badge, the left's parts (barParts) and a hint into
 // width w. The held hint, or a notice that has one, takes its short form
 // where the long one is wider than the room the pause leaves, a notice
 // that can be made narrower is (barNotice.narrow), with no hint beside
-// it, and a notice or the held hint is cut to that room. The longest hint
-// that leaves every part whole (a notice without a room: its least) is drawn;
-// where none does while the hint is a warning or the mode is selection,
-// the held hint takes its short form and the hints are tried again. On a
-// picture in the view, where the server is fine (serverFine), the guest
-// mark, the name and `live` give way, from the right and only as many as
-// it takes, to a hint that names the move and Enter (pictureNames;
-// M3.12e2, B17). Then
-// the parts are placed in the order they are kept: items are dropped from
-// the right until they fit, the reason of `reconnected` (slice M2.4d) and
-// the reason are cut to the room left or left out, `Ctrl+T now` is dropped
-// before the reason is cut, and a notice without a room (slice M2.4e2,
-// B6) is cut first and dropped first: it is drawn only where nothing
-// before it was dropped or cut, but the reason of `reconnected`. Who types
-// (slice M3.9b1, B10) is placed after all of them, in the room they and
-// the hint leave, and only where none was dropped, cut or took its short
-// form: it changes nothing of the rest. ok reports whether the notice, if
-// any, was drawn.
+// it, and a notice or the held hint is cut to that room (cutNotice). Then
+// the hint and the items are picked (pickHint), and the parts placed
+// (placeStatus). ok reports whether the notice without a room, if any, was
+// drawn.
 func (m *Shell) fitStatus(w int, top mode, badge seg, left statusParts, hints []string, hintSt style) (l line, ok bool) {
 	g := m.glyphs()
-	items := slices.Clone(left.items)
-	sepW := sanitize.Line(g.sep).Width()
-	pausedW := 0
+	room := barRoom{w: w, badge: badge.text.Width(), sep: sanitize.Line(g.sep).Width()}
 	if len(left.paused) > 0 {
-		pausedW = sepW + left.paused.width()
+		room.paused = left.paused.width()
 	}
-	if left.cut {
-		room := w - badge.text.Width() - 1 - pausedW
-		if left.held && items[0].Width() > room {
-			items[0] = heldShortHint(g)
-		}
-		if left.short.Width() > 0 && items[0].Width() > room {
-			items[0] = left.short
-		}
-		if left.narrow != nil && items[0].Width() > room {
-			items[0] = left.narrow(room)
-			// The hint gives way to a notice that is not whole, also
-			// where its narrower form leaves room.
-			hints = nil
-		}
-		if items[0].Width() > room {
-			items[0] = sanitize.Fit(items[0], max(room, 0))
-		}
+	items, alone := cutNotice(g, w-room.badge-1-room.held(), left)
+	if alone {
+		hints = nil
 	}
-	parts := barParts(left, items, sepW)
-	// trimmed: a part was dropped, cut or took its short form.
-	trimmed := false
-	var hint string
-	withHint := false
-	fitHint := func() {
-		need := badge.text.Width()
-		for _, p := range parts {
-			if p.kind == partNote {
-				need += p.lead + p.least
-			} else {
-				need += p.lead + p.width
-			}
-		}
-		for _, h := range hints {
-			hint = h
-			if need+2+sanitize.Line(h).Width() <= w {
-				withHint = true
-				break
-			}
-		}
-	}
-	fitHint()
-	maxItems := len(items)
-	if more := m.moreOnStatus(top, note0(left)); !withHint && more != "" && len(hints) == 1 && hints[0] == more &&
-		left.reason.Width() == 0 && left.tail.Width() == 0 && left.stateWhy.Width() == 0 {
-		// The draft's count (compact layout) is worth more than the
-		// name and the guest mark: they go from the right until it fits
-		// beside the state and the badge. Never a reason or `Ctrl+T
-		// now`, which go with the name: with one of them the count is
-		// the key hint, and gives way.
-		hint = more
-		need := badge.text.Width() + pausedW + 2 + sanitize.Line(hint).Width()
-		for k, p := range parts[:len(items)] {
-			need += p.lead + p.width
-			if k >= 1 && need-p.lead-p.width <= w {
-				maxItems, withHint = k, true
-			}
-		}
-	}
-	if named := m.pictureNames(top, hints); named != "" && serverFine(left) &&
-		(!withHint || sanitize.Line(hint).Width() < sanitize.Line(named).Width()) {
-		// M3.12e2, B17: on a picture the guest mark, the server's name and
-		// then `live` make way, only as many as it takes, for a hint that
-		// names the move and Enter.
-		for k := len(items) - 1; k >= 0; k-- {
-			need := badge.text.Width() + 2
-			for _, p := range parts[:k] {
-				need += p.lead + p.width
-			}
-			if len(left.paused) > 0 {
-				lead := sepW
-				if k == 0 {
-					lead = 1
-				}
-				need += lead + left.paused.width()
-			}
-			if need+sanitize.Line(named).Width() > w {
-				continue
-			}
-			for _, h := range hints {
-				if need+sanitize.Line(h).Width() <= w {
-					hint, maxItems, withHint = h, k, true
-					break
-				}
-			}
-			break
-		}
-	}
-	if left.held && !withHint && (hintSt == stWarn || top == modeSelection) && items[0].Width() > heldShortHint(g).Width() {
+	fit := m.pickHint(room, left, items, m.barHints(top, left, hints))
+	if left.held && !fit.with && (hintSt == stWarn || top == modeSelection) && items[0].Width() > heldShortHint(g).Width() {
 		// A warning, or the selected row's keys, is worth more than the
 		// held hint's long form: the short one leaves it room (K1 of PR
 		// #206's code review).
 		items[0] = heldShortHint(g)
-		parts = barParts(left, items, sepW)
-		fitHint()
+		fit.parts = barParts(left, items, room.sep)
+		fit.hint, fit.with = wholeHint(room, fit.parts, m.barHints(top, left, hints))
 	}
+	return m.placeStatus(room, badge, left, items, fit, hintSt)
+}
 
-	var slots [slotCount]line
-	used := badge.text.Width() + pausedW
-	whole := true        // nothing the notice goes before was dropped or cut
-	itemsGone := false   // an item was dropped: what follows the items goes too
-	reasonShort := false // the reason was cut or left out: the tail goes
-	ok = left.note.Width() == 0
-	for i, p := range parts {
-		switch p.kind {
-		case partItem:
-			if itemsGone || i >= maxItems || used+p.lead+p.width > w {
-				itemsGone, whole, trimmed = true, false, true
-				continue
-			}
-		case partPaused:
-			used -= pausedW // held for it until now
-		case partWhy, partReason:
-			if itemsGone {
-				trimmed = true
-				continue
-			}
-		case partTail:
-			if itemsGone || reasonShort {
-				whole, trimmed = false, true
-				continue
-			}
-		case partNote:
-			if !whole {
-				trimmed = true
-				continue
-			}
-			if withHint {
-				used += 2 + sanitize.Line(hint).Width()
-			}
-		}
-		room := w - used - p.lead
-		if room < p.least {
-			// The reason of `reconnected` never costs the notice.
-			whole = whole && p.kind == partWhy
-			trimmed = true
-			reasonShort = reasonShort || p.kind == partReason
-			continue
-		}
-		text := p.text
-		if p.kind == partWhy || p.kind == partReason || p.kind == partNote {
-			text = sanitize.Fit(text, min(room, p.width))
-			trimmed = trimmed || room < p.width
-			if p.kind == partReason && room < p.width {
-				whole, reasonShort = false, true
-			}
-		}
-		switch p.kind {
-		case partItem:
-			sep := glyph(g.sep, stFaint)
-			if i == 0 {
-				sep = glyph(" ", stPlain)
-			}
-			slots[p.slot] = append(slots[p.slot], sep, sp(text, p.st))
-			used += p.lead + p.width
-		case partWhy:
-			// B5: the reason after `reconnected 14:02`, in the state's own
-			// segment: never the title.
-			state := &slots[slotItems][1]
-			was := state.text.Width()
-			state.text = sanitize.Line(state.text.String() + " (" + text.String() + ")")
-			used += state.text.Width() - was
-		case partPaused:
-			sep := glyph(g.sep, stFaint)
-			if len(slots[slotItems]) == 0 {
-				sep = glyph(" ", stPlain)
-			}
-			slots[p.slot] = append(line{sep}, p.line...)
-			used += p.lead + p.width
-		default:
-			slots[p.slot] = line{glyph(g.sep, stFaint), sp(text, p.st)}
-			used += p.lead + text.Width()
-			ok = ok || p.kind == partNote
+// cutNotice is the left's items, a notice or the held hint among them
+// fitted to n cells; alone: the notice takes no hint beside it.
+func cutNotice(g glyphs, n int, left statusParts) (items []sanitize.Safe, alone bool) {
+	items = slices.Clone(left.items)
+	if !left.cut {
+		return items, false
+	}
+	if left.held && items[0].Width() > n {
+		items[0] = heldShortHint(g)
+	}
+	if left.short.Width() > 0 && items[0].Width() > n {
+		items[0] = left.short
+	}
+	if left.narrow != nil && items[0].Width() > n {
+		items[0] = left.narrow(n)
+		// The hint gives way to a notice that is not whole, also where its
+		// narrower form leaves room.
+		alone = true
+	}
+	if items[0].Width() > n {
+		items[0] = sanitize.Fit(items[0], max(n, 0))
+	}
+	return items, alone
+}
+
+// wholeHint is the longest of hints that leaves every part whole (a notice
+// without a room: its least); ok false where none does.
+func wholeHint(r barRoom, parts []barPart, hints []barHint) (barHint, bool) {
+	need := r.badge
+	for _, p := range parts {
+		if p.kind == partNote {
+			need += p.lead + p.least
+		} else {
+			need += p.lead + p.width
 		}
 	}
-	l = line{badge}
-	for _, s := range slots {
+	for _, h := range hints {
+		if need+2+h.width() <= r.w {
+			return h, true
+		}
+	}
+	return barHint{}, false
+}
+
+// pickHint picks the hint and how many items are drawn: the longest hint
+// that leaves every part whole; where none does, or it is narrower than the
+// shortest one that may push items out, the most items with which such a
+// hint fits, and the longest that does.
+func (m *Shell) pickHint(r barRoom, left statusParts, items []sanitize.Safe, hints []barHint) barFit {
+	fit := barFit{parts: barParts(left, items, r.sep), items: len(items)}
+	fit.hint, fit.with = wholeHint(r, fit.parts, hints)
+	push, shortest := 0, 0
+	for _, h := range hints {
+		if h.push > 0 {
+			push, shortest = h.push, h.width()
+		}
+	}
+	if fit.with && fit.hint.width() >= shortest {
+		return fit
+	}
+	for k := len(items) - 1; k >= len(items)-push; k-- {
+		need := r.badge + 2
+		for _, p := range fit.parts[:k] {
+			need += p.lead + p.width
+		}
+		if r.paused > 0 {
+			lead := r.sep
+			if k == 0 {
+				lead = 1
+			}
+			need += lead + r.paused
+		}
+		for _, h := range hints {
+			if h.push >= len(items)-k && need+h.width() <= r.w {
+				fit.hint, fit.with, fit.items = h, true, k
+				return fit
+			}
+		}
+	}
+	return fit
+}
+
+// barDrawing is the status bar as placeStatus builds it.
+type barDrawing struct {
+	slots [slotCount]line
+	used  int
+	// whole: nothing the notice goes before was dropped or cut; itemsGone:
+	// an item was dropped, so what follows the items goes too; reasonShort:
+	// the reason was cut or left out, so the tail goes; trimmed: a part was
+	// dropped, cut or took its short form; noted: the notice was drawn.
+	whole, itemsGone, reasonShort, trimmed, noted bool
+}
+
+// placeStatus places the parts in the order they are kept: items are
+// dropped from the right until they fit, the reason of `reconnected` (slice
+// M2.4d) and the reason are cut to the room left or left out, `Ctrl+T now`
+// is dropped before the reason is cut, and a notice without a room (slice
+// M2.4e2, B6) is cut first and dropped first: it is drawn only where
+// nothing before it was dropped or cut, but the reason of `reconnected`.
+// Who types (slice M3.9b1, B10) is placed after all of them, in the room
+// they and the hint leave, and only where none was dropped, cut or took its
+// short form: it changes nothing of the rest.
+func (m *Shell) placeStatus(r barRoom, badge seg, left statusParts, items []sanitize.Safe, fit barFit, hintSt style) (line, bool) {
+	g := m.glyphs()
+	d := barDrawing{used: r.badge + r.held(), whole: true, noted: left.note.Width() == 0}
+	for i, p := range fit.parts {
+		d.place(g, r, i, p, fit)
+	}
+	l := line{badge}
+	for _, s := range d.slots {
 		l = append(l, s...)
 	}
 	if left.cut && len(items) > 0 {
 		// The notice or the held hint: cut to the room, or short.
 		was := items[0].String()
-		trimmed = trimmed || was != left.items[0].String() || left.held && was == heldShortHint(g).String()
+		d.trimmed = d.trimmed || was != left.items[0].String() || left.held && was == heldShortHint(g).String()
 	}
-	if len(left.typing) > 0 && !trimmed {
+	if len(left.typing) > 0 && !d.trimmed {
+		l = appendTyping(g, l, r.w, left.typing, fit)
+	}
+	if fit.with {
+		gap := r.w - l.width() - fit.hint.width()
+		l = append(l, glyph(strings.Repeat(" ", max(gap, 1)), stPlain), glyph(fit.hint.text, hintSt))
+	}
+	return l.fit(r.w), d.noted
+}
+
+// drop records that part p was left out.
+func (d *barDrawing) drop(p barPart) {
+	// The reason of `reconnected` never costs the notice.
+	d.whole = d.whole && p.kind == partWhy
+	d.trimmed = true
+	d.reasonShort = d.reasonShort || p.kind == partReason
+}
+
+// gone reports part p, the i-th, left out whatever its room: for what went
+// before it.
+func (d *barDrawing) gone(i int, p barPart, r barRoom, fit barFit) bool {
+	switch p.kind {
+	case partItem:
+		if d.itemsGone || i >= fit.items || d.used+p.lead+p.width > r.w {
+			d.itemsGone, d.whole, d.trimmed = true, false, true
+			return true
+		}
+	case partPaused:
+		d.used -= r.held() // held for it until now
+	case partWhy, partReason:
+		if d.itemsGone {
+			d.trimmed = true
+			return true
+		}
+	case partTail:
+		if d.itemsGone || d.reasonShort {
+			d.whole, d.trimmed = false, true
+			return true
+		}
+	case partNote:
+		if !d.whole {
+			d.trimmed = true
+			return true
+		}
+		if fit.with {
+			d.used += 2 + fit.hint.width()
+		}
+	}
+	return false
+}
+
+// place draws part p, the i-th, if it has room.
+func (d *barDrawing) place(g glyphs, r barRoom, i int, p barPart, fit barFit) {
+	if d.gone(i, p, r, fit) {
+		return
+	}
+	room := r.w - d.used - p.lead
+	if room < p.least {
+		d.drop(p)
+		return
+	}
+	text := p.text
+	if p.kind == partWhy || p.kind == partReason || p.kind == partNote {
+		text = sanitize.Fit(text, min(room, p.width))
+		d.trimmed = d.trimmed || room < p.width
+		if p.kind == partReason && room < p.width {
+			d.whole, d.reasonShort = false, true
+		}
+	}
+	d.put(g, i, p, text)
+}
+
+// put writes part p, the i-th, as text into its slot.
+func (d *barDrawing) put(g glyphs, i int, p barPart, text sanitize.Safe) {
+	switch p.kind {
+	case partItem:
 		sep := glyph(g.sep, stFaint)
-		if len(l) == 1 {
+		if i == 0 {
 			sep = glyph(" ", stPlain)
 		}
-		room := w - l.width() - sep.text.Width()
-		if withHint {
-			room -= 2 + sanitize.Line(hint).Width()
+		d.slots[p.slot] = append(d.slots[p.slot], sep, sp(text, p.st))
+		d.used += p.lead + p.width
+	case partWhy:
+		// B5: the reason after `reconnected 14:02`, in the state's own
+		// segment: never the title.
+		state := &d.slots[slotItems][1]
+		was := state.text.Width()
+		state.text = sanitize.Line(state.text.String() + " (" + text.String() + ")")
+		d.used += state.text.Width() - was
+	case partPaused:
+		sep := glyph(g.sep, stFaint)
+		if len(d.slots[slotItems]) == 0 {
+			sep = glyph(" ", stPlain)
 		}
-		for _, f := range left.typing {
-			if f.Width() <= room {
-				l = append(l, sep, sp(f, stFaint))
-				break
-			}
+		d.slots[p.slot] = append(line{sep}, p.line...)
+		d.used += p.lead + p.width
+	default:
+		d.slots[p.slot] = line{glyph(g.sep, stFaint), sp(text, p.st)}
+		d.used += p.lead + text.Width()
+		d.noted = d.noted || p.kind == partNote
+	}
+}
+
+// appendTyping adds to l the longest form of who types that leaves room for
+// the hint in w cells.
+func appendTyping(g glyphs, l line, w int, forms []sanitize.Safe, fit barFit) line {
+	sep := glyph(g.sep, stFaint)
+	if len(l) == 1 {
+		sep = glyph(" ", stPlain)
+	}
+	room := w - l.width() - sep.text.Width()
+	if fit.with {
+		room -= 2 + fit.hint.width()
+	}
+	for _, f := range forms {
+		if f.Width() <= room {
+			return append(l, sep, sp(f, stFaint))
 		}
 	}
-	if withHint {
-		gap := w - l.width() - sanitize.Line(hint).Width()
-		l = append(l, glyph(strings.Repeat(" ", max(gap, 1)), stPlain), glyph(hint, hintSt))
-	}
-	return l.fit(w), ok
+	return l
 }
 
 // heldHint reports whether the status bar says why the room in view is

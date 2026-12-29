@@ -63,8 +63,8 @@ type viewPiece struct {
 // picture (opensPicture, slice M3.12e1, B1) it opens on the first file;
 // with who it is always the text (B2).
 func (m *Shell) openView(who bool) {
-	it := m.selItem()
-	if it == nil || !it.viewable() {
+	it, _ := m.allowed(actView) // never refused
+	if it == nil {
 		return
 	}
 	picture := !who && m.opensPicture()

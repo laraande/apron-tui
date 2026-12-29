@@ -417,8 +417,8 @@ func TestDownToInput(t *testing.T) {
 	}
 }
 
-// C12 (B10): c copies as y does, in the links view too; not in the room
-// list.
+// C12 (B10): c copies as y does, in the links view too; in the room list
+// it copies a link instead (M4.1e1, B5).
 func TestCopyWithC(t *testing.T) {
 	m, _ := copyShell(Options{}, 100, 30, adaRec)
 	keys(m, "up")
@@ -441,7 +441,7 @@ func TestCopyWithC(t *testing.T) {
 	copies(t, cmd, "https://example.com/x")
 	m, _ = outShell(Options{}, 100, 30)
 	keys(m, "esc", "left")
-	if cmd := keys(m, "c"); cmd != nil || noteText(m) != "" || m.top() != modeRooms {
+	if cmd := keys(m, "c"); cmd == nil || noteText(m) != "copied a link to #general" || m.top() != modeRooms {
 		t.Errorf("room list: note %q, %s", noteText(m), badges(m))
 	}
 }

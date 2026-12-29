@@ -8,7 +8,6 @@ import (
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
-	"github.com/laraande/apron-tui/internal/store"
 )
 
 // /thread (slice M3.7a1, docs/briefs/M3.7a1.md; docs/DESIGN.md §8.15 and
@@ -129,44 +128,11 @@ func (m *Shell) queueThread(i int, r *room, title, line string, link *replyDraft
 const titleWidth = 64
 
 // threadKey is `t` on the selected item (B1): it opens the title prompt, or
-// says why not, or does nothing on the rows that are no message. The first
-// match wins, and a refusal changes nothing else.
+// says why not, or does nothing on the rows that are no message.
 func (m *Shell) threadKey() tea.Cmd {
-	it := m.selItem()
+	it, cmd := m.allowed(actThreadFrom)
 	if it == nil {
-		return nil
-	}
-	if o := it.out; o != nil {
-		if o.sent || o.e.Save != nil || o.e.React != nil || isCommandEntry(o.e) {
-			return nil
-		}
-	} else if !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
-		return nil
-	}
-	if m.edit != nil || m.slash != nil {
-		return m.editBusy()
-	}
-	switch {
-	case it.out != nil:
-		return m.say("not sent yet: no thread can start from it", stWarn)
-	case it.row.Msg.Deleted:
-		return m.say("can't start a thread from a deleted message", stWarn)
-	}
-	i := m.cur.srv
-	if m.reading() {
-		// M3.10k2, B6, B8.
-		if cmd, no := m.joinStopped(m.cur, gaCreate); no {
-			return cmd
-		}
-		if m.threadStranded() {
-			return m.say(strandedText, stWarn)
-		}
-	}
-	if m.lacksRooms(i) {
-		return m.say(m.servers[i].name().String()+" has no rooms", stWarn)
-	}
-	if s := &m.servers[i]; m.refused(s, gaCreate) {
-		return m.say(s.name().String()+" is not signed in: nothing sent", stWarn)
+		return cmd
 	}
 	m.openTitle(it)
 	return nil

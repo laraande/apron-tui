@@ -471,18 +471,15 @@ func (m *Shell) images(rows []line) []tea.Image {
 
 // previewKey is p on the selected row (B1 to B5).
 func (m *Shell) previewKey() tea.Cmd {
-	it := m.selItem()
+	it, o := m.offerOf(actPreview)
 	w, n := m.paneSize()
-	if it == nil || it.block() || w <= 0 || n <= 0 {
+	if o == nil || n <= 0 {
 		return nil
 	}
 	p := m.panes[m.cur]
-	files := m.countedFiles(p, it)
-	switch {
-	case len(files) == 0:
-		return m.say("no preview in this message", stWarn)
-	case !m.canShow():
-		return m.say("no preview: this terminal can't show one", stWarn)
+	files, no := m.previewFiles(it)
+	if no != nil {
+		return m.sayRefused(no)
 	}
 	hint, folded := m.itemHint(p, it, w, files)
 	closing := hint == "p: close"

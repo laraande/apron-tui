@@ -19,7 +19,7 @@
 [2m│[m  [1m/join[m            [2mJoin a room by its nam…[m[2m│[m
 [2m│[m  [1m/create[m          [2mMake a room: /create <…[m[2m│[m
 [2m│[m[7m▶ [m[7m/create-private[m[7m  [m[7mMake a private room: /…[m[2m│[m
-[2m└───────────────────────────── 4–11 of 24 ─┘[m
+[2m└───────────────────────────── 4–11 of 25 ─┘[m
 [1m› [m/                                         
 [1;44;30m WRITE [m live[2m · [mExample Chat                 
 -- cursor 3,22

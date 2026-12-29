@@ -2844,6 +2844,16 @@ opens one, and at `R` (slice M3.10i, `docs/briefs/M3.10i.md`; D§8.4), and
 when `Enter` on an Apron link opens one (slice M3.10j1,
 `docs/briefs/M3.10j1.md`; D§9.3 "Apron links").
 
+`/refresh` reads the room in view again where it is open to read, through
+the same function as `R` there and with its words (slice M4.1e1,
+`docs/briefs/M4.1e1.md`). It differs from `R` in three cases. While a read
+runs that no key asked for (the open's, or a reconnect's), it says
+`reading again…` and that read's end speaks as if it had asked, where `R`
+says nothing. With an unsent row selected it still reads the room, where `R`
+acts on the row. And typing it ends a link's wait for its message (D§9.3),
+which `R` leaves on. In any other room it says `only in a room not joined`
+(D§8.7).
+
 - A first read loads the newest page; older pages load on demand. A read
   again pages forward from the position to the page cap, then loads the
   newest page with a gap row. After a reconnect the open room is read
@@ -4052,7 +4062,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Mode | Badge | Enters by | Leaves by | Notes |
 |---|---|---|---|---|
 | Input | `WRITE` | default | - | The draft is per room. |
-| Reply | `REPLY → alice` | `r` in selection, on a message of the room (not a tombstone) | `Esc` (cancels the reply, keeps the text, stays in the input; a second `Esc` is selection mode), Enter (sends) | A dim bar above the input: `↪ reply to alice: “first line…” (Esc cancels)` (`…` when the message has more) (`message unavailable` for a deleted target). The reply is the room's draft's: it stays when you switch rooms and back, and a line the client takes (a post, a command) ends it; one it refuses keeps it. Built in M3.4a1 (`docs/briefs/M3.4a1.md`). A thread made by `t` opens with its input replying to the message it started from, the thread's link (N12): a command apron-tui runs itself leaves that reply, `/leave` aside, while a post and a server's command carry it and end it (slice M3.7a4, `docs/briefs/M3.7a4.md`). |
+| Reply | `REPLY → alice` | `r` in selection, on a message of the room (not a tombstone) | `Esc` (cancels the reply, keeps the text, stays in the input; a second `Esc` is selection mode), Enter (sends) | A dim bar above the input: `↪ reply to alice: “first line…” (Esc cancels)` (`…` when the message has more) (`message unavailable` for a deleted target). The reply is the room's draft's: it stays when you switch rooms and back, and a line the client takes (a post, a command) ends it, but for `/refresh` (slice M4.1e1, `docs/briefs/M4.1e1.md`, B8); one it refuses keeps it. Built in M3.4a1 (`docs/briefs/M3.4a1.md`). A thread made by `t` opens with its input replying to the message it started from, the thread's link (N12): a command apron-tui runs itself leaves that reply, `/leave` aside, while a post and a server's command carry it and end it (slice M3.7a4, `docs/briefs/M3.7a4.md`). |
 | Edit | `EDIT` | `e` in selection, on your own message | `Esc` (cancels; the draft and its reply come back, the input in `WRITE`), Enter (saves, and they come back) | A dim bar above the input: `✎ editing your message (Esc cancels)` (ASCII: `editing your message (Esc cancels)`); the hint `Enter save · Esc cancel`. The message's text, as typed (markdown source), with no bidi control, goes into the input; the room's draft and its reply are set aside. The edit is the room's draft's: it stays when you switch rooms and back, but one that comes back in a room open to read under another `user_id` than it was opened with ends, with a warning if its text was changed (slice M3.10k2, `docs/briefs/M3.10k2.md`). Enter with the text unchanged leaves the mode and sends nothing; with no text it says `empty — d on the message deletes it` (ASCII: `empty - d on the message deletes it`) and stays. A line that starts with `/` is text: no command runs and the `/` popup does not open; `@`, `#` and `:` completion work. The saved text is not added to the input history. Built in M3.5a2 (`docs/briefs/M3.5a2.md`). |
 | Thread title | `THREAD` | `t` in selection, on a message of the room (not a tombstone) | `Esc` (cancels), Enter (makes the thread); either way the draft, its cursor and its reply come back, the input in `WRITE` | A one-line title in the input, prefilled from the message's first line, with a dim bar above it: `↳ new thread in #general (Esc cancels)` (ASCII: no `↳ `), `#general` the new thread's parent (D§8.7); the hint `Enter create · Esc cancel`. The title is plain text: no command, mention or `/`, `@`, `#` popup, `:` emoji only. A paste or a recalled line joins its lines with a space, and a paste asks no question. A recalled `/thread <title>` comes in as `<title>` alone (D§8.3); one typed or pasted stays as it is. `Alt+Enter` and `Shift+Enter` do nothing; `Ctrl+J` does nothing where the terminal tells it from Return, else it makes the thread. The draft and its reply are set aside; the title is the room's, kept across a switch, dropped at quit. It ends with a warning when its room goes while in view; one parked in another room stays parked, and is back if its room is, but in a room open to read under another `user_id` than it was opened with it ends, with that warning (slice M3.10k2, `docs/briefs/M3.10k2.md`). Built in slice M3.7a2 (`docs/briefs/M3.7a2.md`). |
 | Selection | `MESSAGES` | `Esc` or `Up` in an empty input (unless `up_edits_last`, D§8.3) | `Esc`, `i`; `Down` on the last row it stops on, or in a room with no row to select (slice M4.1a1) | The selected row has a `▶` marker. `j`, `Shift+Down`, `Space`, `PgDn`, `G` and the wheel stay on the last row; with the mouse capture off, a terminal that sends the wheel as arrow keys leaves by it as by `Down` |
@@ -4156,17 +4166,18 @@ A test walks the binding table and fails if an action has only extras.
 | Mute a room | `m` in the sidebar cursor (D§8.4), `/mute`, `/unmute` | - |
 | Your status | `s` on a server's heading in the sidebar cursor (D§8.4), `/status` | - |
 | Server panel | `S` in selection mode and in the sidebar cursor, `/log` (slice M3.10b); in it `Tab` the next server (D§8.13) | `F3`; in it `Shift+Tab` the previous server |
-| Copy a link | `L` in selection mode, on a message or a row of yours about one, and in the sidebar cursor, on a room, a thread or a server's heading (D§8.6, D§8.4, slice M3.10b) | - |
+| Copy a link | `L` in selection mode, on a message or a row of yours about one, and in the sidebar cursor, on a room, a thread or a server's heading, where `c` does the same (D§8.6, D§8.4, slice M3.10b; `c` there: slice M4.1e1, `docs/briefs/M4.1e1.md`) | - |
 | Copy | `y` or `c` (slice M4.1a1) in selection mode, on a selected message, notice or row of yours (D§8.6, slice M3.10a1) | - |
 | View | `v` in selection mode, on a selected message, notice or tombstone (D§8.6); in the text `j`/`k`, `Up`/`Down`, `Space`/`b`, `g`/`G` scroll and `p` shows the picture; on a picture `p` shows the text, `Tab`/`Shift+Tab` the next or previous file, `Enter` tries a failed one again and on a shown one with more than one size goes to the next, which the status bar names; on a picture larger than the screen `h`/`j`/`k`/`l`, the arrows, `Space`/`b`, `g`/`G` and the wheel move over it (D§8.10; slices M3.12e1 and M3.12e2) | In the text and on a picture `PgUp`/`PgDn` |
 | Links | `o` in selection mode, on a selected message or notice (D§8.6, slice M3.10a2); in it `j`/`k`, `Up`/`Down` select, `g`/`G` first and last, `Space`/`b` scroll, `Enter` copies and opens, `y` copies, `o` closes | In it `PgUp`/`PgDn` |
 | Open or close image previews | `p` in selection mode, on a message with a file card that has a preview (D§8.10; slice M3.12c2); in the `v` view it switches between the text and the picture (slice M3.12e1) | - |
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
+| Read a room not joined again | `/refresh`, in a room open to read, where `R` does it too (D§6.4; slice M4.1e1, `docs/briefs/M4.1e1.md`) | - |
 | Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
 | Load the gap or earlier messages; fold or unfold a long message | `Enter` in selection mode, on a selected gap or older row: loads a page, or tries again after a failure (D§6.4); on a selected message or server notice over 30 drawn lines: unfolds it, or folds it again (D§8.5 "Long messages"; slice M3.4a2) | - |
 | Mark read past unloaded messages | `/read`, `/read all`; `m` in selection mode, on a selected gap, failure or older row (D§4.5; slice M2.4b) | - |
 | Input history | `Ctrl+R` (a search popup, as in a shell) | - |
-| Complete | `Tab` opens the popup on a word it completes (slice M3.1c1); while it is open, `Up`/`Down`, `Ctrl+P`/`Ctrl+N`, `Tab` move, `Enter` chooses (puts the name and a space in the draft, sends nothing; sends when the text is the name; on most commands that take no words, data in the binding table (`/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/unmute`, `/read`, `/read all`), it runs it at once with nothing after the cursor, after which `Enter` does nothing for 500 ms, slice M4.1a2, `docs/briefs/M4.1a2.md`; the hint says `Enter run` then; a choice past the draft's limit is not put in and the popup stays open, D§4.6), `Esc` closes it and keeps the text | `Shift+Tab` moves up |
+| Complete | `Tab` opens the popup on a word it completes (slice M3.1c1); while it is open, `Up`/`Down`, `Ctrl+P`/`Ctrl+N`, `Tab` move, `Enter` chooses (puts the name and a space in the draft, sends nothing; sends when the text is the name; on most commands that take no words, data in the binding table (`/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`, `/unmute`, `/read`, `/read all`), it runs it at once with nothing after the cursor, after which `Enter` does nothing for 500 ms, slice M4.1a2, `docs/briefs/M4.1a2.md`; the hint says `Enter run` then; a choice past the draft's limit is not put in and the popup stays open, D§4.6), `Esc` closes it and keeps the text | `Shift+Tab` moves up |
 | Delete backward (in the input) | `Backspace`, `Ctrl+H` (some terminals send `^H` for Backspace) | - |
 | Edit the input | `Left`, `Right`; `Up`, `Down` in a draft that holds text; `Ctrl+U` deletes the cursor's line | - |
 | Return key | `/set return cr`, `/set return lf` (until quit; `return_key` keeps it) | - |
@@ -4198,9 +4209,10 @@ A test walks the binding table and fails if an action has only extras.
   with one `/` is a command: `/set return cr|lf`,
   `/add-server <address>` (D§7.1, slice M2.3f), `/read` and `/read all`
   (D§4.5, slice M2.4b), `/reconnect` (D§8.7, slice M2.4d), `/mouse`
-  (D§8.1, slice M2.4g), `/keys`, `/quit` and, where the server has no
-  commands, `/help` (slice M3.1b2) run here, and any other goes to the
-  server as a `command` (D§8.7, slice M3.1b2, brief
+  (D§8.1, slice M2.4g), `/refresh` (D§6.4, slice M4.1e1), `/keys`, `/quit`
+  and, where the server has no commands, `/help` (slice M3.1b2) run here, as
+  do the others that D§8.7 lists as the client's own, and any other goes to
+  the server as a `command` (D§8.7, slice M3.1b2, brief
   docs/briefs/M3.1b2.md); `//` sends the
   line without its first `/`. A paste only inserts (Paste, below).
   Rooms with a draft have no mark in the sidebar (7A).
@@ -4220,7 +4232,7 @@ A test walks the binding table and fails if an action has only extras.
 - **Input history** (slice M2.3e, its brief's decisions; no mockup). What
   Enter accepted in this run is saved, as typed: a post handed to the
   outbox (`//topic` as `//topic`), `/set return cr|lf`, `/read
-  [all]`, `/reconnect` and `/mouse` when they ran, and
+  [all]`, `/reconnect`, `/refresh` and `/mouse` when they ran, and
   `/add-server <address>` when it succeeded (D§7.1, slice M2.3f).
   A command is saved when it is queued (slice M3.1b2, B2). A thread's
   title (D§8.2) is saved as `/thread <title>`, and such a line recalled
@@ -4615,7 +4627,9 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   `L` copies a link (A.4; D§9.3 "Apron links") to the room or thread under the
   cursor (`copied a link to #ops`, a thread's name with its room), or to the
   server on its heading (`copied a link to Chat Example`); the cursor stays
-  (slice M3.10b, `docs/briefs/M3.10b.md`).
+  (slice M3.10b, `docs/briefs/M3.10b.md`). `c` does the same there; no hint
+  names either key, and the help lists both (slice M4.1e1,
+  `docs/briefs/M4.1e1.md`).
 - **Scrolling.** With more rows than fit, the sidebar keeps its focus row
   in view: the cursor's in `ROOMS`, else the current room's. It moves from
   where it was only as far as that row needs. Where rooms are cut off, the
@@ -4835,22 +4849,22 @@ Which session states refuse a write, a request or a retry is one table in
 `internal/ui/gate.go`, which each write, request and retry listed here asks
 before it starts: a write (a message, a command, `/nick`, a room write,
 mark-read, the save of an edit, `y` at the delete's confirm, Enter in the
-move's picker, a digit or the search's Enter in the reaction picker, Enter in
-a thread's title, which `t` asks for before it opens the title) is queued
-while connecting or reconnecting and refused when ended, signed out or not
-connected; a request never queued (`/status`, `/mute`, the `s` and `m` menus,
-pause, the `/` command list, the rooms-not-joined listing) is sent only when
-live; a retry (`R`) asks in every state with a session except ended and signed
-out. `y` at the question before a join (slice M3.10k3,
-`docs/briefs/M3.10k3.md`; D§5.4) reads the same session states again: ended or
-signed out refuses it, and in a room still open to read so does every state
-but live; a message then asks the table too, as it is queued. The words of
-each refusal stay with its row below. Not in the table, each deciding for
-itself: `/join`'s lookup of a name (it asks for the listing outside Live by
-its own rules, in its row below), `Ctrl+T` and `/reconnect` (Backoff only),
-the sign-in (`Enter` on a signed-out row, `/add-server`) and the loads of a
-page (D§6.4: a session ends `Closed` only before its first sign-in, when it
-has no room in view, so no page can be asked of it).
+move's picker, a digit or the search's Enter in the reaction picker, Enter in a
+thread's title, which `t` asks for before it opens the title) is queued while
+connecting or reconnecting and refused when ended, signed out or not connected;
+a request never queued (`/status`, `/mute`, the `s` and `m` menus, pause, the
+`/` command list, the rooms-not-joined listing) is sent only when live; a retry
+(`R`, and `/refresh` in a room open to read, slice M4.1e1) asks in every state
+with a session except ended and signed out. `y` at the question before a join
+(slice M3.10k3, `docs/briefs/M3.10k3.md`; D§5.4) reads the same session states
+again: ended or signed out refuses it, and in a room still open to read so does
+every state but live; a message then asks the table too, as it is queued. The
+words of each refusal stay with its row below. Not in the table, each deciding
+for itself: `/join`'s lookup of a name (it asks for the listing outside Live by
+its own rules, in its row below), `Ctrl+T` and `/reconnect` (Backoff only), the
+sign-in (`Enter` on a signed-out row, `/add-server`) and the loads of a page
+(D§6.4: a session ends `Closed` only before its first sign-in, when it has no
+room in view, so no page can be asked of it).
 
 How a lost, ended or replaced session, or a change of its account, ends eight
 waits of the UI is one list in `internal/ui/sessionwaits.go`: for each wait
@@ -4893,6 +4907,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/quit` | Local: what `Ctrl+C` does, with its question when entries wait (D§5.4; slice M3.1b2, B11). Saved, the draft cleared. With anything after it, `/quit takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, as `/keys`. |
 | `/mouse` | Local: what `Ctrl+Y` does, mouse capture off or on until apron-tui quits, with a notice (D§8.1; slice M2.4g, brief docs/briefs/M2.4g.md) | - | **Never sent as a `command`**, now or after M3 (N116): so a server's own `/mouse` cannot be reached from the input; `//mouse` sends a message. It is saved to the input history, the draft cleared. With anything after it, it says `/mouse takes nothing after it`, the draft kept. |
 | `/reconnect` | Local: what `Ctrl+T` does, every server that waits to reconnect connects at once (D§5.5; slice M2.4d, brief docs/briefs/M2.4d.md) | - | **Never sent as a `command`**, now or after M3: so a server's own `/reconnect` cannot be reached from the input; `//reconnect` sends a message. When no server waits to reconnect it says `no server is waiting to reconnect`, the draft kept and not saved; when one does it runs, saved to the input history, the draft cleared, with no notice (the status bar's state changes). With anything after it, it says `/reconnect takes nothing after it`, the draft kept. `Ctrl+T` says nothing when no server waits. On the welcome screen the input takes an address, so there `/reconnect` is one. |
+| `/refresh` | Local: reads the room in view again where it is open to read, as `R` there does, also from the room list (D§6.4; slice M4.1e1, brief docs/briefs/M4.1e1.md) | - | **Never sent as a `command`** (N116), in any room or state: so a server's own `/refresh` cannot be reached from the input; `//refresh` sends a message. When a read is asked or already runs, the line is saved to the input history and cleared, a reply open in the input staying; where the read is refused (the server asked to wait, can't show the room, too many asks wait, not signed in) it stays. In a joined room, on a server's own row and with no room it says `only in a room not joined`; with anything after it, `/refresh takes nothing after it`. |
 | `/read`, `/read all` | Local: mark the current room read, or every room of its server (D§4.5; slice M2.4b) | - | **Never sent as a `command`**, now or after M3: so a server's own `/read` cannot be reached from the input, as for `/add-server`; `//read` sends a message. Any other line whose first word is `/read` says `/read or /read all`, the draft kept. |
 | `/add-server <address>` | Local: the sign-in to a server, from inside the UI (D§7.1; slice M2.3f) | - | **Never sent as a `command`**, now or after M3: so a server's own `/add-server` cannot be reached from the input, as for `/upload`; `//add-server` sends a message. |
 | `/notify test` | Local: sends one test notification through every configured output (D§8.11) | - | - |
@@ -4901,8 +4916,8 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/help` | With `command`: sent to the server, which knows its commands; under the server's answer, or its error, the client adds one local line, `apron-tui keys: /keys (or Esc, then ?)` (slice M3.1b2, B10). With words after it (`/help kick`) it goes as typed, without the line. Without `command`, or when the current server has no session (signed out, or closed) or its capabilities are not known yet (no `server` frame in this run): the local help overlay, saved and the draft cleared, nothing queued (agreed by the user, 2026-12-16). With words after it, `/help` goes the way of any command (signed out or closed: `<server> is not signed in: nothing sent`; before the `server` frame: queued, B8), and only without `command` says `/help takes nothing after it`, the draft kept. | - | - |
 
 The commands the client runs itself in this table, so far `/read`,
-`/set return`, `/mouse`, `/reconnect`, `/add-server`, `/keys`, `/quit`,
-`/log`,
+`/set return`, `/mouse`, `/reconnect`, `/refresh`, `/add-server`, `/keys`,
+`/quit`, `/log`,
 `/prefs`, `/nick`, and `/status`, `/mute` and `/unmute` unless the server's
 frame is known to lack `status` and the server has `command` (B10),
 and `/leave`, `/join`, `/create`, `/create-private`, `/rename`,
@@ -4938,7 +4953,8 @@ with `command` it goes to the server, which lists its own.
 **Commands from a server.** The tables above are for what the user
 types. A command that comes from a server, as a button of an `actions`
 embed (C.3), never runs a client-side command (such as `/add-server`,
-`/set return`, `/read`, `/reconnect`, `/mouse`, `/log` or `/upload`): it goes
+`/set return`, `/read`, `/reconnect`, `/refresh`, `/mouse`, `/log` or
+`/upload`): it goes
 to the server as a `command` request, where it reaches the server's own
 command of that name. One
 that matches a spec request (`/join`, `/leave`, ...) still goes as that

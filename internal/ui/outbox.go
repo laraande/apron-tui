@@ -52,6 +52,8 @@ type outRow struct {
 	words       string
 	st          style
 	keys, short string
+	// rowKeys are the keys of keys, for what the row offers (offers.go).
+	rowKeys []rowKey
 	// What R, d and e do on it; attention: failed, or no reply for 30 s
 	// (the input's `↑ retry or discard`).
 	retry, discard, edit, attention bool
@@ -459,12 +461,13 @@ var (
 // offer makes keys the row's: keys as `R retry · d discard`, sep between
 // them, and short as their keys alone.
 func (o *outRow) offer(sep string, keys ...rowKey) {
-	o.keys, o.short = "", ""
+	o.keys, o.short, o.rowKeys = "", "", nil
 	o.alsoOffer(sep, keys...)
 }
 
 // alsoOffer adds keys after those the row offers already.
 func (o *outRow) alsoOffer(sep string, keys ...rowKey) {
+	o.rowKeys = append(o.rowKeys, keys...)
 	for _, k := range keys {
 		if o.keys != "" {
 			o.keys, o.short = o.keys+sep, o.short+" "
@@ -831,11 +834,8 @@ func (m *Shell) retryPost(o *outRow) tea.Cmd {
 	}
 	i := m.cur.srv
 	// The session ended or signed out: nothing is retried, the row keeps
-	// offering R and the bar says why (the table's Retries, gate.go).
-	switch s := &m.servers[i]; m.gate(s, gaRetryPost) {
-	case vRefuse:
-		return m.notSignedIn(s)
-	case vQuiet:
+	// offering R and the offer says why (retryRefusal).
+	if m.refused(&m.servers[i], gaRetryPost) {
 		return nil
 	}
 	joins := m.reading() // M3.10k1, B15: R there joins first

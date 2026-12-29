@@ -110,11 +110,11 @@ func (m *Shell) statusLine(text string, f []string) tea.Cmd {
 	case s.statusKnown && s.status == v:
 		// chooseStatus says so: nothing to do, and the line is saved.
 		m.accepted(text)
-		return m.chooseStatus(i, menuItem{status: v})
+		return m.chooseStatus(i, v)
 	case s.askingStatus:
 		return m.say(name+": asking"+m.glyphs().ell, stFaint)
 	}
-	cmd := m.chooseStatus(i, menuItem{status: v})
+	cmd := m.chooseStatus(i, v)
 	if s.askingStatus {
 		m.accepted(text)
 	}

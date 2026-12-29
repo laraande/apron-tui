@@ -109,24 +109,6 @@ func (m *Shell) recentFront(e string) {
 	m.reactRecent = out[:min(len(out), len(recentDefault))]
 }
 
-// selReactable is the selected item when `+` may open the picker on it: a
-// message of the room's view, deleted ones too (reactOpen says why not).
-// An outbox row, a notice, a state row and nothing selected give nil.
-func (m *Shell) selReactable() *item {
-	it := m.selItem()
-	if it == nil || !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
-		return nil
-	}
-	return it
-}
-
-// selReactHint reports a selected message `+` opens the picker on, for the
-// selection hint (C15): only where reactOpen would refuse nothing.
-func (m *Shell) selReactHint() bool {
-	it := m.selReactable()
-	return it != nil && reactRefusal(m.current(), it.row.Msg.Deleted, it.row.Mine) == ""
-}
-
 // reactRefusal is why a reaction to a message of server s is refused (B2,
 // B3), "" when it may: the first match wins. deleted and mine are what the
 // room's view says of the message.
@@ -150,27 +132,25 @@ func reactRefusal(s *server, deleted bool, mine client.MySet) string {
 // sayRefusal says why a reaction is refused (reactRefusal) in the status
 // bar.
 func (m *Shell) sayRefusal(why string) tea.Cmd {
-	cmd := m.say(why, stWarn)
+	return m.sayRefused(reactRefused(why))
+}
+
+// reactRefused is the refusal of why, one of reactRefusal's: N179's has a
+// short form.
+func reactRefused(why string) *refusal {
+	r := warn(why)
 	if why == reactBehind {
-		m.notice.short = sanitize.Line(reactBehindShort)
+		r.short = reactBehindShort
 	}
-	return cmd
+	return r
 }
 
 // reactOpen is `+` on the selected item (B2): it opens the picker, or says
 // why not, or does nothing on the rows that are no message.
 func (m *Shell) reactOpen() tea.Cmd {
-	it := m.selReactable()
+	it, cmd := m.allowed(actReact)
 	if it == nil {
-		return nil
-	}
-	if m.reading() {
-		if cmd, no := m.joinRefusal(m.cur, gaReactSend); no {
-			return cmd // M3.10k1, B6
-		}
-	}
-	if why := reactRefusal(m.current(), it.row.Msg.Deleted, it.row.Mine); why != "" {
-		return m.sayRefusal(why)
+		return cmd
 	}
 	st := &reactState{ref: m.cur, id: it.row.Msg.ID, room: it.row.Msg.RoomID, you: m.writerIn(m.cur)}
 	if it.m.From != nil {

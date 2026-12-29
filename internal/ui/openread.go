@@ -32,8 +32,9 @@ type openRead struct {
 	room *room
 	// ask: ReadRoom is to be asked, once the session watches the room.
 	ask bool
-	// byKey: R or Enter asked the running read, so its end says
-	// `nothing new` when nothing newer came (B13).
+	// byKey: the running read's end answers the user, so it says `nothing
+	// new` when nothing newer came (B13): R or Enter asked it, or /refresh,
+	// also one typed while a read ran that nobody asked for (M4.1e1, B9).
 	byKey bool
 	// quiet: a link naming a message asked for the read, or found it
 	// running: its end says no `nothing new` (M3.10j1, B7).
@@ -257,32 +258,60 @@ func (m *Shell) waitText() string {
 // readAgain is R, or Enter on the room open (B2, B12, B13): the read runs
 // again, or the bar says why not.
 func (m *Shell) readAgain() tea.Cmd {
+	cmd, _ := m.askAgain(false)
+	return cmd
+}
+
+// refreshLine is /refresh (slice M4.1e1, B6 to B9,
+// docs/briefs/M4.1e1.md): a local command (N116) that reads the room in
+// view again where it is open to read, with R's words. Its line goes and is
+// saved where a read was asked or already runs; refused, it stays.
+func (m *Shell) refreshLine(text string, f []string) tea.Cmd {
+	if len(f) != 1 {
+		return m.say("/refresh takes nothing after it", stWarn)
+	}
+	if !m.reading() {
+		return m.say("only in a room not joined", stWarn)
+	}
+	cmd, asked := m.askAgain(true)
+	if asked {
+		m.remember(text)
+		m.draft, m.back, m.inTop = nil, 0, 0
+	}
+	return cmd
+}
+
+// askAgain is readAgain, and whether a read was asked for or already runs.
+// Typed as /refresh it also answers for a running read that no key asked
+// for, whose end is then said as if one had (M4.1e1, B9).
+func (m *Shell) askAgain(typed bool) (tea.Cmd, bool) {
 	p := m.peek
 	s := &m.servers[p.ref.srv]
 	switch gateStateOf(s, m.gateStub(gaRetryRow) || m.askRead != nil) {
 	case gsEnded, gsSignedOut:
-		return m.notSignedIn(s)
+		return m.notSignedIn(s), false
 	}
 	switch {
 	case s.state != client.Live:
 		// The session keeps the ask and reads once it is live.
 		if !m.sendRead(p.ref.srv, p.ref.id) {
-			return m.readSay(busyText)
+			return m.readSay(busyText), false
 		}
-		return m.readSay("reads again once connected")
+		return m.readSay("reads again once connected"), true
 	case p.unavailable:
-		return m.readSay(unavailableText)
+		return m.readSay(unavailableText), false
 	case p.running:
-		if p.byKey {
+		if p.byKey || typed {
 			// The key took the text away; the read still runs.
-			return m.readSay("reading again" + m.glyphs().ell)
+			p.byKey = true
+			return m.readSay("reading again" + m.glyphs().ell), true
 		}
-		return nil
+		return nil, true
 	case p.waitTo.After(m.clock()):
-		return m.readSay(m.waitText())
+		return m.readSay(m.waitText()), false
 	}
 	if !m.sendRead(p.ref.srv, p.ref.id) {
-		return m.readSay(busyText)
+		return m.readSay(busyText), false
 	}
 	p.running, p.byKey = true, true
 	if p.failed {
@@ -290,7 +319,7 @@ func (m *Shell) readAgain() tea.Cmd {
 			pane.retrying, pane.dirty = true, true
 		}
 	}
-	return m.readSay("reading again" + m.glyphs().ell)
+	return m.readSay("reading again" + m.glyphs().ell), true
 }
 
 // roomReading applies how the read of server i's open room goes (B11,
@@ -422,22 +451,27 @@ func (m *Shell) notListed(ref roomRef) bool {
 // its action's own words when the session ended, signed out or has no
 // connection to be had, else that the room is not joined.
 func (m *Shell) peekRefusal(a gateAct) tea.Cmd {
+	return m.sayRefused(m.peekRefused(a))
+}
+
+// peekRefused is peekRefusal's words.
+func (m *Shell) peekRefused(a gateAct) *refusal {
 	ref := m.cur
 	s := &m.servers[ref.srv]
 	switch gateStateOf(s, m.gateStub(a) || m.askRead != nil) {
 	case gsEnded, gsSignedOut, gsNotConnected:
 		switch a {
 		case gaMute:
-			return m.sayErr(s.name().String() + " is not connected: nothing sent.")
+			return errRefusal(s.name().String() + " is not connected: nothing sent.")
 		case gaMarkRead:
-			return m.say("not connected", stPlain)
+			return &refusal{why: "not connected", st: stPlain}
 		}
-		return m.notSignedIn(s)
+		return notSignedInRefusal(s)
 	}
 	if m.notListed(ref) {
-		return m.sayErr(m.roomName(ref.srv, ref.id).String() + " is not listed yet, nothing sent")
+		return errRefusal(m.roomName(ref.srv, ref.id).String() + " is not listed yet, nothing sent")
 	}
-	return m.sayErr("not joined, nothing sent" + m.glyphs().sep + "/join first")
+	return errRefusal("not joined, nothing sent" + m.glyphs().sep + "/join first")
 }
 
 // joinRefusal is why a write that joins the open room ref first can't start
@@ -445,11 +479,8 @@ func (m *Shell) peekRefusal(a gateAct) tea.Cmd {
 // a server without rooms says so, and one not live that nothing is sent. no
 // is false when it may start.
 func (m *Shell) joinRefusal(ref roomRef, a gateAct) (cmd tea.Cmd, no bool) {
-	if cmd, no := m.joinStopped(ref, a); no {
-		return cmd, true
-	}
-	if m.servers[ref.srv].state != client.Live {
-		return m.sayErr("not connected, nothing sent"), true
+	if r := m.joinRefused(ref, a); r != nil {
+		return m.sayRefused(r), true
 	}
 	return nil, false
 }
@@ -457,12 +488,8 @@ func (m *Shell) joinRefusal(ref roomRef, a gateAct) (cmd tea.Cmd, no bool) {
 // joinStopped is joinRefusal but for the connection: what stops a write also
 // in a room joined meanwhile, which queues while not live (M3.10k3, B11).
 func (m *Shell) joinStopped(ref roomRef, a gateAct) (cmd tea.Cmd, no bool) {
-	s := &m.servers[ref.srv]
-	switch {
-	case m.signedOff(ref, a):
-		return m.notSignedIn(s), true
-	case m.lacksRooms(ref.srv):
-		return m.say(s.name().String()+" has no rooms", stWarn), true
+	if r := m.joinStops(ref, a); r != nil {
+		return m.sayRefused(r), true
 	}
 	return nil, false
 }
@@ -695,11 +722,20 @@ func (m *Shell) peekKey(a action) (cmd tea.Cmd, handled bool) {
 		if m.selOut() != nil {
 			return nil, false
 		}
+		if it, cmd := m.allowed(actRetry); it == nil && m.selItem() != nil {
+			return cmd, true
+		}
 		return m.readAgain(), true
-	case actMarkRead:
-		return m.peekRefusal(gaMarkRead), true
-	case actMove:
-		return m.peekRefusal(gaMessage), true
+	case actMarkRead, actMove:
+		if m.selItem() != nil {
+			_, cmd := m.allowed(a) // refused on every row
+			return cmd, true
+		}
+		gate := gaMarkRead
+		if a == actMove {
+			gate = gaMessage
+		}
+		return m.peekRefusal(gate), true
 	}
 	return nil, false
 }

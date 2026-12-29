@@ -113,7 +113,7 @@ directly or in the menu that `Enter` opens.
 | Copy a link to the message | in the menu | M4.1 | Rare. Today `L` |
 | Move to another room | in the menu | M4.1 | Rare. Today `M` |
 | Try again, on a failed row | `Enter` | M4.1 | The likeliest thing to want there. Today `R` |
-| Read the room again, when it is open to read | `/refresh`; in the menu | M4.1 | New messages do not arrive by themselves there. Today `R` |
+| Read the room again, when it is open to read | `/refresh`; in the menu | now (`/refresh`); M4.1 for the menu | New messages do not arrive by themselves there. `R` does it too until M4.1 is done |
 | Load a gap | `Enter`, then `Enter` | M4.1 | The menu, as on a message, with "Load them" first. Today `Enter` loads at once |
 | Mark read past a gap | `/read`; in the menu | M4.1 for the menu | Rare. Today also `m`, which mutes in the room list |
 
@@ -132,7 +132,7 @@ directly or in the menu that `Enter` opens.
 | Out of the room list | `→` or `l`; `Esc` or `i` to write | now | |
 | Go to the selected room | `Enter` | now | |
 | Mute the selected room | `m`; `/mute` | now | From M4.1 the only meaning of `m` |
-| Copy a link to the selected room or server | `c` | M4.1 | `c` copies, as on a message. Today `L` |
+| Copy a link to the selected room or server | `c` | now | `c` copies, as on a message. `L` does it too until M4.1 is done |
 | Your status, on a server's name | `s`; `/status` | now | |
 
 ## Lists, views and questions

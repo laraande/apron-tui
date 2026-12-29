@@ -190,7 +190,7 @@ func (m *Shell) openStatus() tea.Cmd {
 		if on {
 			sel = len(items)
 		}
-		items = append(items, menuItem{label: statusName(v), hint: statusOthers(v), status: v, on: on})
+		items = append(items, menuItem{label: statusName(v), hint: statusOthers(v), on: on, run: m.statusStep(i, v)})
 	}
 	sub := name
 	if !s.takes(client.StatusDND) && !s.takes(client.StatusInvisible) {
@@ -201,21 +201,33 @@ func (m *Shell) openStatus() tea.Cmd {
 	return nil
 }
 
-// chooseStatus sends menu item it of server i's status menu.
-func (m *Shell) chooseStatus(i int, it menuItem) tea.Cmd {
+// statusStep is the step of a status menu's choice: status v on server i.
+func (m *Shell) statusStep(i int, v string) func() tea.Cmd {
+	return func() tea.Cmd {
+		// As muteStep's gate: the server may have gone while the menu was
+		// open.
+		if cmd, no := m.statusGate(i, "status", gaStatus); no {
+			return cmd
+		}
+		return m.chooseStatus(i, v)
+	}
+}
+
+// chooseStatus sends chosen status v to server i.
+func (m *Shell) chooseStatus(i int, v string) tea.Cmd {
 	s := &m.servers[i]
 	name := s.name().String()
-	if s.statusKnown && s.status == it.status {
+	if s.statusKnown && s.status == v {
 		// As it is now: another client may have changed it while the menu
 		// was open (found by the code review).
-		return m.say(name+": already "+statusName(it.status)+"; nothing sent.", stFaint)
+		return m.say(name+": already "+statusName(v)+"; nothing sent.", stFaint)
 	}
 	ok := false
 	switch {
 	case m.setStatus != nil:
-		ok = m.setStatus(i, it.status)
+		ok = m.setStatus(i, v)
 	case s.session != nil:
-		ok = s.session.SetStatus(it.status)
+		ok = s.session.SetStatus(v)
 	}
 	if !ok {
 		return m.sayErr(name + " is busy: nothing sent.")

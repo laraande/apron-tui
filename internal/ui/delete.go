@@ -71,17 +71,14 @@ func (m *Shell) justClosed() bool { return m.within(m.closedAt, settleTime) }
 // deleteKey is `d` on the selected item (B1): it asks, or says why not, or
 // drops an unsent row, or does nothing on the rows that are no message.
 func (m *Shell) deleteKey() tea.Cmd {
-	it := m.selItem()
+	it, cmd := m.allowed(actDelete)
 	if it == nil {
-		return nil
+		return cmd
 	}
-	if o := it.out; o != nil {
+	if o := m.selOut(); o != nil {
 		// An unsent row goes at once, as x does (M4.1a1, B11), when it is
 		// the one the user chose (B20) and the key was not meant for what
 		// just closed (B22).
-		if o.sent {
-			return nil
-		}
 		if m.within(m.closedAt, discardWait) || m.cameSel == m.pv.sel && m.within(m.cameAt, discardWait) {
 			// The time starts again, so that a d held down drops one row,
 			// unless a repeat comes discardWait after the last (B20).
@@ -89,12 +86,6 @@ func (m *Shell) deleteKey() tea.Cmd {
 			return nil
 		}
 		return m.discardRow(o)
-	}
-	if !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
-		return nil
-	}
-	if why := m.deleteRefusal(it); why != "" {
-		return m.say(why, stWarn)
 	}
 	// B4: the message asked about, and the account asked for, wherever the
 	// view is by then.
@@ -104,9 +95,6 @@ func (m *Shell) deleteKey() tea.Cmd {
 	if m.reading() {
 		// M3.10k2, B1, B3, B6: in a room open to read one question asks for
 		// the deletion and the join.
-		if cmd, no := m.joinRefusal(ref, gaDeleteSave); no {
-			return cmd
-		}
 		if m.asksJoin(ref) {
 			m.askJoin(ref, joinDelete, gaDeleteSave, yes)
 			return nil

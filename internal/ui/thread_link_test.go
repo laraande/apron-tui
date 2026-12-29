@@ -287,7 +287,7 @@ func TestThreadLinkStates(t *testing.T) {
 func TestThreadLinkCommands(t *testing.T) {
 	lines := map[string]string{
 		"/set": "/set return lf", "/add-server": "/add-server wss://chat.example/", "/read": "/read",
-		"/reconnect": "/reconnect", "/prefs": "/prefs", "/mouse": "/mouse", "/keys": "/keys", "/help": "/help", "/quit": "/quit",
+		"/reconnect": "/reconnect", "/refresh": "/refresh", "/prefs": "/prefs", "/mouse": "/mouse", "/keys": "/keys", "/help": "/help", "/quit": "/quit",
 		"/nick": "/nick larry", "/join": "/join general", "/create": "/create Ops room",
 		"/create-private": "/create-private Ops room", "/thread": "/thread Next", "/leave": "/leave",
 		"/rename": "/rename Other", "/topic": "/topic words", "/invite": "/invite @bob",
@@ -336,12 +336,15 @@ func TestThreadLinkCommands(t *testing.T) {
 					m.reply = &replyDraft{id: proto.LogID(adaRec.id)}
 				}
 				joinLineRun(m, line)
+				// /refresh is refused in a room I have joined, so its line and
+				// any reply stay (M4.1e1, B7).
+				refused := word == "/refresh"
 				if d := linkOf(m, depRef); word != "/leave" && reply {
 					wantLink(t, word, m, depRef, bobID)
-				} else if d != nil {
+				} else if d != nil && !refused {
 					t.Errorf("%s, link %v: reply %+v", word, reply, d)
 				}
-				if m.draftAt == depRef && len(m.draft) != 0 {
+				if m.draftAt == depRef && len(m.draft) != 0 && !refused {
 					t.Errorf("%s: not taken: draft %q, bar %q", word, string(m.draft), noteText(m))
 				}
 			}
