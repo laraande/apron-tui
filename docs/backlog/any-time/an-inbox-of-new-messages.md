@@ -44,9 +44,10 @@
   - A server that is not connected keeps its rooms in the list, and a line
     says that they may be out of date; a signed-out one has a line too.
     `nothing new` never shows alone when a server could not be asked.
-- **To decide on the mockup:** the key (docs/KEYS.md); the single list
-  beside one with a heading per server, both on a phone; what a room shows
-  whose new messages are not loaded.
+- **To decide on the mockup** (docs/mockups/inbox.html, with a proposal for
+  each): the key (docs/KEYS.md); the single list beside one with a heading
+  per server, both on a phone; what a room shows whose new messages are not
+  loaded; where the way back goes at 4 to 7 rows, with no header.
 - **Later:** a filter at the top, for direct messages (`All · Direct`) and
   perhaps for one server. Marking everything read from the inbox is not in
   the first version.
