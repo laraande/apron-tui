@@ -79,8 +79,10 @@ records row), so a fresh session costs more than it saves.
 4. **Write the next prompt.** One message the user can paste after
    clearing. It names one task: the current work's next step, or else
    the top of the queue this session works from, never another's: for a
-   slice session, the next row of its docs/PLAN.md table that no
-   branch or draft PR has claimed; for a
+   slice session, the next slice of its lane in docs/PLAN.md ("Two
+   lanes": the lane that lists the slice it worked on; with no lanes
+   there, the next row of its table) that no branch or draft PR has
+   claimed, the prompt naming the lane; for a
    tools session, the `docs/TOOLING.md` Now entry `tools-session` ranks
    first; for a fix session, the Bugs entry `fix-session` ranks first.
    Any other session has no queue. With no queue, or an empty one, say

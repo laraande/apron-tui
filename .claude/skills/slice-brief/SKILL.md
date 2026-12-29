@@ -28,8 +28,12 @@ path from the PLAN row to the merged PR.
 First name the rex tab: `rex window rename slice-<row-id>-<slug>`,
 the row id in lower case without dots (docs/PROCESS.md, "Session names").
 
-- The slice's row in `docs/PLAN.md` (`## Now: <increment>`): its scope,
+- The slice's row in `docs/PLAN.md` (`## Now: <increment>`, or
+  `## Planned: <increment>` for a slice of "Two lanes"): its scope,
   its §12 criteria cell, and what it says is decided at the start.
+  Where the plan has "Two lanes", check that the slice before it in its
+  lane is merged, and any other it waits for there; if not, stop and
+  tell the user.
 - The `docs/DESIGN.md` sections the row and its criteria name, and the
   §12 text of each criterion id.
 - The mockup and its agreed decisions, if the slice has one.
@@ -56,7 +60,8 @@ its own with the next free digit under its letter, counting rows,
 part marks and briefs (`b4` when `b3` exists); never a mark inside
 `b2`'s row, which `check_brief.py` doesn't read for `b4`. The new row
 goes right after its first part's: the table's order, not the digit,
-is the build order, and a row whose `After <id>` waited on the split
+is the build order (where PLAN has "Two lanes", the lanes' order is, and
+the new part goes there too), and a row whose `After <id>` waited on the split
 slice names the part it needs. With no digit free, ask the user.
 
 For a slice that changes `internal/ui`, add about 40% to the estimate
