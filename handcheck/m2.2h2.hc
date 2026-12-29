@@ -15,7 +15,7 @@ check "the footer offers e and r; the file has no config.toml yet"
   key   f2
   see   "PREFS" in bold
   see   "No config.toml: every setting is its default."
-  see   "To change: e creates it in"
+  see   "To change: e creates it"
   see   "e edit · r reload"
 
 check "r with no file: read again, nothing has changed"

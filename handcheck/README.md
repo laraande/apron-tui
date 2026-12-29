@@ -330,6 +330,24 @@ as the checkbox says it. Check what you would look at: the text that
 proves it, its color or the row's mark. What still needs eyes (a layout
 on the phone, how something feels) stays a checkbox without a scenario.
 
+## Playing every scenario
+
+A run plays only the scenarios a change touches, so an old one can stop
+passing unseen when the screens it waits for change. At each milestone
+boundary (MAINTAINING.md) all of them are played, from an up-to-date
+checkout of `main`:
+
+```sh
+make handcheck HC='handcheck/*.hc'
+```
+
+It goes on after a failure and lists at the end which passed; it takes
+about ten minutes. The screen of each failed check is in the output: keep
+that, since only the newest 20 reports stay, and a full run pushes out
+the older ones, those of other sessions too. Play a failed one again on
+its own before changing it. Then repair it to check the same thing on
+today's screens, or delete it when a newer scenario checks that.
+
 ## `handcheck.conf`
 
 How the runner builds and runs apron-tui and aprond: the packages, the

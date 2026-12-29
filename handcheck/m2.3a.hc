@@ -1,7 +1,7 @@
 # M2.3a: typing and sending. Enter sends through the outbox, and the
 # message shows when the server's broadcast of it comes back; Ctrl+J
 # makes a new line, and the input grows to a third of the pane; a line
-# that starts with one / is not sent; /set return lf; a draft per room;
+# that starts with one / is a command, not a message; /set return lf; a draft per room;
 # Alt+k as Esc, then k. Each check is a checkbox of the PR's "Try it by
 # hand". Ctrl+C with unsent posts, a failed post, a terminal that sends
 # \n for Return, and typing on the phone keyboard are checked by hand
@@ -32,15 +32,17 @@ check "Ctrl+J makes a new line, and the input grows a row"
   see   "first line" above "second line"
   see-not "› first line"
 
-check "a line that starts with / is not sent, and the draft stays"
+check "a line that starts with / is a command, not a message"
   type  "/topic hello"
   key   enter
-  see   "/topic not sent: commands come with M3 (// sends it)"
-  see   "› /topic hello"
+  see   "set the topic of #General to hello"
+  see-not "/topic hello"
 
 check "Ctrl+U deletes the line; // sends a line that starts with /"
+  type  "not this"
+  see   "› not this"
   key   ctrl+u
-  see-not "› /topic hello"
+  see-not "not this"
   type  "//shrug"
   key   enter
   see   "/shrug" above "─"
@@ -98,18 +100,22 @@ check "/set return lf says how to keep it, and Preferences show it"
   see   "/set, until quit"
   key   esc
 
-check "Alt+k is Esc, then k: selection mode, one message up"
+check "Alt+k is Esc, then k: the messages, one message up"
   key   alt+k
-  see   "SELECT" in bold
+  see   "MESSAGES" in bold
   key   i
-  see   "INSERT" in bold
+  see   "WRITE" in bold
 
 check "help lists Enter, Ctrl+J and /set return"
   key   esc
   type  "?"
   see   "HELP" in bold
-  see   "Send"
-  see   "New line"
+  type  "/send"
+  row   "Enter  " has "Send"
+  key   esc
+  type  "/new line"
+  row   "Ctrl+J" has "New line"
+  key   esc
   type  "/return"
   key   enter
   see   "/set return"
