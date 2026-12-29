@@ -21,9 +21,6 @@ import (
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
-// version is set at build time with -ldflags "-X main.version=...".
-var version = "dev"
-
 func main() {
 	harden()
 	// SIGINT and SIGTERM end ctx, except a SIGINT during a sign-in from
@@ -62,7 +59,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if *showVersion {
-		o.Printf("apron-tui %s", sanitize.Line(version))
+		o.Printf("apron-tui %s", sanitize.Line(versionText()))
 		return 0
 	}
 	rest := fs.Args()

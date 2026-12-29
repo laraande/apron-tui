@@ -10,7 +10,7 @@ func TestRunVersion(t *testing.T) {
 	if code := run(t.Context(), []string{"--version"}, &out, &errOut); code != 0 {
 		t.Fatalf("exit code = %d, stderr = %q", code, errOut.String())
 	}
-	if got, want := out.String(), "apron-tui dev\n"; got != want {
+	if got, want := out.String(), "apron-tui "+versionText()+"\n"; got != want {
 		t.Errorf("stdout = %q, want %q", got, want)
 	}
 }
