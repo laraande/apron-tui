@@ -72,7 +72,7 @@ func (m *Shell) moveRefusal(it *item) string {
 	for _, e := range m.saveEntries(m.cur.srv, id, client.SaveDelete) {
 		if e.MayBePosted {
 			// As `e`'s refusal (M3.5a3, B11).
-			return "may be deleted already — x discards the delete first"
+			return "may be deleted already — d on the row under it discards the delete"
 		}
 	}
 	if len(m.moveStops(m.cur, nil)) == 0 {
@@ -92,7 +92,7 @@ func (m *Shell) moveKey() tea.Cmd {
 		if o.sent || o.e.Save == nil && isCommandEntry(o.e) {
 			return nil
 		}
-		return m.say("not sent"+m.glyphs().dash+"x discards it", stWarn)
+		return m.say("not sent"+m.glyphs().dash+"d discards it", stWarn)
 	}
 	if !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
 		return nil

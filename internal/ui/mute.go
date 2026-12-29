@@ -279,10 +279,20 @@ func (m *Shell) openMute() tea.Cmd {
 // Ctrl+C quits, as anywhere: first warning of unsent posts. Ctrl+Y turns
 // mouse capture off and on, the menu staying open (B5 of M2.4g). Ctrl+L
 // redraws and Ctrl+T asks every server to reconnect, the menu staying
-// open; Ctrl+K closes the menu, sending nothing, and opens the switcher
+// open; Ctrl+O closes the menu, sending nothing, and opens the switcher
 // as the screen under it does: over ROOMS, or in the Preferences' place.
 func (m *Shell) menuKey(k string) tea.Cmd {
 	mn := m.menu
+	if lookupAnywhere(k) == actSwitcher {
+		m.menu = nil
+		if m.top() == modePrefs {
+			m.pop() // the switcher takes the Preferences' place
+		}
+		// Through do, so that it ends the /add-server follow as the key
+		// from the input does (B8).
+		c, _ := m.do(actSwitcher, k, tea.KeyPressMsg{})
+		return c
+	}
 	switch k {
 	case "ctrl+c":
 		c, _ := m.do(actQuit, k, tea.KeyPressMsg{})
@@ -291,15 +301,6 @@ func (m *Shell) menuKey(k string) tea.Cmd {
 		return m.toggleMouse()
 	case "ctrl+l", "ctrl+t":
 		c, _ := m.do(lookupAnywhere(k), k, tea.KeyPressMsg{})
-		return c
-	case "ctrl+k":
-		m.menu = nil
-		if m.top() == modePrefs {
-			m.pop() // the switcher takes the Preferences' place
-		}
-		// Through do, so that it ends the /add-server follow as Ctrl+K
-		// from the input does (B8).
-		c, _ := m.do(actSwitcher, k, tea.KeyPressMsg{})
 		return c
 	case "esc", "q":
 		m.menu = nil

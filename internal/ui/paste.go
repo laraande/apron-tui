@@ -63,6 +63,12 @@ type confirmState struct {
 // settleTime is how long a settling question ignores keys (B8, N79).
 const settleTime = 500 * time.Millisecond
 
+// discardWait is how long d leaves an unsent row alone after the selection
+// came to it by itself, or after a question closed: longer than settleTime,
+// since a held key's first repeat comes 500 to 660 ms after the press on
+// many keyboards, and must not drop a second message (M4.1a1, B20, B22).
+const discardWait = time.Second
+
 // paste handles a paste into the input (UX-9): it inserts the text,
 // whatever it ends with, and never sends; more than pasteAsk lines ask
 // first.
@@ -125,6 +131,7 @@ func (m *Shell) dropPaste() tea.Cmd {
 		}
 		m.nextAsk()
 		m.droppedAt = m.clock()
+		m.closedAt = m.droppedAt // M4.1a1, B22
 	}
 	return m.say("paste dropped: its room is gone", stPlain)
 }
@@ -187,6 +194,7 @@ func (m *Shell) answer(yes bool) tea.Cmd {
 	if c == nil {
 		return nil
 	}
+	m.closedAt = m.clock() // M4.1a1, B22
 	var cmd tea.Cmd
 	if yes {
 		cmd = c.yes()

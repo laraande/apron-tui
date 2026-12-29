@@ -14,10 +14,10 @@ import (
 )
 
 // The room switcher (docs/DESIGN.md §8.2, §8.4; slice M2.2c, the mockup's
-// agreed options): a mode on the stack, opened by Ctrl+K, that lists the
+// agreed options): a mode on the stack, opened by Ctrl+O or Ctrl+K, that lists the
 // joined rooms and goes to one. Typing filters them; Up/Down and
 // Ctrl+P/Ctrl+N move the ▶; Enter goes; Esc closes at once, also with
-// text typed, and so does Ctrl+K. A box near the top; under 60 columns the
+// text typed, and so do Ctrl+O and Ctrl+K. A box near the top; under 60 columns the
 // whole screen above the status bar.
 
 const (
@@ -118,7 +118,7 @@ func shortest(cs []string, at []int, q []rune) (hit []bool, span, first int) {
 // rooms, then the rooms not joined (switchList). With nothing typed the
 // joined rooms are: the room before the current one, then the others
 // visited, most recent first, then the rest in sidebar order, the current
-// room last (Ctrl+K Enter flips between two rooms). With a query: the
+// room last (Ctrl+O Enter flips between two rooms). With a query: the
 // rooms whose name holds its letters in order, case ignored; the fewer
 // cells between the first and last letter, and the earlier the first, the
 // better; ties in sidebar order.
@@ -526,12 +526,13 @@ func (m *Shell) openSwitcher() {
 // Ctrl+T and Ctrl+Y (slice M2.4g) work as anywhere (Ctrl+C always quits,
 // docs/DESIGN.md §8.2).
 func (m *Shell) switchKey(msg tea.KeyPressMsg, k string) tea.Cmd {
-	switch k {
-	case "esc", "ctrl+k":
-		// Esc rule 1; Ctrl+K closes the switcher too (§8.2).
+	if k == "esc" || lookupAnywhere(k) == actSwitcher {
+		// Esc rule 1; the switcher's own keys close it too (§8.2).
 		m.pop()
 		m.move = nil
 		return nil
+	}
+	switch k {
 	case "enter":
 		// The rows are worked out again here (B11), and Enter goes to the
 		// room the user saw the ▶ on (B8).

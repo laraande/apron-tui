@@ -148,11 +148,11 @@ func TestTypingSentInputs(t *testing.T) {
 // C3, B4: a line recalled, a row put back and an edit, on their own rows.
 func TestTypingSentInputsRecalledAndSetAside(t *testing.T) {
 	change, end := "0:general", "0:-"
-	t.Run("alt+up of a message", func(t *testing.T) {
+	t.Run("typed on a recalled message", func(t *testing.T) {
 		m, _ := histShell(Options{})
 		m.remember("good morning")
 		got := hookTyping(m)
-		keys(m, "alt+up")
+		keys(m, "ctrl+r", "enter")
 		wantHanded(t, "recalled", got())
 		keys(m, "!")
 		wantHanded(t, "typed on it", got(), change)
@@ -171,13 +171,13 @@ func TestTypingSentInputsRecalledAndSetAside(t *testing.T) {
 		m, _ := histShell(Options{})
 		m.remember("/nick x")
 		got := hookTyping(m)
-		keys(m, "a", "backspace", "a", "alt+up")
+		keys(m, "a", "backspace", "a", "ctrl+r", "enter")
 		if string(m.draft) != "/nick x" {
 			t.Fatalf("draft %q", string(m.draft))
 		}
 		wantHanded(t, "recalled", got(), change, end, change, end)
-		keys(m, "alt+down")
-		wantHanded(t, "back", got())
+		keys(m, "ctrl+r", "esc")
+		wantHanded(t, "the popup closed", got())
 	})
 	t.Run("e on an unsent row", func(t *testing.T) {
 		m, _ := outShell(Options{}, 100, 30)

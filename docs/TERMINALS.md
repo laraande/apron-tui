@@ -43,9 +43,9 @@ go build -o apron-tui ./cmd/apron-tui
 
 Before you start, copy two lines of any text: the paste step near the end
 pastes them (it waits 60 seconds, so you can still copy something then).
-It asks for one key at a time, about 40 in all, and takes 3 to 5 minutes.
+It asks for one key at a time, about 65 steps in all.
 The key to press is in a box that stays in place; press it once and wait
-for the next prompt. The two typing steps also show the whole text in a
+for the next prompt. The typing steps also show the whole text in a
 row, with an arrow under the next key; take your time. Each step keeps
 only its own kind of input, so a stray click, scroll, or window switch
 does not end a key step. A key that does nothing counts as missing after
@@ -75,7 +75,7 @@ Mistakes can be fixed:
 - The file holds the bytes of each key, the terminal's replies to the
   program's start-up queries, `$TERM`, and the name. A paste is saved as
   x's (its markers and line breaks kept), never its text, and a paste at any
-  other step is dropped. What you type at the two typing steps is saved as
+  other step is dropped. What you type at the typing steps is saved as
   typed. Read the file before you commit it.
 
 Name the file after the terminal (`ghostty.txt`, `terminal-app.txt`,
@@ -209,6 +209,14 @@ arrived; `not recorded` the step was skipped or is newer than the recording.
 | `text7` |  | not recorded | not recorded | not recorded |
 | `text8` |  | not recorded | not recorded | not recorded |
 | `text9` |  | not recorded | not recorded | not recorded |
+| `ctrl+o` |  | not recorded | not recorded | not recorded |
+| `ctrl+a` |  | not recorded | not recorded | not recorded |
+| `ctrl+e` |  | not recorded | not recorded | not recorded |
+| `ctrl+w` |  | not recorded | not recorded | not recorded |
+| `ctrl+x` |  | not recorded | not recorded | not recorded |
+| `ctrl+z` |  | not recorded | not recorded | not recorded |
+| `ctrl+g` |  | not recorded | not recorded | not recorded |
+| `text10` |  | not recorded | not recorded | not recorded |
 | `shift+enter` |  | ✓ | ✓ | → alt+enter |
 | `alt+enter` |  | ✓ | ✓ | ✓ |
 | `alt+x` |  | ✓ | ✓ | ✓ |
@@ -225,6 +233,16 @@ arrived; `not recorded` the step was skipped or is newer than the recording.
 | `end` |  | ✓ | ✓ | ✓ |
 | `f2` |  | not recorded | not recorded | not recorded |
 | `f3` |  | not recorded | not recorded | not recorded |
+| `ctrl+/` |  | not recorded | not recorded | not recorded |
+| `alt+a` |  | not recorded | not recorded | not recorded |
+| `alt+b` |  | not recorded | not recorded | not recorded |
+| `alt+f` |  | not recorded | not recorded | not recorded |
+| `alt+left` |  | not recorded | not recorded | not recorded |
+| `alt+right` |  | not recorded | not recorded | not recorded |
+| `ctrl+left` |  | not recorded | not recorded | not recorded |
+| `ctrl+right` |  | not recorded | not recorded | not recorded |
+| `alt+backspace` |  | not recorded | not recorded | not recorded |
+| `delete` |  | not recorded | not recorded | not recorded |
 | `paste` |  | ✓ | ✓ | ✓ |
 | `focus` |  | ✓ | ✓ | ✓ |
 | `wheel` |  | ✓ | ✓ | ✓ |

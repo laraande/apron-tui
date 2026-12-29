@@ -133,6 +133,11 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 // (docs/DESIGN.md §8.2, V-UX-8).
 func (m *Shell) escThenKey(msg tea.KeyPressMsg) tea.Cmd {
 	m.escape()
+	if msg.String() == "alt+d" && m.selOut() != nil {
+		// A shell's "delete the word" must not cost an unsent message
+		// (M4.1a1, B21).
+		return nil
+	}
 	return m.key(withoutAlt(msg))
 }
 
@@ -150,7 +155,7 @@ func withoutAlt(msg tea.KeyPressMsg) tea.KeyPressMsg {
 // handles a: exactly the rows marked works (TestHelpListsWorkingBindings).
 func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	switch a {
-	case actSwitcher, actNextRoom, actPrevRoom, actRoomByNumber, actRooms,
+	case actSwitcher, actNextRoom, actPrevRoom, actRoomByNumber, actNextUnread, actRooms,
 		actCursorUp, actCursorDown, actCursorFirst, actCursorLast, actCursorGo, actCursorBack:
 		// The user moves, or goes to choose a room: a server /add-server
 		// added no longer takes the view (B8). A key that moves nothing
@@ -218,6 +223,11 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return m.openStatus(), true
 	case actSwitcher:
 		m.openSwitcher()
+	case actNextUnread:
+		if k == "n" && m.justClosed() {
+			return nil, true // meant for what closed (M4.1a1, B22)
+		}
+		return m.nextUnread(), true
 	case actNextRoom:
 		m.step(1)
 		m.cursorFollows()
@@ -260,6 +270,12 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 			// for pages unseen, or push selection mode over the help. In
 			// ROOMS itself they scroll the pane, the cursor staying on
 			// its row.
+			break
+		}
+		if k == "down" && m.top() == modeSelection && m.onNewest() {
+			// Down on the newest goes back to the input; j and the wheel
+			// stay (M4.1a1, B9).
+			m.toInput()
 			break
 		}
 		// Shift+Up/Down and PgUp/PgDn work in the input too: they enter
@@ -330,16 +346,7 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	case actDeleteBack:
 		m.deleteBack()
 	case actHistory:
-		switch k {
-		case "ctrl+r":
-			m.openHistory()
-		case "alt+up", "alt+down":
-			// With nothing to step to, Esc then the key (B13: the two
-			// arrive alike through a multiplexer).
-			if !m.walkHistory(map[string]int{"alt+up": 1, "alt+down": -1}[k]) {
-				return m.escThenKey(msg), true
-			}
-		}
+		m.openHistory()
 	default:
 		// Every other action arrives with its slice (docs/PLAN.md).
 		return nil, false

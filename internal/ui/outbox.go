@@ -22,7 +22,7 @@ import (
 // words (decision 1A); its text is behind a gutter of its own, ┆ (ASCII
 // .) while it waits and ✗ (ASCII !) once it failed. A waiting row is dim;
 // a failed one has its words in red and its text at full strength. In
-// selection mode R retries, x discards and e edits it, and the status bar
+// selection mode R retries, d (or x) discards and e edits it, and the status bar
 // lists what the selected row offers (decision 2B). A post that got its
 // result while the store lacks its message stays as a sent row until the
 // message arrives (decision 5A, N115). The rows are not stored and do
@@ -52,7 +52,7 @@ type outRow struct {
 	words       string
 	st          style
 	keys, short string
-	// What R, x and e do on it; attention: failed, or no reply for 30 s
+	// What R, d and e do on it; attention: failed, or no reply for 30 s
 	// (the input's `↑ retry or discard`).
 	retry, discard, edit, attention bool
 	// under: a save's row drawn as one dim row under its message (M3.5a2,
@@ -451,12 +451,12 @@ type rowKey struct{ key, does string }
 var (
 	retryKey      = rowKey{"R", "retry"}
 	retryAboveKey = rowKey{"R", "retry the one above"}
-	discardKey    = rowKey{"x", "discard"}
+	discardKey    = rowKey{"d", "discard"}
 	editKeyName   = rowKey{"e", "edit"}
 	editAgainKey  = rowKey{"e", "edit again"}
 )
 
-// offer makes keys the row's: keys as `R retry · x discard`, sep between
+// offer makes keys the row's: keys as `R retry · d discard`, sep between
 // them, and short as their keys alone.
 func (o *outRow) offer(sep string, keys ...rowKey) {
 	o.keys, o.short = "", ""
@@ -958,7 +958,7 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 		join = append(append(slices.Clip(back), '\n'), m.draft...)
 	}
 	if len(join) > maxDraft {
-		return m.sayErr("no room in the input for it: x discards it")
+		return m.sayErr("no room in the input for it: d discards it")
 	}
 	e, ok := m.discardPost(m.cur.srv, o.e.Key)
 	if !ok {

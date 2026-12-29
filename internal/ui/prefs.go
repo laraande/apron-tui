@@ -118,6 +118,19 @@ func (m *Shell) openPrefs() tea.Cmd {
 	return func() tea.Msg { return prefsCheckMsg{n, check()} }
 }
 
+// prefsLine is /prefs (M4.1a1, B14): a local command, never sent (N116). It
+// opens the Preferences, saved to the input history and the draft cleared;
+// Esc goes back to the input. With a word after it, it says it takes none,
+// and the draft is kept.
+func (m *Shell) prefsLine(text string, f []string) tea.Cmd {
+	if len(f) != 1 {
+		return m.say("/prefs takes nothing after it", stWarn)
+	}
+	m.remember(text)
+	m.draft, m.back, m.inTop = nil, 0, 0
+	return m.openPrefs()
+}
+
 // prefsCheck takes a recheck's answer, unless the overlay was opened
 // again since.
 func (m *Shell) prefsCheck(msg prefsCheckMsg) {
@@ -135,7 +148,7 @@ func (m *Shell) prefsKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		return cmd
 	}
 	switch a := lookupAnywhere(k); a {
-	case 0, actHelp, actPrefs, actServerPanel, actNextRoom, actPrevRoom, actRoomByNumber:
+	case 0, actHelp, actPrefs, actServerPanel, actNextRoom, actPrevRoom, actRoomByNumber, actNextUnread:
 		// Rooms do not change behind it; it does not open again, and
 		// the server panel does not open over it (slice M2.4e1).
 	case actScrollUp, actScrollDown, actPageUp, actPageDown:

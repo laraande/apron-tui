@@ -18,7 +18,7 @@ import (
 // `Delete this message? y/N` in the status bar; `y` hands the delete to
 // the session's DeleteMessage, and a dim `deleting…` row stays under the
 // message until its tombstone arrives. Nothing brings a tombstone back
-// (N171), so `x discard` before the delete is written is the only undo.
+// (N171), so `d discard` before the delete is written is the only undo.
 
 // deleteAsk is the question (B3): the same text at every width.
 const deleteAsk = "Delete this message? y/N"
@@ -58,18 +58,37 @@ func (m *Shell) deleteRefusal(it *item) string {
 	return ""
 }
 
+// within reports whether t is just now: less than wait ago.
+func (m *Shell) within(t time.Time, wait time.Duration) bool {
+	return !t.IsZero() && m.clock().Sub(t) < wait
+}
+
+// justClosed reports that a question, or the reaction picker by itself,
+// closed just now, for n (M4.1a1, B22); d on an unsent row waits longer
+// (discardWait).
+func (m *Shell) justClosed() bool { return m.within(m.closedAt, settleTime) }
+
 // deleteKey is `d` on the selected item (B1): it asks, or says why not, or
-// does nothing on the rows that are no message.
+// drops an unsent row, or does nothing on the rows that are no message.
 func (m *Shell) deleteKey() tea.Cmd {
 	it := m.selItem()
 	if it == nil {
 		return nil
 	}
 	if o := it.out; o != nil {
-		if o.sent || o.e.Save == nil && isCommandEntry(o.e) {
+		// An unsent row goes at once, as x does (M4.1a1, B11), when it is
+		// the one the user chose (B20) and the key was not meant for what
+		// just closed (B22).
+		if o.sent {
 			return nil
 		}
-		return m.say("not sent"+m.glyphs().dash+"x discards it", stWarn)
+		if m.within(m.closedAt, discardWait) || m.cameSel == m.pv.sel && m.within(m.cameAt, discardWait) {
+			// The time starts again, so that a d held down drops one row,
+			// unless a repeat comes discardWait after the last (B20).
+			m.cameSel, m.cameAt = m.pv.sel, m.clock()
+			return nil
+		}
+		return m.discardRow(o)
 	}
 	if !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
 		return nil
@@ -332,7 +351,7 @@ func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow
 		o.offer(g.sep, discardKey)
 	}
 	if held, _ := m.saveMsg(i, e); !held {
-		// B7: at the room's bottom, x discard is its only key, whatever
+		// B7: at the room's bottom, d discard is its only key, whatever
 		// its words.
 		o.retry = false
 		o.offer(g.sep, discardKey)

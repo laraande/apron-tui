@@ -175,7 +175,7 @@ func (m *Shell) editRefusal(it *item) string {
 		case e.State != client.Failed:
 			return "still deleting this message"
 		case e.MayBePosted:
-			why = "may be deleted already — x discards the delete first"
+			why = "may be deleted already — d on the row under it discards the delete"
 		}
 	}
 	return why
@@ -340,7 +340,6 @@ func (m *Shell) startEdit(it *item, text string, base store.Message) tea.Cmd {
 		m.edit.room = m.roomName(m.cur.srv, m.cur.id)
 	}
 	m.draft, m.back, m.inTop, m.reply = slices.Clone(back), 0, 0, nil
-	m.walk = histWalk{}
 	m.comp.closed = false
 	m.toInput()
 	return note
@@ -433,7 +432,7 @@ func (m *Shell) saveToDraft(e client.OutboxEntry) tea.Cmd {
 		join = append(append(slices.Clip(back), '\n'), m.draft...)
 	}
 	if len(join) > maxDraft {
-		return m.sayErr("no room in the input for it: x discards it")
+		return m.sayErr("no room in the input for it: d discards it")
 	}
 	i := m.cur.srv
 	d, ok := m.discardPost(i, e.Key)
@@ -470,7 +469,6 @@ func (m *Shell) endEdit() {
 	a, thread, closed := m.edit.aside, m.edit.thread, m.edit.closed
 	m.draft, m.back, m.reply, m.edit = a.text, a.back, a.reply, nil
 	m.inTop = 0
-	m.walk = histWalk{}
 	m.comp.closed = false
 	if thread {
 		// M3.7a2, B6: the draft that comes back was not typed, so no popup

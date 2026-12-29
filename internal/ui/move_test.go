@@ -150,8 +150,8 @@ func TestMoveRefusals(t *testing.T) {
 		prep func(m *Shell)
 		want string // "" for the picker that opens
 	}{
-		{"unsent post", nil, []string{"up"}, func(m *Shell) { feed(m, outboxOf(post(1, "waiting", client.Queued))) }, "not sent — x discards it"},
-		{"save row", nil, []string{"up", "k"}, func(m *Shell) { feed(m, outboxOf(saveOf(1, "new words", client.Queued))) }, "not sent — x discards it"},
+		{"unsent post", nil, []string{"up"}, func(m *Shell) { feed(m, outboxOf(post(1, "waiting", client.Queued))) }, "not sent — d discards it"},
+		{"save row", nil, []string{"up", "k"}, func(m *Shell) { feed(m, outboxOf(saveOf(1, "new words", client.Queued))) }, "not sent — d discards it"},
 		{"tombstone", []rec{gone, bobRec}, []string{"up", "k"}, nil, "can't move a deleted message"},
 		{"not connected yet", nil, []string{"up", "k"}, func(m *Shell) { m.servers[0].hasStatusKnown = false }, "not connected yet"},
 		{"no edit", nil, []string{"up", "k"}, func(m *Shell) { m.servers[0].caps = []string{"rooms"} }, "this server doesn't allow moving"},
@@ -159,7 +159,7 @@ func TestMoveRefusals(t *testing.T) {
 		{"pending edit", nil, []string{"up", "k", "k"}, func(m *Shell) { feed(m, outboxOf(saveOf(1, "new words", client.Queued))) }, "still saving your edit"},
 		{"pending delete", nil, []string{"up", "k", "k"}, func(m *Shell) { feed(m, outboxOf(delOf(1, client.Queued))) }, "still deleting this message"},
 		{"pending move", nil, []string{"up", "k", "k"}, func(m *Shell) { feed(m, outboxOf(mvOf(1, client.Queued))) }, "still moving this message"},
-		{"may be deleted", nil, []string{"up", "k", "k"}, func(m *Shell) { feed(m, outboxOf(mayDel)) }, "may be deleted already — x discards the delete first"},
+		{"may be deleted", nil, []string{"up", "k", "k"}, func(m *Shell) { feed(m, outboxOf(mayDel)) }, "may be deleted already — d on the row under it discards the delete"},
 		{"no other room", nil, []string{"up", "k"}, func(m *Shell) {
 			feed(m, serverMsg{0, client.RoomsListed{Joined: []client.Room{{ID: "general", Title: "general", Tracked: true}}}})
 		}, "no other room to move to"},
@@ -335,7 +335,7 @@ func TestMoveRechecks(t *testing.T) {
 }
 
 // C7 (B6): a pending move draws `moving to #ops…` under the message,
-// `(offline)` while queued and not live, with x discard; x discards it;
+// `(offline)` while queued and not live, with d discard; d discards it;
 // the selection stays on the message; the name is the one chosen.
 func TestMoveMovingRow(t *testing.T) {
 	m, s, _ := mvShell(Options{}, 100, 30)
@@ -376,7 +376,7 @@ func TestMoveMovingRow(t *testing.T) {
 		keys(m, "j")
 		o = m.selOut()
 	}
-	if o == nil || o.keys != "x discard" || o.edit || o.retry {
+	if o == nil || o.keys != "d discard" || o.edit || o.retry {
 		t.Fatalf("selected %+v", o)
 	}
 	keys(m, "x")
@@ -415,12 +415,12 @@ func TestMoveFailureRows(t *testing.T) {
 		words string
 		keys  string
 	}{
-		{"changed", failed(mvOf(1, client.Failed), client.Changed), "failed: deleted meanwhile", "x discard"},
-		{"noedit", failed(mvOf(1, client.Failed), client.NoEdit), "failed: this server doesn't allow moving now", "x discard"},
-		{"noedit may", may, "failed: this server doesn't allow moving now; it may have moved already", "x discard"},
-		{"unavailable", failed(mvOf(1, client.Failed), client.Unavailable), "failed: the message is no longer loaded", "x discard"},
-		{"denied", denied, "failed: only the author may move it (denied)", "R retry · x discard"},
-		{"other user", otherUser, "failed: signed in as another user", "x discard"},
+		{"changed", failed(mvOf(1, client.Failed), client.Changed), "failed: deleted meanwhile", "d discard"},
+		{"noedit", failed(mvOf(1, client.Failed), client.NoEdit), "failed: this server doesn't allow moving now", "d discard"},
+		{"noedit may", may, "failed: this server doesn't allow moving now; it may have moved already", "d discard"},
+		{"unavailable", failed(mvOf(1, client.Failed), client.Unavailable), "failed: the message is no longer loaded", "d discard"},
+		{"denied", denied, "failed: only the author may move it (denied)", "R retry · d discard"},
+		{"other user", otherUser, "failed: signed in as another user", "d discard"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _, _ := mvShell(Options{}, 160, 30)
@@ -446,9 +446,9 @@ func TestMoveFailureRows(t *testing.T) {
 		key  uint64
 		keys string
 	}{
-		{"post", 2, "x discard · e edit"},
-		{"held post", 4, "x discard · e edit"},
-		{"save", 3, "x discard · e edit again"},
+		{"post", 2, "d discard · e edit"},
+		{"held post", 4, "d discard · e edit"},
+		{"save", 3, "d discard · e edit again"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _, _ := mvShell(Options{}, 160, 30)
@@ -480,7 +480,7 @@ func TestMoveFailureRows(t *testing.T) {
 }
 
 // C10 (B8): a move whose message the view lacks has its row at the
-// bottom with the message's text dim and x discard only.
+// bottom with the message's text dim and d discard only.
 func TestMoveWithoutMessage(t *testing.T) {
 	m, s, _ := mvShell(Options{}, 100, 30, bobRec)
 	m.servers[0].saveBases = map[uint64]store.Message{1: {ID: proto.LogID(adaRec.id), Raw: []byte(adaRec.json())}}
@@ -492,7 +492,7 @@ func TestMoveWithoutMessage(t *testing.T) {
 	}
 	keys(m, "up")
 	o := m.selOut()
-	if o == nil || o.under || o.keys != "x discard" || o.edit {
+	if o == nil || o.under || o.keys != "d discard" || o.edit {
 		t.Fatalf("selected %+v", o)
 	}
 	keys(m, "e")
@@ -503,11 +503,11 @@ func TestMoveWithoutMessage(t *testing.T) {
 	if !slices.Equal(s.discards, []uint64{1}) {
 		t.Errorf("discards %v", s.discards)
 	}
-	// A failed one: x discard only.
+	// A failed one: d discard only.
 	m, _, _ = mvShell(Options{}, 100, 30, bobRec)
 	feed(m, outboxOf(failed(mvOf(1, client.Failed), client.Rejected)))
 	keys(m, "up")
-	if o := m.selOut(); o == nil || o.keys != "x discard" || o.retry || o.edit {
+	if o := m.selOut(); o == nil || o.keys != "d discard" || o.retry || o.edit {
 		t.Errorf("failed: selected %+v", o)
 	}
 }
@@ -598,7 +598,7 @@ func TestMoveDone(t *testing.T) {
 	if noteText(m) != "moved to "+name || len(m.movedWait) != 0 {
 		t.Errorf("late: note %q", noteText(m))
 	}
-	// A failed move whose entry then leaves the outbox (as x discards
+	// A failed move whose entry then leaves the outbox (as d discards
 	// it) is not done.
 	m = movedShell(t)
 	feed(m, outboxOf(failed(mvOf(101, client.Failed), client.Rejected)))
@@ -718,7 +718,7 @@ func TestN175_MoveLeftToServer(t *testing.T) {
 	denied := failed(mvOf(1, client.Failed), client.Rejected)
 	denied.Failure.Err = &proto.Error{Code: proto.CodeDenied, Message: "only the author may move it"}
 	o := moveRowOf(t, m, denied)
-	if !strings.Contains(o.words, "only the author may move it") || o.keys != "R retry · x discard" {
+	if !strings.Contains(o.words, "only the author may move it") || o.keys != "R retry · d discard" {
 		t.Errorf("row %q, keys %q", o.words, o.keys)
 	}
 }

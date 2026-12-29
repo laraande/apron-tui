@@ -64,7 +64,7 @@ func compNames(m *Shell) ([]string, string) {
 }
 
 // helpOrder is the commands apron-tui runs itself, in the help's order.
-var helpOrder = []string{"/keys", "/help", "/mute", "/unmute", "/status", "/log", "/nick", "/join", "/create", "/create-private", "/thread", "/leave", "/rename", "/topic", "/invite", "/remove", "/reconnect", "/mouse", "/read", "/read all", "/set return", "/add-server", "/quit"}
+var helpOrder = []string{"/keys", "/help", "/prefs", "/mute", "/unmute", "/status", "/log", "/nick", "/join", "/create", "/create-private", "/thread", "/leave", "/rename", "/topic", "/invite", "/remove", "/reconnect", "/mouse", "/read", "/read all", "/set return", "/add-server", "/quit"}
 
 // C1 (B1, B2, B13): `/` as the first character shows the popup with the
 // help's commands in its order, the badge stays INSERT and the status
@@ -129,7 +129,7 @@ func TestCompletionKeys(t *testing.T) {
 		key  string
 		want string
 	}{
-		{"down", "/help"}, {"ctrl+n", "/mute"}, {"tab", "/unmute"}, {"up", "/mute"}, {"ctrl+p", "/help"}, {"shift+tab", "/keys"},
+		{"down", "/help"}, {"ctrl+n", "/prefs"}, {"tab", "/mute"}, {"up", "/prefs"}, {"ctrl+p", "/help"}, {"shift+tab", "/keys"},
 		{"up", "/quit"}, {"down", "/keys"}, // wrapped both ways
 		{"shift+tab", "/quit"}, {"tab", "/keys"},
 	}
@@ -173,7 +173,7 @@ func TestCompletionChoose(t *testing.T) {
 	// A chosen row of the list, not the first.
 	m, _ = compShell()
 	keys(m, "/")
-	cpress(m, "down", "down", "enter")
+	cpress(m, "down", "down", "down", "enter")
 	if string(m.draft) != "/mute " {
 		t.Errorf("draft %q", string(m.draft))
 	}
@@ -487,12 +487,18 @@ func TestCompletionOtherKeys(t *testing.T) {
 	if m.compShown() || string(m.draft) != "/rek" || badges(m) != "INSERT" {
 		t.Errorf("Alt+k: shown %v, draft %q, stack %s", m.compShown(), string(m.draft), badges(m))
 	}
-	// Alt+Up with a binding is not Esc, then Up.
+	// Alt+Up with a binding is not Esc, then Up: the room before, the
+	// draft staying in its room (M4.1a1, B8).
 	m, _ = compShell()
 	keys(m, typed("/re")...)
+	from := m.cur
 	cpress(m, "alt+up")
-	if string(m.draft) == "" {
-		t.Error("Alt+Up lost the draft")
+	if m.cur == from || badges(m) != "INSERT" {
+		t.Errorf("Alt+Up: room %v, stack %s", m.cur, badges(m))
+	}
+	cpress(m, "alt+down")
+	if m.cur != from || string(m.draft) != "/re" {
+		t.Errorf("Alt+Down back: room %v, draft %q", m.cur, string(m.draft))
 	}
 }
 

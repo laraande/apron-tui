@@ -364,7 +364,7 @@ func TestOpenToReadRefusedJoinRow(t *testing.T) {
 	}
 	m.draft = nil
 	keys(m, "up")
-	if bar := lastRow(m); !strings.Contains(bar, "R retry · x discard · e edit") {
+	if bar := lastRow(m); !strings.Contains(bar, "R retry · d discard · e edit") {
 		t.Errorf("selected: bar %q", bar)
 	}
 	keys(m, "R")
@@ -432,7 +432,7 @@ func TestOpenToReadJoiningRow(t *testing.T) {
 		t.Errorf("/join: bar %q", got)
 	}
 	keys(m, "up")
-	if bar := lastRow(m); !strings.Contains(bar, "x discard") || strings.Contains(bar, "retry") || strings.Contains(bar, "e edit") {
+	if bar := lastRow(m); !strings.Contains(bar, "d discard") || strings.Contains(bar, "retry") || strings.Contains(bar, "e edit") {
 		t.Errorf("selected: bar %q", bar)
 	}
 	keys(m, "x")
@@ -458,7 +458,7 @@ func TestOpenToReadLeftSave(t *testing.T) {
 		Failure: &client.Failure{Cause: client.Rejected, Err: nope}}
 	feed(m, outboxOf(e))
 	keys(m, "up")
-	if bar := lastRow(m); !strings.Contains(bar, "x discard") || strings.Contains(bar, "retry") || strings.Contains(bar, "e edit") {
+	if bar := lastRow(m); !strings.Contains(bar, "d discard") || strings.Contains(bar, "retry") || strings.Contains(bar, "e edit") {
 		t.Errorf("bar %q:\n%s", bar, plainScreen(m))
 	}
 	keys(m, "R")
@@ -484,7 +484,7 @@ func TestOpenToReadBehindALeftWrite(t *testing.T) {
 			post.Held = true
 			feed(m, outboxOf(l, post))
 			keys(m, "up")
-			if bar := lastRow(m); strings.Contains(bar, "retry") || !strings.Contains(bar, "x discard · e edit") {
+			if bar := lastRow(m); strings.Contains(bar, "retry") || !strings.Contains(bar, "d discard · e edit") {
 				t.Errorf("behind: bar %q\n%s", bar, plainScreen(m))
 			}
 			keys(m, "R")

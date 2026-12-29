@@ -93,7 +93,7 @@ func TestKeysOfLaterSlicesDoNothing(t *testing.T) {
 }
 
 // The help's keys (the M2.2g mockup, agreed 2026-12-03): ? in selection
-// mode or F1 anywhere opens it; Esc or q closes it; ? and F1 in it do
+// mode or F1 anywhere opens it; Esc, q or ? closes it; F1 in it does
 // nothing; / types a filter, Enter keeps it, Esc clears it first and then
 // closes the help; Ctrl+C still quits.
 func TestHelpKeys(t *testing.T) {
@@ -107,6 +107,7 @@ func TestHelpKeys(t *testing.T) {
 	}{
 		{[]string{"?"}, "INSERT", "", false}, // types in the input
 		{[]string{"backspace", "esc", "?"}, "INSERT>SELECT>HELP", "", false},
+		{[]string{"?"}, "INSERT>SELECT", "", false}, // ? closes it (M4.1a1, B13)
 		{[]string{"?", "f1", "i", "x"}, "INSERT>SELECT>HELP", "", false},
 		{[]string{"q"}, "INSERT>SELECT", "", false},
 		{[]string{"i", "f1"}, "INSERT>HELP", "", false},
@@ -156,18 +157,18 @@ func TestHelpFilter(t *testing.T) {
 		filter string
 		want   []string // the names listed
 	}{
-		{"", []string{"Go to a room, or read it", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "Room by number",
+		{"", []string{"Go to a room, or read it", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "Next unread room", "Room by number",
 			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Server panel", "Send", "New line", "Selection mode", "Selection mode, input empty", "The text stays",
-			"Input history", "Open the list, on a /, #, @ or : word", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Move in the list", "Put the name in the draft", "Close the list, the text stays", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message, or load",
-			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry, or read again", "Discard unsent message", "Edit unsent message", "Edit your message", "Delete your message", "Move a message", "Start a thread from the message", "React to the message", "This help",
-			"Preferences", "Server panel", "Reply to the message", "Copy the text", "Copy a link", "View the picture that p opened, or the text", "List the links", "Show or close image previews", "Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
+			"Input history", "Open the list, on a /, #, @ or : word", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Move in the list", "Put the name in the draft", "Close the list, the text stays", "Next unread room", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message, or load",
+			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry, or read again", "Discard unsent message", "Delete your message", "Discard, as d does", "Edit unsent message", "Edit your message", "Move a message", "Start a thread from the message", "React to the message", "This help",
+			"Preferences", "Server panel", "Reply to the message", "Copy the text", "Copy a link", "View the picture that p opened, or the text", "List the links", "Show or close image previews", "Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Next unread room", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Copy a link", "Edit config.toml, then apply it",
-			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "This help", "This help, or server's", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Set your name: /nick <name>", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Start a thread in this room: /thread <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)", "Reconnect now", "Mouse capture on/off", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
+			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "This help", "This help, or server's", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Set your name: /nick <name>", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Start a thread in this room: /thread <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)", "Reconnect now", "Mouse capture on/off", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
 			"Sign in to the server at <address>", "Quit"}},
 		{"add-server", []string{"Sign in to the server at <address>"}},
 		{"return", []string{"What Return does: cr, or lf where it sends \\n"}},
 		{"config", []string{"Edit config.toml, then apply it", "Read config.toml again, apply it"}},
-		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message, or load", "Newest message", "Discard unsent message", "Edit unsent message", "Edit your message", "Delete your message", "Move a message", "Start a thread from the message", "React to the message", "Reply to the message", "Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Back to the messages", "Mark read past unloaded messages"}},
+		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message, or load", "Newest message", "Discard unsent message", "Delete your message", "Edit unsent message", "Edit your message", "Move a message", "Start a thread from the message", "React to the message", "Reply to the message", "Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Back to the messages", "Mark read past unloaded messages"}},
 		// m in selection and /read, /read all (slice M2.4b, B10).
 		{"/read", []string{"Mark read past unloaded messages"}},
 		// Ctrl+T and /reconnect (slice M2.4d, B10).
@@ -191,9 +192,9 @@ func TestHelpFilter(t *testing.T) {
 		{"f3", []string{"Server panel"}},
 		{"tab", []string{"Open the list, on a /, #, @ or : word", "Move in the list", "Next or previous server"}},
 		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
-		{"ctrl+", []string{"Go to a room, or read it", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "New line", "Input history", "Delete backward", "Delete the line", "Move in the list"}},
-		{"room", []string{"Go to a room, or read it", "Next room", "Previous room", "Room by number", "Room by number", "Rooms in the sidebar",
-			"Room by number", "Last room", "Mute or unmute this room", "Mute or unmute this room", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Start a thread in this room: /thread <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)"}},
+		{"ctrl+", []string{"Go to a room, or read it", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "This help", "New line", "Input history", "Delete backward", "Delete the line", "Move in the list"}},
+		{"room", []string{"Go to a room, or read it", "Next room", "Previous room", "Next unread room", "Room by number", "Next unread room", "Room by number", "Rooms in the sidebar",
+			"Next unread room", "Room by number", "Last room", "Mute or unmute this room", "Mute or unmute this room", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Start a thread in this room: /thread <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)"}},
 		{"status", []string{"Your status, on a server's heading", "Your status, on a server's heading"}},
 		{"?", []string{"This help", "This help"}},
 		{"1-9", []string{"Room by number", "Room by number", "Room by number"}}, // as drawn (the M2.2c code review)
@@ -482,8 +483,8 @@ func TestHelpHintInSelection(t *testing.T) {
 // with an empty filter and while an Anywhere entry matches (Page up is
 // one).
 func TestHelpAnywhereNote(t *testing.T) {
-	const note = "In a menu, the switcher, the input history or another overlay, Esc first for F1–F3, Ctrl+N/P, Alt+1–9, PgUp/PgDn and Shift+↑/↓; in the view also Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
-	const asciiNote = "In a menu, the switcher, the input history or another overlay, Esc first for F1-F3, Ctrl+N/P, Alt+1-9, PgUp/PgDn and Shift+Up/Down; in the view also Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
+	const note = "In a menu, the switcher, the input history or another overlay, Esc first for F1–F3, Ctrl+N/P, Alt+1–9, PgUp/PgDn and Shift+↑/↓; in the view also Ctrl+O, Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
+	const asciiNote = "In a menu, the switcher, the input history or another overlay, Esc first for F1-F3, Ctrl+N/P, Alt+1-9, PgUp/PgDn and Shift+Up/Down; in the view also Ctrl+O, Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
 	noteOf := func(rows []line) string {
 		var words []string
 		in := false

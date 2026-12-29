@@ -2,9 +2,8 @@
 # in this room in this run, newest first; typing searches it, case
 # ignored; Enter puts the chosen text in the input and sends nothing;
 # Esc closes and leaves the draft. Each check is a checkbox of the PR's
-# "Try it by hand". Alt+Up and Alt+Down are checked by hand in each
-# terminal (rex on the Mac, Ghostty, LXTerminal on the Pi): whether they
-# arrive at all is the terminal's, which the scenario cannot choose.
+# "Try it by hand". Alt+Up and Alt+Down change the room since M4.1a1, and
+# no longer step through this history: m4.1a1.hc has them.
 # aprond has a #General room of its own, current at the start; the
 # sidebar lists #General, then #ops.
 

@@ -340,7 +340,7 @@ func (m *Shell) header(w int) line {
 			return append(line{sp(name, stBold), sep, sp(s.nameIn(room), stFaint)}, tail...)
 		}
 		l := line{sp(name, stBold), sep, sp(s.nameIn(max(w-name.Width()-sep.text.Width(), minTitle)), stFaint)}
-		if hint := glyph(g.sep+"Ctrl+K rooms", stFaint); l.width()+hint.text.Width() <= w {
+		if hint := glyph(g.sep+"Ctrl+O rooms", stFaint); l.width()+hint.text.Width() <= w {
 			l = append(l, hint)
 		}
 		return l

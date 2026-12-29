@@ -116,7 +116,7 @@ func TestDraftChangesChooseTheRoom(t *testing.T) {
 		{"backspace", func(m *Shell) { keys(m, "a", "b"); m.moved = false; keys(m, "backspace") }},
 		{"send", func(m *Shell) { keys(m, typed("hi")...); m.moved = false; keys(m, "enter") }},
 		{"command", func(m *Shell) { keys(m, typed("/set return cr")...); m.moved = false; keys(m, "enter") }},
-		{"recall", func(m *Shell) { sendText(m, "hi"); keys(m, "x"); m.moved = false; keys(m, "alt+up") }},
+		{"recall", func(m *Shell) { sendText(m, "hi"); keys(m, "x"); m.moved = false; keys(m, "ctrl+r", "enter") }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _ := histShell(Options{})

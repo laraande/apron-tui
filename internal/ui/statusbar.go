@@ -294,7 +294,7 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 		return []string{"F3 log" + g.sep + "Esc select", "F3 log"}
 	}
 	if rooms {
-		return m.withMouse([]string{"Esc select" + g.sep + "Ctrl+K rooms"})
+		return m.withMouse([]string{"Esc select" + g.sep + "Ctrl+O rooms"})
 	}
 	return m.withMouse([]string{"Esc select" + g.sep + "Ctrl+C quits"})
 }

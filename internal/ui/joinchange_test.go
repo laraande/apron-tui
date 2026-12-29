@@ -580,8 +580,8 @@ func TestJoinChangeFailedRows(t *testing.T) {
 		keys   string
 		bottom string
 	}{
-		"edit":     {client.SaveEdit, 0, "R retry · x discard · e edit again", "R retry · x discard · e edit again"},
-		"deletion": {client.SaveDelete, 0, "R retry · x discard", "x discard"},
+		"edit":     {client.SaveEdit, 0, "R retry · d discard · e edit again", "R retry · d discard · e edit again"},
+		"deletion": {client.SaveDelete, 0, "R retry · d discard", "d discard"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			m, _, _ := changeShell(t, Options{}, 120, 30)
@@ -648,7 +648,7 @@ func TestJoinChangeJoiningRow(t *testing.T) {
 			e.State, e.Failure, e.Joining = client.Queued, nil, true
 			feed(m, outboxOf(e))
 			o := m.outRowOf(0, e, m.clock())
-			if o.words != "joining #Lab…" || o.keys != "x discard" {
+			if o.words != "joining #Lab…" || o.keys != "d discard" {
 				t.Errorf("words %q, keys %q", o.words, o.keys)
 			}
 			checkGrid(t, m, 80, 14)
@@ -672,7 +672,7 @@ func TestJoinChangeLeft(t *testing.T) {
 			e.Joins = false
 			feed(m, outboxOf(e))
 			o := m.outRowOf(0, e, m.clock())
-			if o.retry != tc.retry || !tc.retry && o.keys != "x discard" {
+			if o.retry != tc.retry || !tc.retry && o.keys != "d discard" {
 				t.Errorf("retry %v, keys %q", o.retry, o.keys)
 			}
 			keys(m, "up", "R")
@@ -690,7 +690,7 @@ func TestJoinChangeLeftElsewhere(t *testing.T) {
 	cmd := client.OutboxEntry{Key: 5, Method: proto.MethodCommand, State: client.Failed,
 		Command: client.Command{RoomID: "lab", Text: "/kick bob"}, Failure: &client.Failure{Cause: client.Rejected, Err: nope}}
 	feed(m, outboxOf(cmd))
-	if o := m.outRowOf(0, cmd, m.clock()); o.retry || o.edit || o.keys != "x discard" {
+	if o := m.outRowOf(0, cmd, m.clock()); o.retry || o.edit || o.keys != "d discard" {
 		t.Errorf("command: retry %v, keys %q", o.retry, o.keys)
 	}
 

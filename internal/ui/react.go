@@ -938,7 +938,7 @@ func (m *Shell) reactRowOf(i int, e client.OutboxEntry, now time.Time, o outRow)
 		o.offer(g.sep, discardKey)
 	}
 	if !held {
-		// B8: at the room's bottom, x discard is its only key.
+		// B8: at the room's bottom, d discard is its only key.
 		o.retry = false
 		o.offer(g.sep, discardKey)
 	}

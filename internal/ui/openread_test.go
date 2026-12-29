@@ -1193,7 +1193,7 @@ func TestOpenToReadJoinOrders(t *testing.T) {
 // long ones.
 func TestOpenToReadHelp(t *testing.T) {
 	for _, w := range []int{100, 72, 59} {
-		m, _, _ := joinShell(Options{}, w, 60)
+		m, _, _ := joinShell(Options{}, w, 80)
 		keys(m, "f1")
 		got := plainScreen(m)
 		for _, want := range []string{"Go to a room, or read it ", "Retry, or read again "} {
@@ -1373,7 +1373,7 @@ func TestOpenToReadUnsentHint(t *testing.T) {
 		t.Errorf("bar %q", bar)
 	}
 	keys(m, "up")
-	if bar := lastRow(m); !strings.Contains(bar, "R retry · x discard · e edit") {
+	if bar := lastRow(m); !strings.Contains(bar, "R retry · d discard · e edit") {
 		t.Errorf("selected: bar %q", bar)
 	}
 	// M3.10k1, B15: R retries it, joining first, and reads nothing.

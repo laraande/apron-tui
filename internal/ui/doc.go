@@ -39,8 +39,10 @@
 //  3. Else lookup (bindings.go) finds the key's action in the binding table
 //     for the mode on top: INSERT, SELECT or ROOMS. In INSERT a key with no
 //     action types its text, and Alt with one is Esc and then the key
-//     (escThenKey); in SELECT and ROOMS it does nothing. An overlay asks the
-//     table itself (lookup, lookupAnywhere) for the keys it shares.
+//     (escThenKey; Alt+D drops no unsent message); in SELECT and ROOMS it
+//     does nothing. An overlay asks the table itself (lookup,
+//     lookupAnywhere) for the keys it shares. Code that must know the
+//     switcher's keys asks the table too.
 //  4. do (keymap.go) runs the action: one switch, with a case for each row
 //     of the table marked works. The help lists the same rows. In a room
 //     open to read, peekKey (openread.go) comes first.

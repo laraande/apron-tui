@@ -625,7 +625,7 @@ func (m *Shell) linksKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		return nil
 	case "enter":
 		return m.enterLink()
-	case "y":
+	case "y", "c":
 		return m.copyLink(false)
 	default:
 		return nil

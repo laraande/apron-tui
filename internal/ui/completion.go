@@ -634,6 +634,11 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 		// in selection mode (found by the code and spec reviews).
 		k = "enter"
 	}
+	if a := lookupAnywhere(k); a == actSwitcher || a == actHelp {
+		// B8, B9: it closes, and the key does what it does from the input.
+		m.comp.closed = true
+		return nil, false
+	}
 	switch k {
 	case "up", "ctrl+p", "shift+tab":
 		if n > 0 { // the `asking` row alone is never chosen (c4, B4)
@@ -688,7 +693,7 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 		m.comp.closed = true
 		return nil, true
 	case "left", "right", "ctrl+u", "ctrl+j", "alt+enter", "shift+enter",
-		"ctrl+k", "f1", "f2", "f3", "shift+up", "shift+down", "pgup", "pgdown":
+		"f2", "f3", "shift+up", "shift+down", "pgup", "pgdown":
 		// B8, B9: it closes, and the key does what it does from the
 		// input.
 		m.comp.closed = true

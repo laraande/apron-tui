@@ -131,7 +131,7 @@ func (m *Shell) openHistory() {
 
 // historyKey handles a key while the popup is open (B8). Ctrl+C,
 // Ctrl+L, Ctrl+T and Ctrl+Y (slice M2.4g) work as anywhere: Ctrl+C
-// quits, asking when the outbox is not empty. Ctrl+K closes the popup,
+// quits, asking when the outbox is not empty. Ctrl+O closes the popup,
 // the draft as it was, and opens the switcher in its place, as helpKey.
 func (m *Shell) historyKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	switch k {
@@ -165,7 +165,7 @@ func (m *Shell) historyKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	case actSwitcher:
 		// As helpKey: the popup closes, the draft as it was, and the
 		// switcher takes its place. Through do, so that it ends the
-		// /add-server follow as Ctrl+K from the input does (B8).
+		// /add-server follow as Ctrl+O from the input does (B8).
 		m.pop()
 		cmd, _ := m.do(a, k, msg)
 		return cmd
