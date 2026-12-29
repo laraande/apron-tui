@@ -253,7 +253,7 @@ func TestNextUnreadOpens(t *testing.T) {
 	m = nextShell()
 	keys(m, typed("half")...)
 	feed(m, tea.KeyPressMsg{Code: 'a', Mod: tea.ModAlt})
-	if m.cur.id != "ops" || m.top() != modeInput || len(m.draft) != 0 || string(m.drafts[roomRef{0, "general"}].text) != "half" {
+	if m.cur.id != "ops" || m.top() != modeInput || len(m.draft) != 0 || string(m.drafts[roomRef{0, "general"}].text.draft) != "half" {
 		t.Errorf("Alt+A: %v %s draft %q", m.cur, badges(m), string(m.draft))
 	}
 	m = nextShell()

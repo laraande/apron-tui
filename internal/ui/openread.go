@@ -276,7 +276,8 @@ func (m *Shell) refreshLine(text string, f []string) tea.Cmd {
 	cmd, asked := m.askAgain(true)
 	if asked {
 		m.remember(text)
-		m.draft, m.back, m.inTop = nil, 0, 0
+		m.clearText()
+		m.inTop = 0
 	}
 	return cmd
 }

@@ -375,7 +375,7 @@ func TestN6_ParkedAndRoomlessDraftsJoined(t *testing.T) {
 			if m.cur != (roomRef{0, ""}) {
 				t.Fatalf("after the sign-out: current %v, want the placeholder", m.cur)
 			}
-			if string(m.drafts[roomRef{0, "a"}].text) != tc.old {
+			if string(m.drafts[roomRef{0, "a"}].text.draft) != tc.old {
 				t.Fatalf("a's draft not parked")
 			}
 			keys(m, typed(tc.typed)...)
@@ -387,7 +387,7 @@ func TestN6_ParkedAndRoomlessDraftsJoined(t *testing.T) {
 					m.cur, cut(string(m.draft)), len(m.draft), m.back, cut(tc.want))
 			}
 			if d, ok := m.drafts[roomRef{0, ""}]; ok {
-				t.Errorf("room-less draft %q left parked", string(d.text))
+				t.Errorf("room-less draft %q left parked", string(d.text.draft))
 			}
 			got := ""
 			if m.notice != nil {
@@ -459,7 +459,7 @@ func TestPlaceholderAddServerLineLeavesRoomItFollowed(t *testing.T) {
 		t.Errorf("after the sign-in: draft %q, want empty", string(m.draft))
 	}
 	for r, d := range m.drafts {
-		if strings.Contains(string(d.text), "/add-server") {
+		if strings.Contains(string(d.text.draft), "/add-server") {
 			t.Errorf("the line is parked under %v", r)
 		}
 	}
@@ -562,8 +562,8 @@ func lineIn(m *Shell) string {
 		return fmt.Sprintf("the input of %v: %q", m.draftAt, string(m.draft))
 	}
 	for r, d := range m.drafts {
-		if strings.Contains(string(d.text), "/add-server") {
-			return fmt.Sprintf("parked under %v: %q", r, string(d.text))
+		if strings.Contains(string(d.text.draft), "/add-server") {
+			return fmt.Sprintf("parked under %v: %q", r, string(d.text.draft))
 		}
 	}
 	return ""

@@ -318,8 +318,8 @@ func TestJoinAlreadyIn(t *testing.T) {
 		if h := m.history.list(k); len(h) != 1 || h[0] != tc.line {
 			t.Errorf("%q: history of #general %q", tc.line, h)
 		}
-		if d := m.drafts[roomRef{0, "general"}]; len(d.text) != 0 {
-			t.Errorf("%q: draft left in #general: %q", tc.line, string(d.text))
+		if d := m.drafts[roomRef{0, "general"}]; len(d.text.draft) != 0 {
+			t.Errorf("%q: draft left in #general: %q", tc.line, string(d.text.draft))
 		}
 	}
 }
@@ -698,15 +698,15 @@ func TestJoinWhileWaiting(t *testing.T) {
 	m.goTo(roomRef{0, "ops"})
 	m.swapDraft()
 	keys(m, typed("other")...)
-	if d := m.drafts[roomRef{0, "general"}]; string(d.text) != "/join zed" {
-		t.Fatalf("parked draft %q", string(d.text))
+	if d := m.drafts[roomRef{0, "general"}]; string(d.text.draft) != "/join zed" {
+		t.Fatalf("parked draft %q", string(d.text.draft))
 	}
 	feed(m, listing(0, client.NotJoinedRoom{ID: "zid", Title: "Zed", Members: -1}))
 	if !slices.Equal(rec.rooms, []roomRef{{0, "zid"}}) || string(m.draft) != "other" || m.cur != (roomRef{0, "ops"}) {
 		t.Errorf("joins %v, draft %q, view %v", rec.rooms, string(m.draft), m.cur)
 	}
 	if _, ok := m.drafts[roomRef{0, "general"}]; ok {
-		t.Errorf("the parked draft stays: %q", string(m.drafts[roomRef{0, "general"}].text))
+		t.Errorf("the parked draft stays: %q", string(m.drafts[roomRef{0, "general"}].text.draft))
 	}
 	k, _ := m.histKeyOf(roomRef{0, "general"})
 	if h := m.history.list(k); !slices.Equal(h, []string{"/join zed"}) {
@@ -723,8 +723,8 @@ func TestJoinWhileWaiting(t *testing.T) {
 	m.goTo(roomRef{0, "ops"})
 	m.swapDraft()
 	feed(m, listing(0, client.NotJoinedRoom{ID: "zid", Title: "Zed", Members: -1}))
-	if d := m.drafts[roomRef{0, "general"}]; string(d.text) != "/join zed!" {
-		t.Errorf("an edited parked draft: %q", string(d.text))
+	if d := m.drafts[roomRef{0, "general"}]; string(d.text.draft) != "/join zed!" {
+		t.Errorf("an edited parked draft: %q", string(d.text.draft))
 	}
 }
 

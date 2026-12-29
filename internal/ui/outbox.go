@@ -971,7 +971,8 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 	m.logEnded(m.cur.srv, e, m.glyphs().dash+end)
 	m.holdLink(m.cur.srv, e)
 	m.dropOut(m.cur.srv, e.Key)
-	m.draft, m.inTop = join, 0
+	m.replaceText(join)
+	m.inTop = 0
 	m.setPos(len(back))
 	m.replyFromEntry(o.e) // B12: the draft replies to it again
 	m.toInput()

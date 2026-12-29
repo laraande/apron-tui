@@ -737,7 +737,7 @@ func TestThreadTitleWaitEnds(t *testing.T) {
 			m.remember("/read")
 			m.drafts = map[roomRef]draftState{}
 			for _, id := range []string{"ops", "o1", "dm"} {
-				m.drafts[roomRef{0, id}] = draftState{text: []rune("/re")}
+				m.drafts[roomRef{0, id}] = draftState{text: textOf([]rune("/re"))}
 			}
 			keys(m, typed(tc.draft)...)
 			keys(m, "esc")
@@ -845,8 +845,8 @@ func TestThreadEnterRefused(t *testing.T) {
 			t.Errorf("%s: bar %q, creates %v, history %q", tc.name, noteText(m), r.rooms, m.historyHere())
 		}
 		titled(t, m, bobTitle)
-		if string(m.edit.aside.text) != "half" {
-			t.Errorf("%s: aside %q", tc.name, string(m.edit.aside.text))
+		if string(m.edit.aside.text.draft) != "half" {
+			t.Errorf("%s: aside %q", tc.name, string(m.edit.aside.text.draft))
 		}
 	}
 }
@@ -997,10 +997,10 @@ func TestThreadPromptEnds(t *testing.T) {
 		}
 		d, ok := m.drafts[roomRef{0, "general"}]
 		if m.draftAt == (roomRef{0, "general"}) {
-			d, ok = draftState{text: m.draft, edit: m.edit}, true
+			d, ok = draftState{text: m.draftText, edit: m.edit}, true
 		}
-		if !ok || d.edit != nil || string(d.text) != "half" {
-			t.Errorf("%s: draft %q (%v)", tc.name, string(d.text), ok)
+		if !ok || d.edit != nil || string(d.text.draft) != "half" {
+			t.Errorf("%s: draft %q (%v)", tc.name, string(d.text.draft), ok)
 		}
 	}
 	// Renamed while another room was in view, and gone right after the
@@ -1017,7 +1017,7 @@ func TestThreadPromptEnds(t *testing.T) {
 	}
 	// Text typed where there was no room arrives in a room with a title.
 	m, _, _ = titleShell(Options{}, 100, 30)
-	m.drafts = map[roomRef]draftState{{0, "ops"}: {text: []rune("Prefill"), edit: &editDraft{thread: true, aside: draftState{text: []rune("kept")}}}}
+	m.drafts = map[roomRef]draftState{{0, "ops"}: {text: textOf([]rune("Prefill")), edit: &editDraft{thread: true, aside: draftState{text: textOf([]rune("kept"))}}}}
 	m.cur = roomRef{0, ""}
 	m.swapDraft()
 	keys(m, typed("typed")...)
@@ -1126,14 +1126,14 @@ func TestThreadAsideLines(t *testing.T) {
 	m := open("/join #lab")
 	m.joinAccepted(joinWait{ref: m.cur, text: "/join #lab"})
 	titled(t, m, bobTitle)
-	if len(m.edit.aside.text) != 0 {
-		t.Errorf("join: aside %q", string(m.edit.aside.text))
+	if len(m.edit.aside.text.draft) != 0 {
+		t.Errorf("join: aside %q", string(m.edit.aside.text.draft))
 	}
 	m = open("/add-server chat.example.org")
 	m.addDone(&addLine{text: "/add-server chat.example.org", at: m.draftAt}, -1, SignInOutcome{})
 	titled(t, m, bobTitle)
-	if len(m.edit.aside.text) != 0 {
-		t.Errorf("add-server: aside %q", string(m.edit.aside.text))
+	if len(m.edit.aside.text.draft) != 0 {
+		t.Errorf("add-server: aside %q", string(m.edit.aside.text.draft))
 	}
 	fail := func(m *Shell) {
 		e := client.OutboxEntry{Key: 9, Method: proto.MethodCommand, Command: client.Command{RoomID: "general", Text: "/kick @bob"}}
@@ -1147,8 +1147,8 @@ func TestThreadAsideLines(t *testing.T) {
 		m := open(tc.aside)
 		m.draft = []rune(tc.title)
 		fail(m)
-		if string(m.draft) != tc.wantTitle || string(m.edit.aside.text) != tc.wantAside {
-			t.Errorf("%s: title %q, aside %q", tc.name, string(m.draft), string(m.edit.aside.text))
+		if string(m.draft) != tc.wantTitle || string(m.edit.aside.text.draft) != tc.wantAside {
+			t.Errorf("%s: title %q, aside %q", tc.name, string(m.draft), string(m.edit.aside.text.draft))
 		}
 		keys(m, "esc")
 		if string(m.draft) != tc.wantAside {

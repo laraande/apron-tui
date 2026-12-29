@@ -607,22 +607,22 @@ func (m *Shell) joinAccepted(w joinWait) bool {
 		if same(m.draft) {
 			return m.accepted(w.text)
 		}
-		if same(m.slash.aside.text) {
+		if same(m.slash.aside.text.draft) {
 			m.slash.aside = draftState{reply: keptByCommand(m.slash.aside.reply)}
 		}
 	case m.draftAt == w.ref && m.edit != nil:
 		// An edit holds the line in the draft it set aside (M3.5a2, B5).
-		if same(m.edit.aside.text) {
+		if same(m.edit.aside.text.draft) {
 			m.edit.aside = draftState{reply: keptByCommand(m.edit.aside.reply)}
 		}
 	case m.draftAt != w.ref && m.drafts[w.ref].edit != nil:
-		if e := m.drafts[w.ref].edit; same(e.aside.text) {
+		if e := m.drafts[w.ref].edit; same(e.aside.text.draft) {
 			e.aside = draftState{reply: keptByCommand(e.aside.reply)}
 		}
 	case m.draftAt == w.ref && same(m.draft):
 		return m.accepted(w.text)
 	case m.draftAt != w.ref:
-		if d, ok := m.drafts[w.ref]; ok && same(d.text) {
+		if d, ok := m.drafts[w.ref]; ok && same(d.text.draft) {
 			m.clearParked(w.ref)
 		}
 	}

@@ -448,7 +448,7 @@ func TestLeaveAnswerKeepsOtherDraft(t *testing.T) {
 		t.Errorf("draft %q, history %q", string(m.draft), m.historyHere())
 	}
 	if d, ok := m.drafts[roomRef{0, "dm"}]; ok {
-		t.Errorf("the line stays parked in dm: %q", string(d.text))
+		t.Errorf("the line stays parked in dm: %q", string(d.text.draft))
 	}
 	k, ok := m.histKeyAs(other, m.servers[0].youID)
 	if !ok {

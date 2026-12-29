@@ -47,7 +47,10 @@ type keyStep struct {
 // add new steps at the end of their group. Old recordings show a new step
 // as not recorded.
 var keySteps = []keyStep{
-	// Legacy-safe (§8.3 "Always arrives"): every action has one of these.
+	// Legacy-safe (§8.3 "Always arrives"): every action has one of these, a
+	// slash command, or a key counted as always arriving whose step is not
+	// required yet (assumedKeys of TestBindingTable, Delete among them), but
+	// the four that the test names (extrasOnly).
 	{"enter", "Press Return", stepKey, []string{"enter"}, true},
 	{"tab", "Press Tab", stepKey, []string{"tab"}, true},
 	{"esc", "Press Esc", stepKey, []string{"esc"}, true},
@@ -93,8 +96,9 @@ var keySteps = []keyStep{
 	// L (copying a link, M3.10b), assumed like i.
 	{"text9", "Type these 2 keys: 0L", stepText, []string{"0L"}, false},
 	// The keys of M4.1 (docs/KEYS.md), those of later slices too, so that
-	// the terminals are recorded once for all of them. Ctrl+O, n and c are
-	// bound now and assumed like i.
+	// the terminals are recorded once for all of them. Ctrl+O, n, c,
+	// Ctrl+A, Ctrl+E, Ctrl+W and Delete are bound now and assumed like i;
+	// Home, End and the word keys are bound now as extras.
 	{"ctrl+o", "Press Ctrl+O", stepKey, []string{"ctrl+o"}, false},
 	{"ctrl+a", "Press Ctrl+A", stepKey, []string{"ctrl+a"}, false},
 	{"ctrl+e", "Press Ctrl+E", stepKey, []string{"ctrl+e"}, false},

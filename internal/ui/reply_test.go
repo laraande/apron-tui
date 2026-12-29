@@ -830,11 +830,11 @@ func TestReplyEndsLater(t *testing.T) {
 	feed(m, tea.WindowSizeMsg{Width: 100, Height: 24}) // the draft is parked
 	// A draft joined to the line, as swapDraft joins one (F2).
 	d := m.drafts[roomRef{0, "general"}]
-	d.text = []rune("draft\n/add-server chat2.example")
+	d.text.draft = []rune("draft\n/add-server chat2.example")
 	m.drafts[roomRef{0, "general"}] = d
 	finish(t, m, cmd)
-	if d := m.drafts[roomRef{0, "general"}]; string(d.text) != "draft" || d.reply != nil {
-		t.Errorf("/add-server parked: draft %q, reply %v", string(d.text), d.reply)
+	if d := m.drafts[roomRef{0, "general"}]; string(d.text.draft) != "draft" || d.reply != nil {
+		t.Errorf("/add-server parked: draft %q, reply %v", string(d.text.draft), d.reply)
 	}
 	// /join, queued and already in.
 	for _, line := range []string{"/join lab", "/join ops"} {

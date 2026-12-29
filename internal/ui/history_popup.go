@@ -191,9 +191,9 @@ func (m *Shell) useHistory(text string) {
 	if m.titling() {
 		text = recalledTitle(text) // M3.7a2, B5
 	}
-	m.draft = []rune(text)
-	m.draft = m.draft[:min(len(m.draft), maxDraft)]
-	m.back, m.inTop = 0, 0
+	recalled := []rune(text)
+	m.replaceText(recalled[:min(len(recalled), maxDraft)])
+	m.inTop = 0
 	m.compUntyped()
 }
 

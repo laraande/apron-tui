@@ -127,7 +127,8 @@ func (m *Shell) prefsLine(text string, f []string) tea.Cmd {
 		return m.say("/prefs takes nothing after it", stWarn)
 	}
 	m.remember(text)
-	m.draft, m.back, m.inTop = nil, 0, 0
+	m.clearText()
+	m.inTop = 0
 	return m.openPrefs()
 }
 

@@ -24,20 +24,20 @@
                     │   [1mBackspace[m[2m, [m[1mCtrl+H[m             Delete backward          │                    
                     │   [1m←[m                             Cursor left              │                    
                     │   [1m→[m                             Cursor right             │                    
+                    │   [1mCtrl+A[m                        Start of the line        │                    
+                    │   [1mCtrl+E[m                        End of the line          │                    
+                    │   [1mCtrl+W[m[2m, [m[2mAlt+Backspace[m         Delete the word before   │                    
+                    │   [1mDelete[m                        Delete the character af… │                    
                     │   [1m↑[m                             Line above, in a draft   │                    
                     │   [1m↓[m                             Line below, in a draft   │                    
                     │   [1mCtrl+U[m                        Delete the line          │                    
+                    │   [2mHome[m                          Start of the row on scr… │                    
+                    │   [2mEnd[m                           End of the row on screen │                    
+                    │   [2mAlt+←[m[2m, [m[2mCtrl+←[m[2m, [m[2mAlt+B[m          A word left              │                    
+                    │   [2mAlt+→[m[2m, [m[2mCtrl+→[m[2m, [m[2mAlt+F[m          A word right             │                    
                     │                                                          │                    
                     │ [1mCommand list (/)[m                                         │                    
                     │   [1m↑[m[2m, [m[1m↓[m[2m, [m[1mCtrl+P[m[2m, [m[1mCtrl+N[m[2m, [m[1mTab[m[2m, [m[2mShift+Tab[m  Move in the list │                    
-                    │   [1mEnter[m                         Choose; most commands w… │                    
-                    │   [1mEsc[m                           Close the list, the tex… │                    
-                    │                                                          │                    
-                    │ [1mMessages (Esc)[m                                           │                    
-                    │   [1mn[m                             Next unread room         │                    
-                    │   [1m1-9[m                           Room by number           │                    
-                    │   [1mEsc[m[2m, [m[1mi[m                        Back to the input        │                    
-                    │   [1m/[m                             Commands, keeping your … │                    
                     │ [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                   │                    
 [2m────────────────────[m└──────────────────────────────────────────────────────────┘[2m────────────────────[m
 [2m› [m                                                                                                  

@@ -202,7 +202,8 @@ func (m *Shell) reconnectLine(text string, f []string) tea.Cmd {
 		return m.say("no server is waiting to reconnect", stPlain)
 	}
 	m.remember(text) // it ran: saved (history.go, B1 of M2.3e)
-	m.draft, m.back, m.inTop = nil, 0, 0
+	m.clearText()
+	m.inTop = 0
 	m.reconnectNow()
 	return nil
 }
