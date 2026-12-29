@@ -396,10 +396,9 @@ type Shell struct {
 	stack   []mode // the top receives the keys; never empty
 
 	// The input (input.go, slice M2.3a): the current room's draft and
-	// the cursor in it, as runes after it; the other rooms' drafts, and
-	// the room the draft is of; the input's first row in view.
-	draft []rune
-	back  int
+	// the cursor in it, as runes after it (draft.go); the other rooms'
+	// drafts, and the room the draft is of; the input's first row in view.
+	draftText
 	// reply is the current draft's reply (reply.go, M3.4a1 B1); replyCopies
 	// are the targets' copies of the replies in the outbox (B5, B9).
 	reply *replyDraft

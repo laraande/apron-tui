@@ -4085,7 +4085,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+O`, `Ctrl+K` | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
 | Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft), `Ctrl+O` or `Ctrl+K` (the draft stays; the switcher opens in its place) | The switcher's box, D§8.3 |
-| Command line | `COMMANDS` | `/` in selection mode or the sidebar cursor; `Alt+/` in the input, as `Esc` then `/` | `Esc`, its text emptied (`Backspace`, `Ctrl+U`), a command that ran, the view going to another room | Input mode holding one command over the draft (slice M4.1a2, `docs/briefs/M4.1a2.md`): the draft, its cursor, its reply and the popup's state are set aside and come back; the command list is above the input, and a bar says `command in #general (Esc cancels)` (`command for <server> (Esc cancels)` with no room), at every height. It never sends a message (`a command starts with one /`), sends no `reply_to` (a command that answers a message is typed in the input after `r`) and no typing notice, and acts on the room in view. It returns to the mode, row or cursor it was opened from (selection mode when there is no sidebar or a follow is under way; the input after a `/join` of a joined room, which moves the view). The view going elsewhere drops it (`your command in #general ended, not run` when it moved by itself and more than `/` was typed, unless that is a `/join` or `/add-server` that ran and still waits, or a command whose question is still open: those go on), the draft staying with its room. Selection mode over it (scroll, wheel, tap) keeps it; `r`, `e`, `t` then say `finish or Esc the command first`. An edit or a title refuses it |
+| Command line | `COMMANDS` | `/` in selection mode or the sidebar cursor; `Alt+/` in the input, as `Esc` then `/` | `Esc`, its text emptied (`Backspace`, `Ctrl+U`, or a deletion of slice M4.1b, whose key held down then does nothing more), a command that ran, the view going to another room | Input mode holding one command over the draft (slice M4.1a2, `docs/briefs/M4.1a2.md`): the draft, its cursor, its reply and the popup's state are set aside and come back; the command list is above the input, and a bar says `command in #general (Esc cancels)` (`command for <server> (Esc cancels)` with no room), at every height. It never sends a message (`a command starts with one /`), sends no `reply_to` (a command that answers a message is typed in the input after `r`) and no typing notice, and acts on the room in view. It returns to the mode, row or cursor it was opened from (selection mode when there is no sidebar or a follow is under way; the input after a `/join` of a joined room, which moves the view). The view going elsewhere drops it (`your command in #general ended, not run` when it moved by itself and more than `/` was typed, unless that is a `/join` or `/add-server` that ran and still waits, or a command whose question is still open: those go on), the draft staying with its room. Selection mode over it (scroll, wheel, tap) keeps it; `r`, `e`, `t` then say `finish or Esc the command first`. An edit or a title refuses it |
 | Member list *(planned)* | `MEMBERS` | `/members` | `Esc`, `q` | |
 | Help | `HELP` | `F1`, `Ctrl+/`, `?` in selection, `/keys` | `Esc`, `q`, `?`, `Ctrl+/` | `/` filters; the scroll keys (`PgUp`/`PgDn`, `Shift+Up`/`Down`) do nothing under it, whichever mode opened it |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor, `/prefs` | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
@@ -4120,7 +4120,10 @@ default) before it passes it on. That is why `Up` in an empty input also
 enters selection mode (unless `up_edits_last`, D§8.3), and why docs/GUIDE.md
 names the setting. The reverse also happens: `Esc` then `k`, typed quickly,
 arrives as `Alt+k`. So in the input, an `Alt+<key>` **that has no binding** is
-handled as `Esc` followed by the key.
+handled as `Esc` followed by the key. `Alt+B`, `Alt+F`, `Alt+Left`,
+`Alt+Right` and `Alt+Backspace` have one (slice M4.1b), so they edit. Where
+that `Esc` stays in the input, another key of that slice does nothing after it
+(D§8.3, "The input").
 
 - **`Ctrl+C` is always "quit"**, in every mode and with any overlay open. It
   asks first when the outbox is not empty (D§5.4). It never closes an
@@ -4149,8 +4152,12 @@ in M4.1, is in [KEYS.md](KEYS.md); each slice that moves a key updates both.
 Decision 9, with UX-3. **Every action has at least one binding from the
 legacy-safe set**: Ctrl+letter (other than the ones a terminal keeps), Enter,
 Tab, Esc, the arrow keys, plain keys in selection mode, and slash commands.
-Bindings that need Alt, Shift+Enter, function keys, or PgUp/PgDn are extras.
-A test walks the binding table and fails if an action has only extras.
+Bindings that need Alt, Shift+Enter, function keys, `Home`, `End`, PgUp/PgDn,
+`Ctrl+/` or Ctrl with an arrow are extras. A test walks the binding table and
+fails if an action has only extras, but for four that it names: a word left and
+right, and the start and end of the row on screen, which no key that every
+terminal sends does (slice M4.1b, `docs/briefs/M4.1b.md`; [KEYS.md](KEYS.md),
+"How the keys were chosen"). `Delete` counts as a key that every terminal sends.
 
 | Action | Always arrives | Extra, where the terminal reports it |
 |---|---|---|
@@ -4194,6 +4201,11 @@ A test walks the binding table and fails if an action has only extras.
 | Complete | `Tab` opens the popup on a word it completes (slice M3.1c1); while it is open, `Up`/`Down`, `Ctrl+P`/`Ctrl+N`, `Tab` move, `Enter` chooses (puts the name and a space in the draft, sends nothing; sends when the text is the name; on most commands that take no words, data in the binding table (`/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`, `/unmute`, `/read`, `/read all`), it runs it at once with nothing after the cursor, after which `Enter` does nothing for 500 ms, slice M4.1a2, `docs/briefs/M4.1a2.md`; the hint says `Enter run` then; a choice past the draft's limit is not put in and the popup stays open, D§4.6), `Esc` closes it and keeps the text | `Shift+Tab` moves up |
 | Delete backward (in the input) | `Backspace`, `Ctrl+H` (some terminals send `^H` for Backspace) | - |
 | Edit the input | `Left`, `Right`; `Up`, `Down` in a draft that holds text; `Ctrl+U` deletes the cursor's line | - |
+| Start, end of the line | `Ctrl+A`, `Ctrl+E` (slice M4.1b, `docs/briefs/M4.1b.md`) | - |
+| Start, end of the row on screen | - | `Home`, `End` (slice M4.1b) |
+| A word left, right | - | `Alt+Left`, `Ctrl+Left`, `Alt+B`; `Alt+Right`, `Ctrl+Right`, `Alt+F` (slice M4.1b) |
+| Delete the word before | `Ctrl+W` (slice M4.1b) | `Alt+Backspace`, also as `Ctrl+Alt+H` |
+| Delete the character after | `Delete` (slice M4.1b) | - |
 | Return key | `/set return cr`, `/set return lf` (until quit; `return_key` keeps it) | - |
 | Add a server | `/add-server <address>`: sign in to a server while the UI runs (D§7.1) | - |
 | Redraw | `Ctrl+L` | - |
@@ -4210,26 +4222,37 @@ A test walks the binding table and fails if an action has only extras.
   move by grapheme cluster and over line breaks, `Up` and `Down` by the
   draft's lines (not the rows they wrap into), `Backspace` deletes a
   cluster, and `Ctrl+U` deletes the cursor's line with a line break next
-  to it (the whole draft when it has one line). No `Home`, `End`,
-  `Ctrl+A`, `Ctrl+E` or `Ctrl+W` (screen's prefix is `Ctrl+A`). Typed and
-  pasted text keeps `\n` and drops other control characters and the
-  bidirectional controls; a tab is a space (S-M11, §9.1), but a tab that
-  an edit loads (`e`) stays a tab, drawn as spaces to the next stop of 4
-  columns counted from the start of its row, the cursor stepping over it
-  as one character (N177). Enter sends the
-  draft through the outbox (§5.4) with `format: "markdown"` and, until
-  M3's completion, no `mentions`; line breaks at its end are dropped, and
-  a draft of spaces and line breaks sends nothing. A line that starts
-  with one `/` is a command: `/set return cr|lf`,
-  `/add-server <address>` (D§7.1, slice M2.3f), `/read` and `/read all`
-  (D§4.5, slice M2.4b), `/reconnect` (D§8.7, slice M2.4d), `/mouse`
-  (D§8.1, slice M2.4g), `/refresh` (D§6.4, slice M4.1e1), `/keys`, `/quit`
-  and, where the server has no commands, `/help` (slice M3.1b2) run here, as
-  do the others that D§8.7 lists as the client's own, and any other goes to
-  the server as a `command` (D§8.7, slice M3.1b2, brief
-  docs/briefs/M3.1b2.md); `//` sends the
-  line without its first `/`. A paste only inserts (Paste, below).
-  Rooms with a draft have no mark in the sidebar (7A).
+  to it (the whole draft when it has one line). Slice M4.1b
+  (`docs/briefs/M4.1b.md`) adds the keys that go further. `Ctrl+A` and
+  `Ctrl+E` go to the start and end of the line typed (screen's prefix is
+  `Ctrl+A`: there it is `Ctrl+A` then `a`, or `Home`), `Home` and `End`
+  to those of the row on screen the cursor is drawn on (on a row the line
+  goes on from, `End` stops before its last character). A word left or
+  right goes to the start or end of a run of letters and digits, across
+  line breaks; `Alt+Backspace` deletes back to where a word left goes, `Ctrl+W`
+  the spaces and line breaks before the cursor and then back to the next one,
+  and `Delete` the cluster after the cursor, a line break too. A move never
+  stops inside a cluster. These edit also where there is nothing to do, so
+  their `Alt` keys are no longer `Esc` and then the key; where the `Esc` of
+  another `Alt` key stays in the input (it closed a list, dropped a reply, or
+  ended an edit or a title) and the key alone is one of these, that key does
+  nothing. A deletion that takes something is typing (D§8.9). Typed and pasted
+  text keeps `\n` and drops other control characters and the bidirectional
+  controls; a tab is a space (S-M11, §9.1), but a tab that an edit loads (`e`)
+  stays a tab, drawn as spaces to the next stop of 4 columns counted from the
+  start of its row, the cursor stepping over it as one character (N177). Enter
+  sends the draft through the outbox (§5.4) with `format: "markdown"` and,
+  until M3's completion, no `mentions`; line breaks at its end are dropped,
+  and a draft of spaces and line breaks sends nothing. A line that starts with
+  one `/` is a command: `/set return cr|lf`, `/add-server <address>` (D§7.1,
+  slice M2.3f), `/read` and `/read all` (D§4.5, slice M2.4b), `/reconnect`
+  (D§8.7, slice M2.4d), `/mouse` (D§8.1, slice M2.4g), `/refresh` (D§6.4,
+  slice M4.1e1), `/keys`, `/quit` and, where the server has no commands,
+  `/help` (slice M3.1b2) run here, as do the others that D§8.7 lists as the
+  client's own, and any other goes to the server as a `command` (D§8.7, slice
+  M3.1b2, brief docs/briefs/M3.1b2.md); `//` sends the line without its first
+  `/`. A paste only inserts (Paste, below). Rooms with a draft have no mark in
+  the sidebar (7A).
 - **`Up` in an empty input** (decision 1) enters selection mode on the newest
   message. `e` then edits it if it is mine. `up_edits_last = true` in the
   config restores the Slack habit (built in M3.5a3, `docs/briefs/M3.5a3.md`;
@@ -4307,19 +4330,25 @@ A test walks the binding table and fails if an action has only extras.
   multiplexer can arrive as `Alt+Up` (the terminal input decodes both
   alike), and changes the room; the room left keeps its draft.
 - **While a popup is open**, `Ctrl+N`/`Ctrl+P`, `Up`/`Down`, and
-  `Tab`/`Shift+Tab` move in the popup, and Enter chooses (UX-13; in the
-  command list it runs most commands that take no words, D§8.3). The
-  completion popup (slice M3.1c1, `docs/briefs/M3.1c1.md`, B5–B9) also
-  closes on `Left`, `Right`, `Ctrl+U`, `Ctrl+J`, `Shift+Up`/`Shift+Down`
-  and `PgUp`/`PgDn`, and on `Ctrl+O`, `Ctrl+K`, `Ctrl+/`, `F1`, `F2` and
-  `F3`, which then do what they do; `Ctrl+L`, `Ctrl+T` and `Ctrl+Y`
-  leave it open; an `Alt+<key>` with no binding is `Esc`, then the key,
-  so it closes the popup and types the key. Without keyboard
-  enhancements, a `Ctrl+J` on the popup is `Enter` (a `\n` may be
-  Return, and a typed one runs a one-line command there anyway), as in
-  selection mode; a chosen name holds the popup closed (as `Esc` does)
-  until `Tab`, a room switch, or a draft that is no longer a command
-  word (`compSync`), so the next `Enter` sends it.
+  `Tab`/`Shift+Tab` move in the popup, and Enter chooses (UX-13; in the command
+  list it runs most commands that take no words, D§8.3). The completion popup
+  (slice M3.1c1, `docs/briefs/M3.1c1.md`, B5–B9) also closes on `Left`,
+  `Right`, `Ctrl+U`, `Ctrl+J`, `Shift+Up`/`Shift+Down` and `PgUp`/`PgDn`, and
+  on `Ctrl+O`, `Ctrl+K`, `Ctrl+/`, `F1`, `F2` and `F3`, which then do what they
+  do; `Ctrl+L`, `Ctrl+T` and `Ctrl+Y` leave it open; the moving keys of slice
+  M4.1b close it and move, also with nowhere to go, and open none (a list
+  closed so stays closed for its word until `Tab`, as after `Esc`; a word they
+  reach from outside it, a `/` word too, waits for typing or `Tab`; a room
+  switch and back ends the wait of a `/` word and opens its list, as on a `/`
+  draft that no key moved in), while `Ctrl+W`, `Alt+Backspace` and `Delete`
+  leave it to follow the text, as `Backspace` does; an `Alt+<key>` with no
+  binding is `Esc`, then the key, so it closes the popup and types the key (one
+  of M4.1b's keys does nothing then: "The input", above). Without keyboard
+  enhancements, a `Ctrl+J` on the popup is `Enter` (a `\n` may be Return, and a
+  typed one runs a one-line command there anyway), as in selection mode; a
+  chosen name holds the popup closed (as `Esc` does) until `Tab`, a room
+  switch, or a draft that is no longer a command word (`compSync`), so the next
+  `Enter` sends it.
 - **`?` is an ordinary character in the input.** It opens help only in
   selection mode (UX-11), whose status-bar hint names it (`? help · i write`);
   the input's hint says `Esc messages`, the way there (in a bar too narrow for
@@ -4376,21 +4405,23 @@ A test walks the binding table and fails if an action has only extras.
   paste arrives bracketed, its line break kept. Whether a word typed by
   sliding, or a suggested one, arrives in one write with its Return was not
   tried: with the phone checks at M5.
-- **Terminal baseline** (docs/TERMINALS.md). Every key of the "Always
-  arrives" column is required of every supported terminal: Return, Tab,
-  Esc, the arrows, Backspace, Space, the Ctrl+letters, and the plain keys
-  bound in selection mode, the digits, `?`, `+`, and `/`. The mouse wheel
-  is in that column for scrolling but stays optional, as do the extras.
+- **Terminal baseline** (docs/TERMINALS.md). Every key of the "Always arrives"
+  column is required of every supported terminal, but those not required yet
+  (`assumedKeys` in `internal/ui/bindings_test.go`, `Delete` among them):
+  Return, Tab, Esc, the arrows, Backspace, Space, the Ctrl+letters, and the
+  plain keys bound in selection mode, the digits, `?`, `+`, and `/`. The mouse
+  wheel is in that column for scrolling but stays optional, as do the extras.
   Return sent as `\n` is a gap that `return_key = "lf"` covers; `^H` for
   Backspace arrives as `Ctrl+H`, which deletes backward by default.
   `apron-tui keys --record` saves what a terminal sends for a fixed list of
   keys, and a test replays each recording through Bubble Tea's decoder: a
   required key that does not decode as expected fails CI, until a fallback
   binding is added or the gap is accepted with the user's OK. The supported
-  terminals are rex (phone and macOS app), Terminal.app, Ghostty, and
-  LXTerminal on the Pi; Windows only through WSL. When the binding table
-  lands (M2), a test checks that every always-arriving key in it is a
-  required step of the recording script, so the two lists cannot drift.
+  terminals are rex (phone and macOS app), Terminal.app, Ghostty, and LXTerminal
+  on the Pi; Windows only through WSL. When the binding table lands (M2), a test
+  checks that every always-arriving key in it is a required step of the
+  recording script or is in `assumedKeys`, with its reason, so the two lists
+  cannot drift.
 - **Settings, not rules.** `return_key` and every binding above are
   defaults that the config can change. Rebinding `Ctrl+H` in a terminal
   that sends `^H` for Backspace leaves Backspace without effect: the UI says
@@ -4400,9 +4431,11 @@ A test walks the binding table and fails if an action has only extras.
   the notice).
 - Bindings are to be changeable in the config (BACKLOG "Key profiles").
   docs/GUIDE.md notes that zellij's default keys take `Ctrl+T`, `Ctrl+N`,
-  `Ctrl+P`, `Ctrl+H`, `Ctrl+O`, `Alt+Up` and `Alt+Down`; each of these
-  actions also has a slash command or another key (`Ctrl+K` for `Ctrl+O`),
-  and zellij's locked mode passes them all.
+  `Ctrl+P`, `Ctrl+H`, `Ctrl+O`, `Alt+Up` and `Alt+Down`; each of these actions
+  also has a slash command or another key (`Ctrl+K` for `Ctrl+O`), and zellij's
+  locked mode passes them all. It takes `Alt+Left`, `Alt+Right` and `Alt+F` too
+  (slice M4.1b): `Ctrl+Left` and `Ctrl+Right` move by a word instead, or
+  `Alt+B` to the left.
 
 **Line endings** (V-UX-3). A phone keyboard, a multiplexer, and a paste can
 each deliver a line break as `\r`, `\n`, or `\r\n`.

@@ -510,7 +510,8 @@ func (m *Shell) mouseLine(text string, f []string) tea.Cmd {
 		return m.say("/mouse takes nothing after it", stWarn)
 	}
 	m.remember(text) // it ran: saved (history.go, B1 of M2.3e)
-	m.draft, m.back, m.inTop = nil, 0, 0
+	m.clearText()
+	m.inTop = 0
 	return m.toggleMouse()
 }
 

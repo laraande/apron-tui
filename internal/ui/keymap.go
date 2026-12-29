@@ -165,7 +165,8 @@ func (m *Shell) enterWaits() bool {
 
 // escThenKey is Alt+key in the input as Esc, then the key: Esc then a
 // key, typed quickly through a multiplexer, arrives as Alt+key
-// (docs/DESIGN.md §8.2, V-UX-8).
+// (docs/DESIGN.md §8.2, V-UX-8). Where the Esc stays in the input, one
+// of M4.1b's keys then does nothing (its B7; spentByEsc).
 func (m *Shell) escThenKey(msg tea.KeyPressMsg) tea.Cmd {
 	if m.slash != nil {
 		// M4.1a2, B22: the line ends, and the key does nothing where it
@@ -179,7 +180,11 @@ func (m *Shell) escThenKey(msg tea.KeyPressMsg) tea.Cmd {
 		// (M4.1a1, B21).
 		return nil
 	}
-	return m.key(withoutAlt(msg))
+	plain := withoutAlt(msg)
+	if m.spentByEsc(plain) {
+		return nil // M4.1b, B7
+	}
+	return m.key(plain)
 }
 
 // withoutAlt is Alt+key as the key alone, with its text.
@@ -233,6 +238,10 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	case actDeleteLine:
 		m.deleteLine()
 		m.userEmptiedSlash()
+	case actLineStart, actLineEnd, actRowStart, actRowEnd, actWordLeft, actWordRight:
+		m.moveDraft(a)
+	case actDeleteWord, actDeleteAfter:
+		m.deleteKeyed(a, k)
 	case actCommandLine:
 		return m.openSlash(), true
 	case actSetReturn, actAddServer, actNick, actJoin, actRefresh, actCreate, actCreatePrivate, actThread, actLeave, actRename, actTopic, actInvite, actRemove:

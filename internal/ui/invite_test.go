@@ -1170,7 +1170,7 @@ func TestInviteAnswerAfterViewMoved(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			m, _, _ := peopleShell(client.Person{UserID: "u_99", Name: "u_42"})
-			m.drafts = map[roomRef]draftState{other: {text: []rune("half typed")}}
+			m.drafts = map[roomRef]draftState{other: {text: textOf([]rune("half typed"))}}
 			joinLineRun(m, "/invite @u_42")
 			var rooms []string
 			m.writeMember = func(_ int, room, _ string, _ bool) (uint64, error) {
@@ -1191,7 +1191,7 @@ func TestInviteAnswerAfterViewMoved(t *testing.T) {
 				t.Errorf("in view: draft %q, history %q", string(m.draft), m.historyHere())
 			}
 			if d, ok := m.drafts[roomRef{0, "ops"}]; ok {
-				t.Errorf("the line stays parked: %q", string(d.text))
+				t.Errorf("the line stays parked: %q", string(d.text.draft))
 			}
 			k, ok := m.histKeyOf(other)
 			if !ok {
@@ -1213,8 +1213,8 @@ func TestInviteQuestionNoAndIgnored(t *testing.T) {
 	m.goTo(roomRef{0, "general"})
 	m.swapDraft()
 	keys(m, "n")
-	if d := m.drafts[roomRef{0, "ops"}]; string(d.text) != "/invite @u_42" || len(rec.rec) != 0 {
-		t.Errorf("parked %q, writes %v", string(d.text), rec.rec)
+	if d := m.drafts[roomRef{0, "ops"}]; string(d.text.draft) != "/invite @u_42" || len(rec.rec) != 0 {
+		t.Errorf("parked %q, writes %v", string(d.text.draft), rec.rec)
 	}
 
 	m, rec = askedShell(t, "/invite @u_42")
@@ -1353,7 +1353,7 @@ func TestInviteAnswerRechecks(t *testing.T) {
 			}
 			continue
 		}
-		if len(rec.rec) != 0 || string(m.draft) != tc.line && string(m.drafts[roomRef{0, "ops"}].text) != tc.line {
+		if len(rec.rec) != 0 || string(m.draft) != tc.line && string(m.drafts[roomRef{0, "ops"}].text.draft) != tc.line {
 			t.Errorf("%s: writes %v, draft %q", tc.name, rec.rec, string(m.draft))
 		}
 		if strings.TrimPrefix(noteText(m), "! ") != tc.want {

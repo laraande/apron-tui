@@ -54,11 +54,11 @@ apps use for editing.
    good `Ctrl` keys.
 5. **A well-known key keeps its meaning.** `Ctrl+Z` is undo and `Ctrl+Y`
    puts text back.
-6. **Every action has a key or command that every terminal sends.** Keys
-   with `Alt`, `Shift`, `F1`–`F12`, `Home`, `End`, `PgUp` and `PgDn` are
-   extras (docs/DESIGN.md §8.3). Two actions have only extras: moving by a
-   word, and to the start or end of the row on screen. Without those keys,
-   `←` and `→` get there a character at a time.
+6. **Every action has a key or command that every terminal sends.** Keys with
+   `Alt` or `Shift`, `Ctrl` with an arrow, `Ctrl+/`, `F1`–`F12`, `Home`, `End`,
+   `PgUp` and `PgDn` are extras (docs/DESIGN.md §8.3). Two actions have only
+   extras: moving by a word, and to the start or end of the row on screen.
+   Without those keys, `←` and `→` get there a character at a time.
 7. **Deleting a message asks first**, since it cannot be undone. Dropping an
    unsent one does not ask: nobody else has seen it.
 
@@ -73,11 +73,11 @@ The status bar says `WRITE` here.
 | Cancel a reply, an edit or a thread's title | `Esc` | now | The first `Esc` only cancels |
 | Go to the messages | `Esc`; `↑` in an empty input | now | `↑` needs no wait in tmux, which holds `Esc` for a moment |
 | Edit your last message | `↑` until it is selected, then `e` | now | In most chat apps `↑` edits it at once: `up_edits_last = true` does that |
-| Start, end of the line | `Ctrl+A`, `Ctrl+E` | M4.1 | Every shell |
-| Start, end of the row on screen | `Home`, `End` | M4.1 | A long line takes several rows |
-| A word left, right | `Alt+←`, `Alt+→`, `Ctrl+←`, `Ctrl+→`, `Alt+B`, `Alt+F` | M4.1 | The Mac's and the shell's keys |
-| Delete the word before | `Ctrl+W`; `Alt+Backspace` | M4.1 | Every shell |
-| Delete the character after | `Delete` | M4.1 | Its usual meaning |
+| Start, end of the line | `Ctrl+A`, `Ctrl+E` | now | Every shell |
+| Start, end of the row on screen | `Home`, `End` | now | A long line takes several rows |
+| A word left, right | `Alt+←`, `Alt+→`, `Ctrl+←`, `Ctrl+→`, `Alt+B`, `Alt+F` | now | The Mac's and the shell's keys |
+| Delete the word before | `Ctrl+W`; `Alt+Backspace` | now | Every shell |
+| Delete the character after | `Delete` | now | Its usual meaning |
 | Delete to the end of the line | `Ctrl+K`, with text after the cursor | M4.1 | Every shell. With no text after the cursor it opens the room switcher: see [below](#choices-that-were-close). At the end of a line with more lines under it, it does nothing |
 | Delete to the start of the line | `Ctrl+U` | M4.1 | Most shells; pairs with `Ctrl+K`. Today it deletes the whole line |
 | Put back what was deleted | `Ctrl+Y` | M4.1 | Bash, Claude Code, WeeChat and irssi. Today it turns the mouse on or off |
@@ -284,12 +284,12 @@ What the guidance says:
 
 | What | Takes | Use instead |
 |---|---|---|
-| zellij, unless locked | `Ctrl+` `G` `P` `T` `N` `H` `S` `O` `B` `Q`; `Alt+↑↓` and several letters | `Ctrl+K` for rooms, `Ctrl+X` `Ctrl+E` for the editor, `n` and `1`–`9` on a message |
+| zellij, unless locked | `Ctrl+` `G` `P` `T` `N` `H` `S` `O` `B` `Q`; `Alt` with an arrow, and with several letters, `F` among them | `Ctrl+←`, `Ctrl+→` and `Alt+B` for a word; `Ctrl+K` for rooms, `Ctrl+X` `Ctrl+E` for the editor, `n` and `1`–`9` on a message |
 | Chrome on a Mac, in every app | `Ctrl+G`, for Gemini | `Ctrl+X` `Ctrl+E`; or turn it off in Chrome: Settings, Gemini in Chrome, "Show Gemini in Mac menu bar and turn on keyboard shortcut on Mac" |
 | screen | `Ctrl+A` | `Home`, or `Ctrl+A` then `a` |
 | tmux | `Ctrl+B`; holds `Esc` for a moment | `↑` in an empty input |
 | macOS, in every app | `Ctrl+←` and `Ctrl+→`, to change spaces | `Alt+←` and `Alt+→`; or turn it off: System Settings, Keyboard, Keyboard Shortcuts, Mission Control |
-| Terminal.app | `Alt`, until "Use Option as Meta key" is on; `Home`, `End`, `PgUp` and `PgDn`; `Ctrl+/` | the key in the same table without them, if it has one; `F1` for the help |
+| Terminal.app | `Alt`, until "Use Option as Meta key" is on; `Home`, `End`, `PgUp` and `PgDn`; `Ctrl+/` | the key in the same table without them, if it has one, such as `Ctrl+W` for `Alt+Backspace`; `Ctrl+←` and `Ctrl+→` for a word, once macOS leaves them; else `←` and `→`; `F1` for the help |
 
 What each terminal was seen to send is in [TERMINALS.md](TERMINALS.md).
 On 2026-12-28 every key that `apron-tui keys --record` asks for, the new ones

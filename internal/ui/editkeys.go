@@ -1,0 +1,156 @@
+package ui
+
+import (
+	"slices"
+	"unicode"
+	"unicode/utf8"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/laraande/apron-tui/internal/sanitize"
+)
+
+// The input's keys that move and delete further than one cluster (slice
+// M4.1b, docs/briefs/M4.1b.md): by a word, to the start and end of the line
+// typed and of the row on screen, and the deletions of a word and of the
+// character after the cursor.
+
+// movesDraft reports an action that moves the cursor (B1–B3).
+func movesDraft(a action) bool { return a >= actLineStart && a <= actWordRight }
+
+// editsDraft reports one of the slice's actions, a move or a deletion.
+func editsDraft(a action) bool { return a >= actLineStart && a <= actDeleteAfter }
+
+// wordRune reports a rune of a word: a letter or digit of any script
+// (B4). A cluster counts by its first rune.
+func wordRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+
+func notWordRune(r rune) bool { return !wordRune(r) }
+
+func notSpace(r rune) bool { return !unicode.IsSpace(r) }
+
+// skipBack goes back from boundary i of b over the clusters that in takes,
+// and gives the boundary it stops at.
+func (d *draftText) skipBack(b []int, i int, in func(rune) bool) int {
+	for i > 0 && in(d.draft[b[i-1]]) {
+		i--
+	}
+	return i
+}
+
+// wordLeft is the start of the word before the cursor, or of the one it is
+// in; the text's start with no word left (B3).
+func (d *draftText) wordLeft() int {
+	b := d.bounds()
+	i, _ := slices.BinarySearch(b, d.pos())
+	i = d.skipBack(b, i, notWordRune)
+	return b[d.skipBack(b, i, wordRune)]
+}
+
+// wordRight is the end of the word after the cursor, or of the one it is
+// in; the text's end with no word left (B3).
+func (d *draftText) wordRight() int {
+	b := d.bounds()
+	i, found := slices.BinarySearch(b, d.pos())
+	if !found {
+		i-- // inside a cluster (B6): that one
+	}
+	for i < len(b)-1 && notWordRune(d.draft[b[i]]) {
+		i++
+	}
+	for i < len(b)-1 && wordRune(d.draft[b[i]]) {
+		i++
+	}
+	return b[i]
+}
+
+// spaceWordStart is where Ctrl+W deletes back to: over the spaces and line
+// breaks before the cursor, then back to the next one (B5).
+func (d *draftText) spaceWordStart() int {
+	b := d.bounds()
+	i, _ := slices.BinarySearch(b, d.pos())
+	i = d.skipBack(b, i, unicode.IsSpace)
+	return b[d.skipBack(b, i, notSpace)]
+}
+
+// nextBound is the end of the cluster after the cursor, or of the one it is
+// in; the text's end at the end.
+func (d *draftText) nextBound() int {
+	for _, x := range d.bounds() {
+		if x > d.pos() {
+			return x
+		}
+	}
+	return len(d.draft)
+}
+
+// rowSpan is where Home and End go: the start and end of the row on screen
+// that the cursor is drawn on (B2). Where the line goes on in the next row,
+// the end is before the row's last cluster, since the place after it is
+// drawn there.
+func (m *Shell) rowSpan() (start, end int) {
+	rows, cr, _, _ := m.inputShape(m.width, m.height)
+	start = rows[cr].off
+	end = start + utf8.RuneCountInString(rows[cr].text)
+	if cr+1 < len(rows) && rows[cr+1].off == end { // else a \n is between
+		last := 0
+		sanitize.Clusters(rows[cr].text, func(c string, _ int) bool {
+			last = utf8.RuneCountInString(c)
+			return true
+		})
+		end -= last
+	}
+	return start, end
+}
+
+// moveDraft is a move's key (B1–B3). It never opens a completion list
+// (B9; compSync).
+func (m *Shell) moveDraft(a action) {
+	switch a {
+	case actLineStart:
+		start, _ := m.lineAt(m.pos())
+		m.setPos(start)
+	case actLineEnd:
+		_, end := m.lineAt(m.pos())
+		m.setPos(end)
+	case actRowStart:
+		start, _ := m.rowSpan()
+		m.setPos(start)
+	case actRowEnd:
+		_, end := m.rowSpan()
+		m.setPos(end)
+	case actWordLeft:
+		m.setPos(m.wordLeft())
+	case actWordRight:
+		m.setPos(m.wordRight())
+	}
+	m.comp.jumped = true
+}
+
+// deleteKeyed is a deletion's key k (B5, B6). One that takes something
+// counts as typing (B8). One that empties the command line ends it, back
+// in MESSAGES or ROOMS (slashReturns), where these keys do nothing: held
+// down, k never reaches the draft that comes back (B10).
+func (m *Shell) deleteKeyed(a action, k string) {
+	from, to := m.pos(), m.pos()
+	switch {
+	case a == actDeleteAfter:
+		to = m.nextBound()
+	case k == "ctrl+w":
+		from = m.spaceWordStart()
+	default: // Alt+Backspace
+		from = m.wordLeft()
+	}
+	if from == to {
+		return
+	}
+	m.cutRange(from, to)
+	m.wrote = true
+	m.userEmptiedSlash()
+}
+
+// spentByEsc reports that the Esc of an Alt+key stayed in the input and the
+// key alone, plain, is one of the slice's, which then does nothing (B7).
+func (m *Shell) spentByEsc(plain tea.KeyPressMsg) bool {
+	return m.top() == modeInput && editsDraft(lookup(plain.String(), modeInput, len(m.draft) == 0))
+}

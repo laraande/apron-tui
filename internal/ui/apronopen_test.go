@@ -235,8 +235,8 @@ func TestApronOpenAsFromSwitcher(t *testing.T) {
 			if m.drafts == nil {
 				m.drafts = map[roomRef]draftState{}
 			}
-			m.drafts[labRef] = draftState{text: []rune("changed"),
-				edit: &editDraft{loaded: "old", room: typedName("Lab"), aside: draftState{text: []rune("half")}}}
+			m.drafts[labRef] = draftState{text: textOf([]rune("changed")),
+				edit: &editDraft{loaded: "old", room: typedName("Lab"), aside: draftState{text: textOf([]rune("half"))}}}
 			keys(m, "enter")
 			// M3.10k2, B16: it comes back, as from the switcher.
 			if m.edit == nil || string(m.draft) != "changed" || !m.editing() {

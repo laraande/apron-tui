@@ -325,13 +325,14 @@ func (m *Shell) startEdit(it *item, text string, base store.Message) tea.Cmd {
 		// end (each of which the input shows as a break); say so once.
 		note = m.say("hidden characters removed", stWarn)
 	}
-	m.edit = &editDraft{base: base, loaded: string(cleanLoad(cur)), aside: draftState{m.draft, m.back, m.reply, nil},
+	m.edit = &editDraft{base: base, loaded: string(cleanLoad(cur)), aside: draftState{m.draftText, m.reply, nil},
 		peek: m.reading(), user: m.servers[m.cur.srv].youID, markdown: md, formatLog: it.row.Msg.Log}
 	if m.reading() {
 		// Its name, for the words when a sign-out takes the room's row.
 		m.edit.room = m.roomName(m.cur.srv, m.cur.id)
 	}
-	m.draft, m.back, m.inTop, m.reply = slices.Clone(back), 0, 0, nil
+	m.replaceText(slices.Clone(back))
+	m.inTop, m.reply = 0, nil
 	m.comp.closed = false
 	m.toInput()
 	return note
@@ -432,7 +433,8 @@ func (m *Shell) saveToDraft(e client.OutboxEntry) tea.Cmd {
 		return nil
 	}
 	m.dropOut(i, e.Key)
-	m.draft, m.inTop = join, 0
+	m.replaceText(join)
+	m.inTop = 0
 	m.setPos(len(back))
 	m.toInput()
 	if w := m.saveMayHave(d); w != "" {
@@ -459,7 +461,8 @@ func (m *Shell) cancelEdit() bool {
 // (B5).
 func (m *Shell) endEdit() {
 	a, thread, closed := m.edit.aside, m.edit.thread, m.edit.closed
-	m.draft, m.back, m.reply, m.edit = a.text, a.back, a.reply, nil
+	m.restoreDraft(a.text)
+	m.reply, m.edit = a.reply, nil
 	m.inTop = 0
 	m.comp.closed = false
 	if thread {

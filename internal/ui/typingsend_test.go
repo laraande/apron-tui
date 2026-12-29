@@ -248,7 +248,7 @@ func TestTypingSentNotWritten(t *testing.T) {
 		got := hookTyping(m)
 		m.cur, m.draftAt = roomRef{0, ""}, roomRef{0, ""}
 		m.draft, m.wrote = []rune("typed before"), true
-		m.drafts = map[roomRef]draftState{{0, "random"}: {text: []rune("parked")}}
+		m.drafts = map[roomRef]draftState{{0, "random"}: {text: textOf([]rune("parked"))}}
 		goRoom(m, roomRef{0, "random"})
 		if string(m.draft) != "parked\ntyped before" {
 			t.Fatalf("draft %q", string(m.draft))

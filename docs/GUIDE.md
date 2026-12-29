@@ -1913,6 +1913,27 @@ its place there). `←`/`→` move in the text, `↑`/`↓` move between its lin
 `Backspace` (or `Ctrl+H`) deletes, and `Ctrl+U` deletes the line the cursor is
 on.
 
+Further moves and deletions, for the input only:
+
+| Key | What it does |
+|---|---|
+| `Ctrl+A`, `Ctrl+E` | Start, end of the line you typed, however many rows it takes |
+| `Home`, `End` | Start, end of the row on screen. Where the line goes on in the next row, `End` stops before the row's last character |
+| `Alt+←`, `Ctrl+←`, `Alt+B` | A word left |
+| `Alt+→`, `Ctrl+→`, `Alt+F` | A word right |
+| `Ctrl+W` | Deletes the spaces and line breaks before the cursor, then back to the next one. At the start of a line it joins the line above and takes its last word |
+| `Alt+Backspace` | Deletes back to where a word left would go |
+| `Delete` | Deletes the character after the cursor; at the end of a line, the line break |
+
+A word is a run of letters and digits: punctuation, `_` and emoji are between
+words. Not every terminal sends `Home`, `End`, the `Ctrl` arrows or a key with
+`Alt` (`Alt+←`, `Alt+→`, `Alt+B`, `Alt+F`, `Alt+Backspace`):
+[KEYS.md](KEYS.md#keys-that-something-else-takes) says what takes them, and
+which key does the same, if one does. `←` and `→` always work, a character at
+a time, and `Ctrl+W` deletes a word. In screen, `Ctrl+A` is screen's own key:
+press `Ctrl+A` then `a`. With a completion list open, a key that moves closes
+it; `Ctrl+W`, `Alt+Backspace` and `Delete` leave it to follow the text.
+
 Each room keeps its own draft while apron-tui runs.
 
 ### Unsent messages
@@ -2237,7 +2258,9 @@ text that is not one command says `a command starts with one /`.
 
 `Esc` ends the line (with a list of people, rooms or emoji open, the first
 `Esc` closes only that list), and so does deleting all its text (`Backspace`,
-`Ctrl+U`). When it ends you are back where you were, in the messages or the
+`Ctrl+U`, `Ctrl+W`, `Alt+Backspace` or `Delete`; one of the last three, held
+down, then does nothing more). The other keys that edit the input edit the
+line too. When it ends you are back where you were, in the messages or the
 sidebar cursor. Three cases differ: after a `/join` of a room you are in
 already you are in the input, in that room; with the sidebar gone, or while a
 room that the command makes or joins is still to open, you are in the messages.
@@ -2310,13 +2333,21 @@ line as before. A paste the terminal does not mark (see [Pasting](#pasting))
 arrives as typed keys, so it can open the list, and a line break at its end
 then chooses a row instead of sending.
 
-`←`, `→`, `Ctrl+U`, `Ctrl+J`, `Shift+↑`/`Shift+↓` and `PgUp`/`PgDn` close it
-and do what they do in the input; where the terminal cannot tell `Ctrl+J` from
-a Return that sends `\n`, `Ctrl+J` is `Enter` while the list is open;
-`Ctrl+O`, `Ctrl+K`, `F1`, `Ctrl+/`, `F2` and `F3` close it and open their
-overlay; `Ctrl+L`, `Ctrl+T` and `Ctrl+Y` leave it open; `Alt` with a key it
-has no use for is `Esc`, then the key. Taps and the mouse wheel do nothing
-while it is open.
+`←`, `→`, `Ctrl+U`, `Ctrl+J`, `Shift+↑`/`Shift+↓` and `PgUp`/`PgDn` close it and
+do what they do in the input, as do the keys that move by a word, a line or a
+row (`Ctrl+A`, `Ctrl+E`, `Home`, `End` and the word keys). A list closed this
+way stays closed for that word until you press `Tab`, as after `Esc`. The keys
+that move by a word, a line or a row open no list either: a word they reach from
+outside it waits until you type or press `Tab`. Going to another room and back
+opens the list of commands again, whether a key moved in the word or not; a `#`,
+`@` or `:` word then waits until you type or press `Tab`. `Ctrl+W`,
+`Alt+Backspace` and `Delete` leave the list to follow the text; where the
+terminal cannot tell `Ctrl+J` from a Return that sends `\n`, `Ctrl+J` is `Enter`
+while the list is open; `Ctrl+O`, `Ctrl+K`, `F1`, `Ctrl+/`, `F2` and `F3` close
+it and open their overlay; `Ctrl+L`, `Ctrl+T` and `Ctrl+Y` leave it open; `Alt`
+with a key it has no use for is `Esc`, then the key ([tmux](#tmux) names the
+keys that then do nothing). Taps and the mouse wheel do nothing while it is
+open.
 
 When the server offers its commands (the `ext:command_list` extension), they
 are listed after apron-tui's own, each as `/name hint` with its description:
@@ -2623,16 +2654,22 @@ formatted.
 
 ### tmux
 
-In tmux, a lone `Esc` arrives only after tmux's `escape-time` (`set -sg
-escape-time 10` in `~/.tmux.conf` shortens it); `Up` in an empty input enters
-selection mode without the wait, unless `up_edits_last` is set. The other way
-round, `Esc` then a key typed quickly can arrive as `Alt` and that key: in the
-input, apron-tui takes an `Alt` key it has no use for as `Esc`, then the key
-(`Alt+D` then drops no unsent message). `Esc` then `↑` can arrive as `Alt+↑`,
-the previous room; your draft stays in the room you left.
-For [`y`](#copying-a-message-y), [`o`](#the-links-of-a-message-o) and the
-sign-in link to reach your clipboard, tmux needs `set -g set-clipboard on`.
-For sharp pictures it needs `set -g allow-passthrough on`: see [Image
+In tmux, a lone `Esc` arrives only after tmux's `escape-time`
+(`set -sg escape-time 10` in `~/.tmux.conf` shortens it); `Up` in an empty
+input enters selection mode without the wait, unless `up_edits_last` is set.
+The other way round, `Esc` then a key typed quickly can arrive as `Alt` and
+that key: in the input, apron-tui takes an `Alt` key it has no use for as
+`Esc`, then the key (`Alt+D` then drops no unsent message). `Alt+←`, `Alt+→`,
+`Alt+B`, `Alt+F` and `Alt+Backspace` edit the input instead (see [Typing and
+sending](#typing-and-sending)), so `Esc` then one of those keys typed quickly
+moves or deletes a word. Where the `Esc` stays in the input (it closed a list,
+or cancelled a reply, an edit or a thread's title), `Delete`, `Home`, `End`,
+`Ctrl+A`, `Ctrl+E`, `Ctrl+W`, `Ctrl+←` and `Ctrl+→` do nothing after it: `Esc`
+then `Delete` typed quickly cancels the reply and deletes no text. `Esc` then
+`↑` can arrive as `Alt+↑`, the previous room; your draft stays in the room you
+left. For [`y`](#copying-a-message-y), [`o`](#the-links-of-a-message-o) and the
+sign-in link to reach your clipboard, tmux needs `set -g set-clipboard on`. For
+sharp pictures it needs `set -g allow-passthrough on`: see [Image
 previews](#image-previews).
 
 ### zellij
@@ -2644,10 +2681,12 @@ for `Ctrl+T`; `Ctrl+K` for `Ctrl+O`; `Ctrl+K`, `n`, or `1`–`9` in selection
 mode or the sidebar cursor, to change rooms;
 `↑`/`↓` in the switcher, the history list and the command list; `Ctrl+R` for
 the input history; `Backspace` for `Ctrl+H`, except in a terminal that sends
-`^H` for Backspace. zellij also takes `Alt` with `h`, `j`, `k`, `l` and a few
-other letters, so `Esc` then one of them typed quickly can move zellij's focus
-instead (`Up` in an empty input enters selection mode without `Esc`, unless
-`up_edits_last` is set), and in `apron-tui keys --record` it takes `Ctrl+B`.
+`^H` for Backspace. It takes `Alt+←`, `Alt+→` and `Alt+F` too: `Ctrl+←` and
+`Ctrl+→` move by a word instead, or `Alt+B` to the left. zellij also takes
+`Alt` with `h`, `j`, `k`, `l` and a few other letters, so `Esc` then one of
+them typed quickly can move zellij's focus instead (`Up` in an empty input
+enters selection mode without `Esc`, unless `up_edits_last` is set), and in
+`apron-tui keys --record` it takes `Ctrl+B`.
 To pass every key but `Ctrl+G` to apron-tui, press `Ctrl+G` to lock zellij
 (again to unlock it); zellij's "Unlock first" key preset starts locked.
 apron-tui's own keys cannot be changed yet.

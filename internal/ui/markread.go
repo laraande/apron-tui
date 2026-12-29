@@ -130,7 +130,8 @@ func (m *Shell) markLine(text string, f []string) tea.Cmd {
 		return m.say(why, stPlain) // the draft stays, unsaved (B12)
 	}
 	m.remember(text) // it ran: saved (history.go, B1)
-	m.draft, m.back, m.inTop = nil, 0, 0
+	m.clearText()
+	m.inTop = 0
 	return m.markRead(all)
 }
 
