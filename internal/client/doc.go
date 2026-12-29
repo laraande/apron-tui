@@ -74,14 +74,16 @@
 //     interfaces, and the Session methods (Send, SendCommand, RetrySend,
 //     DiscardSend, Adopt). outboxstep.go: the step, which writes the heads
 //     that can go and arms the timer for the next mark. outboxreply.go: the
-//     replies to its writes. outboxidentity.go: what a lost connection
-//     and a sign-in, as the same user or another, do to its entries.
-//   - The writes, in their own files: command.go (command), name.go
-//     (me {name}), membership.go (the join and leave: room_join,
-//     room_leave), roomwrites.go (room_set: create and change; and the
-//     add and remove of someone: room_join, room_leave with a user_id),
-//     saves.go (an edit, a delete or a move of a message), reaction.go (a
-//     reaction: the user's set on a message). joinwrite.go: the join a
+//     replies to its writes. outboxunanswered.go: an entry's writes that
+//     have no answer, and whether one may have run. outboxidentity.go: what
+//     a lost connection and a sign-in, as the same user or another, do to
+//     its entries.
+//   - The writes, in their own files. command.go: command. name.go: me
+//     {name}. membership.go: the join and leave (room_join, room_leave).
+//     roomwrites.go: room_set (create and change), and the add and remove
+//     of someone (room_join, room_leave with a user_id). saves.go: an edit,
+//     a delete or a move of a message. reaction.go: a reaction (the user's
+//     set on a message). joinwrite.go: the join a
 //     post, a reaction, an edit, a deletion or a new thread waits for.
 //   - commandlist.go: the server's command list (ext:command_list).
 //   - people.go: the people index (Session.People).
@@ -175,14 +177,16 @@
 //   - follow… (signin.go): a sign-in started from inside the UI.
 //
 // PeopleIndexed (people.go) says a new people index is published
-// (Session.People); its UI case does nothing, as the compSync and draw
-// after every event read the new index.
+// (Session.People); its UI case has the panes built again (dirtyPanes), for
+// the names in their texts, and the compSync after every event reads the new
+// index.
 //
 // RoomReading (readroom.go) tells how reading a room not joined goes; its
-// UI case does nothing until slice M3.10i.
+// UI case, roomReading (internal/ui/openread.go), keeps that for the room
+// open to read, and says when a read failed or found nothing new.
 //
-// StatusResult, MuteResult, Marked and OutboxChanged each end in one
-// step that returns a command.
+// StatusResult, MuteResult, Marked, OutboxChanged, NotJoined and RoomReading
+// each end in one step that returns a command.
 //
 // # Commands from the UI
 //

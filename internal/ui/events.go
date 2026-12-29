@@ -38,8 +38,8 @@ import (
 // A StateChanged, SignedIn or IdentityChanged that ends the server's
 // waits does so in one step (endWaits, sessionwaits.go).
 //
-// StatusResult, MuteResult, Marked, OutboxChanged and NotJoined each end
-// in one step that returns a command (NotJoined keeps the last listing of
+// StatusResult, MuteResult, Marked, OutboxChanged, NotJoined and RoomReading
+// each end in one step that returns a command (NotJoined keeps the last listing of
 // the rooms not joined and ends the /join lines that wait for it, join.go).
 // RoomThreads is only kept, for the switcher (switcher.go); no /join line
 // waits for it. RoomsNamed adds to and renames the learned rooms
