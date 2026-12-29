@@ -44,15 +44,19 @@
   - A server that is not connected keeps its rooms in the list, and a line
     says that they may be out of date; a signed-out one has a line too.
     `nothing new` never shows alone when a server could not be asked.
-- **To decide on the mockup** (docs/mockups/inbox.html, with a proposal for
-  each): the key (docs/KEYS.md); the single list beside one with a heading
-  per server, both on a phone; what a room shows whose new messages are not
-  loaded; where the way back goes at 4 to 7 rows, with no header.
+- **Agreed on the mockup** (docs/mockups/inbox.html; the user, 2026-12-29),
+  whose page still calls them proposed, and lists the smaller choices:
+  - The key is `u`, on a message and in the room list; in the inbox it
+    closes it.
+  - A single list, with no heading per server.
+  - A room whose new messages are not loaded says so in one line, and the
+    inbox asks the server for nothing. Opening the room loads them.
+  - At 4 to 7 rows the way back is at the left of the status bar, before
+    the mode, in a room and in the switcher.
 - **Later:** a filter at the top, for direct messages (`All · Direct`) and
   perhaps for one server. Marking everything read from the inbox is not in
   the first version.
-- **Why later:** it needs an interactive mockup first, and M4.1 is being
-  built.
+- **Why later:** M4.1 is being built.
 - **Done when:** the inbox lists the unread rooms of every server, a tap
   and `Enter` open one, the way back shows the list without what was read,
   a server that is not connected is named, tests at 100, 72 and 44 columns
