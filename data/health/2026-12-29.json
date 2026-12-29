@@ -1,22 +1,22 @@
 {
  "date": "2026-12-29",
- "commit": "ab762db2051e54b3dcc1c80484383f7236adc664",
+ "commit": "22877cb3da8a5908553e1c18d764bdc75a8f1e87",
  "lines": {
   "ci": 1595,
-  "docs": 73574,
+  "docs": 74015,
   "integration": 1931,
-  "production": 60266,
-  "testdata": 25978,
+  "production": 60749,
+  "testdata": 26219,
   "testinfra": 3275,
-  "tests": 166731,
+  "tests": 168110,
   "tooling": 22215,
   "website": 22221
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 27606,
-   "tests": 75954
+   "code": 28089,
+   "tests": 77333
   },
   {
    "path": "internal/client",
@@ -117,7 +117,7 @@
  "clones": [
   [
    "internal/ui/input.go:614,621",
-   "internal/ui/mouse.go:478,485",
+   "internal/ui/mouse.go:507,514",
    "internal/ui/prefs.go:125,132"
   ],
   [
@@ -137,8 +137,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3568,
- "avg_cyclo": 5.23,
+ "funcs": 3593,
+ "avg_cyclo": 5.24,
  "hot": [
   {
    "score": 106,
@@ -222,7 +222,7 @@
    "score": 54,
    "pkg": "ui",
    "func": "(*Shell).helpRows",
-   "at": "internal/ui/help.go:272"
+   "at": "internal/ui/help.go:273"
   },
   {
    "score": 49,
@@ -277,6 +277,12 @@
    "pkg": "client",
    "func": "(*loop).changeIdentity",
    "at": "internal/client/identity.go:158"
+  },
+  {
+   "score": 41,
+   "pkg": "ui",
+   "func": "(*Shell).key",
+   "at": "internal/ui/keymap.go:18"
   }
  ],
  "biggest": [
@@ -285,12 +291,12 @@
    "lines": 1384
   },
   {
-   "file": "internal/ui/outbox.go",
-   "lines": 1158
+   "file": "internal/ui/shell.go",
+   "lines": 1165
   },
   {
-   "file": "internal/ui/shell.go",
-   "lines": 1150
+   "file": "internal/ui/outbox.go",
+   "lines": 1158
   },
   {
    "file": "internal/client/outbox.go",
