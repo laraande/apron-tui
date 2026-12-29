@@ -1,22 +1,22 @@
 {
  "date": "2026-12-29",
- "commit": "699dffc0c5dd4b81c2fc52bb2db0b028f4a9fe9d",
+ "commit": "f4add3d6bbb2b2fc4149221241b4724d6eb46995",
  "lines": {
   "ci": 1595,
-  "docs": 74071,
+  "docs": 74365,
   "integration": 1931,
-  "production": 60749,
+  "production": 60931,
   "testdata": 26219,
   "testinfra": 3275,
-  "tests": 168110,
+  "tests": 168966,
   "tooling": 22215,
   "website": 22221
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 28089,
-   "tests": 77333
+   "code": 28271,
+   "tests": 78189
   },
   {
    "path": "internal/client",
@@ -116,11 +116,6 @@
  ],
  "clones": [
   [
-   "internal/ui/input.go:614,621",
-   "internal/ui/mouse.go:507,514",
-   "internal/ui/prefs.go:125,132"
-  ],
-  [
    "cmd/apron-tui/signals.go:70,82",
    "cmd/apron-tui/signals.go:89,101"
   ],
@@ -137,14 +132,14 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3593,
- "avg_cyclo": 5.24,
+ "funcs": 3613,
+ "avg_cyclo": 5.22,
  "hot": [
   {
    "score": 106,
    "pkg": "ui",
    "func": "(*Shell).prefsRows",
-   "at": "internal/ui/prefs.go:257"
+   "at": "internal/ui/prefs.go:258"
   },
   {
    "score": 69,
@@ -222,7 +217,7 @@
    "score": 54,
    "pkg": "ui",
    "func": "(*Shell).helpRows",
-   "at": "internal/ui/help.go:273"
+   "at": "internal/ui/help.go:281"
   },
   {
    "score": 49,
@@ -240,7 +235,7 @@
    "score": 48,
    "pkg": "ui",
    "func": "(*Shell).panelRows",
-   "at": "internal/ui/serverpanel.go:312"
+   "at": "internal/ui/serverpanel.go:313"
   },
   {
    "score": 46,
@@ -281,6 +276,12 @@
   {
    "score": 41,
    "pkg": "ui",
+   "func": "(*Shell).compKey",
+   "at": "internal/ui/completion.go:631"
+  },
+  {
+   "score": 41,
+   "pkg": "ui",
    "func": "(*Shell).key",
    "at": "internal/ui/keymap.go:18"
   }
@@ -292,23 +293,23 @@
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1165
+   "lines": 1164
   },
   {
    "file": "internal/ui/outbox.go",
-   "lines": 1158
+   "lines": 1159
   },
   {
    "file": "internal/client/outbox.go",
    "lines": 1103
   },
   {
-   "file": "internal/ui/input.go",
-   "lines": 1096
-  },
-  {
    "file": "internal/client/loop.go",
    "lines": 1067
+  },
+  {
+   "file": "cmd/apron-tui/tail.go",
+   "lines": 1062
   }
  ]
 }
