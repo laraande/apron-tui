@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 754,
+  "head": "58e98344a08f33e97a7a087f4dc551e0abb250d5",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "699dffc0c5dd4b81c2fc52bb2db0b028f4a9fe9d",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-29T15:29:18-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m4.1b.hc",
+      "sha256": "7b03ac729ea90fe86f4dace7563b5136a7fa8f514b03191fbd28d78c155762a1",
+      "checks": [
+        {
+          "label": "Ctrl+A and Ctrl+E go to the start and end of the line",
+          "result": "pass"
+        },
+        {
+          "label": "Alt+B, Alt+F and Alt with the arrows move by a word",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+W, Alt+Backspace and Delete delete",
+          "result": "pass"
+        },
+        {
+          "label": "Home and End go to the start and end of the row on screen",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=754",
+  "published_by": "laraande"
+}
