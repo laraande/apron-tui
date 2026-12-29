@@ -73,8 +73,8 @@ which they override. In particular, in scope here:
   skill's "secrets on disk" exclusion does not apply to tokens);
   `--debug` frame logs without redaction of tokens, codes and
   code_verifiers.
-- Embed or live URLs fetched over anything but https, or with
-  credentials.
+- Embed or live URLs fetched over anything but https (http is allowed
+  only when the server address itself is loopback), or with credentials.
 - Sign-in without the OAuth `state` check, without PKCE S256, or with a
   redirect other than loopback or a pasted redirect URL.
 - A token or account reaching the wrong server (tokens are keyed by the

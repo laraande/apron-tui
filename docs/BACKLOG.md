@@ -94,10 +94,11 @@ Entries: [backlog/bugs/](backlog/bugs/)
 ## Before the first release
 
 The first release waits for a real UX: 0.1.0, once apron-tui is a chat
-client used day to day in rex and its keys are reviewed ("Review every key"
-below, in slice M4.1a; the user's call, 2026-12-28; there is no earlier
-release of `login` and `tail` alone). Later versions follow M4 and M5. The
-name comes first because the release depends on it.
+client used day to day in rex, its keys are reviewed ("Review every key"
+below) and moved, which takes all of M4.1, and the binary has its name (the
+user's call, 2026-12-28; there is no earlier release of `login` and `tail`
+alone). Later versions follow M4 and M5. The name comes first because the
+release depends on it.
 The rules for how one version reads another's files are in docs/DESIGN.md
 §7.7.
 

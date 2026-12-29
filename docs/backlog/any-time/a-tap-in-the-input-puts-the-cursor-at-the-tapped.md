@@ -7,6 +7,7 @@
 - **Why later:** out of scope for M2.4g (2026-12-14). A draft's wrapped
   rows, wide characters and the rows out of view make the column a
   mapping of its own.
+- **When:** slice M4.1c (docs/PLAN.md) does it, with the input's new rows.
 - **Proposal:** map the cell through the rows the input draws
   (`inputLines`), never a second wrap; a tap past a row's end puts the
   cursor at its end.

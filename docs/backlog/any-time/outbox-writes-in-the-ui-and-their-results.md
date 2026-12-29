@@ -8,8 +8,8 @@
   reaching the UI; join, leave and the room writes, routed by kind with
   their results (M3.1d, M3.2; `ui/outbox.go`); the edit's save, its
   `saving…` and failure rows, and `changed meanwhile` offering `e` and
-  `x` but no `R` (M3.5a2, #504). Left:
-  - The delete and move saves' rows and words (M3.5a3, a4).
+  `x` but no `R` (M3.5a2, #504); the delete and move saves' rows and
+  words (M3.5a3, a4; #519, #526). Left:
   - `command`'s result can carry `embeds` with write URLs (spec 4.1):
     its body is not read yet (M4's uploads).
   - A write that sets state waiting on its room's failed recovery
@@ -17,6 +17,5 @@
     the row says why it waits.
 - **When:** each with the slice named beside it; the N143 row with the
   next slice that changes the outbox rows.
-- **Done when:** the delete and move saves have their rows, `command`'s
-  result reaches the upload slice, and a write waiting on a failed
-  recovery says so, each with a test.
+- **Done when:** `command`'s result reaches the upload slice, and a write
+  waiting on a failed recovery says so, each with a test.

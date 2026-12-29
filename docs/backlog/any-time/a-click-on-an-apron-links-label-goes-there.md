@@ -14,8 +14,8 @@
   joined) and a web address keep today's click, which selects the
   message. No setting of its own: `mouse = false` and `Ctrl+Y` turn
   clicks off. All the rows of a wrapped label count as the label.
-- **Why later:** M3 comes first. It also changes the rule that a tap
-  never opens a link (docs/DESIGN.md §8.1), and the choice of slice
+- **Why later:** it changes the rule that a tap never opens a link
+  (docs/DESIGN.md §8.1), and the choice of slice
   M3.10f that a click on a label selects the message, so the brief
   settles the new wording with the user.
 - **Done when:** tests show a click on a label going to a room, to a

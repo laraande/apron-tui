@@ -98,7 +98,7 @@ and adds something the user can run or check.
 | **M3.9** | Presence: idle status and typing — sliced | Others see you idle and typing | done |
 | **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log` — sliced | Copy a message link | done |
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | done |
-| **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10, but for M3.12a and b, which come before M3.10l, and c1 to c3, built beside M3.10l and before M3.10m (the user, 2026-12-26) | See a shared picture in the message pane | in progress |
+| **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10, but for M3.12a and b, which come before M3.10l, and c1 to c3, built beside M3.10l and before M3.10m (the user, 2026-12-26) | See a shared picture in the message pane | done |
 | **M4.1** | Editing the input: word keys, `Home` and `End`; lines broken between words, `Up` and `Down` by the rows on screen; undo, and the text in your editor — sliced | Fix a word in the middle of a long message without retyping it | next |
 | **M4.2** | Sending files: `/upload`, then a picture dropped or pasted into the terminal — sliced | Drop a screenshot on the terminal, type a caption, press `Enter` | next |
 | **M4.x** | One PR each: append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
@@ -724,9 +724,9 @@ m, the quote of the message a link leads to (the user, 2026-12-23; l put
 between them 2026-12-26). M3.12c was to follow m; it is built beside l and
 before m instead (the user, 2026-12-26).
 Before M3.12 come two more requests, "Show a room's title before its ID"
-(g, out of docs/BACKLOG.md with it) and BACKLOG's "Read a room before
-joining", from links too (h to k; the user, 2026-12-24), built in that
-order. Tried on 2026-12-24:
+(g) and "Read a room before joining", from links too (h to k; the user,
+2026-12-24), both out of docs/BACKLOG.md, built in that order. Tried on
+2026-12-24:
 aprond (`b9ca7aa`) and the public demo answer `history` for a room and a
 thread not joined, and reading joins nothing. aprond delivers nothing live
 there, takes a post or a reaction without joining its author, and answers
@@ -790,6 +790,48 @@ coverage", M3.
 |---|---|---|---|---|
 | **a** window title | `apron-tui (3)` with `title_unread = true` (DESIGN §8.1), counting what the terminal's unread record counts: what the bell rings for under `notify_about` (mentions, replies to you and private messages by default). Built in parallel with M3.12c2, an agreed exception for this slice alone (the user, 2026-12-27). No mockup | item 18 | done; brief `docs/briefs/M3.11a.md`; closes item 18 | #699 |
 
+### M3.12: image previews
+
+Pulled forward from docs/BACKLOG.md on 2026-12-22 (the user), and built
+after M3.10 (the user, later that day), but for M3.12a and b, which come
+before M3.10l, and c1 to c3, built beside M3.10l and before M3.10m (the user,
+2026-12-26). The file card it hangs from was M4's, and moved here the same
+day (the user); its hint `o: link` names the `o` view that M3.10a2 builds.
+Agreed with it: kitty graphics where the terminal has them, half-blocks
+elsewhere (sixel or iTerm2 images where Bubble Tea finds them); loaded with
+`p`, never by itself (an "always show" setting may come later); at most 40
+columns and 12 rows; a message with several opens them together, at most the
+first ten files that have a preview, the cards after them keeping only
+`o: link` (the user, 2026-12-26; M3.12c2); one stays open until
+closed, or until its file or message goes (M3.12c2); a failure is one line,
+and `p` tries again; only `og.image` on
+the server's origin is fetched (M3.12d adds the addresses that the server
+lists, the user, 2026-12-27), which loosens D§9.5, also where it names the
+file itself (the user, 2026-12-26: aprond makes no thumbnails); a file without
+one is never fetched; WebP is read too (`golang.org/x/image/webp`, a new
+dependency), and a GIF's first frame (the user, 2026-12-26). "Save an
+attachment to disk" stays undecided. A test program showed on 2026-12-22, in
+rex on the Mac, that Bubble Tea v2.3.0's `View.Images` scrolls and clips a
+picture in a pane. That version did not pick kitty in rex by itself; 2.4.1
+does, also over ssh (tried 2026-12-28 on one machine, not yet from another:
+row c3). Mockup: `docs/mockups/m3.12-image-previews.html`.
+
+A picture over the whole screen, a request of docs/BACKLOG.md until its
+rows here, was split in two (the user, 2026-12-27): e1 shows it, e2 makes it
+larger and moves over it. Both come before c3. M3.12a, b and c started
+before M3.10's last slice.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a** the file card | The `upload` row of D§8.10 in place of the label `upload: <title>`: title, the type of `og.video` or `og.audio`, the hint `o: link`, `uploading…` without a `url` that `o` lists, `og.description` in a second row. The `v` view draws it without the hint; one-line places keep the label. Nothing fetched, and other embeds keep their label. No mockup of its own (the previews' step 8). Brief `docs/briefs/M3.12a.md` | item 21 (the card) | done | #672 |
+| **b** fetch and decode | `og.image` fetched under D§9.5's rules, also where it names the shared file itself, as aprond's does: the server's own origin only, `http` only from a loopback server, one GET with no credentials, proxy or redirect. Within 20 MiB, 25 million pixels, 30 s and 320 MiB of memory for a decode (the last from the code review; interim, docs/BACKLOG.md), its header checked before the decode, one decode at a time, then decoded (PNG, WebP, a GIF's first frame, and JPEG, turned upright as its EXIF orientation says); fixed words for a failure; fuzz tests and a decompression bomb. Two packages that nothing calls yet: c connects them to the client. Built in parallel with a, an agreed exception (the user, 2026-12-26). Nothing on screen yet. Turning upright is in: 487 non-test lines without comments and blank lines (614 with them), against the brief's 500; 596 (769) with the reviews' fixes (it stays: the user, 2026-12-26) | item 21 (fetch and decode) | done | #679 |
+| **c1** shrink, queue, keep | c split into three (the user, 2026-12-26), built in this order. Nothing on screen yet. A decoded picture is made small enough to keep before the next one is decoded; the client fetches one preview at a time for each server's session, in the order asked, and stops when the caller cancels or the session ends; the pictures kept have one memory limit for all servers, those longest out of view dropped first (D§4.6). Connects b's packages to the client | item 21 (its limits) | done; brief `docs/briefs/M3.12c1.md`; closes item 21 (its limits) | #686 |
+| **c2** draw it | After c1, and built once M3.10m is merged. `p` opens and closes a message's previews, the first ten files that have one; each is fetched only while its card is on screen; the hint beside `o: link`; loading and failure lines; a picture smaller than the box keeps its natural size; clipped by the pane and by what lies over it; a dropped one fetched again when back in view, its rows kept; kitty graphics also in rex where `$TERM_PROGRAM` names it, sixel or iTerm2 images where Bubble Tea finds them, half-blocks elsewhere, none in ASCII mode or without colors. One slice of about 550 lines (the user, 2026-12-27); built, it adds about 1 120 non-test lines, comments and blank ones counted; the user kept it one PR (2026-12-27). Before it a tooling PR: the hand-check runner shares a real picture and can start the client with half-blocks | item 21 (the drawing) | done; brief `docs/briefs/M3.12c2.md`; closes item 21 (the drawing) | #694 |
+| **d** pictures from the server's media addresses | After c2, before c3 (the user, 2026-12-27). Where the server lists `ext:media`, a preview is also fetched from an address in its `ext.media.origins`, under the same rules and limits as from its own: no credentials, no redirect; a loopback address only from a loopback server; nothing from a `ws://` server elsewhere. The list is that of the newest `server` frame; a picture drawn before its address left the list stays until closed, others close. The upload limits of `ext:media` are not part of it. No mockup: nothing new on screen | none of its own; widens item 21's rule on where a preview may come from | done; brief `docs/briefs/M3.12d.md`; closes no §12 item of its own (widens item 21) | #700 |
+| **e1** the picture over the screen | After d, before c3 (the user, 2026-12-27). `v` on a message whose previews are open shows its first picture over everything above the status bar, else the text as today; `p` in the view switches between the two, `Tab` and `Shift+Tab` go round the message's pictures, and closing leaves the room's previews as they were. The picture is whole, never enlarged, under one line: who, when, the file's name, which of how many. It is fetched again by the previews' rules, and one copy at its own size, at most 96 MiB (25 million pixels), is kept while it is in view; so `v` alone still fetches nothing. Loading and failure lines; `Enter` tries a failed one again. When its message or file goes, or at a sign-out, the view goes to the text. With half-blocks the same, `coarse`; only text without colors or in ASCII mode. The mockup, `docs/mockups/m3.12-picture-view.html`, is agreed (the user, 2026-12-27) | none of its own; extends item 21 | done; brief `docs/briefs/M3.12e1.md`; closes no §12 item of its own (extends item 21) | #705 |
+| **e2** its size, and moving over it | After e1. `Enter` goes on to the full width, then to actual size, then back, a step that would look about the same left out. Where the picture is larger than the screen, the keys that scroll, with `h`, `l`, Left and Right, and the wheel move over it, and the top line says how far. The mouse is apron-tui's only while there is something to move over, and the room drops what is left of a swing after such a view closes. A resize, and `p` to the text and back, keep the size and the place. On a picture a narrow status bar gives up the guest mark, the server's name and `live` for the hint that names its keys. One PR (the user, 2026-12-28). The same mockup | none of its own; extends item 21 | done; brief `docs/briefs/M3.12e2.md`; closes no §12 item of its own (extends item 21) | #710 |
+| **c3** taps | After c2, and after e2. A tap on a card's `p` hint acts as `p`: on the hint's own cells only, at the first tap, and only when the cell holds the same words of the same message at the release; nothing new on screen. Kitty graphics in rex over ssh, once planned here, need nothing of ours: Bubble Tea 2.4.1 finds rex by the name it answers with. Tried 2026-12-28 over an ssh login on one machine, not yet from another; dropped from the slice (the user, 2026-12-28) | item 21 (the rest) | done; brief `docs/briefs/M3.12c3.md`; closes item 21 (the rest) | #725 |
+
 ### Other work
 
 | PR | What landed |
@@ -820,48 +862,6 @@ coverage", M3.
 | #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
 | #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 | #361 | The M2 review, agreed 2026-12-05, done 2026-12-16: the 2026-12-15 repo health review, the design review (`docs/reviews/design-m2.md`), the refactors #324, #325, #328, #331 and #332, the code review's fixes (#340 to #357), and design decision 1 (#361); its chore "The outbox takes every write" merged as #365 |
-
-## Now: M3.12, image previews
-
-Pulled forward from docs/BACKLOG.md on 2026-12-22 (the user), and built
-after M3.10 (the user, later that day), but for M3.12a and b, which come
-before M3.10l, and c1 to c3, built beside M3.10l and before M3.10m (the user,
-2026-12-26). The file card it hangs from was M4's, and moved here the same
-day (the user); its hint `o: link` names the `o` view that M3.10a2 builds.
-Agreed with it: kitty graphics where the terminal has them, half-blocks
-elsewhere (sixel or iTerm2 images where Bubble Tea finds them); loaded with
-`p`, never by itself (an "always show" setting may come later); at most 40
-columns and 12 rows; a message with several opens them together, at most the
-first ten files that have a preview, the cards after them keeping only
-`o: link` (the user, 2026-12-26; M3.12c2); one stays open until
-closed, or until its file or message goes (M3.12c2); a failure is one line,
-and `p` tries again; only `og.image` on
-the server's origin is fetched (M3.12d adds the addresses that the server
-lists, the user, 2026-12-27), which loosens D§9.5, also where it names the
-file itself (the user, 2026-12-26: aprond makes no thumbnails); a file without
-one is never fetched; WebP is read too (`golang.org/x/image/webp`, a new
-dependency), and a GIF's first frame (the user, 2026-12-26). "Save an
-attachment to disk" stays undecided. A test program showed on 2026-12-22, in
-rex on the Mac, that Bubble Tea v2.3.0's `View.Images` scrolls and clips a
-picture in a pane. That version did not pick kitty in rex by itself; 2.4.1
-does, also over ssh (tried 2026-12-28 on one machine, not yet from another:
-row c3). Mockup: `docs/mockups/m3.12-image-previews.html`.
-
-A picture over the whole screen, a request of docs/BACKLOG.md until its
-rows here, was split in two (the user, 2026-12-27): e1 shows it, e2 makes it
-larger and moves over it. Both come before c3. M3.12a, b and c started
-before M3.10's last slice; the table moved here once M3.10 was done.
-
-| Slice | Scope | §12 criteria | Status | PR |
-|---|---|---|---|---|
-| **a** the file card | The `upload` row of D§8.10 in place of the label `upload: <title>`: title, the type of `og.video` or `og.audio`, the hint `o: link`, `uploading…` without a `url` that `o` lists, `og.description` in a second row. The `v` view draws it without the hint; one-line places keep the label. Nothing fetched, and other embeds keep their label. No mockup of its own (the previews' step 8). Brief `docs/briefs/M3.12a.md` | item 21 (the card) | done | #672 |
-| **b** fetch and decode | `og.image` fetched under D§9.5's rules, also where it names the shared file itself, as aprond's does: the server's own origin only, `http` only from a loopback server, one GET with no credentials, proxy or redirect. Within 20 MiB, 25 million pixels, 30 s and 320 MiB of memory for a decode (the last from the code review; interim, docs/BACKLOG.md), its header checked before the decode, one decode at a time, then decoded (PNG, WebP, a GIF's first frame, and JPEG, turned upright as its EXIF orientation says); fixed words for a failure; fuzz tests and a decompression bomb. Two packages that nothing calls yet: c connects them to the client. Built in parallel with a, an agreed exception (the user, 2026-12-26). Nothing on screen yet. Turning upright is in: 487 non-test lines without comments and blank lines (614 with them), against the brief's 500; 596 (769) with the reviews' fixes (it stays: the user, 2026-12-26) | item 21 (fetch and decode) | done | #679 |
-| **c1** shrink, queue, keep | c split into three (the user, 2026-12-26), built in this order. Nothing on screen yet. A decoded picture is made small enough to keep before the next one is decoded; the client fetches one preview at a time for each server's session, in the order asked, and stops when the caller cancels or the session ends; the pictures kept have one memory limit for all servers, those longest out of view dropped first (D§4.6). Connects b's packages to the client | item 21 (its limits) | done; brief `docs/briefs/M3.12c1.md`; closes item 21 (its limits) | #686 |
-| **c2** draw it | After c1, and built once M3.10m is merged. `p` opens and closes a message's previews, the first ten files that have one; each is fetched only while its card is on screen; the hint beside `o: link`; loading and failure lines; a picture smaller than the box keeps its natural size; clipped by the pane and by what lies over it; a dropped one fetched again when back in view, its rows kept; kitty graphics also in rex where `$TERM_PROGRAM` names it, sixel or iTerm2 images where Bubble Tea finds them, half-blocks elsewhere, none in ASCII mode or without colors. One slice of about 550 lines (the user, 2026-12-27); built, it adds about 1 120 non-test lines, comments and blank ones counted; the user kept it one PR (2026-12-27). Before it a tooling PR: the hand-check runner shares a real picture and can start the client with half-blocks | item 21 (the drawing) | done; brief `docs/briefs/M3.12c2.md`; closes item 21 (the drawing) | #694 |
-| **d** pictures from the server's media addresses | After c2, before c3 (the user, 2026-12-27). Where the server lists `ext:media`, a preview is also fetched from an address in its `ext.media.origins`, under the same rules and limits as from its own: no credentials, no redirect; a loopback address only from a loopback server; nothing from a `ws://` server elsewhere. The list is that of the newest `server` frame; a picture drawn before its address left the list stays until closed, others close. The upload limits of `ext:media` are not part of it. No mockup: nothing new on screen | none of its own; widens item 21's rule on where a preview may come from | done; brief `docs/briefs/M3.12d.md`; closes no §12 item of its own (widens item 21) | #700 |
-| **e1** the picture over the screen | After d, before c3 (the user, 2026-12-27). `v` on a message whose previews are open shows its first picture over everything above the status bar, else the text as today; `p` in the view switches between the two, `Tab` and `Shift+Tab` go round the message's pictures, and closing leaves the room's previews as they were. The picture is whole, never enlarged, under one line: who, when, the file's name, which of how many. It is fetched again by the previews' rules, and one copy at its own size, at most 96 MiB (25 million pixels), is kept while it is in view; so `v` alone still fetches nothing. Loading and failure lines; `Enter` tries a failed one again. When its message or file goes, or at a sign-out, the view goes to the text. With half-blocks the same, `coarse`; only text without colors or in ASCII mode. The mockup, `docs/mockups/m3.12-picture-view.html`, is agreed (the user, 2026-12-27) | none of its own; extends item 21 | done; brief `docs/briefs/M3.12e1.md`; closes no §12 item of its own (extends item 21) | #705 |
-| **e2** its size, and moving over it | After e1. `Enter` goes on to the full width, then to actual size, then back, a step that would look about the same left out. Where the picture is larger than the screen, the keys that scroll, with `h`, `l`, Left and Right, and the wheel move over it, and the top line says how far. The mouse is apron-tui's only while there is something to move over, and the room drops what is left of a swing after such a view closes. A resize, and `p` to the text and back, keep the size and the place. On a picture a narrow status bar gives up the guest mark, the server's name and `live` for the hint that names its keys. One PR (the user, 2026-12-28). The same mockup | none of its own; extends item 21 | done; brief `docs/briefs/M3.12e2.md`; closes no §12 item of its own (extends item 21) | #710 |
-| **c3** taps | After c2, and after e2. A tap on a card's `p` hint acts as `p`: on the hint's own cells only, at the first tap, and only when the cell holds the same words of the same message at the release; nothing new on screen. Kitty graphics in rex over ssh, once planned here, need nothing of ours: Bubble Tea 2.4.1 finds rex by the name it answers with. Tried 2026-12-28 over an ssh login on one machine, not yet from another; dropped from the slice (the user, 2026-12-28) | item 21 (the rest) | in review; brief `docs/briefs/M3.12c3.md`; closes item 21 (the rest) | #725 |
 
 ## Planned: M4.1 and M4.2, writing
 
@@ -897,19 +897,22 @@ may hold several files (decision 7). `/upload` with a typed path still asks.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M4.1a** the key review | First a review of every key, agreed with the user on a mockup of its own (BACKLOG "Review every key", which it closes); agreed 2026-12-28 on `docs/mockups/m4.1a-keys.html`, the list in `docs/KEYS.md`. Then the keys that need no new screen: `Ctrl+O` opens the room switcher everywhere (`Ctrl+K` still does too until M4.1d); `n` and `Alt+A` go to the next unread room, `Alt+Up` and `Alt+Down` to the previous and next room; `Down` on the newest message goes back to the input; `c` copies, `d` also drops an unsent message; `Ctrl+/` is help, `/prefs` the Preferences, and `/` on a message or in the room list lists the commands, keeping the draft; the badges say `WRITE` and `MESSAGES`. By itself, for the many goldens it changes. The new keys of all five slices are checked here, in rex on the Mac and the phone and in Terminal.app, and get their steps in `keys --record` or a line in `assumedKeys` | none of its own | planned | |
+| **M4.1a** the key review | First a review of every key, agreed with the user on a mockup of its own (BACKLOG "Review every key", which M4.1d closes); agreed 2026-12-28 on `docs/mockups/m4.1a-keys.html`, the list in `docs/KEYS.md`. Then the keys that need no new screen: `Ctrl+O` opens the room switcher everywhere (`Ctrl+K` still does too until M4.1d); `n` and `Alt+A` go to the next unread room, `Alt+Up` and `Alt+Down` to the previous and next room; `Down` on the newest message goes back to the input; `c` copies, `d` also drops an unsent message; `Ctrl+/` is help, `/prefs` the Preferences, and `/` on a message or in the room list lists the commands, keeping the draft; the badges say `WRITE` and `MESSAGES`. By itself, for the many goldens it changes. The new keys of all five slices are checked here, in rex on the Mac and the phone and in Terminal.app, and get their steps in `keys --record` or a line in `assumedKeys`. With that check go BACKLOG "Phone checks of `apron-tui keys`", which this slice closes, and "Record the terminals again" for rex and Terminal.app, which stays open for Ghostty | none of its own | planned | |
 | **M4.1e** the message menu | Right after a. `Enter` on a message, a gap or an older row opens a menu of all that can be done with it, at the message, the likeliest action first, each with its letter if it has one; on a failed row it tries again at once. `v` and the menu show a message's picture without `p` first. `L`, `M`, `R`, `x`, `S`, and `m` on a message go, since the menu, `d`, `F3` and `/log` do their work, with `c` in the room list for a room's or server's link, and `/refresh` and a menu row for a room open to read. The same mockup | none of its own | planned | |
 | **M4.1b** keys | Move by a word, to the start and end of the line typed (`Ctrl+A`, `Ctrl+E`) and of the row on screen (`Home`, `End`); delete a word (`Ctrl+W`, `Alt+Backspace`) and the character after the cursor. `Alt` with one of these keys edits instead of acting as `Esc`, then the key. Takes the basics out of BACKLOG "Key profiles" | none of its own | planned | |
-| **M4.1c** rows | The input breaks lines between words, `Up` and `Down` move by the rows on screen, and a click or tap places the cursor. Holds BACKLOG "Wrap the input at word breaks", with its tests | none of its own | planned | |
-| **M4.1d** undo and the editor | `Ctrl+Z` takes back typing, a deletion or a paste (`Ctrl+/`, the same key as `Ctrl+_` in older terminals, is help). `Ctrl+K` deletes to the end of the line when text follows the cursor, and opens the switcher otherwise; `Ctrl+U` deletes to its start, and `Ctrl+Y` puts back what was deleted, so the mouse is `/mouse` alone from here. `Ctrl+X` then `Ctrl+E` opens the draft in `$VISUAL` or `$EDITOR`, and saving puts it back without sending; `Ctrl+G` does it too, where it arrives (zellij, and Chrome on a Mac, take it) | none of its own | planned | |
+| **M4.1c** rows | The input breaks lines between words, `Up` and `Down` move by the rows on screen, and a click or tap places the cursor. Holds BACKLOG "Wrap the input at word breaks" and "A tap in the input puts the cursor at the tapped column", with their tests | none of its own | planned | |
+| **M4.1d** undo and the editor | `Ctrl+Z` takes back typing, a deletion or a paste (`Ctrl+/`, the same key as `Ctrl+_` in older terminals, is help). `Ctrl+K` deletes to the end of the line when text follows the cursor, and opens the switcher otherwise; `Ctrl+U` deletes to its start, and `Ctrl+Y` puts back what was deleted, so the mouse is `/mouse` alone from here. `Ctrl+X` then `Ctrl+E` opens the draft in `$VISUAL` or `$EDITOR`, and saving puts it back without sending; `Ctrl+G` does it too, where it arrives (zellij, and Chrome on a Mac, take it). The last slice that moves keys: closes BACKLOG "Review every key" | none of its own | planned | |
 | **M4.2a** `/upload` | D§8.7's steps: the checks on the file, the question, the write, progress, cancel and failures, whose errors hold no URL path or query | item 6a, item 7 (the write), [S-M7] for the PUT | planned | |
 | **M4.2b** attach by drop or paste | A paste that is only paths of existing files attaches them to the draft, shown above the text: a picture at once, any other file after a question; `Enter` sends them with the text as the caption, in one message of at most 10 files, and asks first when more than three are attached, since not all of them show. First check what rex types for a dropped file | extends item 6a | planned | |
 
 ## Next
 
-- **M4.1** and **M4.2**, writing, come first in M4, once M3 is done (the
-  user, 2026-12-28): the slices are in "Planned" above. The card of an
+- **M4.1** and **M4.2**, writing, come first in M4, now that M3 is done
+  (the user, 2026-12-28): the slices are in "Planned" above. The card of an
   upload is M3.12a.
+- **The first release**, 0.1.0, comes once all of M4.1 is merged and the
+  binary has its name (the user, 2026-12-28): docs/BACKLOG.md, "Before the
+  first release".
 - **M4.x** Append embeds, with `actions` embeds; VT pre-filter and terminal
   embeds; notifications; member list and status, with room descriptions.
   The append embeds slice opens with a refactor: an item's rows made once
@@ -928,6 +931,19 @@ may hold several files (decision 7). `/upload` with a typed path still asks.
   a, c, b2, d and e (#116, #117, #118, #129, #142) are deferred
   indefinitely (the user, 2026-12-15; BACKLOG "LXTerminal
   compatibility").
+  And M3's by-hand boxes still open in their pull requests, some perhaps done
+  and not ticked (the user, 2026-12-28). A pull request is listed once, under
+  one kind of check; all its open boxes go with it, whatever they need, but
+  for the Pi's: the phone ones in #370, #372, #373, #375, #465, #472, #480,
+  #482, #488, #534, #549, #556, #562, #581, #588, #591, #597, #601, #623,
+  #629, #640, #645, #648, #651, #656, #662, #672, #680, #687 and #725, and in
+  the fixes #489, #553 and #650; the demo server ones in #612, #618 and #700;
+  the web client ones in #570, #574 and #578; those on the Mac or a local
+  server in #362, #368, #433, #451, #519, #699 and #705; #608's second device;
+  and Terminal.app over the whole M3 UI, #680's links with it. With the phone,
+  `login` on iOS Safari too (M1, item 21 of "Design coverage"). The copy
+  checks in #588 and #591, with #601's of `L`, close item 20 of "Design
+  coverage", M3.
 - **M6** Hostile server, agreed 2026-12-18 (the user), first after M5,
   since its load mode drives M7's measurements. A load mode for the test
   server that runs against the built binary: records up to the 16 MiB
@@ -947,17 +963,18 @@ may hold several files (decision 7). `/upload` with a typed path still asks.
   load mode. It takes the Pi hand checks owed from M2.2 and M2.3 (moved
   to M5 on 2026-12-15, then here): the timing of view builds and a busy
   room resized still instant (#60), `g` in a large room quick (#66), and
-  `login --guest` with stdin `/dev/null` (#126); and the 16 MiB read
-  limit of N13 (`BenchmarkLargePage`; 8 MiB if a 16 MiB page is slow
-  there), not measured when it was set. It measures two costs that
-  were Bugs entries, closed 2026-12-26 (the user) because they were small
-  on a Mac: a room's first unread count at start (29 µs for 5,000
-  messages) and the `#` popup's rows, worked out several times per key
-  press (about 2 ms more with 1,000 rooms, 20 ms with 10,000). And it runs
-  the decode benchmark of image previews (`BenchmarkDecode`, M3.12b, #679):
-  its times against the 30 s, its memory against the 320 MiB of DESIGN §4.6;
-  and `BenchmarkShrink` (M3.12c1), the time to make a picture of 25 million
-  pixels small, which the 30 s do not count.
+  `login --guest` with stdin `/dev/null` (#126); from M3, a link opened
+  with `$BROWSER` from the Pi (#608); and the 16 MiB read limit of N13
+  (`BenchmarkLargePage`; 8 MiB if a 16 MiB page is slow there), not measured
+  when it was set. It measures two costs that were Bugs entries, closed
+  2026-12-26 (the user) because they were small on a Mac: a room's first
+  unread count at start (29 µs for 5,000 messages) and the `#` popup's rows,
+  worked out several times per key press (about 2 ms more with 1,000 rooms,
+  20 ms with 10,000). And it runs the decode benchmark of image previews
+  (`BenchmarkDecode`, M3.12b, #679): its times against the 30 s, its memory
+  against the 320 MiB of DESIGN §4.6; and `BenchmarkShrink` (M3.12c1), the
+  time to make a picture of 25 million pixels small, which the 30 s do not
+  count.
   Pi compatibility work waits for M5 or later (the user, 2026-12-26): no
   earlier slice waits for a check on the Pi. **Done when** each owed Pi
   check passed or has a BACKLOG entry, and each time budget's number on the
@@ -1014,7 +1031,10 @@ places lists each part.
     message).
 19. `apron-tui keys` [UX-3, V-UX-3]: done #23.
 20. `keys --record` and CI replay [UX-3]: done #24.
-21. By hand in rex: Mac `keys` items done #23, #24. Phone items (`login` on iOS Safari, OSC 52 from the phone, Return byte, capitalization, focus, swipe): open (BACKLOG "When the phone can reach the Pi").
+21. By hand in rex: Mac `keys` items done #23, #24. Phone items: open. The
+    `keys` ones (Return byte, capitalization, focus, swipe) with M4.1a (BACKLOG
+    "Phone checks of `apron-tui keys`"); OSC 52 from the phone with M3's
+    boxes at M5 (Next), and `login` on iOS Safari with them.
 
 ### M2
 
@@ -1105,12 +1125,13 @@ places lists each part.
 ### M3
 
 Each done part is tagged with its PR, as in M2's list; the slice each
-open part goes to is in brackets (the slice lists of "Done" and "Now"):
+open part goes to is in brackets (the slice lists of "Done"):
 
 1. D§8.6–D§8.9 rows with fallbacks; a key its server's capabilities do not allow
    is left out of the help, per row, with a test (UX-N-c, from M2.2g). (M3.1b2,
    b3; M3.5a2, a3, a4; M3.9b1, b2) The `/...`, `//` and fallback rows of D§8.7:
-   done #368; the local rows: done #370; `e`: done #504.
+   done #368; the local rows: done #370; `e`: done #504; `d`: done #519; `M`:
+   done #526; typing: done #581, #587.
 2. Mentions in `body.mentions`, look-alikes not [decision 8, UX-24, P-n4].
    (M3.3a1) Done #465.
 3. `@mallory` shown as `@mallory` [S-M1]. (M3.3a3) Done #480.
@@ -1143,7 +1164,7 @@ open part goes to is in brackets (the slice lists of "Done" and "Now"):
     decision 1, UX-N-e]. (M3.1c1 popup; M3.4a1 reply, a2 folding; M3.5a2 edit,
     a3 `up_edits_last`; M3.6a2 picker; M3.7a2 thread title) Popup golden and
     keys: done #372; reply: done #482; folding: done #488; edit: done #504;
-    picker: done #534; thread title: done #562.
+    `up_edits_last`: done #519; picker: done #534; thread title: done #562.
 13. Checkpoints, the first M3 PR: each room's `C` and each thread's `T` saved in
     `state.json` (N101), never a resume point (D§6.2); a thread's changed mark
     from `T` [P-m5]. (M3.1a) Done #362.
@@ -1154,9 +1175,9 @@ open part goes to is in brackets (the slice lists of "Done" and "Now"):
 15. Room management, with commands: create, rename, describe, add and remove
     people, move a message, with the private-room check (spec 4.2.2, 4.2.4, 4.4;
     open: N124, N126). (M3.2a2 create; a3 rename, describe; a4 add, remove;
-    a5 lookup by name; moving a message: M3.5a4) All but moving a message: done
-    #433, #440, #451, #457.
-16. Idle status with `status` (spec 4.5.3, N107). (M3.9a)
+    a5 lookup by name; moving a message: M3.5a4) Done #433, #440, #451, #457;
+    moving a message #526.
+16. Idle status with `status` (spec 4.5.3, N107). (M3.9a) Done #578.
 17. Links: copy a room or message link without the address's query (spec A.4,
     N125); `/log`; `#room_id` with its title (spec A.3).
     (M3.10b) Done #601.
@@ -1168,15 +1189,19 @@ open part goes to is in brackets (the slice lists of "Done" and "Now"):
     and `request-errors.json`'s command: done #368; join and leave: done #384;
     `rooms.json` and createRoom: done #419; `membership.json`'s members: done
     #465; `users.json`: done #480; `message-saves.json`, `ext-merge.json`,
-    `ext-without-capability.json` and editMessage: done #494.
+    `ext-without-capability.json` and editMessage: done #494; `reactions.json`:
+    done #535; `thread-recovery.json`, `live-checkpoint.json`'s thread variant
+    and `loadRoom`: done #556; `status.json`'s idle cases: done #578;
+    `core-session.json`'s typing: done #581.
 20. By hand: OSC 52 from `y` and `o`; `Esc` delay. (M3.10a1, a2 OSC 52;
-    M3.1c1 `Esc` delay) `Esc` delay: done #372.
+    M3.1c1 `Esc` delay) `Esc` delay: done #372; OSC 52: open, the
+    pastes by hand in #588 and #591 are not ticked.
 21. The upload card and image previews (D§8.10, D§9.5; added 2026-12-22, the
-    user; the card from M4's 6a). (M3.10a2 `o` lists its `url`; M3.12a card,
-    done; M3.12b fetch and decode, done, #679; M3.12c1 its limits,
-    done, #686; M3.12c2 the drawing, done, #694; M3.12c3 the rest; M3.12d the
-    server's media addresses, done, #700; M3.12e1, e2 the picture over the
-    screen, done, #705, #710)
+    user; the card from M4's 6a). (M3.10a2 `o` lists its `url`, done, #591;
+    M3.12a card, done, #672; M3.12b fetch and decode, done, #679; M3.12c1 its
+    limits, done, #686; M3.12c2 the drawing, done, #694; M3.12c3 taps, done,
+    #725; M3.12d the server's media addresses, done, #700; M3.12e1, e2 the
+    picture over the screen, done, #705, #710)
 Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass over PROTOCOL.md for anything no PLAN row held. Their keys, commands and D§8 rows are designed at each slice's start.
 
 ### M4

@@ -96,9 +96,9 @@ user about.
 A decision the user reverses before the merge is a change like an answer
 to a question (pr-ready, "After a workflow run", item 8); after it, a PR
 of its own. Either way the line under `## Decided for you` gets
-`(reversed <date>)`, with `gh pr edit`. The rule is on trial: once
-M3.12e2 and M3.12c3 are merged, the user looks at what was reversed. No
-more than one reversal in the two keeps it.
+`(reversed <date>)`, with `gh pr edit`. The rule was on trial in
+M3.12e2 and M3.12c3 (#710, #725): none of the 13 choices was reversed, so
+it stays (the user, 2026-12-28).
 
 ### The workflow
 
@@ -464,11 +464,9 @@ they are what they are.
   a slice (about 45M tokens against 34M). So a low finding that
   ordinary use with a server that follows the spec can't reach is
   noted in the PR, not filed, and a fix PR files at most one low bug,
-  for its own lines (BACKLOG, the Bugs intro). Until M3 is done
-  `fix-session` offers only bugs seen in use or rated medium or high,
-  and asks before starting any other. The one exception is a batch
-  ("Fixes", above), which may be of low bugs alone: on 2026-12-23 all
-  25 open entries were low and none was seen in use.
+  for its own lines (BACKLOG, the Bugs intro). Until M3 ended,
+  `fix-session` held back low bugs that no one had met, except in a batch
+  ("Fixes", above); the hold is dropped (the user, 2026-12-28).
 - **A hostile server's cost may be a known gap.** docs/DESIGN.md
   §9.10 lists the costs that wait for the milestone that closes them;
   filing each as a bug would bury the real ones.

@@ -59,11 +59,8 @@ been accepted by the maintainer, but not every one can be worked now:
 
 - an entry titled "(the user decides)" waits for a decision of the
   maintainer;
-- entries under "After M5" and "When the phone can reach the Pi" wait
-  for that;
-- low Bugs entries that no one met in use wait until M3's last
-  increment merges (`fix-session` offers them after that, and before
-  it only as a batch: 2 to 5 of them for one PR);
+- entries under "After M5" wait until after M7 (docs/BACKLOG.md's
+  intro), and those under "When the phone can reach the Pi" for that;
 - entries under "Servers without `rooms`" (bugs too) wait until such a
   server is in use: that support is kept for later, and the fix lane
   does not offer them;

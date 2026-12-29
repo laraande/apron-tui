@@ -72,8 +72,7 @@ comment. Only the maintainer moves an issue into Ready.
 ## Scheduling: what is worked next
 
 - **Bugs** first, in the order `fix-session` lists them (its step 1:
-  by severity, with the hold until M3 ends for low ones outside a
-  batch), unless one waits on a slice.
+  by severity), unless one waits on a slice.
 - **Planned work** follows `docs/PLAN.md`: one increment at a time, the
   next starting when the last is merged. Before a sliced increment
   starts, the maintainer agrees its slice list (CLAUDE.md, "Milestones
@@ -90,7 +89,7 @@ comment. Only the maintainer moves an issue into Ready.
   merged: `docs/TOOLING.md`'s header) the maintainer grooms the tooling
   backlog: a parked entry that no run or PR hit again since the last
   boundary is dropped, and Now is refilled from the parked entries
-  that were hit. The first such drop is at the end of M3.
+  that were hit.
 - **Slices and fixes** are built from their briefs by the `brief-to-pr`
   workflow the planner session starts (the `slice-brief` and `fix-brief`
   skills). The planner decides routine choices and lists them in the PR

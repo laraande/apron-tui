@@ -32,7 +32,7 @@ pursued.
 
 ## Go
 
-- A function that wraps or breaks text to a width has a property test over random text and widths: no line wider than the width, except what its doc comment allows (a word longer than the width alone on its line), with words longer than the width, the smallest width it takes and wide runes among the inputs. Checked by: none (the builder is given this file, slice-brief step 5; a reviewer looks for it). (patterns/wrap-edge-case-overflows, adopted 2026-12-12)
+- A function that wraps or breaks text to a width has a property test over random text and widths: no line wider than the width, except what its doc comment allows (a word longer than the width alone on its line), with words longer than the width, the smallest width it takes and wide runes among the inputs. Checked by: none (the builder reads this file, `.claude/agents/builder.md`; a reviewer looks for it). (patterns/wrap-edge-case-overflows, adopted 2026-12-12)
 - Two functions that decide the same thing (who is you, a path) call one shared helper, never each from its own source (the view's You in one, the server's user id in the other). Checked by: none (a reviewer greps for another place that decides the same thing). (patterns/same-decision-two-sources and patterns/two-parts-compute-same-path, adopted 2026-12-14)
 
 ## Tests

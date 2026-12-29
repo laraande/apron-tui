@@ -71,7 +71,7 @@ pull request shows it in up to three places:
    These live at the top of this repository's `gh-pages` branch, which
    Pages serves (classic build, root folder). `pages-publish.sh` and
    `tools/pages-index` own `mockups/`, `pr-preview/`, `data/` (with
-   `roi-push.sh`, which writes `data/roi/`), `health/` and the front
+   `roi-push.sh`, which writes `data/roi/`), `health/`, `journal/` and the front
    pages (`index.html`, `plan.html`, `tech-tree/`, `backlog.html`,
    `health.html`, `roi.html`), and no run deletes a top-level folder it
    doesn't own, so `handcheck/` stays when the pull request closes (a
@@ -578,7 +578,8 @@ A later step could show the latest results in the project journal
 - **Flaky checks**: a failed run's failed scenarios are run again once; a
   failure is published only if the retry fails too, and a pass after a
   retry records the first run's failed checks in `run.json`.
-- **Later, in docs/TOOLING.md**: approved screen baselines.
+- **Not planned**: approved screen baselines (dropped from docs/TOOLING.md
+  at the end of M3, with no hit).
 
 ## Open questions
 

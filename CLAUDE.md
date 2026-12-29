@@ -186,12 +186,14 @@ renderer: feed each case whole and one byte at a time; screens must match).
   stdout/stderr. `internal/debuglog` — the `--debug` frame log and
   `reads.log`, redacted; only `cmd` imports it (and `client`'s tests).
 - `internal/sanitize` — the only producer of screen-safe text. `internal/render` — markdown → styled lines.
-- `internal/vtembed` *(planned)* — VT emulator wrapper. `internal/livetext` *(planned)* — append/terminal live URLs. `internal/notify` — bell/OSC 9/777.
+- `internal/vtembed` *(planned)* — VT emulator wrapper.
+  `internal/livetext` *(planned)* — append/terminal live URLs.
+  `internal/notify` — bell, OSC 52 copy; OSC 9/777 *(planned)*.
 - `internal/ui` — Bubble Tea models only; talks to client via messages/channels.
 - `internal/testutil/fakeserver` — scripted in-process server (tests only).
 - `cmd/apron-tui` — `login`, `logout`, `tail`, `keys`, `check`, `servers`,
-  `config`, `pipe`, default = UI. `cmd/apron-conform-adapter` — conformance
-  driver adapter.
+  `config`, default = UI; `pipe` *(planned)*. `cmd/apron-conform-adapter` —
+  conformance driver adapter.
 - `tools/` — repo tooling, not part of apron-tui (`tools/pages-index`: the GitHub Pages index). Standard library only, never an import from this module, in code and tests (archtest enforces it): tools may become their own module.
 - Config: `~/.config/apron-tui/`; state (tokens, checkpoints, logs): `~/.local/state/apron-tui/`.
 
@@ -220,10 +222,10 @@ The detailed acceptance criteria are in `docs/DESIGN.md` §12; each
 increment takes the §12 criteria for the code it adds. Don't start the next
 increment until the current increment's last PR is merged.
 
-The increments (M0.1 … M5), what the user can try after each, and their
-status are in `docs/PLAN.md`. M2.5 there is a tooling milestone: its
-rows are tooling PRs (the Tooling row of `pr-ready`'s table), not
-increments under the rules of this section.
+The increments, what the user can try after each, and their status are
+in `docs/PLAN.md`. M2.5 there is a tooling milestone: its rows are
+tooling PRs (the Tooling row of `pr-ready`'s table), not increments under
+the rules of this section.
 
 Every criterion in DESIGN §12 belongs to exactly one increment. Each PR lists
 the §12 criteria (and finding IDs) it closes; anything in §12 not covered by a
@@ -303,8 +305,11 @@ it is several times slower per core than the Mac. CI asserts work bounds
 the Pi by hand in M7 (docs/PLAN.md): Pi compatibility work waits for M5 or
 later, and no earlier PR waits for it.
 
-Later (after M5): the items in `docs/BACKLOG.md`, and **distribution** through Homebrew (macOS, Linux) and apt
-(Debian/Ubuntu/Raspberry Pi OS `.deb` + an apt repository; arm64 first). Builds already cover linux/darwin ×
-amd64/arm64 with `CGO_ENABLED=0`; keep it cgo-free so packaging stays simple.
+Later (docs/PLAN.md says when): the items in `docs/BACKLOG.md`, and
+**distribution** through Homebrew core (macOS, Linux) and apt
+(Debian/Ubuntu/Raspberry Pi OS `.deb` + an apt repository; arm64 first).
+Release binaries and a Homebrew tap come with the first release
+(docs/BACKLOG.md). Builds already cover linux/darwin × amd64/arm64 with
+`CGO_ENABLED=0`; keep it cgo-free so packaging stays simple.
 
 At each increment, report what to try by hand in rex and any spec ambiguities found.

@@ -13,8 +13,8 @@
   - whether `focus out`/`focus in` arrive when the app goes to the
     background and comes back;
   - whether a paste arrives as `paste N bytes` (bracketed paste).
-- **Why later:** the phone cannot reach the Pi yet (home network and
-  Tailscale first).
+- **Why later:** with M4.1a, on the phone in rex against the Mac; the Pi is
+  not needed (the user, 2026-12-28).
 - **Done when:** the results are in DESIGN §8.3 (and any decision they
   change, such as the `return_key` default, is taken with the user), and
   the phone recording of the record-and-replay PR is in its test data.
