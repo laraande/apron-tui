@@ -275,6 +275,10 @@ func TestHelpGolden(t *testing.T) {
 		// under /keys, in the box and on the phone, its text whole at both.
 		{"commands", Options{}, 72, 28, []string{"f1", "/", "h", "e", "l", "p", "enter"}},
 		{"commandsphone", Options{}, 44, 22, []string{"f1", "/", "h", "e", "l", "p", "enter"}},
+		// The version, last in the list: whole in the box, wrapped on the
+		// phone, and found by the filter.
+		{"version", Options{Version: longVersion}, 72, 22, []string{"f1", "/", "v", "e", "r", "s", "i", "o", "n", "enter"}},
+		{"versionphone", Options{Version: longVersion}, 44, 22, []string{"f1", "/", "v", "e", "r", "s", "i", "o", "n", "enter"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := shellWith(tc.o, tc.w, tc.h, servers, ev...)
@@ -285,6 +289,52 @@ func TestHelpGolden(t *testing.T) {
 			checkGrid(t, m, tc.w, tc.h)
 			golden.RequireEqual(t, screen(m))
 		})
+	}
+}
+
+// longVersion is the longest text a build in a checkout has.
+const longVersion = "dev (c77494fdc4be, 2026-12-28, modified)"
+
+// The help's last group is the version: found by its label and the heading
+// in either case, but not by its text, whose digits and letters would match
+// a search for a key; left out when it is not known, and whole at any width
+// the shell draws.
+func TestHelpVersion(t *testing.T) {
+	rows := func(o Options, h int, filter string, w int) string {
+		m := shellWith(o, 72, h, nil)
+		m.filter = []rune(filter)
+		var out []string
+		for _, l := range m.helpRows(w) {
+			out = append(out, strings.TrimRight(linePlain(l), " "))
+		}
+		return strings.Join(out, "\n")
+	}
+	o := Options{Version: longVersion}
+	for _, tt := range []struct {
+		name   string
+		o      Options
+		h      int
+		filter string
+		w      int
+		want   string
+	}{
+		{"by the label", o, 22, "VERS", 56, "About\n  Version  " + longVersion},
+		{"not by the text", o, 22, "c7", 56, "  no key matches c7"},
+		{"by the heading", o, 22, "about", 56, "About\n  Version  " + longVersion},
+		{"wrapped", o, 22, "about", 30, "About\n  Version  dev (c77494fdc4be,\n           2026-12-28,\n           modified)"},
+		{"no room for a heading", o, 5, "about", 56, "  Version  " + longVersion},
+		{"controls stripped", Options{Version: "v1\x1b[31m\u202e2"}, 22, "about", 56, "About\n  Version  v12"},
+		{"not known", Options{}, 22, "about", 56, "  no key matches about"},
+	} {
+		if got := rows(tt.o, tt.h, tt.filter, tt.w); got != tt.want {
+			t.Errorf("%s:\n%s\nwant:\n%s", tt.name, got, tt.want)
+		}
+	}
+	if got := rows(o, 22, "", 56); !strings.HasSuffix(got, "\n\nAbout\n  Version  "+longVersion) {
+		t.Errorf("the version is not last:\n%s", got)
+	}
+	if got := rows(o, 22, "zzz", 56); got != "  no key matches zzz" {
+		t.Errorf("no match: %q", got)
 	}
 }
 

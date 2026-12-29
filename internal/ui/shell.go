@@ -99,6 +99,9 @@ type Options struct {
 	// Note is a notice about the configuration, shown once in the first
 	// room; "" for none. (A string keeps Options comparable: pane.go.)
 	Note string
+	// Version is this build's version, which the help shows; "": left out
+	// (help.go).
+	Version string
 	// Prefs is what the Preferences overlay shows of config.toml
 	// (prefs.go); nil: no file. (A pointer keeps Options comparable.)
 	Prefs *Prefs

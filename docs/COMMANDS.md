@@ -1,7 +1,9 @@
 # Commands
 
 Every command except the chat UI itself, which is in [GUIDE.md](GUIDE.md).
-Each also answers `--help`.
+Each also answers `--help`. `apron-tui --version` prints the version, with the
+commit when you built it with `go build` in a git checkout;
+[the help](GUIDE.md#help) shows it too.
 
 | Command | What it does |
 |---|---|

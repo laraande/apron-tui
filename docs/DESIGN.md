@@ -4307,12 +4307,13 @@ A test walks the binding table and fails if an action has only extras.
   Shift+Enter is not reported. The help lists extras dimmed whatever was
   granted (agreed on the M2.2g mockup): a terminal may send a key it did
   not report.
-- **The help overlay** lists only the bindings that work now: those of the
-  slices that are in (each binding-table entry is marked when it works), and
-  not a key that the server's capabilities hide, such as `e` on a server
-  without `edit` (changed 2026-12-03: such a key used to be greyed, with
-  the reason). The capabilities are those of the current room's server.
-  Extras are listed dimmed, after the key that always works. `/` filters
+- **The help overlay** lists only the bindings that work now, and after them
+  the version ("About", below): the bindings of the slices that are in
+  (each binding-table entry is marked when it works), and not a key that
+  the server's capabilities hide, such as `e` on a server without `edit`
+  (changed 2026-12-03: such a key used to be greyed, with the reason). The
+  capabilities are those of the current room's server. Extras are listed
+  dimmed, after the key that always works. `/` filters
   the list; while it is typed, the help's last line reads `filter: <text>`,
   as when it is kept, so it is not taken for a slash command. Esc clears a
   filter first, then closes the help (§8.2, rule 1). Under the
@@ -4323,7 +4324,17 @@ A test walks the binding table and fails if an action has only extras.
   Ctrl+N/P, Alt+1–9, PgUp/PgDn and Shift+↑/↓; in the view also Ctrl+K
   and Ctrl+Y, in the server panel Ctrl+Y.` (`-` and `Up/Down` in
   ASCII), wrapped to the width; with a filter it shows while an
-  "Anywhere" entry matches (fix-help-keys-anywhere-screens).
+  "Anywhere" entry matches (fix-help-keys-anywhere-screens). The list's
+  last group, "About", is the version, the text `apron-tui --version`
+  prints: `main.version` when the build set it, else what Go recorded of
+  the build: `dev` with the commit, its day (UTC) and `modified` (also for
+  untracked files); the module's version for `go install
+  <module>@<version>`; `dev` alone when it recorded neither (`go run`, a
+  source archive, also one unpacked inside another repository, whose commit
+  is not apron-tui's). `reads.log` notes the same text (§9.6).
+  It is wrapped, never cut. The filter finds it by "About" and "Version",
+  not by its text, which would answer a search for a key.
+  Servers are still sent `main.version` alone (`agent`).
   The welcome screen has no help: its few keys are on the screen, but
   for `Ctrl+Y` (slice M2.4g, B5), which works there too and says what it
   did in the status bar.
@@ -7069,7 +7080,8 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   header, `run` on every line, redaction and ASCII escaping, the same
   rotation, at its own size in the File limits table), and records why
   each room's read cursor `R` and its
-  divider are where they are (D§4.5): the saved cursors loaded, each
+  divider are where they are (D§4.5): the build's version (`start`), the
+  saved cursors loaded, each
   connection going Live, each listed or updated room (title, head,
   parent), each `R` set (`first-recovery`, `failed-recovery`,
   `direct-start`, `thread-opened`, `was-direct`, `joined`,
@@ -7088,7 +7100,7 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   user_id (`recounted`, one line a room), each ring (its triggers by
   name), each divider placed (with the message of yours it went after, `own`),
   and each cursor saved (`state-save`; to `state.json` when the process
-  writes it, N101). Ids, counts and reasons only: no
+  writes it, N101). The version, ids, counts and reasons only: no
   message text or tokens, and no user names beyond what a room's title
   holds. A log that cannot be opened is skipped, as a debug log is; a
   write error is dropped.

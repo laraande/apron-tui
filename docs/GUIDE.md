@@ -261,6 +261,14 @@ that need `Esc` first when a menu, the switcher, the input history or another
 overlay is open. The list grows as apron-tui does: a key shows in it once it
 works. In selection mode the status bar says `? help`.
 
+The list ends with the version you are running (`/` and `version` finds it), as
+`apron-tui --version` prints it: the version the build was given (a release's
+number), the one `go install` downloaded, or `dev` for any other build from
+source. Built with `go build` in a git checkout, `dev` is followed by the commit
+and its day, as in `dev (c77494fdc4be, 2026-12-28)`, and by `modified` when the
+checkout had uncommitted changes or untracked files. The welcome screen has no
+help: use `--version`.
+
 ### Mouse
 
 The wheel, or a swipe on the phone, scrolls the messages: each step up or down

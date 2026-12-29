@@ -227,6 +227,43 @@ func listsLinks(e helpEntry) bool {
 	return slices.ContainsFunc(e.keys, func(b binding) bool { return b.scope == inSelection && b.key == "o" })
 }
 
+// helpHeadings reports whether the list has headings and blank rows. With
+// room for fewer than two rows of the list (a screen of 4 or 5 rows), the
+// keys are listed alone: a heading and a blank row would take the rows
+// there are, and no key would show. The box form always has room, so the
+// whole screen's rows above the status bar, less the title, the blank row
+// and the footer, decide it.
+func (m *Shell) helpHeadings() bool { return m.height-1-3 >= 2 }
+
+// aboutTitle and versionLabel are the list's last group: not keys, so not
+// in helpGroups.
+const (
+	aboutTitle   = "About"
+	versionLabel = "Version"
+)
+
+// aboutRows draws the last group, this build's version, for a width of w:
+// whole, wrapped beside its label, since a bug report needs all of it. None
+// when the version is not known or the filter f (lower case) is not part of
+// its label or the heading. The text is not searched: a commit's letters and
+// its day's digits would answer a search for a key.
+func (m *Shell) aboutRows(w int, f string) []line {
+	v := sanitize.Line(m.opts.Version).String()
+	if v == "" || !strings.Contains(strings.ToLower(aboutTitle+"\n"+versionLabel), f) {
+		return nil
+	}
+	var out []line
+	if m.helpHeadings() {
+		out = append(out, line{glyph(aboutTitle, stBold)})
+	}
+	label := "  " + versionLabel + "  "
+	for _, s := range wrapWords(v, max(w-len(label), 1)) {
+		out = append(out, line{glyph(label, stPlain), glyph(s, stPlain)})
+		label = strings.Repeat(" ", len(label))
+	}
+	return out
+}
+
 // helpRows draws the list, without title and footer, for a width of w.
 func (m *Shell) helpRows(w int) []line {
 	ascii := m.opts.ASCII
@@ -261,13 +298,7 @@ func (m *Shell) helpRows(w int) []line {
 	keyW = min(keyW, w/2)
 	var out []line
 	for _, g := range groups {
-		if m.height-1-3 >= 2 {
-			// With room for fewer than two rows of the list (a screen of
-			// 4 or 5 rows), the keys are listed alone: a heading and a
-			// blank row would take the rows there are, and no key would
-			// show. The box form always has room, so the whole screen's
-			// rows above the status bar, less the title, the blank row
-			// and the footer, decide it.
+		if m.helpHeadings() {
 			if len(out) > 0 {
 				out = append(out, line{})
 			}
@@ -304,12 +335,19 @@ func (m *Shell) helpRows(w int) []line {
 			}
 		}
 	}
-	if len(groups) == 0 {
+	about := m.aboutRows(w, f)
+	if len(groups) == 0 && len(about) == 0 {
 		// The filter is the user's text: drawn through sanitize.
 		out = append(out, line{glyph("  no key matches ", stFaint), sp(sanitize.Line(string(m.filter)), stFaint)})
 	}
 	if extras {
 		out = append(out, line{}, line{glyph("  dim: if your terminal sends it", stFaint)})
+	}
+	if len(about) > 0 {
+		if m.helpHeadings() && len(out) > 0 {
+			out = append(out, line{})
+		}
+		out = append(out, about...)
 	}
 	for i := range out {
 		out[i] = out[i].fit(w)

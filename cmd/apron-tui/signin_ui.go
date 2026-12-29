@@ -48,7 +48,7 @@ func (a *uiAccounts) readLog(sd, addr string) *debuglog.Log {
 	if err != nil {
 		l = nil
 	} else {
-		l.Note("start", "version", version)
+		l.Note("start", "version", versionText())
 	}
 	a.reads[addr] = l
 	return l
