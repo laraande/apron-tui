@@ -1,5 +1,3 @@
-// Package ui holds the Bubble Tea models (docs/DESIGN.md §2). Everything it
-// draws is sanitize.Safe.
 package ui
 
 import (
