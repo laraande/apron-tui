@@ -261,7 +261,8 @@ func TestPreviewHintAndKey(t *testing.T) {
 				case a == "failed" || b == "failed":
 					want = "p: try again"
 				}
-				has(t, "cards", m, want+" · o: link", strings.Replace(want, ":", "", 1)+" · ")
+				has(t, "cards", m, want+" · o: link")
+				pSays(t, "cards", m, strings.Replace(want, ":", "", 1))
 				if n := strings.Count(plainScreen(m), want+" · o: link"); n != 2 {
 					t.Errorf("%d cards with %q", n, want)
 				}
@@ -449,7 +450,7 @@ func TestPreviewNoColors(t *testing.T) {
 				feed(m, tea.ColorProfileMsg{Profile: 2})
 			}
 			keys(m, "up")
-			hasNot(t, name, m, "p: ", "p preview")
+			hasNot(t, name, m, "p: ")
 			keys(m, "p")
 			if noteText(m) != words || len(f.asks) != 0 || len(m.previews) != 0 {
 				t.Errorf("note %q, %d asks", noteText(m), len(f.asks))
@@ -516,8 +517,9 @@ func TestPreviewFold(t *testing.T) {
 		keys(m, "up", "p")
 		picAnswer(t, m, pictureSize)
 		picAnswer(t, m, pictureSize)
-		keys(m, "enter")
-		has(t, "hidden", m, "more lines", "p preview")
+		keys(m, "enter", "1")
+		has(t, "hidden", m, "more lines")
+		pSays(t, "hidden", m, "p preview")
 		if n := len(m.View().Images); n != 0 || len(m.previews) != 2 {
 			t.Errorf("%d images, %d open", n, len(m.previews))
 		}
@@ -525,15 +527,16 @@ func TestPreviewFold(t *testing.T) {
 			t.Errorf("marker %q: the preview's rows are counted", got)
 		}
 		asks := len(f.asks)
-		keys(m, "enter")
+		keys(m, "enter", "1")
 		if len(m.View().Images) != 2 || len(f.asks) != asks {
 			t.Errorf("%d images, %d asks:\n%s", len(m.View().Images), len(f.asks), plainScreen(m))
 		}
 		// All open ones hidden: p unfolds and closes nothing.
-		keys(m, "enter", "p")
+		keys(m, "enter", "1", "p")
 		hasNot(t, "p", m, "more lines")
 		wantStates(t, "p", m, map[string]string{"a": "drawn", "b": "drawn"})
-		has(t, "p", m, "p close")
+		has(t, "p", m)
+		pSays(t, "p", m, "p close")
 	})
 	t.Run("a shown card closes", func(t *testing.T) {
 		names := []string{"a"}
@@ -543,8 +546,9 @@ func TestPreviewFold(t *testing.T) {
 		r := picRec(1, "", pics(names...)...)
 		m, _ := picShell(Options{}, 100, 100, r)
 		keys(m, "up", "p")
-		keys(m, "enter")
-		has(t, "folded", m, "more lines", "▤ a  p: close", "p close")
+		keys(m, "enter", "1")
+		has(t, "folded", m, "more lines", "▤ a  p: close")
+		pSays(t, "folded", m, "p close")
 		keys(m, "p")
 		has(t, "closed", m, "more lines", "▤ a  p: preview")
 		if len(m.previews) != 0 {
@@ -558,7 +562,8 @@ func TestPreviewFold(t *testing.T) {
 		picAnswer(t, m, pictureSize)
 		hasNot(t, "wide", m, "more lines")
 		feed(m, tea.WindowSizeMsg{Width: 88, Height: 80})
-		has(t, "narrow", m, "more lines", "p preview")
+		has(t, "narrow", m, "more lines")
+		pSays(t, "narrow", m, "p preview")
 		keys(m, "p")
 		hasNot(t, "unfolded", m, "more lines")
 		wantStates(t, "unfolded", m, map[string]string{"a": "drawn"})
@@ -638,6 +643,11 @@ func TestPreviewRandomRun(t *testing.T) {
 			switch rng.IntN(9) {
 			case 0, 1:
 				keys(m, []string{"j", "k", "space", "b", "g", "G", "enter"}[rng.IntN(7)])
+				// M4.1e2: Enter's menu folds or unfolds, and else closes
+				// (its other rows leave the pane).
+				if m.msgMenu != nil {
+					keys(m, map[bool]string{true: "1", false: "esc"}[m.foldHint() != ""])
+				}
 			case 2:
 				keys(m, "p")
 			case 3, 4:
@@ -1086,54 +1096,44 @@ func TestPreviewPeekLeft(t *testing.T) {
 	}
 }
 
-// C14: the status bar's hint, each of the three, after the fold's; as the
-// bar narrows `+ react` goes first, then this hint, then the fold's and
-// `r reply` (B12).
+// M4.1e2, B15: the bar of a message with a card names no `p`, at any
+// width; the menu's row says what p would do (B8).
 func TestPreviewStatusHint(t *testing.T) {
 	for _, tc := range []struct {
-		hint, fold string
-		do         func(t *testing.T, m *Shell)
+		hint, words string
+		do          func(t *testing.T, m *Shell)
 	}{
-		{"p preview", "Enter unfold", func(*testing.T, *Shell) {}},
-		{"p close", "Enter fold", func(_ *testing.T, m *Shell) { keys(m, "p") }},
-		{"p try again", "Enter fold", func(t *testing.T, m *Shell) { keys(m, "p"); picFail(t, m, "no answer") }},
+		{"p preview", "Show picture in the room", func(*testing.T, *Shell) {}},
+		{"p close", "Close picture in the room", func(_ *testing.T, m *Shell) { keys(m, "p") }},
+		{"p try again", "Try the picture again", func(t *testing.T, m *Shell) { keys(m, "p"); picFail(t, m, "no answer") }},
 	} {
 		t.Run(tc.hint, func(t *testing.T) {
 			m, _ := picShell(Options{}, 100, 60, foldedPic(20, "a"))
-			feed(m, serverMsg{0, client.ServerChanged{Server: proto.Server{Capabilities: []string{"reactions"}}}})
 			keys(m, "up", "g")
 			tc.do(t, m)
-			// The hints as the bar has them, from its widest to its
-			// narrowest.
-			var forms []string
+			pSays(t, tc.hint, m, tc.hint)
+			keys(m, "enter")
+			if m.msgMenu == nil || !strings.Contains(plainScreen(m), tc.words) {
+				t.Errorf("no %q:\n%s", tc.words, plainScreen(m))
+			}
+			keys(m, "esc")
 			for w := 160; w >= minWidth; w-- {
 				feed(m, tea.WindowSizeMsg{Width: w, Height: 60})
 				rows := screenRows(m)
-				var got []string
-				for part := range strings.SplitSeq(rows[len(rows)-1], " · ") {
-					for _, h := range []string{tc.fold, tc.hint, "r reply", "+ react"} {
-						if strings.HasSuffix(strings.TrimRight(part, " "), h) {
-							got = append(got, h)
-						}
-					}
+				if bar := rows[len(rows)-1]; strings.Contains(bar, "p "+strings.TrimPrefix(tc.hint, "p ")) {
+					t.Fatalf("at %d columns: %q", w, bar)
 				}
-				if f := strings.Join(got, ", "); len(forms) == 0 || forms[len(forms)-1] != f {
-					forms = append(forms, f)
-				}
-			}
-			all := tc.fold + ", " + tc.hint + ", r reply"
-			if len(forms) < 3 || forms[0] != all+", + react" || forms[1] != all {
-				t.Fatalf("as the bar narrows: %q", forms)
-			}
-			for _, f := range forms[2:] {
-				if strings.Contains(f, tc.hint) {
-					t.Errorf("%q comes back: %q", tc.hint, forms)
-				}
-			}
-			if !slices.Contains(forms, tc.fold+", r reply") {
-				t.Errorf("the fold hint and r reply don't outlast %q: %q", tc.hint, forms)
 			}
 		})
+	}
+}
+
+// pSays checks what p would do on the selected message, "" for nothing
+// (the menu's p row follows it: M4.1e2, B8).
+func pSays(t *testing.T, what string, m *Shell, want string) {
+	t.Helper()
+	if got := m.previewStatus(); got != want {
+		t.Errorf("%s: p says %q, want %q", what, got, want)
 	}
 }
 
@@ -1556,9 +1556,9 @@ func TestPreviewAfterUnfold(t *testing.T) {
 			if what == "picture" {
 				// Opened and folded again before its picture comes, so
 				// that the unfold finds it loading.
-				keys(m, "p", "enter")
+				keys(m, "p", "enter", "1")
 			}
-			keys(m, "enter")
+			keys(m, "enter", "1")
 			hasNot(t, "unfolded", m, "more lines")
 			if what == "p" {
 				keys(m, "p")
@@ -1574,7 +1574,7 @@ func TestPreviewAfterUnfold(t *testing.T) {
 			if len(m.View().Images) != 1 {
 				t.Fatalf("no picture:\n%s", plainScreen(m))
 			}
-			keys(m, "enter")
+			keys(m, "enter", "1")
 			has(t, "folded", m, "more lines")
 			if head() != row {
 				t.Errorf("Enter: header %d to %d:\n%s", row, head(), plainScreen(m))
@@ -1594,7 +1594,7 @@ func TestPreviewAfterUnfoldAtNewest(t *testing.T) {
 	long := foldedPic(20, "a")
 	long.id = at(0, 9, 10)
 	m, _ := picShell(Options{}, 100, 54, append(recs, long)...)
-	keys(m, "up", "p", "enter", "enter")
+	keys(m, "up", "p", "enter", "1", "enter", "1")
 	hasNot(t, "unfolded", m, "more lines")
 	row := rowWith(m, "▶ line")
 	if row <= 0 || !m.pv.bottom || !m.foldBack.ok {
@@ -1698,9 +1698,11 @@ func TestPreviewFoldCutsCard(t *testing.T) {
 			m, _ := picShell(Options{}, 100, 70, msg(tt.before))
 			keys(m, "up", "p")
 			picAnswer(t, m, pictureSize)
-			has(t, "open", m, "▤ a  p: close", "p close")
-			keys(m, "enter")
-			has(t, "folded", m, "more lines", "▤ a  "+tt.hint+" · o: link", strings.Replace(tt.hint, ":", "", 1)+" · ")
+			has(t, "open", m, "▤ a  p: close")
+			pSays(t, "open", m, "p close")
+			keys(m, "enter", "1")
+			has(t, "folded", m, "more lines", "▤ a  "+tt.hint+" · o: link")
+			pSays(t, "folded", m, strings.Replace(tt.hint, ":", "", 1))
 			keys(m, "p")
 			if tt.name == "whole" {
 				has(t, "closed", m, "more lines", "▤ a  p: preview")
@@ -1708,7 +1710,8 @@ func TestPreviewFoldCutsCard(t *testing.T) {
 				return
 			}
 			hasNot(t, "unfolded", m, "more lines")
-			has(t, "unfolded", m, "▤ a  p: close", "p close")
+			has(t, "unfolded", m, "▤ a  p: close")
+			pSays(t, "unfolded", m, "p close")
 			wantStates(t, "unfolded", m, map[string]string{"a": "drawn"})
 		})
 	}
@@ -1716,8 +1719,9 @@ func TestPreviewFoldCutsCard(t *testing.T) {
 		m, _ := picShell(Options{}, 100, 70, msg(9))
 		keys(m, "up", "p")
 		picFail(t, m, "no answer")
-		keys(m, "enter")
-		has(t, "folded", m, "more lines", "▤ a  p: try again", "p try again")
+		keys(m, "enter", "1")
+		has(t, "folded", m, "more lines", "▤ a  p: try again")
+		pSays(t, "folded", m, "p try again")
 	})
 }
 
@@ -1747,16 +1751,19 @@ func TestPreviewFoldHidesTheOpenOne(t *testing.T) {
 		m, f := picShell(Options{}, 100, 80, msg(0, "a"))
 		keys(m, "up", "p")
 		picAnswer(t, m, pictureSize)
-		has(t, "open", m, "▤ b  p: close", "p close")
-		keys(m, "enter")
+		has(t, "open", m, "▤ b  p: close")
+		pSays(t, "open", m, "p close")
+		keys(m, "enter", "1")
 		feed(m, serverMsg{0, viewOf(msg(1, ""))})
-		has(t, "finished", m, "more lines", "▤ a  p: preview", "p preview")
-		hasNot(t, "finished", m, "p: close", "p close")
+		has(t, "finished", m, "more lines", "▤ a  p: preview")
+		pSays(t, "finished", m, "p preview")
+		hasNot(t, "finished", m, "p: close")
 		wantStates(t, "finished", m, map[string]string{"a": "closed", "b": "drawn"})
 		asks := len(f.asks)
 		keys(m, "p")
 		hasNot(t, "p", m, "more lines")
-		has(t, "p", m, "▤ a  p: close", "▤ b  p: close", "p close")
+		has(t, "p", m, "▤ a  p: close", "▤ b  p: close")
+		pSays(t, "p", m, "p close")
 		wantStates(t, "p", m, map[string]string{"a": "asked", "b": "drawn"})
 		if n := len(f.asks) - asks; n != 1 {
 			t.Errorf("%d asks, want a's alone", n)
@@ -1766,21 +1773,25 @@ func TestPreviewFoldHidesTheOpenOne(t *testing.T) {
 		m, _ := picShell(Options{}, 100, 80, msg(0, "b"))
 		keys(m, "up", "p")
 		picAnswer(t, m, pictureSize)
-		keys(m, "enter")
+		keys(m, "enter", "1")
 		feed(m, serverMsg{0, viewOf(msg(1, ""))})
-		has(t, "finished", m, "more lines", "▤ a  p: close", "p close")
+		has(t, "finished", m, "more lines", "▤ a  p: close")
+		pSays(t, "finished", m, "p close")
 		keys(m, "p")
-		has(t, "p", m, "more lines", "▤ a  p: preview", "p preview")
+		has(t, "p", m, "more lines", "▤ a  p: preview")
+		pSays(t, "p", m, "p preview")
 		wantStates(t, "p", m, map[string]string{"a": "closed", "b": "closed"})
 	})
 	// The hint follows which files are open, with no new snapshot.
 	t.Run("the shown one closes by itself", func(t *testing.T) {
 		m, _ := picShell(Options{}, 100, 80, msg(0, ""))
-		keys(m, "up", "p", "enter")
-		has(t, "folded", m, "more lines", "▤ a  p: close", "p close")
+		keys(m, "up", "p", "enter", "1")
+		has(t, "folded", m, "more lines", "▤ a  p: close")
+		pSays(t, "folded", m, "p close")
 		feed(m, previewMsg{srv: 0, n: m.previewAsks[0].n, err: client.ErrNoPreview})
 		wantStates(t, "closed", m, map[string]string{"a": "closed", "b": "waits"})
-		has(t, "closed", m, "more lines", "▤ a  p: preview", "p preview")
+		has(t, "closed", m, "more lines", "▤ a  p: preview")
+		pSays(t, "closed", m, "p preview")
 	})
 	// A failure's line on screen is closed with the hidden picture (B1).
 	t.Run("the shown one failed", func(t *testing.T) {
@@ -1788,10 +1799,12 @@ func TestPreviewFoldHidesTheOpenOne(t *testing.T) {
 		keys(m, "up", "p")
 		picFail(t, m, "no answer")
 		picAnswer(t, m, pictureSize)
-		keys(m, "enter")
-		has(t, "folded", m, "more lines", "no preview: no answer", "▤ a  p: close", "p close")
+		keys(m, "enter", "1")
+		has(t, "folded", m, "more lines", "no preview: no answer", "▤ a  p: close")
+		pSays(t, "folded", m, "p close")
 		keys(m, "p")
-		has(t, "p", m, "more lines", "▤ a  p: preview", "p preview")
+		has(t, "p", m, "more lines", "▤ a  p: preview")
+		pSays(t, "p", m, "p preview")
 		wantStates(t, "p", m, map[string]string{"a": "closed", "b": "closed"})
 	})
 }
@@ -2286,7 +2299,7 @@ func TestPreviewAskedComesIntoView(t *testing.T) {
 		all[25] = long
 		m, _ := picShell(Options{}, 100, 50, all...)
 		to25(m)
-		keys(m, "p", "enter", "enter")
+		keys(m, "p", "enter", "1", "enter", "1")
 		hasNot(t, "unfolded", m, "more lines")
 		stays(t, "the picture", m, func() { picAnswer(t, m, pictureSize) })
 		if _, b, top, n := selRows(t, m); b < top+n {

@@ -38,47 +38,46 @@ func (m *Shell) picking() bool {
 }
 
 // moveRefusal is why `M` does not open the picker for the message of item
-// it (B1), "" when it may: the first match wins.
-func (m *Shell) moveRefusal(it *item) string {
+// it (B1), "" when it may: the first match wins; and whether that is for
+// good (M4.1e2, B7). With no other room to move to, offers.go refuses it
+// after these.
+func (m *Shell) moveRefusal(it *item) (string, sorting) {
 	if it.row.Msg.Deleted {
 		// N171: a save never brings a tombstone back.
-		return "can't move a deleted message"
+		return "can't move a deleted message", forGood
 	}
 	s := m.current()
 	switch {
 	case s == nil || !s.hasStatusKnown: // no server frame yet
-		return "not connected yet"
+		return "not connected yet", forNow
 	case !s.has("edit"):
-		return "this server doesn't allow moving"
+		return "this server doesn't allow moving", forGood
 	case m.edit != nil && m.edit.base.ID == it.row.Msg.ID:
-		return "finish or Esc the edit first"
+		return "finish or Esc the edit first", forNow
 	}
 	id := it.row.Msg.ID
 	for _, e := range m.saveEntries(m.cur.srv, id, client.SaveEdit) {
 		if e.State != client.Failed {
-			return "still saving your edit"
+			return "still saving your edit", forNow
 		}
 	}
 	for _, e := range m.saveEntries(m.cur.srv, id, client.SaveDelete) {
 		if e.State != client.Failed {
-			return "still deleting this message"
+			return "still deleting this message", forNow
 		}
 	}
 	for _, e := range m.saveEntries(m.cur.srv, id, client.SaveMove) {
 		if e.State != client.Failed {
-			return "still moving this message"
+			return "still moving this message", forNow
 		}
 	}
 	for _, e := range m.saveEntries(m.cur.srv, id, client.SaveDelete) {
 		if e.MayBePosted {
 			// As `e`'s refusal (M3.5a3, B11).
-			return "may be deleted already — d on the row under it discards the delete"
+			return "may be deleted already — d on the row under it discards the delete", forNow
 		}
 	}
-	if len(m.moveStops(m.cur, nil)) == 0 {
-		return "no other room to move to"
-	}
-	return ""
+	return "", unsorted
 }
 
 // moveKey is `M` on the selected item (B1): it opens the picker, or says

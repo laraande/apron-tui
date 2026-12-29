@@ -39,6 +39,9 @@ func (m *Shell) status(w int) line {
 	if top == modeInput && m.slash != nil {
 		badgeText = "COMMANDS" // M4.1a2, B17
 	}
+	if m.msgMenu != nil {
+		badgeText = "MENU" // M4.1e2, B14
+	}
 	badge := glyph(" "+badgeText+" ", badgeStyle(top))
 	if m.asking() {
 		return m.askStatus(w, badge)
@@ -207,6 +210,11 @@ func (m *Shell) statusHints(top mode, note bool) ([]string, style) {
 	if m.menu != nil {
 		hints = []string{"Esc back"}
 	}
+	if m.msgMenu != nil {
+		// M4.1e2, B14.
+		arrows := g.up[:len(g.up)-1] + g.down[:len(g.down)-1]
+		hints = []string{arrows + " move" + g.sep + "Enter" + g.sep + "Esc", "Esc"}
+	}
 	hintSt := stFaint
 	if more := m.moreOnStatus(top, note); more != "" {
 		// The compact layout has no rule to carry the count of the
@@ -329,7 +337,8 @@ func (m *Shell) withMouse(hints []string) []string {
 
 // selectionHints is the selection mode's key hint, longest first; with
 // note, the status bar notice's (slice M2.4e2, B8), which a selected
-// row's R and outbox keys win over.
+// row's R and outbox keys win over. On a row the message menu opens on it
+// names Enter (M4.1e2, B15).
 func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 	offers := m.offers() // syncs the pane's rows
 	if o := m.selOut(); o != nil {
@@ -342,6 +351,9 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 		// The M2.2e mockup: R first while a row that offers it is
 		// selected.
 		return []string{r + g.sep + "j/k move" + g.sep + "i write", r + g.sep + "i write", r}
+	}
+	if m.menuRowHere(m.selItem()) {
+		return m.menuHints(g, rooms, note, named[actReply])
 	}
 	var forms []string
 	if note {
@@ -362,67 +374,30 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 			"? help" + g.sep + "i write",
 		})
 	}
-	// M3.4a2, B8: `Enter unfold` or `Enter fold` on a message that folds,
-	// before `r reply`: the narrower forms drop it first, but after
-	// `+ react`.
-	fold := named[actLoad]
-	// M3.12c2, B12: `p preview`, `p close` or `p try again` after the fold
-	// hint; a narrower bar drops it after `+ react`, before the fold hint
-	// and `r reply`.
-	preview := named[actPreview]
-	// M3.6a2, C15: `+ react` after `r reply`, on a message `+` opens the
-	// picker on, while the server lists reactions.
-	keys, react := named[actReply], named[actReact] != ""
-	reply := keys
-	if react {
-		if keys != "" {
-			keys += g.sep
-		}
-		keys += named[actReact]
+	return forms
+}
+
+// menuHints are the selection hints on a row the message menu opens on
+// (M4.1e2, B15): a narrower bar drops the parts from the right, down to
+// `Enter actions`. reply is `r reply` where the row takes it. With note,
+// the notice's (M2.4e2, B8), which `S log` leads.
+func (m *Shell) menuHints(g glyphs, rooms, note bool, reply string) []string {
+	const enter = "Enter actions"
+	if note {
+		return []string{enter + g.sep + "S log" + g.sep + "i write", enter + g.sep + "S log", "S log"}
 	}
-	join := func(parts ...string) string {
-		return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), g.sep)
+	parts := []string{enter, "i write", "? help", "j/k move"}
+	if rooms {
+		parts = append(parts, g.left+" rooms")
 	}
-	if keys == "" {
-		var out []string
-		for _, lead := range []string{join(fold, preview), fold} {
-			for _, f := range forms {
-				if lead != "" {
-					out = append(out, lead+g.sep+f)
-				}
-			}
-		}
-		return append(out, forms...)
+	if reply != "" {
+		parts = append(parts, reply)
 	}
-	// M3.4a1, B8: `r reply` first on a message that takes it, in front of
-	// each form; the shortest form follows once more without it, so that
-	// the narrowest bar drops it last.
-	var out []string
-	add := func(ks string) {
-		for _, f := range forms {
-			out = append(out, ks+g.sep+f)
-		}
+	var forms []string
+	for n := len(parts); n > 0; n-- {
+		forms = append(forms, strings.Join(parts[:n], g.sep))
 	}
-	// M3.6a2: a narrower bar drops `+ react` before the fold hint and
-	// `r reply`; it still comes before the movement hints.
-	without := react && reply != ""
-	if preview != "" {
-		add(join(fold, preview, keys))
-		if without {
-			add(join(fold, preview, reply))
-		}
-	}
-	if fold != "" {
-		add(fold + g.sep + keys)
-		if without {
-			add(fold + g.sep + reply)
-		}
-	}
-	add(keys)
-	if without {
-		add(reply)
-	}
-	return append(out, forms[len(forms)-1])
+	return m.withMouse(forms)
 }
 
 // roomsHints is the ROOMS mode's key hint: the M2.2d4 mockup's hints,
@@ -873,7 +848,7 @@ func appendTyping(g glyphs, l line, w int, forms []sanitize.Safe, fit barFit) li
 func (m *Shell) heldHint(top mode) bool {
 	s := m.current()
 	// N120: and not during the `reconnected` minute (B12 of slice M2.4d).
-	return (top == modeInput || top == modeSelection) && m.menu == nil &&
+	return (top == modeInput || top == modeSelection) && !m.menuOpen() &&
 		m.away() == "" && s != nil && stateText(*s) == client.Live.String() && !m.reconnected(*s) &&
 		m.heldInView()
 }
@@ -978,7 +953,7 @@ func stateText(s server) string {
 // completion popup's, a notice's. The away hint, a failed post's and a
 // line-feed warning come after it in statusHints and win over it.
 func (m *Shell) moreOnStatus(top mode, note bool) string {
-	if !m.compact() || m.welcome || m.menu != nil || m.compShown() || note {
+	if !m.compact() || m.welcome || m.menuOpen() || m.compShown() || note {
 		return ""
 	}
 	switch top {

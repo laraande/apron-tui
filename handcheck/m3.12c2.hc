@@ -25,7 +25,7 @@ check "p draws the picture under its card"
   see   "▀▀▀▀" in red
   see   "▀▀▀▀" in green
   see   "▤ photo.png  p: close · o: link"
-  see   "p close"
+  see   "Enter actions"
 
 check "help stands over it whole"
   type  "?"

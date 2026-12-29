@@ -18,22 +18,23 @@ import (
 // copying. The view's picture takes it back while it has something to move
 // over (M3.12e2, docs/briefs/M3.12e2.md, B8).
 //
-// The wheel (B1) acts as k or j in selection mode, wherever the pointer
-// is. A tap (B8) is a release of the left button, with no movement since
-// its press, in the cell of the press: on a sidebar room it switches
-// there, on a heading it puts the cursor there (B6); on a pane row it
-// selects (a gap or older row asks for its page, B2), a second tap acts
-// as Enter, the reactions open the view at who reacted (B3), a quote goes
-// to the quoted message, the hint `p: preview` and the like of a file card
-// acts as p there (slice M3.12c3, docs/briefs/M3.12c3.md), the newer row
-// acts as G; a tap on the input goes back to it. Hit tests read the rows shellLines draws (sideLayout,
-// paneWindow; DESIGN §8.1: no second layout). A tap acts only when the
-// cell still holds what the press found there (tapTarget: the same message
-// and part, the hint in the same words, newer row, sidebar room or server
-// heading); anything else that
-// moved in between is not acted on. Taps and the wheel do
-// nothing where B7 says (mouseTakes), and the pane takes neither while
-// it has no room or is still loading (paneIdle).
+// The wheel (B1) acts as k or j in selection mode, wherever the pointer is;
+// with a message's menu open it moves the choice, and a tap is the menu's
+// (M4.1e2, docs/briefs/M4.1e2.md, B11). A tap (B8) is a release of the left
+// button, with no movement since its press, in the cell of the press: on a
+// sidebar room it switches there, on a heading it puts the cursor there
+// (B6); on a pane row it selects (a gap or older row asks for its page,
+// B2), a second tap acts as Enter, the reactions open the view at who
+// reacted (B3), a quote goes to the quoted message, the hint `p: preview`
+// and the like of a file card acts as p there (slice M3.12c3,
+// docs/briefs/M3.12c3.md), the newer row acts as G; a tap on the input goes
+// back to it. Hit tests read the rows shellLines draws (sideLayout,
+// paneWindow; DESIGN §8.1: no second layout). A tap acts only when the cell
+// still holds what the press found there (tapTarget: the same message and
+// part, the hint in the same words, newer row, sidebar room or server
+// heading); anything else that moved in between is not acted on. Taps and
+// the wheel do nothing where B7 says (mouseTakes), and the pane takes
+// neither while it has no room or is still loading (paneIdle).
 
 // mousePress is the left button's press a tap may end, kept from the press to
 // its release (B8). It keeps what the cell held (tapTarget, F1 of
@@ -53,7 +54,10 @@ type mousePress struct {
 // unique in one room (every room's older row has the same key), and a room
 // listed between the press and the release can take the view (DESIGN §8.4).
 type tapTarget struct {
-	region string  // "input", "room", "head", "pane", "newer", or "" for nothing
+	// region is "input", "room", "head", "pane", "newer", or "" for nothing;
+	// with a message's menu open "menurow", "menuborder" or "menuout", what
+	// is outside its box.
+	region string
 	srv    int     // room, head: the server
 	room   string  // room: the room's id
 	pane   roomRef // pane, newer: the room in view
@@ -61,8 +65,14 @@ type tapTarget struct {
 	part   part    // pane: the item's row
 	// hint is the words of a file card's preview hint where the cell is one
 	// of its own (M3.12c3, B3): the release acts only on the same words, on
-	// whichever card of the message (B4).
+	// whichever card of the message (B4). In a message's menu it is the
+	// row's words.
 	hint string
+	// menu, row and act: with a message's menu open, the menu and its row
+	// (M4.1e2, B11).
+	menu *msgMenu
+	row  int
+	act  action
 }
 
 // tapTarget reads what cell x, y holds now (B8): the input's rows; a
@@ -75,6 +85,9 @@ type tapTarget struct {
 func (m *Shell) tapTarget(x, y int) tapTarget {
 	if !m.mouseTakes() {
 		return tapTarget{}
+	}
+	if m.msgMenu != nil {
+		return m.msgMenuTarget(x, y)
 	}
 	body := m.bodyHeight()
 	switch {
@@ -158,7 +171,11 @@ func (m *Shell) mouse(msg tea.MouseMsg) tea.Cmd {
 		// A press in the view is not noted: its release after the view
 		// closed is no tap in the room (M3.12e2, B9).
 		if mo.Button == tea.MouseLeft && plain && !slices.Contains(m.stack, modeView) {
-			m.pressed = &mousePress{x: mo.X, y: mo.Y, what: m.tapTarget(mo.X, mo.Y)}
+			t := m.tapTarget(mo.X, mo.Y)
+			if m.menuJustGone() && (t.region == "pane" || t.region == "newer") {
+				break // M4.1e2, B4: meant for a row of the menu
+			}
+			m.pressed = &mousePress{x: mo.X, y: mo.Y, what: t}
 		}
 	case tea.MouseMotionMsg:
 		if p := m.pressed; p != nil && (mo.X != p.x || mo.Y != p.y) {
@@ -231,8 +248,9 @@ func (m *Shell) dropsWheel() bool {
 
 // mouseTakes reports whether taps and the wheel do anything now (B7): not
 // on the welcome screen, a terminal too small to draw, while a question
-// is open, or while an overlay or a menu is open; only in WRITE, MESSAGES
-// and ROOMS. On a pane with no room or still loading, only the pane
+// is open, or while an overlay or a mute, pause or status menu is open;
+// only in WRITE, MESSAGES and ROOMS, where a message's menu takes them
+// (M4.1e2, B11). On a pane with no room or still loading, only the pane
 // ignores them (wheel, tap): taps on the sidebar and the input work.
 // Nor while the completion popup is shown (slice M3.1c1, B11).
 func (m *Shell) mouseTakes() bool {
@@ -261,6 +279,15 @@ func (m *Shell) paneIdle() bool {
 // still loading (B7) it does nothing; in a loaded room with no rows it
 // still enters selection mode, as Shift+Up does.
 func (m *Shell) wheel(a action) {
+	if mn := m.msgMenu; mn != nil {
+		// M4.1e2, B11: the wheel moves the choice, a row a step.
+		if a == actScrollUp {
+			mn.sel = max(mn.sel-1, 0)
+		} else {
+			mn.sel = min(mn.sel+1, len(mn.rows)-1)
+		}
+		return
+	}
 	if m.paneIdle() {
 		return // nothing to select
 	}
@@ -287,6 +314,8 @@ func (m *Shell) tap(t tapTarget) tea.Cmd {
 		return m.tapSide(t)
 	case "pane", "newer":
 		return m.tapPane(t)
+	case "menurow", "menuborder", "menuout":
+		return m.tapMenu(t)
 	}
 	return nil
 }

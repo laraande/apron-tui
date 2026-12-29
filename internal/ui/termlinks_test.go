@@ -350,7 +350,7 @@ func TestTermLinksPartly(t *testing.T) {
 			t.Fatalf("not folded inside it:\n%s", plainScreen(m))
 		}
 		wantTargets(t, m)
-		keys(m, "esc", "enter")
+		keys(m, "esc", "enter", "1")
 		wantTargets(t, m, u)
 	})
 	t.Run("popup", func(t *testing.T) {
@@ -666,7 +666,10 @@ func TestTermLinksBytes(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := paneShell(Options{}, w, h, textRec(tc.text, tc.md))
-			keys(m, "esc", "enter")
+			keys(m, "esc")
+			if m.foldHint() != "" {
+				keys(m, "enter", "1") // M4.1e2: Unfold
+			}
 			content := m.View().Content
 			if got := targets(t, m); len(got) < tc.links {
 				t.Errorf("%d links, want %d or more:\n%s", len(got), tc.links, plainScreen(m))
@@ -814,7 +817,10 @@ func TestTermLinksHostile(t *testing.T) {
 		}
 	}
 	feed(m, privateNotice("https://c.example/"+hostile.All+" MARK3"))
-	keys(m, "esc", "enter")
+	keys(m, "esc")
+	if m.foldHint() != "" {
+		keys(m, "enter", "1") // M4.1e2: Unfold
+	}
 	if len(targets(t, m)) == 0 {
 		t.Fatalf("no links:\n%s", plainScreen(m))
 	}

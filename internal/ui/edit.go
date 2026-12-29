@@ -133,25 +133,26 @@ func streams(b *proto.Body) bool {
 }
 
 // editRefusal is why `e` does not edit the message of item it (B1), ""
-// when it may: the first match wins. editKey and a failed save's `e edit
-// again` both ask it, so a refusal changes nothing in either.
-func (m *Shell) editRefusal(it *item) string {
+// when it may: the first match wins; and whether that is for good (M4.1e2,
+// B7). editKey and a failed save's `e edit again` both ask it, so a refusal
+// changes nothing in either.
+func (m *Shell) editRefusal(it *item) (string, sorting) {
 	switch {
 	case it.row.Msg.Deleted:
-		return "can't edit a deleted message"
+		return "can't edit a deleted message", forGood
 	case it.userID == "" || it.userID != m.youIn(m.cur):
 		// N175: your own messages only; the server's denied is the
 		// other path.
-		return "can't edit someone else's message"
+		return "can't edit someone else's message", forGood
 	}
 	s := m.current()
 	switch {
 	case s == nil || !s.hasStatusKnown: // no server frame yet
-		return "not connected yet"
+		return "not connected yet", forNow
 	case !s.has("edit"):
-		return "this server doesn't allow editing"
+		return "this server doesn't allow editing", forGood
 	case streams(it.m.Body):
-		return "still streaming; edit when it ends"
+		return "still streaming; edit when it ends", forNow
 	}
 	// M3.5a3 (B11): a delete of it that is pending, as `d` refuses one
 	// being edited (B1), or failed after a write with no usable answer
@@ -163,12 +164,12 @@ func (m *Shell) editRefusal(it *item) string {
 	for _, e := range m.saveEntries(m.cur.srv, it.row.Msg.ID, client.SaveDelete) {
 		switch {
 		case e.State != client.Failed:
-			return "still deleting this message"
+			return "still deleting this message", forNow
 		case e.MayBePosted:
 			why = "may be deleted already — d on the row under it discards the delete"
 		}
 	}
-	return why
+	return why, forNow
 }
 
 // editBusy is `e`, `r` or `t` with an edit, a thread's title or the command
@@ -182,13 +183,13 @@ func (m *Shell) editBusy() tea.Cmd {
 func (m *Shell) busyRefusal() *refusal {
 	switch {
 	case m.slash != nil:
-		return warn("finish or Esc the command first") // M4.1a2, B15
+		return nowRefusal("finish or Esc the command first") // M4.1a2, B15
 	case m.edit == nil:
 		return nil
 	case m.edit.thread:
-		return warn("finish or Esc the thread title first") // M3.7a2, B13
+		return nowRefusal("finish or Esc the thread title first") // M3.7a2, B13
 	}
-	return warn("finish or Esc the edit first")
+	return nowRefusal("finish or Esc the edit first")
 }
 
 // saveEntries are server i's outbox entries that are saves of message id
@@ -204,20 +205,20 @@ func (m *Shell) saveEntries(i int, id store.LogID, kinds ...client.SaveKind) []c
 }
 
 // editWhy is why `e` does not open the EDIT mode on item it (B1, B2), ""
-// when it may, and the message's failed edits it would act on: the
+// when it may, whether that is for good, and the message's failed edits it would act on: the
 // refusals of editRefusal, then a save that is pending. A pending save is
 // no failed one. Up with up_edits_last asks it too (M3.5a3, B10).
-func (m *Shell) editWhy(it *item) (why string, saves []client.OutboxEntry) {
-	if why := m.editRefusal(it); why != "" {
-		return why, nil
+func (m *Shell) editWhy(it *item) (why string, sort sorting, saves []client.OutboxEntry) {
+	if why, sort := m.editRefusal(it); why != "" {
+		return why, sort, nil
 	}
 	saves = m.saveEntries(m.cur.srv, it.row.Msg.ID, client.SaveEdit)
 	for _, e := range saves {
 		if e.State != client.Failed {
-			return "still saving your edit", nil
+			return "still saving your edit", forNow, nil
 		}
 	}
-	return "", saves
+	return "", unsorted, saves
 }
 
 // editKey is `e` on the selected item (B1, B2): on an unsent row it edits
@@ -231,7 +232,7 @@ func (m *Shell) editKey() tea.Cmd {
 	if o := m.selOut(); o != nil {
 		return m.editRow(o)
 	}
-	_, saves := m.editWhy(it)
+	_, _, saves := m.editWhy(it)
 	return m.openEdit(it, saves)
 }
 
@@ -280,7 +281,7 @@ func (m *Shell) upEdit() (tea.Cmd, bool) {
 		if !it.onServer() || it.row.Msg.Deleted || it.userID == "" || it.userID != you {
 			continue
 		}
-		why, saves := m.editWhy(it)
+		why, _, saves := m.editWhy(it)
 		if why != "" || m.reading() && (m.signedOff(m.cur, gaEditSave) || m.lacksRooms(m.cur.srv)) {
 			return nil, false
 		}
@@ -358,7 +359,7 @@ func (m *Shell) saveAgain(e client.OutboxEntry, it *item) tea.Cmd {
 	}
 	// B1: what refuses `e` on the message refuses it here, before the
 	// failed save is discarded.
-	if why := m.editRefusal(it); why != "" {
+	if why, _ := m.editRefusal(it); why != "" {
 		return m.say(why, stWarn)
 	}
 	if m.reading() {

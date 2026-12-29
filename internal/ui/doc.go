@@ -32,10 +32,10 @@
 //  1. (*Shell).key (keymap.go) drops a \n that is the second half of a
 //     Return and ends the status bar's notice.
 //  2. Whatever is on top takes the key first: a question (confirmKey), the
-//     welcome screen (welcomeKey), a menu (menuKey), then the overlay of the
-//     mode on top (helpKey, switchKey, historyKey, prefsKey, serverKey,
-//     viewKey, reactKey), and over the input the completion popup (compKey),
-//     which may leave the key to the input.
+//     welcome screen (welcomeKey), a menu (menuKey; a message's, msgMenuKey),
+//     then the overlay of the mode on top (helpKey, switchKey, historyKey,
+//     prefsKey, serverKey, viewKey, reactKey), and over the input the
+//     completion popup (compKey), which may leave the key to the input.
 //  3. Else lookup (bindings.go) finds the key's action in the binding table
 //     for the mode on top: WRITE, MESSAGES or ROOMS. In WRITE a key with no
 //     action types its text, and Alt with one is Esc and then the key
@@ -121,12 +121,13 @@
 // (react.go) and settleRooms (cursor.go) take their mode out wherever it
 // stands. escape (keymap.go) says what Esc does in WRITE, MESSAGES, ROOMS and
 // HELP; the other modes and a menu take it in their own key function
-// (switchKey, viewKey, reactKey, confirmKey, menuKey, ...), and the welcome
-// screen has no Esc.
+// (switchKey, viewKey, reactKey, confirmKey, menuKey, msgMenuKey, ...),
+// and the welcome screen has no Esc.
 //
-// A menu (Shell.menu), the completion popup (Shell.comp), an edit, a reply,
-// a thread's title and the command line (Shell.slash) are not modes: they are fields of their own, which
-// the steps above look at beside the stack.
+// A menu (Shell.menu, and a message's, Shell.msgMenu), the completion popup
+// (Shell.comp), an edit, a reply, a thread's title and the command line
+// (Shell.slash) are not modes: they are fields of their own, which the steps
+// above look at beside the stack.
 //
 // # Files
 //
@@ -214,8 +215,9 @@
 //
 // Acting on a message:
 //
-//   - offers.go: what the selected row offers, one list for the keys and
-//     the status bar's selection hints.
+//   - offers.go: what the selected row offers, one list for the keys, the
+//     message menu and the status bar's selection hints.
+//   - msgmenu.go: the message menu that Enter opens on a message or notice.
 //   - reply.go: replies, the reply bar and the quote over a reply.
 //   - edit.go: editing a message, and the bar of what set the draft aside.
 //   - delete.go, move.go, react.go: deleting one, moving one to another

@@ -10,7 +10,7 @@ import (
 // Folding long messages (docs/DESIGN.md §8.5, "Long messages"; slice
 // M3.4a2, docs/briefs/M3.4a2.md): a message or notice whose body is over
 // foldOver lines as drawn at the pane's width shows its first foldKeep
-// lines and a marker row. Enter in selection mode (or a second tap) unfolds
+// lines and a marker row. The message menu (Enter, or a second tap) unfolds
 // it and folds it again; the state is the Shell's, for the run.
 
 const (
@@ -104,8 +104,9 @@ func (m *Shell) foldRow(hidden int) line {
 	return line{gut, glyph(g.ell+" "+strconv.Itoa(hidden)+" more lines"+g.sep+"Enter", stFaint)}
 }
 
-// foldHint is the status bar's lead on a selected message that Enter folds
-// or unfolds (B8), "" for any other row.
+// foldHint is `Enter unfold` or `Enter fold` on a selected message that
+// folds, "" for any other row. The message menu's first row follows it
+// (foldWords; M4.1e2, B8).
 func (m *Shell) foldHint() string {
 	it := m.selItem()
 	w, _ := m.paneSize()
@@ -122,8 +123,8 @@ func (m *Shell) foldHint() string {
 	return "Enter unfold"
 }
 
-// toggleFold is Enter (and the second tap) on a selected message or notice
-// that folds (B4): it unfolds a folded one, keeping the view's top row
+// toggleFold is the menu's Unfold or Fold row on a message or notice that
+// folds (M3.4a2 B4; M4.1e2, B6): it unfolds a folded one, keeping the view's top row
 // (B6), and folds an unfolded one, putting the view back when it has not
 // moved since the unfold (B7). It says whether the item folds.
 func (m *Shell) toggleFold() bool {

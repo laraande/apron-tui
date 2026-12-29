@@ -1,0 +1,31 @@
+[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+O rooms[m      
+[1;7m▶ [mline 4                                    
+[1;7m▶ [mline 5                                    
+[1;7m▶ [mline 6                                    
+[1;7m▶ [mline 7                                    
+[1;7m▶ [mline 8                                    
+[1;7m▶ [mline 9                                    
+[1;7m▶ [mline 10                                   
+[1;7m▶ [mline 11                                   
+[1;7m▶ [mline 12                                   
+[1;7m▶ [mline 13                                   
+[1;7m▶ [mline 14                                   
+[1;7m▶ [mline 15                                   
+[1;7m▶ [mline 16                                   
+[1;7m▶ [mline 17                                   
+[1;7m▶ [mline 18                                   
+[1;7m▶ [mline 19                                   
+[1;7m▶ [mline 20                                   
+[1;7m▶ [mline 21                                   
+[1;7m▶ [mline 22                                   
+[1;7m▶ [mline 23                                   
+[1;7m▶ [m┌─ Bob With A Very Long Di…'s message ─┐  
+[1;7m▶ [m│[7m ▶ [m[7mReply[m[7m                           [m[7m [m[7mr[m[7m [m│  
+[1;7m▶ [m│   Copy text                        [2mc[m │  
+[1;7m▶ [m│   Read as plain text               [2mv[m │  
+[1;7m▶ [m│   Copy link to message               │  
+[1;7m▶ [m└────────── Enter or its letter · Esc ─┘  
+[2m────────────────────────────────────────────[m
+[2m› [m                                          
+[1;43;30m MENU [m live[2m · [mExample Chat               [2mEsc[m
+-- no cursor

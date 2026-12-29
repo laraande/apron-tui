@@ -80,6 +80,7 @@ func TestMenuKeysAnywhere(t *testing.T) {
 			}
 		})
 	}
+	t.Run("message", messageMenuKeysAnywhere)
 }
 
 // Ctrl+K in the input-history popup (F3): the popup closes, the draft
