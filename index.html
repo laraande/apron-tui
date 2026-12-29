@@ -210,8 +210,7 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <section>
  <h2>Now: M4.1 <small>Editing the input</small></h2>
  <ul class="steps"><li><span><b>a2</b> the <code>/</code> list</span><span class="st now">in review</span></li><li><span><b>e</b> the message menu</span><span class="st later">planned</span></li><li><span><b>b</b> keys</span><span class="st later">planned</span></li><li><span><b>c</b> rows</span><span class="st later">planned</span></li><li><span><b>d</b> undo and the editor</span><span class="st later">planned</span></li><li><span class="st">1 of 6 slices done</span></li></ul>
- <ul class="open"><li><a href="https://github.com/laraande/apron-tui/pull/745">#745</a> docs(backlog): an inbox of new messages
- <span class="links"><a href="pr-preview/pr-745/">preview</a></span></li><li><a href="https://github.com/laraande/apron-tui/pull/744">#744</a> <span class="tag">draft</span> feat(ui): one list of what a row offers, and /refresh (M4.1e1)
+ <ul class="open"><li><a href="https://github.com/laraande/apron-tui/pull/744">#744</a> <span class="tag">draft</span> feat(ui): one list of what a row offers, and /refresh (M4.1e1)
  <span class="links"><a href="pr-preview/pr-744/">preview</a></span></li></ul>
  <div class="next"><h2>Next</h2><ul class="steps"><li><span class="id">M4.2</span> <span>Sending files</span></li><li><span class="id">M4.x</span> <span>One PR each</span></li><li><span class="id">M5</span> <span><code>pipe</code>; <code>send</code>; <code>login --qr</code>; the server panel&#39;s row for…</span></li><li><span class="id">M6</span> <span>Hostile server</span></li></ul></div>
 </section>
@@ -219,16 +218,17 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <main>
 <section class="today">
  <h2>Today <small><a class="self" href="journal/2026-12.html#2026-12-29">Tuesday 29 December</a></small></h2>
- <p class="sum"><b>1</b> merged: 1 planned</p>
- <div class="bar" aria-hidden="true"><i class="plan" style="flex-grow:1"></i></div>
+ <p class="sum"><b>2</b> merged: 1 planned, 1 other</p>
+ <div class="bar" aria-hidden="true"><i class="plan" style="flex-grow:1"></i><i class="rest" style="flex-grow:1"></i></div>
  <details class="g" open><summary><span>In the plan</span><span class="n">1</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/742">#742</a> <span class="id">M4.1a2</span> run a command with a draft in the input</li></ul></div></details>
- <details class="g"><summary><span>Opened, not merged that day</span><span class="n">3</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/743">#743</a> entries through 2026-12-28</li><li><a href="https://github.com/laraande/apron-tui/pull/744">#744</a> one list of what a row offers, and /refresh (M4.1e1)</li><li><a href="https://github.com/laraande/apron-tui/pull/745">#745</a> an inbox of new messages</li></ul></div></details>
+ <details class="g"><summary><span>Tooling, docs and the rest</span><span class="n">1</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/745">#745</a> an inbox of new messages</li></ul></div></details>
+ <details class="g"><summary><span>Opened, not merged that day</span><span class="n">2</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/743">#743</a> entries through 2026-12-28</li><li><a href="https://github.com/laraande/apron-tui/pull/744">#744</a> one list of what a row offers, and /refresh (M4.1e1)</li></ul></div></details>
  <details class="g"><summary><span>What reviews found</span><span class="n">1 PR</span></summary><div>
   <p><a href="https://github.com/laraande/apron-tui/pull/742">#742</a></p><ul><li><b>Code review</b> (10 findings): all fixed.</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b> (3 findings): two fixed in the guide, DESIGN and NOTES N116.</li><li><b>Re-check of those fixes</b> (1 finding): three lines too long, wrapped.</li><li><b>Second code review</b> (9 findings): seven fixed.</li><li><b>Last re-check</b> (4 findings): all fixed.</li></ul></div></details>
  <details class="g"><summary><span>Checks</span><span class="n">none failed</span></summary><div>
-  <p><strong>CI</strong> 5 runs: 4 passed, 1 running · median 4 min</p>
-  <p><strong>CodeQL</strong> 5 runs: 4 passed, 1 running · median 1 min</p></div></details>
- <p class="more">Open to merge: median 8 h 33 min, longest 8 h 33 min (<a href="https://github.com/laraande/apron-tui/pull/742">#742</a>)</p>
+  <p><strong>CI</strong> 6 runs: 5 passed, 1 running · median 1 min</p>
+  <p><strong>CodeQL</strong> 6 runs: 5 passed, 1 running · median under 1 min</p></div></details>
+ <p class="more">Open to merge: median 4 h 17 min, longest 8 h 33 min (<a href="https://github.com/laraande/apron-tui/pull/742">#742</a>)</p>
  <p class="more"><a href="journal/2026-12.html#2026-12-29">This day in the archive</a></p>
 </section>
 <h2>Earlier</h2>
@@ -252,8 +252,8 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   <p><a href="https://github.com/laraande/apron-tui/pull/738">#738</a></p><ul><li><b>Code review</b> (11 findings): ten fixed at once, one in a later round.</li><li><b>Security review</b> (1 finding): the same dropped message, fixed.</li><li><b>Spec review</b> (1 finding): the NOTES entry on <code>/prefs</code> did not say that it departs from the spec&#39;s rule on commands.</li><li><b>Re-check of those fixes</b> (1 finding): a comment in a hand-check scenario promised a step it did not have.</li><li><b>Second code review</b> (2 findings): a held <code>d</code> dropped one unsent message after another, and the text after a failed deletion led to deleting the message.</li><li><b>Last re-check</b> (3 findings): a held <code>d</code> still dropped a second message on a keyboard that waits longer than half a second before it repeats; the wait is now a second.</li></ul>
   <p><a href="https://github.com/laraande/apron-tui/pull/741">#741</a></p><ul><li><b>Code review</b>, 8 findings, all fixed:</li><li><b>Security review</b>: no findings.</li><li><b>Re-check of the fixes</b>: no findings.</li><li><b>Second code review</b>, 5 findings, all fixed:</li><li><b>Last re-check</b>, 1 finding, fixed: a third test failed with that flag.</li></ul></div></details>
  <details class="g"><summary><span>Checks</span><span class="n"><span class="bad">2 failed</span></span></summary><div>
-  <p><strong>CI</strong> 120 runs: 106 passed, <span class="bad">2 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52431186767">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/52372444291">fix/forced-kitty-graphics</a>), 12 cancelled · median 3 min</p>
-  <p><strong>CodeQL</strong> 120 runs: 120 passed · median 2 min</p>
+  <p><strong>CI</strong> 121 runs: 107 passed, <span class="bad">2 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52431186767">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/52372444291">fix/forced-kitty-graphics</a>), 12 cancelled · median 3 min</p>
+  <p><strong>CodeQL</strong> 121 runs: 121 passed · median 2 min</p>
   <p><strong>Conformance</strong> 24 runs: 24 passed · median 1 min</p></div></details>
  <p class="more">Open to merge: median 48 min, longest 10 h 59 min (<a href="https://github.com/laraande/apron-tui/pull/705">#705</a>)</p>
  <p class="more"><a href="journal/2026-12.html#2026-12-28">This day in the archive</a></p>
@@ -372,9 +372,9 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   <p><a href="https://github.com/laraande/apron-tui/pull/622">#622</a></p><ul><li><b>First build:</b> code and spec reviews; 9 findings fixed.</li><li><b>Widened build, code review:</b> 12 findings.</li><li><b>Widened build, security review:</b> one low finding, the host split by emphasis.</li><li><b>Widened build, spec review:</b> nothing that breaks the spec.</li><li><b>Re-check of those fixes:</b> 4 findings, put to the maintainer.</li><li><b>After the last re-check, not reviewed:</b> the fixes of those three, the fuzz test change, and the rebase onto <code>main</code>, which conflicted in <code>internal/render/markdown.go</code>, <code>internal/render/message.go</code>, <code>internal/ui/links.go</code> and `docs/DESIGN.…</li></ul>
   <p><a href="https://github.com/laraande/apron-tui/pull/624">#624</a></p><ul><li><b>Code review</b> (6 findings).</li><li><b>Security review</b>: no findings.</li><li><b>Re-check of those fixes</b> (3 low findings).</li><li><b>Second code review</b> (9 findings).</li><li><b>Last re-check</b>, of the fixes to those two: no findings.</li></ul></div></details>
  <details class="g"><summary><span>Checks</span><span class="n"><span class="bad">2 failed</span></span></summary><div>
-  <p><strong>CI</strong> 92 runs: 82 passed, <span class="bad">2 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51538640589">m3/link-labels-build</a>; ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51395635176">main</a>), 8 cancelled · median 6 min</p>
-  <p><strong>CodeQL</strong> 91 runs: 91 passed · median 2 min</p>
-  <p><strong>Conformance</strong> 20 runs: 20 passed · median 1 min</p></div></details>
+  <p><strong>CI</strong> 91 runs: 81 passed, <span class="bad">2 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51538640589">m3/link-labels-build</a>; ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51395635176">main</a>), 8 cancelled · median 6 min</p>
+  <p><strong>CodeQL</strong> 90 runs: 90 passed · median 2 min</p>
+  <p><strong>Conformance</strong> 19 runs: 19 passed · median 1 min</p></div></details>
  <p class="more">Open to merge: median 23 min, longest 8 h 6 min (<a href="https://github.com/laraande/apron-tui/pull/591">#591</a>)</p>
  <p class="more"><a href="journal/2026-12.html#2026-12-23">This day in the archive</a></p>
 </div></details>
