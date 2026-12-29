@@ -38,10 +38,10 @@ check "at 4 rows the / popup shows one command and its position"
   size  44x4
   see   "─ 1 of" above "▶ /keys"
   see   "▶ /keys" above "› /"
-  key   down
-  see   "─ 2 of" above "▶ /help"
+  key   down down down
+  see   "─ 4 of" above "▶ /mute"
   key   enter
-  see   "› /help"
+  see   "› /mute"
   see-not "─ commands"
 
 check "at 4 rows the pause menu shows two choices, and j reaches the last"

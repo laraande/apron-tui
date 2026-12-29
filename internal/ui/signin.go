@@ -162,7 +162,7 @@ func (m *Shell) runSignIn(i int, addr string, insecure bool, add *addLine) tea.C
 		return m.sayErr(why)
 	}
 	c := a.SignIn(addr, insecure)
-	m.signing = true
+	m.signing, m.signingFor = true, add
 	m.welcomeSays = nil
 	run := m.execSignIn
 	if run == nil {
@@ -177,7 +177,7 @@ func (m *Shell) runSignIn(i int, addr string, insecure bool, add *addLine) tea.C
 // signedIn shows how the sign-in ended, and starts the server's session
 // when it signed in.
 func (m *Shell) signedIn(d signInDone) tea.Cmd {
-	m.signing = false
+	m.signing, m.signingFor = false, nil
 	// B12: the return is input, but reads no room: that waits for the
 	// next key, as for a room made current on its own (decision 4B).
 	m.resumed()
@@ -594,7 +594,17 @@ func (m *Shell) addDone(a *addLine, i int, o SignInOutcome) {
 	for _, r := range at {
 		// An edit holds the line in the draft it set aside (M3.5a2, B5):
 		// stripped there, the edit kept.
-		if e := m.edit; m.draftAt == r && e != nil {
+		if l := m.slash; m.draftAt == r && l != nil {
+			// M4.1a2, B13: the command line first, then the draft set aside.
+			if d, ok := strip(m.draft); ok {
+				m.draft, m.back, m.inTop = d, 0, 0
+				break
+			}
+			if t, ok := strip(l.aside.text); ok {
+				l.aside = draftState{text: t, reply: keptByCommand(l.aside.reply)}
+				break
+			}
+		} else if e := m.edit; m.draftAt == r && e != nil {
 			if t, ok := strip(e.aside.text); ok {
 				e.aside = draftState{text: t, reply: keptByCommand(e.aside.reply)}
 				break

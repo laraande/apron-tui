@@ -615,7 +615,7 @@ func (m *Shell) askJoin(ref roomRef, w joinWords, a gateAct, send func() tea.Cmd
 // B16): a room open to read whose post would join it.
 func (m *Shell) postingHint() bool {
 	// M3.10k2, B15: not under an edit or a thread's title.
-	if !m.reading() || m.asideOpen() || m.notListed(m.cur) || m.lacksRooms(m.cur.srv) {
+	if !m.reading() || m.asideOpen() || m.slash != nil || m.notListed(m.cur) || m.lacksRooms(m.cur.srv) {
 		return false
 	}
 	switch gateStateOf(&m.servers[m.cur.srv], true) {

@@ -405,7 +405,13 @@ type Shell struct {
 	reply *replyDraft
 	// edit is the current draft's edit, nil for none (edit.go, M3.5a2 B5);
 	// editSave stands in for the session's EditMessage in tests.
-	edit     *editDraft
+	edit *editDraft
+	// slash is the command line open over the draft, nil for none, and
+	// ranAt when a command ran or the line ended other than by your Esc,
+	// Backspace or Ctrl+U: Enter waits settleTime after it
+	// (commandline.go, M4.1a2 B8).
+	slash    *slashLine
+	ranAt    time.Time
 	editSave func(i int, base store.Message, text string, mentions *[]string) (uint64, error)
 	// deleteSave stands in for the session's DeleteMessage in tests
 	// (delete.go, M3.5a3).
@@ -818,6 +824,7 @@ type Shell struct {
 	// session added while the UI runs (RunShell); execSignIn gives the
 	// terminal to a sign-in (tea.Exec when nil; tests run it on their own).
 	signing    bool
+	signingFor *addLine // the /add-server line that sign-in runs for; nil for none
 	asks       []int
 	start      func(i int, s *client.Session)
 	execSignIn func(tea.ExecCommand, tea.ExecCallback) tea.Cmd
@@ -901,6 +908,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd = tea.Batch(cmd, m.settleAsk()) // M3.10j2: an asked room that is known opens
 	m.syncPeek()                        // before the sidebar's cursor and window settle
 	m.settleRooms()
+	cmd = tea.Batch(cmd, m.settleSlash(input)) // M4.1a2: before the drafts swap
 	cmd = tea.Batch(cmd, m.dropPaste())
 	if swapped, c := m.swapDraft(); swapped {
 		// The sidebar's window follows the new room's input height.

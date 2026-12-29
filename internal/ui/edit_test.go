@@ -286,8 +286,9 @@ func TestEditEscape(t *testing.T) {
 }
 
 // C7 (B5): the edit stays with its room's draft across a switch away and
-// back; the other room's draft is no edit; leaving the room drops the edit
-// and the draft set aside.
+// back; the other room's draft is no edit; leaving the room keeps the edit
+// and the draft set aside (M4.1a2, B13: a leave takes away its own line
+// only).
 func TestEditPerRoom(t *testing.T) {
 	m, _, _ := editShell(Options{}, 100, 30)
 	keys(m, typed("aside")...)
@@ -311,15 +312,15 @@ func TestEditPerRoom(t *testing.T) {
 	if string(m.draft) != "aside" {
 		t.Errorf("after Esc: draft %q", string(m.draft))
 	}
-	// Leaving: the parked draft goes, edit and draft set aside with it.
+	// Leaving: the parked draft stays, edit and draft set aside with it.
 	keys(m, "esc", "k", "e")
 	keys(m, "ctrl+n")
 	if d, ok := m.drafts[roomRef{0, "general"}]; !ok || d.edit == nil || string(d.edit.aside.text) != "aside" {
 		t.Fatalf("parked %+v", d)
 	}
 	m.leaveAccepted(roomRef{0, "general"}, "/leave")
-	if _, ok := m.drafts[roomRef{0, "general"}]; ok {
-		t.Error("the edit stays parked after leaving")
+	if d, ok := m.drafts[roomRef{0, "general"}]; !ok || d.edit == nil || string(d.edit.aside.text) != "aside" {
+		t.Errorf("after leaving, parked %+v", d)
 	}
 	// The room of the current edit gone: no edit is parked (the draft set
 	// aside is: TestEditRoomGoneParksDraft).

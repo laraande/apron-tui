@@ -657,10 +657,10 @@ func TestCompletionServerAnswerStates(t *testing.T) {
 
 	// Closed by a choice.
 	m, _, _ = cmdShell(Options{}, 100, 30)
-	keys(m, typed("/rea")...)
+	keys(m, typed("/jo")...)
 	cpress(m, "enter")
 	answer(m, 0, 1, answerList...)
-	if m.compShown() || string(m.draft) != "/read " {
+	if m.compShown() || string(m.draft) != "/join " {
 		t.Errorf("after a choice: shown %v, draft %q", m.compShown(), string(m.draft))
 	}
 

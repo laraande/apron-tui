@@ -126,6 +126,8 @@ const (
 	actPreview
 	// The next unread room (slice M4.1a1): n, and Alt+A anywhere.
 	actNextUnread
+	// The command line over the draft (slice M4.1a2): `/`.
+	actCommandLine
 )
 
 // scope is where a key has its binding.
@@ -175,6 +177,11 @@ type row struct {
 	keys     []binding
 	commands []string // slash commands; each always arrives
 	wheel    bool     // the mouse wheel does it too (optional, D2)
+	// atOnce are the commands that Enter on their row in the `/` popup runs
+	// at once (slice M4.1a2, B6): those that never take words, but not
+	// /leave, which leaves a public room without a question, nor /quit,
+	// which would lose the draft without one.
+	atOnce []string
 	// works marks an action the shell handles now. Only such an action's
 	// keys do anything, and only such an action is listed in the help
 	// (CLAUDE.md; TestHelpListsWorkingBindings): the slice that wires an
@@ -339,6 +346,8 @@ var bindings = []row{
 	{act: actMembers, name: "Member list", keys: []binding{always("ctrl+u", emptyInput)}, commands: []string{"/members"}},
 	{act: actSelect, name: "Selection mode", keys: []binding{always("esc", inInput), always("up", emptyInput)}, works: true, help: "To the messages"},
 	{act: actBack, name: "Back to the input", keys: []binding{always("esc", inSelection), always("i", inSelection), always("esc", inRooms), always("i", inRooms)}, works: true},
+	// The command line, the draft set aside (slice M4.1a2, B1).
+	{act: actCommandLine, name: "Commands, keeping your draft", keys: []binding{always("/", inSelection), always("/", inRooms)}, works: true},
 	// The pane's keys (slice M2.2d); the wheel comes with the mouse (M2.4).
 	{act: actScrollUp, name: "Scroll the pane", keys: []binding{always("k", inSelection), always("up", inSelection), extra("shift+up", anywhere)}, wheel: true, works: true, help: "Older message"},
 	{act: actScrollDown, name: "Scroll the pane", keys: []binding{always("j", inSelection), always("down", inSelection), extra("shift+down", anywhere)}, wheel: true, works: true, help: "Newer, then write (↓)"},
@@ -375,17 +384,17 @@ var bindings = []row{
 	// + opens the reaction picker (slice M3.6a2, B2): listed in the help only
 	// for a server that lists reactions.
 	{act: actReact, name: "React", keys: []binding{always("+", inSelection)}, works: true, cap: "reactions", capHelp: "React to the message", capOnly: true},
-	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere), extra("ctrl+/", anywhere), extra("ctrl+_", anywhere)}, commands: []string{"/keys", "/help"}, works: true, help: "This help", commandHelp: map[string]string{"/help": "This help, or server's"}, fallback: map[string]fallback{"/keys": fallNone, "/help": fallHelp}},
+	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere), extra("ctrl+/", anywhere), extra("ctrl+_", anywhere)}, commands: []string{"/keys", "/help"}, atOnce: []string{"/keys", "/help"}, works: true, help: "This help", commandHelp: map[string]string{"/help": "This help, or server's"}, fallback: map[string]fallback{"/keys": fallNone, "/help": fallHelp}},
 	// F2, as htop's setup next to F1's help; , where a comma is not
 	// typed, for the phone (the M2.2h1 mockup's decision 1A).
 	// /prefs opens them too, never sent (slice M4.1a1, B14).
-	{act: actPrefs, name: "Preferences", keys: []binding{always(",", inSelection), always(",", inRooms), extra("f2", anywhere)}, commands: []string{"/prefs"}, works: true, fallback: falls(fallNone, "/prefs")},
+	{act: actPrefs, name: "Preferences", keys: []binding{always(",", inSelection), always(",", inRooms), extra("f2", anywhere)}, commands: []string{"/prefs"}, atOnce: []string{"/prefs"}, works: true, fallback: falls(fallNone, "/prefs")},
 	{act: actPrefsEdit, name: "Edit config.toml", keys: []binding{always("e", inPrefs)}, works: true, help: "Edit config.toml, then apply it"},
 	{act: actPrefsReload, name: "Reload config.toml", keys: []binding{always("r", inPrefs)}, works: true, help: "Read config.toml again, apply it"},
 	// The server's mutes (§4.5.3; slice M2.2h3, the mockup's decisions 1A
 	// and 6A). /mute and /unmute run the same request (slice M3.1b3).
 	{act: actPause, name: "Pause notifications", keys: []binding{always("p", inPrefs)}, works: true, help: "Pause notifications, or resume"},
-	{act: actMute, name: "Mute a room", keys: []binding{always("m", inRooms)}, commands: []string{"/mute", "/unmute"}, works: true, help: "Mute or unmute this room", fallback: falls(fallStatus, "/mute", "/unmute")},
+	{act: actMute, name: "Mute a room", keys: []binding{always("m", inRooms)}, commands: []string{"/mute", "/unmute"}, atOnce: []string{"/unmute"}, works: true, help: "Mute or unmute this room", fallback: falls(fallStatus, "/mute", "/unmute")},
 	// Your status, on the server's heading (§4.5.1; slice M2.2h5, the
 	// mockup's decision 2A). /status runs the same request (slice M3.1b3).
 	{act: actStatus, name: "Your status", keys: []binding{always("s", inRooms)}, commands: []string{"/status"}, works: true, help: "Your status, on a server's heading", fallback: falls(fallStatus, "/status")},
@@ -393,7 +402,7 @@ var bindings = []row{
 	// is not typed, F3 anywhere as F2 opens the Preferences; Tab and
 	// Shift+Tab in it. /log opens it too, never sent (slice M3.10b, B8,
 	// B10); there is no local /server (DESIGN §8.15).
-	{act: actServerPanel, name: "Server panel", keys: []binding{always("S", inSelection), always("S", inRooms), extra("f3", anywhere)}, commands: []string{"/log"}, works: true, help: "Server panel", fallback: falls(fallNone, "/log")},
+	{act: actServerPanel, name: "Server panel", keys: []binding{always("S", inSelection), always("S", inRooms), extra("f3", anywhere)}, commands: []string{"/log"}, atOnce: []string{"/log"}, works: true, help: "Server panel", fallback: falls(fallNone, "/log")},
 	{act: actServerStep, name: "Server panel", keys: []binding{always("tab", inServer), extra("shift+tab", inServer)}, works: true, help: "Next or previous server"},
 	// Reply to a message (slice M3.4a1, B2, B15): r on a selected message
 	// of the room; Esc in the input drops the reply and keeps the text.
@@ -434,10 +443,10 @@ var bindings = []row{
 	// rooms, N116.
 	{act: actInvite, name: "Add someone", commands: []string{"/invite"}, works: true, help: "Add someone to this room: /invite @user", fallback: falls(fallRooms, "/invite")},
 	{act: actRemove, name: "Remove someone", commands: []string{"/remove"}, works: true, help: "Remove someone from this room: /remove @user (a server's own /kick may do the same)", fallback: falls(fallRooms, "/remove")},
-	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, works: true, fallback: falls(fallNone, "/reconnect")},
+	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, atOnce: []string{"/reconnect"}, works: true, fallback: falls(fallNone, "/reconnect")},
 	// Mouse capture (slice M2.4g, B4, B5): Ctrl+Y and /mouse, for the
 	// session; nothing in the view overlay, the server panel or a question.
-	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}, works: true, fallback: falls(fallNone, "/mouse")},
+	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}, atOnce: []string{"/mouse"}, works: true, fallback: falls(fallNone, "/mouse")},
 	// Enter loads a selected gap or older row, and tries again after a
 	// failure (slice M2.4a2 B4); on a selected message or server notice
 	// over 30 drawn lines it folds or unfolds it (slice M3.4a2 B4); on
@@ -446,14 +455,14 @@ var bindings = []row{
 	// m acts on a selected gap, older or failure row only, and /read and
 	// /read all run locally (slice M2.4b, B4, B7); m in the sidebar
 	// cursor mutes.
-	{act: actMarkRead, name: "Mark read past unloaded messages", keys: []binding{always("m", inSelection)}, commands: []string{"/read", "/read all"}, works: true, fallback: falls(fallNone, "/read")},
+	{act: actMarkRead, name: "Mark read past unloaded messages", keys: []binding{always("m", inSelection)}, commands: []string{"/read", "/read all"}, atOnce: []string{"/read", "/read all"}, works: true, fallback: falls(fallNone, "/read")},
 	// The input history (slice M2.3e): Ctrl+R its popup.
 	{act: actHistory, name: "Input history", keys: []binding{always("ctrl+r", inInput)}, works: true},
 	// The completion popup (slice M3.1c1, B14): Tab opens it on a word it
 	// completes; its own keys are compKey's, before the table.
 	{act: actComplete, name: "Complete", keys: []binding{always("tab", inInput)}, works: true, help: "Open the list, on a /, #, @ or : word"},
 	{act: actCompleteMove, name: "Complete", keys: []binding{always("up", inComplete), always("down", inComplete), always("ctrl+p", inComplete), always("ctrl+n", inComplete), always("tab", inComplete), extra("shift+tab", inComplete)}, works: true, help: "Move in the list"},
-	{act: actCompleteChoose, name: "Complete", keys: []binding{always("enter", inComplete)}, works: true, help: "Put the name in the draft"},
+	{act: actCompleteChoose, name: "Complete", keys: []binding{always("enter", inComplete)}, works: true, help: "Choose; most commands without words run"},
 	{act: actCompleteClose, name: "Complete", keys: []binding{always("esc", inComplete)}, works: true, help: "Close the list, the text stays"},
 	{act: actDeleteBack, name: "Delete backward", keys: []binding{always("backspace", inInput), always("ctrl+h", inInput)}, works: true},
 	// The input's editing keys (slice M2.3a, the mockup's smaller

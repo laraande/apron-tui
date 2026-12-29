@@ -98,6 +98,8 @@ type compRow struct {
 	name, desc string
 	hint       string
 	bad        bool
+	// atOnce: Enter on the row runs the command (M4.1a2, B6).
+	atOnce bool
 	// label is what a bad row draws in place of its name: the mark and the
 	// name sanitize.Ident leaves of it (c4, B2).
 	label string
@@ -114,7 +116,7 @@ func compCommands() []compRow {
 			continue
 		}
 		for _, c := range r.commands {
-			out = append(out, compRow{name: c, desc: r.commandText(c)})
+			out = append(out, compRow{name: c, desc: r.commandText(c), atOnce: slices.Contains(r.atOnce, c)})
 		}
 	}
 	return out
@@ -651,6 +653,10 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 		}
 		return nil, true
 	case "esc":
+		if m.slash != nil && set.kind == kindCommand {
+			m.escSlash() // M4.1a2, B4
+			return nil, true
+		}
 		m.comp.closed = true // the text stays (DESIGN §8.2, rule 1)
 		return nil, true
 	case "enter":
@@ -681,7 +687,14 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 		if set.kind == kindEmoji {
 			name = set.meta[sel].id // c3, B5: as the table has it; never sends
 		} else if name == prefix {
-			return nil, false // typed in full: Enter sends, as with no popup
+			// Typed in full: Enter sends, as with no popup. On the command
+			// line a refused command, or a no to its question, then leaves
+			// its text with the list closed (M4.1a2, C21; found by the code
+			// review).
+			m.comp.closed = m.comp.closed || m.slash != nil && set.kind == kindCommand
+			return nil, false
+		} else if m.compEnterRuns(set, rows[sel]) {
+			return m.compRun(name), true
 		}
 		if !m.compChoose(set.start, name) {
 			// The popup stays open on it, as on a row marked bad.
@@ -699,13 +712,46 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 		m.comp.closed = true
 		return nil, false
 	}
-	if msg.Mod&tea.ModAlt != 0 && lookup(k, modeInput, len(m.draft) == 0) == 0 {
+	// On the command line such a key ends it (M4.1a2, B22; escThenKey).
+	if msg.Mod&tea.ModAlt != 0 && lookup(k, modeInput, len(m.draft) == 0) == 0 && (m.slash == nil || set.kind != kindCommand) {
 		// An Alt+key with no binding is Esc, then the key (DESIGN §8.2,
 		// V-UX-8): the popup closes and the key types.
 		m.comp.closed = true
 		return m.key(withoutAlt(msg)), true
 	}
 	return nil, false
+}
+
+// compRun runs the command name, chosen in the list, as its name typed in
+// full does (M4.1a2, B6, B7): a refused one stays in the input, the list
+// closed.
+func (m *Shell) compRun(name string) tea.Cmd {
+	m.draft, m.back = []rune(name), 0
+	m.comp.closed = true
+	cmd := m.sendDraft()
+	if len(m.draft) == 0 {
+		// B8: it ran, so a second Enter does nothing.
+		m.ranAt = m.clock()
+		m.closedAt = m.ranAt
+	}
+	return cmd
+}
+
+// compRuns reports a `/` list whose ▶ is on a row that Enter runs: typed in
+// full, or one that runs at once (M4.1a2, B18).
+func (m *Shell) compRuns() bool {
+	s := m.compSet()
+	if s.kind != kindCommand || len(s.rows) == 0 {
+		return false
+	}
+	return m.compEnterRuns(s, s.rows[m.compSel(len(s.rows))])
+}
+
+// compEnterRuns reports that Enter runs row r of the `/` list s: its name
+// is typed in full, or it runs at once, with nothing after the cursor (B6,
+// B7). The key (compKey) and the hint (compRuns) both ask it.
+func (m *Shell) compEnterRuns(s compSet, r compRow) bool {
+	return !r.bad && (r.name == s.prefix || r.atOnce && m.pos() == len(m.draft))
 }
 
 // compChoose puts name, and one space, in place of the text from the

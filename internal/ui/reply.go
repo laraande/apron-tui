@@ -95,6 +95,31 @@ func (m *Shell) clearParked(ref roomRef) {
 	delete(m.drafts, ref)
 }
 
+// dropLink drops a thread's link from the draft of room ref, which goes;
+// the rest of the draft stays (M3.7a4, B4; M4.1a2, B13).
+func (m *Shell) dropLink(ref roomRef) {
+	if m.draftAt == ref {
+		r := &m.reply
+		if m.slash != nil {
+			r = &m.slash.aside.reply
+		}
+		if *r != nil && (*r).link {
+			*r = nil
+		}
+		return
+	}
+	d, ok := m.drafts[ref]
+	if !ok || d.reply == nil || !d.reply.link {
+		return
+	}
+	d.reply = nil
+	if len(d.text) == 0 && d.edit == nil {
+		delete(m.drafts, ref)
+		return
+	}
+	m.drafts[ref] = d
+}
+
 // parkLink puts link, the link of a thread made by `t`, into the draft of
 // that thread, ref (M3.7a4, B2): the input when it is the thread's, else the
 // draft parked there. It never goes under something of yours (B7): text, a
@@ -104,7 +129,9 @@ func (m *Shell) parkLink(ref roomRef, link *replyDraft) {
 		return
 	}
 	if m.draftAt == ref {
-		if len(m.draft) == 0 && m.reply == nil && m.edit == nil {
+		// M4.1a2, B14: none while the command line is open, as with a
+		// title.
+		if m.slash == nil && len(m.draft) == 0 && m.reply == nil && m.edit == nil {
 			m.reply = link
 		}
 		return
@@ -205,6 +232,9 @@ func (m *Shell) replying() bool {
 
 // replyBarHeight is the rows the reply bar takes: one while replying.
 func (m *Shell) replyBarHeight() int {
+	if m.slash != nil {
+		return 1 // the command line's bar (M4.1a2, B10)
+	}
 	// M3.10k2, B15: so does an edit's or a title's.
 	if m.reading() && !m.replying() && !m.asideOpen() {
 		// M3.10i B10: the line is above the input, but while you reply the
@@ -250,7 +280,7 @@ func (m *Shell) replyKey() tea.Cmd {
 	if it == nil {
 		return nil
 	}
-	if m.edit != nil {
+	if m.edit != nil || m.slash != nil {
 		return m.editBusy() // an edit is no draft to reply from (M3.5a2)
 	}
 	if it.row.Msg.Deleted {

@@ -602,6 +602,14 @@ func (m *Shell) queueJoin(i int, room string, name sanitize.Safe, w joinWait) te
 func (m *Shell) joinAccepted(w joinWait) bool {
 	same := func(d []rune) bool { return strings.TrimRightFunc(string(d), unicode.IsSpace) == w.text }
 	switch {
+	case m.draftAt == w.ref && m.slash != nil:
+		// M4.1a2, B13: the command line first, then the draft it set aside.
+		if same(m.draft) {
+			return m.accepted(w.text)
+		}
+		if same(m.slash.aside.text) {
+			m.slash.aside = draftState{reply: keptByCommand(m.slash.aside.reply)}
+		}
 	case m.draftAt == w.ref && m.edit != nil:
 		// An edit holds the line in the draft it set aside (M3.5a2, B5).
 		if same(m.edit.aside.text) {

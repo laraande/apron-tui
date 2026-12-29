@@ -406,11 +406,7 @@ func (m *Shell) queueLeave(i int, room string, name sanitize.Safe, text string) 
 	ref := roomRef{i, room}
 	saved := m.leaveAccepted(ref, text)
 	// M3.7a4, B4: the room goes, and a thread's link with it.
-	if m.draftAt == ref {
-		m.reply = nil
-	} else {
-		delete(m.drafts, ref)
-	}
+	m.dropLink(ref)
 	if s.cmds == nil {
 		s.cmds = map[uint64]cmdNote{}
 	}
@@ -419,23 +415,11 @@ func (m *Shell) queueLeave(i int, room string, name sanitize.Safe, text string) 
 }
 
 // leaveAccepted ends a leave's line typed in ref (B3, B5), and an add's
-// or remove's (queueMember; fix typed-id-name-question, F2): as accepted
-// does while the input holds ref's draft. When the view moved while the
-// question asked, the line goes to ref's history and ref's parked draft
-// (the line) clears; the input, another room's, is left as it is (found
-// by the code review). A room gone from the sidebar keeps its own key.
+// or remove's (queueMember; fix typed-id-name-question, F2), as
+// joinAccepted ends a /join's: it takes away only a text equal to the line,
+// never another draft (M4.1a2, B13).
 func (m *Shell) leaveAccepted(ref roomRef, text string) bool {
-	if m.draftAt == ref {
-		return m.accepted(text)
-	}
-	m.clearParked(ref)
-	k, ok := m.histKeyOf(ref)
-	if !ok {
-		return false
-	}
-	k.room = ref.id
-	m.history.add(k, text, m.historyLimit())
-	return true
+	return m.joinAccepted(joinWait{ref: ref, text: text})
 }
 
 // leaveName is the room's name for a leave's or join's texts: as the line ran

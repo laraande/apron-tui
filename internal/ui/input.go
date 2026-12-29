@@ -310,6 +310,9 @@ func draftKind(d []rune) (blank, command bool) {
 // sendDraft sends the draft to the current room through the outbox, runs
 // it when it is a command, or says why not and keeps it.
 func (m *Shell) sendDraft() tea.Cmd {
+	if m.slash != nil {
+		return m.sendSlash() // M4.1a2, B5: a command, never a message
+	}
 	if m.editing() {
 		return m.saveEdit() // M3.5a2: Enter saves the edit; a / line is text (B9)
 	}
@@ -725,8 +728,9 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 	if m.edit != nil && !m.edit.peek && m.roomOf(m.draftAt) == nil {
 		// The room gone from the list (a sign-out, the server's list): the
 		// edit ends and the draft it set aside is parked as a reply is
-		// (M3.5a2, B5); only /leave, /invite and /remove drop them, once
-		// queued from that room (leaveAccepted). Changes it held are not
+		// (M3.5a2, B5); a /leave, /invite or /remove queued from that room
+		// takes away only its own line, a /leave a thread's link too
+		// (leaveAccepted, dropLink; M4.1a2, B13). Changes it held are not
 		// kept, and the status bar says so, as above (found by the second
 		// code review).
 		cmd = m.endGoneEdit(m.draftAt)

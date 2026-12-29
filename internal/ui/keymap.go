@@ -46,6 +46,11 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	case k == "ctrl+j" && m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow:
 		return nil // the \n of a \r\n
 	}
+	// M4.1a2, B8: a Return just after a command ran, or the line ended,
+	// does nothing where it would open, unfold, send or sign in.
+	if (k == "enter" || k == "ctrl+j" && !m.enhanced) && m.within(m.ranAt, settleTime) && m.enterWaits() {
+		return nil
+	}
 	// M3.10a3, B12: a held Enter that followed an Apron link does nothing
 	// in MESSAGES, and keeps the bar's text; any other key ends that.
 	if m.heldAfterLink(k) {
@@ -128,10 +133,26 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	return cmd
 }
 
+// enterWaits reports a mode where Enter waits after a command ran (M4.1a2,
+// B8): not one the command opened, such as the help.
+func (m *Shell) enterWaits() bool {
+	switch m.top() {
+	case modeInput, modeSelection, modeRooms:
+		return !m.welcome && m.menu == nil
+	}
+	return false
+}
+
 // escThenKey is Alt+key in the input as Esc, then the key: Esc then a
 // key, typed quickly through a multiplexer, arrives as Alt+key
 // (docs/DESIGN.md §8.2, V-UX-8).
 func (m *Shell) escThenKey(msg tea.KeyPressMsg) tea.Cmd {
+	if m.slash != nil {
+		// M4.1a2, B22: the line ends, and the key does nothing where it
+		// began, so that it costs no unsent message.
+		m.escSlash()
+		return nil
+	}
 	m.escape()
 	if msg.String() == "alt+d" && m.selOut() != nil {
 		// A shell's "delete the word" must not cost an unsent message
@@ -191,6 +212,9 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		m.lineDown()
 	case actDeleteLine:
 		m.deleteLine()
+		m.userEmptiedSlash()
+	case actCommandLine:
+		return m.openSlash(), true
 	case actSetReturn, actAddServer, actNick, actJoin, actCreate, actCreatePrivate, actThread, actLeave, actRename, actTopic, actInvite, actRemove:
 		// A command (/set return, /add-server, /nick, /join, /create,
 		// /create-private, /thread, /leave, /rename, /topic, /invite, /remove), run from the input
@@ -345,6 +369,7 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return m.toggleMouse(), true // mouse.go, slice M2.4g B4
 	case actDeleteBack:
 		m.deleteBack()
+		m.userEmptiedSlash()
 	case actHistory:
 		m.openHistory()
 	default:
@@ -368,7 +393,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 //     too, without switching (agreed on the M2.2d4 mockup).
 //
 // Esc never discards typed text, but for the text of the edit or the
-// thread's title it cancels (rule 2).
+// thread's title it cancels (rule 2), or of the command line it ends
+// (M4.1a2, B4).
 func (m *Shell) escape() {
 	switch m.top() {
 	case modeHelp:
@@ -382,6 +408,16 @@ func (m *Shell) escape() {
 	case modeConfirm:
 		m.answer(false)
 	case modeInput:
+		if m.slash != nil {
+			// M4.1a2, B4: one Esc ends the line; a list of `@`, `#` or `:`
+			// words closes first.
+			if m.compShown() && m.compSet().kind != kindCommand {
+				m.comp.closed = true
+				return
+			}
+			m.escSlash()
+			return
+		}
 		if m.compShown() {
 			m.comp.closed = true // rule 1: the popup first (M3.1c1, B7)
 			return
