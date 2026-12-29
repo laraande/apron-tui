@@ -39,7 +39,7 @@ check "y copies and says so, the view still open"
 
 check "q closes the view"
   key   q
-  see   "SELECT"
+  see   "MESSAGES"
   see   "see https://example.org/one and"
 
 check "o on a message without links says so"

@@ -38,4 +38,4 @@ check "a search with no match says so, and Esc closes"
   see   "no match"
   key   esc
   see-not "react to"
-  see   "SELECT"
+  see   "MESSAGES"

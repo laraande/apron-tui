@@ -50,7 +50,7 @@ post  bob design "design 40"
 check "in the sidebar cursor, PgUp scrolls the pane and the cursor stays"
   start
   see   "design 40"
-  see   "Esc select"
+  see   "Esc messages"
   key   esc
   key   left
   see   "ROOMS" in bold
@@ -69,7 +69,7 @@ check "Ctrl+K in the mute menu opens the switcher"
 
 check "Ctrl+R then Ctrl+K opens the switcher, the draft kept"
   key   i                   # from the cursor to the input
-  see   "INSERT"
+  see   "WRITE"
   type  "my draft"
   key   ctrl+r
   see   "HISTORY"
@@ -77,7 +77,7 @@ check "Ctrl+R then Ctrl+K opens the switcher, the draft kept"
   see   "SWITCH"
   see-not "HISTORY"
   key   esc
-  see   "INSERT"
+  see   "WRITE"
   see   "my draft"
 
 check "the help's Anywhere group says which keys need Esc first"

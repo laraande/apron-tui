@@ -20,7 +20,7 @@ check "with nothing sent, Ctrl+R says so, and Esc closes it"
   see   "nothing sent yet"
   see   "Enter use · Esc close"
   key   esc
-  see   "INSERT"
+  see   "WRITE"
   see-not "nothing sent yet"
 
 check "what was sent is listed newest first, a text of more lines with ↵ +1 line"
@@ -59,7 +59,7 @@ check "no match says so"
 
 check "Enter puts the text in the input, replacing nothing, and sends nothing"
   key   enter
-  see   "INSERT"
+  see   "WRITE"
   see   "› Rolling back now" above "  the login page is broken"
 
 check "with a draft, the box says Enter replaces it, and Esc keeps the draft"

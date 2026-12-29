@@ -17,7 +17,7 @@ check "No notice without a room: the status bar keeps its usual hint"
   start
   see   "#General"
   see   "live · Notice check"
-  see   "Esc select"
+  see   "Esc messages"
   see-not "F3 log"
 
 check "F3's log has the connection's lines and no notice or error"
@@ -28,4 +28,4 @@ check "F3's log has the connection's lines and no notice or error"
   see-not "~server:"
   see-not "server error:"
   key   esc
-  see   "INSERT"
+  see   "WRITE"

@@ -37,7 +37,7 @@ check "a rename gives the label the new title"
   key   i
   type  "/join general"
   key   enter
-  see   "INSERT"
+  see   "WRITE"
   type  "/rename Operations"
   key   enter
   see   "renamed #General to #Operations"

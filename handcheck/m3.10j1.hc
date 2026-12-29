@@ -48,7 +48,7 @@ check "Enter on a link to #General opens it to read"
   key   enter
   see   "not joined: new messages don't show"
   see   "see #Ops"
-  see   "SELECT"
+  see   "MESSAGES"
   see-not "copied"
 
 check "a link there opens a second room in its place"

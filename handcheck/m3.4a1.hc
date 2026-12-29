@@ -22,11 +22,11 @@ check "r on Bob's message: the badge says REPLY → Bob, the bar sits above the 
   see   "↪ reply to Bob: “can we ship today?” (Esc cancels)"
   see   "Enter send · Esc cancel"
 
-check "Enter posts it with the quote under your name, and the input is plain INSERT"
+check "Enter posts it with the quote under your name, and the input is plain WRITE"
   type  "yes, ship it"
   key   enter
   see   "↪ Bob: can we ship today?" above "yes, ship it"
-  see   "INSERT"
+  see   "WRITE"
   see-not "(Esc cancels)"
 
 check "r then Esc drops the reply and keeps the text; a second Esc enters selection mode"
@@ -38,9 +38,9 @@ check "r then Esc drops the reply and keeps the text; a second Esc enters select
   key   esc
   see-not "reply to Bob"
   see   "not sure"
-  see   "INSERT"
+  see   "WRITE"
   key   esc
-  see   "SELECT"
+  see   "MESSAGES"
 
 check "a reply stays with its room's draft across a switch and back"
   key   k
@@ -49,7 +49,7 @@ check "a reply stays with its room's draft across a switch and back"
   see   "↪ reply to Bob"
   key   ctrl+n
   see-not "reply to Bob"
-  see   "INSERT"
+  see   "WRITE"
   key   ctrl+p
   see   "↪ reply to Bob"
   see   "not sure we could"

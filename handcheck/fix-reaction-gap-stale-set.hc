@@ -244,7 +244,7 @@ check "setup: you load m001, edit it, and start again"
   start
   see   "m230"
   key   esc
-  see   "SELECT"
+  see   "MESSAGES"
   key   g
   see   "start of the history the server keeps" above "m001"
   key   g
@@ -261,7 +261,7 @@ check "setup: you load m001, edit it, and start again"
 
 check "after loading to the top, + on the old edited message opens the picker"
   key   esc
-  see   "SELECT"
+  see   "MESSAGES"
   key   g
   see   "start of the history the server keeps" above "m001 edited"
   key   g

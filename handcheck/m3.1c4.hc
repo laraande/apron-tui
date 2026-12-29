@@ -22,7 +22,7 @@ check "the first / asks aprond, and its commands come after apron-tui's"
   see   "/embed-terminal [<title>]"
   see   "/embed-append [<markdown>]"
   see-not "asking"
-  see   "INSERT"
+  see   "WRITE"
 
 check "/help is listed once"
   key   ctrl+u

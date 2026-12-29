@@ -29,7 +29,7 @@ check "Esc cancels and the draft comes back"
   key   esc
   see-not "new thread in"
   see   "› half a thought"
-  see   "INSERT"
+  see   "WRITE"
 
 check "t and Enter makes the thread and opens it, nested under its room"
   key   ctrl+u

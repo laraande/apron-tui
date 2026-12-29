@@ -52,4 +52,4 @@ check "/keys opens the help, and Esc closes it"
   key   enter
   see   "Go to a room, or read it"
   key   esc
-  see   "INSERT"
+  see   "WRITE"

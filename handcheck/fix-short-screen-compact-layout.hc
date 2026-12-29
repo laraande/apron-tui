@@ -17,17 +17,17 @@ check "at 6 rows, beside the sidebar, the rule is gone"
 check "at 6 rows the messages, the input and the status bar show"
   size  57x6
   key   esc i
-  see   "INSERT" in bold
+  see   "WRITE" in bold
   type  "hi from a short screen"
   key   enter
   see   "▏ hi from a short screen" above "› "
-  see   "› " above "INSERT  live"
+  see   "› " above "WRITE  live"
 
 check "a long draft's rows out of view are counted on the status bar"
   type  "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty"
-  see   "INSERT  live"
-  row   "INSERT  live" has "↑"
-  row   "INSERT  live" has "more"
+  see   "WRITE  live"
+  row   "WRITE  live" has "↑"
+  row   "WRITE  live" has "more"
 
 check "back at full height the rule is drawn again"
   size  100x30

@@ -24,7 +24,7 @@ check "/keys opens the help; its filter /help shows the same text"
 check "the filter /keys still reads This help"
   key   esc
   key   esc
-  see   "INSERT"
+  see   "WRITE"
   type  "/keys"
   key   enter
   see   "HELP" in bold

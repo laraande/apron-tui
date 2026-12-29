@@ -448,7 +448,7 @@ check "#archive opens on its newest page, with nothing about memory or missing h
 
 check "moving to the top loads the earlier pages up to the start row, with nothing about memory or missing history"
   key   esc
-  see   "SELECT"
+  see   "MESSAGES"
   key   g
   see   "start of the history the server keeps" above "m001"
   see-not "memory limit reached"

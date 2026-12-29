@@ -27,12 +27,12 @@ check "a new address runs the sign-in on the plain terminal, under its header"
   type  "/add-server 192.0.2.1"
   key   enter
   see   "Signing in to wss://192.0.2.1/ · Ctrl+C cancels"
-  see-not "INSERT"
+  see-not "WRITE"
 
 check "Ctrl+C cancels the sign-in only: the UI comes back, the line kept"
   key   ctrl+c
   see   "› /add-server 192.0.2.1" above "sign-in cancelled"
-  see   "INSERT"
+  see   "WRITE"
   see   "#General"
 
 check "a refused address says why in the status bar, and keeps the line"
@@ -79,4 +79,4 @@ check "the help lists /add-server"
   see   "filter: add-s"
   see   "Sign in to the server at <address>"
   key   esc esc
-  see   "INSERT"
+  see   "WRITE"

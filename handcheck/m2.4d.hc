@@ -21,7 +21,7 @@ check "the help lists /reconnect"
   see   "/reconnect"
   see   "Reconnect now"
   key   esc esc
-  see   "INSERT"
+  see   "WRITE"
 
 check "/reconnect while live says nothing waits, and keeps the line"
   see   "live"

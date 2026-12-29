@@ -28,6 +28,6 @@ check "v on a message with a lone carriage return shows before⟨U+000D⟩after,
 
 check "Esc closes it"
   key   esc
-  see   "SELECT"
+  see   "MESSAGES"
   see   "the first message"
   see-not "⟨U+000D⟩"
