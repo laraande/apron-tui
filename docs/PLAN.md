@@ -75,13 +75,13 @@ lane starts once the one before it there is merged. This order, not the
 tables', is the build order:
 
 - **Messages:** M4.1e4, M4.1e3.
-- **Input and files:** M4.1b, M4.2a, M4.2b, M4.1c, M4.1d.
+- **Input and files:** M4.1b, M4.2a1, M4.2a2, M4.2a3, M4.2b, M4.1c, M4.1d.
 
 M4.1d also waits for M4.1e3, since M4.1d is the last slice that moves keys
 and closes the key review. A slice that is split puts its new part in its
 lane too, right after the first. A session works in one lane only, and bugs
 still come before the next slice of either (MAINTAINING.md, "Scheduling").
-Once M4.1e4, M4.1e3, M4.1b and M4.2a are merged, the user looks at the
+Once M4.1e4, M4.1e3, M4.1b and M4.2a3 are merged, the user looks at the
 conflicts and the cost, and keeps the lanes or goes back to one slice at a
 time; until that is decided, the lanes go on.
 
@@ -917,6 +917,9 @@ file to the terminal's host and type its path there. M4.2 corrects D§8.7, and
 changes two more of its rules: an attached file is sent without the question,
 since its name and size are in view (the mockup's decision 6), and a message
 may hold several files (decision 7). `/upload` with a typed path still asks.
+Trying a failed upload again always posts the file as a new message, also
+where its caption stayed in the first one (the user, 2026-12-29): D§8.7's
+saves that add an `upload` to the same message are not built.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
@@ -926,7 +929,7 @@ may hold several files (decision 7). `/upload` with a typed path still asks.
 | **e2** the message menu | Right after e1. `Enter` on a message or a notice, or a second tap on it, opens a menu of what can be done with it, at the message, the likeliest action first, each with its letter if it has one, with a row for reading a room open to read again. What can never be done to the message is left out; what is refused only for now stays, and says why when chosen (the user, 2026-12-29). A tap on a row chooses it. The hints name `Enter`. Every old letter still works. The rows that are no message are e4's: the slice was split for its size before the build (the user, 2026-12-29). The same mockup | none of its own | done; brief `docs/briefs/M4.1e2.md`; closes no §12 item of its own | #746 |
 | **e4** the menu on the other rows | Right after e2, before e3. `Enter` on a gap or an older row opens the menu, `Load them` first, then `Mark read past them`; on a failed row, and on a `history unavailable` row or its notice, it tries again at once, but opens the menu where `R` would send as another account, that action first; on the other unsent rows, one that waits for the message above among them, and on a row just sent or a command's line, it opens the menu too (the user, 2026-12-29). A retry sends nothing when a reconnect has just signed you in as another account and the screen does not know yet (the user, 2026-12-29). The hints and the rows' own words name `Enter`. Every old letter still works. The same mockup | none of its own | in review; brief `docs/briefs/M4.1e4.md`; closes no §12 item of its own | #751 |
 | **e3** the letters that go | Right after e4. `v` and the menu show a message's picture without `p` first. Then `L`, `M`, `R`, `x`, `S`, and `m` on a message go, since the menu, `Enter`, `d`, `F3`, `/log`, `/read`, `/refresh` and `c` do their work. The same mockup | none of its own | planned | |
-| **b** keys | Move by a word, to the start and end of the line typed (`Ctrl+A`, `Ctrl+E`) and of the row on screen (`Home`, `End`); delete a word (`Ctrl+W`, `Alt+Backspace`) and the character after the cursor. `Alt` with one of these keys edits instead of acting as `Esc`, then the key. Takes the basics out of BACKLOG "Key profiles" | none of its own | in review; brief `docs/briefs/M4.1b.md`; closes no §12 item of its own | #754 |
+| **b** keys | Move by a word, to the start and end of the line typed (`Ctrl+A`, `Ctrl+E`) and of the row on screen (`Home`, `End`); delete a word (`Ctrl+W`, `Alt+Backspace`) and the character after the cursor. `Alt` with one of these keys edits instead of acting as `Esc`, then the key. Takes the basics out of BACKLOG "Key profiles" | none of its own | done; brief `docs/briefs/M4.1b.md`; closes no §12 item of its own | #754 |
 | **c** rows | The input breaks lines between words, `Up` and `Down` move by the rows on screen, and a click or tap places the cursor. Holds BACKLOG "Wrap the input at word breaks" and "A tap in the input puts the cursor at the tapped column", with their tests | none of its own | planned | |
 | **d** undo and the editor | `Ctrl+Z` takes back typing, a deletion or a paste (`Ctrl+/`, the same key as `Ctrl+_` in older terminals, is help). `Ctrl+K` deletes to the end of the line when text follows the cursor, and opens the switcher otherwise; `Ctrl+U` deletes to its start, and `Ctrl+Y` puts back what was deleted, so the mouse is `/mouse` alone from here. `Ctrl+X` then `Ctrl+E` opens the draft in `$VISUAL` or `$EDITOR`, and saving puts it back without sending; `Ctrl+G` does it too, where it arrives (zellij, and Chrome on a Mac, take it). The last slice that moves keys: closes BACKLOG "Review every key" | none of its own | planned | |
 
@@ -934,7 +937,9 @@ may hold several files (decision 7). `/upload` with a typed path still asks.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M4.2a** `/upload` | D§8.7's steps: the checks on the file, the question, the write, progress, cancel and failures, whose errors hold no URL path or query | item 6a, item 7 (the write), [S-M7] for the PUT | planned | |
+| **M4.2a1** the file and the write | `/upload`, split in three before the build (the user, 2026-12-29). What it needs below the screen, by tests alone: a file opened once and checked (an ordinary one, never one of apron-tui's own), its type, the server's size and type limits, the write URLs in a message's result, and the one `PUT`, to the server's own origin, whose errors hold no URL path or query. `/upload` still says that it comes with M4 | item 7 (the write), [S-M7] for the PUT | in progress (feat/m42a-upload) | |
+| **M4.2a2** `/upload` sends | Right after a1. The command, the question, the message with its `upload`, the progress on its row, a failure row with the reason, and `/quit` asking while one runs; a file over the server's limits is refused before the message is sent. Corrects D§8.7 on dropped files | item 6a (but what a3 has) | planned | |
+| **M4.2a3** when it goes wrong | Right after a2, before M4.2b. Cancelling, waiting for the server's word and an unknown outcome, removing what a failed upload leaves behind, trying again as a new message, and `write_origins` for a server with another upload host | the rest of item 6a | planned | |
 | **M4.2b** attach by drop or paste | A paste that is only paths of existing files attaches them to the draft, shown above the text: a picture at once, any other file after a question; `Enter` sends them with the text as the caption, in one message of at most 10 files, and asks first when more than three are attached, since not all of them show. First check what rex types for a dropped file | extends item 6a | planned | |
 
 ## Next
