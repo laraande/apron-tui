@@ -85,6 +85,12 @@ comment. Only the maintainer moves an issue into Ready.
   maintainer picks one when a session is free for tooling. Product
   bugs come from the Bugs section of `docs/BACKLOG.md`, as `fix-session`
   lists them (its step 1).
+- **At each milestone boundary** every hand-check scenario is played
+  once, since a pull request plays only the ones it adds or changes:
+  `make handcheck HC='handcheck/*.hc'` (handcheck/README.md, "Playing
+  every scenario"). One that fails because the screens changed on
+  purpose is repaired, not deleted; one that fails because apron-tui is
+  wrong is a bug for `docs/BACKLOG.md`.
 - **At each milestone boundary** (a milestone's last increment
   merged: `docs/TOOLING.md`'s header) the maintainer grooms the tooling
   backlog: a parked entry that no run or PR hit again since the last

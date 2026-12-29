@@ -20,9 +20,11 @@ check "idle_after = 3s is set in the editor"
   key   esc
   type  ":wq\r"
   see   "Preferences"
+  see   "applied: idle_after."
+  key   j j j j j j j j j j
   see   "✓ idle_after     3s"
   key   esc
-  see   "INSERT"
+  see   "WRITE"
 
 check "idle after 3 s; a key ends it, with no error or notice"
   see     "idle · not marking read"

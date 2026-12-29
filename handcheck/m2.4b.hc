@@ -15,9 +15,14 @@ room  ops    by bob with me say "welcome to #ops"
 check "/read clears the mark of the room in view"
   start
   see   "welcome to #design"
-  # A message taller than the pane, then the newest: #ops opens at the
-  # rule, the newest message out of view, so it stays unread.
-  post  bob ops "part 01 of a long message\n\npart 02 of a long message\n\npart 03 of a long message\n\npart 04 of a long message\n\npart 05 of a long message\n\npart 06 of a long message\n\npart 07 of a long message\n\npart 08 of a long message\n\npart 09 of a long message\n\npart 10 of a long message\n\npart 11 of a long message\n\npart 12 of a long message\n\npart 13 of a long message\n\npart 14 of a long message\n\npart 15 of a long message\n\npart 16 of a long message\n\npart 17 of a long message\n\npart 18 of a long message\n\npart 19 of a long message\n\npart 20 of a long message\n\npart 21 of a long message\n\npart 22 of a long message\n\npart 23 of a long message\n\npart 24 of a long message\n\npart 25 of a long message\n\npart 26 of a long message\n\npart 27 of a long message\n\npart 28 of a long message\n\npart 29 of a long message\n\npart 30 of a long message\n\npart 31 of a long message\n\npart 32 of a long message\n\npart 33 of a long message\n\npart 34 of a long message\n\npart 35 of a long message\n\npart 36 of a long message\n\npart 37 of a long message\n\npart 38 of a long message\n\npart 39 of a long message\n\npart 40 of a long message"
+  # Messages that together are taller than the pane, each short enough not
+  # to be folded, then the newest: #ops opens at the rule, the newest
+  # message out of view, so it stays unread.
+  post  bob ops "part 1, line 1\npart 1, line 2\npart 1, line 3\npart 1, line 4\npart 1, line 5\npart 1, line 6\npart 1, line 7"
+  post  bob ops "part 2, line 1\npart 2, line 2\npart 2, line 3\npart 2, line 4\npart 2, line 5\npart 2, line 6\npart 2, line 7"
+  post  bob ops "part 3, line 1\npart 3, line 2\npart 3, line 3\npart 3, line 4\npart 3, line 5\npart 3, line 6\npart 3, line 7"
+  post  bob ops "part 4, line 1\npart 4, line 2\npart 4, line 3\npart 4, line 4\npart 4, line 5\npart 4, line 6\npart 4, line 7"
+  post  bob ops "part 5, line 1\npart 5, line 2\npart 5, line 3\npart 5, line 4\npart 5, line 5\npart 5, line 6\npart 5, line 7"
   post  bob ops "the newest message"
   row   "#ops" has "●"
   key   ctrl+k
