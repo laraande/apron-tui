@@ -19,7 +19,7 @@ check "Ctrl+Y shows the notice and mouse off · Ctrl+Y in WRITE"
   start
   see   "#General"
   see   "WRITE"
-  see   "Esc messages · Ctrl+O rooms · Ctrl+Y select text"
+  see   "Esc messages · Ctrl+O rooms · / commands · Ctrl+Y select text"
   key   ctrl+y
   see   "mouse off · Ctrl+Y turns it back on"
   see   "Esc messages · Ctrl+O rooms · mouse off · Ctrl+Y"

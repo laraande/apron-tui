@@ -124,8 +124,8 @@
 // (switchKey, viewKey, reactKey, confirmKey, menuKey, ...), and the welcome
 // screen has no Esc.
 //
-// A menu (Shell.menu), the completion popup (Shell.comp), an edit, a reply
-// and a thread's title are not modes: they are fields of their own, which
+// A menu (Shell.menu), the completion popup (Shell.comp), an edit, a reply,
+// a thread's title and the command line (Shell.slash) are not modes: they are fields of their own, which
 // the steps above look at beside the stack.
 //
 // # Files
@@ -151,6 +151,7 @@
 //     texts, and lookup.
 //   - keymap.go: key, do, escape, and the welcome screen's keys.
 //   - mouse.go: taps, the wheel, and mouse capture.
+//   - commandline.go: the command line that `/` opens over the draft.
 //   - input.go: the draft: editing it, Enter (sendDraft, postDraft), running
 //     or sending a command, each room's own draft, and drawing the input.
 //   - paste.go: a paste into the input, and the questions (confirmState).

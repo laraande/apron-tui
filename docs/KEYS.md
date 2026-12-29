@@ -85,7 +85,7 @@ The status bar says `WRITE` here.
 | Write in your editor | `Ctrl+X` then `Ctrl+E`; `Ctrl+G` | M4.1 | Both as in Claude Code, the first also in bash. zellij, and Chrome on a Mac, take `Ctrl+G` |
 | Search what you sent | `Ctrl+R` | now | Every shell |
 | Complete a name or command | `Tab` | now | Every shell |
-| Commands | `/` in an empty input | now | Chat apps and Claude Code |
+| Commands | `/` in an empty input | now | Chat apps and Claude Code. Most commands that take no words run with one `Enter`; `/leave` and `/quit` need a second |
 
 ## On a message
 
@@ -158,7 +158,7 @@ directly or in the menu that `Enter` opens.
 |---|---|---|---|
 | Help | `?` outside the input; `F1`; `/keys` | now | `?` as in lazygit and k9s |
 | Help while writing | `Ctrl+/` | now | `Cmd+/` in four of the six chat apps |
-| Commands, keeping your draft | `/` on a message or in the room list | M4.1 | So a rare command is reachable with a draft in the input |
+| Commands, keeping your draft | `/` on a message or in the room list | now | So a rare command is reachable with a draft in the input |
 | Preferences | `,` outside the input; `F2` | now | `Cmd+,` in Slack, Element and Signal |
 | Preferences | `/prefs` | now | Works while writing in every terminal |
 | Server panel and log | `F3`, `/log` | now | Rare. `S` goes in M4.1 |

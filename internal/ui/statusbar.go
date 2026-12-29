@@ -36,6 +36,9 @@ func (m *Shell) status(w int) line {
 	if top == modeInput && m.titling() {
 		badgeText = "THREAD" // M3.7a2, B4
 	}
+	if top == modeInput && m.slash != nil {
+		badgeText = "COMMANDS" // M4.1a2, B17
+	}
 	badge := glyph(" "+badgeText+" ", badgeStyle(top))
 	if m.asking() {
 		return m.askStatus(w, badge)
@@ -219,7 +222,7 @@ func (m *Shell) statusHints(top mode, note bool) ([]string, style) {
 		// The popup's keys come first while it is shown (B13).
 		// A lone \n made a line break (docs/DESIGN.md §8.3; decision 3A).
 		hints, hintSt = []string{"Return made a new line? /set return lf", "/set return lf"}, stWarn
-	case top == modeInput && m.menu == nil && m.outAttention() && !m.compShown():
+	case top == modeInput && m.menu == nil && m.outAttention() && !m.compShown() && m.slash == nil:
 		// A post of this room failed or has no reply for 30 s: Up
 		// reaches it first (the M2.3b2 mockup's decision 2B).
 		words := "retry or discard"
@@ -276,7 +279,14 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 	if top == modeInput && m.compShown() {
 		// The completion popup (slice M3.1c1, B13): the badge stays WRITE;
 		// the hint wins over a notice's.
-		return []string{g.up[:len(g.up)-1] + g.down[:len(g.down)-1] + " move" + g.sep + "Enter choose" + g.sep + "Esc close"}
+		enter := "Enter choose"
+		if m.compRuns() {
+			enter = "Enter run" // M4.1a2, B18
+		}
+		return []string{g.up[:len(g.up)-1] + g.down[:len(g.down)-1] + " move" + g.sep + enter + g.sep + "Esc close"}
+	}
+	if top == modeInput && m.slash != nil {
+		return []string{"Enter run" + g.sep + "Esc cancel", "Esc cancel"} // M4.1a2, B17
 	}
 	if top == modeInput && m.editing() {
 		// M3.5a2, B4: in place of WRITE's hint.
@@ -295,7 +305,15 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 	}
 	if rooms {
 		// M4.1a1, B16: a bar too narrow for both keeps the first.
-		return m.withMouse([]string{"Esc messages" + g.sep + "Ctrl+O rooms", "Esc messages"})
+		full := "Esc messages" + g.sep + "Ctrl+O rooms"
+		hints := []string{full, "Esc messages"}
+		if len(m.draft) == 0 && m.notice == nil && !note && len(m.typingForms()) == 0 {
+			// M4.1a2, B19: `/` only types otherwise; beside a notice, and
+			// while someone in the room in view is typing, whose name it
+			// could shorten or push out, the hints are as without it.
+			hints = append([]string{full + g.sep + "/ commands"}, hints...)
+		}
+		return m.withMouse(hints)
 	}
 	return m.withMouse([]string{"Esc messages" + g.sep + "Ctrl+C quits", "Esc messages"})
 }

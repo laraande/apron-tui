@@ -119,6 +119,16 @@ func (m *Shell) dropPaste() tea.Cmd {
 		}
 		return nil
 	}
+	return m.closePaste("its room is gone")
+}
+
+// closePaste closes the question for a large paste, and drops the paste;
+// why says the reason in the status bar.
+func (m *Shell) closePaste(why string) tea.Cmd {
+	c := m.confirm
+	if c == nil || c.paste == nil {
+		return nil
+	}
 	if c.quit {
 		if c.pasteOf != nil {
 			c.pasteOf.dropped = true
@@ -133,7 +143,7 @@ func (m *Shell) dropPaste() tea.Cmd {
 		m.droppedAt = m.clock()
 		m.closedAt = m.droppedAt // M4.1a1, B22
 	}
-	return m.say("paste dropped: its room is gone", stPlain)
+	return m.say("paste dropped: "+why, stPlain)
 }
 
 // ask opens confirm mode with question c.

@@ -2,8 +2,9 @@
 # runner's 100 columns. Typing `/` as the draft's first character opens
 # a list above the input of the commands apron-tui runs itself; typing
 # narrows it, the arrow keys, Ctrl+P/Ctrl+N and Tab move the ▶, Enter
-# puts the name in the draft, Esc closes it and keeps the text, and a
-# command typed in full runs with Enter. Since M3.1c4 aprond's own
+# puts the name in the draft (since M4.1a2 it runs most commands that
+# take no words), Esc closes it and keeps the text, and a command typed in
+# full runs with Enter. Since M3.1c4 aprond's own
 # commands come after apron-tui's (handcheck/m3.1c4.hc), so the count in
 # the edge includes them and the ▶ does not wrap to /quit.
 #
@@ -26,7 +27,7 @@ check "typing / opens the list above the input, with the badge WRITE and its hin
   see   "/unmute"
   see   "1–8 of"
   see   "WRITE"
-  see   "↑↓ move · Enter choose · Esc close"
+  see   "↑↓ move · Enter run · Esc close"
 
 check "typing narrows it to the names that start with the text"
   type  "se"

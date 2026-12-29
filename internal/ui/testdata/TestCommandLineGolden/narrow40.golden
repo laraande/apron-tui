@@ -1,0 +1,15 @@
+[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+O rooms[m  
+[2m┌─ commands ─────────────── Esc close ─┐[m
+[2m│[m[7m▶ [m[7m/keys[m[7m          [m[7m  [m[7mThis help[m[7m          [m[2m│[m
+[2m│[m  [1m/help[m            [2mThis help, or serv…[m[2m│[m
+[2m│[m  [1m/prefs[m           [2mPreferences[m        [2m│[m
+[2m│[m  [1m/mute[m            [2mMute or unmute thi…[m[2m│[m
+[2m│[m  [1m/unmute[m          [2mMute or unmute thi…[m[2m│[m
+[2m│[m  [1m/status[m          [2mYour status, on a …[m[2m│[m
+[2m│[m  [1m/log[m             [2mServer panel[m       [2m│[m
+[2m│[m  [1m/nick[m            [2mSet your name: /ni…[m[2m│[m
+[2m└────────────────────────── 1–8 of 24 ─┘[m
+[2;3mcommand in #general (Esc cancels)[m       
+[1m› [m/                                     
+[1;44;30m COMMANDS [m live[2m · [mExample Chat          
+-- cursor 3,12

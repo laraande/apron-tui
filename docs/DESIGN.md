@@ -4057,11 +4057,12 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Thread title | `THREAD` | `t` in selection, on a message of the room (not a tombstone) | `Esc` (cancels), Enter (makes the thread); either way the draft, its cursor and its reply come back, the input in `WRITE` | A one-line title in the input, prefilled from the message's first line, with a dim bar above it: `↳ new thread in #general (Esc cancels)` (ASCII: no `↳ `), `#general` the new thread's parent (D§8.7); the hint `Enter create · Esc cancel`. The title is plain text: no command, mention or `/`, `@`, `#` popup, `:` emoji only. A paste or a recalled line joins its lines with a space, and a paste asks no question. A recalled `/thread <title>` comes in as `<title>` alone (D§8.3); one typed or pasted stays as it is. `Alt+Enter` and `Shift+Enter` do nothing; `Ctrl+J` does nothing where the terminal tells it from Return, else it makes the thread. The draft and its reply are set aside; the title is the room's, kept across a switch, dropped at quit. It ends with a warning when its room goes while in view; one parked in another room stays parked, and is back if its room is, but in a room open to read under another `user_id` than it was opened with it ends, with that warning (slice M3.10k2, `docs/briefs/M3.10k2.md`). Built in slice M3.7a2 (`docs/briefs/M3.7a2.md`). |
 | Selection | `MESSAGES` | `Esc` or `Up` in an empty input (unless `up_edits_last`, D§8.3) | `Esc`, `i`; `Down` on the last row it stops on, or in a room with no row to select (slice M4.1a1) | The selected row has a `▶` marker. `j`, `Shift+Down`, `Space`, `PgDn`, `G` and the wheel stay on the last row; with the mouse capture off, a terminal that sends the wheel as arrow keys leaves by it as by `Down` |
 | Sidebar cursor | `ROOMS` | `Left` or `h` in selection, with a sidebar | `Enter`, `1`–`9` (switch, then selection mode in the new room); `Right`, `l` (back to selection); `Esc`, `i` (the input) | D§8.4. Over selection mode; the selected message's `▶` is dim meanwhile. A switch keeps the mode it came from, and the cursor counts as selection (slice M2.4h, `docs/briefs/M2.4h.md`) |
-| Completion popup | (as below it) | typing `/`, `@`, `#`, `:`; `Tab` on such a word | `Esc`, a choice | A list right above the input, at the word's column, that completes the text from its trigger to the cursor; not a mode on the stack: the badge stays `WRITE` and its keys come before the binding table. Built: `/` with the commands that run in apron-tui (slice M3.1c1, `docs/briefs/M3.1c1.md`), `#` with the current server's rooms (slice M3.1c2, `docs/briefs/M3.1c2.md`) and `:` with the emoji names (slice M3.1c3, `docs/briefs/M3.1c3.md`); the server's commands are c4's, `@` f's |
+| Completion popup | (as below it) | typing `/`, `@`, `#`, `:`; `Tab` on such a word | `Esc`, a choice | A list right above the input, at the word's column, that completes the text from its trigger to the cursor; not a mode on the stack: the badge stays `WRITE` (`COMMANDS` in the command line, below) and its keys come before the binding table. Built: `/` with the commands that run in apron-tui (slice M3.1c1, `docs/briefs/M3.1c1.md`), `#` with the current server's rooms (slice M3.1c2, `docs/briefs/M3.1c2.md`) and `:` with the emoji names (slice M3.1c3, `docs/briefs/M3.1c3.md`); the server's commands are c4's, `@` f's |
 | Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4), large paste, multi-line copy, a message or a reaction (slice M3.10k3, `docs/briefs/M3.10k3.md`), an edit, a deletion or a new thread (slice M3.10k2, `docs/briefs/M3.10k2.md`) that joins a room open to read first (D§5.4), `/leave` in a private room or a thread of one (D§8.7), `/invite` and `/remove` of a person found by a name that is not their `user_id` (D§8.15) | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is shortened first, where it has a shorter form (a notice's: slice M3.10c), is kept over the question's long part, and goes where even the short question leaves no room. A short question still too wide is cut at its end, but the `/invite` and `/remove` one cuts its ID instead (D§8.15). Other keys do nothing while it asks; `Ctrl+C` still quits (the `/leave` question of a private room is the exception: any key but `y` answers no, `Esc` and `Ctrl+C` too, but a `\n` that is not Return does nothing; slice M3.1d2, B4; so do the delete's, the join's (slice M3.10k3, `docs/briefs/M3.10k3.md`), the copy's (slice M3.10a1) and the `/invite` and `/remove` question; the join's, the copy's and the `/invite` and `/remove` one also drop keys for their first 500 ms, `Ctrl+C` aside, as the insecure-connection question does). The join question cuts the room's name so that `y/N` shows |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+O`, `Ctrl+K` | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
 | Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft), `Ctrl+O` or `Ctrl+K` (the draft stays; the switcher opens in its place) | The switcher's box, D§8.3 |
+| Command line | `COMMANDS` | `/` in selection mode or the sidebar cursor; `Alt+/` in the input, as `Esc` then `/` | `Esc`, its text emptied (`Backspace`, `Ctrl+U`), a command that ran, the view going to another room | Input mode holding one command over the draft (slice M4.1a2, `docs/briefs/M4.1a2.md`): the draft, its cursor, its reply and the popup's state are set aside and come back; the command list is above the input, and a bar says `command in #general (Esc cancels)` (`command for <server> (Esc cancels)` with no room), at every height. It never sends a message (`a command starts with one /`), sends no `reply_to` (a command that answers a message is typed in the input after `r`) and no typing notice, and acts on the room in view. It returns to the mode, row or cursor it was opened from (selection mode when there is no sidebar or a follow is under way; the input after a `/join` of a joined room, which moves the view). The view going elsewhere drops it (`your command in #general ended, not run` when it moved by itself and more than `/` was typed, unless that is a `/join` or `/add-server` that ran and still waits, or a command whose question is still open: those go on), the draft staying with its room. Selection mode over it (scroll, wheel, tap) keeps it; `r`, `e`, `t` then say `finish or Esc the command first`. An edit or a title refuses it |
 | Member list *(planned)* | `MEMBERS` | `/members` | `Esc`, `q` | |
 | Help | `HELP` | `F1`, `Ctrl+/`, `?` in selection, `/keys` | `Esc`, `q`, `?`, `Ctrl+/` | `/` filters; the scroll keys (`PgUp`/`PgDn`, `Shift+Up`/`Down`) do nothing under it, whichever mode opened it |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor, `/prefs` | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
@@ -4072,7 +4073,8 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 
 **One rule for `Esc`**, in this order:
 
-1. Close the topmost overlay, popup, or confirm.
+1. Close the topmost overlay, popup, or confirm (the command list of the
+   command line is not closed alone: one `Esc` ends the line, slice M4.1a2).
 2. Otherwise cancel the reply, edit or thread title, and restore the draft
    that was there before.
 3. Otherwise, from the input, enter selection mode.
@@ -4080,14 +4082,14 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
    without switching (M2.2d4 mockup).
 
 `Esc` never discards typed text, except the text of the edit or the thread
-title it cancels (rule 2). Every overlay shows its exit key in its frame
-(`Esc close`), but the view overlay, which has no frame: its exit key is the
-status bar's hint, `q close` (View, above). In a short terminal two others
-may leave it out: a menu, whose keys row is cut, or left out in its short
-form (D§8.14), and the completion popup's short form, where the position does
-not fit beside it (D§8.1); `Esc` closes both all the same. The badge is
-always the leftmost item of the status bar; only a question too wide for a
-narrow bar drops it (Confirm, above).
+title it cancels (rule 2) or of the command line it ends. Every overlay shows
+its exit key in its frame (`Esc close`), but the view overlay, which has no
+frame: its exit key is the status bar's hint, `q close` (View, above). In a
+short terminal two others may leave it out: a menu, whose keys row is cut, or
+left out in its short form (D§8.14), and the completion popup's short form,
+where the position does not fit beside it (D§8.1); `Esc` closes both all the
+same. The badge is always the leftmost item of the status bar; only a question
+too wide for a narrow bar drops it (Confirm, above).
 
 A multiplexer may hold a lone `Esc` for its escape time (tmux: 500 ms by
 default) before it passes it on. That is why `Up` in an empty input also
@@ -4136,6 +4138,7 @@ A test walks the binding table and fails if an action has only extras.
 | Room by number | `1`–`9` in selection mode and in the sidebar cursor | `Alt+1`–`Alt+9` |
 | Member list *(planned)* | `/members` | - |
 | Selection mode | `Esc`; `Up` in an empty input (unless `up_edits_last`, D§8.3) | - |
+| Commands, keeping your draft | `/` in selection mode and in the sidebar cursor: the command line (D§8.2; slice M4.1a2, `docs/briefs/M4.1a2.md`) | `Alt+/` in the input, as `Esc` then `/` |
 | Scroll the pane | `j`/`k`, `g`/`G`, `Space`/`b` in selection mode; mouse wheel | `PgUp`/`PgDn`, `Shift+Up`/`Shift+Down` |
 | Sidebar cursor | `Left`/`h` in selection mode; in it `Up`/`Down`, `k`/`j`, `g`/`G`, `Enter`, `Right`/`l` (D§8.4) | - |
 | Retry | `R` in selection mode, on a selected failure row, retry notice, or unsent message (D§8.6, D§5.4) | - |
@@ -4163,7 +4166,7 @@ A test walks the binding table and fails if an action has only extras.
 | Load the gap or earlier messages; fold or unfold a long message | `Enter` in selection mode, on a selected gap or older row: loads a page, or tries again after a failure (D§6.4); on a selected message or server notice over 30 drawn lines: unfolds it, or folds it again (D§8.5 "Long messages"; slice M3.4a2) | - |
 | Mark read past unloaded messages | `/read`, `/read all`; `m` in selection mode, on a selected gap, failure or older row (D§4.5; slice M2.4b) | - |
 | Input history | `Ctrl+R` (a search popup, as in a shell) | - |
-| Complete | `Tab` opens the popup on a word it completes (slice M3.1c1); while it is open, `Up`/`Down`, `Ctrl+P`/`Ctrl+N`, `Tab` move, `Enter` chooses (puts the name and a space in the draft, sends nothing; sends when the text is the name; a choice past the draft's limit is not put in and the popup stays open, D§4.6), `Esc` closes it and keeps the text | `Shift+Tab` moves up |
+| Complete | `Tab` opens the popup on a word it completes (slice M3.1c1); while it is open, `Up`/`Down`, `Ctrl+P`/`Ctrl+N`, `Tab` move, `Enter` chooses (puts the name and a space in the draft, sends nothing; sends when the text is the name; on most commands that take no words, data in the binding table (`/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/unmute`, `/read`, `/read all`), it runs it at once with nothing after the cursor, after which `Enter` does nothing for 500 ms, slice M4.1a2, `docs/briefs/M4.1a2.md`; the hint says `Enter run` then; a choice past the draft's limit is not put in and the popup stays open, D§4.6), `Esc` closes it and keeps the text | `Shift+Tab` moves up |
 | Delete backward (in the input) | `Backspace`, `Ctrl+H` (some terminals send `^H` for Backspace) | - |
 | Edit the input | `Left`, `Right`; `Up`, `Down` in a draft that holds text; `Ctrl+U` deletes the cursor's line | - |
 | Return key | `/set return cr`, `/set return lf` (until quit; `return_key` keeps it) | - |
@@ -4278,7 +4281,8 @@ A test walks the binding table and fails if an action has only extras.
   multiplexer can arrive as `Alt+Up` (the terminal input decodes both
   alike), and changes the room; the room left keeps its draft.
 - **While a popup is open**, `Ctrl+N`/`Ctrl+P`, `Up`/`Down`, and
-  `Tab`/`Shift+Tab` move in the popup, and Enter chooses (UX-13). The
+  `Tab`/`Shift+Tab` move in the popup, and Enter chooses (UX-13; in the
+  command list it runs most commands that take no words, D§8.3). The
   completion popup (slice M3.1c1, `docs/briefs/M3.1c1.md`, B5–B9) also
   closes on `Left`, `Right`, `Ctrl+U`, `Ctrl+J`, `Shift+Up`/`Shift+Down`
   and `PgUp`/`PgDn`, and on `Ctrl+O`, `Ctrl+K`, `Ctrl+/`, `F1`, `F2` and
@@ -4293,7 +4297,8 @@ A test walks the binding table and fails if an action has only extras.
 - **`?` is an ordinary character in the input.** It opens help only in
   selection mode (UX-11), whose status-bar hint names it (`? help · i write`);
   the input's hint says `Esc messages`, the way there (in a bar too narrow for
-  `Ctrl+O rooms` as well, `Esc messages` alone).
+  `Ctrl+O rooms` as well, `Esc messages` alone), and `/ commands` while the
+  input is empty and nobody in the room in view is typing (D§8.7).
 - **What the terminal can do.** Bubble Tea v2 asks for keyboard enhancements
   and reports what was granted (`KeyboardEnhancementsMsg`). The status-bar
   hint lists only bindings that work here: `newline: Ctrl+J` when
@@ -4431,7 +4436,9 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   pasted in. When that room goes (left, removed by the server, or gone
   with its server's rooms at a sign-out) the question closes at once,
   the paste is dropped and nothing is inserted anywhere; the status bar
-  says `paste dropped: its room is gone`, and an answer key pressed in
+  says `paste dropped: its room is gone` (`paste dropped: the command ended`
+  when it was pasted into the command line, whose command finished with the
+  room still in view, slice M4.1a2), and an answer key pressed in
   the next half second is not typed into the new room's input.
   `Ctrl+C`'s quit question over such a paste stays, without the paste's
   preview, and its no brings no paste question back. A paste
@@ -4814,6 +4821,16 @@ a middle trim keeps (D§4.6).
 
 How commands are named, take arguments and answer: D§8.15.
 
+`/` in selection mode or the sidebar cursor opens the command line over the
+draft (D§8.2; slice M4.1a2, `docs/briefs/M4.1a2.md`). A command typed there
+is the same line as in the input, with its words and `Enter`; `/leave`,
+`/invite` and `/remove` run from it take only their own text away, so the
+room's draft and reply stay, and a late failure goes to the draft set aside,
+never into the line. The input's hint is `Esc messages · Ctrl+O rooms · /
+commands` while the input is empty (a narrow bar drops the mouse's hint
+first, then `/ commands`), but without `/ commands` while someone in the room
+in view is typing, whose name it could shorten or push out.
+
 Which session states refuse a write, a request or a retry is one table in
 `internal/ui/gate.go`, which each write, request and retry listed here asks
 before it starts: a write (a message, a command, `/nick`, a room write,
@@ -5066,7 +5083,7 @@ Images pasted from a clipboard cannot be sent: a terminal pastes text only.
 
 | Trigger | Source | Capability | Fallback |
 |---|---|---|---|
-| `/` | Local commands plus `ext:command_list` `commands[]` (name, hint, description), asked when the user first types `/` on a connection, kept for one `user_id` (ext_command_list). The local commands, the rows of the binding table that the help lists (apron-tui's own commands; `localRow` sends some of them to a server that takes them), with the help's text, are built (slice M3.1c1, `docs/briefs/M3.1c1.md`: the popup opens on `/` as the draft's first character, matches the start of a name, case as typed, and shows nothing for `//`, a line break or no match); the server's commands are built (slice M3.1c4, `docs/briefs/M3.1c4.md`): asked at the first `/` word typed or opened with `Tab` on a connection, when the server is live and its frame lists both `ext:command_list` and `command` (N149); a dim `asking <server>…` row, never chosen, shows while it waits (a list with room for one row leaves it out while a command matches); the rows come after the local ones, in the server's order, each `/name hint` and its description, at most 200 of them (`+` on the edge's count when one left out matches), without the names apron-tui always runs itself, `upload`, `notify` and `set return`, with a server name equal to a local row's shown once, as the local row, and a name `sanitize.IdentUnchanged` refuses marked `[≈]` and never inserted; a failure (an error, no reply in 30 s, a result that is no list) leaves the local rows and logs one line; a list is kept for one `user_id` (N149) and each server keeps its own | `ext:command_list` | Local commands and `/help` |
+| `/` | Local commands plus `ext:command_list` `commands[]` (name, hint, description), asked when the user first types `/` on a connection, kept for one `user_id` (ext_command_list). The local commands, the rows of the binding table that the help lists (apron-tui's own commands; `localRow` sends some of them to a server that takes them), with the help's text, are built (slice M3.1c1, `docs/briefs/M3.1c1.md`: the popup opens on `/` as the draft's first character (also in the command line of D§8.2, and `Enter` in it runs most commands that take no words, D§8.3, slice M4.1a2, `docs/briefs/M4.1a2.md`), matches the start of a name, case as typed, and shows nothing for `//`, a line break or no match); the server's commands are built (slice M3.1c4, `docs/briefs/M3.1c4.md`): asked at the first `/` word typed or opened with `Tab` on a connection, when the server is live and its frame lists both `ext:command_list` and `command` (N149); a dim `asking <server>…` row, never chosen, shows while it waits (a list with room for one row leaves it out while a command matches); the rows come after the local ones, in the server's order, each `/name hint` and its description, at most 200 of them (`+` on the edge's count when one left out matches), without the names apron-tui always runs itself, `upload`, `notify` and `set return`, with a server name equal to a local row's shown once, as the local row, and a name `sanitize.IdentUnchanged` refuses marked `[≈]` and never inserted; a failure (an error, no reply in 30 s, a result that is no list) leaves the local rows and logs one line; a list is kept for one `user_id` (N149) and each server keeps its own | `ext:command_list` | Local commands and `/help` |
 | `@` | The room's members and kept user objects (§4.2.2, §3.3.1). Each choice shows `user_id` and name. Built (slice M3.3a2, `docs/briefs/M3.3a2.md`): titled `people`; `@` at the start of a word (not after an ASCII letter or digit, not before `&`, not inside a URL) opens it in a message, in a line sent as a `command` and in `/remove`, not in `/invite` or a line a local row runs, and in a room open to read in a message or an edit only (slices M3.10k1 and M3.10k2); one row per user `IsMember` counts for the room in view (a public thread's parent's members too; with no complete list the users its memberships name and its senders, never `~` or a leaver), not you (your own ID typed in full lists no row, so `Enter` sends), each `@user_id` and, dim, the name (left out when it equals the ID ignoring case, or when nothing visible is left of it); a row matches by the start of its ID or name shown, case ignored; the order is the ID typed in full, then IDs that start with it, then names, each in byte order, at most 200 (`1–8 of 200+`); a choice puts `@<user_id> ` in the draft and sends nothing; the rows are kept until the word, the room or the index changes. A look-alike (same `sanitize.Key` as another user the people index counts: the server's people, the senders of its rooms with no complete member list, and the members past the 50 000) is marked `[≈]` and its dim column says `looks like @<other> · <name>`, cut from its end so a narrow box keeps `looks like @<other>` whole (the ID column gives way down to 8 cells); an ID that `sanitize.IdentUnchanged` refuses, or that is no whole A.3 ID, is marked and inserts nothing (V-S-3, N148). A name that itself reads `looks like @…` is drawn as any name: the `[≈]` mark and the `@user_id` before it are what tell a look-alike (the user, 2026-12-19, after the spec review). The box, `Esc`, `Tab`, a paste and a recalled draft are as for `#` | member lists need `rooms` | Users seen as `from` in the room |
 | `#` | Known rooms. Built (slice M3.1c2, `docs/briefs/M3.1c2.md`): the joined rooms and threads of the current server, in sidebar order, each `#room_id` and its name; `#` at the start of a word (not after an ASCII letter, digit or `#`) opens it, a row matches by the start of its ID or its name shown, case ignored, at most 200 rows (`1–8 of 200+`); a choice puts `#<room_id> ` in the draft; the `▶` starts on the room whose ID is typed in full (exactly, else with case ignored), and `Enter` sends the draft as typed only when the text after the `#` equals the chosen row's ID exactly (a match with case ignored puts the server's form); a cursor move to a `#` word, a recalled history entry and the draft of another room the view moves to do not open it, typing in it or `Tab` does. An ID that `sanitize.IdentUnchanged` refuses, or that is no whole A.3 ID, is marked `[≈]` and inserts nothing (V-S-3); the server's rooms not joined are slice d's | - | - |
 | `:` | Embedded emoji shortcode table; inserts the emoji itself. Built (slice M3.1c3, `docs/briefs/M3.1c3.md`): gemoji's `db/emoji.json` at v4.1.0 (MIT, notice in `internal/ui/gemoji/LICENSE`), embedded and read once at the first `:` word, each alias its own row (1,913 names). A `:` at the start of a word (not after an ASCII letter or digit: `10:30` and `https:` open nothing) followed by two or more of `a-z 0-9 _ + -` opens it, titled `emoji`, and `Tab` opens it at one; once shown it stays open down to one character, and a bare `:` closes it. A row is the emoji and `:name:`; a name matches by its start or by containing the text (names only, never gemoji's tags), the name equal to the text first, then the others that start with it, then those that contain it, each in byte order, all listed (`1–8 of N`). `Enter` puts the emoji and a space in place of the `:` word and never sends, also on a name typed in full. `Esc`, the waiting of a word reached without typing, and the box's place are as for `#`; with `#` and `:` both reaching the cursor (`#:ta`, `#ops-:e`) the `#` word takes the popup while it lists a room, else the `:` word does (slice M3.1c3, `docs/briefs/M3.1c3.md`, B7); the two are one word for the popup's state, so a close by `Esc` or a choice, a list shown and a wait carry over when the rows move the popup from one to the other, and a `/` command word still comes first | - | - |
@@ -6252,8 +6269,9 @@ The `/invite` and `/remove` question:
   does nothing.
 - `y` queues the write to the `user_id` named, in the room named, whatever
   the people index holds or the view shows by then. When the view moved, the
-  line goes to that room's history and that room's parked draft clears, the
-  input left as it is.
+  line goes to that room's history, and that room's parked draft clears if it
+  still holds the line: any other draft and its reply stay (slice M4.1a2),
+  and so does the input.
 - At `y`, first match wins, each sending nothing and keeping the draft:
   another `user_id` of yours than the one known when it asked, `nothing sent:
   you are signed in as another account now`; signed out or the session ended,

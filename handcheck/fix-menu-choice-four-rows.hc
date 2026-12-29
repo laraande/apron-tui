@@ -29,7 +29,7 @@ check "a room's menu has its keys row and no count too"
   key   esc esc
 
 check "the / popup has its position in the bottom border"
-  see   "INSERT" in bold
+  see   "WRITE" in bold
   type  "/"
   see   "Esc close" above "▶ /keys"
   see   "▶ /keys" above "1–8 of"
@@ -38,19 +38,21 @@ check "at 4 rows the / popup shows one command and its position"
   size  44x4
   see   "─ 1 of" above "▶ /keys"
   see   "▶ /keys" above "› /"
-  key   down
-  see   "─ 2 of" above "▶ /help"
+  key   down down down
+  see   "─ 4 of" above "▶ /mute"
   key   enter
-  see   "› /help"
+  see   "› /mute"
   see-not "─ commands"
 
 check "at 4 rows the pause menu shows two choices, and j reaches the last"
   key   esc
-  see   "SELECT" in bold
+  see   "MESSAGES" in bold
   key   f2 p
-  see   "Pause notifications  1–2 of 4" above "1  For 1 hour"
+  see   "─ Pause notifications " above "1  For 1 hour"
+  see   "1–2 of 4 ─" above "1  For 1 hour"
   see   "2  For 8 hours"
   key   j j j
-  see   "Pause notifications  3–4 of 4" above "4  Until I resume"
+  see   "─ Pause notifications " above "4  Until I resume"
+  see   "3–4 of 4 ─" above "4  Until I resume"
   key   esc
   see-not "Pause notifications"

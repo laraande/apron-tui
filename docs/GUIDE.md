@@ -176,7 +176,8 @@ and how to close it (`1 of 23 · Esc close`; where both do not fit, the
 position alone; with one match, only `Esc close`). At 4 rows with such a bar it
 does not open, and `Enter` does what the bar is for with the text as typed: it
 sends the reply (a `/` line still runs as a command), saves the edit or
-creates the thread (for these two a `/` line is text).
+creates the thread (for these two a `/` line is text), or in the [line for one
+command](#a-command-with-a-draft-in-the-input) runs the command typed in full.
 
 In that compact layout under 60 columns nothing names the room: the switcher
 (`←`) does. Below 30 columns or 4 rows, only `apron-tui: terminal too small`.
@@ -237,7 +238,9 @@ to turn it off.
 ### Modes
 
 `WRITE` (typing in the input), `MESSAGES` (selection mode, for moving through
-messages once they are there), `ROOMS` (the sidebar cursor), `SWITCH` (the
+messages once they are there), `ROOMS` (the sidebar cursor), `COMMANDS` (the
+line for one command: see [A command with a draft in the
+input](#a-command-with-a-draft-in-the-input)), `SWITCH` (the
 room switcher), and the overlays `HELP`, `PREFS`, `SERVER` (the server panel)
 and `VIEW` (a message as text, or its links). `EDIT` (editing your message: see
 [Editing](#editing)), `REACT` (the reaction picker: see
@@ -245,12 +248,14 @@ and `VIEW` (a message as text, or its links). `EDIT` (editing your message: see
 thread from a message](#a-thread-from-a-message-t)). `Esc` switches between
 them (while you reply, the first `Esc` cancels the reply: see
 [Replies](#replies); while you edit, it cancels the edit: see
-[Editing](#editing); while you type a thread's title, it cancels the title),
+[Editing](#editing); while you type a thread's title, it cancels the title;
+in the line for one command, it ends the line),
 and so does `Up` in an empty input (unless `up_edits_last` in
 [Settings](CONFIGURATION.md#settings) makes it edit your newest message); `i`
 returns to the input, and so does `Down` on the newest message, or in a room
 with no messages (`j` stays there). `Esc` never deletes what you typed, except
-the edit or the thread's title it cancels.
+the edit or the thread's title it cancels, or the line for one command it
+ends.
 
 ### Help
 
@@ -554,8 +559,11 @@ not read (with nothing unread, on the bottom row, which can be a post of yours
 not sent yet), so `j`/`k` go on moving through messages; `→` (or `l`) goes
 back to the messages without switching; `Esc` (or `i`) goes back to typing.
 `Shift+↑`/`Shift+↓` and `PgUp`/`PgDn` scroll the messages as in selection
-mode, the `▶` staying on its room. `L` copies a link to the room under the
-`▶`, or to the server on its heading ([Copying a link](#copying-a-link-l)).
+mode, the `▶` staying on its room. `/` opens the line for one command
+([A command with a draft in the
+input](#a-command-with-a-draft-in-the-input)). `L` copies a link to the room
+under the `▶`, or to the server on its heading
+([Copying a link](#copying-a-link-l)).
 
 When rooms are cut off, the sidebar says how many: `↑ 3 more`, `↓ 5 more`.
 Under 60 columns, with no sidebar, `←` opens the switcher, and its `Enter`
@@ -1847,7 +1855,9 @@ a multiplexer whose outer terminal does not, apron-tui finds the paste by the
 line breaks that arrive together with more text. One case it cannot tell from
 typing: there, a paste of a single line that ends in a line break is sent, as
 in a shell, unless it opened the command list (a strict start of a command's
-name, such as `/se`): the line break then chooses a row and sends nothing.
+name, such as `/se`): the line break then chooses a row, which runs some
+commands at once (see [Completing a command](#completing-a-command-)) and
+otherwise sends nothing.
 
 ### Replies
 
@@ -2030,8 +2040,9 @@ row becomes a dim line `› /help`; the server's answer comes as a notice under
 it, and an error from the server goes on that line
 (`› /nosuch — Unknown command /nosuch; try /help` from aprond). When you are
 still in that room and the input is empty, the error also puts the command
-back in the input (while you type a thread's title, it looks at the text set
-aside instead, and puts the command there); otherwise it is in the input
+back in the input (while you type a thread's title, or a command in the [line
+for one command](#a-command-with-a-draft-in-the-input), it looks at the text
+set aside instead, and puts the command there); otherwise it is in the input
 history (`Ctrl+R`), unless you typed it before the sign-in finished.
 
 A command sent from a [room open to read](#reading-without-joining)
@@ -2090,6 +2101,42 @@ nothing and keep the line: the bar says `<server> is not signed in: nothing
 sent` (`/read` says `not connected`), and a bare `/help` opens the local help.
 `/upload` and `/notify` come in a later version.
 
+### A command with a draft in the input
+
+In the messages or in the sidebar cursor, `/` opens a line for one command:
+the input holds `/`, the list of commands is above it, and a bar says
+`command in #general (Esc cancels)` (`command for <server> (Esc cancels)`
+with no room). What you had typed, its cursor and its reply are set aside, and
+come back when the line ends. The badge says `COMMANDS`. From the input,
+press `Esc`, then `/` (`Alt+/` is the same). While you reply, that `Esc` would
+cancel the reply, and the `/` would go into the draft: go to the messages with
+`Shift+↑` or the wheel instead, then press `/`, and the reply is kept. An open
+list (of commands, rooms, people or emoji) takes the first `Esc` too: press it
+once more.
+
+Type the command and its words there and press `Enter`. Most commands that
+take no words run as soon as you choose them in the list ([Completing a
+command](#completing-a-command-) names them). The command acts on the room you
+are viewing, which the bar names, also when the sidebar cursor is on another
+one. It is sent without your reply: a command that answers a message is typed
+in the input after `r`, not here. The line never sends a message: `Enter` on
+text that is not one command says `a command starts with one /`.
+
+`Esc` ends the line (with a list of people, rooms or emoji open, the first
+`Esc` closes only that list), and so does deleting all its text (`Backspace`,
+`Ctrl+U`). When it ends you are back where you were, in the messages or the
+sidebar cursor. Three cases differ: after a `/join` of a room you are in
+already you are in the input, in that room; with the sidebar gone, or while a
+room that the command makes or joins is still to open, you are in the messages.
+If the view goes to another room meanwhile, the line is dropped and your draft
+stays with its room; when the view moved by itself and you had typed more than
+`/`, the bar says `your command in #general ended, not run` (not for a `/join`
+or `/add-server` that you ran and that still waits, nor while the command's own
+question is open: they go on). Scrolling or a tap goes to the messages and
+keeps the line: `/`, `i` or `Esc` returns to it, and `r`, `e` and `t` say
+`finish or Esc the command first`. While you edit a message or type a thread's
+title, `/` does not open it.
+
 ### Your name: `/nick`
 
 `/nick <name>` sets your name on the server in view. It waits in the outbox
@@ -2115,7 +2162,8 @@ behind it, so the last name you typed wins. `/nick` alone says `/nick <name>`.
 
 ### Completing a command: `/`
 
-Typing `/` as the first character of the draft opens a small list right above
+Typing `/` as the first character of the draft (or pressing `/` in the
+messages or the sidebar cursor, above) opens a small list right above
 the input of apron-tui's own commands, each with its help text (some of them
 go to the server instead when it takes them, as above); typing narrows it to
 the names that start with what you typed (`/re` lists `/reconnect`, `/read`
@@ -2123,11 +2171,20 @@ and `/read all`), and a space keeps it open only while the text still starts a
 listed name (`/set ` lists `/set return`; `/nick ` closes it).
 
 `↑`/`↓`, `Ctrl+P`/`Ctrl+N` and `Tab`/`Shift+Tab` move the `▶` and wrap at the
-ends (`Ctrl+N` and `Ctrl+P` switch no room while the list is open), `Enter`
-puts the chosen name in the draft, followed by a space, and sends nothing, and
-`Esc` closes it and keeps your text. After a choice the list stays closed, so
-the next `Enter` sends what you chose (`/read`, not `/read all`). With the
-whole name typed (`/quit`), `Enter` sends the line as it does with no list.
+ends (`Ctrl+N` and `Ctrl+P` switch no room while the list is open), and
+`Esc` closes it and keeps your text (in the line for one command, above, it
+ends the line).
+
+`Enter` runs these commands, which take no words, at once: `/keys`,
+`/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/unmute`, `/read` and
+`/read all`. For half a second after that, `Enter` does nothing, so that a
+second press does no harm. With text after the cursor nothing is run. On any
+other command, `/leave` and `/quit` too, `Enter` puts the chosen name in the
+draft, followed by a space, and sends nothing; the list stays closed after the
+choice, so the next `Enter` sends what you chose. The bar says
+`Enter run` or `Enter choose` accordingly.
+With the whole name typed (`/quit`), `Enter` sends the line as it does with no
+list.
 Once closed with `Esc`, it stays closed while you go on typing that word;
 `Tab` opens it again on a word it completes, and does nothing elsewhere.
 
