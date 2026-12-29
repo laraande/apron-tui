@@ -146,7 +146,7 @@ func TestStateRowsGolden(t *testing.T) {
 func TestRetryOnFailureRow(t *testing.T) {
 	m := statesShell(Options{}, 72, 24, failedView(), failedEv)
 	keys(m, "esc")
-	if !m.selRetry() || !strings.Contains(plainScreen(m), "R retry · j/k move") {
+	if !m.selRetry() || !strings.Contains(plainScreen(m), "Enter retry · j/k move") {
 		t.Fatalf("the failure notice is not selected first:\n%s", plainScreen(m))
 	}
 	keys(m, "k", "k", "k") // the two live messages, then the row
@@ -496,10 +496,24 @@ func TestRetryQueueFullLeavesRowRetryable(t *testing.T) {
 				if !m.selRetry() {
 					t.Error("the row no longer offers R")
 				}
-				if got, want := noticeText(m), "not retried: too busy; press R again"; got != want {
+				if got, want := noticeText(m), "not retried: too busy; press Enter again"; got != want {
 					t.Errorf("notice %q, want %q", got, want)
 				} else if m.notice.st != stPlain {
 					t.Errorf("notice style %v, want stPlain", m.notice.st)
+				}
+				// M4.1e4: the notice says Enter, so each one asks again at
+				// once: a refused one holds none, nor a tap.
+				for range 2 {
+					m.notice = nil
+					keys(m, "enter")
+					if got, want := noticeText(m), "not retried: too busy; press Enter again"; got != want {
+						t.Errorf("Enter again: notice %q, want %q", got, want)
+					}
+				}
+				m.notice = nil
+				tapSel(m)
+				if got, want := noticeText(m), "not retried: too busy; press Enter again"; got != want || m.msgMenu != nil {
+					t.Errorf("a tap after it: notice %q, want %q", got, want)
 				}
 				if state == client.Live && form == "notice" {
 					// Where the line sits beside the selection's hint.

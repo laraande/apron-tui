@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -2150,4 +2151,166 @@ func TestOutboxQueuedPostKeepsMentions(t *testing.T) {
 		h.cancel()
 		h.runEnded()
 	})
+}
+
+// N114 (M4.1e4, B17): a retry pressed for a user who is no longer the one
+// signed in, or on failures not yet shown as another user's, sends and
+// queues nothing of another's; pressed on what is so, it sends as before.
+func TestRetryForAnotherUserSendsNothing(t *testing.T) {
+	retries := map[string]func(s *Session, key uint64, on RetryFor) bool{
+		"RetrySend":    func(s *Session, k uint64, on RetryFor) bool { return s.RetrySend(k, on) },
+		"RetryJoining": func(s *Session, k uint64, on RetryFor) bool { return s.RetryJoining(k, on) },
+	}
+	outbox := func(es ...*entry) (*Session, *loop) {
+		s := &Session{obPoke: make(chan struct{}, 1)}
+		s.ob.entries, s.ob.user = es, "a"
+		return s, &loop{s: s, st: &sessionState{tracks: map[string]*track{}}, state: Live}
+	}
+	for name, retry := range retries {
+		for _, key := range []uint64{1, 2} { // the failed post, and the one behind it
+			one := &entry{key: 1, user: "a", reqID: "r1", state: Failed, fail: &Failure{Cause: Rejected}}
+			two := &entry{key: 2, user: "a", state: Queued}
+			s, l := outbox(one, two)
+			l.outboxSignedIn("b")
+			before := []EntryState{one.state, two.state}
+			for _, on := range []RetryFor{
+				{User: "a"},
+				{User: "b"},                      // SignedIn is shown, the OutboxChanged after it not yet
+				{User: "b", Others: []uint64{1}}, // each of the two fails as another's
+				{User: "b", Others: []uint64{2}},
+				{User: "c", Others: []uint64{1, 2}},
+			} {
+				if retry(s, key, on) {
+					t.Errorf("%s(%d) on %+v, as b: retried", name, key, on)
+				}
+				if got := []EntryState{one.state, two.state}; !slices.Equal(got, before) || one.user != "a" || two.user != "a" {
+					t.Errorf("%s(%d) on %+v, as b: states %v users %q %q, were %v", name, key, on, got, one.user, two.user, before)
+				}
+			}
+			if !retry(s, key, RetryFor{User: "b", Others: []uint64{1, 2}}) || one.state != Queued || one.user != "b" {
+				t.Errorf("%s(%d) for b: state %v user %q", name, key, one.state, one.user)
+			}
+		}
+
+		// Two of them, one not yet shown as another's: neither is sent, nor
+		// is your own beside them; with both shown, all are.
+		for _, key := range []uint64{1, 2, 3} {
+			var es []*entry
+			for k, u := range []string{"g", "a", "b"} {
+				es = append(es, &entry{key: uint64(k + 1), user: u, reqID: u, state: Failed, fail: &Failure{Cause: Rejected}})
+			}
+			s, l := outbox(es...)
+			l.outboxSignedIn("b")
+			for _, others := range [][]uint64{nil, {1}, {2}, {3}, {1, 3}} {
+				if retry(s, key, RetryFor{User: "b", Others: others}) {
+					t.Errorf("%s(%d) with %v shown: retried", name, key, others)
+				}
+				for k, u := range []string{"g", "a", "b"} {
+					if es[k].state != Failed || es[k].user != u || es[k].reqID != u {
+						t.Errorf("%s(%d) with %v shown: %d is %v as %q", name, key, others, k+1, es[k].state, es[k].user)
+					}
+				}
+			}
+			ok := retry(s, key, RetryFor{User: "b", Others: []uint64{1, 2}})
+			for _, e := range es {
+				if !ok || e.state != Queued || e.user != "b" {
+					t.Errorf("%s(%d) with both shown: %v, %d is %v as %q", name, key, ok, e.key, e.state, e.user)
+				}
+			}
+		}
+
+		// Made as b and refused, shown as another's to a, then b is signed in
+		// again and it is b's own failure: not sent for a, who was offered it.
+		back := &entry{key: 1, user: "b", reqID: "r1", state: Failed, fail: &Failure{Cause: Rejected}}
+		s, l := outbox(back)
+		l.outboxSignedIn("a")
+		l.outboxSignedIn("b")
+		if back.fail.Cause != Rejected {
+			t.Fatalf("not b's own failure again: %+v", back.fail)
+		}
+		if retry(s, 1, RetryFor{User: "a", Others: []uint64{1}}) || back.state != Failed || back.reqID != "r1" {
+			t.Errorf("%s of one offered as a, as b again: %v %q", name, back.state, back.reqID)
+		}
+		if !retry(s, 1, RetryFor{User: "b"}) || back.state != Queued || back.user != "b" {
+			t.Errorf("%s for b again: %v as %q", name, back.state, back.user)
+		}
+
+		// Before the first sign-in there is no user to be another of.
+		early := &entry{key: 1, state: Failed, fail: &Failure{Cause: TooLarge}}
+		s, _ = outbox(early)
+		s.ob.user = ""
+		if !retry(s, 1, RetryFor{}) || early.state != Queued {
+			t.Errorf("%s before a sign-in: %v", name, early.state)
+		}
+
+		// Your own failure is sent whatever was shown.
+		mine := &entry{key: 1, user: "a", reqID: "r1", state: Failed, fail: &Failure{Cause: Rejected}}
+		s, _ = outbox(mine)
+		if !retry(s, 1, RetryFor{User: "b"}) || mine.state != Queued || mine.reqID != "r1" {
+			t.Errorf("%s of your own: %v %q", name, mine.state, mine.reqID)
+		}
+
+		// In flight across the change and stalled: refused for the user
+		// before; for the one signed in it fails as another's, as before,
+		// and is not written.
+		stalled := &entry{key: 1, user: "a", reqID: "r1", state: Sending, stalled: true}
+		s, l = outbox(stalled)
+		l.outboxIdentity("b", false)
+		if retry(s, 1, RetryFor{User: "a"}) || stalled.state != Sending || !stalled.stalled || stalled.rewrite {
+			t.Errorf("%s of a stalled one for a: %v, rewrite %v", name, stalled.state, stalled.rewrite)
+		}
+		if !retry(s, 1, RetryFor{User: "b"}) || stalled.state != Failed || stalled.fail.Cause != OtherUser || stalled.user != "a" {
+			t.Errorf("%s of a stalled one for b: %v %+v", name, stalled.state, stalled.fail)
+		}
+	}
+
+	// A move and a command stay in a room that is not joined, so
+	// RetryJoining sends nothing of them and refuses nothing.
+	for name, w := range map[string]write{
+		"move":    saveWrite{kind: SaveMove, room: "general"},
+		"command": commandWrite{c: Command{RoomID: "general", Text: "/me waves"}},
+	} {
+		e := &entry{key: 1, user: "a", reqID: "r1", state: Failed, fail: &Failure{Cause: Rejected}, w: w}
+		s, l := outbox(e)
+		l.outboxSignedIn("b")
+		if !s.RetryJoining(1, RetryFor{User: "a"}) || e.state != Failed || e.user != "a" || e.reqID != "r1" {
+			t.Errorf("%s: %v as %q", name, e.state, e.user)
+		}
+		// Beside another's post that goes, one that stays need not have
+		// been shown.
+		p := &entry{key: 2, user: "a", reqID: "r2", state: Failed, fail: &Failure{Cause: Rejected}}
+		s, l = outbox(e, p)
+		l.outboxSignedIn("b")
+		if s.RetryJoining(2, RetryFor{User: "b"}) || p.state != Failed {
+			t.Errorf("%s, the post not shown: %v", name, p.state)
+		}
+		if !s.RetryJoining(2, RetryFor{User: "b", Others: []uint64{2}}) || p.state != Queued || p.user != "b" || e.state != Failed || e.user != "a" {
+			t.Errorf("%s stays, the post shown: %v as %q, %v as %q", name, e.state, e.user, p.state, p.user)
+		}
+	}
+}
+
+// N114: a write in flight across an identity change whose answer can't be
+// read fails as another user's, as a refused one does, so that no retry
+// sends it as the new user unasked; back as its own user it has its own
+// failure again.
+func TestN114_InvalidReplyInFlightIsAnotherUsers(t *testing.T) {
+	for back, signIn := range roundTripWays {
+		for _, same := range []bool{false, true} {
+			s := &Session{obPoke: make(chan struct{}, 1)}
+			l := &loop{s: s, st: &sessionState{tracks: map[string]*track{}}, state: Live}
+			e := &entry{key: 1, user: "a", reqID: "r1", state: Sending,
+				written: time.Now(), writtenWall: time.Now()}
+			s.ob.entries, s.ob.user = []*entry{e}, "a"
+			l.outboxIdentity("b", same)
+			l.outboxReply("r1", nil, proto.ErrInvalidReply)
+			if e.state != Failed || e.fail.Cause != OtherUser || e.fail.MadeAs != "a" || e.fail.SameAccount != same || !e.maybe {
+				t.Fatalf("as b: %v %+v maybe %v, want failed as a's", e.state, e.fail, e.maybe)
+			}
+			signIn(l, "a")
+			if e.state != Failed || e.fail.Cause != InvalidReply || !e.maybe {
+				t.Errorf("back by %s: %v %+v maybe %v, want its own failure", back, e.state, e.fail, e.maybe)
+			}
+		}
+	}
 }

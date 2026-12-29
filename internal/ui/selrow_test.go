@@ -249,8 +249,8 @@ func skShell(t *testing.T, reading bool, r skRow, more func(m *Shell)) (*Shell, 
 	rec := func(format string, a ...any) { f.calls = append(f.calls, fmt.Sprintf(format, a...)) }
 	m.loadPage = func(_ int, a loadAsk) { rec("page %s", a.room) }
 	m.markHook = func(_ int, a client.MarkAsk) bool { rec("mark"); return true }
-	m.retrySend = func(_ int, k uint64) { rec("retry %d", k) }
-	m.retryJoin = func(_ int, k uint64) { rec("retry joining %d", k) }
+	m.retrySend = func(_ int, k uint64, _ client.RetryFor) bool { rec("retry %d", k); return true }
+	m.retryJoin = func(_ int, k uint64, _ client.RetryFor) bool { rec("retry joining %d", k); return true }
 	m.editSave = func(int, store.Message, string, *[]string) (uint64, error) { rec("save"); return 1, nil }
 	m.deleteSave = func(int, store.Message) (uint64, error) { rec("delete"); return 1, nil }
 	m.reactSend = func(int, store.LogID, string, []string, []string) (uint64, error) { rec("react"); return 1, nil }

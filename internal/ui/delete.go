@@ -248,21 +248,38 @@ func (m *Shell) deleteBody(i int, key uint64) *proto.Message {
 // would act on that one, which is not sent without joining (M3.10k1, B15;
 // M3.10k2, B14).
 func (m *Shell) retryBlocked(i int, e client.OutboxEntry) bool {
+	return m.otherBlocks(i, e) || m.aheadBlocks(i, e)
+}
+
+// aheadBlocks is retryBlocked's move or command ahead of e in a room open
+// to read.
+func (m *Shell) aheadBlocks(i int, e client.OutboxEntry) bool {
+	if e.State != client.Failed && !e.Held {
+		return false
+	}
+	q := entryRoom(e)
+	if !m.peeking(roomRef{i, q}) {
+		return false
+	}
+	for _, d := range m.servers[i].outbox {
+		if d.Key == e.Key {
+			break
+		}
+		if !joinable(d) && entryRoom(d) == q {
+			return true
+		}
+	}
+	return false
+}
+
+// otherBlocks is retryBlocked's failed delete, move or reaction of e's
+// queue that was made as another user.
+func (m *Shell) otherBlocks(i int, e client.OutboxEntry) bool {
 	if e.State != client.Failed && !e.Held {
 		return false
 	}
 	s := &m.servers[i]
 	q := entryRoom(e)
-	if m.peeking(roomRef{i, q}) {
-		for _, d := range s.outbox {
-			if d.Key == e.Key {
-				break
-			}
-			if !joinable(d) && entryRoom(d) == q {
-				return true
-			}
-		}
-	}
 	for _, d := range s.outbox {
 		never := d.React != nil || d.Save != nil && (d.Save.Kind == client.SaveDelete || d.Save.Kind == client.SaveMove)
 		if never && d.State == client.Failed &&
@@ -311,6 +328,11 @@ func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow
 		switch {
 		case cause == client.NoEdit || cause == client.Unavailable || other || move && cause == client.Changed:
 			o.offer(g.sep, discardKey)
+			// M4.1e4, B9: the queue's refusal is for now, but for a
+			// delete or move itself made as another user.
+			own := cause == client.OtherUser && e.Failure.MadeAs != s.youID
+			o.blocked = other && !own && cause != client.NoEdit && cause != client.Unavailable &&
+				!(move && cause == client.Changed)
 		default:
 			o.retry = true
 			if waiting {
@@ -341,7 +363,7 @@ func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow
 	if held, _ := m.saveMsg(i, e); !held {
 		// B7: at the room's bottom, d discard is its only key, whatever
 		// its words.
-		o.retry = false
+		o.retry, o.blocked = false, false
 		o.offer(g.sep, discardKey)
 	}
 	return o

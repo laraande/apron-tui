@@ -62,7 +62,7 @@ func TestFailureRowWithoutHistory(t *testing.T) {
 		t.Error("selRetry on an untracked failure row")
 	}
 	keys(m, "R")
-	if s := plainScreen(m); strings.Contains(s, "retrying") || strings.Contains(s, "R retry") {
+	if s := plainScreen(m); strings.Contains(s, "retrying") || strings.Contains(s, "Enter to retry") {
 		t.Errorf("R on the row:\n%s", s)
 	}
 	keys(m, "m")
@@ -71,7 +71,7 @@ func TestFailureRowWithoutHistory(t *testing.T) {
 	}
 	// A tracked failed room's row is unchanged.
 	m = statesShell(Options{}, 160, 40, failedView())
-	if got := rowText(m, "history unavailable"); !strings.HasSuffix(got, "· R retry ···") {
+	if got := rowText(m, "history unavailable"); !strings.HasSuffix(got, "· Enter to retry ···") {
 		t.Errorf("tracked: row %q", got)
 	}
 }
@@ -101,7 +101,7 @@ func TestN120_HeldBehindUntrackedFailure(t *testing.T) {
 func TestFailureNoticeGoesWithHistory(t *testing.T) {
 	// The notice is there, then history goes; R on the last selectable row.
 	m := statesShell(Options{}, 100, 40, failedView(), failedEv, client.StateChanged{State: client.Live})
-	if !strings.Contains(plainScreen(m), "R retry") {
+	if !strings.Contains(plainScreen(m), "Enter to retry") {
 		t.Fatalf("no failure notice:\n%s", plainScreen(m))
 	}
 	feed(m, serverMsg{0, failedUntrackedView()})
@@ -110,7 +110,7 @@ func TestFailureNoticeGoesWithHistory(t *testing.T) {
 		t.Error("selRetry on the leftover notice of an untracked room")
 	}
 	keys(m, "R")
-	if s := plainScreen(m); strings.Contains(s, "retrying") || strings.Contains(s, "R retry") {
+	if s := plainScreen(m); strings.Contains(s, "retrying") || strings.Contains(s, "Enter to retry") {
 		t.Errorf("untracked, R:\n%s", s)
 	}
 	// R while tracked, then history goes before any result.
@@ -143,7 +143,7 @@ func TestFailureNoticeGoesUntrackedWithoutSegment(t *testing.T) {
 	}
 	for _, before := range []bool{false, true} { // R before history went, or after
 		m := statesShell(Options{}, 100, 40, failedTop(), failedEv, client.StateChanged{State: client.Live})
-		if !strings.Contains(plainScreen(m), "R retry") {
+		if !strings.Contains(plainScreen(m), "Enter to retry") {
 			t.Fatalf("no failure notice:\n%s", plainScreen(m))
 		}
 		if before {
@@ -158,7 +158,7 @@ func TestFailureNoticeGoesUntrackedWithoutSegment(t *testing.T) {
 			t.Errorf("before=%v: selRetry on the leftover notice of an untracked room", before)
 		}
 		keys(m, "R")
-		if s := plainScreen(m); strings.Contains(s, "retrying") || strings.Contains(s, "R retry") {
+		if s := plainScreen(m); strings.Contains(s, "retrying") || strings.Contains(s, "Enter to retry") {
 			t.Errorf("before=%v: untracked, R:\n%s", before, s)
 		}
 	}
@@ -255,7 +255,7 @@ func TestOlderRowAtMemoryLimit(t *testing.T) {
 	if got := rowText(m, "earlier messages"); got != "··· earlier messages · scroll up to load ···" {
 		t.Errorf("after the limit: row %q", got)
 	}
-	keys(m, "enter")
+	loadByEnter(m)
 	if len(*asks) != 1 || !(*asks)[0].older {
 		t.Errorf("after the limit: asks %+v", *asks)
 	}
@@ -346,8 +346,11 @@ func TestN152_GapRowFromBelowAtLimitAsks(t *testing.T) {
 		act  func()
 	}{
 		{"a move onto it", func() { keys(m, "k") }},
-		{"Enter", func() { keys(m, "enter") }},
-		{"a tap", func() { tapText(t, m, "not loaded") }},
+		{"Enter", func() { loadByEnter(m) }},
+		{"a tap", func() {
+			tapText(t, m, "not loaded")
+			loadByEnter(m)
+		}},
 	} {
 		*asks = nil
 		step.act()

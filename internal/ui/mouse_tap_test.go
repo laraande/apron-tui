@@ -224,7 +224,7 @@ func TestMouseTapSelects(t *testing.T) {
 // C12: a tap selects a state row (a failure row) and an unsent row.
 func TestMouseTapStateAndUnsentRows(t *testing.T) {
 	for _, w := range []int{100, 72, 44} {
-		for _, row := range []string{"may be", "R retry ···"} {
+		for _, row := range []string{"may be", "Enter to retry ···"} {
 			m := statesShell(Options{}, w, 30, failedView(), failedEv)
 			tapText(t, m, row)
 			if m.top() != modeSelection || selKind(m) != store.RowFailure || !m.pv.moved {
@@ -266,7 +266,8 @@ func TestMouseTapGap(t *testing.T) {
 				t.Errorf("%d, %s: selected %v, asks %+v, want %+v", w, tc.name, selKind(m), *asks, want)
 			}
 			*asks = nil
-			tapText(t, m, "not loaded")
+			tapText(t, m, "not loaded") // the menu (M4.1e4, B1)
+			keys(m, "enter")            // `Load them`
 			if selKind(m) != store.RowGap || !slices.Equal(*asks, []loadAsk{want}) {
 				t.Errorf("%d, %s, second tap: asks %+v", w, tc.name, *asks)
 			}

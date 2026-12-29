@@ -75,7 +75,7 @@ func inputShell(o Options, w, h int) (*Shell, *outbox) {
 		}
 		return client.OutboxEntry{}, false
 	}
-	m.retrySend = func(_ int, key uint64) { s.retries = append(s.retries, key) }
+	m.retrySend = func(_ int, key uint64, _ client.RetryFor) bool { s.retries = append(s.retries, key); return true }
 	return m, s
 }
 

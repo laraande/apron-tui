@@ -342,17 +342,15 @@ func (m *Shell) withMouse(hints []string) []string {
 func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 	offers := m.offers() // syncs the pane's rows
 	if o := m.selOut(); o != nil {
-		// An outbox row: its keys (the M2.3b2 mockup's decision 2B), also
-		// in a room open to read (M3.10k1, B15).
-		return []string{o.keys, o.short}
+		// An outbox row (M4.1e4, B14), also in a room open to read
+		// (M3.10k1, B15).
+		return m.outHints(g, o)
 	}
 	named := namedHints(offers)
-	if r := named[actRetry]; r != "" {
-		// The M2.2e mockup: R first while a row that offers it is
-		// selected.
-		return []string{r + g.sep + "j/k move" + g.sep + "i write", r + g.sep + "i write", r}
+	if m.selRetry() {
+		return dropFromRight(g, []string{"Enter retry", "j/k move", "i write"})
 	}
-	if m.menuRowHere(m.selItem()) {
+	if m.selItem() != nil {
 		return m.menuHints(g, rooms, note, named[actReply])
 	}
 	var forms []string
@@ -393,11 +391,34 @@ func (m *Shell) menuHints(g glyphs, rooms, note bool, reply string) []string {
 	if reply != "" {
 		parts = append(parts, reply)
 	}
+	return m.withMouse(dropFromRight(g, parts))
+}
+
+// dropFromRight are the forms of a hint of parts, longest first: a narrower
+// bar drops the parts from the right, down to the first.
+func dropFromRight(g glyphs, parts []string) []string {
 	var forms []string
 	for n := len(parts); n > 0; n-- {
 		forms = append(forms, strings.Join(parts[:n], g.sep))
 	}
-	return m.withMouse(forms)
+	return forms
+}
+
+// outHints are the selection hints on an unsent row (M4.1e4, B14): Enter,
+// d, and e where it works.
+func (m *Shell) outHints(g glyphs, o *outRow) []string {
+	enter := "Enter actions"
+	if m.retriesAtOnce(m.selItem()) {
+		enter = "Enter retry"
+		if w := o.does("R", "retry"); w != "retry" {
+			enter += " " + w // the server's wait: `in 5s`
+		}
+	}
+	parts := []string{enter, "d discard"}
+	if o.edit {
+		parts = append(parts, "e "+o.does("e", "edit"))
+	}
+	return dropFromRight(g, parts)
 }
 
 // roomsHints is the ROOMS mode's key hint: the M2.2d4 mockup's hints,

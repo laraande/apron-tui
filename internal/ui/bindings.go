@@ -467,11 +467,11 @@ var bindings = []row{
 	// Mouse capture (slice M2.4g, B4, B5): Ctrl+Y and /mouse, for the
 	// session; nothing in the view overlay, the server panel or a question.
 	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}, atOnce: []string{"/mouse"}, works: true, fallback: falls(fallNone, "/mouse")},
-	// Enter loads a selected gap or older row, and tries again after a
-	// failure (slice M2.4a2 B4); on a selected message or server notice
-	// it opens the message menu (slice M4.1e2), whose first row folds or
-	// unfolds one over 30 drawn lines; on other rows it does nothing.
-	{act: actLoad, name: "Load the gap or earlier messages; fold or unfold a long message", keys: []binding{always("enter", inSelection)}, works: true, help: "All you can do with a message; load a gap", find: "unfold"},
+	// Enter opens the menu of the selected row (slices M4.1e2 and M4.1e4),
+	// whose first row folds or unfolds a message over 30 drawn lines, or
+	// loads a gap or older row; on a failed row, or a failure's row or
+	// notice, it tries again at once where it can (enterRow).
+	{act: actLoad, name: "Load the gap or earlier messages; fold or unfold a long message", keys: []binding{always("enter", inSelection)}, works: true, help: "All you can do with it; retry a failed one", find: "unfold load a gap"},
 	// m acts on a selected gap, older or failure row only, and /read and
 	// /read all run locally (slice M2.4b, B4, B7); m in the sidebar
 	// cursor mutes.

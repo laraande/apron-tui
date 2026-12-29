@@ -5084,6 +5084,123 @@
 101-109  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  Enter actions · i write{2}
 110-119  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22}  Enter actions · i write · ? help{2}
 120-120  MESSAGES {4} unread messages above are not loaded · /read marks this room read{22} · {2}typing…{2}  Enter actions · i write · ? help{2}
+## row failed
+1-1 …{4}
+2-2  …{4}
+3-3  M…{4}
+4-4  ME…{4}
+5-5  MES…{4}
+6-6  MESS…{4}
+7-7  MESSA…{4}
+8-8  MESSAG…{4}
+9-9  MESSAGE…{4}
+10-10  MESSAGES {4}
+11-11  MESSAGES {4} 
+12-31  MESSAGES {4}  
+32-36  MESSAGES {4} 1 unsent{0} · {2}1 failed{33}  
+37-37  MESSAGES {4} live{0} · {2}1 unsent{0} · {2}1 failed{33}
+38-38  MESSAGES {4} live{0} · {2}1 unsent{0} · {2}1 failed{33} 
+39-51  MESSAGES {4} live{0} · {2}1 unsent{0} · {2}1 failed{33}  
+52-52  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33}
+53-53  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33} 
+54-64  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33}  
+65-76  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33}  Enter retry{2}
+77-85  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33}  Enter retry · d discard{2}
+86-120  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33}  Enter retry · d discard · e edit{2}
+## row failed waits
+1-1 …{4}
+2-2  …{4}
+3-3  M…{4}
+4-4  ME…{4}
+5-5  MES…{4}
+6-6  MESS…{4}
+7-7  MESSA…{4}
+8-8  MESSAG…{4}
+9-9  MESSAGE…{4}
+10-10  MESSAGES {4}
+11-11  MESSAGES {4} 
+12-31  MESSAGES {4}  
+32-36  MESSAGES {4} 1 unsent{0} · {2}1 failed{33}  
+37-37  MESSAGES {4} live{0} · {2}1 unsent{0} · {2}1 failed{33}
+38-38  MESSAGES {4} live{0} · {2}1 unsent{0} · {2}1 failed{33} 
+39-51  MESSAGES {4} live{0} · {2}1 unsent{0} · {2}1 failed{33}  
+52-52  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33}
+53-53  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33} 
+54-70  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33}  
+71-82  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33}  Enter retry in 5s{2}
+83-91  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33}  Enter retry in 5s · d discard{2}
+92-120  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33}  Enter retry in 5s · d discard · e edit{2}
+## row gap
+1-1 …{4}
+2-2  …{4}
+3-3  M…{4}
+4-4  ME…{4}
+5-5  MES…{4}
+6-6  MESS…{4}
+7-7  MESSA…{4}
+8-8  MESSAG…{4}
+9-9  MESSAGE…{4}
+10-10  MESSAGES {4}
+11-11  MESSAGES {4} 
+12-14  MESSAGES {4}  
+15-15  MESSAGES {4} live{0}
+16-16  MESSAGES {4} live{0} 
+17-29  MESSAGES {4} live{0}  
+30-30  MESSAGES {4} live{0} · {2}Example Chat{0}
+31-31  MESSAGES {4} live{0} · {2}Example Chat{0} 
+32-44  MESSAGES {4} live{0} · {2}Example Chat{0}  
+45-54  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions{2}
+55-63  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write{2}
+64-74  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help{2}
+75-84  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move{2}
+85-105  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms{2}
+106-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text{2}
+## row made as
+1-1 …{4}
+2-2  …{4}
+3-3  M…{4}
+4-4  ME…{4}
+5-5  MES…{4}
+6-6  MESS…{4}
+7-7  MESSA…{4}
+8-8  MESSAG…{4}
+9-9  MESSAGE…{4}
+10-10  MESSAGES {4}
+11-11  MESSAGES {4} 
+12-31  MESSAGES {4}  
+32-36  MESSAGES {4} 1 unsent{0} · {2}1 failed{33}  
+37-37  MESSAGES {4} live{0} · {2}1 unsent{0} · {2}1 failed{33}
+38-38  MESSAGES {4} live{0} · {2}1 unsent{0} · {2}1 failed{33} 
+39-51  MESSAGES {4} live{0} · {2}1 unsent{0} · {2}1 failed{33}  
+52-52  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33}
+53-53  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33} 
+54-66  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33}  
+67-78  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33}  Enter actions{2}
+79-87  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33}  Enter actions · d discard{2}
+88-120  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} · {2}1 failed{33}  Enter actions · d discard · e edit{2}
+## row queued
+1-1 …{4}
+2-2  …{4}
+3-3  M…{4}
+4-4  ME…{4}
+5-5  MES…{4}
+6-6  MESS…{4}
+7-7  MESSA…{4}
+8-8  MESSAG…{4}
+9-9  MESSAGE…{4}
+10-10  MESSAGES {4}
+11-11  MESSAGES {4} 
+12-20  MESSAGES {4}  
+21-25  MESSAGES {4} 1 unsent{0}  
+26-26  MESSAGES {4} live{0} · {2}1 unsent{0}
+27-27  MESSAGES {4} live{0} · {2}1 unsent{0} 
+28-40  MESSAGES {4} live{0} · {2}1 unsent{0}  
+41-41  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0}
+42-42  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0} 
+43-55  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0}  
+56-67  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0}  Enter actions{2}
+68-76  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0}  Enter actions · d discard{2}
+77-120  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}1 unsent{0}  Enter actions · d discard · e edit{2}
 ## picture small, step 0, plain
 1-1 …{29}
 2-2  …{29}

@@ -1,7 +1,7 @@
 # M2.4c: memory limits and history loss. Neither aprond nor the runner
 # can drop `history` or reach a memory limit (no aprond flag; the limits
 # are not in apron-tui's config), so the new states (a failed room's row
-# without `R retry`, the `not available` gap row, the older row's `memory
+# without `Enter to retry`, the `not available` gap row, the older row's `memory
 # limit reached`, a middle trim's gap) are pinned by store, fakeserver and
 # UI tests and their goldens (TestHistoryLossGolden, TestOlderLimitGolden).
 # This scenario checks what stays on a server with history: #archive holds

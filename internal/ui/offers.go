@@ -161,10 +161,17 @@ func (m *Shell) allowed(a action) (*item, tea.Cmd) {
 // notice, it runs the room's recovery again.
 func (m *Shell) retryOffer(l *offerList, it *item) {
 	if o := m.selOut(); o != nil {
+		i := m.cur.srv
+		if o.blocked {
+			// M4.1e4, B9: refused for now, for what its queue holds.
+			l.add(actRetry, "retry", m.retryRefusal(gaRetryPost), func() *refusal { return m.queueRefusal(i, o.e) })
+			return
+		}
 		if !o.retry {
 			return
 		}
-		x := offer{act: actRetry, words: o.does("R", "retry"), refused: checks{m.retryRefusal(gaRetryPost)}}
+		x := offer{act: actRetry, words: o.does("R", "retry"), refused: checks{
+			m.retryRefusal(gaRetryPost), func() *refusal { return m.headWaits(i, o.e) }}}
 		if strings.HasPrefix(x.words, "in ") {
 			// B2: `R in 5s` is shown while the press is waited out.
 			x.note = "waited out"
@@ -188,6 +195,8 @@ func (m *Shell) retryOffer(l *offerList, it *item) {
 		x.refused = checks{m.readRefusal}
 	case failure:
 		x.refused = checks{m.retryRefusal(gaRetryRow)}
+	case it.local != nil && it.local.kind == store.RowFailure && it.local.tracked && it.retrying:
+		x.refused = checks{m.retryRefusal(gaRetryRow), func() *refusal { return nowRefusal(tryingText) }}
 	default:
 		return
 	}
@@ -271,6 +280,10 @@ func (m *Shell) messageOffers(l *offerList, it *item) {
 			}
 			return r
 		})
+	case out != nil && m.editWaits(out):
+		l.add(actEditPost, "edit", func() *refusal {
+			return nowRefusal("can't edit it while it is being sent")
+		}, m.busyRefusal)
 	case it.onServer():
 		l.add(actEditPost, "edit", m.editChecks(it)...)
 	}

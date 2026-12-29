@@ -222,6 +222,8 @@
 //   - offers.go: what the selected row offers, one list for the keys, the
 //     message menu and the status bar's selection hints.
 //   - msgmenu.go: the message menu that Enter opens on a message or notice.
+//   - rowmenu.go: Enter on the rows that are no message: the retry it starts
+//     and what their menu holds.
 //   - reply.go: replies, the reply bar and the quote over a reply.
 //   - edit.go: editing a message, and the bar of what set the draft aside.
 //   - delete.go, move.go, react.go: deleting one, moving one to another

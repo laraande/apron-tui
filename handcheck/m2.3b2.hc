@@ -44,12 +44,12 @@ check "Ctrl+C asks first, in yellow in the status bar, the count said once; n ke
 check "Up selects the newest unsent post, and the status bar lists its keys"
   key   up
   see   "MESSAGES"
-  see   "R retry the one above · d discard · e edit"
+  see   "Enter actions · d discard · e edit"
 
-check "the rate-limited row offers d and e, not R"
+check "the rate-limited row offers its menu, d and e"
   key   k
   see   "d discard · e edit"
-  see-not "R retry the one above"
+  see-not "Enter retry"
 
 check "d discards the post behind it at once, and says so"
   key   j

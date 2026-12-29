@@ -880,6 +880,7 @@ func (m *Shell) reactRowOf(i int, e client.OutboxEntry, now time.Time, o outRow)
 			o.offer(g.sep, discardKey) // R would react as you
 		default:
 			o.retry = !m.retryBlocked(i, e)
+			o.blocked = !o.retry
 			switch {
 			case !o.retry:
 				o.offer(g.sep, discardKey)
@@ -901,7 +902,7 @@ func (m *Shell) reactRowOf(i int, e client.OutboxEntry, now time.Time, o outRow)
 		o.words, o.retry = led("waiting for the message above"), true
 		o.offer(g.sep, retryAboveKey, discardKey)
 		if m.retryBlocked(i, e) {
-			o.retry = false
+			o.retry, o.blocked = false, true
 			o.offer(g.sep, discardKey)
 		}
 	case e.Stalled:
@@ -920,7 +921,7 @@ func (m *Shell) reactRowOf(i int, e client.OutboxEntry, now time.Time, o outRow)
 	}
 	if !held {
 		// B8: at the room's bottom, d discard is its only key.
-		o.retry = false
+		o.retry, o.blocked = false, false
 		o.offer(g.sep, discardKey)
 	}
 	return o

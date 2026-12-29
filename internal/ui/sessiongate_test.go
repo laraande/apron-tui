@@ -25,7 +25,7 @@ func TestRetryPostAfterSessionEnds(t *testing.T) {
 			m, s := outShell(Options{}, 100, 30)
 			feed(m, outboxOf(denied(post(1, "first", client.Failed))))
 			keys(m, "up")
-			if !strings.Contains(linePlain(m.status(100)), "R retry") {
+			if !strings.Contains(linePlain(m.status(100)), "Enter retry") {
 				t.Fatalf("the failed row offers no R before the end: %q", linePlain(m.status(100)))
 			}
 			feed(m, serverMsg{0, client.StateChanged{State: st}})
@@ -76,7 +76,7 @@ func TestRetryFailureRowAfterSessionEnds(t *testing.T) {
 // N95: after the session ended, R on the failure notice or the failure row
 // asks nothing, even with the ended session's queue full: the gate comes
 // before the too-busy answer, so the bar says `<server> is not signed in:
-// nothing sent` and not `not retried: too busy; press R again`, and the row
+// nothing sent` and not `not retried: too busy; press Enter again`, and the row
 // keeps offering R (fix-session-state-gate, F2, C7).
 func TestN95_RetryAfterSessionEnds(t *testing.T) {
 	for _, st := range endedStates {
@@ -287,7 +287,7 @@ func TestGateStubHooks(t *testing.T) {
 		gaMute:   func(m *Shell) { m.setMute = func(int, string, client.Mute) bool { return true } },
 		gaPause:  func(m *Shell) { m.setMute = func(int, string, client.Mute) bool { return true } },
 		gaRetryPost: func(m *Shell) {
-			m.retrySend = func(int, uint64) {}
+			m.retrySend = func(int, uint64, client.RetryFor) bool { return true }
 		},
 	}
 	// These ask no hook: the state alone decides, or the session itself.
