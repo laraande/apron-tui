@@ -155,6 +155,8 @@
 //   - commandline.go: the command line that `/` opens over the draft.
 //   - draft.go: the draft's text and cursor as a type of its own, and the
 //     edits to them.
+//   - editkeys.go: the moves by a word, a line and a row on screen, and the
+//     deletions of a word and of the character after the cursor.
 //   - input.go: Enter (sendDraft, postDraft), running or sending a command,
 //     each room's own draft, and drawing the input.
 //   - paste.go: a paste into the input, and the questions (confirmState).

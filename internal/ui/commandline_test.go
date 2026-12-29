@@ -1047,7 +1047,7 @@ func TestCommandLineDroppedWhileItsCommandWaits(t *testing.T) {
 // C31 (B22): an Alt key without a binding ends the line, and does nothing
 // where it began.
 func TestCommandLineAltKey(t *testing.T) {
-	for _, k := range []tea.KeyPressMsg{altKey(tea.KeyBackspace), {Code: 'x', Text: "x", Mod: tea.ModAlt}} {
+	for _, k := range []tea.KeyPressMsg{altKey('k'), {Code: 'x', Text: "x", Mod: tea.ModAlt}} {
 		m, s := outShell(Options{}, 100, 30)
 		feed(m, outboxOf(post(1, "waiting", client.Queued)))
 		keys(m, "esc", "/")

@@ -10,8 +10,9 @@ import (
 // has at least one binding that every terminal delivers ("always"), from
 // the legacy-safe set: Ctrl+letter, Enter, Tab, Esc, the arrow keys, plain
 // keys in selection mode, and slash commands. Bindings that need Alt,
-// Shift+Enter, function keys, or PgUp/PgDn are extras. TestBindingTable
-// walks it; the shell looks keys up in it.
+// Shift+Enter, function keys, Home, End, PgUp/PgDn, Ctrl+/ or Ctrl with an
+// arrow are extras; four actions of M4.1b have only those (extrasOnly).
+// TestBindingTable walks it; the shell looks keys up in it.
 
 // action is something a key or a command does.
 type action uint8
@@ -130,6 +131,16 @@ const (
 	actCommandLine
 	// /refresh (slice M4.1e1): read a room open to read again.
 	actRefresh
+	// The input's keys that move and delete further (slice M4.1b), the
+	// moves first (movesDraft, editsDraft).
+	actLineStart // to the start of the line typed
+	actLineEnd
+	actRowStart // to the start of the row on screen
+	actRowEnd
+	actWordLeft
+	actWordRight
+	actDeleteWord  // the word before the cursor
+	actDeleteAfter // the character after it
 )
 
 // scope is where a key has its binding.
@@ -479,6 +490,18 @@ var bindings = []row{
 	// row before); Ctrl+U on an empty input is the member list (M4).
 	{act: actLeft, name: "Edit the input", keys: []binding{always("left", inInput)}, works: true, help: "Cursor left"},
 	{act: actRight, name: "Edit the input", keys: []binding{always("right", inInput)}, works: true, help: "Cursor right"},
+	// Further moves and deletions (slice M4.1b, B1–B6, B11). Words and the
+	// row on screen have only keys that not every terminal sends (B12).
+	{act: actLineStart, name: "Edit the input", keys: []binding{always("ctrl+a", inInput)}, works: true, help: "Start of the line"},
+	{act: actLineEnd, name: "Edit the input", keys: []binding{always("ctrl+e", inInput)}, works: true, help: "End of the line"},
+	{act: actRowStart, name: "Edit the input", keys: []binding{extra("home", inInput)}, works: true, help: "Start of the row on screen"},
+	{act: actRowEnd, name: "Edit the input", keys: []binding{extra("end", inInput)}, works: true, help: "End of the row on screen"},
+	{act: actWordLeft, name: "Edit the input", keys: []binding{extra("alt+left", inInput), extra("ctrl+left", inInput), extra("alt+b", inInput)}, works: true, help: "A word left"},
+	{act: actWordRight, name: "Edit the input", keys: []binding{extra("alt+right", inInput), extra("ctrl+right", inInput), extra("alt+f", inInput)}, works: true, help: "A word right"},
+	// Ctrl+Alt+H is Alt+Backspace where Backspace sends ^H; the help does
+	// not name it (shownKeys).
+	{act: actDeleteWord, name: "Edit the input", keys: []binding{always("ctrl+w", inInput), extra("alt+backspace", inInput), extra("ctrl+alt+h", inInput)}, works: true, help: "Delete the word before"},
+	{act: actDeleteAfter, name: "Edit the input", keys: []binding{always("delete", inInput)}, works: true, help: "Delete the character after"},
 	{act: actLineUp, name: "Edit the input", keys: []binding{always("up", inInput)}, works: true, help: "Line above, in a draft"},
 	{act: actLineDown, name: "Edit the input", keys: []binding{always("down", inInput)}, works: true, help: "Line below, in a draft"},
 	{act: actDeleteLine, name: "Edit the input", keys: []binding{always("ctrl+u", inInput)}, works: true, help: "Delete the line"},

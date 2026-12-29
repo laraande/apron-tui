@@ -6,8 +6,9 @@ package ui
 // joins first (messageDraft). The session is told when it changes and when
 // it ends, and decides what goes to the server.
 //
-// A change is text the user writes: the four places that write it say so
-// (Shell.wrote: insert, deleteBack, deleteLine and compChoose). Text that
+// A change is text the user writes: the places that write it say so
+// (Shell.wrote: insert, deleteBack, deleteLine, deleteKeyed and
+// compChoose). Text that
 // comes into the input any other way (a recalled line, a kept draft) is
 // none (B4).
 

@@ -46,12 +46,42 @@ var assumedKeys = map[string]string{
 	"ctrl+o": "a Ctrl+letter, like Ctrl+K, which every recording delivers (the room switcher, M4.1a1)",
 	"n":      "a plain ASCII letter, like j and k (the next unread room, M4.1a1)",
 	"c":      "a plain ASCII letter, like y, which every recording delivers (copying, M4.1a1)",
+	"ctrl+a": "a Ctrl+letter, like Ctrl+K, which every recording delivers (the start of the line, M4.1b)",
+	"ctrl+e": "a Ctrl+letter, like Ctrl+K, which every recording delivers (the end of the line, M4.1b)",
+	"ctrl+w": "a Ctrl+letter, like Ctrl+K, which every recording delivers (deleting a word, M4.1b)",
+	"delete": "counted as always arriving (docs/KEYS.md, \"How the keys were chosen\"; M4.1b)",
+}
+
+// extrasOnly are the actions that may have only keys that not every
+// terminal sends (M4.1b, B12; docs/KEYS.md, "How the keys were chosen", 6):
+// no key that every terminal sends moves by a word, or to the start or end
+// of the row on screen.
+var extrasOnly = map[action]string{
+	actWordLeft:  "A word left",
+	actWordRight: "A word right",
+	actRowStart:  "Start of the row on screen",
+	actRowEnd:    "End of the row on screen",
+}
+
+// onlyExtrasProblem is what is wrong with row r's keys under decision 9, ""
+// for nothing.
+func onlyExtrasProblem(r row) string {
+	hasAlways := len(r.commands) > 0 || slices.ContainsFunc(r.keys, func(b binding) bool { return !b.extra })
+	switch name, allowed := extrasOnly[r.act]; {
+	case !allowed && !hasAlways:
+		return r.helpText() + " has only extras: it needs a key that always arrives or a slash command"
+	case allowed && hasAlways:
+		return name + " has a key that always arrives: take it out of extrasOnly"
+	case allowed && name != r.helpText():
+		return name + " is now " + r.helpText() + " in the table"
+	}
+	return ""
 }
 
 // TestBindingTable is the test of decision 9 (UX-3, docs/DESIGN.md §8.3):
 // every action has a binding that every terminal delivers, and every such
-// key is a required step of the recording script, so the two lists cannot
-// drift.
+// key is a required step of the recording script or is in assumedKeys, so
+// the two lists cannot drift.
 func TestBindingTable(t *testing.T) {
 	req := requiredKeys()
 	seen := map[action]bool{}
@@ -60,12 +90,10 @@ func TestBindingTable(t *testing.T) {
 			t.Errorf("action %d (%s) has two rows", r.act, r.name)
 		}
 		seen[r.act] = true
-		hasAlways := len(r.commands) > 0
 		for _, b := range r.keys {
 			if b.extra {
 				continue
 			}
-			hasAlways = true
 			if _, ok := assumedKeys[b.key]; ok {
 				continue
 			}
@@ -73,8 +101,8 @@ func TestBindingTable(t *testing.T) {
 				t.Errorf("%s: %q always arrives, but the recording script does not require it (internal/ui/terminals.go keySteps)", r.name, b.key)
 			}
 		}
-		if !hasAlways {
-			t.Errorf("%s has only extras: it needs a key that always arrives or a slash command", r.name)
+		if p := onlyExtrasProblem(r); p != "" {
+			t.Error(p)
 		}
 		for _, c := range r.commands {
 			if !strings.HasPrefix(c, "/") {
@@ -88,6 +116,21 @@ func TestBindingTable(t *testing.T) {
 		}
 		if !inScript(k) {
 			t.Errorf("%q is assumed, but no step of the recording script asks for it", k)
+		}
+	}
+	// The check fails for a fifth action with only extras, and for one of
+	// the four that gets a key that always arrives.
+	if onlyExtrasProblem(row{act: actLineStart, keys: []binding{extra("home", inInput)}}) == "" {
+		t.Error("a fifth action with only extras passes")
+	}
+	for a, name := range extrasOnly {
+		if !seen[a] {
+			t.Errorf("%s has no row", name)
+		}
+		r := *rowOf(a)
+		r.keys = append(slices.Clip(r.keys), always("ctrl+x", inInput))
+		if onlyExtrasProblem(r) == "" {
+			t.Errorf("%s with a key that always arrives passes", name)
 		}
 	}
 	for a := actSend; a <= actSetReturn; a++ {

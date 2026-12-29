@@ -150,6 +150,12 @@ func helpKeyName(k string, ascii bool) string {
 		return "PgUp"
 	case "pgdown":
 		return "PgDn"
+	case "home":
+		return "Home"
+	case "end":
+		return "End"
+	case "delete":
+		return "Delete"
 	}
 	if len(k) >= 2 && k[0] == 'f' && k[1] >= '1' && k[1] <= '9' {
 		return "F" + k[1:]
@@ -172,13 +178,15 @@ func helpKeyName(k string, ascii bool) string {
 }
 
 // shownKeys is keys as the help draws them: the nine room numbers as one
-// key, 1-9 and Alt+1-9.
+// key, 1-9 and Alt+1-9, without the two keys that are another key of the
+// row to the user, sent as some terminals do: Ctrl+_ (Ctrl+/) and
+// Ctrl+Alt+H (Alt+Backspace).
 func shownKeys(keys []binding) []binding {
 	var out []binding
 	for i := 0; i < len(keys); i++ {
 		b := keys[i]
-		if b.key == "ctrl+_" {
-			continue // how some terminals send Ctrl+/: one key to the user
+		if b.key == "ctrl+_" || b.key == "ctrl+alt+h" {
+			continue
 		}
 		if p, ok := strings.CutSuffix(b.key, "1"); ok && i+8 < len(keys) && keys[i+8].key == p+"9" {
 			b.key = p + "1-9"

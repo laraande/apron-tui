@@ -63,11 +63,14 @@ const (
 // `#` list, so that the ▶ stays on its room when the rooms change (B9).
 // pasted says that the draft's last change was a paste, which never
 // opens the popup, also on a word it starts (B1); compSync clears it.
+// jumped says that a moving key of M4.1b was pressed: a word it reaches, a
+// `/` one too, waits (M4.1b, B9); compSync clears it too.
 // draft is the draft's text when compSync last ran; waiting says that a
 // cursor move, the text unchanged, reached the `#` or `:` word, which
 // then opens only once the word is edited or on Tab (B1: it opens as the
 // user types and on Tab), or that the `/` draft came back from a thread's
-// title (endEdit; M3.7a2, B6), which opens the same way. opened says that
+// title (endEdit; M3.7a2, B6), or that a moving key of M4.1b reached a word
+// of any kind (jumped), which opens the same way. opened says that
 // a `:` word was shown: at two characters after the `:` with a row,
 // neither closed nor waiting (emojiShows), or on Tab; it then stays down
 // to one (c3, B2, B3), and compShown draws no `:` word without it.
@@ -76,6 +79,7 @@ type completion struct {
 	waiting bool
 	opened  bool
 	pasted  bool
+	jumped  bool
 	sel     int
 	prefix  string
 	kind    rune
@@ -446,8 +450,10 @@ func (m *Shell) compSync() {
 	s := m.compSet()
 	c := &m.comp
 	pasted := c.pasted
-	c.pasted = false
 	draft, moved := c.draft, slices.Equal(c.draft, m.draft)
+	// reached: a moving key of M4.1b brought the cursor here.
+	reached := c.jumped && moved
+	c.pasted, c.jumped = false, false
 	if !moved {
 		draft = slices.Clone(m.draft)
 	}
@@ -457,7 +463,8 @@ func (m *Shell) compSync() {
 	}
 	// A `#` word and a `:` word inside it are one word for the popup's
 	// state (c3, B7): the rows moving it from one to the other carry closed,
-	// waiting and shown over, and a flip never starts a wait.
+	// waiting and shown over, and a flip starts no wait but by a moving key
+	// of M4.1b (reached), which never opens a list (its B9).
 	flip := s.ok && hash >= 0 && c.hash == hash && s.kind != c.kind &&
 		wordKind(c.kind) && wordKind(s.kind)
 	wasListed := c.listed
@@ -477,7 +484,7 @@ func (m *Shell) compSync() {
 	case !s.ok:
 		*c = completion{}
 	case flip:
-		closed, waiting := c.closed, c.waiting && moved
+		closed, waiting := c.closed, c.waiting && moved || reached
 		*c = completion{kind: s.kind, start: s.start, prefix: s.prefix, closed: closed, waiting: waiting}
 		c.opened = s.kind == kindEmoji && (wasListed || s.emojiShows(c))
 		m.compPut(s, s.typedRow())
@@ -489,13 +496,13 @@ func (m *Shell) compSync() {
 		// draft of several lines would otherwise move the ▶ instead of
 		// the cursor (B1, found by the second code review).
 		closed := c.closed && (c.kind == 0 || pasted)
-		waiting := wordKind(s.kind) && moved
+		waiting := wordKind(s.kind) && moved || reached
 		*c = completion{kind: s.kind, start: s.start, prefix: s.prefix, closed: closed, waiting: waiting}
 		c.opened = s.emojiShows(c)
 		m.compPut(s, s.typedRow())
 	case s.prefix != c.prefix:
 		c.prefix = s.prefix
-		c.waiting = c.waiting && moved
+		c.waiting = c.waiting && moved || reached
 		c.opened = c.opened || s.emojiShows(c)
 		m.compPut(s, s.typedRow())
 	case s.kind == kindRoom || s.kind == kindPerson:
@@ -520,9 +527,10 @@ func (m *Shell) compSync() {
 // An Esc on a `#` word before does not carry over, as a room switch's
 // does not (found by the second re-check); a `/` word keeps c1's rule
 // (its B7: closed while the draft is a `/` word), so a recall from one
-// changes nothing there (found by the third re-check). Only the wait of a
-// `/` draft that came back from a title ends (endEdit; M3.7a2, B6): it is
-// that draft's alone.
+// changes nothing there (found by the third re-check). The wait of a `/`
+// word ends, a title's (endEdit; M3.7a2, B6) and a moving key's (M4.1b,
+// B9): it is that draft's alone, and does not hold the list of another
+// room's `/` draft closed.
 func (m *Shell) compUntyped() {
 	m.comp.draft = slices.Clone(m.draft)
 	if m.comp.kind == kindCommand {
@@ -712,12 +720,21 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 		m.comp.closed = true
 		return nil, false
 	}
+	if movesDraft(lookup(k, modeInput, false)) {
+		// M4.1b, B9: a moving key closes it and moves, as Left does.
+		m.comp.closed = true
+		return nil, false
+	}
 	// On the command line such a key ends it (M4.1a2, B22; escThenKey).
 	if msg.Mod&tea.ModAlt != 0 && lookup(k, modeInput, len(m.draft) == 0) == 0 && (m.slash == nil || set.kind != kindCommand) {
 		// An Alt+key with no binding is Esc, then the key (DESIGN §8.2,
 		// V-UX-8): the popup closes and the key types.
 		m.comp.closed = true
-		return m.key(withoutAlt(msg)), true
+		plain := withoutAlt(msg)
+		if m.spentByEsc(plain) {
+			return nil, true // M4.1b, B7
+		}
+		return m.key(plain), true
 	}
 	return nil, false
 }

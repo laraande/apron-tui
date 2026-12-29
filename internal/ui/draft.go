@@ -21,6 +21,9 @@ import (
 type draftText struct {
 	draft []rune
 	back  int // the cursor, as runes after it
+	// walks counts the walks over the text's clusters (M4.1b: a key makes a
+	// fixed number).
+	walks int
 }
 
 // textOf is text as a draft, the cursor at its end.
@@ -100,6 +103,7 @@ func (m *Shell) insert(s string) tea.Cmd {
 // bounds are the rune offsets at which the draft's grapheme clusters start,
 // and its length: where the cursor may stand.
 func (d *draftText) bounds() []int {
+	d.walks++
 	b := []int{0}
 	n := 0
 	sanitize.Clusters(string(d.draft), func(c string, _ int) bool {
@@ -122,15 +126,7 @@ func (d *draftText) left() {
 	}
 }
 
-func (d *draftText) right() {
-	p := d.pos()
-	for _, x := range d.bounds() {
-		if x > p {
-			d.setPos(x)
-			return
-		}
-	}
-}
+func (d *draftText) right() { d.setPos(d.nextBound()) }
 
 // deleteBack deletes the cluster before the cursor (Backspace, Ctrl+H).
 func (m *Shell) deleteBack() {
