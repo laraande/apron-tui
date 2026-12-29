@@ -1,0 +1,1836 @@
+## joined, your message, live
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     mode=WRITE>MESSAGES>REACT  react=true
+t     mode=WRITE  draft="mine, with a link https://example.org/a"  edit=true
+e     mode=WRITE  draft="mine, with a link https://example.org/a"  edit=true
+d     mode=WRITE>MESSAGES>  ask=Delete this message? y/N
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     mode=WRITE>MESSAGES>SWITCH  move=true
+R     -
+m     -
+enter -
+## joined, your message, offline
+hint:  MESSAGES  reconnecting · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     mode=WRITE>MESSAGES>REACT  react=true
+t     mode=WRITE  draft="mine, with a link https://example.org/a"  edit=true
+e     mode=WRITE  draft="mine, with a link https://example.org/a"  edit=true
+d     mode=WRITE>MESSAGES>  ask=Delete this message? y/N
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     mode=WRITE>MESSAGES>SWITCH  move=true
+R     -
+m     -
+enter -
+## joined, your message, ended
+hint:  MESSAGES  disconnected · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     mode=WRITE>MESSAGES>REACT  react=true
+t     note=22 Example Chat is not signed in: nothing sent / 
+e     mode=WRITE  draft="mine, with a link https://example.org/a"  edit=true
+d     mode=WRITE>MESSAGES>  ask=Delete this message? y/N
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     mode=WRITE>MESSAGES>SWITCH  move=true
+R     -
+m     -
+enter -
+## joined, your message, editing
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the edit first / 
++     mode=WRITE>MESSAGES>REACT  react=true
+t     note=22 finish or Esc the edit first / 
+e     note=22 finish or Esc the edit first / 
+d     mode=WRITE>MESSAGES>  ask=Delete this message? y/N
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     mode=WRITE>MESSAGES>SWITCH  move=true
+R     -
+m     -
+enter -
+## joined, your message, title
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the thread title first / 
++     mode=WRITE>MESSAGES>REACT  react=true
+t     note=22 finish or Esc the thread title first / 
+e     note=22 finish or Esc the thread title first / 
+d     mode=WRITE>MESSAGES>  ask=Delete this message? y/N
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     mode=WRITE>MESSAGES>SWITCH  move=true
+R     -
+m     -
+enter -
+## joined, your message, command line
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the command first / 
++     mode=WRITE>MESSAGES>REACT  react=true
+t     note=22 finish or Esc the command first / 
+e     note=22 finish or Esc the command first / 
+d     mode=WRITE>MESSAGES>  ask=Delete this message? y/N
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     mode=WRITE>MESSAGES>SWITCH  move=true
+R     -
+m     -
+enter -
+## joined, their message, live
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     mode=WRITE>MESSAGES>REACT  react=true
+t     mode=WRITE  draft="theirs"  edit=true
+e     note=22 can't edit someone else's message / 
+d     note=22 can't delete someone else's message / 
+x     -
+c     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+y     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     mode=WRITE>MESSAGES>SWITCH  move=true
+R     -
+m     -
+enter -
+## joined, their message, offline
+hint:  MESSAGES  reconnecting · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     mode=WRITE>MESSAGES>REACT  react=true
+t     mode=WRITE  draft="theirs"  edit=true
+e     note=22 can't edit someone else's message / 
+d     note=22 can't delete someone else's message / 
+x     -
+c     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+y     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     mode=WRITE>MESSAGES>SWITCH  move=true
+R     -
+m     -
+enter -
+## joined, their message, ended
+hint:  MESSAGES  disconnected · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     mode=WRITE>MESSAGES>REACT  react=true
+t     note=22 Example Chat is not signed in: nothing sent / 
+e     note=22 can't edit someone else's message / 
+d     note=22 can't delete someone else's message / 
+x     -
+c     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+y     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     mode=WRITE>MESSAGES>SWITCH  move=true
+R     -
+m     -
+enter -
+## joined, their message, editing
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the edit first / 
++     mode=WRITE>MESSAGES>REACT  react=true
+t     note=22 finish or Esc the edit first / 
+e     note=22 finish or Esc the edit first / 
+d     note=22 can't delete someone else's message / 
+x     -
+c     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+y     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     mode=WRITE>MESSAGES>SWITCH  move=true
+R     -
+m     -
+enter -
+## joined, their message, title
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the thread title first / 
++     mode=WRITE>MESSAGES>REACT  react=true
+t     note=22 finish or Esc the thread title first / 
+e     note=22 finish or Esc the thread title first / 
+d     note=22 can't delete someone else's message / 
+x     -
+c     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+y     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     mode=WRITE>MESSAGES>SWITCH  move=true
+R     -
+m     -
+enter -
+## joined, their message, command line
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the command first / 
++     mode=WRITE>MESSAGES>REACT  react=true
+t     note=22 finish or Esc the command first / 
+e     note=22 finish or Esc the command first / 
+d     note=22 can't delete someone else's message / 
+x     -
+c     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+y     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     mode=WRITE>MESSAGES>SWITCH  move=true
+R     -
+m     -
+enter -
+## joined, folding, live
+hint:  MESSAGES  live · Example Chat                                                   Enter unfold · r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     mode=WRITE>MESSAGES>REACT  react=true
+t     mode=WRITE  draft="line 1"  edit=true
+e     mode=WRITE  draft="line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\nline 40"  edit=true
+d     mode=WRITE>MESSAGES>  ask=Delete this message? y/N
+x     -
+c     mode=WRITE>MESSAGES>  ask=copy 40 lines? y/N
+y     mode=WRITE>MESSAGES>  ask=copy 40 lines? y/N
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     mode=WRITE>MESSAGES>SWITCH  move=true
+R     -
+m     -
+enter unfolded=1
+## joined, with a file, live
+hint:  MESSAGES  live · Example Chat                                                      p preview · r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     mode=WRITE>MESSAGES>REACT  react=true
+t     mode=WRITE  draft="a file"  edit=true
+e     note=22 can't edit someone else's message / 
+d     note=22 can't delete someone else's message / 
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     previews=1
+L     note=0 copied a link to this message / 
+M     mode=WRITE>MESSAGES>SWITCH  move=true
+R     -
+m     -
+enter -
+## joined, deleted, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 can't reply to a deleted message / 
++     note=22 can't react to a deleted message / 
+t     note=22 can't start a thread from a deleted message / 
+e     note=22 can't edit a deleted message / 
+d     note=22 already deleted / 
+x     -
+c     note=22 can't copy a deleted message / 
+y     note=22 can't copy a deleted message / 
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 can't move a deleted message / 
+R     -
+m     -
+enter -
+## joined, deleted, editing
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the edit first / 
++     note=22 can't react to a deleted message / 
+t     note=22 finish or Esc the edit first / 
+e     note=22 finish or Esc the edit first / 
+d     note=22 already deleted / 
+x     -
+c     note=22 can't copy a deleted message / 
+y     note=22 can't copy a deleted message / 
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 can't move a deleted message / 
+R     -
+m     -
+enter -
+## joined, deleted, title
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the thread title first / 
++     note=22 can't react to a deleted message / 
+t     note=22 finish or Esc the thread title first / 
+e     note=22 finish or Esc the thread title first / 
+d     note=22 already deleted / 
+x     -
+c     note=22 can't copy a deleted message / 
+y     note=22 can't copy a deleted message / 
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 can't move a deleted message / 
+R     -
+m     -
+enter -
+## joined, deleted, command line
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the command first / 
++     note=22 can't react to a deleted message / 
+t     note=22 finish or Esc the command first / 
+e     note=22 finish or Esc the command first / 
+d     note=22 already deleted / 
+x     -
+c     note=22 can't copy a deleted message / 
+y     note=22 can't copy a deleted message / 
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 can't move a deleted message / 
+R     -
+m     -
+enter -
+## joined, server notice, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=22 a notice has no link / 
+M     -
+R     -
+m     -
+enter -
+## joined, own notice, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=22 a notice has no link / 
+M     -
+R     -
+m     -
+enter -
+## joined, retry notice, live
+hint:  MESSAGES  live · Example Chat                                                                                                                                              R retry · j/k move · i write
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=22 a notice has no link / 
+M     -
+R     retrying=true
+m     -
+enter -
+## joined, retry notice, offline
+hint:  MESSAGES  reconnecting · Example Chat                                                                                                                                      R retry · j/k move · i write
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=22 a notice has no link / 
+M     -
+R     -
+m     -
+enter -
+## joined, retry notice, ended
+hint:  MESSAGES  disconnected · Example Chat                                                                                                                                      R retry · j/k move · i write
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=22 a notice has no link / 
+M     -
+R     note=22 ! Example Chat is not signed in: nothing sent / 
+m     -
+enter -
+## joined, failed, live
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     mode=WRITE  draft="an unsent line"  calls=discard [7]
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 not sent — d discards it / 
+R     calls=retry 7
+m     -
+enter -
+## joined, failed, offline
+hint:  MESSAGES  reconnecting · Example Chat · 1 unsent · 1 failed                                                                                                                R retry · d discard · e edit
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     mode=WRITE  draft="an unsent line"  calls=discard [7]
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 not sent — d discards it / 
+R     calls=retry 7
+m     -
+enter -
+## joined, failed, ended
+hint:  MESSAGES  disconnected · Example Chat · 1 unsent · 1 failed                                                                                                                R retry · d discard · e edit
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     mode=WRITE  draft="an unsent line"  calls=discard [7]
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 not sent — d discards it / 
+R     note=22 ! Example Chat is not signed in: nothing sent / 
+m     -
+enter -
+## joined, failed, editing
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+r     -
++     -
+t     note=22 finish or Esc the edit first / 
+e     note=22 finish or Esc the edit first / 
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 not sent — d discards it / 
+R     calls=retry 7
+m     -
+enter -
+## joined, failed, title
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+r     -
++     -
+t     note=22 finish or Esc the thread title first / 
+e     note=22 finish or Esc the thread title first / 
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 not sent — d discards it / 
+R     calls=retry 7
+m     -
+enter -
+## joined, failed, command line
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+r     -
++     -
+t     note=22 finish or Esc the command first / 
+e     note=22 finish or Esc the command first / 
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 not sent — d discards it / 
+R     calls=retry 7
+m     -
+enter -
+## joined, queued, live
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                             d discard · e edit
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     mode=WRITE  draft="an unsent line"  calls=discard [7]
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 not sent — d discards it / 
+R     -
+m     -
+enter -
+## joined, sending, live
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     -
+d     note=22 discarded; it may still be posted /   calls=discard [7]
+x     note=22 discarded; it may still be posted /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 not sent — d discards it / 
+R     -
+m     -
+enter -
+## joined, held, live
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                     R retry the one above · d discard · e edit
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     mode=WRITE  draft="an unsent line"  calls=discard [7]
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 not sent — d discards it / 
+R     calls=retry 7
+m     -
+enter -
+## joined, no reply, live
+hint:  MESSAGES  live · Example Chat · 1 unsent · no reply                                                                                                                                 R retry · d discard
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     -
+d     note=22 discarded; it may still be posted /   calls=discard [7]
+x     note=22 discarded; it may still be posted /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 not sent — d discards it / 
+R     calls=retry 7
+m     -
+enter -
+## joined, retry after, live
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        d discard · e edit · R in 5s
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     mode=WRITE  draft="an unsent line"  calls=discard [7]
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 not sent — d discards it / 
+R     calls=retry 7
+m     -
+enter -
+## joined, command, live
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                             d discard · e edit
+r     -
++     -
+t     -
+e     mode=WRITE  draft="/me waves"  calls=discard [7]
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 a command has no link / 
+M     -
+R     -
+m     -
+enter -
+## joined, save under, live
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+r     -
++     -
+t     -
+e     -
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=0 copied a link to this message / 
+M     note=22 not sent — d discards it / 
+R     -
+m     -
+enter -
+## joined, save under, editing
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+r     -
++     -
+t     -
+e     -
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=0 copied a link to this message / 
+M     note=22 not sent — d discards it / 
+R     -
+m     -
+enter -
+## joined, save under, title
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+r     -
++     -
+t     -
+e     -
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=0 copied a link to this message / 
+M     note=22 not sent — d discards it / 
+R     -
+m     -
+enter -
+## joined, save under, command line
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+r     -
++     -
+t     -
+e     -
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=0 copied a link to this message / 
+M     note=22 not sent — d discards it / 
+R     -
+m     -
+enter -
+## joined, reaction under, live
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+r     -
++     -
+t     -
+e     -
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=22 no text to copy / 
+y     note=22 no text to copy / 
+o     -
+v     -
+p     -
+L     note=0 copied a link to this message / 
+M     note=22 not sent — d discards it / 
+R     -
+m     -
+enter -
+## joined, sent, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=0 copied a link to this message / 
+M     -
+R     -
+m     -
+enter -
+## joined, echo, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 a command has no link / 
+M     -
+R     -
+m     -
+enter -
+## joined, gap, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     -
+R     -
+m     calls=mark
+enter calls=page general
+## joined, older, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     -
+R     -
+m     calls=mark
+enter calls=page general
+## joined, failure, live
+hint:  MESSAGES  live · Example Chat                                                                                                                                              R retry · j/k move · i write
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     -
+R     retrying=true
+m     calls=mark
+enter -
+## joined, failure, offline
+hint:  MESSAGES  reconnecting · Example Chat                                                                                                                                      R retry · j/k move · i write
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     -
+R     -
+m     calls=mark
+enter -
+## joined, failure, ended
+hint:  MESSAGES  disconnected · Example Chat                                                                                                                                      R retry · j/k move · i write
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     -
+R     note=22 ! Example Chat is not signed in: nothing sent / 
+m     note=0 not connected / 
+enter -
+## joined, failure retrying, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     -
+R     -
+m     calls=mark
+enter -
+## joined, no row, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     -
+R     -
+m     -
+enter -
+## joined, no row, offline
+hint:  MESSAGES  reconnecting · Example Chat                                                                              j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     -
+R     -
+m     -
+enter -
+## joined, no row, ended
+hint:  MESSAGES  disconnected · Example Chat                                                                              j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     -
+R     -
+m     -
+enter -
+## reading, your message, live
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     mode=WRITE>MESSAGES>REACT  react=true
+t     mode=WRITE  draft="mine, with a link https://example.org/a"  edit=true
+e     mode=WRITE  draft="mine, with a link https://example.org/a"  edit=true
+d     mode=WRITE>MESSAGES>  ask=deleting joins #Lab, and its members see it: join and delete? y/N
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, your message, offline
+hint:  MESSAGES  reconnecting · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     note=22 ! not connected, nothing sent / 
+t     mode=WRITE  draft="mine, with a link https://example.org/a"  edit=true
+e     mode=WRITE  draft="mine, with a link https://example.org/a"  edit=true
+d     note=22 ! not connected, nothing sent / 
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reads again once connected /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, your message, ended
+hint:  MESSAGES  disconnected · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     note=22 ! Example Chat is not signed in: nothing sent / 
+t     note=22 ! Example Chat is not signed in: nothing sent / 
+e     note=22 ! Example Chat is not signed in: nothing sent / 
+d     note=22 ! Example Chat is not signed in: nothing sent / 
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! Example Chat is not signed in: nothing sent / 
+R     note=22 ! Example Chat is not signed in: nothing sent / 
+m     note=0 not connected / 
+enter -
+## reading, your message, editing
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the edit first / 
++     mode=WRITE>MESSAGES>REACT  react=true
+t     note=22 finish or Esc the edit first / 
+e     note=22 finish or Esc the edit first / 
+d     mode=WRITE>MESSAGES>  ask=deleting joins #Lab, and its members see it: join and delete? y/N
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, your message, title
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the thread title first / 
++     mode=WRITE>MESSAGES>REACT  react=true
+t     note=22 finish or Esc the thread title first / 
+e     note=22 finish or Esc the thread title first / 
+d     mode=WRITE>MESSAGES>  ask=deleting joins #Lab, and its members see it: join and delete? y/N
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, your message, command line
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the command first / 
++     mode=WRITE>MESSAGES>REACT  react=true
+t     note=22 finish or Esc the command first / 
+e     note=22 finish or Esc the command first / 
+d     mode=WRITE>MESSAGES>  ask=deleting joins #Lab, and its members see it: join and delete? y/N
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, their message, live
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     mode=WRITE>MESSAGES>REACT  react=true
+t     mode=WRITE  draft="theirs"  edit=true
+e     note=22 can't edit someone else's message / 
+d     note=22 can't delete someone else's message / 
+x     -
+c     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+y     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, their message, offline
+hint:  MESSAGES  reconnecting · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     note=22 ! not connected, nothing sent / 
+t     mode=WRITE  draft="theirs"  edit=true
+e     note=22 can't edit someone else's message / 
+d     note=22 can't delete someone else's message / 
+x     -
+c     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+y     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reads again once connected /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, their message, ended
+hint:  MESSAGES  disconnected · Example Chat                                                          r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     note=22 ! Example Chat is not signed in: nothing sent / 
+t     note=22 ! Example Chat is not signed in: nothing sent / 
+e     note=22 can't edit someone else's message / 
+d     note=22 can't delete someone else's message / 
+x     -
+c     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+y     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! Example Chat is not signed in: nothing sent / 
+R     note=22 ! Example Chat is not signed in: nothing sent / 
+m     note=0 not connected / 
+enter -
+## reading, their message, editing
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the edit first / 
++     mode=WRITE>MESSAGES>REACT  react=true
+t     note=22 finish or Esc the edit first / 
+e     note=22 finish or Esc the edit first / 
+d     note=22 can't delete someone else's message / 
+x     -
+c     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+y     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, their message, title
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the thread title first / 
++     mode=WRITE>MESSAGES>REACT  react=true
+t     note=22 finish or Esc the thread title first / 
+e     note=22 finish or Esc the thread title first / 
+d     note=22 can't delete someone else's message / 
+x     -
+c     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+y     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, their message, command line
+hint:  MESSAGES  live · Example Chat                                                                  r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the command first / 
++     mode=WRITE>MESSAGES>REACT  react=true
+t     note=22 finish or Esc the command first / 
+e     note=22 finish or Esc the command first / 
+d     note=22 can't delete someone else's message / 
+x     -
+c     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+y     mode=WRITE>MESSAGES>  ask=copy 2 lines? y/N
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, folding, live
+hint:  MESSAGES  live · Example Chat                                                   Enter unfold · r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     mode=WRITE>MESSAGES>REACT  react=true
+t     mode=WRITE  draft="line 1"  edit=true
+e     mode=WRITE  draft="line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\nline 40"  edit=true
+d     mode=WRITE>MESSAGES>  ask=deleting joins #Lab, and its members see it: join and delete? y/N
+x     -
+c     mode=WRITE>MESSAGES>  ask=copy 40 lines? y/N
+y     mode=WRITE>MESSAGES>  ask=copy 40 lines? y/N
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter unfolded=1
+## reading, with a file, live
+hint:  MESSAGES  live · Example Chat                                                      p preview · r reply · + react · j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     mode=WRITE  reply=true
++     mode=WRITE>MESSAGES>REACT  react=true
+t     mode=WRITE  draft="a file"  edit=true
+e     note=22 can't edit someone else's message / 
+d     note=22 can't delete someone else's message / 
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     previews=1
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, deleted, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 can't reply to a deleted message / 
++     note=22 can't react to a deleted message / 
+t     note=22 can't start a thread from a deleted message / 
+e     note=22 can't edit a deleted message / 
+d     note=22 already deleted / 
+x     -
+c     note=22 can't copy a deleted message / 
+y     note=22 can't copy a deleted message / 
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, deleted, editing
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the edit first / 
++     note=22 can't react to a deleted message / 
+t     note=22 finish or Esc the edit first / 
+e     note=22 finish or Esc the edit first / 
+d     note=22 already deleted / 
+x     -
+c     note=22 can't copy a deleted message / 
+y     note=22 can't copy a deleted message / 
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, deleted, title
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the thread title first / 
++     note=22 can't react to a deleted message / 
+t     note=22 finish or Esc the thread title first / 
+e     note=22 finish or Esc the thread title first / 
+d     note=22 already deleted / 
+x     -
+c     note=22 can't copy a deleted message / 
+y     note=22 can't copy a deleted message / 
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, deleted, command line
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     note=22 finish or Esc the command first / 
++     note=22 can't react to a deleted message / 
+t     note=22 finish or Esc the command first / 
+e     note=22 finish or Esc the command first / 
+d     note=22 already deleted / 
+x     -
+c     note=22 can't copy a deleted message / 
+y     note=22 can't copy a deleted message / 
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, server notice, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     mode=WRITE>MESSAGES>VIEW  links=true
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=22 a notice has no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, own notice, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=22 a notice has no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, retry notice, live
+hint:  MESSAGES  live · Example Chat                                                                                                                                              R retry · j/k move · i write
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=22 a notice has no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, retry notice, offline
+hint:  MESSAGES  reconnecting · Example Chat                                                                                                                                      R retry · j/k move · i write
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=22 a notice has no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reads again once connected /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, retry notice, ended
+hint:  MESSAGES  disconnected · Example Chat                                                                                                                                      R retry · j/k move · i write
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+y     note=0 copied — if nothing was copied, press v / copied — no paste? press v
+o     note=22 no links in this message / 
+v     mode=WRITE>MESSAGES>VIEW
+p     note=22 no preview in this message / 
+L     note=22 a notice has no link / 
+M     note=22 ! Example Chat is not signed in: nothing sent / 
+R     note=22 ! Example Chat is not signed in: nothing sent / 
+m     note=0 not connected / 
+enter -
+## reading, failed, live
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     mode=WRITE  draft="an unsent line"  calls=discard [7]
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     calls=retry joining 7
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, failed, offline
+hint:  MESSAGES  reconnecting · Example Chat · 1 unsent · 1 failed                                                                                                                R retry · d discard · e edit
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     mode=WRITE  draft="an unsent line"  calls=discard [7]
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     calls=retry joining 7
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, failed, ended
+hint:  MESSAGES  disconnected · Example Chat · 1 unsent · 1 failed                                                                                                                R retry · d discard · e edit
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     mode=WRITE  draft="an unsent line"  calls=discard [7]
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 ! Example Chat is not signed in: nothing sent / 
+R     note=22 ! Example Chat is not signed in: nothing sent / 
+m     note=0 not connected / 
+enter -
+## reading, failed, editing
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+r     -
++     -
+t     note=22 finish or Esc the edit first / 
+e     note=22 finish or Esc the edit first / 
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     calls=retry joining 7
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, failed, title
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+r     -
++     -
+t     note=22 finish or Esc the thread title first / 
+e     note=22 finish or Esc the thread title first / 
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     calls=retry joining 7
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, failed, command line
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+r     -
++     -
+t     note=22 finish or Esc the command first / 
+e     note=22 finish or Esc the command first / 
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     calls=retry joining 7
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, queued, live
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                             d discard · e edit
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     mode=WRITE  draft="an unsent line"  calls=discard [7]
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     -
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, sending, live
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     -
+d     note=22 discarded; it may still be posted /   calls=discard [7]
+x     note=22 discarded; it may still be posted /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     -
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, held, live
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                     R retry the one above · d discard · e edit
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     mode=WRITE  draft="an unsent line"  calls=discard [7]
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     calls=retry joining 7
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, no reply, live
+hint:  MESSAGES  live · Example Chat · 1 unsent · no reply                                                                                                                                 R retry · d discard
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     -
+d     note=22 discarded; it may still be posted /   calls=discard [7]
+x     note=22 discarded; it may still be posted /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     calls=retry joining 7
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, retry after, live
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        d discard · e edit · R in 5s
+r     -
++     -
+t     note=22 not sent yet: no thread can start from it / 
+e     mode=WRITE  draft="an unsent line"  calls=discard [7]
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 not sent yet: no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     calls=retry joining 7
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, command, live
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+r     -
++     -
+t     -
+e     -
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 a command has no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     -
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, save under, live
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+r     -
++     -
+t     -
+e     -
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     -
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, save under, editing
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+r     -
++     -
+t     -
+e     -
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     -
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, save under, title
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+r     -
++     -
+t     -
+e     -
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     -
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, save under, command line
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+r     -
++     -
+t     -
+e     -
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     -
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, reaction under, live
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+r     -
++     -
+t     -
+e     -
+d     note=22 discarded /   calls=discard [7]
+x     note=22 discarded /   calls=discard [7]
+c     note=22 no text to copy / 
+y     note=22 no text to copy / 
+o     -
+v     -
+p     -
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     -
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, sent, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=0 copied a link to this message / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, echo, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     note=0 copied / 
+y     note=0 copied / 
+o     -
+v     -
+p     -
+L     note=22 a command has no link / 
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, gap, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter calls=page lab
+## reading, older, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter calls=page lab
+## reading, failure, live
+hint:  MESSAGES  live · Example Chat                                                                                                                                              R retry · j/k move · i write
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, failure, offline
+hint:  MESSAGES  reconnecting · Example Chat                                                                                                                                      R retry · j/k move · i write
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reads again once connected /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, failure, ended
+hint:  MESSAGES  disconnected · Example Chat                                                                                                                                      R retry · j/k move · i write
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     note=22 ! Example Chat is not signed in: nothing sent / 
+R     note=22 ! Example Chat is not signed in: nothing sent / 
+m     note=0 not connected / 
+enter -
+## reading, failure retrying, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, no row, live
+hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reading again… /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, no row, offline
+hint:  MESSAGES  reconnecting · Example Chat                                                                              j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     note=22 ! not joined, nothing sent · /join first / 
+R     note=22 reads again once connected /   calls=read [{0 lab}]
+m     note=22 ! not joined, nothing sent · /join first / 
+enter -
+## reading, no row, ended
+hint:  MESSAGES  disconnected · Example Chat                                                                              j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+r     -
++     -
+t     -
+e     -
+d     -
+x     -
+c     -
+y     -
+o     -
+v     -
+p     -
+L     -
+M     note=22 ! Example Chat is not signed in: nothing sent / 
+R     note=22 ! Example Chat is not signed in: nothing sent / 
+m     note=0 not connected / 
+enter -
