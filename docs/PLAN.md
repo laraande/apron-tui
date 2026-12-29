@@ -99,7 +99,7 @@ and adds something the user can run or check.
 | **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log` — sliced | Copy a message link | done |
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | done |
 | **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10, but for M3.12a and b, which come before M3.10l, and c1 to c3, built beside M3.10l and before M3.10m (the user, 2026-12-26) | See a shared picture in the message pane | done |
-| **M4.1** | Editing the input: word keys, `Home` and `End`; lines broken between words, `Up` and `Down` by the rows on screen; undo, and the text in your editor — sliced | Fix a word in the middle of a long message without retyping it | next |
+| **M4.1** | Editing the input: word keys, `Home` and `End`; lines broken between words, `Up` and `Down` by the rows on screen; undo, and the text in your editor — sliced | Fix a word in the middle of a long message without retyping it | in progress |
 | **M4.2** | Sending files: `/upload`, then a picture dropped or pasted into the terminal — sliced | Drop a screenshot on the terminal, type a caption, press `Enter` | next |
 | **M4.x** | One PR each: append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
@@ -863,7 +863,7 @@ before M3.10's last slice.
 | #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 | #361 | The M2 review, agreed 2026-12-05, done 2026-12-16: the 2026-12-15 repo health review, the design review (`docs/reviews/design-m2.md`), the refactors #324, #325, #328, #331 and #332, the code review's fixes (#340 to #357), and design decision 1 (#361); its chore "The outbox takes every write" merged as #365 |
 
-## Planned: M4.1 and M4.2, writing
+## Now: M4.1, editing the input
 
 Agreed 2026-12-28 (the user): editing and attaching are designed together,
 since both change the input. Mockup: `docs/mockups/m4.1-input.html`, whose
@@ -878,8 +878,8 @@ screen:
 
 - before M4.1a, a small pull request of its own: a map of `internal/ui`
   (its `doc.go`), the client's brought up to date, and a test that both name
-  every file (#6);
-- M4.1a's first commit: an unsent row's keys written once (#2). In the same
+  every file (#6; done, #735);
+- M4.1a1's first commit: an unsent row's keys written once (#2). In the same
   slice, the menu, the switcher and the completion popup take the switcher's
   key from the binding table;
 - M4.1e's first commits: one list of what the selected row offers (#1), then
@@ -897,19 +897,25 @@ may hold several files (decision 7). `/upload` with a typed path still asks.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M4.1a** the key review | First a review of every key, agreed with the user on a mockup of its own (BACKLOG "Review every key", which M4.1d closes); agreed 2026-12-28 on `docs/mockups/m4.1a-keys.html`, the list in `docs/KEYS.md`. Then the keys that need no new screen: `Ctrl+O` opens the room switcher everywhere (`Ctrl+K` still does too until M4.1d); `n` and `Alt+A` go to the next unread room, `Alt+Up` and `Alt+Down` to the previous and next room; `Down` on the newest message goes back to the input; `c` copies, `d` also drops an unsent message; `Ctrl+/` is help, `/prefs` the Preferences, and `/` on a message or in the room list lists the commands, keeping the draft; the badges say `WRITE` and `MESSAGES`. By itself, for the many goldens it changes. The new keys of all five slices are checked here, in rex on the Mac and the phone and in Terminal.app, and get their steps in `keys --record` or a line in `assumedKeys`. With that check go BACKLOG "Phone checks of `apron-tui keys`", which this slice closes, and "Record the terminals again" for rex and Terminal.app, which stays open for Ghostty | none of its own | planned | |
-| **M4.1e** the message menu | Right after a. `Enter` on a message, a gap or an older row opens a menu of all that can be done with it, at the message, the likeliest action first, each with its letter if it has one; on a failed row it tries again at once. `v` and the menu show a message's picture without `p` first. `L`, `M`, `R`, `x`, `S`, and `m` on a message go, since the menu, `d`, `F3` and `/log` do their work, with `c` in the room list for a room's or server's link, and `/refresh` and a menu row for a room open to read. The same mockup | none of its own | planned | |
-| **M4.1b** keys | Move by a word, to the start and end of the line typed (`Ctrl+A`, `Ctrl+E`) and of the row on screen (`Home`, `End`); delete a word (`Ctrl+W`, `Alt+Backspace`) and the character after the cursor. `Alt` with one of these keys edits instead of acting as `Esc`, then the key. Takes the basics out of BACKLOG "Key profiles" | none of its own | planned | |
-| **M4.1c** rows | The input breaks lines between words, `Up` and `Down` move by the rows on screen, and a click or tap places the cursor. Holds BACKLOG "Wrap the input at word breaks" and "A tap in the input puts the cursor at the tapped column", with their tests | none of its own | planned | |
-| **M4.1d** undo and the editor | `Ctrl+Z` takes back typing, a deletion or a paste (`Ctrl+/`, the same key as `Ctrl+_` in older terminals, is help). `Ctrl+K` deletes to the end of the line when text follows the cursor, and opens the switcher otherwise; `Ctrl+U` deletes to its start, and `Ctrl+Y` puts back what was deleted, so the mouse is `/mouse` alone from here. `Ctrl+X` then `Ctrl+E` opens the draft in `$VISUAL` or `$EDITOR`, and saving puts it back without sending; `Ctrl+G` does it too, where it arrives (zellij, and Chrome on a Mac, take it). The last slice that moves keys: closes BACKLOG "Review every key" | none of its own | planned | |
+| **a1** the keys | The key review, agreed 2026-12-28 on `docs/mockups/m4.1a-keys.html`, the list in `docs/KEYS.md` (BACKLOG "Review every key", which d closes); split in two that day, before the build (the user). The keys that need no new screen: `Ctrl+O` opens the room switcher everywhere (`Ctrl+K` still does too until d); `n` and `Alt+A` go to the next unread room, but not to a muted one without a mention; `Alt+Up` and `Alt+Down` to the previous and next room; `Down` on the newest message goes back to the input; `c` copies, `d` also drops an unsent message; `Ctrl+/` is help, `/prefs` the Preferences; the badges say `WRITE` and `MESSAGES`. The new keys of all the slices are checked here, in rex on the Mac and the phone and in Terminal.app, and get their steps in `keys --record`. With that check go BACKLOG "Phone checks of `apron-tui keys`", which this slice closes, and "Record the terminals again" for rex and Terminal.app, which stays open for Ghostty | none of its own | in progress (feat/m41a-keys) | |
+| **a2** the `/` list | Right after a1. `/` on a message or in the room list lists the commands, and runs one while the draft stays in the input. The same mockup; how a command that needs words after it gets them is decided at its start | none of its own | planned | |
+| **e** the message menu | Right after a2. `Enter` on a message, a gap or an older row opens a menu of all that can be done with it, at the message, the likeliest action first, each with its letter if it has one; on a failed row it tries again at once. `v` and the menu show a message's picture without `p` first. `L`, `M`, `R`, `x`, `S`, and `m` on a message go, since the menu, `d`, `F3` and `/log` do their work, with `c` in the room list for a room's or server's link, and `/refresh` and a menu row for a room open to read. The same mockup | none of its own | planned | |
+| **b** keys | Move by a word, to the start and end of the line typed (`Ctrl+A`, `Ctrl+E`) and of the row on screen (`Home`, `End`); delete a word (`Ctrl+W`, `Alt+Backspace`) and the character after the cursor. `Alt` with one of these keys edits instead of acting as `Esc`, then the key. Takes the basics out of BACKLOG "Key profiles" | none of its own | planned | |
+| **c** rows | The input breaks lines between words, `Up` and `Down` move by the rows on screen, and a click or tap places the cursor. Holds BACKLOG "Wrap the input at word breaks" and "A tap in the input puts the cursor at the tapped column", with their tests | none of its own | planned | |
+| **d** undo and the editor | `Ctrl+Z` takes back typing, a deletion or a paste (`Ctrl+/`, the same key as `Ctrl+_` in older terminals, is help). `Ctrl+K` deletes to the end of the line when text follows the cursor, and opens the switcher otherwise; `Ctrl+U` deletes to its start, and `Ctrl+Y` puts back what was deleted, so the mouse is `/mouse` alone from here. `Ctrl+X` then `Ctrl+E` opens the draft in `$VISUAL` or `$EDITOR`, and saving puts it back without sending; `Ctrl+G` does it too, where it arrives (zellij, and Chrome on a Mac, take it). The last slice that moves keys: closes BACKLOG "Review every key" | none of its own | planned | |
+
+## Planned: M4.2, sending files
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
 | **M4.2a** `/upload` | D§8.7's steps: the checks on the file, the question, the write, progress, cancel and failures, whose errors hold no URL path or query | item 6a, item 7 (the write), [S-M7] for the PUT | planned | |
 | **M4.2b** attach by drop or paste | A paste that is only paths of existing files attaches them to the draft, shown above the text: a picture at once, any other file after a question; `Enter` sends them with the text as the caption, in one message of at most 10 files, and asks first when more than three are attached, since not all of them show. First check what rex types for a dropped file | extends item 6a | planned | |
 
 ## Next
 
 - **M4.1** and **M4.2**, writing, come first in M4, now that M3 is done
-  (the user, 2026-12-28): the slices are in "Planned" above. The card of an
-  upload is M3.12a.
+  (the user, 2026-12-28): the slices are in "Now" and "Planned"
+  above. The card of an upload is M3.12a.
 - **The first release**, 0.1.0, comes once all of M4.1 is merged and the
   binary has its name (the user, 2026-12-28): docs/BACKLOG.md, "Before the
   first release".
@@ -1032,7 +1038,7 @@ places lists each part.
 19. `apron-tui keys` [UX-3, V-UX-3]: done #23.
 20. `keys --record` and CI replay [UX-3]: done #24.
 21. By hand in rex: Mac `keys` items done #23, #24. Phone items: open. The
-    `keys` ones (Return byte, capitalization, focus, swipe) with M4.1a (BACKLOG
+    `keys` ones (Return byte, capitalization, focus, swipe) with M4.1a1 (BACKLOG
     "Phone checks of `apron-tui keys`"); OSC 52 from the phone with M3's
     boxes at M5 (Next), and `login` on iOS Safari with them.
 
