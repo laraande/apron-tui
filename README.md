@@ -80,7 +80,7 @@ single letters act on the selected one.
 | `j` / `k` | Move down or up through messages |
 | `r` / `+` | Reply, react |
 | `e` / `d` | Edit or delete your own message |
-| `?` or `Ctrl+/` | All the keys (`?` while selecting) |
+| `Ctrl+/` or `F1` | All the keys (`?` while selecting) |
 | `F2` / `F3` | Preferences, server details |
 | `Ctrl+C` | Quit |
 

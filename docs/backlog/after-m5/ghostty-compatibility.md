@@ -14,7 +14,7 @@
   one),
   then hand-check the whole UI in it
   (paging and scrolling, selection, Alt+Up and Alt+Down as
-  `handcheck/m2.3e.hc` asks, popups, the sign-in flow, embeds), filing
+  `handcheck/m4.1a1.hc` plays them, popups, the sign-in flow, embeds), filing
   what differs as Bugs; then add it back to the per-slice hand checks in
   PLAN.
 - **Why later:** the user deferred it on 2026-12-11, to keep each slice's

@@ -4337,7 +4337,14 @@ A test walks the binding table and fails if an action has only extras.
 - **`apron-tui keys`** is a diagnostic: it prints each key event as received,
   and the granted enhancements, focus events, mouse events, and paste events.
   It asks the user to press Return and says which byte arrived. It is how rex
-  is checked by hand in M1.
+  is checked by hand in M1. On the phone (rex iOS 1.0.4, its on-screen
+  keyboard, 2026-12-28) every key of the recording script arrives; Return
+  sends `\r`, so `return_key` stays `"cr"`; a word typed on an empty line
+  gets no capital by itself; a swipe arrives as the wheel and a tap as a
+  click; focus out and in arrive when the app is left and opened again; and a
+  paste arrives bracketed, its line break kept. Whether a word typed by
+  sliding, or a suggested one, arrives in one write with its Return was not
+  tried: with the phone checks at M5.
 - **Terminal baseline** (docs/TERMINALS.md). Every key of the "Always
   arrives" column is required of every supported terminal: Return, Tab,
   Esc, the arrows, Backspace, Space, the Ctrl+letters, and the plain keys

@@ -254,15 +254,15 @@ the edit or the thread's title it cancels.
 
 ### Help
 
-`?` in selection mode (or `Ctrl+/` anywhere, or `F1`, where the terminal sends
-it) lists the keys that work now, grouped by where they work. `/` and a word
-filters the list; `Esc` clears the filter, and `Esc`, `q`, `?` or `Ctrl+/`
-closes the help. While you type a filter, `q` and `?` are typed into it, and
-`Ctrl+/` still closes the help. Keys that some terminals do not send are
-dimmed. A note under "Anywhere" names keys there that need `Esc` first when
-a menu, the switcher, the input history or another overlay is open. The list
-grows as apron-tui does: a key shows in it once it works. In selection mode the
-status bar says `? help`.
+`?` in selection mode (or `Ctrl+/` or `F1` anywhere, where the terminal sends
+them; macOS's Terminal.app sends only `F1`) lists the keys that work now,
+grouped by where they work. `/` and a word filters the list; `Esc` clears the
+filter, and `Esc`, `q`, `?` or `Ctrl+/` closes the help. While you type a
+filter, `q` and `?` are typed into it, and `Ctrl+/` still closes the help. Keys
+that some terminals do not send are dimmed. A note under "Anywhere" names keys
+there that need `Esc` first when a menu, the switcher, the input history or
+another overlay is open. The list grows as apron-tui does: a key shows in it
+once it works. In selection mode the status bar says `? help`.
 
 The list ends with the version you are running (`/` and `version` finds it), as
 `apron-tui --version` prints it: the version the build was given (a release's

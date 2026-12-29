@@ -1037,10 +1037,10 @@ places lists each part.
     message).
 19. `apron-tui keys` [UX-3, V-UX-3]: done #23.
 20. `keys --record` and CI replay [UX-3]: done #24.
-21. By hand in rex: Mac `keys` items done #23, #24. Phone items: open. The
-    `keys` ones (Return byte, capitalization, focus, swipe) with M4.1a1 (BACKLOG
-    "Phone checks of `apron-tui keys`"); OSC 52 from the phone with M3's
-    boxes at M5 (Next), and `login` on iOS Safari with them.
+21. By hand in rex: Mac `keys` items done #23, #24. Phone items: the `keys`
+    ones (Return byte, capitalization, focus, swipe) done #738 (D§8.3), but for
+    a word typed by sliding, with its Return; that, OSC 52 from the phone and
+    `login` on iOS Safari with M3's boxes at M5 (Next).
 
 ### M2
 

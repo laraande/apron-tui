@@ -29,7 +29,7 @@ detail.
 | `Enter` | Sends what you wrote; on a message, everything you can do with it |
 | `Ctrl+O` | Go to a room |
 | `/` | The commands, for everything done now and then |
-| `?` | All the keys (`Ctrl+/` while writing) |
+| `?` | All the keys (`Ctrl+/` while writing; `F1` in Terminal.app) |
 
 The rest are shortcuts. The menus show them beside each action, so they can
 be learned by use.
@@ -289,18 +289,24 @@ What the guidance says:
 | Chrome on a Mac, in every app | `Ctrl+G`, for Gemini | `Ctrl+X` `Ctrl+E`; or turn it off in Chrome: Settings, Gemini in Chrome, "Show Gemini in Mac menu bar and turn on keyboard shortcut on Mac" |
 | screen | `Ctrl+A` | `Home`, or `Ctrl+A` then `a` |
 | tmux | `Ctrl+B`; holds `Esc` for a moment | `↑` in an empty input |
-| Terminal.app | `Alt`, until "Use Option as Meta key" is on; `Home`, `End`, `PgUp` and `PgDn` | the key in the same table without them, if it has one |
+| macOS, in every app | `Ctrl+←` and `Ctrl+→`, to change spaces | `Alt+←` and `Alt+→`; or turn it off: System Settings, Keyboard, Keyboard Shortcuts, Mission Control |
+| Terminal.app | `Alt`, until "Use Option as Meta key" is on; `Home`, `End`, `PgUp` and `PgDn`; `Ctrl+/` | the key in the same table without them, if it has one; `F1` for the help |
 
 What each terminal was seen to send is in [TERMINALS.md](TERMINALS.md).
-**Seen in rex on the Mac on 2026-12-28:** `Ctrl+` `A` `E` `O` `W` `X` `Z` and
-`/`, and `Alt+↑`. `Ctrl+G` did not arrive: Chrome's shortcut for Gemini took
-it.
+On 2026-12-28 every key that `apron-tui keys --record` asks for, the new ones
+of M4.1 included, arrived in rex on the phone. In rex on the Mac and in
+Terminal.app all of the new ones did but these:
 
-**Not yet seen to arrive:** those `Ctrl` keys in Terminal.app and Ghostty
-([TERMINALS.md](TERMINALS.md) has `Alt+↑` for both), the other new `Alt`,
-`Ctrl+←`, `Ctrl+→`, `Home`, `End` and `Delete` keys, and any key at all from
-rex on the phone. They are checked in slice M4.1a1, before the
-keys move; a key that does not arrive is changed here.
+- `Ctrl+←` and `Ctrl+→` on the Mac, in both: macOS takes them. `Alt+←` and
+  `Alt+→` arrive, as do `Alt+B` and `Alt+F`.
+- `Ctrl+/` in Terminal.app, which does not send it: `F1` and `/keys` open the
+  help while writing.
+
+`Ctrl+G` arrived in all three. In a check before that it had not, on a Mac
+where Chrome's shortcut for Gemini took it.
+
+**Not yet seen to arrive:** the new keys in Ghostty (BACKLOG "Ghostty
+compatibility").
 
 ## Sources
 

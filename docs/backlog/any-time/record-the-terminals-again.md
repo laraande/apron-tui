@@ -17,17 +17,17 @@
   "Type these 3 keys: 9SM"; and `L` (copy a link, M3.10b): step `text9`,
   "Type these 2 keys: 0L". The new extras
   `F2` and `F3` have their steps `f2` and `f3` too.
-- **Proposal:** record rex (macOS app), Ghostty and Terminal.app again with
-  `apron-tui keys --record`, then make the step required and remove `i`
-  from `assumedKeys`. While at it, check every binding of the table
-  against the new recordings. Ghostty's recording waits for "Ghostty
-  compatibility" (After M5); the others can be recorded before it.
+- **Done so far:** rex on the Mac and the phone and Terminal.app were recorded
+  with every step on 2026-12-28 (slice M4.1a1); only Ghostty's recording
+  lacks them.
+- **Proposal:** record Ghostty again with `apron-tui keys --record`, then
+  make the steps `text3` to `text10` and `ctrl+o` required and empty
+  `assumedKeys`, which holds `n`, `c` and `Ctrl+O` too since M4.1a1.
   LXTerminal is deferred indefinitely (the user, 2026-12-15); its
   compatibility entry records it with these steps when it is picked.
 - **Why later:** the user chose to be optimistic about `i` in M2.2b
   (2026-12-03) rather than block the slice on new recordings.
-- **When:** with M4.1a, which checks the new keys in rex and
-  Terminal.app; Ghostty waits for its own entry.
-- **Done when:** the recordings in `internal/ui/testdata/terminals/` have
+- **When:** with "Ghostty compatibility" (After M5).
+- **Done when:** Ghostty's recording in `internal/ui/testdata/terminals/` has
   the steps, they are required, `assumedKeys` is empty, and
   docs/TERMINALS.md is regenerated.
