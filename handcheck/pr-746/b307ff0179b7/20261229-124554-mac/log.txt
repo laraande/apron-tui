@@ -1,0 +1,30 @@
+=== handcheck/m3.12c2.hc
+time=2026-12-29T12:45:54.716-08:00 level=INFO msg=serving store=memory static_dir="" upload_dir=$CACHE/handcheck/runs/hc-pr746/state/aprond-uploads
+time=2026-12-29T12:45:54.716-08:00 level=WARN msg="webpush has no VAPID subject, which some push services refuse; set --push.vapid-subject or an https --public-url"
+time=2026-12-29T12:45:54.716-08:00 level=WARN msg="email sign-in codes are written to this log, not sent; use --email.sender smtp in a deployment"
+time=2026-12-29T12:45:54.716-08:00 level=INFO msg="apron server listening" addr=127.0.0.1:50791
+2026/12/29 12:45:54 INFO email sign-in code (not sent; development sender) to=me@hc.test server=ws://127.0.0.1:50791/ws code=… link=""
+=== handcheck/m3.4a1.hc
+time=2026-12-29T12:45:58.013-08:00 level=INFO msg=serving store=memory static_dir="" upload_dir=$CACHE/handcheck/runs/hc-pr746/state/aprond-uploads
+time=2026-12-29T12:45:58.013-08:00 level=WARN msg="webpush has no VAPID subject, which some push services refuse; set --push.vapid-subject or an https --public-url"
+time=2026-12-29T12:45:58.013-08:00 level=WARN msg="email sign-in codes are written to this log, not sent; use --email.sender smtp in a deployment"
+time=2026-12-29T12:45:58.013-08:00 level=INFO msg="apron server listening" addr=127.0.0.1:50807
+2026/12/29 12:45:58 INFO email sign-in code (not sent; development sender) to=me@hc.test server=ws://127.0.0.1:50807/ws code=… link=""
+=== handcheck/m3.4a2.hc
+time=2026-12-29T12:46:02.520-08:00 level=INFO msg=serving store=memory static_dir="" upload_dir=$CACHE/handcheck/runs/hc-pr746/state/aprond-uploads
+time=2026-12-29T12:46:02.520-08:00 level=WARN msg="webpush has no VAPID subject, which some push services refuse; set --push.vapid-subject or an https --public-url"
+time=2026-12-29T12:46:02.520-08:00 level=WARN msg="email sign-in codes are written to this log, not sent; use --email.sender smtp in a deployment"
+time=2026-12-29T12:46:02.520-08:00 level=INFO msg="apron server listening" addr=127.0.0.1:50825
+2026/12/29 12:46:02 INFO email sign-in code (not sent; development sender) to=me@hc.test server=ws://127.0.0.1:50825/ws code=… link=""
+=== handcheck/m4.1a1.hc
+time=2026-12-29T12:46:07.090-08:00 level=INFO msg=serving store=memory static_dir="" upload_dir=$CACHE/handcheck/runs/hc-pr746/state/aprond-uploads
+time=2026-12-29T12:46:07.090-08:00 level=WARN msg="webpush has no VAPID subject, which some push services refuse; set --push.vapid-subject or an https --public-url"
+time=2026-12-29T12:46:07.090-08:00 level=WARN msg="email sign-in codes are written to this log, not sent; use --email.sender smtp in a deployment"
+time=2026-12-29T12:46:07.090-08:00 level=INFO msg="apron server listening" addr=127.0.0.1:50832
+2026/12/29 12:46:07 INFO email sign-in code (not sent; development sender) to=me@hc.test server=ws://127.0.0.1:50832/ws code=… link=""
+=== handcheck/m4.1e2.hc
+time=2026-12-29T12:46:13.233-08:00 level=INFO msg=serving store=memory static_dir="" upload_dir=$CACHE/handcheck/runs/hc-pr746/state/aprond-uploads
+time=2026-12-29T12:46:13.233-08:00 level=WARN msg="webpush has no VAPID subject, which some push services refuse; set --push.vapid-subject or an https --public-url"
+time=2026-12-29T12:46:13.233-08:00 level=WARN msg="email sign-in codes are written to this log, not sent; use --email.sender smtp in a deployment"
+time=2026-12-29T12:46:13.233-08:00 level=INFO msg="apron server listening" addr=127.0.0.1:50878
+2026/12/29 12:46:13 INFO email sign-in code (not sent; development sender) to=me@hc.test server=ws://127.0.0.1:50878/ws code=… link=""

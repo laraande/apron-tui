@@ -1,0 +1,166 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 746,
+  "head": "b307ff0179b72bf969fd4c0ed7709b6cc7ce6c17",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "82bc602957405fee1e6ca565b7d4f9bb1220f219",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-29T12:45:54-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m3.12c2.hc",
+      "sha256": "18746744985ad846b5361d7599006f3f36240314645e8048acd4ad049ab1fec4",
+      "checks": [
+        {
+          "label": "the cards name p, and nothing is drawn yet",
+          "result": "pass"
+        },
+        {
+          "label": "p draws the picture under its card",
+          "result": "pass"
+        },
+        {
+          "label": "help stands over it whole",
+          "result": "pass"
+        },
+        {
+          "label": "p closes it",
+          "result": "pass"
+        },
+        {
+          "label": "a text file named as a picture can't be read",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.4a1.hc",
+      "sha256": "9d6a4ac5e5117acff4c0bbf8a156fcc338c4942941d2cb6d3116724f89e0ec3c",
+      "checks": [
+        {
+          "label": "r on Bob's message: the badge says REPLY → Bob, the bar sits above the input, and the hint lists Enter and Esc",
+          "result": "pass"
+        },
+        {
+          "label": "Enter posts it with the quote under your name, and the input is plain WRITE",
+          "result": "pass"
+        },
+        {
+          "label": "r then Esc drops the reply and keeps the text; a second Esc enters selection mode",
+          "result": "pass"
+        },
+        {
+          "label": "a reply stays with its room's draft across a switch and back",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.4a2.hc",
+      "sha256": "54c1d2c55d1fde268477a001c78298503f83de4f89bceacf4ccc3867c2eb5547",
+      "checks": [
+        {
+          "label": "a 40-line message shows its first 10 lines and the marker",
+          "result": "pass"
+        },
+        {
+          "label": "in selection mode Enter opens the message's menu, whose first row unfolds it",
+          "result": "pass"
+        },
+        {
+          "label": "Enter twice again folds it, and the marker is back",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m4.1a1.hc",
+      "sha256": "b4d98b99e6d419dc7e6b29d4bbdad8aa1181009692af51398053bdf8797a17b3",
+      "checks": [
+        {
+          "label": "the badge says WRITE and the hint names the messages and Ctrl+O",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+O opens the room switcher",
+          "result": "pass"
+        },
+        {
+          "label": "n goes to the unread room, in the messages",
+          "result": "pass"
+        },
+        {
+          "label": "Down on the newest message goes back to WRITE",
+          "result": "pass"
+        },
+        {
+          "label": "Alt+Up changes the room, and Alt+Down goes back",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+/ opens the help and closes it",
+          "result": "pass"
+        },
+        {
+          "label": "/prefs opens the Preferences",
+          "result": "pass"
+        }
+      ],
+      "passed": 7,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m4.1e2.hc",
+      "sha256": "1f09847b712eb6722d39abeb8876e7e4eb9c8c591b30d66dfd254e6f8ce1de71",
+      "checks": [
+        {
+          "label": "the bar says Enter actions, and Enter opens the menu at Bob's message",
+          "result": "pass"
+        },
+        {
+          "label": "a second Enter does the first row: the reply",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes the menu and does nothing else",
+          "result": "pass"
+        },
+        {
+          "label": "on the long message the first row is Unfold",
+          "result": "pass"
+        },
+        {
+          "label": "with an edit open, Reply is in the menu and says why",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 5,
+    "paths": 1
+  },
+  "again": "make handcheck PR=746",
+  "published_by": "laraande"
+}
