@@ -69,9 +69,8 @@ items are fixed or hidden. Then go to step 2.
 1. **Candidates**: every `###` entry under `## Now` of
    `docs/TOOLING.md`, at most 5. Nothing under `## Parked`, and
    nothing from `docs/BACKLOG.md`.
-2. **Rank:** first the item the newest "Next tools item recommended"
-   line of the `session-scope-tools` memory names (if it is still
-   under Now at `origin/main`); then the others in the order printed.
+2. **Rank:** the order printed; memory holds no recommendation, since
+   every parallel session reads it.
 3. **Hide** what is already being worked on. An item's files are the
    paths its entry names plus its area's paths (the table in step 3).
    An item is hidden

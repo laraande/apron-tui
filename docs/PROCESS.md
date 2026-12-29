@@ -480,8 +480,8 @@ they are what they are.
 
 ## Hooks
 
-Two hooks act in every session, and a third on builder agents only
-(`.claude/settings.json`); a fourth only names the session ("Session
+Three hooks act in every session, and a fourth on builder agents only
+(`.claude/settings.json`); a fifth only names the session ("Session
 names", below):
 
 - **`push-gate.py`** (every tool) refuses a push to `main` (and
@@ -506,6 +506,14 @@ names", below):
   marked and that head is an older commit of the branch, the refusal
   says whether the push has not run yet (it was in the same command)
   or GitHub still shows the old head.
+- **`lane-guard.py`** (Edit, Write, NotebookEdit, Bash) keeps a
+  session in one worktree: the first one it edits, commits or pushes in
+  is its own, and it asks you before a call that does so in another.
+  One you allow is not asked about again in that session. In a headless
+  run (`claude -p`), where nobody can answer, the call is refused. The
+  main checkout on `main`, a detached worktree and other repositories
+  are left alone. It doesn't see two sessions in the same worktree, nor
+  a file changed through Bash.
 
 - **`protect-paths.py`** acts only on a call made by a `builder`
   agent (the hook input's `agent_type`). It refuses an Edit, Write or

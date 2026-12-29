@@ -69,6 +69,16 @@
             "command": "python3 -I -B \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/protect-paths.py"
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lane-guard.py",
+            "timeout": 20
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -78,6 +88,16 @@
           {
             "type": "command",
             "command": "python3 -I -B \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/protect-paths.py"
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lane-guard.py",
+            "timeout": 20
           }
         ]
       }

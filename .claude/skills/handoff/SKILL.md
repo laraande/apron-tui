@@ -63,9 +63,13 @@ records row), so a fresh session costs more than it saves.
      why (`gh pr close <n> --comment "<why>"`), and leave deleting the
      remote branch to a person (the push hook refuses it).
 2. **Update memory.** Update the memory file for this line of work (create
-   one if there is none) with what was decided and what is next, with
-   absolute dates. Don't record what docs/PLAN.md, NOTES.md or git
-   already hold. Keep its MEMORY.md line short.
+   one if there is none) with what was decided and learned, and any
+   check the user still owes, with absolute dates. Never write there
+   what is next, in progress or being built: every parallel session
+   loads the memory and takes it for its own work. That goes in the
+   next prompt (step 4) and in docs/PLAN.md or a backlog. Don't record
+   what docs/PLAN.md, NOTES.md or git already hold. Keep its MEMORY.md
+   line short.
 3. **Record the session's usage.** If the `session-usage` skill is
    available, run it on this session and add one line to the memory file
    `session-usage-trend.md` (create it if needed): the date, the work,
@@ -74,9 +78,14 @@ records row), so a fresh session costs more than it saves.
    with the previous sessions (the aim is well under 200k).
 4. **Write the next prompt.** One message the user can paste after
    clearing. It names one task: the current work's next step, or else
-   the top of a queue (the PLAN row, the `docs/TOOLING.md` Now
-   entry `tools-session` ranks first, or the Bugs entry `fix-session`
-   ranks first). Side work found this session is
+   the top of the queue this session works from, never another's: for a
+   slice session, the next PLAN row of its lane (of its table, where
+   PLAN names no lanes) that no branch or draft PR has claimed; for a
+   tools session, the `docs/TOOLING.md` Now entry `tools-session` ranks
+   first; for a fix session, the Bugs entry `fix-session` ranks first.
+   With that queue empty, say so and let the user choose. A long-form
+   prompt ends with this line: "Work only on this, in this worktree;
+   tell me about anything else you find." Side work found this session is
    queued, never put in the prompt ("after this, separately: ..."):
    - a product bug: the `bug-report` skill drafts its BACKLOG entry for
      the user to accept, in its own `docs(backlog)` PR (a bug a product
