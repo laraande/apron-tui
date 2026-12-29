@@ -3,7 +3,6 @@ package ui
 import (
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -275,14 +274,6 @@ func (m *Shell) retryBlocked(i int, e client.OutboxEntry) bool {
 func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) outRow {
 	g := m.glyphs()
 	s := &m.servers[i]
-	keys := func(k ...string) string {
-		var short []string
-		for _, s := range k {
-			short = append(short, s[:1])
-		}
-		o.short = strings.Join(short, " ")
-		return strings.Join(k, g.sep)
-	}
 	waiting := e.RetryAt.After(now)
 	// B7: at the room's bottom it draws the message's text. Set whether or
 	// not the view holds the message, so that a row kept by syncOut's stamp
@@ -312,24 +303,24 @@ func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow
 		}
 		switch {
 		case cause == client.NoEdit || cause == client.Unavailable || other || move && cause == client.Changed:
-			o.keys = keys("x discard")
+			o.offer(g.sep, discardKey)
 		default:
 			o.retry = true
 			if waiting {
-				o.keys = keys("x discard", "R "+m.untilWords(e.RetryAt, now))
+				o.offer(g.sep, discardKey, rowKey{"R", m.untilWords(e.RetryAt, now)})
 			} else {
-				o.keys = keys("R retry", "x discard")
+				o.offer(g.sep, retryKey, discardKey)
 			}
 		}
 	case e.Joining:
 		o.words = "joining " + m.joinedName(i, entryRoom(e)).String() + g.ell // M3.10k2, B13
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	case waiting:
 		o.words, o.st = "rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now), stWarn
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	case e.Stalled:
 		o.words, o.st, o.retry, o.attention = "no reply yet", stWarn, true, true
-		o.keys = keys("R retry", "x discard")
+		o.offer(g.sep, retryKey, discardKey)
 	default:
 		o.words = "deleting" + g.ell
 		if e.Save.Kind == client.SaveMove {
@@ -338,13 +329,13 @@ func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow
 		if e.State == client.Queued && s.state != client.Live && s.state != client.Listing {
 			o.words += " (offline)"
 		}
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	}
 	if held, _ := m.saveMsg(i, e); !held {
 		// B7: at the room's bottom, x discard is its only key, whatever
 		// its words.
 		o.retry = false
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	}
 	return o
 }

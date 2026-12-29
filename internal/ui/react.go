@@ -864,14 +864,6 @@ func (m *Shell) reactHints(g glyphs) []string {
 func (m *Shell) reactRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) outRow {
 	g := m.glyphs()
 	s := &m.servers[i]
-	keys := func(k ...string) string {
-		var short []string
-		for _, s := range k {
-			short = append(short, s[:1])
-		}
-		o.short = strings.Join(short, " ")
-		return strings.Join(k, g.sep)
-	}
 	waiting := e.RetryAt.After(now)
 	held := m.reactHeld(i, e)
 	did := m.did(e)
@@ -899,41 +891,41 @@ func (m *Shell) reactRowOf(i int, e client.OutboxEntry, now time.Time, o outRow)
 		o.words = m.failWords(e)
 		switch {
 		case cause == client.SetCut, cause == client.NoReactions:
-			o.keys = keys("x discard")
+			o.offer(g.sep, discardKey)
 		case cause == client.Changed:
 			o.words = "failed: deleted meanwhile" // N171: a tombstone
-			o.keys = keys("x discard")
+			o.offer(g.sep, discardKey)
 		case cause == client.OtherUser && f != nil && s.youID != "" && f.MadeAs != s.youID:
-			o.keys = keys("x discard") // R would react as you
+			o.offer(g.sep, discardKey) // R would react as you
 		default:
 			o.retry = !m.retryBlocked(i, e)
 			switch {
 			case !o.retry:
-				o.keys = keys("x discard")
+				o.offer(g.sep, discardKey)
 			case waiting:
-				o.keys = keys("x discard", "R "+m.untilWords(e.RetryAt, now))
+				o.offer(g.sep, discardKey, rowKey{"R", m.untilWords(e.RetryAt, now)})
 			default:
-				o.keys = keys("R retry", "x discard")
+				o.offer(g.sep, retryKey, discardKey)
 			}
 		}
 		o.words = led(o.words)
 	case e.Joining:
 		o.words = led("joining " + m.joinedName(i, e.React.Room).String() + g.ell)
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	case waiting:
 		o.words, o.st = led("rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now)), stWarn
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	case e.Held:
 		// V-UX-7: R acts on the head of the queue.
 		o.words, o.retry = led("waiting for the message above"), true
-		o.keys = keys("R retry the one above", "x discard")
+		o.offer(g.sep, retryAboveKey, discardKey)
 		if m.retryBlocked(i, e) {
 			o.retry = false
-			o.keys = keys("x discard")
+			o.offer(g.sep, discardKey)
 		}
 	case e.Stalled:
 		o.words, o.st, o.retry, o.attention = lead+": no reply yet", stWarn, true, true
-		o.keys = keys("R retry", "x discard")
+		o.offer(g.sep, retryKey, discardKey)
 	default:
 		o.words = lead + g.ell
 		if e.State == client.Queued && s.state != client.Live && s.state != client.Listing {
@@ -943,12 +935,12 @@ func (m *Shell) reactRowOf(i int, e client.OutboxEntry, now time.Time, o outRow)
 			// N4: sent again after a failure that may have sent it.
 			o.words += g.dash + "it may have " + did + " already"
 		}
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	}
 	if !held {
 		// B8: at the room's bottom, x discard is its only key.
 		o.retry = false
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	}
 	return o
 }

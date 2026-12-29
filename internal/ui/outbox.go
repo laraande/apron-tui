@@ -441,6 +441,38 @@ func (m *Shell) syncOut(ref roomRef, p *paneData) {
 	}
 }
 
+// rowKey is a key an unsent row offers: the key, and what it does there.
+// The key is given apart from the words, so that the short form is the keys
+// and not the first letter of each text (M4.1a1, B1).
+type rowKey struct{ key, does string }
+
+// The keys an unsent row offers; `R send as @you` and `R in 5 s` are made
+// where they are offered.
+var (
+	retryKey      = rowKey{"R", "retry"}
+	retryAboveKey = rowKey{"R", "retry the one above"}
+	discardKey    = rowKey{"x", "discard"}
+	editKeyName   = rowKey{"e", "edit"}
+	editAgainKey  = rowKey{"e", "edit again"}
+)
+
+// offer makes keys the row's: keys as `R retry · x discard`, sep between
+// them, and short as their keys alone.
+func (o *outRow) offer(sep string, keys ...rowKey) {
+	o.keys, o.short = "", ""
+	o.alsoOffer(sep, keys...)
+}
+
+// alsoOffer adds keys after those the row offers already.
+func (o *outRow) alsoOffer(sep string, keys ...rowKey) {
+	for _, k := range keys {
+		if o.keys != "" {
+			o.keys, o.short = o.keys+sep, o.short+" "
+		}
+		o.keys, o.short = o.keys+k.key+" "+k.does, o.short+k.key
+	}
+}
+
 // outRowOf is entry e's row of server i at now: the words of DESIGN §5.4,
 // and the keys the mockup's smaller choices give each state.
 func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
@@ -449,7 +481,7 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 	// read offers only x.
 	if !joinable(e) && m.peeking(m.postRoom(i, entryRoom(e))) {
 		o.retry, o.edit = false, false
-		o.keys, o.short = "x discard", "x"
+		o.offer(m.glyphs().sep, discardKey)
 	}
 	return o
 }
@@ -474,14 +506,6 @@ func (m *Shell) entryRow(i int, e client.OutboxEntry, now time.Time) outRow {
 	if !isCommandEntry(e) {
 		o.reply = m.entryReply(i, e) // B9: a post's row quotes its target, a command's none
 	}
-	keys := func(k ...string) string {
-		var short []string
-		for _, s := range k {
-			short = append(short, s[:1])
-		}
-		o.short = strings.Join(short, " ")
-		return strings.Join(k, g.sep)
-	}
 	waiting := e.RetryAt.After(now)
 	switch {
 	case e.State == client.Failed:
@@ -490,37 +514,37 @@ func (m *Shell) entryRow(i int, e client.OutboxEntry, now time.Time) outRow {
 			o.words = "could not join " + m.joinedName(i, entryRoom(e)).String() + ": " + m.joinWhy(f.Err) // B10
 		}
 		o.retry, o.edit, o.attention = true, true, true
-		r, other := "R retry", false
+		r, other := retryKey, false
 		if f := e.Failure; f != nil && f.Cause == client.OtherUser && s.youID != "" && f.MadeAs != s.youID {
 			// §1.2: a new operation, as the user signed in now; a wait
 			// for the old user's retry_after does not apply to it.
-			r, other = "R send as @"+sanitize.Ident(s.youID).String(), true
+			r, other = rowKey{"R", "send as @" + sanitize.Ident(s.youID).String()}, true
 		}
 		switch {
 		case m.retryBlocked(i, e):
 			o.retry = false
-			o.keys = keys("x discard", "e edit")
+			o.offer(g.sep, discardKey, editKeyName)
 		case waiting && !other:
 			// N113: R waits out the third retry_after's delay.
-			o.keys = keys("x discard", "e edit", "R "+m.untilWords(e.RetryAt, now))
+			o.offer(g.sep, discardKey, editKeyName, rowKey{"R", m.untilWords(e.RetryAt, now)})
 		default:
-			o.keys = keys(r, "x discard", "e edit")
+			o.offer(g.sep, r, discardKey, editKeyName)
 		}
 	case e.Joining:
 		// M3.10k1, B14.
 		o.words = "joining " + m.joinedName(i, entryRoom(e)).String() + g.ell
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	case waiting:
 		// N113: the row of DESIGN §5.4; R is not offered meanwhile.
 		o.words, o.st, o.edit = "rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now), stWarn, true
-		o.keys = keys("x discard", "e edit")
+		o.offer(g.sep, discardKey, editKeyName)
 	case e.Held:
 		// V-UX-7: R acts on the head of the queue.
 		o.words, o.retry, o.edit = "waiting for the message above", true, true
-		o.keys = keys("R retry the one above", "x discard", "e edit")
+		o.offer(g.sep, retryAboveKey, discardKey, editKeyName)
 		if m.retryBlocked(i, e) {
 			o.retry = false
-			o.keys = keys("x discard", "e edit")
+			o.offer(g.sep, discardKey, editKeyName)
 		}
 	case e.State == client.Queued:
 		o.words, o.edit = "queued", true
@@ -531,15 +555,15 @@ func (m *Shell) entryRow(i int, e client.OutboxEntry, now time.Time) outRow {
 			// N4: sent again after a failure that may have posted it.
 			o.words += g.dash + "it may have " + m.did(e) + " already"
 		}
-		o.keys = keys("x discard", "e edit")
+		o.offer(g.sep, discardKey, editKeyName)
 	case e.Stalled:
 		o.words, o.st, o.retry, o.attention = "no reply yet", stWarn, true, true
-		o.keys = keys("R retry", "x discard")
+		o.offer(g.sep, retryKey, discardKey)
 	default:
 		// Sending or unconfirmed: written, no answer yet. e is not offered:
 		// it may still be posted (x first).
 		o.words = "sending" + g.ell
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	}
 	return o
 }
