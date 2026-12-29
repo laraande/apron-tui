@@ -347,9 +347,7 @@ reviews with the draft description's path.
 1. **Checks** (general-purpose agent, model `sonnet`): `make check`, then on
    a Mac `GOOS=linux go vet ./...`, `make conform`, and
    `go test -cover ./...` (on the docs fast path, its commands
-   instead), each to its end whatever the one before did. `make
-   conform` never runs beside `go test ./...`, in this worktree or
-   another: they take each other's ports (#600). The agent
+   instead), each to its end whatever the one before did. The agent
    is launched in the background with the others, but inside it every
    command runs in the foreground, one after the other: no
    `run_in_background`, no `&`, the longest Bash timeout (10
@@ -706,13 +704,12 @@ they are what they are, and other guides point here:
   result line and every line `go test -cover` printed, verbatim: the
   PR gives those from this run, after the fixes, not from step 2.1's.
   It runs after the hook, not beside it, so two test runs don't compete
-  in one worktree, or take each other's ports. It doesn't run when HEAD
-  is still the commit step 2.1 checked (nothing fixed, folded or
-  rebased): the PR gives step 2.1's results. Nor on the docs fast
-  path, where `make conform` runs nothing and coverage is skipped (the
-  review table). The PR waits for the agent to come back green, as it
-  waits for the hook: the
-  hook's record doesn't cover these two. A failure in either is fixed
+  in one worktree. It doesn't run when HEAD is still the commit step
+  2.1 checked (nothing fixed, folded or rebased): the PR gives step
+  2.1's results. Nor on the docs fast path, where `make conform` runs
+  nothing and coverage is skipped (the review table). The PR waits for the
+  agent to come back green, as it waits for the hook: the hook's record
+  doesn't cover these two. A failure in either is fixed
   as in step 3 (a fixup, folded again; on a pushed branch, a plain
   commit) and gets a line in Reviews (and, in a product PR, the
   re-check above if it changes non-test code and that last re-check

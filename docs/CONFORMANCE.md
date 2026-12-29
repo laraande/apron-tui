@@ -121,15 +121,16 @@ Use the Go test's flags as written:
 Other driver options: `--list` lists the tests; `--json PATH` writes a
 report; `--listen HOST:PORT` moves the servers when 38765–38767 are taken.
 The Go test (and so `make conform`) passes `--listen` with three free
-ports in a row on 127.0.0.1, for each mode, so runs in two worktrees at
-once rarely clash. Another program can still take a port before the
-driver binds it: the driver then stops with "address already in use"
-before its `servers:` line, and the test runs that mode once more on
-new ports, logging the first run's output. The `uv run` forms above
-still use 38765–38767 unless given `--listen`.
-So never run `make conform` beside `go test ./...`: the tests start many
-servers on free ports, and took the driver's while #600 was checked. Run
-one after the other.
+ports in a row on 127.0.0.1, for each mode, picked by chance from
+20000–32767. By default the kernel hands out ports above those (from 32768
+on Linux, from 49152 on macOS), so a program that asks for any free port,
+as the servers in the tests of `go test ./...` do, doesn't take one before
+the driver binds it. Two runs at once, or a test that binds one of these
+ports by number, rarely clash. When a port is taken all the same, the
+driver stops with "address already in use" before its
+`servers:` line, and the test runs that mode once more on new ports,
+logging the first run's output. The `uv run` forms above still use
+38765–38767 unless given `--listen`.
 
 The adapter's own flags: `--paste`; `--bin PATH`, which drives an `apron-tui`
 you built yourself (for example with `-race`) instead of building one; and
