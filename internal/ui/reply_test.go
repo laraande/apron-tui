@@ -52,7 +52,7 @@ func barRow(m *Shell) string {
 }
 
 // C4 (B1, B2, B6; UX-4): `r` on a message in selection mode: the input has
-// the keys, the badge says whom the reply is to, blue as INSERT, and the
+// the keys, the badge says whom the reply is to, blue as WRITE, and the
 // bar sits above the input.
 func TestReplyStarts(t *testing.T) {
 	m, _ := replyShell(Options{}, 100, 30)
@@ -73,7 +73,7 @@ func TestReplyStarts(t *testing.T) {
 		t.Errorf("bar not between the rule and the input:\n%s", s)
 	}
 	if badgeStyle(m.top()) != badgeInput {
-		t.Error("the badge is not INSERT's blue")
+		t.Error("the badge is not WRITE's blue")
 	}
 	checkGrid(t, m, 100, 30)
 	// The text typed with the bar is the draft's.
@@ -84,7 +84,7 @@ func TestReplyStarts(t *testing.T) {
 }
 
 // C5 (B4): Enter sends a post with a bare reply_to, and the input is plain
-// INSERT afterwards.
+// WRITE afterwards.
 func TestReplySends(t *testing.T) {
 	m, s := replyShell(Options{}, 100, 30)
 	keys(m, "up", "r")
@@ -96,7 +96,7 @@ func TestReplySends(t *testing.T) {
 	if m.reply != nil || barRow(m) != "" {
 		t.Errorf("the reply stays after Enter: %+v", m.reply)
 	}
-	if st := lastRow(m); !strings.Contains(st, " INSERT ") {
+	if st := lastRow(m); !strings.Contains(st, " WRITE ") {
 		t.Errorf("status %q", st)
 	}
 	// The next line is no reply.
@@ -173,7 +173,7 @@ func TestReplyAgain(t *testing.T) {
 	if m.top() != modeSelection || m.reply == nil {
 		t.Fatalf("mode %v, reply %v", m.top(), m.reply)
 	}
-	if st := lastRow(m); !strings.Contains(st, " SELECT ") {
+	if st := lastRow(m); !strings.Contains(st, " MESSAGES ") {
 		t.Errorf("status %q", st)
 	}
 	keys(m, "k", "r") // ada's
@@ -195,7 +195,7 @@ func TestReplyEsc(t *testing.T) {
 	if m.reply != nil || string(m.draft) != "not sure" || m.top() != modeInput || barRow(m) != "" {
 		t.Fatalf("reply %v, draft %q, mode %v, bar %q", m.reply, string(m.draft), m.top(), barRow(m))
 	}
-	if st := lastRow(m); !strings.Contains(st, " INSERT ") {
+	if st := lastRow(m); !strings.Contains(st, " WRITE ") {
 		t.Errorf("status %q", st)
 	}
 	keys(m, "esc")
@@ -274,7 +274,7 @@ func TestReplyPerRoom(t *testing.T) {
 	if m.reply != nil || barRow(m) != "" || len(m.draft) != 0 {
 		t.Errorf("in the other room: reply %v, bar %q, draft %q", m.reply, barRow(m), string(m.draft))
 	}
-	if st := lastRow(m); !strings.Contains(st, " INSERT ") {
+	if st := lastRow(m); !strings.Contains(st, " WRITE ") {
 		t.Errorf("status %q", st)
 	}
 	keys(m, "ctrl+p")
@@ -479,7 +479,7 @@ func TestReplyHints(t *testing.T) {
 		t.Errorf("selection mode: %q", st)
 	}
 	keys(m, "r")
-	if st := lastRow(m); !strings.Contains(st, "Enter send · Esc cancel") || strings.Contains(st, "Esc select") {
+	if st := lastRow(m); !strings.Contains(st, "Enter send · Esc cancel") || strings.Contains(st, "Esc messages") {
 		t.Errorf("reply: %q", st)
 	}
 	// Narrow: Esc cancel; narrower: none.
@@ -653,7 +653,7 @@ func TestReplyHelp(t *testing.T) {
 			}
 		}
 	}
-	want := []string{"While typing: The text stays Esc", "Selection mode (Esc): Reply to the message r"}
+	want := []string{"Writing: The text stays Esc", "Messages (Esc): Reply to the message r"}
 	if !slices.Equal(got, want) {
 		t.Errorf("help %q, want %q", got, want)
 	}

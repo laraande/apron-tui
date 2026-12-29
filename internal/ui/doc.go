@@ -37,9 +37,9 @@
 //     viewKey, reactKey), and over the input the completion popup (compKey),
 //     which may leave the key to the input.
 //  3. Else lookup (bindings.go) finds the key's action in the binding table
-//     for the mode on top: INSERT, SELECT or ROOMS. In INSERT a key with no
+//     for the mode on top: WRITE, MESSAGES or ROOMS. In WRITE a key with no
 //     action types its text, and Alt with one is Esc and then the key
-//     (escThenKey; Alt+D drops no unsent message); in SELECT and ROOMS it
+//     (escThenKey; Alt+D drops no unsent message); in MESSAGES and ROOMS it
 //     does nothing. An overlay asks the table itself (lookup,
 //     lookupAnywhere) for the keys it shares. Code that must know the
 //     switcher's keys asks the table too.
@@ -110,16 +110,16 @@
 // # The stack of modes
 //
 // Shell.stack is the modes that are open (mode, shell.go), the top one with
-// the keys and its badge in the status bar. INSERT is always at the bottom;
-// SELECT goes over it; the sidebar cursor (ROOMS) and the reaction picker
-// (REACT) go over SELECT. HELP, SWITCH, HISTORY, PREFS, SERVER and VIEW are
+// the keys and its badge in the status bar. WRITE is always at the bottom;
+// MESSAGES goes over it; the sidebar cursor (ROOMS) and the reaction picker
+// (REACT) go over MESSAGES. HELP, SWITCH, HISTORY, PREFS, SERVER and VIEW are
 // overlays over the mode they were opened from, and closing one returns to
 // it. VIEW is shared: the links of a message, its text and who reacted, and
 // its picture; SWITCH also picks the room a message moves to. A question
 // (modeConfirm, opened with ask, paste.go) goes over any of them, and shows
 // the badge of the mode below. push and pop change the stack, but closeReact
 // (react.go) and settleRooms (cursor.go) take their mode out wherever it
-// stands. escape (keymap.go) says what Esc does in INSERT, SELECT, ROOMS and
+// stands. escape (keymap.go) says what Esc does in WRITE, MESSAGES, ROOMS and
 // HELP; the other modes and a menu take it in their own key function
 // (switchKey, viewKey, reactKey, confirmKey, menuKey, ...), and the welcome
 // screen has no Esc.
@@ -184,7 +184,7 @@
 // The message pane:
 //
 //   - pane.go: paneData, a room's items, their layout and their rows.
-//   - select.go: the scroll, the selection (SELECT), and the rows in view.
+//   - select.go: the scroll, the selection (MESSAGES), and the rows in view.
 //   - states.go: the pane's state rows, the client's own notices, and R.
 //   - paging.go: loading older messages and gaps, asked for or ahead.
 //   - fold.go: folding a long message.

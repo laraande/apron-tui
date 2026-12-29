@@ -116,16 +116,16 @@ func TestPrefsKeys(t *testing.T) {
 		stack string
 		draft string
 	}{
-		{[]string{","}, "INSERT", ","},
-		{[]string{"backspace", "f2"}, "INSERT>PREFS", ""},
-		{[]string{"f1", "f2", ",", "x"}, "INSERT>PREFS", ""},
-		{[]string{"q"}, "INSERT", ""},
-		{[]string{"esc", ","}, "INSERT>SELECT>PREFS", ""},
-		{[]string{"esc"}, "INSERT>SELECT", ""},
-		{[]string{"left", ","}, "INSERT>SELECT>ROOMS>PREFS", ""},
-		{[]string{"esc"}, "INSERT>SELECT>ROOMS", ""},
-		{[]string{"f1", "f2"}, "INSERT>SELECT>ROOMS>HELP", ""},
-		{[]string{"esc", "f2", "ctrl+k"}, "INSERT>SELECT>ROOMS>SWITCH", ""},
+		{[]string{","}, "WRITE", ","},
+		{[]string{"backspace", "f2"}, "WRITE>PREFS", ""},
+		{[]string{"f1", "f2", ",", "x"}, "WRITE>PREFS", ""},
+		{[]string{"q"}, "WRITE", ""},
+		{[]string{"esc", ","}, "WRITE>MESSAGES>PREFS", ""},
+		{[]string{"esc"}, "WRITE>MESSAGES", ""},
+		{[]string{"left", ","}, "WRITE>MESSAGES>ROOMS>PREFS", ""},
+		{[]string{"esc"}, "WRITE>MESSAGES>ROOMS", ""},
+		{[]string{"f1", "f2"}, "WRITE>MESSAGES>ROOMS>HELP", ""},
+		{[]string{"esc", "f2", "ctrl+k"}, "WRITE>MESSAGES>ROOMS>SWITCH", ""},
 	}
 	for i, s := range steps {
 		keys(m, s.keys...)

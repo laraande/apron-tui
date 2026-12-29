@@ -13,4 +13,4 @@ home.example            │ ▶ one
 ↓ 5 more                │ ▶ two                                                                     
 ────────────────────────┴───────────────────────────────────────────────────────────────────────────
 ›                                                                                                   
- SELECT  copy 2 lines? y/N                                                              y yes · n no
+ MESSAGES  copy 2 lines? y/N                                                            y yes · n no

@@ -4,12 +4,13 @@
    [2mF1[m[2m, [m[2mCtrl+/[m  This help                    
  [2m  In a menu, the switcher, the input[m       
  [2m  history or another overlay, Esc first[m    
- [2m  for F1–F3, Ctrl+N/P, Alt+1–9, PgUp/PgDn[m  
- [2m  and Shift+↑/↓; in the view also Ctrl+O,[m  
+ [2m  for F1–F3, Ctrl+/, Ctrl+N/P, Alt+A,[m      
+ [2m  Alt+1–9, Alt+↑/↓, PgUp/PgDn and[m          
+ [2m  Shift+↑/↓; in the view also Ctrl+O,[m      
  [2m  Ctrl+K and Ctrl+Y, in the server panel[m   
  [2m  Ctrl+Y.[m                                  
                                             
- [1mSelection mode (Esc)[m                       
+ [1mMessages (Esc)[m                             
    [1m?[m           This help                    
                                             
  [1mSidebar (Left)[m                             

@@ -152,7 +152,7 @@ func TestEmojiOpens(t *testing.T) {
 			t.Errorf("no %q on the screen:\n%s", w, s)
 		}
 	}
-	if badges(m) != "INSERT" {
+	if badges(m) != "WRITE" {
 		t.Errorf("stack %s", badges(m))
 	}
 	// Not on the welcome screen, in selection mode, nor after a paste.

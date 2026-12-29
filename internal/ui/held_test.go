@@ -435,7 +435,7 @@ func TestHeldHintLeavesRoomForSelectionKeys(t *testing.T) {
 	keys(m, "esc")
 	lines := strings.Split(plainScreen(m), "\n")
 	status := lines[len(lines)-1]
-	if !strings.Contains(status, "SELECT") || !strings.Contains(status, "not loaded above") || !strings.Contains(status, "i back") {
+	if !strings.Contains(status, "MESSAGES") || !strings.Contains(status, "not loaded above") || !strings.Contains(status, "i write") {
 		t.Errorf("want the short held hint and the row's keys:\n%q", status)
 	}
 }

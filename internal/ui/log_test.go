@@ -21,7 +21,7 @@ func TestN116_LogIsLocal(t *testing.T) {
 			t.Errorf("%q: sent %+v", caps, s)
 		}
 		keys(m, "esc")
-		if badges(m) != "INSERT" {
+		if badges(m) != "WRITE" {
 			t.Errorf("%q: after Esc %s", caps, badges(m))
 		}
 	}

@@ -1,16 +1,16 @@
 [1mExample Chat[m  [2m│[m                                                         
-[2mchat.example[m  [2m│[m                                                         
-      ┌──────────────────────────────────────────────────────────┐      
-[1m…examp[m│ [1mHelp[m                                                     │      
-[2msigned[m│                                                          │      
-      │ [1mAnywhere[m                                                 │      
+[2mchat.e[m┌──────────────────────────────────────────────────────────┐      
+      │ [1mHelp[m                                                     │      
+[1m…examp[m│                                                          │      
+[2msigned[m│ [1mAnywhere[m                                                 │      
       │   [2mF1[m[2m, [m[2mCtrl+/[m  This help                                  │      
       │ [2m  In a menu, the switcher, the input history or another[m  │      
-      │ [2m  overlay, Esc first for F1–F3, Ctrl+N/P, Alt+1–9,[m       │      
-      │ [2m  PgUp/PgDn and Shift+↑/↓; in the view also Ctrl+O,[m      │      
-      │ [2m  Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y.[m         │      
+      │ [2m  overlay, Esc first for F1–F3, Ctrl+/, Ctrl+N/P, Alt+A,[m │      
+      │ [2m  Alt+1–9, Alt+↑/↓, PgUp/PgDn and Shift+↑/↓; in the view[m │      
+      │ [2m  also Ctrl+O, Ctrl+K and Ctrl+Y, in the server panel[m    │      
+      │ [2m  Ctrl+Y.[m                                                │      
       │                                                          │      
-      │ [1mSelection mode (Esc)[m                                     │      
+      │ [1mMessages (Esc)[m                                           │      
       │   [1m?[m           This help                                  │      
       │                                                          │      
       │ [1mSidebar (Left)[m                                           │      

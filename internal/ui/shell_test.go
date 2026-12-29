@@ -140,27 +140,27 @@ func TestEscRule(t *testing.T) {
 		stack string
 		draft string
 	}{
-		{typed("hi"), "INSERT", "hi"},
-		{[]string{"up"}, "INSERT", "hi"},         // not empty: input history is M2.3
-		{[]string{"esc"}, "INSERT>SELECT", "hi"}, // rule 3; the draft stays
-		{[]string{"j", "k"}, "INSERT>SELECT", "hi"},
-		{[]string{"?"}, "INSERT>SELECT>HELP", "hi"},
-		{[]string{"esc"}, "INSERT>SELECT", "hi"}, // rule 1: the help closes
-		{[]string{"esc"}, "INSERT", "hi"},        // rule 4
-		{[]string{"esc", "i"}, "INSERT", "hi"},
-		{[]string{"backspace", "backspace"}, "INSERT", ""},
-		{[]string{"backspace"}, "INSERT", ""},
-		{[]string{"up"}, "INSERT>SELECT", ""}, // decision 1
-		{[]string{"esc"}, "INSERT", ""},
-		{[]string{"esc", "esc", "esc"}, "INSERT>SELECT", ""},
-		{[]string{"i", "space", "j"}, "INSERT", " j"}, // plain keys type in the input
-		{[]string{"ctrl+h"}, "INSERT", " "},
-		{[]string{"ctrl+k"}, "INSERT>SWITCH", " "},
-		{typed("op"), "INSERT>SWITCH", " "}, // typed into the query
-		{[]string{"esc"}, "INSERT", " "},    // rule 1, at once with text typed
-		{[]string{"esc", "ctrl+k"}, "INSERT>SELECT>SWITCH", " "},
-		{[]string{"ctrl+k"}, "INSERT>SELECT", " "},            // Ctrl+K closes it (V-UX-14)
-		{[]string{"i", "f1", "ctrl+k", "esc"}, "INSERT", " "}, // the switcher took the help's place
+		{typed("hi"), "WRITE", "hi"},
+		{[]string{"up"}, "WRITE", "hi"},           // not empty: input history is M2.3
+		{[]string{"esc"}, "WRITE>MESSAGES", "hi"}, // rule 3; the draft stays
+		{[]string{"j", "k"}, "WRITE>MESSAGES", "hi"},
+		{[]string{"?"}, "WRITE>MESSAGES>HELP", "hi"},
+		{[]string{"esc"}, "WRITE>MESSAGES", "hi"}, // rule 1: the help closes
+		{[]string{"esc"}, "WRITE", "hi"},          // rule 4
+		{[]string{"esc", "i"}, "WRITE", "hi"},
+		{[]string{"backspace", "backspace"}, "WRITE", ""},
+		{[]string{"backspace"}, "WRITE", ""},
+		{[]string{"up"}, "WRITE>MESSAGES", ""}, // decision 1
+		{[]string{"esc"}, "WRITE", ""},
+		{[]string{"esc", "esc", "esc"}, "WRITE>MESSAGES", ""},
+		{[]string{"i", "space", "j"}, "WRITE", " j"}, // plain keys type in the input
+		{[]string{"ctrl+h"}, "WRITE", " "},
+		{[]string{"ctrl+k"}, "WRITE>SWITCH", " "},
+		{typed("op"), "WRITE>SWITCH", " "}, // typed into the query
+		{[]string{"esc"}, "WRITE", " "},    // rule 1, at once with text typed
+		{[]string{"esc", "ctrl+k"}, "WRITE>MESSAGES>SWITCH", " "},
+		{[]string{"ctrl+k"}, "WRITE>MESSAGES", " "},          // Ctrl+K closes it (V-UX-14)
+		{[]string{"i", "f1", "ctrl+k", "esc"}, "WRITE", " "}, // the switcher took the help's place
 	}
 	for i, s := range steps {
 		keys(m, s.keys...)
@@ -174,7 +174,7 @@ func TestEscRule(t *testing.T) {
 	// Rule 1 closes the view overlay too (slice M2.4f2, B8), then rule 4.
 	v := paneShell(Options{}, 80, 20, sampleRecs()...)
 	for _, s := range []struct{ key, stack string }{
-		{"esc", "INSERT>SELECT"}, {"v", "INSERT>SELECT>VIEW"}, {"esc", "INSERT>SELECT"}, {"esc", "INSERT"},
+		{"esc", "WRITE>MESSAGES"}, {"v", "WRITE>MESSAGES>VIEW"}, {"esc", "WRITE>MESSAGES"}, {"esc", "WRITE"},
 	} {
 		keys(v, s.key)
 		if got := badges(v); got != s.stack {
@@ -218,7 +218,7 @@ func TestWelcomeKeys(t *testing.T) {
 	}
 	keys(m, typed("chat.examplx")...)
 	keys(m, "backspace", "e", "esc")
-	if string(m.addr) != "chat.example" || badges(m) != "INSERT" {
+	if string(m.addr) != "chat.example" || badges(m) != "WRITE" {
 		t.Errorf("addr %q, stack %s", string(m.addr), badges(m))
 	}
 	m.welcomeSays = []string{"connection refused"}
@@ -387,9 +387,9 @@ func TestStatusDrops(t *testing.T) {
 	servers, ev := twoServers()
 	m := shellWith(Options{}, 100, 10, servers, ev...)
 	want := map[int][]string{
-		100: {"INSERT", "live", "Example Chat", "Esc select"},
-		50:  {"INSERT", "live", "Example Chat"},
-		20:  {"INSERT", "live"},
+		100: {"WRITE", "live", "Example Chat", "Esc messages"},
+		50:  {"WRITE", "live", "Example Chat", "Esc messages"}, // M4.1a1, B16
+		20:  {"WRITE", "live"},
 	}
 	for w, parts := range want {
 		got := ansi.Strip(m.status(w).styled(false, true))
@@ -401,7 +401,7 @@ func TestStatusDrops(t *testing.T) {
 				t.Errorf("width %d: %q lacks %q", w, got, p)
 			}
 		}
-		if w < 100 && strings.Contains(got, "Esc select") {
+		if w == 20 && strings.Contains(got, "Esc messages") || w < 100 && strings.Contains(got, "Ctrl+O") {
 			t.Errorf("width %d: hint kept: %q", w, got)
 		}
 		if w == 20 && strings.Contains(got, "Example") {

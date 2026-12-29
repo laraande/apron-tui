@@ -337,11 +337,11 @@ var bindings = []row{
 	{act: actRoomByNumber, name: "Room by number", keys: digits(), works: true},
 	// Ctrl+U deletes the line when the input holds text (M2.3).
 	{act: actMembers, name: "Member list", keys: []binding{always("ctrl+u", emptyInput)}, commands: []string{"/members"}},
-	{act: actSelect, name: "Selection mode", keys: []binding{always("esc", inInput), always("up", emptyInput)}, works: true},
+	{act: actSelect, name: "Selection mode", keys: []binding{always("esc", inInput), always("up", emptyInput)}, works: true, help: "To the messages"},
 	{act: actBack, name: "Back to the input", keys: []binding{always("esc", inSelection), always("i", inSelection), always("esc", inRooms), always("i", inRooms)}, works: true},
 	// The pane's keys (slice M2.2d); the wheel comes with the mouse (M2.4).
 	{act: actScrollUp, name: "Scroll the pane", keys: []binding{always("k", inSelection), always("up", inSelection), extra("shift+up", anywhere)}, wheel: true, works: true, help: "Older message"},
-	{act: actScrollDown, name: "Scroll the pane", keys: []binding{always("j", inSelection), always("down", inSelection), extra("shift+down", anywhere)}, wheel: true, works: true, help: "Newer message"},
+	{act: actScrollDown, name: "Scroll the pane", keys: []binding{always("j", inSelection), always("down", inSelection), extra("shift+down", anywhere)}, wheel: true, works: true, help: "Newer, then write (↓)"},
 	{act: actTop, name: "Scroll the pane", keys: []binding{always("g", inSelection)}, works: true, help: "Oldest message, or load"},
 	{act: actBottom, name: "Scroll the pane", keys: []binding{always("G", inSelection)}, works: true, help: "Newest message"},
 	{act: actPageDown, name: "Scroll the pane", keys: []binding{always("space", inSelection), extra("pgdown", anywhere)}, works: true, help: "Page down"},

@@ -408,7 +408,7 @@ func TestPausedInStatusBar(t *testing.T) {
 	}
 	// A notice cuts itself, never the pause.
 	feed(m, serverMsg{0, client.MuteResult{Err: &proto.Error{Code: proto.CodeDenied, Message: strings.Repeat("long ", 40)}}})
-	if s := screenRow(m, "INSERT"); !strings.HasSuffix(strings.TrimSpace(s), "paused") {
+	if s := screenRow(m, "WRITE"); !strings.HasSuffix(strings.TrimSpace(s), "paused") {
 		t.Errorf("status bar %q: the pause is not kept", s)
 	}
 	m2, _ := muteShell(Options{}, 100, 24, false, serverMsg{0, client.Quiet{On: true, Paused: true, Until: paneNow.Add(time.Hour)}})

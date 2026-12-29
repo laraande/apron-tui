@@ -47,7 +47,7 @@ func helpGroups() []helpGroup { return helpGroupsFor(func(string) bool { return 
 // helpGroupsFor is helpGroups with the entries that need a capability
 // (a row's capHelp) listed for those has accepts (M3.5a2, B14).
 func helpGroupsFor(has func(string) bool) []helpGroup {
-	groups := []helpGroup{{title: anywhereTitle}, {title: "While typing"}, {title: "Command list (/)"}, {title: "Selection mode (Esc)"}, {title: "Sidebar (Left)"}, {title: "Preferences (F2)"}, {title: "Server panel (F3)"}, {title: "Commands"}}
+	groups := []helpGroup{{title: anywhereTitle}, {title: "Writing"}, {title: "Command list (/)"}, {title: "Messages (Esc)"}, {title: "Sidebar (Left)"}, {title: "Preferences (F2)"}, {title: "Server panel (F3)"}, {title: "Commands"}}
 	for _, r := range bindings {
 		if !r.works {
 			continue
@@ -218,7 +218,8 @@ func anywhereNote(ascii bool) string {
 	if ascii {
 		dash = "-"
 	}
-	return "In a menu, the switcher, the input history or another overlay, Esc first for F1" + dash + "F3, Ctrl+N/P, Alt+1" + dash + "9, PgUp/PgDn and Shift+" + helpKeyName("up", ascii) + "/" + helpKeyName("down", ascii) + "; in the view also Ctrl+O, Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
+	arrows := helpKeyName("up", ascii) + "/" + helpKeyName("down", ascii)
+	return "In a menu, the switcher, the input history or another overlay, Esc first for F1" + dash + "F3, Ctrl+/, Ctrl+N/P, Alt+A, Alt+1" + dash + "9, Alt+" + arrows + ", PgUp/PgDn and Shift+" + arrows + "; in the view also Ctrl+O, Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
 }
 
 // linkNote is the dim note under the group that lists `o`, while terminal
@@ -319,7 +320,9 @@ func (m *Shell) helpRows(w int) []line {
 				}
 				l = append(l, glyph(helpKeyName(b.key, ascii), st))
 			}
-			l = append(l, glyph(strings.Repeat(" ", max(2+keyW-l.width()+2, 2)), stPlain), glyph(e.name, stPlain))
+			// An arrow in an entry's words is named as the keys are.
+			name := strings.ReplaceAll(e.name, "↓", helpKeyName("down", ascii))
+			l = append(l, glyph(strings.Repeat(" ", max(2+keyW-l.width()+2, 2)), stPlain), glyph(name, stPlain))
 			out = append(out, l)
 		}
 		if !m.opts.LinksOff && slices.ContainsFunc(g.entries, listsLinks) {

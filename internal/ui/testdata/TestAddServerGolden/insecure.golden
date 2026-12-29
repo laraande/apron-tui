@@ -9,5 +9,5 @@
 [2m↓ 6 more[m                [2m│[m [2m▏ [mall quiet on [36m#ops[m                                                       
 [2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
 [2m› [m/add-server ws://lab.example/ws                                                                   
-[1;44;30m INSERT [m [1;33minsecure connection to ws://lab.example/ws: sign in? y/N[m                       [2my yes · n no[m
+[1;44;30m WRITE [m [1;33minsecure connection to ws://lab.example/ws: sign in? y/N[m                        [2my yes · n no[m
 -- no cursor

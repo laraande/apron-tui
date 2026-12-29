@@ -64,7 +64,7 @@ func TestCompletionRoomsRows(t *testing.T) {
 			t.Errorf("no %q on the screen:\n%s", w, s)
 		}
 	}
-	if got := badges(m); got != "INSERT" {
+	if got := badges(m); got != "WRITE" {
 		t.Errorf("stack %s", got)
 	}
 	// A name equal to the ID is left empty; the name is dim, in a column.

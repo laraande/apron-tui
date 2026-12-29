@@ -21,5 +21,5 @@
               [2m|[m [2m|[m[7m> [m[7m/quit[m[7m          [m[7m  [m[7mQuit[m[7m                               [m[2m|[m
 [2m--------------+-[m[2m+---------------------------------------- 17-24 of 24 -+[m
 [1m> [m/                                                                     
-[1;44;30m INSERT [m live[2m - [mExample Chat          [2m^v move - Enter choose - Esc close[m
+[1;44;30m WRITE [m live[2m - [mExample Chat           [2m^v move - Enter choose - Esc close[m
 -- cursor 3,22

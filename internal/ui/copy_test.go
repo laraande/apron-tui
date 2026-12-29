@@ -388,14 +388,14 @@ func TestCopyNoteFits(t *testing.T) {
 		{44, false, "copied — no paste? press v"},
 		{100, true, "copied - if nothing was copied, press v"},
 		{44, true, "copied - no paste? press v"},
-		// SELECT's badge and a space take 9 cells, the whole note 39.
-		{48, false, copiedHint},
-		{47, false, "copied — no paste? press v"},
+		// MESSAGES's badge and a space take 11 cells, the whole note 39.
+		{50, false, copiedHint},
+		{49, false, "copied — no paste? press v"},
 	} {
 		m, _ := copyShell(Options{ASCII: tc.ascii}, tc.w, 30, adaRec)
 		keys(m, "up")
 		copies(t, keys(m, "y"), adaRec.text)
-		if got := strings.TrimSpace(strings.TrimPrefix(barText(m, tc.w), " SELECT ")); got != tc.want && !strings.HasPrefix(got, tc.want+"  ") {
+		if got := strings.TrimSpace(strings.TrimPrefix(barText(m, tc.w), " MESSAGES ")); got != tc.want && !strings.HasPrefix(got, tc.want+"  ") {
 			t.Errorf("%d columns, ascii %v: %q, want %q", tc.w, tc.ascii, got, tc.want)
 		}
 	}
@@ -574,7 +574,7 @@ func TestCopyLimit(t *testing.T) {
 }
 
 // C19 (B10): disconnected, and after a sign-out; nothing is sent, and the
-// selection and SELECT stay.
+// selection and MESSAGES stay.
 func TestCopyOffline(t *testing.T) {
 	m, s := copyShell(Options{}, 100, 30, adaRec, bobRec)
 	feed(m, serverMsg{0, client.StateChanged{State: client.Backoff}})

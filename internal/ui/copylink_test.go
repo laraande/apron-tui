@@ -643,6 +643,11 @@ func TestN125_LinkLeavesTheQueryOut(t *testing.T) {
 					want := note
 					if w == 44 {
 						want = "copied, without the address's ?" + ell
+						if o.ASCII {
+							// M4.1a1: MESSAGES' badge leaves 33 cells
+							// here, one fewer than the ASCII note takes.
+							want = "copied, without the address's ?"
+						}
 					}
 					if !strings.Contains(screen, want) {
 						t.Errorf("the bar lacks %q:\n%s", want, screen)

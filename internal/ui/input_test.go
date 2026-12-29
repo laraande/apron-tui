@@ -282,11 +282,11 @@ func TestAltKeyIsEscThenKey(t *testing.T) {
 		t.Fatal("k did not move: the fixture needs two messages")
 	}
 	keys(m, "alt+k")
-	if badges(m) != "INSERT>SELECT" || m.pv.sel != want2 || len(m.draft) != 0 {
+	if badges(m) != "WRITE>MESSAGES" || m.pv.sel != want2 || len(m.draft) != 0 {
 		t.Errorf("Alt+k: stack %s, sel %v (want %v), draft %q", badges(m), m.pv.sel, want2, string(m.draft))
 	}
 	keys(m, "i", "alt+2")
-	if badges(m) != "INSERT" || m.index(m.cur) != 1 {
+	if badges(m) != "WRITE" || m.index(m.cur) != 1 {
 		t.Errorf("Alt+2: stack %s, room %d", badges(m), m.index(m.cur))
 	}
 }
@@ -350,11 +350,11 @@ func TestEditingKeys(t *testing.T) {
 		t.Errorf("ctrl+u last line: %q", got)
 	}
 	keys(m, "ctrl+u")
-	if len(m.draft) != 0 || badges(m) != "INSERT" {
+	if len(m.draft) != 0 || badges(m) != "WRITE" {
 		t.Errorf("ctrl+u one line: %q, %s", string(m.draft), badges(m))
 	}
 	keys(m, "ctrl+u", "up") // empty: the member list (M4, nothing), then selection
-	if badges(m) != "INSERT>SELECT" {
+	if badges(m) != "WRITE>MESSAGES" {
 		t.Errorf("up in an empty input: %s", badges(m))
 	}
 }
@@ -704,8 +704,8 @@ func TestCRLFEnterInPopups(t *testing.T) {
 			if tc.name == "switcher" && m.cur == was {
 				t.Errorf("%s, enhanced %v: still in %q; want another room", tc.name, enhanced, was.id)
 			}
-			if badges(m) != "INSERT" || string(m.draft) != tc.want || m.lfHint {
-				t.Errorf("%s, enhanced %v: Enter then its \\n: stack %s, draft %q, lf hint %v; want INSERT, %q, no hint",
+			if badges(m) != "WRITE" || string(m.draft) != tc.want || m.lfHint {
+				t.Errorf("%s, enhanced %v: Enter then its \\n: stack %s, draft %q, lf hint %v; want WRITE, %q, no hint",
 					tc.name, enhanced, badges(m), string(m.draft), m.lfHint, tc.want)
 			}
 			step(m, time.Second)
@@ -741,19 +741,19 @@ func TestCRLFEnterEveryMode(t *testing.T) {
 			open  func(m *Shell)
 			top   string // the stack before the Enter
 		}{
-			{"input", input, func(m *Shell) {}, "INSERT"},
-			{"selection", input, func(m *Shell) { keys(m, "esc") }, "INSERT>SELECT"},
-			{"sidebar cursor", input, func(m *Shell) { keys(m, "esc", "left", "j") }, "INSERT>SELECT>ROOMS"},
-			{"switcher", input, func(m *Shell) { keys(m, "ctrl+k") }, "INSERT>SWITCH"},
-			{"history popup", input, func(m *Shell) { keys(m, "ctrl+r") }, "INSERT>HISTORY"},
-			{"menu", mute, func(m *Shell) { keys(m, "esc", "left", "m") }, "INSERT>SELECT>ROOMS"},
+			{"input", input, func(m *Shell) {}, "WRITE"},
+			{"selection", input, func(m *Shell) { keys(m, "esc") }, "WRITE>MESSAGES"},
+			{"sidebar cursor", input, func(m *Shell) { keys(m, "esc", "left", "j") }, "WRITE>MESSAGES>ROOMS"},
+			{"switcher", input, func(m *Shell) { keys(m, "ctrl+k") }, "WRITE>SWITCH"},
+			{"history popup", input, func(m *Shell) { keys(m, "ctrl+r") }, "WRITE>HISTORY"},
+			{"menu", mute, func(m *Shell) { keys(m, "esc", "left", "m") }, "WRITE>MESSAGES>ROOMS"},
 			{"question", input, func(m *Shell) {
 				m.ask(&confirmState{question: "go? y/N", no: func() tea.Cmd { return nil }})
-			}, "INSERT>"}, // a question has no badge
-			{"help", input, func(m *Shell) { m.openHelp() }, "INSERT>HELP"},
-			{"preferences", input, func(m *Shell) { m.openPrefs() }, "INSERT>PREFS"},
-			{"server panel", input, func(m *Shell) { m.openServer() }, "INSERT>SERVER"},
-			{"view overlay", view, func(m *Shell) { keys(m, "esc", "v") }, "INSERT>SELECT>VIEW"},
+			}, "WRITE>"}, // a question has no badge
+			{"help", input, func(m *Shell) { m.openHelp() }, "WRITE>HELP"},
+			{"preferences", input, func(m *Shell) { m.openPrefs() }, "WRITE>PREFS"},
+			{"server panel", input, func(m *Shell) { m.openServer() }, "WRITE>SERVER"},
+			{"view overlay", view, func(m *Shell) { keys(m, "esc", "v") }, "WRITE>MESSAGES>VIEW"},
 		} {
 			m, got := tc.shell()
 			if enhanced {

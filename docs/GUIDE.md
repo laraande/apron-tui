@@ -236,7 +236,7 @@ to turn it off.
 
 ### Modes
 
-`INSERT` (typing in the input), `SELECT` (selection mode, for moving through
+`WRITE` (typing in the input), `MESSAGES` (selection mode, for moving through
 messages once they are there), `ROOMS` (the sidebar cursor), `SWITCH` (the
 room switcher), and the overlays `HELP`, `PREFS`, `SERVER` (the server panel)
 and `VIEW` (a message as text, or its links). `EDIT` (editing your message: see
@@ -259,11 +259,10 @@ it) lists the keys that work now, grouped by where they work. `/` and a word
 filters the list; `Esc` clears the filter, and `Esc`, `q`, `?` or `Ctrl+/`
 closes the help. While you type a filter, `q` and `?` are typed into it, and
 `Ctrl+/` still closes the help. Keys that some terminals do not send are
-dimmed. A note under "Anywhere" names keys there that need `Esc` first when a
-menu, the switcher, the input history or another overlay is open; `Alt+A`,
-`Alt+↑`, `Alt+↓` and, but in the help, `Ctrl+/` need it too. The list grows as
-apron-tui does: a key shows in it once it works. In selection mode the status
-bar says `? help`.
+dimmed. A note under "Anywhere" names keys there that need `Esc` first when
+a menu, the switcher, the input history or another overlay is open. The list
+grows as apron-tui does: a key shows in it once it works. In selection mode the
+status bar says `? help`.
 
 The list ends with the version you are running (`/` and `version` finds it), as
 `apron-tui --version` prints it: the version the build was given (a release's
@@ -1869,9 +1868,9 @@ bar above the input says `✎ editing your message (Esc cancels)`.
 
 What you had typed, and its reply, are set aside and come back after `Enter`
 or `Esc`; the edit stays with the room's draft when you switch rooms and back.
-`Enter` saves the new text (unchanged, it saves nothing; empty, it says `empty
-— d in SELECT mode deletes it`), and `Esc` cancels. To delete the message
-instead, press `Esc` until the badge says `SELECT` (the first one cancels the
+`Enter` saves the new text (unchanged, it saves nothing; empty, it says
+`empty — d on the message deletes it`), and `Esc` cancels. To delete the message
+instead, press `Esc` until the badge says `MESSAGES` (the first one cancels the
 edit; a reply that came back is cancelled too), move to the message, and press
 `d`. While you edit, a line that starts with `/` is text, not a command.
 

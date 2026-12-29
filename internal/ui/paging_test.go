@@ -436,8 +436,8 @@ func TestCRLFSelectionGapRow(t *testing.T) {
 	keys(m, "enter")
 	step(m, time.Second)
 	keys(m, "ctrl+j")
-	if len(*asks) != n+5 || badges(m) != "INSERT>SELECT" {
-		t.Errorf("cr: Enter, then a \\n a second later: %d asks, stack %s; want 5, INSERT>SELECT",
+	if len(*asks) != n+5 || badges(m) != "WRITE>MESSAGES" {
+		t.Errorf("cr: Enter, then a \\n a second later: %d asks, stack %s; want 5, WRITE>MESSAGES",
 			len(*asks)-n, badges(m))
 	}
 }

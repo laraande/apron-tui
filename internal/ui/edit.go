@@ -463,7 +463,7 @@ func (m *Shell) cancelEdit() bool {
 	return true
 }
 
-// endEdit puts the room's draft and its reply back, the input in INSERT
+// endEdit puts the room's draft and its reply back, the input in WRITE
 // (B5).
 func (m *Shell) endEdit() {
 	a, thread, closed := m.edit.aside, m.edit.thread, m.edit.closed
@@ -493,7 +493,7 @@ func (m *Shell) saveEdit() tea.Cmd {
 		return nil
 	}
 	if strings.TrimSpace(text) == "" {
-		return m.say("empty"+m.glyphs().dash+"d in SELECT mode deletes it", stWarn)
+		return m.say("empty"+m.glyphs().dash+"d on the message deletes it", stWarn)
 	}
 	if !m.reading() {
 		return m.postEdit()

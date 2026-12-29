@@ -247,7 +247,7 @@ func TestNextUnreadNone(t *testing.T) {
 func TestNextUnreadOpens(t *testing.T) {
 	m := nextShell()
 	keys(m, "esc", "left", "j", "j", "j", "j", "n")
-	if m.cur.id != "ops" || badges(m) != "WRITE>MESSAGES" && badges(m) != "INSERT>SELECT" {
+	if m.cur.id != "ops" || badges(m) != "WRITE>MESSAGES" {
 		t.Errorf("from the list: %v %s", m.cur, badges(m))
 	}
 	m = nextShell()
@@ -606,7 +606,8 @@ func TestHelpWithCtrlSlash(t *testing.T) {
 	}
 	m, _ := outShell(Options{}, 100, 60)
 	keys(m, "f1")
-	if s := plainScreen(m); strings.Count(s, "Ctrl+/") != 1 || strings.Contains(s, "Ctrl+_") {
+	// Once as a key, and once in the note under Anywhere (B3).
+	if s := plainScreen(m); strings.Count(s, "F1, Ctrl+/ ") != 1 || strings.Count(s, "Ctrl+/") != 2 || strings.Contains(s, "Ctrl+_") {
 		t.Errorf("the help:\n%s", s)
 	}
 }

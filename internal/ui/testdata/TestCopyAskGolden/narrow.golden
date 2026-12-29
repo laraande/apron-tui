@@ -13,4 +13,4 @@ Bob  14:30
 ▶ two                                       
 ────────────────────────────────────────────
 ›                                           
- SELECT  copy 2 lines? y/N      y yes · n no
+ MESSAGES  copy 2 lines? y/N    y yes · n no

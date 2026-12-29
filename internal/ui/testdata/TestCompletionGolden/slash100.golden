@@ -27,5 +27,5 @@
                         [2m│[m [2m│[m  [1m/nick[m            [2mSet your name: /nick <name>[m            [2m│[m              
 [2m────────────────────────┴─[m[2m└────────────────────────────────────────────── 1–8 of 24 ─┘[m[2m──────────────[m
 [1m› [m/                                                                                                 
-[1;44;30m INSERT [m live[2m · [mExample Chat                                      [2m↑↓ move · Enter choose · Esc close[m
+[1;44;30m WRITE [m live[2m · [mExample Chat                                       [2m↑↓ move · Enter choose · Esc close[m
 -- cursor 3,28

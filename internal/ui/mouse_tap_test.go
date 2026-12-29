@@ -76,7 +76,7 @@ func selText(m *Shell) string {
 
 // The modes a tap comes from: the input, selection mode on the newest
 // message, the sidebar cursor over it.
-var tapFrom = map[string][]string{"INSERT": nil, "SELECT": {"esc"}, "ROOMS": {"esc", "h"}}
+var tapFrom = map[string][]string{"WRITE": nil, "MESSAGES": {"esc"}, "ROOMS": {"esc", "h"}}
 
 // C10, B6: a tap on a room in the sidebar switches to it and keeps the
 // mode: from the input the input; from selection mode and the cursor,
@@ -90,13 +90,13 @@ func TestMouseTapSidebarRoom(t *testing.T) {
 			keys(m, ks...)
 			keys(want, ks...)
 			tapSideText(t, m, "#ops")
-			if from == "INSERT" {
+			if from == "WRITE" {
 				keys(want, "alt+2")
 			} else {
 				keys(want, "2")
 			}
 			wantTop := modeSelection
-			if from == "INSERT" {
+			if from == "WRITE" {
 				wantTop = modeInput
 			}
 			if m.cur.id != "o" || m.top() != wantTop || m.inRooms() || m.pv.sel != want.pv.sel || m.pv.hasSel != want.pv.hasSel || m.cur != want.cur {

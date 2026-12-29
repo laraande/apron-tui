@@ -15,5 +15,5 @@
                                                                         
                                                                         
                                                                         
-[1;44;30m INSERT [m [1;33minsecure connection to ws://chat.example/ws: sign in? y/N[m      
+[1;44;30m WRITE [m [1;33minsecure connection to ws://chat.example/ws: sign in? y/N[m       
 -- cursor 31,9

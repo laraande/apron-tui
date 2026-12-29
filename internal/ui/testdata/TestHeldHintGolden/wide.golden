@@ -27,5 +27,5 @@
                         [2m│[m [2m▏ [mnotes are out too                                                       
 [2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
 [1m› [mx                                                                                                 
-[1;44;30m INSERT [m [33munread messages above are not loaded · /read marks this room read[m                          
+[1;44;30m WRITE [m [33munread messages above are not loaded · /read marks this room read[m               [2mEsc messages[m
 -- cursor 3,28

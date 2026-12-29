@@ -21,5 +21,5 @@
               [2m|[m [2m|[m[7m> [m[7m/leave[m[7m  [m[7mLeave this room or thread: /leave[m[7m [m[2m|[m          
 [2m--------------+-[m[2m+--------------------------------------------+[m[2m----------[m
 [2m> [m/leave                                                                
-[1;7m INSERT [m [1mleave [p] ada, bob? y/N[m                                        
+[1;7m WRITE [m [1mleave [p] ada, bob? y/N[m                                         
 -- no cursor

@@ -7,5 +7,5 @@
                                                            
 [2m───────────────────────────────────────────────────────────[m
 [1m› [m                                                         
-[1;44;30m INSERT [m reconnecting[2m · [mExample Chat[2m · [mconnection refused  
+[1;44;30m WRITE [m reconnecting[2m · [mExample Chat[2m · [mconnection refused   
 -- cursor 2,8

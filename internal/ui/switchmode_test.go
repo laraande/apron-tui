@@ -62,7 +62,7 @@ func TestCursorEnterSelectsGolden(t *testing.T) {
 			m := switchShell(t, 100, 24, opsRecs(40), tc.r, &now)
 			feed(m, dark)
 			keys(m, "esc", "left", "j", "enter")
-			if m.cur.id != "o" || badges(m) != "INSERT>SELECT" {
+			if m.cur.id != "o" || badges(m) != "WRITE>MESSAGES" {
 				t.Fatalf("Enter on #ops: current %q, stack %s", m.cur.id, badges(m))
 			}
 			checkGrid(t, m, 100, 24)
@@ -76,7 +76,7 @@ func TestCursorEnterSelectsGolden(t *testing.T) {
 func enterOps(t *testing.T, m *Shell) {
 	t.Helper()
 	keys(m, "esc", "left", "j", "enter")
-	if m.cur.id != "o" || badges(m) != "INSERT>SELECT" {
+	if m.cur.id != "o" || badges(m) != "WRITE>MESSAGES" {
 		t.Fatalf("Enter on #ops: current %q, stack %s", m.cur.id, badges(m))
 	}
 }
@@ -110,7 +110,7 @@ func TestSwitchSelectsFirstUnreadOrBottom(t *testing.T) {
 	feed(m, privateNotice("/topic needs the ops role in #general."))
 	keys(m, "esc", "left", "k", "enter")
 	items := m.items()
-	if m.cur.id != "g" || badges(m) != "INSERT>SELECT" || !items[len(items)-1].notice {
+	if m.cur.id != "g" || badges(m) != "WRITE>MESSAGES" || !items[len(items)-1].notice {
 		t.Fatalf("current %q, stack %s, last a notice %v", m.cur.id, badges(m), items[len(items)-1].notice)
 	}
 	if !selIs(m, len(items)-1) {
@@ -178,11 +178,11 @@ func TestSwitchWithUnsentSelectsFirstUnread(t *testing.T) {
 		m := switchShell(t, 100, 24, opsRecs(40), 20, &now)
 		unsentOps(m)
 		keys(m, append(append([]string{"ctrl+k"}, typed("ops")...), "enter")...)
-		if m.cur.id != "o" || badges(m) != "INSERT" {
+		if m.cur.id != "o" || badges(m) != "WRITE" {
 			t.Fatalf("Ctrl+K ops: current %q, stack %s", m.cur.id, badges(m))
 		}
 		keys(m, "up")
-		if o := m.selOut(); badges(m) != "INSERT>SELECT" || o == nil || o.e.Key != 2 {
+		if o := m.selOut(); badges(m) != "WRITE>MESSAGES" || o == nil || o.e.Key != 2 {
 			t.Errorf("Up: stack %s, selected %+v; want the newest unsent post", badges(m), m.pv.sel)
 		}
 	})
@@ -213,11 +213,11 @@ func TestCursorCtrlNThenRight(t *testing.T) {
 	var now time.Time
 	m := switchShell(t, 100, 24, opsRecs(40), 20, &now)
 	keys(m, "esc", "left", "ctrl+n")
-	if m.cur.id != "o" || m.cursor != m.cur || badges(m) != "INSERT>SELECT>ROOMS" {
+	if m.cur.id != "o" || m.cursor != m.cur || badges(m) != "WRITE>MESSAGES>ROOMS" {
 		t.Fatalf("Ctrl+N: current %q, cursor %+v, stack %s", m.cur.id, m.cursor, badges(m))
 	}
 	keys(m, "right")
-	if badges(m) != "INSERT>SELECT" || !selIs(m, m.panes[m.cur].divK) {
+	if badges(m) != "WRITE>MESSAGES" || !selIs(m, m.panes[m.cur].divK) {
 		t.Errorf("Right: stack %s; want the first unread message selected", badges(m))
 	}
 }
@@ -231,8 +231,8 @@ func TestSwitchInSelectionReads(t *testing.T) {
 		sw   func(m *Shell)
 		mode string
 	}{
-		{"selection", func(m *Shell) { enterOps(t, m) }, "INSERT>SELECT"},
-		{"input", func(m *Shell) { keys(m, append(append([]string{"ctrl+k"}, typed("ops")...), "enter")...) }, "INSERT"},
+		{"selection", func(m *Shell) { enterOps(t, m) }, "WRITE>MESSAGES"},
+		{"input", func(m *Shell) { keys(m, append(append([]string{"ctrl+k"}, typed("ops")...), "enter")...) }, "WRITE"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var now time.Time
@@ -298,7 +298,7 @@ func TestAddServerFollowInSelection(t *testing.T) {
 	m := addedShell(t)
 	keys(m, "esc")
 	feed(m, newRooms()...)
-	if m.cur != (roomRef{2, "lobby"}) || badges(m) != "INSERT>SELECT" {
+	if m.cur != (roomRef{2, "lobby"}) || badges(m) != "WRITE>MESSAGES" {
 		t.Fatalf("current %+v, stack %s", m.cur, badges(m))
 	}
 	recs := make([]rec, 4)
@@ -323,7 +323,7 @@ func TestAddServerFollowInSelection(t *testing.T) {
 func TestAddServerListedStaysInInput(t *testing.T) {
 	m, _, _ := addShell(t, SignInOutcome{User: ada()})
 	addLineCmd(m, "/add-server wss://home.example")
-	if first, _ := m.firstRoom(1); m.cur != first || badges(m) != "INSERT" {
+	if first, _ := m.firstRoom(1); m.cur != first || badges(m) != "WRITE" {
 		t.Errorf("current %+v, stack %s; want Home Lab's first room, the input", m.cur, badges(m))
 	}
 }

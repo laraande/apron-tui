@@ -415,15 +415,15 @@ var typingModes = []struct {
 	badge string
 	setup func(*Shell)
 }{
-	{"insert", "INSERT", func(*Shell) {}},
-	{"select", "SELECT", func(m *Shell) { keys(m, "esc") }},
+	{"insert", "WRITE", func(*Shell) {}},
+	{"select", "MESSAGES", func(m *Shell) { keys(m, "esc") }},
 	{"rooms", "ROOMS", func(m *Shell) { keys(m, "esc", "left") }},
 	{"react", "REACT", func(m *Shell) { m.push(modeReact) }},
 	{"reply", "REPLY", func(m *Shell) { keys(m, "up", "r") }},
 	{"edit", "EDIT", func(m *Shell) { keys(m, "up", "k", "e") }},
 	{"titled", "THREAD", func(m *Shell) { keys(m, "up", "t") }},
-	{"completion", "INSERT", func(m *Shell) { keys(m, "/") }},
-	{"a menu", "INSERT", func(m *Shell) { m.menu = &muteMenu{} }},
+	{"completion", "WRITE", func(m *Shell) { keys(m, "/") }},
+	{"a menu", "WRITE", func(m *Shell) { m.menu = &muteMenu{} }},
 }
 
 // typingModeShell is a shell with its own message to edit, in mode k of

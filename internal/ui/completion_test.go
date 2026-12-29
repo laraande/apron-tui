@@ -67,7 +67,7 @@ func compNames(m *Shell) ([]string, string) {
 var helpOrder = []string{"/keys", "/help", "/prefs", "/mute", "/unmute", "/status", "/log", "/nick", "/join", "/create", "/create-private", "/thread", "/leave", "/rename", "/topic", "/invite", "/remove", "/reconnect", "/mouse", "/read", "/read all", "/set return", "/add-server", "/quit"}
 
 // C1 (B1, B2, B13): `/` as the first character shows the popup with the
-// help's commands in its order, the badge stays INSERT and the status
+// help's commands in its order, the badge stays WRITE and the status
 // bar's hint is the popup's. A command that does not work, /upload and
 // /notify have no row, and the rows are the table's: a new command with
 // a run comes with its row.
@@ -81,10 +81,10 @@ func TestCompletionRows(t *testing.T) {
 	if !m.compShown() || !slices.Equal(names, helpOrder) || chosen != "/keys" {
 		t.Fatalf("shown %v, rows %q, chosen %q", m.compShown(), names, chosen)
 	}
-	if got := badges(m); got != "INSERT" {
+	if got := badges(m); got != "WRITE" {
 		t.Errorf("stack %s", got)
 	}
-	if bar := statusBar(m); !strings.HasPrefix(bar, " INSERT ") || !strings.HasSuffix(strings.TrimRight(bar, " "), "↑↓ move · Enter choose · Esc close") {
+	if bar := statusBar(m); !strings.HasPrefix(bar, " WRITE ") || !strings.HasSuffix(strings.TrimRight(bar, " "), "↑↓ move · Enter choose · Esc close") {
 		t.Errorf("status bar %q", bar)
 	}
 	for _, n := range []string{"/members", "/upload", "/notify"} {
@@ -338,7 +338,7 @@ func TestCompletionEsc(t *testing.T) {
 	m, _ := compShell()
 	keys(m, typed("/re")...)
 	cpress(m, "esc")
-	if m.compShown() || string(m.draft) != "/re" || badges(m) != "INSERT" {
+	if m.compShown() || string(m.draft) != "/re" || badges(m) != "WRITE" {
 		t.Fatalf("Esc: shown %v, draft %q, stack %s", m.compShown(), string(m.draft), badges(m))
 	}
 	keys(m, "a")
@@ -346,12 +346,12 @@ func TestCompletionEsc(t *testing.T) {
 		t.Errorf("typing on: shown %v, draft %q", m.compShown(), string(m.draft))
 	}
 	cpress(m, "tab")
-	if !m.compShown() || badges(m) != "INSERT" {
+	if !m.compShown() || badges(m) != "WRITE" {
 		t.Errorf("Tab: shown %v", m.compShown())
 	}
 	// Esc, with it closed, is the input's: selection mode.
 	cpress(m, "esc", "esc")
-	if badges(m) != "INSERT>SELECT" || string(m.draft) != "/rea" {
+	if badges(m) != "WRITE>MESSAGES" || string(m.draft) != "/rea" {
 		t.Errorf("second Esc: stack %s, draft %q", badges(m), string(m.draft))
 	}
 	// A sent draft starts afresh.
@@ -382,7 +382,7 @@ func TestCompletionEsc(t *testing.T) {
 		m.setPos(len(m.draft))
 		feed(m)
 		cpress(m, "tab")
-		if m.compShown() || string(m.draft) != d || badges(m) != "INSERT" {
+		if m.compShown() || string(m.draft) != d || badges(m) != "WRITE" {
 			t.Errorf("Tab on %q: shown %v, draft %q, stack %s", d, m.compShown(), string(m.draft), badges(m))
 		}
 	}
@@ -440,7 +440,7 @@ func TestCompletionCloses(t *testing.T) {
 		m, _ = compShell()
 		keys(m, typed("/re")...)
 		cpress(m, k)
-		if m.compShown() || badges(m) != "INSERT>SELECT" || string(m.draft) != "/re" {
+		if m.compShown() || badges(m) != "WRITE>MESSAGES" || string(m.draft) != "/re" {
 			t.Errorf("%s: shown %v, stack %s, draft %q", k, m.compShown(), badges(m), string(m.draft))
 		}
 	}
@@ -452,7 +452,7 @@ func TestCompletionCloses(t *testing.T) {
 func TestCompletionOtherKeys(t *testing.T) {
 	for _, tc := range []struct {
 		key, stack string
-	}{{"ctrl+k", "INSERT>SWITCH"}, {"f1", "INSERT>HELP"}, {"f2", "INSERT>PREFS"}, {"f3", "INSERT>SERVER"}} {
+	}{{"ctrl+k", "WRITE>SWITCH"}, {"f1", "WRITE>HELP"}, {"f2", "WRITE>PREFS"}, {"f3", "WRITE>SERVER"}} {
 		m, _ := compShell()
 		keys(m, typed("/re")...)
 		cpress(m, tc.key)
@@ -484,7 +484,7 @@ func TestCompletionOtherKeys(t *testing.T) {
 	m, _ = compShell()
 	keys(m, typed("/re")...)
 	cpress(m, "alt+k")
-	if m.compShown() || string(m.draft) != "/rek" || badges(m) != "INSERT" {
+	if m.compShown() || string(m.draft) != "/rek" || badges(m) != "WRITE" {
 		t.Errorf("Alt+k: shown %v, draft %q, stack %s", m.compShown(), string(m.draft), badges(m))
 	}
 	// Alt+Up with a binding is not Esc, then Up: the room before, the
@@ -493,7 +493,7 @@ func TestCompletionOtherKeys(t *testing.T) {
 	keys(m, typed("/re")...)
 	from := m.cur
 	cpress(m, "alt+up")
-	if m.cur == from || badges(m) != "INSERT" {
+	if m.cur == from || badges(m) != "WRITE" {
 		t.Errorf("Alt+Up: room %v, stack %s", m.cur, badges(m))
 	}
 	cpress(m, "alt+down")
@@ -553,7 +553,7 @@ func TestCompletionMouse(t *testing.T) {
 	} {
 		sel := m.comp.sel
 		feed(m, msgs...)
-		if badges(m) != "INSERT" || !m.compShown() || m.comp.sel != sel || string(m.draft) != "/re" || m.cur != (roomRef{0, "general"}) {
+		if badges(m) != "WRITE" || !m.compShown() || m.comp.sel != sel || string(m.draft) != "/re" || m.cur != (roomRef{0, "general"}) {
 			t.Fatalf("%v: stack %s, shown %v, draft %q, room %v", msgs, badges(m), m.compShown(), string(m.draft), m.cur)
 		}
 	}
@@ -562,7 +562,7 @@ func TestCompletionMouse(t *testing.T) {
 	}
 	cpress(m, "esc")
 	feed(m, wheelAt(tea.MouseWheelUp, 60, 5))
-	if badges(m) != "INSERT>SELECT" {
+	if badges(m) != "WRITE>MESSAGES" {
 		t.Errorf("closed, the wheel did nothing: %s", badges(m))
 	}
 }

@@ -1157,7 +1157,7 @@ func TestThreadAsideLines(t *testing.T) {
 	}
 }
 
-// C19 (B16): the help lists `t` only with rooms; SELECT's hint does not.
+// C19 (B16): the help lists `t` only with rooms; MESSAGES's hint does not.
 func TestThreadKeyHelp(t *testing.T) {
 	const words = "Start a thread from the message"
 	listed := func(m *Shell) bool {
@@ -1178,7 +1178,7 @@ func TestThreadKeyHelp(t *testing.T) {
 	}
 	m, _, _ = titleShell(Options{}, 200, 30)
 	keys(m, "up")
-	if got := lastRow(m); !strings.Contains(got, " SELECT ") || strings.Contains(got, "thread") {
+	if got := lastRow(m); !strings.Contains(got, " MESSAGES ") || strings.Contains(got, "thread") {
 		t.Errorf("status %q", got)
 	}
 }

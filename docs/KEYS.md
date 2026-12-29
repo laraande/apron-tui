@@ -64,7 +64,7 @@ apps use for editing.
 
 ## Writing
 
-The status bar says `WRITE` here (`INSERT` until M4.1).
+The status bar says `WRITE` here.
 
 | Action | Key | Built | Why |
 |---|---|---|---|
@@ -89,8 +89,8 @@ The status bar says `WRITE` here (`INSERT` until M4.1).
 
 ## On a message
 
-`Esc` or `↑` gets here, and the status bar says `MESSAGES` (`SELECT` until
-M4.1). A letter works directly or in the menu that `Enter` opens.
+`Esc` or `↑` gets here, and the status bar says `MESSAGES`. A letter works
+directly or in the menu that `Enter` opens.
 
 | Action | Key | Built | Why |
 |---|---|---|---|

@@ -87,7 +87,7 @@ func TestKeysOfLaterSlicesDoNothing(t *testing.T) {
 	if cmd := keys(m, "ctrl+u", "tab", "ctrl+y", "enter", "esc", "j", "G", "m"); cmd != nil {
 		t.Errorf("a command: %v", cmd)
 	}
-	if got := badges(m); got != "INSERT>SELECT" || len(m.draft) != 0 {
+	if got := badges(m); got != "WRITE>MESSAGES" || len(m.draft) != 0 {
 		t.Errorf("stack %s, draft %q", got, string(m.draft))
 	}
 }
@@ -105,20 +105,20 @@ func TestHelpKeys(t *testing.T) {
 		filter    string
 		filtering bool
 	}{
-		{[]string{"?"}, "INSERT", "", false}, // types in the input
-		{[]string{"backspace", "esc", "?"}, "INSERT>SELECT>HELP", "", false},
-		{[]string{"?"}, "INSERT>SELECT", "", false}, // ? closes it (M4.1a1, B13)
-		{[]string{"?", "f1", "i", "x"}, "INSERT>SELECT>HELP", "", false},
-		{[]string{"q"}, "INSERT>SELECT", "", false},
-		{[]string{"i", "f1"}, "INSERT>HELP", "", false},
-		{[]string{"/"}, "INSERT>HELP", "", true},
-		{typed("q?sel"), "INSERT>HELP", "q?sel", true}, // q types in the filter
-		{[]string{"backspace", "backspace", "backspace", "backspace"}, "INSERT>HELP", "q", true},
-		{[]string{"backspace", "enter"}, "INSERT>HELP", "", false},
-		{[]string{"/", "s", "e", "l", "enter"}, "INSERT>HELP", "sel", false},
-		{[]string{"esc"}, "INSERT>HELP", "", false}, // the filter first
-		{[]string{"/", "x", "esc"}, "INSERT>HELP", "", false},
-		{[]string{"esc"}, "INSERT", "", false}, // then the help
+		{[]string{"?"}, "WRITE", "", false}, // types in the input
+		{[]string{"backspace", "esc", "?"}, "WRITE>MESSAGES>HELP", "", false},
+		{[]string{"?"}, "WRITE>MESSAGES", "", false}, // ? closes it (M4.1a1, B13)
+		{[]string{"?", "f1", "i", "x"}, "WRITE>MESSAGES>HELP", "", false},
+		{[]string{"q"}, "WRITE>MESSAGES", "", false},
+		{[]string{"i", "f1"}, "WRITE>HELP", "", false},
+		{[]string{"/"}, "WRITE>HELP", "", true},
+		{typed("q?sel"), "WRITE>HELP", "q?sel", true}, // q types in the filter
+		{[]string{"backspace", "backspace", "backspace", "backspace"}, "WRITE>HELP", "q", true},
+		{[]string{"backspace", "enter"}, "WRITE>HELP", "", false},
+		{[]string{"/", "s", "e", "l", "enter"}, "WRITE>HELP", "sel", false},
+		{[]string{"esc"}, "WRITE>HELP", "", false}, // the filter first
+		{[]string{"/", "x", "esc"}, "WRITE>HELP", "", false},
+		{[]string{"esc"}, "WRITE", "", false}, // then the help
 	}
 	for i, s := range steps {
 		keys(m, s.keys...)
@@ -158,8 +158,8 @@ func TestHelpFilter(t *testing.T) {
 		want   []string // the names listed
 	}{
 		{"", []string{"Go to a room, or read it", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "Next unread room", "Room by number",
-			"Older message", "Newer message", "Page down", "Page up", "This help", "Preferences", "Server panel", "Send", "New line", "Selection mode", "Selection mode, input empty", "The text stays",
-			"Input history", "Open the list, on a /, #, @ or : word", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Move in the list", "Put the name in the draft", "Close the list, the text stays", "Next unread room", "Room by number", "Back to the input", "Older message", "Newer message", "Oldest message, or load",
+			"Older message", "Newer, then write (↓)", "Page down", "Page up", "This help", "Preferences", "Server panel", "Send", "New line", "To the messages", "To the messages, input empty", "The text stays",
+			"Input history", "Open the list, on a /, #, @ or : word", "Delete backward", "Cursor left", "Cursor right", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Move in the list", "Put the name in the draft", "Close the list, the text stays", "Next unread room", "Room by number", "Back to the input", "Older message", "Newer, then write (↓)", "Oldest message, or load",
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry, or read again", "Discard unsent message", "Delete your message", "Discard, as d does", "Edit unsent message", "Edit your message", "Move a message", "Start a thread from the message", "React to the message", "This help",
 			"Preferences", "Server panel", "Reply to the message", "Copy the text", "Copy a link", "View the picture that p opened, or the text", "List the links", "Show or close image previews", "Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Next unread room", "Room by number", "Back to the input", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Copy a link", "Edit config.toml, then apply it",
@@ -168,7 +168,7 @@ func TestHelpFilter(t *testing.T) {
 		{"add-server", []string{"Sign in to the server at <address>"}},
 		{"return", []string{"What Return does: cr, or lf where it sends \\n"}},
 		{"config", []string{"Edit config.toml, then apply it", "Read config.toml again, apply it"}},
-		{"message", []string{"Older message", "Newer message", "Older message", "Newer message", "Oldest message, or load", "Newest message", "Discard unsent message", "Delete your message", "Edit unsent message", "Edit your message", "Move a message", "Start a thread from the message", "React to the message", "Reply to the message", "Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Back to the messages", "Mark read past unloaded messages"}},
+		{"message", []string{"Older message", "To the messages", "To the messages, input empty", "Older message", "Oldest message, or load", "Newest message", "Discard unsent message", "Delete your message", "Edit unsent message", "Edit your message", "Move a message", "Start a thread from the message", "React to the message", "Reply to the message", "Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Back to the messages", "Mark read past unloaded messages"}},
 		// m in selection and /read, /read all (slice M2.4b, B10).
 		{"/read", []string{"Mark read past unloaded messages"}},
 		// Ctrl+T and /reconnect (slice M2.4d, B10).
@@ -191,7 +191,7 @@ func TestHelpFilter(t *testing.T) {
 		{"f2", []string{"Preferences"}},
 		{"f3", []string{"Server panel"}},
 		{"tab", []string{"Open the list, on a /, #, @ or : word", "Move in the list", "Next or previous server"}},
-		{"SEL", []string{"Selection mode", "Selection mode, input empty"}},
+		{"TO THE MESSAGES", []string{"To the messages", "To the messages, input empty", "Back to the messages"}},
 		{"ctrl+", []string{"Go to a room, or read it", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "This help", "New line", "Input history", "Delete backward", "Delete the line", "Move in the list"}},
 		{"room", []string{"Go to a room, or read it", "Next room", "Previous room", "Next unread room", "Room by number", "Next unread room", "Room by number", "Rooms in the sidebar",
 			"Next unread room", "Room by number", "Last room", "Mute or unmute this room", "Mute or unmute this room", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Start a thread in this room: /thread <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)"}},
@@ -261,13 +261,13 @@ func TestHelpGolden(t *testing.T) {
 		{"phone", Options{}, 44, 22, []string{"f1"}},
 		{"nocolor", Options{NoColor: true}, 72, 22, []string{"f1"}},
 		{"ascii", Options{ASCII: true}, 72, 22, []string{"f1"}},
-		{"filtering", Options{}, 72, 22, []string{"f1", "/", "s", "e", "l"}},
-		{"filtered", Options{}, 72, 22, []string{"f1", "/", "s", "e", "l", "enter"}},
+		{"filtering", Options{}, 72, 22, []string{"f1", "/", "t", "o", " ", "t", "h", "e"}},
+		{"filtered", Options{}, 72, 22, []string{"f1", "/", "t", "o", " ", "t", "h", "e", "enter"}},
 		{"nomatch", Options{}, 72, 22, []string{"f1", "/", "z", "z"}},
 		// Slice M2.3f: /add-server is listed, as it works.
 		{"addserver", Options{}, 72, 22, []string{"f1", "/", "a", "d", "d", "-", "s", "enter"}},
-		{"filteringlong", Options{}, 30, 8, []string{"f1", "/", "s", "e", "l", "e", "c", "t", "i", "o", "n", " ", "m", "o", "d", "e", " ", "i", "n", "p", "u", "t"}},
-		{"filteredlong", Options{}, 30, 8, []string{"f1", "/", "s", "e", "l", "e", "c", "t", "i", "o", "n", " ", "m", "o", "d", "e", " ", "i", "n", "p", "u", "t", "enter"}},
+		{"filteringlong", Options{}, 30, 8, []string{"f1", "/", "t", "o", " ", "t", "h", "e", " ", "m", "e", "s", "s", "a", "g", "e", "s", ",", " ", "i", "n", "p", "u", "t"}},
+		{"filteredlong", Options{}, 30, 8, []string{"f1", "/", "t", "o", " ", "t", "h", "e", " ", "m", "e", "s", "s", "a", "g", "e", "s", ",", " ", "i", "n", "p", "u", "t", "enter"}},
 		{"scroll", Options{}, 72, 14, []string{"f1"}},
 		{"scrolled", Options{}, 72, 14, []string{"f1", "j", "j", "j", "j", "j", "j", "j", "j", "j", "j"}},
 		{"min30x8", Options{}, 30, 8, []string{"f1"}},
@@ -275,7 +275,7 @@ func TestHelpGolden(t *testing.T) {
 		// fix/help-text-server: /help is an entry of its own in Commands,
 		// under /keys, in the box and on the phone, its text whole at both.
 		{"commands", Options{}, 72, 28, []string{"f1", "/", "h", "e", "l", "p", "enter"}},
-		{"commandsphone", Options{}, 44, 22, []string{"f1", "/", "h", "e", "l", "p", "enter"}},
+		{"commandsphone", Options{}, 44, 23, []string{"f1", "/", "h", "e", "l", "p", "enter"}},
 		// The version, last in the list: whole in the box, wrapped on the
 		// phone, and found by the filter.
 		{"version", Options{Version: longVersion}, 72, 22, []string{"f1", "/", "v", "e", "r", "s", "i", "o", "n", "enter"}},
@@ -483,8 +483,8 @@ func TestHelpHintInSelection(t *testing.T) {
 // with an empty filter and while an Anywhere entry matches (Page up is
 // one).
 func TestHelpAnywhereNote(t *testing.T) {
-	const note = "In a menu, the switcher, the input history or another overlay, Esc first for F1–F3, Ctrl+N/P, Alt+1–9, PgUp/PgDn and Shift+↑/↓; in the view also Ctrl+O, Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
-	const asciiNote = "In a menu, the switcher, the input history or another overlay, Esc first for F1-F3, Ctrl+N/P, Alt+1-9, PgUp/PgDn and Shift+Up/Down; in the view also Ctrl+O, Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
+	const note = "In a menu, the switcher, the input history or another overlay, Esc first for F1–F3, Ctrl+/, Ctrl+N/P, Alt+A, Alt+1–9, Alt+↑/↓, PgUp/PgDn and Shift+↑/↓; in the view also Ctrl+O, Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
+	const asciiNote = "In a menu, the switcher, the input history or another overlay, Esc first for F1-F3, Ctrl+/, Ctrl+N/P, Alt+A, Alt+1-9, Alt+Up/Down, PgUp/PgDn and Shift+Up/Down; in the view also Ctrl+O, Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
 	noteOf := func(rows []line) string {
 		var words []string
 		in := false
@@ -524,9 +524,9 @@ func TestHelpAnywhereNote(t *testing.T) {
 		for _, r := range rows {
 			plain = append(plain, strings.TrimSpace(linePlain(r)))
 		}
-		at, next := slices.IndexFunc(plain, func(s string) bool { return strings.HasPrefix(s, "In a menu,") }), slices.Index(plain, "While typing")
+		at, next := slices.IndexFunc(plain, func(s string) bool { return strings.HasPrefix(s, "In a menu,") }), slices.Index(plain, "Writing")
 		if at < 0 || next < at || !strings.HasPrefix(plain[0], "Anywhere") {
-			t.Errorf("width %d: note at %d, While typing at %d, first %q", tc.w, at, next, plain[0])
+			t.Errorf("width %d: note at %d, Writing at %d, first %q", tc.w, at, next, plain[0])
 		}
 	}
 	for _, f := range []struct {
@@ -538,6 +538,18 @@ func TestHelpAnywhereNote(t *testing.T) {
 		keys(m, typed(f.typed)...)
 		if got := noteOf(m.helpRows(72)) != ""; got != f.shown {
 			t.Errorf("filter %q: note shown %v, want %v", f.typed, got, f.shown)
+		}
+	}
+}
+
+// B18 (M4.1a1): the entry that names Down's way back to the input is
+// shown whole at 100 columns, in both groups that list it.
+func TestHelpNewerShownWhole(t *testing.T) {
+	for want, o := range map[string]Options{"Newer, then write (↓) ": {}, "Newer, then write (Down) ": {ASCII: true}} {
+		m, _ := outShell(o, 100, 70)
+		keys(m, "f1")
+		if s := plainScreen(m); strings.Count(s, want) != 2 {
+			t.Errorf("%q not shown twice:\n%s", want, s)
 		}
 	}
 }
@@ -569,7 +581,7 @@ func TestHelpRowSaysServerMayAnswer(t *testing.T) {
 			}
 		}
 	}
-	for key, want := range map[string]string{"/help": "Commands: " + helpWant, "/keys": "Commands: " + keysWant, "?": "Selection mode (Esc): " + keysWant, "f1": anywhereTitle + ": " + keysWant} {
+	for key, want := range map[string]string{"/help": "Commands: " + helpWant, "/keys": "Commands: " + keysWant, "?": "Messages (Esc): " + keysWant, "f1": anywhereTitle + ": " + keysWant} {
 		if !slices.Contains(shown[key], want) {
 			t.Errorf("help overlay %s: %q; want %q among them", key, shown[key], want)
 		}

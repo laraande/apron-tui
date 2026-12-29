@@ -23,5 +23,5 @@
 [2m┆ [m[2mback in 10 min[m                            
 [2m────────────────────────────────────────────[m
 [1m› [m                                          
-[1;44;30m INSERT [m live[2m · [m3 unsent[2m · [m[1;31m1 failed[m         
+[1;44;30m WRITE [m live[2m · [m3 unsent[2m · [m[1;31m1 failed[m          
 -- cursor 2,24

@@ -288,7 +288,7 @@ func TestCtrlCAsks(t *testing.T) {
 	if cmd := keys(m, "ctrl+c"); quits(cmd) || m.confirm == nil {
 		t.Fatal("Ctrl+C did not ask")
 	}
-	if got, want := linePlain(m.status(100)), " INSERT  quit and drop 3 unsent, 1 may still post? y/N"; !strings.HasPrefix(got, want) || !strings.HasSuffix(got, "y yes · n no") || strings.Count(got, "unsent") != 1 {
+	if got, want := linePlain(m.status(100)), " WRITE  quit and drop 3 unsent, 1 may still post? y/N"; !strings.HasPrefix(got, want) || !strings.HasSuffix(got, "y yes · n no") || strings.Count(got, "unsent") != 1 {
 		t.Errorf("status bar %q, want %q … y yes · n no, the count said once", got, want)
 	}
 	keys(m, "n")
@@ -337,7 +337,7 @@ func TestCtrlCAsks(t *testing.T) {
 	m, _ = outShell(Options{}, 44, 26)
 	feed(m, outboxOf(written(post(1, "a", client.Sending), now), post(2, "b", client.Queued)))
 	keys(m, "ctrl+c")
-	if got := strings.TrimSpace(linePlain(m.status(44))); got != "INSERT  quit and drop 2 unsent? y/N" {
+	if got := strings.TrimSpace(linePlain(m.status(44))); got != "WRITE  quit and drop 2 unsent? y/N" {
 		t.Errorf("at 44 columns: %q", got)
 	}
 }
@@ -632,7 +632,7 @@ func TestCtrlCQuestionFollowsOutbox(t *testing.T) {
 	feed(m, outboxOf(post(1, "a", client.Queued), post(2, "b", client.Queued)))
 	keys(m, "ctrl+c")
 	feed(m, outboxOf(post(2, "b", client.Queued)))
-	if got := linePlain(m.status(100)); !strings.HasPrefix(got, " INSERT  quit and drop 1 unsent? y/N") {
+	if got := linePlain(m.status(100)); !strings.HasPrefix(got, " WRITE  quit and drop 1 unsent? y/N") {
 		t.Errorf("status bar %q", got)
 	}
 	feed(m, outboxOf())

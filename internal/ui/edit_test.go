@@ -83,12 +83,12 @@ func TestEditStarts(t *testing.T) {
 		t.Errorf("bar not between the rule and the input:\n%s", plainScreen(m))
 	}
 	checkGrid(t, m, 100, 30)
-	// Esc: the draft is back, the input in INSERT.
+	// Esc: the draft is back, the input in WRITE.
 	keys(m, "esc")
 	if m.editing() || string(m.draft) != "half a thought" || barRow(m) != "" || m.top() != modeInput {
 		t.Errorf("after Esc: editing %v, draft %q, bar %q", m.editing(), string(m.draft), barRow(m))
 	}
-	if st := lastRow(m); !strings.Contains(st, " INSERT ") {
+	if st := lastRow(m); !strings.Contains(st, " WRITE ") {
 		t.Errorf("status %q", st)
 	}
 }
@@ -300,7 +300,7 @@ func TestEditPerRoom(t *testing.T) {
 	if m.editing() || barRow(m) != "" || len(m.draft) != 0 {
 		t.Errorf("other room: editing %v, bar %q, draft %q", m.editing(), barRow(m), string(m.draft))
 	}
-	if st := lastRow(m); !strings.Contains(st, " INSERT ") {
+	if st := lastRow(m); !strings.Contains(st, " WRITE ") {
 		t.Errorf("status %q", st)
 	}
 	keys(m, "ctrl+p")
@@ -349,7 +349,7 @@ func TestEditUnchangedAndEmpty(t *testing.T) {
 	m, _, l = editShell(Options{}, 100, 30)
 	editOnAda(m)
 	keys(m, "ctrl+u", "enter")
-	if !m.editing() || len(l.calls) != 0 || noteText(m) != "empty — d in SELECT mode deletes it" {
+	if !m.editing() || len(l.calls) != 0 || noteText(m) != "empty — d on the message deletes it" {
 		t.Errorf("empty: editing %v, calls %v, note %q", m.editing(), l.calls, noteText(m))
 	}
 	// The phone's 44 columns show the hint whole when the bar holds
@@ -358,13 +358,13 @@ func TestEditUnchangedAndEmpty(t *testing.T) {
 	editOnAda(m)
 	keys(m, "ctrl+u", "enter")
 	rows := strings.Split(plainScreen(m), "\n")
-	if got := strings.TrimSpace(rows[len(rows)-1]); got != "EDIT  empty — d in SELECT mode deletes it" {
+	if got := strings.TrimSpace(rows[len(rows)-1]); got != "EDIT  empty — d on the message deletes it" {
 		t.Errorf("status bar at 44 columns: %q", got)
 	}
 	m, _, _ = editShell(Options{ASCII: true}, 100, 30)
 	editOnAda(m)
 	keys(m, "ctrl+u", "enter")
-	if noteText(m) != "empty - d in SELECT mode deletes it" {
+	if noteText(m) != "empty - d on the message deletes it" {
 		t.Errorf("ascii: note %q", noteText(m))
 	}
 }

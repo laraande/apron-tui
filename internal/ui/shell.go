@@ -142,8 +142,8 @@ type Options struct {
 type mode uint8
 
 const (
-	modeInput     mode = iota // INSERT: the default, always at the bottom
-	modeSelection             // SELECT
+	modeInput     mode = iota // WRITE: the default, always at the bottom
+	modeSelection             // MESSAGES
 	modeHelp                  // HELP: the help overlay (help.go)
 	modeSwitch                // SWITCH: the room switcher (switcher.go)
 	modeRooms                 // ROOMS: the sidebar cursor, over selection mode (cursor.go)
@@ -158,7 +158,7 @@ const (
 func (m mode) badge() string {
 	// Confirm shows the badge of the mode below it (docs/DESIGN.md §8.2;
 	// statusbar.go).
-	return [...]string{"INSERT", "SELECT", "HELP", "SWITCH", "ROOMS", "PREFS", "", "HISTORY", "SERVER", "VIEW", "REACT"}[m]
+	return [...]string{"WRITE", "MESSAGES", "HELP", "SWITCH", "ROOMS", "PREFS", "", "HISTORY", "SERVER", "VIEW", "REACT"}[m]
 }
 
 // serverMsg is an event of server i's session.
@@ -492,7 +492,7 @@ type Shell struct {
 	// row with the ▶.
 	histQuery []rune
 	histSel   int
-	// comp is the completion popup's state over INSERT (completion.go,
+	// comp is the completion popup's state over WRITE (completion.go,
 	// slice M3.1c1).
 	comp completion
 	// confirm is the question of confirm mode, while it is open (paste.go).

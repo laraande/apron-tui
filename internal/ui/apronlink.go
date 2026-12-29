@@ -435,7 +435,7 @@ func (m *Shell) enterApron(a *apronKeys) tea.Cmd {
 	return tea.Batch(tea.Raw(seq), said)
 }
 
-// goApron closes the view and shows room ref in SELECT, as the switcher
+// goApron closes the view and shows room ref in MESSAGES, as the switcher
 // does, opening it to read where it is not joined (apronRead), and waits for
 // the message the link names (B1, B9; M3.10j1, B1, B5, B9).
 func (m *Shell) goApron(where apronCase, ref roomRef, message string) tea.Cmd {
@@ -530,7 +530,7 @@ func (m *Shell) inputAfterLink(k string) {
 	m.endMsgWait()
 }
 
-// heldAfterLink reports an Enter in SELECT within enterAgain of the Enter
+// heldAfterLink reports an Enter in MESSAGES within enterAgain of the Enter
 // before it, the first of which followed a link: it does nothing, also as
 // the \n of a terminal that sends that for Return (B12).
 func (m *Shell) heldAfterLink(k string) bool {

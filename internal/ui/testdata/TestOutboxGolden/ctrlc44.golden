@@ -23,5 +23,5 @@
 [2m┆ [m[2mback in 10 min[m                            
 [2m────────────────────────────────────────────[m
 [2m› [m                                          
-[1;44;30m INSERT [m [1;33mquit and drop 2 unsent? y/N[m        
+[1;44;30m WRITE [m [1;33mquit and drop 2 unsent? y/N[m         
 -- no cursor

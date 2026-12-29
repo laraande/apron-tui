@@ -21,5 +21,5 @@
                         [2m│[m                                                                           
 [2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
 [1m› [m                                                                                                  
-[1;44;30m INSERT [m not connected[2m · [mx.example/ws[2m · [mservers.toml: https://x.example/ws: an address starts with …
+[1;44;30m WRITE [m not connected[2m · [mx.example/ws[2m · [mservers.toml: https://x.example/ws: an address starts with w…
 -- cursor 2,22

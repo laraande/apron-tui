@@ -9,5 +9,5 @@
 [2m↓ 6 more[m                [2m│[m [2m│[m[7m▶ [m[7m/add-server[m[7m  [m[7mSign in to the server at <address>[m[7m [m[2m│[m                      
 [2m────────────────────────┴─[m[2m└──────────────────────────────────────────────────┘[m[2m──────────────────────[m
 [1m› [m/add-server                                                                                       
-[1;44;30m INSERT [m [33m/add-server needs an address, for example /add-server chat.example[m                         
+[1;44;30m WRITE [m [33m/add-server needs an address, for example /add-server chat.example[m                          
 -- cursor 13,10

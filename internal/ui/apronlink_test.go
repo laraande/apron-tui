@@ -52,7 +52,7 @@ func noCalls(t *testing.T, m *Shell) {
 	m.writeMember = func(int, string, string, bool) (uint64, error) { t.Error("a member write"); return 0, nil }
 }
 
-// went fails unless the view closed onto room ref in SELECT and nothing
+// went fails unless the view closed onto room ref in MESSAGES and nothing
 // was written or opened.
 func went(t *testing.T, m *Shell, cmd tea.Cmd, b *browser, ref roomRef) {
 	t.Helper()

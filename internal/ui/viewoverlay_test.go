@@ -415,20 +415,20 @@ func TestViewKeys(t *testing.T) {
 	cur := m.cur
 	for _, k := range []string{"?", "f1", "f2", "f3", "ctrl+k", "ctrl+n", "ctrl+p", "1", "2", "S", ",", "i", "x", "enter", "alt+2"} {
 		keys(m, k)
-		if badges(m) != "INSERT>SELECT>VIEW" || m.cur != cur {
+		if badges(m) != "WRITE>MESSAGES>VIEW" || m.cur != cur {
 			t.Errorf("%s: stack %s, room %v", k, badges(m), m.cur)
 		}
 	}
-	if cmd := keys(m, "ctrl+l"); cmd == nil || badges(m) != "INSERT>SELECT>VIEW" {
+	if cmd := keys(m, "ctrl+l"); cmd == nil || badges(m) != "WRITE>MESSAGES>VIEW" {
 		t.Errorf("Ctrl+L: %v, stack %s", cmd, badges(m))
 	}
 	for _, k := range []string{"esc", "q", "v"} {
 		keys(m, k)
-		if badges(m) != "INSERT>SELECT" {
+		if badges(m) != "WRITE>MESSAGES" {
 			t.Errorf("%s: stack %s", k, badges(m))
 		}
 		keys(m, "v")
-		if badges(m) != "INSERT>SELECT>VIEW" {
+		if badges(m) != "WRITE>MESSAGES>VIEW" {
 			t.Fatalf("v did not open it again: %s", badges(m))
 		}
 	}

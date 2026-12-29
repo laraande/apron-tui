@@ -24,7 +24,7 @@ func TestCursorKeys(t *testing.T) {
 	servers, ev := roomServers()
 	m := shellWith(Options{}, 100, 26, servers, ev...)
 	keys(m, "esc", "left")
-	if badges(m) != "INSERT>SELECT>ROOMS" || m.cursor != m.cur {
+	if badges(m) != "WRITE>MESSAGES>ROOMS" || m.cursor != m.cur {
 		t.Fatalf("Left in selection mode: stack %s, cursor %+v, current %+v", badges(m), m.cursor, m.cur)
 	}
 	keys(m, "j", "j", "down", "k")
@@ -52,11 +52,11 @@ func TestCursorKeys(t *testing.T) {
 	// Enter switches and lands in selection mode (M2.4h B1, C1): the
 	// cursor sits over selection, and a switch keeps the mode.
 	keys(m, "g", "j", "j", "enter")
-	if m.cur.id != "design" || badges(m) != "INSERT>SELECT" {
+	if m.cur.id != "design" || badges(m) != "WRITE>MESSAGES" {
 		t.Errorf("Enter: current %q, stack %s; want design, selection mode (M2.4h B1)", m.cur.id, badges(m))
 	}
 	keys(m, "k")
-	if string(m.draft) != "" || badges(m) != "INSERT>SELECT" {
+	if string(m.draft) != "" || badges(m) != "WRITE>MESSAGES" {
 		t.Errorf("k after Enter: draft %q, stack %s; want selection mode, nothing typed (the move: TestSwitchSelectsFirstUnreadOrBottom)", string(m.draft), badges(m))
 	}
 	keys(m, "i")
@@ -64,7 +64,7 @@ func TestCursorKeys(t *testing.T) {
 	// Right and l go back to the messages without switching.
 	for _, back := range []string{"right", "l"} {
 		keys(m, "esc", "h", "j", back)
-		if m.cur.id != "design" || badges(m) != "INSERT>SELECT" {
+		if m.cur.id != "design" || badges(m) != "WRITE>MESSAGES" {
 			t.Errorf("%s: current %q, stack %s; want design, selection mode", back, m.cur.id, badges(m))
 		}
 		keys(m, "i")
@@ -72,42 +72,42 @@ func TestCursorKeys(t *testing.T) {
 	// Esc and i go to the input without switching.
 	for _, out := range []string{"esc", "i"} {
 		keys(m, "esc", "left", "j", out)
-		if m.cur.id != "design" || badges(m) != "INSERT" {
+		if m.cur.id != "design" || badges(m) != "WRITE" {
 			t.Errorf("%s: current %q, stack %s; want design, typing", out, m.cur.id, badges(m))
 		}
 	}
 	// A number switches and lands in selection mode, as Enter does (C2).
 	keys(m, "esc", "left", "7")
-	if m.cur.id != "random" || badges(m) != "INSERT>SELECT" {
+	if m.cur.id != "random" || badges(m) != "WRITE>MESSAGES" {
 		t.Errorf("7: current %q, stack %s; want random, selection mode", m.cur.id, badges(m))
 	}
 	// Ctrl+N and Ctrl+P switch as anywhere, and the cursor goes along.
 	keys(m, "left", "ctrl+n")
-	if m.cur.id != "rm-1a07d4" || m.cursor != m.cur || badges(m) != "INSERT>SELECT>ROOMS" {
+	if m.cur.id != "rm-1a07d4" || m.cursor != m.cur || badges(m) != "WRITE>MESSAGES>ROOMS" {
 		t.Errorf("Ctrl+N: current %q, cursor %+v, stack %s", m.cur.id, m.cursor, badges(m))
 	}
 	// Enter on the current room: selection mode in it.
 	keys(m, "enter")
-	if m.cur.id != "rm-1a07d4" || badges(m) != "INSERT>SELECT" {
+	if m.cur.id != "rm-1a07d4" || badges(m) != "WRITE>MESSAGES" {
 		t.Errorf("Enter on the current room: current %q, stack %s", m.cur.id, badges(m))
 	}
 	// Keys without a binding type nothing; Space does nothing here (Shift+Up
 	// and PgUp scroll the pane: TestCursorScrollsPane).
 	keys(m, "left", "x", "space")
-	if string(m.draft) != "" || badges(m) != "INSERT>SELECT>ROOMS" || m.cursor != m.cur {
+	if string(m.draft) != "" || badges(m) != "WRITE>MESSAGES>ROOMS" || m.cursor != m.cur {
 		t.Errorf("unbound keys: draft %q, stack %s", string(m.draft), badges(m))
 	}
 	// ? opens the help; closing it comes back to the cursor.
 	keys(m, "?")
-	if badges(m) != "INSERT>SELECT>ROOMS>HELP" {
+	if badges(m) != "WRITE>MESSAGES>ROOMS>HELP" {
 		t.Errorf("?: stack %s", badges(m))
 	}
 	keys(m, "esc")
-	if badges(m) != "INSERT>SELECT>ROOMS" {
+	if badges(m) != "WRITE>MESSAGES>ROOMS" {
 		t.Errorf("Esc in the help: stack %s", badges(m))
 	}
 	keys(m, "esc", "esc", "left", "alt+1") // ROOMS to the input, selection, ROOMS
-	if m.cur.id != "dm" || badges(m) != "INSERT>SELECT" {
+	if m.cur.id != "dm" || badges(m) != "WRITE>MESSAGES" {
 		t.Errorf("Alt+1: current %q, stack %s; want dm, selection mode (as 1)", m.cur.id, badges(m))
 	}
 }
@@ -118,17 +118,17 @@ func TestCursorSwitcher(t *testing.T) {
 	servers, ev := roomServers()
 	m := shellWith(Options{}, 100, 26, servers, ev...)
 	keys(m, "esc", "left", "ctrl+k")
-	if badges(m) != "INSERT>SELECT>ROOMS>SWITCH" {
+	if badges(m) != "WRITE>MESSAGES>ROOMS>SWITCH" {
 		t.Fatalf("Ctrl+K in ROOMS: stack %s", badges(m))
 	}
 	keys(m, "esc")
-	if badges(m) != "INSERT>SELECT>ROOMS" {
+	if badges(m) != "WRITE>MESSAGES>ROOMS" {
 		t.Errorf("Esc in the switcher: stack %s", badges(m))
 	}
 	keys(m, "ctrl+k")
 	keys(m, typed("rand")...)
 	keys(m, "enter")
-	if m.cur.id != "random" || badges(m) != "INSERT>SELECT" {
+	if m.cur.id != "random" || badges(m) != "WRITE>MESSAGES" {
 		t.Errorf("Enter in the switcher: current %q, stack %s; want selection mode", m.cur.id, badges(m))
 	}
 }
@@ -139,18 +139,18 @@ func TestCursorNarrow(t *testing.T) {
 	servers, ev := roomServers()
 	m := shellWith(Options{}, 44, 22, servers, ev...)
 	keys(m, "esc", "left")
-	if badges(m) != "INSERT>SELECT>SWITCH" {
+	if badges(m) != "WRITE>MESSAGES>SWITCH" {
 		t.Errorf("Left at 44 columns: stack %s; want the switcher", badges(m))
 	}
 	keys(m, "esc")
-	if badges(m) != "INSERT>SELECT" {
+	if badges(m) != "WRITE>MESSAGES" {
 		t.Errorf("Esc: stack %s", badges(m))
 	}
 
 	m = shellWith(Options{}, 100, 26, servers, ev...)
 	keys(m, "esc", "left", "j", "f1")
 	feed(m, tea.WindowSizeMsg{Width: 59, Height: 26})
-	if badges(m) != "INSERT>SELECT>HELP" {
+	if badges(m) != "WRITE>MESSAGES>HELP" {
 		t.Errorf("narrowed to 59 columns: stack %s; want the cursor gone", badges(m))
 	}
 	if strings.Contains(plainScreen(m), "ROOMS") {
@@ -167,7 +167,7 @@ func TestCursorRoomLeaves(t *testing.T) {
 		t.Fatalf("cursor %q", m.cursor.id)
 	}
 	feed(m, roomsLeave(0, "general"))
-	if m.cursor != m.cur || badges(m) != "INSERT>SELECT>ROOMS" {
+	if m.cursor != m.cur || badges(m) != "WRITE>MESSAGES>ROOMS" {
 		t.Errorf("after the cursor's room left: cursor %+v, current %+v, stack %s", m.cursor, m.cur, badges(m))
 	}
 }
@@ -415,7 +415,7 @@ func TestCursorHelpKeepsSelection(t *testing.T) {
 	before := plainScreen(m)
 	for _, k := range []string{"pgup", "pgdown", "shift+up", "shift+down"} {
 		keys(m, "?", k, "esc")
-		if got := plainScreen(m); got != before || badges(m) != "INSERT>SELECT>ROOMS" {
+		if got := plainScreen(m); got != before || badges(m) != "WRITE>MESSAGES>ROOMS" {
 			t.Errorf("? %s Esc: stack %s, screen\n%s\nwant\n%s", k, badges(m), got, before)
 		}
 	}
@@ -426,7 +426,7 @@ func TestCursorHelpKeepsSelection(t *testing.T) {
 func TestHelpFromInputPgUp(t *testing.T) {
 	m := paneShell(Options{}, 72, 24, sampleRecs()...)
 	keys(m, "f1", "pgup")
-	if badges(m) != "INSERT>HELP" {
+	if badges(m) != "WRITE>HELP" {
 		t.Errorf("F1 PgUp: stack %s; want the help to stay on top", badges(m))
 	}
 }
@@ -443,11 +443,11 @@ func TestHelpFromSelectionKeepsSelection(t *testing.T) {
 		for range 3 {
 			cpress(m, k)
 		}
-		if badges(m) != "INSERT>SELECT>HELP" {
+		if badges(m) != "WRITE>MESSAGES>HELP" {
 			t.Errorf("F1 %s: stack %s; want the help to stay on top", k, badges(m))
 		}
 		keys(m, "esc")
-		if m.pv.sel != sel || len(*asks) != n || badges(m) != "INSERT>SELECT" {
+		if m.pv.sel != sel || len(*asks) != n || badges(m) != "WRITE>MESSAGES" {
 			t.Errorf("F1 %s×3 Esc: selection %+v (want %+v), asks %+v (want %d), stack %s", k, m.pv.sel, sel, *asks, n, badges(m))
 		}
 	}
@@ -460,11 +460,11 @@ func TestCursorNarrowEnterSelects(t *testing.T) {
 	servers, ev := roomServers()
 	m := shellWith(Options{}, 44, 22, servers, ev...)
 	keys(m, "esc", "left", "down", "enter")
-	if badges(m) != "INSERT>SELECT" || m.cur.id == "dm" {
+	if badges(m) != "WRITE>MESSAGES" || m.cur.id == "dm" {
 		t.Errorf("Left Down Enter at 44 columns: stack %s, current %q; want selection mode in another room", badges(m), m.cur.id)
 	}
 	keys(m, "ctrl+k", "down", "enter")
-	if badges(m) != "INSERT>SELECT" {
+	if badges(m) != "WRITE>MESSAGES" {
 		t.Errorf("Ctrl+K Down Enter from selection mode: stack %s; want selection mode", badges(m))
 	}
 }
@@ -484,7 +484,7 @@ func TestSwitchFromInputStaysInInput(t *testing.T) {
 		was := m.cur
 		keys(m, typed("hi")...)
 		keys(m, sw...)
-		if badges(m) != "INSERT" || m.cur == was {
+		if badges(m) != "WRITE" || m.cur == was {
 			t.Errorf("%v while typing: stack %s, current %q (was %q); want the input in another room", sw, badges(m), m.cur.id, was.id)
 		}
 		keys(m, typed("x")...)

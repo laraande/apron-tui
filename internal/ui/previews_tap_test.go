@@ -85,7 +85,7 @@ func TestPreviewTapOpens(t *testing.T) {
 				m, f := picShell(Options{}, w, 40, tapRecs(2)...)
 				keys(m, typed("draft")...)
 				keys(m, ks...)
-				if from != "INSERT" && selText(m) == "pictures" {
+				if from != "WRITE" && selText(m) == "pictures" {
 					t.Fatal("already selected")
 				}
 				cmd := tapWords(t, m, "p: preview")

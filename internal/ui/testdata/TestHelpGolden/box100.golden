@@ -13,7 +13,7 @@
                     │   [2mAlt+A[m                         Next unread room         │                    
                     │   [2mAlt+1-9[m                       Room by number           │                    
                     │   [2mShift+↑[m                       Older message            │                    
-                    │   [2mShift+↓[m                       Newer message            │                    
+                    │   [2mShift+↓[m                       Newer, then write (↓)    │                    
                     │   [2mPgDn[m                          Page down                │                    
                     │   [2mPgUp[m                          Page up                  │                    
                     │   [2mF1[m[2m, [m[2mCtrl+/[m                    This help                │                    

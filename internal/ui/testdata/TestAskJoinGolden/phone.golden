@@ -11,5 +11,5 @@
 [2m────────────────────────────────────────────[m
 [1;33mnot joined[m: new messages don't show[2m · /join[m 
 [2m› [mhello                                     
-[1;44;30m INSERT [m [1;33mjoin #Lab and send? y/N[m            
+[1;44;30m WRITE [m [1;33mjoin #Lab and send? y/N[m             
 -- no cursor

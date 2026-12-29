@@ -27,5 +27,5 @@
 [2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
 [1m› [mhi                                                                                                
                                                                                                     
-[1;44;30m INSERT [m live[2m · [mExample Chat                                  [33mReturn made a new line? /set return lf[m
+[1;44;30m WRITE [m live[2m · [mExample Chat                                   [33mReturn made a new line? /set return lf[m
 -- cursor 2,28

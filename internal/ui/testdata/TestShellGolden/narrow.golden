@@ -9,5 +9,5 @@
               [2m│[m                                                         
 [2m──────────────┴─────────────────────────────────────────────────────────[m
 [1m› [m                                                                      
-[1;44;30m INSERT [m live[2m · [mExample Chat                   [2mEsc select · Ctrl+C quits[m
+[1;44;30m WRITE [m live[2m · [mExample Chat                  [2mEsc messages · Ctrl+C quits[m
 -- cursor 2,10

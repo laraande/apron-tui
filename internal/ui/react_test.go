@@ -111,7 +111,7 @@ func TestReactOpens(t *testing.T) {
 	for _, w := range []int{100, 44} {
 		m, _, l := reactShell(Options{}, w, 24, nil)
 		keys(m, "up", "+")
-		if m.top() != modeReact || !m.selecting() || m.react == nil || badges(m) != "INSERT>SELECT>REACT" {
+		if m.top() != modeReact || !m.selecting() || m.react == nil || badges(m) != "WRITE>MESSAGES>REACT" {
 			t.Fatalf("width %d: stack %s", w, badges(m))
 		}
 		s := plainScreen(m)
@@ -694,7 +694,7 @@ func TestReactSelectionHint(t *testing.T) {
 	// Too narrow for both: `r reply` stays, as it did without reactions.
 	m, _, _ = reactShell(Options{}, 60, 24, nil)
 	keys(m, "up")
-	if st := lastRow(m); strings.Contains(st, "+ react") || !strings.Contains(st, "r reply · ? help · i back") {
+	if st := lastRow(m); strings.Contains(st, "+ react") || !strings.Contains(st, "r reply · ? help · i write") {
 		t.Errorf("at 60 columns: %q", st)
 	}
 	// On a message that folds, a bar too narrow for all three drops
@@ -706,8 +706,8 @@ func TestReactSelectionHint(t *testing.T) {
 		w    int
 		want string
 	}{
-		{72, "Enter unfold · r reply · ? help · i back"},
-		{76, "Enter unfold · r reply · ? help · i back"},
+		{74, "Enter unfold · r reply · ? help · i write"},
+		{78, "Enter unfold · r reply · ? help · i write"},
 		{100, "Enter unfold · r reply · + react · "},
 	} {
 		m, _, _ = reactShell(Options{}, tc.w, 30, nil, adaRec, long)

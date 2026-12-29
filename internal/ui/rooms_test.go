@@ -123,7 +123,7 @@ func TestNextPreviousRoom(t *testing.T) {
 		t.Errorf("Ctrl+P from the first: %+v", m.cur)
 	}
 	keys(m, "ctrl+n", "ctrl+n", "esc", "ctrl+n")
-	if m.cur.id != "general" || badges(m) != "INSERT>SELECT" {
+	if m.cur.id != "general" || badges(m) != "WRITE>MESSAGES" {
 		t.Errorf("current %q, stack %s", m.cur.id, badges(m))
 	}
 }
@@ -137,7 +137,7 @@ func TestSwitcherKeys(t *testing.T) {
 	m := shellWith(Options{}, 100, 26, servers, ev...)
 	keys(m, typed("hi")...)
 	keys(m, "ctrl+k")
-	if badges(m) != "INSERT>SWITCH" {
+	if badges(m) != "WRITE>SWITCH" {
 		t.Fatalf("stack %s", badges(m))
 	}
 	keys(m, typed("dep")...)
@@ -146,15 +146,15 @@ func TestSwitcherKeys(t *testing.T) {
 	}
 	keys(m, "enter")
 	// The draft stays with its room (slice M2.3a; docs/DESIGN.md §8.2).
-	if m.cur.id != "o1" || badges(m) != "INSERT" || string(m.draft) != "" || string(m.drafts[roomRef{0, "dm"}].text) != "hi" {
+	if m.cur.id != "o1" || badges(m) != "WRITE" || string(m.draft) != "" || string(m.drafts[roomRef{0, "dm"}].text) != "hi" {
 		t.Errorf("Enter: current %q, stack %s, draft %q, drafts %v", m.cur.id, badges(m), string(m.draft), m.drafts)
 	}
 	keys(m, "ctrl+k", "o", "p", "esc")
-	if badges(m) != "INSERT" || m.cur.id != "o1" {
+	if badges(m) != "WRITE" || m.cur.id != "o1" {
 		t.Errorf("Esc with text: stack %s, current %q", badges(m), m.cur.id)
 	}
 	keys(m, "ctrl+k", "ctrl+k")
-	if badges(m) != "INSERT" {
+	if badges(m) != "WRITE" {
 		t.Errorf("Ctrl+K: stack %s", badges(m))
 	}
 	keys(m, "ctrl+k", "o", "p", "down", "down", "ctrl+n", "up", "ctrl+p", "ctrl+n", "enter")
@@ -162,7 +162,7 @@ func TestSwitcherKeys(t *testing.T) {
 		t.Errorf("moving the ▶: current %q", m.cur.id)
 	}
 	keys(m, "ctrl+k", "z", "z", "z", "enter")
-	if badges(m) != "INSERT>SWITCH" {
+	if badges(m) != "WRITE>SWITCH" {
 		t.Errorf("Enter without a match closed the switcher: %s", badges(m))
 	}
 	keys(m, "backspace", "backspace", "backspace", "r", "a", "n")

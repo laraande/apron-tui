@@ -9,5 +9,5 @@
 [2m↓ 6 more[m                [2m│[m [2m▏ [mall quiet on [36m#ops[m                                                       
 [2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
 [1m› [m/add-server http://chat2.example                                                                  
-[1;44;30m INSERT [m [33mnot an address: an address starts with wss:// (or ws:// for a local server)[m                
+[1;44;30m WRITE [m [33mnot an address: an address starts with wss:// (or ws:// for a local server)[m     [2mEsc messages[m
 -- cursor 34,10

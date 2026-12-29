@@ -165,7 +165,7 @@ func TestMouseToggleWhere(t *testing.T) {
 	}
 }
 
-// C5, B5: the hint in INSERT, SELECT and ROOMS on the longest hint only,
+// C5, B5: the hint in WRITE, MESSAGES and ROOMS on the longest hint only,
 // `Ctrl+Y select text` with capture on and `mouse off · Ctrl+Y` with it
 // off; the overlays and a question show none.
 func TestMouseHint(t *testing.T) {
@@ -184,7 +184,7 @@ func TestMouseHint(t *testing.T) {
 			// At 72 columns the longest hint does not fit: the mouse's
 			// goes first, the mode's own keys stay.
 			feed(m, tea.WindowSizeMsg{Width: 72, Height: 24})
-			if bar := statusBar(m); strings.Contains(bar, "Ctrl+Y") || !strings.Contains(bar, "i back") && name != "insert" {
+			if bar := statusBar(m); strings.Contains(bar, "Ctrl+Y") || !strings.Contains(bar, "i write") && name != "insert" {
 				t.Errorf("%s at 72 (off %v): %q", name, off, bar)
 			}
 		}
@@ -206,7 +206,7 @@ func TestMouseHint(t *testing.T) {
 }
 
 // TestMouseGolden pins the status bar's hint with capture on and off, in
-// INSERT, SELECT and ROOMS, and the notice of Ctrl+Y (B4, B5).
+// WRITE, MESSAGES and ROOMS, and the notice of Ctrl+Y (B4, B5).
 func TestMouseGolden(t *testing.T) {
 	for _, tc := range []struct {
 		name string

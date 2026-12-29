@@ -47,7 +47,7 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		return nil // the \n of a \r\n
 	}
 	// M3.10a3, B12: a held Enter that followed an Apron link does nothing
-	// in SELECT, and keeps the bar's text; any other key ends that.
+	// in MESSAGES, and keeps the bar's text; any other key ends that.
 	if m.heldAfterLink(k) {
 		return nil
 	}

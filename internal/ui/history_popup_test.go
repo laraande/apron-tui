@@ -77,7 +77,7 @@ func TestHistoryPopupGolden(t *testing.T) {
 func TestHistoryPopupOpens(t *testing.T) {
 	m := histShellAt(Options{}, 100, 24, sample...)
 	keys(m, "ctrl+r")
-	if m.top() != modeHistory || badges(m) != "INSERT>HISTORY" {
+	if m.top() != modeHistory || badges(m) != "WRITE>HISTORY" {
 		t.Fatalf("stack %s", badges(m))
 	}
 	var got []string
@@ -227,7 +227,7 @@ func TestHistoryPopupKeys(t *testing.T) {
 	m2.remember("x")
 	feed(m2, outboxOf(post(1, "waits", client.Queued)))
 	keys(m2, "ctrl+r", "ctrl+c")
-	if m2.top() != modeConfirm || badges(m2) != "INSERT>HISTORY>" {
+	if m2.top() != modeConfirm || badges(m2) != "WRITE>HISTORY>" {
 		t.Errorf("ctrl+c with an outbox: %s", badges(m2))
 	}
 	if bar := linePlain(m2.status(100)); !strings.Contains(bar, "HISTORY") {
