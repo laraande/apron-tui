@@ -220,7 +220,8 @@ is built as several PRs (below). Each PR leaves `main` working, adds
 something the user can run or check, and meets the testing standard below.
 The detailed acceptance criteria are in `docs/DESIGN.md` §12; each
 increment takes the §12 criteria for the code it adds. Don't start the next
-increment until the current increment's last PR is merged.
+increment until the current increment's last PR is merged, except where
+`docs/PLAN.md` names lanes: at most two, each with one slice in progress.
 
 The increments, what the user can try after each, and their status are
 in `docs/PLAN.md`. M2.5 there is a tooling milestone: its rows are
@@ -262,7 +263,8 @@ or M4.x feature may be a single slice.
   (TestHelpListsWorkingBindings).
 - Check in after each slice. Feedback may reshape later slices; when it
   does, update the list and move criteria, never drop them. The next slice
-  starts once the previous slice's PR is merged, as with increments.
+  starts once the previous slice's PR in its lane (`docs/PLAN.md`) is
+  merged, as with increments.
 
 ## Testing standard (every PR)
 
