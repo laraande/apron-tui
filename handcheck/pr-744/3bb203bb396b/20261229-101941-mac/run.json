@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 744,
+  "head": "3bb203bb396b7737c051fc9ec7f7225a3c1495b8",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "b601bf73063e1785b8fea8731d571afc32def3af",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-29T10:19:41-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m4.1e1.hc",
+      "sha256": "59713533795a6bc792306d932529f75fba96dbc0c952ee8670eccd46bc90d242",
+      "checks": [
+        {
+          "label": "c in the room list copies a link, to a room and to the server",
+          "result": "pass"
+        },
+        {
+          "label": "c on a message still copies its text",
+          "result": "pass"
+        },
+        {
+          "label": "/refresh in a joined room is refused and stays typed",
+          "result": "pass"
+        },
+        {
+          "label": "/refresh reads a room open to read and says there is nothing new",
+          "result": "pass"
+        },
+        {
+          "label": "a message bob posts shows after /refresh",
+          "result": "pass"
+        },
+        {
+          "label": "from another row of the room list it reads the room in view",
+          "result": "pass"
+        },
+        {
+          "label": "the help lists /refresh",
+          "result": "pass"
+        }
+      ],
+      "passed": 7,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=744",
+  "published_by": "laraande"
+}
