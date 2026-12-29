@@ -125,6 +125,12 @@ func (l *loop) replyError(i int, e *entry, prev bool, err error) bool {
 		// Found by the code review: a request written once has no call left
 		// to answer it. One written twice may get its other reply (N198).
 		e.state, e.fail, e.maybe = Failed, &Failure{Cause: InvalidReply}, true
+		if e.user != ob.user {
+			// N114: in flight across an identity change, as a refusal is:
+			// a retry would send it as the new user, so it says whose it
+			// is, and its own failure is kept for when its user is back.
+			ob.otherUser(e, e.sameAccount)
+		}
 	case !errors.As(err, &pe):
 		// Lost with the connection: the disconnect marks it.
 		return false

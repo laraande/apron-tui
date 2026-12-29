@@ -281,6 +281,7 @@ func (m *Shell) paneIdle() bool {
 func (m *Shell) wheel(a action) {
 	if mn := m.msgMenu; mn != nil {
 		// M4.1e2, B11: the wheel moves the choice, a row a step.
+		mn.held = time.Time{} // M4.1e4, B6: as another key
 		if a == actScrollUp {
 			mn.sel = max(mn.sel-1, 0)
 		} else {
@@ -429,7 +430,7 @@ func (m *Shell) tapSelect(k int, enter bool) tea.Cmd {
 	was, had := m.pv.sel, m.selecting() && m.pv.hasSel
 	if had && was == key {
 		if enter {
-			m.loadSelected()
+			return m.enterRow(true)
 		}
 		return nil
 	}

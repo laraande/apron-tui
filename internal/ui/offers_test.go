@@ -29,12 +29,15 @@ func TestHintsMatchOffers(t *testing.T) {
 		for part := range strings.SplitSeq(hint, g.sep) {
 			if part == "Enter actions" {
 				// M4.1e2, B15: the menu, not an offer.
-				if !m.menuRowHere(m.selItem()) {
+				if it := m.selItem(); it == nil || m.retriesAtOnce(it) {
 					t.Errorf("%s: the menu is hinted on a row that has none", c.name)
 				}
 				continue
 			}
 			key, _, _ := strings.Cut(part, " ")
+			if strings.HasPrefix(part, "Enter retry") {
+				key = "R" // M4.1e4, B14: Enter does what R does
+			}
 			a, ok := hintKeys[key]
 			if !ok {
 				continue

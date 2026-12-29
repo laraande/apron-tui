@@ -1,0 +1,31 @@
+[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+O rooms[m      
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+                                            
+  ┌─ your message ───────────────────────┐  
+  │[7m ▶ [m[7mTry all again as @lars[m[7m            [m[7m [m│  
+[2m──[m│   Edit                             [2me[m │[2m──[m
+[1;32mAd[m│   Copy text                        [2mc[m │  
+[2m▏ [m│   Start a thread                   [2mt[m │  
+  │   Copy link to message               │  
+[1;31mBo[m│   Move to another room…              │  
+[2m▏ [m│   Discard                          [2md[m │  
+  └────────── Enter or its letter · Esc ─┘  
+[1;31mLars[m  [1;31mfailed: posting needs membership[m      
+   [1;31m(denied)[m                                 
+[1;7m▶ [mmine 1                                    
+                                            
+[1;31mguest[m  [1;31mfailed: signed in as another user[m    
+[1;31m✗ [mtheirs 2                                  
+[2m────────────────────────────────────────────[m
+[2m› [m                                          
+[1;43;30m MENU [m live[2m · [m2 unsent[2m · [m[1;31m2 failed[m           
+-- no cursor

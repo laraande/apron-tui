@@ -431,7 +431,7 @@ type Shell struct {
 	// reactJoin and retryJoin are their forms for a room that is not
 	// joined (M3.10k1).
 	reactJoin func(i int, msg store.LogID, room string, adds, removes []string) (uint64, error)
-	retryJoin func(i int, key uint64)
+	retryJoin func(i int, key uint64, as client.RetryFor) bool
 	// editJoin, deleteJoin and createJoin are the forms of editSave,
 	// deleteSave and createRoom that join first (M3.10k2).
 	editJoin   func(i int, base store.Message, text string, mentions *[]string) (uint64, error)
@@ -552,7 +552,7 @@ type Shell struct {
 	// askThreads stands in for the session's AskThreads (slice M3.7a3).
 	askThreads func(i int, parent string) bool
 	discard    func(i int, key uint64) (client.OutboxEntry, bool)
-	retrySend  func(i int, key uint64)
+	retrySend  func(i int, key uint64, as client.RetryFor) bool
 	// outTicking: an outTickMsg is on its way (outbox.go).
 	outTicking bool
 	// loadPage asks for a page in place of the sessions, in tests;
@@ -744,6 +744,13 @@ type Shell struct {
 	msgMenu   *msgMenu
 	menuGone  time.Time
 	menuEnter time.Time
+	// The row Enter or a tap last tried again at once, and when (M4.1e4,
+	// B5): the next tap on it waits.
+	triedKey itemKey
+	triedAt  time.Time
+	// queueScans counts the looks at a queue for another user's failed
+	// entry, for the work bound (M4.1e4, C21).
+	queueScans int
 	// Marking read on purpose (markread.go, slice M2.4b): the asks made,
 	// the one the status bar waits on, and in tests the MarkRead in place
 	// of the sessions.

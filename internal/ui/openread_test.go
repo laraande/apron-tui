@@ -1373,12 +1373,12 @@ func TestOpenToReadUnsentHint(t *testing.T) {
 		t.Errorf("bar %q", bar)
 	}
 	keys(m, "up")
-	if bar := lastRow(m); !strings.Contains(bar, "R retry · d discard · e edit") {
+	if bar := lastRow(m); !strings.Contains(bar, "Enter retry · d discard · e edit") {
 		t.Errorf("selected: bar %q", bar)
 	}
 	// M3.10k1, B15: R retries it, joining first, and reads nothing.
 	var joined []uint64
-	m.retryJoin = func(_ int, key uint64) { joined = append(joined, key) }
+	m.retryJoin = func(_ int, key uint64, _ client.RetryFor) bool { joined = append(joined, key); return true }
 	rec.reads = nil
 	keys(m, "R")
 	if !slices.Equal(joined, []uint64{1}) || len(rec.reads) != 0 || len(s.retries) != 0 {

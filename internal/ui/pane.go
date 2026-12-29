@@ -265,7 +265,7 @@ func (m *Shell) paneRoomView(i int, ev client.RoomView) {
 	if failureUntracked(&ev) {
 		// Slice M2.4c B2: nothing retries an untracked room, and no
 		// result will come for a retry it had running: its failure's
-		// notice (`— R retry`) and retrying mark go, also for a room
+		// notice (`— Enter to retry`) and retrying mark go, also for a room
 		// that had no segment (Direct, no failure row).
 		p.dropFailure()
 	}

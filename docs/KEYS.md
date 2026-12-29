@@ -94,7 +94,7 @@ directly or in the menu that `Enter` opens.
 
 | Action | Key | Built | Why |
 |---|---|---|---|
-| **Everything you can do** | `Enter` | now | One key instead of ten letters. The likeliest action comes first, so `Enter` twice does it. A gap and a failed row get their menu later in M4.1 (M4.1e4) |
+| **Everything you can do** | `Enter` | now | One key instead of ten letters. The likeliest action comes first, so `Enter` twice does it. On a failed row it tries again at once |
 | Older, newer | `↑`, `↓`; `k`, `j` | now | The arrows for everyone, the letters from vim |
 | Oldest, newest | `g`, `G` | now | From vim; the one capital, and harmless |
 | A page down, up | `Space`, `b`; `PgDn`, `PgUp` | now | As in `less`. `PgUp`, `PgDn`, `Shift+↑` and `Shift+↓` also scroll from the input |
@@ -112,10 +112,10 @@ directly or in the menu that `Enter` opens.
 | Show the picture in the room | `p` | now | "Picture"; also in the menu |
 | Copy a link to the message | in the menu | now | Rare. `L` too until M4.1 is done |
 | Move to another room | in the menu | now | Rare. `M` too until M4.1 is done |
-| Try again, on a failed row | `Enter` | M4.1 (M4.1e4) | The likeliest thing to want there. Today `R` |
+| Try again, on a failed row | `Enter` | now | The likeliest thing to want there. The menu where it would send as another account. `R` too until M4.1 is done |
 | Read the room again, when it is open to read | `/refresh`; in the menu | now | New messages do not arrive by themselves there. `R` does it too until M4.1 is done |
-| Load a gap | `Enter`, then `Enter` | M4.1 (M4.1e4) | The menu, as on a message, with "Load them" first. Today `Enter` loads at once |
-| Mark read past a gap | `/read`; in the menu | M4.1 for the menu | Rare. Today also `m`, which mutes in the room list |
+| Load a gap | `Enter`, then `Enter` | now | The menu, as on a message, with "Load them" first |
+| Mark read past a gap | `/read`; in the menu | now | Rare. Today also `m`, which mutes in the room list |
 
 ## Rooms
 
@@ -177,8 +177,7 @@ twice. The table lists what is still to move.
 | `Ctrl+K` always opens the room switcher | `Ctrl+O` always does; `Ctrl+K` deletes when there is text after the cursor |
 | `Ctrl+U` deletes the whole line | Deletes to its start |
 | `Ctrl+Y` turns the mouse on or off | Puts back deleted text; the mouse is `/mouse` |
-| `Enter` loads a gap at once | Opens the menu, with that first, as on a message |
-| `R` tries again | `Enter` |
+| `R` tries again, beside `Enter` | `Enter` only |
 | `R` reads a room open to read again | `/refresh`, or the menu |
 | `v` shows a picture only after `p` | It shows the picture at once |
 | `m` on a message marks read past a gap | `/read`, or the menu |

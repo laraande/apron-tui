@@ -369,8 +369,8 @@ func TestNoticeBarHintsLose(t *testing.T) {
 	feed(m, restart)
 	keys(m, "esc", "G")
 	if m.selRetry() {
-		if bar := statusBar(m); !strings.Contains(bar, "R retry") || strings.Contains(bar, "S log") {
-			t.Errorf("R retry: %q", bar)
+		if bar := statusBar(m); !strings.Contains(bar, "Enter retry") || strings.Contains(bar, "S log") {
+			t.Errorf("Enter retry: %q", bar)
 		}
 	} else {
 		t.Error("no row offers R")

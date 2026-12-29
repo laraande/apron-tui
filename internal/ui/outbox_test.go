@@ -546,7 +546,7 @@ func TestOutboxOtherUserNotWaiting(t *testing.T) {
 	e.RetryAt = time.Now().Add(time.Minute)
 	feed(m, outboxOf(e))
 	keys(m, "up")
-	if st := linePlain(m.status(100)); !strings.Contains(st, "R send as @lars") || strings.Contains(st, "R in") {
+	if st := linePlain(m.status(100)); !strings.Contains(st, "Enter actions") || strings.Contains(st, "retry in") {
 		t.Errorf("status %q", st)
 	}
 }
@@ -651,7 +651,7 @@ func TestOutboxOwnUserBackWaits(t *testing.T) {
 	e.RetryAt = time.Date(2026, 12, 8, 14, 31, 20, 0, time.UTC)
 	feed(m, outboxOf(e))
 	keys(m, "up")
-	if st := linePlain(m.status(100)); strings.Contains(st, "R send as") || !strings.Contains(st, "R in 1m 20s") {
+	if st := linePlain(m.status(100)); strings.Contains(st, "R send as") || !strings.Contains(st, "Enter retry in 1m 20s") {
 		t.Errorf("status %q", st)
 	}
 }

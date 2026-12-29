@@ -295,14 +295,15 @@ the sidebar cursor there, and a second tap signs in to a signed-out server
 the empty input signs in to the first signed-out server).
 
 A tap on a message or an unsent message selects it, and a second tap acts as
-`Enter`: on a message it opens [its menu](#the-message-menu). A tap on a gap row
-or the earlier-messages row selects it and asks for its messages, and a second
-tap asks again, as `Enter` does, while the row can load (not the
-earlier-messages row at the memory limit, nor once a row says `not available`).
-A tap on a failure row (`history unavailable`) selects it, for `R` where it
-offers `R retry`. A tap on a message's reactions shows who reacted (the `v`
-view), and a tap on `↓ N newer messages` goes to the newest. A tap on the input
-goes back to it.
+`Enter`: it opens [the row's menu](#the-message-menu), or on a failed row
+[tries again](#enter-on-a-failed-row). A tap on a gap row or the
+earlier-messages row selects it and asks for its messages (not the
+earlier-messages row at the memory limit, nor once a row says `not available`),
+and a second tap opens its menu. A tap on a failure row (`history
+unavailable`) selects it, and a second tap tries again, or opens its menu while
+it is being tried again or once the server keeps no history. A tap on a
+message's reactions shows who reacted (the `v` view), and a tap on `↓ N newer
+messages` goes to the newest. A tap on the input goes back to it.
 
 A tap on a file card's `p: preview`, `p: close` or `p: try again` does what
 [`p`](#image-previews) does on that card's message, at the first tap, also
@@ -455,11 +456,11 @@ While it is open:
   own commands (`/set return`, `/mouse`) work as usual.
 - Nothing is marked read, no typing is sent, and nothing is counted or rings.
 - A post, a reaction, an edit, a deletion or a command of yours still unsent
-  for the room shows there. On a selected one the status bar lists the keys
-  that act on it: `d` (or `x`), and by its state `R`, which joins first, and
-  `e` on a post or an edit. A move or a command left from when you were in the
-  room offers only `d`, and a row waiting behind it no `R`. On any other row,
-  or none, `R` reads the room again. `/refresh` reads it again on any row.
+  for the room shows there. On a selected one the status bar names `Enter`,
+  `d` (or `x`), and `e` on a post or an edit; a retry, by `Enter` or `R`,
+  joins first. A move or a command left from when you were in the room has no
+  retry, and neither has a row waiting behind it. On any other row, or none,
+  `R` reads the room again. `/refresh` reads it again on any row.
 
 It goes away when you open another room; open it again and what was loaded is
 there, with what is newer read. It stays through a reconnect, is not the room
@@ -497,10 +498,10 @@ Editing, deleting and starting a thread ask the same way, at these places:
 While you edit or type the title, its bar takes the place of the line `not
 joined: …`. The edit or title stays with the room when you switch away.
 
-An edit or a deletion goes once the room has its newest messages, as a
-reaction does (below). A join that fails leaves it as a failed row, `could not
-join #ops: <why>`, with `R retry · d discard` (and `e edit again` on an edit);
-one left from when you were in the room offers `R` too, which joins without a
+An edit or a deletion goes once the room has its newest messages, as a reaction
+does (below). A join that fails leaves it as a failed row, `could not join
+#ops: <why>`, with `Enter retry · d discard` (and `e edit again` on an edit);
+one left from when you were in the room offers it too, which joins without a
 question. With another room in view the bar says `not saved: could not join
 #ops: <why>` or `not deleted: …`. A thread whose join fails is not made: `could
 not create #ops › Plan: could not join #ops: <why>`.
@@ -518,7 +519,7 @@ to go, or a `/join` of the room waits, nor once the server has confirmed your
 join. `d` then asks only `Delete this message? y/N`; if the join was refused
 before your `y`, the question that joins follows. After a refused join the
 next one asks again, and so does each one after it while the failed message
-stays there. `/join` and `R` never ask.
+stays there. `/join` and a retry (`Enter` or `R`) never ask.
 
 While the join runs, your message's row says `joining #ops…`, and `d` drops
 the message (the join that was sent stands). Once you are in, the line above
@@ -531,7 +532,7 @@ most 30 seconds. What you send in the room after it waits behind it.
 
 - If the server refuses the join, or has no rooms by then, nothing is sent.
   The message stays as a failed row, `could not join #ops: <why>`, with
-  `R retry` (which joins again), `d discard` and `e edit`. Messages you sent
+  `Enter retry` (which joins again), `d discard` and `e edit`. Messages you sent
   after it wait behind it. A reaction goes, and the status bar says
   `reaction not sent: could not join #ops: <why>`. With another room in view,
   the status bar says `not sent: could not join #ops: <why>`, and the row is
@@ -547,7 +548,8 @@ most 30 seconds. What you send in the room after it waits behind it.
   Chat is not signed in: nothing sent`; on a server that has no rooms, `Example
   Chat has no rooms`. A message sent before the connection dropped joins after
   the reconnect. If you sign in as another account, it fails as any unsent post
-  does, and joins nothing until you press `R`.
+  does, and joins nothing until you choose `Send as @you` in its
+  [menu](#the-message-menu) or press `R`.
 
 The people such a message can mention, and that its `@` list shows, are those
 apron-tui knows to be there: who wrote a loaded message, who joined in what is
@@ -983,18 +985,19 @@ apron-tui, also one that failed or that you cancelled.
 ### Earlier messages and gaps
 
 At the top of a room, `··· earlier messages · scroll up to load ···`: moving
-the selection onto it (`k`, `g`) loads a page of older messages, and `Enter`
-on it does too. After a long time away, apron-tui loads only the newest pages
-of a room, and a row `··· not loaded: 14:02 – 16:40 · messages above may be
-out of date · Enter to load ···` marks what it skipped: moving onto it, or
-`Enter`, loads a page of it, under the row when you came from below, over it
-when you came from above (at the memory limit, described below, over it from
-either side).
+the selection onto it (`k`, `g`) loads a page of older messages. `Enter` on
+it opens [its menu](#the-message-menu), with `Load them` first. After a long
+time away, apron-tui loads only the newest pages of a room, and a row `··· not
+loaded: 14:02 – 16:40 · messages above may be out of date · Enter to load ···`
+marks what it skipped: moving onto it, or `Load them` in its menu (`Enter`,
+then `Enter`), loads a page of it, under the row when you came from below,
+over it when you came from above (at the memory limit, described below, over
+it from either side).
 
-Both rows say while a page loads, and when it could not load, why; `Enter`
-tries again (or the row says `try again in 12s` while the server asks to
-wait). Once the server stops keeping history, both rows say `not available`
-and load nothing, a `history unavailable` row no longer offers `R retry`, and
+Both rows say while a page loads, and when it could not load, why; `Load them`
+tries again (or the row says `try again in 12s` while the server asks to wait).
+Once the server stops keeping history, both rows say `not available` and load
+nothing, a `history unavailable` row no longer offers `Enter to retry`, and
 after a reconnect each room says `reconnected; messages sent meanwhile are not
 available`.
 
@@ -1058,11 +1061,51 @@ takes (letters, digits, `+`, `Enter`, `Esc` and the keys that move) and a tap on
 the messages do nothing; the wheel scrolls. Any other key ends that, so what you
 type in the switcher or after `/` is not lost.
 
-A gap, the earlier-messages row, a failure, a notice that offers `R retry`, an
-unsent message, one just sent and a command's line have no menu yet: their keys
-work as before.
-
 The status bar on a message says `Enter actions`.
+
+The other rows have a menu too:
+
+| Row | What it holds |
+|---|---|
+| A gap, the earlier-messages row | `Load them`, `Mark read past them` |
+| `history unavailable` while it is being tried again | `Try again`, `Mark read past them` |
+| `history unavailable` once the server keeps no history | `Mark read past them` |
+| An unsent message | a retry where one is possible, `Edit`, `Copy text`, `Start a thread`, `Copy link to message`, `Move to another room…`, `Discard` |
+| Another unsent row (an edit, a deletion, a reaction, a command) | those of the above that fit it |
+| A message just sent | `Copy text`, `Copy link to message` |
+| A command's line | `Copy text` |
+
+In a room you have not joined there is no `Mark read past them` and no move,
+and every row but an unsent one has `Read the room again` last. The retry row
+says what it will do: `Try again`, `Send as @you` for a message made as another
+user than you are now (`Try all again as @you` where another one waiting in the
+room is), and `Try the one above again` on a message that waits for the one
+above it. What can never be done is left out; what can't be done just now
+stays, and choosing it says why. `Discard` is never the first row. The menu's
+title says what the row is (`your message`, `these messages`, `made as @id`).
+On a gap the menu stays while its messages load, and closes when the gap is
+gone. While the chosen row sends as another account or marks read, an `Enter`
+within a second of the one that opened the menu does nothing, so a held key
+never does either; any other key or the wheel ends that second.
+
+#### `Enter` on a failed row
+
+On a failed unsent message that can be sent again, on a `history unavailable`
+row and on the notice of the same failure, `Enter` tries again at once, as `R`
+does, and the status bar says `Enter retry` (`Enter retry in 5s` while the
+server asks to wait). It opens the menu instead where a retry would send
+something as another account: the choice is then yours to make. On a `history
+unavailable` row it opens the menu too while that is being tried again, and once
+the server keeps no history. After it tried again, another `Enter`, or a tap on
+that row, within a second does nothing, unless the first could not ask:
+apron-tui was too busy or, in a room open to read, the server asks to wait or
+can't show rooms you haven't joined. It does nothing either on a failed row that
+the selection came to by itself less than a second ago. If the account you are
+signed in as changed and the screen did not show all of that yet, a retry sends
+nothing where one of the messages was made as another account than the one
+signed in now, or the screen showed it as another's: it says `not sent: you are
+signed in as another account now`. A retry of messages that are all yours, and
+shown as yours, still goes.
 
 ### Long messages
 
@@ -1731,10 +1774,11 @@ the room you are looking at only closes the list, and the bar says `already in
 #ops`, unless the link names a message. A link that names a message selects it
 once it is loaded; older messages are not fetched to find it, and the bar says
 `that message is not loaded`. Your next key, a paste, a click or the wheel
-stops that wait, except `R` in a room open to read (below). After an `Enter`
-that went to a room or opened one, each further `Enter` within a second of the
-one before does nothing, so holding the key is safe; any other key, a paste, a
-click or the wheel ends that at once.
+stops that wait, except `R`, or `Enter` on a `history unavailable` row or its
+notice, in a room open to read (below). After an `Enter` that went to a room or
+opened one, each further `Enter` within a second of the one before does nothing,
+so holding the key is safe; any other key, a paste, a click or the wheel ends
+that at once.
 
 `Enter` on a link to a room or thread you have not joined, on a server that is
 connected and has rooms, closes the list and opens it [to
@@ -1742,13 +1786,14 @@ read](#reading-without-joining), with a message selected, without joining it
 or copying anything. The hint says `Enter read`. A link that
 names a message selects it once it is loaded; older messages are not fetched to
 find it, and when a read ends without it the bar says `that message is not
-loaded`. If the read fails, the bar says why instead, and `R` tries again and
-still looks for the message. From a room open to read, a link to another such
-room opens that one in its place; `Ctrl+K` `Enter` goes back to the room you
-were in before the first of them. A link to the room already open reads it
-again, as `R` does, but a message that is loaded is only selected, and for a
-`message` that is no message ID the bar only says `that message is not loaded`.
-A title changed while the list was open shows in the room, not in the list.
+loaded`. If the read fails, the bar says why instead, and `R`, or `Enter` on the
+`history unavailable` row, tries again and still looks for the message. From a
+room open to read, a link to another such room opens that one in its place;
+`Ctrl+K` `Enter` goes back to the room you were in before the first of them. A
+link to the room already open reads it again, as `R` does, but a message that is
+loaded is only selected, and for a `message` that is no message ID the bar only
+says `that message is not loaded`. A title changed while the list was open shows
+in the room, not in the list.
 
 When the room is not [known](#rooms-named-in-text), `Enter` first asks the
 link's server about that one ID: the list stays, the bar says `asking about
@@ -1884,14 +1929,15 @@ it: look at the room before you send its text again.
 `↑` in an empty input selects the newest of them (with `up_edits_last` in
 [Settings](CONFIGURATION.md#settings), it puts that one's text back into the
 input instead, unless one failed or has no reply: the status bar then says
-`↑ retry or discard`); on the selected row, `R` retries, `d` (or `x`) discards
-it, and `e` puts its text back into the input to change and send again; the
-status bar lists what the row offers (`y` [copies its
-text](#copying-a-message-y) too).
+`↑ retry or discard`); on the selected row, `Enter` [tries a failed one
+again](#enter-on-a-failed-row) or opens its [menu](#the-message-menu), `d` (or
+`x`) discards it, and `e` puts its text back into the input to change and send
+again; `R` still retries. The status bar says what `Enter` does there (`y`
+[copies its text](#copying-a-message-y) too).
 
-After the server's session closed for good, `R` here and on a `history
-unavailable` row sends nothing and the status bar says `<server> is not signed
-in: nothing sent`.
+After the server's session closed for good, `Enter` or `R` here and on a
+`history unavailable` row sends nothing and the status bar says `<server> is
+not signed in: nothing sent`.
 
 The status bar counts them (`3 unsent · 1 failed`) and says `no reply` while
 one has waited for the server for a few seconds. A message the server took but
@@ -1975,14 +2021,14 @@ wherever you move. In a room [open to
 read](#posting-in-a-room-you-have-not-joined), the question is the one that
 joins, unless your join is already on its way or confirmed.
 
-A failed delete's row says why, with `R retry · d discard`, or `d discard`
-only where `R` can't help: the server no longer allows deleting, the message
-is no longer loaded, or the delete was made as another user than you are now.
-While such a delete waits in a room, no failed or held (`waiting for the
-message above`) row of that room offers `R`: it would send that delete again
-as you. Discard it first. A delete whose message the room no longer shows has
-its row at the room's bottom, with the message's text dim and `d discard` its
-only key.
+A failed delete's row says why, with `Enter retry · d discard`, or `Enter
+actions · d discard` where a retry can't help: the server no longer allows
+deleting, the message is no longer loaded, or the delete was made as another
+user than you are now. While such a delete waits in a room, no failed or held
+(`waiting for the message above`) row of that room can be retried: that would
+send the delete again as you. Discard it first. A delete whose message the room
+no longer shows has its row at the room's bottom, with the message's text dim;
+it can't be sent again, and its hint is `Enter actions · d discard`.
 
 ### Moving a message
 
@@ -2003,9 +2049,10 @@ server kept the message in #design` when the server answered and left it there
 `M` says why when it can't open the picker: `can't move a deleted message`,
 `not sent — d discards it`, `still moving this message`, `this server doesn't
 allow moving`, `no other room to move to` and others. A failed move's row says
-why, with `R retry · d discard`, or `d discard` only where `R` can't help. A
-failed move made as another user than you are now takes `R` from its room's
-failed and held rows, as such a delete does: discard it first.
+why, with `Enter retry · d discard`, or `Enter actions · d discard` where a
+retry can't help. A failed move made as another user than you are now keeps its
+room's failed and held rows from being retried, as such a delete does: discard
+it first.
 
 ### Reactions
 
@@ -2060,13 +2107,14 @@ limit](#earlier-messages-and-gaps), and that a message moved here from another
 room can stay refused with all of this room loaded, for good if the other
 room's later history can't be loaded.
 
-A failed reaction's row says why, with `R retry · d discard`, or `d discard`
-only where `R` can't help. Until you discard it, or `R` sends it, what you
-sent after it in the room shows `waiting for the message above` and is not
-sent. One made as another user than you are now takes `R` from its room's
-failed and held rows, as such a delete does: discard it first. A reaction
-whose message the room no longer shows has its row at the room's bottom, with
-`d discard` its only key.
+A failed reaction's row says why, with `Enter retry · d discard`, or `Enter
+actions · d discard` where a retry can't help. Until you discard it, or a retry
+sends it, what you sent after it in the room shows `waiting for the message
+above` and is not sent. One made as another user than you are now keeps its
+room's failed and held rows from being retried, as such a delete does: discard
+it first. A reaction whose message the room no longer shows has its row at the
+room's bottom; it can't be sent again, and its hint is `Enter actions · d
+discard`.
 
 ## Commands and completion
 
@@ -2099,16 +2147,16 @@ line breaks, in the room in view: `/help`, say, which asks the server for its
 commands (and adds a line that names `/keys`).
 
 A command waits in the room's queue behind what you sent before it, with a row
-like a message's: `R` retries it (as for a [message](#unsent-messages)), `d`
-discards it, `e` puts it back in the input. When the server has run it, the
-row becomes a dim line `› /help`; the server's answer comes as a notice under
-it, and an error from the server goes on that line
-(`› /nosuch — Unknown command /nosuch; try /help` from aprond). When you are
-still in that room and the input is empty, the error also puts the command
-back in the input (while you type a thread's title, or a command in the [line
-for one command](#a-command-with-a-draft-in-the-input), it looks at the text
-set aside instead, and puts the command there); otherwise it is in the input
-history (`Ctrl+R`), unless you typed it before the sign-in finished.
+like a message's: `Enter` retries a failed one or opens its menu, `R` retries
+(as for a [message](#unsent-messages)), `d` discards it, `e` puts it back in the
+input. When the server has run it, the row becomes a dim line `› /help`; the
+server's answer comes as a notice under it, and an error from the server goes on
+that line (`› /nosuch — Unknown command /nosuch; try /help` from aprond). When
+you are still in that room and the input is empty, the error also puts the
+command back in the input (while you type a thread's title, or a command in the
+[line for one command](#a-command-with-a-draft-in-the-input), it looks at the
+text set aside instead, and puts the command there); otherwise it is in the
+input history (`Ctrl+R`), unless you typed it before the sign-in finished.
 
 A command sent from a [room open to read](#reading-without-joining)
 has no row while that room is closed and not joined, so that it does not read

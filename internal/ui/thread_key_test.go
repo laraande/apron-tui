@@ -1090,7 +1090,7 @@ func TestThreadBusy(t *testing.T) {
 		{"e on a written post", func(m *Shell) {
 			feed(m, outboxOf(post(1, "written", client.Unconfirmed)))
 			keys(m, "shift+up", "G")
-		}, "e", ""},
+		}, "e", "can't edit it while it is being sent"}, // M4.1e4, B9
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, s, _ := titleShell(Options{}, 100, 30)

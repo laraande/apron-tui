@@ -147,7 +147,7 @@ func TestJoinChangeWhatWaits(t *testing.T) {
 	t.Run("R", func(t *testing.T) {
 		m, _, _ := changeShell(t, Options{}, 100, 30)
 		var retried []uint64
-		m.retryJoin = func(_ int, k uint64) { retried = append(retried, k) }
+		m.retryJoin = func(_ int, k uint64, _ client.RetryFor) bool { retried = append(retried, k); return true }
 		feed(m, outboxOf(labSave(5, client.SaveEdit, client.JoinRefused)))
 		keys(m, "esc", "R")
 		if m.asking() || !slices.Equal(retried, []uint64{5}) {
@@ -667,7 +667,7 @@ func TestJoinChangeLeft(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			m, _, _ := changeShell(t, Options{}, 120, 30)
 			var retried []uint64
-			m.retryJoin = func(_ int, k uint64) { retried = append(retried, k) }
+			m.retryJoin = func(_ int, k uint64, _ client.RetryFor) bool { retried = append(retried, k); return true }
 			e := labSave(5, tc.kind, client.Rejected)
 			e.Joins = false
 			feed(m, outboxOf(e))
@@ -696,8 +696,8 @@ func TestJoinChangeLeftElsewhere(t *testing.T) {
 
 	m, _, _ = changeShell(t, Options{}, 120, 30)
 	var plain, joined []uint64
-	m.retrySend = func(_ int, k uint64) { plain = append(plain, k) }
-	m.retryJoin = func(_ int, k uint64) { joined = append(joined, k) }
+	m.retrySend = func(_ int, k uint64, _ client.RetryFor) bool { plain = append(plain, k); return true }
+	m.retryJoin = func(_ int, k uint64, _ client.RetryFor) bool { joined = append(joined, k); return true }
 	e := labSave(5, client.SaveEdit, client.Rejected)
 	e.Joins = false
 	feed(m, outboxOf(e))

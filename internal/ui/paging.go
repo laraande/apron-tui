@@ -149,23 +149,14 @@ func (m *Shell) selItem() *item {
 	return it
 }
 
-// loadSelected is Enter on a selected gap or older row (B4): it asks for a
-// page, and after a failure tries again (M2.4a3 B7). A gap row loads from
-// the side the last move set, from above with no move yet (B13). On a
-// message or notice it opens the menu (M4.1e2, B1).
-func (m *Shell) loadSelected() {
-	if m.menuRowHere(m.selItem()) {
-		m.openMsgMenu()
-		return
-	}
-	if it, _ := m.allowed(actLoad); it == nil {
-		return
-	}
-	if it := m.selItem(); it != nil && it.loadable() {
-		m.forget(it.local)
-		m.askPage(it.local, m.pv.side)
-		m.keepUp(it.local)
-	}
+// loadRow asks for the page of gap or older row l and keeps asking while
+// the user stays at it (B4), after a failure too (M2.4a3 B7). A gap row
+// loads from the side the last move set, from above with no move yet
+// (B13).
+func (m *Shell) loadRow(l *localRow) {
+	m.forget(l)
+	m.askPage(l, m.pv.side)
+	m.keepUp(l)
 }
 
 // keepUp makes l, just asked for by Enter or a move onto it, the load
@@ -227,10 +218,15 @@ func (m *Shell) keepSel(p *paneData, v *client.RoomView) {
 	}
 	apply()
 	if gapTo != 0 {
+		was := m.pv.sel
 		for _, it := range m.items() {
 			if it.local != nil && it.local.kind == store.RowGap && it.local.to == gapTo {
 				m.pv.sel = it.key
 			}
+		}
+		// M4.1e4, B12: the gap's menu stays with it.
+		if mn := m.msgMenu; mn != nil && mn.key == was {
+			mn.key = m.pv.sel
 		}
 	}
 	if keep {

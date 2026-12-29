@@ -367,7 +367,7 @@ func (m *Shell) scrollKey(a action, k string) {
 func (m *Shell) doRow(a action) (tea.Cmd, bool) {
 	switch a {
 	case actLoad:
-		m.loadSelected()
+		return m.enterRow(false), true
 	case actMarkRead:
 		// m on a gap, older or failure row (slice M2.4b, B4); on any
 		// other row it does nothing.

@@ -92,6 +92,7 @@ func TestStatusBarWidths(t *testing.T) {
 		fmt.Fprintf(&b, "## %s\n%s", name, statusRows(m, h))
 	}
 	setups := modeSetups()
+	rows := map[string]*Shell{}
 	for _, mode := range slices.Sorted(maps.Keys(setups)) {
 		for _, add := range slices.Sorted(maps.Keys(statusAdds)) {
 			h := 30
@@ -126,6 +127,26 @@ func TestStatusBarWidths(t *testing.T) {
 			statusAdds[add](m)
 			record("held "+mode+", "+add, m, 30)
 		}
+	}
+	// M4.1e4 (B14): the hints of an unsent row, and of a gap.
+	waits := mineFailed(1)
+	clock, _ := outShell(Options{}, 100, 30)
+	waits.RetryAt = clock.clock().Add(5 * time.Second)
+	for name, e := range map[string]client.OutboxEntry{
+		"queued":       post(1, "a line", client.Queued),
+		"failed":       mineFailed(1),
+		"failed waits": waits,
+		"made as":      theirsFailed(1),
+	} {
+		m, _ := queueShell(e)
+		selectKey(t, m, 1)
+		rows[name] = m
+	}
+	gap, _ := pagingShell(100, 30, gapView(true, nil))
+	keys(gap, "esc", "k", "k")
+	rows["gap"] = gap
+	for _, name := range slices.Sorted(maps.Keys(rows)) {
+		record("row "+name, rows[name], 30)
 	}
 	for _, p := range []struct {
 		name  string

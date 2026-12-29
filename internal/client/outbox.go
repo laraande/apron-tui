@@ -897,16 +897,33 @@ func (s *Session) Adopt(old *Session) error {
 // table's sending row). On an entry held behind its queue's head, it
 // acts on that head (V-UX-7: R on either). Otherwise it does nothing; in
 // particular during a retry_after wait.
-func (s *Session) RetrySend(key uint64) { s.retry(key, false) }
+//
+// pressedFor, when given, is what the retry was pressed on. Where that is
+// no longer so, and the retry would send an entry made as someone else, or
+// shown as made so, it sends and queues nothing and reports false.
+func (s *Session) RetrySend(key uint64, pressedFor ...RetryFor) bool {
+	return s.retry(key, false, pressedFor)
+}
+
+// RetryFor is what the screen showed when a retry was pressed.
+type RetryFor struct {
+	// User is the user it showed as signed in.
+	User string
+	// Others are the keys of the queue's failed entries that it showed as
+	// made as another user, which the retry sends as User. SignedIn and
+	// IdentityChanged come before the OutboxChanged that marks the entries,
+	// so User alone does not say it.
+	Others []uint64
+}
 
 // retry is RetrySend; join is RetryJoining.
-func (s *Session) retry(key uint64, join bool) {
+func (s *Session) retry(key uint64, join bool, pressedFor []RetryFor) bool {
 	ob := &s.ob
 	ob.mu.Lock()
 	defer ob.mu.Unlock()
 	e := ob.find(key)
 	if e == nil {
-		return
+		return true
 	}
 	if h := ob.head(e.queue()); e.state == Queued && h != e {
 		e = h
@@ -914,9 +931,16 @@ func (s *Session) retry(key uint64, join bool) {
 	// M3.10k1, B15: what does not join first, or is no join, is not sent
 	// in a room that is not joined.
 	stays := func(e *entry) bool { return join && !e.joinsFirst() && !e.ownJoin() }
+	// N114: a retry as another user is a new operation (§1.2), so one
+	// pressed for the user before, or on a queue with a failure not yet
+	// shown as another user's, is refused whole, under the lock that ob.user
+	// is read under.
+	if len(pressedFor) > 0 && ob.notShown(e, pressedFor[0], stays) {
+		return false
+	}
 	switch {
 	case stays(e):
-		return
+		return true
 	case e.state == Failed:
 		for _, q := range ob.entries {
 			if q.queue() != e.queue() || q.state != Failed || stays(q) {
@@ -975,10 +999,37 @@ func (s *Session) retry(key uint64, join bool) {
 	case e.state == Sending && e.stalled:
 		e.rewrite = true
 	default:
-		return
+		return true
 	}
 	ob.dirty = true
 	s.pokeOutbox()
+	return true
+}
+
+// notShown reports whether a retry of e, the head, would send an entry, but
+// for those stays leaves, as another user than by says. One made as another
+// user than ob.user must be in by's Others, and by's User be ob.user. One of
+// ob.user's own is refused only where by offered to send it as someone else:
+// it is in Others, and User is another, as when its user signed in again
+// meanwhile. A stalled e is not sent but failed as another user's, so only
+// the User counts. ob.mu held.
+func (ob *outbox) notShown(e *entry, by RetryFor, stays func(*entry) bool) bool {
+	switch {
+	case ob.user == "" || stays(e):
+		return false
+	case e.state == Failed:
+		return slices.ContainsFunc(ob.entries, func(q *entry) bool {
+			if q.queue() != e.queue() || q.state != Failed || stays(q) {
+				return false
+			}
+			shown := slices.Contains(by.Others, q.key)
+			if q.user == ob.user {
+				return shown && by.User != ob.user
+			}
+			return !shown || by.User != ob.user
+		})
+	}
+	return e.state == Sending && e.stalled && e.user != ob.user && by.User != ob.user
 }
 
 // head is the first entry of a room's queue; nil when it has none.
