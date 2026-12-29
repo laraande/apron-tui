@@ -4,10 +4,11 @@
 - **What:** the default bindings (docs/DESIGN.md §8.3) take keys that
   readline and Emacs users type without thinking: `Ctrl+K` (switcher;
   readline: delete to the end of the line), `Ctrl+Y` (mouse; readline:
-  paste what was deleted), `Ctrl+U`, `Ctrl+H`, `Ctrl+T`. `Ctrl+A`,
-  `Ctrl+E`, `Ctrl+W` and `Ctrl+G` (Emacs's cancel) are unbound. Bindings
-  cannot be changed in the config yet (DESIGN §8.3 says they can: this
-  item, or a smaller one before it, builds that, one binding at a time).
+  paste what was deleted), `Ctrl+U`, `Ctrl+H`, `Ctrl+T`. `Ctrl+G`
+  (Emacs's cancel) is unbound; `Ctrl+A`, `Ctrl+E` and `Ctrl+W` come with
+  slice M4.1b. Bindings cannot be changed in the config yet (DESIGN §8.3
+  says they can: this item, or a smaller one before it, builds that, one
+  binding at a time).
 - **Proposal:** a named profile in the config, `keys = "default"`,
   `"emacs"` or `"vim"`, that sets the whole binding table at once: for
   `emacs`, readline editing in the input, `Ctrl+G` as a second `Esc` that
