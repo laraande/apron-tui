@@ -111,7 +111,7 @@ func TestReactOpens(t *testing.T) {
 	for _, w := range []int{100, 44} {
 		m, _, l := reactShell(Options{}, w, 24, nil)
 		keys(m, "up", "+")
-		if m.top() != modeReact || !m.selecting() || m.react == nil || badges(m) != "INSERT>SELECT>REACT" {
+		if m.top() != modeReact || !m.selecting() || m.react == nil || badges(m) != "WRITE>MESSAGES>REACT" {
 			t.Fatalf("width %d: stack %s", w, badges(m))
 		}
 		s := plainScreen(m)
@@ -405,7 +405,7 @@ func TestReactKeys(t *testing.T) {
 }
 
 // C10 (B6): the pending rows under the message, with their words and keys,
-// and no `e`; x discards.
+// and no `e`; d discards.
 func TestReactPendingRows(t *testing.T) {
 	stalled := reactEntry(1, client.Sending, []string{"👍"}, nil)
 	stalled.NoReply, stalled.Stalled = true, true
@@ -422,13 +422,13 @@ func TestReactPendingRows(t *testing.T) {
 		keys  string
 		off   bool // the server is not live
 	}{
-		{"adding", reactEntry(1, client.Sending, []string{"👍"}, nil), "adding 👍…", "x discard", false},
-		{"removing", reactEntry(1, client.Queued, nil, []string{"🎉"}), "removing 🎉…", "x discard", false},
-		{"offline", reactEntry(1, client.Queued, []string{"👍"}, nil), "adding 👍… (offline)", "x discard", true},
-		{"maybe", maybe, "removing 👍… — it may have been removed already", "x discard", false},
-		{"stalled", stalled, "adding 👍: no reply yet", "R retry · x discard", false},
-		{"held", held, "waiting for the message above", "R retry the one above · x discard", false},
-		{"rate limited", rate, "rate limited — sending again", "x discard", false},
+		{"adding", reactEntry(1, client.Sending, []string{"👍"}, nil), "adding 👍…", "d discard", false},
+		{"removing", reactEntry(1, client.Queued, nil, []string{"🎉"}), "removing 🎉…", "d discard", false},
+		{"offline", reactEntry(1, client.Queued, []string{"👍"}, nil), "adding 👍… (offline)", "d discard", true},
+		{"maybe", maybe, "removing 👍… — it may have been removed already", "d discard", false},
+		{"stalled", stalled, "adding 👍: no reply yet", "R retry · d discard", false},
+		{"held", held, "waiting for the message above", "R retry the one above · d discard", false},
+		{"rate limited", rate, "rate limited — sending again", "d discard", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, s, _ := reactShell(Options{}, 100, 30, nil)
@@ -530,17 +530,17 @@ func TestReactFailureRows(t *testing.T) {
 		words string
 		keys  string
 	}{
-		{"server", rej, "failed: no reactions here (denied)", "R retry · x discard"},
-		{"cut", failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.SetCut), "can't react: this message has more reactions than the client keeps", "x discard"},
-		{"no reactions", failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.NoReactions), "failed: this server doesn't allow reactions now", "x discard"},
-		{"no reactions maybe", withMaybe(failed(reactEntry(1, client.Failed, nil, []string{"👍"}), client.NoReactions)), "failed: this server doesn't allow reactions now; it may have been removed already", "x discard"},
-		{"changed", failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.Changed), "failed: deleted meanwhile", "x discard"},
-		{"expired", withMaybe(failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.Expired)), "may not have been sent: no answer before the connection dropped", "R retry · x discard"},
-		{"invalid reply", withMaybe(failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.InvalidReply)), "may not have been sent: the server's answer was not understood", "R retry · x discard"},
-		{"other user", other, "failed: signed in as another user", "x discard"},
-		{"behind", failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.SetBehind), "can't react: later history isn't loaded", "R retry · x discard"},
-		{"behind maybe added", withMaybe(failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.SetBehind)), "can't react: later history isn't loaded; it may have been added already", "R retry · x discard"},
-		{"behind maybe removed", withMaybe(failed(reactEntry(1, client.Failed, nil, []string{"👍"}), client.SetBehind)), "can't react: later history isn't loaded; it may have been removed already", "R retry · x discard"},
+		{"server", rej, "failed: no reactions here (denied)", "R retry · d discard"},
+		{"cut", failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.SetCut), "can't react: this message has more reactions than the client keeps", "d discard"},
+		{"no reactions", failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.NoReactions), "failed: this server doesn't allow reactions now", "d discard"},
+		{"no reactions maybe", withMaybe(failed(reactEntry(1, client.Failed, nil, []string{"👍"}), client.NoReactions)), "failed: this server doesn't allow reactions now; it may have been removed already", "d discard"},
+		{"changed", failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.Changed), "failed: deleted meanwhile", "d discard"},
+		{"expired", withMaybe(failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.Expired)), "may not have been sent: no answer before the connection dropped", "R retry · d discard"},
+		{"invalid reply", withMaybe(failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.InvalidReply)), "may not have been sent: the server's answer was not understood", "R retry · d discard"},
+		{"other user", other, "failed: signed in as another user", "d discard"},
+		{"behind", failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.SetBehind), "can't react: later history isn't loaded", "R retry · d discard"},
+		{"behind maybe added", withMaybe(failed(reactEntry(1, client.Failed, []string{"👍"}, nil), client.SetBehind)), "can't react: later history isn't loaded; it may have been added already", "R retry · d discard"},
+		{"behind maybe removed", withMaybe(failed(reactEntry(1, client.Failed, nil, []string{"👍"}), client.SetBehind)), "can't react: later history isn't loaded; it may have been removed already", "R retry · d discard"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _, _ := reactShell(Options{}, 120, 30, nil)
@@ -550,7 +550,7 @@ func TestReactFailureRows(t *testing.T) {
 			if !strings.Contains(plainScreen(m), tc.words) {
 				t.Fatalf("no %q:\n%s", tc.words, plainScreen(m))
 			}
-			if st := lastRow(m); !strings.Contains(st, tc.keys) || strings.Contains(st, "e edit") || tc.keys == "x discard" && strings.Contains(st, "R retry") {
+			if st := lastRow(m); !strings.Contains(st, tc.keys) || strings.Contains(st, "e edit") || tc.keys == "d discard" && strings.Contains(st, "R retry") {
 				t.Errorf("status %q, want %q", st, tc.keys)
 			}
 			if o := m.selOut(); o == nil || o.edit || o.retry != strings.Contains(tc.keys, "R retry") {
@@ -561,7 +561,7 @@ func TestReactFailureRows(t *testing.T) {
 }
 
 // C12 (B8): a reaction whose message the pane lacks is a row at the
-// bottom, with x discard only.
+// bottom, with d discard only.
 func TestReactBottomRow(t *testing.T) {
 	m, _, _ := reactShell(Options{}, 120, 30, nil)
 	e := reactEntry(1, client.Queued, []string{"👍"}, nil)
@@ -574,7 +574,7 @@ func TestReactBottomRow(t *testing.T) {
 	if o := m.selOut(); o == nil || o.under || o.retry || o.edit {
 		t.Fatalf("row %+v", o)
 	}
-	if st := lastRow(m); !strings.Contains(st, "x discard") || strings.Contains(st, "R retry") {
+	if st := lastRow(m); !strings.Contains(st, "d discard") || strings.Contains(st, "R retry") {
 		t.Errorf("status %q", st)
 	}
 	f := failed(e, client.Rejected)
@@ -583,7 +583,7 @@ func TestReactBottomRow(t *testing.T) {
 	if !strings.Contains(plainScreen(m), "adding 👍 to a message no longer loaded — failed: no (denied)") {
 		t.Errorf("failed bottom row:\n%s", plainScreen(m))
 	}
-	if st := lastRow(m); !strings.Contains(st, "x discard") || strings.Contains(st, "R retry") {
+	if st := lastRow(m); !strings.Contains(st, "d discard") || strings.Contains(st, "R retry") {
 		t.Errorf("status %q", st)
 	}
 	// Each waiting state says it is a reaction too (found by the second
@@ -604,7 +604,7 @@ func TestReactBottomRow(t *testing.T) {
 		if !strings.Contains(plainScreen(m), tc.words) {
 			t.Errorf("no %q:\n%s", tc.words, plainScreen(m))
 		}
-		if st := lastRow(m); !strings.Contains(st, "x discard") || strings.Contains(st, "R retry") {
+		if st := lastRow(m); !strings.Contains(st, "d discard") || strings.Contains(st, "R retry") {
 			t.Errorf("%q: status %q", tc.words, st)
 		}
 	}
@@ -694,7 +694,7 @@ func TestReactSelectionHint(t *testing.T) {
 	// Too narrow for both: `r reply` stays, as it did without reactions.
 	m, _, _ = reactShell(Options{}, 60, 24, nil)
 	keys(m, "up")
-	if st := lastRow(m); strings.Contains(st, "+ react") || !strings.Contains(st, "r reply · ? help · i back") {
+	if st := lastRow(m); strings.Contains(st, "+ react") || !strings.Contains(st, "r reply · ? help · i write") {
 		t.Errorf("at 60 columns: %q", st)
 	}
 	// On a message that folds, a bar too narrow for all three drops
@@ -706,8 +706,8 @@ func TestReactSelectionHint(t *testing.T) {
 		w    int
 		want string
 	}{
-		{72, "Enter unfold · r reply · ? help · i back"},
-		{76, "Enter unfold · r reply · ? help · i back"},
+		{74, "Enter unfold · r reply · ? help · i write"},
+		{78, "Enter unfold · r reply · ? help · i write"},
 		{100, "Enter unfold · r reply · + react · "},
 	} {
 		m, _, _ = reactShell(Options{}, tc.w, 30, nil, adaRec, long)

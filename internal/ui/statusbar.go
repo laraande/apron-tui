@@ -233,7 +233,7 @@ func (m *Shell) statusHints(top mode, note bool) ([]string, style) {
 
 // modeHints is the key hint of mode top, longest first; with note, the
 // hint of the status bar's notice (slice M2.4e2, B8) where top has one.
-// INSERT's, SELECT's and ROOMS' own keys come with the mouse's hint first
+// WRITE's, MESSAGES's and ROOMS' own keys come with the mouse's hint first
 // (withMouse, slice M2.4g).
 func (m *Shell) modeHints(top mode, note bool) []string {
 	g := m.glyphs()
@@ -274,34 +274,35 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 		return m.reactHints(g)
 	}
 	if top == modeInput && m.compShown() {
-		// The completion popup (slice M3.1c1, B13): the badge stays INSERT;
+		// The completion popup (slice M3.1c1, B13): the badge stays WRITE;
 		// the hint wins over a notice's.
 		return []string{g.up[:len(g.up)-1] + g.down[:len(g.down)-1] + " move" + g.sep + "Enter choose" + g.sep + "Esc close"}
 	}
 	if top == modeInput && m.editing() {
-		// M3.5a2, B4: in place of INSERT's hint.
+		// M3.5a2, B4: in place of WRITE's hint.
 		return []string{"Enter save" + g.sep + "Esc cancel", "Esc cancel"}
 	}
 	if top == modeInput && m.titling() {
 		return []string{"Enter create" + g.sep + "Esc cancel", "Esc cancel"} // M3.7a2, B4
 	}
 	if top == modeInput && m.replying() {
-		// M3.4a1, B8: in place of INSERT's hint.
+		// M3.4a1, B8: in place of WRITE's hint.
 		return []string{"Enter send" + g.sep + "Esc cancel", "Esc cancel"}
 	}
 	if note {
 		// B8: F3 opens the log anywhere.
-		return []string{"F3 log" + g.sep + "Esc select", "F3 log"}
+		return []string{"F3 log" + g.sep + "Esc messages", "F3 log"}
 	}
 	if rooms {
-		return m.withMouse([]string{"Esc select" + g.sep + "Ctrl+K rooms"})
+		// M4.1a1, B16: a bar too narrow for both keeps the first.
+		return m.withMouse([]string{"Esc messages" + g.sep + "Ctrl+O rooms", "Esc messages"})
 	}
-	return m.withMouse([]string{"Esc select" + g.sep + "Ctrl+C quits"})
+	return m.withMouse([]string{"Esc messages" + g.sep + "Ctrl+C quits", "Esc messages"})
 }
 
 // withMouse is a mode's hints, longest first, with a longer form first:
 // the longest with the mouse's hint after it (slice M2.4g, B5), so that a
-// narrow bar drops it first. INSERT, SELECT and ROOMS have it on their
+// narrow bar drops it first. WRITE, MESSAGES and ROOMS have it on their
 // own keys; a notice's, a selected row's and the warnings in their place
 // do not.
 func (m *Shell) withMouse(hints []string) []string {
@@ -322,11 +323,11 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 	if retry {
 		// The M2.2e mockup: R first while a row that offers it is
 		// selected.
-		return []string{"R retry" + g.sep + "j/k move" + g.sep + "i back", "R retry" + g.sep + "i back", "R retry"}
+		return []string{"R retry" + g.sep + "j/k move" + g.sep + "i write", "R retry" + g.sep + "i write", "R retry"}
 	}
 	var forms []string
 	if note {
-		forms = []string{"S log" + g.sep + "i type", "S log"}
+		forms = []string{"S log" + g.sep + "i write", "S log"}
 	} else {
 		// The M2.2d mockup's hints, longest first.
 		// ← rooms came with the sidebar cursor (M2.2d4); under 60
@@ -338,9 +339,9 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 			left = g.left + " rooms" + g.sep
 		}
 		forms = m.withMouse([]string{
-			"j/k move" + g.sep + "g/G ends" + g.sep + "Space/b page" + g.sep + left + "? help" + g.sep + "i back",
-			"j/k move" + g.sep + left + "? help" + g.sep + "i back",
-			"? help" + g.sep + "i back",
+			"j/k move" + g.sep + "g/G ends" + g.sep + "Space/b page" + g.sep + left + "? help" + g.sep + "i write",
+			"j/k move" + g.sep + left + "? help" + g.sep + "i write",
+			"? help" + g.sep + "i write",
 		})
 	}
 	// M3.4a2, B8: `Enter unfold` or `Enter fold` on a message that folds,
@@ -417,7 +418,7 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 func (m *Shell) roomsHints(g glyphs, note bool) []string {
 	if note && m.cursor.srv == m.currentIndex() {
 		if m.cursorHead {
-			return []string{"S log" + g.sep + "i back", "S log"}
+			return []string{"S log" + g.sep + "i write", "S log"}
 		}
 		return []string{"S log" + g.sep + "Enter go", "S log"}
 	}
@@ -434,10 +435,10 @@ func (m *Shell) roomsHints(g glyphs, note bool) []string {
 		goHint = ""
 	}
 	return m.withMouse([]string{
-		"j/k move" + g.sep + goHint + mute + g.right + " messages" + g.sep + "? help" + g.sep + "i back",
-		"j/k move" + g.sep + goHint + mute + "i back",
-		mute + "i back",
-		"i back",
+		"j/k move" + g.sep + goHint + mute + g.right + " messages" + g.sep + "? help" + g.sep + "i write",
+		"j/k move" + g.sep + goHint + mute + "i write",
+		mute + "i write",
+		"i write",
 	})
 }
 

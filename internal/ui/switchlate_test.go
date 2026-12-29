@@ -92,7 +92,7 @@ func TestUpBeforeRKnownStays(t *testing.T) {
 	feed(m, opsView(recs))
 	unsentOps(m)
 	keys(m, append(append([]string{"ctrl+k"}, typed("ops")...), "enter", "up")...)
-	if o := m.selOut(); m.cur.id != "o" || badges(m) != "INSERT>SELECT" || o == nil || o.e.Key != 2 {
+	if o := m.selOut(); m.cur.id != "o" || badges(m) != "WRITE>MESSAGES" || o == nil || o.e.Key != 2 {
 		t.Fatalf("Up: current %q, stack %s, selected %+v; want the newest unsent post", m.cur.id, badges(m), m.pv.sel)
 	}
 	feed(m, serverMsg{0, client.Unread{RoomID: "o", R: store.LogID(recs[19].id), Count: 20}})
@@ -180,7 +180,7 @@ func TestSwitchInInputPlacesLateDivider(t *testing.T) {
 			m, recs := staleOps(t, &now)
 			r := store.LogID(recs[2].id)
 			keys(m, tc.keys...)
-			if m.cur.id != "o" || badges(m) != "INSERT" {
+			if m.cur.id != "o" || badges(m) != "WRITE" {
 				t.Fatalf("after %v: current %q, stack %s", tc.keys, m.cur.id, badges(m))
 			}
 			feed(m, opsView(recs))
@@ -205,7 +205,7 @@ func TestSwitchInInputWaitsForUnread(t *testing.T) {
 		t.Fatalf("the first view ended the wait")
 	}
 	feed(m, opsView(recs))
-	if !strings.Contains(plainScreen(m), "new messages") || badges(m) != "INSERT" {
+	if !strings.Contains(plainScreen(m), "new messages") || badges(m) != "WRITE" {
 		t.Errorf("stack %s, the divider is not in view:\n%s", badges(m), plainScreen(m))
 	}
 	if got := readOf(m, "o"); got.unread == 0 {
@@ -251,7 +251,7 @@ func TestSwitchInInputPagingIsAMove(t *testing.T) {
 		m, recs := staleOps(t, &now)
 		keys(m, append([]string{"ctrl+n"}, typed("hi")...)...)
 		feed(m, opsView(recs))
-		if !strings.Contains(plainScreen(m), "new messages") || badges(m) != "INSERT" {
+		if !strings.Contains(plainScreen(m), "new messages") || badges(m) != "WRITE" {
 			t.Errorf("stack %s, the divider is not in view:\n%s", badges(m), plainScreen(m))
 		}
 	})
@@ -268,7 +268,7 @@ func TestN99_SwitchInInputPlacesEditedMention(t *testing.T) {
 	feed(m, serverMsg{0, client.Unread{RoomID: "o", R: store.LogID(recs[12].id), Count: 1, Mentions: 1, Edited: edited, EditedMentions: 1}})
 	keys(m, "ctrl+n")
 	feed(m, opsView(recs))
-	if !strings.Contains(plainScreen(m), "ops c") || badges(m) != "INSERT" {
+	if !strings.Contains(plainScreen(m), "ops c") || badges(m) != "WRITE" {
 		t.Errorf("stack %s; want the edited message in view:\n%s", badges(m), plainScreen(m))
 	}
 }
@@ -365,7 +365,7 @@ func TestSwitchMovedThenInputIsNotPlaced(t *testing.T) {
 	m, recs := staleOps(t, &now)
 	enterOps(t, m)
 	keys(m, "k", "esc")
-	if badges(m) != "INSERT" {
+	if badges(m) != "WRITE" {
 		t.Fatalf("Esc: stack %s; want the input", badges(m))
 	}
 	feed(m, opsView(recs))
@@ -392,7 +392,7 @@ func TestSwitchInInputSendEndsLateWait(t *testing.T) {
 	if m.pv.late || m.pv.held {
 		t.Errorf("late %v, held %v; want the wait ended by the send", m.pv.late, m.pv.held)
 	}
-	if badges(m) != "INSERT" || !m.pv.bottom || !strings.Contains(plainScreen(m), "hello") {
+	if badges(m) != "WRITE" || !m.pv.bottom || !strings.Contains(plainScreen(m), "hello") {
 		t.Errorf("stack %s, bottom %v; want the bottom with the post in view:\n%s", badges(m), m.pv.bottom, plainScreen(m))
 	}
 	if r := m.roomOf(m.cur); r.read.unread != 0 || r.read.r != store.LogID(recs[32].id) {

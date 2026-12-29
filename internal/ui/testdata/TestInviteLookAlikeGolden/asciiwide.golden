@@ -27,5 +27,5 @@
                         [2m|[m                                                                           
 [2m------------------------+---------------------------------------------------------------------------[m
 [2m> [m/remove @WWWWWWWWWWWWWWWWWWWWWWWWWlWWWWWWWWWWWWWWWWWWWW                                           
-[1;7m INSERT [m [1mremove WWWWWWWWWWWWWWWWWWWWWWWWWlWWWWWWWWWWW... (@WWWWW...WWWWIWWWW... [~=]) from #ops? y/N[m
+[1;7m WRITE [m [1mremove WWWWWWWWWWWWWWWWWWWWWWWWWlWWWWWWWWWWW... (@WWWWW...WWWWIWWWW... [~=]) from #ops? y/N[m 
 -- no cursor

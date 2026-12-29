@@ -689,7 +689,6 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 		// line break and this one, the cursor at the end (N6, the
 		// user's answer, 2026-12-15).
 		var cmd tea.Cmd
-		m.walk = histWalk{}
 		m.comp.closed = false
 		m.draftWent.from, m.draftWent.to = m.draftAt, m.cur
 		d := m.drafts[m.cur]
@@ -737,9 +736,6 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 	} else {
 		delete(m.drafts, m.draftAt)
 	}
-	// A switch ends the input history's walk; the room left keeps the
-	// recalled text as its draft (history.go, B11).
-	m.walk = histWalk{}
 	m.comp.closed = false // another room's draft starts afresh (completion.go, B7)
 	d := m.drafts[m.cur]
 	delete(m.drafts, m.cur)

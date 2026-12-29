@@ -23,7 +23,7 @@ check "o lists the same address"
   see   "example.org"
   see   "start-of-address" above "end-of-address"
   key   q
-  see   "SELECT"
+  see   "MESSAGES"
 
 check "the Preferences show terminal_links true"
   key   f2

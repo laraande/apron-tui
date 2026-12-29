@@ -704,6 +704,32 @@ func (m *Shell) markOnly(r *room, cur bool) (seg, bool) {
 	return seg{}, false
 }
 
+// nextUnread goes to the first unread room after the one in view, in the
+// sidebar's order over all servers, wrapping around (n and Alt+A; M4.1a1,
+// B4). Unread is a bold name there. A muted room is passed over unless it
+// holds an unread mention (B5). The room opens as with a digit key (B7).
+func (m *Shell) nextUnread() tea.Cmd {
+	now, n, at := m.clock(), len(m.order), m.index(m.cur)
+	muted := false
+	for k := 1; k <= n; k++ {
+		ref := m.order[(at+k)%n].ref
+		r := m.roomOf(ref)
+		if ref == m.cur || r == nil || !r.unreadName() {
+			continue
+		}
+		if m.servers[ref.srv].scopes[ref.id].MutedAt(now) && r.read.mentions == 0 {
+			muted = true
+			continue
+		}
+		m.cursorGo(ref)
+		return nil
+	}
+	if muted {
+		return m.say("only muted rooms are unread", stPlain)
+	}
+	return m.say("no other unread room", stPlain)
+}
+
 // unreadName: the room's name is bold in the sidebar.
 func (r *room) unreadName() bool { return !(r.tracked && !r.ready) && r.read.unread > 0 }
 

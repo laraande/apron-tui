@@ -900,7 +900,7 @@ func TestTermLinksHelp(t *testing.T) {
 				all = append(all, strings.TrimSpace(ansi.Strip(l.styled(true, true))))
 			}
 			s := strings.Join(all, "\n")
-			group := s[strings.Index(s, "Selection mode (Esc)"):]
+			group := s[strings.Index(s, "Messages (Esc)"):]
 			group, _, _ = strings.Cut(group, "\n\n")
 			if !strings.Contains(group, "List the links") || strings.Contains(s, "List the links;") {
 				t.Errorf("%d, off %v: o's entry:\n%s", w, off, group)

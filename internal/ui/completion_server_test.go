@@ -627,7 +627,7 @@ func TestCompletionServerAsking(t *testing.T) {
 func TestCompletionServerAnswerStates(t *testing.T) {
 	m, _, _ := cmdShell(Options{}, 100, 30)
 	keys(m, "/")
-	cpress(m, "down", "down")
+	cpress(m, "down", "down", "down")
 	if _, c := compNames(m); c != "/mute" {
 		t.Fatalf("▶ on %q", c)
 	}

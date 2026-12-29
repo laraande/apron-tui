@@ -3,7 +3,6 @@ package ui
 import (
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -19,7 +18,7 @@ import (
 // `Delete this message? y/N` in the status bar; `y` hands the delete to
 // the session's DeleteMessage, and a dim `deleting…` row stays under the
 // message until its tombstone arrives. Nothing brings a tombstone back
-// (N171), so `x discard` before the delete is written is the only undo.
+// (N171), so `d discard` before the delete is written is the only undo.
 
 // deleteAsk is the question (B3): the same text at every width.
 const deleteAsk = "Delete this message? y/N"
@@ -59,18 +58,37 @@ func (m *Shell) deleteRefusal(it *item) string {
 	return ""
 }
 
+// within reports whether t is just now: less than wait ago.
+func (m *Shell) within(t time.Time, wait time.Duration) bool {
+	return !t.IsZero() && m.clock().Sub(t) < wait
+}
+
+// justClosed reports that a question, or the reaction picker by itself,
+// closed just now, for n (M4.1a1, B22); d on an unsent row waits longer
+// (discardWait).
+func (m *Shell) justClosed() bool { return m.within(m.closedAt, settleTime) }
+
 // deleteKey is `d` on the selected item (B1): it asks, or says why not, or
-// does nothing on the rows that are no message.
+// drops an unsent row, or does nothing on the rows that are no message.
 func (m *Shell) deleteKey() tea.Cmd {
 	it := m.selItem()
 	if it == nil {
 		return nil
 	}
 	if o := it.out; o != nil {
-		if o.sent || o.e.Save == nil && isCommandEntry(o.e) {
+		// An unsent row goes at once, as x does (M4.1a1, B11), when it is
+		// the one the user chose (B20) and the key was not meant for what
+		// just closed (B22).
+		if o.sent {
 			return nil
 		}
-		return m.say("not sent"+m.glyphs().dash+"x discards it", stWarn)
+		if m.within(m.closedAt, discardWait) || m.cameSel == m.pv.sel && m.within(m.cameAt, discardWait) {
+			// The time starts again, so that a d held down drops one row,
+			// unless a repeat comes discardWait after the last (B20).
+			m.cameSel, m.cameAt = m.pv.sel, m.clock()
+			return nil
+		}
+		return m.discardRow(o)
 	}
 	if !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
 		return nil
@@ -275,14 +293,6 @@ func (m *Shell) retryBlocked(i int, e client.OutboxEntry) bool {
 func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) outRow {
 	g := m.glyphs()
 	s := &m.servers[i]
-	keys := func(k ...string) string {
-		var short []string
-		for _, s := range k {
-			short = append(short, s[:1])
-		}
-		o.short = strings.Join(short, " ")
-		return strings.Join(k, g.sep)
-	}
 	waiting := e.RetryAt.After(now)
 	// B7: at the room's bottom it draws the message's text. Set whether or
 	// not the view holds the message, so that a row kept by syncOut's stamp
@@ -312,24 +322,24 @@ func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow
 		}
 		switch {
 		case cause == client.NoEdit || cause == client.Unavailable || other || move && cause == client.Changed:
-			o.keys = keys("x discard")
+			o.offer(g.sep, discardKey)
 		default:
 			o.retry = true
 			if waiting {
-				o.keys = keys("x discard", "R "+m.untilWords(e.RetryAt, now))
+				o.offer(g.sep, discardKey, rowKey{"R", m.untilWords(e.RetryAt, now)})
 			} else {
-				o.keys = keys("R retry", "x discard")
+				o.offer(g.sep, retryKey, discardKey)
 			}
 		}
 	case e.Joining:
 		o.words = "joining " + m.joinedName(i, entryRoom(e)).String() + g.ell // M3.10k2, B13
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	case waiting:
 		o.words, o.st = "rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now), stWarn
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	case e.Stalled:
 		o.words, o.st, o.retry, o.attention = "no reply yet", stWarn, true, true
-		o.keys = keys("R retry", "x discard")
+		o.offer(g.sep, retryKey, discardKey)
 	default:
 		o.words = "deleting" + g.ell
 		if e.Save.Kind == client.SaveMove {
@@ -338,13 +348,13 @@ func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow
 		if e.State == client.Queued && s.state != client.Live && s.state != client.Listing {
 			o.words += " (offline)"
 		}
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	}
 	if held, _ := m.saveMsg(i, e); !held {
-		// B7: at the room's bottom, x discard is its only key, whatever
+		// B7: at the room's bottom, d discard is its only key, whatever
 		// its words.
 		o.retry = false
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	}
 	return o
 }

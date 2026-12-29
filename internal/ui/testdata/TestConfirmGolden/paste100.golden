@@ -27,5 +27,5 @@
   [2mline 7[m                                                                                            
   [2mline 8[m                                                                                            
   [2mline 9[m                                                                                            
-[1;44;30m INSERT [m [1;33mpaste 21 lines as a code block? y/N[m                                            [2my yes · n no[m
+[1;44;30m WRITE [m [1;33mpaste 21 lines as a code block? y/N[m                                             [2my yes · n no[m
 -- no cursor

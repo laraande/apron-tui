@@ -74,16 +74,16 @@ func TestServerPanelOpenF3(t *testing.T) {
 		t.Fatalf("F3 from the input: %s, server %d, %+v", badges(m), m.panelSrv, m.panelPos)
 	}
 	keys(m, "esc")
-	if badges(m) != "INSERT" {
+	if badges(m) != "WRITE" {
 		t.Errorf("Esc: %s", badges(m))
 	}
 	keys(m, "ctrl+n", "ctrl+n", "esc") // Home Lab's #lab, then selection mode
 	keys(m, "f3")
-	if badges(m) != "INSERT>SELECT>SERVER" || m.panelSrv != 1 {
+	if badges(m) != "WRITE>MESSAGES>SERVER" || m.panelSrv != 1 {
 		t.Errorf("F3 from selection mode on Home Lab's room: %s, server %d", badges(m), m.panelSrv)
 	}
 	keys(m, "q")
-	if badges(m) != "INSERT>SELECT" {
+	if badges(m) != "WRITE>MESSAGES" {
 		t.Errorf("q: %s", badges(m))
 	}
 
@@ -111,12 +111,12 @@ func TestServerPanelOpenS(t *testing.T) {
 		t.Fatal("S in the input opened the panel")
 	}
 	keys(m, "backspace", "esc", "S")
-	if badges(m) != "INSERT>SELECT>SERVER" || m.panelSrv != 0 {
+	if badges(m) != "WRITE>MESSAGES>SERVER" || m.panelSrv != 0 {
 		t.Errorf("S in selection mode: %s, server %d", badges(m), m.panelSrv)
 	}
 	keys(m, "esc", "left", "G") // the cursor on Home Lab's #lab
 	keys(m, "S")
-	if badges(m) != "INSERT>SELECT>ROOMS>SERVER" || m.panelSrv != 1 {
+	if badges(m) != "WRITE>MESSAGES>ROOMS>SERVER" || m.panelSrv != 1 {
 		t.Errorf("S on a room of Home Lab: %s, server %d", badges(m), m.panelSrv)
 	}
 	keys(m, "esc", "k") // Home Lab's heading
@@ -128,7 +128,7 @@ func TestServerPanelOpenS(t *testing.T) {
 		t.Errorf("S on Home Lab's heading: %s, server %d", badges(m), m.panelSrv)
 	}
 	keys(m, "esc")
-	if badges(m) != "INSERT>SELECT>ROOMS" {
+	if badges(m) != "WRITE>MESSAGES>ROOMS" {
 		t.Errorf("Esc back to the cursor: %s", badges(m))
 	}
 }
@@ -220,7 +220,7 @@ func TestServerPanelKeys(t *testing.T) {
 	}
 	for _, k := range []string{"f1", "f2", "f3", ",", "S", "ctrl+n", "ctrl+p", "1", "alt+1"} {
 		keys(m, k)
-		if badges(m) != "INSERT>SELECT>SERVER" {
+		if badges(m) != "WRITE>MESSAGES>SERVER" {
 			t.Errorf("%s: %s", k, badges(m))
 			m.stack = []mode{modeInput, modeSelection, modeServer}
 		}
@@ -229,7 +229,7 @@ func TestServerPanelKeys(t *testing.T) {
 		t.Errorf("the pane moved under the panel: %+v, was %+v", where(), pv)
 	}
 	keys(m, "ctrl+k")
-	if badges(m) != "INSERT>SELECT>SWITCH" {
+	if badges(m) != "WRITE>MESSAGES>SWITCH" {
 		t.Errorf("Ctrl+K: %s", badges(m))
 	}
 	// Under the help and the Preferences, F3 opens nothing.

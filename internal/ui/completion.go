@@ -17,7 +17,7 @@ import (
 // docs/briefs/M3.1c1.md, the M3.1c mockup): a list right above the input
 // that completes the word at the cursor. This slice has its first
 // source: `/` at the start of the draft, with the commands apron-tui
-// runs itself. It is not a mode: the badge stays INSERT, and the popup
+// runs itself. It is not a mode: the badge stays WRITE, and the popup
 // is shown while the draft's text up to the cursor starts a listed name
 // (compState) and Esc has not closed it (B7). compKey, called before
 // the binding table, has its keys (B5–B9). Every `/` row is apron-tui's
@@ -550,7 +550,7 @@ func (m *Shell) compPut(s compSet, i int) {
 	}
 }
 
-// compInput reports whether the input has the keys: INSERT, not the
+// compInput reports whether the input has the keys: WRITE, not the
 // welcome screen or a menu, also under a question, which has its keys
 // first (B10).
 func (m *Shell) compInput() bool {
@@ -634,6 +634,11 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 		// in selection mode (found by the code and spec reviews).
 		k = "enter"
 	}
+	if a := lookupAnywhere(k); a == actSwitcher || a == actHelp {
+		// B8, B9: it closes, and the key does what it does from the input.
+		m.comp.closed = true
+		return nil, false
+	}
 	switch k {
 	case "up", "ctrl+p", "shift+tab":
 		if n > 0 { // the `asking` row alone is never chosen (c4, B4)
@@ -688,7 +693,7 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 		m.comp.closed = true
 		return nil, true
 	case "left", "right", "ctrl+u", "ctrl+j", "alt+enter", "shift+enter",
-		"ctrl+k", "f1", "f2", "f3", "shift+up", "shift+down", "pgup", "pgdown":
+		"f2", "f3", "shift+up", "shift+down", "pgup", "pgdown":
 		// B8, B9: it closes, and the key does what it does from the
 		// input.
 		m.comp.closed = true

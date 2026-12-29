@@ -34,14 +34,14 @@ check "F3 opens the panel: the top and the connection's lines"
 check "Esc closes it, back to the input"
   key   esc
   see-not "Protocol      apron"
-  see   "INSERT"
+  see   "WRITE"
 
 check "S in selection mode opens it, Esc goes back to selection mode"
   key   esc
-  see   "SELECT"
+  see   "MESSAGES"
   type  "S"
   see   "SERVER" in bold
   see   "Title         Panel check"
   key   esc
   see-not "Title         Panel check"
-  see   "SELECT"
+  see   "MESSAGES"

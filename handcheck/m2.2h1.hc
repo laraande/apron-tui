@@ -39,7 +39,7 @@ check "Esc closes it; , in selection mode opens it, q closes it"
   see   "Preferences"
   type  "q"
   see-not "Preferences"
-  see   "SELECT"
+  see   "MESSAGES"
 
 check ", while typing is a comma"
   key   esc

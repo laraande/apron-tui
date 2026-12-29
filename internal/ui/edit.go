@@ -175,7 +175,7 @@ func (m *Shell) editRefusal(it *item) string {
 		case e.State != client.Failed:
 			return "still deleting this message"
 		case e.MayBePosted:
-			why = "may be deleted already — x discards the delete first"
+			why = "may be deleted already — d on the row under it discards the delete"
 		}
 	}
 	return why
@@ -340,7 +340,6 @@ func (m *Shell) startEdit(it *item, text string, base store.Message) tea.Cmd {
 		m.edit.room = m.roomName(m.cur.srv, m.cur.id)
 	}
 	m.draft, m.back, m.inTop, m.reply = slices.Clone(back), 0, 0, nil
-	m.walk = histWalk{}
 	m.comp.closed = false
 	m.toInput()
 	return note
@@ -433,7 +432,7 @@ func (m *Shell) saveToDraft(e client.OutboxEntry) tea.Cmd {
 		join = append(append(slices.Clip(back), '\n'), m.draft...)
 	}
 	if len(join) > maxDraft {
-		return m.sayErr("no room in the input for it: x discards it")
+		return m.sayErr("no room in the input for it: d discards it")
 	}
 	i := m.cur.srv
 	d, ok := m.discardPost(i, e.Key)
@@ -464,13 +463,12 @@ func (m *Shell) cancelEdit() bool {
 	return true
 }
 
-// endEdit puts the room's draft and its reply back, the input in INSERT
+// endEdit puts the room's draft and its reply back, the input in WRITE
 // (B5).
 func (m *Shell) endEdit() {
 	a, thread, closed := m.edit.aside, m.edit.thread, m.edit.closed
 	m.draft, m.back, m.reply, m.edit = a.text, a.back, a.reply, nil
 	m.inTop = 0
-	m.walk = histWalk{}
 	m.comp.closed = false
 	if thread {
 		// M3.7a2, B6: the draft that comes back was not typed, so no popup
@@ -495,7 +493,7 @@ func (m *Shell) saveEdit() tea.Cmd {
 		return nil
 	}
 	if strings.TrimSpace(text) == "" {
-		return m.say("empty"+m.glyphs().dash+"d in SELECT mode deletes it", stWarn)
+		return m.say("empty"+m.glyphs().dash+"d on the message deletes it", stWarn)
 	}
 	if !m.reading() {
 		return m.postEdit()
@@ -609,14 +607,6 @@ func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) 
 	}
 	g := m.glyphs()
 	s := &m.servers[i]
-	keys := func(k ...string) string {
-		var short []string
-		for _, s := range k {
-			short = append(short, s[:1])
-		}
-		o.short = strings.Join(short, " ")
-		return strings.Join(k, g.sep)
-	}
 	waiting := e.RetryAt.After(now)
 	held, gone := m.saveMsg(i, e)
 	switch {
@@ -631,18 +621,18 @@ func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) 
 		case cause == client.Changed && gone:
 			// N171: a save never brings a deleted message back.
 			o.words = "failed: deleted meanwhile"
-			o.keys = keys("x discard")
+			o.offer(g.sep, discardKey)
 		case cause == client.Changed:
 			o.edit = true
-			o.keys = keys("e edit again", "x discard")
+			o.offer(g.sep, editAgainKey, discardKey)
 			o.words = m.failWords(e) + g.dash + o.keys
 		case cause == client.NoEdit || cause == client.Unavailable:
 			o.words = m.failWords(e)
-			o.keys = keys("x discard")
+			o.offer(g.sep, discardKey)
 		default:
-			r, other := "R retry", false
+			r, other := retryKey, false
 			if cause == client.OtherUser && s.youID != "" && f.MadeAs != s.youID {
-				r, other = "R send as @"+sanitize.Ident(s.youID).String(), true
+				r, other = rowKey{"R", "send as @" + sanitize.Ident(s.youID).String()}, true
 			}
 			o.words = m.saveFailWords(i, e)
 			o.retry = true
@@ -650,32 +640,32 @@ func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) 
 			case m.retryBlocked(i, e):
 				// R would send a delete made as another user again (B4).
 				o.retry, o.edit = false, !other
-				o.keys = keys("x discard", "e edit again")
+				o.offer(g.sep, discardKey, editAgainKey)
 				if other {
-					o.keys = keys("x discard")
+					o.offer(g.sep, discardKey)
 				}
 			case other:
 				// Under the message, it is the other user's now: `e edit
 				// again` could only refuse (B1), so the row does not offer
 				// it. At the room's bottom, B12's `e edit` follows.
-				o.keys = keys(r, "x discard")
+				o.offer(g.sep, r, discardKey)
 			case waiting:
 				o.edit = true
-				o.keys = keys("x discard", "e edit again", "R "+m.untilWords(e.RetryAt, now))
+				o.offer(g.sep, discardKey, editAgainKey, rowKey{"R", m.untilWords(e.RetryAt, now)})
 			default:
 				o.edit = true
-				o.keys = keys(r, "x discard", "e edit again")
+				o.offer(g.sep, r, discardKey, editAgainKey)
 			}
 		}
 	case e.Joining:
 		o.words = "joining " + m.joinedName(i, entryRoom(e)).String() + g.ell // M3.10k2, B13
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	case waiting:
 		o.words, o.st = "rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now), stWarn
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	case e.Stalled:
 		o.words, o.st, o.retry, o.attention = "no reply yet", stWarn, true, true
-		o.keys = keys("R retry", "x discard")
+		o.offer(g.sep, retryKey, discardKey)
 	default:
 		// Queued, held behind an unsent post, written: the server's text
 		// stays until its snapshot (B10).
@@ -683,14 +673,13 @@ func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) 
 		if e.State == client.Queued && s.state != client.Live && s.state != client.Listing {
 			o.words += " (offline)"
 		}
-		o.keys = keys("x discard")
+		o.offer(g.sep, discardKey)
 	}
 	if !held && !o.edit {
 		// B12: at the room's bottom, `e` puts the text into the input as a
 		// draft, whatever the row's state.
 		o.edit = true
-		o.keys += g.sep + "e edit"
-		o.short += " e"
+		o.alsoOffer(g.sep, editKeyName)
 	}
 	return o
 }

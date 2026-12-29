@@ -2,7 +2,7 @@
 # #design; bob posted three messages, each with one link: to the room
 # general (#General), to a room the server does not have, and to #General
 # with a message it does not hold. From #design, `o` shows `Apron link`, where it
-# leads and `Enter go`; Enter puts #General in view in SELECT and says
+# leads and `Enter go`; Enter puts #General in view in MESSAGES and says
 # `that message is not loaded`. A link to a room the server does not have is
 # asked about (M3.10j2): it says `can't open` and stays in the view. Since
 # M3.10f the links to #General are drawn as labels in the messages.
@@ -29,7 +29,7 @@ check "a link with a message goes to its room and says it is not loaded"
   see   "Enter go ·"
   key   enter
   see   "that message is not loaded"
-  see   "SELECT"
+  see   "MESSAGES"
   see-not "VIEW"
 
 check "a link to a room the server does not have says why"
@@ -53,7 +53,7 @@ check "a link to a room you are in goes there at once"
   see-not "in Hand check"
   see   "Enter go ·"
   key   enter
-  see   "SELECT"
+  see   "MESSAGES"
   see-not "VIEW"
   see-not "old ↗"
   see-not "not loaded"

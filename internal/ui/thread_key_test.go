@@ -466,8 +466,8 @@ func TestThreadTitleOneLine(t *testing.T) {
 	if string(m.draft) != strings.Join(lines, " ") || len(r.rooms) != 0 {
 		t.Errorf("Alt+Enter: draft %q, creates %v", string(m.draft), r.rooms)
 	}
-	// History: two lines of one entry, by Ctrl+R and by Alt+Up.
-	for _, ks := range [][]string{{"ctrl+r", "enter"}, {"alt+up"}} {
+	// History: two lines of one entry, by Ctrl+R.
+	for _, ks := range [][]string{{"ctrl+r", "enter"}} {
 		m, _, _ = titleShell(Options{}, 100, 30)
 		m.draft = []rune("one\n\ntwo")
 		m.comp.closed = true
@@ -480,7 +480,7 @@ func TestThreadTitleOneLine(t *testing.T) {
 	}
 	// A recalled `/thread <title>` comes in as its title, once; look-alikes
 	// and a line with no title stay whole. The history keeps the line, and
-	// the walk goes on from it.
+	// the older one can be picked next.
 	for _, tc := range []struct{ line, want string }{
 		{"/thread Deploy", "Deploy"},
 		{"/thread   Deploy  it ", "Deploy  it"},
@@ -495,7 +495,7 @@ func TestThreadTitleOneLine(t *testing.T) {
 		{" /thread y", " /thread y"},
 		{"/topic y", "/topic y"},
 	} {
-		for _, ks := range [][]string{{"ctrl+r", "enter"}, {"alt+up"}} {
+		for _, ks := range [][]string{{"ctrl+r", "enter"}} {
 			m, _, _ = titleShell(Options{}, 100, 30)
 			m.remember("older")
 			m.remember(tc.line)
@@ -508,17 +508,9 @@ func TestThreadTitleOneLine(t *testing.T) {
 				t.Errorf("%q by %v: history %q", tc.line, ks, h)
 			}
 		}
-		keys(m, "alt+up")
+		keys(m, "ctrl+r", "down", "enter")
 		if string(m.draft) != "older" {
-			t.Errorf("%q: Alt+Up on: %q", tc.line, string(m.draft))
-		}
-		keys(m, "alt+down")
-		if string(m.draft) != tc.want {
-			t.Errorf("%q: Alt+Down back: %q", tc.line, string(m.draft))
-		}
-		keys(m, "alt+down")
-		if !m.titling() || string(m.draft) != bobTitle {
-			t.Errorf("%q: Alt+Down past it: titling %v, draft %q", tc.line, m.titling(), string(m.draft))
+			t.Errorf("%q: the older one: %q", tc.line, string(m.draft))
 		}
 	}
 	// One typed or pasted stays whole.
@@ -539,7 +531,7 @@ func TestThreadTitleOneLine(t *testing.T) {
 		}
 	}
 	// With no title open, and in an edit, recall is unchanged.
-	for _, ks := range [][]string{{"ctrl+r", "enter"}, {"alt+up"}} {
+	for _, ks := range [][]string{{"ctrl+r", "enter"}} {
 		for _, edit := range []bool{false, true} {
 			m, _, _ = titleShell(Options{}, 100, 30)
 			m.remember("/thread Deploy")
@@ -554,7 +546,7 @@ func TestThreadTitleOneLine(t *testing.T) {
 		}
 	}
 	// A create that failed, its title recalled and sent again.
-	for _, ks := range [][]string{{"ctrl+r", "enter"}, {"alt+up"}} {
+	for _, ks := range [][]string{{"ctrl+r", "enter"}} {
 		m, _, r := titleShell(Options{}, 100, 30)
 		onBob(m)
 		keys(m, "ctrl+u")
@@ -735,8 +727,8 @@ func TestThreadTitleWaitEnds(t *testing.T) {
 	}{
 		{"another room", "/re", []string{"ctrl+n"}, false, "/re", true},
 		{"away and back", "/re", []string{"ctrl+n", "ctrl+p"}, false, "/re", true},
-		{"recall", "/zz", []string{"alt+up"}, false, "/read", true},
-		{"recall after Esc on the popup", "/re", []string{"alt+up"}, false, "/read", false},
+		{"recall", "/zz", []string{"ctrl+r", "enter"}, false, "/read", true},
+		{"recall after Esc on the popup", "/re", []string{"ctrl+r", "enter"}, false, "/read", false},
 		{"the room goes", "/re", nil, true, "/re", true},
 		{"the room goes, no popup on its draft", "/zz", nil, true, "/re", true},
 	} {
@@ -931,13 +923,6 @@ func TestThreadDraftBack(t *testing.T) {
 	keys(m, "alt+x")
 	if m.titling() || string(m.draft) != "halfx" {
 		t.Errorf("titling %v, draft %q", m.titling(), string(m.draft))
-	}
-	// Alt+Up with no history is Esc, then Up.
-	m, _, _ = titleShell(Options{}, 100, 30)
-	onBob(m)
-	keys(m, "alt+up")
-	if m.titling() {
-		t.Error("Alt+Up with no history left the title")
 	}
 }
 
@@ -1172,7 +1157,7 @@ func TestThreadAsideLines(t *testing.T) {
 	}
 }
 
-// C19 (B16): the help lists `t` only with rooms; SELECT's hint does not.
+// C19 (B16): the help lists `t` only with rooms; MESSAGES's hint does not.
 func TestThreadKeyHelp(t *testing.T) {
 	const words = "Start a thread from the message"
 	listed := func(m *Shell) bool {
@@ -1193,7 +1178,7 @@ func TestThreadKeyHelp(t *testing.T) {
 	}
 	m, _, _ = titleShell(Options{}, 200, 30)
 	keys(m, "up")
-	if got := lastRow(m); !strings.Contains(got, " SELECT ") || strings.Contains(got, "thread") {
+	if got := lastRow(m); !strings.Contains(got, " MESSAGES ") || strings.Contains(got, "thread") {
 		t.Errorf("status %q", got)
 	}
 }

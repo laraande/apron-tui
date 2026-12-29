@@ -1,4 +1,4 @@
-[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+K rooms[m      
+[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+O rooms[m      
                                             
                                             
                                             
@@ -23,5 +23,5 @@
 [33mkick[m                                        
 [2m────────────────────────────────────────────[m
 [1m› [m/kick [1;36m@bob[m spamming                       
-[1;44;30m INSERT [m live[2m · [mExample Chat                
+[1;44;30m WRITE [m live[2m · [mExample Chat     [2mEsc messages[m
 -- cursor 21,24

@@ -44,4 +44,4 @@ check "/log opens the server panel"
   key   enter
   see   "SERVER"
   key   esc
-  see   "INSERT"
+  see   "WRITE"

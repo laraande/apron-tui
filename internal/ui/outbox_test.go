@@ -150,7 +150,7 @@ func TestOutboxCount(t *testing.T) {
 
 // R, x and e on the selected row (DESIGN §5.4 and the mockup's smaller
 // choices): R retries a failed row and acts on the head from a row held
-// behind it, and does nothing on one on its way; x discards at once and
+// behind it, and does nothing on one on its way; d discards at once and
 // says so; e takes the text out of the outbox into the input, before the
 // draft, and is not offered on a post written with no answer.
 func TestOutboxKeys(t *testing.T) {
@@ -169,7 +169,7 @@ func TestOutboxKeys(t *testing.T) {
 	if len(s.discards) != 0 || len(m.draft) != 0 {
 		t.Errorf("e on a written post: discards %v, draft %q", s.discards, string(m.draft))
 	}
-	if !strings.Contains(linePlain(m.status(100)), "x discard") || strings.Contains(linePlain(m.status(100)), "e edit") {
+	if !strings.Contains(linePlain(m.status(100)), "d discard") || strings.Contains(linePlain(m.status(100)), "e edit") {
 		t.Errorf("keys of a sending row: %q", linePlain(m.status(100)))
 	}
 	keys(m, "x")
@@ -288,7 +288,7 @@ func TestCtrlCAsks(t *testing.T) {
 	if cmd := keys(m, "ctrl+c"); quits(cmd) || m.confirm == nil {
 		t.Fatal("Ctrl+C did not ask")
 	}
-	if got, want := linePlain(m.status(100)), " INSERT  quit and drop 3 unsent, 1 may still post? y/N"; !strings.HasPrefix(got, want) || !strings.HasSuffix(got, "y yes · n no") || strings.Count(got, "unsent") != 1 {
+	if got, want := linePlain(m.status(100)), " WRITE  quit and drop 3 unsent, 1 may still post? y/N"; !strings.HasPrefix(got, want) || !strings.HasSuffix(got, "y yes · n no") || strings.Count(got, "unsent") != 1 {
 		t.Errorf("status bar %q, want %q … y yes · n no, the count said once", got, want)
 	}
 	keys(m, "n")
@@ -337,7 +337,7 @@ func TestCtrlCAsks(t *testing.T) {
 	m, _ = outShell(Options{}, 44, 26)
 	feed(m, outboxOf(written(post(1, "a", client.Sending), now), post(2, "b", client.Queued)))
 	keys(m, "ctrl+c")
-	if got := strings.TrimSpace(linePlain(m.status(44))); got != "INSERT  quit and drop 2 unsent? y/N" {
+	if got := strings.TrimSpace(linePlain(m.status(44))); got != "WRITE  quit and drop 2 unsent? y/N" {
 		t.Errorf("at 44 columns: %q", got)
 	}
 }
@@ -444,18 +444,18 @@ func TestN113_RateLimitedRow(t *testing.T) {
 		e := post(1, "x", client.Queued)
 		e.RetryAt = now.Add(tc.d)
 		o := m.outRowOf(0, e, now)
-		if o.words != "rate limited — sending again "+tc.want || o.retry || o.keys != "x discard · e edit" {
+		if o.words != "rate limited — sending again "+tc.want || o.retry || o.keys != "d discard · e edit" {
 			t.Errorf("%v: %q, retry %v, keys %q", tc.d, o.words, o.retry, o.keys)
 		}
 	}
 	e := post(1, "x", client.Failed)
 	e.Failure, e.RetryAt = &client.Failure{Cause: client.RateLimited}, now.Add(80*time.Second)
-	if o := m.outRowOf(0, e, now); !o.retry || o.keys != "x discard · e edit · R in 1m 20s" {
+	if o := m.outRowOf(0, e, now); !o.retry || o.keys != "d discard · e edit · R in 1m 20s" {
 		t.Errorf("failed, waiting: retry %v, keys %q", o.retry, o.keys)
 	}
 	// Past ten minutes, the clock time without "in" (untilWords).
 	e.RetryAt = now.Add(22 * time.Minute)
-	if o := m.outRowOf(0, e, now); o.keys != "x discard · e edit · R at 14:52" {
+	if o := m.outRowOf(0, e, now); o.keys != "d discard · e edit · R at 14:52" {
 		t.Errorf("failed, waiting past ten minutes: keys %q", o.keys)
 	}
 	// The row counts down: a tick redraws it while the wait runs, also
@@ -632,7 +632,7 @@ func TestCtrlCQuestionFollowsOutbox(t *testing.T) {
 	feed(m, outboxOf(post(1, "a", client.Queued), post(2, "b", client.Queued)))
 	keys(m, "ctrl+c")
 	feed(m, outboxOf(post(2, "b", client.Queued)))
-	if got := linePlain(m.status(100)); !strings.HasPrefix(got, " INSERT  quit and drop 1 unsent? y/N") {
+	if got := linePlain(m.status(100)); !strings.HasPrefix(got, " WRITE  quit and drop 1 unsent? y/N") {
 		t.Errorf("status bar %q", got)
 	}
 	feed(m, outboxOf())

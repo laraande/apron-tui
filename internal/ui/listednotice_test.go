@@ -26,12 +26,12 @@ func TestN78_AlreadyListedKeepsTheHost(t *testing.T) {
 		w                       int
 		want                    string
 	}{
-		{"64-cell title", strings.Repeat("T", 64), "home.example", "/", 80, strings.Repeat("T", 37) + "… (home.example)" + tail},
-		{"40-cell title", strings.Repeat("T", 40), "home.example", "/", 60, strings.Repeat("T", 17) + "… (home.example)" + tail},
+		{"64-cell title", strings.Repeat("T", 64), "home.example", "/", 80, strings.Repeat("T", 38) + "… (home.example)" + tail},
+		{"40-cell title", strings.Repeat("T", 40), "home.example", "/", 60, strings.Repeat("T", 18) + "… (home.example)" + tail},
 		{"no room for a title", "Home Lab", "home.example", "/", 44, "home.example" + tail},
-		{"long host", "Home Lab", long, "/", 80, "…" + long[len(long)-52:] + tail},
-		{"long host, phone", "Home Lab", long, "/", 44, "…" + long[len(long)-16:] + tail},
-		{"untitled, long host", "", long, "/", 80, "…" + long[len(long)-52:] + tail},
+		{"long host", "Home Lab", long, "/", 80, "…" + long[len(long)-53:] + tail},
+		{"long host, phone", "Home Lab", long, "/", 44, "…" + long[len(long)-17:] + tail},
+		{"untitled, long host", "", long, "/", 80, "…" + long[len(long)-53:] + tail},
 		{"untitled, long path", "", "home.example", "/" + strings.Repeat("p", 60), 80, "home.example" + tail},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -45,7 +45,7 @@ func TestN78_AlreadyListedKeepsTheHost(t *testing.T) {
 			if len(fa.runs) != 0 || m.notice == nil {
 				t.Fatalf("sign-ins %d, notice %v: want the notice", len(fa.runs), m.notice)
 			}
-			want := " INSERT  " + tc.want
+			want := " WRITE  " + tc.want
 			if got := strings.TrimRight(bar(m, tc.w), " "); got != want {
 				t.Errorf("%d columns: status bar\n %q, want\n %q", tc.w, got, want)
 			}
@@ -73,12 +73,12 @@ func alreadyListed(t *testing.T, title, addr string) (*Shell, int) {
 // noticeAt is the status bar's notice at w columns: the bar after its
 // badge, up to two spaces (a key hint).
 func noticeAt(m *Shell, w int) string {
-	got, _, _ := strings.Cut(strings.TrimPrefix(bar(m, w), " INSERT  "), "  ")
+	got, _, _ := strings.Cut(strings.TrimPrefix(bar(m, w), " WRITE  "), "  ")
 	return strings.TrimRight(got, " ")
 }
 
 // fix-already-listed-long-title (F1–F5): each edge of the room, which is
-// the bar's width less the badge and one cell (9 cells).
+// the bar's width less the badge and one cell (8 cells).
 func TestN78_AlreadyListedEdges(t *testing.T) {
 	const tail = " is already listed"
 	title := strings.Repeat("T", 20)
@@ -90,26 +90,26 @@ func TestN78_AlreadyListedEdges(t *testing.T) {
 		w                 int
 		want              string
 	}{
-		{"whole", title, home, 62, title + " (home.example)" + tail},
-		{"one cell less", title, home, 61, strings.Repeat("T", 18) + "… (home.example)" + tail},
-		{"8 cells of title", title, home, 50, strings.Repeat("T", 7) + "… (home.example)" + tail},
-		{"7 cells of title", title, home, 49, "home.example" + tail},
-		{"short title whole in 3 cells", "Lab", home, 45, "Lab (home.example)" + tail},
-		{"host whole", "Home Lab", home, 39, "home.example" + tail},
-		{"host one cell less", "Home Lab", home, 38, "…me.example" + tail},
-		{"8 cells of host", "Home Lab", home, 35, "…example" + tail},
-		{"words cut", "Home Lab", home, 34, "…example is already list…"},
-		{"untitled path whole", "", chat, 44, "home.example/chat" + tail},
-		{"untitled path left out", "", chat, 43, "home.example" + tail},
-		{"short host, untitled, path whole", "", nas, 33, "nas/ws" + tail},
-		{"short host, untitled, path left out", "", nas, 32, "nas" + tail},
-		{"short host, untitled, 4 cells", "", nas, 31, "nas" + tail},
-		{"short host, untitled, words cut", "", nas, 29, "nas is already list…"},
-		{"short host, titled, whole", "TV", nas, 35, "TV (nas)" + tail},
-		{"short host, titled, title left out", "TV", nas, 34, "nas" + tail},
-		{"short host, titled, 4 cells", "TV", nas, 31, "nas" + tail},
-		{"wide title", strings.Repeat("漢", 20), home, 61, strings.Repeat("漢", 9) + "… (home.example)" + tail},
-		{"wide title, odd room", strings.Repeat("漢", 20), home, 60, strings.Repeat("漢", 8) + "… (home.example)" + tail},
+		{"whole", title, home, 61, title + " (home.example)" + tail},
+		{"one cell less", title, home, 60, strings.Repeat("T", 18) + "… (home.example)" + tail},
+		{"8 cells of title", title, home, 49, strings.Repeat("T", 7) + "… (home.example)" + tail},
+		{"7 cells of title", title, home, 48, "home.example" + tail},
+		{"short title whole in 3 cells", "Lab", home, 44, "Lab (home.example)" + tail},
+		{"host whole", "Home Lab", home, 38, "home.example" + tail},
+		{"host one cell less", "Home Lab", home, 37, "…me.example" + tail},
+		{"8 cells of host", "Home Lab", home, 34, "…example" + tail},
+		{"words cut", "Home Lab", home, 33, "…example is already list…"},
+		{"untitled path whole", "", chat, 43, "home.example/chat" + tail},
+		{"untitled path left out", "", chat, 42, "home.example" + tail},
+		{"short host, untitled, path whole", "", nas, 32, "nas/ws" + tail},
+		{"short host, untitled, path left out", "", nas, 31, "nas" + tail},
+		{"short host, untitled, 4 cells", "", nas, 30, "nas" + tail},
+		{"short host, untitled, words cut", "", nas, 28, "nas is already list…"},
+		{"short host, titled, whole", "TV", nas, 34, "TV (nas)" + tail},
+		{"short host, titled, title left out", "TV", nas, 33, "nas" + tail},
+		{"short host, titled, 4 cells", "TV", nas, 30, "nas" + tail},
+		{"wide title", strings.Repeat("漢", 20), home, 60, strings.Repeat("漢", 9) + "… (home.example)" + tail},
+		{"wide title, odd room", strings.Repeat("漢", 20), home, 59, strings.Repeat("漢", 8) + "… (home.example)" + tail},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _ := alreadyListed(t, tc.title, tc.addr)
@@ -142,8 +142,8 @@ func TestN78_AlreadyListedFittedAtEachDraw(t *testing.T) {
 	}
 	// A pause takes some of the room, and gives it back.
 	at := func() string {
-		got := strings.TrimRight(bar(m, 70), " ")
-		got, _, _ = strings.Cut(strings.TrimPrefix(got, " INSERT  "), "  ")
+		got := strings.TrimRight(bar(m, 69), " ")
+		got, _, _ = strings.Cut(strings.TrimPrefix(got, " WRITE  "), "  ")
 		return got
 	}
 	if got := at(); got != whole {
@@ -221,7 +221,7 @@ func TestN78_AlreadyListedWidthProperty(t *testing.T) {
 func TestN78_AlreadyListedChangesNothingElse(t *testing.T) {
 	m, _ := alreadyListed(t, "Home Lab", "wss://home.example/")
 	m.say("abcdefghij "+strings.Repeat("k", 60), stPlain)
-	if got, want := noticeAt(m, 40), "abcdefghij "+strings.Repeat("k", 19)+"…"; got != want {
+	if got, want := noticeAt(m, 40), "abcdefghij "+strings.Repeat("k", 20)+"…"; got != want {
 		t.Errorf("another notice: %q, want %q", got, want)
 	}
 
@@ -231,7 +231,7 @@ func TestN78_AlreadyListedChangesNothingElse(t *testing.T) {
 	if got := barText(m, 140); !strings.Contains(got, "typing") {
 		t.Fatalf("whole notice: no typing in %q", got)
 	}
-	if got := barText(m, 49); !strings.Contains(got, "home.example is already listed") || strings.Contains(got, "typing") {
+	if got := barText(m, 48); !strings.Contains(got, "home.example is already listed") || strings.Contains(got, "typing") {
 		t.Errorf("narrowed notice: %q", got)
 	}
 	m.ask(&confirmState{question: "send? y/N", short: "send?"})

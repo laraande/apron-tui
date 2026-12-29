@@ -32,12 +32,12 @@ check "Enter in the sidebar cursor opens #ops in selection, on the first unread 
   key   j                       # #ops
   key   enter
   see   "ops one"
-  see   "SELECT"
+  see   "MESSAGES"
   see   "▶ ops two"             # the first unread message is selected
   see   "new messages" above "ops two"
 
 check "k moves the selection up instead of being typed"
   key   k
   see   "▶ ops one"
-  see   "SELECT"
+  see   "MESSAGES"
   see-not "› k"

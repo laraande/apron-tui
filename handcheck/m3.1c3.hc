@@ -20,7 +20,7 @@ check "great :ta lists the names that start with ta, titled emoji"
   see   "─ emoji ─"
   see   ":tada:"
   see   "Enter choose"
-  see   "INSERT"
+  see   "WRITE"
 
 check "narrowing it keeps it open down to one character"
   type  "d"

@@ -1,4 +1,4 @@
-[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+K rooms[m      
+[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+O rooms[m      
                                             
                                             
                                             
@@ -27,5 +27,5 @@
 [2m▏ [mnotes are out too                         
 [2m────────────────────────────────────────────[m
 [1m› [mx                                         
-[1;44;30m INSERT [m [33mnot loaded above · /read[m           
+[1;44;30m WRITE [m [33mnot loaded above · /read[m            
 -- cursor 3,28

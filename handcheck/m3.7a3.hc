@@ -12,7 +12,7 @@ check "a thread you made and left is listed under not joined, and Enter opens it
   key   ctrl+k
   type  "general"
   key   enter
-  see   "INSERT"
+  see   "WRITE"
   type  "/thread Deploy"
   key   enter
   see   "↳ Deploy" in reverse
@@ -22,7 +22,7 @@ check "a thread you made and left is listed under not joined, and Enter opens it
   key   ctrl+k
   type  "general"
   key   enter
-  see   "INSERT"
+  see   "WRITE"
   key   ctrl+k
   see   "not joined"
   see   "#General › Deploy"

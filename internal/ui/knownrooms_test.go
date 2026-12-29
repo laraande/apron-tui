@@ -63,7 +63,7 @@ func knownOn(t *testing.T, o Options, w, h int, text string, msgs ...serverMsg) 
 // take.
 func takesReads(m *Shell) { m.askRead = func(int, string) bool { return true } }
 
-// openedToRead fails unless the view closed in SELECT onto room ref, open to read,
+// openedToRead fails unless the view closed in MESSAGES onto room ref, open to read,
 // and nothing was written (M3.10j1, B1, B2).
 func openedToRead(t *testing.T, m *Shell, cmd tea.Cmd, ref roomRef) {
 	t.Helper()

@@ -209,7 +209,7 @@ func TestN97_ReadOnlyWhenNewestDrawn(t *testing.T) {
 	if got := readOf(m, "g"); got.r != store.LogID(recs[19].id) {
 		t.Fatalf("read while the newest message is not drawn: %+v", got)
 	}
-	if b := badges(m); b != "INSERT" {
+	if b := badges(m); b != "WRITE" {
 		t.Errorf("opened in %s", b)
 	}
 	_, n := m.paneSize()
@@ -398,7 +398,7 @@ func TestOpenInSelectionMode(t *testing.T) {
 	feed(m, serverMsg{0, client.Unread{RoomID: "o", R: store.LogID(big[19].id), Count: 40}})
 	keys(m, "esc", "2")
 	feed(m, serverMsg{0, roomViewOf(st, "o", "ada")})
-	if m.cur.id != "o" || badges(m) != "INSERT>SELECT" {
+	if m.cur.id != "o" || badges(m) != "WRITE>MESSAGES" {
 		t.Fatalf("current %q, %s", m.cur.id, badges(m))
 	}
 	if got := readOf(m, "o"); got.r != store.LogID(big[19].id) {

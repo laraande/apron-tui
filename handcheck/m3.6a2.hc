@@ -29,7 +29,7 @@ check "+ opens the picker above the input, titled with the author"
 check "Esc closes the picker, and the selection stays"
   key   esc
   see-not "react to"
-  see   "SELECT"
+  see   "MESSAGES"
   see   "ship it? the checks are green"
 
 check "+ then 1 adds 👍: the reactions row shows it when aprond's record arrives"

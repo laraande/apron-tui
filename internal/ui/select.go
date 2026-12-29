@@ -294,6 +294,7 @@ func (m *Shell) settle() {
 		// Its room went (you were removed from it), and the view with it: a
 		// digit must not react in a room you left (found by the code review).
 		m.closeReact()
+		m.closedAt = m.clock() // M4.1a1, B22
 	}
 	w, n := m.paneSize()
 	// The height without the reaction picker: opening it is no resize.
@@ -363,8 +364,13 @@ func (m *Shell) settle() {
 		m.pv.sel, m.pv.hasSel = items[stopAt(items, last)].key, true
 		m.pv.seen = m.seenAll(items)
 	}
-	k := stopAt(items, index(items, m.pv.sel))
+	at := index(items, m.pv.sel)
+	gone := items[at].key != m.pv.sel
+	k := stopAt(items, at)
 	m.pv.sel = items[k].key
+	if gone {
+		m.cameSel, m.cameAt = m.pv.sel, m.clock() // M4.1a1, B20
+	}
 	c := m.viewLayout(w, n)
 	if len(c.first) != len(items) {
 		return
@@ -420,6 +426,17 @@ func showRows(top, a, b, n int) int {
 		top = b - n + 1
 	}
 	return min(top, a)
+}
+
+// onNewest reports the selection on the newest row it stops on, or a room
+// with no row to select (M4.1a1, B9).
+func (m *Shell) onNewest() bool {
+	items := m.items()
+	if len(items) == 0 {
+		return true
+	}
+	it := &items[stopAt(items, len(items)-1)]
+	return !it.selectable() || m.pv.hasSel && it.key == m.pv.sel
 }
 
 // enterSelect enters selection mode on the newest message.

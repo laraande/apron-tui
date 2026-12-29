@@ -68,4 +68,4 @@ check "Ctrl+K to #ops, visited earlier, shows the divider above the new messages
   see   "ops new 01"
   see   "new messages" above "ops new 01"
   see-not "ops new 40"            # the pane stays at the divider: not all read at once
-  see   "INSERT"
+  see   "WRITE"

@@ -446,6 +446,7 @@ func keyLabel(s keyStep) string {
 		"esc": "Esc", "tab": "Tab", "up": "Up", "down": "Down", "left": "Left",
 		"right": "Right", "backspace": "Backspace", "space": "Space", "f1": "F1",
 		"pgup": "Page Up", "pgdown": "Page Down", "home": "Home", "end": "End",
+		"delete": "Delete",
 	}
 	parts := strings.Split(s.id, "+")
 	for i, p := range parts {

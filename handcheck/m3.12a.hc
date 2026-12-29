@@ -30,5 +30,5 @@ check "o lists the finished file"
 
 check "q closes the view"
   key   q
-  see   "SELECT"
+  see   "MESSAGES"
   see   "▤ demo.mp4 · video/mp4  o: link"

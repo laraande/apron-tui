@@ -231,7 +231,7 @@ func (m *Shell) dropsWheel() bool {
 
 // mouseTakes reports whether taps and the wheel do anything now (B7): not
 // on the welcome screen, a terminal too small to draw, while a question
-// is open, or while an overlay or a menu is open; only in INSERT, SELECT
+// is open, or while an overlay or a menu is open; only in WRITE, MESSAGES
 // and ROOMS. On a pane with no room or still loading, only the pane
 // ignores them (wheel, tap): taps on the sidebar and the input work.
 // Nor while the completion popup is shown (slice M3.1c1, B11).
@@ -484,7 +484,7 @@ func (m *Shell) mouseLine(text string, f []string) tea.Cmd {
 	return m.toggleMouse()
 }
 
-// mouseHint is what the mode's longest hint ends with in INSERT, SELECT
+// mouseHint is what the mode's longest hint ends with in WRITE, MESSAGES
 // and ROOMS (B5): how to select text while capture is on, and that it is
 // off while it is off.
 func (m *Shell) mouseHint() string {

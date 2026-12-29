@@ -2,9 +2,8 @@
 # in this room in this run, newest first; typing searches it, case
 # ignored; Enter puts the chosen text in the input and sends nothing;
 # Esc closes and leaves the draft. Each check is a checkbox of the PR's
-# "Try it by hand". Alt+Up and Alt+Down are checked by hand in each
-# terminal (rex on the Mac, Ghostty, LXTerminal on the Pi): whether they
-# arrive at all is the terminal's, which the scenario cannot choose.
+# "Try it by hand". Alt+Up and Alt+Down change the room since M4.1a1, and
+# no longer step through this history: m4.1a1.hc has them.
 # aprond has a #General room of its own, current at the start; the
 # sidebar lists #General, then #ops.
 
@@ -21,7 +20,7 @@ check "with nothing sent, Ctrl+R says so, and Esc closes it"
   see   "nothing sent yet"
   see   "Enter use · Esc close"
   key   esc
-  see   "INSERT"
+  see   "WRITE"
   see-not "nothing sent yet"
 
 check "what was sent is listed newest first, a text of more lines with ↵ +1 line"
@@ -60,7 +59,7 @@ check "no match says so"
 
 check "Enter puts the text in the input, replacing nothing, and sends nothing"
   key   enter
-  see   "INSERT"
+  see   "WRITE"
   see   "› Rolling back now" above "  the login page is broken"
 
 check "with a draft, the box says Enter replaces it, and Esc keeps the draft"

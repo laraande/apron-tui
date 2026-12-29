@@ -43,7 +43,7 @@ check "o lists the room as not joined, and Enter opens it to read"
   key   enter
   see   "not joined: new messages don't show"
   see-not "copied"
-  see   "SELECT"
+  see   "MESSAGES"
 
 check "joined, Enter on it goes there"
   key   i
@@ -59,6 +59,6 @@ check "joined, Enter on it goes there"
   key   o
   see   "Enter go ·"
   key   enter
-  see   "SELECT"
+  see   "MESSAGES"
   see-not "VIEW"
   see-not "see #Operations and"

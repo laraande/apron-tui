@@ -83,12 +83,12 @@ func TestEditStarts(t *testing.T) {
 		t.Errorf("bar not between the rule and the input:\n%s", plainScreen(m))
 	}
 	checkGrid(t, m, 100, 30)
-	// Esc: the draft is back, the input in INSERT.
+	// Esc: the draft is back, the input in WRITE.
 	keys(m, "esc")
 	if m.editing() || string(m.draft) != "half a thought" || barRow(m) != "" || m.top() != modeInput {
 		t.Errorf("after Esc: editing %v, draft %q, bar %q", m.editing(), string(m.draft), barRow(m))
 	}
-	if st := lastRow(m); !strings.Contains(st, " INSERT ") {
+	if st := lastRow(m); !strings.Contains(st, " WRITE ") {
 		t.Errorf("status %q", st)
 	}
 }
@@ -300,7 +300,7 @@ func TestEditPerRoom(t *testing.T) {
 	if m.editing() || barRow(m) != "" || len(m.draft) != 0 {
 		t.Errorf("other room: editing %v, bar %q, draft %q", m.editing(), barRow(m), string(m.draft))
 	}
-	if st := lastRow(m); !strings.Contains(st, " INSERT ") {
+	if st := lastRow(m); !strings.Contains(st, " WRITE ") {
 		t.Errorf("status %q", st)
 	}
 	keys(m, "ctrl+p")
@@ -349,7 +349,7 @@ func TestEditUnchangedAndEmpty(t *testing.T) {
 	m, _, l = editShell(Options{}, 100, 30)
 	editOnAda(m)
 	keys(m, "ctrl+u", "enter")
-	if !m.editing() || len(l.calls) != 0 || noteText(m) != "empty — d in SELECT mode deletes it" {
+	if !m.editing() || len(l.calls) != 0 || noteText(m) != "empty — d on the message deletes it" {
 		t.Errorf("empty: editing %v, calls %v, note %q", m.editing(), l.calls, noteText(m))
 	}
 	// The phone's 44 columns show the hint whole when the bar holds
@@ -358,13 +358,13 @@ func TestEditUnchangedAndEmpty(t *testing.T) {
 	editOnAda(m)
 	keys(m, "ctrl+u", "enter")
 	rows := strings.Split(plainScreen(m), "\n")
-	if got := strings.TrimSpace(rows[len(rows)-1]); got != "EDIT  empty — d in SELECT mode deletes it" {
+	if got := strings.TrimSpace(rows[len(rows)-1]); got != "EDIT  empty — d on the message deletes it" {
 		t.Errorf("status bar at 44 columns: %q", got)
 	}
 	m, _, _ = editShell(Options{ASCII: true}, 100, 30)
 	editOnAda(m)
 	keys(m, "ctrl+u", "enter")
-	if noteText(m) != "empty - d in SELECT mode deletes it" {
+	if noteText(m) != "empty - d on the message deletes it" {
 		t.Errorf("ascii: note %q", noteText(m))
 	}
 }
@@ -520,11 +520,11 @@ func TestEditSavingRow(t *testing.T) {
 	if !strings.Contains(plainScreen(m), "saving… (offline)") {
 		t.Errorf("offline:\n%s", plainScreen(m))
 	}
-	// Selected: its keys are x discard, and x discards it.
+	// Selected: its keys are d discard, and d discards it.
 	m, s2, _ := editShell(Options{}, 100, 30)
 	feed(m, outboxOf(saveOf(1, "new words", client.Sending)))
 	keys(m, "up", "k")
-	if o := m.selOut(); o == nil || o.keys != "x discard" {
+	if o := m.selOut(); o == nil || o.keys != "d discard" {
 		t.Fatalf("selected %+v", o)
 	}
 	keys(m, "x")
@@ -548,12 +548,12 @@ func TestEditFailureRows(t *testing.T) {
 		words string
 		keys  string
 	}{
-		{"changed", failed(saveOf(1, "x", client.Failed), client.Changed), nil, "failed: changed meanwhile — e edit again · x discard", "e edit again · x discard"},
-		{"deleted", failed(saveOf(1, "x", client.Failed), client.Changed), []rec{deleted, bobRec}, "failed: deleted meanwhile", "x discard"},
-		{"noedit", failed(saveOf(1, "x", client.Failed), client.NoEdit), nil, "failed: this server doesn't allow editing now", "x discard"},
-		{"noedit may", may, nil, "failed: this server doesn't allow editing now; it may have saved already", "x discard"},
-		{"unavailable", failed(saveOf(1, "x", client.Failed), client.Unavailable), nil, "failed: the message is no longer loaded", "x discard"},
-		{"rejected", flaky, nil, "failed: no (denied)", "R retry · x discard · e edit again"},
+		{"changed", failed(saveOf(1, "x", client.Failed), client.Changed), nil, "failed: changed meanwhile — e edit again · d discard", "e edit again · d discard"},
+		{"deleted", failed(saveOf(1, "x", client.Failed), client.Changed), []rec{deleted, bobRec}, "failed: deleted meanwhile", "d discard"},
+		{"noedit", failed(saveOf(1, "x", client.Failed), client.NoEdit), nil, "failed: this server doesn't allow editing now", "d discard"},
+		{"noedit may", may, nil, "failed: this server doesn't allow editing now; it may have saved already", "d discard"},
+		{"unavailable", failed(saveOf(1, "x", client.Failed), client.Unavailable), nil, "failed: the message is no longer loaded", "d discard"},
+		{"rejected", flaky, nil, "failed: no (denied)", "R retry · d discard · e edit again"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _, _ := editShell(Options{}, 100, 30, tc.recs...)
@@ -618,7 +618,7 @@ func TestEditSaveWithoutMessage(t *testing.T) {
 	}
 	keys(m, "up")
 	o := m.selOut()
-	if o == nil || o.under || o.keys != "x discard · e edit" {
+	if o == nil || o.under || o.keys != "d discard · e edit" {
 		t.Fatalf("selected %+v", o)
 	}
 	// A pending one: `e` puts its text into the input.
@@ -1154,19 +1154,19 @@ func TestEditSaveToDraftMayHave(t *testing.T) {
 		keys string
 		want string
 	}{
-		{"written", saveOf(1, "new words", client.Unconfirmed), "x discard · e edit",
+		{"written", saveOf(1, "new words", client.Unconfirmed), "d discard · e edit",
 			"back in the input; it may still be saved: check the message before saving again"},
 		{"stalled", func() client.OutboxEntry {
 			e := saveOf(1, "new words", client.Sending)
 			e.Stalled = true
 			return e
-		}(), "R retry · x discard · e edit",
+		}(), "R retry · d discard · e edit",
 			"back in the input; it may still be saved: check the message before saving again"},
 		{"rate limited", func() client.OutboxEntry {
 			e := saveOf(1, "new words", client.Queued)
 			e.RetryAt = time.Now().Add(time.Hour)
 			return e
-		}(), "x discard · e edit", ""},
+		}(), "d discard · e edit", ""},
 		{"may have", func() client.OutboxEntry {
 			e := failed(saveOf(1, "new words", client.Failed), client.Expired)
 			e.MayBePosted = true

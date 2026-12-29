@@ -1,4 +1,4 @@
-[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+K rooms[m      
+[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+O rooms[m      
                                             
                                             
                                             
@@ -16,5 +16,5 @@
 [1;7m▶ [msecond line                               
 [2m────────────────────────────────────────────[m
 [2m› [m                                          
-[1;43;30m SELECT [m [33mcan't react: history not loaded[m    
+[1;43;30m MESSAGES [m [33mcan't react: history not loaded[m  
 -- no cursor

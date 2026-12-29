@@ -31,11 +31,11 @@ check "a word, then CR LF in one write, is sent"
 
 check "21 lines ask, in yellow in the status bar, with the paste faint in the input"
   type  "alpha 1\nalpha 2\nalpha 3\nalpha 4\nalpha 5\nalpha 6\nalpha 7\nalpha 8\nalpha 9\nalpha 10\nalpha 11\nalpha 12\nalpha 13\nalpha 14\nalpha 15\nalpha 16\nalpha 17\nalpha 18\nalpha 19\nalpha 20\nalpha 21\n"
-  see   "INSERT  paste 21 lines as a code block? y/N"
+  see   "WRITE  paste 21 lines as a code block? y/N"
   see   "paste 21 lines as a code block? y/N" in yellow
   see   "› alpha 1" above "paste 21 lines as a code block? y/N"
   see   "y yes · n no"
-  see   "INSERT"
+  see   "WRITE"
   see   "› alpha 1"
 
 check "a key other than y or n does nothing while it asks"
@@ -67,4 +67,4 @@ check "Esc is no, too"
   see   "paste 21 lines as a code block? y/N"
   key   esc
   see   "  gamma 20" above "  gamma 21"
-  see-not "SELECT"
+  see-not "MESSAGES"

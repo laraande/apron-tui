@@ -303,12 +303,12 @@ func TestNoticeBarHints(t *testing.T) {
 		head bool
 		want string
 	}{
-		{"insert", 100, nil, false, "F3 log · Esc select"},
+		{"insert", 100, nil, false, "F3 log · Esc messages"},
 		{"insert short", 58, nil, false, "F3 log"},
-		{"select", 100, []string{"esc"}, false, "r reply · S log · i type"}, // M3.4a1, B8: r on a message
-		{"select short", 56, []string{"esc"}, false, "S log"},
+		{"select", 100, []string{"esc"}, false, "r reply · S log · i write"}, // M3.4a1, B8: r on a message
+		{"select short", 58, []string{"esc"}, false, "S log"},
 		{"rooms room", 100, []string{"esc", "left"}, false, "S log · Enter go"},
-		{"rooms heading", 100, []string{"esc", "left"}, true, "S log · i back"},
+		{"rooms heading", 100, []string{"esc", "left"}, true, "S log · i write"},
 	} {
 		m, _ := noteShell(tc.w, restart)
 		keys(m, tc.keys...)
@@ -324,13 +324,13 @@ func TestNoticeBarHints(t *testing.T) {
 	m, _ := noteShell(100, restart)
 	keys(m, "esc", "left")
 	m.cursor, m.cursorHead = roomRef{1, ""}, true
-	if bar := statusBar(m); strings.Contains(bar, "S log") || !strings.Contains(bar, "i back") {
+	if bar := statusBar(m); strings.Contains(bar, "S log") || !strings.Contains(bar, "i write") {
 		t.Errorf("on another server's heading: %q", bar)
 	}
 	// ASCII: the glyph set's separator.
 	m, _ = noteShell(100, restart)
 	m.opts.ASCII = true
-	if bar := statusBar(m); !strings.Contains(bar, "F3 log - Esc select") {
+	if bar := statusBar(m); !strings.Contains(bar, "F3 log - Esc messages") {
 		t.Errorf("ASCII: %q", bar)
 	}
 }
@@ -377,7 +377,7 @@ func TestNoticeBarHintsLose(t *testing.T) {
 	}
 }
 
-// C18 (B6, B8): the status bar with a notice in INSERT, SELECT and ROOMS,
+// C18 (B6, B8): the status bar with a notice in WRITE, MESSAGES and ROOMS,
 // live and waiting with a reason, at 100 and 50 columns, with color, in
 // ASCII and with NO_COLOR. Each golden holds every bar as drawn, its SGR
 // included. ROOMS is at 100 only: under 60 columns there is no sidebar,

@@ -27,5 +27,5 @@
                         [2m│[m [2m│[m[7m▶ [m[7m/leave[m[7m  [m[7mLeave this room or thread: /leave[m[7m [m[2m│[m                            
 [2m────────────────────────┴─[m[2m└────────────────────────────────────────────┘[m[2m────────────────────────────[m
 [2m› [m/leave                                                                                            
-[1;44;30m INSERT [m [1;33mleave 🔒 ada, bob? you can only come back if a member adds you y/N[m             [2my yes · n no[m
+[1;44;30m WRITE [m [1;33mleave 🔒 ada, bob? you can only come back if a member adds you y/N[m              [2my yes · n no[m
 -- no cursor

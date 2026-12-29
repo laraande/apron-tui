@@ -36,7 +36,7 @@ func TestShortScreenCompactLayout(t *testing.T) {
 				continue
 			}
 			checkGrid(t, m, w, h)
-			if !strings.Contains(rows[h-1], "INSERT") {
+			if !strings.Contains(rows[h-1], "WRITE") {
 				t.Errorf("%d×%d: last row is not the status bar: %q", w, h, rows[h-1])
 			}
 			if !strings.HasPrefix(rows[h-2], "›") {
@@ -70,7 +70,7 @@ func TestShortScreenInputMoreOnStatus(t *testing.T) {
 	m := mouseShell(Options{}, 57, 6)
 	keys(m, typed(strings.Repeat("word ", 30))...) // three rows at 55 cells
 	bar := statusBar(m)
-	if !strings.Contains(bar, "INSERT") || !strings.Contains(bar, "↑ 2 more") {
+	if !strings.Contains(bar, "WRITE") || !strings.Contains(bar, "↑ 2 more") {
 		t.Errorf("status bar %q: want the badge and ↑ 2 more\n%s", bar, plainScreen(m))
 	}
 }
@@ -115,7 +115,7 @@ func TestShortScreenInputMoreBothWays(t *testing.T) {
 	keys(m, typed(strings.Repeat("word ", 25))...)  // three rows at 42 cells
 	keys(m, slices.Repeat([]string{"left"}, 50)...) // the cursor on the middle row
 	bar := statusBar(m)
-	if !strings.Contains(bar, "INSERT") || !strings.Contains(bar, "↑ 1 more · ↓ 1 more") {
+	if !strings.Contains(bar, "WRITE") || !strings.Contains(bar, "↑ 1 more · ↓ 1 more") {
 		t.Fatalf("status bar %q: want the badge and the count\n%s", bar, plainScreen(m))
 	}
 	if got := m.status(44).styled(false, true); !strings.Contains(got, "\x1b[") {
@@ -298,7 +298,7 @@ func TestShortScreenCompletionRoom(t *testing.T) {
 		// Esc closes it, the text staying.
 		m, _ = outShell(Options{}, sz[0], sz[1])
 		keys(m, typed("#gen")...)
-		if cpress(m, "esc"); m.compShown() || badges(m) != "INSERT" || string(m.draft) != "#gen" {
+		if cpress(m, "esc"); m.compShown() || badges(m) != "WRITE" || string(m.draft) != "#gen" {
 			t.Errorf("%d×%d: Esc: shown %v, stack %s, draft %q", sz[0], sz[1], m.compShown(), badges(m), string(m.draft))
 		}
 	}

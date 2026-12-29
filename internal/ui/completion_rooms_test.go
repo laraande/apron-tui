@@ -64,7 +64,7 @@ func TestCompletionRoomsRows(t *testing.T) {
 			t.Errorf("no %q on the screen:\n%s", w, s)
 		}
 	}
-	if got := badges(m); got != "INSERT" {
+	if got := badges(m); got != "WRITE" {
 		t.Errorf("stack %s", got)
 	}
 	// A name equal to the ID is left empty; the name is dim, in a column.
@@ -857,7 +857,7 @@ func TestCompletionRoomsUntypedDraftStaysClosed(t *testing.T) {
 	if len(m.draft) != 0 {
 		t.Fatalf("not sent: %q", string(m.draft))
 	}
-	cpress(m, "alt+up")
+	cpress(m, "ctrl+r", "enter")
 	if string(m.draft) != "abc\n#gen" || m.compShown() {
 		t.Fatalf("recalled %q, shown %v", string(m.draft), m.compShown())
 	}
@@ -888,7 +888,7 @@ func TestCompletionRoomsUntypedDraftStaysClosed(t *testing.T) {
 
 // TestCompletionRoomsUntypedSameStart: an untyped draft whose `#` word
 // starts where the last word seen did (back to a room with such a
-// draft; Alt+Up or the Ctrl+R popup's Enter while the popup is shown)
+// draft; the Ctrl+R popup's Enter while the popup is shown)
 // leaves it closed too; typing in the word opens it (c2, B1; found by
 // the re-check of the untyped-draft fix).
 func TestCompletionRoomsUntypedSameStart(t *testing.T) {
@@ -905,7 +905,7 @@ func TestCompletionRoomsUntypedSameStart(t *testing.T) {
 		t.Error("typing did not open it")
 	}
 
-	for _, recall := range [][]string{{"alt+up"}, {"ctrl+r", "enter"}} {
+	for _, recall := range [][]string{{"ctrl+r", "enter"}} {
 		m, _ := compShell()
 		keys(m, typed("#gen")...)
 		cpress(m, "esc", "enter")
@@ -956,7 +956,7 @@ func TestCompletionRoomsServerSwitchStaysClosed(t *testing.T) {
 // and a recalled `/` draft shows its popup (found by the second
 // re-check of the untyped-draft fix).
 func TestCompletionRoomsRecallAfterEsc(t *testing.T) {
-	for _, recall := range [][]string{{"alt+up"}, {"ctrl+r", "enter"}} {
+	for _, recall := range [][]string{{"ctrl+r", "enter"}} {
 		m, _ := compShell()
 		keys(m, typed("#gen")...)
 		cpress(m, "esc", "enter")
@@ -975,72 +975,8 @@ func TestCompletionRoomsRecallAfterEsc(t *testing.T) {
 	keys(m, typed("/read")...)
 	cpress(m, "enter")
 	keys(m, typed("x #ge")...)
-	cpress(m, "esc", "alt+up")
+	cpress(m, "esc", "ctrl+r", "enter")
 	if string(m.draft) != "/read" || !m.compShown() {
 		t.Errorf("a recalled / draft after Esc on a # word: %q, shown %v", string(m.draft), m.compShown())
-	}
-}
-
-// TestCompletionRoomsHistoryRoundTrip: Alt+Up then Alt+Down puts back
-// the draft held before the walk with the popup as it was: an Esc on a
-// `/` word (c1's B7) or a `#` word (B7) still holds, typing on in the
-// `#` word keeps it closed and Tab opens it; a `#` popup that was not
-// shown is not opened by the return (B1). Found by the third re-check.
-func TestCompletionRoomsHistoryRoundTrip(t *testing.T) {
-	for _, word := range []string{"/re", "x #ge"} {
-		m, _ := compShell()
-		keys(m, typed("/read")...)
-		cpress(m, "enter")
-		keys(m, typed(word)...)
-		if !m.compShown() {
-			t.Fatalf("%q: not shown", word)
-		}
-		cpress(m, "esc", "alt+up", "alt+down")
-		if string(m.draft) != word || m.compShown() {
-			t.Errorf("%q: back %q, shown %v", word, string(m.draft), m.compShown())
-		}
-		if word == "x #ge" {
-			keys(m, "n")
-			if m.compShown() {
-				t.Errorf("%q: typing on in the closed word opened it", word)
-			}
-			cpress(m, "tab")
-			if !m.compShown() {
-				t.Errorf("%q: Tab did not open it", word)
-			}
-		}
-	}
-	// A `#` word the cursor moved to, waiting, still waits after the walk.
-	m, _ := compShell()
-	keys(m, typed("/read")...)
-	cpress(m, "enter")
-	keys(m, typed("see #gen")...)
-	cpress(m, "esc", "shift+enter")
-	keys(m, typed("more")...)
-	cpress(m, "up")
-	if m.compShown() {
-		t.Fatal("the cursor move opened it")
-	}
-	cpress(m, "alt+up", "alt+down")
-	if m.compShown() {
-		t.Error("the return opened a popup that was not shown")
-	}
-}
-
-// TestCompletionRoomsHistoryRoundTripShown: a popup shown when the walk
-// began shows again after Alt+Up, Alt+Down, with the same row chosen
-// (history.go's comp; found by the re-check).
-func TestCompletionRoomsHistoryRoundTripShown(t *testing.T) {
-	for _, word := range []string{"/re", "x #"} {
-		m, _ := compShell()
-		keys(m, typed("/read")...)
-		cpress(m, "enter")
-		keys(m, typed(word)...)
-		cpress(m, "down")
-		sel := m.comp.sel
-		cpress(m, "alt+up", "alt+down")
-		if string(m.draft) != word || !m.compShown() || m.comp.sel != sel {
-			t.Errorf("%q: back %q, shown %v, sel %d (was %d)", word, string(m.draft), m.compShown(), m.comp.sel, sel)
-		}
 	}
 }

@@ -71,15 +71,16 @@ single letters act on the selected one.
 
 | Key | What it does |
 |---|---|
-| `Ctrl+K` | Find a room, or read one you haven't joined |
+| `Ctrl+O` | Find a room, or read one you haven't joined |
 | `Ctrl+N` / `Ctrl+P` | Next or previous room |
+| `Alt+A` | Next unread room (`n` while selecting) |
 | `Ctrl+J` | New line in your message |
 | `/` `#` `@` `:` | Complete a command, room, person or emoji |
 | `Esc` | Select messages (`i` goes back to typing) |
 | `j` / `k` | Move down or up through messages |
 | `r` / `+` | Reply, react |
 | `e` / `d` | Edit or delete your own message |
-| `?` or `F1` | All the keys (`?` while selecting) |
+| `Ctrl+/` or `F1` | All the keys (`?` while selecting) |
 | `F2` / `F3` | Preferences, server details |
 | `Ctrl+C` | Quit |
 

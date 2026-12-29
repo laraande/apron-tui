@@ -33,12 +33,12 @@ func TestMenuKeysAnywhere(t *testing.T) {
 		// below is the stack under the switcher after Ctrl+K.
 		below string
 	}{
-		{"mute", false, func(t *testing.T, m *Shell) { toCursor(t, m, "general"); keys(m, "m") }, "INSERT>SELECT>ROOMS>SWITCH"},
-		{"status", true, func(t *testing.T, m *Shell) { toHeading(t, m, 0); keys(m, "s") }, "INSERT>SELECT>ROOMS>SWITCH"},
-		{"pause", false, func(t *testing.T, m *Shell) { keys(m, "f2", "p") }, "INSERT>SWITCH"},
+		{"mute", false, func(t *testing.T, m *Shell) { toCursor(t, m, "general"); keys(m, "m") }, "WRITE>MESSAGES>ROOMS>SWITCH"},
+		{"status", true, func(t *testing.T, m *Shell) { toHeading(t, m, 0); keys(m, "s") }, "WRITE>MESSAGES>ROOMS>SWITCH"},
+		{"pause", false, func(t *testing.T, m *Shell) { keys(m, "f2", "p") }, "WRITE>SWITCH"},
 		// The Preferences opened from the cursor: the switcher takes their
 		// place over the cursor, which stays.
-		{"pause from the cursor", false, func(t *testing.T, m *Shell) { toCursor(t, m, "general"); keys(m, ",", "p") }, "INSERT>SELECT>ROOMS>SWITCH"},
+		{"pause from the cursor", false, func(t *testing.T, m *Shell) { toCursor(t, m, "general"); keys(m, ",", "p") }, "WRITE>MESSAGES>ROOMS>SWITCH"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, got := muteShell(Options{}, 100, 24, tc.both)
@@ -101,18 +101,18 @@ func TestHistoryPopupCtrlKSwitcher(t *testing.T) {
 			// F5: the other anywhere keys still do nothing in the popup.
 			for _, k := range []string{"f1", "f2", "f3", "alt+2", "pgup"} {
 				cpress(m, k)
-				if badges(m) != "INSERT>HISTORY" || string(m.histQuery) != hq || m.histSel != hs || string(m.draft) != "my draft" || m.cur != (roomRef{0, "general"}) {
+				if badges(m) != "WRITE>HISTORY" || string(m.histQuery) != hq || m.histSel != hs || string(m.draft) != "my draft" || m.cur != (roomRef{0, "general"}) {
 					t.Errorf("%s: stack %s, query %q at %d (want %q at %d), draft %q, room %v", k, badges(m), string(m.histQuery), m.histSel, hq, hs, string(m.draft), m.cur)
 				}
 			}
 			// Ctrl+K ends the /add-server follow, as from the input (B8).
 			m.following = true
 			keys(m, "ctrl+k")
-			if badges(m) != "INSERT>SWITCH" || string(m.draft) != "my draft" || m.pos() != 7 || len(s.posts) != 0 || m.following {
+			if badges(m) != "WRITE>SWITCH" || string(m.draft) != "my draft" || m.pos() != 7 || len(s.posts) != 0 || m.following {
 				t.Errorf("Ctrl+K: stack %s, draft %q at %d, sent %q, following %v", badges(m), string(m.draft), m.pos(), s.texts(), m.following)
 			}
 			keys(m, "esc")
-			if badges(m) != "INSERT" || string(m.draft) != "my draft" || m.pos() != 7 {
+			if badges(m) != "WRITE" || string(m.draft) != "my draft" || m.pos() != 7 {
 				t.Errorf("Esc after: stack %s, draft %q at %d", badges(m), string(m.draft), m.pos())
 			}
 		})
@@ -135,7 +135,7 @@ func TestCursorScrollsPane(t *testing.T) {
 			keys(m, "left", "j")
 			cursor := m.cursor
 			cpress(m, k)
-			if badges(m) != "INSERT>SELECT>ROOMS" || m.cursor != cursor {
+			if badges(m) != "WRITE>MESSAGES>ROOMS" || m.cursor != cursor {
 				t.Fatalf("stack %s, cursor %+v (want %+v)", badges(m), m.cursor, cursor)
 			}
 			if m.pv.sel != want.pv.sel || m.pv.anchor != want.pv.anchor || m.pv.delta != want.pv.delta {
@@ -166,7 +166,7 @@ func TestCursorPgUpLoadsOlder(t *testing.T) {
 	if !equalAsks(*asks, *wantAsks) || selKind(m) != store.RowOlder {
 		t.Errorf("ROOMS: selected %v, asks %+v, want %+v (as in selection mode)", selKind(m), *asks, *wantAsks)
 	}
-	if badges(m) != "INSERT>SELECT>ROOMS" || m.cursor != cursor {
+	if badges(m) != "WRITE>MESSAGES>ROOMS" || m.cursor != cursor {
 		t.Errorf("stack %s, cursor %+v (want %+v)", badges(m), m.cursor, cursor)
 	}
 }
@@ -181,8 +181,8 @@ func TestOverlayCtrlKEndsFollow(t *testing.T) {
 		name, below string
 		keys        []string
 	}{
-		{"input", "INSERT", nil},
-		{"cursor", "INSERT>SELECT>ROOMS", []string{"esc", "left"}},
+		{"input", "WRITE", nil},
+		{"cursor", "WRITE>MESSAGES>ROOMS", []string{"esc", "left"}},
 	} {
 		for _, tc := range []struct{ name, open, badge string }{
 			{"help", "f1", "HELP"},

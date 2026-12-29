@@ -32,6 +32,6 @@ check "Enter on a link to #General asks about it and opens it to read"
   key   enter
   see   "not joined: new messages don't show"
   see   "hi from general"
-  see   "SELECT"
+  see   "MESSAGES"
   see-not "VIEW"
   see-not "copied"

@@ -287,7 +287,7 @@ func TestThreadLinkStates(t *testing.T) {
 func TestThreadLinkCommands(t *testing.T) {
 	lines := map[string]string{
 		"/set": "/set return lf", "/add-server": "/add-server wss://chat.example/", "/read": "/read",
-		"/reconnect": "/reconnect", "/mouse": "/mouse", "/keys": "/keys", "/help": "/help", "/quit": "/quit",
+		"/reconnect": "/reconnect", "/prefs": "/prefs", "/mouse": "/mouse", "/keys": "/keys", "/help": "/help", "/quit": "/quit",
 		"/nick": "/nick larry", "/join": "/join general", "/create": "/create Ops room",
 		"/create-private": "/create-private Ops room", "/thread": "/thread Next", "/leave": "/leave",
 		"/rename": "/rename Other", "/topic": "/topic words", "/invite": "/invite @bob",

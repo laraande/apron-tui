@@ -9,5 +9,5 @@
 [2m↓ 6 more[m                [2m│[m [2m▏ [mall quiet on [36m#ops[m                                                       
 [2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
 [1m› [m/add-server ws://lab.example/ws                                                                   
-[1;44;30m INSERT [m [2mnot connected: insecure connection (ws:// to another machine)[m     [2mEsc select · Ctrl+K rooms[m
+[1;44;30m WRITE [m [2mnot connected: insecure connection (ws:// to another machine)[m    [2mEsc messages · Ctrl+O rooms[m
 -- cursor 33,10

@@ -60,8 +60,8 @@ const (
 	stPlain style = iota
 	stBold
 	stFaint
-	badgeInput  // the INSERT badge
-	badgeSelect // the SELECT badge
+	badgeInput  // the WRITE badge
+	badgeSelect // the MESSAGES badge
 	badgeHelp   // the HELP badge
 	badgeSwitch // the SWITCH badge
 	badgeRooms  // the ROOMS badge (slice M2.2d4)

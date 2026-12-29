@@ -152,7 +152,7 @@ func TestEmojiOpens(t *testing.T) {
 			t.Errorf("no %q on the screen:\n%s", w, s)
 		}
 	}
-	if badges(m) != "INSERT" {
+	if badges(m) != "WRITE" {
 		t.Errorf("stack %s", badges(m))
 	}
 	// Not on the welcome screen, in selection mode, nor after a paste.
@@ -425,7 +425,7 @@ func TestEmojiWaits(t *testing.T) {
 	m = typeIn(":tada")
 	cpress(m, "esc", "enter")
 	keys(m, typed("x :ta")...)
-	cpress(m, "alt+up")
+	cpress(m, "ctrl+r", "enter")
 	if string(m.draft) != ":tada" || m.compShown() {
 		t.Fatalf("recalled %q shown %v", string(m.draft), m.compShown())
 	}
@@ -436,7 +436,7 @@ func TestEmojiWaits(t *testing.T) {
 	m = typeIn(":tada")
 	cpress(m, "esc", "enter")
 	keys(m, typed("x :ta")...)
-	cpress(m, "alt+up", "alt+down")
+	cpress(m, "ctrl+r", "esc")
 	if string(m.draft) != "x :ta" || m.compShown() == false {
 		t.Errorf("back %q shown %v", string(m.draft), m.compShown())
 	}

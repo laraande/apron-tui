@@ -1,4 +1,4 @@
-[1m🔒 ada, bob[m[2m · [m[2mExample Chat[m[2m · Ctrl+K rooms[m   
+[1m🔒 ada, bob[m[2m · [m[2mExample Chat[m[2m · Ctrl+O rooms[m   
                                             
                                             
                                             
@@ -23,5 +23,5 @@
   [2mline 6[m                                    
   [2mline 7[m                                    
   [2mline 8[m                                    
-[1;44;30m INSERT [m [1;33mpaste 21 lines as a code block? y/N[m
+[1;44;30m WRITE [m [1;33mpaste 21 lines as a code block? y/N[m 
 -- no cursor

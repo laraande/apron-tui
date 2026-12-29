@@ -92,6 +92,17 @@ var keySteps = []keyStep{
 	{"text8", "Type these 3 keys: 9SM", stepText, []string{"9SM"}, false},
 	// L (copying a link, M3.10b), assumed like i.
 	{"text9", "Type these 2 keys: 0L", stepText, []string{"0L"}, false},
+	// The keys of M4.1 (docs/KEYS.md), those of later slices too, so that
+	// the terminals are recorded once for all of them. Ctrl+O, n and c are
+	// bound now and assumed like i.
+	{"ctrl+o", "Press Ctrl+O", stepKey, []string{"ctrl+o"}, false},
+	{"ctrl+a", "Press Ctrl+A", stepKey, []string{"ctrl+a"}, false},
+	{"ctrl+e", "Press Ctrl+E", stepKey, []string{"ctrl+e"}, false},
+	{"ctrl+w", "Press Ctrl+W", stepKey, []string{"ctrl+w"}, false},
+	{"ctrl+x", "Press Ctrl+X", stepKey, []string{"ctrl+x"}, false},
+	{"ctrl+z", "Press Ctrl+Z", stepKey, []string{"ctrl+z"}, false},
+	{"ctrl+g", "Press Ctrl+G", stepKey, []string{"ctrl+g"}, false},
+	{"text10", "Type these 3 keys: 1nc", stepText, []string{"1nc"}, false},
 	// Extras (§8.3 "Extra, where the terminal reports it").
 	{"shift+enter", "Press Shift+Return", stepKey, []string{"shift+enter"}, false},
 	{"alt+enter", "Press Alt+Return (Option+Return on a Mac)", stepKey, []string{"alt+enter"}, false},
@@ -109,6 +120,18 @@ var keySteps = []keyStep{
 	{"end", "Press End (fn+Right on a Mac laptop)", stepKey, []string{"end"}, false},
 	{"f2", "Press F2 (fn+F2 on a Mac laptop)", stepKey, []string{"f2"}, false},
 	{"f3", "Press F3 (fn+F3 on a Mac laptop)", stepKey, []string{"f3"}, false},
+	// Terminals without keyboard enhancements send Ctrl+/ as Ctrl+_, and
+	// Option+Left and Right as Alt+b and Alt+f.
+	{"ctrl+/", "Press Ctrl+/", stepKey, []string{"ctrl+/", "ctrl+_"}, false},
+	{"alt+a", "Press Alt+a (Option+a on a Mac)", stepKey, []string{"alt+a"}, false},
+	{"alt+b", "Press Alt+b (Option+b on a Mac)", stepKey, []string{"alt+b"}, false},
+	{"alt+f", "Press Alt+f (Option+f on a Mac)", stepKey, []string{"alt+f"}, false},
+	{"alt+left", "Press Alt+Left (Option+Left on a Mac)", stepKey, []string{"alt+left", "alt+b"}, false},
+	{"alt+right", "Press Alt+Right (Option+Right on a Mac)", stepKey, []string{"alt+right", "alt+f"}, false},
+	{"ctrl+left", "Press Ctrl+Left", stepKey, []string{"ctrl+left"}, false},
+	{"ctrl+right", "Press Ctrl+Right", stepKey, []string{"ctrl+right"}, false},
+	{"alt+backspace", "Press Alt+Backspace (Option+Delete on a Mac)", stepKey, []string{"alt+backspace"}, false},
+	{"delete", "Press Delete (fn+Delete on a Mac laptop)", stepKey, []string{"delete"}, false},
 	{"paste", "Paste two lines of any text (saved as x's, never the text). Clipboard empty? Copy two lines from any window, then paste here", stepPaste, nil, false},
 	{"focus", "Switch to another window or app, then back", stepFocus, nil, false},
 	{"wheel", "Scroll with the mouse wheel or trackpad (or swipe)", stepWheel, nil, false},

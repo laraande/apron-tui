@@ -1,5 +1,5 @@
 # fix-edit-empty-hint: Enter in the EDIT mode with no text names a key
-# that works: `d` in SELECT mode. The scenario then does what the hint
+# that works: `d` in MESSAGES mode. The scenario then does what the hint
 # says, and the message is deleted. bob's message is the newest one, where
 # selection mode starts, so `k` moves back to yours.
 
@@ -17,14 +17,14 @@ check "Enter with no text says where d works, and stays in EDIT"
   see   "EDIT"
   key   ctrl+u
   key   enter
-  see   "empty — d in SELECT mode deletes it"
+  see   "empty — d on the message deletes it"
   see   "editing your message"
 
-check "d in SELECT mode asks, and y deletes the message"
+check "d in MESSAGES mode asks, and y deletes the message"
   key   esc
-  see   "INSERT"
+  see   "WRITE"
   key   esc
-  see   "SELECT"
+  see   "MESSAGES"
   key   k
   key   d
   see   "Delete this message? y/N"

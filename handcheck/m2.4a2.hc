@@ -444,7 +444,7 @@ check "g loads the history up to the start row"
   see   "m420"
   see-not "m220"
   key   esc
-  see   "SELECT"
+  see   "MESSAGES"
   key   g
   see   "start of the history the server keeps" above "m001"
   see-not "scroll up to load"

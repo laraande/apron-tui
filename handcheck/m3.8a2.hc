@@ -62,7 +62,7 @@ check "while invisible nothing is sent; it goes at the next status"
   key   enter
   see   "design one"
   key   esc
-  see   "SELECT"
+  see   "MESSAGES"
   key   left
   see   "ROOMS" in bold
   key   k s 3
@@ -74,7 +74,7 @@ check "while invisible nothing is sent; it goes at the next status"
   see   "design while invisible"
   cursor me design at "design one"
   # The room opened from the sidebar is selected, not in the input.
-  see   "SELECT"
+  see   "MESSAGES"
   key   left
   see   "ROOMS" in bold
   key   k s 1
@@ -95,7 +95,7 @@ check "what was unsent at a quit goes at the next start"
   see   "design before the quit"
   see   "· invisible"
   key   esc
-  see   "SELECT"
+  see   "MESSAGES"
   key   left
   see   "ROOMS" in bold
   key   k s 1

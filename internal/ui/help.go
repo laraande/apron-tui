@@ -16,7 +16,7 @@ import (
 // table's rows marked works, so a key shows in it once its slice wires it
 // up, and never before (TestHelpListsWorkingBindings). Keys the server
 // does not support are left out, not greyed (changed 2026-12-03); no key
-// depends on the server yet. Esc or q closes it; ? does nothing in it.
+// depends on the server yet. Esc, q, ? or Ctrl+/ closes it.
 
 const (
 	helpBoxMax  = 60 // the box is at most this wide, borders included
@@ -47,7 +47,7 @@ func helpGroups() []helpGroup { return helpGroupsFor(func(string) bool { return 
 // helpGroupsFor is helpGroups with the entries that need a capability
 // (a row's capHelp) listed for those has accepts (M3.5a2, B14).
 func helpGroupsFor(has func(string) bool) []helpGroup {
-	groups := []helpGroup{{title: anywhereTitle}, {title: "While typing"}, {title: "Command list (/)"}, {title: "Selection mode (Esc)"}, {title: "Sidebar (Left)"}, {title: "Preferences (F2)"}, {title: "Server panel (F3)"}, {title: "Commands"}}
+	groups := []helpGroup{{title: anywhereTitle}, {title: "Writing"}, {title: "Command list (/)"}, {title: "Messages (Esc)"}, {title: "Sidebar (Left)"}, {title: "Preferences (F2)"}, {title: "Server panel (F3)"}, {title: "Commands"}}
 	for _, r := range bindings {
 		if !r.works {
 			continue
@@ -176,6 +176,9 @@ func shownKeys(keys []binding) []binding {
 	var out []binding
 	for i := 0; i < len(keys); i++ {
 		b := keys[i]
+		if b.key == "ctrl+_" {
+			continue // how some terminals send Ctrl+/: one key to the user
+		}
 		if p, ok := strings.CutSuffix(b.key, "1"); ok && i+8 < len(keys) && keys[i+8].key == p+"9" {
 			b.key = p + "1-9"
 			i += 8
@@ -215,7 +218,8 @@ func anywhereNote(ascii bool) string {
 	if ascii {
 		dash = "-"
 	}
-	return "In a menu, the switcher, the input history or another overlay, Esc first for F1" + dash + "F3, Ctrl+N/P, Alt+1" + dash + "9, PgUp/PgDn and Shift+" + helpKeyName("up", ascii) + "/" + helpKeyName("down", ascii) + "; in the view also Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
+	arrows := helpKeyName("up", ascii) + "/" + helpKeyName("down", ascii)
+	return "In a menu, the switcher, the input history or another overlay, Esc first for F1" + dash + "F3, Ctrl+/, Ctrl+N/P, Alt+A, Alt+1" + dash + "9, Alt+" + arrows + ", PgUp/PgDn and Shift+" + arrows + "; in the view also Ctrl+O, Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
 }
 
 // linkNote is the dim note under the group that lists `o`, while terminal
@@ -316,7 +320,9 @@ func (m *Shell) helpRows(w int) []line {
 				}
 				l = append(l, glyph(helpKeyName(b.key, ascii), st))
 			}
-			l = append(l, glyph(strings.Repeat(" ", max(2+keyW-l.width()+2, 2)), stPlain), glyph(e.name, stPlain))
+			// An arrow in an entry's words is named as the keys are.
+			name := strings.ReplaceAll(e.name, "↓", helpKeyName("down", ascii))
+			l = append(l, glyph(strings.Repeat(" ", max(2+keyW-l.width()+2, 2)), stPlain), glyph(name, stPlain))
 			out = append(out, l)
 		}
 		if !m.opts.LinksOff && slices.ContainsFunc(g.entries, listsLinks) {
@@ -589,17 +595,21 @@ func (m *Shell) openHelp() {
 }
 
 // helpKey handles a key while the help is open. Ctrl+C, Ctrl+L, Ctrl+T
-// and Ctrl+Y (slice M2.4g) work as anywhere; ? and F1 do nothing (agreed
-// on the mockup).
+// and Ctrl+Y (slice M2.4g) work as anywhere; F1 does nothing (agreed on the
+// mockup); ? and Ctrl+/ close it (M4.1a1, B13).
 func (m *Shell) helpKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	switch a := lookupAnywhere(k); a {
-	case 0, actHelp, actPrefs, actServerPanel, actNextRoom, actPrevRoom, actRoomByNumber:
+	case 0, actHelp, actPrefs, actServerPanel, actNextRoom, actPrevRoom, actRoomByNumber, actNextUnread:
 		// Rooms do not change behind the help, and no overlay opens over
-		// it.
+		// it. Ctrl+/ closes it, also while a filter is typed (M4.1a1, B13).
+		if k == "ctrl+/" || k == "ctrl+_" {
+			m.pop()
+			return nil
+		}
 	case actSwitcher:
 		// The switcher takes the help's place: after Enter the room is
 		// in view (the M2.2c code review). Through do, so that it ends
-		// the /add-server follow as Ctrl+K from the input does (B8).
+		// the /add-server follow as Ctrl+O from the input does (B8).
 		m.pop()
 		cmd, _ := m.do(a, k, msg)
 		return cmd
@@ -637,7 +647,7 @@ func (m *Shell) helpKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		return nil
 	}
 	switch k {
-	case "q":
+	case "q", "?":
 		m.pop()
 	case "/":
 		m.filtering = true

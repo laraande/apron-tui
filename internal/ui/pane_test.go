@@ -261,7 +261,7 @@ func TestSelectionKeys(t *testing.T) {
 	selIs(last-2, "k, up")
 	keys(m, "j")
 	selIs(last-1, "j")
-	keys(m, "down", "down", "down")
+	keys(m, "down", "j", "j")
 	selIs(last, "past the end")
 	keys(m, "g")
 	selIs(0, "g")

@@ -40,4 +40,4 @@ check "F3's top shows the description, the account, the capabilities and the fil
 check "Esc closes it"
   key   esc
   see-not "Account       token"
-  see   "INSERT"
+  see   "WRITE"

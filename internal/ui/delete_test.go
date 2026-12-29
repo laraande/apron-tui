@@ -90,8 +90,8 @@ func TestDeleteRefusals(t *testing.T) {
 		prep func(m *Shell)
 		want string // "" for a confirm that opens
 	}{
-		{"unsent post", nil, []string{"up"}, func(m *Shell) { feed(m, outboxOf(post(1, "waiting", client.Queued))) }, "not sent — x discards it"},
-		{"save row", nil, []string{"up", "k"}, func(m *Shell) { feed(m, outboxOf(saveOf(1, "new words", client.Queued))) }, "not sent — x discards it"},
+		{"unsent post", nil, []string{"up"}, func(m *Shell) { feed(m, outboxOf(post(1, "waiting", client.Queued))) }, "discarded"},       // M4.1a1, B11
+		{"save row", nil, []string{"up", "k"}, func(m *Shell) { feed(m, outboxOf(saveOf(1, "new words", client.Queued))) }, "discarded"}, // M4.1a1, B11
 		{"tombstone", []rec{gone, bobRec}, []string{"up", "k"}, nil, "already deleted"},
 		{"someone else's", nil, []string{"up"}, nil, "can't delete someone else's message"},
 		{"tombstone before someone else's", []rec{adaRec, func() rec { r := bobRec; r.log, r.extra = at(4, 14, 41), map[string]any{"deleted": true}; return r }()}, []string{"up"}, nil, "already deleted"},
@@ -267,7 +267,7 @@ func TestDeleteRechecks(t *testing.T) {
 }
 
 // C7 (B5): a pending delete draws `deleting…` under the message,
-// `deleting… (offline)` when queued while not live, with x discard; x
+// `deleting… (offline)` when queued while not live, with d discard; x
 // discards it; the selection stays on the message.
 func TestDeleteDeletingRow(t *testing.T) {
 	m, s, _ := delShell(Options{}, 100, 30)
@@ -304,7 +304,7 @@ func TestDeleteDeletingRow(t *testing.T) {
 		keys(m, "j")
 		o = m.selOut()
 	}
-	if o == nil || o.keys != "x discard" || o.edit {
+	if o == nil || o.keys != "d discard" || o.edit {
 		t.Fatalf("selected %+v", o)
 	}
 	keys(m, "x")
@@ -327,14 +327,14 @@ func TestDeleteFailureRows(t *testing.T) {
 		words string
 		keys  string
 	}{
-		{"noedit", failed(delOf(1, client.Failed), client.NoEdit), "failed: this server doesn't allow deleting now", "x discard"},
-		{"noedit may", may, "failed: this server doesn't allow deleting now; it may have deleted already", "x discard"},
-		{"unavailable", failed(delOf(1, client.Failed), client.Unavailable), "failed: the message is no longer loaded", "x discard"},
-		{"rejected", flaky, "failed: no (denied)", "R retry · x discard"},
-		{"too large", failed(delOf(1, client.Failed), client.TooLarge), "failed: too large for the server", "R retry · x discard"},
+		{"noedit", failed(delOf(1, client.Failed), client.NoEdit), "failed: this server doesn't allow deleting now", "d discard"},
+		{"noedit may", may, "failed: this server doesn't allow deleting now; it may have deleted already", "d discard"},
+		{"unavailable", failed(delOf(1, client.Failed), client.Unavailable), "failed: the message is no longer loaded", "d discard"},
+		{"rejected", flaky, "failed: no (denied)", "R retry · d discard"},
+		{"too large", failed(delOf(1, client.Failed), client.TooLarge), "failed: too large for the server", "R retry · d discard"},
 		// Made as another user: R would delete it as you now, which a
 		// delete can't take back (B4's re-check refuses the same).
-		{"other user", otherUser, "failed: signed in as another user", "x discard"},
+		{"other user", otherUser, "failed: signed in as another user", "d discard"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _, _ := delShell(Options{}, 160, 30)
@@ -391,17 +391,17 @@ func TestDeleteWaitingRows(t *testing.T) {
 			e.Failure.Err = &proto.Error{Code: proto.CodeDenied, Message: "no"}
 			e.RetryAt = m.clock().Add(time.Hour)
 			return e
-		}, "failed: no (denied)", "x discard · R "},
+		}, "failed: no (denied)", "d discard · R "},
 		{"rate limited", func(m *Shell) client.OutboxEntry {
 			e := delOf(1, client.Queued)
 			e.RetryAt = m.clock().Add(time.Hour)
 			return e
-		}, "rate limited — sending again ", "x discard"},
+		}, "rate limited — sending again ", "d discard"},
 		{"stalled", func(m *Shell) client.OutboxEntry {
 			e := delOf(1, client.Sending)
 			e.Stalled = true
 			return e
-		}, "no reply yet", "R retry · x discard"},
+		}, "no reply yet", "R retry · d discard"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _, _ := delShell(Options{}, 160, 30)
@@ -452,7 +452,7 @@ func TestDeleteBlocksEdit(t *testing.T) {
 		m, _, _ = delShell(Options{}, 100, 30)
 		feed(m, outboxOf(e))
 		keys(m, "up", "k", "k", "e")
-		if m.editing() || noteText(m) != "may be deleted already — x discards the delete first" {
+		if m.editing() || noteText(m) != "may be deleted already — d on the row under it discards the delete" {
 			t.Errorf("%v, may have deleted: editing %v, note %q", c, m.editing(), noteText(m))
 		}
 	}
@@ -474,7 +474,7 @@ func TestDeleteBlocksEdit(t *testing.T) {
 		t.Fatalf("edit again: selected %+v", o)
 	}
 	keys(m, "e")
-	if m.editing() || noteText(m) != "may be deleted already — x discards the delete first" || len(s.discards) != 0 {
+	if m.editing() || noteText(m) != "may be deleted already — d on the row under it discards the delete" || len(s.discards) != 0 {
 		t.Errorf("edit again: editing %v, note %q, discards %v", m.editing(), noteText(m), s.discards)
 	}
 	m, _, _ = delShell(Options{UpEditsLast: true}, 100, 30)
@@ -504,7 +504,7 @@ func TestUpEditsLastPastReaction(t *testing.T) {
 }
 
 // C9 (B7): a delete whose message the view lacks has its row at the
-// bottom with the message's text dim, and x discard only.
+// bottom with the message's text dim, and d discard only.
 func TestDeleteWithoutMessage(t *testing.T) {
 	m, s, _ := delShell(Options{}, 100, 30, bobRec)
 	m.servers[0].saveBases = map[uint64]store.Message{1: {ID: proto.LogID(adaRec.id), Raw: []byte(adaRec.json())}}
@@ -515,7 +515,7 @@ func TestDeleteWithoutMessage(t *testing.T) {
 	}
 	keys(m, "up")
 	o := m.selOut()
-	if o == nil || o.under || o.keys != "x discard" || o.edit {
+	if o == nil || o.under || o.keys != "d discard" || o.edit {
 		t.Fatalf("selected %+v", o)
 	}
 	keys(m, "e")
@@ -541,11 +541,11 @@ func TestDeleteWithoutMessage(t *testing.T) {
 	if scr := plainScreen(m); strings.Count(scr, adaRec.text) != 1 || !strings.Contains(scr, "deleting…") {
 		t.Errorf("back under it:\n%s", scr)
 	}
-	// A failed one and a stalled one: x discard only (B7), no R, no e.
+	// A failed one and a stalled one: d discard only (B7), no R, no e.
 	m, _, _ = delShell(Options{}, 100, 30, bobRec)
 	feed(m, outboxOf(failed(delOf(1, client.Failed), client.Rejected)))
 	keys(m, "up")
-	if o := m.selOut(); o == nil || o.keys != "x discard" || o.retry || o.edit {
+	if o := m.selOut(); o == nil || o.keys != "d discard" || o.retry || o.edit {
 		t.Errorf("failed: selected %+v", o)
 	}
 	m, _, _ = delShell(Options{}, 100, 30, bobRec)
@@ -553,7 +553,7 @@ func TestDeleteWithoutMessage(t *testing.T) {
 	st.Stalled = true
 	feed(m, outboxOf(st))
 	keys(m, "up")
-	if o := m.selOut(); o == nil || o.keys != "x discard" || o.retry || o.edit || o.words != "no reply yet" {
+	if o := m.selOut(); o == nil || o.keys != "d discard" || o.retry || o.edit || o.words != "no reply yet" {
 		t.Errorf("stalled: selected %+v", o)
 	}
 }
@@ -672,9 +672,9 @@ func TestDeleteOtherUserBlocksRetry(t *testing.T) {
 		key  uint64
 		keys string
 	}{
-		{"post", 2, "x discard · e edit"},
-		{"held post", 4, "x discard · e edit"},
-		{"save", 3, "x discard · e edit again"},
+		{"post", 2, "d discard · e edit"},
+		{"held post", 4, "d discard · e edit"},
+		{"save", 3, "d discard · e edit again"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, s, _ := delShell(Options{}, 160, 30)

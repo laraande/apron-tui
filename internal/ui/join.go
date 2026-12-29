@@ -520,7 +520,7 @@ func (m *Shell) joinEnded(i int, w joinWait, ev client.NotJoined) tea.Cmd {
 	// 4.2.1), and there is no lookup by title: the interim answer is that
 	// a name it lacks is no room; a room_id still joins by its ID.
 	// B12 (slice M3.1d5): the hint, for this text only.
-	return m.say("no room "+typedName(w.name).String()+" on "+s.name().String()+"; Ctrl+K lists the others", stWarn)
+	return m.say("no room "+typedName(w.name).String()+" on "+s.name().String()+"; Ctrl+O lists the others", stWarn)
 }
 
 // dropJoins ends server i's waits when its session is replaced

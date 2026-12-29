@@ -89,8 +89,8 @@ check "t, Enter and y join, make the thread and open it"
   key   enter
   see   "hi from lab"
   see   "new messages don't show"
-  # SELECT since d, and another room keeps the mode: no esc.
-  see   "SELECT"
+  # MESSAGES since d, and another room keeps the mode: no esc.
+  see   "MESSAGES"
   key   t
   see   "new thread in #Lab"
   key   enter

@@ -26,7 +26,7 @@ check "typing # opens the list of rooms above the input, with its hint"
   see   "Enter choose"
   see   "─ rooms ─" above "#general"
   see   "─ rooms ─" above "design"
-  see   "INSERT"
+  see   "WRITE"
   see   "↑↓ move · Enter choose · Esc close"
 
 check "typing narrows it to the rooms whose ID or name starts with the text"

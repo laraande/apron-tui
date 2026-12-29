@@ -1,9 +1,9 @@
- INSERT  live · Example Chat · Ada typing…  |
- INSERT  live · Example Chat · 2 typing…    |
- INSERT  live · Example Chat · 4 typing…    |
- INSERT  live · Example Chat · Ada is typing…  Esc select · Ctrl+K rooms|
- INSERT  live · Example Chat · 2 typing…       Esc select · Ctrl+K rooms|
- INSERT  live · Example Chat · 4 typing…       Esc select · Ctrl+K rooms|
- INSERT  live · Example Chat · Ada is typing…         Esc select · Ctrl+K rooms · Ctrl+Y select text|
- INSERT  live · Example Chat · 2 typing…              Esc select · Ctrl+K rooms · Ctrl+Y select text|
- INSERT  live · Example Chat · 4 people are typing…   Esc select · Ctrl+K rooms · Ctrl+Y select text|
+ WRITE  live · Example Chat     Esc messages|
+ WRITE  live · Example Chat     Esc messages|
+ WRITE  live · Example Chat     Esc messages|
+ WRITE  live · Example Chat · Ada typing…    Esc messages · Ctrl+O rooms|
+ WRITE  live · Example Chat · 2 typing…      Esc messages · Ctrl+O rooms|
+ WRITE  live · Example Chat · 4 typing…      Esc messages · Ctrl+O rooms|
+ WRITE  live · Example Chat · Ada is typing…        Esc messages · Ctrl+O rooms · Ctrl+Y select text|
+ WRITE  live · Example Chat · 2 typing…             Esc messages · Ctrl+O rooms · Ctrl+Y select text|
+ WRITE  live · Example Chat · 4 people are typing…  Esc messages · Ctrl+O rooms · Ctrl+Y select text|

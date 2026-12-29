@@ -192,7 +192,7 @@ func TestCountdownDropOrder(t *testing.T) {
 		if ansi.StringWidth(bar) != w {
 			t.Fatalf("%d: %d cells", w, ansi.StringWidth(bar))
 		}
-		hint := strings.Contains(bar, "Esc select")
+		hint := strings.Contains(bar, "Esc messages")
 		now := strings.Contains(bar, "Ctrl+T now")
 		whole := strings.Contains(bar, "connection refused")
 		cut := !whole && strings.Contains(bar, "connection")

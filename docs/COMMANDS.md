@@ -540,7 +540,7 @@ file.
 
 ### Recording a terminal
 
-`--record <file>` asks for about 40 keys, one at a time, and saves what the
+`--record <file>` asks for about 65 keys, one at a time, and saves what the
 terminal sent for each to `<file>`, which must not exist yet. The recordings
 in `internal/ui/testdata/terminals/` are tested in CI and listed in
 [TERMINALS.md](TERMINALS.md), which also says how to add one.

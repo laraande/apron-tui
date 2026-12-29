@@ -437,7 +437,7 @@ check "scrolling up steadily in #archive loads the earlier messages ahead, with 
   see   "m420"
   see-not "m220"
   key   esc
-  see   "SELECT"
+  see   "MESSAGES"
   key   b
   see-not "scroll up to load"
   key   b

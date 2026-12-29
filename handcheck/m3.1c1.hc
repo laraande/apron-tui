@@ -17,7 +17,7 @@ me    email me@hc.test
 user  bob guest Bob
 room  design by bob with me say "welcome to #design"
 
-check "typing / opens the list above the input, with the badge INSERT and its hint"
+check "typing / opens the list above the input, with the badge WRITE and its hint"
   start
   see   "welcome to #design"
   type  "/"
@@ -25,7 +25,7 @@ check "typing / opens the list above the input, with the badge INSERT and its hi
   see   "▶ /keys"
   see   "/unmute"
   see   "1–8 of"
-  see   "INSERT"
+  see   "WRITE"
   see   "↑↓ move · Enter choose · Esc close"
 
 check "typing narrows it to the names that start with the text"
@@ -41,11 +41,14 @@ check "Down, Tab and Ctrl+N move the ▶ and wrap"
   key   down
   see   "▶ /help"
   key   tab
+  see   "▶ /prefs"
+  key   down
   see   "▶ /mute"
   key   ctrl+n
   see   "▶ /unmute"
   key   up
   see   "▶ /mute"
+  key   up
   key   up
   key   up
   see   "▶ /keys"
@@ -70,7 +73,7 @@ check "Esc closes it and keeps the text; typing on keeps it closed; Tab opens it
   key   esc
   see-not "commands"
   see   "› /re"
-  see   "INSERT"
+  see   "WRITE"
   type  "a"
   see-not "commands"
   key   tab

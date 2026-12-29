@@ -236,7 +236,7 @@ to turn it off.
 
 ### Modes
 
-`INSERT` (typing in the input), `SELECT` (selection mode, for moving through
+`WRITE` (typing in the input), `MESSAGES` (selection mode, for moving through
 messages once they are there), `ROOMS` (the sidebar cursor), `SWITCH` (the
 room switcher), and the overlays `HELP`, `PREFS`, `SERVER` (the server panel)
 and `VIEW` (a message as text, or its links). `EDIT` (editing your message: see
@@ -248,18 +248,21 @@ them (while you reply, the first `Esc` cancels the reply: see
 [Editing](#editing); while you type a thread's title, it cancels the title),
 and so does `Up` in an empty input (unless `up_edits_last` in
 [Settings](CONFIGURATION.md#settings) makes it edit your newest message); `i`
-returns to the input. `Esc` never deletes what you typed, except the edit or
-the thread's title it cancels.
+returns to the input, and so does `Down` on the newest message, or in a room
+with no messages (`j` stays there). `Esc` never deletes what you typed, except
+the edit or the thread's title it cancels.
 
 ### Help
 
-`?` in selection mode (or `F1`, where the terminal sends it) lists the keys
-that work now, grouped by where they work. `/` and a word filters the list;
-`Esc` clears the filter, and `Esc` or `q` closes the help. Keys that some
-terminals do not send are dimmed. A note under "Anywhere" names the keys there
-that need `Esc` first when a menu, the switcher, the input history or another
-overlay is open. The list grows as apron-tui does: a key shows in it once it
-works. In selection mode the status bar says `? help`.
+`?` in selection mode (or `Ctrl+/` or `F1` anywhere, where the terminal sends
+them; macOS's Terminal.app sends only `F1`) lists the keys that work now,
+grouped by where they work. `/` and a word filters the list; `Esc` clears the
+filter, and `Esc`, `q`, `?` or `Ctrl+/` closes the help. While you type a
+filter, `q` and `?` are typed into it, and `Ctrl+/` still closes the help. Keys
+that some terminals do not send are dimmed. A note under "Anywhere" names keys
+there that need `Esc` first when a menu, the switcher, the input history or
+another overlay is open. The list grows as apron-tui does: a key shows in it
+once it works. In selection mode the status bar says `? help`.
 
 The list ends with the version you are running (`/` and `version` finds it), as
 `apron-tui --version` prints it: the version the build was given (a release's
@@ -326,6 +329,10 @@ open (but while there is a
 [picture to move over](#the-picture-over-the-whole-screen)), and `Ctrl+Y` does
 nothing there or while a yes/no question is open.
 
+With the mouse off, some terminals send the wheel as arrow keys. Those act as
+`Up` and `Down`, so scrolling on past the newest message goes back to the
+input.
+
 Taps and the wheel do nothing on the welcome screen, on a terminal too small,
 under a yes/no question, the help, Preferences, the room switcher, the history
 list or a menu; on a room still loading, or with no room, taps on the messages
@@ -365,20 +372,22 @@ room listings, rooms appear as their messages arrive, named by their id.
 
 ### Moving between rooms
 
-`Ctrl+N` and `Ctrl+P` go to the next and previous room; `1`–`9` in selection
-mode (or `Alt+1`–`Alt+9`, where the terminal sends it) go to that row.
-`Ctrl+K` opens the switcher: type part of a room's name, move with `↑`/`↓` (or
-`Ctrl+P`/`Ctrl+N`), and `Enter` goes there. With nothing typed it starts on
-the room you were in before, so `Ctrl+K` `Enter` flips between two rooms. A
-room you read without joining is not one of them: from it, `Ctrl+K` `Enter`
-goes back to the room you were in before you opened it, and not to it again.
+`Ctrl+N` and `Ctrl+P` (or `Alt+↓` and `Alt+↑`) go to the next and previous
+room. `n` on a message or in the sidebar cursor, or `Alt+A` anywhere, goes to
+the next unread room (a muted one only when it holds a mention of you);
+`1`–`9` in selection mode (or `Alt+1`–`Alt+9`, where the terminal sends it) go
+to that row. `Ctrl+O` or `Ctrl+K` opens the switcher: type part of a room's
+name, move with `↑`/`↓` (or `Ctrl+P`/`Ctrl+N`), and `Enter` goes there. With
+nothing typed it starts on the room you were in before, so `Ctrl+O` `Enter`
+flips between two rooms. A room you read without joining is not one of them:
+from it, `Ctrl+O` `Enter` goes back to the room you were in before you opened
+it, and not to it again.
 
 On each connected server with rooms, the rooms you have not joined are listed
 under the joined ones after a dim `not joined` heading, with their member
-count when the server lists a room's members: `Enter` on one opens it to
-read, and joins nothing
-([Reading without joining](#reading-without-joining)). `Esc` or `Ctrl+K`
-closes it.
+count when the server lists a room's members: `Enter` on one opens it to read,
+and joins nothing ([Reading without joining](#reading-without-joining)). `Esc`
+or `Ctrl+O` closes it.
 
 The threads you have not joined of the room you are in (from a thread, of
 its room) are listed first under `not joined`, as `#General › Deploy`, or as
@@ -430,17 +439,17 @@ While it is open:
   when the server confirmed your join but has not listed the room yet,
   `! #ops is not listed yet, nothing sent`; when you are signed out or the
   session has ended, that you are not signed in or not connected.
-- Reading, copying (`y`, `L`), the `v` and `o` views, [image
+- Reading, copying (`y`, `c`, `L`), the `v` and `o` views, [image
   previews](#image-previews) (`p`), `/join <name>`, `/create`,
   `/create-private`, `/nick`, `/status`, `/read all`, `/help` and apron-tui's
   own commands (`/set return`, `/mouse`) work as usual.
 - Nothing is marked read, no typing is sent, and nothing is counted or rings.
 - A post, a reaction, an edit, a deletion or a command of yours still unsent
   for the room shows there. On a selected one the status bar lists the keys
-  that act on it: `x`, and by its state `R`, which joins first, and `e` on a
-  post or an edit. A move or a command left from when you were in the room
-  offers only `x`, and a row waiting behind it no `R`. On any other row, or
-  none, `R` reads the room again.
+  that act on it: `d` (or `x`), and by its state `R`, which joins first, and
+  `e` on a post or an edit. A move or a command left from when you were in the
+  room offers only `d`, and a row waiting behind it no `R`. On any other row,
+  or none, `R` reads the room again.
 
 It goes away when you open another room; open it again and what was loaded is
 there, with what is newer read. It stays through a reconnect, is not the room
@@ -480,7 +489,7 @@ joined: …`. The edit or title stays with the room when you switch away.
 
 An edit or a deletion goes once the room has its newest messages, as a
 reaction does (below). A join that fails leaves it as a failed row, `could not
-join #ops: <why>`, with `R retry · x discard` (and `e edit again` on an edit);
+join #ops: <why>`, with `R retry · d discard` (and `e edit again` on an edit);
 one left from when you were in the room offers `R` too, which joins without a
 question. With another room in view the bar says `not saved: could not join
 #ops: <why>` or `not deleted: …`. A thread whose join fails is not made: `could
@@ -501,7 +510,7 @@ before your `y`, the question that joins follows. After a refused join the
 next one asks again, and so does each one after it while the failed message
 stays there. `/join` and `R` never ask.
 
-While the join runs, your message's row says `joining #ops…`, and `x` drops
+While the join runs, your message's row says `joining #ops…`, and `d` drops
 the message (the join that was sent stands). Once you are in, the line above
 the input goes; in another room by then, the status bar says `joined #ops`.
 
@@ -512,7 +521,7 @@ most 30 seconds. What you send in the room after it waits behind it.
 
 - If the server refuses the join, or has no rooms by then, nothing is sent.
   The message stays as a failed row, `could not join #ops: <why>`, with
-  `R retry` (which joins again), `x discard` and `e edit`. Messages you sent
+  `R retry` (which joins again), `d discard` and `e edit`. Messages you sent
   after it wait behind it. A reaction goes, and the status bar says
   `reaction not sent: could not join #ops: <why>`. With another room in view,
   the status bar says `not sent: could not join #ops: <why>`, and the row is
@@ -622,7 +631,7 @@ room) and `/join` there, or use its ID.
 If you signed in as another account while it waited for the list, nothing is
 queued, a valid ID included, and the bar says `could not look up #ops on
 <server>: you are signed in as another account now`. A name with spaces that
-no room has says `no room #no such on <server>; Ctrl+K lists the others`;
+no room has says `no room #no such on <server>; Ctrl+O lists the others`;
 when the list could not be had, `could not look up #no such on <server>:
 <why>`, with no hint. A server
 whose session ended before any sign-in says `<server> is not signed in:
@@ -1337,8 +1346,8 @@ about the room (a gap, earlier messages, a failure).
 
 ### Copying a message: `y`
 
-In selection mode, `y` puts the selected message's or notice's text on your
-clipboard, as the pane draws it: without the author, the time, the reply
+In selection mode, `y` or `c` puts the selected message's or notice's text on
+your clipboard, as the pane draws it: without the author, the time, the reply
 quote, the file cards, the embed labels, `(edited)` or the reactions. A folded
 message is copied whole. Only the text's own line breaks count: a line the
 pane wraps is one line. An Apron link that the pane draws as a [short
@@ -1506,7 +1515,7 @@ on rows about the room. The list stays as it was when you opened it.
 | `g`/`G` | The first or last link |
 | `Space`/`b`, `PgDn`/`PgUp` | Scroll a page |
 | `Enter` | Copy the address, and open it with [`$BROWSER`](#the-browser-variable) or in a browser if one is here; on an [Apron link](#apron-links) or a `#room_id`, go to its room if you are in it, or open it to read |
-| `y` | Copy the address |
+| `y`, `c` | Copy the address |
 | `Esc`, `q`, `o` | Close |
 
 The line above the status bar says what `Enter` does on the selected link:
@@ -1805,10 +1814,11 @@ it: look at the room before you send its text again.
 
 `↑` in an empty input selects the newest of them (with `up_edits_last` in
 [Settings](CONFIGURATION.md#settings), it puts that one's text back into the
-input instead, unless one failed or has no reply: the status bar then says `↑
-retry or discard`); on the selected row, `R` retries, `x` discards it, and `e`
-puts its text back into the input to change and send again; the status bar
-lists what the row offers (`y` [copies its text](#copying-a-message-y) too).
+input instead, unless one failed or has no reply: the status bar then says
+`↑ retry or discard`); on the selected row, `R` retries, `d` (or `x`) discards
+it, and `e` puts its text back into the input to change and send again; the
+status bar lists what the row offers (`y` [copies its
+text](#copying-a-message-y) too).
 
 After the server's session closed for good, `R` here and on a `history
 unavailable` row sends nothing and the status bar says `<server> is not signed
@@ -1858,16 +1868,16 @@ bar above the input says `✎ editing your message (Esc cancels)`.
 
 What you had typed, and its reply, are set aside and come back after `Enter`
 or `Esc`; the edit stays with the room's draft when you switch rooms and back.
-`Enter` saves the new text (unchanged, it saves nothing; empty, it says `empty
-— d in SELECT mode deletes it`), and `Esc` cancels. To delete the message
-instead, press `Esc` until the badge says `SELECT` (the first one cancels the
+`Enter` saves the new text (unchanged, it saves nothing; empty, it says
+`empty — d on the message deletes it`), and `Esc` cancels. To delete the message
+instead, press `Esc` until the badge says `MESSAGES` (the first one cancels the
 edit; a reply that came back is cancelled too), move to the message, and press
 `d`. While you edit, a line that starts with `/` is text, not a command.
 
 Until the server has the new text, a dim `saving…` row is under the message,
 which keeps its old text; if the message changed meanwhile, the row says
-`failed: changed meanwhile — e edit again · x discard`. On a selected save row
-`x` discards it, and `e` edits again where the row offers `e edit again`. A
+`failed: changed meanwhile — e edit again · d discard`. On a selected save row
+`d` discards it, and `e` edits again where the row offers `e edit again`. A
 save counts as unsent.
 
 `e` says why when it can't edit: `can't edit someone else's message`, `still
@@ -1880,23 +1890,26 @@ before it joins.
 In selection mode, `d` on your own message asks `Delete this message? y/N` in
 the status bar, where the server allows editing; `y` deletes it, and any other
 key says `not deleted`. A dim `deleting…` row is under the message until the
-server has made it a deleted message; `x` on that row discards the delete
+server has made it a deleted message; `d` on that row discards the delete
 before it is written. A delete cannot be undone once the server has it.
 
 `d` says why when it can't ask: `can't delete someone else's message`,
-`already deleted`, `not sent — x discards it` (on a message that is not sent
-yet), `still saving your edit`, `this server doesn't allow deleting` and
-others. In a room [open to read](#posting-in-a-room-you-have-not-joined), the
-question is the one that joins, unless your join is already on its way or
-confirmed.
+`already deleted`, `still saving your edit`, `this server doesn't allow
+deleting` and others. On a message that is not sent yet it asks nothing: it
+discards the message at once. Held down, it discards one, unless your keyboard
+waits a second or more before it repeats: for the next, wait a second, or move
+the selection. Just after a question closed, `d` discards nothing for a second,
+wherever you move. In a room [open to
+read](#posting-in-a-room-you-have-not-joined), the question is the one that
+joins, unless your join is already on its way or confirmed.
 
-A failed delete's row says why, with `R retry · x discard`, or `x discard`
+A failed delete's row says why, with `R retry · d discard`, or `d discard`
 only where `R` can't help: the server no longer allows deleting, the message
 is no longer loaded, or the delete was made as another user than you are now.
 While such a delete waits in a room, no failed or held (`waiting for the
 message above`) row of that room offers `R`: it would send that delete again
 as you. Discard it first. A delete whose message the room no longer shows has
-its row at the room's bottom, with the message's text dim and `x discard` its
+its row at the room's bottom, with the message's text dim and `d discard` its
 only key.
 
 ### Moving a message
@@ -1909,16 +1922,16 @@ private room.
 
 You may try any message: the server decides who may move what, and says
 `denied` on the row. A dim `moving to #ops…` row is under the message until it
-has moved; `x` on it discards the move before it is written. You stay in the
+has moved; `d` on it discards the move before it is written. You stay in the
 room: the message goes, and the bar says `moved to #ops`, or `not moved: the
 server kept the message in #design` when the server answered and left it there
 (seen only while you stay in the room: once you leave, it says `moved to
 #ops`).
 
 `M` says why when it can't open the picker: `can't move a deleted message`,
-`not sent — x discards it`, `still moving this message`, `this server doesn't
+`not sent — d discards it`, `still moving this message`, `this server doesn't
 allow moving`, `no other room to move to` and others. A failed move's row says
-why, with `R retry · x discard`, or `x discard` only where `R` can't help. A
+why, with `R retry · d discard`, or `d discard` only where `R` can't help. A
 failed move made as another user than you are now takes `R` from its room's
 failed and held rows, as such a delete does: discard it first.
 
@@ -1960,7 +1973,7 @@ search stays: digits still join it, `Enter` picks nothing until there is room
 again, and `Backspace` past the `:` brings `1` to `5` back.
 
 A dim `adding 👍…` or `removing 👍…` row is under the message until the server
-has it, and only then does the message's row of reactions change; `x` on that
+has it, and only then does the message's row of reactions change; `d` on that
 row discards the reaction before it is written. A reaction counts as unsent.
 
 `+` says why when it can't open the picker: `can't react to a deleted
@@ -1975,51 +1988,51 @@ limit](#earlier-messages-and-gaps), and that a message moved here from another
 room can stay refused with all of this room loaded, for good if the other
 room's later history can't be loaded.
 
-A failed reaction's row says why, with `R retry · x discard`, or `x discard`
+A failed reaction's row says why, with `R retry · d discard`, or `d discard`
 only where `R` can't help. Until you discard it, or `R` sends it, what you
 sent after it in the room shows `waiting for the message above` and is not
 sent. One made as another user than you are now takes `R` from its room's
 failed and held rows, as such a delete does: discard it first. A reaction
 whose message the room no longer shows has its row at the room's bottom, with
-`x discard` its only key.
+`d discard` its only key.
 
 ## Commands and completion
 
 ### Commands
 
 A line that starts with `/` is a command (not while you edit a message: see
-[Editing](#editing)). The commands that run in apron-tui are `/add-server
-<address>` ([Adding a server](#adding-a-server)), `/read` and `/read all`
-([Unread messages](#unread-messages)), `/reconnect` (as `Ctrl+T`: [Other
-keys](#other-keys)), `/mouse` (as `Ctrl+Y`: [Mouse](#mouse)), `/keys` (the
-help, as `?` or `F1`), `/log` (opens the [server panel](#server-panel-f3), as
-`F3`), `/quit` (as `Ctrl+C`, with its question when messages are unsent),
-`/nick` ([Your name](#your-name-nick)), `/status`, `/mute` and `/unmute`
-([Notifications and status](#notifications-and-status); on a server
-whose server frame lists no `status` but that takes commands, these three go
-to the server as commands instead, and a mute or status it sends back is not
-shown or applied), `/join`, `/leave`, `/create`,
-`/create-private`, `/thread`, `/rename`, `/topic`, `/invite` and `/remove`
-([Rooms](#rooms)), and `/set return lf` (and `/set return cr`), for a terminal
-where Return makes a new line instead of sending (some phone keyboards send
-`Ctrl+J`'s byte for Return; the status bar then says `Return made a new line?
-/set return lf`). It lasts until apron-tui quits; `return_key` in
-[Settings](CONFIGURATION.md#settings) keeps it.
+[Editing](#editing)). The commands that run in apron-tui are
+`/add-server <address>` ([Adding a server](#adding-a-server)), `/read` and
+`/read all` ([Unread messages](#unread-messages)), `/reconnect` (as `Ctrl+T`:
+[Other keys](#other-keys)), `/mouse` (as `Ctrl+Y`: [Mouse](#mouse)), `/prefs`
+(the [Preferences](#preferences-f2), as `F2`), `/keys` (the help, as `?` or
+`F1`), `/log` (opens the [server panel](#server-panel-f3), as `F3`), `/quit`
+(as `Ctrl+C`, with its question when messages are unsent), `/nick` ([Your
+name](#your-name-nick)), `/status`, `/mute` and `/unmute` ([Notifications and
+status](#notifications-and-status); on a server whose server frame lists no
+`status` but that takes commands, these three go to the server as commands
+instead, and a mute or status it sends back is not shown or applied), `/join`,
+`/leave`, `/create`, `/create-private`, `/thread`, `/rename`, `/topic`,
+`/invite` and `/remove` ([Rooms](#rooms)), and `/set return lf` (and
+`/set return cr`), for a terminal where Return makes a new line instead of
+sending (some phone keyboards send `Ctrl+J`'s byte for Return; the status bar
+then says `Return made a new line? /set return lf`). It lasts until apron-tui
+quits; `return_key` in [Settings](CONFIGURATION.md#settings) keeps it.
 
 Any other line that starts with `/` goes to the server as a command, with its
 line breaks, in the room in view: `/help`, say, which asks the server for its
 commands (and adds a line that names `/keys`).
 
 A command waits in the room's queue behind what you sent before it, with a row
-like a message's: `R` retries it (as for a [message](#unsent-messages)), `x`
+like a message's: `R` retries it (as for a [message](#unsent-messages)), `d`
 discards it, `e` puts it back in the input. When the server has run it, the
 row becomes a dim line `› /help`; the server's answer comes as a notice under
-it, and an error from the server goes on that line (`› /nosuch — Unknown
-command /nosuch; try /help` from aprond). When you are still in that room and
-the input is empty, the error also puts the command back in the input (while
-you type a thread's title, it looks at the text set aside instead, and puts
-the command there); otherwise it is in the input history (`Alt+Up`), unless
-you typed it before the sign-in finished.
+it, and an error from the server goes on that line
+(`› /nosuch — Unknown command /nosuch; try /help` from aprond). When you are
+still in that room and the input is empty, the error also puts the command
+back in the input (while you type a thread's title, it looks at the text set
+aside instead, and puts the command there); otherwise it is in the input
+history (`Ctrl+R`), unless you typed it before the sign-in finished.
 
 A command sent from a [room open to read](#reading-without-joining)
 has no row while that room is closed and not joined, so that it does not read
@@ -2131,9 +2144,10 @@ then chooses a row instead of sending.
 `←`, `→`, `Ctrl+U`, `Ctrl+J`, `Shift+↑`/`Shift+↓` and `PgUp`/`PgDn` close it
 and do what they do in the input; where the terminal cannot tell `Ctrl+J` from
 a Return that sends `\n`, `Ctrl+J` is `Enter` while the list is open;
-`Ctrl+K`, `F1`, `F2` and `F3` close it and open their overlay; `Ctrl+L`,
-`Ctrl+T` and `Ctrl+Y` leave it open; `Alt` with a key it has no use for is
-`Esc`, then the key. Taps and the mouse wheel do nothing while it is open.
+`Ctrl+O`, `Ctrl+K`, `F1`, `Ctrl+/`, `F2` and `F3` close it and open their
+overlay; `Ctrl+L`, `Ctrl+T` and `Ctrl+Y` leave it open; `Alt` with a key it
+has no use for is `Esc`, then the key. Taps and the mouse wheel do nothing
+while it is open.
 
 When the server offers its commands (the `ext:command_list` extension), they
 are listed after apron-tui's own, each as `/name hint` with its description:
@@ -2414,7 +2428,7 @@ server's notices without a room; its errors, `server error: <message>`; and each
 command sent to the server once it ends, with its room and how it ended
 (`#general › /kick @bob — Only moderators can kick`), and under it the first 3
 lines of the server's private answer that came while it waited (the
-answer still shows in its room). After `x` or `e` on a command the server
+answer still shows in its room). After `d` or `e` on a command the server
 can still answer on this connection, private answers in its room go under
 no command's line until a later command there has ended with the server's
 result or error (`rate limited` ends none), the connection ends or you
@@ -2443,7 +2457,9 @@ In tmux, a lone `Esc` arrives only after tmux's `escape-time` (`set -sg
 escape-time 10` in `~/.tmux.conf` shortens it); `Up` in an empty input enters
 selection mode without the wait, unless `up_edits_last` is set. The other way
 round, `Esc` then a key typed quickly can arrive as `Alt` and that key: in the
-input, apron-tui takes an `Alt` key it has no use for as `Esc`, then the key.
+input, apron-tui takes an `Alt` key it has no use for as `Esc`, then the key
+(`Alt+D` then drops no unsent message). `Esc` then `↑` can arrive as `Alt+↑`,
+the previous room; your draft stays in the room you left.
 For [`y`](#copying-a-message-y), [`o`](#the-links-of-a-message-o) and the
 sign-in link to reach your clipboard, tmux needs `set -g set-clipboard on`.
 For sharp pictures it needs `set -g allow-passthrough on`: see [Image
@@ -2452,9 +2468,10 @@ previews](#image-previews).
 ### zellij
 
 In zellij, until you lock it, its default keys take `Ctrl+T`, `Ctrl+N`,
-`Ctrl+P`, `Ctrl+H`, `Alt+Up` and `Alt+Down` for zellij itself, so they don't
-reach apron-tui. Each has another way: `/reconnect` in the input for `Ctrl+T`;
-`Ctrl+K`, `1`–`9` in selection mode or the sidebar cursor to change rooms;
+`Ctrl+P`, `Ctrl+H`, `Ctrl+O`, `Alt+Up` and `Alt+Down` for zellij itself, so
+they don't reach apron-tui. Each has another way: `/reconnect` in the input
+for `Ctrl+T`; `Ctrl+K` for `Ctrl+O`; `Ctrl+K`, `n`, or `1`–`9` in selection
+mode or the sidebar cursor, to change rooms;
 `↑`/`↓` in the switcher, the history list and the command list; `Ctrl+R` for
 the input history; `Backspace` for `Ctrl+H`, except in a terminal that sends
 `^H` for Backspace. zellij also takes `Alt` with `h`, `j`, `k`, `l` and a few

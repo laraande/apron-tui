@@ -142,8 +142,8 @@ type Options struct {
 type mode uint8
 
 const (
-	modeInput     mode = iota // INSERT: the default, always at the bottom
-	modeSelection             // SELECT
+	modeInput     mode = iota // WRITE: the default, always at the bottom
+	modeSelection             // MESSAGES
 	modeHelp                  // HELP: the help overlay (help.go)
 	modeSwitch                // SWITCH: the room switcher (switcher.go)
 	modeRooms                 // ROOMS: the sidebar cursor, over selection mode (cursor.go)
@@ -158,7 +158,7 @@ const (
 func (m mode) badge() string {
 	// Confirm shows the badge of the mode below it (docs/DESIGN.md §8.2;
 	// statusbar.go).
-	return [...]string{"INSERT", "SELECT", "HELP", "SWITCH", "ROOMS", "PREFS", "", "HISTORY", "SERVER", "VIEW", "REACT"}[m]
+	return [...]string{"WRITE", "MESSAGES", "HELP", "SWITCH", "ROOMS", "PREFS", "", "HISTORY", "SERVER", "VIEW", "REACT"}[m]
 }
 
 // serverMsg is an event of server i's session.
@@ -492,9 +492,7 @@ type Shell struct {
 	// row with the ▶.
 	histQuery []rune
 	histSel   int
-	// walk is the Alt+Up and Alt+Down walk through it (history.go).
-	walk histWalk
-	// comp is the completion popup's state over INSERT (completion.go,
+	// comp is the completion popup's state over WRITE (completion.go,
 	// slice M3.1c1).
 	comp completion
 	// confirm is the question of confirm mode, while it is open (paste.go).
@@ -680,6 +678,16 @@ type Shell struct {
 	// droppedAt: when a paste question closed because its room went
 	// (dropPaste); an answer key right after is swallowed.
 	droppedAt time.Time
+	// closedAt: when a question closed, or the reaction picker by itself:
+	// an n (settleTime) or a d (discardWait) just after was meant for it
+	// (M4.1a1, B22).
+	closedAt time.Time
+	// cameSel is the row the selection came to by itself, the one it was on
+	// or its room gone, and cameAt when, or when a d last did nothing on it
+	// (deleteKey): d leaves it alone for discardWait. A key or a tap that
+	// moves it ends that, but not closedAt's wait (M4.1a1, B20).
+	cameSel itemKey
+	cameAt  time.Time
 	// handovers: how many editors and sign-ins were started whose return
 	// was not handled yet (a fast double e queues two editors, which run
 	// one after the other); above 0, nothing is handed to the sessions'
@@ -867,13 +875,16 @@ func (m *Shell) pop() {
 }
 
 func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	prev := m.cur
+	prev, sel := m.cur, m.pv.sel
 	m.openedNow = false
 	input := m.attend(msg)
 	var cmd tea.Cmd
 	if !m.statusAnswerMsg(msg) && !m.statusTickMsg(msg) {
 		was, jf := m.draft, m.jf
 		cmd = m.update(msg)
+		if input && m.pv.sel != sel {
+			m.cameAt = time.Time{} // the user moved it (M4.1a1, B20)
+		}
 		m.editEndsFollow(msg, was)
 		m.editEndsJoinFollow(msg, was, jf)
 		m.editChoosesRoom(msg, was)
@@ -912,6 +923,11 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.placePending()
 	m.closeGonePreviews() // M3.12c2, B10: before the pane settles
 	m.settle()
+	if !input && m.selecting() && (m.cur != prev || m.pv.sel != sel) {
+		// No key or tap chose this row: the room in view went, and the
+		// first room's newest row is selected (M4.1a1, B20).
+		m.cameSel, m.cameAt = m.pv.sel, m.clock()
+	}
 	cmd = tea.Batch(cmd, m.lookForMessage()) // the message an Apron link names
 	m.ahead()                                // the load ahead, where the pane settled (M2.4a3)
 	m.scrolled()

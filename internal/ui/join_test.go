@@ -479,7 +479,7 @@ func TestJoinNoMatchAfterAnswer(t *testing.T) {
 	joinLineRun(m, "/join no such")
 	askBegins(m)
 	feed(m, listing(0))
-	if noteText(m) != "no room #no such on Example Chat; Ctrl+K lists the others" || m.notice.st != stWarn {
+	if noteText(m) != "no room #no such on Example Chat; Ctrl+O lists the others" || m.notice.st != stWarn {
 		t.Errorf("bar %q", noteText(m))
 	}
 	joinKept(t, m, rec, "/join no such")
@@ -917,7 +917,7 @@ func TestN153_PartialListingNoRoom(t *testing.T) {
 	joinLineRun(m, "/join no such")
 	askBegins(m)
 	feed(m, serverMsg{0, client.NotJoined{Rooms: []client.NotJoinedRoom{{ID: "lab", Title: "Lab", Members: -1}}, More: 40}})
-	if noteText(m) != "no room #no such on Example Chat; Ctrl+K lists the others" || m.notice.st != stWarn {
+	if noteText(m) != "no room #no such on Example Chat; Ctrl+O lists the others" || m.notice.st != stWarn {
 		t.Errorf("bar %q (%v)", noteText(m), m.notice.st)
 	}
 	joinKept(t, m, rec, "/join no such")
@@ -1243,7 +1243,7 @@ func TestJoinWaitsForLiveCases(t *testing.T) {
 		check("at Live", noteText(m), "looking for "+typed+m.glyphs().ell)
 		askBegins(m)
 		feed(m, listing(0))
-		check("no room", noteText(m), "no room "+typed+" on Example Chat; Ctrl+K lists the others")
+		check("no room", noteText(m), "no room "+typed+" on Example Chat; Ctrl+O lists the others")
 	})
 }
 

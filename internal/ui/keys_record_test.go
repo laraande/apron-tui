@@ -542,7 +542,8 @@ func TestKeyLabel(t *testing.T) {
 	for id, want := range map[string]string{
 		"enter": "Return", "ctrl+j": "Ctrl+J", "alt+x": "Alt+X", "alt+up": "Alt+Up",
 		"shift+enter": "Shift+Return", "pgup": "Page Up", "f1": "F1", "space": "Space",
-		"paste": "", "text": "",
+		"delete": "Delete",
+		"paste":  "", "text": "",
 	} {
 		s, _ := stepByID(id)
 		if got := keyLabel(s); got != want {

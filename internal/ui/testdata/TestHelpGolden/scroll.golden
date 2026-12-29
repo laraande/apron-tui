@@ -3,9 +3,9 @@
       │ [1mHelp[m                                              [2m↓ more[m │      
 [1m…examp[m│                                                          │      
 [2msigned[m│ [1mAnywhere[m                                                 │      
-      │   [1mCtrl+K[m                        Go to a room, or read it │      
-      │   [1mCtrl+N[m                        Next room                │      
-      │   [1mCtrl+P[m                        Previous room            │      
+      │   [1mCtrl+O[m[2m, [m[1mCtrl+K[m                Go to a room, or read it │      
+      │   [1mCtrl+N[m[2m, [m[2mAlt+↓[m                 Next room                │      
+      │   [1mCtrl+P[m[2m, [m[2mAlt+↑[m                 Previous room            │      
       │   [1mCtrl+T[m                        Reconnect now            │      
       │   [1mCtrl+Y[m                        Mouse capture on/off     │      
       │ [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                   │      

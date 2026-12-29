@@ -25,10 +25,10 @@ check "e on your message: the badge says EDIT, the bar sits above the input, and
   see   "Enter save · Esc cancel"
   see   "i think the deploy is done" above "EDIT"
 
-check "Esc cancels and the draft comes back: nothing was typed, the input is plain INSERT"
+check "Esc cancels and the draft comes back: nothing was typed, the input is plain WRITE"
   key   esc
   see-not "editing your message"
-  see   "INSERT"
+  see   "WRITE"
 
 check "e on bob's message says why and changes nothing"
   key   esc
@@ -47,7 +47,7 @@ check "a draft is set aside while you edit and comes back after Esc"
   see   "EDIT"
   key   esc
   see   "half a thought"
-  see   "INSERT"
+  see   "WRITE"
 
 check "Enter saves: saving… shows, then the message has the new text and the row is gone"
   key   ctrl+u
@@ -59,4 +59,4 @@ check "Enter saves: saving… shows, then the message has the new text and the r
   key   enter
   see   "i think the deploy is done, for real" above "all quiet on #ops"
   see-not "saving…"
-  see   "INSERT"
+  see   "WRITE"

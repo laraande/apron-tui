@@ -6,5 +6,5 @@
                                                                         
  [2mAn address looks like wss://chat.example/ws. A host name works[m         
  [2mtoo: chat.example becomes wss://chat.example/.[m                         
-[1;44;30m INSERT [m no servers                                         [2mCtrl+C quits[m
+[1;44;30m WRITE [m no servers                                          [2mCtrl+C quits[m
 -- no cursor

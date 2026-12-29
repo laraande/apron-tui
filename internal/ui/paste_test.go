@@ -220,7 +220,7 @@ func TestPasteHostile(t *testing.T) {
 }
 
 // TestConfirmGolden: the question in the status bar after the badge of the
-// mode below (INSERT), its keys on the right, and the paste dim in the
+// mode below (WRITE), its keys on the right, and the paste dim in the
 // input (docs/DESIGN.md §8.2; [UX-4] the confirm golden; option A, agreed
 // 2026-12-09, in place of decision 1A of the M2.3c mockup).
 func TestConfirmGolden(t *testing.T) {
@@ -300,12 +300,12 @@ func TestAskStatus(t *testing.T) {
 		w    int
 		want string
 	}{
-		{100, " INSERT  paste 21 lines as a code block? y/N" + strings.Repeat(" ", 44) + "y yes · n no"},
-		{58, " INSERT  paste 21 lines as a code block? y/N  y yes · n no"},
-		{57, " INSERT  paste 21 lines as a code block? y/N             "},
-		{44, " INSERT  paste 21 lines as a code block? y/N"},
-		{43, " INSERT  paste as a code block? y/N        "},
-		{34, " paste as a code block? y/N       "},
+		{100, " WRITE  paste 21 lines as a code block? y/N" + strings.Repeat(" ", 45) + "y yes · n no"},
+		{57, " WRITE  paste 21 lines as a code block? y/N  y yes · n no"},
+		{56, " WRITE  paste 21 lines as a code block? y/N             "},
+		{43, " WRITE  paste 21 lines as a code block? y/N"},
+		{42, " WRITE  paste as a code block? y/N        "},
+		{33, " paste as a code block? y/N      "},
 		{30, " paste as a code block? y/N   "},
 	} {
 		m, _ := inputShell(Options{}, c.w, 26)
@@ -326,7 +326,7 @@ func TestAskStatus(t *testing.T) {
 	}
 	m, _ = inputShell(Options{}, 100, 30)
 	feed(m, tea.PasteMsg{Content: pasteOf(21)}, tea.PasteMsg{Content: "x"})
-	if got := linePlain(m.status(100)); !strings.HasPrefix(got, " INSERT  paste 21 lines") || !strings.HasSuffix(got, "! a paste while asking was left out") {
+	if got := linePlain(m.status(100)); !strings.HasPrefix(got, " WRITE  paste 21 lines") || !strings.HasSuffix(got, "! a paste while asking was left out") {
 		t.Errorf("a notice while asking: %q", got)
 	}
 }
@@ -338,12 +338,12 @@ func TestAskStatusQuitOrder(t *testing.T) {
 		w    int
 		want string
 	}{
-		{68, " INSERT  quit and drop 2 unsent, 1 may still post? y/N  y yes · n no"},
-		{67, " INSERT  quit and drop 2 unsent, 1 may still post? y/N"},
-		{54, " INSERT  quit and drop 2 unsent, 1 may still post? y/N"},
-		{53, " INSERT  quit and drop 2 unsent? y/N"},
-		{36, " INSERT  quit and drop 2 unsent? y/N"},
-		{35, " quit and drop 2 unsent? y/N"},
+		{67, " WRITE  quit and drop 2 unsent, 1 may still post? y/N  y yes · n no"},
+		{66, " WRITE  quit and drop 2 unsent, 1 may still post? y/N"},
+		{53, " WRITE  quit and drop 2 unsent, 1 may still post? y/N"},
+		{52, " WRITE  quit and drop 2 unsent? y/N"},
+		{35, " WRITE  quit and drop 2 unsent? y/N"},
+		{34, " quit and drop 2 unsent? y/N"},
 	} {
 		m, _ := outShell(Options{}, c.w, 26)
 		feed(m, outboxOf(written(post(1, "a", client.Sending), time.Now()), post(2, "b", client.Queued)))
@@ -355,13 +355,13 @@ func TestAskStatusQuitOrder(t *testing.T) {
 }
 
 // A notice while asking keeps its place where the short question leaves
-// room for it (found in the spec review): at 72 columns the second paste
+// room for it (found in the spec review): at 71 columns the second paste
 // is not left out without a word.
 func TestAskStatusNoticeShortens(t *testing.T) {
-	m, _ := inputShell(Options{}, 72, 24)
+	m, _ := inputShell(Options{}, 71, 24)
 	feed(m, tea.PasteMsg{Content: pasteOf(21)}, tea.PasteMsg{Content: "x"})
-	if got, want := linePlain(m.status(72)), " INSERT  paste as a code block? y/N  ! a paste while asking was left out"; got != want {
-		t.Errorf("72 columns:\n got %q\nwant %q", got, want)
+	if got, want := linePlain(m.status(71)), " WRITE  paste as a code block? y/N  ! a paste while asking was left out"; got != want {
+		t.Errorf("71 columns:\n got %q\nwant %q", got, want)
 	}
 }
 
@@ -394,7 +394,7 @@ func TestAskStatusAway(t *testing.T) {
 	keys(m, "ctrl+c")
 	feed(m, tea.BlurMsg{})
 	m.focusOutAt = m.clock().Add(-time.Hour)
-	if got := linePlain(m.status(100)); !strings.HasPrefix(got, " INSERT  quit and drop 1 unsent? y/N") || !strings.HasSuffix(got, "away · not marking read · any key") {
+	if got := linePlain(m.status(100)); !strings.HasPrefix(got, " WRITE  quit and drop 1 unsent? y/N") || !strings.HasSuffix(got, "away · not marking read · any key") {
 		t.Errorf("away while asking: %q", got)
 	}
 }

@@ -124,6 +124,8 @@ const (
 	actCopyLink
 	// Image previews (slice M3.12c2): p.
 	actPreview
+	// The next unread room (slice M4.1a1): n, and Alt+A anywhere.
+	actNextUnread
 )
 
 // scope is where a key has its binding.
@@ -192,7 +194,7 @@ type row struct {
 	// run is the step of a row whose commands the client runs itself
 	// (N116): /set return, slice M2.3a; /add-server, slice M2.3f; /read
 	// and /read all, slice M2.4b; /reconnect, slice M2.4d; /mouse, slice
-	// M2.4g; /keys, /help and /quit, slice M3.1b2; /nick, /status, /mute
+	// M2.4g; /keys, /help and /quit, slice M3.1b2; /prefs, slice M4.1a1; /nick, /status, /mute
 	// and /unmute, slice M3.1b3; /leave, slice M3.1d2. It takes the line as
 	// typed, less the spaces and line breaks at its end, and its words.
 	// A row with a run is found by the first word of its commands
@@ -271,6 +273,7 @@ func init() {
 		actMouse:         (*Shell).mouseLine,
 		actServerPanel:   (*Shell).logCommandLine,
 		actHelp:          (*Shell).helpLine,
+		actPrefs:         (*Shell).prefsLine,
 		actQuit:          (*Shell).quitLine,
 		actNick:          (*Shell).nickLine,
 		actJoin:          (*Shell).joinLine,
@@ -325,17 +328,20 @@ var bindings = []row{
 	// ("ctrl+j"); return_key decides what \n does (input.go).
 	{act: actSend, name: "Send", keys: []binding{always("enter", inInput)}, works: true},
 	{act: actNewline, name: "Newline", keys: []binding{always("ctrl+j", inInput), extra("alt+enter", inInput), extra("shift+enter", inInput)}, works: true, help: "New line"},
-	{act: actSwitcher, name: "Room switcher", keys: []binding{always("ctrl+k", anywhere)}, works: true, help: "Go to a room, or read it"},
-	{act: actNextRoom, name: "Next room", keys: []binding{always("ctrl+n", anywhere)}, works: true},
-	{act: actPrevRoom, name: "Previous room", keys: []binding{always("ctrl+p", anywhere)}, works: true},
+	{act: actSwitcher, name: "Room switcher", keys: []binding{always("ctrl+o", anywhere), always("ctrl+k", anywhere)}, works: true, help: "Go to a room, or read it"},
+	// Alt+Down and Alt+Up are the same two (slice M4.1a1, B8).
+	{act: actNextRoom, name: "Next room", keys: []binding{always("ctrl+n", anywhere), extra("alt+down", anywhere)}, works: true},
+	{act: actPrevRoom, name: "Previous room", keys: []binding{always("ctrl+p", anywhere), extra("alt+up", anywhere)}, works: true},
+	// n where a letter is no text, Alt+A anywhere (slice M4.1a1, B4).
+	{act: actNextUnread, name: "Next unread room", keys: []binding{always("n", inSelection), always("n", inRooms), extra("alt+a", anywhere)}, works: true},
 	{act: actRoomByNumber, name: "Room by number", keys: digits(), works: true},
 	// Ctrl+U deletes the line when the input holds text (M2.3).
 	{act: actMembers, name: "Member list", keys: []binding{always("ctrl+u", emptyInput)}, commands: []string{"/members"}},
-	{act: actSelect, name: "Selection mode", keys: []binding{always("esc", inInput), always("up", emptyInput)}, works: true},
+	{act: actSelect, name: "Selection mode", keys: []binding{always("esc", inInput), always("up", emptyInput)}, works: true, help: "To the messages"},
 	{act: actBack, name: "Back to the input", keys: []binding{always("esc", inSelection), always("i", inSelection), always("esc", inRooms), always("i", inRooms)}, works: true},
 	// The pane's keys (slice M2.2d); the wheel comes with the mouse (M2.4).
 	{act: actScrollUp, name: "Scroll the pane", keys: []binding{always("k", inSelection), always("up", inSelection), extra("shift+up", anywhere)}, wheel: true, works: true, help: "Older message"},
-	{act: actScrollDown, name: "Scroll the pane", keys: []binding{always("j", inSelection), always("down", inSelection), extra("shift+down", anywhere)}, wheel: true, works: true, help: "Newer message"},
+	{act: actScrollDown, name: "Scroll the pane", keys: []binding{always("j", inSelection), always("down", inSelection), extra("shift+down", anywhere)}, wheel: true, works: true, help: "Newer, then write (↓)"},
 	{act: actTop, name: "Scroll the pane", keys: []binding{always("g", inSelection)}, works: true, help: "Oldest message, or load"},
 	{act: actBottom, name: "Scroll the pane", keys: []binding{always("G", inSelection)}, works: true, help: "Newest message"},
 	{act: actPageDown, name: "Scroll the pane", keys: []binding{always("space", inSelection), extra("pgdown", anywhere)}, works: true, help: "Page down"},
@@ -352,13 +358,14 @@ var bindings = []row{
 	// capitalize r (docs/DESIGN.md §8.6; slice M2.2e). In a room open to
 	// read it reads the room again, on any row or none (slice M3.10i).
 	{act: actRetry, name: "Retry", keys: []binding{always("R", inSelection)}, works: true, help: "Retry, or read again"},
+	// d on an unsent message drops it (slice M4.1a1, B11); on your own it
+	// asks first, then deletes it (slice M3.5a3, B8), which the help lists
+	// only for a server that lists edit.
+	{act: actDelete, name: "Delete", keys: []binding{always("d", inSelection)}, works: true, help: "Discard unsent message", cap: "edit", capHelp: "Delete your message"},
 	// x and e on an unsent message (slice M2.3b2): elsewhere they do
 	// nothing; e on your own message edits it (slice M3.5a2).
-	{act: actDiscard, name: "Discard", keys: []binding{always("x", inSelection)}, works: true, help: "Discard unsent message"},
+	{act: actDiscard, name: "Discard", keys: []binding{always("x", inSelection)}, works: true, help: "Discard, as d does"},
 	{act: actEditPost, name: "Edit and resend", keys: []binding{always("e", inSelection)}, works: true, help: "Edit unsent message", cap: "edit", capHelp: "Edit your message"},
-	// d on your own message asks first, then deletes it (slice M3.5a3,
-	// B8): listed in the help only for a server that lists edit.
-	{act: actDelete, name: "Delete", keys: []binding{always("d", inSelection)}, works: true, cap: "edit", capHelp: "Delete your message", capOnly: true},
 	// M opens the room switcher as a picker for the message's move (slice
 	// M3.5a4, B11): listed in the help only for a server that lists edit.
 	{act: actMove, name: "Move", keys: []binding{always("M", inSelection)}, works: true, cap: "edit", capHelp: "Move a message", capOnly: true},
@@ -368,10 +375,11 @@ var bindings = []row{
 	// + opens the reaction picker (slice M3.6a2, B2): listed in the help only
 	// for a server that lists reactions.
 	{act: actReact, name: "React", keys: []binding{always("+", inSelection)}, works: true, cap: "reactions", capHelp: "React to the message", capOnly: true},
-	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere)}, commands: []string{"/keys", "/help"}, works: true, help: "This help", commandHelp: map[string]string{"/help": "This help, or server's"}, fallback: map[string]fallback{"/keys": fallNone, "/help": fallHelp}},
+	{act: actHelp, name: "Help", keys: []binding{always("?", inSelection), always("?", inRooms), extra("f1", anywhere), extra("ctrl+/", anywhere), extra("ctrl+_", anywhere)}, commands: []string{"/keys", "/help"}, works: true, help: "This help", commandHelp: map[string]string{"/help": "This help, or server's"}, fallback: map[string]fallback{"/keys": fallNone, "/help": fallHelp}},
 	// F2, as htop's setup next to F1's help; , where a comma is not
 	// typed, for the phone (the M2.2h1 mockup's decision 1A).
-	{act: actPrefs, name: "Preferences", keys: []binding{always(",", inSelection), always(",", inRooms), extra("f2", anywhere)}, works: true},
+	// /prefs opens them too, never sent (slice M4.1a1, B14).
+	{act: actPrefs, name: "Preferences", keys: []binding{always(",", inSelection), always(",", inRooms), extra("f2", anywhere)}, commands: []string{"/prefs"}, works: true, fallback: falls(fallNone, "/prefs")},
 	{act: actPrefsEdit, name: "Edit config.toml", keys: []binding{always("e", inPrefs)}, works: true, help: "Edit config.toml, then apply it"},
 	{act: actPrefsReload, name: "Reload config.toml", keys: []binding{always("r", inPrefs)}, works: true, help: "Read config.toml again, apply it"},
 	// The server's mutes (§4.5.3; slice M2.2h3, the mockup's decisions 1A
@@ -391,9 +399,9 @@ var bindings = []row{
 	// of the room; Esc in the input drops the reply and keeps the text.
 	{act: actReply, name: "Reply", keys: []binding{always("r", inSelection)}, works: true, help: "Reply to the message"},
 	{act: actCancelReply, name: "Cancel the reply", keys: []binding{always("esc", inReply)}, works: true, help: "The text stays"},
-	// Copy the text of the selected row (slice M3.10a1, B11): y, for every
-	// server.
-	{act: actCopy, name: "Copy", keys: []binding{always("y", inSelection)}, works: true, help: "Copy the text"},
+	// Copy the text of the selected row (slice M3.10a1, B11): y, and c
+	// (slice M4.1a1, B10), for every server.
+	{act: actCopy, name: "Copy", keys: []binding{always("y", inSelection), always("c", inSelection)}, works: true, help: "Copy the text"},
 	// Copy an Apron link (A.4; slice M3.10b, B1, B3): L, to the selected
 	// message, or to the room or server under the sidebar cursor.
 	{act: actCopyLink, name: "Copy a link", keys: []binding{always("L", inSelection), always("L", inRooms)}, works: true},
@@ -439,9 +447,8 @@ var bindings = []row{
 	// /read all run locally (slice M2.4b, B4, B7); m in the sidebar
 	// cursor mutes.
 	{act: actMarkRead, name: "Mark read past unloaded messages", keys: []binding{always("m", inSelection)}, commands: []string{"/read", "/read all"}, works: true, fallback: falls(fallNone, "/read")},
-	// The input history (slice M2.3e): Ctrl+R its popup; Alt+Up and
-	// Alt+Down step through it in the input.
-	{act: actHistory, name: "Input history", keys: []binding{always("ctrl+r", inInput), extra("alt+up", inInput), extra("alt+down", inInput)}, works: true},
+	// The input history (slice M2.3e): Ctrl+R its popup.
+	{act: actHistory, name: "Input history", keys: []binding{always("ctrl+r", inInput)}, works: true},
 	// The completion popup (slice M3.1c1, B14): Tab opens it on a word it
 	// completes; its own keys are compKey's, before the table.
 	{act: actComplete, name: "Complete", keys: []binding{always("tab", inInput)}, works: true, help: "Open the list, on a /, #, @ or : word"},

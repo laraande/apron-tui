@@ -104,6 +104,9 @@ func TestSelectionWalkProperty(t *testing.T) {
 			name = "arrival"
 		} else {
 			keys(m, name)
+			if name == "down" && !m.selecting() {
+				keys(m, "esc") // Down on the newest went to the input (M4.1a1, B9)
+			}
 		}
 		a, b, top, n := selRows(t, m)
 		w, _ := m.paneSize()

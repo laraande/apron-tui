@@ -184,7 +184,6 @@ func (m *Shell) openTitle(it *item) {
 	m.edit = &editDraft{thread: true, room: m.roomName(m.cur.srv, m.cur.id), closed: m.comp.closed, link: link, aside: draftState{m.draft, m.back, m.reply, nil},
 		peek: m.reading(), user: m.servers[m.cur.srv].youID}
 	m.draft, m.back, m.inTop, m.reply = title, 0, 0, nil
-	m.walk = histWalk{}
 	m.toInput()
 	m.compUntyped() // B6: the title was not typed
 }
