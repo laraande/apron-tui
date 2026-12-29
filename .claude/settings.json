@@ -75,7 +75,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I -B \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lane-guard.py",
+            "command": "[ ! -f \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lane-guard.py ] || python3 -I -B \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lane-guard.py",
             "timeout": 20
           }
         ]
@@ -96,7 +96,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I -B \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lane-guard.py",
+            "command": "[ ! -f \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lane-guard.py ] || python3 -I -B \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lane-guard.py",
             "timeout": 20
           }
         ]
@@ -109,6 +109,16 @@
           {
             "type": "command",
             "command": "python3 -I -B \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/protect-paths.py"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -f \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lane-guard.py ] || python3 -I -B \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lane-guard.py",
+            "timeout": 20
           }
         ]
       }

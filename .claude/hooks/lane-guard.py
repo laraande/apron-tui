@@ -7,10 +7,14 @@ becomes its lane; a change in another one asks the user first.
 
   - PreToolUse (Edit, Write, NotebookEdit, and a Bash command that runs
     git commit or git push): answers "ask" when the session has a lane and
-    the call changes another worktree. The reason names both.
-  - PostToolUse (the same calls): the call ran, so its worktree is noted
-    as the session's. That is how the first one becomes the lane, and how
-    one the user let through is not asked about again.
+    the call changes another worktree. The reason names both. A worktree
+    that `make worktree` made in this session (its lock names the session)
+    is not asked about.
+  - PostToolUse (the same calls), and PostToolUseFailure for Bash, whose
+    commit may have landed before a later part failed: the call ran, so
+    the worktree PreToolUse read for it is noted as the session's. That is
+    how the first one becomes the lane, and how one the user let through
+    is not asked about again.
 
 A lane is a worktree of this project's repository (CLAUDE_PROJECT_DIR, or
 the cwd) that is on a branch other than main. The main checkout on main, a
@@ -18,16 +22,17 @@ detached worktree (a scratch copy, a rebase under way), a submodule and
 any other repository are none: a change there passes and binds nothing.
 
 Lanes are kept by the input's session_id, which a session's agents share,
-in `<git common dir>/lane-guard/<session_id>`, a line for each worktree.
+in `<git common dir>/lane-guard/<session_id>`: a line for each worktree,
+and a line `?<tool_use_id> <worktree>` for a call that may add one.
 A session after /clear is a new one, with no lane yet. A worktree that is
 gone frees its session. Files are never removed.
 
 What it doesn't see: two sessions in the same worktree; any other Bash
 write (sed -i, a redirection, git reset, a script or make target that
-commits); a `git -C` or cd whose folder is a $VAR. Commands are read by
-push-gate.py's walker, with its limits. After a cd that carries over, a
-relative path is read from the new folder when the call is noted, so it
-may go unnoted, which costs one more question.
+commits); a `git -C` or cd whose folder is a $VAR; a command with `cd -`,
+pushd or popd. Commands are read by push-gate.py's walker, with its
+limits; a `( ... )` with a cd in it is read apart from what follows it,
+unless it holds more parentheses.
 
 It guards against a mix-up, not an attacker: a call it can't judge (input
 or a command it can't read, no session_id, git failing) passes, and the
@@ -46,6 +51,9 @@ import sys
 
 SESSION_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 NOTES = "lane-guard"
+# A subshell with a cd in it: the folder is back to the old one after its `)`.
+SUBSHELL_CD = re.compile(r"(?:(?<=[;&|\n])|^)\s*\(([^()]*\bcd\s[^()]*)\)")
+CD_BACK = re.compile(r"\bcd\s+-(?![\w-])|\b(?:pushd|popd)\b")
 EDIT_TOOLS = ("Edit", "Write", "NotebookEdit")
 
 
@@ -123,7 +131,15 @@ def _gate():
 
 def command_dirs(command, cwd):
     """The folders in which a Bash command runs git commit or git push.
-    This copy of the walker hands each git call here instead of judging it."""
+    This copy of the walker hands each git call here instead of judging it.
+    It follows a cd but not the way back, so a subshell is read as the end
+    of what comes before it, and then left out for what comes after."""
+    if CD_BACK.search(command):
+        return []
+    m = SUBSHELL_CD.search(command)
+    if m:
+        before, after = command[:m.start()], command[m.end():]
+        return command_dirs(before + "\n" + m.group(1), cwd) + command_dirs(before + "\ntrue " + after, cwd)
     gate, found = _gate(), []
 
     def seen(d, args, raw=""):
@@ -150,21 +166,30 @@ def lanes_changed(tool, inp, cwd, common):
     return [t for t in dict.fromkeys(lane_of(d, common) for d in dirs) if t]
 
 
-def noted(f):
-    """The session's worktrees that still exist, the first its lane."""
+def made_by(top, session):
+    """Whether `make worktree` made this worktree in this session: its lock says so."""
+    try:
+        with open(git(top, "rev-parse", "--path-format=absolute", "--git-path", "locked"), encoding="utf-8") as fh:
+            return session in re.findall(r"[A-Za-z0-9_-]+", fh.read())
+    except (GitFailed, OSError):
+        return False
+
+
+def noted(f, prefix=""):
+    """The session's worktrees that still exist, the first its lane; with a
+    call's prefix, the ones PreToolUse read for that call."""
     try:
         with open(f, encoding="utf-8", errors="surrogateescape") as fh:
-            return [t for t in dict.fromkeys(fh.read().split("\n")) if t and os.path.isdir(t)]
+            lines = [ln[len(prefix):] for ln in fh.read().split("\n") if ln.startswith(prefix)]
     except OSError:
         return []
+    return [t for t in dict.fromkeys(lines) if t.startswith("/") and os.path.isdir(t)]
 
 
-def note(f, tops):
+def note(f, tops, prefix=""):
     os.makedirs(os.path.dirname(f), exist_ok=True)
     with open(f, "a", encoding="utf-8", errors="surrogateescape") as fh:
-        for t in tops:
-            if "\n" not in t:
-                fh.write(t + "\n")
+        fh.write("".join(prefix + t + "\n" for t in tops if "\n" not in t))
 
 
 def shown(top):
@@ -185,24 +210,28 @@ def main(raw):
     if tool == "Bash" and not re.search(r"commit|push", inp.get("command") or ""):
         return
     common = common_dir(os.environ.get("CLAUDE_PROJECT_DIR") or cwd)
-    changed = lanes_changed(tool, inp, cwd, common)
-    if not changed:
-        return
     f = os.path.join(common, NOTES, session)
-    own = noted(f)
-    if data.get("hook_event_name") == "PostToolUse":
-        new = [t for t in changed if t not in own]
+    own, call = noted(f), "?%s " % data.get("tool_use_id")
+    if data.get("hook_event_name") != "PreToolUse":
+        # As read before the call: a cd in it may have moved the cwd since.
+        new = [t for t in noted(f, call) if t not in own]
         if new:
             note(f, new)
         return
+    changed = lanes_changed(tool, inp, cwd, common)
+    new = [t for t in changed if t not in own]
+    if not new:
+        return
+    note(f, new, call)
     own = own or changed[:1]
-    other = [t for t in changed if t not in own]
-    if other and data.get("hook_event_name") == "PreToolUse":
+    other = [t for t in changed if t not in own and not made_by(t, session)]
+    if other:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "ask",
             "permissionDecisionReason": "lane-guard: this session works in %s, and this changes %s, which may be "
-                                        "another session's. Allow it only if this session should work there too." % (
+                                        "another session's. Allow it only if this session should work there too. An agent "
+                                        "that is refused stays in its own worktree and reports this." % (
                                             shown(own[0]), ", ".join(shown(t) for t in other)),
         }}))
 

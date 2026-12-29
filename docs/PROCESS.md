@@ -509,11 +509,13 @@ names", below):
 - **`lane-guard.py`** (Edit, Write, NotebookEdit, Bash) keeps a
   session in one worktree: the first one it edits, commits or pushes in
   is its own, and it asks you before a call that does so in another.
-  One you allow is not asked about again in that session. In a headless
+  One you allow is not asked about again in that session, and one the
+  session made with `make worktree` is not asked about. In a headless
   run (`claude -p`), where nobody can answer, the call is refused. The
   main checkout on `main`, a detached worktree and other repositories
-  are left alone. It doesn't see two sessions in the same worktree, nor
-  a file changed through Bash.
+  are left alone. It doesn't see two sessions in the same worktree, a
+  file changed through Bash, nor a commit or push in a command it can't
+  follow (its docstring lists them).
 
 - **`protect-paths.py`** acts only on a call made by a `builder`
   agent (the hook input's `agent_type`). It refuses an Edit, Write or

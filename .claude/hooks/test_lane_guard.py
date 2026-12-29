@@ -46,7 +46,8 @@ class LaneGuardTest(unittest.TestCase):
 
     def run_hook(self, event, tool, inp, session="s1", cwd=None, raw=None, env=None, **more):
         """The reason the hook asks with, or None when it lets the call through."""
-        data = {"hook_event_name": event, "cwd": cwd or self.main, "tool_name": tool, "tool_input": inp}
+        data = {"hook_event_name": event, "cwd": cwd or self.main, "tool_name": tool, "tool_input": inp,
+                "tool_use_id": "toolu_1"}
         if session is not None:
             data["session_id"] = session
         data.update(more)
@@ -59,6 +60,12 @@ class LaneGuardTest(unittest.TestCase):
         out = json.loads(r.stdout)["hookSpecificOutput"]
         self.assertEqual((out["hookEventName"], out["permissionDecision"]), ("PreToolUse", "ask"))
         return out["permissionDecisionReason"]
+
+    def ran(self, command, event="PostToolUse", after=None, **kw):
+        """A Bash call that is let through and runs; after is the cwd it leaves."""
+        why = self.bash(command, **kw)
+        self.bash(command, event, **dict(kw, cwd=after or kw.get("cwd")))
+        return why
 
     def edit(self, top, event="PreToolUse", tool="Edit", rel="x.txt", **kw):
         key = "notebook_path" if tool == "NotebookEdit" else "file_path"
@@ -106,6 +113,32 @@ class LaneGuardTest(unittest.TestCase):
         self.assertIsNotNone(self.bash("git commit -m x", cwd=self.b))
         self.assertIsNotNone(self.bash("git -C ../wt-b commit -m x", cwd=self.a))
 
+    def test_a_subshell_leaves_the_folder_as_it_was(self):
+        self.bind(self.a)
+        for cmd in ("(cd %s && git status); git commit -m x", "git status; (cd %s; ls)\ngit push",
+                    "cd %s && git status && cd - && git commit -m x", "pushd %s; popd; git commit -m x"):
+            self.assertIsNone(self.bash(cmd % self.b, cwd=self.a), cmd)
+        for cmd in ("(cd %s && git commit -m x); git push", "(cd / && ls); cd %s && git push",
+                    "cd %s && (cd / && ls) && git push"):
+            self.assertIn("feat/b", self.bash(cmd % self.b, cwd=self.a) or "", cmd)
+
+    def test_a_cd_that_carries_over_binds_the_folder_of_the_commit(self):
+        self.ran("git commit -m x && cd %s" % self.b, cwd=self.a, after=self.b)
+        self.assertIsNone(self.edit(self.a))
+        self.assertIsNotNone(self.edit(self.b))
+
+    def test_a_command_that_fails_after_its_commit_binds_too(self):
+        self.bind(self.a)
+        self.assertIsNotNone(self.ran("git -C %s commit -m x && false" % self.b, "PostToolUseFailure"))
+        self.assertIsNone(self.edit(self.b))
+
+    def test_a_worktree_this_session_made_is_not_asked_about(self):
+        self.bind(self.a)
+        git(self.main, "worktree", "lock", "--reason", "in use by session s1 since today", self.b)
+        self.assertIsNone(self.edit(self.b))
+        self.bind(self.a, session="s2")
+        self.assertIsNotNone(self.edit(self.b, session="s2"))
+
     def test_other_commands_and_the_own_worktree_pass(self):
         self.bind(self.a)
         for cmd in ("git -C %s status" % self.b, "git -C %s log --grep commit" % self.b, "ls %s" % self.b,
@@ -114,8 +147,7 @@ class LaneGuardTest(unittest.TestCase):
             self.assertIsNone(self.bash(cmd), cmd)
 
     def test_a_commit_binds_too(self):
-        self.assertIsNone(self.bash("git -C %s commit -m x" % self.b))
-        self.bash("git -C %s commit -m x" % self.b, "PostToolUse")
+        self.assertIsNone(self.ran("git -C %s commit -m x" % self.b))
         self.assertIsNotNone(self.edit(self.a))
 
     def test_one_command_over_two_worktrees_asks(self):
@@ -153,13 +185,23 @@ class LaneGuardTest(unittest.TestCase):
         self.assertIsNone(self.bash("git -C %s commit -m 'open" % self.b))
         self.assertIsNone(self.edit(self.b, env=dict(ENV, PATH=self.root)))
 
-    def test_it_is_wired_for_edits_and_bash(self):
+    def wired(self, event):
+        """(matcher, command) of each of the hook's entries for an event."""
         with open(os.path.join(HERE, "..", "settings.json"), encoding="utf-8") as f:
             hooks = json.load(f)["hooks"]
-        for event in ("PreToolUse", "PostToolUse"):
-            tools = {t for h in hooks[event] if any("lane-guard.py" in c["command"] for c in h["hooks"])
-                     for t in h["matcher"].split("|")}
-            self.assertEqual(tools, {"Edit", "Write", "NotebookEdit", "Bash"}, event)
+        return [(h["matcher"], c["command"]) for h in hooks[event] for c in h["hooks"] if "lane-guard.py" in c["command"]]
+
+    def test_it_is_wired_for_edits_and_bash(self):
+        for event, matcher in (("PreToolUse", "Edit|Write|NotebookEdit|Bash"),
+                               ("PostToolUse", "Edit|Write|NotebookEdit|Bash"), ("PostToolUseFailure", "Bash")):
+            self.assertEqual([m for m, _ in self.wired(event)], [matcher], event)
+
+    def test_a_project_folder_without_the_hook_blocks_nothing(self):
+        for event in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
+            for _, command in self.wired(event):
+                r = subprocess.run(["sh", "-c", command], input="{}", capture_output=True, encoding="utf-8",
+                                   env=dict(ENV, CLAUDE_PROJECT_DIR=self.main))
+                self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""), event)
 
 
 if __name__ == "__main__":

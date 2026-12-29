@@ -79,11 +79,12 @@ records row), so a fresh session costs more than it saves.
 4. **Write the next prompt.** One message the user can paste after
    clearing. It names one task: the current work's next step, or else
    the top of the queue this session works from, never another's: for a
-   slice session, the next PLAN row of its lane (of its table, where
-   PLAN names no lanes) that no branch or draft PR has claimed; for a
+   slice session, the next row of its docs/PLAN.md table that no
+   branch or draft PR has claimed; for a
    tools session, the `docs/TOOLING.md` Now entry `tools-session` ranks
    first; for a fix session, the Bugs entry `fix-session` ranks first.
-   With that queue empty, say so and let the user choose. A long-form
+   Any other session has no queue. With no queue, or an empty one, say
+   so and let the user choose. A long-form
    prompt ends with this line: "Work only on this, in this worktree;
    tell me about anything else you find." Side work found this session is
    queued, never put in the prompt ("after this, separately: ..."):
