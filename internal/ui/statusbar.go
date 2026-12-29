@@ -331,17 +331,17 @@ func (m *Shell) withMouse(hints []string) []string {
 // note, the status bar notice's (slice M2.4e2, B8), which a selected
 // row's R and outbox keys win over.
 func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
-	// selRetry before selOut, in the old order: both sync the pane's rows.
-	retry := m.selRetry()
+	offers := m.offers() // syncs the pane's rows
 	if o := m.selOut(); o != nil {
 		// An outbox row: its keys (the M2.3b2 mockup's decision 2B), also
 		// in a room open to read (M3.10k1, B15).
 		return []string{o.keys, o.short}
 	}
-	if retry {
+	named := namedHints(offers)
+	if r := named[actRetry]; r != "" {
 		// The M2.2e mockup: R first while a row that offers it is
 		// selected.
-		return []string{"R retry" + g.sep + "j/k move" + g.sep + "i write", "R retry" + g.sep + "i write", "R retry"}
+		return []string{r + g.sep + "j/k move" + g.sep + "i write", r + g.sep + "i write", r}
 	}
 	var forms []string
 	if note {
@@ -365,23 +365,20 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 	// M3.4a2, B8: `Enter unfold` or `Enter fold` on a message that folds,
 	// before `r reply`: the narrower forms drop it first, but after
 	// `+ react`.
-	fold := m.foldHint()
+	fold := named[actLoad]
 	// M3.12c2, B12: `p preview`, `p close` or `p try again` after the fold
 	// hint; a narrower bar drops it after `+ react`, before the fold hint
 	// and `r reply`.
-	preview := m.previewStatus()
+	preview := named[actPreview]
 	// M3.6a2, C15: `+ react` after `r reply`, on a message `+` opens the
 	// picker on, while the server lists reactions.
-	keys, react := "", m.selReactHint()
-	if m.selReplyable() {
-		keys = "r reply"
-	}
+	keys, react := named[actReply], named[actReact] != ""
 	reply := keys
 	if react {
 		if keys != "" {
 			keys += g.sep
 		}
-		keys += "+ react"
+		keys += named[actReact]
 	}
 	join := func(parts ...string) string {
 		return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), g.sep)

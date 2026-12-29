@@ -154,7 +154,7 @@ func (m *Shell) selItem() *item {
 // the side the last move set, from above with no move yet (B13). On a
 // message or notice that folds it folds or unfolds it (M3.4a2 B4).
 func (m *Shell) loadSelected() {
-	if m.toggleFold() {
+	if it, _ := m.allowed(actLoad); it == nil || m.toggleFold() {
 		return
 	}
 	if it := m.selItem(); it != nil && it.loadable() {

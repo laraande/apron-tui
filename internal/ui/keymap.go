@@ -287,30 +287,7 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 			m.enterSelect() // Up in an empty input (decision 1)
 		}
 	case actScrollUp, actScrollDown, actPageUp, actPageDown, actTop, actBottom:
-		if m.top() == modeHelp {
-			// Under the help the selection must stay where it was (the
-			// code review), from whatever mode it was opened: it covers
-			// the pane, and a scroll there would move the selection, ask
-			// for pages unseen, or push selection mode over the help. In
-			// ROOMS itself they scroll the pane, the cursor staying on
-			// its row.
-			break
-		}
-		if k == "down" && m.top() == modeSelection && m.onNewest() {
-			// Down on the newest goes back to the input; j and the wheel
-			// stay (M4.1a1, B9).
-			m.toInput()
-			break
-		}
-		// Shift+Up/Down and PgUp/PgDn work in the input too: they enter
-		// selection mode first.
-		if !m.selecting() && !m.inRooms() {
-			m.enterSelect()
-			if k == "shift+up" || k == "shift+down" {
-				break // on the newest message, as Up (found by the code review)
-			}
-		}
-		m.scroll(a)
+		m.scrollKey(a, k)
 	case actBack:
 		if k == "esc" {
 			m.escape()
@@ -319,22 +296,71 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		}
 	case actRooms, actCursorUp, actCursorDown, actCursorFirst, actCursorLast, actCursorGo, actCursorBack:
 		return m.cursorKey(a), true
+	case actCancelReply:
+		// Esc's own step (escape): the table row is for the help.
+		m.dropReply()
+	case actReconnect:
+		m.reconnectNow() // silent when no server waits (B10 of M2.4d)
+	case actMouse:
+		return m.toggleMouse(), true // mouse.go, slice M2.4g B4
+	case actDeleteBack:
+		m.deleteBack()
+		m.userEmptiedSlash()
+	case actHistory:
+		m.openHistory()
+	default:
+		return m.doRow(a)
+	}
+	return nil, true
+}
+
+// scrollKey is do for the keys that scroll the pane, pressed as key k.
+func (m *Shell) scrollKey(a action, k string) {
+	if m.top() == modeHelp {
+		// Under the help the selection must stay where it was (the
+		// code review), from whatever mode it was opened: it covers
+		// the pane, and a scroll there would move the selection, ask
+		// for pages unseen, or push selection mode over the help. In
+		// ROOMS itself they scroll the pane, the cursor staying on
+		// its row.
+		return
+	}
+	if k == "down" && m.top() == modeSelection && m.onNewest() {
+		// Down on the newest goes back to the input; j and the wheel
+		// stay (M4.1a1, B9).
+		m.toInput()
+		return
+	}
+	// Shift+Up/Down and PgUp/PgDn work in the input too: they enter
+	// selection mode first.
+	if !m.selecting() && !m.inRooms() {
+		m.enterSelect()
+		if k == "shift+up" || k == "shift+down" {
+			return // on the newest message, as Up (found by the code review)
+		}
+	}
+	m.scroll(a)
+}
+
+// doRow is do for the actions on the selected row (offers.go), L in the
+// sidebar cursor among them.
+func (m *Shell) doRow(a action) (tea.Cmd, bool) {
+	switch a {
 	case actLoad:
 		m.loadSelected()
 	case actMarkRead:
 		// m on a gap, older or failure row (slice M2.4b, B4); on any
 		// other row it does nothing.
-		if m.selMarkable() {
-			return m.markRead(false), true
+		it, cmd := m.allowed(actMarkRead)
+		if it != nil {
+			cmd = m.markRead(false)
 		}
+		return cmd, true
 	case actRetry:
-		if o := m.selOut(); o != nil {
-			return m.retryPost(o), true
-		}
-		return m.retry(), true
+		return m.retrySelected(), true
 	case actDiscard:
-		if o := m.selOut(); o != nil {
-			return m.discardRow(o), true
+		if it, _ := m.allowed(actDiscard); it != nil {
+			return m.discardRow(m.selOut()), true
 		}
 	case actReply:
 		return m.replyKey(), true
@@ -346,9 +372,6 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return m.openLinks(), true // links.go, slice M3.10a2
 	case actPreview:
 		return m.previewKey(), true // previews.go, slice M3.12c2
-	case actCancelReply:
-		// Esc's own step (escape): the table row is for the help.
-		m.dropReply()
 	case actDelete:
 		return m.deleteKey(), true // your message (M3.5a3)
 	case actMove:
@@ -358,20 +381,8 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	case actReact:
 		return m.reactOpen(), true // any message (M3.6a2)
 	case actEditPost:
-		if o := m.selOut(); o != nil {
-			return m.editRow(o), true
-		}
-		return m.editKey(), true // your message (M3.5a2)
+		return m.editKey(), true // your message (M3.5a2), or an unsent one
 
-	case actReconnect:
-		m.reconnectNow() // silent when no server waits (B10 of M2.4d)
-	case actMouse:
-		return m.toggleMouse(), true // mouse.go, slice M2.4g B4
-	case actDeleteBack:
-		m.deleteBack()
-		m.userEmptiedSlash()
-	case actHistory:
-		m.openHistory()
 	default:
 		// Every other action arrives with its slice (docs/PLAN.md).
 		return nil, false

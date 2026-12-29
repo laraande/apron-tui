@@ -106,16 +106,6 @@ func (m *Shell) asideBar(w int, text string) line {
 // keys and the help both ask it (B1, B14).
 func (s *server) has(c string) bool { return s.hasStatusKnown && slices.Contains(s.caps, c) }
 
-// selEditable is `e` on a selected item that is a message of the room's
-// view (B1): a notice and the state rows are none.
-func (m *Shell) selEditable() *item {
-	it := m.selItem()
-	if it == nil || !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
-		return nil
-	}
-	return it
-}
-
 // streams reports a message whose latest snapshot has a live append or
 // terminal embed, so an edit is refused while it lasts (DESIGN §8.6). An
 // append embed is removed when its text ends (§4.8.5); a terminal embed
@@ -185,14 +175,20 @@ func (m *Shell) editRefusal(it *item) string {
 // line open (B1:
 // each refusal has its words): one at a time, ended by Enter or Esc.
 func (m *Shell) editBusy() tea.Cmd {
-	if m.slash != nil {
-		return m.say("finish or Esc the command first", stWarn) // M4.1a2, B15
+	return m.sayRefused(m.busyRefusal())
+}
+
+// busyRefusal is editBusy's words, nil with none of them open.
+func (m *Shell) busyRefusal() *refusal {
+	switch {
+	case m.slash != nil:
+		return warn("finish or Esc the command first") // M4.1a2, B15
+	case m.edit == nil:
+		return nil
+	case m.edit.thread:
+		return warn("finish or Esc the thread title first") // M3.7a2, B13
 	}
-	what := "edit"
-	if m.edit.thread {
-		what = "thread title" // M3.7a2, B13
-	}
-	return m.say("finish or Esc the "+what+" first", stWarn)
+	return warn("finish or Esc the edit first")
 }
 
 // saveEntries are server i's outbox entries that are saves of message id
@@ -224,27 +220,18 @@ func (m *Shell) editWhy(it *item) (why string, saves []client.OutboxEntry) {
 	return "", saves
 }
 
-// editKey is `e` on a selected item that is no outbox row (B1, B2): it
-// opens the EDIT mode on your message, or says why not. The first match
-// wins, and a refusal changes nothing else.
+// editKey is `e` on the selected item (B1, B2): on an unsent row it edits
+// and resends it; on your message it opens the EDIT mode, or says why not.
+// The first match wins, and a refusal changes nothing else.
 func (m *Shell) editKey() tea.Cmd {
-	it := m.selEditable()
+	it, cmd := m.allowed(actEditPost)
 	if it == nil {
-		return nil
+		return cmd
 	}
-	if m.edit != nil || m.slash != nil {
-		return m.editBusy()
+	if o := m.selOut(); o != nil {
+		return m.editRow(o)
 	}
-	why, saves := m.editWhy(it)
-	if why != "" {
-		return m.say(why, stWarn)
-	}
-	if m.reading() {
-		// M3.10k2, B6: opened while not live, Enter then refuses.
-		if cmd, no := m.joinStopped(m.cur, gaEditSave); no {
-			return cmd
-		}
-	}
+	_, saves := m.editWhy(it)
 	return m.openEdit(it, saves)
 }
 
@@ -290,7 +277,7 @@ func (m *Shell) upEdit() (tea.Cmd, bool) {
 			}
 			return m.editRow(o), true
 		}
-		if !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 || it.row.Msg.Deleted || it.userID == "" || it.userID != you {
+		if !it.onServer() || it.row.Msg.Deleted || it.userID == "" || it.userID != you {
 			continue
 		}
 		why, saves := m.editWhy(it)

@@ -491,6 +491,19 @@ func (m *Shell) selRetry() bool {
 	return it.key == m.pv.sel && !it.retrying && (it.retry || it.local != nil && it.local.kind == store.RowFailure && it.local.tracked)
 }
 
+// retrySelected is R on the selected row, outside a room open to read
+// (peekKey): a resend of an unsent row, or the room's recovery.
+func (m *Shell) retrySelected() tea.Cmd {
+	it, cmd := m.allowed(actRetry)
+	if it == nil {
+		return cmd
+	}
+	if o := m.selOut(); o != nil {
+		return m.retryPost(o)
+	}
+	return m.retry()
+}
+
 // retry is R (docs/DESIGN.md §8.6): on a selected failure row or a
 // failure's notice, the room's recovery runs again from its unchanged C
 // (§6.5); anywhere else nothing happens, since a phone keyboard may have
@@ -501,11 +514,9 @@ func (m *Shell) retry() tea.Cmd {
 	}
 	s := &m.servers[m.cur.srv]
 	// N95: the table's Retries (gate.go): an ended or signed-out session
-	// is asked nothing, the row keeps offering R, and the bar says why.
-	switch m.gate(s, gaRetryRow) {
-	case vRefuse:
-		return m.notSignedIn(s)
-	case vQuiet:
+	// is asked nothing and the row keeps offering R; the offer says why
+	// (retryRefusal).
+	if m.refused(s, gaRetryRow) {
 		return nil
 	}
 	if s.session == nil {

@@ -60,12 +60,11 @@ type muteTick struct{ at time.Time }
 // menuItem is one choice of a menu.
 type menuItem struct {
 	label, hint string
-	room        string // the room it is sent for; "" for a pause
-	mute        client.Mute
-	// status is the chosen status it sends, in the status menu (slice
-	// M2.2h5); on: it is the one in effect, marked ●.
-	status string
-	on     bool
+	// run is the step that choosing it takes (M4.1e1, B3); the menu is
+	// closed by then.
+	run func() tea.Cmd
+	// on: in the status menu, the status in effect, marked ●.
+	on bool
 }
 
 // muteMenu is the open menu: the pause's (every server), a room's, or a
@@ -163,13 +162,13 @@ func (m *Shell) openPause() tea.Cmd {
 	for i := range m.servers {
 		if s := &m.servers[i]; s.mutes() && s.paused(now) {
 			// Also a pause set in another client (the mockup).
-			items = append(items, menuItem{label: "Resume all"})
+			items = append(items, menuItem{label: "Resume all", run: m.pauseStep(client.Mute{})})
 			break
 		}
 	}
 	for _, h := range []int{1, 8} {
 		items = append(items, menuItem{label: forHours(h), hint: "until " + m.when(now.Add(time.Duration(h)*time.Hour)),
-			mute: client.Mute{On: true, For: time.Duration(h) * time.Hour}})
+			run: m.pauseStep(client.Mute{On: true, For: time.Duration(h) * time.Hour})})
 	}
 	// Until 9:00 by the local clock, sent as the seconds until then, as
 	// the web client does.
@@ -179,8 +178,8 @@ func (m *Shell) openPause() tea.Cmd {
 	if !ln.Before(end) {
 		end, label = end.AddDate(0, 0, 1), "Until tomorrow"
 	}
-	items = append(items, menuItem{label: label, hint: m.when(end), mute: client.Mute{On: true, For: end.Sub(now)}},
-		menuItem{label: "Until I resume", mute: client.Mute{On: true}})
+	items = append(items, menuItem{label: label, hint: m.when(end), run: m.pauseStep(client.Mute{On: true, For: end.Sub(now)})},
+		menuItem{label: "Until I resume", run: m.pauseStep(client.Mute{On: true})})
 	on := "on " + m.names(to)
 	var why []string
 	for _, i := range skip {
@@ -243,7 +242,7 @@ func (m *Shell) openMute() tea.Cmd {
 			}
 			m.menu = &muteMenu{ref: ref, title: line{sp(name, stBold)},
 				sub:   []line{{glyph("muted with ", stFaint), sp(pname, stFaint)}},
-				items: []menuItem{{label: "Unmute " + pname.String(), room: r.parent}}}
+				items: []menuItem{{label: "Unmute " + pname.String(), run: m.muteStep(ref.srv, r.parent, client.Mute{})}}}
 			return nil
 		}
 	}
@@ -252,14 +251,14 @@ func (m *Shell) openMute() tea.Cmd {
 	}
 	var items []menuItem
 	if own {
-		items = append(items, menuItem{label: "Unmute", room: ref.id})
+		items = append(items, menuItem{label: "Unmute", run: m.muteStep(ref.srv, ref.id, client.Mute{})})
 	}
 	for _, h := range []int{1, 2, 8} {
 		d := time.Duration(h) * time.Hour
-		items = append(items, menuItem{label: forHours(h), hint: "until " + m.when(now.Add(d)), room: ref.id,
-			mute: client.Mute{On: true, For: d}})
+		items = append(items, menuItem{label: forHours(h), hint: "until " + m.when(now.Add(d)),
+			run: m.muteStep(ref.srv, ref.id, client.Mute{On: true, For: d})})
 	}
-	items = append(items, menuItem{label: "Until I unmute", room: ref.id, mute: client.Mute{On: true}})
+	items = append(items, menuItem{label: "Until I unmute", run: m.muteStep(ref.srv, ref.id, client.Mute{On: true})})
 	title := line{glyph("Mute ", stBold), sp(name, stBold)}
 	sub := line{sp(s.name(), stFaint)}
 	if own {
@@ -320,64 +319,66 @@ func (m *Shell) menuKey(k string) tea.Cmd {
 	return nil
 }
 
-// choose sends menu item n, and closes the menu.
+// choose closes the menu and takes menu item n's step.
 func (m *Shell) choose(n int) tea.Cmd {
-	mn := m.menu
+	it := m.menu.items[n]
 	m.menu = nil
-	it := mn.items[n]
-	if !mn.pause {
+	return it.run()
+}
+
+// muteStep is the step of a room menu's choice: mute mu of room on server i.
+func (m *Shell) muteStep(i int, room string, mu client.Mute) func() tea.Cmd {
+	return func() tea.Cmd {
 		// The server may have gone while the menu was open: a request
-		// queued on a session that ended is never answered, and its
-		// asking mark would stay (fix-status-asked-at-signout).
-		noun, act := "mutes", gaMute
-		if mn.status {
-			noun, act = "status", gaStatus
-		}
-		if cmd, no := m.statusGate(mn.ref.srv, noun, act); no {
+		// queued on a session that ended is never answered, and its asking
+		// mark would stay (fix-status-asked-at-signout).
+		if cmd, no := m.statusGate(i, "mutes", gaMute); no {
 			return cmd
 		}
-	}
-	if mn.status {
-		return m.chooseStatus(mn.ref.srv, it)
-	}
-	if !mn.pause {
-		cmd, _ := m.requestMute(mn.ref.srv, it.room, it.mute)
+		cmd, _ := m.requestMute(i, room, mu)
 		return cmd
 	}
-	to, _ := m.pauseTargets()
-	if len(to) == 0 {
-		// Every server went while the menu was open: as openPause says.
-		return m.sayErr("No connected server has mutes.")
-	}
-	var sent, busy []int
-	for _, i := range to {
-		switch {
-		case m.servers[i].asking(""):
-			busy = append(busy, i)
-		case m.sendMute(i, "", it.mute):
-			sent = append(sent, i)
-		default:
-			busy = append(busy, i)
+}
+
+// pauseStep is the step of a pause menu's choice: mu on every server that
+// takes it now.
+func (m *Shell) pauseStep(mu client.Mute) func() tea.Cmd {
+	return func() tea.Cmd {
+		to, _ := m.pauseTargets()
+		if len(to) == 0 {
+			// Every server went while the menu was open: as openPause says.
+			return m.sayErr("No connected server has mutes.")
 		}
+		var sent, busy []int
+		for _, i := range to {
+			switch {
+			case m.servers[i].asking(""):
+				busy = append(busy, i)
+			case m.sendMute(i, "", mu):
+				sent = append(sent, i)
+			default:
+				busy = append(busy, i)
+			}
+		}
+		if len(sent) == 0 {
+			return m.say(m.names(busy)+": asking"+m.glyphs().ell, stFaint)
+		}
+		what := "pausing"
+		if !mu.On {
+			what = "resuming"
+		}
+		text := what + " on " + m.names(sent) + m.glyphs().ell
+		if len(busy) > 0 {
+			// Not sent where the last request still waits (found by the spec
+			// review: the notice named only the others).
+			text += " (" + m.names(busy) + ": asking" + m.glyphs().ell + ")"
+		}
+		cmd := m.say(text, stFaint)
+		for _, i := range sent {
+			m.notice.asks = append(m.notice.asks, roomRef{i, ""})
+		}
+		return cmd
 	}
-	if len(sent) == 0 {
-		return m.say(m.names(busy)+": asking"+m.glyphs().ell, stFaint)
-	}
-	what := "pausing"
-	if !it.mute.On {
-		what = "resuming"
-	}
-	text := what + " on " + m.names(sent) + m.glyphs().ell
-	if len(busy) > 0 {
-		// Not sent where the last request still waits (found by the spec
-		// review: the notice named only the others).
-		text += " (" + m.names(busy) + ": asking" + m.glyphs().ell + ")"
-	}
-	cmd := m.say(text, stFaint)
-	for _, i := range sent {
-		m.notice.asks = append(m.notice.asks, roomRef{i, ""})
-	}
-	return cmd
 }
 
 // requestMute asks server i for mute mu of room and says what it waits

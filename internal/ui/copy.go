@@ -24,28 +24,15 @@ import (
 // and on a gap, earlier-messages or failure row (B8). It sends the server
 // nothing, and works in every connection state (B10).
 func (m *Shell) copyKey() tea.Cmd {
-	it := m.selItem()
-	if it == nil || it.local != nil {
+	it, o := m.offerOf(actCopy)
+	if o == nil {
 		return nil
 	}
-	if it.message() && it.row.Msg.Deleted {
-		return m.say("can't copy a deleted message", stWarn)
-	}
-	text := m.copyText(it)
-	if text == "" {
-		return m.say("no text to copy", stWarn)
+	text, no := m.copyTextOf(it)
+	if no != nil {
+		return m.sayRefused(no)
 	}
 	viewable := it.viewable()
-	if len(text) > notify.MaxCopy {
-		why := "too large to copy"
-		if viewable {
-			why += "; press v"
-			if m.opensPicture() {
-				why += ", then p" // M3.12e1, B17
-			}
-		}
-		return m.say(why, stWarn)
-	}
 	// A row of yours keeps U+2028 and U+2029, which the pane draws as line
 	// breaks.
 	n := 1 + strings.Count(text, "\n") + strings.Count(text, "\u2028") + strings.Count(text, "\u2029")
@@ -117,11 +104,11 @@ func (m *Shell) linkKey() tea.Cmd {
 	default:
 		return nil
 	}
-	it := m.selItem()
-	i := m.cur.srv
-	if it == nil || it.local != nil || i < 0 || i >= len(m.servers) {
-		return nil
+	it, cmd := m.allowed(actCopyLink)
+	if it == nil {
+		return cmd
 	}
+	i := m.cur.srv
 	var id store.LogID
 	room := m.cur.id
 	// The message of a row of yours at the bottom is not in the pane in
@@ -134,16 +121,10 @@ func (m *Shell) linkKey() tea.Cmd {
 		room = m.messageRoom(i, it.out.e)
 	}
 	switch {
-	case it.echo != nil || it.out != nil && !it.out.sent && isCommandEntry(it.out.e):
-		return m.say("a command has no link", stWarn)
 	case it.out != nil && it.out.sent:
 		id = it.out.id
-	case it.out != nil && aboutID(it.out.e) != 0:
-		id = aboutID(it.out.e)
 	case it.out != nil:
-		return m.say("not sent yet: no link", stWarn)
-	case it.notice:
-		return m.say("a notice has no link", stWarn)
+		id = aboutID(it.out.e)
 	default:
 		id = it.key.id
 	}

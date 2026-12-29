@@ -255,36 +255,12 @@ func (m *Shell) replyPane() *paneData {
 	return m.layoutPane()
 }
 
-// selReply is the selected item when `r` acts on it (B2): a message of
-// the room's view, deleted ones too (replyKey says why not). An outbox
-// row, a notice, a state row and nothing selected give nil.
-func (m *Shell) selReply() *item {
-	it := m.selItem()
-	if it == nil || !it.message() || it.row.Kind != store.RowMessage || it.row.Msg.ID == 0 {
-		return nil
-	}
-	return it
-}
-
-// selReplyable reports a selected message that `r` replies to: not a
-// tombstone (B8).
-func (m *Shell) selReplyable() bool {
-	it := m.selReply()
-	return it != nil && !it.row.Msg.Deleted
-}
-
 // replyKey is `r` in selection mode (B2, B3): the draft becomes a reply to
 // the selected message, its text kept, and the input takes the keys.
 func (m *Shell) replyKey() tea.Cmd {
-	it := m.selReply()
+	it, cmd := m.allowed(actReply)
 	if it == nil {
-		return nil
-	}
-	if m.edit != nil || m.slash != nil {
-		return m.editBusy() // an edit is no draft to reply from (M3.5a2)
-	}
-	if it.row.Msg.Deleted {
-		return m.say("can't reply to a deleted message", stWarn)
+		return cmd
 	}
 	m.reply = newReplyDraft(it)
 	m.toInput()

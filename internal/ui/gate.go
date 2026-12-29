@@ -180,5 +180,5 @@ func (m *Shell) gateStub(a gateAct) bool {
 // notSignedIn is the words of a retry refused while ended or signed out
 // (the writes spell the same words at their own gates).
 func (m *Shell) notSignedIn(s *server) tea.Cmd {
-	return m.sayErr(s.name().String() + " is not signed in: nothing sent")
+	return m.sayRefused(notSignedInRefusal(s))
 }
