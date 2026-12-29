@@ -704,13 +704,12 @@ they are what they are, and other guides point here:
   result line and every line `go test -cover` printed, verbatim: the
   PR gives those from this run, after the fixes, not from step 2.1's.
   It runs after the hook, not beside it, so two test runs don't compete
-  in one worktree, or take each other's ports. It doesn't run when HEAD
-  is still the commit step 2.1 checked (nothing fixed, folded or
-  rebased): the PR gives step 2.1's results. Nor on the docs fast
-  path, where `make conform` runs nothing and coverage is skipped (the
-  review table). The PR waits for the agent to come back green, as it
-  waits for the hook: the
-  hook's record doesn't cover these two. A failure in either is fixed
+  in one worktree. It doesn't run when HEAD is still the commit step
+  2.1 checked (nothing fixed, folded or rebased): the PR gives step
+  2.1's results. Nor on the docs fast path, where `make conform` runs
+  nothing and coverage is skipped (the review table). The PR waits for the
+  agent to come back green, as it waits for the hook: the hook's record
+  doesn't cover these two. A failure in either is fixed
   as in step 3 (a fixup, folded again; on a pushed branch, a plain
   commit) and gets a line in Reviews (and, in a product PR, the
   re-check above if it changes non-test code and that last re-check
