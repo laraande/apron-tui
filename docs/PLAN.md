@@ -67,6 +67,28 @@ checked in the PR. The plan page shows the detail as a list, one line
 per `; ` part, with the brief linked. The pages-index tests fail on a
 Status that starts otherwise, or that runs past 200 characters.
 
+### Two lanes
+
+A trial, agreed 2026-12-29 (the user): slices are built in two lanes side
+by side, with at most one slice in progress in each. The next slice of a
+lane starts once the one before it there is merged. This order, not the
+tables', is the build order:
+
+- **Messages:** M4.1e4, M4.1e3.
+- **Input and files:** M4.1b, M4.2a, M4.2b, M4.1c, M4.1d.
+
+M4.1d also waits for M4.1e3, since M4.1d is the last slice that moves keys
+and closes the key review. A slice that is split puts its new part in its
+lane too, right after the first. A session works in one lane only, and bugs
+still come before the next slice of either (MAINTAINING.md, "Scheduling").
+Once M4.1e4, M4.1e3, M4.1b and M4.2a are merged, the user looks at the
+conflicts and the cost, and keeps the lanes or goes back to one slice at a
+time; until that is decided, the lanes go on.
+
+M4.2's rows stay under "Planned", with their Status kept there, until M4.1
+is done: the site's plan page shows one increment's slices, and its tech
+tree says that M4.1 is built first.
+
 ## Increments
 
 Each increment is one PR (or several, when split), leaves `main` working,
@@ -918,10 +940,10 @@ may hold several files (decision 7). `/upload` with a typed path still asks.
 
 - **M4.1** and **M4.2**, writing, come first in M4, now that M3 is done
   (the user, 2026-12-28): the slices are in "Now" and "Planned"
-  above. The card of an upload is M3.12a.
+  above, their order in "Two lanes". The card of an upload is M3.12a.
 - **The first release**, 0.1.0, comes once all of M4.1 is merged and the
   binary has its name (the user, 2026-12-28): docs/BACKLOG.md, "Before the
-  first release".
+  first release". In the lanes' order that is after M4.2a and M4.2b too.
 - **M4.x** Append embeds, with `actions` embeds; VT pre-filter and terminal
   embeds; notifications; member list and status, with room descriptions.
   The append embeds slice opens with a refactor: an item's rows made once
