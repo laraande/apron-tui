@@ -132,7 +132,7 @@ func TestCommandLineOpens(t *testing.T) {
 	m, _ = outShell(Options{}, 100, 30)
 	keys(m, typed("hi")...)
 	feed(m, alt)
-	if m.slash == nil || string(m.slash.aside.text) != "hi" {
+	if m.slash == nil || string(m.slash.aside.text.draft) != "hi" {
 		t.Error("Alt+/ on a plain draft did not open the line")
 	}
 	m, _ = outShell(Options{}, 100, 30)
@@ -462,7 +462,7 @@ func TestCommandLineDroppedOnMove(t *testing.T) {
 	m, _, _ := slashShell("mine")
 	m.comp.closed = true
 	feed(m, tea.KeyPressMsg{Code: 'n', Mod: tea.ModCtrl})
-	if m.slash != nil || m.cur.id == "general" || len(m.draft) != 0 || string(m.drafts[roomRef{0, "general"}].text) != "mine" || m.notice != nil {
+	if m.slash != nil || m.cur.id == "general" || len(m.draft) != 0 || string(m.drafts[roomRef{0, "general"}].text.draft) != "mine" || m.notice != nil {
 		t.Errorf("by a key: slash %v, draft %q, %q", m.slash != nil, string(m.draft), noteText(m))
 	}
 	// By a key with more than `/` typed: no words, and the reply stays with
@@ -475,8 +475,8 @@ func TestCommandLineDroppedOnMove(t *testing.T) {
 	keys(m, typed("me")...)
 	m.comp.closed = true
 	feed(m, tea.KeyPressMsg{Code: 'n', Mod: tea.ModCtrl})
-	if d := m.drafts[ref]; reply == nil || m.slash != nil || m.cur == ref || m.notice != nil || m.reply != nil || string(d.text) != "mine" || d.reply != reply {
-		t.Errorf("by a key, more typed: room %v, %q, parked %q, its reply %v", m.cur, noteText(m), string(d.text), d.reply != nil)
+	if d := m.drafts[ref]; reply == nil || m.slash != nil || m.cur == ref || m.notice != nil || m.reply != nil || string(d.text.draft) != "mine" || d.reply != reply {
+		t.Errorf("by a key, more typed: room %v, %q, parked %q, its reply %v", m.cur, noteText(m), string(d.text.draft), d.reply != nil)
 	}
 	for _, typedMore := range []string{"", "me"} {
 		m, _ = outShell(Options{}, 100, 30)
@@ -491,7 +491,7 @@ func TestCommandLineDroppedOnMove(t *testing.T) {
 		if typedMore != "" {
 			want = "your command in " + name + " ended, not run"
 		}
-		if d := m.drafts[roomRef{0, "general"}]; m.slash != nil || noteText(m) != want || string(d.text) != "mine" || reply == nil || d.reply != reply {
+		if d := m.drafts[roomRef{0, "general"}]; m.slash != nil || noteText(m) != want || string(d.text.draft) != "mine" || reply == nil || d.reply != reply {
 			t.Errorf("room gone, %q: slash %v, %q", typedMore, m.slash != nil, noteText(m))
 		}
 	}
@@ -806,7 +806,7 @@ func TestCommandLineLeaveKeepsDraft(t *testing.T) {
 			upd(m)
 		}
 		m.queueLeave(0, "general", m.roomName(0, "general"), "/leave")
-		got, gotReply := string(m.drafts[ref].text), m.drafts[ref].reply
+		got, gotReply := string(m.drafts[ref].text.draft), m.drafts[ref].reply
 		if back {
 			got, gotReply = string(m.draft), m.reply
 		}
@@ -1172,7 +1172,7 @@ func TestCommandLineDroppedByFollow(t *testing.T) {
 	m.follow, m.following, m.followDue = 0, true, true
 	upd(m)
 	if d := m.drafts[roomRef{0, "general"}]; m.cur.id == "general" || m.slash != nil || noteText(m) != "your command in "+name+" ended, not run" ||
-		string(d.text) != "mine" || reply == nil || d.reply != reply {
+		string(d.text.draft) != "mine" || reply == nil || d.reply != reply {
 		t.Errorf("room %v, slash %v, %q", m.cur, m.slash != nil, noteText(m))
 	}
 }

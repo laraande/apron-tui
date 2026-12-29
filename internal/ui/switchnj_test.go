@@ -431,7 +431,7 @@ func TestSwitchNJEnterIsNoLine(t *testing.T) {
 		keys(m, "down")
 	}
 	keys(m, "enter")
-	if len(m.draft) != 0 || m.jf != nil || len(rec.rooms) != 0 || string(m.drafts[roomRef{0, "general"}].text) != "half a thought" {
+	if len(m.draft) != 0 || m.jf != nil || len(rec.rooms) != 0 || string(m.drafts[roomRef{0, "general"}].text.draft) != "half a thought" {
 		t.Errorf("draft %q, follow %v, joins %v", string(m.draft), m.jf, rec.rooms)
 	}
 	if k, ok := m.histKeyOf(roomRef{0, "general"}); ok {

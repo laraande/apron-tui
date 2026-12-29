@@ -597,9 +597,9 @@ func TestOpenToReadEndsEdit(t *testing.T) {
 	if m.drafts == nil {
 		m.drafts = map[roomRef]draftState{}
 	}
-	m.drafts[labRef] = draftState{text: []rune("changed"), edit: &editDraft{loaded: "old", aside: draftState{text: []rune("half")}}}
+	m.drafts[labRef] = draftState{text: textOf([]rune("changed")), edit: &editDraft{loaded: "old", aside: draftState{text: textOf([]rune("half"))}}}
 	openFirstNotJoined(m)
-	if !m.editing() || string(m.draft) != "changed" || m.edit.aside.text == nil {
+	if !m.editing() || string(m.draft) != "changed" || m.edit.aside.text.draft == nil {
 		t.Errorf("kept: draft %q, bar %q", string(m.draft), noteText(m))
 	}
 	for _, thread := range []bool{false, true} {
@@ -607,7 +607,7 @@ func TestOpenToReadEndsEdit(t *testing.T) {
 		if m.drafts == nil {
 			m.drafts = map[roomRef]draftState{}
 		}
-		m.drafts[labRef] = draftState{text: []rune("changed"), edit: &editDraft{loaded: "old", thread: thread, room: typedName("Lab"), user: "someone", aside: draftState{text: []rune("half")}}}
+		m.drafts[labRef] = draftState{text: textOf([]rune("changed")), edit: &editDraft{loaded: "old", thread: thread, room: typedName("Lab"), user: "someone", aside: draftState{text: textOf([]rune("half"))}}}
 		openFirstNotJoined(m)
 		want := "your edit in #Lab ended, not saved"
 		if thread {
@@ -1627,7 +1627,7 @@ func TestOpenToReadReplyKeptByLines(t *testing.T) {
 	askBegins(m)
 	keys(m, "ctrl+n")
 	feed(m, listing(0, client.NotJoinedRoom{ID: "lab", Title: "Lab"}, client.NotJoinedRoom{ID: "den", Title: "Den"}))
-	if d := m.drafts[labRef]; len(rec.rooms) != 1 || len(d.text) != 0 || d.reply != nil {
+	if d := m.drafts[labRef]; len(rec.rooms) != 1 || len(d.text.draft) != 0 || d.reply != nil {
 		t.Errorf("joins %v, parked %+v", rec.rooms, d)
 	}
 	// /add-server, whose sign-in ends later, here or with another room in

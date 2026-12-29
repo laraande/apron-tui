@@ -597,37 +597,39 @@ func (m *Shell) addDone(a *addLine, i int, o SignInOutcome) {
 		if l := m.slash; m.draftAt == r && l != nil {
 			// M4.1a2, B13: the command line first, then the draft set aside.
 			if d, ok := strip(m.draft); ok {
-				m.draft, m.back, m.inTop = d, 0, 0
+				m.replaceText(d)
+				m.inTop = 0
 				break
 			}
-			if t, ok := strip(l.aside.text); ok {
-				l.aside = draftState{text: t, reply: keptByCommand(l.aside.reply)}
+			if t, ok := strip(l.aside.text.draft); ok {
+				l.aside = draftState{text: textOf(t), reply: keptByCommand(l.aside.reply)}
 				break
 			}
 		} else if e := m.edit; m.draftAt == r && e != nil {
-			if t, ok := strip(e.aside.text); ok {
-				e.aside = draftState{text: t, reply: keptByCommand(e.aside.reply)}
+			if t, ok := strip(e.aside.text.draft); ok {
+				e.aside = draftState{text: textOf(t), reply: keptByCommand(e.aside.reply)}
 				break
 			}
 		} else if d, ok := m.drafts[r]; m.draftAt != r && ok && d.edit != nil {
-			if t, ok := strip(d.edit.aside.text); ok {
-				d.edit.aside = draftState{text: t, reply: keptByCommand(d.edit.aside.reply)}
+			if t, ok := strip(d.edit.aside.text.draft); ok {
+				d.edit.aside = draftState{text: textOf(t), reply: keptByCommand(d.edit.aside.reply)}
 				break
 			}
 		} else if m.draftAt == r {
 			if d, ok := strip(m.draft); ok {
 				// The line ran: it ends the reply (M3.4a1, B4), but not a
 				// thread's link (M3.7a4, B4).
-				m.draft, m.back, m.inTop, m.reply = d, 0, 0, keptByCommand(m.reply)
+				m.replaceText(d)
+				m.inTop, m.reply = 0, keptByCommand(m.reply)
 				break
 			}
 		} else if d, ok := m.drafts[r]; ok {
-			if t, ok := strip(d.text); ok {
+			if t, ok := strip(d.text.draft); ok {
 				if len(t) == 0 {
 					m.clearParked(r)
 				} else {
 					// The line ran: no reply (M3.4a1, B4) but a thread's link.
-					m.drafts[r] = draftState{text: t, reply: keptByCommand(d.reply)}
+					m.drafts[r] = draftState{text: textOf(t), reply: keptByCommand(d.reply)}
 				}
 				break
 			}
@@ -705,7 +707,7 @@ func (m *Shell) editEndsFollow(msg tea.Msg, was []rune) {
 
 // draftEdited reports whether msg, a key or a paste, changed the draft
 // (was: the draft before it). The draft is never changed in place
-// (insert): a changed one is another array or length.
+// (draftText): a changed one is another array or length.
 func (m *Shell) draftEdited(msg tea.Msg, was []rune) bool {
 	switch msg.(type) {
 	case tea.KeyPressMsg, tea.PasteMsg:

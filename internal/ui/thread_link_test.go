@@ -374,8 +374,8 @@ func TestThreadLinkCommands(t *testing.T) {
 	goThread(m, generalRef)
 	m.queueMember(ref, "bob", m.roomName(0, "dep"), &memberNote{add: true, user: "bob"}, "/invite @bob")
 	wantLink(t, "/invite, moved", m, depRef, bobID)
-	if m.drafts[depRef].text != nil {
-		t.Errorf("/invite, moved: draft %q", string(m.drafts[depRef].text))
+	if m.drafts[depRef].text.draft != nil {
+		t.Errorf("/invite, moved: draft %q", string(m.drafts[depRef].text.draft))
 	}
 	// A /join that waited, and a line stripped at a sign-in's end: in the
 	// input, parked, and in the draft a title set aside, there and parked.

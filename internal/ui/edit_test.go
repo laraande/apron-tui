@@ -315,11 +315,11 @@ func TestEditPerRoom(t *testing.T) {
 	// Leaving: the parked draft stays, edit and draft set aside with it.
 	keys(m, "esc", "k", "e")
 	keys(m, "ctrl+n")
-	if d, ok := m.drafts[roomRef{0, "general"}]; !ok || d.edit == nil || string(d.edit.aside.text) != "aside" {
+	if d, ok := m.drafts[roomRef{0, "general"}]; !ok || d.edit == nil || string(d.edit.aside.text.draft) != "aside" {
 		t.Fatalf("parked %+v", d)
 	}
 	m.leaveAccepted(roomRef{0, "general"}, "/leave")
-	if d, ok := m.drafts[roomRef{0, "general"}]; !ok || d.edit == nil || string(d.edit.aside.text) != "aside" {
+	if d, ok := m.drafts[roomRef{0, "general"}]; !ok || d.edit == nil || string(d.edit.aside.text.draft) != "aside" {
 		t.Errorf("after leaving, parked %+v", d)
 	}
 	// The room of the current edit gone: no edit is parked (the draft set
@@ -967,7 +967,7 @@ func TestEditRoomGoneParksDraft(t *testing.T) {
 			t.Errorf("%q: the edit stays in the input", tc.typed)
 		}
 		d, ok := m.drafts[roomRef{0, "general"}]
-		if !ok || d.edit != nil || string(d.text) != "half a thought" {
+		if !ok || d.edit != nil || string(d.text.draft) != "half a thought" {
 			t.Errorf("%q: parked %+v", tc.typed, d)
 		}
 		if got := noteText(m); got != tc.want {
@@ -983,7 +983,7 @@ func TestEditPlaceholderTextEndsParkedEdit(t *testing.T) {
 	for _, editText := range []string{adaRec.text, ""} {
 		m, _, _ := editShell(Options{}, 100, 30)
 		gen := roomRef{0, "general"}
-		m.drafts = map[roomRef]draftState{gen: {text: []rune(editText), edit: &editDraft{loaded: adaRec.text, aside: draftState{text: []rune("aside")}}}}
+		m.drafts = map[roomRef]draftState{gen: {text: textOf([]rune(editText)), edit: &editDraft{loaded: adaRec.text, aside: draftState{text: textOf([]rune("aside"))}}}}
 		m.draftAt, m.draft, m.edit = roomRef{0, ""}, []rune("hello"), nil
 		m.swapDraft()
 		if m.edit != nil || string(m.draft) != "aside\nhello" {
@@ -1108,27 +1108,27 @@ func TestEditAddServerLineAside(t *testing.T) {
 	gen, ops, none := roomRef{0, "general"}, roomRef{0, "ops"}, roomRef{0, ""}
 	// The current edit: a joined draft keeps its head.
 	m, _, _ := editShell(Options{}, 100, 30)
-	m.edit = &editDraft{loaded: adaRec.text, aside: draftState{text: []rune("keep\n" + line)}}
+	m.edit = &editDraft{loaded: adaRec.text, aside: draftState{text: textOf([]rune("keep\n" + line))}}
 	m.draft = []rune("changed words")
 	m.addDone(&addLine{text: line, at: m.draftAt}, -1, SignInOutcome{})
-	if !m.editing() || string(m.edit.aside.text) != "keep" || string(m.draft) != "changed words" {
-		t.Errorf("current: editing %v, aside %q, draft %q", m.editing(), string(m.edit.aside.text), string(m.draft))
+	if !m.editing() || string(m.edit.aside.text.draft) != "keep" || string(m.draft) != "changed words" {
+		t.Errorf("current: editing %v, aside %q, draft %q", m.editing(), string(m.edit.aside.text.draft), string(m.draft))
 	}
 	// An edit parked in another room.
 	m, _, _ = editShell(Options{}, 100, 30)
-	m.drafts = map[roomRef]draftState{ops: {text: []rune("parked words"), edit: &editDraft{aside: draftState{text: []rune(line)}}}}
+	m.drafts = map[roomRef]draftState{ops: {text: textOf([]rune("parked words")), edit: &editDraft{aside: draftState{text: textOf([]rune(line))}}}}
 	m.addDone(&addLine{text: line, at: ops}, -1, SignInOutcome{})
-	if d := m.drafts[ops]; d.edit == nil || len(d.edit.aside.text) != 0 || string(d.text) != "parked words" {
+	if d := m.drafts[ops]; d.edit == nil || len(d.edit.aside.text.draft) != 0 || string(d.text.draft) != "parked words" {
 		t.Errorf("parked: %+v", d)
 	}
 	// Typed in a placeholder pane, gone with the view to a room whose
 	// parked edit then set it aside: the second room tried.
 	m, _, _ = editShell(Options{}, 100, 30)
 	m.draftWent.from, m.draftWent.to = none, gen
-	m.drafts = map[roomRef]draftState{gen: {text: []rune("parked words"), edit: &editDraft{aside: draftState{text: []rune("keep\n" + line)}}}}
+	m.drafts = map[roomRef]draftState{gen: {text: textOf([]rune("parked words")), edit: &editDraft{aside: draftState{text: textOf([]rune("keep\n" + line))}}}}
 	m.draftAt = ops
 	m.addDone(&addLine{text: line, at: none}, -1, SignInOutcome{})
-	if d := m.drafts[gen]; d.edit == nil || string(d.edit.aside.text) != "keep" || string(d.text) != "parked words" {
+	if d := m.drafts[gen]; d.edit == nil || string(d.edit.aside.text.draft) != "keep" || string(d.text.draft) != "parked words" {
 		t.Errorf("went: %+v", d)
 	}
 }
@@ -1138,9 +1138,9 @@ func TestEditAddServerLineAside(t *testing.T) {
 func TestEditJoinLineAsideParked(t *testing.T) {
 	m, _, _ := editShell(Options{}, 100, 30)
 	ops := roomRef{0, "ops"}
-	m.drafts = map[roomRef]draftState{ops: {text: []rune("parked words"), edit: &editDraft{aside: draftState{text: []rune("/join #x")}}}}
+	m.drafts = map[roomRef]draftState{ops: {text: textOf([]rune("parked words")), edit: &editDraft{aside: draftState{text: textOf([]rune("/join #x"))}}}}
 	m.joinAccepted(joinWait{ref: ops, text: "/join #x"})
-	if d := m.drafts[ops]; d.edit == nil || len(d.edit.aside.text) != 0 || string(d.text) != "parked words" {
+	if d := m.drafts[ops]; d.edit == nil || len(d.edit.aside.text.draft) != 0 || string(d.text.draft) != "parked words" {
 		t.Errorf("parked: %+v", d)
 	}
 }
@@ -1220,7 +1220,7 @@ func TestEditPlaceholderEndSays(t *testing.T) {
 	} {
 		m, _, _ := editShell(Options{}, 100, 30)
 		gen := roomRef{0, "general"}
-		m.drafts = map[roomRef]draftState{gen: {text: []rune(tc.text), edit: &editDraft{loaded: adaRec.text, aside: draftState{text: []rune("aside")}}}}
+		m.drafts = map[roomRef]draftState{gen: {text: textOf([]rune(tc.text)), edit: &editDraft{loaded: adaRec.text, aside: draftState{text: textOf([]rune("aside"))}}}}
 		m.draftAt, m.draft, m.edit, m.notice = roomRef{0, ""}, []rune("hello"), nil, nil
 		m.swapDraft()
 		if got := noteText(m); got != tc.want {

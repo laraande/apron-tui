@@ -31,10 +31,9 @@ import (
 // words (the hints in statusbar.go).
 
 // draftState is a room's draft while another room is current: its text
-// and the cursor, as runes after it.
+// and the cursor (draft.go).
 type draftState struct {
-	text  []rune
-	back  int
+	text  draftText
 	reply *replyDraft // the draft's reply (reply.go, M3.4a1 B1)
 	edit  *editDraft  // the draft is an edit of a message (edit.go, M3.5a2 B5)
 }
@@ -81,177 +80,6 @@ func (m *Shell) returnKeyName() string {
 		return "lf"
 	}
 	return "cr"
-}
-
-// pos is the cursor's place in the draft, in runes.
-func (m *Shell) pos() int { return len(m.draft) - min(max(m.back, 0), len(m.draft)) }
-
-// setPos puts the cursor at rune p of the draft.
-func (m *Shell) setPos(p int) { m.back = len(m.draft) - min(max(p, 0), len(m.draft)) }
-
-// cleanTyped is typed or pasted text as the draft holds it (S-M11; the
-// widget's part of docs/DESIGN.md §9.1): each of \r\n, \r and \n is one
-// \n (V-UX-3), a tab is a space, and other control characters and the
-// bidirectional controls (N1, which sanitize.Outgoing removes anyway when
-// it is sent) are dropped, so that the draft is drawn as it is measured.
-func cleanTyped(s string) string {
-	s = strings.ToValidUTF8(s, "�")
-	s = strings.ReplaceAll(s, "\r\n", "\n")
-	s = strings.ReplaceAll(s, "\r", "\n")
-	return strings.Map(func(r rune) rune {
-		switch {
-		case r == '\n':
-			return r
-		case r == '\t':
-			return ' '
-		case unicode.IsControl(r), sanitize.Outgoing(string(r)) == "":
-			return -1
-		}
-		return r
-	}, s)
-}
-
-// insert puts typed or pasted text at the cursor; the draft holds at most
-// maxDraft runes, and the status bar says when text was left out.
-//
-// The draft is never changed in place: each edit makes a new array or a
-// shorter slice of the old one, so the layout cache can tell drafts apart
-// by their first rune's address and their length (inputKey).
-func (m *Shell) insert(s string) tea.Cmd {
-	s = cleanTyped(s)
-	if m.titling() {
-		s = oneTitleLine(s) // M3.7a2, B5
-	}
-	add := []rune(s)
-	room := max(maxDraft-len(m.draft), 0)
-	cut := len(add) > room
-	add = add[:min(len(add), room)]
-	if len(add) > 0 {
-		p := m.pos()
-		d := make([]rune, 0, len(m.draft)+len(add))
-		d = append(append(append(d, m.draft[:p]...), add...), m.draft[p:]...)
-		m.draft = d
-		m.wrote = true
-	}
-	if cut {
-		return m.sayErr(fmt.Sprintf("the input holds at most %d KiB: the rest was left out", maxDraft/1024))
-	}
-	return nil
-}
-
-// bounds are the rune offsets at which the draft's grapheme clusters start,
-// and its length: where the cursor may stand.
-func (m *Shell) bounds() []int {
-	b := []int{0}
-	n := 0
-	sanitize.Clusters(string(m.draft), func(c string, _ int) bool {
-		n += utf8.RuneCountInString(c)
-		b = append(b, n)
-		return true
-	})
-	return b
-}
-
-// left and right move the cursor one cluster.
-func (m *Shell) left() {
-	p := m.pos()
-	b := m.bounds()
-	for i := len(b) - 1; i >= 0; i-- {
-		if b[i] < p {
-			m.setPos(b[i])
-			return
-		}
-	}
-}
-
-func (m *Shell) right() {
-	p := m.pos()
-	for _, x := range m.bounds() {
-		if x > p {
-			m.setPos(x)
-			return
-		}
-	}
-}
-
-// deleteBack deletes the cluster before the cursor (Backspace, Ctrl+H).
-func (m *Shell) deleteBack() {
-	p := m.pos()
-	if p == 0 {
-		return
-	}
-	end := m.back
-	m.left()
-	q := m.pos()
-	m.draft = append(m.draft[:q:q], m.draft[p:]...)
-	m.back, m.wrote = end, true
-}
-
-// lineAt is the start and end (before its \n) of the draft's line that
-// holds rune p.
-func (m *Shell) lineAt(p int) (int, int) {
-	a := p
-	for a > 0 && m.draft[a-1] != '\n' {
-		a--
-	}
-	b := p
-	for b < len(m.draft) && m.draft[b] != '\n' {
-		b++
-	}
-	return a, b
-}
-
-// lineUp and lineDown move the cursor to the same column of the line above
-// or below, or to that line's end; on the first or last line nothing
-// moves (the mockup's smaller choices: by the draft's lines, not by the
-// rows they wrap into).
-func (m *Shell) lineUp() {
-	a, _ := m.lineAt(m.pos())
-	if a == 0 {
-		return
-	}
-	col := m.pos() - a
-	pa, pb := m.lineAt(a - 1)
-	m.setPos(min(pa+col, pb))
-	m.snap()
-}
-
-func (m *Shell) lineDown() {
-	a, b := m.lineAt(m.pos())
-	if b >= len(m.draft) {
-		return
-	}
-	col := m.pos() - a
-	na, nb := m.lineAt(b + 1)
-	m.setPos(min(na+col, nb))
-	m.snap()
-}
-
-// snap moves the cursor back to the start of the cluster it is in.
-func (m *Shell) snap() {
-	p := m.pos()
-	at := 0
-	for _, x := range m.bounds() {
-		if x <= p {
-			at = x
-		}
-	}
-	m.setPos(at)
-}
-
-// deleteLine is Ctrl+U on a draft: the cursor's line goes, with a line
-// break next to it; a draft of one line becomes empty.
-func (m *Shell) deleteLine() {
-	a, b := m.lineAt(m.pos())
-	switch {
-	case b < len(m.draft):
-		b++ // its \n
-	case a > 0:
-		a-- // the last line: the \n before it
-	}
-	m.wrote = m.wrote || b > a
-	m.draft = append(m.draft[:a:a], m.draft[b:]...)
-	m.setPos(a)
 }
 
 // keyEnter is Return: \r in a terminal without keyboard enhancements, or
@@ -421,7 +249,8 @@ func (m *Shell) accepted(typed string) bool {
 	if m.pv.late {
 		m.pv.moved, m.pv.late = true, false
 	}
-	m.draft, m.back, m.inTop = nil, 0, 0
+	m.clearText()
+	m.inTop = 0
 	// A line the client took ends the reply (M3.4a1, B4), but not a thread's
 	// link (M3.7a4, B4): a post's and a server command's callers end that.
 	m.reply = keptByCommand(m.reply)
@@ -605,7 +434,8 @@ func (m *Shell) helpLine(text string, f []string) tea.Cmd {
 		return m.say(f[0]+" takes nothing after it", stWarn)
 	}
 	m.remember(text)
-	m.draft, m.back, m.inTop = nil, 0, 0
+	m.clearText()
+	m.inTop = 0
 	m.openHelp()
 	return nil
 }
@@ -616,7 +446,8 @@ func (m *Shell) quitLine(text string, f []string) tea.Cmd {
 		return m.say("/quit takes nothing after it", stWarn)
 	}
 	m.remember(text)
-	m.draft, m.back, m.inTop = nil, 0, 0
+	m.clearText()
+	m.inTop = 0
 	return m.quit()
 }
 
@@ -633,7 +464,8 @@ func (m *Shell) setReturnLine(text string, f []string) tea.Cmd {
 // setReturn is /set return cr|lf (docs/DESIGN.md §8.3): until quit, and a
 // note in the room that gives the line to keep it.
 func (m *Shell) setReturn(v string) tea.Cmd {
-	m.draft, m.back, m.inTop = nil, 0, 0
+	m.clearText()
+	m.inTop = 0
 	m.lfHint = false
 	text := "Return sends and Ctrl+J makes a new line, until apron-tui quits. To keep it, add to config.toml:\n  return_key = \"cr\""
 	m.returnSet = returnCR
@@ -705,17 +537,18 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 			switch {
 			case d.edit.thread: // M3.7a2, B11: also the prefill unchanged
 				cmd = m.say(titleUnused(m.roomName(m.cur.srv, m.cur.id)), stWarn)
-			case strings.TrimRight(string(d.text), "\n") != strings.TrimRight(d.edit.loaded, "\n"):
+			case strings.TrimRight(string(d.text.draft), "\n") != strings.TrimRight(d.edit.loaded, "\n"):
 				cmd = m.say("your edit in "+m.roomName(m.cur.srv, m.cur.id).String()+" ended, not saved", stWarn)
 			}
 			d = d.edit.aside
 		}
-		if len(d.text) > 0 {
+		if len(d.text.draft) > 0 {
 			delete(m.drafts, m.cur)
 			typed := m.draft
-			m.draft, m.back, m.reply = d.text, 0, d.reply
+			m.replaceText(d.text.draft)
+			m.reply = d.reply
 			cmd = tea.Batch(cmd, m.insert("\n"+string(typed)))
-			m.back = 0
+			m.setPos(len(m.draft))
 		} else if d.reply != nil {
 			// A reply parked in the room, with no text (M3.4a1, B1): the
 			// typed text goes under it.
@@ -737,14 +570,15 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 		cmd = m.endGoneEdit(m.draftAt)
 	}
 	if len(m.draft) > 0 || m.reply != nil || m.edit != nil {
-		m.drafts[m.draftAt] = draftState{m.draft, m.back, m.reply, m.edit}
+		m.drafts[m.draftAt] = draftState{m.draftText, m.reply, m.edit}
 	} else {
 		delete(m.drafts, m.draftAt)
 	}
 	m.comp.closed = false // another room's draft starts afresh (completion.go, B7)
 	d := m.drafts[m.cur]
 	delete(m.drafts, m.cur)
-	m.draft, m.back, m.inTop, m.draftAt, m.reply, m.edit = d.text, d.back, 0, m.cur, d.reply, d.edit
+	m.restoreDraft(d.text)
+	m.inTop, m.draftAt, m.reply, m.edit = 0, m.cur, d.reply, d.edit
 	m.nameTitleRoom() // the room may have been renamed while the title was parked
 	if m.reading() && m.edit != nil {
 		// M3.10k2, B16: an edit or title comes back in a room open to read,
@@ -944,7 +778,7 @@ func (m *Shell) inputHeight() int {
 }
 
 // inputKey is what the input was laid out for. The draft is never changed
-// in place (insert), so its first rune's address and its length name its
+// in place (draftText), so its first rune's address and its length name its
 // text; the cache holds the draft, so that address is not reused.
 type inputKey struct {
 	draft          *rune

@@ -47,10 +47,11 @@ func (m *Shell) openSlash() tea.Cmd {
 	if m.edit != nil {
 		return m.editBusy()
 	}
-	m.slash = &slashLine{aside: draftState{m.draft, m.back, m.reply, nil}, comp: m.comp,
+	m.slash = &slashLine{aside: draftState{m.draftText, m.reply, nil}, comp: m.comp,
 		rooms: m.top() == modeRooms, view: m.pv, cursor: m.cursor, cursorHead: m.cursorHead}
 	m.nameSlashRoom()
-	m.draft, m.back, m.inTop, m.reply = []rune("/"), 0, 0, nil
+	m.replaceText([]rune("/"))
+	m.inTop, m.reply = 0, nil
 	m.comp = completion{}
 	// B16: the user's move, which ends a follow.
 	m.userMoved()
@@ -65,7 +66,7 @@ func (m *Shell) openSlash() tea.Cmd {
 // (B4, B16).
 func (m *Shell) escSlash() {
 	m.userMoved()
-	m.draft, m.back = nil, 0
+	m.clearText()
 	m.slash.byUser = true
 }
 
@@ -101,7 +102,8 @@ func (m *Shell) settleSlash(input bool) tea.Cmd {
 	}
 	lost := moved && !input && len(m.draft) > 0 && string(m.draft) != "/" && !m.slashWaits()
 	byUser := l.byUser && !moved
-	m.draft, m.back, m.reply, m.inTop = l.aside.text, l.aside.back, l.aside.reply, 0
+	m.restoreDraft(l.aside.text)
+	m.reply, m.inTop = l.aside.reply, 0
 	m.comp = l.comp
 	m.slash, m.wrote = nil, false // the draft that comes back was not typed
 	m.stack = slices.DeleteFunc(m.stack, func(md mode) bool { return md == modeHistory })

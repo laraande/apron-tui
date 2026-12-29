@@ -726,7 +726,7 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 // full does (M4.1a2, B6, B7): a refused one stays in the input, the list
 // closed.
 func (m *Shell) compRun(name string) tea.Cmd {
-	m.draft, m.back = []rune(name), 0
+	m.replaceText([]rune(name))
 	m.comp.closed = true
 	cmd := m.sendDraft()
 	if len(m.draft) == 0 {
@@ -767,7 +767,8 @@ func (m *Shell) compChoose(start int, name string) bool {
 	}
 	d := make([]rune, 0, start+len(add)+len(m.draft)-p)
 	d = append(append(append(d, m.draft[:start]...), add...), m.draft[p:]...)
-	m.draft, m.wrote = d, true
+	m.replaceText(d)
+	m.wrote = true
 	m.setPos(start + len(add))
 	return true
 }

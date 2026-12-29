@@ -75,7 +75,8 @@ func (m *Shell) logCommandLine(text string, f []string) tea.Cmd {
 		return m.say("/log takes nothing after it", stWarn)
 	}
 	m.remember(text)
-	m.draft, m.back, m.inTop = nil, 0, 0
+	m.clearText()
+	m.inTop = 0
 	m.openServer()
 	return nil
 }

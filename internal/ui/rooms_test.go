@@ -146,7 +146,7 @@ func TestSwitcherKeys(t *testing.T) {
 	}
 	keys(m, "enter")
 	// The draft stays with its room (slice M2.3a; docs/DESIGN.md §8.2).
-	if m.cur.id != "o1" || badges(m) != "WRITE" || string(m.draft) != "" || string(m.drafts[roomRef{0, "dm"}].text) != "hi" {
+	if m.cur.id != "o1" || badges(m) != "WRITE" || string(m.draft) != "" || string(m.drafts[roomRef{0, "dm"}].text.draft) != "hi" {
 		t.Errorf("Enter: current %q, stack %s, draft %q, drafts %v", m.cur.id, badges(m), string(m.draft), m.drafts)
 	}
 	keys(m, "ctrl+k", "o", "p", "esc")

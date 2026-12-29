@@ -113,7 +113,7 @@ func (m *Shell) dropLink(ref roomRef) {
 		return
 	}
 	d.reply = nil
-	if len(d.text) == 0 && d.edit == nil {
+	if len(d.text.draft) == 0 && d.edit == nil {
 		delete(m.drafts, ref)
 		return
 	}
@@ -137,7 +137,7 @@ func (m *Shell) parkLink(ref roomRef, link *replyDraft) {
 		return
 	}
 	d := m.drafts[ref]
-	if len(d.text) > 0 || d.reply != nil || d.edit != nil {
+	if len(d.text.draft) > 0 || d.reply != nil || d.edit != nil {
 		return
 	}
 	if m.drafts == nil {

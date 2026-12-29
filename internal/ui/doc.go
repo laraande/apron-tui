@@ -153,8 +153,10 @@
 //   - keymap.go: key, do, escape, and the welcome screen's keys.
 //   - mouse.go: taps, the wheel, and mouse capture.
 //   - commandline.go: the command line that `/` opens over the draft.
-//   - input.go: the draft: editing it, Enter (sendDraft, postDraft), running
-//     or sending a command, each room's own draft, and drawing the input.
+//   - draft.go: the draft's text and cursor as a type of its own, and the
+//     edits to them.
+//   - input.go: Enter (sendDraft, postDraft), running or sending a command,
+//     each room's own draft, and drawing the input.
 //   - paste.go: a paste into the input, and the questions (confirmState).
 //   - paste_tap.go, paste_tap_unix.go: finding a paste in a terminal without
 //     bracketed paste.
