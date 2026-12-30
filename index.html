@@ -211,8 +211,7 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
  <h2>Now: M4.1 <small>Editing the input</small></h2>
  <ul class="steps"><li><span><b>d1</b> undo and the delete keys</span><span class="st now">in review</span></li><li><span><b>d2</b> the editor</span><span class="st later">planned</span></li><li><span class="st">8 of 10 slices done</span></li></ul>
  <ul class="open"><li><a href="https://github.com/laraande/apron-tui/pull/773">#773</a> docs(backlog): two /upload entries, an unclear refusal and a missing log line
- <span class="links"><a href="pr-preview/pr-773/">preview</a></span></li><li><a href="https://github.com/laraande/apron-tui/pull/772">#772</a> feat(ui): undo and the delete keys (M4.1d1)
- <span class="links"><a href="pr-preview/pr-772/">preview</a></span></li><li><a href="https://github.com/laraande/apron-tui/pull/770">#770</a> feat(ui): show how much of an upload is sent (M4.2a6)
+ <span class="links"><a href="pr-preview/pr-773/">preview</a></span></li><li><a href="https://github.com/laraande/apron-tui/pull/770">#770</a> feat(ui): show how much of an upload is sent (M4.2a6)
  <span class="links"><a href="pr-preview/pr-770/">preview</a></span></li></ul>
  <div class="next"><h2>Next</h2><ul class="steps"><li><span class="id">M4.2</span> <span>Sending files</span></li><li><span class="id">M4.3</span> <span>Pictures without a key</span></li><li><span class="id">M4.x</span> <span>One PR each</span></li><li><span class="id">M5</span> <span><code>pipe</code>; <code>send</code>; <code>login --qr</code>; the server panel&#39;s row for…</span></li></ul></div>
 </section>
@@ -220,19 +219,20 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <main>
 <section class="today">
  <h2>Today <small><a class="self" href="journal/2026-12.html#2026-12-30">Wednesday 30 December</a></small></h2>
- <p class="sum"><b>5</b> merged: 1 planned, 4 other</p>
- <div class="bar" aria-hidden="true"><i class="plan" style="flex-grow:1"></i><i class="rest" style="flex-grow:4"></i></div>
- <details class="g" open><summary><span>In the plan</span><span class="n">1</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/767">#767</a> <span class="id">M4.1c</span> input rows break between words, and Up, Down and taps follow them</li></ul></div></details>
+ <p class="sum"><b>6</b> merged: 2 planned, 4 other</p>
+ <div class="bar" aria-hidden="true"><i class="plan" style="flex-grow:2"></i><i class="rest" style="flex-grow:4"></i></div>
+ <details class="g" open><summary><span>In the plan</span><span class="n">2</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/767">#767</a> <span class="id">M4.1c</span> input rows break between words, and Up, Down and taps follow them</li><li><a href="https://github.com/laraande/apron-tui/pull/772">#772</a> <span class="id">M4.1d1</span> undo and the delete keys</li></ul></div></details>
  <details class="g"><summary><span>Tooling, docs and the rest</span><span class="n">4</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/766">#766</a> /upload sends a file (M4.2a4)</li><li><a href="https://github.com/laraande/apron-tui/pull/768">#768</a> run only the tests of docs on a docs-only commit</li><li><a href="https://github.com/laraande/apron-tui/pull/769">#769</a> entries through 2026-12-30</li><li><a href="https://github.com/laraande/apron-tui/pull/771">#771</a> run internal/ui&#39;s race tests in parts side by side</li></ul></div></details>
- <details class="g"><summary><span>Opened, not merged that day</span><span class="n">4</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/770">#770</a> show how much of an upload is sent (M4.2a6)</li><li><a href="https://github.com/laraande/apron-tui/pull/772">#772</a> <span class="id">M4.1d1</span> undo and the delete keys</li><li><a href="https://github.com/laraande/apron-tui/pull/773">#773</a> two /upload entries, an unclear refusal and a missing log line</li><li><a href="https://github.com/laraande/apron-tui/pull/774">#774</a> keep the tools&#39; files out of the app&#39;s state folder</li></ul></div></details>
- <details class="g"><summary><span>What reviews found</span><span class="n">2 PRs</span></summary><div>
+ <details class="g"><summary><span>Opened, not merged that day</span><span class="n">3</span></summary><div><ul class="list"><li><a href="https://github.com/laraande/apron-tui/pull/770">#770</a> show how much of an upload is sent (M4.2a6)</li><li><a href="https://github.com/laraande/apron-tui/pull/773">#773</a> two /upload entries, an unclear refusal and a missing log line</li><li><a href="https://github.com/laraande/apron-tui/pull/774">#774</a> keep the tools&#39; files out of the app&#39;s state folder</li></ul></div></details>
+ <details class="g"><summary><span>What reviews found</span><span class="n">3 PRs</span></summary><div>
   <p><a href="https://github.com/laraande/apron-tui/pull/766">#766</a></p><ul><li><b>Code review</b> (9 findings):</li><li><b>Checklist pass</b> (4 gaps): two tests lacked cases, one didn&#39;t check that the bar stays silent, one hand-check step proved too little: all filled.</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b> (2 findings, both in docs):</li><li><b>Re-check of the fixes</b> (1 finding): a comment in the hand-check scenario claimed more than it checked: fixed.</li><li><b>Second code review</b> (6 findings), all fixed:</li><li><b>Re-check of those fixes</b> (2 findings), both fixed:</li></ul>
-  <p><a href="https://github.com/laraande/apron-tui/pull/767">#767</a></p><ul><li><b>Code review</b> (10 findings):</li><li><b>Security review</b>: no findings.</li><li><b>Re-check of the fixes</b> (1 finding): the test for the first bug left out words that start with <code>:</code>.</li><li><b>Second code review</b> (6 findings):</li></ul></div></details>
+  <p><a href="https://github.com/laraande/apron-tui/pull/767">#767</a></p><ul><li><b>Code review</b> (10 findings):</li><li><b>Security review</b>: no findings.</li><li><b>Re-check of the fixes</b> (1 finding): the test for the first bug left out words that start with <code>:</code>.</li><li><b>Second code review</b> (6 findings):</li></ul>
+  <p><a href="https://github.com/laraande/apron-tui/pull/772">#772</a></p><ul><li><b>Code review</b> (8 findings):</li><li><b>Security review</b>: no findings.</li><li><b>Re-check of the fixes</b> (1 finding): a backlog entry named <code>Ctrl+Y</code> for the mouse.</li><li><b>Second code review</b> (8 findings):</li></ul></div></details>
  <details class="g"><summary><span>Checks</span><span class="n">none failed</span></summary><div>
-  <p><strong>CI</strong> 24 runs: 20 passed, 4 running · median 4 min</p>
+  <p><strong>CI</strong> 24 runs: 19 passed, 5 running · median 3 min</p>
   <p><strong>CodeQL</strong> 23 runs: 21 passed, 2 running · median 2 min</p>
   <p><strong>Conformance</strong> 3 runs: 3 passed · median 1 min</p></div></details>
- <p class="more">Open to merge: median 1 h 58 min, longest 8 h 17 min (<a href="https://github.com/laraande/apron-tui/pull/767">#767</a>)</p>
+ <p class="more">Open to merge: median 1 h 59 min, longest 8 h 17 min (<a href="https://github.com/laraande/apron-tui/pull/767">#767</a>)</p>
  <p class="more"><a href="journal/2026-12.html#2026-12-30">This day in the archive</a></p>
 </section>
 <h2>Earlier</h2>
