@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui: a picture over the whole screen (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a picture over the whole screen that answers to its real keys; same system as the M3.12 page
+   LAYOUT the step; the keys; the two terminals (the second with a width slider); the options; then every decision */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px;font-weight:700}
+.lede{max-width:72ch;margin:0 0 8px;color:var(--mut)}
+.lede b{color:var(--ink);font-weight:500}
+.stepbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:28px 0 14px}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dots button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.dots button[aria-current=step]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.nav{font:inherit;font-size:15px;font-weight:500;min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.nav:disabled{opacity:.4;cursor:default}
+.nav:focus-visible,.dots button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ask{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:18px}
+.ask .k{font-size:13px;color:var(--mut);margin:0 0 2px;text-transform:uppercase;letter-spacing:.05em}
+.ask p{margin:0;font-size:18px}
+.typed{margin:0 0 12px;font:14px "JetBrains Mono",ui-monospace,monospace;color:var(--mut);min-height:1.5em}
+.typed b{color:var(--ink);background:color-mix(in srgb,var(--acc) 18%,transparent);padding:1px 5px;border-radius:4px}
+.pair{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,72fr);gap:20px;align-items:start}
+@media(max-width:980px){.pair{grid-template-columns:1fr}}
+.col h3{margin:0 0 6px;font-size:15px;font-weight:500;color:var(--mut)}
+.term{--tbg:#16181b;--tfg:#d7dade;--yel:#e5c07b;--blu:#61afef;--mag:#c678dd;--grn:#98c379;--cyn:#56b6c2;--red:#e06c75;--sel:#323336;background:var(--tbg);color:var(--tfg);overflow-x:auto;padding:12px 0;border-radius:10px}
+.term pre{margin:0;padding:0 12px;font:13px/1.4 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;width:max-content}
+.ln{display:block;height:1.4em;overflow:hidden}
+.note{margin:14px 0 0;font-size:15px;color:var(--mut);max-width:80ch}
+.note b{color:var(--ink);font-weight:500}
+.b{font-weight:700}.f{opacity:.55}.it{font-style:italic}
+.bi{background:var(--blu);color:var(--tbg);font-weight:700}
+.bs{background:var(--yel);color:var(--tbg);font-weight:700}
+.sl{background:var(--sel)}
+.pt{color:var(--acc);font-weight:700}
+.wa{color:var(--yel)}
+.cR{color:var(--red);font-weight:700}.cG{color:var(--grn);font-weight:700}.cC{color:var(--cyn);font-weight:700}.cM{color:var(--mag);font-weight:700}.cY{color:var(--yel);font-weight:700}
+.sum{margin-top:44px;border-top:2px solid var(--ink);padding-top:16px}
+ul.plain{padding-left:20px;max-width:82ch}
+ul.plain li{margin:4px 0}
+.foot{font-size:14px;color:var(--mut);margin-top:30px}
+code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+@media(max-width:980px){.opts{grid-template-columns:1fr}}
+.opts fieldset{border:1px solid var(--line);border-radius:12px;background:var(--card);margin:0;padding:10px 14px 14px}
+.opts legend{font-size:14px;font-weight:500;padding:0 4px}
+.opts button{display:block;width:100%;text-align:left;font:inherit;font-size:14px;min-height:40px;padding:6px 10px;margin-top:6px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
+.opts button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.opts button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.col h3 label{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.col input[type=range]{flex:1 1 140px;accent-color:var(--acc)}
+ol.dec{padding-left:24px;max-width:82ch}
+ol.dec li{margin:14px 0}
+ol.dec p{margin:2px 0}
+.rec{color:var(--ink)}.alt{color:var(--mut);font-size:15px}
+a{color:inherit;text-decoration-color:var(--acc)}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.keys button{font:14px "JetBrains Mono",ui-monospace,monospace;min-width:44px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.keys button:focus-visible,.term:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ln.pic{overflow:visible;position:relative}
+.ln canvas{position:absolute;top:0;display:block}
+.ln canvas.half{image-rendering:pixelated}
+.term.mono{--yel:#d7dade;--blu:#d7dade;--mag:#d7dade;--grn:#d7dade;--cyn:#d7dade;--red:#d7dade}
+.term pre{position:relative}
+</style>
+</head>
+<body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #786 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M3.12</span></nav><!--/pages-index:crumbs-->
+<div class="band"><div class="wrap">
+<h1>A picture large enough to read</h1>
+<p class="lede">A preview in the room is at most 40 by 12 cells: too small for the text in a screenshot. With this, <kbd>v</kbd> on the message shows the picture over everything above the status bar, and <kbd>Enter</kbd> brings it up to its actual size.</p>
+<p class="lede"><b>Try it:</b> step through, or press the keys yourself. Click a terminal first, or use the buttons; both terminals get every key. <kbd>Esc</kbd> closes the view.</p>
+
+<div class="stepbar">
+  <button class="nav" id="back" type="button">← Back</button>
+  <div class="dots" id="dots" role="group" aria-label="Steps"></div>
+  <button class="nav" id="next" type="button">Next →</button>
+</div>
+<div class="ask"><p class="k" id="stepk"></p><p id="stepq"></p></div>
+<p class="typed" id="typed" aria-live="polite"></p>
+<div class="keys" id="keys" role="group" aria-label="Keys"></div>
+<div class="pair">
+  <div class="col"><h3>Phone, 44 columns</h3><div class="term" id="tP" tabindex="0" role="group" aria-label="Phone terminal, takes keys"><pre id="sP"></pre></div></div>
+  <div class="col"><h3><label for="wd"><span id="wl"></span><input id="wd" type="range" min="40" max="140" value="88"></label></h3><div class="term" id="tW" tabindex="0" role="group" aria-label="Wide terminal, takes keys"><pre id="sW"></pre></div></div>
+</div>
+<p class="note" id="note"></p>
+<p class="note" id="other" hidden><b>You changed an option or the width.</b> The step’s words describe the agreed options at 88 columns; the terminals show your choice.</p>
+<div class="opts" id="opts"></div>
+
+<section class="sum">
+<h2>The decisions</h2>
+<p class="lede">All six are agreed (2026-12-27); the others stay to compare, as switches above.</p>
+<ol class="dec">
+<li><b>What <kbd>v</kbd> opens.</b>
+<p class="rec">Agreed: <b>A</b>, the picture if you already opened it with <kbd>p</kbd>, otherwise the message as text, as today. In the view <kbd>p</kbd> switches between the two. So <kbd>v</kbd> alone still fetches nothing, and stays the place to select text from.</p>
+<p class="alt">B: always the picture first. Simpler to say, but <kbd>v</kbd> then fetches by itself, and copying text takes one more key.</p></li>
+<li><b>The message’s text beside the picture.</b>
+<p class="rec">Agreed: <b>A</b>, one line on top: who, when, the file’s name, which of how many. The whole text is one <kbd>p</kbd> away. In a narrow window the position shortens first (<code>40%↓ 0%→</code>), then the time goes, then the author, then the name is cut.</p>
+<p class="alt">B: the text above the picture, which gets less room, most of all on a phone.</p></li>
+<li><b>Its size.</b>
+<p class="rec">Agreed: <b>A</b>, it opens whole, and <kbd>Enter</kbd> goes on to the full width, then to actual size (one of its pixels to one of the screen), then back. A step that would look about the same as the one before or after it is skipped, and a picture is never enlarged: one that already fits at its actual size has no <kbd>Enter</kbd>.</p>
+<p class="alt">B: <kbd>z</kbd>, one more letter to remember.</p></li>
+<li><b>Moving over it.</b>
+<p class="rec">Agreed: <b>A</b>, the keys that scroll <kbd>v</kbd> today (<kbd>j</kbd> <kbd>k</kbd>, <kbd>Space</kbd> <kbd>b</kbd>, <kbd>g</kbd> <kbd>G</kbd>, the arrows), with <kbd>h</kbd> <kbd>l</kbd> and Left, Right for sideways, and the mouse wheel. It starts at the top left, and the top line says how far you are.</p>
+<p class="alt">B: keys only; the mouse stays with the terminal, as in the text.</p></li>
+<li><b>The next picture of the message.</b>
+<p class="rec">Agreed: <b>A</b>, <kbd>Tab</kbd>, and <kbd>Shift+Tab</kbd> for the one before, as in the server panel; round at the end. Each is fetched when you come to it.</p>
+<p class="alt">B: <kbd>n</kbd> and <kbd>N</kbd>.</p></li>
+<li><b>In a terminal without graphics.</b>
+<p class="rec">Agreed: <b>A</b>, the same view and keys with half-blocks; the top line says <code>coarse: no graphics in this terminal</code>, or just <code>coarse</code> in a narrow window. Text can’t be read there at any size.</p>
+<p class="alt">B: no picture in the view there, only the text.</p></li>
+</ol>
+<h2>The details</h2>
+<p class="lede">Smaller things the page had to choose. All seven are agreed (2026-12-27).</p>
+<ul class="plain">
+<li>When a picture can’t be shown, <kbd>Enter</kbd> tries again: in the view <kbd>p</kbd> means “text”.</li>
+<li>From the full width to actual size, what was at the top of the screen stays there.</li>
+<li><kbd>j</kbd> and <kbd>k</kbd> move two rows, <kbd>h</kbd> and <kbd>l</kbd> four columns, <kbd>Space</kbd> and <kbd>b</kbd> a screen less two rows.</li>
+<li>Closing the view leaves the small previews in the room as they were.</li>
+<li>After <kbd>y</kbd>, apron-tui may say “press v” to select the text yourself (nothing copied, or too large to copy). With the picture open that takes <kbd>v</kbd>, then <kbd>p</kbd>, so each of those messages must say so.</li>
+<li>A tap on the reactions under a message opens <kbd>v</kbd> at who reacted, today and here: always the text.</li>
+<li><kbd>Tab</kbd> goes round the pictures that <kbd>p</kbd> opens, the first ten files with a preview; other files are left out, also of the count.</li>
+</ul>
+<h2>What it does not do</h2>
+<ul class="plain">
+<li>Without colors, or in ASCII mode, <kbd>v</kbd> shows only text, and <kbd>p</kbd> says there is no preview, as in the room.</li>
+<li>It fetches only what <kbd>p</kbd> may fetch, under the same rules. A picture past those limits (20 MiB, 25 million pixels) shows <code>no preview: too large</code>; <kbd>o</kbd> in the room still lists the link to the file.</li>
+<li>What it shows is the preview the server names, never another file. Some servers, aprond among them, name the shared file itself; on one that makes a small thumbnail, the thumbnail is all there is, and its text stays too small.</li>
+<li>One large copy is kept, in memory, only while the view is open. Its limit is settled in the slice’s brief.</li>
+<li>No saving to disk, no animation.</li>
+</ul>
+</section>
+<p class="foot">A hand-written mockup, <code>docs/mockups/m3.12-picture-view.html</code>. The proposal is in <a href="https://github.com/laraande/apron-tui/blob/main/docs/BACKLOG.md" target="_blank" rel="noopener">docs/BACKLOG.md</a>; the small previews are on <a href="m3.12-image-previews.html">their own page</a>. Drawn by a script in this page, taking a cell as 16 by 37 pixels; names, rooms and pictures are made up.</p>
+</div></div>
+
+<script>
+"use strict";
+(()=>{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const wid=s=>[...s].length;            // every character here is one cell
+const cut=(s,w)=>wid(s)<=w?s:[...s].slice(0,Math.max(0,w-1)).join("")+"…";
+function fit(l,w){const o=[];let room=w;for(const[t,c]of l){if(room<=0)break;const p=cut(t,room);o.push([p,c]);room-=wid(p)}if(room>0)o.push([" ".repeat(room),""]);return o}
+function wrap(s,w){const o=[];let l="";for(const x of s.split(" ")){if(l&&wid(l+" "+x)>w){o.push(l);l=x}else l=l?l+" "+x:x}o.push(l);return o}
+const CW=16,CH=CW*7/3;                 // a cell, in screen pixels; .6em by 1.4em on this page
+const COL={Dave:"cC",Bob:"cR",Ada:"cG"};
+const pick={term:"A",open:"A",text:"A",zoom:"A",mouse:"A",next:"A",half:"A"};
+const OPTS=[
+ ["term","The terminal",[["A","With graphics: rex, Ghostty"],["B","Half-blocks: Terminal.app"],["C","Without colors"]]],
+ ["open","1 · What v opens",[["A","The picture only if p opened it"],["B","Always the picture first"]]],
+ ["text","2 · The message’s text",[["A","One line on top"],["B","The text above the picture"]]],
+ ["zoom","3 · The key for its size",[["A","Enter"],["B","z"]]],
+ ["mouse","4 · The mouse",[["A","The wheel moves the picture"],["B","Left to the terminal"]]],
+ ["next","5 · The next picture",[["A","Tab and Shift+Tab"],["B","n and N"]]],
+ ["half","6 · Without graphics",[["A","The same view, coarse"],["B","Text only"]]]];
+
+// three made-up pictures, drawn at their real number of pixels
+const PICS=[
+ {t:"deploys-monday.png",w:2880,h:1800,draw(g){
+  g.fillStyle="#f4f5f7";g.fillRect(0,0,2880,1800);g.fillStyle="#20242b";g.fillRect(0,0,2880,120);
+  g.fillStyle="#fff";g.font="bold 48px sans-serif";g.fillText("Deploys, last 24 hours",60,78);
+  g.strokeStyle="#c9cbcf";g.lineWidth=2;g.fillStyle="#444";g.font="28px sans-serif";
+  for(let i=0;i<6;i++){g.beginPath();g.moveTo(140,220+i*110);g.lineTo(2800,220+i*110);g.stroke();g.fillText(String(100-i*20)+"%",50,230+i*110)}
+  g.strokeStyle="#d64545";g.lineWidth=8;g.beginPath();[690,660,680,600,620,360,280,520,650,690,670,700].forEach((y,i)=>i?g.lineTo(160+i*235,y):g.moveTo(160,y));g.stroke();
+  g.fillStyle="#d64545";g.font="bold 32px sans-serif";g.fillText("errors peaked 14:20",1640,268);
+  g.fillStyle="#222";g.font="bold 32px sans-serif";g.fillText("Time        Service          Result          Note",60,900);
+  const S=["api","web","worker","mailer","search"],N=["took 41 s","took 38 s","rolled back: health check failed","took 44 s, 2 retries","waiting for approval"];
+  g.font="28px monospace";for(let i=0;i<16;i++){g.fillStyle=i%2?"#e9ebee":"#fff";g.fillRect(40,925+i*52,2800,52);const bad=i%5===2;g.fillStyle=bad?"#b32020":"#222";
+   g.fillText("14:"+String(10+i*3).padStart(2,"0"),60,961+i*52);g.fillText(S[i%5],250,961+i*52);g.fillText(bad?"failed":"ok",520,961+i*52);g.fillText(N[i%5],780,961+i*52);g.fillText("build "+(4120+i)+" by ada, from branch release/"+(30+i),1500,961+i*52)}}},
+ {t:"error-on-phone.png",w:1170,h:5200,draw(g){
+  g.fillStyle="#fff";g.fillRect(0,0,1170,5200);g.fillStyle="#7a1f3d";g.fillRect(0,0,1170,240);
+  g.fillStyle="#fff";g.font="bold 60px sans-serif";g.fillText("Status page",60,165);
+  for(let i=0;i<24;i++){const y=300+i*200;g.fillStyle=i%6===3?"#fde4e4":"#f3f4f6";g.fillRect(40,y,1090,170);
+   g.fillStyle=i%6===3?"#b32020":"#222";g.font="bold 44px sans-serif";g.fillText((i+1)+". "+(i%6===3?"Checkout is down":"All systems normal"),80,y+70);
+   g.fillStyle="#666";g.font="36px sans-serif";g.fillText("Monday, "+String(23-i).padStart(2,"0")+":00, checked from 3 places",80,y+130)}}},
+ {t:"badge.png",w:480,h:270,draw(g){
+  g.fillStyle="#1d5c86";g.fillRect(0,0,480,270);g.fillStyle="#ffd95e";g.beginPath();g.arc(100,135,60,0,7);g.fill();
+  g.fillStyle="#fff";g.font="bold 52px sans-serif";g.fillText("On call",190,130);g.font="28px sans-serif";g.fillText("week 52",192,175)}}];
+const real=p=>{if(!p.c){p.c=document.createElement("canvas");p.c.width=p.w;p.c.height=p.h;p.draw(p.c.getContext("2d"))}return p.c};
+
+const MSG={who:"Ada",at:"10:05",text:"the failed deploys from this morning, and what the status page said on my phone meanwhile"};
+const REACT="🎉 bob · 👀 dave";
+const fresh=()=>({mode:"room",open:false,idx:0,state:"",say:"",T:{P:{z:0,x:0,y:0},W:{z:0,x:0,y:0}}});
+let st=fresh();
+const colors=()=>pick.term!=="C",canView=()=>colors()&&!(pick.term==="B"&&pick.half==="B");
+const size=id=>id==="P"?[44,36]:[+$("wd").value,32];
+const zkey=()=>pick.zoom==="A"?"Enter":"z",nkey=()=>pick.next==="A"?"Tab":"n";
+
+// what is above the picture: one line (2A) or the text (2B)
+const above=W=>pick.text==="A"?1:2+wrap(MSG.text,W).length;
+// the picture's place, its sizes and how far it can move, on one terminal
+function geo(id){
+  const[W,H]=size(id),rows=H-1-above(W),p=PICS[st.idx],vw=W*CW,vh=rows*CH;
+  const whole=Math.min(1,vw/p.w,vh/p.h),full=Math.min(1,vw/p.w),Z=[["whole picture",whole]];
+  if(full>whole*1.1&&full<.91)Z.push(["full width",full]);
+  if(1>Z[Z.length-1][1]*1.1)Z.push(["actual size",1]);
+  const t=st.T[id],z=Math.min(t.z,Z.length-1),s=Z[z][1];
+  const over=d=>d<1?0:d,mx=over(p.w*s-vw),my=over(p.h*s-vh); // under a pixel is rounding
+  return{W,H,rows,p,vw,vh,Z,z,s,mx,my,x:Math.min(t.x,mx),y:Math.min(t.y,my)}}
+
+// one canvas over `rows` rows: the part of p at scale s that starts at x, y
+let paints=[];
+function picRows(p,s,x,y,cols,rows,left){
+  const w=Math.min(cols*CW,p.w*s-x),h=Math.min(rows*CH,p.h*s-y),n=Math.max(1,Math.min(rows,Math.ceil(h/CH-.01)));
+  paints.push({p,s,x,y,w,h});
+  return[{pic:paints.length-1,left,w,h},...Array(n-1).fill([])]}
+function paint(root,list){
+  root.querySelectorAll("canvas").forEach(c=>{const a=list[+c.dataset.i],half=pick.term==="B";
+    c.width=Math.max(1,Math.round(half?a.w/CW:a.w));c.height=Math.max(1,Math.round(half?a.h/CH*2:a.h));
+    const g=c.getContext("2d");g.imageSmoothingQuality="high";
+    // halved step by step, so that a much smaller copy is an average and not a sample
+    let src=real(a.p),sx=a.x/a.s,sy=a.y/a.s,sw=a.w/a.s,sh=a.h/a.s;
+    while(sw>c.width*2&&sh>c.height*2){const n=document.createElement("canvas");n.width=Math.ceil(sw/2);n.height=Math.ceil(sh/2);
+      const h=n.getContext("2d");h.imageSmoothingQuality="high";h.drawImage(src,sx,sy,sw,sh,0,0,n.width,n.height);src=n;sx=sy=0;sw=n.width;sh=n.height}
+    g.drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height)})}
+
+const bar=(W,mode,cls,hs)=>{const h=hs.find(x=>wid(x)+wid(mode)+1<=W)||"";return fit([[mode,cls],[" ".repeat(Math.max(0,W-wid(mode)-wid(h))),""],[h,"f"]],W)};
+
+function room(id){
+  const[W,H]=size(id),SB=W>=80?22:0,PW=SB?W-SB-3:W,n=H-(SB?3:4),R=[],L=[];
+  const hint=!colors()?"":st.open?"p: close":"p: preview";
+  const g=["▶ ","b"];
+  R.push([["Dave","b cC"],["  09:58","f"]],[["▏ ","f"],["pager handover at 11",""]],[]);
+  const at=R.length;
+  R.push([[MSG.who,"b cG"],["  "+MSG.at,"f"]]);
+  wrap(MSG.text,PW-2).forEach(t=>R.push([g,[t,""]]));
+  for(const p of PICS){
+    R.push([g,["▤ ","f"],[cut(p.t,Math.max(4,PW-wid(hint)-17)),"b"],["  "+(hint?hint+" · ":"")+"o: link","f"]]);
+    if(st.open&&colors()){const c=Math.min(40,PW-4),s=Math.min(1,c*CW/p.w,12*CH/p.h);
+      const r=picRows(p,s,0,0,c,12,SB?SB+3+4:4);r.forEach(x=>R.push(x.pic===undefined?[g]:x))}}
+  R.push([],[["Bob","b cR"],["  10:06","f"]],[["▏ ","f"],["on it",""]]);
+  // taller than the pane: the selected message's header goes to the top
+  const from=R.length<=n?0:Math.min(at,R.length-n),rows=R.slice(from,from+n);
+  while(rows.length<n)rows.unshift([]);
+  rows.forEach((r,i)=>{if(r.pic!==undefined&&paints[r.pic]){const a=paints[r.pic];a.h=Math.min(a.h,(n-i)*CH);r.h=a.h}});
+  if(!SB)L.push(fit([["#ops",""],[" · Example Chat · Ctrl+K rooms","f"]],W));
+  const side=["Example Chat","chat.example","","1 #general","2 #ops"];
+  rows.forEach((r,i)=>{const pre=SB?[...fit([[side[i]||"",i===4?"sl":i===1?"f":i===0?"b":""]],SB),[" │ ","f"]]:[];
+    if(r.pic!==undefined)L.push({...r,pre:[...pre,g]});else L.push([...pre,...fit(r,PW)])});
+  L.push([["─".repeat(W),"f"]],fit([["› ","f"]],W));
+  if(st.say)L.push(fit([[" SELECT ","bs"],[" "+st.say,""]],W));
+  else{const pv=colors()?(st.open?"p close · ":"p preview · "):"";L.push(bar(W," SELECT ","bs",[pv+"v view · j/k move · ? help · i back",pv+"v view · i back",pv+"i back"]))}
+  return L}
+
+function text(id){
+  const[W,H]=size(id),L=[fit([[MSG.who,"b cG"],["  Today "+MSG.at,"f"]],W)];
+  wrap(MSG.text,W).forEach(t=>L.push(fit([[t,""]],W)));
+  PICS.forEach(p=>L.push(fit([["▤ ","f"],[p.t,"b"]],W)));
+  L.push([],[[REACT,""]]);
+  while(L.length<H-1)L.push([]);
+  if(st.say)L.push(fit([[" VIEW ","bi"],[" "+st.say,""]],W));
+  else L.push(bar(W," VIEW ","bi",[(canView()?"p picture · ":"")+"q close"]));
+  return L}
+
+function picture(id){
+  const G=geo(id),{W,H,rows,p,Z,z}=G,L=[],ok=!st.state;
+  const pct=(a,m)=>m?Math.round(100*a/m)+"%":"0%",name=Z[z][0];
+  const moves=G.mx||G.my;
+  const right=!ok?[""]:!moves?[Z.length>1?name:"actual size",""]:[name+" · "+(G.my?pct(G.y,G.my)+" down":"")+(G.my&&G.mx?", ":"")+(G.mx?pct(G.x,G.mx)+" across":""),
+    (G.my?pct(G.y,G.my)+"↓":"")+(G.my&&G.mx?" ":"")+(G.mx?pct(G.x,G.mx)+"→":"")];
+  const of=(st.idx+1)+" of "+PICS.length,co=pick.term==="B"?["coarse: no graphics in this terminal","coarse"]:[""];
+  const lefts=pick.text==="A"?[MSG.who+"  Today "+MSG.at+" · ",MSG.who+" · ",""]:[""];
+  // the position and the reason shorten first, then the time goes, then the author; else the name is cut
+  let best=null;
+  for(const l of lefts)for(const c of co)for(const r of right){if(best)break;const tail=" · "+of+(c?" · "+c:""),need=wid(l)+wid(p.t)+wid(tail)+(r?wid(r)+2:0);if(need<=W)best=[l,p.t,tail,r]}
+  if(!best){const r=right[right.length-1],c=co[co.length-1],tail=" · "+of+(c?" · "+c:"");best=["",cut(p.t,Math.max(4,W-wid(tail)-(r?wid(r)+2:0))),tail,r]}
+  const[l,nm,tail,r]=best,line=fit([[l,"b"],[nm,""],[tail,"f"],[" ".repeat(Math.max(0,W-wid(l+nm+tail+r))),""],[r,""]],W);
+  if(pick.text==="B"){L.push(fit([[MSG.who,"b cG"],["  Today "+MSG.at,"f"]],W));wrap(MSG.text,W).forEach(t=>L.push(fit([[t,""]],W)))}
+  L.push(line);
+  if(st.state==="load")L.push(fit([["loading the preview…","f"]],W));
+  else if(st.state==="fail")L.push(fit([["no preview: no answer","wa"]],W));
+  else L.push(...picRows(p,G.s,G.x,G.y,W,rows,0));
+  while(L.length<H-1)L.push([]);
+  const en=st.state==="fail"?zkey()+" try again · ":ok&&Z.length>1?zkey()+" "+Z[(z+1)%Z.length][0].replace(" picture","")+" · ":"";
+  const nx=nkey()+" next · ",mv=ok&&moves?(G.mx?"h/j/k/l":"j/k")+" move · ":"";
+  L.push(bar(W," VIEW ","bi",[mv+en+nx+"p text · q close",mv+en+"p text · q close",...(mv?[mv+en+"q close",mv.replace(" move","")+en+"q close"]:[]),en+nx+"p text · q close",en+"p text · q close",en+"q close","q close"]));
+  return L}
+
+function press(k){
+  st.say="";
+  if(st.mode==="room"){
+    if(k==="p"){if(colors())st.open=!st.open;else st.say="no preview: this terminal can’t show one"}
+    else if(k==="v"){st.mode=canView()&&(st.open||pick.open==="B")?"pic":"text";st.idx=0;st.T=fresh().T;st.state=""}
+    return}
+  if(k==="q"||k==="Esc"||k==="v"){st.mode="room";st.state="";return}
+  if(k==="p"){
+    if(st.mode==="pic")st.mode="text";
+    else if(canView())st.mode="pic";
+    else st.say="no preview: this terminal can’t show one";
+    return}
+  if(st.mode!=="pic")return;
+  const step=k===nkey()?1:k===(pick.next==="A"?"Shift+Tab":"N")?-1:0;
+  if(step){st.idx=(st.idx+step+PICS.length)%PICS.length;st.T=fresh().T;st.state="";return}
+  if(k===zkey()&&st.state==="fail"){st.state="load";return}
+  if(st.state)return;
+  for(const id of["P","W"]){
+    const G=geo(id),t=st.T[id];t.x=G.x;t.y=G.y;t.z=G.z;
+    const page=Math.max(1,G.rows-2)*CH;
+    if(k===zkey()){t.z=(G.z+1)%G.Z.length;const s=G.Z[t.z][1];t.y=t.z?G.y/G.s*s:0;t.x=t.z?G.x/G.s*s:0}
+    else if(k==="j"||k==="Down")t.y+=2*CH;else if(k==="k"||k==="Up")t.y-=2*CH;
+    else if(k==="l"||k==="Right")t.x+=4*CW;else if(k==="h"||k==="Left")t.x-=4*CW;
+    else if(k==="Space"||k==="PgDn")t.y+=page;else if(k==="b"||k==="PgUp")t.y-=page;
+    else if(k==="g")t.y=0;else if(k==="G")t.y=1e9;
+    t.x=Math.max(0,t.x);t.y=Math.max(0,t.y);const N=geo(id);t.x=N.x;t.y=N.y}}
+
+const STEPS=[
+ {k:"The small preview",q:"Ada shared three screenshots; you pressed p.",keys:["p"],n:"As built today: at most 40 by 12 cells. You can tell what it is, not read it."},
+ {k:"The whole picture",q:"You press v.",keys:["p","v"],n:"It covers the sidebar and the input too, as <kbd>v</kbd> does today. On a wide screen most of it can be read; on a phone it can’t yet."},
+ {k:"Actual size",q:"You press Enter.",keys:["p","v","zoom"],n:"One of the picture’s pixels to one of the screen. The screen is now a window onto it, starting at the top left."},
+ {k:"Moving",q:"You move down and to the right.",keys:["p","v","zoom","Space","l","l","l","l"],n:"The top line says how far you are. Click a terminal and try the wheel."},
+ {k:"A tall picture",q:"Tab, to the next picture, then Enter.",keys:["p","v","next","zoom"],n:"Whole, a long screenshot is a thin strip. On the phone <kbd>Enter</kbd> stops at the full width first; on the wide screen its actual size is narrower than that, so it goes straight there."},
+ {k:"A small one",q:"Tab again.",keys:["p","v","next","next"],n:"It fits at its actual size: never enlarged, and no <kbd>Enter</kbd> in the status bar."},
+ {k:"The text",q:"You press p in the view.",keys:["p","v","p"],n:"The view as it is today, to select and copy from. <kbd>p</kbd> goes back to the picture."},
+ {k:"v without p",q:"You press v without having opened the pictures.",keys:["v"],n:"The text, and nothing is fetched. The status bar names <kbd>p</kbd> for the picture (decision 1)."},
+ {k:"Loading",q:"The large copy is on its way.",keys:["p","v"],state:"load",n:"The room kept only a small copy, so the picture is fetched again. <kbd>q</kbd> closes the view and stops it."},
+ {k:"It fails",q:"The server doesn’t answer this time.",keys:["p","v"],state:"fail",n:"The same words as in the room. Here <kbd>Enter</kbd> tries again."}];
+
+let cur=0,typed=[];
+const real2=k=>k==="zoom"?zkey():k==="next"?nkey():k;
+const cell=([t,c])=>c?'<span class="'+c+'">'+esc(t)+"</span>":esc(t);
+const html=L=>L.map(l=>l.pic!==undefined?'<span class="ln pic">'+((l.pre||[]).map(cell).join("")||" ")+'<canvas data-i="'+l.pic+'"'+(pick.term==="B"?' class="half"':"")+' style="left:'+l.left+"ch;width:"+(l.w/CW)+"ch;height:"+(l.h/CH*1.4)+'em"></canvas></span>'
+  :'<span class="ln">'+(l.map(cell).join("")||" ")+"</span>").join("");
+function show(){
+  for(const id of["P","W"]){paints=[];const L=st.mode==="room"?room(id):st.mode==="text"?text(id):picture(id);
+    $("s"+id).innerHTML=html(L);paint($("s"+id),paints);$("t"+id).classList.toggle("mono",!colors())}
+  const s=STEPS[cur],W=+$("wd").value;
+  $("stepk").textContent="Step "+(cur+1)+" · "+s.k;$("stepq").textContent=s.q;$("note").innerHTML=s.n;$("other").hidden=W===88&&Object.values(pick).every(v=>v==="A");
+  $("wl").textContent=(W===88?"Mac, ":"")+W+" columns";
+  $("typed").innerHTML="Keys so far: "+(typed.slice(-14).map(k=>"<b>"+esc(k)+"</b>").join(" ")||"none");
+  $("back").disabled=cur===0;$("next").disabled=cur===STEPS.length-1;
+  document.querySelectorAll("#dots button").forEach((b,i)=>{if(i===cur)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current")});
+  document.querySelectorAll("#opts button").forEach(b=>b.setAttribute("aria-pressed",String(pick[b.dataset.k]===b.dataset.v)))}
+function go(i){cur=Math.min(STEPS.length-1,Math.max(0,i));st=fresh();typed=STEPS[cur].keys.map(real2);typed.forEach(press);if(STEPS[cur].state&&st.mode==="pic")st.state=STEPS[cur].state;keys();show()}
+const key=k=>{typed.push(k);press(k);show()};
+const keys=()=>{$("keys").innerHTML=["p","v",zkey(),nkey(),pick.next==="A"?"Shift+Tab":"N","h","j","k","l","Space","b","g","G","Esc"].map(k=>'<button type="button" data-k="'+k+'">'+k+"</button>").join("")};
+
+$("dots").innerHTML=STEPS.map((_,i)=>'<button type="button" data-i="'+i+'" aria-label="Step '+(i+1)+'">'+(i+1)+"</button>").join("");
+$("opts").innerHTML=OPTS.map(([k,t,vs])=>"<fieldset><legend>"+esc(t)+"</legend>"+vs.map(([v,l],i)=>'<button type="button" data-k="'+k+'" data-v="'+v+'">'+(k==="term"?"":v+" · ")+esc(l)+(i||k==="term"?"":" (agreed)")+"</button>").join("")+"</fieldset>").join("");
+$("back").addEventListener("click",()=>go(cur-1));
+$("next").addEventListener("click",()=>go(cur+1));
+$("dots").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b)go(+b.dataset.i)});
+$("keys").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b)key(b.dataset.k)});
+$("opts").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b){pick[b.dataset.k]=b.dataset.v;go(cur)}});
+$("wd").addEventListener("input",show);
+const NAMES={ArrowUp:"Up",ArrowDown:"Down",ArrowLeft:"Left",ArrowRight:"Right",Escape:"Esc"," ":"Space",PageDown:"PgDn",PageUp:"PgUp"};
+for(const id of["P","W"]){const t=$("t"+id);
+  t.addEventListener("keydown",ev=>{
+    if(ev.metaKey||ev.ctrlKey||ev.altKey)return;
+    let k=NAMES[ev.key]||ev.key;if(k==="Tab"&&ev.shiftKey)k="Shift+Tab";
+    // Tab leaves the terminal as usual unless the picture view uses it
+    if(k.endsWith("Tab")&&(st.mode!=="pic"||pick.next!=="A"))return;
+    if(!/^(.|Up|Down|Left|Right|Esc|Space|PgDn|PgUp|Enter|Tab|Shift\+Tab)$/.test(k))return;
+    ev.preventDefault();key(k)});
+  t.addEventListener("wheel",ev=>{
+    if(pick.mouse!=="A"||st.mode!=="pic"||st.state||document.activeElement!==t)return;
+    const v=st.T[id],G=geo(id),x=Math.min(G.mx,Math.max(0,G.x+ev.deltaX*2)),y=Math.min(G.my,Math.max(0,G.y+ev.deltaY*2));
+    if(x===G.x&&y===G.y)return;           // nothing to move: the page scrolls
+    ev.preventDefault();v.z=G.z;v.x=x;v.y=y;show()},{passive:false})}
+go(0);
+})();
+</script>
+</body>
+</html>
