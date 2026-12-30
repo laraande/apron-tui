@@ -694,7 +694,7 @@ func TestRowsElsewhere(t *testing.T) {
 	still("welcome", w)
 	nothing("welcome", w, 2, 22)
 	m = moveShell("one\ntwo|")
-	keys(m, "ctrl+y")
+	m.mouseOff = true
 	cursorAt(t, m, 0, 3, "up")
 	x, y = inputCell(m, 2, 0)
 	nothing("mouse off", m, x, y)

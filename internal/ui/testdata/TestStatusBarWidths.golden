@@ -692,7 +692,7 @@
 50-61  WRITE {3} a notice that needs some room on the bar{22}  
 62-76  WRITE {3} a notice that needs some room on the bar{22}  Esc messages{2}
 77-97  WRITE {3} a notice that needs some room on the bar{22}  Esc messages · Ctrl+O rooms{2}
-98-120  WRITE {3} a notice that needs some room on the bar{22}  Esc messages · Ctrl+O rooms · Ctrl+Y select text{2}
+98-120  WRITE {3} a notice that needs some room on the bar{22}  Esc messages · Ctrl+O rooms · /mouse select text{2}
 ## input, paused
 1-1 …{3}
 2-2  …{3}
@@ -712,7 +712,7 @@
 41-55  WRITE {3} live{0} · {2}Example Chat{0}  Esc messages{2}
 56-68  WRITE {3} live{0} · {2}Example Chat{0}  Esc messages · Ctrl+O rooms{2}
 69-89  WRITE {3} live{0} · {2}Example Chat{0}  Esc messages · Ctrl+O rooms · / commands{2}
-90-120  WRITE {3} live{0} · {2}Example Chat{0}  Esc messages · Ctrl+O rooms · / commands · Ctrl+Y select text{2}
+90-120  WRITE {3} live{0} · {2}Example Chat{0}  Esc messages · Ctrl+O rooms · / commands · /mouse select text{2}
 ## input, plain
 1-1 …{3}
 2-2  …{3}
@@ -732,7 +732,7 @@
 41-55  WRITE {3} live{0} · {2}Example Chat{0}  Esc messages{2}
 56-68  WRITE {3} live{0} · {2}Example Chat{0}  Esc messages · Ctrl+O rooms{2}
 69-89  WRITE {3} live{0} · {2}Example Chat{0}  Esc messages · Ctrl+O rooms · / commands{2}
-90-120  WRITE {3} live{0} · {2}Example Chat{0}  Esc messages · Ctrl+O rooms · / commands · Ctrl+Y select text{2}
+90-120  WRITE {3} live{0} · {2}Example Chat{0}  Esc messages · Ctrl+O rooms · / commands · /mouse select text{2}
 ## input, reason
 1-1 …{3}
 2-2  …{3}
@@ -823,7 +823,7 @@
 45-56  WRITE {3} copied, without the address's query{22}  
 57-71  WRITE {3} copied, without the address's query{22}  Esc messages{2}
 72-92  WRITE {3} copied, without the address's query{22}  Esc messages · Ctrl+O rooms{2}
-93-120  WRITE {3} copied, without the address's query{22}  Esc messages · Ctrl+O rooms · Ctrl+Y select text{2}
+93-120  WRITE {3} copied, without the address's query{22}  Esc messages · Ctrl+O rooms · /mouse select text{2}
 ## input, typing
 1-1 …{3}
 2-2  …{3}
@@ -850,10 +850,10 @@
 56-65  WRITE {3} live{0} · {2}Example Chat{0}  Esc messages · Ctrl+O rooms{2}
 66-67  WRITE {3} live{0} · {2}Example Chat{0} · {2}typing…{2}  Esc messages · Ctrl+O rooms{2}
 68-76  WRITE {3} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  Esc messages · Ctrl+O rooms{2}
-77-86  WRITE {3} live{0} · {2}Example Chat{0}  Esc messages · Ctrl+O rooms · Ctrl+Y select text{2}
-87-88  WRITE {3} live{0} · {2}Example Chat{0} · {2}typing…{2}  Esc messages · Ctrl+O rooms · Ctrl+Y select text{2}
-89-99  WRITE {3} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  Esc messages · Ctrl+O rooms · Ctrl+Y select text{2}
-100-120  WRITE {3} live{0} · {2}Example Chat{0} · {2}3 people are typing…{2}  Esc messages · Ctrl+O rooms · Ctrl+Y select text{2}
+77-86  WRITE {3} live{0} · {2}Example Chat{0}  Esc messages · Ctrl+O rooms · /mouse select text{2}
+87-88  WRITE {3} live{0} · {2}Example Chat{0} · {2}typing…{2}  Esc messages · Ctrl+O rooms · /mouse select text{2}
+89-99  WRITE {3} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  Esc messages · Ctrl+O rooms · /mouse select text{2}
+100-120  WRITE {3} live{0} · {2}Example Chat{0} · {2}3 people are typing…{2}  Esc messages · Ctrl+O rooms · /mouse select text{2}
 ## links, all
 1-1 …{29}
 2-2  …{29}
@@ -2924,7 +2924,7 @@
 75-84  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move{2}
 85-94  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms{2}
 95-115  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
-116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text{2}
+116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · /mouse select text{2}
 ## rooms, plain
 1-1 …{4}
 2-2  …{4}
@@ -2950,7 +2950,7 @@
 75-84  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move{2}
 85-94  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms{2}
 95-115  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
-116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text{2}
+116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · /mouse select text{2}
 ## rooms, reason
 1-1 …{4}
 2-2  …{4}
@@ -3090,7 +3090,7 @@
 95-104  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
 105-106  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}typing…{2}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
 107-115  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
-116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text{2}
+116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · /mouse select text{2}
 ## selection, all
 1-1 …{4}
 2-2  …{4}
@@ -3332,7 +3332,7 @@
 75-84  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move{2}
 85-94  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms{2}
 95-115  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
-116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text{2}
+116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · /mouse select text{2}
 ## selection, plain
 1-1 …{4}
 2-2  …{4}
@@ -3358,7 +3358,7 @@
 75-84  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move{2}
 85-94  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms{2}
 95-115  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
-116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text{2}
+116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · /mouse select text{2}
 ## selection, reason
 1-1 …{4}
 2-2  …{4}
@@ -3498,7 +3498,7 @@
 95-104  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
 105-106  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}typing…{2}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
 107-115  MESSAGES {4} live{0} · {2}Example Chat{0} · {2}3 typing…{2}  Enter actions · i write · ? help · j/k move · ← rooms · r reply{2}
-116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · Ctrl+Y select text{2}
+116-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · r reply · /mouse select text{2}
 ## server, all
 1-1 …{29}
 2-2  …{29}
@@ -4488,7 +4488,7 @@
 64-78  WRITE {3} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  Esc messages{2}
 79-91  WRITE {3} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  Esc messages · Ctrl+O rooms{2}
 92-112  WRITE {3} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  Esc messages · Ctrl+O rooms · / commands{2}
-113-120  WRITE {3} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  Esc messages · Ctrl+O rooms · / commands · Ctrl+Y select text{2}
+113-120  WRITE {3} live{0} · {2}Example Chat{0} · {2}guest (new identity){0}  Esc messages · Ctrl+O rooms · / commands · /mouse select text{2}
 ## guest input, notice
 1-1 …{3}
 2-2  …{3}
@@ -4542,7 +4542,7 @@
 50-61  WRITE {3} a notice that needs some room on the bar{22}  
 62-76  WRITE {3} a notice that needs some room on the bar{22}  Esc messages{2}
 77-97  WRITE {3} a notice that needs some room on the bar{22}  Esc messages · Ctrl+O rooms{2}
-98-120  WRITE {3} a notice that needs some room on the bar{22}  Esc messages · Ctrl+O rooms · Ctrl+Y select text{2}
+98-120  WRITE {3} a notice that needs some room on the bar{22}  Esc messages · Ctrl+O rooms · /mouse select text{2}
 ## guest input, reason
 1-1 …{3}
 2-2  …{3}
@@ -4803,8 +4803,7 @@
 49-49  WRITE {3} a notice that needs some room on the bar{22} 
 50-61  WRITE {3} a notice that needs some room on the bar{22}  
 62-76  WRITE {3} a notice that needs some room on the bar{22}  Esc messages{2}
-77-97  WRITE {3} a notice that needs some room on the bar{22}  Esc messages · Ctrl+O rooms{2}
-98-120  WRITE {3} a notice that needs some room on the bar{22}  Esc messages · Ctrl+O rooms · Ctrl+Y select text{2}
+77-120  WRITE {3} a notice that needs some room on the bar{22}  Esc messages · Ctrl+O rooms{2}
 ## held input, paused
 1-1 …{3}
 2-2  …{3}
@@ -5156,7 +5155,7 @@
 64-74  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help{2}
 75-84  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move{2}
 85-105  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms{2}
-106-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text{2}
+106-120  MESSAGES {4} live{0} · {2}Example Chat{0}  Enter actions · i write · ? help · j/k move · ← rooms · /mouse select text{2}
 ## row made as
 1-1 …{4}
 2-2  …{4}

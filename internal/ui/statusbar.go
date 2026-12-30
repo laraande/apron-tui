@@ -120,14 +120,14 @@ func heldShortHint(g glyphs) sanitize.Safe {
 // M2.4e1, B3); a
 // notice or the held hint in their place; and the outbox's count, dnd
 // and the pause. On the welcome screen, only "no servers", or a notice
-// (Ctrl+Y's) in its place.
+// in its place.
 func (m *Shell) statusLeft(w int, top mode) statusParts {
 	g := m.glyphs()
 	left := statusParts{itemSt: stPlain}
 	if m.welcome {
 		left.items = []sanitize.Safe{sanitize.Line("no servers")}
 		if n := m.notice; n != nil {
-			// Ctrl+Y's (B4 of M2.4g), in its place.
+			// In its place.
 			left.items, left.itemSt, left.cut = []sanitize.Safe{n.text}, n.st, true
 		}
 		return left

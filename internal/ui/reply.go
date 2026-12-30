@@ -113,7 +113,7 @@ func (m *Shell) dropLink(ref roomRef) {
 		return
 	}
 	d.reply = nil
-	if len(d.text.draft) == 0 && d.edit == nil {
+	if len(d.text.draft) == 0 && d.edit == nil && !d.text.canUndo() {
 		delete(m.drafts, ref)
 		return
 	}

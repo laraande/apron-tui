@@ -50,7 +50,7 @@ var Settings = []Setting{
 		"true: ASCII glyphs; false: line glyphs. Unset: from the locale (ASCII when it is not UTF-8)."},
 	// Slice M2.4g, B9.
 	{"mouse", "Display", "true",
-		"true: taps and the wheel go to apron-tui. false: the terminal's own text selection works. Ctrl+Y or /mouse changes it until apron-tui quits."},
+		"true: taps and the wheel go to apron-tui. false: the terminal's own text selection works. /mouse changes it until apron-tui quits."},
 	// Slice M3.10l, B9.
 	{"terminal_links", "Display", "true",
 		"true: a web address in a message or in the o view is a link the terminal opens (Cmd-click or tap). false: it is text only."},

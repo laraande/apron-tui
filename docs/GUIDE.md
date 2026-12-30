@@ -54,6 +54,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Apron links](#apron-links)
 - [Writing](#writing)
   - [Typing and sending](#typing-and-sending)
+  - [Deleting and undo](#deleting-and-undo)
   - [Unsent messages](#unsent-messages)
   - [Pasting](#pasting)
   - [Replies](#replies)
@@ -337,16 +338,20 @@ address that is no terminal link, still does. While
 `Cmd-click or tap a web address to open it`.
 
 apron-tui takes the mouse, so the terminal's own text selection does not work
-while it does. `Ctrl+Y` (or `/mouse` in the input) gives the mouse back to the
-terminal, to select and copy text, until you press it again or quit (to copy
-one message, `y` is usually enough: see [Copying a
-message](#copying-a-message-y)); the status bar says `mouse off · Ctrl+Y turns
-it back on`, then `mouse on`, and its hint ends with `Ctrl+Y select text`, or
-`mouse off · Ctrl+Y` while it is off (where the bar is wide enough). The views
-(`v`, `o`) and the server panel give the mouse to the terminal while they are
-open (but while there is a
-[picture to move over](#the-picture-over-the-whole-screen)), and `Ctrl+Y` does
-nothing there or while a yes/no question is open.
+while it does. `/mouse` gives the mouse back to the terminal, to select and
+copy text, until you run it again or quit (to copy one message, `y` is usually
+enough: see [Copying a message](#copying-a-message-y)); the status bar says
+`mouse off · /mouse turns it back on`, then `mouse on`. Its hint ends with
+`/mouse select text`, or `mouse off · /mouse` while it is off (where the bar
+is wide enough). Where `/` opens no [command
+line](#a-command-with-a-draft-in-the-input) (in `WRITE` with text in the
+draft, and in `MESSAGES` or `ROOMS` while an edit, a title or the command
+line is open) the hint says nothing about the mouse while it is on, and
+`mouse off` while it is off. The welcome screen, which has no commands,
+leaves the mouse to the terminal, whatever `mouse` says. The views (`v`, `o`)
+and the server panel give the mouse to the terminal while they are open (but
+while there is a
+[picture to move over](#the-picture-over-the-whole-screen)).
 
 With the mouse off, some terminals send the wheel as arrow keys. Those act as
 `Up` and `Down`, so scrolling on past the newest message goes back to the
@@ -397,7 +402,8 @@ room listings, rooms appear as their messages arrive, named by their id.
 room. `n` on a message or in the sidebar cursor, or `Alt+A` anywhere, goes to
 the next unread room (a muted one only when it holds a mention of you);
 `1`–`9` in selection mode (or `Alt+1`–`Alt+9`, where the terminal sends it) go
-to that row. `Ctrl+O` or `Ctrl+K` opens the switcher: type part of a room's
+to that row. `Ctrl+O` or `Ctrl+K` (with no text after the cursor) opens the
+switcher: type part of a room's
 name, move with `↑`/`↓` (or `Ctrl+P`/`Ctrl+N`), and `Enter` goes there. With
 nothing typed it starts on the room you were in before, so `Ctrl+O` `Enter`
 flips between two rooms. A room you read without joining is not one of them:
@@ -1350,7 +1356,7 @@ size has no `Enter`. Where the picture is then larger than the screen:
 The first line says at the right how far you are, such as
 `actual size · 40% down, 0% across`, or in a narrow window `40%↓ 0%→`. While
 there is something to move over, the mouse is apron-tui's, so your terminal
-can't select then; `Ctrl+Y` does nothing in the view. With the mouse off before
+can't select then. With the mouse off before
 you opened it, apron-tui does not take the wheel; a terminal that sends arrow
 keys for the wheel then still moves the picture. On the whole picture, on one
 that fits and in the text, the mouse stays with your terminal. Clicks and taps
@@ -1957,8 +1963,8 @@ view (`↑ 5 more`); on a screen of 4 to 7 rows, which has no rule, the input
 shows one line, and the status bar says how many are out of view at its right,
 where the key hint goes ([Layouts by width](#layouts-by-width) says what keeps
 its place there). `←`/`→` move in the text, `↑`/`↓` move between the rows on
-screen, `Backspace` (or `Ctrl+H`) deletes, and `Ctrl+U` deletes the line the
-cursor is on.
+screen, and `Backspace` (or `Ctrl+H`) deletes ([Deleting and
+undo](#deleting-and-undo) has the other deletions).
 
 A long line breaks between words, where the same text would break in a message
 (after a hyphen too); a word wider than a row is split. Spaces at a break stay
@@ -1991,6 +1997,47 @@ a time, and `Ctrl+W` deletes a word. In screen, `Ctrl+A` is screen's own key:
 press `Ctrl+A` then `a`. With a completion list open, a key that moves closes
 it, but for `↑` and `↓`, which move its choice; `Ctrl+W`, `Alt+Backspace` and
 `Delete` leave it to follow the text.
+
+### Deleting and undo
+
+| Key | What it does |
+|---|---|
+| `Ctrl+K` | Deletes from the cursor to the end of the line you typed. At the end of a line with more lines under it, nothing |
+| `Ctrl+U` | Deletes from the start of the line you typed to the cursor. At a line's start, nothing |
+| `Ctrl+Y` | Puts back what was deleted |
+| `Ctrl+Z` | Undoes the last change of the text |
+
+With no text after the cursor, `Ctrl+K` opens the room switcher instead, as
+`Ctrl+O` does. After it deleted, the status bar says `deleted to the end ·
+Ctrl+Y puts it back` (`Ctrl+Y puts it back` in a narrow window), and a
+`Ctrl+K` within a second does nothing, so that the key held down opens no
+switcher.
+
+To clear a draft of several lines, go to its end and press `Ctrl+U`, then
+`Backspace` to join the line above, and so on; `Ctrl+Z` brings the text back,
+and `Ctrl+Y` the last deletion.
+
+`Ctrl+Y` inserts what `Ctrl+K`, `Ctrl+U`, `Ctrl+W` or `Alt+Backspace` deleted
+last (not `Backspace` or `Delete`). Deletions one after another, with the
+cursor and text left as they are between them, are put back as one. It can be
+pressed again and again, one for every text, and in any room, until apron-tui
+quits. It inserts as a paste does, without a paste's question: a title takes
+one line.
+
+`Ctrl+Z` takes back one step: a word typed with the spaces after it, a run of
+`Backspace` or of `Delete`, or one paste, deletion, list choice or message
+taken from [the input history](#commands-and-completion). Each draft, edit,
+title and command line has its own steps (the last 200), which stay with it
+while you are in another room and go when it is sent, run or cancelled. It
+never brings back what was sent, dropped or cancelled, and it stops where the
+text was replaced or joined by something else: `e` on an unsent message or a
+failed save, a refused command put back, a line that a sign-in or `/join`
+took out, two drafts joined. There is no redo.
+
+Outside the input `Ctrl+U`, `Ctrl+Y` and `Ctrl+Z` do nothing, and `Ctrl+K`
+opens the room switcher, as `Ctrl+O` does. `Alt` with one of these four
+keys, where `Alt` is `Esc` and then the key and the `Esc` stays in the input,
+does nothing.
 
 Each room keeps its own draft while apron-tui runs.
 
@@ -2206,7 +2253,7 @@ A line that starts with `/` is a command (not while you edit a message: see
 ([Unread messages](#unread-messages)), `/reconnect` (as `Ctrl+T`: [Other
 keys](#other-keys)), `/refresh` (reads a room you have not joined again:
 [Reading without joining](#reading-without-joining); in any other room it says
-`only in a room not joined`), `/mouse` (as `Ctrl+Y`: [Mouse](#mouse)), `/prefs`
+`only in a room not joined`), `/mouse` ([Mouse](#mouse)), `/prefs`
 (the [Preferences](#preferences-f2), as `F2`), `/keys` (the help, as `?` or
 `F1`), `/log` (opens the [server panel](#server-panel-f3), as `F3`), `/quit`
 (as `Ctrl+C`, with its question when messages are unsent or a file is being
@@ -2402,16 +2449,17 @@ text that is not one command says `a command starts with one /`.
 
 `Esc` ends the line (with a list of people, rooms or emoji open, the first
 `Esc` closes only that list), and so does deleting all its text (`Backspace`,
-`Ctrl+U`, `Ctrl+W`, `Alt+Backspace` or `Delete`; one of the last three, held
-down, then does nothing more). The other keys that edit the input edit the
-line too. When it ends you are back where you were, in the messages or the
-sidebar cursor. Three cases differ: after a `/join` of a room you are in
-already you are in the input, in that room; with the sidebar gone, or while a
-room that the command makes or joins is still to open, you are in the messages.
-If the view goes to another room meanwhile, the line is dropped and your draft
-stays with its room; when the view moved by itself and you had typed more than
-`/`, the bar says `your command in #general ended, not run` (not for a `/join`
-or `/add-server` that you ran and that still waits, nor while the command's own
+`Ctrl+U`, `Ctrl+W`, `Ctrl+K`, `Alt+Backspace` or `Delete`; a `Ctrl+W`,
+`Alt+Backspace`, `Delete` or `Ctrl+K` held down then does nothing more). The
+other keys that edit the input edit the line too; `Ctrl+Z` never empties it.
+When it ends you are back where you were, in the messages or the sidebar
+cursor. Three cases differ: after a `/join` of a room you are in already you
+are in the input, in that room; with the sidebar gone, or while a room that the
+command makes or joins is still to open, you are in the messages. If the view
+goes to another room meanwhile, the line is dropped and your draft stays with
+its room; when the view moved by itself and you had typed more than `/`, the
+bar says `your command in #general ended, not run` (not for a `/join` or
+`/add-server` that you ran and that still waits, nor while the command's own
 question is open: they go on). Scrolling or a tap goes to the messages and
 keeps the line: `/`, `i` or `Esc` returns to it, and `r`, `e` and `t` say
 `finish or Esc the command first`. While you edit a message or type a thread's
@@ -2477,23 +2525,25 @@ line as before. A paste the terminal does not mark (see [Pasting](#pasting))
 arrives as typed keys, so it can open the list, and a line break at its end
 then chooses a row instead of sending.
 
-`←`, `→`, `Ctrl+U`, `Ctrl+J`, `Shift+↑`/`Shift+↓` and `PgUp`/`PgDn` close it and
-do what they do in the input, as do the keys that move by a word, a line or a
-row (`Ctrl+A`, `Ctrl+E`, `Home`, `End` and the word keys). A list closed this
-way stays closed for that word until you press `Tab`, as after `Esc`. The keys
-that move by a word, a line or a row open no list either, nor do `↑`, `↓` and a
-tap on the draft: a word they reach from outside it waits until you type or
-press `Tab`. But a tap that comes back to the input from the messages or the
-room list shows a list that `i` would show again, if the cursor is still in its
-word. Going to another room and back opens the list of commands again, whether a
-key moved in the word or not; a `#`, `@` or `:` word then waits until you type
-or press `Tab`. `Ctrl+W`, `Alt+Backspace` and `Delete` leave the list to follow
-the text; where the terminal cannot tell `Ctrl+J` from a Return that sends `\n`,
-`Ctrl+J` is `Enter` while the list is open; `Ctrl+O`, `Ctrl+K`, `F1`, `Ctrl+/`,
-`F2` and `F3` close it and open their overlay; `Ctrl+L`, `Ctrl+T` and `Ctrl+Y`
-leave it open; `Alt` with a key it has no use for is `Esc`, then the key
-([tmux](#tmux) names the keys that then do nothing). Taps and the mouse wheel do
-nothing while it is open.
+`←`, `→`, `Ctrl+J`, `Shift+↑`/`Shift+↓` and `PgUp`/`PgDn` close it and do what
+they do in the input, as do the keys that move by a word, a line or a row
+(`Ctrl+A`, `Ctrl+E`, `Home`, `End` and the word keys). A list closed this way
+stays closed for that word until you press `Tab`, as after `Esc`. The keys that
+move by a word, a line or a row open no list either, nor do `↑`, `↓` and a tap
+on the draft: a word they reach from outside it waits until you type or press
+`Tab`. But a tap that comes back to the input from the messages or the room
+list shows a list that `i` would show again, if the cursor is still in its
+word. Going to another room and back opens the list of commands again, whether
+a key moved in the word or not; a `#`, `@` or `:` word then waits until you
+type or press `Tab`. `Ctrl+W`, `Alt+Backspace` and `Delete` leave the list to
+follow the text; where the terminal cannot tell `Ctrl+J` from a Return that
+sends `\n`, `Ctrl+J` is `Enter` while the list is open; `Ctrl+O`, `F1`,
+`Ctrl+/`, `F2` and `F3` close it and open their overlay, as does `Ctrl+K` with
+no text after the cursor (with text there it deletes, and the list follows);
+`Ctrl+U` closes it, and `Ctrl+Y` and `Ctrl+Z` close it when they change the
+text; `Ctrl+L` and `Ctrl+T` leave it open; `Alt` with a key it has no use for
+is `Esc`, then the key ([tmux](#tmux) names the keys that then do nothing).
+Taps and the mouse wheel do nothing while it is open.
 
 When the server offers its commands (the `ext:command_list` extension), they
 are listed after apron-tui's own, each as `/name hint` with its description:
@@ -2728,7 +2778,7 @@ shown or applied either), and otherwise it says `<server> has no status.`
 
 `F2` (or `,` in selection mode and the sidebar cursor) shows every setting of
 `config.toml` with the value in effect, where it comes from (`config.toml`,
-`default`, the locale, `NO_COLOR`, or `/set`, `Ctrl+Y` or `/mouse` until
+`default`, the locale, `NO_COLOR`, or `/set` or `/mouse` until
 quit), what it does and the values it takes; whether the record in Rex's
 panels is on; and, for each server, what it holds: your status, notifications
 paused, muted rooms.
@@ -2812,21 +2862,23 @@ that key: in the input, apron-tui takes an `Alt` key it has no use for as
 sending](#typing-and-sending)), so `Esc` then one of those keys typed quickly
 moves or deletes a word. Where the `Esc` stays in the input (it closed a list,
 or cancelled a reply, an edit or a thread's title), `Delete`, `Home`, `End`,
-`Ctrl+A`, `Ctrl+E`, `Ctrl+W`, `Ctrl+←` and `Ctrl+→` do nothing after it: `Esc`
-then `Delete` typed quickly cancels the reply and deletes no text. `Esc` then
-`↑` can arrive as `Alt+↑`, the previous room; your draft stays in the room you
-left. For [`y`](#copying-a-message-y), [`o`](#the-links-of-a-message-o) and the
-sign-in link to reach your clipboard, tmux needs `set -g set-clipboard on`. For
-sharp pictures it needs `set -g allow-passthrough on`: see [Image
-previews](#image-previews).
+`Ctrl+A`, `Ctrl+E`, `Ctrl+W`, `Ctrl+K`, `Ctrl+U`, `Ctrl+Y`, `Ctrl+Z`, `Ctrl+←`
+and `Ctrl+→` do nothing after it: `Esc` then `Delete` typed quickly cancels the
+reply and deletes no text. `Esc` then `↑` can arrive as `Alt+↑`, the previous
+room; your draft stays in the room you left. For [`y`](#copying-a-message-y),
+[`o`](#the-links-of-a-message-o) and the sign-in link to reach your clipboard,
+tmux needs `set -g set-clipboard on`. For sharp pictures it needs
+`set -g allow-passthrough on`: see [Image previews](#image-previews).
 
 ### zellij
 
 In zellij, until you lock it, its default keys take `Ctrl+T`, `Ctrl+N`,
 `Ctrl+P`, `Ctrl+H`, `Ctrl+O`, `Alt+Up` and `Alt+Down` for zellij itself, so
 they don't reach apron-tui. Each has another way: `/reconnect` in the input
-for `Ctrl+T`; `Ctrl+K` for `Ctrl+O`; `Ctrl+K`, `n`, or `1`–`9` in selection
-mode or the sidebar cursor, to change rooms;
+for `Ctrl+T`; `Ctrl+K` for `Ctrl+O` (in the input only with no text after the
+cursor: with text there it deletes, so press `Esc` first, to the messages);
+`Ctrl+K`, `n`, or `1`–`9` in selection mode or the
+sidebar cursor, to change rooms;
 `↑`/`↓` in the switcher, the history list and the command list; `Ctrl+R` for
 the input history; `Backspace` for `Ctrl+H`, except in a terminal that sends
 `^H` for Backspace. It takes `Alt+←`, `Alt+→` and `Alt+F` too: `Ctrl+←` and

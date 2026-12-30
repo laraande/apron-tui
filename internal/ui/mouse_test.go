@@ -29,6 +29,12 @@ func noFileWrites(t *testing.T, m *Shell) {
 	}
 }
 
+// slashMouse turns capture off or on with /mouse (M4.1d1, B17).
+func slashMouse(m *Shell) tea.Cmd {
+	keys(m, typed("/mouse")...)
+	return keys(m, "enter")
+}
+
 // C1: capture is on at the start, and the View asks for cell motion.
 func TestMouseOnAtStart(t *testing.T) {
 	for _, w := range []int{100, 72, 44} {
@@ -37,9 +43,9 @@ func TestMouseOnAtStart(t *testing.T) {
 			t.Errorf("%d columns: MouseMode %v, want cell motion", w, got)
 		}
 	}
-	// The welcome screen and a terminal too small follow the setting too
-	// (B7).
-	if got := shellWith(Options{}, 72, 24, nil).View().MouseMode; got != tea.MouseModeCellMotion {
+	// The welcome screen leaves the mouse to the terminal (M4.1d1, B19); a
+	// terminal too small follows the setting (B7).
+	if got := shellWith(Options{}, 72, 24, nil).View().MouseMode; got != tea.MouseModeNone {
 		t.Errorf("welcome: MouseMode %v", got)
 	}
 	if got := mouseShell(Options{}, 20, 5).View().MouseMode; got != tea.MouseModeCellMotion {
@@ -47,41 +53,32 @@ func TestMouseOnAtStart(t *testing.T) {
 	}
 }
 
-// C2, B4: Ctrl+Y and /mouse turn capture off and on, with their notices;
-// /mouse with a word after it says it takes none and changes nothing.
-// Nothing but the notice's tick comes back: nothing is written.
+// C2, B4: /mouse turns capture off and on, with its notices (M4.1d1, B17);
+// with a word after it it says it takes none and changes nothing. Nothing
+// but the notice's tick comes back: nothing is written.
 func TestMouseToggle(t *testing.T) {
 	m, _ := outShell(Options{}, 100, 30)
 	noFileWrites(t, m)
-	cmd := keys(m, "ctrl+y")
-	if m.View().MouseMode != tea.MouseModeNone || cmd == nil {
-		t.Fatalf("Ctrl+Y: MouseMode %v", m.View().MouseMode)
-	}
-	if bar := statusBar(m); !strings.Contains(bar, "mouse off · Ctrl+Y turns it back on") {
-		t.Errorf("off: %q", bar)
-	}
-	cmd = keys(m, "ctrl+y")
-	if m.View().MouseMode != tea.MouseModeCellMotion || cmd == nil {
-		t.Fatalf("Ctrl+Y again: MouseMode %v", m.View().MouseMode)
-	}
-	if bar := statusBar(m); !strings.Contains(bar, " mouse on ") {
-		t.Errorf("on: %q", bar)
-	}
-
-	keys(m, typed("/mouse")...)
-	cmd = keys(m, "enter")
+	cmd := slashMouse(m)
 	if m.View().MouseMode != tea.MouseModeNone || cmd == nil || len(m.draft) != 0 {
 		t.Fatalf("/mouse: MouseMode %v, draft %q", m.View().MouseMode, string(m.draft))
 	}
 	if h := m.historyHere(); !slices.Equal(h, []string{"/mouse"}) {
 		t.Errorf("history %q", h)
 	}
-	if bar := statusBar(m); !strings.Contains(bar, "mouse off · Ctrl+Y turns it back on") {
-		t.Errorf("/mouse off: %q", bar)
+	if bar := statusBar(m); !strings.Contains(bar, "mouse off · /mouse turns it back on") {
+		t.Errorf("off: %q", bar)
+	}
+	cmd = slashMouse(m)
+	if m.View().MouseMode != tea.MouseModeCellMotion || cmd == nil {
+		t.Fatalf("/mouse again: MouseMode %v", m.View().MouseMode)
+	}
+	if bar := statusBar(m); !strings.Contains(bar, " mouse on ") {
+		t.Errorf("on: %q", bar)
 	}
 	keys(m, typed("/mouse on")...)
 	keys(m, "enter")
-	if m.View().MouseMode != tea.MouseModeNone || string(m.draft) != "/mouse on" {
+	if m.View().MouseMode != tea.MouseModeCellMotion || string(m.draft) != "/mouse on" {
 		t.Errorf("/mouse on: MouseMode %v, draft %q", m.View().MouseMode, string(m.draft))
 	}
 	if bar := statusBar(m); !strings.Contains(bar, "/mouse takes nothing after it") {
@@ -118,10 +115,7 @@ func TestMouseOffInViewAndPanel(t *testing.T) {
 			want = tea.MouseModeNone
 		}
 		for name, open := range map[string][]string{"view": {"esc", "v"}, "panel": {"f3"}} {
-			m := mouseShell(Options{}, 100, 24)
-			if off {
-				keys(m, "ctrl+y")
-			}
+			m := mouseShell(Options{MouseOff: off}, 100, 24)
 			keys(m, open...)
 			if top := m.top(); top != modeView && top != modeServer {
 				t.Fatalf("%s: top %v", name, top)
@@ -141,16 +135,15 @@ func TestMouseOffInViewAndPanel(t *testing.T) {
 	}
 }
 
-// B5: Ctrl+Y works in the help, the Preferences, the switcher and the
-// history popup, which stay open; while a question is open it does
-// nothing.
+// M4.1d1, B17: Ctrl+Y does nothing in the help, the Preferences, the
+// switcher and the history popup, which stay open, nor under a question.
 func TestMouseToggleWhere(t *testing.T) {
 	for name, open := range map[string][]string{"help": {"f1"}, "prefs": {"f2"}, "switcher": {"ctrl+k"}, "history": {"ctrl+r"}} {
 		m := mouseShell(Options{}, 100, 24)
 		keys(m, open...)
 		top := m.top()
 		keys(m, "ctrl+y")
-		if !m.mouseOff || m.top() != top || m.View().MouseMode != tea.MouseModeNone {
+		if m.mouseOff || m.top() != top || m.View().MouseMode != tea.MouseModeCellMotion {
 			t.Errorf("%s: off %v, top %v", name, m.mouseOff, m.top())
 		}
 	}
@@ -166,13 +159,13 @@ func TestMouseToggleWhere(t *testing.T) {
 }
 
 // C5, B5: the hint in WRITE, MESSAGES and ROOMS on the longest hint only,
-// `Ctrl+Y select text` with capture on and `mouse off · Ctrl+Y` with it
+// `/mouse select text` with capture on and `mouse off · /mouse` with it
 // off; the overlays and a question show none.
 func TestMouseHint(t *testing.T) {
 	for _, off := range []bool{false, true} {
-		want := "Ctrl+Y select text"
+		want := "/mouse select text"
 		if off {
-			want = "mouse off · Ctrl+Y"
+			want = "mouse off · /mouse"
 		}
 		for name, ks := range map[string][]string{"insert": nil, "select": {"esc"}, "rooms": {"esc", "h"}} {
 			m := mouseShell(Options{}, 130, 24)
@@ -184,7 +177,7 @@ func TestMouseHint(t *testing.T) {
 			// At 72 columns the longest hint does not fit: the mouse's
 			// goes first, the mode's own keys stay.
 			feed(m, tea.WindowSizeMsg{Width: 72, Height: 24})
-			if bar := statusBar(m); strings.Contains(bar, "Ctrl+Y") || !strings.Contains(bar, "i write") && name != "insert" {
+			if bar := statusBar(m); strings.Contains(bar, "mouse") || !strings.Contains(bar, "i write") && name != "insert" {
 				t.Errorf("%s at 72 (off %v): %q", name, off, bar)
 			}
 		}
@@ -192,21 +185,21 @@ func TestMouseHint(t *testing.T) {
 			m := mouseShell(Options{}, 100, 24)
 			m.mouseOff = off
 			keys(m, ks...)
-			if bar := statusBar(m); strings.Contains(bar, "Ctrl+Y") {
+			if bar := statusBar(m); strings.Contains(bar, "/mouse") {
 				t.Errorf("%s (off %v): %q", name, off, bar)
 			}
 		}
 		m := mouseShell(Options{}, 100, 24)
 		m.mouseOff = off
 		feed(m, tea.PasteMsg{Content: strings.Repeat("line\n", 30)})
-		if bar := statusBar(m); strings.Contains(bar, "Ctrl+Y") {
+		if bar := statusBar(m); strings.Contains(bar, "/mouse") {
 			t.Errorf("question (off %v): %q", off, bar)
 		}
 	}
 }
 
 // TestMouseGolden pins the status bar's hint with capture on and off, in
-// WRITE, MESSAGES and ROOMS, and the notice of Ctrl+Y (B4, B5).
+// WRITE, MESSAGES and ROOMS, and the notice of /mouse (B4, B5).
 func TestMouseGolden(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -214,15 +207,15 @@ func TestMouseGolden(t *testing.T) {
 		keys []string
 	}{
 		{"insert-on", 100, nil},
-		{"insert-off", 100, []string{"ctrl+y", "x"}},
+		{"insert-off", 100, []string{"/", "m", "o", "u", "s", "e", "enter", "x"}},
 		{"select-on", 130, []string{"esc"}},
-		{"select-off", 130, []string{"ctrl+y", "esc"}},
+		{"select-off", 130, []string{"/", "m", "o", "u", "s", "e", "enter", "esc"}},
 		{"select100", 100, []string{"esc"}},
 		{"rooms-on", 100, []string{"esc", "h"}},
-		{"rooms-off", 100, []string{"ctrl+y", "esc", "h"}},
-		{"notice-off", 100, []string{"ctrl+y"}},
-		{"notice-on", 100, []string{"ctrl+y", "ctrl+y"}},
-		{"insert-off72", 72, []string{"ctrl+y", "x"}},
+		{"rooms-off", 100, []string{"/", "m", "o", "u", "s", "e", "enter", "esc", "h"}},
+		{"notice-off", 100, []string{"/", "m", "o", "u", "s", "e", "enter"}},
+		{"notice-on", 100, []string{"/", "m", "o", "u", "s", "e", "enter", "/", "m", "o", "u", "s", "e", "enter"}},
+		{"insert-off72", 72, []string{"/", "m", "o", "u", "s", "e", "enter", "x"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := mouseShell(Options{}, tc.w, 24)
@@ -239,13 +232,13 @@ func TestMouseOffAtStart(t *testing.T) {
 	if got := m.View().MouseMode; got != tea.MouseModeNone {
 		t.Errorf("MouseMode %v, want none", got)
 	}
-	if bar := statusBar(m); !strings.Contains(bar, "mouse off · Ctrl+Y") {
+	if bar := statusBar(m); !strings.Contains(bar, "mouse off · /mouse") {
 		t.Errorf("%q", bar)
 	}
 }
 
 // C6, B9: the Preferences show mouse in effect and where it comes from:
-// the default, config.toml, or Ctrl+Y or /mouse until quit.
+// the default, config.toml, or /mouse until quit.
 func TestPrefsMouseRow(t *testing.T) {
 	f := false
 	for _, tc := range []struct {
@@ -256,14 +249,14 @@ func TestPrefsMouseRow(t *testing.T) {
 	}{
 		{"default", nil, false, "mouse true default"},
 		{"file", &f, false, "mouse false config.toml"},
-		{"ctrl+y", nil, true, "mouse false Ctrl+Y or /mouse, until quit"},
-		{"file then ctrl+y", &f, true, "mouse true Ctrl+Y or /mouse, until quit"},
+		{"/mouse", nil, true, "mouse false /mouse, until quit"},
+		{"file then /mouse", &f, true, "mouse true /mouse, until quit"},
 	} {
 		p, o := samplePrefs()
 		p.Mouse, o.MouseOff = tc.file, tc.file != nil && !*tc.file
 		m := prefsShell(o, 100, 60)
 		if tc.toggle {
-			keys(m, "ctrl+y")
+			slashMouse(m)
 		}
 		keys(m, "f2")
 		if s := strings.Join(strings.Fields(prose(m)), " "); !strings.Contains(s, tc.want) {
@@ -273,7 +266,7 @@ func TestPrefsMouseRow(t *testing.T) {
 }
 
 // C7, B9: a reload that changes mouse sets capture to it, replacing a
-// Ctrl+Y toggle; one that leaves it keeps the toggle.
+// /mouse toggle; one that leaves it keeps the toggle.
 func TestPrefsReloadMouse(t *testing.T) {
 	off, on := false, true
 	reloadTo := func(v *bool) func() PrefsReload {
@@ -297,10 +290,10 @@ func TestPrefsReloadMouse(t *testing.T) {
 	} {
 		m := prefsShell(reloadable(reloadTo(tc.to)), 100, 30)
 		if tc.toggle {
-			keys(m, "ctrl+y")
+			slashMouse(m)
 		}
 		if tc.name == "false replaces a toggle back on" {
-			keys(m, "ctrl+y") // off, then on again: as the file said
+			slashMouse(m) // off, then on again: as the file said
 		}
 		run(m, keys(m, "f2", "r"))
 		if m.mouseOff != tc.wantOff {
@@ -464,7 +457,7 @@ func TestMouseTapRule(t *testing.T) {
 // question, or under the help.
 func TestMouseWhereNothing(t *testing.T) {
 	for name, set := range map[string]func(m *Shell){
-		"capture off": func(m *Shell) { keys(m, "ctrl+y") },
+		"capture off": func(m *Shell) { slashMouse(m) },
 		"too small":   func(m *Shell) { feed(m, tea.WindowSizeMsg{Width: 20, Height: 6}) },
 		"question":    func(m *Shell) { feed(m, tea.PasteMsg{Content: strings.Repeat("line\n", 30)}) },
 		"help":        func(m *Shell) { keys(m, "f1") },

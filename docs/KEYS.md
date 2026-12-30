@@ -81,10 +81,10 @@ The status bar says `WRITE` here.
 | A word left, right | `Alt+←`, `Alt+→`, `Ctrl+←`, `Ctrl+→`, `Alt+B`, `Alt+F` | now | The Mac's and the shell's keys |
 | Delete the word before | `Ctrl+W`; `Alt+Backspace` | now | Every shell |
 | Delete the character after | `Delete` | now | Its usual meaning |
-| Delete to the end of the line | `Ctrl+K`, with text after the cursor | M4.1 | Every shell. With no text after the cursor it opens the room switcher: see [below](#choices-that-were-close). At the end of a line with more lines under it, it does nothing |
-| Delete to the start of the line | `Ctrl+U` | M4.1 | Most shells; pairs with `Ctrl+K`. Today it deletes the whole line |
-| Put back what was deleted | `Ctrl+Y` | M4.1 | Bash, Claude Code, WeeChat and irssi. Today it turns the mouse on or off |
-| Undo | `Ctrl+Z` | M4.1 | `Cmd+Z` everywhere else |
+| Delete to the end of the line | `Ctrl+K`, with text after the cursor | now | Every shell. With no text after the cursor it opens the room switcher: see [below](#choices-that-were-close). At the end of a line with more lines under it, it does nothing |
+| Delete to the start of the line | `Ctrl+U` | now | Most shells; pairs with `Ctrl+K`. |
+| Put back what was deleted | `Ctrl+Y` | now | Bash, Claude Code, WeeChat and irssi. |
+| Undo | `Ctrl+Z` | now | `Cmd+Z` everywhere else |
 | Write in your editor | `Ctrl+X` then `Ctrl+E`; `Ctrl+G` | M4.1 | Both as in Claude Code, the first also in bash. zellij, and Chrome on a Mac, take `Ctrl+G` |
 | Search what you sent | `Ctrl+R` | now | Every shell |
 | Complete a name or command | `Tab` | now | Every shell |
@@ -125,7 +125,7 @@ directly or in the menu that `Enter` opens.
 | Action | Key | Built | Why |
 |---|---|---|---|
 | **Go to a room by name** | `Ctrl+O` | now | Works whatever you have typed. A view and the reactions need `Esc` first |
-| The same | `Ctrl+K`, unless there is text after the cursor | M4.1 | Slack, Discord, Element and gomuks. Today it always does this |
+| The same | `Ctrl+K`, unless there is text after the cursor | now | Slack, Discord, Element and gomuks |
 | Next, previous room | `Ctrl+N`, `Ctrl+P` | now | WeeChat and irssi |
 | Next, previous room | `Alt+↓`, `Alt+↑` | now | Five of the six chat apps. `Ctrl+R` finds what you sent |
 | Next unread room | `n` on a message or in the room list; `Alt+A` | now | A common action that had no key. `Alt+A` as in WeeChat, irssi and gomuks |
@@ -165,21 +165,15 @@ directly or in the menu that `Enter` opens.
 | Preferences | `,` outside the input; `F2` | now | `Cmd+,` in Slack, Element and Signal |
 | Preferences | `/prefs` | now | Works while writing in every terminal |
 | Server panel and log | `F3`, `/log` | now | Rare |
-| Mouse on or off | `/mouse` | now | Rare. `Ctrl+Y` goes in M4.1 |
+| Mouse on or off | `/mouse` | now | Rare |
 | Reconnect now | `/reconnect`; `Ctrl+T` | now | Rare. `Ctrl+T` does something only while a server is disconnected, when the status bar names it |
 | Redraw | `Ctrl+L` | now | Every shell |
 | Quit | `Ctrl+C`; `/quit` | now | Asks first when something is unsent |
 
 ## What changes in M4.1
 
-All of this lands before the first release, so nobody has to learn a key
-twice. The table lists what is still to move.
-
-| Today | From M4.1 |
-|---|---|
-| `Ctrl+K` always opens the room switcher | `Ctrl+O` always does; `Ctrl+K` deletes when there is text after the cursor |
-| `Ctrl+U` deletes the whole line | Deletes to its start |
-| `Ctrl+Y` turns the mouse on or off | Puts back deleted text; the mouse is `/mouse` |
+All of M4.1's key changes land before the first release, so nobody has to learn
+a key twice.
 
 `Ctrl+U` was also to open a member list in an empty input. That was never
 built, and is dropped: the list, once built, is `/members`.
@@ -194,7 +188,7 @@ only when text follows the cursor. `Ctrl+Y` and `Ctrl+Z` bring that back.
 
 **`Ctrl+O` for rooms.** No chat app we looked at uses it for this, but it
 is the one key that works whatever is in the input. zellij takes it: there,
-use `Ctrl+K`.
+use `Ctrl+K`, with no text after the cursor or outside the input.
 
 **`Alt+↑` and `Alt+↓` for rooms.** The risk is tmux, where `Esc` and a
 quick `↑` can arrive as `Alt+↑` and change the room. Your draft stays in
@@ -280,7 +274,7 @@ What the guidance says:
 
 | What | Takes | Use instead |
 |---|---|---|
-| zellij, unless locked | `Ctrl+` `G` `P` `T` `N` `H` `S` `O` `B` `Q`; `Alt` with an arrow, and with several letters, `F` among them | `Ctrl+←`, `Ctrl+→` and `Alt+B` for a word; `Ctrl+K` for rooms, `Ctrl+X` `Ctrl+E` for the editor, `n` and `1`–`9` on a message |
+| zellij, unless locked | `Ctrl+` `G` `P` `T` `N` `H` `S` `O` `B` `Q`; `Alt` with an arrow, and with several letters, `F` among them | `Ctrl+←`, `Ctrl+→` and `Alt+B` for a word; `Ctrl+K` for rooms (with no text after the cursor, or outside the input), `Ctrl+X` `Ctrl+E` for the editor, `n` and `1`–`9` on a message |
 | Chrome on a Mac, in every app | `Ctrl+G`, for Gemini | `Ctrl+X` `Ctrl+E`; or turn it off in Chrome: Settings, Gemini in Chrome, "Show Gemini in Mac menu bar and turn on keyboard shortcut on Mac" |
 | screen | `Ctrl+A` | `Home`, or `Ctrl+A` then `a` |
 | tmux | `Ctrl+B`; holds `Esc` for a moment | `↑` in an empty input |

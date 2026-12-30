@@ -418,7 +418,7 @@ func TestCompletionCloses(t *testing.T) {
 	if m.compShown() || len(m.draft) != 0 {
 		t.Errorf("past the /: shown %v, draft %q", m.compShown(), string(m.draft))
 	}
-	// Ctrl+U deletes the line.
+	// Ctrl+U deletes from the line's start to the cursor.
 	m, _ = compShell()
 	keys(m, typed("/re")...)
 	cpress(m, "ctrl+u")
@@ -448,8 +448,8 @@ func TestCompletionCloses(t *testing.T) {
 }
 
 // C10 (B9): Ctrl+K, F1, F2 and F3 close it and open their overlay;
-// Ctrl+L, Ctrl+T and Ctrl+Y act and leave it open; Ctrl+C quits; Alt+k
-// closes it and types k.
+// Ctrl+L and Ctrl+T act and leave it open, as does Ctrl+Y with nothing to
+// put back; Ctrl+C quits; Alt+k closes it and types k.
 func TestCompletionOtherKeys(t *testing.T) {
 	for _, tc := range []struct {
 		key, stack string

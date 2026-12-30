@@ -112,14 +112,14 @@ func (m *Shell) keyNewline(k string) tea.Cmd {
 			// in the browser check of the mockup).
 			return m.sendDraft()
 		}
-		m.insert("\n")
+		m.typeIn("\n")
 		if !m.sawCR {
 			// The hint (decision 3A): until a \r arrives, or /set return.
 			m.lfHint = true
 		}
 		return nil
 	}
-	m.insert("\n")
+	m.typeIn("\n")
 	return nil
 }
 
@@ -539,7 +539,14 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 	if m.drafts == nil {
 		m.drafts = map[roomRef]draftState{}
 	}
-	if len(m.draft) > 0 && m.draftAt.id == "" && m.viewRoom(m.cur) != nil {
+	// N6; M4.1d1, B4: text typed and emptied again takes its steps along,
+	// unless a draft waits in the room: then they go.
+	if m.draftAt.id == "" && len(m.draft) == 0 && m.viewRoom(m.cur) != nil {
+		if d := m.drafts[m.cur]; len(d.text.draft) > 0 || d.edit != nil || d.text.canUndo() {
+			m.startAnew()
+		}
+	}
+	if (len(m.draft) > 0 || m.canUndo()) && m.draftAt.id == "" && m.viewRoom(m.cur) != nil {
 		// Text typed where there was no room goes with the view to the
 		// room that becomes current (N6; brief fix-room-change-draft,
 		// F2). A draft already parked in that room (one left there when
@@ -550,12 +557,12 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 		m.comp.closed = false
 		m.draftWent.from, m.draftWent.to = m.draftAt, m.cur
 		d := m.drafts[m.cur]
+		delete(m.drafts, m.cur)
 		if d.edit != nil {
 			// An edit parked in that room ends (M3.5a2, B5): the draft it
 			// set aside takes the typed text, which is never the
 			// message's. Changes it held are not kept, and the status
 			// bar says so (the re-check's interim, docs/BACKLOG.md).
-			delete(m.drafts, m.cur)
 			switch {
 			case d.edit.thread: // M3.7a2, B11: also the prefill unchanged
 				cmd = m.say(titleUnused(m.roomName(m.cur.srv, m.cur.id)), stWarn)
@@ -565,16 +572,15 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 			d = d.edit.aside
 		}
 		if len(d.text.draft) > 0 {
-			delete(m.drafts, m.cur)
-			typed := m.draft
+			under := m.draft
 			m.replaceText(d.text.draft)
 			m.reply = d.reply
-			cmd = tea.Batch(cmd, m.insert("\n"+string(typed)))
+			cmd = tea.Batch(cmd, m.insert("\n"+string(under)))
 			m.setPos(len(m.draft))
+			m.startAnew() // M4.1d1, B5: two drafts joined
 		} else if d.reply != nil {
 			// A reply parked in the room, with no text (M3.4a1, B1): the
 			// typed text goes under it.
-			delete(m.drafts, m.cur)
 			m.reply = d.reply
 		}
 		m.inTop, m.draftAt, m.aim = 0, m.cur, rowAim{}
@@ -591,7 +597,8 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 		// code review).
 		cmd = m.endGoneEdit(m.draftAt)
 	}
-	if len(m.draft) > 0 || m.reply != nil || m.edit != nil {
+	// M4.1d1, B4: an emptied draft is kept for its steps.
+	if len(m.draft) > 0 || m.reply != nil || m.edit != nil || m.canUndo() {
 		m.drafts[m.draftAt] = draftState{m.draftText, m.reply, m.edit}
 	} else {
 		delete(m.drafts, m.draftAt)
