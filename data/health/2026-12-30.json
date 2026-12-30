@@ -1,22 +1,22 @@
 {
  "date": "2026-12-30",
- "commit": "f13559a152864cbe3dd8093cd97266031de403eb",
+ "commit": "88ba8acd98840f585826dc26aef17e1501406ae2",
  "lines": {
   "ci": 1620,
-  "docs": 78103,
+  "docs": 78399,
   "integration": 1993,
-  "production": 64822,
-  "testdata": 27407,
+  "production": 65640,
+  "testdata": 27470,
   "testinfra": 3287,
-  "tests": 183522,
+  "tests": 185396,
   "tooling": 22219,
   "website": 22622
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 30714,
-   "tests": 88898
+   "code": 31317,
+   "tests": 90578
   },
   {
    "path": "internal/client",
@@ -30,7 +30,7 @@
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3357,
+   "code": 3362,
    "tests": 16442
   },
   {
@@ -79,6 +79,11 @@
    "tests": 1194
   },
   {
+   "path": "internal/sendfile",
+   "code": 541,
+   "tests": 625
+  },
+  {
    "path": "internal/preview",
    "code": 514,
    "tests": 1904
@@ -87,11 +92,6 @@
    "path": "internal/debuglog",
    "code": 478,
    "tests": 915
-  },
-  {
-   "path": "internal/sendfile",
-   "code": 331,
-   "tests": 431
   },
   {
    "path": "internal/addr",
@@ -137,8 +137,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3834,
- "avg_cyclo": 5.26,
+ "funcs": 3866,
+ "avg_cyclo": 5.29,
  "hot": [
   {
    "score": 106,
@@ -285,22 +285,22 @@
    "at": "internal/render/markdown.go:667"
   },
   {
+   "score": 44,
+   "pkg": "ui",
+   "func": "(*Shell).compKey",
+   "at": "internal/ui/completion.go:648"
+  },
+  {
    "score": 43,
    "pkg": "client",
    "func": "(*loop).changeIdentity",
    "at": "internal/client/identity.go:158"
   },
   {
-   "score": 43,
-   "pkg": "ui",
-   "func": "(*Shell).compKey",
-   "at": "internal/ui/completion.go:634"
-  },
-  {
    "score": 42,
    "pkg": "ui",
    "func": "(*Shell).update",
-   "at": "internal/ui/shell.go:1050"
+   "at": "internal/ui/shell.go:1056"
   }
  ],
  "biggest": [
@@ -313,20 +313,20 @@
    "lines": 1253
   },
   {
+   "file": "internal/ui/shell.go",
+   "lines": 1247
+  },
+  {
    "file": "internal/ui/outbox.go",
    "lines": 1242
   },
   {
-   "file": "internal/ui/shell.go",
-   "lines": 1239
+   "file": "internal/ui/completion.go",
+   "lines": 1134
   },
   {
    "file": "internal/ui/input.go",
    "lines": 1081
-  },
-  {
-   "file": "internal/client/loop.go",
-   "lines": 1071
   }
  ]
 }
