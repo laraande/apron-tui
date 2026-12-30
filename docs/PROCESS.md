@@ -311,8 +311,8 @@ through the fix lane. What differs from a slice:
   record how a conflict is resolved (below):
 
   ```sh
-  mkdir -p -m 700 ~/.local/state/apron-tui/chain &&
-  S=$(mktemp -d ~/.local/state/apron-tui/chain/rebase-XXXXXX) &&
+  mkdir -p -m 700 ~/.local/state/apron-tui-tools &&
+  S=$(mktemp -d ~/.local/state/apron-tui-tools/rebase-XXXXXX) &&
   python3 -I -B .claude/scripts/rebase.py --worktree <worktree> --scratch "$S/wt"
   ```
 

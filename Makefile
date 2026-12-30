@@ -141,7 +141,9 @@ worktree-prune:
 # the page; if it cannot start, the page redraws on its next run. gh runs
 # without GH_TOKEN, so it uses the keyring's sign-in. The temp directory
 # is left in $TMPDIR: it holds only the public pull request lists and the
-# numbers pushed.
+# numbers pushed. The retros are in ~/.local/state/apron-tui-tools/runs; a
+# machine that still has them in the app's state folder, under chain/runs,
+# moves that folder there once.
 ROI_ZONE := America/Los_Angeles
 roi:
 	@env -u GH_TOKEN gh auth status >/dev/null 2>&1 || { echo "make roi: gh is not signed in (env -u GH_TOKEN gh auth status); run gh auth login" >&2; exit 1; }
@@ -149,7 +151,7 @@ roi:
 	since=$$(TZ=$(ROI_ZONE) date -v-27d +%F 2>/dev/null || TZ=$(ROI_ZONE) date -d '27 days ago' +%F) && \
 	env -u GH_TOKEN gh pr list --state all --limit 1000 --json number,title,createdAt,mergedAt,state,headRefName,changedFiles,files > "$$tmp/prs.json" && \
 	.github/scripts/roi-files.sh "$$tmp/prs.json" "$$tmp/files" && \
-	go run ./tools/roi -projects "$$HOME/.claude/projects" -match apron-tui -runs "$$HOME/.local/state/apron-tui/chain/runs" \
+	go run ./tools/roi -projects "$$HOME/.claude/projects" -match apron-tui -runs "$$HOME/.local/state/apron-tui-tools/runs" \
 		-prs "$$tmp/prs.json" -files "$$tmp/files" -kinds .github/roi-kinds.json -since "$$since" -zone $(ROI_ZONE) -out "$$tmp/roi" && \
 	.github/scripts/roi-push.sh "$$tmp/roi" && \
 	{ env -u GH_TOKEN gh workflow run pages.yml --ref main || echo "make roi: warning: could not start the Pages workflow; roi.html redraws on its next run" >&2; }
