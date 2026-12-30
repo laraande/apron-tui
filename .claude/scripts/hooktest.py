@@ -131,7 +131,7 @@ def run_docs(commands):
 
 
 class Files:
-    """The test files running now, each in a process group of its own, so that
+    """The test files (racetest.py: the go test commands) running now, each in a process group of its own, so that
     stop reaches what a test started too."""
 
     def __init__(self):
@@ -254,8 +254,8 @@ def interrupt(signum, frame):
     raise KeyboardInterrupt
 
 
-def run_main(argv):
-    """main, for a process of its own: SIGTERM and SIGHUP stop it as Ctrl+C does."""
+def run_main(argv, main=main):
+    """main (racetest.py passes its own), for a process of its own: SIGTERM and SIGHUP stop it as Ctrl+C does."""
     for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(s, interrupt)
     try:
