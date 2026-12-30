@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 784,
+  "head": "e889a5bc8dc3229321c5e3bd8717e373ae0bb6b4",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "88ba8acd98840f585826dc26aef17e1501406ae2",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-30T15:30:50-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m4.2a3.hc",
+      "sha256": "918677af8b2000896ca600b4137d915c981e50be5e8946030b7935ed149b72d6",
+      "checks": [
+        {
+          "label": "after a quick upload no row is left, and d asks about the message",
+          "result": "pass"
+        },
+        {
+          "label": "the help says that d cancels an upload",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=784",
+  "published_by": "laraande"
+}
