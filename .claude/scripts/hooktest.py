@@ -17,7 +17,8 @@ and HEAD to the working tree (commits, uncommitted edits, untracked files,
 both sides of a rename) is one of
 
   - under cmd/ or internal/, but not internal/archtest/ (a test here reads
-    it);
+    it). For a test file of internal/ui, test_racetest.py runs instead: it
+    checks that racetest.py's parts fit the tests' names;
   - handcheck/*.hc;
   - an .md file that .github/scripts/docs-coupled.txt does not list as
     `full`. The commands it gives for such files run instead, each once,
@@ -49,7 +50,10 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 DIRS = (".claude/hooks", ".claude/skills/slice-brief", ".claude/scripts", ".claude/workflows")
 MAX_JOBS = 6  # measured 2026-12-29: 87 s instead of 242; test_rebase.py alone takes 70
 COUPLED = ".github/scripts/docs-coupled.txt"
+STOPS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 STOP_WAIT = 5  # seconds a stopped test file gets to clean up
+UI_TEST = re.compile(r"internal/ui/[^/]+_test\.go")
+RACETEST = "python3 -I -B -m unittest discover -s .claude/scripts -p test_racetest.py"
 GO_TEST = re.compile(r"go test \./[A-Za-z0-9_./-]+")
 
 
@@ -73,10 +77,12 @@ def doc_command(path, lines):
 
 
 def command(path, lines):
-    """What a changed path needs: "" nothing, "full" every test, else its docs-coupled.txt command."""
+    """What a changed path needs: "" nothing, "full" every test, else the command to run instead."""
     parts = path.lower().split("/")  # a Mac's file system ignores case
     if ".claude" in parts or parts[-1] in ("claude.md", "claude.local.md") or parts[:2] == ["internal", "archtest"]:
         return "full"
+    if UI_TEST.fullmatch(path):
+        return RACETEST
     if len(parts) > 1 and parts[0] in ("cmd", "internal") or re.fullmatch(r"handcheck/[^/]+\.hc", path):
         return ""
     return doc_command(path, lines) if path.endswith(".md") else "full"
@@ -95,7 +101,7 @@ def changed(base):
 
 
 def skip(base):
-    """(whether to skip the tests, why or why not, the docs' commands to run instead)."""
+    """(whether to skip the tests, why or why not, the commands to run instead)."""
     try:
         paths = changed(base)
         with open(os.path.join(REPO, COUPLED), encoding="utf-8") as f:
@@ -116,8 +122,8 @@ def skip(base):
     return True, "only product code, scenarios and docs changed since %s" % base, commands
 
 
-def run_docs(commands):
-    """Runs the changed docs' own test commands; the exit code."""
+def run_instead(commands):
+    """Runs the changed files' own test commands; the exit code."""
     code = 0
     for cmd in commands:
         print("hook tests: %s" % cmd, flush=True)
@@ -131,8 +137,8 @@ def run_docs(commands):
 
 
 class Files:
-    """The test files (racetest.py: the go test commands) running now, each in a process group of its own, so that
-    stop reaches what a test started too."""
+    """The test files (racetest.py: the go test commands) running now, each in a
+    process group of its own, so that stop reaches what a test started too."""
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -246,17 +252,21 @@ def main(argv):
         skipped, why, commands = skip(args[1])
         print("hook tests %s: %s" % ("skipped (make hooktest runs them)" if skipped else "run", why), flush=True)
         if skipped:
-            return run_docs(commands)
+            return run_instead(commands)
     return run_all()
 
 
 def interrupt(signum, frame):
+    # A second signal would break off the stop, and leave the processes running.
+    for s in STOPS:
+        signal.signal(s, signal.SIG_IGN)
     raise KeyboardInterrupt
 
 
 def run_main(argv, main=main):
-    """main (racetest.py passes its own), for a process of its own: SIGTERM and SIGHUP stop it as Ctrl+C does."""
-    for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+    """main (racetest.py passes its own), for a process of its own: SIGTERM and
+    SIGHUP stop it as Ctrl+C does."""
+    for s in STOPS:
         signal.signal(s, interrupt)
     try:
         sys.exit(main(argv))

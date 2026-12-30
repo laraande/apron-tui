@@ -244,6 +244,22 @@ class Skip(Scratch):
         self.commit()
         self.assertSkips(True)
 
+    def test_a_changed_ui_test_runs_racetests_tests(self):
+        self.write(".claude/scripts/test_racetest.py", "print('the parts are checked')\nraise SystemExit(3)\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "racetest")
+        self.git("branch", "-f", "base")
+        for p, want in (("internal/ui/a_test.go", 1), ("internal/ui/a.go", 0), ("internal/ui/x/a_test.go", 0),
+                        ("internal/uix/a_test.go", 0)):
+            with self.subTest(path=p):
+                self.git("checkout", "-q", "-B", "work", "base")
+                self.write(p)
+                self.commit()
+                code, out = self.main("--since", "base")
+                self.assertEqual(code, want, out)
+                self.assertIn("hook tests skipped", out)
+                self.assertEqual("the parts are checked" in out, bool(want), out)
+
     def test_one_other_file_runs_them(self):
         for p in ("Makefile", "go.mod", ".claude/hooks/x.py", ".claude/skills/x/SKILL.md", ".github/a.yml",
                   "tools/roi/main.go", "internal/archtest/a_test.go", "CLAUDE.md", "internal/ui/CLAUDE.md",
