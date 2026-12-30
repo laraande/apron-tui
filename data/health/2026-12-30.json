@@ -1,22 +1,22 @@
 {
  "date": "2026-12-30",
- "commit": "db75db30dda1f546bfd73e33ecd012437cd0e929",
+ "commit": "89041466b453ff70022ba6af61afb8f657c12826",
  "lines": {
   "ci": 1620,
-  "docs": 77939,
+  "docs": 78098,
   "integration": 1993,
-  "production": 64695,
+  "production": 64822,
   "testdata": 27407,
   "testinfra": 3287,
-  "tests": 182536,
+  "tests": 183522,
   "tooling": 22215,
   "website": 22622
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 30587,
-   "tests": 87912
+   "code": 30714,
+   "tests": 88898
   },
   {
    "path": "internal/client",
@@ -137,14 +137,20 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3827,
- "avg_cyclo": 5.25,
+ "funcs": 3834,
+ "avg_cyclo": 5.26,
  "hot": [
   {
    "score": 106,
    "pkg": "ui",
    "func": "(*Shell).prefsRows",
    "at": "internal/ui/prefs.go:263"
+  },
+  {
+   "score": 80,
+   "pkg": "ui",
+   "func": "(*Shell).settle",
+   "at": "internal/ui/select.go:321"
   },
   {
    "score": 69,
@@ -169,12 +175,6 @@
    "pkg": "client",
    "func": "buildPeopleIn",
    "at": "internal/client/people.go:405"
-  },
-  {
-   "score": 62,
-   "pkg": "ui",
-   "func": "(*Shell).settle",
-   "at": "internal/ui/select.go:313"
   },
   {
    "score": 60,
@@ -306,7 +306,7 @@
  "biggest": [
   {
    "file": "internal/ui/pane.go",
-   "lines": 1443
+   "lines": 1452
   },
   {
    "file": "internal/client/outbox.go",
