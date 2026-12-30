@@ -41,7 +41,8 @@ Eight lists:
    it doesn't show falls back to its last commit's date.
 6. Worktrees `make worktree-prune` would offer (worktree.survey): this
    machine's branch worktrees whose PR has merged with nothing left in
-   them; the others are counted, not listed.
+   them; and those locked by a session that is gone, which keeps
+   worktree-prune from offering them; the others are counted, not listed.
 7. PLAN rows left `in review` whose pull requests have all merged
    (docs/PLAN.md, any table with a Status column; the numbers from the
    row's PR cell, or from its Status where the table has no PR cell;
@@ -546,14 +547,15 @@ def report(run, snap, now, days, worktrees=None, windows=None):
             print("   %s: %dd since its last %s, %s" % (c(b, 60), age, src, what))
     if worktrees is not None:
         print()
-        print("6. Worktrees make worktree-prune would offer (PR merged, nothing left)")
+        print("6. Worktrees make worktree-prune would offer (PR merged, nothing left), and those locked by a session that is gone")
         got = worktrees()
         if got is None:
             failed = True
             print("   incomplete: git worktree list failed")
         else:
             offer = [w for w in got if not w["reasons"]]
-            if not offer:
+            left = [w for w in got if w.get("lock") == "gone"]
+            if not offer and not left:
                 print("   none")
             for w in offer:
                 print("   %s: %s, #%d merged" % (c(w["path"], 80), c(w["branch"], 60), w["pr"]))
@@ -561,7 +563,10 @@ def report(run, snap, now, days, worktrees=None, windows=None):
             if gh_failed:
                 failed = True
                 print("   incomplete: gh failed for %d worktree(s)" % len(gh_failed))
-            kept = len(got) - len(offer) - len(gh_failed)
+            for w in left:
+                print("   %s: %s, locked by a session that is gone (worktree.py locks says how to clear it)"
+                      % (c(w["path"], 80), c(w["branch"], 60)))
+            kept = len(got) - len(offer) - len(gh_failed) - len(left)
             if kept:
                 print("   (%d other branch worktree(s) kept: make worktree-prune says why)" % kept)
     print()

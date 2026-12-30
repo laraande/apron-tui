@@ -516,9 +516,10 @@ names", below):
   session made with `make worktree` is not asked about. In a headless
   run (`claude -p`), where nobody can answer, the call is refused. The
   main checkout on `main`, a detached worktree and other repositories
-  are left alone. It doesn't see two sessions in the same worktree, a
-  file changed through Bash, nor a commit or push in a command it can't
-  follow (its docstring lists them).
+  are left alone. It doesn't see two sessions in the same worktree
+  (that is what a claim is for: "Who holds a worktree"), a file changed
+  through Bash, nor a commit or push in a command it can't follow (its
+  docstring lists them).
 
 - **`protect-paths.py`** acts only on a call made by a `builder`
   agent (the hook input's `agent_type`). It refuses an Edit, Write or
@@ -623,6 +624,30 @@ format (an idle name too), so rex's own tab names are never copied, and
 it never replaces a title out of this format, so a name given with
 `/rename` is kept; outside rex it does nothing.
 
+### Who holds a worktree
+
+A worktree's lock (`git worktree lock`) names the Claude Code session
+that works in it. `make worktree` locks a new one. A session that goes
+on in one that exists claims it first: pr-ready, step 0, does, and so do
+the other skills that can start in one (slice-brief, fix-brief,
+tools-session, fix-session). `handoff` releases it as the session ends.
+From the main checkout:
+
+```sh
+python3 -I -B .claude/scripts/worktree.py locks               # who holds each
+python3 -I -B .claude/scripts/worktree.py claim <worktree>    # take it
+python3 -I -B .claude/scripts/worktree.py release <worktree>  # let it go
+```
+
+`claim` and `release` refuse a worktree that another running session
+holds, and one whose holder they can't judge. A session that ended
+without `handoff` leaves its lock: `claim` takes it over, and `locks`
+names it, as do `make worktree-prune` and `/maintain` for a worktree on
+a branch, with the command that clears it or where to find it. Only
+sessions on this machine, under the same Claude Code config folder, are
+seen: any other reads as gone, so its lock can be taken over. The
+script's docstring says how it tells whether one still runs.
+
 ## Safety
 
 ### Protected paths
@@ -698,7 +723,7 @@ and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 | `rebase.py` | the planner; pr-ready, step 4 ("Rebasing a branch"); `--dry-run yes`: the workflow's final check |
 | `fold.py` | `rehearse`: the workflow's final check and pr-ready, step 4, for a slice's claim `rebase.py` refuses; its helpers: `rebase.py` |
 | `fix_lane.py` | `rebase.py`; pr-ready, step 4 ("Fixes"); `move`: fix-brief, during pr-ready step 4; imported by `fold.py`, `worktree.py` and `check_brief.py --staged` |
-| `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune`; `scratch` by hand (CLAUDE.md, Testing standard); imported by `maintain.py` and `rebase.py` |
+| `worktree.py` | `make worktree`, `worktree-done`, `worktree-prune`; `scratch` by hand (CLAUDE.md, Testing standard); `claim`, `release` and `locks`: the session skills, pr-ready and handoff ("Who holds a worktree"); imported by `maintain.py` and `rebase.py` |
 | `entries.py` | reads a backlog with its entries: the `tools-session`, `fix-session`, `bug-report` and `maintain` skills; imported by `fix_lane.py`, `rebase.py`, `maintain.py` and `check_brief.py` |
 | `next_pr.py` | the merge watch (pr-ready, step 5): which PR merges next; imported by `maintain.py` |
 | `maintain.py` | the `maintain` skill (`report`); `plan`: a slice's start (slice-brief, step 4), and the `tools-session` skill for a tooling milestone's row |

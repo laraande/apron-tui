@@ -139,6 +139,12 @@ class LaneGuardTest(unittest.TestCase):
         self.bind(self.a, session="s2")
         self.assertIsNotNone(self.edit(self.b, session="s2"))
 
+    def test_a_second_worktree_this_session_claimed_still_asks(self):
+        self.bind(self.a)
+        git(self.main, "worktree", "lock", "--reason",
+            "in use by Claude Code session s1 since today (worktree.py claim); unlock once it is gone", self.b)
+        self.assertIsNotNone(self.edit(self.b))
+
     def test_other_commands_and_the_own_worktree_pass(self):
         self.bind(self.a)
         for cmd in ("git -C %s status" % self.b, "git -C %s log --grep commit" % self.b, "ls %s" % self.b,

@@ -31,8 +31,13 @@ one pass for private data and security claims (pr-ready's docs and
 records row), so a fresh session costs more than it saves.
 
 1. **Finish what a merge leaves.** First, whatever the PR's state,
-   unlock the worktree (`git worktree unlock <worktree>`): `make
-   worktree` locked it for its session, which ends here. Unlocked,
+   unlock the worktree, from the main checkout (`python3 -I -B
+   .claude/scripts/worktree.py release <worktree>`): `make worktree`, or
+   `worktree.py claim` in a session that went on with it, locked it for
+   its session, which ends here. If it refuses, tell the user what it
+   printed. When that says another session holds the worktree, or that
+   the holder is not known, leave the lock and the worktree alone; when
+   it is no linked worktree, it was removed already. Unlocked,
    `worktree-done` and `worktree-prune` still keep a worktree whose PR
    hasn't merged or that holds unpushed or uncommitted work.
    If the branch's PR has merged:
@@ -96,7 +101,10 @@ records row), so a fresh session costs more than it saves.
    tools session, the `docs/TOOLING.md` Now entry `tools-session` ranks
    first; for a fix session, the Bugs entry `fix-session` ranks first.
    Any other session has no queue. With no queue, or an empty one, say
-   so and let the user choose. A long-form
+   so and let the user choose. Before the prompt names a worktree that
+   exists, look at who holds it (`python3 -I -B
+   .claude/scripts/worktree.py locks`): one held by a running session is
+   that session's work, so name the next task instead. A long-form
    prompt ends with this line: "Work only on this, in this worktree;
    tell me about anything else you find." Side work found this session is
    queued, never put in the prompt ("after this, separately: ..."):
@@ -162,6 +170,9 @@ records row), so a fresh session costs more than it saves.
    it starts with a skill that names it (tools-session, fix-session,
    slice-brief, bug-report, pr-ready); a long-form prompt whose
    first step runs none of them begins with naming the tab
-   (`rex window rename <name>`, the name docs/PROCESS.md gives).
+   (`rex window rename <name>`, the name docs/PROCESS.md gives), and,
+   when it goes on in a worktree that exists, with claiming it
+   (`python3 -I -B .claude/scripts/worktree.py claim <worktree>`; if it
+   refuses, stop and tell the user what it printed).
 6. **Say it.** Tell the user, in a few lines: what was finished, the
    prompt in a code block, and "clear now" (`/clear`).
