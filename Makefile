@@ -141,7 +141,9 @@ worktree-prune:
 # the page; if it cannot start, the page redraws on its next run. gh runs
 # without GH_TOKEN, so it uses the keyring's sign-in. The temp directory
 # is left in $TMPDIR: it holds only the public pull request lists and the
-# numbers pushed.
+# numbers pushed. The retros are in ~/.local/state/apron-tui-tools/runs; a
+# machine that still has them in the app's state folder, under chain/runs,
+# moves that folder there once.
 ROI_ZONE := America/Los_Angeles
 roi:
 	@env -u GH_TOKEN gh auth status >/dev/null 2>&1 || { echo "make roi: gh is not signed in (env -u GH_TOKEN gh auth status); run gh auth login" >&2; exit 1; }
