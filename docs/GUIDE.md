@@ -303,7 +303,16 @@ and a second tap opens its menu. A tap on a failure row (`history
 unavailable`) selects it, and a second tap tries again, or opens its menu while
 it is being tried again or once the server keeps no history. A tap on a
 message's reactions shows who reacted (the `v` view), and a tap on `↓ N newer
-messages` goes to the newest. A tap on the input goes back to it.
+messages` goes to the newest.
+
+A tap on the input goes back to it, and a tap on the draft's text also puts the
+cursor before the character you tapped (on either half of a wide one): one tap,
+from the messages or the room list too. A tap on the prompt, or left of a row's
+text, goes to the row's start, and one past the end of a row goes where `End`
+would. If the draft, the room or the rows shown changed while your finger was
+down, or a message's menu had just closed by itself, the tap only goes back to
+the input. If a list, a question or an overlay was open when you pressed or when
+you let go, the tap does nothing. There is no double tap or drag to select.
 
 A tap on a file card's `p: preview`, `p: close` or `p: try again` does what
 [`p`](#image-previews) does on that card's message, at the first tap, also
@@ -1943,9 +1952,19 @@ third of the screen, and then the rule above it says how many lines are out of
 view (`↑ 5 more`); on a screen of 4 to 7 rows, which has no rule, the input
 shows one line, and the status bar says how many are out of view at its right,
 where the key hint goes ([Layouts by width](#layouts-by-width) says what keeps
-its place there). `←`/`→` move in the text, `↑`/`↓` move between its lines,
-`Backspace` (or `Ctrl+H`) deletes, and `Ctrl+U` deletes the line the cursor is
-on.
+its place there). `←`/`→` move in the text, `↑`/`↓` move between the rows on
+screen, `Backspace` (or `Ctrl+H`) deletes, and `Ctrl+U` deletes the line the
+cursor is on.
+
+A long line breaks between words, where the same text would break in a message
+(after a hyphen too); a word wider than a row is split. Spaces at a break stay
+at the end of their row, and those that do not fit are not shown. `↑` and `↓`
+keep the column over shorter rows while you press only them; any other key, a
+paste, a click or the wheel, or a new terminal width starts from the cursor's
+column again. In a draft that holds text, `↑` stays on the first row, and `↓` on
+the last. In an empty input `↓` does nothing, and `↑` goes to the messages, or
+edits your newest one with `up_edits_last` in
+[Settings](CONFIGURATION.md#settings).
 
 Further moves and deletions, for the input only:
 
@@ -1966,7 +1985,8 @@ words. Not every terminal sends `Home`, `End`, the `Ctrl` arrows or a key with
 which key does the same, if one does. `←` and `→` always work, a character at
 a time, and `Ctrl+W` deletes a word. In screen, `Ctrl+A` is screen's own key:
 press `Ctrl+A` then `a`. With a completion list open, a key that moves closes
-it; `Ctrl+W`, `Alt+Backspace` and `Delete` leave it to follow the text.
+it, but for `↑` and `↓`, which move its choice; `Ctrl+W`, `Alt+Backspace` and
+`Delete` leave it to follow the text.
 
 Each room keeps its own draft while apron-tui runs.
 
@@ -2371,17 +2391,19 @@ then chooses a row instead of sending.
 do what they do in the input, as do the keys that move by a word, a line or a
 row (`Ctrl+A`, `Ctrl+E`, `Home`, `End` and the word keys). A list closed this
 way stays closed for that word until you press `Tab`, as after `Esc`. The keys
-that move by a word, a line or a row open no list either: a word they reach from
-outside it waits until you type or press `Tab`. Going to another room and back
-opens the list of commands again, whether a key moved in the word or not; a `#`,
-`@` or `:` word then waits until you type or press `Tab`. `Ctrl+W`,
-`Alt+Backspace` and `Delete` leave the list to follow the text; where the
-terminal cannot tell `Ctrl+J` from a Return that sends `\n`, `Ctrl+J` is `Enter`
-while the list is open; `Ctrl+O`, `Ctrl+K`, `F1`, `Ctrl+/`, `F2` and `F3` close
-it and open their overlay; `Ctrl+L`, `Ctrl+T` and `Ctrl+Y` leave it open; `Alt`
-with a key it has no use for is `Esc`, then the key ([tmux](#tmux) names the
-keys that then do nothing). Taps and the mouse wheel do nothing while it is
-open.
+that move by a word, a line or a row open no list either, nor do `↑`, `↓` and a
+tap on the draft: a word they reach from outside it waits until you type or
+press `Tab`. But a tap that comes back to the input from the messages or the
+room list shows a list that `i` would show again, if the cursor is still in its
+word. Going to another room and back opens the list of commands again, whether a
+key moved in the word or not; a `#`, `@` or `:` word then waits until you type
+or press `Tab`. `Ctrl+W`, `Alt+Backspace` and `Delete` leave the list to follow
+the text; where the terminal cannot tell `Ctrl+J` from a Return that sends `\n`,
+`Ctrl+J` is `Enter` while the list is open; `Ctrl+O`, `Ctrl+K`, `F1`, `Ctrl+/`,
+`F2` and `F3` close it and open their overlay; `Ctrl+L`, `Ctrl+T` and `Ctrl+Y`
+leave it open; `Alt` with a key it has no use for is `Esc`, then the key
+([tmux](#tmux) names the keys that then do nothing). Taps and the mouse wheel do
+nothing while it is open.
 
 When the server offers its commands (the `ext:command_list` extension), they
 are listed after apron-tui's own, each as `/name hint` with its description:

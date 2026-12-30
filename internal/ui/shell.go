@@ -465,6 +465,8 @@ type Shell struct {
 	drafts      map[roomRef]draftState
 	draftAt     roomRef
 	inTop       int
+	inputs      uint64 // the user's keys, pastes, presses and wheel events
+	aim         rowAim // the column of Up and Down (M4.1c, B6)
 	inCache     inputCache
 	// mentions are the mention spans of the draft as last scanned (B8).
 	mentions mentionCache
@@ -996,6 +998,9 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
+		if msg.Width != m.width {
+			m.aim = rowAim{} // M4.1c, B6
+		}
 		m.width, m.height = msg.Width, msg.Height
 	case tea.BackgroundColorMsg:
 		m.bg = msg.Color
@@ -1008,6 +1013,7 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		}
 	case tea.KeyPressMsg:
 		m.wheelHeld = false // M3.12e2, B15
+		m.inputs++
 		away := !m.inMessages()
 		cmd := m.key(msg)
 		if away && m.inMessages() && m.isReturn(msg.String()) {
@@ -1018,6 +1024,7 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	case tea.MouseClickMsg, tea.MouseReleaseMsg, tea.MouseMotionMsg, tea.MouseWheelMsg:
 		switch msg.(type) {
 		case tea.MouseClickMsg, tea.MouseWheelMsg:
+			m.inputs++                // M4.1c, B6
 			m.inputAfterLink("")      // M3.10a3, B11
 			m.menuEnter = time.Time{} // M4.1e2, B10: as another key
 		}
@@ -1027,6 +1034,7 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	case browserEnded:
 		return m.browserFailed(msg)
 	case tea.PasteMsg:
+		m.inputs++                // M4.1c, B6
 		m.inputAfterLink("")      // M3.10a3, B11
 		m.menuEnter = time.Time{} // M4.1e2, B10: as another key
 		if m.welcome && m.top() != modeConfirm {

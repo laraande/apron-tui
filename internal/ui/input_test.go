@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -326,7 +327,7 @@ func TestDraftPerRoom(t *testing.T) {
 
 // The input's editing keys (the M2.3a mockup's smaller choices): Left and
 // Right by grapheme cluster and over line breaks, Up and Down by the
-// draft's lines, Backspace a whole cluster, Ctrl+U the cursor's line; Up
+// rows on screen (M4.1c; here each line is one row), Backspace a whole cluster, Ctrl+U the cursor's line; Up
 // in an empty input is still selection mode.
 func TestEditingKeys(t *testing.T) {
 	m, _ := inputShell(Options{}, 100, 30)
@@ -474,6 +475,8 @@ func FuzzInputLayout(f *testing.F) {
 	for _, s := range []string{"", "hello", "a\r\nb\rc\n", "\x1b[2J\u202e\u009b\t", "\U0001F468\u200d\U0001F469\u200d\U0001F467中文", strings.Repeat("中", 50) + "\n\n", "\u0301\u0301e\u0301"} {
 		f.Add(s, uint8(10), uint8(3))
 	}
+	f.Add("abcd efgh    ij", uint8(2), uint8(4))
+	f.Add("\U0001F3FC0 00", uint8(1), uint8(0)) // a skin tone alone
 	f.Fuzz(func(t *testing.T, s string, w, at uint8) {
 		width := int(w)%80 + 2
 		m := NewShell(oneServer(), Options{})
@@ -486,15 +489,50 @@ func FuzzInputLayout(f *testing.F) {
 		b := m.bounds()
 		pos := b[int(at)%len(b)]
 		rows, cr, cc := inputLayout(m.draft, pos, width)
-		if cr < 0 || cr >= len(rows) || cc < 0 || cc > width {
+		if cr < 0 || cr >= len(rows) || cc < 0 || cc >= width {
 			t.Fatalf("%q w %d at %d: cursor %d,%d in %d rows", s, width, pos, cr, cc, len(rows))
 		}
+		if err := wholeRows(rows, m.draft); err != "" {
+			t.Fatalf("%q w %d: %s", s, width, err)
+		}
 		for _, r := range rows {
-			if sanitize.StringWidth(r.text) > width && utf8.RuneCountInString(r.text) > 1 {
-				t.Fatalf("%q w %d: row %q is %d cells", s, width, r.text, sanitize.StringWidth(r.text))
+			// Over the width both as text and as drawn: a skin tone with no
+			// base draws fewer cells than its text (it is on a ◌), and some
+			// typed characters draw more than the layout counts
+			// (docs/backlog/bugs/, "An Arabic number sign in the draft").
+			n := min(sanitize.StringWidth(r.drawn()), dimRange(r, 0, 0, nil).width())
+			if n > width && utf8.RuneCountInString(r.drawn()) > 1 {
+				t.Fatalf("%q w %d: row %q draws %d cells", s, width, r.text, n)
 			}
 		}
 	})
+}
+
+// wholeRows says what is wrong with rows as draft's, "" for nothing: every
+// character is in exactly one row, each row starting where the one before
+// it ends or after a line break, and what a row leaves out is spaces
+// (M4.1c, B2).
+func wholeRows(rows []inputRow, draft []rune) string {
+	var all strings.Builder
+	next := 0
+	for i, r := range rows {
+		if r.off == next+1 {
+			all.WriteByte('\n')
+			next++
+		}
+		if r.off != next {
+			return fmt.Sprintf("row %d starts at %d, not %d", i, r.off, next)
+		}
+		all.WriteString(r.text)
+		next += utf8.RuneCountInString(r.text)
+		if rest := r.text[len(r.drawn()):]; strings.Trim(rest, " ") != "" {
+			return fmt.Sprintf("row %q leaves out %q", r.text, rest)
+		}
+	}
+	if all.String() != string(draft) {
+		return fmt.Sprintf("rows hold %q of %q", all.String(), string(draft))
+	}
+	return ""
 }
 
 // N116: the client runs exactly /set return cr|lf and /add-server itself

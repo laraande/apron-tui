@@ -68,8 +68,8 @@ const (
 	// The input's editing keys (slice M2.3a).
 	actLeft       // the cursor back one character
 	actRight      // the cursor on one character
-	actLineUp     // the cursor to the line above, in a draft of several lines
-	actLineDown   // the cursor to the line below
+	actLineUp     // the cursor to the row above, in a draft
+	actLineDown   // the cursor to the row below
 	actDeleteLine // Ctrl+U on a draft: delete the cursor's line
 	// /set return cr|lf (slice M2.3a): the one command before M3's.
 	actSetReturn
@@ -502,8 +502,8 @@ var bindings = []row{
 	// not name it (shownKeys).
 	{act: actDeleteWord, name: "Edit the input", keys: []binding{always("ctrl+w", inInput), extra("alt+backspace", inInput), extra("ctrl+alt+h", inInput)}, works: true, help: "Delete the word before"},
 	{act: actDeleteAfter, name: "Edit the input", keys: []binding{always("delete", inInput)}, works: true, help: "Delete the character after"},
-	{act: actLineUp, name: "Edit the input", keys: []binding{always("up", inInput)}, works: true, help: "Line above, in a draft"},
-	{act: actLineDown, name: "Edit the input", keys: []binding{always("down", inInput)}, works: true, help: "Line below, in a draft"},
+	{act: actLineUp, name: "Edit the input", keys: []binding{always("up", inInput)}, works: true, help: "Row above, in a draft"},
+	{act: actLineDown, name: "Edit the input", keys: []binding{always("down", inInput)}, works: true, help: "Row below, in a draft"},
 	{act: actDeleteLine, name: "Edit the input", keys: []binding{always("ctrl+u", inInput)}, works: true, help: "Delete the line"},
 	{act: actSetReturn, name: "Return key", commands: []string{"/set return"}, works: true, help: "What Return does: cr, or lf where it sends \\n", fallback: falls(fallSet, "/set")},
 	{act: actAddServer, name: "Add a server", commands: []string{"/add-server"}, works: true, help: "Sign in to the server at <address>", fallback: falls(fallNone, "/add-server")},
