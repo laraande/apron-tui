@@ -560,7 +560,7 @@ class BriefToPr(unittest.TestCase):
                            "re-check": finding("R1"), "second code review": finding("F9"),
                            "hand check": HC_GREEN})
         out = self.run_script(FIX_ARGS, results)
-        self.assertEqual(self.labels(out)[-3:], ["second code review", "final check", "hand check"])
+        self.assertEqual(self.labels(out)[-3:], ["re-check", "second code review", "hand check"])
         self.assertEqual(self.labels(out).count("hand check"), 1)
 
     def test_the_hand_check_runs_when_only_the_first_fix_moved_head(self):
@@ -736,11 +736,35 @@ class BriefToPr(unittest.TestCase):
     def test_the_final_check_runs_once_after_the_last_fix(self):
         moved = dict(FIXED, nontest_changed=True, head="d" * 40, fixed=["F1"])
         results = clean(**{"code review": finding("F1"), "fix": moved,
-                           "re-check": finding("R1"), "second code review": finding("F9"),
+                           "re-check": NONE, "second code review": NONE,
                            "hand check": HC_GREEN})
         out = self.run_script(FIX_ARGS, results)
         self.assertEqual(self.labels(out)[-3:], ["second code review", "final check", "hand check"])
         self.assertEqual(self.labels(out).count("final check"), 1)
+        self.assertEqual(out["result"]["not_run"], [])
+
+    def test_findings_left_to_the_planner_skip_the_final_check(self):
+        # The run of #754 spent 16 minutes on it, then pr-ready fixed what
+        # the last reviews had left and ran the same checks again.
+        moved = dict(FIXED, nontest_changed=True, head="d" * 40, fixed=["F1"])
+        for over in ({"re-check": finding("R1"), "second code review": NONE},
+                     {"re-check": NONE, "second code review": finding("F9")},
+                     {"re-check": None, "second code review": finding("F9", code=False)}):
+            out = self.run_script(FIX_ARGS, clean(**dict(
+                {"code review": finding("F1"), "fix": moved, "hand check": HC_GREEN}, **over)))
+            r = out["result"]
+            self.assertEqual(len(r["left"]), 1)
+            self.assertEqual(self.labels(out)[-2:], ["second code review", "hand check"])
+            self.assertEqual((r["status"], r["final_check"]), ("built", None))
+            dead = ["re-check"] if over["re-check"] is None else []
+            self.assertEqual(r["not_run"], dead + ["final check"])
+
+    def test_findings_left_with_no_commit_after_the_checks_skip_nothing(self):
+        # No final check was due, so none is named as not run.
+        same = dict(FIXED, nontest_changed=True)
+        out = self.run_script(FIX_ARGS, clean(**{
+            "code review": finding("F1"), "fix": same, "re-check": finding("R1"), "second code review": NONE}))
+        self.assertEqual(out["result"]["not_run"], [])
 
     def test_a_red_final_check_goes_back_to_a_fixer(self):
         fixed = dict(FIXED, head="d" * 40, fixed=["F1"])

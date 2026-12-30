@@ -118,13 +118,13 @@ A slice or a fix is built by the `brief-to-pr` workflow
 which the planner starts from slice-brief or fix-brief, step 5. The
 run does this skill's step 1 for a `.hc` scenario, steps 2 and 3,
 step 4's re-check and second code review (what they find it leaves
-unfixed, in `left`), and after the last fix a final check (`make
-check`, and `rebase.py --dry-run yes`, or `fold.py rehearse` for a
-claim it refuses, for the fold and `go test` on each commit), in
-agents. It pushes nothing, rebases nothing and opens
-no PR. When it returns `built`, the session that started it hands
-off at once, whatever its context (below), and a fresh session does
-the rest,
+unfixed, in `left`), and, when a fix of the reviews' findings committed
+after the checks and `left` is empty, a final check (`make check`, and
+`rebase.py --dry-run yes`, or `fold.py rehearse` for a claim it
+refuses, for the fold and `go test` on each commit), in agents. It
+pushes nothing, rebases nothing and opens no PR. When it returns `built`,
+the session that started it hands off at once, whatever its context (below),
+and a fresh session does the rest,
 without stopping and without asking whether to go on: the pr-ready
 tail run in the session that built ran at 250k tokens and more
 (2026-12-20).
@@ -144,9 +144,11 @@ again or for the first time, the checklist pass read by hand, item 3,
 the stale guide claims, step 0, item 2) is triaged straight into the PR
 as step 4 says, and only what step 4 names gets a round. A red still
 gets the round it needs: the hand check (item 5), an answer that changes
-something (item 8), a red `mark-ready.sh`, conform or coverage run (item
-6), a `red` run whose cause is in the branch, a failed CI check (step
-5), or the fixes of what the last re-check found (item 4). After the run
+something (item 8), a red `mark-ready.sh`, conform or coverage run, or a
+commit that fails `go test` at the fold and that rearranging commits
+does not mend (item 6), a `red` run whose cause is in the branch, a
+failed CI check (step 5), or the fixes of what the last re-check found (item
+4). After the run
 there is one re-check at most, step 4's last (item 4): what it finds is
 settled as step 4 says, and the fixes get one round, with
 `mark-ready.sh` and no re-check. The agent returns `head`,
@@ -203,11 +205,13 @@ What the run returned says where to start:
      handcheck` (step 1) when a `.hc` file changed since
      `checks.head`. The run's `handcheck`, when there is one, is that
      hand check, run on its `head`: the last fix's. A `final check`
-     in `not_run` (its agent did not return, or the fold was refused
-     or ran out of time: `final_check` says why) is covered by item
-     6's fold and `mark-ready.sh`; only when the refusal was a dirty
-     tree, first see what `git status` lists: a file a fixer forgot to
-     commit is committed, anything else goes to the user.
+     in `not_run` (the run skipped it because `left` holds findings,
+     its agent did not return, or the fold was refused or ran out of
+     time, which `final_check` then shows) is covered by item 6's fold
+     and `mark-ready.sh`, after the fixes. When the run skipped it, or
+     the refusal was a dirty tree, first see what `git status` lists,
+     before any fix round: a file a fixer forgot to commit is
+     committed, anything else goes to the user.
      Findings are triaged and fixed as step 3 says.
      A code review whose findings say the skill came back with no
      report twice is a tooling hit for `docs/TOOLING.md`, under its
@@ -299,7 +303,10 @@ What the run returned says where to start:
   rearranging of commits step 4's `rebase.py` asks for), then go on
   as for `built` from item 1, running yourself the hand check after
   the fixes that the run skipped (item 3's `make handcheck`, when a
-  `.hc` file changed since `checks.head`). A stop whose cause
+  `.hc` file changed since `checks.head`). A `red` at stage
+  `handcheck` comes after them too: fix the red (a fix round), run
+  `make handcheck` again, then go on as for `built` from item 1,
+  `left` and `not_run` included. A stop whose cause
   is the workflow's own tooling goes to `docs/TOOLING.md` as any
   tooling problem does (handoff, step 4), and the slice PR's Reviews
   names it.
