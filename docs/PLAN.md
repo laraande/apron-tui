@@ -123,6 +123,7 @@ and adds something the user can run or check.
 | **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10, but for M3.12a and b, which come before M3.10l, and c1 to c3, built beside M3.10l and before M3.10m (the user, 2026-12-26) | See a shared picture in the message pane | done |
 | **M4.1** | Editing the input: word keys, `Home` and `End`; lines broken between words, `Up` and `Down` by the rows on screen; undo, and the text in your editor — sliced | Fix a word in the middle of a long message without retyping it | in progress |
 | **M4.2** | Sending files: `/upload`, then a picture dropped or pasted into the terminal — sliced | Drop a screenshot on the terminal, type a caption, press `Enter` | next |
+| **M4.3** | Pictures without a key: shared pictures downloaded, or shown in the room, by themselves; a setting, off by default — sliced | Turn it on, and a picture a friend shares shows in the room by itself | next |
 | **M4.x** | One PR each: append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `pipe`'s `write_origins`, its first key | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
@@ -944,6 +945,36 @@ may hold several files (decision 7). `/upload` with a typed path still asks.
 - **The first release**, 0.1.0, comes once all of M4.1 is merged and the
   binary has its name (the user, 2026-12-28): docs/BACKLOG.md, "Before the
   first release". In the lanes' order that is after M4.2a and M4.2b too.
+- **M4.3** Pictures without a key (the user, 2026-12-29). Today a picture is
+  fetched only once you have opened it, with a key, a tap or the menu, as
+  agreed on 2026-12-22 (`docs/mockups/m3.12-image-previews.html`). That stays
+  the default. A setting, in `config.toml` and shown in the Preferences,
+  lets pictures be downloaded by themselves, so that `p` shows them at once,
+  or shown in the room by themselves. It comes after both lanes, so after all
+  of M4.1 and M4.2; its order among the M4.x items is the user's to set, and
+  the table's is not it. Decided: only pictures in view are fetched, never a
+  whole history, and one at a time for a server, as today. It starts with a
+  mockup and its slice list, which settle:
+  - one setting (`off`, `download`, `show`) or two;
+  - where: everywhere, or only the servers and rooms you choose, which would
+    bring `config.toml`'s first per-server section forward from M5; and
+    whether in a room open to read without joining;
+  - a size limit under the 20 MiB of `p`, and one for all of a session;
+  - `v`: the room keeps a picture at 800 by 480 at most, so `v` still
+    downloads a larger one, unless more is kept within the memory limits;
+  - that a picture you ask for goes before the automatic ones;
+  - how long one that you closed stays closed;
+  - the rows a picture takes when it comes: today what is above the newest
+    messages then moves up, which follows a key you pressed;
+  - whether a listed address on your own network counts.
+
+  The setting says its cost: with no key pressed, whoever runs a picture's
+  address sees your IP address and about when you read the message; your
+  computer contacts any address the server lists, one on your own network
+  among them; and anyone who can post in the room can make it fetch and
+  decode a file. Only the addresses of D§9.5 are contacted, as today, and the
+  memory limits hold (D§4.6). What says that nothing is fetched before a key
+  changes with it: D§8.10, D§9.5, D§12's criterion on it, and the guide.
 - **M4.x** Append embeds, with `actions` embeds; VT pre-filter and terminal
   embeds; notifications; member list and status, with room descriptions.
   The append embeds slice opens with a refactor: an item's rows made once
