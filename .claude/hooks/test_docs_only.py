@@ -278,6 +278,13 @@ def changes_job(workflow):
     return m.group(0)
 
 
+def workflow_jobs(workflow):
+    """Each job of a workflow: its name and its lines, up to the next job."""
+    text = read(os.path.join(REPO, ".github", "workflows", workflow))
+    parts = re.split(r"^  ([\w-]+):\n", text[text.index("\njobs:\n"):], flags=re.M)
+    return dict(zip(parts[1::2], parts[2::2]))
+
+
 def parse_outputs(text):
     """A $GITHUB_OUTPUT file: name=value lines and name<<DELIM blocks."""
     out, lines = {}, text.split("\n")
@@ -301,6 +308,40 @@ def parse_outputs(text):
 
 def classify_step(workflow):
     return step_run(workflow, "- id: classify")
+
+
+class JobTimeLimitTest(unittest.TestCase):
+    """Every job a required check waits for has a time limit.
+
+    Without one, a job whose runner hangs holds up its pull request for
+    GitHub's 6 hours.
+    """
+
+    def limits(self, job):
+        """The minutes a job's timeout-minutes can give: one number, or both of a condition's."""
+        m = re.search(r"^    timeout-minutes: (.*)$", job, re.M)
+        if m is None:
+            return []
+        if m.group(1).isdecimal():
+            return [int(m.group(1))]
+        m = re.fullmatch(r"\$\{\{ .* && (\d+) \|\| (\d+) \}\}", m.group(1))
+        return [int(n) for n in m.groups()] if m else []
+
+    def test_every_job_has_a_limit(self):
+        for workflow, gate in (("ci.yml", "ci-ok"), ("codeql.yml", "codeql-ok")):
+            jobs = workflow_jobs(workflow)
+            self.assertIn(gate, jobs)
+            for name, job in jobs.items():
+                with self.subTest(workflow=workflow, job=name):
+                    limits = self.limits(job)
+                    self.assertTrue(limits, "no timeout-minutes")
+                    self.assertLessEqual(max(limits), 60)
+
+    def test_go_stops_a_hung_test_first(self):
+        # Go's own limit prints where the test hung; the job's prints nothing.
+        job = workflow_jobs("ci.yml")["test"]
+        go = int(re.search(r"^        run: go test .*-timeout=(\d+)m ", job, re.M).group(1))
+        self.assertGreaterEqual(min(self.limits(job), default=0), go + 5)
 
 
 GATE = "- name: every job of the path passed"

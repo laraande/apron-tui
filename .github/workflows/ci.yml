@@ -27,6 +27,9 @@ concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
+# Every job has a timeout-minutes, well above its usual time: one whose
+# runner hangs would otherwise hold up its pull request for GitHub's 6
+# hours (#770). codeql.yml's jobs too: its codeql-ok is required as well.
 jobs:
   # A docs-only pull request (.github/scripts/docs-only.sh: every changed
   # file a *.md that no test outside internal/archtest reads, or one that
@@ -38,6 +41,7 @@ jobs:
   # required.
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       docs_only: ${{ steps.classify.outputs.docs_only }}
       tests: ${{ steps.classify.outputs.tests }}
@@ -91,6 +95,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.docs_only == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -132,6 +137,7 @@ jobs:
     if: always()
     needs: [changes, docs, test, lint, hooktest, vulncheck, build]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: every job of the path passed
         env:
@@ -174,6 +180,10 @@ jobs:
         # (CLAUDE.md).
         os: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && fromJSON('["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest"]') || fromJSON('["ubuntu-latest", "ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.os }}
+    # Above go test's -timeout below, so that a hung test is stopped by Go,
+    # which prints where it hung. With -race the job takes up to 20 minutes
+    # on Linux and 26 on macOS; on a pull request, under 4.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 25 || 45 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -209,6 +219,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -241,6 +252,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -258,6 +270,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       security-events: write # upload-sarif
@@ -308,6 +321,7 @@ jobs:
           - { goos: darwin, goarch: amd64 }
           - { goos: darwin, goarch: arm64 }
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

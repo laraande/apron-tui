@@ -347,6 +347,10 @@ command of the tests that read it, or `full`. Two checks are required to merge:
 `ci-ok` and `codeql-ok`. Each passes when everything that ran passed;
 work that didn't need to run counts as passed.
 
+Each job of the two workflows has a time limit well above its usual time
+(10 minutes; for the tests, 25 on a pull request). GitHub stops a job whose
+runner hangs at that limit, and the required check fails: run the jobs again.
+
 **Merge `main` into an open PR only when it is its turn.** The ruleset
 on `main` requires a branch to be up to date before it merges, so that
 CI has tested the PR together with everything merged before it: two PRs
