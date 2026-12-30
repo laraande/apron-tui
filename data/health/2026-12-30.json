@@ -1,22 +1,22 @@
 {
  "date": "2026-12-30",
- "commit": "0824bd596733381cbcdee9a8911bc5543b5cfa89",
+ "commit": "ddaa22c19cb45210e0fa07058c5474f6a3fdda50",
  "lines": {
   "ci": 1620,
-  "docs": 77574,
+  "docs": 77881,
   "integration": 1993,
-  "production": 64478,
-  "testdata": 27180,
+  "production": 64695,
+  "testdata": 27407,
   "testinfra": 3287,
-  "tests": 181107,
+  "tests": 182536,
   "tooling": 22215,
   "website": 22622
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 30370,
-   "tests": 86483
+   "code": 30587,
+   "tests": 87912
   },
   {
    "path": "internal/client",
@@ -126,7 +126,7 @@
   ],
   [
    "internal/ui/create.go:98,107",
-   "internal/ui/delete.go:191,200"
+   "internal/ui/delete.go:208,217"
   ],
   [
    "cmd/apron-tui/logout.go:53,59",
@@ -137,8 +137,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3815,
- "avg_cyclo": 5.24,
+ "funcs": 3827,
+ "avg_cyclo": 5.25,
  "hot": [
   {
    "score": 106,
@@ -159,22 +159,22 @@
    "at": "internal/ui/switcher.go:303"
   },
   {
+   "score": 66,
+   "pkg": "ui",
+   "func": "(*Shell).layoutItems",
+   "at": "internal/ui/pane.go:789"
+  },
+  {
    "score": 64,
    "pkg": "client",
    "func": "buildPeopleIn",
    "at": "internal/client/people.go:405"
   },
   {
-   "score": 61,
-   "pkg": "ui",
-   "func": "(*Shell).layoutItems",
-   "at": "internal/ui/pane.go:783"
-  },
-  {
-   "score": 61,
+   "score": 62,
    "pkg": "ui",
    "func": "(*Shell).settle",
-   "at": "internal/ui/select.go:307"
+   "at": "internal/ui/select.go:313"
   },
   {
    "score": 60,
@@ -300,25 +300,25 @@
    "score": 42,
    "pkg": "ui",
    "func": "(*Shell).update",
-   "at": "internal/ui/shell.go:1049"
+   "at": "internal/ui/shell.go:1050"
   }
  ],
  "biggest": [
   {
    "file": "internal/ui/pane.go",
-   "lines": 1426
+   "lines": 1443
   },
   {
    "file": "internal/client/outbox.go",
    "lines": 1253
   },
   {
-   "file": "internal/ui/shell.go",
-   "lines": 1238
+   "file": "internal/ui/outbox.go",
+   "lines": 1242
   },
   {
-   "file": "internal/ui/outbox.go",
-   "lines": 1235
+   "file": "internal/ui/shell.go",
+   "lines": 1239
   },
   {
    "file": "internal/ui/input.go",
