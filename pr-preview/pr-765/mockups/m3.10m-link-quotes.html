@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui: quoting the message a link leads to (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a walkthrough of the quote under a message link, the decisions switchable; same system as the M3.10f page
+   LAYOUT the step; the two terminals (the second with a width slider); the options; Back and Next; then every decision */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px;font-weight:700}
+.lede{max-width:72ch;margin:0 0 8px;color:var(--mut)}
+.lede b{color:var(--ink);font-weight:500}
+.stepbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:28px 0 14px}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dots button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.dots button[aria-current=step]{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.nav{font:inherit;font-size:15px;font-weight:500;min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.nav:disabled{opacity:.4;cursor:default}
+.nav:focus-visible,.dots button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ask{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:18px}
+.ask .k{font-size:13px;color:var(--mut);margin:0 0 2px;text-transform:uppercase;letter-spacing:.05em}
+.ask p{margin:0;font-size:18px}
+.typed{margin:0 0 12px;font:14px "JetBrains Mono",ui-monospace,monospace;color:var(--mut);min-height:1.5em}
+.typed b{color:var(--ink);background:color-mix(in srgb,var(--acc) 18%,transparent);padding:1px 5px;border-radius:4px}
+.pair{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,72fr);gap:20px;align-items:start}
+@media(max-width:980px){.pair{grid-template-columns:1fr}}
+.col h3{margin:0 0 6px;font-size:15px;font-weight:500;color:var(--mut)}
+.term{--tbg:#16181b;--tfg:#d7dade;--yel:#e5c07b;--blu:#61afef;--mag:#c678dd;--grn:#98c379;--cyn:#56b6c2;--red:#e06c75;--sel:#323336;background:var(--tbg);color:var(--tfg);overflow-x:auto;padding:12px 0;border-radius:10px}
+.term pre{margin:0;padding:0 12px;font:13px/1.4 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;width:max-content}
+.ln{display:block;height:1.4em;overflow:hidden}
+.note{margin:14px 0 0;font-size:15px;color:var(--mut);max-width:80ch}
+.note b{color:var(--ink);font-weight:500}
+.b{font-weight:700}.f{opacity:.55}.it{font-style:italic}
+.bi{background:var(--blu);color:var(--tbg);font-weight:700}
+.bs{background:var(--yel);color:var(--tbg);font-weight:700}
+.sl{background:var(--sel)}
+.pt{color:var(--acc);font-weight:700}
+.wa{color:var(--yel)}
+.cR{color:var(--red);font-weight:700}.cG{color:var(--grn);font-weight:700}.cC{color:var(--cyn);font-weight:700}.cM{color:var(--mag);font-weight:700}.cY{color:var(--yel);font-weight:700}
+.sum{margin-top:44px;border-top:2px solid var(--ink);padding-top:16px}
+ul.plain{padding-left:20px;max-width:82ch}
+ul.plain li{margin:4px 0}
+.foot{font-size:14px;color:var(--mut);margin-top:30px}
+code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+@media(max-width:980px){.opts{grid-template-columns:1fr}}
+.opts fieldset{border:1px solid var(--line);border-radius:12px;background:var(--card);margin:0;padding:10px 14px 14px}
+.opts legend{font-size:14px;font-weight:500;padding:0 4px}
+.opts button{display:block;width:100%;text-align:left;font:inherit;font-size:14px;min-height:40px;padding:6px 10px;margin-top:6px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
+.opts button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.opts button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.col h3 label{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.col input[type=range]{flex:1 1 140px;accent-color:var(--acc)}
+ol.dec{padding-left:24px;max-width:82ch}
+ol.dec li{margin:14px 0}
+ol.dec p{margin:2px 0}
+.rec{color:var(--ink)}.alt{color:var(--mut);font-size:15px}
+a{color:inherit;text-decoration-color:var(--acc)}
+/* the fonts join -> into one arrow; a terminal may not */
+.term pre,.opts button,code{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+.lk{color:var(--blu)}.u{text-decoration:underline}.rv{background:var(--tfg);color:var(--tbg)}
+</style>
+</head>
+<body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #765 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M3.10m link quotes</span></nav><!--/pages-index:crumbs-->
+<div class="band"><div class="wrap">
+<h1>What the linked message says</h1>
+<p class="lede">A link to a message is drawn as a short label, <code>↗ Message in #general</code>, which doesn't say what the message is about. Under the text comes a quote of it. Step through it below; the switches under the terminals change the five decisions, and the slider changes the width.</p>
+<p class="lede"><b>Agreed before this page:</b> two dim rows, first the room, the author and the time, then the first line of the text; and a quote has no quote of its own.</p>
+
+<div class="stepbar">
+  <button class="nav" id="back" type="button">← Back</button>
+  <div class="dots" id="dots" role="group" aria-label="Steps"></div>
+  <button class="nav" id="next" type="button">Next →</button>
+</div>
+<div class="ask"><p class="k" id="stepk"></p><p id="stepq"></p></div>
+<div class="pair">
+  <div class="col"><h3>Phone, 44 columns</h3><div class="term"><pre id="sP"></pre></div></div>
+  <div class="col"><h3><label for="wd"><span id="wl"></span><input id="wd" type="range" min="40" max="120" value="72"></label></h3><div class="term"><pre id="sW"></pre></div></div>
+</div>
+<p class="note" id="note"></p>
+<div class="opts" id="opts"></div>
+
+<section class="sum">
+<h2>Agreed: the five decisions</h2>
+<p class="lede">Agreed 2026-12-26: <b>A</b> in each. The others stay to compare; all five are switches above.</p>
+<ol class="dec">
+<li><b>A message apron-tui doesn't have</b> (step 3).
+<p class="rec">Agreed: <b>A</b>, no quote, and nothing is asked of the server. The label stays, and the quote appears once the message has been loaded, for example because you scrolled up to it.</p>
+<p class="alt">B: ask the server for it. The protocol has no request for one message as it is now. A history page at the message's ID gives it as it was first sent, or nothing where the server has compacted its old history, so the quote could show words that the author has since changed or deleted. Finding out would mean reading everything after it. It would also send a request just because a link came into view.</p></li>
+<li><b>How many quotes one message may have</b> (step 6).
+<p class="rec">Agreed: <b>A</b>, three, for the first three linked messages in the order of the text; the other links keep their label only. That is at most six rows. A message linked twice is quoted once.</p>
+<p class="alt">B: one. Shorter, but with two links to one room it isn't clear which of them is quoted. C: all, so one message full of links can fill a phone's screen.</p></li>
+<li><b>Long messages</b> (steps 7 and 8). A message over 30 lines is folded to its first 10.
+<p class="rec">Agreed: <b>A</b>, the quote's rows don't count, and they stay visible under the <code>more lines</code> row, as the reactions do. A quote comes and goes with another message, and that shouldn't fold the one you are reading. A folded message can then show the quote of a link in its hidden lines.</p>
+<p class="alt">B: they count and are hidden with the rest, as a file card is. A message of 29 lines folds by itself when its quote appears, and unfolds when the linked message is deleted.</p></li>
+<li><b>How the quote is marked</b> (step 13).
+<p class="rec">Agreed: <b>A</b>, by the arrow in the column where a message's own text has its bar <code>▏</code>, and no bar on the second row. A message's text can't reach that column, so nobody can type a quote of something you never said. In ASCII mode the mark is <code>^</code>; the column has no room for <code>link:</code>.</p>
+<p class="alt">B: behind the bar, as the file card is. It then differs from typed text only by being dim.</p></li>
+<li><b>Between the room and the author</b> (step 9).
+<p class="rec">Agreed: <b>A</b>, a dot: <code>#ops · Bob · 13:31</code>.</p>
+<p class="alt">B: <code>#ops › Bob · 13:31</code>, as the request had it. That sign already means a thread in a room, <code>#ops › Friday’s deploy</code>, so Bob reads as a thread.</p></li>
+</ol>
+<h2>Also agreed</h2>
+<ul class="plain">
+<li>A quote only where the link has a short label: a link to a message in a room you are in, on a server in your list. Not for one in code, one with a token, or a room you are only reading.</li>
+<li>An edit changes the quote; a delete removes it, and the label stays (steps 4 and 5). Signing out of the linked server removes the quote, and the label turns back into the address, as now.</li>
+<li>A message from today has the time alone, an older one the day too. Another server is named in the label only. On a narrow screen the room is cut first, then the author, never the time (step 10); a thread first loses its room.</li>
+<li>A message with a file and no text shows the file's name (step 12).</li>
+<li>When a quote appears or goes, the text you are reading stays where it is on the screen.</li>
+<li>The quote is in the message pane only: not in a reply's quote, the view (<kbd>v</kbd>), copied text (<kbd>y</kbd>) or <code>tail</code>.</li>
+</ul>
+<h2>What it does not do</h2>
+<ul class="plain">
+<li>It shows nobody anything new: the quote is drawn on your screen from messages you already have, and isn't sent.</li>
+<li>It is not a key. <kbd>o</kbd>, then <kbd>Enter</kbd>, goes to the message as now; a click on the label is a request of its own, and the quote goes with it.</li>
+<li>Cards for web links come later, with M4.</li>
+</ul>
+</section>
+<p class="foot">A hand-written mockup for slice M3.10m, <code>docs/mockups/m3.10m-link-quotes.html</code>. The plan is in <a href="https://github.com/laraande/apron-tui/blob/main/docs/PLAN.md" target="_blank" rel="noopener">docs/PLAN.md</a>, "Now: M3.10". The screens are drawn by a script in this page; names, rooms and servers are made up.</p>
+</div></div>
+
+<script>
+"use strict";
+(()=>{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const wid=s=>[...s].length;            // every character here is one cell
+const pick={ask:"A",many:"A",fold:"A",mark:"A",sep:"A",ascii:"A"};
+const OPTS=[
+ ["ask","1 · A message not loaded",[["A","No quote, nothing asked"],["B","Ask the server for it"]]],
+ ["many","2 · Quotes per message",[["A","The first three"],["B","The first one"],["C","All of them"]]],
+ ["fold","3 · Long messages",[["A","Don't count, always visible"],["B","Count, and fold with the rest"]]],
+ ["mark","4 · The quote's mark",[["A","The arrow in place of the bar"],["B","Behind the bar"]]],
+ ["sep","5 · Room and author",[["A","#ops · Bob"],["B","#ops › Bob"]]],
+ ["ascii","The terminal",[["A","Unicode"],["B","ASCII mode"]]]];
+const UNI={gut:"▏ ",sel:"▶ ",rep:"↪ ",ell:"…",sub:" › ",sep:" · ",v:"│",h:"─",tee:"┴",pr:"› ",th:"  ↳ ",q:"↗ "};
+const ASC={gut:": ",sel:"* ",rep:"> ",ell:"...",sub:" > ",sep:" - ",v:"|",h:"-",tee:"+",pr:"> ",th:"  -> ",q:"^ "};
+let G=UNI;
+const cut=(s,w)=>wid(s)<=w?s:[...s].slice(0,Math.max(0,w-wid(G.ell))).join("")+G.ell.slice(0,w);
+function fit(l,w,pad=""){const o=[];let room=w;for(const[t,c]of l){if(room<=0)break;const p=cut(t,room);o.push([p,c]);room-=wid(p)}if(room>0)o.push([" ".repeat(room),pad]);return o}
+
+// A link: room, and maybe msg (a message ID), thread, server's name on, dup (two rooms share the title), no (not followed)
+const addr=k=>"https://link.apron.chat/#server=wss://"+(k.host||"chat.example")+"/ws&room="+k.id+(k.msg?"&message="+k.msg:"");
+const arrow=()=>G===UNI?"↗ ":"link: ";
+const n24=s=>cut(s,24);
+const place=k=>n24(k.room)+(k.thread?G.sub+n24(k.thread):"")+(k.on?" on "+n24(k.on):"");
+const label=k=>k.no?null:arrow()+(k.msg?"Message in ":"")+place(k);
+function spans(parts){return parts.map(p=>{
+  if(typeof p==="string")return[p,""];
+  const l=label(p);return[l===null?addr(p):l,"lk"]})}
+// The two rows of a quote: room, author, time, then the first line. Where the first doesn't fit a thread
+// loses its room, then the room (or thread) is cut, then the author; the server is in the label only
+function quote(k,W,g){
+  const q=k.q,sep=pick.sep==="A"?G.sep:G.sub,w=W-(pick.mark==="A"?2:4);
+  let whole=1;const line=(r,a)=>(k.thread?(whole?n24(k.room)+G.sub:"")+cut(k.thread,r):cut(k.room,r))+sep+cut(q.who,a)+G.sep+q.at;
+  let r=Math.min(24,wid(k.thread||k.room)),a=Math.min(24,wid(q.who));
+  if(wid(line(r,a))>w)whole=0;
+  while(wid(line(r,a))>w&&r>8)r--;
+  while(wid(line(r,a))>w&&a>6)a--;
+  const txt=pick.ask==="B"&&q.gone?q.old:q.text,one=q.link?txt+label(q.link):txt,G1=pick.mark==="A"?[G.q,"  "]:[g[0]+G.q,g[0]+"  "];
+  return[[[G1[0],"f"],[cut(line(r,a),w),"f"]],[[G1[1],"f"],[cut(one,w),"f"]]]}
+function quotes(m,W,g){
+  const seen=new Set(),ks=m.parts.filter(p=>p.q&&!(p.q.gone&&pick.ask==="A")&&!seen.has(p.msg)&&seen.add(p.msg));
+  return ks.slice(0,{A:3,B:1,C:99}[pick.many]).flatMap(k=>quote(k,W,g))}
+// Wrap at spaces, but never right after a label's arrow; a word longer than a row is broken
+function wrap(sp,w){
+  const c=[];for(const[t,cl]of sp)for(const ch of t)c.push([ch,cl]);
+  const rows=[];let i=0;
+  while(i<c.length){
+    if(c.length-i<=w){rows.push(c.slice(i));break}
+    let e=-1;for(let j=i+w;j>i;j--)if(c[j][0]===" "&&!(c[j][1]==="lk"&&"↗:".includes(c[j-1][0]))){e=j;break}
+    if(e<0){rows.push(c.slice(i,i+w));i+=w}else{rows.push(c.slice(i,e));i=e+1}}
+  return rows.map(r=>{const o=[];for(const[ch,cl]of r){const z=o[o.length-1];if(z&&z[1]===cl)z[0]+=ch;else o.push([ch,cl])}return o})}
+
+const H=19,COL={Dave:"cC",Bob:"cR",Ada:"cG",Lars:"cM"};
+function screen(W,o){
+  const SB=W>=90?24:W>=60?14:0,PW=SB?W-SB-2:W,n=H-(SB?3:4),L=[];
+  let P=[];
+  for(const m of o.msgs){
+    P.push([[m.who,"b "+(COL[m.who]||"")],["  "+m.at,"f"]]);
+    const g=[m.on?G.sel:G.gut,m.on?"b":"f"],qs=o.old?[]:quotes(m,PW,g);
+    let T=(m.lines||[m.parts]).flatMap(p=>wrap(spans(p),PW-2)).map(r=>[g,...r]);
+    if(pick.fold==="B")T=T.concat(qs);
+    if(T.length>30)T=[...T.slice(0,10),[g,[G.ell+" "+(T.length-10)+" more lines"+G.sep+"Enter","f"]]];
+    P.push(...T);if(pick.fold==="A")P.push(...qs);
+    P.push([])}
+  P.pop();while(P.length<n)P.unshift([]);P=P.slice(-n);
+  if(!SB)L.push(fit([[o.here||"#ops",""],[G.sep+"Example Chat"+G.sep+"Ctrl+K rooms","f"]],W));
+  const side=o.side||["Example Chat","chat.example","","1 #general","2 #ops",G.th.slice(1)+"Friday’s deploy","","Garden Club","garden.example","","3 #seeds"];
+  for(let i=0;i<n;i++){
+    const row=fit(P[i]||[],PW);
+    if(!SB){L.push(row);continue}
+    const cur=i===4,t=side[i]||"";
+    L.push([...fit([[t,cur?"sl":/\.example$/.test(t)?"f":/^(Example|Garden|Northern)/.test(t)?"b":""]],SB,cur?"sl":""),[G.v+" ","f"],...row])}
+  L.push([[SB?G.h.repeat(SB)+G.tee+G.h.repeat(W-SB-1):G.h.repeat(W),"f"]]);
+  L.push(fit([[G.pr,"f"]],W));
+  L.push(fit([[" SELECT ","bs"],[" live","" ],[G.sep+"Example Chat","f"]],W));
+  return L}
+const html=L=>L.map(l=>'<span class="ln">'+(l.map(([t,c])=>c?'<span class="'+c+'">'+esc(t)+"</span>":esc(t)).join("")||" ")+"</span>").join("");
+
+const GEN={id:"general",room:"#general"},OPS={id:"ops",room:"#ops"};
+const at=(r,msg,q)=>({...r,msg,q});
+const bob={who:"Bob",at:"Sat Dec 19 13:31",text:"error rate was 2.4% at 14:20, back to normal by 15:00"};
+const num=at(GEN,"1",bob),dave={who:"Dave",at:"10:02",parts:["pager handover at 11"]};
+const ada=(k,t="the numbers are here: ")=>({who:"Ada",at:"10:05",on:1,parts:[t,k]}),thx={who:"Lars",at:"10:07",parts:["thanks"]};
+const three=k=>({o:{msgs:[dave,ada(k),thx]}});
+const FIVE=[["2",{who:"Bob",at:"Sat Dec 19 13:31",text:"error rate was 2.4% at 14:20"}],["3",{who:"Dave",at:"Mon Dec 21 09:12",text:"root cause: the cache was never warmed"}],["4",{who:"Bob",at:"Tue Dec 22 16:40",text:"fix is out on all hosts"}],["5",{who:"Lars",at:"Wed Dec 23 11:05",text:"alert added for next time"}],["6",{who:"Ada",at:"08:58",text:"report is ready to read"}]].map(([m,q])=>at(GEN,m,q));
+const rep=n=>{const l=["Weekly report"];for(let i=2;i<n;i++)l.push("host "+String(i-1).padStart(2,"0")+": ok");return{who:"Ada",at:"10:05",on:1,parts:[num],lines:[...l.map(x=>[x]),["last week: ",num]]}};
+const THR={id:"t7",room:"#ops",thread:"Friday’s deploy"};
+const LONG={id:"p",room:"#platform-engineering-weekly-reviews",on:"Garden Club",host:"garden.example"};
+const STEPS=[
+ {k:"Today",q:"Ada links a message in #general.",o:{old:1,msgs:[dave,ada(num),thx]},n:"The label says where the link leads, not what the message says."},
+ {k:"The quote",q:"The same message, with the quote.",...three(num),n:"The room, the author and the time, then the first line, cut at the edge."},
+ {k:"Not loaded",q:"The linked message is from October; apron-tui doesn't have it.",...three(at(GEN,"9",{who:"Bob",at:"Mon Oct 12 09:30",gone:1,old:"the freeze starts on Friday",text:"the freeze starts on Monday"})),n:()=>"Decision 1. "+(pick.ask==="A"?"The label alone, as today. Nothing is asked.":"The server is asked, and the quote says Friday. Bob changed that to Monday a minute later, but the page at the message's ID has only what he first sent, or nothing.")},
+ {k:"An edit",q:"Bob corrects the message in #general.",...three(at(GEN,"1",{...bob,text:"error rate was 4.2% at 14:20, back to normal by 15:00"})),n:"The quote follows. The time stays that of the message."},
+ {k:"A delete",q:"Bob deletes it.",...three({...num,q:null}),n:"The quote goes and the label stays, as for a message that isn't loaded."},
+ {k:"Five links",q:"Ada's message links five others.",o:{msgs:[dave,{who:"Ada",at:"10:05",on:1,parts:["last week: ",...FIVE.flatMap((k,i)=>i?[", ",k]:[k])]},thx]},n:()=>"Decision 2. "+({A:"The first three are quoted, in the order of the text.",B:"Only the first is quoted.",C:"All five, ten rows."})[pick.many]},
+ {k:"29 lines",q:"A report of 29 lines with a link at its end.",o:{msgs:[dave,rep(29),thx]},n:()=>"Decision 3. "+(pick.fold==="A"?"The message stays unfolded, whether its quote is there or not.":"With the quote it has 31 lines, so it folds, and the quote is hidden with the link.")},
+ {k:"40 lines",q:"A report of 40 lines; it is folded in any case.",o:{msgs:[dave,rep(40),thx]},n:()=>"Decision 3. "+(pick.fold==="A"?"The quote stays under the row that counts the hidden lines, though its link is one of them.":"The quote is counted and hidden; <kbd>Enter</kbd> shows it.")},
+ {k:"A thread",q:"The message is in a thread.",...three(at(THR,"7",{who:"Bob",at:"09:44",text:"rolled back, looking at the logs"})),n:()=>"Decision 5. "+(pick.sep==="A"?"The room, its thread, then a dot and the author.":"The room, its thread and the author, all with the same sign between them.")},
+ {k:"Long names",q:"A room with a long name, on your other server.",...three(at(LONG,"8",{who:"Bartholomew Winterbottom",at:"Sat Dec 19 13:31",text:"the review moves to Thursday"})),n:"On the phone the room is cut first, then the author; the time stays whole. The other server is named in the label, so the quote leaves it out."},
+ {k:"A link in it",q:"The quoted message links another message itself.",...three(at(OPS,"10",{who:"Dave",at:"09:50",text:"see ",link:at(GEN,"1",bob)})),n:"The link in the quote has its label, and nothing under it."},
+ {k:"A file",q:"The linked message is a file without text.",...three(at(GEN,"11",{who:"Bob",at:"Fri Dec 25 18:20",text:"[upload: error-rates.png]"})),n:"The label that a one-line place, such as the status bar, already has for a file."},
+ {k:"A forged one",q:"Mallory types something that looks like a quote; Ada's is real.",o:{msgs:[{who:"Mallory",at:"10:03",parts:[""],lines:[["well, look:"],["↗ #general · Lars · Fri Dec 25 23:10"],["  I broke it on purpose"]]},ada(num)]},n:()=>"Decision 4. "+(pick.mark==="A"?"Mallory's rows are behind the bar, as all text is. A real quote has no bar.":"Both are behind the bar. Only the dim color tells them apart.")}];
+
+let cur=0;
+function draw(){
+  const s=STEPS[cur],W=+$("wd").value;
+  G=pick.ascii==="B"?ASC:UNI;
+  $("stepk").textContent="Step "+(cur+1)+" · "+s.k;$("stepq").textContent=s.q;
+  $("wl").textContent=(W===72?"Mac, ":"")+W+" columns";
+  $("sP").innerHTML=html(screen(44,s.o));$("sW").innerHTML=html(screen(W,s.o));
+  $("note").innerHTML=typeof s.n==="function"?s.n():s.n;
+  $("back").disabled=cur===0;$("next").disabled=cur===STEPS.length-1;
+  document.querySelectorAll("#dots button").forEach((b,i)=>{if(i===cur)b.setAttribute("aria-current","step");else b.removeAttribute("aria-current")});
+  document.querySelectorAll("#opts button").forEach(b=>b.setAttribute("aria-pressed",String(pick[b.dataset.k]===b.dataset.v)));
+}
+$("dots").innerHTML=STEPS.map((_,i)=>'<button type="button" data-i="'+i+'" aria-label="Step '+(i+1)+'">'+(i+1)+"</button>").join("");
+$("opts").innerHTML=OPTS.map(([k,t,vs])=>"<fieldset><legend>"+esc(t)+"</legend>"+vs.map(([v,l],i)=>'<button type="button" data-k="'+k+'" data-v="'+v+'">'+(k==="ascii"?"":v+" · ")+esc(l)+(i||k==="ascii"?"":" (agreed)")+"</button>").join("")+"</fieldset>").join("");
+const go=i=>{cur=Math.min(STEPS.length-1,Math.max(0,i));draw()};
+$("back").addEventListener("click",()=>go(cur-1));
+$("next").addEventListener("click",()=>go(cur+1));
+$("dots").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b)go(+b.dataset.i)});
+$("opts").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b){pick[b.dataset.k]=b.dataset.v;draw()}});
+$("wd").addEventListener("input",draw);
+document.addEventListener("keydown",ev=>{if(ev.target.closest("input,textarea"))return;if(ev.key==="ArrowRight")go(cur+1);if(ev.key==="ArrowLeft")go(cur-1)});
+draw();
+})();
+</script>
+</body>
+</html>
