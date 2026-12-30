@@ -165,20 +165,27 @@ know, or surprised that nobody told them. If neither, leave it out.
 This file is public, like the repository: no server addresses, host
 names, session links or claude.ai links.
 
-Caught up through: 04ff1a38 (2026-12-28)
+Caught up through: 8cd73a5a (2026-12-30)
 -->
 
 ## Week of 2026-12-28
 
+- **New feature:** You can send files: `/upload ~/shot.png the new layout` asks before it sends a file from the machine apron-tui runs on, with an optional caption, to the room you are looking at. Works on servers that accept file uploads. ([#766](https://github.com/laraande/apron-tui/pull/766))
+- **New feature:** You no longer need to remember a key for each action on a message: `Enter` or a second tap opens a menu of all you can do with it, also on unsent messages and on ones not loaded yet. A long message now unfolds with `Enter` twice, and on a message that failed, `Enter` tries again at once, never as another account without asking. ([#746](https://github.com/laraande/apron-tui/pull/746), [#751](https://github.com/laraande/apron-tui/pull/751))
+- **New feature:** `/` on a message or in the room list opens the list of commands and runs one while your unsent message waits; one `Enter` runs a command that takes no words, such as `/unmute` or `/prefs`. ([#742](https://github.com/laraande/apron-tui/pull/742))
+- **New feature:** Fixing a long message no longer means holding `←`: `Alt-←` and `Alt-→` move by a word, `Ctrl-A` and `Ctrl-E` go to the start and end of the line, `Home` and `End` to those of the row on screen, and `Ctrl-W` or `Alt-Backspace` deletes a word. ([#754](https://github.com/laraande/apron-tui/pull/754))
 - **New feature:** You can read a shared picture properly: press `v` on a message whose pictures are open (`p`) to see one over the whole screen, and `Enter` there goes to the full width and then the actual size, which you move over with the scroll keys or the mouse wheel; `p` switches to the text and `Tab` to the next picture. ([#705](https://github.com/laraande/apron-tui/pull/705), [#710](https://github.com/laraande/apron-tui/pull/710))
 - **New feature:** `Alt-A`, or `n` on a message, jumps to the next unread room on any server, passing over muted rooms unless someone mentioned you there. ([#738](https://github.com/laraande/apron-tui/pull/738))
 - **New feature:** `apron-tui servers` lists the servers set up on this machine, with the account stored for each and the folders of its files, without connecting; it also works when a mistake in `config.toml` keeps the UI from starting. ([#717](https://github.com/laraande/apron-tui/pull/717))
+- **New feature:** `c` in the room list copies a link to the selected room or server, so one key copies everywhere; in a room you have not joined, where new messages do not arrive by themselves, `/refresh` now also works while you type or are in the room list. ([#744](https://github.com/laraande/apron-tui/pull/744))
 - **Changed:** `Alt-Up` and `Alt-Down` now go to the previous and next room, as in most chat apps; to find something you sent, press `Ctrl-R`. `Ctrl-O` opens the room switcher (`Ctrl-K` still does), `d` drops an unsent message, `Ctrl-/` shows all the keys, and the status bar says `WRITE` and `MESSAGES` where it said `INSERT` and `SELECT`. ([#738](https://github.com/laraande/apron-tui/pull/738))
+- **Changed:** Rare actions on a message no longer have letters of their own: `L`, `M`, `R`, `x`, `S` and `m` on a message do nothing now. Press `Enter` or tap twice for the menu; `d` discards and `F3` opens the server panel. ([#759](https://github.com/laraande/apron-tui/pull/759))
 - **Fixed:** Errors about a broken `servers.toml`, a wrong argument or a sign-in link listed as a server no longer show the password or token in it. ([#721](https://github.com/laraande/apron-tui/pull/721))
 - **Fixed:** Image previews in rex no longer risk coming out blank or garbled with only 16 colors: they are drawn coarse instead. ([#720](https://github.com/laraande/apron-tui/pull/720))
 - **Fixed:** In a terminal of 4 to 9 rows, the mute, pause and status menus always show the choice you are on, and at 4 rows the completion list for `/`, `#`, `@` and `:` opens with one row instead of staying closed. ([#714](https://github.com/laraande/apron-tui/pull/714))
 - **Improved:** A tap or click on `p: preview` on a shared picture's card opens the picture, and one on `p: close` closes it. ([#725](https://github.com/laraande/apron-tui/pull/725))
 - **Improved:** You can see which version you run: the help (`F1`) ends with it, and when you build in a git checkout, it and `apron-tui --version` name the commit. ([#741](https://github.com/laraande/apron-tui/pull/741))
+- **Improved:** `v` shows a message's picture at once, without `p` first, and downloads it; `Read as plain text` in the message's menu shows the text without downloading anything. ([#759](https://github.com/laraande/apron-tui/pull/759))
 
 ## Week of 2026-12-21
 
