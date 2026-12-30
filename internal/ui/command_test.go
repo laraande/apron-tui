@@ -53,7 +53,7 @@ func TestCommandQueuedLikeAPost(t *testing.T) {
 }
 
 // C4 (B3): the waiting row of a command has a post's states, its failures
-// are failed rows with R, x and e, and the words that say posted say run.
+// are failed rows with a retry, d and e, and the words that say posted say run.
 func TestCommandRowStates(t *testing.T) {
 	now := time.Date(2026, 12, 8, 14, 30, 0, 0, time.UTC)
 	m, _ := outShell(Options{}, 100, 30)
@@ -94,15 +94,15 @@ func TestCommandDiscardAndEditWords(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		e     client.OutboxEntry
-		keyEd string // "x" or "e"
+		keyEd string // "d" or "e"
 		want  string // "e written": set below, from the session's state
 	}{
-		{"x written", written(command(1, "/kick @bob", client.Sending), time.Now()), "x", "discarded; it may still run"},
-		{"x maybe", func() client.OutboxEntry {
+		{"d written", written(command(1, "/kick @bob", client.Sending), time.Now()), "d", "discarded; it may still run"},
+		{"d maybe", func() client.OutboxEntry {
 			e := command(1, "/kick @bob", client.Failed)
 			e.Failure, e.MayBePosted = &client.Failure{Cause: client.Expired}, true
 			return e
-		}(), "x", "discarded; it may have run"},
+		}(), "d", "discarded; it may have run"},
 		{"e maybe", func() client.OutboxEntry {
 			e := command(1, "/kick @bob", client.Failed)
 			e.Failure, e.MayBePosted = &client.Failure{Cause: client.InvalidReply}, true
@@ -129,13 +129,13 @@ func TestCommandDiscardAndEditWords(t *testing.T) {
 }
 
 // C5 (B3): e on a failed command row puts the line back as typed, its
-// slash not doubled and its line breaks kept; R retries.
+// slash not doubled and its line breaks kept; Enter retries.
 func TestCommandEditAndRetry(t *testing.T) {
 	e := command(1, "/kick @bob\nspamming", client.Failed)
 	e.Failure = &client.Failure{Cause: client.Expired}
 	m, s := outShell(Options{}, 100, 30)
 	feed(m, outboxOf(e))
-	keys(m, "up", "R")
+	keys(m, "up", "enter")
 	if !slices.Equal(s.retries, []uint64{1}) {
 		t.Errorf("retries %v", s.retries)
 	}
@@ -656,7 +656,7 @@ func TestEchoLinesProperty(t *testing.T) {
 // A command discarded or taken back with e leaves no note behind (found
 // by the code review: the notes grew for a whole session).
 func TestCommandNoteGoesWithItsRow(t *testing.T) {
-	for _, k := range []string{"x", "e"} {
+	for _, k := range []string{"d", "e"} {
 		m, _ := outShell(Options{}, 100, 30)
 		keys(m, typed("/kick @bob")...)
 		keys(m, "enter")

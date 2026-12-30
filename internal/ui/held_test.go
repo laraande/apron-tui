@@ -129,7 +129,7 @@ func TestN120_GapAboveRNotHeld(t *testing.T) {
 }
 
 // C5, B1: a direct room that lost messages (a no-history row; no gap
-// row) is not held: it has no row to press m on.
+// row) is not held: it has no row to mark read past.
 func TestN120_DirectRoomNotHeld(t *testing.T) {
 	recs := releasesRecs()
 	m := heldShell(100, 40, lobbyView(), store.LogID(recs[0].id), 2)
@@ -395,7 +395,7 @@ func TestN122_FailedMarkedPastCNotHeld(t *testing.T) {
 // N123 (C3, P3 of the M2.4b reviews), interim: the older row compares R
 // with the oldest message item, not the segment's lower end, so a room
 // whose segment starts right after R is held though nothing is missing,
-// until /read or m.
+// until /read or the menu's mark.
 func TestN123_OlderRowHoldsWithNothingMissing(t *testing.T) {
 	r := store.LogID(gapRecs()[1].id) // 08:00: read, not loaded
 	v := stateView(true, func(st *store.Store) {

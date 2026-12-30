@@ -585,7 +585,7 @@ func TestViewWheelAfterClose(t *testing.T) {
 		m, _ := picShell(Options{}, 100, 20, recs...)
 		now := paneNow
 		m.now = func() time.Time { return now }
-		keys(m, "up", "k", "v", "p")
+		keys(m, "up", "k", "v")
 		viewAnswer(t, m, size)
 		atSize(t, m, z)
 		return m, &now

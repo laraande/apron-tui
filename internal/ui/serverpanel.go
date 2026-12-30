@@ -16,10 +16,10 @@ import (
 // The server panel (docs/DESIGN.md §8.13; slice M2.4e1, brief
 // docs/briefs/M2.4e1.md, the M2.4e mockup): a mode on the stack that shows
 // one server's top and its log (serverlog.go) in the Preferences' box
-// (B3). F3 opens it anywhere, S in selection mode and the sidebar cursor
-// (B1); Tab and Shift+Tab move between the servers, and it scrolls as one
-// page whose first row stays put (B2). It opens at the log's end, and
-// follows new entries there; scrolled up, it keeps its lines (B10).
+// (B3). F3 opens it anywhere, and so does /log (B1; M4.1e3, B10); Tab and
+// Shift+Tab move between the servers, and it scrolls as one page whose first
+// row stays put (B2). It opens at the log's end, and follows new entries
+// there; scrolled up, it keeps its lines (B10).
 
 const (
 	panelLabel  = 14 // the top's label column, its gap included (B4)
@@ -95,7 +95,7 @@ func (m *Shell) barServer() *server {
 // serverKey handles a key while the panel is open (B2): Tab and
 // Shift+Tab move between the servers, wrapping, each at its log's end;
 // the scroll keys scroll it, never the pane under it; Esc or q closes it.
-// F1, F2, F3, the room keys, , and S do nothing; Ctrl+O swaps it for the
+// F1, F2, F3, the room keys and `,` do nothing; Ctrl+O swaps it for the
 // switcher, as in the Preferences; Ctrl+C, Ctrl+L and Ctrl+T work as
 // anywhere, and Ctrl+Y does nothing: capture is off while it is open
 // (slice M2.4g, B5).

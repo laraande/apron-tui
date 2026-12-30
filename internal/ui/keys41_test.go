@@ -41,11 +41,12 @@ func modeSetups() map[string]func() *Shell {
 		"rooms":     func() *Shell { return out("esc", "left") },
 		"help":      func() *Shell { return out("f1") },
 		"prefs":     func() *Shell { return out("esc", ",") },
-		"server":    func() *Shell { return out("esc", "S") },
+		"server":    func() *Shell { return out("f3") },
 		"switcher":  func() *Shell { return out("ctrl+k") },
 		"picker": func() *Shell {
 			m, _, _ := mvShell(Options{}, 100, 30)
-			keys(m, "up", "M")
+			keys(m, "up")
+			movePick(m)
 			return m
 		},
 		"history": func() *Shell { return out("h", "i", "enter", "ctrl+r") },
@@ -279,7 +280,7 @@ func TestNextUnreadModes(t *testing.T) {
 		{"rooms", []string{"esc", "left"}, true, true, ""},
 		{"help", []string{"f1"}, false, false, ""},
 		{"prefs", []string{"esc", ","}, false, false, ""},
-		{"server", []string{"esc", "S"}, false, false, ""},
+		{"server", []string{"f3"}, false, false, ""},
 		{"switcher", []string{"ctrl+k"}, false, false, ""},
 		{"history", []string{"h", "i", "enter", "ctrl+r"}, false, false, ""},
 		{"view", []string{"esc", "v"}, false, false, ""},
@@ -482,7 +483,7 @@ func TestDiscardWithD(t *testing.T) {
 		"reaction": reactEntry(1, client.Queued, []string{"👍"}, nil),
 		"sending":  post(1, "words", client.Sending),
 	} {
-		for _, k := range []string{"d", "x"} {
+		for _, k := range []string{"d"} {
 			m, s := discardable(e)
 			if m.selOut() == nil {
 				t.Errorf("%s: no unsent row selected", name)
@@ -522,8 +523,8 @@ func TestDiscardWithD(t *testing.T) {
 	}
 }
 
-// C14 (B12): the help lists d for an unsent message on every server, and x
-// as the same.
+// C14 (B12): the help lists d for an unsent message on every server; x is
+// no key of it (M4.1e3, B10).
 func TestHelpListsDiscard(t *testing.T) {
 	var got []string
 	for _, g := range helpGroupsFor(func(string) bool { return false }) {
@@ -535,7 +536,7 @@ func TestHelpListsDiscard(t *testing.T) {
 			}
 		}
 	}
-	if want := []string{"d Discard unsent message", "x Discard, as d does"}; !slices.Equal(got, want) {
+	if want := []string{"d Discard unsent message"}; !slices.Equal(got, want) {
 		t.Errorf("%q, want %q", got, want)
 	}
 }

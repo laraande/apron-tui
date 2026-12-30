@@ -151,7 +151,7 @@ func TestIntegrationOutbox(t *testing.T) {
 	}
 
 	// A room that does not exist: failed, with its text and the server's
-	// code; x discards it.
+	// code; DiscardSend takes it out.
 	k, _ := s.Send(Post{RoomID: "no-such-room", Text: "nowhere"})
 	until("a failure", func() bool { return len(ob) == 1 && ob[0].State == Failed })
 	t.Logf("rejected: %+v", ob[0].Failure.Err)

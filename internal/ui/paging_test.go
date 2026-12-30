@@ -622,7 +622,7 @@ func TestPagingReasonCut(t *testing.T) {
 	}
 }
 
-// A room whose last recovery failed loads no page until `R` brings it
+// A room whose last recovery failed loads no page until a retry brings it
 // back: its gap and older rows ask nothing and say they cannot load, never
 // `loading…` (the client would hold the ask, and after a recovery too large
 // to retry, forever).

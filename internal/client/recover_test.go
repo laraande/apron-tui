@@ -1169,7 +1169,7 @@ func TestOpenThreadsRecoverJoinedThread(t *testing.T) {
 }
 
 // A Retry that fails again is reported, though a repeat failure on its
-// own is not: the R key waits for its result (found in the M2.2e
+// own is not: a retry waits for its result (found in the M2.2e
 // reviews: "retrying the history…" stayed for good).
 func TestN95_RetryFailingAgainIsReported(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

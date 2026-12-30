@@ -176,7 +176,7 @@ func (m *Shell) linksOf(it *item) []linkItem {
 }
 
 // roomItem is the entry of a `#room_id` of server srv's message: its
-// address is the Apron link `L` writes for the room (M3.10d, B9, B13).
+// address is the Apron link `c` writes for the room (M3.10d, B9, B13).
 func (m *Shell) roomItem(srv int, id string) linkItem {
 	link, dropped := writeApron(m.servers[srv].addr, id, "")
 	it := linkItem{link: sanitize.URL(link), address: sanitize.Block(link),

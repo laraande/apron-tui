@@ -148,9 +148,9 @@ func TestOutboxCount(t *testing.T) {
 	}
 }
 
-// R, x and e on the selected row (DESIGN §5.4 and the mockup's smaller
-// choices): R retries a failed row and acts on the head from a row held
-// behind it, and does nothing on one on its way; d discards at once and
+// A retry, d and e on the selected row (DESIGN §5.4 and the mockup's smaller
+// choices): Enter retries a failed row, and the menu's retry acts on the head
+// from a row held behind it; a post on its way has none; d discards at once and
 // says so; e takes the text out of the outbox into the input, before the
 // draft, and is not offered on a post written with no answer.
 func TestOutboxKeys(t *testing.T) {
@@ -161,7 +161,8 @@ func TestOutboxKeys(t *testing.T) {
 	// post 3, sending.
 	m, s := outShell(Options{}, 100, 30)
 	feed(m, ev)
-	keys(m, "up", "R")
+	keys(m, "up")
+	pressRetry(m)
 	if len(s.retries) != 0 {
 		t.Errorf("R on a post on its way: %v", s.retries)
 	}
@@ -172,25 +173,26 @@ func TestOutboxKeys(t *testing.T) {
 	if !strings.Contains(linePlain(m.status(100)), "d discard") || strings.Contains(linePlain(m.status(100)), "e edit") {
 		t.Errorf("keys of a sending row: %q", linePlain(m.status(100)))
 	}
-	keys(m, "x")
+	keys(m, "d")
 	if !slices.Equal(s.discards, []uint64{3}) || m.notice == nil || m.notice.text.String() != "discarded; it may still be posted" {
-		t.Fatalf("x on a written post: discards %v, notice %+v", s.discards, m.notice)
+		t.Fatalf("d on a written post: discards %v, notice %+v", s.discards, m.notice)
 	}
 	if m.top() != modeSelection || len(m.servers[0].outbox) != 2 {
-		t.Errorf("after x: stack %s, outbox %d", badges(m), len(m.servers[0].outbox))
+		t.Errorf("after d: stack %s, outbox %d", badges(m), len(m.servers[0].outbox))
 	}
 	// The selection moved to the row above: the held one.
-	keys(m, "R")
+	pressRetry(m)
 	if !slices.Equal(s.retries, []uint64{2}) {
 		t.Errorf("R on the held row: %v", s.retries)
 	}
-	keys(m, "k", "R")
+	keys(m, "k")
+	pressRetry(m)
 	if !slices.Equal(s.retries, []uint64{2, 1}) {
 		t.Errorf("R on the failed row: %v", s.retries)
 	}
-	keys(m, "x")
+	keys(m, "d")
 	if m.notice == nil || m.notice.text.String() != "discarded" {
-		t.Errorf("x on a failed post: notice %+v", m.notice)
+		t.Errorf("d on a failed post: notice %+v", m.notice)
 	}
 
 	// e: before the draft, with a line break between; the input has the
@@ -204,12 +206,13 @@ func TestOutboxKeys(t *testing.T) {
 	}
 }
 
-// x and e are only for the outbox's rows: on a message they do nothing
+// d, e and the retry are only for the outbox's rows: on a message they do nothing
 // (e on your own message is M3's edit).
 func TestOutboxKeysElsewhere(t *testing.T) {
 	m, s := outShell(Options{}, 100, 30)
 	feed(m, outboxOf(denied(post(1, "first", client.Sending))))
-	keys(m, "up", "k", "x", "e", "R")
+	keys(m, "up", "k", "d", "e")
+	pressRetry(m)
 	if len(s.discards)+len(s.retries) != 0 || m.top() != modeSelection {
 		t.Errorf("on a message: discards %v, retries %v, stack %s", s.discards, s.retries, badges(m))
 	}
@@ -400,7 +403,7 @@ func TestFailWords(t *testing.T) {
 
 // N114: a post that was written under the old user_id, with no answer,
 // may have been posted (N4); one never written was not. Either way the
-// row says whether the account is the same; R sends it as the user signed
+// row says whether the account is the same; a retry sends it as the user signed
 // in now.
 func TestN114_OtherUserWrittenMayHaveBeenSent(t *testing.T) {
 	m, _ := outShell(Options{}, 100, 30)
@@ -429,9 +432,9 @@ func TestN114_OtherUserWrittenMayHaveBeenSent(t *testing.T) {
 }
 
 // N113: a retry_after wait counts down on its row, in seconds under a
-// minute, then minutes and seconds, past ten minutes as a clock time; R is
-// not offered while it runs. A post failed by its third retry_after keeps
-// the wait: R is offered with when it will go.
+// minute, then minutes and seconds, past ten minutes as a clock time; a retry
+// is not offered while it runs. A post failed by its third retry_after keeps
+// the wait: the retry is offered with when it will go.
 func TestN113_RateLimitedRow(t *testing.T) {
 	m, _ := outShell(Options{}, 100, 30)
 	now := m.clock()
@@ -508,8 +511,8 @@ func TestOutboxRowsNotNewer(t *testing.T) {
 }
 
 // N4: a post whose failure may have posted it (no answer in 60 s, a reply
-// that made no sense, a user change after the write) says so when e or x
-// takes it, and after R its queued row says so too.
+// that made no sense, a user change after the write) says so when e or d
+// takes it, and after a retry its queued row says so too.
 func TestN4_MayBePostedWarns(t *testing.T) {
 	maybe := func(e client.OutboxEntry) client.OutboxEntry {
 		e.State, e.MayBePosted = client.Failed, true
@@ -524,9 +527,9 @@ func TestN4_MayBePostedWarns(t *testing.T) {
 	}
 	m, _ = outShell(Options{}, 100, 30)
 	feed(m, outboxOf(maybe(post(1, "first", client.Failed))))
-	keys(m, "up", "x")
+	keys(m, "up", "d")
 	if m.notice == nil || m.notice.text.String() != "discarded; it may have been posted" {
-		t.Errorf("x: notice %+v", m.notice)
+		t.Errorf("d: notice %+v", m.notice)
 	}
 	m, _ = outShell(Options{}, 100, 30)
 	q := post(1, "first", client.Queued)
@@ -537,7 +540,7 @@ func TestN4_MayBePostedWarns(t *testing.T) {
 	}
 }
 
-// S2: an identity change's failure keeps `R send as @<user>` while the
+// S2: an identity change's failure keeps its `send as @<user>` while the
 // old user's retry_after wait runs: the wait was the old user's.
 func TestOutboxOtherUserNotWaiting(t *testing.T) {
 	m, _ := outShell(Options{}, 100, 30)
@@ -642,8 +645,8 @@ func TestCtrlCQuestionFollowsOutbox(t *testing.T) {
 }
 
 // Its own user back, a post failed as another user's waits out that
-// user's retry_after again (found in the M2.3b2 fixups' re-check): R is
-// `R in …`, not `R send as`.
+// user's retry_after again (found in the M2.3b2 fixups' re-check): the
+// retry is `Enter retry in …`, not `R send as`.
 func TestOutboxOwnUserBackWaits(t *testing.T) {
 	m, _ := outShell(Options{}, 100, 30)
 	e := post(1, "first", client.Failed)

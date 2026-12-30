@@ -22,11 +22,11 @@ import (
 // words (decision 1A); its text is behind a gutter of its own, ┆ (ASCII
 // .) while it waits and ✗ (ASCII !) once it failed. A waiting row is dim;
 // a failed one has its words in red and its text at full strength. In
-// selection mode R retries, d (or x) discards and e edits it, and the status bar
-// lists what the selected row offers (decision 2B). A post that got its
-// result while the store lacks its message stays as a sent row until the
-// message arrives (decision 5A, N115). The rows are not stored and do
-// not count as unread.
+// selection mode Enter retries it or opens its menu (rowmenu.go), d discards
+// and e edits it, and the status bar lists what the selected row offers
+// (decision 2B). A post that got its result while the store lacks its
+// message stays as a sent row until the message arrives (decision 5A, N115).
+// The rows are not stored and do not count as unread.
 
 // postBase puts the outbox's rows after every other item of a room: past
 // the failure notice at lastKey, whose n counts the client's notices.
@@ -43,7 +43,7 @@ type outRow struct {
 	e    client.OutboxEntry
 	sent bool
 	// id is a sent row's message_id, and room where that message is now,
-	// for `L` (M3.10b).
+	// for the link to it (M3.10b).
 	id   store.LogID
 	room string
 	// words are the header's, in style st; keys are what the row offers
@@ -53,11 +53,11 @@ type outRow struct {
 	keys  string
 	// rowKeys are the keys of keys, for what the row offers (offers.go).
 	rowKeys []rowKey
-	// What R, d and e do on it; attention: failed, or no reply for 30 s
+	// What a retry, d and e do on it; attention: failed, or no reply for 30 s
 	// (the input's `↑ retry or discard`).
 	retry, discard, edit, attention bool
-	// blocked: R is refused for the row's queue only, so it stays in the
-	// menu and the key says why (M4.1e4, B9).
+	// blocked: a retry is refused for the row's queue only, so it stays in the
+	// menu and choosing it says why (M4.1e4, B9).
 	blocked bool
 	// under: a save's row drawn as one dim row under its message (M3.5a2,
 	// B10), the view holding the message; a save whose message the view
@@ -378,8 +378,8 @@ func (m *Shell) postsAt(ref roomRef) []client.OutboxEntry {
 }
 
 // noteNeedy records each command that failed, or had no reply for 30 s: it
-// needs you, and from then on has a row wherever postRoom puts it, so that R
-// does not take the row away from under the selection.
+// needs you, and from then on has a row wherever postRoom puts it, so that a
+// retry does not take the row away from under the selection.
 func (s *server) noteNeedy() {
 	for _, e := range s.outbox {
 		if n, ok := s.cmds[e.Key]; ok && (e.State == client.Failed || e.Stalled) {
@@ -451,8 +451,9 @@ func (m *Shell) syncOut(ref roomRef, p *paneData) {
 // read out of the words (M4.1a1, B1).
 type rowKey struct{ key, does string }
 
-// The keys an unsent row offers; `R send as @you` and `R in 5 s` are made
-// where they are offered.
+// The keys an unsent row offers. "R" only names the retry: no key is bound to
+// it, and Enter and the menu run it (M4.1e4; M4.1e3, B8). Its `send as @you`
+// and `in 5 s` are made where they are offered.
 var (
 	retryKey      = rowKey{"R", "retry"}
 	retryAboveKey = rowKey{"R", "retry the one above"}
@@ -461,8 +462,8 @@ var (
 	editAgainKey  = rowKey{"e", "edit again"}
 )
 
-// offer makes keys the row's: keys as `R retry · d discard`, sep between
-// them.
+// offer makes keys the row's: o.keys as `R retry · d discard` (R as above),
+// sep between them.
 func (o *outRow) offer(sep string, keys ...rowKey) {
 	o.keys, o.rowKeys = "", nil
 	o.alsoOffer(sep, keys...)
@@ -484,7 +485,7 @@ func (o *outRow) alsoOffer(sep string, keys ...rowKey) {
 func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 	o := m.entryRow(i, e, now)
 	// M3.10k1, B15; M3.10k2, B14: a move or a command left in a room open to
-	// read offers only x.
+	// read offers only d.
 	if !joinable(e) && m.peeking(m.postRoom(i, entryRoom(e))) {
 		o.retry, o.edit, o.blocked = false, false, false
 		o.offer(m.glyphs().sep, discardKey)
@@ -492,8 +493,8 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 	return o
 }
 
-// joinable reports an entry R can send in a room not joined, joining first:
-// no move and no command.
+// joinable reports an entry a retry can send in a room not joined, joining
+// first: no move and no command.
 func joinable(e client.OutboxEntry) bool {
 	return !isCommandEntry(e) && (e.Save == nil || e.Save.Kind != client.SaveMove)
 }
@@ -531,7 +532,7 @@ func (m *Shell) entryRow(i int, e client.OutboxEntry, now time.Time) outRow {
 			o.retry, o.blocked = false, true
 			o.offer(g.sep, discardKey, editKeyName)
 		case waiting && !other:
-			// N113: R waits out the third retry_after's delay.
+			// N113: a retry waits out the third retry_after's delay.
 			o.offer(g.sep, discardKey, editKeyName, rowKey{"R", m.untilWords(e.RetryAt, now)})
 		default:
 			o.offer(g.sep, r, discardKey, editKeyName)
@@ -541,11 +542,11 @@ func (m *Shell) entryRow(i int, e client.OutboxEntry, now time.Time) outRow {
 		o.words = "joining " + m.joinedName(i, entryRoom(e)).String() + g.ell
 		o.offer(g.sep, discardKey)
 	case waiting:
-		// N113: the row of DESIGN §5.4; R is not offered meanwhile.
+		// N113: the row of DESIGN §5.4; a retry is not offered meanwhile.
 		o.words, o.st, o.edit = "rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now), stWarn, true
 		o.offer(g.sep, discardKey, editKeyName)
 	case e.Held:
-		// V-UX-7: R acts on the head of the queue.
+		// V-UX-7: a retry acts on the head of the queue.
 		o.words, o.retry, o.edit = "waiting for the message above", true, true
 		o.offer(g.sep, retryAboveKey, discardKey, editKeyName)
 		if m.retryBlocked(i, e) {
@@ -567,7 +568,7 @@ func (m *Shell) entryRow(i int, e client.OutboxEntry, now time.Time) outRow {
 		o.offer(g.sep, retryKey, discardKey)
 	default:
 		// Sending or unconfirmed: written, no answer yet. e is not offered:
-		// it may still be posted (x first).
+		// it may still be posted (d first).
 		o.words = "sending" + g.ell
 		o.offer(g.sep, discardKey)
 	}
@@ -805,7 +806,7 @@ func (m *Shell) selOut() *outRow {
 }
 
 // outRetryable reports whether a post of the current room that needs you
-// offers R.
+// offers a retry.
 func (m *Shell) outRetryable() bool {
 	now := m.clock()
 	return slices.ContainsFunc(m.bottomPostsAt(m.cur), func(e client.OutboxEntry) bool {
@@ -828,7 +829,7 @@ func (m *Shell) outAttention() bool {
 	return false
 }
 
-// retryPost is R on a selected outbox row (docs/DESIGN.md §5.4): the
+// retryPost is the retry of a selected outbox row (docs/DESIGN.md §5.4): the
 // session retries the room's failed posts, or the head the row waits
 // behind, or writes a stalled one again with its id.
 func (m *Shell) retryPost(o *outRow) tea.Cmd {
@@ -837,11 +838,11 @@ func (m *Shell) retryPost(o *outRow) tea.Cmd {
 	}
 	i := m.cur.srv
 	// The session ended or signed out: nothing is retried, the row keeps
-	// offering R and the offer says why (retryRefusal).
+	// offering the retry and the offer says why (retryRefusal).
 	if m.refused(&m.servers[i], gaRetryPost) {
 		return nil
 	}
-	joins := m.reading() // M3.10k1, B15: R there joins first
+	joins := m.reading() // M3.10k1, B15: a retry there joins first
 	// M4.1e4, B17: the retry says which user the screen knows, and which
 	// failed entries it showed as made as another.
 	as, sent := client.RetryFor{User: m.servers[i].youID, Others: m.queueOthers(i, o.e)}, true
@@ -882,7 +883,7 @@ func (m *Shell) discardPost(i int, key uint64) (client.OutboxEntry, bool) {
 }
 
 // mayWords say what may still happen, or may have happened, to entry e, of
-// any kind, once x or e ended it: `it may still run` for one written with
+// any kind, once d or e ended it: `it may still run` for one written with
 // no answer, `it may have run` for one that may have been carried out
 // before (N4); "" for one that was not. They say nothing of N145's holds.
 func (m *Shell) mayWords(e client.OutboxEntry) string {
@@ -895,7 +896,7 @@ func (m *Shell) mayWords(e client.OutboxEntry) string {
 	return ""
 }
 
-// holdLink is what the end of entry e of server i by x, e or a drop does to
+// holdLink is what the end of entry e of server i by d, e or a drop does to
 // the link from notices to commands: when e is a command whose answer may
 // still come on this connection (OpenWrite), no notice of its room, or with
 // no room, is linked until the server answers a later one (commandDone) or
@@ -922,9 +923,9 @@ func (m *Shell) dropHolds(i int) {
 	m.servers[i].roomlessHeld, m.servers[i].roomHeld = false, nil
 }
 
-// discardRow is x: the post goes at once, without asking (the mockup's
-// smaller choices), and the status bar says so until the next key; one
-// written with no answer may still be posted.
+// discardRow is d on an unsent row: the post goes at once, without asking
+// (the mockup's smaller choices), and the status bar says so until the next
+// key; one written with no answer may still be posted.
 func (m *Shell) discardRow(o *outRow) tea.Cmd {
 	e, ok := m.discardPost(m.cur.srv, o.e.Key)
 	if !ok {
@@ -997,7 +998,7 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 	return nil
 }
 
-// logEnded adds the log entry of entry e of server i, when x or e ends it
+// logEnded adds the log entry of entry e of server i, when d or e ends it
 // (slice M3.1b4, B2): faint, with end after ` — `, and the answer it had
 // so far; a post and a name write get none (B3, B4). What comes later for
 // its key is ignored: its note is gone with dropOut.

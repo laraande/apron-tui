@@ -253,7 +253,7 @@ func TestOpenToReadRefused(t *testing.T) {
 	states := map[string]func(m *Shell){
 		"first read":    func(m *Shell) { feed(m, readingEv("lab", client.ReadReading)) },
 		"up to date":    read,
-		"reading again": func(m *Shell) { read(m); keys(m, "esc", "R", "i") },
+		"reading again": func(m *Shell) { read(m); refresh(m); m.history = inputHistory{} },
 		"older page": func(m *Shell) {
 			v := olderViewOf("lab")
 			v.Load = olderLoad(false, 0)
@@ -273,7 +273,7 @@ func TestOpenToReadRefused(t *testing.T) {
 	// What the action itself says once the session ended.
 	const signedOut = "! Example Chat is not signed in: nothing sent"
 	ended := map[string]string{"/mute": "! Example Chat is not connected: nothing sent.", "/unmute": "! Example Chat is not connected: nothing sent.",
-		"/read": "not connected", "m": "not connected"}
+		"/read": "not connected"}
 	open := func(t *testing.T, sname string) (*Shell, *outbox, *joinRec) {
 		t.Helper()
 		if sname != "not asked" {
@@ -309,13 +309,16 @@ func TestOpenToReadRefused(t *testing.T) {
 				}
 			})
 		}
-		// M3.10k2: t, e and d join first (joinchange_test.go).
+		// M3.10k2: t, e and d join first (joinchange_test.go). M and m
+		// are no keys of the messages (M4.1e3, B8): they do nothing.
 		for _, key := range []string{"M", "m"} {
 			t.Run(sname+" key "+key, func(t *testing.T) {
 				m, s, _ := open(t, sname)
-				keys(m, "esc", key)
-				if got, want := noteText(m), wants(sname, key); got != want {
-					t.Errorf("bar %q, want %q", got, want)
+				keys(m, "esc")
+				m.notice = nil
+				keys(m, key)
+				if got := noteText(m); got != "" {
+					t.Errorf("bar %q", got)
 				}
 				if m.top() != modeSelection || m.reply != nil || m.edit != nil || m.react != nil || m.confirm != nil || m.menu != nil || len(s.posts)+len(s.cmds) != 0 {
 					t.Errorf("mode %v", m.top())
@@ -420,9 +423,10 @@ func TestOpenToReadWorks(t *testing.T) {
 		keys(m, "esc")
 		m, _, _ = readingShell(t, Options{}, 100, 30)
 		feed(m, serverMsg{0, v}, readingEv("lab", client.ReadUpToDate))
-		link, ok := payloadOf(t, keys(m, "esc", "L"))
+		keys(m, "esc")
+		link, ok := payloadOf(t, linkPick(t, m))
 		if !ok || !strings.Contains(link, "room=lab&message=") {
-			t.Errorf("L copies %q", link)
+			t.Errorf("the menu copies %q", link)
 		}
 		folded := plainScreen(m)
 		if keys(m, "enter", "1"); strings.Contains(folded, "line 12") || !strings.Contains(plainScreen(m), "line 12") {
@@ -674,11 +678,11 @@ func TestOpenToReadFailed(t *testing.T) {
 	}
 	m, _, rec := readingShell(t, Options{}, 100, 30)
 	feed(m, fail(func(r *client.RoomReading) { r.Reason, r.Message = "denied: no", "no such room" }))
-	if got := noteText(m); got != "can't read #Lab: no such room · R tries again" {
+	if got := noteText(m); got != "can't read #Lab: no such room · /refresh tries again" {
 		t.Errorf("refused: %q", got)
 	}
 	feed(m, fail(func(r *client.RoomReading) { r.Reason = "no answer" }))
-	if got := noteText(m); got != "can't read #Lab: no answer · R tries again" {
+	if got := noteText(m); got != "can't read #Lab: no answer · /refresh tries again" {
 		t.Errorf("reason: %q", got)
 	}
 	now := time.Now()
@@ -689,7 +693,8 @@ func TestOpenToReadFailed(t *testing.T) {
 	}
 	now = now.Add(12 * time.Second)
 	rec.reads = nil
-	keys(m, "esc", "R")
+	keys(m, "esc")
+	refresh(m)
 	if got := noteText(m); got != "#Lab: the server asks to wait 18s" || len(rec.reads) != 0 {
 		t.Errorf("asked while waiting: %q, reads %v", got, rec.reads)
 	}
@@ -735,17 +740,17 @@ func TestOpenToReadHostile(t *testing.T) {
 	}
 }
 
-// M3.10i B12, B13, C16, C17: R reads again from any row or none, and says how
-// it went.
+// M3.10i B12, B13, C16, C17 (M4.1e3, B13): /refresh reads again from any row
+// or none, and says how it went.
 func TestOpenToReadAgain(t *testing.T) {
 	m, _, rec := readingShell(t, Options{}, 100, 30)
 	keys(m, "esc")
 	rec.reads = nil
-	keys(m, "R") // an empty room, before the first read
+	refresh(m) // an empty room, before the first read
 	if len(rec.reads) != 1 || noteText(m) != "reading again"+m.glyphs().ell {
 		t.Fatalf("reads %v, bar %q", rec.reads, noteText(m))
 	}
-	keys(m, "R")
+	refresh(m)
 	if len(rec.reads) != 1 || noteText(m) != "reading again"+m.glyphs().ell {
 		t.Errorf("a second R: asks %v, bar %q", rec.reads, noteText(m))
 	}
@@ -755,7 +760,7 @@ func TestOpenToReadAgain(t *testing.T) {
 	}
 	for _, newer := range []bool{true, false} {
 		feed(m, labView("hi"))
-		keys(m, "R")
+		refresh(m)
 		want := ""
 		if !newer {
 			want = "nothing new"
@@ -765,7 +770,7 @@ func TestOpenToReadAgain(t *testing.T) {
 			t.Errorf("newer %v: bar %q", newer, noteText(m))
 		}
 	}
-	// A read nobody asked for with R says nothing.
+	// A read nobody asked for says nothing.
 	m.notice = nil
 	feed(m, readingEv("lab", client.ReadReading), readingEv("lab", client.ReadUpToDate))
 	if noteText(m) != "" {
@@ -775,7 +780,8 @@ func TestOpenToReadAgain(t *testing.T) {
 	for _, first := range []bool{true, false} {
 		m, _, _ := readingShell(t, Options{}, 100, 30)
 		feed(m, labView("hi"), readingEv("lab", client.ReadUpToDate))
-		keys(m, "esc", "R")
+		keys(m, "esc")
+		refresh(m)
 		v := viewOf(bobAt0("hi"), bobAt1("beakers"))
 		v.RoomID = "lab"
 		msgs := []tea.Msg{serverMsg{0, v}, readingEv("lab", client.ReadUpToDate, func(r *client.RoomReading) { r.Newer = true })}
@@ -789,25 +795,25 @@ func TestOpenToReadAgain(t *testing.T) {
 	}
 	rec.reads = nil
 	feed(m, serverMsg{0, client.StateChanged{State: client.Backoff}})
-	keys(m, "R")
+	refresh(m)
 	if noteText(m) != "reads again once connected" || len(rec.reads) != 1 {
 		t.Errorf("offline: bar %q, reads %v", noteText(m), rec.reads)
 	}
 	feed(m, serverMsg{0, client.StateChanged{State: client.Live}})
 	rec.noRead = true
-	keys(m, "R")
+	refresh(m)
 	if noteText(m) != busyText {
 		t.Errorf("full: bar %q", noteText(m))
 	}
 	rec.reads = nil
 	feed(m, serverMsg{0, client.StateChanged{State: client.Closed}})
-	keys(m, "R")
+	refresh(m)
 	if noteText(m) != "! Example Chat is not signed in: nothing sent" || len(rec.reads) != 0 {
 		t.Errorf("ended: bar %q, reads %v", noteText(m), rec.reads)
 	}
 }
 
-// M3.10i B12, C16: R reads again also from a gap row and from the failure
+// M3.10i B12, C16: /refresh reads again also from a gap row and from the failure
 // row.
 func TestOpenToReadAgainFromRows(t *testing.T) {
 	st := store.New(store.Config{History: true})
@@ -834,7 +840,7 @@ func TestOpenToReadAgainFromRows(t *testing.T) {
 			t.Fatalf("no row of kind %v:\n%s", kind, plainScreen(m))
 		}
 		rec.reads = nil
-		keys(m, "R")
+		refresh(m)
 		if fmt.Sprint(rec.reads) != "[{0 lab}]" || noteText(m) != "reading again"+m.glyphs().ell {
 			t.Errorf("kind %v: reads %v, bar %q", kind, rec.reads, noteText(m))
 		}
@@ -842,7 +848,7 @@ func TestOpenToReadAgainFromRows(t *testing.T) {
 }
 
 // M3.10i B13: with the queue full at the open, the pane keeps `loading…` and
-// R asks.
+// /refresh asks.
 func TestOpenToReadQueueFull(t *testing.T) {
 	m, _, rec := joinShell(Options{}, 100, 30)
 	rec.noRead = true
@@ -851,19 +857,21 @@ func TestOpenToReadQueueFull(t *testing.T) {
 		t.Fatalf("bar %q\n%s", noteText(m), plainScreen(m))
 	}
 	rec.noRead, rec.reads = false, nil
-	keys(m, "esc", "R")
+	keys(m, "esc")
+	refresh(m)
 	if len(rec.reads) != 1 {
 		t.Errorf("reads %v", rec.reads)
 	}
 }
 
-// M3.10i B13, C16: a row that reads `retrying` after R stops at every report
-// but ReadReading.
+// M3.10i B13, C16: a row that reads `retrying` after /refresh stops at every
+// report but ReadReading.
 func TestOpenToReadRetrying(t *testing.T) {
 	for _, st := range []client.ReadState{client.ReadUpToDate, client.ReadFailed, client.ReadUnavailable} {
 		m, _, _ := readingShell(t, Options{}, 100, 30)
 		feed(m, labView("hi"), readingEv("lab", client.ReadFailed))
-		keys(m, "esc", "R")
+		keys(m, "esc")
+		refresh(m)
 		p := m.panes[labRef]
 		if p == nil || !p.retrying {
 			t.Fatal("R after a failure marks no retry")
@@ -879,14 +887,14 @@ func TestOpenToReadRetrying(t *testing.T) {
 	}
 }
 
-// M3.10i B12: in a joined room R is as before.
+// M3.10i B12: in a joined room a retry on a message does nothing, as before.
 func TestOpenToReadJoinedR(t *testing.T) {
 	m, _, rec := joinShell(Options{}, 100, 30)
 	keys(m, "esc")
 	if selText(m) == "" {
 		t.Fatal("no message selected")
 	}
-	keys(m, "R")
+	pressRetry(m)
 	if len(rec.reads) != 0 || noteText(m) != "" {
 		t.Errorf("reads %v, bar %q", rec.reads, noteText(m))
 	}
@@ -1188,7 +1196,7 @@ func TestOpenToReadJoinOrders(t *testing.T) {
 	})
 }
 
-// M3.10i B21, C24: help says what Enter in the switcher and R do; the
+// M3.10i B21, C24: help says what Enter in the switcher does; the
 // box holds the words whole, framed or not, and the phone's cuts them as any
 // long ones.
 func TestOpenToReadHelp(t *testing.T) {
@@ -1196,7 +1204,7 @@ func TestOpenToReadHelp(t *testing.T) {
 		m, _, _ := joinShell(Options{}, w, 80)
 		keys(m, "f1")
 		got := plainScreen(m)
-		for _, want := range []string{"Go to a room, or read it ", "Retry, or read again "} {
+		for _, want := range []string{"Go to a room, or read it "} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%d: help lacks %q:\n%s", w, want, got)
 			}
@@ -1262,11 +1270,11 @@ func TestOpenToReadJoinedThenLeft(t *testing.T) {
 }
 
 // M3.10i, the state table: a read's text goes when the connection is lost
-// and when the room is joined; what R says while not live stays through the
-// steps of the reconnect.
+// and when the room is joined; what /refresh says while not live stays
+// through the steps of the reconnect.
 func TestOpenToReadTextGoes(t *testing.T) {
 	texts := map[string]func(m *Shell){
-		"reading again": func(m *Shell) { keys(m, "esc", "R") },
+		"reading again": func(m *Shell) { keys(m, "esc"); refresh(m) },
 		"failed":        func(m *Shell) { feed(m, readingEv("lab", client.ReadFailed)) },
 		"wait": func(m *Shell) {
 			feed(m, readingEv("lab", client.ReadFailed, func(r *client.RoomReading) { r.RetryIn = time.Minute }))
@@ -1300,7 +1308,8 @@ func TestOpenToReadTextGoes(t *testing.T) {
 	}
 	m, _, _ := readingShell(t, Options{}, 100, 30)
 	feed(m, serverMsg{0, client.StateChanged{State: client.Backoff}})
-	keys(m, "esc", "R")
+	keys(m, "esc")
+	refresh(m)
 	feed(m, serverMsg{0, client.StateChanged{State: client.Connecting}})
 	if got := noteText(m); got != "reads again once connected" {
 		t.Errorf("while connecting: bar %q", got)
@@ -1308,7 +1317,7 @@ func TestOpenToReadTextGoes(t *testing.T) {
 }
 
 // M3.10i B11 (S-M11): a server's message is cut as any other, one with
-// nothing to show gives way to the reason, and R is always named.
+// nothing to show gives way to the reason, and /refresh is named.
 func TestOpenToReadFailedWords(t *testing.T) {
 	for _, tc := range []struct{ message, reason, want string }{
 		{strings.Repeat("x", 600), "denied", strings.Repeat("x", serverTextMax-1) + "…"},
@@ -1317,7 +1326,7 @@ func TestOpenToReadFailedWords(t *testing.T) {
 	} {
 		m, _, _ := readingShell(t, Options{}, 100, 30)
 		feed(m, readingEv("lab", client.ReadFailed, func(r *client.RoomReading) { r.Message, r.Reason = tc.message, tc.reason }))
-		if got, want := noteText(m), "can't read #Lab: "+tc.want+" · R tries again"; got != want {
+		if got, want := noteText(m), "can't read #Lab: "+tc.want+" · /refresh tries again"; got != want {
 			t.Errorf("bar %q, want %q", got, want)
 		}
 	}
@@ -1362,8 +1371,8 @@ func TestOpenToReadLinkHint(t *testing.T) {
 	}
 }
 
-// M3.10i B12: R reads the room there, so an unsent post's hint names only
-// what works on it.
+// M3.10i B12: /refresh reads the room there, and Enter on an unsent post
+// retries it, so the post's hint names only what works on it.
 func TestOpenToReadUnsentHint(t *testing.T) {
 	m, s, rec := readingShell(t, Options{}, 100, 30)
 	e := post(1, "hello", client.Queued)
@@ -1376,17 +1385,17 @@ func TestOpenToReadUnsentHint(t *testing.T) {
 	if bar := lastRow(m); !strings.Contains(bar, "Enter retry · d discard · e edit") {
 		t.Errorf("selected: bar %q", bar)
 	}
-	// M3.10k1, B15: R retries it, joining first, and reads nothing.
+	// M3.10k1, B15: a retry joins first, and reads nothing.
 	var joined []uint64
 	m.retryJoin = func(_ int, key uint64, _ client.RetryFor) bool { joined = append(joined, key); return true }
 	rec.reads = nil
-	keys(m, "R")
+	pressRetry(m)
 	if !slices.Equal(joined, []uint64{1}) || len(rec.reads) != 0 || len(s.retries) != 0 {
-		t.Errorf("R: joining retries %v, reads %v, retries %v", joined, rec.reads, s.retries)
+		t.Errorf("Enter: joining retries %v, reads %v, retries %v", joined, rec.reads, s.retries)
 	}
-	keys(m, "x")
+	keys(m, "d")
 	if !slices.Equal(s.discards, []uint64{1}) || len(s.retries) != 0 {
-		t.Errorf("x: discards %v, retries %v, bar %q", s.discards, s.retries, noteText(m))
+		t.Errorf("d: discards %v, retries %v, bar %q", s.discards, s.retries, noteText(m))
 	}
 }
 
@@ -1701,4 +1710,12 @@ func TestOpenToReadHelpAfterSwitch(t *testing.T) {
 			}
 		}
 	}
+}
+
+// refresh types /refresh and Enter: the way to read a room open to read
+// again from any row, or none (M4.1e3, B13).
+func refresh(m *Shell) tea.Cmd {
+	m.ranAt = time.Time{} // as time passing: Enter runs a command again
+	keys(m, typed("/refresh")...)
+	return keys(m, "enter")
 }

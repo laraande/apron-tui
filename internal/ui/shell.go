@@ -282,7 +282,7 @@ type server struct {
 	// joinNames are the names of the rooms a write joins first, as they
 	// were when it was made (M3.10k1).
 	joinNames map[string]sanitize.Safe
-	// agreed are the writes you agreed to join with, or pressed R on, that
+	// agreed are the writes you agreed to join with, or retried, that
 	// the outbox's last event does not show so yet: the key, and its room
 	// (M3.10k3, B3).
 	agreed map[uint64]string
@@ -313,7 +313,7 @@ type server struct {
 	// connection ends (N145; holdLink).
 	roomlessHeld bool
 	// roomHeld: the same for the commands of a room, by room: the Key of
-	// the newest one that x or e ended so.
+	// the newest one that d or e ended so.
 	roomHeld map[string]uint64
 	live     bool // the connection is live
 	// youID and youName are yours, from the latest sign-in: a room's

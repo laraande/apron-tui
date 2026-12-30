@@ -119,7 +119,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N1 | Terminal cannot isolate text direction | ours | M0 | `TestN1_AllBidiControlsRemoved`, `TestN1_ViewShowsPlaceholders` | open, interim; the view overlay's placeholders done for the message's text (M2.4f2) |
 | N2 | Room records without `log_id` | observe | M0 | `TestN2_RoomRecordWithoutLogIDReplaces` | observed: demo (`apron-cloudflare-demo/11`) and apron-go/11 send `log_id` on every `room_list` record, 2026-12-01; still open |
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset`, `TestN3_ReadOfOldLogDroppedAfterRestart`, `TestN3_QueuedReadsOfTwoEpochsNotMerged`, `TestN3_MarkOfOldLogDropped`, `TestN3_EpochChangesOnlyAtRestartAndAccountChange`, `TestN3_EpochKeptAcrossReconnectAndSameAccountChange`, `TestN3_GuestReconnectIsAnotherAccount`, `TestN3_EpochOfTrackedRoomAndJoin`, `TestN3_EpochsUniqueAcrossSessions`, `TestN3_ViewSumIncludesEpoch`, `TestN3_SaveTakenDropsOldEpoch`, `TestN3_MarkOfRoomWithoutReadStateNotDropped`, `TestN3_MarkUserChecked`, `TestN3_DroppedMarkKeepsThreadMark`, `TestReadAtDirectEpochAppliesWhenSettled`, `TestReadWaitsForTheViewOfTheUnreadsEpoch`, `TestN99_EditedReadOfOldLogDropped`, `TestN99_EditedReadOfOldAccountDropped`, `TestN99_EditedMentionWaitsForTheViewOfTheUnreadsEpoch`, `TestReadKeepsEpochBeforeTheNextUnread`, `TestMarkDroppedSaysMarkAgain`, `TestMarkKeyDroppedSaysMarkAgain`, `TestMarkDroppedEarlierAskSaysNothing`, `TestMarkWithoutViewSendsTheUnreadsEpoch`, `TestServerCursorStates`, `TestServerCursorJoinedRestart`, `TestReadRoomHeadAndFloor`, `TestN96_ReadRoomOtherLogAtJoinDuringWait` | open, interim; M3.8a1: the server's read cursor is dropped with the old log, and until `R` starts again; M3.10h: also for a room read without joining, by the head of any history reply |
-| N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns`, `TestAdoptUnconfirmed`, `TestAdoptOtherUser`, `TestAdoptAtSignedOutEvent`, `TestSignInOtherUserDropsQueued`, `TestSignInOtherUserDropNoticeMayHaveBeenSent`, `TestN4_UnconfirmedIntentChecked`, `TestN4_StalledRowlessResentAfterDrop`, `TestRoomChangeFailed`, `TestCreateEndTexts`, `TestThreadEndTexts`, `TestInviteRemoveFailed` | open, interim; a rowless entry stalled with the server heard since its write is dropped at 30 s instead of kept for a same-id resend (fix-stalled-command-no-row, 2026-12-20); a write that sets state is checked before the 60 s rule, so one already done is done however late, and one changed meanwhile after a write may have been applied (refactor/outbox-writes, 2026-12-16); a UI sign-in as another user drops the queue, and its notice says how many may have been sent (2026-12-09); M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through `R` (except on an `OtherUser` failure over one of its own, which takes its own failure's mark: a refused post loses it, fix/failed-post-resent, 2026-12-20), the queued row says `it may have been posted already`, and `e` and `x` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08; a `/create`, `/thread`, `/invite`, `/remove`, `/rename` or `/topic` with no usable answer says `it may have <did> already` first in the status bar (not a `/rename` or `/topic` that expired, whose check did not find exactly that value or had no record to read; a server without `rooms` now says it last, N146; fix-rename-lost-reply-words, 2026-12-23) |
+| N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns`, `TestAdoptUnconfirmed`, `TestAdoptOtherUser`, `TestAdoptAtSignedOutEvent`, `TestSignInOtherUserDropsQueued`, `TestSignInOtherUserDropNoticeMayHaveBeenSent`, `TestN4_UnconfirmedIntentChecked`, `TestN4_StalledRowlessResentAfterDrop`, `TestRoomChangeFailed`, `TestCreateEndTexts`, `TestThreadEndTexts`, `TestInviteRemoveFailed` | open, interim; a rowless entry stalled with the server heard since its write is dropped at 30 s instead of kept for a same-id resend (fix-stalled-command-no-row, 2026-12-20); a write that sets state is checked before the 60 s rule, so one already done is done however late, and one changed meanwhile after a write may have been applied (refactor/outbox-writes, 2026-12-16); a UI sign-in as another user drops the queue, and its notice says how many may have been sent (2026-12-09); M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through a retry (except on an `OtherUser` failure over one of its own, which takes its own failure's mark: a refused post loses it, fix/failed-post-resent, 2026-12-20), the queued row says `it may have been posted already`, and `e` and `d` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08; a `/create`, `/thread`, `/invite`, `/remove`, `/rename` or `/topic` with no usable answer says `it may have <did> already` first in the status bar (not a `/rename` or `/topic` that expired, whose check did not find exactly that value or had no record to read; a server without `rooms` now says it last, N146; fix-rename-lost-reply-words, 2026-12-23) |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
 | N6 | Default room without `rooms` | ours | M1 | `TestN6_PartialListingAddsRooms`, `TestN6_ProbeRoomsReachRoomList`, `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom`, `TestN6_RoomlessHistoryMovesToFirstRoom`, `TestN6_RoomlessHistoryMovesOnProbe`, `TestN6_RoomlessDraftMovesToFirstRoom`, `TestN6_ParkedAndRoomlessDraftsJoined`, `TestN62_AddServerFollowsOnlyFirstList`, `TestN6_OversizedProbeHalvesThenGivesUp`, `TestN6_HalvedProbePageApplies`, `TestN6_OtherCloseKeepsProbeLimit`, `TestN6_GivenUpProbeNotSentWhenHistoryReturns`, `TestN6_TimedOutProbeOversizedHalves`, `TestN6_ProbeHalvingAndGiveUpLogged`, `TestN6_IdentityChangeKeepsProbeLimit`, `TestN6_DroppedProbeNotHalved`, `TestN6_HalvedProbeKeepsLimitAfterSuccess`, `TestN6_TimedOutProbeSmallReplyNotHalved`, `TestN6_TimedOutThenDroppedProbeNotHalved`, `TestN6_ProbePastRoomLimit`, `TestTailerFindsRoomWithoutRowAndWatchesIt` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it); a page with more records than its `limit` is not refused (no count check, the user's choice 2026-12-18) |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots`, `TestN7_PaneEditedAlone` | open, interim |
@@ -207,11 +207,11 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N92 | What bounds a room while its pane is scrolled back | ours | M2 | `TestN92_ScrolledBackCountBound`, `TestN92_ScrolledBackByteBound`, `TestN92_TrimmedDirectRoomSaysNotKept`, `TestN92_MiddleTrimCount`, `TestN92_MiddleTrimBytes`, `TestN92_MiddleTrimKeepsViewPart`, `TestN92_MiddleTrimKeepsI1`, `TestN92_MiddleTrimSegmentCap`, `TestN92_MiddleTrimWaitsForLoad`, `TestN92_FailedRoomKeepsInterim`, `TestN92_MiddleTrimThroughSession`, `TestN92_MiddleTrimWaitsForPageLoad`, `TestN92_PaneStaysAfterMiddleTrim` | open, interim; target built (M2.4c): on a server with `history` a covered room loses its middle, the view kept; the interim rule stays for direct and failed rooms and a server without `history` |
 | N93 | Where a server error without a request is shown | ours | M2 | `TestN93_ServerErrorsReported`, `TestN93_ServerErrorLogged`, `TestN93_ErrorNotInNoticeSlot`, `TestN93_ServerErrorShown`, `TestN93_KeptErrorGoesWithItsConnection`, `TestN93_StateReasonBeforeServerError`, `TestN93_SignedOutBeforeServerError` | open, interim |
 | N94 | A removed account's user_id given to a new account | upstream | M2 | `TestN94_RemovedUserIDReused`, `TestN94_EarlierUserIDReused`, `TestN94_ReusedUserIDKeepsItsName`, `TestN94_ReusedIDTakesTheNameOfOld`, `TestN94_ReusedIDTakesNoRecordedName`, `TestN94_TakenOverIDTakesNoRecordedName`, `TestN94_SignedInIDTakesNoRecordedName`, `TestN94_TakenOverIDTakesNoMembershipName`, `TestN94_TakenOverMarkStays`, `TestN94_NextHolderTakesNoRecordedName`, `TestN94_TakeoverSeenAtTheNextIDChange`, `TestN94_TakenOverMarksBound`, `TestN94_NewestAfterAReusedOrTakenBackID`, `TestN94_ReusedIDTakesItsOwnLinks`, `TestN94_YouTakeAReusedID`, `TestN94_SignedInUnderAReusedID`, `TestN94_JoinerNewerThanHeld`, `TestN94_MembershipNewer`, `TestN94_QuotedAuthorsIDTakenLater`, `TestN94_RemovedAccountHistoryDropped`, `TestTypingIgnored`, `TestTypingForgotten` | open, interim; an ID taken over with no kept name counts by the ID alone in the people index, and a name kept from before counts until a user object replaces it (decided by the user, 2026-12-27); accepted gap: a new account that only posts under an ID another one changed from stays linked to it (design §9.10) |
-| N95 | What `R` shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported`, `TestRetryQueueFullLeavesRowRetryable`, `TestRetryFailureRowAfterSessionEnds`, `TestN95_RetryAfterSessionEnds` | open, interim |
+| N95 | What a retry shows when the history cannot be retried now | ours | M2 | `TestN95_RetryNotStuck`, `TestN95_RetryFailingAgainIsReported`, `TestRetryQueueFullLeavesRowRetryable`, `TestRetryFailureRowAfterSessionEnds`, `TestN95_RetryAfterSessionEnds` | open, interim |
 | N96 | Where the read cursor starts without a server cursor (the saved one starts it, 2026-12-12) | ours | M2 | `TestN96_ReadStartsAfterFirstRecovery`, `TestN96_DirectRoomCountsFromZero`, `TestN96_ThreadOpenedKeepsLiveUnread`, `TestN96_FailedThenRetryCountsAsRead`, `TestN96_AppliedWithRecoveryCountsAsRead`, `TestN96_RoomJoinedWhileRunningCountsAll`, `TestN96_RoomJoinedWhileDisconnectedCountsAll`, `TestN96_NewAccountListingIsAStart`, `TestN96_HistoryGainedIsNotAJoin`, `TestN96_JoinedAgainIsNotAJoin`, `TestN96_JoinedRoomRestartedStaysJoined`, `TestN96_LeftUntrackedRoomForgetsR`, `TestN96_JoinedRoomReadThenRestartedIsRead`, `TestN96_SavedReadPlacesDividerAndMark`, `TestN96_SavedReadStartsCount`, `TestN96_SavedStartRaisedToOwnMessage`, `TestN96_SavedReadThreadOpened`, `TestN96_SavedReadWasDirect`, `TestN96_SavedReadFailedRecovery`, `TestN96_SavedReadFailedThenRetryRingsNothing`, `TestN96_SavedReadNeverBelowThisProcessReads`, `TestN96_SavedReadNotForJoinOrReconnect`, `TestN96_SavedReadRestartAndAccountChange`, `TestN96_UISessionGetsSavedReads`, `TestReadLogSavedCursor`, `TestSavedReadsOfAnotherUserIDNotTaken`, `TestSessionSavesReads`, `TestSessionSavesReadAtEnd`, `TestFillForUnread`, `TestFillStopsAtGap`, `TestN96_DirectRoomEditOfOlderMessageIsRead`, `TestN96_DirectStartMovedOlderMessageIsRead`, `TestN96_ThreadMadeWhileRunningMovedInIsRead`, `TestN96_WatermarkIsFixedWhenTaken`, `TestN96_WatermarkWithoutLatestStartsAtZero`, `TestN96_MovedInAboveWatermarkCounts`, `TestN96_WatermarkForgottenOnLeave`, `TestN96_WatermarkForgottenOnRestart`, `TestN96_WatermarkAfterAccountChange`, `TestN96_WatermarkDroppedWithEvictedRoom`, `TestN96_JoinedThreadWatermarkFromRecord`, `TestN96_DroppedRoomKeptAgainReadsAsFirstListed`, `TestN96_RelistedRoomReadsAsFirstListed`, `TestN96_ReadRoomReadCursorStartsAtPosition`, `TestN96_ReadRoomWithNothingLoadedAtJoin`, `TestN96_ReadRoomOtherLogAtJoinDuringWait`, `TestN96_ReadRoomCursorAfterRestartedLog`, `TestN96_ReadRoomLiveBeforeRecovery`, `TestReadRoomHeldCountsWithoutRooms`, and N127's tests, `TestServerCursorStartsCount`, `TestServerCursorStates`, `TestServerCursorEndsJoin`, `TestServerCursorRingsAfterFailedRecovery` | open, interim; as the web client; revisit after feedback; M3.8a1: the server's cursor, when one came, starts the count too, the later of the two; M3.10h: a room read without joining starts at its position |
-| N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback; M2.4b: held back at rows not loaded (N120), and marked read on purpose by `/read` and `m` |
+| N97 | When the room in view counts as read: its newest message on screen | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn` | open, interim; as the web client; revisit after feedback; M2.4b: held back at rows not loaded (N120), and marked read on purpose by `/read` and the menu's `Mark read past them` |
 | N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
-| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_SwitchInInputPlacesEditedMention`, `TestN99_ReadKeepsEditedMentionCount`, `TestN99_EditedMentionInDirectRoomSurvivesOpening`, `TestN99_EditedMentionAboveSavedCursorCountsOnce`, `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`, `TestN99_EditedMentionAsFirstChangeOfDirectRoom`, `TestN99_EditedMentionSurvivesSettleJoined`, `TestN99_EditMentionStartsDirectRoomOnlyWhenLive`, `TestServerCursorEditedMention`, `TestN99_EditedReadOfOldLogDropped`, `TestN99_EditedReadOfOldAccountDropped`, `TestN99_EditedMentionWaitsForTheViewOfTheUnreadsEpoch`, `TestN99_EditedMentionDrawnIsReadByTheSession` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h), and one opened from the input places it in view once a view brings it (fix-ctrl-k-reads-at-once); M2.4b: `/read` and `m` clear edited mentions without drawing (`TestMarkReadRoom`); M3.8a1: the server's cursor leaves edited mentions until drawn; M3.11a: the window title counts it the same (`TestTitleUnreadIsRecordSum`) |
+| N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_SwitchInInputPlacesEditedMention`, `TestN99_ReadKeepsEditedMentionCount`, `TestN99_EditedMentionInDirectRoomSurvivesOpening`, `TestN99_EditedMentionAboveSavedCursorCountsOnce`, `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`, `TestN99_EditedMentionAsFirstChangeOfDirectRoom`, `TestN99_EditedMentionSurvivesSettleJoined`, `TestN99_EditMentionStartsDirectRoomOnlyWhenLive`, `TestServerCursorEditedMention`, `TestN99_EditedReadOfOldLogDropped`, `TestN99_EditedReadOfOldAccountDropped`, `TestN99_EditedMentionWaitsForTheViewOfTheUnreadsEpoch`, `TestN99_EditedMentionDrawnIsReadByTheSession` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h), and one opened from the input places it in view once a view brings it (fix-ctrl-k-reads-at-once); M2.4b: `/read` and `Mark read past them` clear edited mentions without drawing (`TestMarkReadRoom`); M3.8a1: the server's cursor leaves edited mentions until drawn; M3.11a: the window title counts it the same (`TestTitleUnreadIsRecordSum`) |
 | N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`, `TestN100_MissedReplyCounted` | open, interim; the user's decision (M2.2f2); the status record counts recovered replies (M2.2f4) |
 | N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered`, `TestSavedReadsKeptAcrossReconnect`, `TestSessionSavesMarkedRooms`, `TestSessionSavesNothingForNewGuest`, `TestStateSecondProcessKeepsReadsInMemory`, `TestN101_NoWriteKeepsThisRunsReads`, `TestSessionReadOfAnotherAccountNotSaved` | open, interim; the session saves it since D-M1, 2026-12-16; looked at again with M3 built, 2026-12-28: kept |
 | N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`, `TestN102_StatusDroppedBeforeLive`, `TestN102_StatusFrameAgainBeforeLive`, `TestStatusMuteLimitAtSignIn`, `TestN102_QuietToldAtNewSignIn`, `TestQuietForgottenAtNewSignIn`, `TestStatusForgottenAtNewSignIn`, `TestRecordCountsAfterNewSignIn`, `TestPrefsNotKnownAfterNewSignIn`, `TestQuietKeptWithoutNewSession` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1); a new session after a sign-in from the UI starts with nothing silenced and the status not known; M3.11a: the window title counts the same, so a number may show for a moment at a start or sign-in (`TestTitleUnreadIsRecordSum`) |
@@ -234,7 +234,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N119 | What a `retry_after` wait covers: the request, the method, or the user | upstream | M2 | `TestN119_WaitHoldsItsRoomOnly` | open, interim; clarification needed; found in the M2.4a2 spec review, 2026-12-10 |
 | N120 | When the read cursor is held back at rows not loaded | ours | M2 | `TestN120_HeldBehindGap`, `TestN120_HeldBehindOlderRow`, `TestN120_HeldBehindFailure`, `TestN120_GapAboveRNotHeld`, `TestN120_DirectRoomNotHeld`, `TestN120_MovesOnceJoined`, `TestN120_ScrollingMovesNothing`, `TestN120_ZeroRNotHeld`, `TestN120_NotHeldDiscardedOrTopFailure`, `TestN120_HeldHint`, `TestN120_HeldBehindUntrackedFailure`, `TestN120_HeldBehindOlderRowAtLimit`, `TestN120_MiddleTrimGapHolds`, `TestN120_HeldHintWaitsForReconnected`, `TestServerCursorPassesGap` | open, interim; found in the M2.4b brief, 2026-12-11; revisit after feedback; M2.4c: the failure row of a room whose history went, the older row at the memory limit and a middle trim's gap hold R as the rule says; M3.8a1: the server's cursor passes the rows that hold a read by drawing |
 | N121 | A gap or failure row after the room's newest message | ours | M2 | `TestN121_RowAfterNewestNotHeld`, `TestN121_OlderRowAboveOnlyMessageHeld` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
-| N122 | A failed room marked read past its tip C | ours | M2 | `TestN122_FailedMarkedPastCNotHeld`, `TestN122_FailedReadSentOnRecovery` | closed; decided by the user again, 2026-12-22 (M3.8a2, B5): `/read` and `m` are sent at once, a read by viewing waits for the recovery |
+| N122 | A failed room marked read past its tip C | ours | M2 | `TestN122_FailedMarkedPastCNotHeld`, `TestN122_FailedReadSentOnRecovery` | closed; decided by the user again, 2026-12-22 (M3.8a2, B5): `/read` and `Mark read past them` are sent at once, a read by viewing waits for the recovery |
 | N123 | The older row holding a room with nothing missing | ours | M2 | `TestN123_OlderRowHoldsWithNothingMissing` | open, interim; found in the M2.4b code and spec reviews, 2026-12-12; (a) decided by the user, 2026-12-12 |
 | N124 | A room asked for as private that comes back without `private: true` | upstream | M3 | `TestN124_PublicRoomNotOpened`, `TestN124_CheckAfterFollowEnds`, `TestN124_CheckEnds`, `TestN124_CheckKeepsOtherServersFollow`, `TestN124_PublicThreadNotOpened` | open, interim; found in the plan PR's spec review, 2026-12-11; interim answer: not opened, warned about, not left, M3.2a2, 2026-12-18; unchecked: a result with no valid `room_id` and a lost reply (the sidebar's lock the only sign; kept, the user), found in a2's spec review |
 | N125 | The `server` value of a copied link when the address's query holds a secret | ours | M3 | `TestN125_LinkLeavesTheQueryOut`, `TestN125_LinkFindsServerWithAQuery`, `TestN125_LabelFindsServerWithAQuery` | answered (the user, 2026-12-23; M3.10b, B6, B7): copied without the query, and said; a followed link without one finds the listed server that has one, and so does its short label (M3.10f); found in the plan PR's spec review, 2026-12-11 |
@@ -257,7 +257,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N143 | A write that sets state in a room whose recovery failed | ours | M3 | `TestN143_IntentWaitsOnFailedRecovery`, `TestN143_WaitPastWindowExpires`, `TestN143_JoinLeaveSentOnFailedRecovery`, `TestN143_RoomWritesSentOnFailedRecovery`, `TestN143_SaveWithoutEditNotDoneOnFailedRecovery`, `TestN143_MovedSaveWaitsOnFailedRecovery`, `TestN143_MovedSaveGoesOnAfterRetry`, `TestN143_WaitWithOwnRoomFailedExpires`, `TestN143_MovedSaveWithoutEditNotDone`, `TestN143_StalledSaveWaitExpires` | open, interim; found in the outbox refactor's second code review; decided by the user, 2026-12-16: it waits; the first slice whose write sets state makes its row say why; a join or leave is written, not held (M3.1d1, decided by the user, 2026-12-17: its check reads only the sidebar); so are a room change, add and remove (M3.2a1, B4: a change reads only a joined room's record, an add or remove nothing); a save waits so for the room its message was moved to as well (decided by the user, 2026-12-23) |
 | N144 | Line breaks in a `command`'s `body.text` | upstream | M3 | `TestN144_CommandKeepsLineBreaks` | open, interim; clarification needed; found in M3.1b2, 2026-12-16 (the user); observed: apron-server-go `3b08304`'s command parser (`commands.Parse`, `Cut`) splits at the first whitespace of any kind, a line break too, and keeps the rest, line breaks inside, as the arguments, by reading its source, 2026-12-16; the live check is `handcheck/m3.1b2.hc` and the PR's by-hand item |
 | N145 | The link from a `~private` notice to the command it answers | upstream | M3 | `TestN145_PrivateNoticeWhileWritten`, `TestN145_RoomlessAnswerUnderItsLine`, `TestN145_RoomlessAnswerKeptOnFailure`, `TestN145_RoomlessAnswerWithNameWritten`, `TestN145_AnswerAfterTheRoomLeft`, `TestN145_NoLinkAfterStallDrop`, `TestN145_NoLinkToNextAfterStallDrop`, `TestN145_HoldKeptAfterFailure`, `TestN145_NoHoldAfterServerAnswer`, `TestN145_NoLinkToNextAfterDiscard`, `TestN145_DiscardHoldKept`, `TestN145_HeldNoticeOfAGoneRoom`, `TestN145_NoHoldWithoutAWrite`, `TestN145_HoldIsOneRooms`, `TestN145_HoldAfterQueuedAgain`, `TestN145_HoldIsTheCommandsRoom`, `TestN145_HoldKeptByRetryAfter`, `TestN145_HoldMovesToTheNewest`, `TestN145_NoHoldAfterATakeover`, `TestN145_ConnectionEndEndsHold`, `TestN145_OpenWrite`, `TestN145_OpenWriteOddReplies`, `TestN145_OpenWriteWhileWritten` | open, interim; after a command ends with a write open, no notice of its room (or with no room) is linked until the server answers a later one or the connection ends (fix-late-command-answer, the user, 2026-12-23); clarification needed; found in M3.1b2, 2026-12-16 (its brief, B16); interim, set in M3.1b4 (B5): linked while the command is written with no result and the rooms are the same (or both none), shown under its line in the server log; observed: aprond sends `/help`'s notice before its result, in the command's room, by reading its source, 2026-12-17; the live check is `handcheck/m3.1b4.hc`; linking while stalled and a roomless answer's 3 lines kept by the user, 2026-12-17 (N145's Cost) |
-| N146 | A `command` to a connection without the capability: written and refused, or never written | upstream | M3 | `TestN146_CommandNeverWrittenWithoutCapability`, `TestInviteRemoveDone` (the no-rooms words of an add and a remove, M3.2a4), `TestN146_CommandWrittenThenCapabilityGone`, `TestN146_CommandWithoutRoomCapabilityGone`, `TestN146_StalledCommandRetryAfterCapabilityGone`, `TestN146_StalledCommandSecondRetryKeepsPendingCall`, `TestRequestErrorsSends`, `TestN146_JoinLeaveNeverWrittenWithoutRooms`, `TestN146_JoinWrittenThenRoomsGone`, `TestN146_StalledLeaveRetryAfterRoomsGone`, `TestN146_StalledLeaveSecondRetryKeepsPendingCall`, `TestN146_JoinLateErrorAfterSecondRetryBeforeStep`, `TestN146_CommandLateErrorUnderReplacedIDIgnored`, `TestN146_JoinLateErrorUnderReplacedIDIgnored`, `TestLeaveEnd`, `TestLeaveFailedWithoutRooms`, `TestN146_RoomWritesNeedRooms`, `TestN146_RoomSetWrittenThenRoomsGone`, `TestN146_CreateNoRooms`, `TestSaveNeedsEdit`, `TestReactionNeedsCapability` | open, interim; a save without `edit` the same way, as `NoEdit` (M3.5a1, B6), unless step 1 finds it done; a reaction without `reactions` the same way, as `NoReactions`, written before or not (M3.6a1, B8), unless step 1 finds it done; `room_set`, and `room_join` and `room_leave` with a `user_id`, the same way (M3.2a1, B5, the user, 2026-12-18: `this server has no rooms to join or leave` for a write queued before the frame, `NoRoomsCapability` for one written before; their words are a2 to a4's; a2's for a create: `could not create #x: <server> has no rooms`, and `/create #x failed: this server has no rooms now; it may have been created already`, M3.2a2, B5 and B7); `room_join` and `room_leave` without `rooms` the same way (M3.1d1, found by its code and spec reviews: `this server has no rooms to join or leave`, or a failed row as `NoRoomsCapability`); the UI shows that end of a `/leave` queued before the frame as `could not leave #ops: this server has no rooms to join or leave`, M3.1d2, 2026-12-18 (`TestLeaveEnd`), and a `NoRoomsCapability` failure as `/leave #ops failed: this server has no rooms now; it may have left already`, the text agreed by the user, 2026-12-18 (`TestLeaveFailedWithoutRooms`); clarification needed; interim answer agreed by the user, 2026-12-16; found in the M3.1b2 spec review, 2026-12-16: `request-errors.json` writes it and takes `-32601`; interim: never written, it ends as the client's own error (`this server has no commands`), or as a failed row when written before; `R` on that row writes nothing, and a late reply of the first write resolves it |
+| N146 | A `command` to a connection without the capability: written and refused, or never written | upstream | M3 | `TestN146_CommandNeverWrittenWithoutCapability`, `TestInviteRemoveDone` (the no-rooms words of an add and a remove, M3.2a4), `TestN146_CommandWrittenThenCapabilityGone`, `TestN146_CommandWithoutRoomCapabilityGone`, `TestN146_StalledCommandRetryAfterCapabilityGone`, `TestN146_StalledCommandSecondRetryKeepsPendingCall`, `TestRequestErrorsSends`, `TestN146_JoinLeaveNeverWrittenWithoutRooms`, `TestN146_JoinWrittenThenRoomsGone`, `TestN146_StalledLeaveRetryAfterRoomsGone`, `TestN146_StalledLeaveSecondRetryKeepsPendingCall`, `TestN146_JoinLateErrorAfterSecondRetryBeforeStep`, `TestN146_CommandLateErrorUnderReplacedIDIgnored`, `TestN146_JoinLateErrorUnderReplacedIDIgnored`, `TestLeaveEnd`, `TestLeaveFailedWithoutRooms`, `TestN146_RoomWritesNeedRooms`, `TestN146_RoomSetWrittenThenRoomsGone`, `TestN146_CreateNoRooms`, `TestSaveNeedsEdit`, `TestReactionNeedsCapability` | open, interim; a save without `edit` the same way, as `NoEdit` (M3.5a1, B6), unless step 1 finds it done; a reaction without `reactions` the same way, as `NoReactions`, written before or not (M3.6a1, B8), unless step 1 finds it done; `room_set`, and `room_join` and `room_leave` with a `user_id`, the same way (M3.2a1, B5, the user, 2026-12-18: `this server has no rooms to join or leave` for a write queued before the frame, `NoRoomsCapability` for one written before; their words are a2 to a4's; a2's for a create: `could not create #x: <server> has no rooms`, and `/create #x failed: this server has no rooms now; it may have been created already`, M3.2a2, B5 and B7); `room_join` and `room_leave` without `rooms` the same way (M3.1d1, found by its code and spec reviews: `this server has no rooms to join or leave`, or a failed row as `NoRoomsCapability`); the UI shows that end of a `/leave` queued before the frame as `could not leave #ops: this server has no rooms to join or leave`, M3.1d2, 2026-12-18 (`TestLeaveEnd`), and a `NoRoomsCapability` failure as `/leave #ops failed: this server has no rooms now; it may have left already`, the text agreed by the user, 2026-12-18 (`TestLeaveFailedWithoutRooms`); clarification needed; interim answer agreed by the user, 2026-12-16; found in the M3.1b2 spec review, 2026-12-16: `request-errors.json` writes it and takes `-32601`; interim: never written, it ends as the client's own error (`this server has no commands`), or as a failed row when written before; a retry of that row writes nothing, and a late reply of the first write resolves it |
 | N147 | A.3's "not preceded by a letter or digit": ASCII or any Unicode letter | upstream | M3 | `TestN147_HashAfterNonASCIILetterOpens`, `TestN147_AtAfterNonASCIILetterIsMention`, `TestN147_AtPopupAfterNonASCIILetter`, `TestN147_HashInTextAfterNonASCIILetter` | open, interim (the user's OK, 2026-12-17); found in the M3.1c2 code and spec reviews, 2026-12-17; interim: ASCII letters and digits (brief M3.1c2, B1): `é#o` opens the `#` popup, `tag#ops` does not; the same for an `@` that is a mention, `é@bob` gives `bob`, M3.3a1, 2026-12-19; and for a `#room_id` drawn in a message's text, M3.10b, 2026-12-23 |
 | N148 | A legal `room_id` with no `#` form (§2.4 against A.3) | upstream | M3 | `TestN148_IDWithNoHashFormNotInserted`, `TestCompletionRoomsUnsafe`, `TestN148_UserIDWithNoAtFormNotMentioned`, `TestN148_RunSwallowsInnerAt`, `TestN148_UserIDWithNoAtFormNotInserted`, `TestCompletionPeopleTokenStart` | open, interim (the user's OK, 2026-12-17); found in the M3.1c2 spec review, 2026-12-17; interim: the user's B5 (M3.1c2, 2026-12-17): listed, marked `[≈]`, and never inserted, with its own notice; widened to `user_id`: one with a character outside A.3's set has no `@` form, can't be typed as a mention and is never sent, and in `@alice+@bob` (one A.3 run `alice+@bob`, no member) the inner `@bob` is no token, M3.3a1, 2026-12-19 (the user's OK); the `@` popup reads it so: it opens only at an `@` that starts a token (`@alice+@bo` opens nothing, `@bob@ho` completes `bob@host`), M3.3a2 |
 | N149 | A command list kept for one `user_id`, asked per connection (`ext:command_list`) | upstream | M3 | `TestN149_KeptForOneUserID` | open, interim (the user, 2026-12-17: M3.1c4, B7, B8); found in M3.1c4's brief; interim: a list is kept across a reconnect as the same `user_id`, shown until the new connection's first `/` asks again, replaced by the answer and kept on a failure; dropped on another `user_id` (a tokenless guest's every connection included), sign-out, and a server frame without `ext:command_list` or `command`; a frame with `ext:command_list` and without `command` breaks the extension's rule and is never asked; observed: aprond (`3b08304`) lists `help`, `avatar`, `embed-terminal [<title>]` and `embed-append [<markdown>]` to every user, `kick` only to a room's creator or a moderator, `emoji add` only to a connection offered `ext:emoji`, by reading its source, 2026-12-17; the live check is `handcheck/m3.1c4.hc` |
@@ -281,12 +281,12 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N167 | How a composer fills a command's mentions for users outside the room or unknown to the client (§4.1) | upstream | M3 | `TestN167_CommandSendsEveryToken` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: a command carries every A.3 token, not `@&`, not in a URL; aprond's `/webhook remove @bot` acts on the caller without a mention |
 | N168 | A complete user object with no `name` field: the name cleared, or absent so the sender's `from` name shows (§3.3.1) | upstream | M3 | `TestN168_CompleteObjectWithoutNameFallsBack`, `TestN168_YourAbsentNameStaysCleared`, `TestN168_AbsentUserHasNoPeopleName`, `TestN168_AbsentCarriedByRenameAndOldIDs`, `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures`, `TestN168_TypingNameStandsIn`, `TestN168_QuotedAuthorAbsentName`, `TestN86_KeptNameBeforeRecorded` | open, interim; answered by the user, 2026-12-20 (M3.3a3, B10): follow §3.3.1 and `users.json`, for another user's message the pane shows the recorded name when the kept name is absent; you, the people index and room titles take none, but for a sender the index knows only by their messages (N86); a cleared name (`""`, a merge) does not; found by M3.3a3 when `users.json` first ran, 2026-12-19; `TestSessionFixtures` leaves out only `users.dana` (N150, N87) |
 | N169 | A reply whose target was deleted while it was written: sent as is, or refused (§3.5.4: `reply_to.message_id` MUST refer to an existing message; is a tombstone one?) | upstream | M3 | `TestN169_ReplyToDeletedStillSends` | open, interim; the user, 2026-12-20 (M3.4a1, B14): the reply is sent as is, a refusal fails the row with the server's message (DESIGN §5.4) and `e` brings it back with its reply; not yet seen on apron-go/11 or the demo |
-| N170 | A folded message hides its file cards, embed labels and `(edited)` past its tenth body line (§3.5.2; N7) | ours | M3 | `TestN170_FoldHidesLabelsAndEdited`, `TestN170_CardFolds` | open, interim; found in the M3.4a2 spec review, 2026-12-20; interim: hidden until unfolded or shown with `v`, the marker counts them; decided by the user, 2026-12-20: kept, the marker names nothing more |
-| N171 | An edit or a move of a message that is a tombstone: a save on one may bring it back (§4.13); the client refuses | ours | M3 | `TestN171_SaveOfDeletedFailsChanged`, `TestN171_ReactionOfDeletedFailsChanged`, `TestEditFailureRows`, `TestDeleteRefusals`, `TestDeleteRechecks`, `TestDeleteYes`, `TestDeleteBlocksEdit`, `TestMoveRefusals`, `TestMoveRechecks`, `TestMoveFailureRows` | open, interim; the user, 2026-12-20 (M3.5a1, B4): the save fails `changed meanwhile` and is not sent; a delete of a tombstone holds; M3.5a3: `d` on a tombstone, and `y` after one arrived, say `already deleted` and send nothing, and `e` waits out a pending delete (`still deleting this message`) and refuses after a failed one that may have been written (`may be deleted already — x discards the delete first`); M3.5a4: `M` on a tombstone, and Enter in the picker after one arrived, say `can't move a deleted message` and send nothing, and a move that failed `changed meanwhile` is `failed: deleted meanwhile` with `x discard` only; M3.6a1 (B5): a reaction to a tombstone fails `changed meanwhile`, not sent |
+| N170 | A folded message hides its file cards, embed labels and `(edited)` past its tenth body line (§3.5.2; N7) | ours | M3 | `TestN170_FoldHidesLabelsAndEdited`, `TestN170_CardFolds` | open, interim; found in the M3.4a2 spec review, 2026-12-20; interim: hidden until unfolded or shown as text (`Read as plain text` in the menu, or `v` where the message has no picture to show; M4.1e3), the marker counts them; decided by the user, 2026-12-20: kept, the marker names nothing more |
+| N171 | An edit or a move of a message that is a tombstone: a save on one may bring it back (§4.13); the client refuses | ours | M3 | `TestN171_SaveOfDeletedFailsChanged`, `TestN171_ReactionOfDeletedFailsChanged`, `TestEditFailureRows`, `TestDeleteRefusals`, `TestDeleteRechecks`, `TestDeleteYes`, `TestDeleteBlocksEdit`, `TestMoveRefusals`, `TestMoveRechecks`, `TestMoveFailureRows` | open, interim; the user, 2026-12-20 (M3.5a1, B4): the save fails `changed meanwhile` and is not sent; a delete of a tombstone holds; M3.5a3: `d` on a tombstone, and `y` after one arrived, say `already deleted` and send nothing, and `e` waits out a pending delete (`still deleting this message`) and refuses after a failed one that may have been written (`may be deleted already — d on the row under it discards the delete`); M3.5a4: the menu's move on a tombstone, and Enter in the picker after one arrived, say `can't move a deleted message` and send nothing, and a move that failed `changed meanwhile` is `failed: deleted meanwhile` with `d discard` only; M3.6a1 (B5): a reaction to a tombstone fails `changed meanwhile`, not sent |
 | N172 | A top-level member of a snapshot that the client does not know, in a save: client field or not (§4.4, §4.13) | upstream | M3 | `TestN172_UnknownTopLevelKeyNotSent` | open, interim; the user, 2026-12-20 (M3.5a1, B8): not sent, as the wire README's exact save params require (PROTOCOL.md does not say); a save carries `message_id`, `room_id`, `body`, a bare `reply_to` and `deleted` only; not yet seen on apron-go/11 or the demo |
 | N173 | An escape spelled with control references in a code span, code block (kept as written by CommonMark), autolink or bare URL (kept by goldmark): drawn as written or taken out as one `␛` (§3.5.2, §5.4, A.3) | ours | M3 | `TestN173_ReferenceEscapeTakenOutInCode` | open, interim; the user, 2026-12-20 (fix-charref-escape-markdown, F3): taken out there too, except after a backslash; what the web client draws is not observed |
 | N174 | What a save sends as `body.mentions`: the new text's mentions, or the snapshot's kept (§4.4, §3.5.5, A.3) | upstream | M3 | `TestN174_EditMentionsFromNewText` | open, interim; the user, 2026-12-20 (M3.5a2, B8): the mentions of the new text by a post's rule (M3.3a1), the list replacing the snapshot's; found in the M3.5a2 spec review, 2026-12-20; decided by the user, 2026-12-20: the new text only, snapshot mentions without a token dropped; not yet seen on apron-go/11 or the demo |
-| N175 | Whose messages a client may save (edit, delete, move): the spec does not say (§4.4) | upstream | M3 | `TestN175_OwnMessagesOnly`, `TestN175_MoveLeftToServer` | open, interim; the user, 2026-12-20 (M3.5a3, B15): your own messages only (`can't edit someone else's message`, `can't delete someone else's message`), any other case left to the server's `denied`; M3.5a4, B2 (the user, 2026-12-20): `M` is tried on anyone's message, the server decides and its `denied` is the failure row; found in the M3.5a3 reviews, 2026-12-20; not yet seen on apron-go/11 or the demo; answered in part by `ext:permissions` (`move_any`, `delete_any`) and `ext:editors`, 2026-12-28: `M` on anyone's message goes past the extension's fallback, by the user's choice above |
+| N175 | Whose messages a client may save (edit, delete, move): the spec does not say (§4.4) | upstream | M3 | `TestN175_OwnMessagesOnly`, `TestN175_MoveLeftToServer` | open, interim; the user, 2026-12-20 (M3.5a3, B15): your own messages only (`can't edit someone else's message`, `can't delete someone else's message`), any other case left to the server's `denied`; M3.5a4, B2 (the user, 2026-12-20): the menu's move is tried on anyone's message, the server decides and its `denied` is the failure row; found in the M3.5a3 reviews, 2026-12-20; not yet seen on apron-go/11 or the demo; answered in part by `ext:permissions` (`move_any`, `delete_any`) and `ext:editors`, 2026-12-28: a move of anyone's message goes past the extension's fallback, by the user's choice above |
 | N176 | A move the server answers with a result and does not do: the message stays in its room (§4.4) | upstream | M3 | `TestN176_KeptInRoomWarns`, `TestMoveDoneAfterLeaving` | open, interim; the user, 2026-12-20 (M3.5a4, B9, B10): the bar warns `not moved: the server kept the message in #design` when the message is still in the watched room's view 2 s after the answer (after you left the room it says `moved to`); read from aprond's code (`aprond/messages.go`, a shared-text editor's move under `ext:editors`), not observed; not yet seen on apron-go/11 or the demo |
 | N177 | An edit loads a message's text with its tabs and without what it can't hold (§4.4) | ours | M3 | `TestN177_EditLoadKeepsTabsDropsEscapes` | open, interim; decided by the user, 2026-12-21 (fix-edit-load-keeps-tabs): `e` loads `body.text` with only removals (escape sequences, controls, bidi controls, U+FEFF, prepended concatenation marks such as U+0600) and line ends made `\n` (`\r\n`, a lone `\r`, U+2028/2029), no `␛` or `◌`; a tab stays and is drawn to the next stop of 4 from its row's start; a tab typed or pasted stays a space; the bar warns `hidden characters removed` once when the load differs in more than line ends; found in the spec review of M3.5a2 |
 | N178 | Whether a reaction's broadcast comes before or after its result (§4.7) | upstream | M3 | `TestN178_ResultBeforeBroadcast`, `TestN178_ThreeQuickPicks`, `TestN178_RecordBeforeResult`, `TestN178_EchoOfLaterSet`, `TestN178_UnansweredNotMine`, `TestN178_ListYieldsToCutSet`, `TestN178_OtherClientAfterEchoes` | open, interim; the user, 2026-12-20 (M3.6a1, B7), the list 2026-12-21: per message, the sets my reactions wrote and got their result for that no record has shown yet; a record equal to one is its echo, equal to none another client's (the list cleared, the store's set wins); my set is the list's newest, else the store's; the list ends with the connection; not observed on apron-go/11 or the demo (the spec's example and `reactions.json` put the broadcast first) |
@@ -309,7 +309,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N195 | An Apron link whose keys don't decode, whose first `server` is no address, or whose first `room` is no `room_id` or holds U+2800 (A.4, §2.4, §5.4) | upstream | M3 | `TestN195_UnreadableLinkIsNotFollowed`, `TestLabelWhereALinkLeads` | open, interim (M3.10a3, B5; the `room` part is the user's choice, 2026-12-23): not followed, only copied, and said to be unreadable; no later `server` or `room` is tried; so a real room whose ID holds U+2800, which §2.4 allows, can't be followed; an ID without blanks is still shown as a name; in a message such a link keeps its address, with no short label (M3.10f) |
 | N196 | How often a client may send `typing`, and how a server says that it was too often (§1.1, §4.6) | upstream | M3 | `TestN196_TypingUpdatesAreCappedPerSession` | open, interim; clarification needed; the user's choice, 2026-12-23 (docs/briefs/fix-typing-send-limit.md, F1 to F4): `typing: 15`, again after 12 s, and at most 8 updates in 60 s for each session; observed: a private notice in the room, "Typing updates are limited to 10 per minute, so others may not see you typing for a moment.", the public demo, 2026-12-23; aprond (`b9ca7aa`) drops what is over its own limit without a word (read from its code, not observed) |
 | N197 | Which rooms not joined are "known", and for how long (A.3, §4.2.1, §4.2.3) | upstream | M3 | `TestN197_KnownRoomStays`, `TestN197_AskOrders`, `TestN197_AskAnswerOlder`, `TestN197_EnterAskKnows` | open, interim (M3.10d, B2, the user's choice, 2026-12-23, and B5; M3.10e): one that any list of rooms or threads not joined named since the sign-in, or the server answered an ask about, up to 500 of earlier ones, with its last title, also after it was deleted or made private; `updated` gives a known room its new title (the user, 2026-12-23) and teaches no other; an ask's answer older than a record held does not undo it (§2.3; the user, 2026-12-23), a list's still counts as it arrives |
-| N198 | Two frames with one `id` on one connection: one reply or two (§1.1, §1.2) | upstream | M3 | `TestN198_ErrorThenOtherReply`, `TestN198_OddReplyThenOtherReply`, `TestN145_OpenWriteOddReplies` | open, interim; clarification needed; a result is final, and after an error one more reply is awaited, never more than frames written (the user, 2026-12-23); observe: what aprond answers to `R` on a stalled write (not observed yet) |
+| N198 | Two frames with one `id` on one connection: one reply or two (§1.1, §1.2) | upstream | M3 | `TestN198_ErrorThenOtherReply`, `TestN198_OddReplyThenOtherReply`, `TestN145_OpenWriteOddReplies` | open, interim; clarification needed; a result is final, and after an error one more reply is awaited, never more than frames written (the user, 2026-12-23); observe: what aprond answers to a retry of a stalled write (not observed yet) |
 | N199 | Whether `history` answers for a visible room that is not joined (§4.3, §4.2.1, §5.3) | upstream | M3 | `TestN199_HistoryOfRoomNotJoined`, `TestN199_ReadRefusedOrUnanswered`, `TestN199_ReadRoomEditIsNotNewer`, `TestOpenToReadFailed`, `TestApronOpenTable`, `TestApronOpenWaitTable`, `TestApronOpenOrders`, `TestApronOpenFakeserver`, `TestPostJoinsFirst`, `TestN199_OddJoinAnswerFailsTheWrite`, `TestChangeJoinsFirst`, `TestThreadJoinsFirst`, `TestJoinChangeAsks` | open, interim (M3.10h): asked (by the UI since M3.10i, which shows the message, and by an Apron link since M3.10j1), and any refusal fails the read with the server's message apart; `nothing new` means that no newer message came, also when an edit changed the pane (the user, 2026-12-24); observed: aprond (2026-12-24) answers for a room and a thread not joined, and refuses an unknown room with `Unknown room "<id>"`; the public demo (2026-12-24) answers for both too |
 | N200 | What a file card shows of an `upload` that has `og`: which title, whose media type, and whether it is still pending (§4.8.1, §4.8.4) | upstream | M3 | `TestN200_CardTitle`, `TestN200_CardType`, `TestN200_CardPending` | open, interim; the brief's decisions, 2026-12-26 (M3.12a, B2 to B4): `title` before `og.title`; the type of `og.video`, else `og.audio`, as the file's; pending until `url`, also with `og`; not observed on aprond or the demo |
 | N201 | Which origin a client that is no web page may load `og` media from, and a relative `og.image.url` (§4.8.1, §5.5) | upstream | M3 | `TestN201_PreviewOnlyFromTheServersOwnOrigin`, `TestN201_PreviewFromAListedOrigin`, `TestOriginEntries`, `TestLoopbackEntries`, `TestServerMediaOrigins`, `TestMediaListOfASession`, `TestHasPreview`, `TestPreviewNoneTakesNoPlace` | open, interim (M3.12b, B2; M3.12d): that of the server's WebSocket address, `https` for `wss` and `http` for `ws`, and with `ext:media` those of `ext.media.origins`, an entry with anything after the port (even `/`) ignored, a loopback entry counted only from a loopback server, an entry on `0.0.0.0`, `::`, or the IPv4-mapped form of those or of `127.0.0.0/8` never counted (confirmed by the user, 2026-12-27), and the last list kept through a reconnect; a relative one is not resolved; otherwise there is no preview, and no failure is said; aprond (`b9ca7aa`) sends its base address and a path, so an absolute one (read from its code, not observed); observed: the demo (2026-12-27) sends absolute ones on `media.apron.chat`, which its `ext.media.origins` lists |
@@ -771,7 +771,7 @@ was too large (the WebSocket library closes the connection).
   recovery no longer takes it back to 200). Nothing runs alone: a request
   already at 10 when such a close comes fails with the too-large reason,
   also when other requests were pending, so an innocent room can fail with
-  it; the retry key (`R`) asks again at 10. Replaces the run-alone rule,
+  it; a retry asks again at 10. Replaces the run-alone rule,
   the second limit for page loads and the "only one pending" condition
   above. At 10 the close no longer shows that the room's own record is
   too large: its reply or another request's may have been.
@@ -928,11 +928,11 @@ embed expires.
   `/upload` and `send` (2026-12-06) do not delete and post again, so that a
   caption is not posted twice: such an upload has failed. With `edit`, a
   cleanup save leaves the write-less embed out; `/upload` shows a failure
-  row with `R`. Design §8.7, step 8.
+  row and a retry. Design §8.7, step 8.
 - The user, 2026-12-29: trying a failed upload again always posts the file as
-  a new message, so `R` does that here too, and the save that adds a new
-  `upload` (N108), the interim until then, is not built (Design §8.7, the
-  note before step 8; M4.2a3).
+  a new message, so a retry does that here too, and the save that adds a
+  new `upload` (N108), the interim until then, is not built (Design §8.7,
+  the note before step 8; M4.2a3).
 
 ### N19. Can a later `server` frame add or remove capabilities? (§3.1, §3.2.2)
 
@@ -3437,26 +3437,27 @@ new account without a trace (found in the M2.2e spec review).
   the user_id later sees none of it (Design §8.3). Test:
   `TestN94_RemovedAccountHistoryDropped`.
 
-### N95. What `R` shows when the history cannot be retried now (design §6.5, §8.6; N65)
+### N95. What a retry shows when the history cannot be retried now (design §6.5, §8.6; N65)
 
-`R` on a failure row asks the client to recover the room again
-(`Session.Retry`). Between connections, before the listing, or while the
-server's `retry_after` wait runs (N65), it does nothing: a reconnect, or
-the end of the wait, recovers the room by itself. The row said
-"retrying the history…" and `R` waited for a result that did not come
-(found in the M2.2e reviews).
+A retry on a failure row (`Enter` on it, or its menu's `Try again`; the key `R`
+went in slice M4.1e3, `docs/briefs/M4.1e3.md`) asks the client to recover the
+room again (`Session.Retry`). Between connections, before the listing, or while
+the server's `retry_after` wait runs (N65), it does nothing: a reconnect, or
+the end of the wait, recovers the room by itself. The row said "retrying the
+history…" and the retry waited for a result that did not come (found in the
+M2.2e reviews).
 
 - Question (ours): what should the row say then?
 - Interim: "retrying the history…" only when the server is live; any
-  change of the connection clears it, and `R` never waits on it. A retry
+  change of the connection clears it, and a retry never waits on it. A retry
   that fails again is reported (`RoomRecovery`), though a repeat failure
   on its own is not. Saying "waiting for the server" with the time left
   waits for the status bar's reconnect states (M2.4). "retrying" shows
   only when the ask was queued: when the command queue is full, `Retry`
-  answers false, the row keeps offering `R`, and the status bar says
+  answers false, the row keeps offering it, and the status bar says
   "not retried: too busy; press Enter again". After the session ended
-  (`Closed`), `R` asks nothing: the row keeps offering `R` and the status
-  bar says `<server> is not signed in: nothing sent`, in the warning
+  (`Closed`), a retry asks nothing: the row keeps offering it and the
+  status bar says `<server> is not signed in: nothing sent`, in the warning
   style (fix-session-state-gate, F2; design §8.5). A signed-out server's
   rows are out of view until it signs in again.
 - Tests: `TestN95_RetryNotStuck` (pane), `TestN95_RetryFailingAgainIsReported`
@@ -3661,10 +3662,11 @@ room read only when its latest message is on screen, and then up to it
   revisited after feedback.
 - Code: `internal/ui/unread.go` (`readCurrent`, `drawn`).
 - Tests: `TestN97_ReadOnlyWhenNewestDrawn`.
-- M2.4b: `R` no longer moves when the room is held back at rows not
-  loaded (N120), and it also moves on purpose: `/read`, `/read all` and
-  `m` on a gap, older or failure row mark a room read without drawing
-  it, attended or not (design §4.5, "Marking read on purpose").
+- M2.4b: `R` no longer moves when the room is held back at rows not loaded
+  (N120), and it also moves on purpose: `/read`, `/read all` and the menu's
+  `Mark read past them` on a gap, older or failure row (the key `m` went in
+  slice M4.1e3) mark a room read without drawing it, attended or not (design
+  §4.5, "Marking read on purpose").
 
 ### N98. What a room shows when its count is a lower bound and nothing held is unread (design §4.5, §8.4)
 
@@ -3758,8 +3760,8 @@ mention of me is not counted, and is not shown as a mention.
   A room opened from the input waits for that view too, and places the
   message in view with the input keeping the keys
   (fix-ctrl-k-reads-at-once).
-- M2.4b: marking a room read on purpose (`/read`, `/read all`, `m` on a
-  gap, older or failure row; design §4.5) clears its edited mentions
+- M2.4b: marking a room read on purpose (`/read`, `/read all`, `Mark read past
+  them` on a gap, older or failure row; design §4.5) clears its edited mentions
   without the message being drawn (`TestMarkReadRoom`).
 - M3.8a1: a read cursor the server sends (§4.6) does not clear them: it
   does not say that you saw the edit (`TestServerCursorEditedMention`).
@@ -4018,9 +4020,9 @@ message sent with no caption is left with no text and no embed.
   deleted: true}`, with `edit`); a message with a caption or another upload
   is kept, with the failed embed removed by a full save. Without `edit`,
   the server drops the embed when its write does not start in time
-  (§4.8.3), and an empty message stays; the failure row says so. `R` sends
+  (§4.8.3), and an empty message stays; the failure row says so. A retry sends
   the file again. The save rules (full saves, one at a time, `invalid_params`)
-  and `R` are in Design §8.7, steps 7–9.
+  and the retry are in Design §8.7, steps 7–9.
 - Built (slice M4.2a1): the limits of `ext:media` `upload` are read; the
   most specific pattern that matches the type decides, alone. Nothing sends
   a file yet: the rest of the interim is M4.2a2 and M4.2a3.
@@ -4034,8 +4036,8 @@ message sent with no caption is left with no text and no embed.
   limit for their pattern; of two patterns that differ only in case, the
   smaller limit counts.
 - The user, 2026-12-29: trying again always posts the file as a new message,
-  so `R` adds no `upload` to the message by a save (Design §8.7, the note
-  before step 8; M4.2a3).
+  so a retry adds no `upload` to the message by a save (Design §8.7, the
+  note before step 8; M4.2a3).
 - Code: `internal/proto/upload.go`.
 - Tests: `TestN106_UploadLimits`, `TestN106_UploadLimitsMalformed`
   (`internal/proto`); none yet for the message left empty (M4.2a2, M4.2a3).
@@ -4056,9 +4058,9 @@ save is a `message` request. But §4.4's only example result of a save is
 
 - Question (observe): does the result of a save that adds an `upload`
   carry its `write_url`?
-- Interim: `R` and the N18 path use such a save (Design §8.7, steps 8–9).
-  If its result has no `write_url`, the embed it added is removed again and
-  `R` falls back to a new message without the caption.
+- Interim: a retry and the N18 path use such a save (Design §8.7, steps 8–9).
+  If its result has no `write_url`, the embed it added is removed again and the
+  retry falls back to a new message without the caption.
 - The user, 2026-12-29: trying a failed upload again always posts a new
   message, so no save that adds an `upload` is built, and the interim falls
   away with M4.2a3 (Design §8.7, the note before step 8).
@@ -4220,29 +4222,28 @@ answered with `retry_after`:
   an identity change fails the entry (D§5.4). The 60 s rule (N4) does
   not run during the wait, since the entry has its answer; it runs again
   from the next write. An absent or invalid delay is taken as the least
-  wait. The third `retry_after` in a row for one entry fails it, and `R`
+  wait. The third `retry_after` in a row for one entry fails it, and a retry
   sends it again with the same `id` (the user's choice, 2026-12-08),
   once that third answer's delay is over (also the user's choice, in
   the M2.3b1 spec review). The
   row (decided in M2.3b1, design §5.4; drawn in M2.3b2): `rate limited —
-  sending again in 1m 20s`, counting down, with `x` and `e` in the status
+  sending again in 1m 20s`, counting down, with `d` and `e` in the status
   bar when selected, a clock time past ten minutes, without the
-  server's message and without `R` while it waits. A post failed by its
+  server's message and without a retry while it waits. A post failed by its
   third `retry_after` stays as a failed row (M2.3b2), and its keys say
-  when `R` sends it: `R in 1m 20s`. A `status` or `me
+  when a retry sends it: `Enter retry in 1m 20s`. A `status` or `me
   {status}` write never retries (D§5.4, D§8.14):
   they show the wait and leave the next request to the user, with a new
   `id` (D§8.14).
 - Observe on apron-go/11 and the demo: whether a post is ever answered
   with `retry_after`, and what the same `id` gets when sent again after
   the wait.
-- Added in the M2.3b1 spec review: item 2 also decides whether `R` with
-  the same `id` can succeed after any error (`denied`,
-  `invalid_params`). The fixtures' `request-errors.json` says rejected
-  operations leave the state unchanged and "a later operation with a new
-  request ID succeeds", which says nothing of the same `id`. Interim:
-  `R` keeps the `id`. Observe on aprond: send a rejected post's `id`
-  again.
+- Added in the M2.3b1 spec review: item 2 also decides whether a retry with the
+  same `id` can succeed after any error (`denied`, `invalid_params`). The
+  fixtures' `request-errors.json` says rejected operations leave the state
+  unchanged and "a later operation with a new request ID succeeds", which says
+  nothing of the same `id`. Interim: a retry keeps the `id`. Observe on aprond:
+  send a rejected post's `id` again.
 - Code and tests: M2.3b1, `internal/client/outboxreply.go`
   (`retryAfter`) and `internal/client/outboxstep.go` (the wait's end:
   `outboxStep`, `armOutbox`); `TestN113_RetryAfterWaitsAndResendsSameID`,
@@ -4261,13 +4262,12 @@ answered with `retry_after`:
   taken as one before it: it counts toward the three in a row, and its
   wait holds when the write's own user is back, and ends by the outbox's
   timer. The 60 s rule still runs at that sign-in, from the write, as
-  for a wait that began before the change. `R` as the new user drops the
+  for a wait that began before the change. A retry as the new user drops the
   wait. `TestN113_WaitHoldsAcrossIdentityChange`,
-  `TestN113_RetryAsNewUserDropsLateWait`,
-  `TestN113_ThirdRetryAfterLateFails`,
+  `TestN113_RetryAsNewUserDropsLateWait`, `TestN113_ThirdRetryAfterLateFails`,
   `TestN113_LateRetryAfterThenHolds`.
 - fix/late-command-answer (2026-12-23, the user): a `retry_after` that
-  comes while an earlier write of the same entry has no answer (`R` on a
+  comes while an earlier write of the same entry has no answer (a retry of a
   stalled one, or a write before a reconnect) leaves that one open: it may
   have run, so the entry, of any kind, is marked `MayBePosted`, and stays
   so when that write's own `retry_after` comes later. "Earlier" is since
@@ -4284,7 +4284,7 @@ answered with `retry_after`:
   `TestN113_MarkedByRetryAfterWords`.
 - Slices M3.10k1 and M3.10k2: the `room_join` that a write waits for is sent
   again with the same `id` after a `retry_after` wait and after a reconnect
-  as the same user (§1.2). `R` after a failure sends a new one, as for any
+  as the same user (§1.2). A retry after a failure sends a new one, as for any
   write that sets state, and so do the write behind one that the third
   `retry_after` failed and a write made once none waited.
   Code: `internal/client/joinwrite.go`; `TestN113_WriteJoinKeepsItsID`,
@@ -4301,7 +4301,7 @@ change runs as.
 - Question (upstream, clarification needed): the two above.
 - Interim (M2.3b1, found in its spec review): a change of `user_id` is a
   change of identity for the outbox, also for the same account. Its
-  entries fail and are never sent on their own; `R` sends each as a new
+  entries fail and are never sent on their own; a retry sends each as a new
   operation with a new `id`; the row says it is the same account
   (`Failure.SameAccount`), so it does not read as someone else's
   sign-in. A post in flight waits for its answer (design §5.4).
@@ -4349,7 +4349,7 @@ change runs as.
   user it was written as. That refusal is kept, and when that user is
   back the post is failed with it again, not written again with its
   `id`. If the server ran it as the new user (`denied` because that
-  user may not post there), the first user needs `R` for a post it
+  user may not post there), the first user needs a retry for a post it
   could have posted: a visible failure, preferred to sending again a
   post the server refused.
   `TestN114_RefusedInFlightStaysFailedAcrossIdentityRoundTrip`.
@@ -4384,21 +4384,20 @@ also says a client does not depend on the broadcast.
   strength, until the message is in the room's view (the M2.3b2
   mockup's decision 5A), instead of dropping the row silently (design
   §5.4).
-- `Held` relies on §1 Order: on the posting connection the broadcast
-  comes before the result, so a store without the message as the result
-  comes has missed the broadcast. A third case without a broadcast:
-  posting to a room the connection has not joined (§3.5.1, §3.5.3) gives
-  a result and no `message`; the sent row covers it too. A message or a
-  reaction made in a room open to read joins it first (§4.2.2; slice
-  M3.10k1, `docs/briefs/M3.10k1.md`); so do an edit and a deletion, and a
-  new thread joins its parent (slice M3.10k2, `docs/briefs/M3.10k2.md`). A
-  message and a new thread go at the join's answer; a reaction, an edit and a
-  deletion wait for the room's row and its recovery too (N156). Three such
-  writes still go without a join: one written once and sent again, after a
-  drop or by `R` on `no reply yet`; one queued in a joined room that was left
-  before its turn; and one sent by `R` on its row in the server's first room
-  while its own room is not open. The sent row covers a post among them; an
-  edit or a deletion has none.
+- `Held` relies on §1 Order: on the posting connection the broadcast comes
+  before the result, so a store without the message as the result comes has
+  missed the broadcast. A third case without a broadcast: posting to a room the
+  connection has not joined (§3.5.1, §3.5.3) gives a result and no `message`;
+  the sent row covers it too. A message or a reaction made in a room open to
+  read joins it first (§4.2.2; slice M3.10k1, `docs/briefs/M3.10k1.md`); so do
+  an edit and a deletion, and a new thread joins its parent (slice M3.10k2,
+  `docs/briefs/M3.10k2.md`). A message and a new thread go at the join's
+  answer; a reaction, an edit and a deletion wait for the room's row and its
+  recovery too (N156). Three such writes still go without a join: one written
+  once and sent again, after a drop or by a retry of `no reply yet`; one queued
+  in a joined room that was left before its turn; and one sent by a retry of
+  its row in the server's first room while its own room is not open. The sent
+  row covers a post among them; an edit or a deletion has none.
 - Observed: aprond (`3b08304`) answers the resend with the original
   `message_id` (`TestIntegrationOutbox`), 2026-12-08. Not observed yet:
   whether it broadcasts again. Observe both on aprond and the demo.
@@ -4692,11 +4691,11 @@ client.
   above `R`. It follows the view's rows, on screen or not, not the
   client's lower-bound flag. Not held: a discarded row (nothing can be
   loaded), a failure row at the top (no tip), a direct room's no-history
-  and memory rows (no row to press `m` on), and a room whose `R` is 0 (a
+  and memory rows (no row to mark read from), and a room whose `R` is 0 (a
   room joined while running, N96: no message at `R`; drawing its newest
   message reads it, as the web client does). While held, `R` does not
   move at all; once the parts join, it moves as N97 says. The status bar
-  says why, and `/read` or `m` on the row marks the room read on purpose
+  says why, and `/read` or the row's menu marks the room read on purpose
   (design §4.5). The older row compares `R` with the oldest message
   item, not the segment's lower end, so it can hold a room with nothing
   missing: N123.
@@ -4732,7 +4731,7 @@ ours: the spec leaves reading to the client.
 
 - Question (ours): does a row after the newest message hold `R`? (a)
   No: only a row before the newest message holds it; (b) yes, as B1
-  reads literally, until `/read` or `m`.
+  reads literally, until `/read` or the menu's mark.
 - Interim, decided by the user (2026-12-12, brief M2.4b's B13): (a). A
   gap or failure row holds `R` only when it lies before the room's
   newest message: `heldBack` counts gap and failure rows only there; the
@@ -4748,17 +4747,17 @@ oldest segment's lower end (the older row carries none). A room whose
 segment starts right after `R`, or whose message at `R` is not an item
 (moved, or folded into a removed-account row), is held though nothing
 between `R` and the newest message is missing; the status bar says
-messages above are not loaded, until `/read` or `m`. Found by the M2.4b
-code and spec reviews (C3, P3). This is ours: the spec leaves reading to
+messages above are not loaded, until `/read` or the menu's mark. Found by the
+M2.4b code and spec reviews (C3, P3). This is ours: the spec leaves reading to
 the client.
 
 - Question (ours): (a) accept the false hold: it is conservative, never
-  reads across a hole, and `/read` or `m` releases it; (b) give the
+  reads across a hole, and `/read` or the menu's mark releases it; (b) give the
   older row the segment's lower end, so `heldBack` holds only when `R`
   is below it; (c) another rule.
 - Interim, decided by the user (2026-12-12, brief M2.4b's B13): (a), no
   code change: the older row compares `R` with the oldest loaded
-  message, a conservative hold that `/read` or `m` releases.
+  message, a conservative hold that `/read` or the menu's mark releases.
 - Code and tests: `internal/ui/unread.go` (`heldBack`, unchanged);
   `TestN123_OlderRowHoldsWithNothingMissing`.
 
@@ -4803,15 +4802,15 @@ the same spec review.
 - Question (ours): (a) copy the address without its query, and say so when
   one was dropped; (b) refuse to copy a link for such a server; (c) another
   rule.
-- Answer (the user, 2026-12-23; slice M3.10b, brief
-  `docs/briefs/M3.10b.md`, B6, B7): (a). `L` writes the address without its
-  query and its `?`, and the bar then says `…, without the address's ?…` in
-  the warning color; the query is never shown. A followed link whose
-  `server` has no query and equals no listed address means a listed server
-  whose address is the same without its query: of several, the server the
-  link's message is on, else the first with the room in its sidebar, else
-  the first. A link whose own query differs matches none. The short label
-  of a link names the server found this way (slice M3.10f).
+- Answer (the user, 2026-12-23; slice M3.10b, brief `docs/briefs/M3.10b.md`,
+  B6, B7): (a). A copied link writes the address without its query and its `?`,
+  and the bar then says `…, without the address's ?…` in the warning color; the
+  query is never shown. A followed link whose `server` has no query and equals
+  no listed address means a listed server whose address is the same without its
+  query: of several, the server the link's message is on, else the first with
+  the room in its sidebar, else the first. A link whose own query differs
+  matches none. The short label of a link names the server found this way
+  (slice M3.10f).
 - Cost: whoever needs the query must get it another way; a server that
   routes by its query alone may be mistaken for another at the same path.
 - Code and tests: `internal/ui/apronlink.go` (`writeApron`,
@@ -4987,7 +4986,8 @@ Found in the fix-closed-app-unread spec and code reviews, 2026-12-13.
 ### N133. A notice that comes while its server's panel is open (D§8.13; N89)
 
 B6 of slice M2.4e2 clears a server's notice in the status bar when its
-panel opens (`F3`, `S`, `Tab` / `Shift+Tab`). A notice that comes while
+panel opens (`F3`, `/log`, `Tab` / `Shift+Tab`; the key `S` went in slice
+M4.1e3). A notice that comes while
 the panel is already open on that server is drawn at the log's end, where
 the panel follows it, and after `Esc` it shows in the status bar with
 `F3 log` for the rest of its minute. Found in the M2.4e2 code and spec
@@ -5174,9 +5174,9 @@ a mark read does to the mark. Decided with the M3.1a brief, 2026-12-16.
   mark?
 - Interim: a thread with no saved `T` takes its newest known position when
   the session first sees it as its `T`, and saves it, so only what comes
-  after marks it (B4). A mark read over it (`m`, `/read`, `/read all`)
-  moves `T` to its newest known position and saves it (B5). Opening it
-  clears the mark; an opened thread's `T` then follows its tip as its
+  after marks it (B4). A mark read over it (`Mark read past them`, `/read`,
+  `/read all`) moves `T` to its newest known position and saves it (B5). Opening
+  it clears the mark; an opened thread's `T` then follows its tip as its
   records come, never to a head its recovery has not reached (I3), by a
   mark read neither. A live record that is your own message does not
   count as news: when nothing unseen lies before it, it moves `T` to it,
@@ -5362,7 +5362,7 @@ could send the write again over another device's change.
   or changed (N4). Its row stays as it was meanwhile.
 - Cost: a post behind it waits as long; nothing tells the user why. A
   room failed as too large recovers only by its Retry, also across
-  reconnects; until then, `x` on the row is the way out.
+  reconnects; until then, `d` on the row is the way out.
 - Decided by the user, 2026-12-16: it waits, as above (not failed, not
   sent unchecked). The first slice whose write sets state makes its row
   say why it waits.
@@ -5484,13 +5484,13 @@ belongs to which command when two run at once.
   comes after the answers of the commands written before it; one ended
   never written (the client's own "no commands" error) leaves the hold
   as it is.
-  A command with a room that `x` or `e` ends sets a hold on its room in
+  A command with a room that `d` or `e` ends sets a hold on its room in
   the same way (brief `docs/briefs/fix-late-command-answer.md`; Code:
   `roomHeld`). One rule for both (the user, 2026-12-23): the end of a
   command sets a hold when a write of it on the current connection has
   no answer yet, in whatever state it is (`OutboxEntry.OpenWrite`,
   `TestN145_OpenWrite`): sending, or queued or failed by a `retry_after`
-  that answered one of two writes (`R` on a stalled one). A reply of no
+  that answered one of two writes (a retry of a stalled one). A reply of no
   known shape is no answer. One never written, one whose every write was
   answered, and one written only on an earlier connection (unconfirmed,
   expired) set none and leave one that is on
@@ -5544,13 +5544,13 @@ Unsupported method` as the rejection (wire README, operations).
   `this server has no commands`, on its echo. One written before, on a
   connection that dropped with no answer, may have run: it fails as a
   row that says so, or with no room in the status bar (found by the
-  M3.1b2 reviews). `R` on that row, while the server still lacks it,
+  M3.1b2 reviews). A retry of that row, while the server still lacks it,
   ends it as the error on its echo. A stalled one, still unanswered on
   a connection whose later `server` frame dropped `command`, is not
-  written again by `R`: it fails the same way, and no longer shows as
+  written again by a retry: it fails the same way, and no longer shows as
   stalled or without a reply (found by the second code review and its
   re-check). That first write is still pending on the live connection:
-  a second `R` writes nothing and leaves the row failed (it may have
+  a second retry writes nothing and leaves the row failed (it may have
   run), and a late result, or error, of that write resolves the command
   as done, with its error on the echo (B6) (found by the re-check of the
   fixes). Agreed by the user, 2026-12-16.
@@ -5558,7 +5558,7 @@ Unsupported method` as the rejection (wire README, operations).
   `room_join` and `room_leave` need `rooms` (§4) and go the same way.
   Never written, one ends as a `MembershipDone` with the client's own
   error, `this server has no rooms to join or leave`; one written before
-  fails as `NoRoomsCapability`, which may have run, and `R` and a late
+  fails as `NoRoomsCapability`, which may have run, and a retry and a late
   answer work as for a command.
 - The UI (slice M3.1d2): a `/leave` queued before the frame and ended
   that way says `could not leave #ops: this server has no rooms to join
@@ -6516,7 +6516,7 @@ Open, interim. Not seen on a real server; found by reading.
 §1.1 says a request "gets exactly one reply", and §1.2 "The server handles
 concurrent duplicates as one request". Neither says whether two frames with
 one `id` get one reply or two, nor which frame an error belongs to. The
-client writes such a second frame for `R` on a stalled entry.
+client writes such a second frame for a retry of a stalled entry.
 
 - Question (upstream, clarification needed): one reply or two; and if two,
   which frame each answers.
@@ -6531,7 +6531,7 @@ client writes such a second frame for `R` on a stalled entry.
 - A reply of no known shape uses up one of the replies `internal/proto`
   waits for, but the client counts it as no answer, so the write stays open
   until the connection ends.
-- Observe on aprond: what `R` on a stalled write gets. Nobody has observed
+- Observe on aprond: what a retry of a stalled write gets. Nobody has observed
   it yet.
 - Code: `resolve` (`internal/proto/conn.go`), `answered`
   (`internal/client/outboxunanswered.go`).
@@ -6561,17 +6561,19 @@ private room and an unknown one look alike on purpose.
   for a thread (§4.2.3); step 3's `before: H` is a recovery's.
 - The UI (slice M3.10i) asks when `Enter` in the switcher opens a room not
   joined, when `Enter` on an Apron link or a `#room_id` to a known one does
-  (slice M3.10j1), and at `R` there. A failed read shows the server's message,
-  sanitized, else the reason, in the status bar while the room is in view:
-  `can't read #ops: <why> · R tries again`, a refusal with `unsupported` or
-  `denied` too, without `R tries again` over an unsent row at the room's
-  bottom, which `R` would send (M3.10k1); a `retry_after` says the
-  server asks to wait. `this server
-  can't show rooms you haven't joined` shows only when nothing is asked: the
-  server's frame lacks `history` or `rooms`, or it refused the room list.
-- `R` says `nothing new` when the read brought no message newer than those
-  held. A read that brought only an edit, a deletion, a reaction or an older
-  message moved in says it too, though the pane changes (decided by the
+  (slice M3.10j1), and there at `/refresh`, at `Enter` on a failure row and at
+  the menu's `Read the room again` (slice M4.1e3, `docs/briefs/M4.1e3.md`). A
+  failed read shows the server's message, sanitized, else the reason, in the
+  status bar while the room is in view: `can't read #ops: <why> · /refresh tries
+  again`, a refusal with `unsupported` or `denied` too, without `/refresh tries
+  again` while an edit or a thread's title is open, where it would become the
+  text or the title (M4.1e3, B12); a `retry_after` says the server asks to wait.
+  `this server can't show rooms you haven't joined` shows only when nothing is
+  asked: the server's frame lacks `history` or `rooms`, or it refused the room
+  list.
+- A read asked for again says `nothing new` when it brought no message newer
+  than those held. A read that brought only an edit, a deletion, a reaction or
+  an older message moved in says it too, though the pane changes (decided by the
   user, 2026-12-24: it means that no newer message came). A read that a link
   naming a message asked for or found running, and one that ends while that
   message is waited for, never says it (M3.10j1, B7).
@@ -6851,8 +6853,9 @@ a window of its own (`code -w`) may keep the user away the whole time.
 
 ### N122. A failed room marked read past its tip C (§4.3.5, §4.6) — closed
 
-In failed mode C does not move while live records apply. `/read` or `m`
-on a failed room's failure row sets `R` to the newest message, above C,
+In failed mode C does not move while live records apply. `/read`, or
+`Mark read past them` (the key `m` before slice M4.1e3), on a failed
+room's failure row sets `R` to the newest message, above C,
 so the failure row lies above `R` and N120's rule no longer holds that
 room. If the connection then drops and comes back without a recovery
 (a room failed for size, N13, stays failed), messages sent meanwhile
@@ -6870,11 +6873,11 @@ read on the server.
   known limit, no code change: the view's rows cannot tell a live
   message after an outage from one before it. Decide again before M3.x
   sends `read_message_id`.
-- Closed, decided by the user again, 2026-12-22 (M3.8a2, brief B5):
-  `/read` and `m` are sent at once, a read by viewing is held and sent
-  once the room has recovered, and after a restart the saved cursor goes
-  once the room has loaded. It can cover messages of an outage that were
-  never drawn; this device counts them as read already.
+- Closed, decided by the user again, 2026-12-22 (M3.8a2, brief B5): `/read` and
+  `Mark read past them` are sent at once, a read by viewing is held and sent
+  once the room has recovered, and after a restart the saved cursor goes once
+  the room has loaded. It can cover messages of an outage that were never
+  drawn; this device counts them as read already.
 - Code and tests: `internal/ui/unread.go` (`heldBack`, unchanged),
   `internal/client/cursorsend.go`; `TestN122_FailedMarkedPastCNotHeld`,
   `TestN122_FailedReadSentOnRecovery`.
@@ -7187,9 +7190,10 @@ may collapse a message so that its embeds are drawn only when the user asks.
   user unfolds it enough, or should the marker row name them (`… 42 more
   lines, 2 embeds · Enter`, with `(edited)` kept)?
 - Interim (found in the M3.4a2 spec review, 2026-12-20): hidden until the
-  message is unfolded (`Unfold` in the message menu) or shown with `v`, which
-  draw it whole; the marker's count includes them. A side effect of
-  counting drawn lines (the brief's B1): a 30-line message whose
+  message is unfolded (`Unfold` in the message menu) or shown as text (`Read as
+  plain text` there, or `v` where the message has no picture to show; slice
+  M4.1e3), which draw it whole; the marker's count includes them. A side effect
+  of counting drawn lines (the brief's B1): a 30-line message whose
   `(edited)` does not fit on its last line gets a line of its own and
   folds because it was edited.
 - Cost: an embed or an edit past the tenth line is not seen until the user
@@ -7331,13 +7335,14 @@ does not allow with `denied`.
   `you.ext.permissions` says whether the user may move (`move_any`) and,
   since `ce27370`, delete (`delete_any`) others' messages. Without the
   extension it has clients offer to move and delete only the user's own; our
-  `M` on anyone's message goes past that, by the choice below. It is not
+  move of anyone's message goes past that, by the choice below. It is not
   used here yet. For edits, `ext:editors` lets the users a message mentions
   save its text where the sender shares it, and without it only the sender
   is offered an edit, as here. A moderator's edit stays open.
-- Moves (M3.5a4, B2, the user, 2026-12-20): `M` is offered on anyone's
-  message and the server decides who may move what; its refusal (`denied`)
-  is the failed move's row, with a retry and discard. A move is left to the
+- Moves (M3.5a4, B2, the user, 2026-12-20): the move (the menu's `Move to
+  another room…`; the key `M` went in slice M4.1e3) is offered on anyone's
+  message and the server decides who may move what; its refusal (`denied`) is
+  the failed move's row, with a retry and discard. A move is left to the
   server, against the own-only answer for `e` and `d`.
 - Code and tests: `internal/ui/edit.go` (`editRefusal`),
   `internal/ui/delete.go` (`deleteRefusal`), `internal/ui/move.go`
@@ -7544,7 +7549,7 @@ undoes that change for everyone.
     tip segment's start is refused, though a change of my set can only lie
     above it, in the segment. Decided: leave it refused.
   - A reaction that fails `SetBehind` holds what was sent after it in the
-    room, as any failed entry does (D§5.4, "Order"), until `x`, or `R`
+    room, as any failed entry does (D§5.4, "Order"), until `d`, or a retry
     once the history is loaded. Decided: yes, the queue rule stays.
 - Evidence: found by reading the code in the M3.6a1 spec review
   (finding F1 c), 2026-12-20, and for one device (an old message drawn for

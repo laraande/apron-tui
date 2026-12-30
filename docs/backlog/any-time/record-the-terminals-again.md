@@ -16,7 +16,9 @@
   link, M3.10b): step `text9`, "Type these 2 keys: 0L"; and the input's keys of
   M4.1b: `Ctrl+A`, `Ctrl+E`, `Ctrl+W` and `Delete`, with the steps `ctrl+a`,
   `ctrl+e`, `ctrl+w` and `delete`. The new extras `F2` and `F3` have their
-  steps `f2` and `f3` too.
+  steps `f2` and `f3` too. `S`, `M` and `L` are no longer keys since M4.1e3
+  (docs/briefs/M4.1e3.md): their steps stay, and `assumedKeys` does not hold
+  them.
 - **Done so far:** rex on the Mac and the phone and Terminal.app were recorded
   with every step on 2026-12-28 (slice M4.1a1); only Ghostty's recording
   lacks them.

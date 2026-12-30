@@ -76,9 +76,9 @@ func (m *Shell) deleteKey() tea.Cmd {
 		return cmd
 	}
 	if o := m.selOut(); o != nil {
-		// An unsent row goes at once, as x does (M4.1a1, B11), when it is
-		// the one the user chose (B20) and the key was not meant for what
-		// just closed (B22).
+		// d discards an unsent row at once (M4.1a1, B11), when it is the
+		// one the user chose (B20) and the key was not meant for what just
+		// closed (B22).
 		if m.within(m.closedAt, discardWait) || m.cameSel == m.pv.sel && m.within(m.cameAt, discardWait) {
 			// The time starts again, so that a d held down drops one row,
 			// unless a repeat comes discardWait after the last (B20).
@@ -237,14 +237,14 @@ func (m *Shell) deleteBody(i int, key uint64) *proto.Message {
 	return pm
 }
 
-// retryBlocked reports whether R on entry e of server i would also send
+// retryBlocked reports whether a retry of entry e of server i would also send
 // again a failed delete, move or reaction made as another user than you
-// now. RetrySend sends every failed entry of a queue again, as you (R on a
-// held entry acts on its queue's head), and a delete can't be taken back
+// now. RetrySend sends every failed entry of a queue again, as you (a retry
+// of a held entry acts on its queue's head), and a delete can't be taken back
 // (B4's re-check refuses the same at `y`); a reaction would go out as yours
-// (M3.6a2, B7). No failed or held row of that queue offers R until that
+// (M3.6a2, B7). No failed or held row of that queue offers a retry until that
 // entry is discarded.
-// In a room open to read a move or a command ahead of e blocks R too: R
+// In a room open to read a move or a command ahead of e blocks it too: it
 // would act on that one, which is not sent without joining (M3.10k1, B15;
 // M3.10k2, B14).
 func (m *Shell) retryBlocked(i int, e client.OutboxEntry) bool {
@@ -312,9 +312,9 @@ func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow
 		if f := e.Failure; f != nil {
 			cause = f.Cause
 		}
-		// Made as another user than you now, or in the queue of one: R
-		// would delete that user's message as you (retryBlocked), so x
-		// discard only.
+		// Made as another user than you now, or in the queue of one: a
+		// retry would delete that user's message as you (retryBlocked), so
+		// `d` discard only.
 		other := m.retryBlocked(i, e)
 		move := e.Save.Kind == client.SaveMove
 		if move && cause == client.Changed {

@@ -235,7 +235,7 @@ func (m *Shell) statusHints(top mode, note bool) ([]string, style) {
 		// reaches it first (the M2.3b2 mockup's decision 2B).
 		words := "retry or discard"
 		if m.reading() && !m.outRetryable() {
-			words = "discard" // M3.10i B12: R reads the room there
+			words = "discard" // M3.10i B12: a retry reads the room there
 		}
 		hints, hintSt = []string{g.up + words}, stWarn
 	}
@@ -337,7 +337,7 @@ func (m *Shell) withMouse(hints []string) []string {
 
 // selectionHints is the selection mode's key hint, longest first; with
 // note, the status bar notice's (slice M2.4e2, B8), which a selected
-// row's R and outbox keys win over. On a row the message menu opens on it
+// row's retry and outbox keys win over. On a row the message menu opens on it
 // names Enter (M4.1e2, B15).
 func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 	offers := m.offers() // syncs the pane's rows
@@ -355,7 +355,7 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 	}
 	var forms []string
 	if note {
-		forms = []string{"S log" + g.sep + "i write", "S log"}
+		forms = []string{"F3 log" + g.sep + "i write", "F3 log"}
 	} else {
 		// The M2.2d mockup's hints, longest first.
 		// ← rooms came with the sidebar cursor (M2.2d4); under 60
@@ -378,11 +378,11 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 // menuHints are the selection hints on a row the message menu opens on
 // (M4.1e2, B15): a narrower bar drops the parts from the right, down to
 // `Enter actions`. reply is `r reply` where the row takes it. With note,
-// the notice's (M2.4e2, B8), which `S log` leads.
+// the notice's (M2.4e2, B8), which `F3 log` leads.
 func (m *Shell) menuHints(g glyphs, rooms, note bool, reply string) []string {
 	const enter = "Enter actions"
 	if note {
-		return []string{enter + g.sep + "S log" + g.sep + "i write", enter + g.sep + "S log", "S log"}
+		return []string{enter + g.sep + "F3 log" + g.sep + "i write", enter + g.sep + "F3 log", "F3 log"}
 	}
 	parts := []string{enter, "i write", "? help", "j/k move"}
 	if rooms {
@@ -424,14 +424,14 @@ func (m *Shell) outHints(g glyphs, o *outRow) []string {
 // roomsHints is the ROOMS mode's key hint: the M2.2d4 mockup's hints,
 // longest first; m where the cursor's server takes mutes (slice M2.2h3).
 // With note, while the cursor is on a row of the notice's server, the
-// notice's (slice M2.4e2, B8): on another server's row S would open that
+// notice's (slice M2.4e2, B8): on another server's row F3 would open that
 // server's panel.
 func (m *Shell) roomsHints(g glyphs, note bool) []string {
 	if note && m.cursor.srv == m.currentIndex() {
 		if m.cursorHead {
-			return []string{"S log" + g.sep + "i write", "S log"}
+			return []string{"F3 log" + g.sep + "i write", "F3 log"}
 		}
-		return []string{"S log" + g.sep + "Enter go", "S log"}
+		return []string{"F3 log" + g.sep + "Enter go", "F3 log"}
 	}
 	mute := ""
 	if c := m.cursor; c.srv >= 0 && c.srv < len(m.servers) && m.servers[c.srv].mutes() && (m.cursorHead || !m.peeking(c)) {

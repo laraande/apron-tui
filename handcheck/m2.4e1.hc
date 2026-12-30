@@ -1,5 +1,5 @@
-# M2.4e1: the server log and its panel. F3 opens the panel anywhere, S
-# in selection mode and the sidebar cursor; it shows the server's
+# M2.4e1: the server log and its panel. F3 opens the panel anywhere (S
+# went in M4.1e3); it shows the server's
 # address, title, protocol and state, then its log, newest last, each
 # line with its local time. Each check is a checkbox of the PR's "Try it
 # by hand".
@@ -36,10 +36,10 @@ check "Esc closes it, back to the input"
   see-not "Protocol      apron"
   see   "WRITE"
 
-check "S in selection mode opens it, Esc goes back to selection mode"
+check "F3 in selection mode opens it, Esc goes back to selection mode"
   key   esc
   see   "MESSAGES"
-  type  "S"
+  key   f3
   see   "SERVER" in bold
   see   "Title         Panel check"
   key   esc

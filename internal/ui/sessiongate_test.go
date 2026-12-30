@@ -10,11 +10,11 @@ import (
 
 // endedStates are the states a session ends in for good with the
 // server's rooms still in view: Closed (fix-session-state-gate, F2). A
-// SignedOut takes them out of view, so R reaches no row there; the
+// SignedOut takes them out of view, so a retry reaches no row there; the
 // builder's walk test covers that state at the gate (C4).
 var endedStates = []client.State{client.Closed}
 
-// R on a failed outbox row of a server whose session ended retries
+// Enter on a failed outbox row of a server whose session ended retries
 // nothing: no RetrySend, the row stays failed, and the status bar says
 // `<server> is not signed in: nothing sent` (fix-session-state-gate, F2;
 // the Bugs entry "`R` after a closed session retries into the ended
@@ -29,7 +29,7 @@ func TestRetryPostAfterSessionEnds(t *testing.T) {
 				t.Fatalf("the failed row offers no R before the end: %q", linePlain(m.status(100)))
 			}
 			feed(m, serverMsg{0, client.StateChanged{State: st}})
-			keys(m, "R")
+			pressRetry(m)
 			if len(s.retries) != 0 {
 				t.Errorf("R after %s retried %v", st, s.retries)
 			}
@@ -44,8 +44,8 @@ func TestRetryPostAfterSessionEnds(t *testing.T) {
 	}
 }
 
-// R on a failure row of a server whose session ended asks that session
-// nothing: no "retrying" mark, R stays offered, and the status bar says
+// Enter on the failure notice of a server whose session ended asks that
+// session nothing: no "retrying" mark, the retry stays offered, and the bar says
 // `<server> is not signed in: nothing sent` (fix-session-state-gate, F2).
 // statesShell's session is never run, so before the fix the ended
 // session's queue takes the Retry and no notice comes: that is the bug.
@@ -58,7 +58,7 @@ func TestRetryFailureRowAfterSessionEnds(t *testing.T) {
 			if !m.selRetry() {
 				t.Fatalf("the failure notice is not selected first:\n%s", plainScreen(m))
 			}
-			keys(m, "R")
+			pressRetry(m)
 			if s := plainScreen(m); strings.Contains(s, "retrying") {
 				t.Errorf("R after %s marked the row:\n%s", st, s)
 			}
@@ -73,11 +73,11 @@ func TestRetryFailureRowAfterSessionEnds(t *testing.T) {
 	}
 }
 
-// N95: after the session ended, R on the failure notice or the failure row
+// N95: after the session ended, Enter on the failure notice or the failure row
 // asks nothing, even with the ended session's queue full: the gate comes
 // before the too-busy answer, so the bar says `<server> is not signed in:
 // nothing sent` and not `not retried: too busy; press Enter again`, and the row
-// keeps offering R (fix-session-state-gate, F2, C7).
+// keeps offering the retry (fix-session-state-gate, F2, C7).
 func TestN95_RetryAfterSessionEnds(t *testing.T) {
 	for _, st := range endedStates {
 		for _, form := range []string{"notice", "row"} {
@@ -101,7 +101,7 @@ func TestN95_RetryAfterSessionEnds(t *testing.T) {
 						t.Fatalf("k k k selected %+v", it.key)
 					}
 				}
-				keys(m, "R")
+				pressRetry(m)
 				if s := plainScreen(m); strings.Contains(s, "retrying") {
 					t.Errorf("R after %s marked the row:\n%s", st, s)
 				}
@@ -119,7 +119,7 @@ func TestN95_RetryAfterSessionEnds(t *testing.T) {
 	}
 }
 
-// In Backoff (and while connecting) R on a failed post row still hands the
+// In Backoff (and while connecting) Enter on a failed post row still hands the
 // entry to the session (fix-session-state-gate, C3).
 func TestRetryPostBetweenConnections(t *testing.T) {
 	for _, st := range []client.State{client.Backoff, client.Connecting} {
@@ -128,7 +128,7 @@ func TestRetryPostBetweenConnections(t *testing.T) {
 			feed(m, outboxOf(denied(post(1, "first", client.Failed))))
 			keys(m, "up")
 			feed(m, serverMsg{0, client.StateChanged{State: st}})
-			keys(m, "R")
+			pressRetry(m)
 			if len(s.retries) != 1 {
 				t.Errorf("R in %s retried %v", st, s.retries)
 			}

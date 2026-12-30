@@ -49,7 +49,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Viewing a message as text](#viewing-a-message-as-text)
   - [Copying a message: `y`](#copying-a-message-y)
   - [Terminal links](#terminal-links)
-  - [Copying a link: `L`](#copying-a-link-l)
+  - [Copying a link](#copying-a-link)
   - [The links of a message: `o`](#the-links-of-a-message-o)
   - [Apron links](#apron-links)
 - [Writing](#writing)
@@ -111,9 +111,9 @@ still cancels at the question before replacing another user's account; while the
 account waits to be stored, the first such key is dropped and the next one
 cancels, unless the token is the only way back. Your drafts and unsent messages
 stay as they were, and a failed message of that server stays failed until you
-sign in and press `R` on it. A notice worth keeping, such as a token that is the
-only way back into the account, is also left in the messages. The sign-in does
-not use `$APRON_TOKEN`.
+sign in and press `Enter` on it. A notice worth keeping, such as a token that is
+the only way back into the account, is also left in the messages. The sign-in
+does not use `$APRON_TOKEN`.
 
 ### Adding a server
 
@@ -227,7 +227,7 @@ The line takes only the room the rest leaves, in shorter words where it must
 hint may be gone already, or be in its short form, while it shows; it is not
 shown where any other part had to be shortened, cut or dropped. It is hidden
 under the help, the Preferences, the server panel, a message shown as text,
-the room switcher, the `M` picker, the input history and a question; menus,
+the room switcher, the move picker, the input history and a question; menus,
 the completion list and the reaction picker keep it.
 
 While you write a message or a reply, apron-tui tells the server, where it
@@ -355,7 +355,7 @@ and the wheel do nothing, while taps on the sidebar and the input work. `mouse
 Notices without a room (such as a server's welcome or announcement) go to the
 server log, never into a room (one that answers a command goes under that
 command's line). The current server's latest one shows in the status bar for a
-minute, `~server: <text>`, with `F3 log` (or `S log`) as the hint; opening
+minute, `~server: <text>`, with `F3 log` as the hint; opening
 that server's panel clears it, and one that comes while that panel is open
 stays out of the status bar. A welcome shows there only on the first
 connection in a run that the server answers; later ones replace it in the log.
@@ -427,10 +427,10 @@ While it is open:
 
 - The line `not joined: new messages don't show · /join` is above the input
   (`not joined · /join` in a narrow window; none under 8 rows). New messages
-  don't arrive by themselves: `/refresh`, or `R` in selection mode, reads the
-  room again, and says `nothing new` when no newer message came (an older one
-  may have changed), unless a link to one of its messages was followed during
-  that read or its message is still looked for.
+  don't arrive by themselves: `/refresh` reads the room again, and says `nothing
+  new` when no newer message came (an older one may have changed), unless a link
+  to one of its messages was followed during that read or its message is still
+  looked for.
 - The sidebar has a dim, italic row for it, without a number: under its room
   for a thread of a room you are in, else after the server's rooms.
   `Ctrl+N`/`Ctrl+P` and the sidebar cursor reach it; the number keys skip it.
@@ -446,31 +446,33 @@ While it is open:
   messages are refused with `! not joined, nothing sent · /join first`, and
   what you typed stays in the input: `/thread`, `/rename`, `/topic`,
   `/invite`, `/remove`, `/leave`, `/mute`, `/unmute`, `/read` and a server's
-  command; so are `M` and `m` in selection mode. Two cases say something else:
+  command. Two cases say something else:
   when the server confirmed your join but has not listed the room yet,
   `! #ops is not listed yet, nothing sent`; when you are signed out or the
   session has ended, that you are not signed in or not connected.
-- Reading, copying (`y`, `c`, `L`), the `v` and `o` views, [image
-  previews](#image-previews) (`p`), `/join <name>`, `/create`,
+- Reading, copying (`y`, `c`, `Copy link to message`), the `v` and `o` views,
+  [image previews](#image-previews) (`p`), `/join <name>`, `/create`,
   `/create-private`, `/nick`, `/status`, `/read all`, `/help` and apron-tui's
   own commands (`/set return`, `/mouse`) work as usual.
 - Nothing is marked read, no typing is sent, and nothing is counted or rings.
 - A post, a reaction, an edit, a deletion or a command of yours still unsent
   for the room shows there. On a selected one the status bar names `Enter`,
-  `d` (or `x`), and `e` on a post or an edit; a retry, by `Enter` or `R`,
-  joins first. A move or a command left from when you were in the room has no
-  retry, and neither has a row waiting behind it. On any other row, or none,
-  `R` reads the room again. `/refresh` reads it again on any row.
+  `d`, and `e` on a post or an edit; a retry joins first. A move or a command
+  left from when you were in the room has no retry, and neither has a row
+  waiting behind it. `/refresh` reads the room again on any row, and on none.
 
 It goes away when you open another room; open it again and what was loaded is
 there, with what is newer read. It stays through a reconnect, is not the room
 apron-tui starts in next time, and closes when you sign out or sign in as
 another account. When it can't be read, the status bar says
-`can't read #ops: <why> · R tries again` (or that the server asks to wait, or
-that the server can't show rooms you haven't joined), and what was loaded
-stays. With an unsent post or command of yours at the room's bottom it leaves
-out `R tries again`: `R` on that row acts on the row, so select a message
-first.
+`can't read #ops: <why> · /refresh tries again` (or that the server asks to
+wait, or that the server can't show rooms you haven't joined), and what was
+loaded stays. It leaves out `/refresh tries again` while an edit or a thread's
+title is open: typed there, `/refresh` would become the message's new text or
+the title, so finish that or press `Esc` first. With other text in the input,
+`/refresh` would be added to it: press `Esc` until the badge says `MESSAGES`
+(a reply is cancelled on the way), then type `/refresh` there, and the text
+stays, except what you typed in the line for one command (badge `COMMANDS`).
 
 #### Posting in a room you have not joined
 
@@ -519,7 +521,7 @@ to go, or a `/join` of the room waits, nor once the server has confirmed your
 join. `d` then asks only `Delete this message? y/N`; if the join was refused
 before your `y`, the question that joins follows. After a refused join the
 next one asks again, and so does each one after it while the failed message
-stays there. `/join` and a retry (`Enter` or `R`) never ask.
+stays there. `/join` and a retry never ask.
 
 While the join runs, your message's row says `joining #ops…`, and `d` drops
 the message (the join that was sent stands). Once you are in, the line above
@@ -549,7 +551,7 @@ most 30 seconds. What you send in the room after it waits behind it.
   Chat has no rooms`. A message sent before the connection dropped joins after
   the reconnect. If you sign in as another account, it fails as any unsent post
   does, and joins nothing until you choose `Send as @you` in its
-  [menu](#the-message-menu) or press `R`.
+  [menu](#the-message-menu).
 
 The people such a message can mention, and that its `@` list shows, are those
 apron-tui knows to be there: who wrote a loaded message, who joined in what is
@@ -568,9 +570,9 @@ back to the messages without switching; `Esc` (or `i`) goes back to typing.
 `Shift+↑`/`Shift+↓` and `PgUp`/`PgDn` scroll the messages as in selection
 mode, the `▶` staying on its room. `/` opens the line for one command
 ([A command with a draft in the
-input](#a-command-with-a-draft-in-the-input)). `c` (or `L`) copies a link to
+input](#a-command-with-a-draft-in-the-input)). `c` copies a link to
 the room under the `▶`, or to the server on its heading
-([Copying a link](#copying-a-link-l)).
+([Copying a link](#copying-a-link)).
 
 When rooms are cut off, the sidebar says how many: `↑ 3 more`, `↓ 5 more`.
 Under 60 columns, with no sidebar, `←` opens the switcher, and its `Enter`
@@ -953,13 +955,15 @@ says `nothing unread`. If the session is too busy to take the ask, it says
 mark them again`), and the line is in the input history for Up; an earlier
 mark still waiting then says its own answer in its place when it comes.
 
-In selection mode, `m` on a row of messages not loaded (a `not loaded: …` row
-between two parts of a room, the `earlier messages` row at its top, or a
-`history unavailable` row) marks the room read too, so that it does not stay
-unread until every page is loaded, and answers as `/read` does. Either works
-while you are away from the terminal, and is remembered across restarts. The
-lines and the key stay in apron-tui: what the server is told is how far you
-have read, as above.
+In selection mode, `Mark read past them` in the menu of a row of messages not
+loaded (a `not loaded: …` row between two parts of a room, the `earlier
+messages` row at its top, or a `history unavailable` row that can't be tried
+again; `Enter` on the row opens it) marks the room read too, so that it does not
+stay unread until every page is loaded, and answers as `/read` does. On a
+`history unavailable` row that ends in `Enter to retry`, `Enter` tries again at
+once and opens no menu: use `/read` there. Either works while you are away from
+the terminal, and is remembered across restarts. The lines and the mark stay in
+apron-tui: what the server is told is how far you have read, as above.
 
 ### Away and idle
 
@@ -1022,7 +1026,7 @@ the first of them:
 | Row | Key | When it is there |
 |---|---|---|
 | `Unfold` or `Fold` | | on a [long message](#long-messages) |
-| `View picture` | `v` | while [`v` shows the picture](#the-picture-over-the-whole-screen) |
+| `View picture` | `v` | where [`v` shows the picture](#the-picture-over-the-whole-screen) |
 | `Show picture in the room`, `Close picture in the room`, `Try the picture again` | `p` | on a [picture](#image-previews), unless this terminal can't show one (no colors, or ASCII mode) |
 | `Open link` | `o` | when it has a link |
 | `Reply` | `r` | on a message |
@@ -1030,7 +1034,7 @@ the first of them:
 | `Start a thread` | `t` | on a message, where the server has rooms |
 | `Copy text` | `c` | when it has text |
 | `Edit`, `Delete` | `e`, `d` | on your own message |
-| `Read as plain text` | `v` | when `v` shows the text |
+| `Read as plain text` | `v` where there is no `View picture` | on a message, a notice or a deleted message |
 | `Copy link to message` | | on a message |
 | `Move to another room…` | | on a message, when there is another room |
 | `Read the room again` | | in a room you have not joined |
@@ -1040,16 +1044,22 @@ a room you have not joined, `Read the room again`. `Edit`, `Delete` and `Move
 to another room…` need a server that allows editing, and the last is not there
 in a room you have not joined.
 
-A row does what its key does. A row that can't work just now (not connected, an
-edit open) stays, and choosing it says why. Move with `↑`/`↓`, `j`/`k` or
-`Ctrl+P`/`Ctrl+N`, and `Enter` chooses; a row's letter chooses it at once (`y`
-is `c`, and capitals count as small letters), as does `1` to `9` for the first
-nine rows. Tap a row to choose it, swipe to move, and `Esc`, `q` or a tap
-outside closes it. `L` and `M` work on the message, without the menu. After
-`Enter` chose a row, another `Enter` within a second does nothing, so that one
-held down goes no further. It is the same in the messages after an `Enter` that
-brought you there: from the room list or the switcher, from a question, or from
-the reactions; and after one that closed a mute or status menu over the
+A row does what its key does, and a row without a key does what it names.
+Where `v` shows a picture, the menu has `View picture` (`v`), which fetches the
+picture as `v` does, and, after `Delete`, `Read as plain text`, which fetches
+nothing. Both keep their words and what they do while the menu is open:
+`View picture`, where `v` would by then show the text, opens nothing and says
+`no preview in this message` or `no preview: this terminal can't show one`,
+and on a screen too small for the room it closes the menu and no more. A row
+that can't work just now (not connected, an edit open) stays, and choosing it
+says why. Move with `↑`/`↓`, `j`/`k` or `Ctrl+P`/`Ctrl+N`, and `Enter` chooses;
+a row's letter chooses it at once (`y` is `c`, and capitals count as small
+letters, so `R` is `Reply`), as does `1` to `9` for the first nine rows. Tap a
+row to choose it, swipe to move, and `Esc`, `q` or a tap outside closes it.
+After `Enter` chose a row, another `Enter` within a second does nothing, so that
+one held down goes no further. It is the same in the messages after an `Enter`
+that brought you there: from the room list or the switcher, from a question, or
+from the reactions; and after one that closed a mute or status menu over the
 messages, where the terminal became too narrow for the room list while it was
 open. Another key, a paste, a click or the wheel ends that second.
 
@@ -1091,21 +1101,20 @@ never does either; any other key or the wheel ends that second.
 #### `Enter` on a failed row
 
 On a failed unsent message that can be sent again, on a `history unavailable`
-row and on the notice of the same failure, `Enter` tries again at once, as `R`
-does, and the status bar says `Enter retry` (`Enter retry in 5s` while the
-server asks to wait). It opens the menu instead where a retry would send
-something as another account: the choice is then yours to make. On a `history
-unavailable` row it opens the menu too while that is being tried again, and once
-the server keeps no history. After it tried again, another `Enter`, or a tap on
-that row, within a second does nothing, unless the first could not ask:
-apron-tui was too busy or, in a room open to read, the server asks to wait or
-can't show rooms you haven't joined. It does nothing either on a failed row that
-the selection came to by itself less than a second ago. If the account you are
-signed in as changed and the screen did not show all of that yet, a retry sends
-nothing where one of the messages was made as another account than the one
-signed in now, or the screen showed it as another's: it says `not sent: you are
-signed in as another account now`. A retry of messages that are all yours, and
-shown as yours, still goes.
+row and on the notice of the same failure, `Enter` tries again at once, and the
+status bar says `Enter retry` (`Enter retry in 5s` while the server asks to
+wait). It opens the menu instead where a retry would send something as another
+account: the choice is then yours to make. On a `history unavailable` row it
+opens the menu too while that is being tried again, and once the server keeps no
+history. After it tried again, another `Enter`, or a tap on that row, within a
+second does nothing, unless the first could not ask: apron-tui was too busy or,
+in a room open to read, the server asks to wait or can't show rooms you haven't
+joined. It does nothing either on a failed row that the selection came to by
+itself less than a second ago. If the account you are signed in as changed and
+the screen did not show all of that yet, a retry sends nothing where one of the
+messages was made as another account than the one signed in now, or the screen
+showed it as another's: it says `not sent: you are signed in as another account
+now`. A retry of messages that are all yours, and shown as yours, still goes.
 
 ### Long messages
 
@@ -1126,8 +1135,9 @@ Unfolding keeps its header where it is; folding again puts the view back if
 you haven't moved since, and otherwise keeps the header where it is, or puts
 it at the top if it had scrolled off. Pressing `p` for its
 [pictures](#image-previews) counts as a move, and so does a picture that
-arrives. It stays unfolded until you fold it or quit apron-tui, and `v` shows
-its text whole either way (after `p` there, while its pictures are open).
+arrives. It stays unfolded until you fold it or quit apron-tui, and `Read as
+plain text` in its menu shows its text whole either way (so does `v` on a
+message without a picture).
 
 ### Shared files
 
@@ -1149,16 +1159,20 @@ uploading says `uploading…` instead. In ASCII mode the first row is
 `[file] demo.mp4 - video/mp4  o: link`, and `uploading...`.
 
 A second, dim row is the file's description, unless it only repeats the name.
-It is one row, cut with `…`; [`v`](#viewing-a-message-as-text) shows more of
-it, up to 1024 cells.
+It is one row, cut with `…`. The message's
+[text](#viewing-a-message-as-text) shows more of it, up to 1024 cells: `Read as
+plain text` in the message's [menu](#the-message-menu), or `v` where the message
+has no picture to show (where it has one, `v` shows that instead, and may fetch
+it).
 
 A name over 64 cells is cut with `…`. In a narrow window the media type goes
 first, then the name is cut further; `o: link` and `uploading…` stay while at
 least 4 cells are left for the name. On a card that also names `p`, `o: link`
 goes before the name is cut.
 
-apron-tui fetches nothing for a card until you press `p` for its picture
-([image previews](#image-previews)). What it fetches then is the picture that
+apron-tui fetches nothing for a card until you ask for its picture, with `p`,
+`v` or a row of the message menu ([image previews](#image-previews)). What it
+fetches then is the picture that
 the server names as the preview, which may be the shared file itself; a file
 without a preview is never fetched. Other embeds are shown by their kind and
 title, as `[image: cat.png]`, and so is a file in the one-line places: the
@@ -1175,11 +1189,13 @@ A shared picture of which the server offers a preview says so on its card:
 Select the message, or a server notice, and press `p`: the pictures of its
 files are drawn under their cards, at most 40 columns wide and 12 rows high,
 in their own shape and never enlarged. `p` on the message again closes them.
-Nothing is fetched before you press `p`, and then only for the pictures on
-screen, one at a time for each server: one you scroll to later is fetched
-then. The server chooses what the preview is: some make a small picture, and
-others, aprond among them, name the shared file itself, which is then fetched
-whole, up to 20 MiB.
+Nothing is fetched before you ask: `p`, and `Show picture in the room` or `Try
+the picture again` in the menu, fetch the pictures on screen, and `v` or `View
+picture` the one [over the whole screen](#the-picture-over-the-whole-screen).
+`p` fetches them one at a time for each server: one you scroll to later is
+fetched then. The server chooses what the preview is: some make a small picture,
+and others, aprond among them, name the shared file itself, which is then
+fetched whole, up to 20 MiB.
 
 apron-tui fetches a preview from the chat server's own address, and from the
 other addresses that the server lists for its files (`ext:media`), as the
@@ -1187,10 +1203,10 @@ public demo does. Each of those must use `https`. A loopback address
 (`localhost`, `127.0.0.1`) counts only when you reach the chat server at one
 too, and may then use `http`. An address on your local network, even your
 computer's own, can be contacted over `https`. No sign-in or cookie is sent,
-and a redirect is not followed. Pressing `p` may therefore
-contact an address the server lists, and whoever runs it then sees your IP
-address. A card whose picture is anywhere else has no `p: preview`; `o` opens
-the file in the browser.
+and a redirect is not followed. Asking for a picture, by a key or a menu row,
+may therefore contact an address the server lists, and whoever runs it
+then sees your IP address; `Read as plain text` contacts nobody. A card whose
+picture is anywhere else has no `p: preview`; `o` opens the file in the browser.
 
 From a server on another machine that you reach by `ws://`, without
 encryption, no picture is fetched at all: `p` is there on its cards, and says
@@ -1268,14 +1284,25 @@ start it again after a change, or after attaching tmux from another terminal.
 
 ### The picture over the whole screen
 
-When a message's pictures are open in the room (its card says `p: close`), `v`
-shows the first one over everything above the status bar, whole and never
-enlarged. One is left out: a picture whose address the server no longer lists,
-when the room keeps it only made smaller; `v` then shows the next one, or the
-text if none is left. Elsewhere `v` shows the
-[text](#viewing-a-message-as-text), and a tap on the reactions always does. In
-the view `p` switches between the picture and the text (`p` in the text shows
-the picture even if none is open in the room, and opens none there), `Tab` and
+`v` on a selected message or notice with a picture, or `View picture` in its
+[menu](#the-message-menu), shows the first one over everything above the
+status bar, whole and never enlarged, without `p` first: also when no preview
+is open in the room, was closed again, failed, or the card is folded away.
+Nothing opens, closes or unfolds in the room, and nothing is asked first.
+
+The picture is fetched when you ask, so `v` may contact an address that the
+server lists for its files, and whoever runs it then sees your IP address
+([image previews](#image-previews) has the rules). `Read as plain text` in the
+menu fetches nothing.
+
+One picture is left out: one whose address the server no longer lists, when
+the room keeps it only made smaller; `v` then shows the next one. `v` shows
+the [text](#viewing-a-message-as-text) and fetches nothing when no file has a
+preview, its address is not listed, the terminal can't show pictures (no
+colors, or ASCII mode), the screen is too small, or the server is on another
+machine by `ws://`; a tap on the reactions always shows the text. In the view
+`p` switches between the picture and the text (`p` in the text shows the
+picture even if none is open in the room, and opens none there), `Tab` and
 `Shift+Tab` go round the message's pictures (the first ten, and open ones past
 them), and `Esc`, `q` or `v` closes the view, leaving the room's pictures as
 they were.
@@ -1287,7 +1314,7 @@ narrow window the size goes first, then `coarse: no graphics in this terminal`
 (which shows where only half-blocks are drawn) is cut to `coarse`, then the
 time, then the author, and the name is cut.
 
-The picture is fetched again, at its own size, under the same rules as a
+The picture is fetched at its own size, under the same rules as a
 preview, unless the room keeps it at that size (no larger than 800 by 480
 pixels). One such copy is kept, at most 96 MiB, only while it is shown; it is
 let go when you close the view, go to the text or go to another picture. It
@@ -1427,15 +1454,16 @@ too. The title of a room in your sidebar follows when the room is renamed.
 
 ### Viewing a message as text
 
-`v` on a selected message, notice or deleted message shows it alone and whole
+`v` on a selected message, notice or deleted message with no picture to show,
+or `Read as plain text` in its [menu](#the-message-menu), shows it alone and
+whole
 (a folded message too), as the pane draws it but with no gutter or frame, from
 the first column, so that your terminal's own selection copies the text and
 nothing else. An Apron link has its address there, not its
 [short label](#apron-links), and a room its `#<room_id>`, not its
 [title](#rooms-named-in-text). The first line is the author with the day and
-time (`Bob  Today 14:02`). While the message's pictures are open in the room,
-`v` shows [the picture](#the-picture-over-the-whole-screen) first, and `p`
-there this text.
+time (`Bob  Today 14:02`). Where `v` shows [the
+picture](#the-picture-over-the-whole-screen) first, `p` there shows this text.
 
 A [shared file](#shared-files)'s card is wrapped there instead of cut to a
 row, without `o: link`, since `o` does nothing in this view, and without a
@@ -1487,7 +1515,8 @@ text pasted into a shell runs line by line. The question ignores keys for its
 first half second, so that a quick `yy` doesn't answer it (`Ctrl+C` says no at
 once); then `y` copies the text as it was when you first pressed `y`, and any
 other key says `not copied`. Text over 100 KiB is not copied (`too large to
-copy; press v`, or `press v, then p` where `v` would show the picture). A
+copy; press v`, or `too large to copy; Enter, then Read as plain text` where
+`v` would show the picture). A
 deleted message can't be copied, and a row with no text says `no text to copy`.
 On a gap, earlier-messages or failure row `y` does nothing.
 
@@ -1495,10 +1524,11 @@ apron-tui copies through the terminal (OSC 52) and can't tell whether it
 arrived, so it says `copied — if nothing was copied, press v` (in a narrow
 window, `copied — no paste? press v`). If nothing was copied, press `v` and
 select the text there with your terminal. Where `v` would show the
-[picture](#the-picture-over-the-whole-screen), it says `press v, then p`
-instead, since `p` there goes to the text. It says only `copied` when `v` would
-not open on the message any more: it is gone or deleted, or you left its room,
-by the time you answer the question. In tmux, set `set -g set-clipboard on` in
+[picture](#the-picture-over-the-whole-screen), it says `copied — if nothing
+was copied, press Enter, then Read as plain text` (narrow: `copied — no paste?
+try Enter`). It says only `copied` when `v` would not open on the message any
+more: it is gone or deleted, or you left its room, by the time you answer the
+question. In tmux, set `set -g set-clipboard on` in
 `~/.tmux.conf`. To copy one web address from a message, use
 [`o`](#the-links-of-a-message-o).
 
@@ -1551,24 +1581,27 @@ and `․` as the ASCII character it looks like.
 `terminal_links = false` in [config.toml](CONFIGURATION.md#settings) writes
 none.
 
-### Copying a link: `L`
+### Copying a link
 
-`L` puts an [Apron link](#apron-links) on your clipboard. In selection mode it
-links to the selected message, in the room or thread in view, and the bar says
-`copied a link to this message`. In the [sidebar cursor](#the-sidebar-cursor)
-`c` does the same as `L`: it links to the room or thread under the `▶`
-(`copied a link to #ops`), and on a server's heading to the server itself.
-apron-tui does not follow a link to a server alone: it says `that link names
-no room`.
+`Copy link to message` in a message's [menu](#the-message-menu) puts an [Apron
+link](#apron-links) on your clipboard: a link to the selected message, in the
+room or thread in view, and the bar says `copied a link to this message`. In
+the [sidebar cursor](#the-sidebar-cursor) `c` links to the room or thread
+under the `▶` (`copied a link to #ops`), and on a server's heading to the
+server itself. apron-tui does not follow a link to a server alone: it says
+`that link names no room`.
 
 On your own row that is about a message that has an ID (just sent, an edit, a
-delete, a move, a reaction), `L` links to that message, in its own room: also
-when that room has left your sidebar, and when the message has moved since. If
-apron-tui was not told of the move, the link names the room it was in before.
-On an unsent message it says `not sent yet: no link`, on a command's line `a
-command has no link`, and on a notice `a notice has no link`; on rows about the
-room it does nothing. It works in every connection state, and sends the server
-nothing.
+delete, a move, a reaction), the menu's row links to that message, in its own
+room: also when that room has left your sidebar, and when the message has moved
+since. If apron-tui was not told of the move, the link names the room it was in
+before. On an unsent message it says `not sent yet: no link`. A command's line,
+a notice and the rows about the room have no such row in their menu. A failed
+row that `Enter` [tries again](#enter-on-a-failed-row) at once opens no menu:
+where it is an edit, a delete, a move or a reaction, copy the link from the
+message itself, in the room the message is in now (you may have to load it
+first). `Copy link to message` works in every connection state, and sends the
+server nothing.
 
 A link looks like
 `https://link.apron.chat/#server=wss://chat.example/ws&room=general&message=…`.
@@ -1604,7 +1637,7 @@ line that opens a code block are not listed. With nothing to list, the bar says
 `no links in this message`.
 
 A `#room_id` is listed with the [Apron link](#apron-links) to the room as its
-address, the form `L` copies, without the server address's `?…`. Its host line
+address, the form `c` copies, without the server address's `?…`. Its host line
 is the title, then `not joined` for a room you are not in, then the ID, dim:
 `#Operations · not joined · #r_82`. The title is cut at 24 columns, more in a
 narrow window so that `not joined` stays, and the ID is left out where it does
@@ -1762,10 +1795,10 @@ keeps the name its sidebar row has, title included. (An address on
 host as a web address does, but is only copied, never opened in a browser.)
 
 The server a link names is the one in your list with exactly that address.
-When there is none, and the link's address has no query (`L` leaves it out),
-it is one whose address is the same but for a query: of several, the server
-the message is on, else the first that has the room in your sidebar, else the
-first.
+When there is none, and the link's address has no query (a copied link leaves it
+out), it is one whose address is the same but for a query: of several, the
+server the message is on, else the first that has the room in your sidebar, else
+the first.
 
 `Enter` goes there when it leads to a room you are in, on any server in your
 list: the list closes and the room is in view with a message selected, and
@@ -1774,7 +1807,7 @@ the room you are looking at only closes the list, and the bar says `already in
 #ops`, unless the link names a message. A link that names a message selects it
 once it is loaded; older messages are not fetched to find it, and the bar says
 `that message is not loaded`. Your next key, a paste, a click or the wheel
-stops that wait, except `R`, or `Enter` on a `history unavailable` row or its
+stops that wait, except `Enter` on a `history unavailable` row or its
 notice, in a room open to read (below). After an `Enter` that went to a room or
 opened one, each further `Enter` within a second of the one before does nothing,
 so holding the key is safe; any other key, a paste, a click or the wheel ends
@@ -1786,14 +1819,15 @@ read](#reading-without-joining), with a message selected, without joining it
 or copying anything. The hint says `Enter read`. A link that
 names a message selects it once it is loaded; older messages are not fetched to
 find it, and when a read ends without it the bar says `that message is not
-loaded`. If the read fails, the bar says why instead, and `R`, or `Enter` on the
-`history unavailable` row, tries again and still looks for the message. From a
+loaded`. If the read fails, the bar says why instead, and `Enter` on the
+`history unavailable` row tries again and still looks for the message;
+`/refresh` reads the room again without looking for it. From a
 room open to read, a link to another such room opens that one in its place;
 `Ctrl+K` `Enter` goes back to the room you were in before the first of them. A
-link to the room already open reads it again, as `R` does, but a message that is
-loaded is only selected, and for a `message` that is no message ID the bar only
-says `that message is not loaded`. A title changed while the list was open shows
-in the room, not in the list.
+link to the room already open reads it again, as `/refresh` does, but a message
+that is loaded is only selected, and for a `message` that is no message ID the
+bar only says `that message is not loaded`. A title changed while the list was
+open shows in the room, not in the list.
 
 When the room is not [known](#rooms-named-in-text), `Enter` first asks the
 link's server about that one ID: the list stays, the bar says `asking about
@@ -1951,12 +1985,12 @@ it: look at the room before you send its text again.
 [Settings](CONFIGURATION.md#settings), it puts that one's text back into the
 input instead, unless one failed or has no reply: the status bar then says
 `↑ retry or discard`); on the selected row, `Enter` [tries a failed one
-again](#enter-on-a-failed-row) or opens its [menu](#the-message-menu), `d` (or
-`x`) discards it, and `e` puts its text back into the input to change and send
-again; `R` still retries. The status bar says what `Enter` does there (`y`
+again](#enter-on-a-failed-row) or opens its [menu](#the-message-menu), `d`
+discards it, and `e` puts its text back into the input to change and send
+again. The status bar says what `Enter` does there (`y`
 [copies its text](#copying-a-message-y) too).
 
-After the server's session closed for good, `Enter` or `R` here and on a
+After the server's session closed for good, `Enter` here and on a
 `history unavailable` row sends nothing and the status bar says `<server> is
 not signed in: nothing sent`.
 
@@ -2053,11 +2087,11 @@ it can't be sent again, and its hint is `Enter actions · d discard`.
 
 ### Moving a message
 
-In selection mode, `M` on a message opens the room switcher as a picker, `Move
-to`, where the server allows editing. It lists the rooms and threads you are
-in on that server, but the message's own room; typing filters, `Enter` moves
-the message there, `Esc` closes it. Nothing asks first, also when it leaves a
-private room.
+`Move to another room…` in a message's [menu](#the-message-menu) opens the
+room switcher as a picker, `Move to`, where the server allows editing. It lists
+the rooms and threads you are in on that server, but the message's own room;
+typing filters, `Enter` moves the message there, `Esc` closes it. Nothing asks
+first, also when it leaves a private room.
 
 You may try any message: the server decides who may move what, and says
 `denied` on the row. A dim `moving to #ops…` row is under the message until it
@@ -2067,13 +2101,13 @@ server kept the message in #design` when the server answered and left it there
 (seen only while you stay in the room: once you leave, it says `moved to
 #ops`).
 
-`M` says why when it can't open the picker: `can't move a deleted message`,
-`not sent — d discards it`, `still moving this message`, `this server doesn't
-allow moving`, `no other room to move to` and others. A failed move's row says
-why, with `Enter retry · d discard`, or `Enter actions · d discard` where a
-retry can't help. A failed move made as another user than you are now keeps its
-room's failed and held rows from being retried, as such a delete does: discard
-it first.
+The row says why when it can't open the picker: `not sent — d discards it`,
+`still moving this message` and others. A message that can't be moved at all has
+no such row: a deleted one, one on a server that doesn't allow moving, or one
+with no other room to move to. A failed move's row says why, with `Enter retry ·
+d discard`, or `Enter actions · d discard` where a retry can't help. A failed
+move made as another user than you are now keeps its room's failed and held rows
+from being retried, as such a delete does: discard it first.
 
 ### Reactions
 
@@ -2168,8 +2202,8 @@ line breaks, in the room in view: `/help`, say, which asks the server for its
 commands (and adds a line that names `/keys`).
 
 A command waits in the room's queue behind what you sent before it, with a row
-like a message's: `Enter` retries a failed one or opens its menu, `R` retries
-(as for a [message](#unsent-messages)), `d` discards it, `e` puts it back in the
+like a message's: `Enter` retries a failed one or opens its menu (as for a
+[message](#unsent-messages)), `d` discards it, `e` puts it back in the
 input. When the server has run it, the row becomes a dim line `› /help`; the
 server's answer comes as a notice under it, and an error from the server goes on
 that line (`› /nosuch — Unknown command /nosuch; try /help` from aprond). When
@@ -2605,7 +2639,7 @@ a restart. `Esc` or `q` closes it.
 
 ### Server panel: `F3`
 
-`F3` (or `S` in selection mode and the sidebar cursor; not over the help, the
+`F3` (not over the help, the
 Preferences, the switcher, the input history, a y/N question or a menu) shows
 one server (`/log` in the input opens it too, on the current room's server;
 `Esc` goes back to typing; `/log` with anything after it is refused, and is

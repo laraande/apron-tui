@@ -8,8 +8,8 @@ type sentWrite struct {
 	id string // the request id it was written with
 	// open: written on the current connection, so its answer may still come.
 	open bool
-	// before: written before the entry last failed and R sent it again, also
-	// as another user: that failure said what it did (Failure, MayBePosted).
+	// before: written before the entry last failed and a retry sent it again,
+	// also as another user: that failure said what it did (Failure, MayBePosted).
 	before bool
 }
 
@@ -33,7 +33,7 @@ func (e *entry) answered(id string) bool {
 	return false
 }
 
-// sentAgain: R sends the failed e again. Its writes so far no longer count
+// sentAgain: a retry sends the failed e again. Its writes so far no longer count
 // for mayHaveRun; an open one may still be answered.
 func (e *entry) sentAgain() {
 	e.unanswered = slices.DeleteFunc(e.unanswered, func(w sentWrite) bool { return !w.open })

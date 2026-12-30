@@ -375,7 +375,7 @@ func TestSignInOtherUserDropNoticeMayHaveBeenSent(t *testing.T) {
 }
 
 // A sign-in whose session cannot be started (Connect gives a Problem)
-// keeps the session that ended signed out, and so its outbox: R and x
+// keeps the session that ended signed out, and so its outbox: a retry and d
 // still act on the rows shown (found by the spec and code reviews).
 func TestSignInConnectFailsKeepsOutbox(t *testing.T) {
 	m, fa := signedOutShell(t, SignInOutcome{User: ada()})

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/exp/golden"
@@ -152,7 +153,19 @@ func TestViewPictureGolden(t *testing.T) {
 	}
 }
 
-// C2: what v opens.
+// readPlain opens the selected message's text where `v` would show a picture:
+// the menu's `Read as plain text` (M4.1e3, B3).
+func readPlain(t *testing.T, m *Shell) tea.Cmd {
+	t.Helper()
+	m.menuEnter = time.Time{} // as time passing: Enter opens a menu again
+	keys(m, "enter")
+	cmd := choose(t, m, "Read as plain text")
+	m.menuEnter = time.Time{}
+	return cmd
+}
+
+// C2: what v opens (M4.1e3, B1, B2: the picture wherever the terminal can
+// show one and the message has a file to show, opened before or not).
 func TestViewOpens(t *testing.T) {
 	recs := []rec{picRec(1, "x", pics("a", "b")...), picRec(2, "last")}
 	for _, tc := range []struct {
@@ -164,7 +177,7 @@ func TestViewOpens(t *testing.T) {
 			m, _ := picShell(Options{}, 100, 40, recs...)
 			keys(m, "up", "k")
 			return m
-		}, false},
+		}, true},
 		{"loading", func(*testing.T) *Shell {
 			m, _ := picShell(Options{}, 100, 40, recs...)
 			keys(m, "up", "k", "p")
@@ -180,7 +193,7 @@ func TestViewOpens(t *testing.T) {
 			picFail(t, m, "no answer")
 			picFail(t, m, "no answer")
 			return m
-		}, false},
+		}, true},
 		{"some of each", func(t *testing.T) *Shell {
 			m, _ := picShell(Options{}, 100, 40, recs...)
 			keys(m, "up", "k", "p")
@@ -191,7 +204,7 @@ func TestViewOpens(t *testing.T) {
 			m, _ := picShell(Options{}, 100, 60, foldedPic(40, "a"))
 			keys(m, "up", "p", "enter", "1")
 			return m
-		}, false},
+		}, true},
 		{"a failed one shown, a loading one hidden", func(t *testing.T) *Shell {
 			embeds := []map[string]any{pics("a")[0]}
 			for i := range 35 {
@@ -235,12 +248,109 @@ func TestViewOpens(t *testing.T) {
 			}
 		})
 	}
-	// The text fetches nothing.
+	// M4.1e3, B1: the picture at once, with one fetch; nothing opens, closes
+	// or unfolds in the room.
+	failed := map[string]string{"a": "failed", "b": "failed"}
+	for name, tc := range map[string]struct {
+		do     []string
+		states map[string]string // the room's previews, nil for none
+		recs   []rec
+	}{
+		"never opened":       {do: []string{"up", "k"}, recs: recs},
+		"closed again":       {do: []string{"up", "k", "p", "p"}, recs: recs},
+		"all failed":         {do: []string{"up", "k", "p"}, states: failed, recs: recs},
+		"hidden by the fold": {do: []string{"up"}, recs: []rec{foldedPic(40, "a")}},
+	} {
+		m, f := picShell(Options{}, 100, 40, tc.recs...)
+		keys(m, tc.do...)
+		for range tc.states {
+			picFail(t, m, "no answer")
+		}
+		wantStates(t, name, m, tc.states)
+		if name == "hidden by the fold" && !strings.Contains(plainScreen(m), "more lines") {
+			t.Fatalf("%s: not folded:\n%s", name, plainScreen(m))
+		}
+		previews, folded, asks, before := len(m.previews), len(m.unfolded), len(f.asks), plainScreen(m)
+		keys(m, "v")
+		wantView(t, name, m, "asked", "a")
+		if len(f.asks) != asks || len(f.large) != 1 {
+			t.Errorf("%s: %d room asks, %d before, and %d view asks", name, len(f.asks), asks, len(f.large))
+		}
+		wantStates(t, name+", in the view", m, tc.states)
+		if len(m.previews) != previews || len(m.unfolded) != folded {
+			t.Errorf("%s: previews %d, unfolded %d", name, len(m.previews), len(m.unfolded))
+		}
+		keys(m, "q")
+		if plainScreen(m) != before {
+			t.Errorf("%s: the room changed:\n%s", name, plainScreen(m))
+		}
+		wantStates(t, name+", closed", m, tc.states)
+		if len(m.unfolded) != folded || len(f.asks) != asks || len(f.large) != 1 {
+			t.Errorf("%s, closed: unfolded %d, %d room asks, %d view asks", name, len(m.unfolded), len(f.asks), len(f.large))
+		}
+	}
+	// M4.1e3, B3: Read as plain text fetches nothing and asks the terminal
+	// nothing.
 	m, f := picShell(Options{}, 100, 40, recs...)
-	keys(m, "up", "k", "v")
+	keys(m, "up", "k")
+	if cmd := readPlain(t, m); cmd != nil || m.imageSupportAsked {
+		t.Errorf("plain text: command %v, terminal asked %v", cmd != nil, m.imageSupportAsked)
+	}
 	wantView(t, "text", m, "text", "")
 	if len(f.asks)+len(f.large) != 0 {
 		t.Errorf("asked %v", f.asks)
+	}
+}
+
+// M4.1e3, B2: where `v` opens the text it fetches nothing and asks the
+// terminal nothing. A ws:// server that is not on this machine is one such
+// case; on this machine it shows the picture.
+func TestViewTextWhereNoPicture(t *testing.T) {
+	for name, tc := range map[string]struct {
+		shell   func() (*Shell, *fetcher)
+		picture bool
+	}{
+		"no file": {func() (*Shell, *fetcher) { return picShell(Options{}, 100, 40, picRec(1, "x")) }, false},
+		"address not listed": {func() (*Shell, *fetcher) {
+			m, f := picShell(Options{}, 100, 40, picRec(1, "x", pics("a")...))
+			m.hasPreview = func(int, string) bool { return false }
+			return m, f
+		}, false},
+		"ASCII": {func() (*Shell, *fetcher) {
+			return picShell(Options{ASCII: true}, 100, 40, picRec(1, "x", pics("a")...))
+		}, false},
+		"no colors": {func() (*Shell, *fetcher) {
+			return picShell(Options{NoColor: true}, 100, 40, picRec(1, "x", pics("a")...))
+		}, false},
+		"a screen too small": {func() (*Shell, *fetcher) {
+			m, f := picShell(Options{}, 100, 40, picRec(1, "x", pics("a")...))
+			keys(m, "up")
+			feed(m, tea.WindowSizeMsg{Width: 20, Height: 3})
+			return m, f
+		}, false},
+		"ws to another machine": {func() (*Shell, *fetcher) {
+			m, f := picShell(Options{}, 100, 40, picRec(1, "x", pics("a")...))
+			m.servers[0].addr = "ws://chat.example.com/ws"
+			return m, f
+		}, false},
+		"ws to this machine": {func() (*Shell, *fetcher) {
+			m, f := picShell(Options{}, 100, 40, picRec(1, "x", pics("a")...))
+			m.servers[0].addr = "ws://127.0.0.1:8080/ws"
+			return m, f
+		}, true},
+	} {
+		m, f := tc.shell()
+		keys(m, "up")
+		cmd := keys(m, "v")
+		if tc.picture {
+			if !m.viewer.pic.on || len(f.large)+len(f.asks) != 1 {
+				t.Errorf("%s: %s, %d fetches", name, viewStateOf(m), len(f.large)+len(f.asks))
+			}
+			continue
+		}
+		if viewStateOf(m) != "text" || len(f.asks)+len(f.large) != 0 || cmd != nil || m.imageSupportAsked {
+			t.Errorf("%s: %s, %d fetches, terminal asked %v", name, viewStateOf(m), len(f.asks)+len(f.large), m.imageSupportAsked)
+		}
 	}
 }
 
@@ -271,7 +381,9 @@ func TestViewReactionTapIsText(t *testing.T) {
 // C4: p in the text.
 func TestViewTextP(t *testing.T) {
 	m, f := picShell(Options{}, 100, 40, picRec(1, "x", pics("a", "b")...), picRec(2, "last"))
-	keys(m, "up", "k", "v", "p")
+	keys(m, "up", "k")
+	readPlain(t, m)
+	keys(m, "p")
 	wantView(t, "p with none open", m, "asked", "a")
 	viewAnswer(t, m, largeSize)
 	keys(m, "tab", "p")
@@ -285,7 +397,9 @@ func TestViewTextP(t *testing.T) {
 	// The scroll is kept.
 	long := picRec(1, strings.Repeat("line\n\n", 40), pics("a")...)
 	m, _ = picShell(Options{}, 100, 20, long)
-	keys(m, "up", "v", "G")
+	keys(m, "up")
+	readPlain(t, m)
+	keys(m, "G")
 	top := m.viewer.top
 	keys(m, "p", "p")
 	if m.viewer.top != top || top == 0 {
@@ -454,26 +568,42 @@ func TestViewBox(t *testing.T) {
 
 // C8: the loading line until the terminal's answer.
 func TestViewWaitsForTheTerminal(t *testing.T) {
-	m, _ := picShell(Options{}, 100, 30, picRec(1, "x", pics("a")...))
-	m.cell = image.Point{}
-	keys(m, "up", "v")
-	if !asksTerminal(keys(m, "p")) {
-		t.Fatal("the terminal is not asked")
+	recs := []rec{picRec(1, "x", pics("a")...)}
+	// M4.1e3, B5: the first v, View picture or p that opens one asks, once.
+	for name, open := range map[string]func(m *Shell) tea.Cmd{
+		"v": func(m *Shell) tea.Cmd { return keys(m, "v") },
+		"View picture": func(m *Shell) tea.Cmd {
+			keys(m, "enter")
+			return choose(t, m, "View picture")
+		},
+		"p": func(m *Shell) tea.Cmd { return keys(m, "p") },
+	} {
+		m, _ := picShell(Options{}, 100, 30, recs...)
+		m.cell = image.Point{}
+		keys(m, "up")
+		if !asksTerminal(open(m)) {
+			t.Fatalf("%s: the terminal is not asked", name)
+		}
+		if name != "p" {
+			viewAnswer(t, m, largeSize)
+			has(t, name, m, "loading the preview…")
+			if len(m.View().Images) != 0 {
+				t.Errorf("%s: a picture before the answer", name)
+			}
+			feed(m, tea.ImageSupportMsg{CellWidth: 10, CellHeight: 20})
+			if len(m.View().Images) != 1 {
+				t.Errorf("%s: no picture:\n%s", name, plainScreen(m))
+			}
+			keys(m, "q")
+			m.menuEnter = time.Time{}
+		}
+		for _, again := range []string{"v", "p"} {
+			if asksTerminal(keys(m, again)) {
+				t.Errorf("%s, then %s: asked twice", name, again)
+			}
+			keys(m, "q")
+		}
 	}
-	viewAnswer(t, m, largeSize)
-	has(t, "waiting", m, "loading the preview…")
-	if len(m.View().Images) != 0 {
-		t.Error("a picture before the answer")
-	}
-	feed(m, tea.ImageSupportMsg{CellWidth: 10, CellHeight: 20})
-	if len(m.View().Images) != 1 {
-		t.Errorf("no picture:\n%s", plainScreen(m))
-	}
-	keys(m, "p")
-	if asksTerminal(keys(m, "p")) {
-		t.Error("asked twice")
-	}
-	wantView(t, "again", m, "asked", "a") // the second p did open it
 }
 
 // asksTerminal reports whether cmd, or one it is made of, asks the terminal
@@ -592,7 +722,7 @@ func TestViewFiles(t *testing.T) {
 	})
 	t.Run("listed no more, the room closed", func(t *testing.T) {
 		m, _ := picShell(Options{}, 100, 40, picRec(1, "x", pics("a", "b")...))
-		keys(m, "up", "v", "p")
+		keys(m, "up", "v")
 		viewAnswer(t, m, largeSize)
 		listed(m, "b")
 		feed(m, frame)
@@ -602,7 +732,7 @@ func TestViewFiles(t *testing.T) {
 	t.Run("a loading and a failed one", func(t *testing.T) {
 		for _, fail := range []bool{false, true} {
 			m, _ := picShell(Options{}, 100, 40, picRec(1, "x", pics("a")...))
-			keys(m, "up", "v", "p")
+			keys(m, "up", "v")
 			if fail {
 				viewFail(t, m, errors.New("no answer"))
 			}
@@ -626,7 +756,7 @@ func TestViewFiles(t *testing.T) {
 		}
 		r := picRec(1, "x", pics(names[1:]...)...)
 		m, _ := picShell(Options{}, 100, 60, r)
-		keys(m, "up", "v", "p", "shift+tab")
+		keys(m, "up", "v", "shift+tab")
 		wantView(t, "tenth", m, "asked", "f10")
 		more := picRec(1, "x", pics(names...)...)
 		more.log = more.id + 1
@@ -699,7 +829,7 @@ func TestViewStates(t *testing.T) {
 	states := map[string]func(t *testing.T) *Shell{
 		"text": func(t *testing.T) *Shell {
 			m, _ := picShell(Options{}, 100, 40, recs()...)
-			keys(m, "up", "k", "v", "p", "p") // its ask is cancelled
+			keys(m, "up", "k", "v", "p") // its ask is cancelled
 			return m
 		},
 		// Its file went while it was asked for.
@@ -868,9 +998,9 @@ func TestViewOrders(t *testing.T) {
 	})
 	t.Run("Esc, v on another message, then the first answer", func(t *testing.T) {
 		m, _ := picShell(Options{}, 100, 40, picRec(1, "x", pics("a")...), picRec(2, "y", pics("b")...))
-		keys(m, "up", "k", "v", "p")
+		keys(m, "up", "k", "v")
 		first := m.viewer.pic.ask.n
-		keys(m, "esc", "j", "v", "p")
+		keys(m, "esc", "j", "v")
 		feed(m, pictureMsg{n: first, p: client.Preview{Image: image.NewRGBA(image.Rect(0, 0, 2, 2)), Size: image.Pt(2, 2)}})
 		wantView(t, "dropped", m, "asked", "b")
 	})
@@ -955,7 +1085,7 @@ func TestN204_ViewPictureFollowsThePlace(t *testing.T) {
 		delete(e.(map[string]any), "embed_id")
 	}
 	m, _ := picShell(Options{}, 100, 40, r)
-	keys(m, "up", "v", "p")
+	keys(m, "up", "v")
 	viewAnswer(t, m, largeSize)
 	atSize(t, m, zoomActual)
 	keys(m, "j", "l")
@@ -1063,50 +1193,81 @@ func TestViewSameValue(t *testing.T) {
 
 // C18: y's words.
 func TestViewCopyWords(t *testing.T) {
-	m, _ := viewShell(t, Options{}, 100, 30, pictureSize, "a")
-	keys(m, "y")
-	has(t, "open", m, "copied — if nothing was copied, press v, then p")
-	feed(m, tea.WindowSizeMsg{Width: 44, Height: 30})
-	keys(m, "y")
-	has(t, "narrow", m, "copied — no paste? v, then p")
+	// M4.1e3, B7: where v would show a picture, the words name the menu,
+	// whatever state the room's preview is in.
+	const long, short = "copied — if nothing was copied, press Enter, then Read as plain text", "copied — no paste? try Enter"
+	for name, do := range map[string]func(t *testing.T) *Shell{
+		"open": func(t *testing.T) *Shell {
+			m, _ := viewShell(t, Options{}, 100, 30, pictureSize, "a")
+			return m
+		},
+		"never opened": func(*testing.T) *Shell {
+			m, _ := picShell(Options{}, 100, 30, picRec(1, "x", pics("a")...))
+			keys(m, "up")
+			return m
+		},
+		"loading": func(*testing.T) *Shell {
+			m, _ := picShell(Options{}, 100, 30, picRec(1, "x", pics("a")...))
+			keys(m, "up", "p")
+			return m
+		},
+		"failed": func(t *testing.T) *Shell {
+			m, _ := picShell(Options{}, 100, 30, picRec(1, "x", pics("a")...))
+			keys(m, "up", "p")
+			picFail(t, m, "no answer")
+			return m
+		},
+		"closed again": func(*testing.T) *Shell {
+			m, _ := picShell(Options{}, 100, 30, picRec(1, "x", pics("a")...))
+			keys(m, "up", "p", "p")
+			return m
+		},
+	} {
+		m := do(t)
+		keys(m, "y")
+		has(t, name, m, long)
+		feed(m, tea.WindowSizeMsg{Width: 44, Height: 30})
+		keys(m, "y")
+		has(t, name+", narrow", m, short)
+	}
 	big, _ := picShell(Options{}, 100, 30, picRec(1, strings.Repeat("y", notify.MaxCopy+1), pics("a")...))
-	keys(big, "up", "p", "y")
-	if got := big.notice.text.String(); got != "too large to copy; press v, then p" {
+	keys(big, "up", "y")
+	if got := big.notice.text.String(); got != "too large to copy; Enter, then Read as plain text" {
 		t.Errorf("%q", got)
 	}
-	closed, _ := picShell(Options{}, 100, 30, picRec(1, "x", pics("a")...))
-	keys(closed, "up", "y")
-	has(t, "closed", closed, "press v")
-	hasNot(t, "closed", closed, "then p")
-	failed, _ := picShell(Options{}, 100, 30, picRec(1, "x", pics("a")...))
-	keys(failed, "up", "p")
-	picFail(t, failed, "no answer")
-	keys(failed, "y")
-	hasNot(t, "failed", failed, "then p")
 	ascii, _ := picShell(Options{ASCII: true}, 100, 30, picRec(1, "x", pics("a")...))
 	keys(ascii, "up", "y")
-	hasNot(t, "ascii", ascii, "then p")
+	has(t, "ascii", ascii, "press v")
+	hasNot(t, "ascii", ascii, "Read as plain text")
 }
 
 // C20: hostile data in the title, og.image's URL, the author's name and as
-// the failure's words.
+// the failure's words, each with a marker after it that is drawn.
 func TestViewHostileData(t *testing.T) {
 	run := func(bad string) []string {
-		e1 := upl(bad+"T", picOrigin+"a", og(map[string]any{"image": map[string]any{"url": picOrigin + bad}}))
+		e1 := upl(bad+"TITLE", picOrigin+"a", og(map[string]any{"image": map[string]any{"url": picOrigin + bad}}))
 		e2 := upl("b", picOrigin+"b", og(map[string]any{"image": map[string]any{"url": picOrigin + "b"}}))
 		r := picRec(1, "x", e1, e2)
-		r.name = bad + "N"
+		r.name = bad + "NAME"
 		m, _ := picShell(Options{}, 160, 40, r)
 		keys(m, "up", "p")
 		picFail(t, m, "bad "+bad)
 		picFail(t, m, "bad "+bad)
+		// M4.1e3: v alone opens the picture view, with a new fetch.
 		keys(m, "v")
 		out := []string{m.View().Content}
-		keys(m, "p")
-		if m.viewer.pic.ask != nil {
-			viewFail(t, m, errors.New("bad "+bad))
-		}
 		has(t, "count", m, "1 of 2")
+		has(t, "the file's name", m, "TITLE")
+		viewFail(t, m, errors.New("bad "+bad+"WHY"))
+		has(t, "the failure's words", m, "WHY")
+		has(t, "the file's name, failed", m, "TITLE")
+		out = append(out, m.View().Content)
+		keys(m, "enter")
+		viewAnswer(t, m, pictureSize)
+		has(t, "the file's name, shown", m, "TITLE")
+		out = append(out, m.View().Content)
+		keys(m, "p")
+		has(t, "the author's name", m, "NAME")
 		return append(out, m.View().Content)
 	}
 	plain := run("name")

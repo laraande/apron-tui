@@ -11,7 +11,7 @@ import (
 	"github.com/laraande/apron-tui/internal/proto"
 )
 
-// A late answer of a command with a room that x or e ended (brief
+// A late answer of a command with a room that d or e ended (brief
 // docs/briefs/fix-late-command-answer.md).
 
 // nextTakes sends /topic-x in #general as key, with a ~private notice while
@@ -38,7 +38,7 @@ func nextTakes(t *testing.T, m *Shell, key uint64) bool {
 	return linked
 }
 
-// N145: x or e on a command with a write open on this connection frees the
+// N145: d or e on a command with a write open on this connection frees the
 // room's queue while its answer may still come: a notice while the room's
 // next command is written is not that command's answer. Once the server
 // answered that one, the link is back. One written only on an earlier
@@ -68,13 +68,13 @@ func TestN145_NoLinkToNextAfterDiscard(t *testing.T) {
 		sent      bool // written since the row was drawn
 		linked    bool // no hold
 	}{
-		{"x stalled", "x", stalled, false, false},
-		{"x unconfirmed", "x", unconfirmed, false, true},
-		{"x expired", "x", expired, false, true},
+		{"d stalled", "d", stalled, false, false},
+		{"d unconfirmed", "d", unconfirmed, false, true},
+		{"d expired", "d", expired, false, true},
 		{"e expired", "e", expired, false, true},
-		{"x answer not understood", "x", invalid, false, false},
+		{"d answer not understood", "d", invalid, false, false},
 		{"e answer not understood", "e", invalid, false, false},
-		{"x queued, being written", "x", queued, true, false},
+		{"d queued, being written", "d", queued, true, false},
 		{"e queued, being written", "e", queued, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -101,7 +101,7 @@ func TestN145_NoLinkToNextAfterDiscard(t *testing.T) {
 
 // N145: only the server's answer to a command sent after the discarded one
 // ends the hold: not the end of an older one, in an event in flight at the
-// x, nor of one never written (the client's own error).
+// d, nor of one never written (the client's own error).
 func TestN145_DiscardHoldKept(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -114,7 +114,7 @@ func TestN145_DiscardHoldKept(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			m, s := outShell(Options{}, 100, 30)
 			sendLine(m, 101, "/kick @bob")
-			keys(m, "up", "x")
+			keys(m, "up", "d")
 			if !slices.Equal(s.discards, []uint64{101}) {
 				t.Fatalf("discards %v, want the /kick's", s.discards)
 			}
@@ -147,11 +147,11 @@ func linksIn(t *testing.T, m *Shell, key uint64, room string) bool {
 	return len(got) > 0 && got[len(got)-1] == "  | "+text
 }
 
-// discardKick sends /kick @bob in #general as key and ends it with x.
+// discardKick sends /kick @bob in #general as key and ends it with d.
 func discardKick(t *testing.T, m *Shell, s *outbox, key uint64) {
 	t.Helper()
 	sendLine(m, key, "/kick @bob")
-	keys(m, "up", "x")
+	keys(m, "up", "d")
 	if !slices.Contains(s.discards, key) {
 		t.Fatalf("discards %v, want %d", s.discards, key)
 	}
@@ -165,7 +165,7 @@ func TestN145_HeldNoticeOfAGoneRoom(t *testing.T) {
 	m, s := outShell(Options{}, 100, 30)
 	cmdIn(m, 101, "gone", "/kick @bob")
 	m.goTo(m.postRoom(0, "gone")) // where its row shows
-	keys(m, "up", "x")
+	keys(m, "up", "d")
 	if !slices.Equal(s.discards, []uint64{101}) {
 		t.Fatalf("discards %v", s.discards)
 	}
@@ -178,7 +178,7 @@ func TestN145_HeldNoticeOfAGoneRoom(t *testing.T) {
 	}
 }
 
-// N145: x or e on a command whose answer cannot still come (never written,
+// N145: d or e on a command whose answer cannot still come (never written,
 // or each write answered retry_after, also when it is marked as one that
 // may have run) sets no hold, and leaves one that is on as it is.
 func TestN145_NoHoldWithoutAWrite(t *testing.T) {
@@ -197,10 +197,10 @@ func TestN145_NoHoldWithoutAWrite(t *testing.T) {
 		name, key string
 		entry     func(*Shell) client.OutboxEntry
 	}{
-		{"x never written", "x", queued},
+		{"d never written", "d", queued},
 		{"e never written", "e", queued},
-		{"x marked, no write open", "x", marked},
-		{"x refused", "x", refused},
+		{"d marked, no write open", "d", marked},
+		{"d refused", "d", refused},
 		{"e refused", "e", refused},
 	} {
 		for _, held := range []bool{false, true} {
@@ -250,10 +250,10 @@ func TestN145_HoldIsOneRooms(t *testing.T) {
 	}
 }
 
-// N145: x and e on a command queued again by a retry_after to one of two
-// writes (R on a stalled one) hold too: the other is open.
+// N145: d and e on a command queued again by a retry_after to one of two
+// writes (a retry of a stalled one) hold too: the other is open.
 func TestN145_HoldAfterQueuedAgain(t *testing.T) {
-	for _, key := range []string{"x", "e"} {
+	for _, key := range []string{"d", "e"} {
 		t.Run(key, func(t *testing.T) {
 			m, s := outShell(Options{}, 100, 30)
 			sendLine(m, 101, "/kick @bob")
@@ -272,8 +272,8 @@ func TestN145_HoldAfterQueuedAgain(t *testing.T) {
 	}
 }
 
-// N145: x on a second written command moves the hold to that one: the
-// result of a command between the two, in an event in flight at the x,
+// N145: d on a second written command moves the hold to that one: the
+// result of a command between the two, in an event in flight at the d,
 // does not end it; the result of one after both does.
 func TestN145_HoldMovesToTheNewest(t *testing.T) {
 	m, s := outShell(Options{}, 100, 30)
@@ -329,7 +329,7 @@ func TestN145_NoHoldAfterATakeover(t *testing.T) {
 	}
 }
 
-// N145: x on the row of a command whose room is gone, shown in another
+// N145: d on the row of a command whose room is gone, shown in another
 // room, holds the command's room and not that one.
 func TestN145_HoldIsTheCommandsRoom(t *testing.T) {
 	m, s := outShell(Options{}, 100, 30)
@@ -338,7 +338,7 @@ func TestN145_HoldIsTheCommandsRoom(t *testing.T) {
 	if m.cur.id == "gone" || m.cur.id == "" {
 		t.Fatalf("the row shows in %v", m.cur)
 	}
-	keys(m, "up", "x")
+	keys(m, "up", "d")
 	if !slices.Equal(s.discards, []uint64{101}) {
 		t.Fatalf("discards %v", s.discards)
 	}
@@ -353,7 +353,7 @@ func TestN145_HoldIsTheCommandsRoom(t *testing.T) {
 
 // N145: only a command's end ends the hold: not the next command going
 // back to queued by retry_after, nor failing with a reply of no known
-// shape. Its result, after R, does.
+// shape. Its result, after a retry, does.
 func TestN145_HoldKeptByRetryAfter(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -386,7 +386,7 @@ func TestN145_HoldKeptByRetryAfter(t *testing.T) {
 
 // N113: a command or post answered retry_after while an earlier write of
 // it has no answer (MayBePosted) says that it may have run: in its row once
-// the wait is over, and at x and e. The wait's own words, and those of the
+// the wait is over, and at d and e. The wait's own words, and those of the
 // third retry_after, stay as they are.
 func TestN113_MarkedByRetryAfterWords(t *testing.T) {
 	for _, tc := range []struct {
@@ -425,7 +425,7 @@ func TestN113_MarkedByRetryAfterWords(t *testing.T) {
 			}
 			for _, e := range []client.OutboxEntry{e, w, f} {
 				for key, want := range map[string]string{
-					"x": "discarded; it may have " + tc.did,
+					"d": "discarded; it may have " + tc.did,
 					"e": "it may have " + tc.did + ": check the room before sending it again",
 				} {
 					m := shell(e)

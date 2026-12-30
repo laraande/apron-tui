@@ -45,8 +45,9 @@ type msgRow struct {
 	words  string
 	letter string
 	// other: it sends as another account (M4.1e4, B6). reread: it reads a
-	// room open to read again.
-	other, reread bool
+	// room open to read again. text: actView's row that reads as plain
+	// text and fetches nothing (M4.1e3, B3, B4).
+	other, reread, text bool
 }
 
 // msgMenuWidth is the box's width, with its borders, where the pane has
@@ -76,7 +77,8 @@ func (m *Shell) openMsgMenu(byEnter bool) {
 
 // msgRows are the menu's rows on the selected item, in B5's order: what it
 // offers, but for what can never be done to it (B7). `v` shows the picture
-// or the text, so its row has one of two places.
+// or the text; where it shows the picture the text has a row of its own,
+// without a letter (M4.1e3, B3).
 func (m *Shell) msgRows() []msgRow {
 	if it := m.selItem(); it != nil && !it.viewable() {
 		return m.rowRows(it)
@@ -113,8 +115,12 @@ func (m *Shell) msgRows() []msgRow {
 	add(actCopy, "Copy text", "c")
 	add(actEditPost, "Edit", "e")
 	add(actDelete, "Delete", "d")
-	if !picture {
-		add(actView, "Read as plain text", "v")
+	letter := "v"
+	if picture {
+		letter = ""
+	}
+	if o, ok := offered[actView]; ok && o.gone() == nil {
+		rows = append(rows, msgRow{act: actView, words: "Read as plain text", letter: letter, text: true})
 	}
 	add(actCopyLink, "Copy link to message", "")
 	add(actMove, "Move to another room"+ell, "")
@@ -153,7 +159,8 @@ func (m *Shell) previewWords() string {
 // checkMsgMenu runs after the pane settled. It closes the menu, saying
 // nothing, when the selection is no longer on its message, another room is
 // in view, or you are not who opened it (B4); else it brings the words of
-// the three rows that follow their key up to date (B8).
+// the rows that follow their key up to date (B8). `View picture` and
+// `Read as plain text` keep theirs (M4.1e3, B4).
 func (m *Shell) checkMsgMenu() {
 	mn := m.msgMenu
 	if mn == nil {
@@ -185,11 +192,6 @@ func (m *Shell) checkMsgMenu() {
 			words = m.foldWords()
 		case actPreview:
 			words = m.previewWords()
-		case actView:
-			words = "Read as plain text"
-			if m.opensPicture() {
-				words = "View picture"
-			}
 		}
 		if words != "" {
 			r.words = words
@@ -291,6 +293,10 @@ func (m *Shell) chooseMsg(n int) tea.Cmd {
 		}
 	case row.reread && !m.reading():
 		cmd = m.say("only in a room not joined", stWarn)
+	case row.text:
+		cmd = m.openView(false, true)
+	case row.act == actView:
+		cmd = m.viewChosen()
 	default:
 		cmd, _ = m.do(row.act, row.letter, tea.KeyPressMsg{})
 	}
@@ -300,6 +306,22 @@ func (m *Shell) chooseMsg(n int) tea.Cmd {
 		m.userMoved()
 	}
 	return cmd
+}
+
+// viewChosen is the menu's `View picture` (M4.1e3, B4): where `v` would now
+// open the text it opens nothing and says why, but for a screen too small to
+// show the room, where it says nothing.
+func (m *Shell) viewChosen() tea.Cmd {
+	w, n := m.paneSize()
+	switch {
+	case w <= 0 || n <= 0:
+		return nil
+	case !m.canShow():
+		return m.say("no preview: this terminal can't show one", stWarn)
+	case !m.opensPicture():
+		return m.say("no preview in this message", stWarn)
+	}
+	return m.openView(false, false)
 }
 
 // msgMenuPlace is where the menu's box goes on a w × h screen (B13): the

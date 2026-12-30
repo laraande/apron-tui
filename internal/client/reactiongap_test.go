@@ -26,7 +26,7 @@ func failsUnsent(t *testing.T, h *harness, c *fakeserver.Conn, k uint64) {
 
 // F1, one device: message 50 shows through its edit at 95, above the
 // history not loaded, where my 👍 at 60 lies. A reaction is not sent from an
-// empty set; once the older page is in, R sends it with the 👍.
+// empty set; once the older page is in, a retry sends it with the 👍.
 func TestN179_ReactionOnOldEditedMessage(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)
@@ -257,7 +257,7 @@ func TestN179_UnheldMessageBehind(t *testing.T) {
 }
 
 // N179: a reaction failed as behind holds the post after it, as any failed
-// entry does (docs/DESIGN.md §5.4, "Order"), also after R, until it is
+// entry does (docs/DESIGN.md §5.4, "Order"), also after a retry, until it is
 // discarded.
 func TestN179_BehindHoldsQueue(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

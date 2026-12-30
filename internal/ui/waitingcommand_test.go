@@ -10,7 +10,7 @@ import (
 )
 
 // waitingStates are a /help of #Lab in each state that needs nothing from
-// you, and needsYou in each that offers R for itself.
+// you, and needsYou in each that offers a retry for itself.
 func waitingStates(now time.Time) (waiting, needsYou map[string]client.OutboxEntry) {
 	of := func(st client.EntryState, mod func(*client.OutboxEntry)) client.OutboxEntry {
 		e := command(0, "/help", st)
@@ -129,12 +129,12 @@ func TestWaitingCommandOfClosedRoomNoRooms(t *testing.T) {
 }
 
 // One that waits while its room closes, and only then fails or stalls, has
-// its row come into the first room, where x and R reach it.
+// its row come into the first room, where d and Enter reach it.
 func TestCommandOfClosedRoomFailsLater(t *testing.T) {
 	first := roomRef{0, "dm"}
 	waiting, needsYou := waitingStates(time.Now())
 	for name, f := range needsYou {
-		for _, key := range []string{"x", "R"} {
+		for _, key := range []string{"d", "enter"} {
 			t.Run(name+" "+key, func(t *testing.T) {
 				m, s, _ := readingShell(t, Options{}, 100, 30)
 				e := helpFromOpen(t, m, waiting["sending"])
@@ -149,9 +149,15 @@ func TestCommandOfClosedRoomFailsLater(t *testing.T) {
 				if got := keysAt(m, first); !slices.Equal(got, []uint64{e.Key}) {
 					t.Fatalf("rows %v\n%s", got, plainScreen(m))
 				}
-				keys(m, "G", key)
+				keys(m, "G")
+				step(m, discardWait) // the row came to the selection by itself
+				if key == "enter" {
+					pressRetry(m) // Enter, or the menu's row for it
+				} else {
+					keys(m, key)
+				}
 				got := s.discards
-				if key == "R" {
+				if key == "enter" {
 					got = s.retries
 				}
 				if !slices.Equal(got, []uint64{e.Key}) {
@@ -163,7 +169,7 @@ func TestCommandOfClosedRoomFailsLater(t *testing.T) {
 }
 
 // One that failed, or had no reply for 30 s, keeps its row in the first
-// room, so that R and x reach it.
+// room, so that Enter and d reach it.
 func TestNeedyCommandOfClosedRoomShows(t *testing.T) {
 	first := roomRef{0, "dm"}
 	_, needsYou := waitingStates(time.Now())
@@ -176,9 +182,11 @@ func TestNeedyCommandOfClosedRoomShows(t *testing.T) {
 			if got := keysAt(m, first); m.cur != first || !slices.Equal(got, []uint64{e.Key}) {
 				t.Fatalf("view %v, rows %v", m.cur, got)
 			}
-			keys(m, "G", "x")
+			keys(m, "G")
+			step(m, discardWait)
+			keys(m, "d")
 			if !slices.Contains(s.discards, e.Key) {
-				t.Errorf("x did not reach it: discards %v\n%s", s.discards, plainScreen(m))
+				t.Errorf("d did not reach it: discards %v\n%s", s.discards, plainScreen(m))
 			}
 		})
 	}
@@ -207,7 +215,7 @@ func TestWaitingEntryOfGoneRoomShows(t *testing.T) {
 	}
 }
 
-// With its room closed, R on a command that needs you keeps its row,
+// With its room closed, Enter on a command that needs you keeps its row,
 // selected, through every later state; only its end takes it away.
 func TestNeedyCommandOfClosedRoomKeepsRowAfterRetry(t *testing.T) {
 	first := roomRef{0, "dm"}
@@ -219,7 +227,8 @@ func TestNeedyCommandOfClosedRoomKeepsRowAfterRetry(t *testing.T) {
 			e := helpFromOpen(t, m, e)
 			feed(m, outboxOf(e))
 			keys(m, "esc", "1")
-			keys(m, "G", "R")
+			keys(m, "G")
+			pressRetry(m)
 			if !slices.Equal(s.retries, []uint64{e.Key}) {
 				t.Fatalf("retries %v\n%s", s.retries, plainScreen(m))
 			}

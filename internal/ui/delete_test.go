@@ -267,7 +267,7 @@ func TestDeleteRechecks(t *testing.T) {
 }
 
 // C7 (B5): a pending delete draws `deleting…` under the message,
-// `deleting… (offline)` when queued while not live, with d discard; x
+// `deleting… (offline)` when queued while not live, with d discard; d
 // discards it; the selection stays on the message.
 func TestDeleteDeletingRow(t *testing.T) {
 	m, s, _ := delShell(Options{}, 100, 30)
@@ -307,7 +307,8 @@ func TestDeleteDeletingRow(t *testing.T) {
 	if o == nil || o.keys != "d discard" || o.edit {
 		t.Fatalf("selected %+v", o)
 	}
-	keys(m, "x")
+	step(m, discardWait) // the row came to the selection by itself
+	keys(m, "d")
 	if !slices.Equal(s.discards, []uint64{101}) {
 		t.Errorf("discards %v", s.discards)
 	}
@@ -332,7 +333,7 @@ func TestDeleteFailureRows(t *testing.T) {
 		{"unavailable", failed(delOf(1, client.Failed), client.Unavailable), "failed: the message is no longer loaded", "d discard"},
 		{"rejected", flaky, "failed: no (denied)", "R retry · d discard"},
 		{"too large", failed(delOf(1, client.Failed), client.TooLarge), "failed: too large for the server", "R retry · d discard"},
-		// Made as another user: R would delete it as you now, which a
+		// Made as another user: a retry would delete it as you now, which a
 		// delete can't take back (B4's re-check refuses the same).
 		{"other user", otherUser, "failed: signed in as another user", "d discard"},
 	} {
@@ -352,18 +353,18 @@ func TestDeleteFailureRows(t *testing.T) {
 			}
 		})
 	}
-	// R retries a server error, and not a NoEdit.
+	// Enter retries a server error, and not a NoEdit.
 	m, s, _ := delShell(Options{}, 100, 30)
 	m.retrySend = func(i int, key uint64, _ client.RetryFor) bool { s.retries = append(s.retries, key); return true }
 	feed(m, outboxOf(flaky))
-	keys(m, "up", "k", "R", "e")
+	keys(m, "up", "k", "enter", "e")
 	if !slices.Equal(s.retries, []uint64{1}) || m.editing() {
 		t.Errorf("retries %v, editing %v", s.retries, m.editing())
 	}
 	m, s, _ = delShell(Options{}, 100, 30)
 	m.retrySend = func(i int, key uint64, _ client.RetryFor) bool { s.retries = append(s.retries, key); return true }
 	feed(m, outboxOf(failed(delOf(1, client.Failed), client.NoEdit)))
-	keys(m, "up", "k", "R")
+	keys(m, "up", "k", "enter")
 	if len(s.retries) != 0 {
 		t.Errorf("R retried a NoEdit: %v", s.retries)
 	}
@@ -522,7 +523,7 @@ func TestDeleteWithoutMessage(t *testing.T) {
 	if m.editing() || len(m.draft) != 0 || m.top() != modeSelection {
 		t.Errorf("e: editing %v, draft %q", m.editing(), string(m.draft))
 	}
-	keys(m, "x")
+	keys(m, "d")
 	if !slices.Equal(s.discards, []uint64{1}) {
 		t.Errorf("discards %v", s.discards)
 	}
@@ -541,7 +542,7 @@ func TestDeleteWithoutMessage(t *testing.T) {
 	if scr := plainScreen(m); strings.Count(scr, adaRec.text) != 1 || !strings.Contains(scr, "deleting…") {
 		t.Errorf("back under it:\n%s", scr)
 	}
-	// A failed one and a stalled one: d discard only (B7), no R, no e.
+	// A failed one and a stalled one: d discard only (B7), no retry, no e.
 	m, _, _ = delShell(Options{}, 100, 30, bobRec)
 	feed(m, outboxOf(failed(delOf(1, client.Failed), client.Rejected)))
 	keys(m, "up")
@@ -655,9 +656,9 @@ func TestDeleteGolden(t *testing.T) {
 	}
 }
 
-// R on any failed or held row of the queue of a failed delete made as
+// A retry on any failed or held row of the queue of a failed delete made as
 // another user would send that delete again as you (RetrySend sends every
-// failed entry of the queue): no row of the queue offers R meanwhile.
+// failed entry of the queue): no row of the queue offers one meanwhile.
 func TestDeleteOtherUserBlocksRetry(t *testing.T) {
 	del := failed(delOf(1, client.Failed), client.OtherUser)
 	del.Failure.MadeAs = "carol"
@@ -691,17 +692,18 @@ func TestDeleteOtherUserBlocksRetry(t *testing.T) {
 			if o == nil || o.e.Key != tc.key || o.retry || o.keys != tc.keys {
 				t.Fatalf("selected %+v", o)
 			}
-			keys(m, "R")
+			keys(m, "enter")
 			if len(s.retries) != 0 {
 				t.Errorf("R retried %v", s.retries)
 			}
 		})
 	}
-	// Once that delete is discarded, R comes back.
+	// Once that delete is discarded, the retry comes back.
 	m, s, _ := delShell(Options{}, 160, 30)
 	m.retrySend = func(i int, key uint64, _ client.RetryFor) bool { s.retries = append(s.retries, key); return true }
 	feed(m, outboxOf(sv, p))
-	keys(m, "up", "R")
+	keys(m, "up")
+	pressRetry(m)
 	if !slices.Equal(s.retries, []uint64{2}) {
 		t.Errorf("without the delete: retries %v", s.retries)
 	}

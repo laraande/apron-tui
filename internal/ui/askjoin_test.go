@@ -135,7 +135,7 @@ func TestAskJoinPicks(t *testing.T) {
 	}
 }
 
-// C3 (B1): R on a failed row and on one left from when the room was joined
+// C3 (B1): Enter on a failed row and on one left from when the room was joined
 // asks nothing.
 func TestAskJoinRetry(t *testing.T) {
 	left := labPost(1, "hello", client.Failed)
@@ -145,7 +145,7 @@ func TestAskJoinRetry(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			m, _, _, got := joiningShell(t, Options{}, 100, 30)
 			feed(m, outboxOf(e))
-			keys(m, "up", "R")
+			keys(m, "up", "enter")
 			if m.asking() || !slices.Equal(got.retries, []uint64{1}) {
 				t.Errorf("asked %q, retries %v", questionOf(m), got.retries)
 			}
@@ -284,16 +284,16 @@ func TestAskJoinWhatWaits(t *testing.T) {
 		}, true},
 		"failed":                {out(failed), true},
 		"failed, agreed behind": {out(failed, behind), true},
-		"failed, R pressed":     {func(m *Shell) { feed(m, outboxOf(failed, behind)); keys(m, "up", "up", "R", "i") }, false},
-		"last one discarded":    {func(m *Shell) { feed(m, outboxOf(joining)); keys(m, "up", "x", "i") }, true},
+		"failed, Enter pressed": {func(m *Shell) { feed(m, outboxOf(failed, behind)); keys(m, "up", "up", "enter", "i") }, false},
+		"last one discarded":    {func(m *Shell) { feed(m, outboxOf(joining)); keys(m, "up", "d", "i") }, true},
 		"discarded, a late event": {func(m *Shell) {
 			feed(m, outboxOf(joining))
-			keys(m, "up", "x", "i")
-			feed(m, outboxOf(joining)) // made before the x
+			keys(m, "up", "d", "i")
+			feed(m, outboxOf(joining)) // made before the d
 		}, true},
 		"failed one discarded, a late event": {func(m *Shell) {
 			feed(m, outboxOf(failed, behind))
-			keys(m, "up", "up", "x", "i")
+			keys(m, "up", "up", "d", "i")
 			feed(m, outboxOf(failed, behind))
 		}, false},
 		"done before shown": {func(m *Shell) {

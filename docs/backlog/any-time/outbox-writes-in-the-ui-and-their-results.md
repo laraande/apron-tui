@@ -8,7 +8,7 @@
   reaching the UI; join, leave and the room writes, routed by kind with
   their results (M3.1d, M3.2; `ui/outbox.go`); the edit's save, its
   `saving…` and failure rows, and `changed meanwhile` offering `e` and
-  `x` but no `R` (M3.5a2, #504); the delete and move saves' rows and
+  `d` but no retry (M3.5a2, #504); the delete and move saves' rows and
   words (M3.5a3, a4; #519, #526). Left:
   - `command`'s result can carry `embeds` with write URLs (spec 4.1):
     its body is not read yet (M4's uploads).

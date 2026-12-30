@@ -114,7 +114,7 @@ func (l *loop) evict() bool {
 // was too large. One at MinPageLimit marks the room tooLarge, whether or
 // not other requests were pending: the room fails with TooLargeReason,
 // reported at once, and only Retry asks again (P-m8). An innocent room
-// that shared the connection fails too; the retry key brings it back.
+// that shared the connection fails too; a retry brings it back.
 // The rule is nextLimit's, by halveAfter, which holdLoads uses for page
 // loads too, and halveLate for a request that timed out on the connection
 // and has no reply yet (N13).
@@ -183,7 +183,7 @@ func (st *sessionState) limit(room string) int {
 }
 
 // Retry runs the recovery of a failed room again, from its unchanged C
-// (docs/DESIGN.md §6.5, the R key). It does nothing for a room in another
+// (docs/DESIGN.md §6.5, a retry). It does nothing for a room in another
 // phase, or between connections: a reconnect recovers every room. The room
 // open to read is asked to be read again instead, as ReadRoom does. It never
 // blocks: it answers false when 16 commands already wait and nothing was

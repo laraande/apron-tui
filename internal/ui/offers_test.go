@@ -13,7 +13,7 @@ import (
 
 // hintKeys are the keys a selection hint names, with the action of each.
 var hintKeys = map[string]action{
-	"r": actReply, "+": actReact, "R": actRetry, "Enter": actLoad,
+	"r": actReply, "+": actReact, "Enter retry": actRetry, "Enter": actLoad,
 	"p": actPreview, "d": actDelete, "e": actEditPost,
 }
 
@@ -36,7 +36,7 @@ func TestHintsMatchOffers(t *testing.T) {
 			}
 			key, _, _ := strings.Cut(part, " ")
 			if strings.HasPrefix(part, "Enter retry") {
-				key = "R" // M4.1e4, B14: Enter does what R does
+				key = "Enter retry" // M4.1e4, B14
 			}
 			a, ok := hintKeys[key]
 			if !ok {
@@ -65,9 +65,9 @@ func TestHintsMatchOffers(t *testing.T) {
 		}
 	}
 	want := []string{
-		"R refused: ! Example Chat is not signed in: nothing sent",
-		"R: reads the room again",
-		"R: waited out",
+		"Enter retry refused: ! Example Chat is not signed in: nothing sent",
+		"Enter retry: reads the room again",
+		"Enter retry: waited out",
 		"e refused: finish or Esc the command first",
 		"e refused: finish or Esc the edit first",
 		"e refused: finish or Esc the thread title first",

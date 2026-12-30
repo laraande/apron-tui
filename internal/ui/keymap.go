@@ -73,8 +73,8 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	if m.heldAfterLink(k) {
 		return nil
 	}
-	// B11: the wait for a link's message ends at a key, but for the R of
-	// M3.10j1, B6.
+	// B11: the wait for a link's message ends at a key, but for the Enter
+	// that reads again (M3.10j1, B6; M4.1e3, B14).
 	if m.keepsMsgWait(k) {
 		m.goEnter = time.Time{}
 	} else {
@@ -267,7 +267,7 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	case actServerStep:
 		// Tab and Shift+Tab in the panel (serverKey); nothing elsewhere.
 	case actView:
-		m.openView(false)
+		return m.openView(false, false), true
 	case actPause:
 		return m.openPause(), true
 	case actMute:
@@ -371,15 +371,16 @@ func (m *Shell) scrollKey(a action, k string) {
 	m.scroll(a)
 }
 
-// doRow is do for the actions on the selected row (offers.go), L in the
-// sidebar cursor among them.
+// doRow is do for the actions on the selected row (offers.go), c in the
+// sidebar cursor among them. Retry, move and mark read have no letter
+// outside the message menu (M4.1e3, B8); the menu and Enter run them.
 func (m *Shell) doRow(a action) (tea.Cmd, bool) {
 	switch a {
 	case actLoad:
 		return m.enterRow(false), true
 	case actMarkRead:
-		// m on a gap, older or failure row (slice M2.4b, B4); on any
-		// other row it does nothing.
+		// Mark read on a gap, older or failure row (slice M2.4b, B4); on
+		// any other row it does nothing.
 		it, cmd := m.allowed(actMarkRead)
 		if it != nil {
 			cmd = m.markRead(false)
@@ -387,10 +388,6 @@ func (m *Shell) doRow(a action) (tea.Cmd, bool) {
 		return cmd, true
 	case actRetry:
 		return m.retrySelected(), true
-	case actDiscard:
-		if it, _ := m.allowed(actDiscard); it != nil {
-			return m.discardRow(m.selOut()), true
-		}
 	case actReply:
 		return m.replyKey(), true
 	case actCopy:
@@ -416,7 +413,6 @@ func (m *Shell) doRow(a action) (tea.Cmd, bool) {
 		// Every other action arrives with its slice (docs/PLAN.md).
 		return nil, false
 	}
-	return nil, true
 }
 
 // escape is the one rule for Esc (docs/DESIGN.md §8.2), in order:

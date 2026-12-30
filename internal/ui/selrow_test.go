@@ -20,8 +20,9 @@ import (
 // C1, docs/briefs/M4.1e1.md): what each says or does, recorded as a golden
 // that the refactor to one list of offers did not change.
 
-// skKeys are the keys of B1.
-var skKeys = []string{"r", "+", "t", "e", "d", "x", "c", "y", "o", "v", "p", "L", "M", "R", "m", "enter"}
+// skKeys are the keys of M3.10j2a B1, and S; L, M, R, x, S and m do
+// nothing on any row (M4.1e3, B8).
+var skKeys = []string{"r", "+", "t", "e", "d", "x", "c", "y", "o", "v", "p", "L", "M", "R", "S", "m", "enter"}
 
 // skFx are what a key did that no screen shows: the session's calls.
 type skFx struct {

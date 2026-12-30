@@ -9,7 +9,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/exp/golden"
 
 	"github.com/laraande/apron-tui/internal/client"
@@ -18,8 +17,8 @@ import (
 	"github.com/laraande/apron-tui/internal/testutil/hostile"
 )
 
-// Move a message (slice M3.5a4, docs/briefs/M3.5a4.md): `M`, its picker,
-// the moving row, the failure rows, and what shows once it is done.
+// Move a message (slice M3.5a4, docs/briefs/M3.5a4.md): the menu's move, its
+// picker, the moving row, the failure rows, and what shows once it is done.
 
 // mvCall is one MoveMessage call.
 type mvCall struct {
@@ -60,13 +59,43 @@ func mvOf(key uint64, st client.EntryState) client.OutboxEntry {
 		Save: &client.SaveInfo{Kind: client.SaveMove, Message: proto.LogID(adaRec.id), Room: "ops", From: "general"}}
 }
 
-// moveOnAda selects ada's message and presses M.
-func moveOnAda(m *Shell) { keys(m, "up", "k", "M") }
+// movePick chooses the message menu's `Move to another room` on the selected
+// row (M4.1e3, B8); where the menu has no such row, or Enter would retry, it
+// runs the action, so that its refusal is still pinned.
+func movePick(m *Shell) {
+	m.menuEnter = time.Time{} // as time passing: Enter opens a menu again
+	if it := m.selItem(); it != nil && !m.retriesAtOnce(it) {
+		keys(m, "enter")
+		i := slices.IndexFunc(menuWords(m), func(w string) bool { return strings.HasPrefix(w, "Move to another room") })
+		if i >= 0 {
+			for range m.msgMenu.rows {
+				keys(m, "up")
+			}
+			for range i {
+				keys(m, "down")
+			}
+			keys(m, "enter")
+			m.menuEnter = time.Time{}
+			return
+		}
+		if m.msgMenu != nil {
+			keys(m, "esc")
+		}
+	}
+	m.notice = nil
+	m.do(actMove, "", tea.KeyPressMsg{})
+}
+
+// moveOnAda selects ada's message and chooses its move.
+func moveOnAda(m *Shell) {
+	keys(m, "up", "k")
+	movePick(m)
+}
 
 // pickOps types the query and presses Enter in the picker.
 func pickOps(m *Shell) { keys(m, append(typed("ops"), "enter")...) }
 
-// C1, C4 (B3): `M` opens `Move to` over the message's server's rooms and
+// C1, C4 (B3): the move opens `Move to` over the message's server's rooms and
 // threads but its own; typing filters, Up/Down move the ▶, Esc and Ctrl+K
 // close it saying nothing and calling nothing.
 func TestMovePicker(t *testing.T) {
@@ -183,7 +212,7 @@ func TestMoveRefusals(t *testing.T) {
 				tc.prep(m)
 			}
 			keys(m, tc.sel...)
-			keys(m, "M")
+			movePick(m)
 			if tc.want == "" {
 				if !m.picking() {
 					t.Fatalf("no picker; note %q", noteText(m))
@@ -197,16 +226,20 @@ func TestMoveRefusals(t *testing.T) {
 	}
 }
 
-// C2 (B1): on a notice and on a gap, older and failure row `M` does
+// C2 (B1): on a notice and on a gap, older and failure row the move does
 // nothing and says nothing; on a sent row and a command's row too. The
 // unread divider is no row the selection lands on (it is drawn as part of
-// the first unread message's lines, partDivider), so `M` can never act on
+// the first unread message's lines, partDivider), so a move can never act on
 // it.
 func TestMoveNothingOnOtherRows(t *testing.T) {
 	m, _, _ := mvShell(Options{}, 100, 30)
 	feed(m, serverMsg{0, client.MessageApplied{Change: client.ChangeNotice, Message: proto.Message{
 		RoomID: "general", From: &proto.User{UserID: "~private"}, Body: &proto.Body{Text: proto.Some("a notice")}}}})
-	keys(m, "up", "M")
+	keys(m, "up")
+	if it := m.selItem(); it == nil || !it.notice {
+		t.Fatalf("notice: selected %+v", it)
+	}
+	movePick(m)
 	if m.picking() || m.top() != modeSelection || noteText(m) != "" {
 		t.Errorf("notice: picking %v, mode %v, note %q", m.picking(), m.top(), noteText(m))
 	}
@@ -216,9 +249,13 @@ func TestMoveNothingOnOtherRows(t *testing.T) {
 		v.RoomID = m.cur.id
 		v.Rows = append([]client.ViewRow{{Row: store.Row{Kind: k}}}, v.Rows...)
 		feed(m, serverMsg{0, v})
-		keys(m, "up", "k", "M")
-		if m.picking() || noteText(m) != "" {
-			t.Errorf("row %v: picking %v, note %q", k, m.picking(), noteText(m))
+		keys(m, "up", "k")
+		if selKind(m) != k {
+			t.Fatalf("row %v: selected %v", k, selKind(m))
+		}
+		movePick(m)
+		if m.picking() || m.top() != modeSelection || noteText(m) != "" {
+			t.Errorf("row %v: picking %v, mode %v, note %q", k, m.picking(), m.top(), noteText(m))
 		}
 	}
 	for _, tc := range []struct {
@@ -236,15 +273,15 @@ func TestMoveNothingOnOtherRows(t *testing.T) {
 		if it := m.selItem(); it == nil || it.out == nil || it.out.sent != tc.sent {
 			t.Fatalf("%s: selected %+v", tc.name, it)
 		}
-		keys(m, "M")
+		movePick(m)
 		if m.picking() || noteText(m) != "" || len(l.calls) != 0 {
 			t.Errorf("%s: picking %v, note %q", tc.name, m.picking(), noteText(m))
 		}
 	}
 }
 
-// C5 (B4, B5): Enter calls MoveMessage with the message `M` was pressed
-// on and the chosen room's ID, after the view has moved; the failed move
+// C5 (B4, B5): Enter calls MoveMessage with the message the move was
+// chosen on and the chosen room's ID, after the view has moved; the failed move
 // of the message is discarded first, a failed edit stays.
 func TestMoveEnter(t *testing.T) {
 	m, _, l := mvShell(Options{}, 100, 30)
@@ -272,7 +309,7 @@ func TestMoveEnter(t *testing.T) {
 	for m.selItem() != nil && m.selItem().out == nil && m.selItem().row.Msg.ID != proto.LogID(adaRec.id) || m.selItem() != nil && m.selItem().out != nil {
 		keys(m, "k")
 	}
-	keys(m, "M")
+	movePick(m)
 	pickOps(m)
 	if !slices.Equal(s.discards, []uint64{5}) || !slices.Equal(l.order, []string{"discard 5", "move"}) {
 		t.Errorf("discards %v, order %v", s.discards, l.order)
@@ -379,7 +416,7 @@ func TestMoveMovingRow(t *testing.T) {
 	if o == nil || o.keys != "d discard" || o.edit || o.retry {
 		t.Fatalf("selected %+v", o)
 	}
-	keys(m, "x")
+	keys(m, "d")
 	if !slices.Equal(s.discards, []uint64{101}) {
 		t.Errorf("discards %v", s.discards)
 	}
@@ -433,7 +470,7 @@ func TestMoveFailureRows(t *testing.T) {
 			}
 		})
 	}
-	// C9: a failed move made as another user takes R from its queue's
+	// C9: a failed move made as another user takes the retry from its queue's
 	// failed and held rows until it is discarded.
 	p := failed(post(2, "my words", client.Failed), client.OtherUser)
 	p.Failure.MadeAs = "carol"
@@ -468,7 +505,7 @@ func TestMoveFailureRows(t *testing.T) {
 			if !m.retryBlocked(0, m.servers[0].outbox[1]) {
 				t.Error("not blocked")
 			}
-			// Discarded, its entry leaves the outbox: R is back.
+			// Discarded, its entry leaves the outbox: the retry is back.
 			feed(m, outboxOf(sv, p, held))
 			for _, e := range m.servers[0].outbox {
 				if m.retryBlocked(0, e) {
@@ -499,7 +536,7 @@ func TestMoveWithoutMessage(t *testing.T) {
 	if m.editing() || len(m.draft) != 0 {
 		t.Errorf("e: editing %v", m.editing())
 	}
-	keys(m, "x")
+	keys(m, "d")
 	if !slices.Equal(s.discards, []uint64{1}) {
 		t.Errorf("discards %v", s.discards)
 	}
@@ -553,7 +590,8 @@ func TestMoveHostile(t *testing.T) {
 func movedShell(t *testing.T, recs ...rec) *Shell {
 	t.Helper()
 	m, _, _ := mvShell(Options{}, 100, 30, recs...)
-	keys(m, "up", "k", "M")
+	keys(m, "up", "k")
+	movePick(m)
 	pickOps(m)
 	feed(m, outboxOf(mvOf(101, client.Sending)))
 	return m
@@ -576,7 +614,8 @@ func TestMoveDone(t *testing.T) {
 	}
 	// The newest message moved: the ▶ goes to the nearest older.
 	m, _, _ = mvShell(Options{}, 100, 30)
-	keys(m, "up", "M")
+	keys(m, "up")
+	movePick(m)
 	pickOps(m)
 	feed(m, outboxOf(func() client.OutboxEntry {
 		e := mvOf(101, client.Sending)
@@ -623,17 +662,14 @@ func TestN176_KeptInRoomWarns(t *testing.T) {
 	}
 }
 
-// C13 (B11; UX-N-c): the help lists "Move a message" only while the
-// focused room's server lists edit, never before its first server frame;
-// the selection hint has no `M`.
+// C13 (B11; UX-N-c; M4.1e3, B10): the message menu has its move only where
+// the focused room's server lists edit; the selection hint has no `M`.
 func TestMoveHelpGating(t *testing.T) {
+	// The menu's row is gated (M4.1e3, B10: the help has none).
 	lists := func(m *Shell) bool {
-		for _, l := range m.helpRows(80) {
-			if strings.Contains(ansi.Strip(l.styled(true, true)), "Move a message") {
-				return true
-			}
-		}
-		return false
+		keys(m, "up", "enter")
+		defer func() { keys(m, "esc", "esc") }()
+		return slices.ContainsFunc(menuWords(m), func(w string) bool { return strings.HasPrefix(w, "Move to another room") })
 	}
 	m, _, _ := mvShell(Options{}, 100, 30)
 	if !lists(m) {
@@ -642,11 +678,6 @@ func TestMoveHelpGating(t *testing.T) {
 	m.servers[0].caps = []string{"rooms"}
 	if lists(m) {
 		t.Error("listed without edit")
-	}
-	m.servers[0].hasStatusKnown = false
-	m.servers[0].caps = nil
-	if lists(m) {
-		t.Error("listed before a server frame")
 	}
 	m, _, _ = mvShell(Options{}, 100, 30)
 	keys(m, "up", "k")
@@ -703,11 +734,12 @@ func TestMoveGolden(t *testing.T) {
 	}
 }
 
-// N175 (M3.5a4, B2): `M` is tried on anyone's message; the server decides,
+// N175 (M3.5a4, B2): a move is tried on anyone's message; the server decides,
 // and its refusal is the failure row.
 func TestN175_MoveLeftToServer(t *testing.T) {
 	m, _, l := mvShell(Options{}, 100, 30)
-	keys(m, "up", "M") // bob's message, the newest
+	keys(m, "up") // bob's message, the newest
+	movePick(m)
 	if !m.picking() {
 		t.Fatalf("no picker; note %q", noteText(m))
 	}
@@ -834,7 +866,7 @@ func TestMoveFailedDiscardedByDelete(t *testing.T) {
 	}
 }
 
-// A pending move discarded with x is not done when an event the session
+// A pending move discarded with d is not done when an event the session
 // sent before the discard brings it back and the next one lacks it: no
 // `not moved` warning and no `moved to` (found in the second code
 // review).
@@ -847,7 +879,8 @@ func TestMoveDiscardStaleEvent(t *testing.T) {
 	if o := m.selOut(); o == nil || o.e.Key != 101 {
 		t.Fatalf("selected %+v", o)
 	}
-	keys(m, "x")
+	step(m, discardWait) // the row came to the selection by itself
+	keys(m, "d")
 	feed(m, outboxOf(mvOf(101, client.Sending)), outboxOf())
 	if len(m.movedWait) != 0 {
 		t.Fatalf("waiting %+v", m.movedWait)

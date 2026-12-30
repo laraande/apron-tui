@@ -26,7 +26,7 @@ import (
 //
 // A successful sign-in starts a new session for the server (adding it, or
 // in place of a signed-out one, whose outbox it takes over: its failed
-// posts stay failed until R; as another user, B10, the old user's queued
+// posts stay failed until a retry; as another user, B10, the old user's queued
 // messages are dropped instead, and a notice says how many). The sign-in's own connection is a Bare
 // one, never adopted (S-L3, N53).
 //
@@ -377,7 +377,7 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	s.agreed = nil
 	// No answer comes from the old session for the lines that wait for
 	// its listing, nor is that listing the new one's (B5); nor for the
-	// commands x or e ended (N145).
+	// commands d or e ended (N145).
 	m.dropJoins(i, false)
 	s.signedOut = srv.Session == nil && srv.Problem == ""
 	s.state, s.conn = client.Idle, connWords{}

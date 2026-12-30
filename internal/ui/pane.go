@@ -85,7 +85,7 @@ type item struct {
 	log   store.LogID // the snapshot's log_id; 0 for a notice
 	// The pane's state rows (states.go): local is a local row of the
 	// view, nil for a message or notice; own marks one of the client's
-	// notices, retry one that R acts on, retrying a failure row whose
+	// notices, retry one that Enter tries again, retrying a failure row whose
 	// retry runs.
 	local    *localRow
 	own      bool
@@ -122,7 +122,7 @@ type paneData struct {
 	own     []ownNote // the client's own notices (states.go)
 	// echoes are the commands that ended in this room (command.go).
 	echoes []echoNote
-	// retrying: R ran the room's recovery again, and no result came yet.
+	// retrying: a retry ran the room's recovery again, and no result came yet.
 	retrying bool
 	// The outbox's rows (outbox.go): the posts that wait, as of the last
 	// syncOut, and what they drew then; the posts sent whose messages the
@@ -501,7 +501,7 @@ func (p *paneData) viewItems() {
 // localItem is the item of a state row r of the view: a gap, an older row,
 // a failure or the divider, after the message before.
 func (p *paneData) localItem(r client.ViewRow, before store.LogID, sub int) item {
-	// A failed room loads no page until R brings it back, and a
+	// A failed room loads no page until a retry brings it back, and a
 	// load it kept from before the failure is not drawn.
 	l := &localRow{kind: r.Kind, from: r.From, to: r.To, count: r.Count, tracked: r.Loadable,
 		load: r.Loadable && p.view.Mode != store.Failed}

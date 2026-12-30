@@ -191,7 +191,7 @@
 //
 //   - pane.go: paneData, a room's items, their layout and their rows.
 //   - select.go: the scroll, the selection (MESSAGES), and the rows in view.
-//   - states.go: the pane's state rows, the client's own notices, and R.
+//   - states.go: the pane's state rows, the client's own notices, and the retry.
 //   - paging.go: loading older messages and gaps, asked for or ahead.
 //   - fold.go: folding a long message.
 //   - outbox.go: the rows of what you sent and is not in the room yet,
@@ -247,7 +247,7 @@
 // Reading, notices and your status:
 //
 //   - unread.go: whether you attend, what is read, the unread divider.
-//   - markread.go: marking a room or a server read (m, /read).
+//   - markread.go: marking a room or a server read (the menu, /read).
 //   - bell.go: when the bell rings.
 //   - record.go: the count of what is unread, for the terminal's program
 //     status and the window title.

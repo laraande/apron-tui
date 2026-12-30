@@ -39,9 +39,10 @@ func failedGapView() client.RoomView {
 
 const untrackedFailure = "··· history unavailable: messages after 14:00 may be missing ···"
 
-// C2, B2: the failure row of an untracked failed room has no `R retry`;
-// R on it shows no `retrying` and asks nothing (selRetry false); it stays
-// selectable, in the warning color, and m marks the room read.
+// C2, B2: the failure row of an untracked failed room has no `Enter to
+// retry`; Enter on it opens its menu, shows no `retrying` and asks nothing
+// (selRetry false); it stays selectable, in the warning color, and its menu
+// marks the room read.
 func TestFailureRowWithoutHistory(t *testing.T) {
 	m, pages := pagingShell(100, 40, failedUntrackedView())
 	if v := m.paneOf(m.cur).view; v.Mode != store.Failed {
@@ -61,11 +62,12 @@ func TestFailureRowWithoutHistory(t *testing.T) {
 	if m.selRetry() {
 		t.Error("selRetry on an untracked failure row")
 	}
-	keys(m, "R")
+	keys(m, "enter") // nothing to retry: the menu opens
 	if s := plainScreen(m); strings.Contains(s, "retrying") || strings.Contains(s, "Enter to retry") {
-		t.Errorf("R on the row:\n%s", s)
+		t.Errorf("Enter on the row:\n%s", s)
 	}
-	keys(m, "m")
+	keys(m, "esc")
+	markPick(t, m)
 	if len(rec.asks) != 1 || rec.asks[0].Room != "g" || len(*pages) != 0 {
 		t.Errorf("m: marks %+v, pages %+v", rec.asks, *pages)
 	}
@@ -95,11 +97,11 @@ func TestN120_HeldBehindUntrackedFailure(t *testing.T) {
 }
 
 // B2 (C1/P1 of the M2.4c reviews): once a failed room is untracked, its
-// failure's notice (`— R retry`) goes, and neither R on what is left nor
-// an R pressed before history went leaves `retrying the history…` on the
-// failure row, which nothing would ever clear.
+// failure's notice (`— Enter to retry`) goes, and neither Enter on what is
+// left nor an Enter pressed before history went leaves `retrying the
+// history…` on the failure row, which nothing would ever clear.
 func TestFailureNoticeGoesWithHistory(t *testing.T) {
-	// The notice is there, then history goes; R on the last selectable row.
+	// The notice is there, then history goes; Enter on the last selectable row.
 	m := statesShell(Options{}, 100, 40, failedView(), failedEv, client.StateChanged{State: client.Live})
 	if !strings.Contains(plainScreen(m), "Enter to retry") {
 		t.Fatalf("no failure notice:\n%s", plainScreen(m))
@@ -109,13 +111,13 @@ func TestFailureNoticeGoesWithHistory(t *testing.T) {
 	if m.selRetry() {
 		t.Error("selRetry on the leftover notice of an untracked room")
 	}
-	keys(m, "R")
+	keys(m, "enter")
 	if s := plainScreen(m); strings.Contains(s, "retrying") || strings.Contains(s, "Enter to retry") {
-		t.Errorf("untracked, R:\n%s", s)
+		t.Errorf("untracked, Enter:\n%s", s)
 	}
-	// R while tracked, then history goes before any result.
+	// Enter while tracked, then history goes before any result.
 	m = statesShell(Options{}, 100, 40, failedView(), failedEv, client.StateChanged{State: client.Live})
-	keys(m, "esc", "R")
+	keys(m, "esc", "enter")
 	if !strings.Contains(plainScreen(m), "retrying") {
 		t.Fatalf("tracked R shows no retrying:\n%s", plainScreen(m))
 	}
@@ -130,7 +132,7 @@ func TestFailureNoticeGoesWithHistory(t *testing.T) {
 
 // B2, R1 of the M2.4c re-check: a room whose first recovery failed, with
 // no segment, is Direct once untracked (B1) and has no failure row; its
-// failure's notice goes all the same, so R offers no retry that Session
+// failure's notice goes all the same, so Enter runs no retry that Session
 // would ignore, and shows no `retrying` that nothing would clear.
 func TestFailureNoticeGoesUntrackedWithoutSegment(t *testing.T) {
 	gone := stateView(true, func(st *store.Store) {
@@ -141,13 +143,13 @@ func TestFailureNoticeGoesUntrackedWithoutSegment(t *testing.T) {
 	if gone.Mode != store.Direct {
 		t.Fatalf("mode %v, want Direct", gone.Mode)
 	}
-	for _, before := range []bool{false, true} { // R before history went, or after
+	for _, before := range []bool{false, true} { // Enter before history went, or after
 		m := statesShell(Options{}, 100, 40, failedTop(), failedEv, client.StateChanged{State: client.Live})
 		if !strings.Contains(plainScreen(m), "Enter to retry") {
 			t.Fatalf("no failure notice:\n%s", plainScreen(m))
 		}
 		if before {
-			keys(m, "esc", "R")
+			keys(m, "esc", "enter")
 		}
 		feed(m, serverMsg{0, gone})
 		if p := m.panes[roomRef{0, "g"}]; p == nil || p.retrying {
@@ -157,7 +159,7 @@ func TestFailureNoticeGoesUntrackedWithoutSegment(t *testing.T) {
 		if m.selRetry() {
 			t.Errorf("before=%v: selRetry on the leftover notice of an untracked room", before)
 		}
-		keys(m, "R")
+		keys(m, "enter")
 		if s := plainScreen(m); strings.Contains(s, "retrying") || strings.Contains(s, "Enter to retry") {
 			t.Errorf("before=%v: untracked, R:\n%s", before, s)
 		}
@@ -166,8 +168,8 @@ func TestFailureNoticeGoesUntrackedWithoutSegment(t *testing.T) {
 
 // C7, B4: a gap row in an untracked room reads `not available`; Enter,
 // moving onto it and the load ahead ask nothing, and it stays selectable
-// for m. A tracked failed room's gap row keeps a2's words, and asks
-// nothing either.
+// to be marked read past. A tracked failed room's gap row keeps a2's words,
+// and asks nothing either.
 func TestGapRowNotAvailable(t *testing.T) {
 	const notAvail = "··· 08:02 – 09:10 · not available · messages above may be out of date ···"
 	m, asks := pagingShell(160, 40, gapView(false, nil))
@@ -230,7 +232,7 @@ const atLimit = "··· earlier messages · memory limit reached ···"
 
 // C8, B5: a tracked room's older row at the memory limit reads `memory
 // limit reached`, dim; a move onto it, Enter and the load ahead ask
-// nothing; m marks the room read; once the store allows older pages it
+// nothing; the menu marks the room read; once the store allows older pages it
 // reads `scroll up to load` again and loads.
 func TestOlderRowAtMemoryLimit(t *testing.T) {
 	m, asks := pagingShell(160, 40, limited(olderView()))
@@ -246,7 +248,7 @@ func TestOlderRowAtMemoryLimit(t *testing.T) {
 		t.Fatalf("selected %v, asks %+v", selKind(m), *asks)
 	}
 	rec := recordMarks(m)
-	keys(m, "m")
+	markPick(t, m)
 	if len(rec.asks) != 1 || rec.asks[0].Room != "g" {
 		t.Errorf("m: marks %+v", rec.asks)
 	}

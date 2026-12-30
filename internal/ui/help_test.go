@@ -164,16 +164,16 @@ func TestHelpFilter(t *testing.T) {
 		{"", []string{"Go to a room, or read it", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "Next unread room", "Room by number",
 			"Older message", "Newer, then write (↓)", "Page down", "Page up", "This help", "Preferences", "Server panel", "Send", "New line", "To the messages", "To the messages, input empty", "The text stays",
 			"Input history", "Open the list, on a /, #, @ or : word", "Delete backward", "Cursor left", "Cursor right", "Start of the line", "End of the line", "Delete the word before", "Delete the character after", "Line above, in a draft", "Line below, in a draft", "Delete the line", "Start of the row on screen", "End of the row on screen", "A word left", "A word right", "Move in the list", "Choose; most commands without words run", "Close the list, the text stays", "Next unread room", "Room by number", "Back to the input", "Commands, keeping your draft", "Older message", "Newer, then write (↓)", "Oldest message, or load",
-			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Retry, or read again", "Discard unsent message", "Delete your message", "Discard, as d does", "Edit unsent message", "Edit your message", "Move a message", "Start a thread from the message", "React to the message", "This help",
-			"Preferences", "Server panel", "Reply to the message", "Copy the text", "Copy a link", "View the picture that p opened, or the text", "List the links", "Show or close image previews", "All you can do with it; retry a failed one", "Mark read past unloaded messages", "Next unread room", "Room by number", "Back to the input", "Commands, keeping your draft", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
-			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Copy a link", "Edit config.toml, then apply it",
+			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Discard unsent message", "Delete your message", "Edit unsent message", "Edit your message", "Start a thread from the message", "React to the message", "This help",
+			"Preferences", "Reply to the message", "Copy the text", "View the picture, or the text", "List the links", "Show or close image previews", "All you can do with it; retry a failed one", "Next unread room", "Room by number", "Back to the input", "Commands, keeping your draft", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
+			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Copy a link", "Edit config.toml, then apply it",
 			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "This help", "This help, or server's", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Set your name: /nick <name>", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Start a thread in this room: /thread <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)", "Reconnect now", "Read a room you have not joined again", "Mouse capture on/off", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
 			"Sign in to the server at <address>", "Quit"}},
 		{"add-server", []string{"Sign in to the server at <address>"}},
 		{"return", []string{"What Return does: cr, or lf where it sends \\n"}},
 		{"config", []string{"Edit config.toml, then apply it", "Read config.toml again, apply it"}},
-		{"message", []string{"Older message", "To the messages", "To the messages, input empty", "Older message", "Oldest message, or load", "Newest message", "Discard unsent message", "Delete your message", "Edit unsent message", "Edit your message", "Move a message", "Start a thread from the message", "React to the message", "Reply to the message", "Mark read past unloaded messages", "Back to the messages", "Mark read past unloaded messages"}},
-		// m in selection and /read, /read all (slice M2.4b, B10).
+		{"message", []string{"Older message", "To the messages", "To the messages, input empty", "Older message", "Oldest message, or load", "Newest message", "Discard unsent message", "Delete your message", "Edit unsent message", "Edit your message", "Start a thread from the message", "React to the message", "Reply to the message", "Back to the messages", "Mark read past unloaded messages"}},
+		// /read and /read all (slice M2.4b, B10).
 		{"/read", []string{"Mark read past unloaded messages"}},
 		// Ctrl+T and /reconnect (slice M2.4d, B10).
 		{"/reconnect", []string{"Reconnect now"}},
@@ -271,7 +271,8 @@ func TestHelpGolden(t *testing.T) {
 		{"filtering", Options{}, 72, 22, []string{"f1", "/", "t", "o", " ", "t", "h", "e"}},
 		{"filtered", Options{}, 72, 22, []string{"f1", "/", "t", "o", " ", "t", "h", "e", "enter"}},
 		{"nomatch", Options{}, 72, 22, []string{"f1", "/", "z", "z"}},
-		// M4.1e1, C9: c beside L in the sidebar's group, and /refresh.
+		// M4.1e1, C9: c in the sidebar's group (L went, M4.1e3), and
+		// /refresh.
 		{"copylink", Options{}, 72, 22, []string{"f1", "/", "c", "o", "p", "y", " ", "a", " ", "l", "i", "n", "k", "enter"}},
 		{"refresh", Options{}, 72, 22, []string{"f1", "/", "r", "e", "f", "r", "e", "s", "h", "enter"}},
 		// Slice M2.3f: /add-server is listed, as it works.

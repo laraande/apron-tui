@@ -151,7 +151,7 @@ func TestCommandErrorMovesQueueOn(t *testing.T) {
 }
 
 // A retry_after waits and writes again with the same id; the third in a
-// row fails the command as a failed entry, which R sends again (B3, N113).
+// row fails the command as a failed entry, which a retry sends again (B3, N113).
 func TestCommandRetryAfterAsAPost(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)
@@ -221,7 +221,7 @@ func TestN146_CommandNeverWrittenWithoutCapability(t *testing.T) {
 // no answer, may have run: when the next connection lacks the capability
 // it fails as an entry that says so (MayBePosted), not as an error result
 // that reads as never sent (N146; found by the code and spec reviews). A
-// command with no room fails the same way. R on it, while the server still
+// command with no room fails the same way. A retry of it, while the server still
 // lacks the capability, ends it as the error result: it is a new write,
 // never written to this connection (found by the re-check of the fixes).
 func TestN146_CommandWrittenThenCapabilityGone(t *testing.T) {
@@ -267,7 +267,7 @@ func TestN146_CommandWrittenThenCapabilityGone(t *testing.T) {
 	}
 }
 
-// N146: R on a stalled command rewrites it only while the connection's
+// N146: a retry of a stalled command rewrites it only while the connection's
 // server frame still has command; a later server frame that drops it fails
 // the entry as one that may have run, with nothing written (found by the
 // second code review).
@@ -308,7 +308,7 @@ func TestN146_StalledCommandRetryAfterCapabilityGone(t *testing.T) {
 }
 
 // N146: after the failure the first write is still pending on the live
-// connection. A second R, with the server still lacking command, writes
+// connection. A second retry, with the server still lacking command, writes
 // nothing and leaves it failed (it may have run); the first write's late
 // result, or error, then resolves it as a done command (B6).
 func TestN146_StalledCommandSecondRetryKeepsPendingCall(t *testing.T) {
@@ -359,7 +359,7 @@ func TestN146_StalledCommandSecondRetryKeepsPendingCall(t *testing.T) {
 }
 
 // Found by the re-check: the late error of a command's first write that
-// comes between a second R and the loop's next step, while the entry is
+// comes between a second retry and the loop's next step, while the entry is
 // Queued again with its call still pending, ends the command with that
 // error (N146) instead of being dropped.
 func TestN146_LateErrorAfterSecondRetryBeforeStep(t *testing.T) {
@@ -381,9 +381,9 @@ func TestN146_LateErrorAfterSecondRetryBeforeStep(t *testing.T) {
 	}
 }
 
-// N146: a command R gave a new id (the user changed) that failed again as
+// N146: a command a retry gave a new id (the user changed) that failed again as
 // NoCommands, its new call pending: the late error of its write under the
-// old id is ignored, and the entry stays failed for R (found by the second
+// old id is ignored, and the entry stays failed for a retry (found by the second
 // code review: the join and leave rule must not reach commands).
 func TestN146_CommandLateErrorUnderReplacedIDIgnored(t *testing.T) {
 	s := &Session{obPoke: make(chan struct{}, 1)}

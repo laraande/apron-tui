@@ -7,7 +7,7 @@ insert waiting 100:
 insert waiting 50:
 [1;7m WRITE [m reconnecting in 20s[2m · [mExample Chat        
 select live 100:
-[1;7m MESSAGES [m live[2m · [mExample Chat[2m · [m~server: restart at noon            [2mEnter actions · S log · i write[m
+[1;7m MESSAGES [m live[2m · [mExample Chat[2m · [m~server: restart at noon           [2mEnter actions · F3 log · i write[m
 select live 50:
 [1;7m MESSAGES [m live[2m · [mExample Chat[2m · [m~server: restart…
 select waiting 100:
@@ -15,6 +15,6 @@ select waiting 100:
 select waiting 50:
 [1;7m MESSAGES [m reconnecting in 20s[2m · [mExample Chat     
 rooms live 100:
-[1;7m ROOMS [m live[2m · [mExample Chat[2m · [m~server: restart at noon                              [2mS log · Enter go[m
+[1;7m ROOMS [m live[2m · [mExample Chat[2m · [m~server: restart at noon                             [2mF3 log · Enter go[m
 rooms waiting 100:
-[1;7m ROOMS [m reconnecting in 20s[2m · [mExample Chat[2m · [mconnection refused[2m · [m[2mCtrl+T now[m[2m · [m~server: rest…  [2mS log[m
+[1;7m ROOMS [m reconnecting in 20s[2m · [mExample Chat[2m · [mconnection refused[2m · [m[2mCtrl+T now[m[2m · [m~server: res…  [2mF3 log[m

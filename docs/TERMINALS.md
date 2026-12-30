@@ -16,11 +16,15 @@ optional parts and uses what the terminal grants (docs/DESIGN.md §8.3).
 - **Required: the legacy-safe keys.** Return, Tab, Esc, the arrows, Backspace,
   Space, the Ctrl+letter bindings Ctrl+J, K, N, P, U, T, Y, R, L, C, and the
   plain keys: the digits 1–9, `?`, `+`, `/`, and the selection keys
-  `j k g G b m e r d t y o v x R`. Every action has a slash command, a binding
-  from this set, or a key that counts as always arriving without being required
-  yet, but the four named below. The keys that count without being required yet
-  are `i h l , p s S M L n c`, Ctrl+O, A, E and W, and `Delete`; they become
-  required when the terminals are recorded again. A recorded terminal that does
+  `j k g G b m e r d t y o v`. `x` and `R` are no longer keys, but stay in the
+  recording step `text2` and are still checked with it, until the terminals are
+  recorded again. Every action has a slash command, a binding from this set, or
+  a key that counts as always arriving without being required yet, but the four
+  named below, a retry (`Enter` and the message menu run it), and a move and the
+  copy of a message's link (the menu runs them; `c` copies only a room's or a
+  server's link). The keys that count without being required yet are
+  `i h l , p s n c`, Ctrl+O, A, E and W, and `Delete`; they become required when
+  the terminals are recorded again. A recorded terminal that does
   not deliver a required key fails CI, until the client gets a fallback binding
   or the gap is accepted with a reason (`knownGaps` in
   `internal/ui/terminals_test.go`, with the user's OK). A required key that a

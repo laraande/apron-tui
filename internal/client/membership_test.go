@@ -321,7 +321,7 @@ func TestN146_JoinLeaveNeverWrittenWithoutRooms(t *testing.T) {
 
 // A join written on a connection with rooms, and dropped with no answer,
 // may have run: on a next connection without rooms it fails as an entry
-// that says so (MayBePosted). R on it, the server still without rooms,
+// that says so (MayBePosted). A retry of it, the server still without rooms,
 // ends it with the client's error: it is a new write (N146).
 func TestN146_JoinWrittenThenRoomsGone(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -358,7 +358,7 @@ func TestN146_JoinWrittenThenRoomsGone(t *testing.T) {
 	})
 }
 
-// R on a stalled leave, after a server frame dropped rooms, writes
+// A retry of a stalled leave, after a server frame dropped rooms, writes
 // nothing: it fails as one that may have run, and the first write's late
 // result then ends it as done (N146).
 func TestN146_StalledLeaveRetryAfterRoomsGone(t *testing.T) {
@@ -436,7 +436,7 @@ func TestN143_JoinLeaveSentOnFailedRecovery(t *testing.T) {
 // N146, as for a command (TestN146_StalledCommandSecondRetryKeepsPendingCall;
 // found by the re-check of the fixes): after a leave fails as
 // NoRoomsCapability its first write is still pending on the live
-// connection. A second R, the server still without rooms, writes nothing
+// connection. A second retry, the server still without rooms, writes nothing
 // and leaves it failed (it may have run); the first write's late result,
 // or error, then ends it as done, with that error.
 func TestN146_StalledLeaveSecondRetryKeepsPendingCall(t *testing.T) {
@@ -487,7 +487,7 @@ func TestN146_StalledLeaveSecondRetryKeepsPendingCall(t *testing.T) {
 
 // N146, as for a command (TestN146_LateErrorAfterSecondRetryBeforeStep;
 // found by the re-check of the fixes): the late error of a join's first
-// write that comes between a second R and the loop's next step, while the
+// write that comes between a second retry and the loop's next step, while the
 // entry is Queued again with its call still pending, ends the join with
 // that error instead of being dropped.
 func TestN146_JoinLateErrorAfterSecondRetryBeforeStep(t *testing.T) {
@@ -572,7 +572,7 @@ func TestN84_LeaveSentUntilListed(t *testing.T) {
 }
 
 // N146, N84 (found by the re-check of the fixes): a join written as user
-// a, which R then gave a new id as user b: the late error of a's write
+// a, which a retry then gave a new id as user b: the late error of a's write
 // under the replaced id is not b's. It must not end b's join, which
 // still has to be sent.
 func TestN146_JoinLateErrorUnderReplacedIDIgnored(t *testing.T) {

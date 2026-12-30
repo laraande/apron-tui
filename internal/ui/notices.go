@@ -154,7 +154,7 @@ func (m *Shell) linkAnswer(i int, msg proto.Message) bool {
 		return false
 	}
 	if _, held := s.roomHeld[msg.RoomID]; held {
-		// N145: the same for a room where x or e ended a command: nothing
+		// N145: the same for a room where d or e ended a command: nothing
 		// tells its late answer from the next command's.
 		return false
 	}

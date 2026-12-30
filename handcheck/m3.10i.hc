@@ -1,7 +1,7 @@
 # M3.10i: Enter in the switcher opens a room to read, against aprond. A
 # public room Ops that bob made and you are not in: it opens with its
 # message and the line above the input, /leave is refused and stays
-# typed (a post joins since M3.10k1: m3.10k1.hc), R reads it again, /join
+# typed (a post joins since M3.10k1: m3.10k1.hc), /refresh reads it again, /join
 # with no name joins it, and a post then goes. Each check is a checkbox
 # of the PR's "Try it by hand".
 
@@ -27,19 +27,17 @@ check "/leave is refused and stays typed"
   see   "/leave"
   key   ctrl+u
 
-check "R reads it again and says there is nothing new"
-  key   esc
-  key   R
+check "/refresh reads it again and says there is nothing new"
+  type  "/refresh"
+  key   enter
   see   "nothing new"
-  key   esc
 
-check "a message bob posts shows only after R"
+check "a message bob posts shows only after /refresh"
   post  bob Ops "ops moved on"
   see-not "ops moved on"
-  key   esc
-  key   R
+  type  "/refresh"
+  key   enter
   see   "ops moved on"
-  key   esc
 
 check "/join joins the room in view, and the line goes"
   type  "/join"
