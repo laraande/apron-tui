@@ -1403,6 +1403,8 @@ func TestOutboxFailedStaysFailedAcrossUserRoundTrip(t *testing.T) {
 		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: SetBehind}, true, true, false, 0},
 		// Slice M3.10k1: a post whose join was refused, never written.
 		{"post", nil, Failure{Cause: JoinRefused, Err: errNo}, false, false, false, 0},
+		{"post", nil, Failure{Cause: NoUploads}, true, true, false, 0},
+		{"post", nil, Failure{Cause: FileRefused, Limit: proto.ErrUploadType}, false, false, false, 0},
 	}
 	shownOf := func(sh shape) FailCause {
 		if sh.shown != 0 {

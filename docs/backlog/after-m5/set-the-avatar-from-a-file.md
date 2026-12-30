@@ -9,6 +9,6 @@
   `/avatar`, with one `upload` embed whose `title` is the base name (the
   spec 4.1 example); the path is never sent, as for `/upload`. The server
   sets `avatar` and sends `user` when the write finishes.
-- **Why later:** it needs `/upload` (M4.2a2); `command` is in (#368).
+- **Why later:** it needs `/upload` (M4.2a4); `command` is in (#368).
 - **Done when:** `/avatar ~/me.png` changes the avatar in the web client;
   the file checks of `/upload` hold.

@@ -8,7 +8,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/safeget"
 )
 
 // The outbox of docs/DESIGN.md §5.4 (decision 4, P-M2, UX-5): every
@@ -51,7 +53,8 @@ type Post struct {
 	// RoomID is where it goes; "" for none: the server's default room
 	// (§3.5.1), in a queue of its own.
 	RoomID string
-	// Text holds \n line endings only.
+	// Text holds \n line endings only. It may be empty with a File
+	// (§3.5.1).
 	Text string
 	// Format is "plain" or "markdown"; "" is "plain".
 	Format string
@@ -62,6 +65,8 @@ type Post struct {
 	// Join: the room is not joined; join it before posting (slice
 	// M3.10k1).
 	Join bool
+	// File is the one file it carries; nil for none (slice M4.2a2).
+	File *PostFile
 }
 
 // Command is a command line to run on the server (§4.1: a message's params,
@@ -203,10 +208,21 @@ const (
 	// room_join was refused (Err), or not answered for StalledAfter (Err
 	// nil). It was not sent; a retry joins again.
 	JoinRefused
+	// NoUploads: a post with a file whose connection's server frame lacks
+	// the embed:upload capability (slice M4.2a2, B5, as N146's): not
+	// written this time. An earlier write of it, also on this connection
+	// before a new server frame, may have posted it when it got no answer
+	// (MayBePosted).
+	NoUploads
+	// FileRefused: a post with a file that the server's limits, looked at
+	// before a write, do not take (N106; B6): Failure.Limit says why.
+	// Not sent this time; an earlier write of it, under an id a retry
+	// replaced, may have posted it when it got no answer (MayBePosted).
+	FileRefused
 )
 
 func (c FailCause) String() string {
-	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply", "changed meanwhile", "no commands", "no rooms", "unavailable", "no edit", "set cut", "no reactions", "set behind", "join refused"}[c]
+	return [...]string{"", "rejected", "too large", "rate limited", "expired", "other user", "invalid reply", "changed meanwhile", "no commands", "no rooms", "unavailable", "no edit", "set cut", "no reactions", "set behind", "join refused", "no uploads", "file refused"}[c]
 }
 
 // Failure is why an entry failed.
@@ -215,6 +231,9 @@ type Failure struct {
 	// Err is the server's error (Rejected, TooLarge, RateLimited). Its
 	// message is server text: sanitize it before display.
 	Err *proto.Error
+	// Limit is the limits' error (FileRefused): proto.ErrUploadType, or a
+	// *proto.UploadTooLargeError.
+	Limit error
 	// MadeAs and Now are user_ids (OtherUser).
 	MadeAs, Now string
 	// SameAccount: OtherUser after the account's user_id changed (§3.3.3
@@ -291,8 +310,9 @@ type OutboxEntry struct {
 	// other entry (slice M3.6a1).
 	React *ReactInfo
 	// MayBePosted: it failed after a write with no usable answer (N4:
-	// Expired, InvalidReply, or OtherUser with a write not answered
-	// retry_after, N113), so the server may have posted it; a retry, which
+	// Expired, InvalidReply, OtherUser with a write not answered
+	// retry_after, N113, or NoUploads or FileRefused with an earlier write
+	// not answered), so the server may have posted it; a retry, which
 	// sends it again with its id where it can, keeps the mark. Set also, in
 	// any state, once a write of it was answered retry_after while an
 	// earlier one had no answer (a retry of a stalled one, N113). The one
@@ -310,8 +330,9 @@ type OutboxEntry struct {
 
 // OutboxChanged is the whole outbox, in the order the entries were made,
 // after each change: a new entry, a write, a result, a state change, the
-// NoReplyAfter and StalledAfter marks, and the end of a retry_after wait.
-// An entry that got its result is not in it any more.
+// NoReplyAfter and StalledAfter marks, and the end of a retry_after wait;
+// and after the end of a file's write, which changes no entry and may come
+// between connections. An entry that got its result is not in it any more.
 type OutboxChanged struct {
 	Entries []OutboxEntry
 	// Last is the key of the newest entry made by then, 0 for none: an entry
@@ -338,6 +359,13 @@ type OutboxChanged struct {
 	// JoinsFailed are the joins for a write that failed since the last
 	// event (slice M3.10k1).
 	JoinsFailed []JoinFailed
+	// Uploads are the writes of files that run, in the order started, and
+	// Uploaded those that ended since the last event, each once (slice
+	// M4.2a2). The write of a post's file is in one of them from the event
+	// that confirms the post. A RefusedError's Reason in Uploaded is server
+	// text and NOT SAFE TO DRAW (UploadEnd.Err).
+	Uploads  []Upload
+	Uploaded []UploadEnd
 }
 
 // Confirmed is a post that got its result: it was posted.
@@ -369,10 +397,17 @@ type postParams struct {
 	ReplyTo *msgRef  `json:"reply_to,omitzero"`
 }
 
+type uploadEmbed struct {
+	Kind  string `json:"kind"`
+	Title string `json:"title,omitzero"`
+}
+
 type postBody struct {
 	Text     string   `json:"text"`
 	Format   string   `json:"format"`
 	Mentions []string `json:"mentions,omitzero"`
+	// Embeds is the upload of a post with a file (§4.8.3).
+	Embeds []uploadEmbed `json:"embeds,omitzero"`
 }
 
 type msgRef struct {
@@ -386,6 +421,9 @@ func paramsOf(p Post) postParams {
 	}
 	if p.ReplyTo != "" {
 		pp.ReplyTo = &msgRef{p.ReplyTo}
+	}
+	if p.File != nil {
+		pp.Body.Embeds = []uploadEmbed{{Kind: "upload", Title: title(p.File.Name)}}
 	}
 	return pp
 }
@@ -625,6 +663,13 @@ type entry struct {
 	// from (slice M3.5a1).
 	builtFrom proto.LogID
 	reqID     string
+	// file is the open file of a post that carries one, owned by the outbox
+	// until the write takes it; post.File holds the rest about it.
+	file File
+	// noAnswer are the ids of its writes that got no answer and may have
+	// run, one for each write; unlike unanswered it outlives a retry and the
+	// connection (slice M4.2a2, B5 and B6).
+	noAnswer []string
 	// prevIDs are the ids it was written with before a retry gave it a new
 	// one (OtherUser, or any write that sets state): a late result to one of
 	// them still means it was posted.
@@ -720,6 +765,14 @@ type outbox struct {
 	joins       map[string]*roomJoin
 	lateJoins   map[string]string
 	joinsFailed []JoinFailed
+	// gone: a new session adopted the entries, or they were dropped
+	// (DropOutbox), so no post with a file is taken any more, until this
+	// session adopts an outbox itself.
+	gone bool
+	// uploads are the writes of files that run, in the order started, and
+	// uploaded those that ended since the last OutboxChanged (upload.go).
+	uploads  []*upload
+	uploaded []UploadEnd
 	// confirmed are the results since the last OutboxChanged.
 	confirmed []Confirmed
 	// commands are the commands that ended since then.
@@ -734,33 +787,60 @@ type outbox struct {
 	members  []MemberDone
 }
 
-// ErrEmptyPost: a post without text is invalid_params (§3.5.1).
+// ErrEmptyPost: a post without text or embeds is invalid_params (§3.5.1).
 var ErrEmptyPost = errors.New("client: a post needs text")
 
 // Send adds a post to the outbox and returns its key at once; the session
 // loop writes it when it can (docs/DESIGN.md §5.4). A post whose frame
 // would exceed proto.MaxFrameSize encoded is not queued: the error is a
 // *proto.TooLargeError with its size, and the text stays with the caller
-// (P-m8).
+// (P-m8). The file of a post that is queued is the session's from then on,
+// which closes it; a post that is not queued leaves it open. One with a file
+// is refused with safeget.ErrNotSecure when the server is reached by ws://
+// from another machine: as the write is built now it could not go
+// (docs/DESIGN.md §9.5), so nothing is posted for it. Slice M4.2a3 decides
+// whether an https origin in write_origins (§9.7) changes that. One with a
+// file is also refused, with ErrOutboxGone, once the outbox was adopted or
+// dropped. A post without a file is not refused then: it gets a key, and on a
+// session that has ended it stays in an outbox that nothing sends, unless a
+// later Adopt of that session takes it over.
 func (s *Session) Send(p Post) (uint64, error) {
-	if p.Text == "" {
+	var file File
+	switch {
+	case p.File != nil:
+		if p.File.File == nil {
+			return 0, ErrNoFile
+		}
+		if addr.IsInsecure(s.cfg.Address) {
+			return 0, safeget.ErrNotSecure
+		}
+		meta := *p.File
+		file, meta.File = meta.File, nil
+		p.File = &meta
+	case p.Text == "":
 		return 0, ErrEmptyPost
 	}
 	if p.Format == "" {
 		p.Format = "plain"
 	}
 	p.Mentions = slices.Clone(p.Mentions)
-	e := &entry{post: p, params: paramsOf(p), reqID: proto.NewRequestID(), joining: p.Join, joinDue: p.Join}
+	e := &entry{post: p, file: file, params: paramsOf(p), reqID: proto.NewRequestID(), joining: p.Join, joinDue: p.Join}
 	if _, err := proto.EncodeRequest(e.reqID, proto.MethodMessage, e.params); err != nil {
 		return 0, err
 	}
-	return s.add(e), nil
+	key := s.add(e)
+	if key == 0 {
+		return 0, ErrOutboxGone
+	}
+	return key, nil
 }
 
 // SendCommand adds a command to the outbox and returns its key at once:
 // it waits in its room's queue with the posts (docs/DESIGN.md §5.4,
 // "Order"), and is written when it is its queue's head. A frame over
-// proto.MaxFrameSize is not queued (*proto.TooLargeError; P-m8).
+// proto.MaxFrameSize is not queued (*proto.TooLargeError; P-m8). Once the
+// outbox was adopted or dropped it still gets a key, and stays there as a
+// post without a file does (Send).
 func (s *Session) SendCommand(c Command) (uint64, error) {
 	if c.Text == "" {
 		return 0, ErrEmptyPost
@@ -773,7 +853,8 @@ func (s *Session) SendCommand(c Command) (uint64, error) {
 // at once, as Send does. A creating write is built here, once, and not
 // queued when its frame would exceed proto.MaxFrameSize (P-m8); a write
 // that sets state is built by the loop, when it can be written, from the
-// state then (docs/DESIGN.md §5.4).
+// state then (docs/DESIGN.md §5.4). None is refused because the outbox is
+// gone (Send).
 func (s *Session) enqueue(w write) (uint64, error) {
 	e := &entry{w: w, reqID: proto.NewRequestID()}
 	if w.creates() {
@@ -790,10 +871,14 @@ func (s *Session) enqueue(w write) (uint64, error) {
 func (s *Session) add(e *entry) uint64 { return s.addWith(e, nil) }
 
 // addWith is add, which runs prep (when not nil) on e first, with ob.mu
-// held.
+// held. It returns 0, no key, for a post with a file once the outbox is gone.
 func (s *Session) addWith(e *entry, prep func(*outbox, *entry)) uint64 {
 	ob := &s.ob
 	ob.mu.Lock()
+	if ob.gone && e.file != nil {
+		ob.mu.Unlock()
+		return 0
+	}
 	if prep != nil {
 		prep(ob, e)
 	}
@@ -880,8 +965,8 @@ func (s *Session) Adopt(old *Session) error {
 		return errors.New("client: Adopt after Send")
 	}
 	ob.entries, ob.seq, ob.user = old.ob.entries, old.ob.seq, old.ob.user
-	ob.dirty = len(ob.entries) > 0
-	old.ob.entries = nil
+	ob.dirty, ob.gone = len(ob.entries) > 0, false // it may have been dropped before
+	old.ob.entries, old.ob.gone = nil, true
 	// The identity old signed in as, so that s's first sign-in reports
 	// it as Previous (docs/DESIGN.md §5.7, N84). old.st is set by Run,
 	// which has returned (ended).
@@ -1063,6 +1148,9 @@ func (s *Session) DiscardSend(key uint64) (OutboxEntry, bool) {
 		// behind it (docs/DESIGN.md §5.4); its call goes.
 		ob.forget = append(ob.forget, e.reqID)
 	}
+	if f := ob.entries[i].file; f != nil {
+		closeApart(f)
+	}
 	ob.entries = slices.Delete(ob.entries, i, i+1)
 	ob.dirty = true
 	s.pokeOutbox()
@@ -1102,6 +1190,10 @@ func (e *entry) view(held bool) OutboxEntry {
 		w.view(&v)
 	}
 	v.Post.Mentions = slices.Clone(e.post.Mentions)
+	if e.post.File != nil {
+		meta := *e.post.File
+		v.Post.File = &meta
+	}
 	if e.fail != nil {
 		f := *e.fail
 		if w, ok := opt[failingWrite](e.w); ok {
@@ -1124,7 +1216,11 @@ func (ob *outbox) snapshot(now time.Time) (OutboxChanged, bool) {
 		return OutboxChanged{}, false
 	}
 	ob.dirty = false
-	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Last: ob.seq, Confirmed: ob.confirmed, Commands: ob.commands, Names: ob.names, Memberships: ob.memberships, RoomSets: ob.roomSets, Members: ob.members, JoinsFailed: ob.joinsFailed}
+	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Last: ob.seq, Confirmed: ob.confirmed, Commands: ob.commands, Names: ob.names, Memberships: ob.memberships, RoomSets: ob.roomSets, Members: ob.members, JoinsFailed: ob.joinsFailed, Uploaded: ob.uploaded}
+	for _, u := range ob.uploads {
+		ev.Uploads = append(ev.Uploads, u.Upload)
+	}
+	ob.uploaded = nil
 	ob.confirmed, ob.commands, ob.names, ob.memberships, ob.roomSets, ob.members, ob.joinsFailed = nil, nil, nil, nil, nil, nil, nil
 	heads := map[string]*entry{}
 	for _, e := range ob.entries {

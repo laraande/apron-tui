@@ -95,6 +95,9 @@ func (l *loop) postResult(e *entry, res jsontext.Value) {
 		done.Held = ok && m.Delivered
 	}
 	ob.confirmed = append(ob.confirmed, done)
+	if e.file != nil {
+		l.startUpload(e, r.MessageID, res) // B7: also in any state, under any id
+	}
 }
 
 // replyError takes the error err to entry i, e, under the id a retry

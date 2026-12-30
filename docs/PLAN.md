@@ -82,7 +82,8 @@ two, "Messages" (M4.1e4, M4.1e3) and "Input and files" (M4.1b, M4.2a1), are
 merged that far, and what was left was dealt out again so that two slices can
 run at once. M4.2a5 also waits for M4.2a4, whose command it completes. M4.1d
 is the last slice that moves keys and closes the key review. A slice that is
-split puts its new part in its lane too, right after the first.
+split puts its new part in its lane too, right after the first, unless the
+user deals it to the other one, as M4.2a5.
 A session works in one lane only, and bugs
 still come before the next slice of either (MAINTAINING.md, "Scheduling").
 Once M4.1e4, M4.1e3, M4.1b and M4.2a3 are merged, the user looks at the
@@ -942,7 +943,7 @@ saves that add an `upload` to the same message are not built.
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
 | **M4.2a1** the file and the write | `/upload`, split in three before the build (the user, 2026-12-29). What it needs below the screen, by tests alone: a file opened once and checked (an ordinary one, never one of apron-tui's own), its type, the server's size and type limits, the write URLs in a message's result, and the one `PUT`, to the server's own origin, whose errors hold no URL path or query. `/upload` still says that it comes with M4 | item 7 (the write), [S-M7] for the PUT | done; brief `docs/briefs/M4.2a1.md` | #757 |
-| **M4.2a2** the message with a file | Right after a1. `/upload` on top of a1 was split in three before the build, for its size (the user, 2026-12-29): this slice, a4 and a5. In the session, by tests alone: a message that carries an open file, sent through the outbox; the server's limits looked at again before it goes; the write once its result gives the address, which goes on when the connection drops; how much is sent, and how it ended. `/upload` still says that it comes with M4 | item 6a (the message and its write, below the screen) | in progress (feat/m42a2-upload-sends) | |
+| **M4.2a2** the message with a file | Right after a1. `/upload` on top of a1 was split in three before the build, for its size (the user, 2026-12-29): this slice, a4 and a5. In the session, by tests alone: a message that carries an open file, sent through the outbox; the file kept open while the post is in the outbox; the server's `embed:upload` and limits looked at again before it goes; the write once its result gives the address, which goes on when the connection drops and stops when the session ends; how much is sent, and how it ended. `/upload` still says that it comes with M4 | item 6a (the message and its write, below the screen) | in review; brief `docs/briefs/M4.2a2.md` | #763 |
 | **M4.2a4** `/upload` on screen | Right after a2. The command, the question, the progress on its row, a failure row with the reason, and `/quit` asking while one runs; a file over the server's limits is refused before the question. Corrects D§8.7 on dropped files | item 6a (the command and its rows, but what a3 has) | planned | |
 | **M4.2a5** `Tab` completes the path | After a4, in the other lane. `Tab` in `/upload`'s path lists the files and folders that fit; listing a folder can hang, so it runs apart from the screen | none of its own | planned | |
 | **M4.2a3** when it goes wrong | Right after a4, before M4.2b. Cancelling, waiting for the server's word and an unknown outcome, removing what a failed upload leaves behind, trying again as a new message, and `write_origins` for a server with another upload host | the rest of item 6a | planned | |

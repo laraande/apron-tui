@@ -411,6 +411,9 @@ func (f *filler) fill(v reflect.Value, path string, depth int) {
 		v.Set(reflect.New(elem))
 		f.fill(v.Elem(), path, depth+1)
 	case reflect.Interface:
+		if v.Type() == reflect.TypeFor[File]() {
+			return // nil in every event: the session keeps the file
+		}
 		if v.Type() != reflect.TypeFor[error]() {
 			f.t.Fatalf("%s: an interface the test cannot fill: %s", path, v.Type())
 		}

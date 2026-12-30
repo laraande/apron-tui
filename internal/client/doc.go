@@ -12,7 +12,16 @@
 // write holds up the loop. Two helpers may run beside it: the wait for the
 // credential lock that signIn starts (signin.go), which posts its grant to
 // the loop, and, when the server gives no ping interval, wsPing (wire.go),
-// which sends WebSocket pings. One session loop goroutine owns the server's
+// which sends WebSocket pings. Two more kinds outlive a connection
+// (upload.go), and take nothing of the loop's state. Each write of a file has
+// one: it reads the file, notes its end in the outbox under the outbox's
+// mutex (uploadEnded), also between connections, pokes the loop, and closes
+// the file. It ends with the write, or when the session or the program ends:
+// a session that ends signed out or closed waits for it, 2 s at most, one
+// that the program ends does not. And each file closed without a write has
+// one (closeApart), which touches nothing but the file, ends with the close,
+// and is waited for by nobody. A close or a read that hangs can keep either
+// past the session's end. One session loop goroutine owns the server's
 // state: the store, the tracks and recoveries, pending requests, timers.
 // The reader waits, and reads nothing more, while the frames queued for the
 // loop hold QueueBytesMax or no place is free (queue.go).
@@ -101,6 +110,9 @@
 //   - typingsend.go: your own typing, as the server is told it.
 //   - unread.go, view.go, bell.go, identity.go, users.go, mute.go,
 //     status.go, readlog.go, classify.go: the topics they name.
+//   - upload.go: the file of a post, and its write once the post's result
+//     gives the address: what runs, what ended, and how they stop. Each
+//     write runs on a goroutine of its own.
 //   - previews.go: a server's image previews (HasPreview, FetchPreview,
 //     FetchPicture), fetched one at a time. A fetch runs on its caller's goroutine, not on
 //     the session loop, and the order of the asks has its own mutex.
@@ -212,7 +224,8 @@
 //     SetName, JoinRoom, LeaveRoom, CreateRoom, UpdateRoom, AddMember,
 //     RemoveMember, EditMessage, MoveMessage and DeleteMessage. The outbox
 //     survives a reconnect, and Adopt moves it from a session that has
-//     ended to a new one.
+//     ended to a new one. DropOutbox (upload.go) drops what no new session
+//     adopts, and closes the files its posts hold.
 //   - A queue of functions the loop runs, 16 deep, for one-off asks.
 //     SetMute, SetStatus, Retry, ReadRoom, AskCommands, AskNotJoined,
 //     AskThreads and AskRoom answer false when it is full; LoadOlder, LoadNewer and LoadGap drop the ask
@@ -222,4 +235,7 @@
 //     at once, without the loop, and the function they return blocks its
 //     caller until the picture or a failure is there, so it runs in a
 //     Bubble Tea command, never in Update. HasPreview beside it only answers.
+//
+// UploadSent (upload.go) is no command but a read, under the outbox's lock:
+// how much of a file's running write is sent. It sends no event.
 package client

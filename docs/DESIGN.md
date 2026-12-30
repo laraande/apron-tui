@@ -111,7 +111,7 @@ cmd/apron-tui/               main: login, logout, tail, keys, check, config, ser
 cmd/apron-conform-adapter/   adapter for protocol/tests/conformance/conform_client.py (not shipped)
 internal/proto/      frame types, envelope codec, request/response matching, dispatch
 internal/store/      in-memory record store: replay rule, coverage segments, page validation, unread (pure, no I/O)
-internal/client/     session: dial, server frame, auth, ping, reconnect, recovery, outbox; a server's image previews fetched in turn, and the pictures kept
+internal/client/     session: dial, server frame, auth, ping, reconnect, recovery, outbox; a server's image previews fetched in turn, and the pictures kept; the message with a file and its write (M4.2a2)
 internal/addr/       server address helpers: normalization, loopback test, label without the query; a leaf
 internal/auth/       account store (token, scheme), OAuth/PKCE sign-in helpers: URL, listener, redirect and paste parsers
 internal/signin/     the sign-in flow of login and the UI: prompts, keys, the page, storing the account; cmd keeps the flags
@@ -144,7 +144,7 @@ cmd/apron-tui              ──> ui, signin, client, out, debuglog, config,
 cmd/apron-conform-adapter  ──> client, out, addr, auth, sanitize
 ui                         ──> client, config, notify, render, addr, store, proto, sanitize
 signin                     ──> client, out, notify, render, addr, auth, proto, sanitize
-client                     ──> addr, auth, preview, store, proto, sanitize
+client                     ──> addr, auth, preview, safeget, store, proto, sanitize
 out                        ──> render, sanitize
 debuglog                   ──> addr, persist, sanitize
 config                     ──> safeopen
@@ -255,7 +255,9 @@ Why the extra packages:
   without HTTP. The PUT of a file is in `safeget` too: it stands on the GET's
   rule for the address and on its transport. `safeget` imports `sanitize` only
   to tell whether a refusal's reason, once sanitized, holds a part of the
-  `write_url` (D§9.7); it still gives the reason unsanitized.
+  `write_url` (D§9.7); it still gives the reason unsanitized. `client`
+  imports it for that PUT (M4.2a2) and never imports `sendfile`: the file it
+  is given is an interface, its type the caller's.
 - `livetext` and `vtembed` are separate so that the terminal fixtures run
   without HTTP, and the HTTP rules (https only, no credentials) are in one place.
 - `debuglog` is separate from `client` so that the core packages know
@@ -2173,6 +2175,38 @@ next one ask again. A retry of a row never asks.
   heard fails it too; a late `{}` still joins.
 - Another user signing in fails the entry as any other (Identity, above),
   and the old user's join answers nothing.
+
+**A post with a file** (slice M4.2a2, `docs/briefs/M4.2a2.md`; D§8.7,
+"Sending a file"). It is a post like any other, with `upload` in
+`body.embeds`; its text may be empty. From the moment the outbox takes it,
+the session owns the open file, which stays open while the post waits, is
+sent again, fails and is retried, also in a new session that adopts the
+outbox. It is closed once: when its write ends, when its result gives no
+address to write to (that upload then ends as failed, nothing dialed, N18),
+when the post is discarded, or when the outbox of a session that ended or
+never ran is dropped (`DropOutbox`); never under the outbox's lock or on a
+caller's goroutine. A post the outbox refuses leaves the file open, the
+caller's: one too large, one for a server reached by `ws://` from another
+machine, or one for an outbox that was adopted or dropped. As the write is
+built now, it could not go from such a server (D§9.5); slice M4.2a3, which
+brings `write_origins` (D§9.7), decides whether an `https` origin listed there
+changes that.
+
+- Before each write, and before the join of one that joins first, the
+  connection is looked at. Without `embed:upload` it fails with a cause of
+  its own and stays, with its text (N146). Over the limits of the newest
+  `server` frame it fails too, with the limits' error (N106), except where a
+  write under its current `id` got no answer and may have run: it goes with
+  that `id`, so that the result it may have comes.
+- Its write starts with its result, whatever state the entry was in, also
+  under an `id` a retry replaced; the first result takes the file. The entry
+  goes with the result as any post's, so the next message goes.
+- The write is no part of the connection: a drop, a new sign-in and a change
+  of the user's ID leave it running. The end of the session stops it and
+  waits, 2 s at most in all, to tell how each ended before the last state;
+  the end of the program stops it and waits for nothing.
+- `OutboxChanged` lists the writes that run and those that ended since the
+  last event; the bytes sent are asked for by key and send no event.
 
 ### 5.5 Reconnect
 
@@ -5120,11 +5154,18 @@ this is the rule they follow (slice M2.3f, NOTES N116).
 **Sending a file** (`/upload`). Slice M4.2a1 (`docs/briefs/M4.2a1.md`) built
 what is below the screen: the open and its checks (step 1), the type and the
 server's limits, the result's `write_url` (step 4) and the write (step 5).
-Nothing calls it yet. The file must be on the machine that runs
-apron-tui: under rex the phone or the Mac is often another machine, so a
-path that a terminal pastes after a drag and drop, or a file on the phone,
-cannot be sent. A path that is not found says so, with the host name:
-`not found on pi5: /Users/ada/shot.png (the file must be on this machine)`.
+Slice M4.2a2 (`docs/briefs/M4.2a2.md`) built, in the session, steps 3 to 6
+below the screen: the message with the open file, which stays open while it is
+in the outbox; the server's `embed:upload` and limits looked at again before
+each write, except one sent again with an unanswered `id` (D§5.4, "A post with
+a file"); the write, which goes on when the connection drops and stops when
+the session ends; and how much is sent and how it ended. Of step 4 the
+`write_origins` and the cleanup save, and of step 6 the cancel, are slice
+M4.2a3's. Nothing calls it yet. The file must be on the machine that runs
+apron-tui: under rex the phone or the Mac is often another machine, so a path
+that a terminal pastes after a drag and drop, or a file on the phone, cannot
+be sent. A path that is not found says so, with the host name: `not found on
+pi5: /Users/ada/shot.png (the file must be on this machine)`.
 
 1. `<path>` is taken relative to the directory apron-tui started in; a
    leading `~/`, or `~` alone, is the home directory, and `~name` is not
@@ -5160,6 +5201,10 @@ cannot be sent. A path that is not found says so, with the host name:
      file is refused (`<path> changed while it was opened`).
    - The same descriptor is what step 5 reads, so a file swapped for
      another after the question (in `/tmp`, say) is not what gets sent.
+   - A server reached by `ws://` from another machine takes no file: as
+     the write is built now it could not go (D§9.5), so the session refuses
+     the message of step 3 and nothing is posted (slice M4.2a2). Slice M4.2a3
+     decides whether an `https` origin in `write_origins` changes that.
    - The server's limits (`ext:media` `upload`) refuse a file whose type no
      pattern matches, or one over the deciding `max_bytes`, before the
      message of step 3 is sent, so nothing is posted for it; a file of no
@@ -7573,6 +7618,7 @@ listed cost worse updates its Worst case, and its review reports it.
 | Images nested in each other's alt text: `inlines` copies the spans of what is inside at each level, so drawing them costs the square of the depth. A text beside a link reads the link's label by drawing it (`label`, fix `fix/image-label-mention`), so a link with such a label and a text on both sides is drawn three times. | `inline`, `inlines`, `label`, `internal/render/markdown.go` | One message of 8 KiB (`MaxMarkdownBytes`) with three such links of 450 nested images each: about 45 ms and 280 MiB allocated, not kept, each time it is drawn on the Mac (15 ms and 100 MiB before that fix), several times longer on the Pi. | Append to one list of spans instead of copying at each level, or keep each link's label once read; a test that twice the depth allocates about twice the bytes. | fix-image-label-mention code review, 2026-12-26 |
 | A picture is decoded until its time is up, and one is decoded at a time in the whole program (slice M3.12b, `docs/briefs/M3.12b.md`, B6, B7); the wait for that has no limit. A session fetches one preview at a time, in the order asked (slice M3.12c1, `docs/briefs/M3.12c1.md`, B4), so at most one picture of each server waits, with the bytes it fetched, and one more while a server's old session, just signed out, stops decoding. The UI has at most one ask at each server (slice M3.12c2, `docs/briefs/M3.12c2.md`, B6), for the topmost open preview in view, so none waits in the session's order but behind one just cancelled: the previews that wait in the UI are only those in view, bounded by the screen's rows. | `Fetcher.Fetch`, `slot`, `internal/preview/preview.go`; `Session.FetchPreview`, `Session.FetchPicture`, `internal/client/previews.go` | A small progressive JPEG of very many passes over 25 million pixels keeps one core busy for the 30 s (by its design, not measured), then says `too large`; a message with several, opened by the user, takes 30 s for each. A picture that decodes in time is then made small in the same turn, outside the 30 s, or copied at its own size for the `v` view (`Session.FetchPicture`, slice M3.12e1: up to 96 MiB, kept while it is shown): one more pass over its pixels, at most 25 million (`preview.MaxPixels`), stopped by a cancel; not measured on the Pi (M7). A preview of an honest server waits for at most one of each other server (`TestPreviewsOfAnotherServerNotBehindAll`); one of the same server waits for the one that runs, as the UI asks one at a time. Each one waiting holds up to 32 MiB: a body of up to 20 MiB, in the array that grew with it. | A shorter time for a decode. | M3.12b code review, 2026-12-26 |
 | A server's list of media addresses (`ext.media.origins`, slice M3.12d, `docs/briefs/M3.12d.md`, B1, B10) has no cap on its entries but the read limit (16 MiB, N13): each is parsed, and each well-formed one kept until the next `server` frame, `http` ones of other hosts, which never count, too. And each `server` frame of a server with `ext:media`, one that changes nothing too, makes the UI read again the files of the messages on screen. | `NewOrigins`, `internal/safeget`, on the session's loop, kept in `previewQueue.media`, `internal/client/previews.go`; `mediaFrame`, `internal/ui/previews.go`, on the UI goroutine | One frame of about 1 050 000 short entries: about 0.5 s of that session's loop and about 100 MiB held until its next frame, several times longer on the Pi; each such frame repeats the work. With a message of 10 000 files in view, about 25 ms of the UI for each small repeated frame, against 0.15 ms without `ext:media` (both on the Mac). | Count only the first N entries (it changes B1, so the user decides) and keep none that can't count, with a test of the entries kept; read the files again only where the list changed. | M3.12d code and spec reviews, 2026-12-27 |
+| The limits that a server sets on uploads (`ext.media.upload`, slices M4.2a1 and M4.2a2, `docs/briefs/M4.2a2.md`) have no cap on their patterns but the read limit (16 MiB, N13), and are read at each `server` frame of a server with `ext:media`, also when no file is sent. | `Server.UploadLimits`, `internal/proto/upload.go`; `applyServer`, `internal/client/loop.go`, on the session's loop | One frame of about 1 280 000 short patterns: about 0.5 s of that session's loop, about 470 MiB allocated on the way and about 70 MiB held until its next frame (measured on the Mac), several times longer on the Pi; each such frame repeats the work. | Count only the first N patterns (what a pattern past them means is the user's to decide), with a test of the patterns kept; or read the limits only when a file is sent. | M4.2a2 second code review, 2026-12-29 |
 | The pieces of an enlarged picture kept out of sight are bounded by their cells, one screen of them, not by their number (slice M3.12e2, `docs/briefs/M3.12e2.md`, B12), and Bubble Tea compares the images of each frame with those of the last pairwise. | `letPiecesGo`, `internal/ui/picturesize.go`; `layoutImages`, `image_render.go` of `charm.land/bubbletea/v2`, for each frame drawn | A picture one cell wide and very tall, such as 1 by 25 million pixels, which has to be made for it: about four pieces a column of the screen are kept, once about as many screens as it has columns were paged through. 400 pieces at 100 by 30 cells cost 0.8 ms a frame, 1 170 at 300 by 80 6.6 ms (measured on the Mac), several times longer on the Pi. It ends with a move to another size, `p` or closing the view. | Bound their number too, with a test of the images listed. | M3.12e2 reviews, 2026-12-28 |
 
 ---
