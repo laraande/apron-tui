@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 767,
+  "head": "b70794a80237ed77cad69e668b1e47a049087deb",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "e0bdf519b0ca6acff1ebe9afff03c9f8adbc3ba4",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-30T07:27:12-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m4.1c.hc",
+      "sha256": "0c3234a4e9cb50cd9aab1fcd97f3a42cd8f3d4174564a37c75486abf1ab82621",
+      "checks": [
+        {
+          "label": "A word that does not fit moves whole to the next row",
+          "result": "pass"
+        },
+        {
+          "label": "Up moves to the row above, at the same column",
+          "result": "pass"
+        },
+        {
+          "label": "Down moves to the row below, and past its text to its end",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=767",
+  "published_by": "laraande"
+}
