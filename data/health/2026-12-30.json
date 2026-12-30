@@ -1,22 +1,22 @@
 {
  "date": "2026-12-30",
- "commit": "8cd73a5ac4d27f801da5d50b57f77d620ff68c51",
+ "commit": "936adab9ae08bc81af4d9b537772b042e8382fef",
  "lines": {
   "ci": 1601,
-  "docs": 76277,
+  "docs": 76544,
   "integration": 1993,
-  "production": 63408,
+  "production": 63520,
   "testdata": 27116,
   "testinfra": 3287,
-  "tests": 176045,
+  "tests": 177141,
   "tooling": 22215,
   "website": 22622
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 29315,
-   "tests": 81468
+   "code": 29413,
+   "tests": 82537
   },
   {
    "path": "internal/client",
@@ -25,8 +25,8 @@
   },
   {
    "path": "internal/render",
-   "code": 3449,
-   "tests": 5610
+   "code": 3463,
+   "tests": 5637
   },
   {
    "path": "cmd/apron-tui",
@@ -137,8 +137,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3741,
- "avg_cyclo": 5.25,
+ "funcs": 3750,
+ "avg_cyclo": 5.24,
  "hot": [
   {
    "score": 106,
@@ -225,6 +225,12 @@
    "at": "internal/ui/help.go:281"
   },
   {
+   "score": 51,
+   "pkg": "ui",
+   "func": "measuredLayout",
+   "at": "internal/ui/input.go:697"
+  },
+  {
    "score": 49,
    "pkg": "preview",
    "func": "(*Fetcher).shrink",
@@ -279,10 +285,16 @@
    "at": "internal/client/identity.go:158"
   },
   {
+   "score": 42,
+   "pkg": "ui",
+   "func": "(*Shell).update",
+   "at": "internal/ui/shell.go:1019"
+  },
+  {
    "score": 41,
    "pkg": "ui",
    "func": "(*Shell).compKey",
-   "at": "internal/ui/completion.go:631"
+   "at": "internal/ui/completion.go:634"
   },
   {
    "score": 41,
@@ -306,15 +318,15 @@
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1194
+   "lines": 1202
+  },
+  {
+   "file": "internal/ui/input.go",
+   "lines": 1074
   },
   {
    "file": "internal/client/loop.go",
    "lines": 1071
-  },
-  {
-   "file": "cmd/apron-tui/tail.go",
-   "lines": 1062
   }
  ]
 }
