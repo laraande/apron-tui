@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 778,
+  "head": "3b1527a69113b0cae4d2a45e9b45ae75fdfaf9e3",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "4bdc24b2767a7de2b0eafe715f7e0b66d3eaaafe",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-30T13:15:41-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m4.2a7.hc",
+      "sha256": "81a907e055a7fda29d0b6e4a03e0785f561cb7db398ee93ff01087a1334991bb",
+      "checks": [
+        {
+          "label": "the red row says why, and the status bar does not",
+          "result": "pass"
+        },
+        {
+          "label": "Enter opens its menu",
+          "result": "pass"
+        },
+        {
+          "label": "d takes the row and the count, and the message stays",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=778",
+  "published_by": "laraande"
+}
