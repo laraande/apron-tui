@@ -15,8 +15,11 @@ import (
 // movesDraft reports an action that moves the cursor (B1–B3).
 func movesDraft(a action) bool { return a >= actLineStart && a <= actWordRight }
 
-// editsDraft reports one of the slice's actions, a move or a deletion.
-func editsDraft(a action) bool { return a >= actLineStart && a <= actDeleteAfter }
+// editsDraft reports one of the actions of M4.1b and M4.1d1 that move or
+// change the text.
+func editsDraft(a action) bool {
+	return a >= actLineStart && a <= actUndo || a == actDeleteToStart
+}
 
 // wordRune reports a rune of a word: a letter or digit of any script
 // (B4). A cluster counts by its first rune.
@@ -143,7 +146,8 @@ func (m *Shell) moveDraft(a action) {
 }
 
 // deleteKeyed is a deletion's key k (B5, B6). One that takes something
-// counts as typing (B8). One that empties the command line ends it, back
+// counts as typing (B8); Ctrl+Y puts back what Ctrl+W and Alt+Backspace
+// took (M4.1d1, B11). One that empties the command line ends it, back
 // in MESSAGES or ROOMS (slashReturns), where these keys do nothing: held
 // down, k never reaches the draft that comes back (B10).
 func (m *Shell) deleteKeyed(a action, k string) {
@@ -156,16 +160,20 @@ func (m *Shell) deleteKeyed(a action, k string) {
 	default: // Alt+Backspace
 		from = m.wordLeft()
 	}
-	if from == to {
-		return
+	switch {
+	case from == to:
+	case a == actDeleteAfter:
+		m.change(undoDel, from, to, nil)
+		m.wrote = true
+		m.userEmptiedSlash()
+	default:
+		m.kill(from, to, true)
 	}
-	m.cutRange(from, to)
-	m.wrote = true
-	m.userEmptiedSlash()
 }
 
 // spentByEsc reports that the Esc of an Alt+key stayed in the input and the
-// key alone, plain, is one of the slice's, which then does nothing (B7).
+// key alone, plain, is one of those, which then does nothing (M4.1b, B7;
+// M4.1d1, B16).
 func (m *Shell) spentByEsc(plain tea.KeyPressMsg) bool {
 	return m.top() == modeInput && editsDraft(lookup(plain.String(), modeInput, len(m.draft) == 0))
 }

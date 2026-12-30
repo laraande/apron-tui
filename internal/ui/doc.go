@@ -157,6 +157,8 @@
 //     edits to them.
 //   - editkeys.go: the moves by a word, a line and a row on screen, and the
 //     deletions of a word and of the character after the cursor.
+//   - undo.go: the steps a text keeps and Ctrl+Z, the deletions to an end of
+//     the line, and Ctrl+Y.
 //   - input.go: Enter (sendDraft, postDraft), running or sending a command,
 //     each room's own draft, and drawing the input.
 //   - upload.go: /upload: the line, the look at the file, the question, the

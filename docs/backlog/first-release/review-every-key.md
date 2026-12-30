@@ -10,10 +10,11 @@
   are in docs/KEYS.md.
 - **Proposal:** one page with every key in every mode, from the binding
   table, checked for: a key that does something else in a shell or another
-  chat client; a good key spent on a rare action (`Ctrl+T` reconnects,
-  `Ctrl+Y` turns the mouse off); keys for one thing spread over several
-  letters (`o`, `v` and `p` on a message); one letter with different
-  meanings in two modes; and keys that a terminal or a multiplexer takes.
+  chat client; a good key spent on a rare action (`Ctrl+T` reconnects;
+  `Ctrl+Y` turned the mouse off until slice M4.1d1); keys for one thing
+  spread over several letters (`o`, `v` and `p` on a message); one letter
+  with different meanings in two modes; and keys that a terminal or a
+  multiplexer takes.
   Each finding gets a proposed key, and the user decides on a mockup.
 - **When:** slice M4.1a1 (docs/PLAN.md), which moves the first
   keys; M4.1d1 moves the last, and M4.1d2 closes this entry. The release

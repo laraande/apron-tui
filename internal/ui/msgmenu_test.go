@@ -791,7 +791,8 @@ func messageMenuKeysAnywhere(t *testing.T) {
 	keys(m, "ctrl+y")
 	keys(m, "ctrl+t")
 	feed(m, tea.PasteMsg{Content: "r"})
-	if m.msgMenu == nil || m.mouseOff == mouse || len(asked) == 0 || len(m.draft) != 0 || m.reply != nil {
+	// M4.1d1, B17: Ctrl+Y leaves the mouse as it was.
+	if m.msgMenu == nil || m.mouseOff != mouse || len(asked) == 0 || len(m.draft) != 0 || m.reply != nil {
 		t.Errorf("menu %v, mouse %v, reconnects %v, draft %q", m.msgMenu != nil, m.mouseOff, asked, string(m.draft))
 	}
 	if cmd := keys(m, "ctrl+c"); cmd == nil {
@@ -1005,7 +1006,7 @@ func TestMessageMenuTaps(t *testing.T) {
 	// Mouse off.
 	m, f = menuOn(t, false, "your message", nil)
 	x, y = menuCell(t, m, "Reply")
-	keys(m, "ctrl+y")
+	m.mouseOff = true
 	before = skSnap(m, f)
 	feed(m, tapAt(x, y)...)
 	feed(m, tea.MouseWheelMsg{X: x, Y: y, Button: tea.MouseWheelDown})

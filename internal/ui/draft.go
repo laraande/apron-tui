@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -21,6 +22,9 @@ import (
 type draftText struct {
 	draft []rune
 	back  int // the cursor, as runes after it
+	// past is what Ctrl+Z takes back (undo.go). It goes with the text, and
+	// a text put in place of it starts with none (M4.1d1, B4, B5).
+	past undoLog
 	// walks counts the walks over the text's clusters (M4.1b: a key makes a
 	// fixed number).
 	walks int
@@ -44,34 +48,55 @@ func (d *draftText) pos() int { return len(d.draft) - min(max(d.back, 0), len(d.
 // setPos puts the cursor at rune p of the draft.
 func (d *draftText) setPos(p int) { d.back = len(d.draft) - min(max(p, 0), len(d.draft)) }
 
-// addText inserts text at the cursor, which goes after it.
-func (d *draftText) addText(text []rune) {
-	p := d.pos()
-	out := make([]rune, 0, len(d.draft)+len(text))
-	d.draft = append(append(append(out, d.draft[:p]...), text...), d.draft[p:]...)
+// change puts add in place of the runes from a up to b, in a new array; the
+// cursor goes after add. It is a step Ctrl+Z takes back, of kind k (undo.go;
+// M4.1d1, B2, B3). Where add is what was there, nothing is done.
+func (d *draftText) change(k undoKind, a, b int, add []rune) {
+	cut := d.draft[a:b]
+	if slices.Equal(cut, add) {
+		return
+	}
+	// B2: a word of typing starts at the first other character after a
+	// space or line break.
+	newWord := a > 0 && len(add) > 0 && unicode.IsSpace(d.draft[a-1]) && !unicode.IsSpace(add[0])
+	d.past.record(k, a, cut, len(add), d.pos(), newWord)
+	d.draft = slices.Concat(d.draft[:a], add, d.draft[b:])
+	d.setPos(a + len(add))
 }
 
-// cutRange deletes the runes from a up to b; the cursor goes to a.
-func (d *draftText) cutRange(a, b int) {
-	d.draft = append(d.draft[:a:a], d.draft[b:]...)
-	d.setPos(a)
+// takeBack takes the last step back, text and cursor, and reports whether
+// there was one (M4.1d1, B1).
+func (d *draftText) takeBack() bool {
+	s, ok := d.past.pop()
+	if !ok {
+		return false
+	}
+	d.draft = slices.Concat(d.draft[:s.at], s.removed(), d.draft[s.at+s.ins:])
+	d.setPos(s.pos)
+	return true
 }
+
+// startAnew forgets the steps: Ctrl+Z stops at the text as it is (M4.1d1,
+// B5).
+func (d *draftText) startAnew() { d.past = undoLog{} }
 
 // cleanTyped is typed or pasted text as the draft holds it (S-M11; the
 // widget's part of docs/DESIGN.md §9.1): each of \r\n, \r and \n is one
 // \n (V-UX-3), a tab is a space, and other control characters and the
 // bidirectional controls (N1, which sanitize.Outgoing removes anyway when
 // it is sent) are dropped, so that the draft is drawn as it is measured.
-func cleanTyped(s string) string {
+func cleanTyped(s string) string { return strings.ReplaceAll(cleanKeepTabs(s), "\t", " ") }
+
+// cleanKeepTabs is cleanTyped, but a tab stays: for Ctrl+Y in an edit, whose
+// text may hold tabs (M4.1d1, B12).
+func cleanKeepTabs(s string) string {
 	s = strings.ToValidUTF8(s, "�")
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	s = strings.ReplaceAll(s, "\r", "\n")
 	return strings.Map(func(r rune) rune {
 		switch {
-		case r == '\n':
+		case r == '\n', r == '\t':
 			return r
-		case r == '\t':
-			return ' '
 		case unicode.IsControl(r), sanitize.Outgoing(string(r)) == "":
 			return -1
 		}
@@ -79,19 +104,37 @@ func cleanTyped(s string) string {
 	}, s)
 }
 
-// insert puts typed or pasted text at the cursor; the draft holds at most
-// maxDraft runes, and the status bar says when text was left out.
-func (m *Shell) insert(s string) tea.Cmd {
+// insert puts pasted text at the cursor, a step of its own (M4.1d1, B3);
+// the draft holds at most maxDraft runes, and the status bar says when text
+// was left out.
+func (m *Shell) insert(s string) tea.Cmd { return m.put(m.cleaned(s), undoOwn) }
+
+// typeIn puts typed text at the cursor, as insert does, a step for each of
+// its words (M4.1d1, B2), however many one key event brings.
+func (m *Shell) typeIn(s string) tea.Cmd { return m.put(m.cleaned(s), undoWord) }
+
+// cleaned is typed or pasted text as the input in view takes it.
+func (m *Shell) cleaned(s string) []rune {
 	s = cleanTyped(s)
 	if m.titling() {
 		s = oneTitleLine(s) // M3.7a2, B5
 	}
-	add := []rune(s)
+	return []rune(s)
+}
+
+// put inserts the clean text add at the cursor, in steps of kind k.
+func (m *Shell) put(add []rune, k undoKind) tea.Cmd {
 	room := max(maxDraft-len(m.draft), 0)
 	cut := len(add) > room
 	add = add[:min(len(add), room)]
-	if len(add) > 0 {
-		m.addText(add)
+	for len(add) > 0 {
+		n := len(add)
+		if k == undoWord {
+			n = wordEnd(add)
+		}
+		p := m.pos()
+		m.change(k, p, p, add[:n])
+		add = add[n:]
 		m.wrote = true
 	}
 	if cut {
@@ -135,7 +178,9 @@ func (m *Shell) deleteBack() {
 		return
 	}
 	m.left()
-	m.cutRange(m.pos(), p)
+	a := m.pos()
+	m.setPos(p) // the step keeps the cursor from before it
+	m.change(undoBack, a, p, nil)
 	m.wrote = true
 }
 
@@ -151,18 +196,4 @@ func (d *draftText) lineAt(p int) (int, int) {
 		b++
 	}
 	return a, b
-}
-
-// deleteLine is Ctrl+U on a draft: the cursor's line goes, with a line
-// break next to it; a draft of one line becomes empty.
-func (m *Shell) deleteLine() {
-	a, b := m.lineAt(m.pos())
-	switch {
-	case b < len(m.draft):
-		b++ // its \n
-	case a > 0:
-		a-- // the last line: the \n before it
-	}
-	m.wrote = m.wrote || b > a
-	m.cutRange(a, b)
 }

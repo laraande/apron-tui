@@ -1,10 +1,13 @@
 [1mExample Chat[m  [2m│[m                                                         
 [2mchat.e[m┌──────────────────────────────────────────────────────────┐      
-      │ [1mHelp[m                                                     │      
+      │ [1mHelp[m                                              [2m↓ more[m │      
 [1m…examp[m│                                                          │      
 [2msigned[m│ [1mWriting[m                                                  │      
       │   [1mEsc[m          To the messages                           │      
       │   [1m↑[m            To the messages, input empty              │      
+      │   [1mCtrl+K[m       Delete to the end of the line, if text    │      
+      │                follows                                   │      
+      │   [1mCtrl+U[m       Delete to the start of the line           │      
       │                                                          │      
       │ [1mMessages (Esc)[m                                           │      
       │   [1mEsc[m[2m, [m[1mi[m       Back to the input                         │      
@@ -13,9 +16,6 @@
       │ [1mSidebar (Left)[m                                           │      
       │   [1mEsc[m[2m, [m[1mi[m       Back to the input                         │      
       │   [1m→[m[2m, [m[1ml[m         Back to the messages                      │      
-      │                                                          │      
-      │ [1mCommands[m                                                 │      
-      │   [1m/add-server[m  Sign in to the server at <address>        │      
       │ [2mfilter: [m[1mto the[m[2m · [m[2m/ change[m[2m · [m[2mEsc clear[m                    │      
 [2m──────[m└──────────────────────────────────────────────────────────┘[2m──────[m
 [2m› [m                                                                      

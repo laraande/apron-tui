@@ -2,13 +2,13 @@
 
 - **Kind:** feature
 - **What:** the default bindings (docs/DESIGN.md §8.3) take keys that
-  readline and Emacs users type without thinking: `Ctrl+K` (switcher;
-  readline: delete to the end of the line), `Ctrl+Y` (mouse; readline:
-  paste what was deleted), `Ctrl+U`, `Ctrl+H`, `Ctrl+T`. `Ctrl+G`
-  (Emacs's cancel) is unbound; `Ctrl+A`, `Ctrl+E` and `Ctrl+W` edit as in
-  a shell (slice M4.1b). Bindings cannot be changed in the config yet
-  (DESIGN §8.3 says they can: this item, or a smaller one before it,
-  builds that, one binding at a time).
+  readline and Emacs users type without thinking: `Ctrl+K` with no text after
+  the cursor (switcher; readline: nothing, or Emacs's join with the next line),
+  `Ctrl+H`, `Ctrl+T`. `Ctrl+G` (Emacs's cancel) is unbound; `Ctrl+A`, `Ctrl+E`
+  and `Ctrl+W` (slice M4.1b), and `Ctrl+K` with text after the cursor, `Ctrl+U`
+  and `Ctrl+Y` (slice M4.1d1), edit as in a shell. Bindings cannot be changed
+  in the config yet (DESIGN §8.3 says they can: this item, or a smaller one
+  before it, builds that, one binding at a time).
 - **Proposal:** a named profile in the config, `keys = "default"`,
   `"emacs"` or `"vim"`, that sets the whole binding table at once: for
   `emacs`, readline editing in the input, `Ctrl+G` as a second `Esc` that
@@ -24,8 +24,8 @@
   editing keys (M2.3, #116) it waited for are done; that choice alone
   holds it. The basics are for everyone
   (`Ctrl+A`, `Ctrl+E`, `Ctrl+W` and moving by a word built in slice M4.1b;
-  `Ctrl+K`, `Ctrl+U` and `Ctrl+Y` planned in M4.1d1, docs/PLAN.md); this item
-  keeps the profiles.
+  `Ctrl+K`, `Ctrl+U` and `Ctrl+Y` in slice M4.1d1); this item keeps the
+  profiles.
 - **Done when:** each profile is a binding table that passes the binding
   table test (every action has a binding that always arrives, but the four
   that the test names) and the recording-script check; docs/GUIDE.md lists

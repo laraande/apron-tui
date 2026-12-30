@@ -83,8 +83,8 @@ func otherWorkingRowHas(a action, key string) bool {
 	return false
 }
 
-// A key of an action that does not work yet does nothing: Ctrl+U (the
-// member list, M4) neither types nor changes the mode. Tab on an empty
+// On an empty draft Ctrl+U and Ctrl+Y (nothing to put back) neither type
+// nor change the mode (M4.1d1). Tab on an empty
 // draft has no word to complete (M3.1c1, B6): it does nothing either.
 func TestKeysOfLaterSlicesDoNothing(t *testing.T) {
 	m := NewShell(oneServer(), Options{})
@@ -161,9 +161,9 @@ func TestHelpFilter(t *testing.T) {
 		filter string
 		want   []string // the names listed
 	}{
-		{"", []string{"Go to a room, or read it", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "Next unread room", "Room by number",
+		{"", []string{"Go to a room, or read it", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "Next unread room", "Room by number",
 			"Older message", "Newer, then write (↓)", "Page down", "Page up", "This help", "Preferences", "Server panel", "Send", "New line", "To the messages", "To the messages, input empty", "The text stays",
-			"Input history", "Open the list, on a /, #, @ or : word", "Delete backward", "Cursor left", "Cursor right", "Start of the line", "End of the line", "Delete the word before", "Delete the character after", "Row above, in a draft", "Row below, in a draft", "Delete the line", "Start of the row on screen", "End of the row on screen", "A word left", "A word right", "Move in the list", "Choose; most commands without words run", "Close the list, the text stays", "Next unread room", "Room by number", "Back to the input", "Commands, keeping your draft", "Older message", "Newer, then write (↓)", "Oldest message, or load",
+			"Input history", "Open the list, on a /, #, @ or : word", "Delete backward", "Cursor left", "Cursor right", "Start of the line", "End of the line", "Delete the word before", "Delete the character after", "Row above, in a draft", "Row below, in a draft", "Delete to the end of the line, if text follows", "Delete to the start of the line", "Put back what was deleted", "Undo", "Start of the row on screen", "End of the row on screen", "A word left", "A word right", "Move in the list", "Choose; most commands without words run", "Close the list, the text stays", "Next unread room", "Room by number", "Back to the input", "Commands, keeping your draft", "Older message", "Newer, then write (↓)", "Oldest message, or load",
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Discard unsent message", "Delete your message", "Edit unsent message", "Edit your message", "Start a thread from the message", "React to the message", "This help",
 			"Preferences", "Reply to the message", "Copy the text", "View the picture, or the text", "List the links", "Show or close image previews", "All you can do with it; retry a failed one", "Next unread room", "Room by number", "Back to the input", "Commands, keeping your draft", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Copy a link", "Edit config.toml, then apply it",
@@ -177,7 +177,7 @@ func TestHelpFilter(t *testing.T) {
 		{"/read", []string{"Mark read past unloaded messages"}},
 		// Ctrl+T and /reconnect (slice M2.4d, B10).
 		{"/reconnect", []string{"Reconnect now"}},
-		// Ctrl+Y and /mouse (slice M2.4g, B4).
+		// /mouse (slice M2.4g, B4).
 		{"/mouse", []string{"Mouse capture on/off"}},
 		// /keys, /help and /quit (slice M3.1b2, B15); /nick, /mute, /unmute
 		// and /status (slice M3.1b3, B12).
@@ -196,7 +196,7 @@ func TestHelpFilter(t *testing.T) {
 		{"f3", []string{"Server panel"}},
 		{"tab", []string{"Open the list, on a /, #, @ or : word", "Move in the list", "Next or previous server"}},
 		{"TO THE MESSAGES", []string{"To the messages", "To the messages, input empty", "Back to the messages"}},
-		{"ctrl+", []string{"Go to a room, or read it", "Next room", "Previous room", "Reconnect now", "Mouse capture on/off", "Redraw the screen", "Quit", "This help", "New line", "Input history", "Delete backward", "Start of the line", "End of the line", "Delete the word before", "Delete the line", "A word left", "A word right", "Move in the list"}},
+		{"ctrl+", []string{"Go to a room, or read it", "Next room", "Previous room", "Reconnect now", "Redraw the screen", "Quit", "This help", "New line", "Input history", "Delete backward", "Start of the line", "End of the line", "Delete the word before", "Delete to the end of the line, if text follows", "Delete to the start of the line", "Put back what was deleted", "Undo", "A word left", "A word right", "Move in the list"}},
 		{"room", []string{"Go to a room, or read it", "Next room", "Previous room", "Next unread room", "Room by number", "Next unread room", "Room by number", "Rooms in the sidebar",
 			"Next unread room", "Room by number", "Last room", "Mute or unmute this room", "Mute or unmute this room", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Start a thread in this room: /thread <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)", "Read a room you have not joined again"}},
 		{"status", []string{"Your status, on a server's heading", "Your status, on a server's heading"}},
@@ -494,8 +494,8 @@ func TestHelpHintInSelection(t *testing.T) {
 // with an empty filter and while an Anywhere entry matches (Page up is
 // one).
 func TestHelpAnywhereNote(t *testing.T) {
-	const note = "In a menu, the switcher, the input history or another overlay, Esc first for F1–F3, Ctrl+/, Ctrl+N/P, Alt+A, Alt+1–9, Alt+↑/↓, PgUp/PgDn and Shift+↑/↓; in the view also Ctrl+O, Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
-	const asciiNote = "In a menu, the switcher, the input history or another overlay, Esc first for F1-F3, Ctrl+/, Ctrl+N/P, Alt+A, Alt+1-9, Alt+Up/Down, PgUp/PgDn and Shift+Up/Down; in the view also Ctrl+O, Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
+	const note = "In a menu, the switcher, the input history or another overlay, Esc first for F1–F3, Ctrl+/, Ctrl+N/P, Alt+A, Alt+1–9, Alt+↑/↓, PgUp/PgDn and Shift+↑/↓; in the view also Ctrl+O and Ctrl+K."
+	const asciiNote = "In a menu, the switcher, the input history or another overlay, Esc first for F1-F3, Ctrl+/, Ctrl+N/P, Alt+A, Alt+1-9, Alt+Up/Down, PgUp/PgDn and Shift+Up/Down; in the view also Ctrl+O and Ctrl+K."
 	noteOf := func(rows []line) string {
 		var words []string
 		in := false

@@ -647,6 +647,10 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 		// in selection mode (found by the code and spec reviews).
 		k = "enter"
 	}
+	if lookup(k, modeInput, false) == actDeleteToEnd && m.pos() < len(m.draft) {
+		// M4.1d1, B14: with text after the cursor the list follows the text.
+		return nil, false
+	}
 	if a := lookupAnywhere(k); a == actSwitcher || a == actHelp {
 		// B8, B9: it closes, and the key does what it does from the input.
 		m.comp.closed = true
@@ -746,7 +750,9 @@ func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 // full does (M4.1a2, B6, B7): a refused one stays in the input, the list
 // closed.
 func (m *Shell) compRun(name string) tea.Cmd {
-	m.replaceText([]rune(name))
+	// M4.1d1, B3: a step, which a refused line keeps.
+	m.change(undoOwn, 0, len(m.draft), []rune(name))
+	m.setPos(len(m.draft))
 	m.comp.closed = true
 	cmd := m.sendDraft()
 	if len(m.draft) == 0 {
@@ -776,8 +782,8 @@ func (m *Shell) compEnterRuns(s compSet, r compRow) bool {
 
 // compChoose puts name, and one space, in place of the text from the
 // trigger at start to the cursor; the cursor goes after the space, the
-// text after it stays (B5; c2, B6). The draft is a new array (insert's
-// rule). It reports whether it did: a choice that would pass the draft's
+// text after it stays (B5; c2, B6). It is a step of its own (M4.1d1, B3).
+// It reports whether it did: a choice that would pass the draft's
 // limit inserts nothing.
 func (m *Shell) compChoose(start int, name string) bool {
 	p := m.pos()
@@ -785,9 +791,7 @@ func (m *Shell) compChoose(start int, name string) bool {
 	if len(m.draft)-(p-start)+len(add) > maxDraft {
 		return false
 	}
-	d := make([]rune, 0, start+len(add)+len(m.draft)-p)
-	d = append(append(append(d, m.draft[:start]...), add...), m.draft[p:]...)
-	m.replaceText(d)
+	m.change(undoOwn, start, p, add)
 	m.wrote = true
 	m.setPos(start + len(add))
 	return true

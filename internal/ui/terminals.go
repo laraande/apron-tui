@@ -97,7 +97,8 @@ var keySteps = []keyStep{
 	{"text9", "Type these 2 keys: 0L", stepText, []string{"0L"}, false},
 	// The keys of M4.1 (docs/KEYS.md), those of later slices too, so that
 	// the terminals are recorded once for all of them. Ctrl+O, n, c,
-	// Ctrl+A, Ctrl+E, Ctrl+W and Delete are bound now and assumed like i;
+	// Ctrl+A, Ctrl+E, Ctrl+W, Ctrl+Z and Delete are bound now and assumed
+	// like i;
 	// Home, End and the word keys are bound now as extras.
 	{"ctrl+o", "Press Ctrl+O", stepKey, []string{"ctrl+o"}, false},
 	{"ctrl+a", "Press Ctrl+A", stepKey, []string{"ctrl+a"}, false},

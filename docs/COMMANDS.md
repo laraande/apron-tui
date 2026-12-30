@@ -540,10 +540,10 @@ Without bracketed paste, each line break of a paste counts there too. When
 only `LF` arrived, the summary says so: if that was Return, this terminal
 needs `return_key = "lf"` ([Settings](CONFIGURATION.md#settings)).
 
-`Ctrl+Y` turns mouse capture off and on (with it off, you can select text in
-the terminal). `Ctrl+C` ends it and prints a summary of what arrived and what
-did not. It needs a terminal on stdin and stdout and touches no server or
-file.
+In this screen `Ctrl+Y` turns mouse capture off and on (with it off, you can
+select text in the terminal); in apron-tui itself that is `/mouse`. `Ctrl+C`
+ends it and prints a summary of what arrived and what did not. It needs a
+terminal on stdin and stdout and touches no server or file.
 
 ### Recording a terminal
 

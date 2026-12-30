@@ -65,8 +65,8 @@
 # ascii = true
 
 # true: taps and the wheel go to apron-tui. false: the
-# terminal's own text selection works. Ctrl+Y or /mouse changes
-# it until apron-tui quits.
+# terminal's own text selection works. /mouse changes it until
+# apron-tui quits.
 # mouse = true
 
 # true: a web address in a message or in the o view is a link

@@ -126,7 +126,7 @@ func TestSendDraft(t *testing.T) {
 	if len(s.posts) != 1 || string(m.draft) != " \n " {
 		t.Errorf("blank draft: sent %q, draft %q", s.texts(), string(m.draft))
 	}
-	keys(m, "ctrl+u", "ctrl+u")
+	keys(m, "backspace", "backspace", "backspace")
 	keys(m, typed("a")...)
 	keys(m, "ctrl+j")
 	keys(m, typed("b")...)
@@ -327,7 +327,7 @@ func TestDraftPerRoom(t *testing.T) {
 
 // The input's editing keys (the M2.3a mockup's smaller choices): Left and
 // Right by grapheme cluster and over line breaks, Up and Down by the
-// rows on screen (M4.1c; here each line is one row), Backspace a whole cluster, Ctrl+U the cursor's line; Up
+// rows on screen (M4.1c; here each line is one row), Backspace a whole cluster, Ctrl+U to the line's start; Up
 // in an empty input is still selection mode.
 func TestEditingKeys(t *testing.T) {
 	m, _ := inputShell(Options{}, 100, 30)
@@ -343,18 +343,19 @@ func TestEditingKeys(t *testing.T) {
 		t.Errorf("cluster backspace: %q", got)
 	}
 	keys(m, "down", "ctrl+u")
-	if got := string(m.draft); got != "ab\ngh" {
+	if got := string(m.draft); got != "ab\nXef\ngh" {
 		t.Errorf("ctrl+u: %q", got)
 	}
-	keys(m, "down", "ctrl+u")
-	if got := string(m.draft); got != "ab" {
-		t.Errorf("ctrl+u last line: %q", got)
+	keys(m, "down", "ctrl+u") // at the line's start: the break before it stays
+	if got := string(m.draft); got != "ab\nXef\ngh" {
+		t.Errorf("ctrl+u at a line's start: %q", got)
 	}
-	keys(m, "ctrl+u")
-	if len(m.draft) != 0 || badges(m) != "WRITE" {
-		t.Errorf("ctrl+u one line: %q, %s", string(m.draft), badges(m))
+	keys(m, "right", "right", "ctrl+u")
+	if got := string(m.draft); got != "ab\nXef\n" || badges(m) != "WRITE" {
+		t.Errorf("ctrl+u last line: %q, %s", got, badges(m))
 	}
-	keys(m, "ctrl+u", "up") // empty: the member list (M4, nothing), then selection
+	m.clearText()
+	keys(m, "ctrl+u", "up") // empty: nothing, then selection
 	if badges(m) != "WRITE>MESSAGES" {
 		t.Errorf("up in an empty input: %s", badges(m))
 	}
