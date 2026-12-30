@@ -71,15 +71,21 @@ records row), so a fresh session costs more than it saves.
    what docs/PLAN.md, NOTES.md or git already hold. Keep its MEMORY.md
    line short.
 3. **Record the session's usage.** If the `session-usage` skill is
-   available, run it on this session and add one line to the memory file
-   `session-usage-trend.md` (create it if needed): the date, the work,
-   the main session's median and maximum context per call, total tokens,
-   and the number of subagents. If the session ran a workflow, give the
-   tokens and the subagents both with and without the run's agents (the
-   script's `Workflow runs:` line); if the script prints no such line
-   after a run, write that the run's agents are not counted. Say in one
-   line how the median compares with the previous sessions (the aim is
-   well under 200k).
+   available, run it on this session, with its id (`python3
+   ~/.claude/skills/session-usage/session_usage.py
+   "$CLAUDE_CODE_SESSION_ID"`: with no id the script takes the latest
+   session of the current directory, which can be another one), and add
+   one line to the memory file `session-usage-trend.md` (create it if
+   needed): the date, the work, the main session's median and maximum
+   context per call, total tokens (the `Totals:` line), and the number
+   of subagents (`Subagent transcripts:`). Both include the agents of
+   workflow runs. If the session ran a workflow, add the number of
+   runs, and the tokens and subagents without their agents (the end of
+   the `Workflow runs:` line, whose first figures are the runs' own
+   share). If the script prints no such line though a run started
+   agents, write that they are not counted. Say in one line how the
+   median compares with the previous sessions (the aim is well under
+   200k).
 4. **Write the next prompt.** One message the user can paste after
    clearing. It names one task: the current work's next step, or else
    the top of the queue this session works from, never another's: for a
