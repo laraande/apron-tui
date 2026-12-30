@@ -40,7 +40,7 @@ How work is built and merged: `docs/PROCESS.md`.
 git submodule update --init         # fetch the spec
 go build ./...                      # build
 go test ./...                       # unit tests (must be green before any push)
-go test -race ./...                 # run before every PR
+python3 -I -B .claude/scripts/racetest.py   # every test with -race, in parts; make check runs it, so don't run both
 make check                          # most of CI's checks (gofmt, tidy, vet, test -race, golangci-lint, govulncheck, hooktest if a changed file can affect it) and the .md line length, before every PR
 make handcheck PR=<n>               # a PR's hand-check scenarios, inside rex; builds and runs the PR's code as you (handcheck/README.md)
 go vet ./...
@@ -237,7 +237,7 @@ the §12 criteria (and finding IDs) it closes; anything in §12 not covered by a
 row in `docs/PLAN.md` goes into the row of the code it touches, never dropped.
 **Every increment PR** gets the full treatment: code review, security review,
 spec-architect review (at the product depth of pr-ready's "Review table"),
-`go test -race`, and a NOTES.md Tracker update.
+`make check`, and a NOTES.md Tracker update.
 
 Splitting further is fine; merging increments is not. If a PR grows past
 ~800 changed lines of non-test code, split it.
@@ -260,7 +260,7 @@ or M4.x feature may be a single slice.
   that completes the rest. Never pull a later increment's code forward.
 - Each slice is its own PR that runs in rex and says what you should see.
   It gets the full increment treatment (above): code, security, and
-  spec-architect reviews, `go test -race`, the NOTES.md Tracker update, the
+  spec-architect reviews, `make check`, the NOTES.md Tracker update, the
   §12 criteria it closes, and the testing standard below.
 - A slice that adds a key or command marks it working in the binding
   table, so the help overlay lists it; help lists only what works
