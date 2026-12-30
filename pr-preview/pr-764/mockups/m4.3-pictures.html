@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/* The same system as docs/mockups/inbox.html: aluminium ground, black ink, a dashed orange frame for the proposed option */
+/* The same system as docs/mockups/inbox.html: aluminium ground, black ink, an orange frame for the agreed option */
 :root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{box-sizing:border-box;min-width:0}
@@ -67,8 +67,8 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .tag{font-size:13px;border-radius:99px;padding:1px 9px;border:1px solid var(--line);color:var(--mut)}
 .pane>p{font-size:15px;color:var(--mut);margin:0;padding:2px 14px 12px}
 .pane pre{margin:0;padding:10px 14px 12px;font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;overflow-x:auto;background:color-mix(in srgb,var(--ink) 4%,transparent);border-top:1px solid var(--line)}
-.proposed{border:2px dashed var(--acc)}
-.proposed .tag{border-color:var(--acc);color:var(--ink)}
+.agreed{border:2px solid var(--acc)}
+.agreed .tag{background:var(--acc);border-color:var(--acc);color:#fff}
 ul.plain{padding-left:20px;max-width:85ch}
 ul.plain li{margin:5px 0}
 .foot{font-size:14px;color:var(--mut);margin-top:30px}
@@ -80,7 +80,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <h1>Pictures without a key</h1>
 <p class="lede">Today apron-tui downloads a shared picture only when you ask for it. A new setting, off by default, lets pictures be downloaded by themselves, so that <kbd>p</kbd> shows them at once, or shown in the room by themselves.</p>
 <p class="lede"><b>What it costs:</b> with no key pressed, whoever runs a picture's address sees your IP address and about when you read the message. Anyone who can post in the room can make your computer fetch and decode a file. The list "What was sent" shows each request.</p>
-<p class="lede"><b>Agreed already (2026-12-29):</b> off stays the default; only pictures in view are fetched, never a whole history; one at a time for a server. Eight things are still to decide, <a href="#decide">below</a>.</p>
+<p class="lede"><b>Agreed already (2026-12-29):</b> off stays the default; only pictures in view are fetched, never a whole history; one at a time for a server. The eight decisions that were open are agreed too, <a href="#decide">below</a>.</p>
 
 <div class="bar" role="group" aria-label="Switches">
   <div class="ctl"><span>Size</span><div class="seg" data-k="size"><button type="button" data-v="44">Phone 44×26</button><button type="button" data-v="44s">44×6</button><button type="button" data-v="72">72×24</button><button type="button" data-v="100">100×28</button></div></div>
@@ -113,51 +113,51 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 </div>
 
 <h2 id="decide">Eight decisions</h2>
-<p class="lede">A dashed orange frame marks the proposed option. None is agreed yet.</p>
+<p class="lede">All eight are agreed (2026-12-29); an orange frame marks the choice. The others stay to compare.</p>
 
 <section class="dec"><h3>1. One setting or two</h3><p>In <code>config.toml</code> and shown in the Preferences, where <kbd>r</kbd> applies a change at once.</p><div class="opts">
-<div class="pane proposed"><header><h4>A · one, with three values</h4><span class="tag">proposed</span></header><p>Each value does all that the one before it does, so no combination is without a meaning.</p><pre>auto_pictures = "off"  # "download", "show"</pre></div>
+<div class="pane agreed"><header><h4>A · one, with three values</h4><span class="tag">agreed</span></header><p>Each value does all that the one before it does, so no combination is without a meaning.</p><pre>auto_pictures = "off"  # "download", "show"</pre></div>
 <div class="pane"><header><h4>B · two switches</h4><span class="tag">alternative</span></header><p>Each is plain by itself, but showing without downloading means nothing and needs a rule.</p><pre>pictures_download = false
 pictures_show = false</pre></div>
 </div></section>
 
 <section class="dec"><h3>2. Where it counts</h3><p>The addresses are the same as today: the chat server's own, and the ones it lists for media.</p><div class="opts">
-<div class="pane proposed"><header><h4>A · every room you joined</h4><span class="tag">proposed</span></header><p>One line turns it on. A room that is only open to read keeps the key, since you may just be looking in. The catch: a public server gets the same trust as your friends' server.</p></div>
+<div class="pane agreed"><header><h4>A · every room you joined</h4><span class="tag">agreed</span></header><p>One line turns it on. A room that is only open to read keeps the key, since you may just be looking in. The catch: a public server gets the same trust as your friends' server.</p></div>
 <div class="pane"><header><h4>B · only servers you name</h4><span class="tag">alternative</span></header><p>Safer with a mix of servers. It would bring forward the first settings for one server, planned for M5, and nothing happens until you have written both.</p></div>
 <div class="pane"><header><h4>C · every room in view</h4><span class="tag">alternative</span></header><p>The simplest to explain. Looking into a stranger's room is then enough to fetch what is posted there.</p></div>
 </div></section>
 
 <section class="dec"><h3>3. How much</h3><p>A picture you ask for keeps its limit of 20 MiB. These limits are for those that load by themselves. Often the size is known only once the answer starts, so a large one costs one short request.</p><div class="opts">
-<div class="pane proposed"><header><h4>A · 5 MiB each, 200 MiB until you quit</h4><span class="tag">proposed</span></header><p>Meant to let most phone photos and screenshots through. After 200 MiB the status bar says so once, and pictures wait for <kbd>p</kbd>. The numbers are a first guess, not measured.</p></div>
+<div class="pane agreed"><header><h4>A · 5 MiB each, 200 MiB until you quit</h4><span class="tag">agreed</span></header><p>Meant to let most phone photos and screenshots through. After 200 MiB the status bar says so once, and pictures wait for <kbd>p</kbd>. The numbers are a first guess, not measured.</p></div>
 <div class="pane"><header><h4>B · 20 MiB each, no total</h4><span class="tag">alternative</span></header><p>One rule for all pictures. A busy room left open all day may then download without end.</p></div>
 </div></section>
 
 <section class="dec"><h3>4. <kbd>v</kbd>, the picture over the whole screen</h3><p>The room keeps a picture made small, at most 800 by 480. A larger one is downloaded again for <kbd>v</kbd>.</p><div class="opts">
-<div class="pane proposed"><header><h4>A · as today</h4><span class="tag">proposed</span></header><p><kbd>v</kbd> on a larger picture still waits for a download. No new memory is used.</p></div>
+<div class="pane agreed"><header><h4>A · as today</h4><span class="tag">agreed</span></header><p><kbd>v</kbd> on a larger picture still waits for a download. No new memory is used.</p></div>
 <div class="pane"><header><h4>B · keep the last few at full size</h4><span class="tag">alternative</span></header><p><kbd>v</kbd> is at once for those. One 12-megapixel photo takes about 46 MiB of memory, against 64 MiB for all pictures kept today.</p></div>
 </div></section>
 
 <section class="dec"><h3>5. A picture you ask for goes first</h3><p>One is fetched at a time for a server. The same goes for <kbd>v</kbd>. Switch 5 tries both.</p><div class="opts">
-<div class="pane proposed"><header><h4>A · at once</h4><span class="tag">proposed</span></header><p>The one that was loading by itself stops, and starts again after yours. A little is downloaded twice.</p></div>
+<div class="pane agreed"><header><h4>A · at once</h4><span class="tag">agreed</span></header><p>The one that was loading by itself stops, and starts again after yours. A little is downloaded twice.</p></div>
 <div class="pane"><header><h4>B · next in turn</h4><span class="tag">alternative</span></header><p>Nothing is downloaded twice, but your key may wait up to 30 seconds for a slow picture you never asked for.</p></div>
 </div></section>
 
 <section class="dec"><h3>6. A picture you closed</h3><p>With <code>show</code>, <kbd>p</kbd> on a shown picture closes it. Switch 6 tries both.</p><div class="opts">
-<div class="pane proposed"><header><h4>A · stays closed until you open it, or quit</h4><span class="tag">proposed</span></header><p>What you put away stays away. Nothing about it is written to disk, so after a restart it shows again.</p></div>
+<div class="pane agreed"><header><h4>A · stays closed until you open it, or quit</h4><span class="tag">agreed</span></header><p>What you put away stays away. Nothing about it is written to disk, so after a restart it shows again.</p></div>
 <div class="pane"><header><h4>B · until you leave the room</h4><span class="tag">alternative</span></header><p>Less to remember, but the same picture has to be closed at each visit.</p></div>
 </div></section>
 
 <section class="dec"><h3>7. The rows it takes</h3><p>A picture takes up to 12 rows. At the newest messages, what is above it moves up. Switch 7 tries both.</p><div class="opts">
-<div class="pane proposed"><header><h4>A · kept free from the start</h4><span class="tag">proposed</span></header><p>Where the server states the picture's width and height, its rows are there as soon as the message is, so the messages move once. They move again where no size is stated or it is wrong, and where the picture fails or is held back.</p></div>
+<div class="pane agreed"><header><h4>A · kept free from the start</h4><span class="tag">agreed</span></header><p>Where the server states the picture's width and height, its rows are there as soon as the message is, so the messages move once. They move again where no size is stated or it is wrong, and where the picture fails or is held back.</p></div>
 <div class="pane"><header><h4>B · they come with the picture</h4><span class="tag">alternative</span></header><p>As after <kbd>p</kbd> today. The messages move twice, the second time while you may be reading.</p></div>
 </div></section>
 
 <section class="dec"><h3>8. An address on your own network</h3><p>A server may list a media address that leads to a machine in your home. Switch 8 tries both.</p><div class="opts">
-<div class="pane proposed"><header><h4>A · only on your key</h4><span class="tag">proposed</span></header><p>A server can't make your computer contact your router or your storage while you just read. The chat server's own address is not held back, so a server at home works in full.</p></div>
+<div class="pane agreed"><header><h4>A · only on your key</h4><span class="tag">agreed</span></header><p>A server can't make your computer contact your router or your storage while you just read. The chat server's own address is not held back, so a server at home works in full.</p></div>
 <div class="pane"><header><h4>B · as any other</h4><span class="tag">alternative</span></header><p>One rule less. It suits a home server with its pictures on another machine at home, and trusts every server you are on with that.</p></div>
 </div></section>
 
-<h2>What the page also settles, unless you object</h2>
+<h2>What the page also settles</h2>
 <ul class="plain">
 <li>With <code>download</code>, a picture that loads changes nothing on screen until <kbd>p</kbd>: no loading line, no mark. Only one that was held back or failed changes its hint.</li>
 <li>One that was held back says why in its hint: <code>p: preview · large</code> or <code>· your network</code>.</li>
@@ -175,8 +175,8 @@ pictures_show = false</pre></div>
 <li>Losing focus and being idle: here you always count as reading.</li>
 </ul>
 
-<h2>How it could be built</h2>
-<p class="lede">Two slices, also proposed. The first is useful without the second.</p>
+<h2>How it is built</h2>
+<p class="lede">In two slices, also agreed. The first is useful without the second.</p>
 <ul class="plain">
 <li><b>a, download:</b> the setting and its row in the Preferences, which pictures are fetched and in what order, the limits, and the rule for your own network (decisions 1 to 5 and 8). <code>show</code> is not accepted yet.</li>
 <li><b>b, show:</b> pictures that open by themselves, the ones you closed, and the rows kept free (decisions 6 and 7).</li>
