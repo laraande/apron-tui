@@ -959,13 +959,10 @@ func (m *Shell) showSelected() {
 	}
 	maxTop := max(len(c.rows)-n, 0)
 	top := m.paneTop(c, n)
-	atEnd := c.end == len(items)
-	if m.pv.bottom && atEnd {
+	follow := m.pv.bottom && c.end == len(items)
+	a, b := m.selRows(c, items, k, top, n, follow)
+	if follow {
 		top = maxTop
-	}
-	a, b := c.first[k], c.last[k]
-	if k == 0 {
-		a = 0
 	}
 	if b-a+1 > n {
 		top = a
@@ -974,5 +971,5 @@ func (m *Shell) showSelected() {
 	}
 	top = min(max(top, 0), maxTop)
 	m.setTop(c, top)
-	m.pv.bottom = atEnd && top == maxTop
+	m.pv.bottom = atBottom(c, items, top, n)
 }

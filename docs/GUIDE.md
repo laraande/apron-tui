@@ -2368,12 +2368,29 @@ has its path by then. A server that stops taking the file before the message is
 written fails its row (`failed: this server doesn't take files now`, with `it
 may have been posted already` when it may have been).
 
+While the file is being written, a faint row says how much of it is sent:
+
+```text
+  ↑ shot.png  1.2 of 2.1 MB
+```
+
+It comes once the write has run for a second, so a quick upload never shows
+it, and its numbers change about once a second. With everything sent and no
+answer yet it reads `↑ shot.png  2.1 MB, waiting for the server…`. It stands
+under the message, after its card and reactions, or, where the room has not
+loaded the message, at the bottom of the room among your unsent messages. It
+is shown only in the room, or thread, the message was sent to; on a server
+without rooms, in its first room. A narrow pane cuts the name, not the numbers,
+and beside a long name the wait is shortened to `2.1 MB, waiting…`. The row is
+not a message: the selection passes it, no key acts on it, and scrolled up it
+moves nothing you are reading. It goes when the write ends, well or not. In
+ASCII mode it reads `^ shot.png  1.2 of 2.1 MB`.
+
 If writing the file fails, the status bar says so, whatever room you are in:
 `shot.png was not sent: the server says 413: …`, `shot.png may not have been
 sent: no answer from the server`, or `2 uploads failed; the last: …`. A narrow
 bar cuts the file's name, and the room's, so that you see what happened. There
-is no progress row, cancel or retry yet: send the file again with a new
-`/upload`.
+is no cancel or retry yet: send the file again with a new `/upload`.
 
 Quitting while a file is being written asks `quit and stop 1 upload? y/N`, or
 `quit, drop 2 unsent and stop 1 upload? y/N` with unsent messages. It closes by

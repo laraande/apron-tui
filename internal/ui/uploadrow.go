@@ -1,0 +1,326 @@
+package ui
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/store"
+)
+
+// The upload's row (docs/DESIGN.md §8.7, "Sending a file", step 6; slice
+// M4.2a6, docs/briefs/M4.2a6.md): while a file is written, one faint line
+// says how much of it is sent, under its message where the room in view
+// holds it, else at the room's bottom. The numbers are read by Update
+// (readUploads) and kept, never read while drawing.
+
+// uploadRowAfter is how long a write runs before it has a row (B4), and
+// how old its numbers may get before they are read again (B11).
+const uploadRowAfter = time.Second
+
+// upWrite is a write that runs, as the shell keeps it.
+type upWrite struct {
+	client.Upload
+	since time.Time // when an outbox event first listed it
+	shown bool      // it has run a second, and has a row
+	sent  int64     // the bytes last read
+	read  time.Time // when sent was read; zero before it is shown
+}
+
+// keptWrites is uploads as the shell keeps them, with what old held of each
+// that ran before; a new one starts its second at now.
+func keptWrites(old []upWrite, uploads []client.Upload, now time.Time) []upWrite {
+	var out []upWrite
+	for _, u := range uploads {
+		w := upWrite{since: now}
+		for _, o := range old {
+			if o.Key == u.Key {
+				w = o
+			}
+		}
+		w.Upload = u
+		out = append(out, w)
+	}
+	return out
+}
+
+// setUploads makes writes the ones that run on server i. A row of the room
+// in view that goes keeps the pane's place (B9).
+func (m *Shell) setUploads(i int, writes []upWrite) {
+	gone := slices.ContainsFunc(m.writeRows(m.cur), func(o upWrite) bool {
+		return m.cur.srv == i && !slices.ContainsFunc(writes, func(w upWrite) bool { return w.Key == o.Key })
+	})
+	if !gone {
+		m.servers[i].uploads = writes
+		return
+	}
+	m.holdUploadRows(func() { m.servers[i].uploads = writes })
+}
+
+// writeIn reports that write w of ref's server belongs in ref's pane (B6):
+// the room it was sent to, while that one is open; without a room, the
+// server's first.
+func (m *Shell) writeIn(ref roomRef, w *upWrite) bool {
+	if w.RoomID == "" {
+		r, ok := m.firstRoom(ref.srv)
+		return ok && r == ref
+	}
+	return w.RoomID == ref.id && m.viewRoom(ref) != nil
+}
+
+// writesIn are the writes that run for ref's pane, those not yet a second
+// old too.
+func (m *Shell) writesIn(ref roomRef) []*upWrite {
+	if ref.srv < 0 || ref.srv >= len(m.servers) {
+		return nil
+	}
+	var out []*upWrite
+	for k := range m.servers[ref.srv].uploads {
+		if w := &m.servers[ref.srv].uploads[k]; m.writeIn(ref, w) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// writeRows are the writes that have a row in ref's pane.
+func (m *Shell) writeRows(ref roomRef) []upWrite {
+	var out []upWrite
+	for _, w := range m.writesIn(ref) {
+		if w.shown {
+			out = append(out, *w)
+		}
+	}
+	return out
+}
+
+// readUploads gives the writes of the room in view that have run a second
+// their rows, and reads the numbers of those that are a second old or were
+// never read (B4, B11).
+func (m *Shell) readUploads() {
+	now := m.clock()
+	var due []*upWrite
+	var sent []int64
+	for _, w := range m.writesIn(m.cur) {
+		if now.Sub(w.since) < uploadRowAfter || w.shown && now.Sub(w.read) < uploadRowAfter {
+			continue
+		}
+		// B10: one that has ended keeps its last numbers; one never read has
+		// none, and gets no row (found by the code review).
+		if n, ok := m.sentOf(m.cur.srv, w.Key); ok {
+			due, sent = append(due, w), append(sent, n)
+		}
+	}
+	if len(due) == 0 {
+		return
+	}
+	m.holdUploadRows(func() {
+		for k, w := range due {
+			w.shown, w.sent, w.read = true, sent[k], now
+		}
+	})
+}
+
+// sentOf is how much of write key of server i is sent; false when none runs.
+func (m *Shell) sentOf(i int, key uint64) (int64, bool) {
+	if m.uploadSent != nil {
+		return m.uploadSent(i, key)
+	}
+	if s := m.servers[i].session; s != nil {
+		return s.UploadSent(key)
+	}
+	return 0, false
+}
+
+// syncUploads gives ref's pane its writes' rows as last read, and marks it
+// to be built again when what they say changed.
+func (m *Shell) syncUploads(ref roomRef, p *paneData) {
+	rows := m.writeRows(ref)
+	var b strings.Builder
+	for _, w := range rows {
+		fmt.Fprintf(&b, "%d\x00%s\n", w.Key, m.uploadWords(&w, false))
+	}
+	if stamp := b.String(); stamp != p.upStamp {
+		p.ups, p.upStamp, p.dirty = rows, stamp, true
+	}
+}
+
+// uploadItems are p's writes as items: under their message where the view
+// holds it, else at the room's bottom in the order sent (B5).
+func (p *paneData) uploadItems() []item {
+	var items []item
+	for k := range p.ups {
+		w := &p.ups[k]
+		it := item{key: itemKey{lastKey, postBase + int(w.Key), 0}, at: w.since, write: w, m: proto.Message{}}
+		if id, err := proto.ParseLogID(w.MessageID); err == nil && p.holds(id) {
+			it.key, it.writeUnder = itemKey{id, 0, 1 + int(w.Key)}, true
+		}
+		items = append(items, it)
+	}
+	return items
+}
+
+// holds reports that the pane's view has message id, a deleted one too.
+func (p *paneData) holds(id store.LogID) bool {
+	_, ok := p.parsed[id]
+	return ok
+}
+
+// sentWords is sent bytes in the unit of total, as fileSize writes total,
+// rounded down.
+func sentWords(sent int64, total string) string {
+	_, unit, _ := strings.Cut(total, " ")
+	step := int64(1)
+	switch unit {
+	case "KB":
+		step = 1_000
+	case "MB":
+		step = 1_000_000
+	case "GB":
+		step = 1_000_000_000
+	case "TB":
+		step = 1_000_000_000_000
+	}
+	if step < 1_000_000 {
+		return fmt.Sprintf("%d", sent/step)
+	}
+	q := sent / (step / 10)
+	return fmt.Sprintf("%d.%d", q/10, q%10)
+}
+
+// uploadWords is what a write's row says after its name (B1, B2); short is
+// B2's words in a narrow pane.
+func (m *Shell) uploadWords(w *upWrite, short bool) string {
+	total := fileSize(w.Size, false)
+	if w.sent < w.Size {
+		return sentWords(w.sent, total) + " of " + total
+	}
+	if short {
+		return total + ", waiting" + m.glyphs().ell
+	}
+	return total + ", waiting for the server" + m.glyphs().ell
+}
+
+// uploadRowLine is a write's row at width width (B3): the name is cut at
+// its end, never the numbers, while 4 cells are left for it.
+func (m *Shell) uploadRowLine(w *upWrite, width int) line {
+	name := sanitize.Line(w.Name)
+	if name.Width() == 0 {
+		name = sanitize.Line("the file")
+	}
+	mark := m.glyphs().up
+	room := func(words string) int {
+		return width - 2 - sanitize.StringWidth(mark) - 2 - sanitize.StringWidth(words)
+	}
+	words := m.uploadWords(w, false)
+	if name.Width() > room(words) && room(words) < 8 && w.sent >= w.Size {
+		words = m.uploadWords(w, true)
+	}
+	if left := room(words); left >= 4 && name.Width() > left {
+		name = sanitize.Line(m.cutCells(name, left))
+	}
+	text := sanitize.Line(mark + name.String() + "  " + words)
+	if text.Width() > width-2 {
+		text = sanitize.Line(m.cutCells(text, width-2))
+	}
+	return line{glyph("  ", stPlain), sp(text, stFaint)}
+}
+
+// cutCells is s cut at its end to at most n cells, in ASCII with ... for
+// the … (B3).
+func (m *Shell) cutCells(s sanitize.Safe, n int) string {
+	if !m.opts.ASCII || n < 4 {
+		return cutName(s, n)
+	}
+	return strings.TrimSuffix(cutName(s, n-2), "…") + m.glyphs().ell
+}
+
+// heldPlace is a row of the pane told by an item, so that it is found again
+// after rows came or went.
+type heldPlace struct {
+	key itemKey
+	// off is the row's distance from the item's first row where it is a
+	// write's own, from its last row else. For an item before a write that
+	// was the top row, it is the distance from the item right before that
+	// write: of the writes between the two, all gone where this place is
+	// used, no row counts (found by the code review: a row was skipped).
+	off   int
+	write bool // the item is a write's row: gone, the one before is used
+}
+
+// holdUploadRows applies apply, which makes writes' rows come or go, and where the
+// pane is scrolled up keeps its top row (B9): what is below the row in view
+// makes room, and a top row that goes gives its place to the next. A top row
+// is counted from its item's last row, so that the header the item gets or
+// loses does not move its text (found by the code review).
+func (m *Shell) holdUploadRows(apply func()) {
+	w, n := m.paneSize()
+	if w <= 0 || n <= 0 || m.pv.ref != m.cur || !m.hasPane() || len(m.items()) == 0 || !m.pv.anchored || m.pv.bottom {
+		apply()
+		return
+	}
+	items := m.items()
+	c := m.viewLayout(w, n)
+	if len(c.first) != len(items) {
+		apply()
+		return
+	}
+	top := m.paneTop(c, n)
+	r := top
+	for r < len(c.rows) && c.rows[r].item < 0 {
+		r++
+	}
+	if r == len(c.rows) {
+		apply()
+		return
+	}
+	var places []heldPlace
+	for k := c.rows[r].item; k >= 0 && c.first[k] >= 0; k-- {
+		p := heldPlace{key: items[k].key, off: top - c.last[k], write: items[k].write != nil}
+		if p.write && len(places) == 0 {
+			p.off = top - c.first[k]
+		} else if len(places) > 1 {
+			p.off = places[1].off
+		}
+		places = append(places, p)
+		if !p.write {
+			break
+		}
+	}
+	apply()
+	items = m.items()
+	for i, p := range places {
+		if len(items) == 0 {
+			return
+		}
+		k := index(items, p.key)
+		if items[k].key != p.key {
+			continue
+		}
+		c = m.layoutAround(w, k, n, 3*n)
+		row := c.last[k] + p.off
+		if i == 0 && p.write {
+			row = c.first[k] + p.off
+		}
+		m.pv.anchor, m.pv.delta, m.pv.anchored = p.key, row-c.first[k], true
+		return
+	}
+}
+
+// lastWriteRow is the last row of the writes' rows after item k, where k is
+// the newest the selection stops on (B12); -1 for none.
+func lastWriteRow(c *paneLayout, items []item, k int) int {
+	if k != stopAt(items, len(items)-1) {
+		return -1
+	}
+	for j := len(items) - 1; j > k; j-- {
+		if items[j].write != nil {
+			return c.last[j]
+		}
+	}
+	return -1
+}

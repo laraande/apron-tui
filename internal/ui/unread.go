@@ -633,11 +633,18 @@ func (m *Shell) hold(w, n int) bool {
 	if len(c.first) != len(m.items()) {
 		return false
 	}
-	top := m.paneTop(c, n)
-	if c.end == len(m.items()) && top >= len(c.rows)-n {
+	top, items := m.paneTop(c, n), m.items()
+	bottom, rule := atBottom(c, items, top, n), len(c.rows)
+	if k := m.panes[m.cur].divK; k >= 0 && c.first[k] >= 0 {
+		rule = c.first[k] - 1
+	}
+	// M4.2a6, B12: at the bottom but for writes' rows, for which the divider
+	// would leave the view, it stays, and follows what comes next.
+	if bottom && (top >= len(c.rows)-n || rule >= len(c.rows)-n) || m.pv.bottom && !bottom {
 		return false
 	}
 	m.setTop(c, top)
+	m.pv.bottom = bottom
 	return m.pv.anchored
 }
 

@@ -1428,7 +1428,7 @@ func TestUploadOutboxDropped(t *testing.T) {
 		if len(m.uploadNotes) != 1 {
 			t.Fatalf("%s: not sent: %q", name, noteText(m))
 		}
-		m.servers[0].uploads = []client.Upload{{Key: 1}}
+		m.servers[0].uploads = []upWrite{{Upload: client.Upload{Key: 1}}}
 		drop(m, made[1])
 		d.closed(t, 0)
 		if n := m.uploading(); n != 0 || len(m.uploadNotes) != 0 {
