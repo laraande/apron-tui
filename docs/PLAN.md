@@ -958,20 +958,26 @@ saves that add an `upload` to the same message are not built.
   or shown in the room by themselves. It comes after both lanes, so after all
   of M4.1 and M4.2; its order among the M4.x items is the user's to set, and
   the table's is not it. Decided: only pictures in view are fetched, never a
-  whole history, and one at a time for a server, as today. It starts with a
-  mockup and its slice list, which settle:
-  - one setting (`off`, `download`, `show`) or two;
-  - where: everywhere, or only the servers and rooms you choose, which would
-    bring `config.toml`'s first per-server section forward from M5; and
-    whether in a room open to read without joining;
-  - a size limit under the 20 MiB of `p`, and one for all of a session;
-  - `v`: the room keeps a picture at 800 by 480 at most, so `v` still
-    downloads a larger one, unless more is kept within the memory limits;
-  - that a picture you ask for goes before the automatic ones;
-  - how long one that you closed stays closed;
-  - the rows a picture takes when it comes: today what is above the newest
-    messages then moves up, which follows a key you pressed;
-  - whether a listed address on your own network counts.
+  whole history, and one at a time for a server, as today. The mockup,
+  `docs/mockups/m4.3-pictures.html`, has eight more decisions, agreed
+  2026-12-29 (the user), and the smaller rules that go with them:
+  - one setting, `auto_pictures`: `off`, `download` or `show`;
+  - in every room you joined, on all servers; a room only open to read keeps
+    the key;
+  - at most 5 MiB for a picture that loads by itself, and 200 MiB for all of
+    them until you quit; one you ask for keeps its 20 MiB;
+  - `v` downloads a picture larger than the room keeps again, as today;
+  - a picture you ask for goes at once: the one loading by itself stops, and
+    starts again after it;
+  - one that you closed stays closed until you open it or quit;
+  - its rows are kept free from the start where the server states its size;
+  - an address that leads to your own network waits for your key, except the
+    chat server's own.
+
+  Two slices, agreed the same day: **a** `download`, with the setting, its
+  row in the Preferences, the order, the limits and the rule for your own
+  network; then **b** `show`, with pictures that open by themselves, the ones
+  you closed, and the rows kept free. Until b, `show` is not accepted.
 
   The setting says its cost: with no key pressed, whoever runs a picture's
   address sees your IP address and about when you read the message; your
