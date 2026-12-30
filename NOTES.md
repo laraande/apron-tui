@@ -130,12 +130,12 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitFailsWithOthersPending`, `TestN13_OneLimitPerRoom`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadAtMinFailsWithOthersPending`, `TestN13_HalvedLimitCapsCatchUp`, `TestN13_WatchedAtMinGoesFirst`, `TestN13_LoadHalvingReachesRecovery`, `TestN13_TimedOutRecoveryOversizedHalves`, `TestN13_TimedOutPageLoadOversizedHalves`, `TestN13_TimedOutRequestSmallReplyNotHalved`, `TestN13_TimedOutRecoveryAtMinFailsTooLarge`, `TestN13_TimedOutPageLoadAtMinFailsTooLarge`, `TestN13_TimedOutRequestsBounded`, `TestN13_ForgottenRequestNotSuspect`, `TestN13_CompletedRecoveryClearsTimedOutSuspect`, `TestN13_AppliedPageLoadClearsTimedOutSuspect`, `TestN13_OtherRowFailureKeepsReason`, `TestN13_HeldLoadTimedOutAtMinFails`, `TestN13_PendingAndTimedOutReportOnce`, `TestN13_TimedOutThenPendingHalvesOnce`, `TestN13_EvictedRequestNotSuspect`, `TestN13_OtherDropsClearSuspects`, `TestN13_OtherRowPageKeepsTimedOutLoadSuspect`, `TestN13_CompletionWithoutReplyKeepsSuspect`, `TestN13_HeldRoomTrackedAgainIsFailed`, `TestN13_FailedMarkBeforeTooLargeReport`, `TestReadRoomTooLarge`, `TestReadRoomTooLargeAskedOffline`, `TestReadRoomTooLargeOtherAccount` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the same server ended a page past about 4 MB (41 records of 100 KB), 2026-12-15; the friend's server (apron-go/11) and the demo not checked; open, interim; M3.10h: also for a room read without joining |
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice`, `TestN17_TailHeldNoticeShowsTimeHandled` | open, interim |
-| N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
+| N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim; for `/upload`, no save that adds an `upload`: the file is tried again as a new message (the user, 2026-12-29; M4.2a3) |
 | N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom`, `TestServerLogCapabilitiesChanged`, `TestN19_CapabilitiesNotComparedBeforeLive`, `TestN19_RoomlessReducedFrameLogsEachConnection`, `TestServerLogCapabilitiesComparedRaw`, `TestN19_ReducedFirstFrameCatchesUpAgain` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; the friend's server (apron-go/11) not checked yet; documented, not observed: aprond's SERVER.md (apron-server-go `3b08304`) says a server without guests (`--disable-guests`, or a sign-in allowlist) sends a reduced frame before sign-in and the whole one after it |
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
 | N21 | Who expands `@&role` into mentions | upstream | M3 | `TestN21_RoleSentAsText` | open, interim; the input shows `@&role` plain and sends it as text, with a member of that name too, M3.3a1, 2026-12-19 |
 | N22 | `~server` notice for an unjoined room | observe | M2 | `TestN22_UnlistedServerNoticeLogged` | open, interim |
-| N23 | Is `write_url` always same-origin? (`pipe`, `/upload`, `send`) | observe | M4 | — | open, interim |
+| N23 | Is `write_url` always same-origin? (`pipe`, `/upload`, `send`) | observe | M4 | `TestN23_WriteOnlyToTheServersOwnOrigin` | open, interim; the write of a file checks it (M4.2a1); `write_origins` with M4.2a3; observed: aprond (`b9ca7aa`, 2026-12-29) gives one on its own origin; observe on the demo and apron-go/11 |
 | N24 | When a backward history page is invalid | upstream | M0 | `TestN24_BackwardNewestPageWithMoreIsValid`, `TestN24_BackwardPagePastBeforeIsInvalid`, `TestN24_ForwardLastPagePastBeforeAccepted` | open, interim |
 | N25 | `reply_to` snapshot as a pane message? | ours | M0 | `TestN25_EmbeddedSnapshotIsNotDelivered`, `TestN25_EmbeddedSnapshotIsNotARow`, `TestN25_QuoteTapOnSnapshotSelectsReply`, `TestN25_QuoteTapOtherRoomSaysWhich`, `TestN25_HasRowAgreesWithView`, `TestN25_HasRow` | open, interim |
 | N26 | Bounding control-function counts | upstream | M4 | — | open, interim |
@@ -217,10 +217,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`, `TestN102_StatusDroppedBeforeLive`, `TestN102_StatusFrameAgainBeforeLive`, `TestStatusMuteLimitAtSignIn`, `TestN102_QuietToldAtNewSignIn`, `TestQuietForgottenAtNewSignIn`, `TestStatusForgottenAtNewSignIn`, `TestRecordCountsAfterNewSignIn`, `TestPrefsNotKnownAfterNewSignIn`, `TestQuietKeptWithoutNewSession` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1); a new session after a sign-in from the UI starts with nothing silenced and the status not known; M3.11a: the window title counts the same, so a number may show for a moment at a start or sign-in (`TestTitleUnreadIsRecordSum`) |
 | N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally`, `TestStatusMuteLimitLineAfterDrop` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) echoes the seconds asked and sends `mute: false` at the end, 2026-12-06; observe the demo; M3.11a: the window title counts the same (`TestTitleUnreadIsRecordSum`, `TestTitleUnreadMutes`) |
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom`, `TestN104_UnmuteLineUnmutesTheRoom` | open, interim; clarification needed |
-| N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | — | open, interim; clarification needed; answered in part by `ext:media`, 2026-12-28; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
-| N106 | An upload limit learned only after the message is published | upstream | M4 | — | open, interim; clarification needed; answered in part by `ext:media` (`upload`), 2026-12-28; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
+| N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | `TestN105_ContentType`, `TestN105_UploadLimitsUnknownType` | open, interim (M4.2a1: the types, and a file of no known type refused only by `*/*` or an empty `upload`); clarification needed; answered in part by `ext:media`, 2026-12-28; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
+| N106 | An upload limit learned only after the message is published | upstream | M4 | `TestN106_UploadLimits`, `TestN106_UploadLimitsMalformed` | open, interim (the limits are read, malformed ones set none, M4.2a1); clarification needed; answered in part by `ext:media` (`upload`), 2026-12-28; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
 | N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing`, `TestN107_EditorReturnSendsNoCursor`, `TestN107_EditorReturnAndIdle` | closed; decided by the user, 2026-12-22 (M3.8a2, B15; M3.9a, B5): the return reads nothing and sends no cursor; no new idle report while the terminal is handed over |
-| N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | — | open, interim; observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
+| N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | — | open, interim; no longer needed once M4.2a3 is built: a failed upload is tried again as a new message (the user, 2026-12-29); observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
 | N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | — | open, interim; clarification needed |
 | N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI), `TestN110_AnotherAccountReplyNotEchoed` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
 | N111 | Values in `server.status` beyond `dnd` and `invisible` | upstream | M2 | `TestN111_OnlyKnownOptionalValuesOffered` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`) lists `dnd` and `invisible`, and takes each of the four in `me` (the M2.2h5 hand check, 2026-12-06); benchchat, a benchmark server in the same repository, lists `online` and `away`, 2026-12-06; observe the demo |
@@ -317,6 +317,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N203 | A name with no length limit (§3.3.1, §5.6) | upstream | M3 | `TestN203_KeptNameCut`, `TestN203_YourNameIsToldCut` | open, interim: a name is kept up to 4 096 bytes (the user, 2026-12-26: fix-kept-users-byte-cap's F2) |
 | N204 | Files in one message without an `embed_id`, or with the same one (§4.8.1, §4.8.2) | upstream | M3 | `TestN204_FilesWithoutTheirOwnID`, `TestN204_ViewPictureFollowsThePlace` | open, interim (M3.12c2; the `v` view's picture, M3.12e1): told apart by their place among the message's files; not observed |
 | N205 | Whether a client that shows `og.image` also shows its `alt`, and uses its `width` and `height` (§4.8.1) | upstream | M3 | `TestN205_PreviewAltAndSizeNotUsed` | open, interim (M3.12c2): only `url` is read; the box is worked out from the picture that came; not observed |
+| N206 | What the answer to a write means: a 2xx before the whole file is sent, a reason with no `text/plain`, a 3xx or 101 (§4.8.3) | upstream | M4 | `TestN206_EarlySuccess`, `TestN206_PutAnswers`, `TestPutRedirectNotFollowed` | open, interim (M4.2a1): any 2xx is a success whenever it comes, a reason counts only as `text/plain`, a 3xx is an error and is not followed, a 101 is a refusal; not observed |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -924,10 +925,14 @@ embed expires.
 - Interim: `pipe` retries with the same `id`. If the result has no
   `write_url`: with capability `edit`, delete the message and post it again as
   a new operation; without, stop with an error. Design §8.12.
-  `/upload` and `send` (2026-12-06) instead save the message with the
-  write-less embed left out and a new `upload` added (N108), so that a
-  caption is not deleted and posted again; without `edit`, a failure row
-  and `R`. Design §8.7, step 8.
+  `/upload` and `send` (2026-12-06) do not delete and post again, so that a
+  caption is not posted twice: such an upload has failed. With `edit`, a
+  cleanup save leaves the write-less embed out; `/upload` shows a failure
+  row with `R`. Design §8.7, step 8.
+- The user, 2026-12-29: trying a failed upload again always posts the file as
+  a new message, so `R` does that here too, and the save that adds a new
+  `upload` (N108), the interim until then, is not built (Design §8.7, the
+  note before step 8; M4.2a3).
 
 ### N19. Can a later `server` frame add or remove capabilities? (§3.1, §3.2.2)
 
@@ -1061,6 +1066,14 @@ network.
   for one run). A refusal names the origin and deletes the empty embed
   message. Design §9.7, §8.12. The same rule covers `/upload` and `send`
   (Design §8.7, §8.12): they publish local files.
+- Built (slice M4.2a1): the write of a file refuses a `write_url` that is not
+  on the server's origin, with nothing dialed, and follows no redirect.
+  `write_origins`, `--write-origin` and the deletion are M4.2a3's.
+- Observed: aprond at `b9ca7aa` gives a `write_url` on its own origin, and
+  takes the write (`TestIntegrationUploadWrite`, 2026-12-29). To observe: the
+  demo and apron-go/11.
+- Code: `internal/safeget/put.go` (`writeTarget`).
+- Tests: `TestN23_WriteOnlyToTheServersOwnOrigin`.
 
 ### N24. When is a backward history page invalid? (§4.3.2)
 
@@ -3955,15 +3968,19 @@ offers `og.image`, and how a browser treats the file when a reader opens
 
 - Question (upstream, clarification needed): should a client send
   `Content-Type` with the `PUT`, and may a server trust it?
-- Interim: send `Content-Type` from the file's extension, through a small
-  table built into apron-tui (`png`, `jpg`, `gif`, `webp`, `pdf`, `txt`,
-  `log`, `md`, `json`, `csv`, `zip`, `gz`, `mp4`, `mp3`, ...), not the
-  system's MIME files, which differ between machines. An unknown extension
-  sends no `Content-Type`, so the server can sniff.
+- Interim: send `Content-Type` from the file's extension, without regard to
+  case, through a table built into apron-tui (`png`, `jpg`, `jpeg`, `gif`,
+  `webp`, `heic`, `pdf`, `txt`, `log`, `md`, `json`, `csv`, `zip`, `gz`,
+  `mp4`, `mov`, `webm`, `mp3`, `m4a`, `wav`, `ogg`), not the system's MIME
+  files, which differ between machines. No `charset` is given. An unknown
+  extension sends no `Content-Type`, so the server can sniff.
 - Answered in part by `ext:media`: a file's type is the `Content-Type` of
   its write, and a server that lists the types it accepts refuses another
   with 415. So there a client sends one. A file whose extension we do not
-  know, sent without one, may match no pattern: to settle with `/upload`.
+  know, sent without one, may match no pattern: settled for now (slice
+  M4.2a1): it is refused only by the `*/*` pattern's `max_bytes`, or where
+  `upload` is an empty object, which accepts nothing. Otherwise the server
+  decides, with its answer to the write.
 - Also open: §5.4 has the server forbid content sniffing for live text
   only; nothing says how uploads are served, which is why "may a server
   trust it" matters.
@@ -3971,7 +3988,10 @@ offers `og.image`, and how a browser treats the file when a reader opens
   the header's type and sniffs the first bytes when there is none. To
   observe: the demo and apron-go/11.
 - Design §8.7.
-- Tests: none yet (M4).
+- Code: `internal/sendfile/type.go`, `internal/proto/upload.go`
+  (`UploadLimits.Check`).
+- Tests: `TestN105_ContentType` (`internal/sendfile`),
+  `TestN105_UploadLimitsUnknownType` (`internal/proto`).
 
 ### N106. An upload limit learned only after the message is published (§4.8.3)
 
@@ -4001,6 +4021,24 @@ message sent with no caption is left with no text and no embed.
   (§4.8.3), and an empty message stays; the failure row says so. `R` sends
   the file again. The save rules (full saves, one at a time, `invalid_params`)
   and `R` are in Design §8.7, steps 7–9.
+- Built (slice M4.2a1): the limits of `ext:media` `upload` are read; the
+  most specific pattern that matches the type decides, alone. Nothing sends
+  a file yet: the rest of the interim is M4.2a2 and M4.2a3.
+- Malformed limits, on which `ext:media` says nothing (slice M4.2a1): a
+  pattern that is no type, `type/*` or `*/*` is passed over, and where only
+  such ones are given there are no limits. So `"upload": {}` takes no file,
+  while `"upload": {"bogus": {}}` limits nothing, though "The server accepts
+  only the types that match a pattern" reads the same for both: a mistake in
+  the list should not stop every upload, and the server still decides. Limits
+  that are no object, or a `max_bytes` that is no number of 0 or more, set no
+  limit for their pattern; of two patterns that differ only in case, the
+  smaller limit counts.
+- The user, 2026-12-29: trying again always posts the file as a new message,
+  so `R` adds no `upload` to the message by a save (Design §8.7, the note
+  before step 8; M4.2a3).
+- Code: `internal/proto/upload.go`.
+- Tests: `TestN106_UploadLimits`, `TestN106_UploadLimitsMalformed`
+  (`internal/proto`); none yet for the message left empty (M4.2a2, M4.2a3).
 - Observed (aprond source at `3b08304`): `413` with `This upload is
   limited to N bytes` (20 MiB by default, and a total per message); a
   message emptied by a failed write is published again with no embed and
@@ -4008,7 +4046,7 @@ message sent with no caption is left with no text and no embed.
   15, two more limits a client learns only by failing (slow uplinks from
   the Pi). To observe: what the demo does with an emptied message.
 - Design §8.7, §8.12.
-- Tests: none yet (M4).
+
 ### N108. Does a save that adds an `upload` embed get `write_url`? (§4.8.2, §4.8.3, §4.4)
 
 §4.8.2: an embed without `embed_id` in a save is new. §4.8.3: "The result
@@ -4021,10 +4059,13 @@ save is a `message` request. But §4.4's only example result of a save is
 - Interim: `R` and the N18 path use such a save (Design §8.7, steps 8–9).
   If its result has no `write_url`, the embed it added is removed again and
   `R` falls back to a new message without the caption.
+- The user, 2026-12-29: trying a failed upload again always posts a new
+  message, so no save that adds an `upload` is built, and the interim falls
+  away with M4.2a3 (Design §8.7, the note before step 8).
 - Observed: aprond source at `3b08304` takes the same path for a new
   message and a save (`aprond/messages.go`), so yes. To observe: the demo
   and apron-go/11.
-- Tests: none yet (M4; `TestN108_SaveAddsUploadGetsWriteURL`).
+- Tests: none, as no such save is built.
 
 ### N109. When a write has failed, and when its last snapshot comes (§4.8.3)
 
@@ -6752,6 +6793,32 @@ the M3.12c2 spec review, 2026-12-27.
   description.
 - Code and test: `readEmbed` in `internal/ui/embeds.go`;
   `TestN205_PreviewAltAndSizeNotUsed`.
+
+### N206. What the answer to a write means (§4.8.3)
+
+§4.8.3: "The server answers the PUT when the write finishes", with an error
+status and a plain-text reason when it refuses or fails, and "It answers any
+other write with a 2xx status". It does not say what a 2xx means that comes
+while the file is still being sent, how a client knows the reason for plain
+text, or what a 3xx or a 101 is. Found in the M4.2a1 spec review, 2026-12-29.
+
+- Question (upstream, clarification needed): may a server answer 2xx before
+  it has the whole body, and is the upload then done? Must a reason have
+  `Content-Type: text/plain`?
+- Interim (M4.2a1): any 2xx is a success, whenever it comes; the rest of the
+  file is then not sent, and the caller can see that from the bytes counted
+  (`safeget.Progress`), which can lag for a moment after a 2xx that came for
+  the whole file. A reason is kept only where the answer is
+  `text/plain`, so that a proxy's HTML page is not shown as one; a server
+  that gives no type loses its reason, and the number is shown alone. A 3xx
+  is an error of its own and is not followed (N23); a 101 is a refusal; any
+  other 1xx is passed over.
+- Cost: with a broken server or proxy that answers 2xx early, the write
+  counts as done though the file did not arrive. The message's next snapshot
+  tells (Design §8.7, step 7), where the server sends one.
+- Code: `internal/safeget/put.go` (`Put`, `write.answer`).
+- Tests: `TestN206_EarlySuccess`, `TestN206_PutAnswers`,
+  `TestPutRedirectNotFollowed`.
 
 ## Closed
 

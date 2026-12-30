@@ -294,6 +294,41 @@ type Body struct {
 // MessageResult is the result of message (§3.5.1).
 type MessageResult struct {
 	MessageID string `json:"message_id"`
+	// Embeds are the new embeds that take a write, in the request's order
+	// (§4.8.3).
+	Embeds WriteEmbeds `json:"embeds,omitzero"`
+}
+
+// WriteEmbed is one entry of a result's embeds. WriteURL is a credential:
+// never logged, printed or put in an error.
+type WriteEmbed struct {
+	ID, Kind, WriteURL string
+}
+
+// WriteEmbeds reads a result's embeds as far as they can be read: an entry
+// that is no object, or a member of another shape, is empty, and a list that
+// is no array has no entry. So the result still gives its message_id.
+type WriteEmbeds []WriteEmbed
+
+// UnmarshalJSON reads the list; it fails for no value.
+func (w *WriteEmbeds) UnmarshalJSON(b []byte) error {
+	*w = nil
+	var list []jsontext.Value
+	if Unmarshal(b, &list) != nil {
+		return nil
+	}
+	for _, e := range list {
+		var m struct {
+			ID       jsontext.Value `json:"embed_id"`
+			Kind     jsontext.Value `json:"kind"`
+			WriteURL jsontext.Value `json:"write_url"`
+		}
+		if Unmarshal(e, &m) != nil {
+			m.ID, m.Kind, m.WriteURL = nil, nil, nil
+		}
+		*w = append(*w, WriteEmbed{ID: StringOf(m.ID), Kind: StringOf(m.Kind), WriteURL: StringOf(m.WriteURL)})
+	}
+	return nil
 }
 
 // DecodeParams decodes a notification's params into T. Absent params decode

@@ -16,6 +16,10 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/safeget"
+	"github.com/laraande/apron-tui/internal/sendfile"
 )
 
 // startAprond builds and runs ../apron-server-go with a memory store, and
@@ -177,6 +181,96 @@ func TestIntegrationGuestTail(t *testing.T) {
 			}
 		case <-ctx.Done():
 			t.Fatal("message not received")
+		}
+	}
+}
+
+// A message is posted with an upload over a raw WebSocket, the file is
+// written to its write_url, and the next snapshot has the embed's url
+// (M4.2a1; docs/DESIGN.md §8.7, steps 1, 4 and 5).
+func TestIntegrationUploadWrite(t *testing.T) {
+	addr := startAprond(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	ws, _, err := websocket.Dial(ctx, addr, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ws.CloseNow()
+	send := func(s string) {
+		if err := ws.Write(ctx, websocket.MessageText, []byte(s)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func() proto.Frame {
+		_, b, err := ws.Read(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := proto.DecodeFrame(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	reply := func(id string) proto.Frame {
+		for {
+			if f := read(); f.ID == id {
+				if f.Error != nil {
+					t.Fatalf("%s: %s", id, f.Error.Message)
+				}
+				return f
+			}
+		}
+	}
+	send(`{"method":"auth","id":"a","params":{"scheme":"guest","name":"Sender"}}`)
+	reply("a")
+	send(`{"method":"message","id":"m","params":{"room_id":"general","body":{"text":"","embeds":[{"kind":"upload","title":"note.txt"}]}}}`)
+	res, err := proto.DecodeResult[proto.MessageResult](reply("m").Result)
+	if err != nil || len(res.Embeds) != 1 || res.Embeds[0].Kind != "upload" || res.Embeds[0].ID == "" || res.Embeds[0].WriteURL == "" {
+		t.Fatalf("result: %v, %d embeds", err, len(res.Embeds))
+	}
+
+	path := filepath.Join(t.TempDir(), "note.txt")
+	if err := os.WriteFile(path, []byte("a file to send\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := sendfile.Open(path, sendfile.Env{Own: []string{t.TempDir()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.File.Close()
+	var progress safeget.Progress
+	if err := safeget.Put(ctx, addr, res.Embeds[0].WriteURL, f.File, f.Size,
+		safeget.PutOptions{ContentType: sendfile.ContentType(f.Name)}, &progress); err != nil {
+		t.Fatal(err)
+	}
+	// The answer can come a moment before the last write is counted (N206).
+	for end := time.Now().Add(5 * time.Second); progress.Sent() < f.Size && time.Now().Before(end); {
+		time.Sleep(time.Millisecond)
+	}
+	if progress.Sent() != f.Size || !progress.Began() {
+		t.Errorf("sent %d of %d", progress.Sent(), f.Size)
+	}
+
+	for {
+		frame := read()
+		if frame.Method != "message" {
+			continue
+		}
+		m, err := proto.DecodeParams[proto.Message](frame)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m.MessageID != res.MessageID || m.Body == nil {
+			continue
+		}
+		embeds, _ := m.Body.Embeds.Get()
+		if len(embeds) == 1 && proto.ReadEmbed(embeds[0]).URL != "" {
+			return
+		}
+		if len(embeds) == 0 {
+			t.Fatal("the upload was dropped")
 		}
 	}
 }

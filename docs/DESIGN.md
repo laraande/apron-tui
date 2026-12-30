@@ -86,7 +86,7 @@ What we do with each extension of the spec (`extensions/` upstream, read at
 |---|---|
 | `ext:command_list` | Used: the `/` popup (D§8.8). |
 | `ext:settings` | `read_cursors` used (D§4.5). `read_receipts` not read: nothing here shows others' cursors. `private_rooms` not read: past the limit the server refuses. |
-| `ext:media` | `origins` used for picture previews (D§8.10). `upload` with `/upload` (M4). `avatar` and `emoji` not read. |
+| `ext:media` | `origins` used for picture previews (D§8.10). `upload`'s limits are read (slice M4.2a1); `/upload` applies them (M4). `avatar` and `emoji` not read. |
 | `ext:markdown` | Tables, strikethrough and bare links drawn (D§10.1). Spoilers and task lists: BACKLOG, "Spoilers and task lists in messages". |
 | `ext:editors` | Not yet: BACKLOG, "Say who edited a shared message". |
 | `ext:permissions` | Not yet: BACKLOG, "Offer only what the server lets you do" (N175). |
@@ -116,13 +116,14 @@ internal/addr/       server address helpers: normalization, loopback test, label
 internal/auth/       account store (token, scheme), OAuth/PKCE sign-in helpers: URL, listener, redirect and paste parsers
 internal/signin/     the sign-in flow of login and the UI: prompts, keys, the page, storing the account; cmd keeps the flags
 internal/persist/    checkpoints and read cursors on disk (XDG state dir)
-internal/safeopen/   opens and reads the config and state files: refuses a file that is not regular without waiting on it, caps the size; a leaf, imported by config and persist only
+internal/safeopen/   opens and reads the config and state files: refuses a file that is not regular without waiting on it, caps the size; a leaf, imported by config, persist and sendfile only
 internal/config/     config file, server list, flags (XDG config dir); the settings table and the starter config.toml
 internal/sanitize/   the only producer of screen-safe text; confusable skeleton; safe URL form
 internal/out/        the only writer of server data to stdout/stderr for the CLI commands; takes sanitize.Safe and render.Line
 internal/debuglog/   the --debug frame log and the UI's read-state log (reads.log): redacts secrets, escapes through sanitize, opens its private files through persist and rotates them itself; imported by cmd only (and client's tests)
 internal/render/     markdown and message rendering to styled lines
-internal/safeget/    the one HTTPS GET of a server's media URL: origin (the server's and those it lists, M3.12d), redirect and credential rules, size and time caps, URL-free errors (D§9.5, D§9.6); built for preview (M3.12b, docs/briefs/M3.12b.md)
+internal/sendfile/   the file that `/upload` sends: opened once and checked (regular, none of apron-tui's own), its path as the system gives it, its media type (slice M4.2a1, `docs/briefs/M4.2a1.md`)
+internal/safeget/    the one HTTPS PUT of a file to a server's write_url (slice M4.2a1, `docs/briefs/M4.2a1.md`), and the one HTTPS GET of a server's media URL: origin (the server's and those it lists, M3.12d), redirect and credential rules, size and time caps, URL-free errors (D§9.5, D§9.6); built for preview (M3.12b, docs/briefs/M3.12b.md)
 internal/preview/    an og.image through safeget: header check, decode (PNG, JPEG, WebP, a GIF's first frame), limits, one decode at a time (M3.12b), then made small (M3.12c1), or for the `v` view copied at its own size (M3.12e1); `client` calls it when the UI asks: on `p` (M3.12c2), and for the view's picture (M3.12e1)
 internal/livetext/   HTTPS GET of live text, append edits, PUT writer (for pipe), URL-free errors
 internal/vtembed/    VT emulator wrapper: pre-filter, bytes in, compact cell grid out
@@ -148,10 +149,11 @@ out                        ──> render, sanitize
 debuglog                   ──> addr, persist, sanitize
 config                     ──> safeopen
 preview                    ──> safeget
-safeget                    ──> addr
+safeget                    ──> addr, sanitize
 render                     ──> sanitize
 auth                       ──> addr, persist
 persist                    ──> safeopen
+sendfile                   ──> safeopen
 store                      ──> proto
 addr, archtest, notify, proto, sanitize, safeopen,
 testutil/fakeserver, testutil/hostile
@@ -177,13 +179,14 @@ Rules that tests enforce (`internal/archtest`):
   `signin` import `out`, and only `cmd` imports `debuglog`.
 - `proto`, `store`, `addr`, `auth`, `persist`, `client`, `livetext`,
   `safeget`, `preview` import no Charm package and nothing from `ui`,
-  `render`, or `vtembed`.
-- `safeopen` imports nothing of this module, and only `config` and `persist`
-  import it: the one place that opens and reads the config and state files
-  (§9.6). No non-test file of `config`, `persist` or `auth` calls
-  `os.ReadFile`, `io.ReadAll`, `ioutil.ReadFile`, `ioutil.ReadAll` or
-  `fs.ReadFile`, or dot-imports their packages; the one uncapped call left
-  is safeopen's own `io.ReadAll` on a reader it caps (`ReadCapped`).
+  `render`, or `vtembed`; `sendfile` imports no Charm package either.
+- `safeopen` imports nothing of this module, and only `config`, `persist`
+  and `sendfile` import it: the one place that opens and reads the config and
+  state files (§9.6), and that opens a file to send (D§8.7). No non-test
+  file of `config`, `persist` or `auth` calls `os.ReadFile`, `io.ReadAll`,
+  `ioutil.ReadFile`, `ioutil.ReadAll` or `fs.ReadFile`, or dot-imports their
+  packages; the one uncapped call left is safeopen's own `io.ReadAll` on a
+  reader it caps (`ReadCapped`).
 - `proto` imports only the standard library. It defines a `Transport` interface
   (`ReadFrame`, `WriteFrame`, `Close`). The WebSocket implementation lives in
   `client`, so `proto` tests need no network.
@@ -249,7 +252,10 @@ Why the extra packages:
 - `safeget` holds the GET rules once: `preview` uses it
   first, `livetext` from M4. Neither it nor `preview` imports Charm, `ui`,
   `render` or `vtembed`; `preview` is apart so that its decoder is fuzzed
-  without HTTP.
+  without HTTP. The PUT of a file is in `safeget` too: it stands on the GET's
+  rule for the address and on its transport. `safeget` imports `sanitize` only
+  to tell whether a refusal's reason, once sanitized, holds a part of the
+  `write_url` (D§9.7); it still gives the reason unsanitized.
 - `livetext` and `vtembed` are separate so that the terminal fixtures run
   without HTTP, and the HTTP rules (https only, no credentials) are in one place.
 - `debuglog` is separate from `client` so that the core packages know
@@ -1348,6 +1354,8 @@ inside a segment (N37).
 | `append` text shown per embed | 256 KiB | The start is cut and marked `[truncated]` (D§8.10). | (planned) | (planned) |
 | Terminal embeds | D§9.4 | | (planned) | (planned) |
 | One image preview (D§8.10): bytes fetched, bytes of the answer's headers, pixels its header states, time of the fetch and the decode (the wait for a decode not counted), memory of one decode | 20 MiB; 64 KiB; 25 000 000; 30 s; 320 MiB (slice M3.12b, `docs/briefs/M3.12b.md`). The memory is the most the decode allocates, but for a PNG's garbage (below), worked out from the file before it, for the sender picks the bytes a pixel takes. So these are refused under 25 million pixels: a progressive JPEG over about 22.2 million (4:2:2), 17.6 million (4:4:4), 18.5 million (CMYK with two parts sampled at half) or 13.9 million (other CMYK); a 16-bit PNG over about 20.9 million, or 13.9 million interlaced, less with a large file (18.8 and 12.5 million at 20 MiB); an 8-bit PNG only when very wide: one row over about 13.9 million, two over 20.9 million, interlaced under a dozen rows over 11.9 (one row) to 24 million, and at 25 million pixels with a file of over 16 MiB also three rows, or interlaced and wider than about 26,000 pixels (`TestWidePNGs`); a lossless WebP over about 17.1 million, and a lossy one with alpha over about 12.5 million, less by the file's own size (14.0 and 10.2 million at 20 MiB), for either can hold 218 MB of Huffman tables whatever its size. A WebP counts as long as it says it is, for that much is taken before it is read. The other common kinds reach 25 million (`TestLargestPictures`). A PNG with another chunk before its header counts as 16-bit and interlaced, a WebP whose chunks can't be followed to its picture as one with alpha. For a PNG, twice what it uses is counted: its file can have small tables and buffers made again and again, and Go lets such garbage grow by about as much as is in use before it collects it. In use is what the whole program holds, not only the picture, and the rest of it is not counted: a PNG of 1 by 1 pixel and 19 MiB of empty chunks, counted as 34 MiB, grew the heap by 36 MiB in a program with nothing else, and by 233 MiB in one that held 200 MiB. The pictures kept (the row below) are in use too, so beside them that garbage can grow the heap by about as much again. Go may still hold the last picture's garbage beside it. A preview in the room is then kept at 800 by 480 pixels at most (the `v` view's picture at its own size: its row below), its shape unchanged, each side at least 1, never enlarged, as 4 bytes a pixel, each the mean, by alpha, of the pixels it stands for (`preview.MaxWidth`, `preview.MaxHeight`, `TestShrinkSizes`; slice M3.12c1, `docs/briefs/M3.12c1.md`). It is made small while the decode's turn is still held, so at most one decoder's picture is in memory, beside the `v` view's kept one; that, like the end of a decode, does not count towards the 30 s. | No picture: `preview`'s error says `too large`, or `no answer` when the time ends before the last byte or the answer's headers are over their limit; the UI says it in a line `no preview: …` under the card (M3.12c2). | `preview.MaxBytes`, `preview.MaxPixels`, `preview.Timeout`, `preview.MaxMemory`, `safeget.maxHeaderBytes` | `TestFailureWords`, `TestDecompressionBombs`, `TestReadsAreSmallAndStop`, `TestDecodeMemoryLimit`, `TestDecodeMemoryCounted`, `TestLargestPictures`, `TestWebPPart`, `TestHeaderLimit` |
+| The write of a file (D§8.7; slice M4.2a1, `docs/briefs/M4.2a1.md`): bytes of a refusal's reason, bytes of the answer's headers, bytes of the `write_url`, bytes the system holds that the other side has not got | 4 KiB; 64 KiB; 8 KiB; about 512 KiB (a send buffer: Linux may allow less, or up to twice that) | A longer reason is dropped, and the refusal gives its number alone; longer headers are `no answer`; a longer `write_url` is `the server gave no address to write to`, with nothing dialed; past the send buffer the write waits. The file itself has no limit of ours: it is read as it is sent. | `safeget.maxReason`, `safeget.maxHeaderBytes`, `safeget.maxWriteURL`, `safeget.sendBuffer` | `TestN206_PutAnswers`, `TestN23_WriteOnlyToTheServersOwnOrigin`, `TestPutSendBuffer` |
+| Entries looked at under the config and state directories, to tell that a file to send is none of apron-tui's own (D§8.7; slice M4.2a1, `docs/briefs/M4.2a1.md`) | 10 000, all the directories together | The listing stops, and the file is refused: `can't tell if <path> is one of apron-tui's own files`. | `sendfile.maxEntries` | `TestOpenOwnFilesCannotBeTold` |
 | Image previews kept, all servers (slice M3.12c1, `docs/briefs/M3.12c1.md`) | 64 MiB, counted by the pictures' pixels, 4 bytes each: 43 of the largest. A PNG's decode can grow the heap by about as much again as they take (the row above) | Those longest out of view are dropped first; one in view never is, also when that leaves the limit passed, which the screen's size bounds. A dropped one is fetched again when back in view while still open (M3.12c2). | `client.MaxPictureBytes` | `TestPicturesKept`, `TestPicturesLimit`, `TestPicturesProperty` |
 | The `v` view's picture, one for the whole program (D§8.10; slice M3.12e1, `docs/briefs/M3.12e1.md`), and its pieces while it is enlarged (slice M3.12e2, `docs/briefs/M3.12e2.md`) | At its own size, 4 bytes a pixel, never made small: at most 25 000 000 pixels, the most a preview may have, so at most 96 MiB. It is held beside the 64 MiB above and not counted there. The decode that makes it takes up to 320 MiB (the fetch row above), and while it is copied to 4 bytes a pixel the decoder's own picture and the copy are both held, and nothing more for a very wide one. While it is shown, Bubble Tea also keeps it fitted to its box (`picture.canvas`, `image_render.go` of `charm.land/bubbletea/v2`): 4 bytes a pixel, the box's cells (at most 297 by 297) times the pixels it draws in each (the cell's own; 1 by 2 with half-blocks). The box is wider and higher than the picture by less than a cell at most, so that canvas is at most about 96 MiB more. Enlarged (slice M3.12e2, `docs/briefs/M3.12e2.md`), no other copy of the picture is made: Bubble Tea keeps a canvas for each piece on screen, and for those seen last as many as have no more cells than one screen, about two screens of cells in all beside the pieces that stick out past its edges (on a full Retina screen about 60 MB in apron-tui, and as much in the terminal); with sixel and iTerm2 images one canvas of what is on screen. What is encoded from it for the terminal is held beside it while it is sent, and with Sixel and iTerm2 as long as the canvas | One past the pixel limit is `too large`. It is let go when the view closes, or goes to the text or to another file, before the next one is asked for. | `preview.MaxPixels` | `TestKeptAtItsOwnSize`, `TestViewHoldsOne`, `TestViewPiecesBound` |
 | Image previews one `p` opens for a message (D§8.10) | 10 | The first ten files that have a preview open; the cards after them keep only `o: link`. | `ui.maxPreviews` | `TestPreviewFirstTen` |
@@ -1925,7 +1933,8 @@ Rules:
   built from the latest snapshot, not stored as intents; a queue of their
   own per message, which never holds the room's queue; one rebuild on
   `invalid_params`; each build a new `id`, and an unconfirmed one resent
-  with its `id` first.
+  with its `id` first. The retry saves are not built (the user,
+  2026-12-29; D§8.7, the note before step 8).
 - **Identity** (§1.2: deduplication is per `user_id`). When `you.user_id`
   differs from an entry's `user_id`, the entry becomes `failed: signed in as
   another user` and is never sent on its own. `Enter` opens its menu,
@@ -5084,32 +5093,53 @@ that matches a spec request (`/join`, `/leave`, ...) still goes as that
 request (C.3, §4.1). No code handles `actions` embeds before M3/M4;
 this is the rule they follow (slice M2.3f, NOTES N116).
 
-**Sending a file** (`/upload`). The file must be on the machine that runs
+**Sending a file** (`/upload`). Slice M4.2a1 (`docs/briefs/M4.2a1.md`) built
+what is below the screen: the open and its checks (step 1), the type and the
+server's limits, the result's `write_url` (step 4) and the write (step 5).
+Nothing calls it yet. The file must be on the machine that runs
 apron-tui: under rex the phone or the Mac is often another machine, so a
 path that a terminal pastes after a drag and drop, or a file on the phone,
 cannot be sent. A path that is not found says so, with the host name:
 `not found on pi5: /Users/ada/shot.png (the file must be on this machine)`.
 
-1. `<path>` is taken relative to the directory apron-tui started in; `~`
-   expands; quotes allow spaces. `Tab` completes it. The file is **opened
+1. `<path>` is taken relative to the directory apron-tui started in; a
+   leading `~/`, or `~` alone, is the home directory, and `~name` is not
+   expanded; quotes allow spaces. Where the start directory is not known, a
+   relative path is refused. `Tab` completes it. The file is **opened
    once**, before anything else, without blocking and without taking a
    terminal (`O_NONBLOCK|O_NOCTTY`: a FIFO cannot hang the open, and a tty
    path cannot become `send`'s controlling terminal). The checks that
    decide are made on what was opened:
    - `fstat` on the open descriptor: it must be a regular file (no
      directory, device, or FIFO: reading `/dev/zero` never ends). The size
-     in step 2 comes from it.
+     in step 2 comes from it. An empty file is taken, a symlink is followed,
+     and there is no size limit of our own. A file whose size is given as 0
+     but that has a first byte, as files in `/proc` do, is refused
+     (`can't open <path>: the system doesn't give its size`): it would be
+     sent empty.
    - The file must not be one of apron-tui's own, which hold the account
      token: the descriptor's device and inode must not be those of any
      file under the state or config directories (D§6.2), at any depth,
-     listed when the check runs. This also covers a symlink, `..`, a
-     symlinked parent directory, and a hard link. The path's real path
-     (`filepath.EvalSymlinks`) under those directories gives an early,
-     readable refusal only; it does not decide.
+     listed after the open, and its path, as resolved
+     (`filepath.EvalSymlinks`) or as read from the descriptor, must not be
+     under one of them. Either refuses. This also covers a symlink, `..`, a
+     symlinked parent directory, and a hard link. The directories themselves
+     may be symlinks, and a symlink inside counts as what it points to.
+   - Where that cannot be told, the file is refused: a directory or an entry
+     there that cannot be read, or more than 10,000 entries. An entry gone
+     by the time it is looked at is passed over, as is a missing config or
+     state directory and a loop of symlinks. A caller that names no config
+     or state directory, or an empty one, gets the same refusal.
    - The name in step 2 is read from the descriptor (`/proc/self/fd/N` on
      Linux, `F_GETPATH` on macOS), so the question names what was opened.
+     Where it cannot be read, or no longer leads to the opened file, the
+     file is refused (`<path> changed while it was opened`).
    - The same descriptor is what step 5 reads, so a file swapped for
      another after the question (in `/tmp`, say) is not what gets sent.
+   - The server's limits (`ext:media` `upload`) refuse a file whose type no
+     pattern matches, or one over the deciding `max_bytes`, before the
+     message of step 3 is sent, so nothing is posted for it; a file of no
+     known type is refused only by `*/*` or an empty `upload` (N105, N106).
 2. The input asks first, every time, as the upload publishes the file to the
    room: `send shot.png (2.1 MB) to #general? y/N`. The default is no. When
    the file opened is not at the path typed (a symlink), the question names
@@ -5122,15 +5152,27 @@ cannot be sent. A path that is not found says so, with the host name:
    `embeds` is one `upload` with `title` the base name of the file, through
    `sanitize.Outgoing`. The full path is never sent.
 4. The result's `embeds` gives `write_url`. Its origin is checked as `pipe`
-   checks it (D§9.7, the same `write_origins`). Refused: nothing is
+   checks it (D§9.7, the same `write_origins`; until slice M4.2a3 the
+   server's own origin only). Refused: nothing is
    written; with `edit` the embed is removed by a cleanup save (step 9; a
    caption is kept), and without it nothing is sent and the server drops the
    embed when its write does not start in time (§4.8.3). A local notice names the origin and how to allow it, as `pipe` does
    (D§8.12).
 5. The file is the body of one `PUT` (D§9.5), with `Content-Length` from the
-   file's size and `Content-Type` as N105 says. A file that changes size
-   while it is read fails the write. Reading is streamed: the file is never
-   held in memory.
+   file's size and `Content-Type` as N105 says. A file that changes size while
+   it is read fails the write, before its last bytes are given to the
+   connection. Reading is streamed: the file is never held in memory.
+   Connecting may take 30 s; after that the write fails when for 2 minutes
+   neither a byte was taken nor an answer came, and the reason of a refusal may
+   take 10 s to read. The system holds at most about 512 KiB that the other
+   side has not got (up to twice that on Linux), so the 2 minutes do not end
+   a write whose last bytes are still on their way over a slow line, as long
+   as the line carries more than about 5 KiB/s (about 10 KiB/s where Linux
+   holds twice as much). A read of the file that hangs (a
+   network mount), or the look at its size before the write connects, holds up
+   neither a cancel nor the 2 minutes, after which the write fails with `the
+   file could not be read`. An answer counts whenever it comes, a 2xx before
+   the whole file is sent too (N206).
 6. While it runs, the message's row shows `↑ shot.png  1.2 of 2.1 MB`. It
    runs in the background: rooms can be switched. `x` on the row cancels it
    (after a cancel the client still waits for the snapshot, step 7: a write
@@ -5174,6 +5216,12 @@ cannot be sent. A path that is not found says so, with the host name:
      settles the outcome still does, and withdraws `R`. A `PUT` still
      running across a reconnect is not unknown: its own answer, and the
      snapshots after the reconnect, settle it.
+   **Not built as written below** (the user, 2026-12-29; docs/PLAN.md,
+   M4.2): trying a failed upload again always posts the file as a new
+   message, also where its caption stayed in the first one. So the saves of
+   steps 8 and 9 that add a new `upload` to the same message, with their
+   fallback (N108), go; the cleanup saves stay. Slice M4.2a3 corrects both
+   steps.
 8. A retry of the `message` request after a dropped connection keeps its
    `id` (§1.2, D§5.4). An entry that became `failed` because its retry
    expired (D§5.4; not one with an error result, which was not run, nor
@@ -7185,7 +7233,7 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
 |---|---|
 | WebSocket | `wss://`. `ws://` only to loopback, or after the user says yes or with `--insecure` (D§5.2, N79). Redirects refused through our own `CheckRedirect` (D§5.2). No `Origin`. TLS verification is never turned off. |
 | `GET` live text `url` (§4.8.5) | `https` only (`http` only when the server address itself is loopback). Only when the URL's origin is the server's origin (§4.8.5 "SHOULD NOT connect to live text URLs on other origins", §5.5). No cookies, no `Authorization`, no token, no redirects, no proxy credentials. Read as a stream; UTF-8 decode without BOM, invalid bytes to U+FFFD. |
-| `PUT` `write_url` (§4.8.3, `pipe`, `/upload`, `send`) | The same scheme rule, **the server's origin or one listed in `write_origins`, and no redirects** (D§9.7). No credentials: the URL is the credential. Error status: show the plain-text reason, sanitized. |
+| `PUT` `write_url` (§4.8.3, `pipe`, `/upload`, `send`; the write of a file built in slice M4.2a1, `docs/briefs/M4.2a1.md`, `internal/safeget`) | The same scheme rule, **the server's origin or one listed in `write_origins`, and no redirects** (D§9.7; `write_origins` is slice M4.2a3's, so for now the server's origin only). A URL over 8 KiB is refused as none. No credentials: the URL is the credential. One request, no proxy, TLS verified, nothing sent twice. Connecting may take 30 s; then 2 minutes with no byte taken and no answer fails it, with no limit on the whole; the connection's send buffer is about 512 KiB, so that bytes on their way over a slow line do not use up those 2 minutes, as long as it carries more than about 5 KiB/s (about 10 KiB/s where Linux holds twice as much); a 1xx answer changes nothing. What the server sends before the request's headers are written is not read until they are. Error status: show the plain-text reason, sanitized (read for at most 10 s and 4 KiB). |
 | `GET` `og.image.url` of an `upload` (§4.8.1; the GET built in slice M3.12b, `docs/briefs/M3.12b.md`, `internal/safeget`; asked for in turn and kept, slice M3.12c1, `docs/briefs/M3.12c1.md`; asked for by `p`, slice M3.12c2, `docs/briefs/M3.12c2.md`) | Only for a preview the user opened with `p` (D§8.10): then, and again when a dropped one is back in view while it is still open; and for the `v` view's picture, asked for by `p` or by a `v` after `p`, then by `Tab` or `Shift+Tab` for another file and by `Enter` for a failed one again (slice M3.12e1, `docs/briefs/M3.12e1.md`), again at its own size unless the room keeps it so. Whatever `og.image.url` names, also the shared file itself; nothing else of an embed. `https` only (`http` only when the server address itself is loopback), on the server's origin (that of its WebSocket address) or one listed in its newest `server` frame's `ext.media.origins` with `ext:media` (slice M3.12d, `docs/briefs/M3.12d.md`), scheme, host and port compared once normalized, a relative URL not resolved: N201; no user name or password. A listed entry is a scheme, a host and at most a port, nothing more; a loopback one counts only when the server address is loopback, with `http` or `https`, and `http` counts for no other host; an entry on `0.0.0.0`, `::`, or the IPv4-mapped form of those or of `127.0.0.0/8` never counts (interim: N201); any other, this machine's own network address or a name that leads to it among them, counts over `https`, which needs a certificate valid for it. A URL that meets none of this has no preview and is not requested, and from a `ws://` server that is not loopback nothing is fetched at all. The list is that of the newest frame, through a reconnect; a picture drawn before its address left the list stays until closed (D§8.10). One GET: no cookies, no `Authorization`, no token, no `Referer`, no proxy, no redirect followed, no compressed answer asked for or unpacked, TLS verified, `localhost` names dialed as the WebSocket's are, nothing retried, nothing written to disk. At most 20 MiB, 64 KiB of headers and 30 s; the picture's stated size is checked before it is decoded. Kept in memory only. |
 | Other `og` media, avatars, upload contents (but for a file that its `og.image.url` names: the row above) | Never fetched: our rule, stricter than the spec: §4.8.1 only keeps `og` media to the server's origin, and `ext:media` to the ones it lists, and §4.8.7 leaves avatar sources to the client. |
 | Sign-in page | Opened in the system browser only, or shown for the user to open; `https` or loopback `http` (§4.12.1, §4.12.2). |
@@ -7213,9 +7261,10 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   newer apron-tui wrote it: to know, `persist.streamVersion` scans the whole
   file through a 64 KiB buffer, the one read of a file over its limit, which
   holds no more than that buffer. `--debug` and
-  `reads.log` are opened for append the same way. `internal/safeopen` is a leaf,
-  imported by `config` and `persist` only; the owner and mode rules above stay
-  with each of them.
+  `reads.log` are opened for append the same way. `internal/safeopen` is a
+  leaf, imported by `config` and `persist`, with each of which the owner and
+  mode rules above stay, and by `sendfile`, which opens the file to send with
+  it (D§8.7).
 - **The config directory** (V-S-7). `config.toml` and `servers.toml` decide
   which servers are dialed and which origins `pipe` may write to, so another
   user must not be able to change them. Each file, and the directory, must be
@@ -7239,7 +7288,8 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   print a capability URL. One helper, `safeget.Redact` (built in M3.12b),
   unwraps `*url.Error` and keeps the URL's origin at most. Every error from
   `safeget`, `preview` and `livetext` passes through it before it is shown,
-  printed, or logged.
+  printed, or logged. The PUT of a file returns fixed words and keeps no
+  cause of the transport's, so it holds no URL to take out.
 - **The read-state log** (`logs/<key>/reads.log`, D§6.2) is always on in
   the UI. It is written by the same code as `debug.log` (the `opened`
   header, `run` on every line, redaction and ASCII escaping, the same
@@ -7383,6 +7433,13 @@ are the careful ones.
 - A child that runs as the same user can still read `account.json` from the
   disk. That cannot be prevented for the user's own command, and it is not
   a path by which a server or a room member gets anything.
+- **A write's errors** (slice M4.2a1, `docs/briefs/M4.2a1.md`) hold no path
+  or query of the `write_url`. The server's reason is kept apart from the
+  error's own text, and is dropped when it holds the URL's path (but `/`),
+  its query, or a part of the path or a value of the query of 8 characters or
+  more, as written or unescaped, in the text as sent or in any of the forms
+  `internal/sanitize` gives it: that removes escape sequences and controls,
+  so a secret split by one would be whole again on the screen.
 - **`write_url`** (decision D3) must be on the server's origin, over `https`
   (or `http` when the server address is loopback), and the `PUT` follows no
   redirects. Otherwise a hostile server could aim the upload of local output
@@ -8040,7 +8097,9 @@ Recovery is built and proven headless first, then the shell on top.
   two cleanups of one message are sent one after the other; an
   `invalid_params` is rebuilt once; a tombstone ends the wait with nothing
   sent; after a reconnect without `history` the row says `unknown`; a
-  result without `write_url` gives one save that adds a new `upload` (N18,
+  result without `write_url` gives a failure row, no save that adds an
+  `upload`, and `R` that posts the file as a new message (changed from one
+  save that adds a new `upload` by the user's decision of 2026-12-29: N18,
   N108); the snapshot with `url` arriving before the 2xx shows the card;
   an entry failed by an expired retry says `may have been sent` and is
   retried with the same `id`; a `PUT` still running across a reconnect
