@@ -1,22 +1,22 @@
 {
  "date": "2026-12-30",
- "commit": "e7f42e3af845b8639c94a7f862c7c4d11fb2e397",
+ "commit": "c0b8c761da11b42b5566b36488ddf3dff461ae13",
  "lines": {
   "ci": 1601,
-  "docs": 76903,
+  "docs": 77131,
   "integration": 1993,
-  "production": 63754,
-  "testdata": 27090,
+  "production": 64115,
+  "testdata": 27157,
   "testinfra": 3287,
-  "tests": 178286,
+  "tests": 179578,
   "tooling": 22215,
   "website": 22622
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 29647,
-   "tests": 83682
+   "code": 30008,
+   "tests": 84974
   },
   {
    "path": "internal/client",
@@ -137,8 +137,8 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3767,
- "avg_cyclo": 5.24,
+ "funcs": 3790,
+ "avg_cyclo": 5.25,
  "hot": [
   {
    "score": 106,
@@ -165,6 +165,18 @@
    "at": "internal/client/people.go:405"
   },
   {
+   "score": 61,
+   "pkg": "ui",
+   "func": "(*Shell).layoutItems",
+   "at": "internal/ui/pane.go:783"
+  },
+  {
+   "score": 61,
+   "pkg": "ui",
+   "func": "(*Shell).settle",
+   "at": "internal/ui/select.go:307"
+  },
+  {
    "score": 60,
    "pkg": "main",
    "func": "tailWith",
@@ -181,12 +193,6 @@
    "pkg": "ui",
    "func": "(*Shell).helpRows",
    "at": "internal/ui/help.go:281"
-  },
-  {
-   "score": 60,
-   "pkg": "ui",
-   "func": "(*Shell).layoutItems",
-   "at": "internal/ui/pane.go:754"
   },
   {
    "score": 59,
@@ -211,12 +217,6 @@
    "pkg": "client",
    "func": "(*loop).liveRoomUpdate",
    "at": "internal/client/live.go:362"
-  },
-  {
-   "score": 56,
-   "pkg": "ui",
-   "func": "(*Shell).settle",
-   "at": "internal/ui/select.go:288"
   },
   {
    "score": 55,
@@ -258,7 +258,7 @@
    "score": 46,
    "pkg": "ui",
    "func": "(*Shell).addDone",
-   "at": "internal/ui/signin.go:574"
+   "at": "internal/ui/signin.go:577"
   },
   {
    "score": 45,
@@ -300,13 +300,13 @@
    "score": 42,
    "pkg": "ui",
    "func": "(*Shell).update",
-   "at": "internal/ui/shell.go:1026"
+   "at": "internal/ui/shell.go:1030"
   }
  ],
  "biggest": [
   {
    "file": "internal/ui/pane.go",
-   "lines": 1384
+   "lines": 1426
   },
   {
    "file": "internal/client/outbox.go",
@@ -318,7 +318,7 @@
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1211
+   "lines": 1215
   },
   {
    "file": "internal/ui/input.go",
