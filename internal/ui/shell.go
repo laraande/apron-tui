@@ -418,7 +418,7 @@ type Shell struct {
 	edit *editDraft
 	// slash is the command line open over the draft, nil for none, and
 	// ranAt when a command ran or the line ended other than by your Esc,
-	// Backspace or Ctrl+U: Enter waits settleTime after it
+	// Backspace, Ctrl+U or Ctrl+K: Enter waits settleTime after it
 	// (commandline.go, M4.1a2 B8).
 	slash    *slashLine
 	ranAt    time.Time
@@ -727,7 +727,14 @@ type Shell struct {
 	// wrote: the update wrote into the draft; typing is what of the
 	// message draft was last handed to the sessions, and setTyping takes
 	// that, in tests (typingsend.go, slice M3.9b2).
-	wrote      bool
+	wrote bool
+	// yank is what Ctrl+Y puts back, one for every text, in memory only;
+	// yankLeft and yankAt are the text and cursor the deletion left, and
+	// killedAt when Ctrl+K last deleted (undo.go; slice M4.1d1, B9, B11).
+	yank       []rune
+	yankLeft   []rune
+	yankAt     int
+	killedAt   time.Time
 	typing     typingDraft
 	setTyping  func(i int, room string)
 	focusOutAt time.Time
@@ -792,7 +799,7 @@ type Shell struct {
 	askCmds func(i int) (uint64, bool)
 
 	// mouseOff: mouse capture is off for the session, by config.toml's
-	// mouse or Ctrl+Y and /mouse; pressed: the left button's press a tap
+	// mouse or /mouse; pressed: the left button's press a tap
 	// may end (mouse.go, slice M2.4g).
 	mouseOff bool
 	pressed  *mousePress
@@ -1052,6 +1059,7 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 			m.inputs++                // M4.1c, B6
 			m.inputAfterLink("")      // M3.10a3, B11
 			m.menuEnter = time.Time{} // M4.1e2, B10: as another key
+			m.killedAt = time.Time{}  // M4.1d1, B9
 		}
 		return m.mouse(msg.(tea.MouseMsg)) // mouse.go, slice M2.4g
 	case signInDone:
@@ -1062,6 +1070,7 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		m.inputs++                // M4.1c, B6
 		m.inputAfterLink("")      // M3.10a3, B11
 		m.menuEnter = time.Time{} // M4.1e2, B10: as another key
+		m.killedAt = time.Time{}  // M4.1d1, B9
 		if m.welcome && m.top() != modeConfirm {
 			// The first line only: an address has none after it. While the
 			// N79 question is open the paste is left out (below), as typed

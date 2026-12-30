@@ -517,7 +517,7 @@ func TestPreviewTapWhereNothing(t *testing.T) {
 	ref, _ := picShell(Options{}, 100, 30, recs...)
 	x, y := cellOf(t, ref, "p: preview", 0)
 	for name, set := range map[string]func(t *testing.T, m *Shell){
-		"mouse off": func(_ *testing.T, m *Shell) { keys(m, "ctrl+y") },
+		"mouse off": func(_ *testing.T, m *Shell) { slashMouse(m) },
 		"help":      func(_ *testing.T, m *Shell) { keys(m, "esc", "?") },
 		"question": func(_ *testing.T, m *Shell) {
 			feed(m, tea.PasteMsg{Content: strings.Repeat("line\n", 30)})

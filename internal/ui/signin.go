@@ -156,7 +156,7 @@ func (m *Shell) runSignIn(i int, addr string, insecure bool, add *addLine) tea.C
 	if a == nil || a.SignIn == nil || a.Connect == nil {
 		why := noSignInHere(addr)
 		if fromWelcome(i, add) {
-			m.welcomeSays = []string{why} // under the field: only Ctrl+Y's notice shows on the welcome screen
+			m.welcomeSays = []string{why} // under the field: the status bar says `no servers`
 			return nil
 		}
 		return m.sayErr(why)

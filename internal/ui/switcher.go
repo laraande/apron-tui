@@ -522,8 +522,8 @@ func (m *Shell) openSwitcher() {
 	m.askThreadsOfView()
 }
 
-// switchKey handles a key while the switcher is open. Ctrl+C, Ctrl+L,
-// Ctrl+T and Ctrl+Y (slice M2.4g) work as anywhere (Ctrl+C always quits,
+// switchKey handles a key while the switcher is open. Ctrl+C, Ctrl+L
+// and Ctrl+T work as anywhere (Ctrl+C always quits,
 // docs/DESIGN.md §8.2).
 func (m *Shell) switchKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	if k == "esc" || lookupAnywhere(k) == actSwitcher {
@@ -576,7 +576,7 @@ func (m *Shell) switchKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		return nil
 	}
 	switch a := lookupAnywhere(k); a {
-	case actQuit, actRedraw, actReconnect, actMouse:
+	case actQuit, actRedraw, actReconnect:
 		cmd, _ := m.do(a, k, msg)
 		return cmd
 	}

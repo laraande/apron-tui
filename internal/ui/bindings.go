@@ -66,11 +66,11 @@ const (
 	// Your status (slice M2.2h5).
 	actStatus // choose your status on the sidebar cursor's server heading
 	// The input's editing keys (slice M2.3a).
-	actLeft       // the cursor back one character
-	actRight      // the cursor on one character
-	actLineUp     // the cursor to the row above, in a draft
-	actLineDown   // the cursor to the row below
-	actDeleteLine // Ctrl+U on a draft: delete the cursor's line
+	actLeft          // the cursor back one character
+	actRight         // the cursor on one character
+	actLineUp        // the cursor to the row above, in a draft
+	actLineDown      // the cursor to the row below
+	actDeleteToStart // Ctrl+U: delete to the start of the line
 	// /set return cr|lf (slice M2.3a): the one command before M3's.
 	actSetReturn
 	// The outbox's rows (slice M2.3b2).
@@ -142,6 +142,10 @@ const (
 	actWordRight
 	actDeleteWord  // the word before the cursor
 	actDeleteAfter // the character after it
+	// The keys of slice M4.1d1, after those of M4.1b (editsDraft).
+	actDeleteToEnd // to the end of the line, or else the switcher
+	actPutBack     // what was deleted
+	actUndo        // the last step
 	// /upload <path> [caption] (slice M4.2a4).
 	actUpload
 )
@@ -206,6 +210,9 @@ type row struct {
 	help  string // the help's name for it, when not name
 	// find is one more word the help's filter finds the row by.
 	find string
+	// wrap: the help wraps the row's name where it does not fit, so that it
+	// is whole on a phone (M4.1d1, B20).
+	wrap bool
 	// capHelp is a second help entry for the row's selection-mode keys,
 	// listed only while the focused room's server frame lists cap (slice
 	// M3.5a2, B14); the first is always listed.
@@ -362,8 +369,8 @@ var bindings = []row{
 	// n where a letter is no text, Alt+A anywhere (slice M4.1a1, B4).
 	{act: actNextUnread, name: "Next unread room", keys: []binding{always("n", inSelection), always("n", inRooms), extra("alt+a", anywhere)}, works: true},
 	{act: actRoomByNumber, name: "Room by number", keys: digits(), works: true},
-	// Ctrl+U deletes the line when the input holds text (M2.3).
-	{act: actMembers, name: "Member list", keys: []binding{always("ctrl+u", emptyInput)}, commands: []string{"/members"}},
+	// Ctrl+U was its key; it deletes to the start of the line (M4.1d1, B20).
+	{act: actMembers, name: "Member list", commands: []string{"/members"}},
 	{act: actSelect, name: "Selection mode", keys: []binding{always("esc", inInput), always("up", emptyInput)}, works: true, help: "To the messages"},
 	{act: actBack, name: "Back to the input", keys: []binding{always("esc", inSelection), always("i", inSelection), always("esc", inRooms), always("i", inRooms)}, works: true},
 	// The command line, the draft set aside (slice M4.1a2, B1).
@@ -470,9 +477,9 @@ var bindings = []row{
 	// Read a room open to read again (slice M4.1e1, B6,
 	// B10, B11): local in every room, N116.
 	{act: actRefresh, name: "Read again", commands: []string{"/refresh"}, atOnce: []string{"/refresh"}, works: true, help: "Read a room you have not joined again", fallback: falls(fallNone, "/refresh")},
-	// Mouse capture (slice M2.4g, B4, B5): Ctrl+Y and /mouse, for the
-	// session; nothing in the view overlay, the server panel or a question.
-	{act: actMouse, name: "Mouse capture on/off", keys: []binding{always("ctrl+y", anywhere)}, commands: []string{"/mouse"}, atOnce: []string{"/mouse"}, works: true, fallback: falls(fallNone, "/mouse")},
+	// Mouse capture (slice M2.4g, B4): /mouse, for the session; Ctrl+Y was
+	// its key (M4.1d1, B17).
+	{act: actMouse, name: "Mouse capture on/off", commands: []string{"/mouse"}, atOnce: []string{"/mouse"}, works: true, fallback: falls(fallNone, "/mouse")},
 	// Enter opens the menu of the selected row (slices M4.1e2 and M4.1e4),
 	// whose first row folds or unfolds a message over 30 drawn lines, or
 	// loads a gap or older row; on a failed row, or a failure's row or
@@ -493,7 +500,7 @@ var bindings = []row{
 	{act: actDeleteBack, name: "Delete backward", keys: []binding{always("backspace", inInput), always("ctrl+h", inInput)}, works: true},
 	// The input's editing keys (slice M2.3a, the mockup's smaller
 	// choices). Up in an empty input is selection mode (actSelect, the
-	// row before); Ctrl+U on an empty input is the member list (M4).
+	// row before).
 	{act: actLeft, name: "Edit the input", keys: []binding{always("left", inInput)}, works: true, help: "Cursor left"},
 	{act: actRight, name: "Edit the input", keys: []binding{always("right", inInput)}, works: true, help: "Cursor right"},
 	// Further moves and deletions (slice M4.1b, B1–B6, B11). Words and the
@@ -510,7 +517,12 @@ var bindings = []row{
 	{act: actDeleteAfter, name: "Edit the input", keys: []binding{always("delete", inInput)}, works: true, help: "Delete the character after"},
 	{act: actLineUp, name: "Edit the input", keys: []binding{always("up", inInput)}, works: true, help: "Row above, in a draft"},
 	{act: actLineDown, name: "Edit the input", keys: []binding{always("down", inInput)}, works: true, help: "Row below, in a draft"},
-	{act: actDeleteLine, name: "Edit the input", keys: []binding{always("ctrl+u", inInput)}, works: true, help: "Delete the line"},
+	// Slice M4.1d1, B7, B10, B11, B1, B20. Ctrl+K is the switcher's too:
+	// in the input this row wins, and opens it where it deletes nothing.
+	{act: actDeleteToEnd, name: "Edit the input", wrap: true, keys: []binding{always("ctrl+k", inInput)}, works: true, help: "Delete to the end of the line, if text follows"},
+	{act: actDeleteToStart, name: "Edit the input", wrap: true, keys: []binding{always("ctrl+u", inInput)}, works: true, help: "Delete to the start of the line"},
+	{act: actPutBack, name: "Edit the input", wrap: true, keys: []binding{always("ctrl+y", inInput)}, works: true, help: "Put back what was deleted"},
+	{act: actUndo, name: "Edit the input", wrap: true, keys: []binding{always("ctrl+z", inInput)}, works: true, help: "Undo"},
 	{act: actSetReturn, name: "Return key", commands: []string{"/set return"}, works: true, help: "What Return does: cr, or lf where it sends \\n", fallback: falls(fallSet, "/set")},
 	{act: actAddServer, name: "Add a server", commands: []string{"/add-server"}, works: true, help: "Sign in to the server at <address>", fallback: falls(fallNone, "/add-server")},
 	{act: actRedraw, name: "Redraw", keys: []binding{always("ctrl+l", anywhere)}, works: true, help: "Redraw the screen"},

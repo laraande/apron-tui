@@ -19,8 +19,7 @@ check "a command with a line break inside says it takes one line"
   see   "› /read" above "  all"
 
 check "a line break and spaces at the end do not count"
-  key   ctrl+u
-  key   ctrl+u
+  key   ctrl+u backspace ctrl+u
   type  "/mouse"
   key   ctrl+j
   type  "  "
