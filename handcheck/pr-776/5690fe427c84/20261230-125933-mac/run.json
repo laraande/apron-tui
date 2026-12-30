@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 776,
+  "head": "5690fe427c84672f8f616708ce21f5625e22427a",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "2c5fbacb1be12273ee930f2c37079a2405069afd",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-30T12:59:33-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m4.1d2.hc",
+      "sha256": "80e44cfd97b48f08ec3ea380be54aff693b9540faac1bafd36feac1defd64f81",
+      "checks": [
+        {
+          "label": "Ctrl+X says what comes next, and Ctrl+E opens vi on the draft",
+          "result": "pass"
+        },
+        {
+          "label": "what is saved in vi is in the input, not sent, and Ctrl+Z takes it back",
+          "result": "pass"
+        },
+        {
+          "label": "leaving vi with :q! leaves the draft",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+G in an edit brings the saved text back into the edit",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=776",
+  "published_by": "laraande"
+}
