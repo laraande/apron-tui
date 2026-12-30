@@ -721,7 +721,7 @@ func (m *Shell) peekKey(a action) (cmd tea.Cmd, handled bool) {
 	}
 	switch a {
 	case actRetry:
-		if m.selOut() != nil {
+		if it := m.selItem(); m.selOut() != nil || it != nil && it.lost != nil {
 			return nil, false
 		}
 		if it, cmd := m.allowed(actRetry); it == nil && m.selItem() != nil {

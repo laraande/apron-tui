@@ -178,6 +178,9 @@ func (m *Shell) retryOffer(l *offerList, it *item) {
 		*l = append(*l, x)
 		return
 	}
+	if it.lost != nil {
+		return // M4.2a7, B11: nothing to try again, in a room open to read too
+	}
 	failure := m.selRetry()
 	x := offer{act: actRetry, words: "retry"}
 	switch {
@@ -284,7 +287,7 @@ func (m *Shell) messageOffers(l *offerList, it *item) {
 		l.add(actEditPost, "edit", m.editChecks(it)...)
 	}
 	switch {
-	case out != nil:
+	case out != nil || it.lost != nil:
 		l.add(actDelete, "discard")
 	case it.onServer():
 		l.add(actDelete, "delete", m.deleteChecks(it)...)
@@ -458,6 +461,8 @@ func (m *Shell) copyTextOf(it *item) (string, *refusal) {
 // linkRefusal is why no link is copied to item it.
 func linkRefusal(it *item) *refusal {
 	switch {
+	case it.lost != nil:
+		return goodRefusal("a failed upload has no link") // M4.2a7, B11
 	case it.echo != nil || it.out != nil && !it.out.sent && isCommandEntry(it.out.e):
 		return goodRefusal("a command has no link")
 	case it.out != nil && (it.out.sent || aboutID(it.out.e) != 0):
@@ -491,10 +496,10 @@ func (m *Shell) placeOffers(l *offerList, it *item) {
 		})
 		l.add(actMarkRead, "mark read", func() *refusal { return m.peekRefused(gaMarkRead) })
 		return
+	case it.lost != nil || it.out != nil && !it.out.sent && (it.out.e.Save != nil || !isCommandEntry(it.out.e)):
+		// M4.2a7, B11: a failed upload's row as a failed edit's.
+		l.add(actMove, "move", func() *refusal { return nowRefusal("not sent" + m.glyphs().dash + "d discards it") })
 	case it.out != nil:
-		if !it.out.sent && (it.out.e.Save != nil || !isCommandEntry(it.out.e)) {
-			l.add(actMove, "move", func() *refusal { return nowRefusal("not sent" + m.glyphs().dash + "d discards it") })
-		}
 	case it.onServer():
 		l.add(actMove, "move", func() *refusal {
 			if why, sort := m.moveRefusal(it); why != "" {

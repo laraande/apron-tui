@@ -68,21 +68,38 @@ func (m *Shell) within(t time.Time, wait time.Duration) bool {
 // on an unsent row waits longer (discardWait).
 func (m *Shell) justClosed() bool { return m.within(m.closedAt, settleTime) }
 
+// discardHeld reports a `d` on an unsent row or a failed upload's that is not
+// to discard it: the selection came there by itself, or something closed,
+// less than discardWait ago (M4.1a1, B20, B22; M4.2a7, B9). The time starts
+// again, so that a d held down drops one row, unless a repeat comes
+// discardWait after the last (B20).
+func (m *Shell) discardHeld() bool {
+	if !m.within(m.closedAt, discardWait) && (m.cameSel != m.pv.sel || !m.within(m.cameAt, discardWait)) {
+		return false
+	}
+	m.cameSel, m.cameAt = m.pv.sel, m.clock()
+	return true
+}
+
 // deleteKey is `d` on the selected item (B1): it asks, or says why not, or
-// drops an unsent row, or does nothing on the rows that are no message.
+// drops an unsent row or a failed upload's, or does nothing on the rows that
+// are no message.
 func (m *Shell) deleteKey() tea.Cmd {
 	it, cmd := m.allowed(actDelete)
 	if it == nil {
 		return cmd
 	}
+	if f := it.lost; f != nil {
+		if m.discardHeld() {
+			return nil
+		}
+		return m.discardFailed(f)
+	}
 	if o := m.selOut(); o != nil {
 		// d discards an unsent row at once (M4.1a1, B11), when it is the
 		// one the user chose (B20) and the key was not meant for what just
 		// closed (B22).
-		if m.within(m.closedAt, discardWait) || m.cameSel == m.pv.sel && m.within(m.cameAt, discardWait) {
-			// The time starts again, so that a d held down drops one row,
-			// unless a repeat comes discardWait after the last (B20).
-			m.cameSel, m.cameAt = m.pv.sel, m.clock()
+		if m.discardHeld() {
 			return nil
 		}
 		return m.discardRow(o)

@@ -48,17 +48,22 @@ func keptWrites(old []upWrite, uploads []client.Upload, now time.Time) []upWrite
 	return out
 }
 
-// setUploads makes writes the ones that run on server i. A row of the room
-// in view that goes keeps the pane's place (B9).
-func (m *Shell) setUploads(i int, writes []upWrite) {
-	gone := slices.ContainsFunc(m.writeRows(m.cur), func(o upWrite) bool {
+// setUploads makes writes the ones that run on server i, and adds the red
+// rows of those that failed (M4.2a7). A row of the room in view that comes or
+// goes keeps the pane's place (B9).
+func (m *Shell) setUploads(i int, writes []upWrite, failed ...*failedUpload) {
+	moves := slices.ContainsFunc(m.writeRows(m.cur), func(o upWrite) bool {
 		return m.cur.srv == i && !slices.ContainsFunc(writes, func(w upWrite) bool { return w.Key == o.Key })
-	})
-	if !gone {
+	}) || slices.ContainsFunc(failed, func(f *failedUpload) bool { return m.failIn(m.cur, f) })
+	apply := func() {
 		m.servers[i].uploads = writes
+		m.failed = append(m.failed, failed...)
+	}
+	if !moves {
+		apply()
 		return
 	}
-	m.holdUploadRows(func() { m.servers[i].uploads = writes })
+	m.holdUploadRows(apply)
 }
 
 // writeIn reports that write w of ref's server belongs in ref's pane (B6):
@@ -136,9 +141,13 @@ func (m *Shell) sentOf(i int, key uint64) (int64, bool) {
 	return 0, false
 }
 
-// syncUploads gives ref's pane its writes' rows as last read, and marks it
-// to be built again when what they say changed.
+// syncUploads gives ref's pane its writes' rows as last read and its failed
+// writes' rows, and marks it to be built again when what they say changed.
 func (m *Shell) syncUploads(ref roomRef, p *paneData) {
+	// A failed write's words are made once: which rows there are says all.
+	if failed := m.failsAt(ref); !slices.Equal(failed, p.fails) {
+		p.fails, p.dirty = failed, true
+	}
 	rows := m.writeRows(ref)
 	var b strings.Builder
 	for _, w := range rows {
@@ -158,6 +167,14 @@ func (p *paneData) uploadItems() []item {
 		it := item{key: itemKey{lastKey, postBase + int(w.Key), 0}, at: w.since, write: w, m: proto.Message{}}
 		if id, err := proto.ParseLogID(w.MessageID); err == nil && p.holds(id) {
 			it.key, it.writeUnder = itemKey{id, 0, 1 + int(w.Key)}, true
+		}
+		items = append(items, it)
+	}
+	for _, f := range p.fails {
+		// M4.2a7, B4: where the progress row of the write was.
+		it := item{key: itemKey{lastKey, postBase + int(f.key), 0}, at: f.at, lost: f, m: proto.Message{}}
+		if p.holds(f.msg) {
+			it.key, it.writeUnder = itemKey{f.msg, 0, 1 + int(f.key)}, true
 		}
 		items = append(items, it)
 	}
@@ -231,13 +248,17 @@ func (m *Shell) uploadRowLine(w *upWrite, width int) line {
 }
 
 // cutCells is s cut at its end to at most n cells, in ASCII with ... for
-// the … (B3).
+// the … (B3); one that fits is whole.
 func (m *Shell) cutCells(s sanitize.Safe, n int) string {
-	if !m.opts.ASCII || n < 4 {
+	if !m.opts.ASCII || n < 4 || s.Width() <= n {
 		return cutName(s, n)
 	}
 	return strings.TrimSuffix(cutName(s, n-2), "…") + m.glyphs().ell
 }
+
+// uploadGoes reports an item that is a row of a write, running or failed,
+// which may go or change its place.
+func (it *item) uploadGoes() bool { return it.write != nil || it.lost != nil }
 
 // heldPlace is a row of the pane told by an item, so that it is found again
 // after rows came or went.
@@ -258,6 +279,14 @@ type heldPlace struct {
 // is counted from its item's last row, so that the header the item gets or
 // loses does not move its text (found by the code review).
 func (m *Shell) holdUploadRows(apply func()) {
+	_, _, was := m.selHeader()
+	defer func() {
+		// Rows of writes never give or take a header of the message's own: a
+		// red one came where there was none, or a progress row's.
+		if _, _, red := m.selHeader(); red && !was {
+			m.pv.lent = m.pv.sel
+		}
+	}()
 	w, n := m.paneSize()
 	if w <= 0 || n <= 0 || m.pv.ref != m.cur || !m.hasPane() || len(m.items()) == 0 || !m.pv.anchored || m.pv.bottom {
 		apply()
@@ -280,11 +309,15 @@ func (m *Shell) holdUploadRows(apply func()) {
 	}
 	var places []heldPlace
 	for k := c.rows[r].item; k >= 0 && c.first[k] >= 0; k-- {
-		p := heldPlace{key: items[k].key, off: top - c.last[k], write: items[k].write != nil}
+		p := heldPlace{key: items[k].key, off: top - c.last[k], write: items[k].uploadGoes()}
 		if p.write && len(places) == 0 {
 			p.off = top - c.first[k]
 		} else if len(places) > 1 {
 			p.off = places[1].off
+		} else if len(places) == 1 && places[0].write {
+			// M4.2a7, B7: a later line of the row that goes is its first
+			// one to the row before, so that the next one takes its place.
+			p.off = min(top, top-places[0].off) - c.last[k]
 		}
 		places = append(places, p)
 		if !p.write {
@@ -308,6 +341,10 @@ func (m *Shell) holdUploadRows(apply func()) {
 		}
 		m.pv.anchor, m.pv.delta, m.pv.anchored = p.key, row-c.first[k], true
 		return
+	}
+	if len(places) > 0 && places[0].write {
+		// The row was the first item: the next one, from its start.
+		m.pv.delta = min(m.pv.delta, 0)
 	}
 }
 

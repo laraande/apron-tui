@@ -1267,8 +1267,8 @@ func TestUploadRowEndedUnread(t *testing.T) {
 	}
 }
 
-// C14 (B10): an end, good or failed, takes the row; a failure is said as
-// today.
+// C14 (B10): an end, good or failed, takes the row; a failure's words are
+// its red row's (M4.2a7).
 func TestUploadRowEnds(t *testing.T) {
 	for _, tc := range []struct {
 		err  error
@@ -1287,8 +1287,9 @@ func TestUploadRowEnds(t *testing.T) {
 			t.Fatal("no row")
 		}
 		feed(m, uploadEnds(nil, client.UploadEnd{Upload: u, Err: tc.err}))
-		if got := uploadsShown(m); len(got) != 0 || noteText(m) != tc.want {
-			t.Errorf("%v: rows %q, bar %q", tc.err, got, noteText(m))
+		// M4.2a7, B12: the red row says it, and the status bar does not.
+		if got := uploadsShown(m); len(got) != 0 || noteText(m) != "" || !strings.Contains(flatScreen(m), tc.want) {
+			t.Errorf("%v: rows %q, bar %q:\n%s", tc.err, got, noteText(m), plainScreen(m))
 		}
 	}
 }

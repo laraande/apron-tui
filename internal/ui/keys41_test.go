@@ -536,7 +536,7 @@ func TestHelpListsDiscard(t *testing.T) {
 			}
 		}
 	}
-	if want := []string{"d Discard unsent message"}; !slices.Equal(got, want) {
+	if want := []string{"d Discard unsent message or upload"}; !slices.Equal(got, want) {
 		t.Errorf("%q, want %q", got, want)
 	}
 }
