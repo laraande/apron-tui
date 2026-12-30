@@ -2,7 +2,8 @@
 
 Only `worktree.py add` locks a worktree, and handoff unlocks it, so pr-ready
 in a fresh session works in an unlocked one; its tab name is the only sign.
-Hit once (2026-12-21: a handoff prompt named M3.6a1's pr-ready while another
-session ran it). Sketch: a resuming skill locks the worktree with its session
+Hits: 1 (2026-12-21: a handoff prompt named M3.6a1's pr-ready while another
+session ran it). Taken up by the user's decision on 2026-12-30, before a
+second hit. Fix sketch: a resuming skill locks the worktree with its session
 id; handoff and the session skills skip a worktree locked by a live session;
-stale locks reported. Parked: hit once; un-parks on a second hit.
+stale locks reported. Size: M.
