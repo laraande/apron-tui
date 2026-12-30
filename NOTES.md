@@ -941,7 +941,8 @@ embed expires.
   `write_url`, as a repeated one may be, ends the upload as failed
   (`safeget.ErrNoWriteURL`), with nothing dialed; the first result to come
   takes the file. The words for it (slice M4.2a4): `<name> was not sent:
-  <reason>` in the status bar, the reason the error's own words
+  <reason>` in a red row, and in the status bar when Design §8.7, step 6,
+  says so (slice M4.2a7), the reason the error's own words
   (`TestN106_UploadWriteFails`).
 - Tests: `TestN18_UploadWithoutWriteURL` (`internal/client`).
 
@@ -4065,8 +4066,9 @@ message sent with no caption is left with no text and no embed.
   rounded down), and again at the `y`; a row the newest frame refused says
   `failed: too large for the server now, at most <size>` or `failed: the
   server doesn't take this type of file now`; a refusal of the write says
-  `<name> was not sent: the server says 413: <its reason>` in the status
-  bar (`TestN106_UploadWriteFails`, `TestUploadFailWords`).
+  `<name> was not sent: the server says 413: <its reason>` in a red row
+  until `d`, and in the status bar when Design §8.7, step 6, says so
+  (slice M4.2a7; `TestN106_UploadWriteFails`, `TestUploadFailWords`).
 - Code: `internal/proto/upload.go`, `internal/client/outboxstep.go`.
 - Tests: `TestN106_UploadLimits`, `TestN106_UploadLimitsMalformed`
   (`internal/proto`), `TestN106_LimitsBeforeTheWrite` (`internal/client`),

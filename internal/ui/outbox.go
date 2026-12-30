@@ -101,6 +101,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	s := &m.servers[i]
 	prev := s.outbox
 	s.outbox = ev.Entries
+	unsaid := len(m.unsaid)
 	m.uploadEvent(i, ev) // M4.2a4, B18, B19
 	s.agreedSeen(ev)
 	s.noteNeedy()
@@ -161,6 +162,10 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 		// Ctrl+C's question says the counts as they are now; with nothing
 		// left unsent and no write running it has nothing to ask.
 		if n, _, _, _ := m.unsent(); n == 0 && m.uploading() == 0 {
+			// M4.2a7, B13: the question doesn't go without a word.
+			for k := unsaid; k < len(m.unsaid); k++ {
+				m.unsaid[k].forced = true
+			}
 			return tea.Batch(append(cmds, m.answer(false))...)
 		}
 		c.question, c.short = m.quitQuestion()
@@ -209,9 +214,11 @@ func (m *Shell) unsent() (n, failed, written int, noReply bool) {
 
 // countLine is the status bar's count (decision 3A): `3 unsent · 1
 // failed`, failed in red, and `no reply` while a post has waited 6 s for
-// its answer (V-UX-12); nil for none.
+// its answer (V-UX-12); nil for none. Failed counts the failed uploads' rows
+// too, which unsent does not (M4.2a7, B14).
 func (m *Shell) countLine() line {
 	n, failed, _, noReply := m.unsent()
+	failed += len(m.failed)
 	sep := glyph(m.glyphs().sep, stFaint)
 	var l line
 	add := func(s seg) {

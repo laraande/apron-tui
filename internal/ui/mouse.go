@@ -518,7 +518,7 @@ func (m *Shell) loadingPane() bool {
 		return len(m.items()) == 0 // M3.10i
 	}
 	return p != nil && p.view != nil && p.view.Mode == store.Loading && len(p.view.Rows) == 0 && len(m.postsAt(m.cur)) == 0 &&
-		len(m.writeRows(m.cur)) == 0
+		len(m.writeRows(m.cur)) == 0 && len(m.failsAt(m.cur)) == 0
 }
 
 // capturing reports whether the View asks for mouse events: the session's

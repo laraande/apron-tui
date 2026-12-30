@@ -783,9 +783,9 @@ func (m *Shell) askedFor(k previewKey) bool {
 
 // letGo ends what holds until the user moves the selection or the view: the
 // view before an unfold (M3.4a2 B7), a header's row and what p asked for
-// (M3.12c2, B16).
+// (M3.12c2, B16), and a header out of view (M4.2a7, B7).
 func (m *Shell) letGo() {
-	m.foldBack, m.pv.stay, m.pv.asked = foldBack{}, stayRow{}, stayRow{}
+	m.foldBack, m.pv.stay, m.pv.asked, m.pv.lent = foldBack{}, stayRow{}, stayRow{}, itemKey{}
 }
 
 // holdRows applies apply, which changes the number of a preview's rows, and

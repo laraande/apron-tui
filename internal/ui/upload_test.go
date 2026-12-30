@@ -1169,7 +1169,8 @@ func uploadEnd(room string, err error) client.UploadEnd {
 }
 
 // C23 (B18): each write's error in its words, with the room when another is
-// in view; success is silent.
+// in view; success is silent. In the room itself the red row says it, and the
+// status bar does not (M4.2a7, B12), but for the session's end (B13).
 func TestN106_UploadWriteFails(t *testing.T) {
 	for _, tc := range []struct {
 		err  error
@@ -1186,8 +1187,15 @@ func TestN106_UploadWriteFails(t *testing.T) {
 	} {
 		m, _, _ := uploadShell(t, Options{}, 100, 30)
 		feed(m, uploadEnds(nil, uploadEnd("general", tc.err)))
-		if noteText(m) != tc.want {
-			t.Errorf("%v: %q, want %q", tc.err, noteText(m), tc.want)
+		bar := ""
+		if errors.Is(tc.err, context.Canceled) {
+			bar = tc.want
+		}
+		if noteText(m) != bar {
+			t.Errorf("%v: %q, want %q", tc.err, noteText(m), bar)
+		}
+		if tc.want != "" && !strings.Contains(flatScreen(m), tc.want) {
+			t.Errorf("%v: no row %q:\n%s", tc.err, tc.want, plainScreen(m))
 		}
 		if tc.want == "" {
 			continue
@@ -1202,6 +1210,7 @@ func TestN106_UploadWriteFails(t *testing.T) {
 	}
 	long := &safeget.RefusedError{Code: 413, Reason: strings.Repeat("long ", 100)}
 	m, _, _ := uploadShell(t, Options{}, 100, 30)
+	m.goTo(roomRef{0, "ops"})
 	feed(m, uploadEnds(nil, uploadEnd("", long)))
 	if got := noteText(m); sanitize.StringWidth(got) > len("a.png was not sent: ")+maxReasonCells {
 		t.Errorf("%d cells", sanitize.StringWidth(got))
@@ -1217,8 +1226,19 @@ func TestN106_UploadWriteFails(t *testing.T) {
 	}
 }
 
+// keyed is end e of the write with key.
+func keyed(e client.UploadEnd, key uint64) client.UploadEnd {
+	e.Key = key
+	return e
+}
+
+// flatScreen is the screen's pane with its wrapped rows joined by spaces.
+func flatScreen(m *Shell) string {
+	return strings.Join(strings.Fields(strings.Join(shownRows(m), " ")), " ")
+}
+
 // In a narrow bar a notice that names a file cuts the names, so that what
-// happened shows (B8, B18).
+// happened shows (B8, B18), beside the count of the red rows (M4.2a7, B14).
 func TestUploadNoticesNarrow(t *testing.T) {
 	long := "Screenshot 2026-12-29 at 10.12.33 PM.png"
 	end := func(err error) client.UploadEnd {
@@ -1232,10 +1252,10 @@ func TestUploadNoticesNarrow(t *testing.T) {
 		limits map[string]int64
 		want   []string // by width: 44, 72
 	}{
-		{"refused", "general", []client.UploadEnd{end(refused)}, nil, []string{"Scr… was not sent: the server", "… was not sent: the server says 413"}},
-		{"elsewhere", "ops", []client.UploadEnd{end(refused)}, nil, []string{"Scr… was not sent to #ge…: the", "… was not sent to #general: the server says 413"}},
-		{"no answer", "general", []client.UploadEnd{end(safeget.ErrNoAnswer)}, nil, []string{"Scr… may not have been sent: no", "… may not have been sent: no answer from the server"}},
-		{"two", "general", []client.UploadEnd{end(refused), end(refused)}, nil, []string{"2 uploads failed; the last: Scr…", "2 uploads failed; the last: Screens… was not sent: the server"}},
+		{"refused", "general", []client.UploadEnd{end(refused)}, nil, []string{"Scr… was not sent: the se…", "… was not sent: the server says 413"}},
+		{"elsewhere", "ops", []client.UploadEnd{end(refused)}, nil, []string{"Scr… was not sent to #ge…", "… was not sent to #gene…: the server says 413"}},
+		{"no answer", "general", []client.UploadEnd{end(safeget.ErrNoAnswer)}, nil, []string{"Scr… may not have been se…", "… may not have been sent: no answer from the ser…"}},
+		{"two", "general", []client.UploadEnd{end(refused), keyed(end(refused), 10)}, nil, []string{"2 uploads failed; the las…", "2 uploads failed; the last: Scree… was not sent: the"}},
 		{"too large", "general", nil, map[string]int64{"*/*": 10}, []string{"Scr… is too large for the server", "… is too large for the server: at most 10 B"}},
 		{"type", "general", nil, map[string]int64{"text/*": 10}, []string{"Scr…: the server doesn't take", "…: the server doesn't take this type of file"}},
 	} {
@@ -1247,6 +1267,9 @@ func TestUploadNoticesNarrow(t *testing.T) {
 				uploadEnter(t, m, "/upload '"+long+"'")
 			} else {
 				m.goTo(roomRef{0, tc.room})
+				if tc.room == "general" {
+					m.push(modeHelp) // over the messages: the row is not on screen
+				}
 				feed(m, uploadEnds(nil, tc.ended...))
 			}
 			if bar := statusBar(m); !strings.Contains(bar, tc.want[k]) {
@@ -1267,8 +1290,9 @@ func TestUploadNoticesNarrow(t *testing.T) {
 // is open is said once it is gone, in place of what a no says.
 func TestUploadFailuresTogether(t *testing.T) {
 	m, _, _ := uploadShell(t, Options{}, 100, 30)
-	feed(m, uploadEnds(nil, uploadEnd("general", context.Canceled), uploadEnd("general", safeget.ErrNoAnswer)))
-	if got := noteText(m); got != "2 uploads failed; the last: a.png may not have been sent: no answer from the server" {
+	m.goTo(roomRef{0, "ops"})
+	feed(m, uploadEnds(nil, uploadEnd("general", context.Canceled), keyed(uploadEnd("general", safeget.ErrNoAnswer), 10)))
+	if got := noteText(m); got != "2 uploads failed; the last: a.png may not have been sent to #general: no answer from the server" {
 		t.Errorf("%q", got)
 	}
 	m, _, _ = uploadShell(t, Options{}, 100, 30)

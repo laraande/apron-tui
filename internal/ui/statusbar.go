@@ -347,6 +347,9 @@ func (m *Shell) selectionHints(g glyphs, rooms, note bool) []string {
 		return m.outHints(g, o)
 	}
 	named := namedHints(offers)
+	if it := m.selItem(); it != nil && it.lost != nil {
+		return dropFromRight(g, []string{"Enter actions", "d discard"}) // M4.2a7, B10
+	}
 	if m.selRetry() {
 		return dropFromRight(g, []string{"Enter retry", "j/k move", "i write"})
 	}

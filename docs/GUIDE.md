@@ -1058,6 +1058,9 @@ the first of them:
 | `Move to another room…` | | on a message, when there is another room |
 | `Read the room again` | | in a room you have not joined |
 
+A [failed upload's](#sending-a-file-upload) red row has a menu too, titled
+`your upload`, with `Copy text` (`c`) and `Discard` (`d`).
+
 A deleted message has only `Read as plain text`, `Copy link to message` and, in
 a room you have not joined, `Read the room again`. `Edit`, `Delete` and `Move
 to another room…` need a server that allows editing, and the last is not there
@@ -1103,15 +1106,17 @@ The other rows have a menu too:
 | Another unsent row (an edit, a deletion, a reaction, a command) | those of the above that fit it |
 | A message just sent | `Copy text`, `Copy link to message` |
 | A command's line | `Copy text` |
+| A [failed upload's](#sending-a-file-upload) red row | `Copy text`, `Discard` |
 
 In a room you have not joined there is no `Mark read past them` and no move,
-and every row but an unsent one has `Read the room again` last. The retry row
-says what it will do: `Try again`, `Send as @you` for a message made as another
-user than you are now (`Try all again as @you` where another one waiting in the
-room is), and `Try the one above again` on a message that waits for the one
-above it. What can never be done is left out; what can't be done just now
-stays, and choosing it says why. `Discard` is never the first row. The menu's
-title says what the row is (`your message`, `these messages`, `made as @id`).
+and every row but an unsent one and a failed upload's has `Read the room again`
+last. The retry row says what it will do: `Try again`, `Send as @you` for a
+message made as another user than you are now (`Try all again as @you` where
+another one waiting in the room is), and `Try the one above again` on a message
+that waits for the one above it. What can never be done is left out; what can't
+be done just now stays, and choosing it says why. `Discard` is never the first
+row. The menu's title says what the row is (`your message`, `these messages`,
+`made as @id`).
 On a gap the menu stays while its messages load, and closes when the gap is
 gone. While the chosen row sends as another account or marks read, an `Enter`
 within a second of the one that opened the menu does nothing, so a held key
@@ -2066,7 +2071,8 @@ After the server's session closed for good, `Enter` here and on a
 not signed in: nothing sent`.
 
 The status bar counts them (`3 unsent · 1 failed`) and says `no reply` while
-one has waited for the server for a few seconds. A message the server took but
+one has waited for the server for a few seconds; `failed` counts a [file that
+could not be written](#sending-a-file-upload) too. A message the server took but
 did not send back shows as `sent · it shows here when the room reloads`.
 
 `Ctrl+C` with unsent messages asks in the status bar `quit and drop 2 unsent?
@@ -2430,14 +2436,51 @@ is shown only in the room, or thread, the message was sent to; on a server
 without rooms, in its first room. A narrow pane cuts the name, not the numbers,
 and beside a long name the wait is shortened to `2.1 MB, waiting…`. The row is
 not a message: the selection passes it, no key acts on it, and scrolled up it
-moves nothing you are reading. It goes when the write ends, well or not. In
-ASCII mode it reads `^ shot.png  1.2 of 2.1 MB`.
+moves nothing you are reading. It goes when the write ends; after a failure a
+red row takes its place (below). In ASCII mode it reads `^ shot.png  1.2 of
+2.1 MB`.
 
-If writing the file fails, the status bar says so, whatever room you are in:
-`shot.png was not sent: the server says 413: …`, `shot.png may not have been
-sent: no answer from the server`, or `2 uploads failed; the last: …`. A narrow
-bar cuts the file's name, and the room's, so that you see what happened. There
-is no cancel or retry yet: send the file again with a new `/upload`.
+If writing the file fails, a red row takes the place of the progress row and
+says why:
+
+```text
+  shot.png was not sent: the server says 413: This upload is limited to
+  1048576 bytes
+```
+
+It reads `shot.png may not have been sent: no answer from the server` when
+none came. It wraps to the pane, a name over 64 cells and a server's reason
+over 200 are cut, and it stands where the progress row stood: under the
+message, or, where the room has not loaded the message, at the bottom of the
+room, one row a failed upload. It stays until you discard it, over a dropped
+connection and signing in again as the same user; a sign-in as another user
+takes it, and quitting does, without asking. If the room it was sent to is
+gone, it is in the first room of that server, and names it: `shot.png was not
+sent to #ops: …`. With no room joined on that server, or signed out of it, it
+shows only while no other server's room is in view.
+
+The row is selected like any other: with a tap, or with `Esc` or `↑` from the
+input, which land on it where it is the newest row. In a room opened at its
+unread messages they go to the first of those instead, but not while an unsent
+message is at the bottom of the room. With `up_edits_last`, `↑` edits your
+newest message instead, but not where that one can't be edited or the input says
+`↑ retry or discard`. The selected row has the `▶`. `d` discards it without
+asking and says `discarded`, connected or not; it does nothing for a second
+after the selection came to the row by itself, as after another row's `d`, or
+after a question closed. `Alt+d` in the input selects it and discards nothing.
+`Enter`, or a second tap, opens its menu, titled `your upload`, with `Copy text`
+and `Discard`, and `c` or `y` copies its words. No other key acts on it: the
+message, if there is one, stays as it is. It counts in `1 failed` in the status
+bar, on every server, until you discard it; it is not one of the [unsent
+messages](#unsent-messages), so `↑` never says `retry or discard` for it.
+
+The status bar says the failure only when you cannot see the red row's first
+line (another room, scrolled away, or a menu, a list, the help or a completion
+over the messages), when signing out stopped the upload, or when the upload's
+end closed the quit question. Several that you cannot see are said together, as
+`2 uploads failed; the last: …`. A narrow bar cuts the file's name, and the
+room's, so that you see what happened. There is no cancel or retry yet: send
+the file again with a new `/upload`.
 
 Quitting while a file is being written asks `quit and stop 1 upload? y/N`, or
 `quit, drop 2 unsent and stop 1 upload? y/N` with unsent messages. It closes by

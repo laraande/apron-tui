@@ -169,6 +169,8 @@ func rowKind(it *item) int {
 		return 3
 	case it.notice:
 		return 4
+	case it.lost != nil:
+		return 5
 	}
 	return 0
 }
@@ -259,7 +261,7 @@ func (m *Shell) rowRows(it *item) []msgRow {
 		add(actMove, "Move to another room"+m.glyphs().ell, "")
 	}
 	switch {
-	case o != nil:
+	case o != nil || it.lost != nil:
 		add(actDelete, "Discard", "d")
 	case reading:
 		rows = append(rows, msgRow{act: actRetry, words: "Read the room again", reread: true})
@@ -287,9 +289,8 @@ func (m *Shell) chooseRow(row msgRow, it *item) tea.Cmd {
 		}
 		return gone()
 	}
-	if row.act == actDelete && o != nil && (m.within(m.closedAt, discardWait) || m.cameSel == m.pv.sel && m.within(m.cameAt, discardWait)) {
+	if row.act == actDelete && (o != nil || it.lost != nil) && m.discardHeld() {
 		// B10: as d, which says nothing.
-		m.cameSel, m.cameAt = m.pv.sel, m.clock()
 		return m.say("not discarded: choose it again", stWarn)
 	}
 	cmd, _ := m.do(row.act, row.letter, tea.KeyPressMsg{})
@@ -324,6 +325,8 @@ func (m *Shell) rowTitle(it *item) string {
 		return "these messages"
 	case it.echo != nil:
 		return "your command"
+	case it.lost != nil:
+		return "your upload" // M4.2a7, B10
 	case it.out == nil || it.out.sent:
 		return "your message"
 	}

@@ -428,13 +428,14 @@ type Shell struct {
 	deleteSave func(i int, base store.Message) (uint64, error)
 	// look is the /upload under way, nil for none, lookSeq counts them,
 	// uploadNotes are the messages with a file in an outbox or being
-	// written, and uploadFails the writes that failed and are not said yet,
-	// lastFail the last of them (upload.go, slice M4.2a4).
+	// written, unsaid the writes that failed and are not said yet (upload.go,
+	// slice M4.2a4), and failed the red rows of failed writes, on all
+	// servers (uploadfail.go, slice M4.2a7).
 	look        *uploadLook
 	lookSeq     uint64
 	uploadNotes map[replyCopyKey]*uploadNote
-	uploadFails int
-	lastFail    uploadFailure
+	unsaid      []uploadFailure
+	failed      []*failedUpload
 	// move is the move whose picker is open, moveSave stands in for the
 	// session's MoveMessage in tests, and movedWait are the moves that
 	// are done and whose message the view still holds (move.go, M3.5a4).

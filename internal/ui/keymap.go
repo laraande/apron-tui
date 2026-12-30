@@ -184,7 +184,7 @@ func (m *Shell) escThenKey(msg tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	m.escape()
-	if msg.String() == "alt+d" && m.selOut() != nil {
+	if it := m.selItem(); msg.String() == "alt+d" && (m.selOut() != nil || it != nil && it.lost != nil) {
 		// A shell's "delete the word" must not cost an unsent message
 		// (M4.1a1, B21).
 		return nil

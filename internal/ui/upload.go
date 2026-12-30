@@ -69,11 +69,24 @@ type uploadNote struct {
 
 // uploadFailure is a write that failed, to be said in the status bar.
 type uploadFailure struct {
+	// row is its red row (uploadfail.go); forced: it is said also where the
+	// row is on screen (M4.2a7, B13).
+	row      *failedUpload
+	forced   bool
 	ref      roomRef
 	name     sanitize.Safe
 	room     sanitize.Safe
 	reason   string
 	noAnswer bool
+}
+
+// words are what is said after the file's name, and the reason, in the status
+// bar and in the red row (B18; M4.2a7, B1).
+func (f *uploadFailure) words() (failed, reason string) {
+	if f.noAnswer {
+		return " may not have been sent", "no answer from the server"
+	}
+	return " was not sent", f.reason
 }
 
 // maxReasonCells is the most cells of a write's failure that are said (B18).
@@ -376,8 +389,8 @@ func (m *Shell) uploadLooked(msg uploadLookedMsg) tea.Cmd {
 
 // settleUpload ends a look whose line or room changed, asks for a held file
 // once the input is on top with nothing over it (B14), and says the writes
-// that failed once no question is open (B22). Update calls it last, so that
-// its words stand.
+// that failed, where their red rows are not on screen, once no question is
+// open (B22; M4.2a7, B12). Update calls it last, so that its words stand.
 func (m *Shell) settleUpload() tea.Cmd {
 	var cmd tea.Cmd
 	if l := m.look; l != nil && !l.asking {
@@ -575,16 +588,19 @@ func (m *Shell) uploading() int {
 }
 
 // uploadEvent takes the writes of server i's outbox event: those that run,
-// and those that ended, the failed ones to be said (B18). The notes of
-// entries that are gone, with no write, go, as pruneReplies does.
+// and those that ended, the failed ones to get a red row and to be said
+// (B18; M4.2a7). The notes of entries that are gone, with no write, go, as
+// pruneReplies does.
 func (m *Shell) uploadEvent(i int, ev client.OutboxChanged) {
 	s := &m.servers[i]
-	m.setUploads(i, keptWrites(s.uploads, ev.Uploads, m.clock()))
+	var failed []*failedUpload
 	for _, u := range ev.Uploaded {
 		if u.Err != nil {
-			m.uploadFailed(i, u)
+			failed = append(failed, m.uploadFailed(i, u))
 		}
 	}
+	// M4.2a7, B7: one step, so that the pane is held once.
+	m.setUploads(i, keptWrites(s.uploads, ev.Uploads, m.clock()), failed...)
 	have := map[uint64]bool{}
 	var newest uint64
 	for _, e := range ev.Entries {
@@ -608,12 +624,13 @@ func (m *Shell) uploadEvent(i int, ev client.OutboxChanged) {
 
 // dropUploads forgets the writes and notes of server i, whose outbox no new
 // session takes over, and drops what the old session still holds: its files
-// are closed (B20).
+// are closed (B20). Its red rows go too: the new session's keys start again
+// (M4.2a7, B15).
 func (m *Shell) dropUploads(i int, old *client.Session) {
 	if old != nil {
 		old.DropOutbox()
 	}
-	m.setUploads(i, nil)
+	m.dropFailed(i)
 	for k := range m.uploadNotes {
 		if k.srv == i {
 			delete(m.uploadNotes, k)
@@ -621,9 +638,10 @@ func (m *Shell) dropUploads(i int, old *client.Session) {
 	}
 }
 
-// uploadFailed keeps the words of a write that failed until they are said.
-func (m *Shell) uploadFailed(i int, u client.UploadEnd) {
-	f := uploadFailure{ref: roomRef{i, u.RoomID}, name: sanitize.Line(u.Name), noAnswer: errors.Is(u.Err, safeget.ErrNoAnswer)}
+// uploadFailed keeps the words of a write that failed until they are said,
+// and gives its red row (M4.2a7).
+func (m *Shell) uploadFailed(i int, u client.UploadEnd) *failedUpload {
+	f := uploadFailure{ref: roomRef{i, u.RoomID}, name: sanitize.LineCells(u.Name, sanitize.MaxLineWidth), noAnswer: errors.Is(u.Err, safeget.ErrNoAnswer)}
 	if f.name.Width() == 0 {
 		f.name = sanitize.Line("the file")
 	}
@@ -642,33 +660,43 @@ func (m *Shell) uploadFailed(i int, u client.UploadEnd) {
 		f.reason = sanitize.LineCells(why, maxReasonCells).String()
 	case errors.Is(u.Err, context.Canceled):
 		f.reason = "the session ended"
+		f.forced = true // M4.2a7, B13
 	default:
 		// Server text may be in it (another origin): as any such.
 		f.reason = sanitize.LineCells(u.Err.Error(), maxReasonCells).String()
 	}
-	m.uploadFails++
-	m.lastFail = f
+	f.row = m.newFailedRow(i, u, f)
+	m.unsaid = append(m.unsaid, f)
+	return f.row
 }
 
 // sayUploadsFailed says the writes that failed, the last one's words, once
-// no question is open (B18, B22).
+// no question is open (B18, B22). One whose red row is on screen then is
+// left to the row, and not counted (M4.2a7, B12).
 func (m *Shell) sayUploadsFailed() tea.Cmd {
-	if m.uploadFails == 0 || m.confirm != nil {
+	if len(m.unsaid) == 0 || m.confirm != nil {
 		return nil
 	}
-	f := m.lastFail
+	var say []uploadFailure
+	for _, f := range m.unsaid {
+		if f.forced || !m.failShown(f.row) {
+			say = append(say, f)
+		}
+	}
+	m.unsaid = nil
+	if len(say) == 0 {
+		return nil
+	}
+	f := say[len(say)-1]
 	room, to := sanitize.Safe{}, ""
 	if f.room.Width() > 0 && m.cur != f.ref {
 		room, to = f.room, " to "
 	}
-	first, failed, reason := "", " was not sent", f.reason
-	if f.noAnswer {
-		failed, reason = " may not have been sent", "no answer from the server"
+	first := ""
+	failed, reason := f.words()
+	if len(say) > 1 {
+		first = fmt.Sprintf("%d uploads failed; the last: ", len(say))
 	}
-	if m.uploadFails > 1 {
-		first = fmt.Sprintf("%d uploads failed; the last: ", m.uploadFails)
-	}
-	m.uploadFails, m.lastFail = 0, uploadFailure{}
 	return m.sayFile(func(file, room string) string {
 		return first + file + failed + to + room + ": " + reason
 	}, f.name, room)
