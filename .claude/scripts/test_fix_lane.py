@@ -33,13 +33,14 @@ def hanging_git(d):
     """A git on PATH whose `submodule` subcommand hangs, as a stalled clone
     from the configured URL does, with a child that holds its output
     open (killed only with its process group); every other command is
-    the real git. Returns (the PATH to set, the file the child's pid goes to)."""
+    the real git. Returns (the PATH to set, the file the child's pid goes
+    to, which is moved into place, so it is never there without the pid)."""
     real = shutil.which("git")
     bindir, pidfile = os.path.join(d, "bin"), os.path.join(d, "sleep.pid")
     os.makedirs(bindir)
     with open(os.path.join(bindir, "git"), "w") as f:
         f.write('#!/bin/sh\nfor a in "$@"; do\n  if [ "$a" = submodule ]; then\n'
-                '    sleep 30 &\n    echo $! > "%s"\n    wait\n    exit 1\n  fi\ndone\nexec "%s" "$@"\n' % (pidfile, real))
+                '    sleep 30 &\n    echo $! > "%s.new" && mv "%s.new" "%s"\n    wait\n    exit 1\n  fi\ndone\nexec "%s" "$@"\n' % (pidfile, pidfile, pidfile, real))
     os.chmod(os.path.join(bindir, "git"), 0o755)
     return bindir + os.pathsep + os.environ.get("PATH", ""), pidfile
 

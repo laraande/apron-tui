@@ -3,6 +3,8 @@
 import contextlib
 import io
 import os
+import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -188,6 +190,46 @@ class ProposalsTest(unittest.TestCase):
 
     def test_checked_in_ledger_checks(self):
         self.assertEqual(self.run_("check", "--ledger", proposals.LEDGER), (0, ""))
+
+
+class StateFolderTest(unittest.TestCase):
+    """The tools keep their files out of apron-tui's own state folder:
+    /upload looks through that folder before it sends a file, and refuses
+    every file once it holds more than 10,000 entries."""
+
+    # A folder in the app's state folder, however a tool spells it. A look at
+    # the app's own logs and servers is fine; a folder of the tools' own there
+    # is not.
+    OWN = re.compile(r"""(?:\.local/state|XDG_STATE_HOME\}?)/apron-tui(?:/|["'],\s*["'])"""
+                     r"""(?!(?:logs|servers)(?![\w.-]))(?:[\w${<]|\.\w)""")
+
+    def test_each_spelling_of_a_folder_there_is_found(self):
+        # In two pieces, so that the scan below does not find this file.
+        home, xdg, braces = ("~/.local/state/" + "apron-tui", "$XDG_STATE_HOME/" + "apron-tui", "${XDG_STATE_HOME}/" + "apron-tui")
+        for text in (home + "/chain", home + "/chain/runs", home + "/$name", home + "/${name}", home + "/{name}",
+                     home + "/<name>", home + "/.scratch", home + "/logs-tools", xdg + "/chain", braces + "/chain",
+                     'join("' + home + '", "chain")', "join('" + home + "', 'chain')"):
+            self.assertRegex(text, self.OWN)
+        for text in (home, home + "/", "`" + home + "/`, on the", "in " + home + "/.", home + "/logs", home + "/logs/<key>/reads.log",
+                     home + "/servers/<key>", 'join("' + home + '", "logs")', home + "-tools/runs"):
+            self.assertNotRegex(text, self.OWN)
+
+    def test_no_tool_writes_in_the_state_folder_of_the_app(self):
+        # The tools, and the guides whose commands people and agents run.
+        files = subprocess.run(
+            ["git", "-C", proposals.REPO, "ls-files", "-z", "--", ".claude", "tools", ".github", "handcheck", "Makefile",
+             "CLAUDE.md", "CONTRIBUTING.md", "MAINTAINING.md", "docs/PROCESS.md", "docs/TOOLING.md", "docs/tooling",
+             "docs/health/README.md"],
+            check=True, capture_output=True, text=True).stdout.split("\0")
+        self.assertIn("Makefile", files)
+        found = []
+        for name in filter(None, files):
+            path = os.path.join(proposals.REPO, name)
+            if not os.path.isfile(path):
+                continue
+            with open(path, encoding="utf-8", errors="replace") as f:
+                found += ["%s:%d" % (name, n) for n, line in enumerate(f, 1) if self.OWN.search(line)]
+        self.assertEqual(found, [])
 
 
 if __name__ == "__main__":

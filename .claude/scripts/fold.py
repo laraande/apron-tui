@@ -13,8 +13,10 @@ Usage:
   fold.py pushed --worktree DIR --base REV
 
 Before the workflow folds the branch's fixups for real, it folds them in
-a scratch worktree at --scratch (under the run's out), on a branch of its
-own made from HEAD: `git rebase --autosquash <base>`, then for a fix
+a scratch worktree at --scratch (a path that doesn't exist yet, in a new
+folder: mkdir -p -m 700 ~/.local/state/apron-tui-tools, then mktemp -d
+~/.local/state/apron-tui-tools/fold-XXXXXX), on a branch of its own made
+from HEAD: `git rebase --autosquash <base>`, then for a fix
 (--brief-commit and --brief) fix_lane.py's move of the reproducing test
 into the fix commit. It checks that the folded head's tree is HEAD's, and
 runs `go test ./...` on every folded commit, oldest first, stopping at

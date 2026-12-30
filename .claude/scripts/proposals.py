@@ -11,7 +11,7 @@ now). Read only: the skills edited the ledger, this checks and reads it.
 
 The ledger is a repo file, docs/chain/proposals.md (by default the one in
 the checkout this script is in, whatever the cwd); the retros it counts
-stay local, in ~/.local/state/apron-tui/chain/runs/:
+stay local, in ~/.local/state/apron-tui-tools/runs/:
 
     # Chain proposals
 
@@ -51,7 +51,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import printsafe  # noqa: E402
 
-STATE = os.path.expanduser("~/.local/state/apron-tui/chain")
+STATE = os.path.expanduser("~/.local/state/apron-tui-tools")
 # The checkout this script is in (.claude/scripts/ -> its root), not the cwd's.
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LEDGER = os.path.join(REPO, "docs", "chain", "proposals.md")
