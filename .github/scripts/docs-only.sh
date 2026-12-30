@@ -11,6 +11,8 @@
 # is `full`). Such a pull request runs internal/archtest and those
 # distinct commands, each once, in the order of the files: ci.yml's docs job,
 # CodeQL skipped, and .claude/hooks/mark-ready.sh locally.
+# .claude/scripts/rebase.py asks it about one commit at a time (BASE its
+# parent) and runs the same tests on it.
 set -eu
 if [ $# -ne 2 ]; then
 	echo "usage: docs-only.sh BASE HEAD" >&2

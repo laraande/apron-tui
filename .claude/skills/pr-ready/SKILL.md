@@ -633,7 +633,8 @@ they are what they are, and other guides point here:
   main).
 - Fold and rebase with `.claude/scripts/rebase.py` (docs/PROCESS.md,
   "Rebasing a branch"): it folds the fixups, rebases onto `origin/main`,
-  checks each file's changes and runs `go test` on every commit, and
+  checks each file's changes and runs `go test` on every commit (only
+  the tests of docs on a docs-only one before the last), and
   moves the branch only when all of that passes. Resolve a conflict with
   the commands it prints as `by_hand` (the same section, its item on a
   conflict), and look at each `changed` file; ask the user when a
