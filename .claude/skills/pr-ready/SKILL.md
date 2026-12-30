@@ -880,7 +880,9 @@ they are what they are, and other guides point here:
   bug), `make check` again (in a product PR, a re-check of it if it
   changes non-test code and step 4's last re-check has not run yet),
   the Reviews section updated, push, watch
-  again; then say what failed and what was done. Never dismiss a CodeQL
+  again; then say what failed and what was done. A job stopped at its
+  `timeout-minutes` whose own steps had passed was a hung runner: no
+  commit, `gh run rerun <run id>` and watch again. Never dismiss a CodeQL
   alert without asking: dismissing is visible on GitHub. `CONFLICTING`,
   `MERGED` or `CLOSED`: as for the merge watch, below.
 - When CI is green, tell the user the PR is ready: they accept it by
@@ -928,7 +930,8 @@ they are what they are, and other guides point here:
   - `red`: a check failed after an update. Look at main's own CI first
     (`gh run list --branch main`): when main fails the same way, tell the
     user and wait for main's fix, then merge that in. When main is green,
-    it is the clash the update is for (or a flaky test: rerun it once):
+    it is the clash the update is for (or a flaky test, or a job a hung runner
+    held to its time limit: rerun it once):
     fix it in this PR, as above.
   - `update m`: GitHub refused to update #m three times. Tell the user at
     once: #m holds up the queue until its auto-merge is turned off or its
