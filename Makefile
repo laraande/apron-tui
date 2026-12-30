@@ -149,7 +149,7 @@ roi:
 	since=$$(TZ=$(ROI_ZONE) date -v-27d +%F 2>/dev/null || TZ=$(ROI_ZONE) date -d '27 days ago' +%F) && \
 	env -u GH_TOKEN gh pr list --state all --limit 1000 --json number,title,createdAt,mergedAt,state,headRefName,changedFiles,files > "$$tmp/prs.json" && \
 	.github/scripts/roi-files.sh "$$tmp/prs.json" "$$tmp/files" && \
-	go run ./tools/roi -projects "$$HOME/.claude/projects" -match apron-tui -runs "$$HOME/.local/state/apron-tui/chain/runs" \
+	go run ./tools/roi -projects "$$HOME/.claude/projects" -match apron-tui -runs "$$HOME/.local/state/apron-tui-tools/runs" \
 		-prs "$$tmp/prs.json" -files "$$tmp/files" -kinds .github/roi-kinds.json -since "$$since" -zone $(ROI_ZONE) -out "$$tmp/roi" && \
 	.github/scripts/roi-push.sh "$$tmp/roi" && \
 	{ env -u GH_TOKEN gh workflow run pages.yml --ref main || echo "make roi: warning: could not start the Pages workflow; roi.html redraws on its next run" >&2; }

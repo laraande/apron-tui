@@ -3,6 +3,8 @@
 import contextlib
 import io
 import os
+import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -188,6 +190,30 @@ class ProposalsTest(unittest.TestCase):
 
     def test_checked_in_ledger_checks(self):
         self.assertEqual(self.run_("check", "--ledger", proposals.LEDGER), (0, ""))
+
+
+class StateFolderTest(unittest.TestCase):
+    """The tools keep their files out of apron-tui's own state folder:
+    /upload looks through that folder before it sends a file, and refuses
+    every file once it holds more than 10,000 entries."""
+
+    def test_no_tool_writes_in_the_state_folder_of_the_app(self):
+        # A look at the app's own logs and state is fine; a folder of the
+        # tools' own there is not.
+        own = re.compile(r"\.local/state/apron-tui/(?!logs\b|servers\b)\w")
+        files = subprocess.run(
+            ["git", "-C", proposals.REPO, "ls-files", "-z", "--", ".claude", "tools", ".github", "handcheck", "Makefile",
+             "CONTRIBUTING.md", "MAINTAINING.md", "docs/PROCESS.md"],
+            check=True, capture_output=True, text=True).stdout.split("\0")
+        self.assertIn("Makefile", files)
+        found = []
+        for name in filter(None, files):
+            path = os.path.join(proposals.REPO, name)
+            if not os.path.isfile(path):
+                continue
+            with open(path, encoding="utf-8", errors="replace") as f:
+                found += ["%s:%d" % (name, n) for n, line in enumerate(f, 1) if own.search(line)]
+        self.assertEqual(found, [])
 
 
 if __name__ == "__main__":
