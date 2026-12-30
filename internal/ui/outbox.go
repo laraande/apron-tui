@@ -161,7 +161,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 		// Ctrl+C's question says the counts as they are now; with nothing
 		// left unsent and no write running it has nothing to ask.
 		if n, _, _, _ := m.unsent(); n == 0 && m.uploading() == 0 {
-			return m.answer(false)
+			return tea.Batch(append(cmds, m.answer(false))...)
 		}
 		c.question, c.short = m.quitQuestion()
 	}
