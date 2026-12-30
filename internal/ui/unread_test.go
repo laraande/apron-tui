@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -240,6 +241,146 @@ func TestN97_ReadOnlyWhenNewestDrawn(t *testing.T) {
 	}
 	if p := m.panes[m.cur]; !p.hasDiv || p.div != store.LogID(recs[19].id) {
 		t.Error("the divider moved while in the room")
+	}
+}
+
+// ownRowsRoom is a room of messages of heights lines, one minute apart,
+// message k a reply to the first one (reply), or of the author above it, with
+// no author line (grouped); other is how many rows it has above its text.
+func ownRowsRoom(k int, reply, grouped bool, heights ...int) (recs []rec, other int) {
+	recs, _ = pageRoom(heights)
+	for i := range recs {
+		recs[i].id = at(0, 8, 0) + int64(i)*60_000
+	}
+	if reply {
+		recs[k].extra = map[string]any{"reply_to": map[string]any{"message_id": strconv.FormatInt(recs[0].id, 10)}}
+	}
+	if grouped {
+		recs[k].from = recs[k-1].from
+	}
+	return recs, b2i(!grouped) + b2i(reply)
+}
+
+// ownRowsCases are the messages whose rows ownRowsRoom makes.
+var ownRowsCases = []struct {
+	name           string
+	reply, grouped bool
+}{
+	{"a message", false, false},
+	{"a reply", true, false},
+	{"a reply with no author line", true, true},
+}
+
+// rowsInView is how many rows of item k, the last one in view, are drawn.
+func rowsInView(m *Shell, k int) int {
+	w, n := m.paneSize()
+	c := m.viewLayout(w, n)
+	return m.paneTop(c, n) + n - c.first[k]
+}
+
+// N97: the author line of the newest message alone does not count as the
+// message drawn, nor does a reply's quoted line, another person's text; one
+// more row of it does. So in selection mode, where Space can leave those lines
+// alone on the pane's last rows, and from the input, where the divider's place
+// can.
+func TestN97_AuthorLineAloneNotRead(t *testing.T) {
+	for _, mode := range []struct {
+		name string
+		// The Unread, read up to the first message, comes after the keys
+		// before, and then the key last.
+		last   string
+		before []string
+	}{
+		{"selection", "space", []string{"esc", "g"}},
+		{"input", "x", nil},
+	} {
+		for _, tc := range ownRowsCases {
+			t.Run(mode.name+", "+tc.name, func(t *testing.T) {
+				seen := map[int]bool{}
+				other := 0
+				for h := 1; h < 40; h++ {
+					var recs []rec
+					recs, other = ownRowsRoom(2, tc.reply, tc.grouped, 1, h, 40)
+					m := paneShell(Options{}, 72, 16, recs...)
+					keys(m, mode.before...)
+					feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[0].id), Count: 2}})
+					keys(m, mode.last)
+					rows := rowsInView(m, 2)
+					if rows < 0 || rows > other+1 || m.pv.bottom {
+						continue
+					}
+					seen[rows] = true
+					read := readOf(m, "g").r == store.LogID(recs[2].id)
+					if want := rows > other; read != want {
+						t.Errorf("%d rows of the newest message in view: read %v, want %v:\n%s", rows, read, want, plainScreen(m))
+					}
+				}
+				if len(seen) != other+2 {
+					t.Errorf("rows in view tried: %v, want 0 to %d", seen, other+1)
+				}
+			})
+		}
+	}
+}
+
+// N97: in a pane of one row the author line of the newest message counts as
+// the message drawn, and so does a reply's quoted line.
+func TestN97_OneRowPaneAuthorLineCounts(t *testing.T) {
+	for _, tc := range []struct {
+		name, row string
+		press     []string
+	}{
+		{"author line", "bob", []string{"j"}},
+		{"quoted line", "↪", []string{"j", "space"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			recs, _ := ownRowsRoom(2, true, false, 1, 1, 9)
+			m := paneShell(Options{}, 72, 4, recs...)
+			keys(m, "esc", "r", "shift+up", "g", "j")
+			keys(m, tc.press...)
+			if _, n := m.paneSize(); n != 1 || !strings.Contains(shownRows(m)[0], tc.row) {
+				t.Fatalf("a pane of %d rows, want one with %q:\n%s", n, tc.row, plainScreen(m))
+			}
+			newest := store.LogID(recs[2].id)
+			feed(m, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[1].id), Count: 1}})
+			if got := readOf(m, "g"); got.r != newest {
+				t.Errorf("not read: %+v\n%s", got, plainScreen(m))
+			}
+		})
+	}
+}
+
+// N99, N97: a message that an edit made mention you is not read by its author
+// line and quoted line alone either, and the bell still rings for it.
+func TestN99_EditedMentionAuthorLineAloneNotRead(t *testing.T) {
+	for _, tc := range ownRowsCases {
+		t.Run(tc.name, func(t *testing.T) {
+			seen := map[int]bool{}
+			other := 0
+			for h := 1; h < 40; h++ {
+				var recs []rec
+				recs, other = ownRowsRoom(2, tc.reply, tc.grouped, 1, h, 40, 1)
+				m := paneShell(Options{}, 72, 16, recs...)
+				newest, edited := store.LogID(recs[3].id), store.LogID(recs[2].id)
+				feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest, Saved: newest}})
+				keys(m, "esc", "g", "space")
+				rows := rowsInView(m, 2)
+				if rows < 0 || rows > other+1 {
+					continue
+				}
+				seen[rows] = true
+				if got, want := m.editedOffScreen(edited), rows <= other; got != want {
+					t.Errorf("%d rows in view: the bell takes it as off screen %v, want %v", rows, got, want)
+				}
+				feed(m, serverMsg{0, client.Unread{RoomID: "g", R: newest, Saved: newest, Count: 1, Mentions: 1, Edited: edited, EditedMentions: 1}})
+				if got, want := readOf(m, "g").edited == 0, rows > other; got != want {
+					t.Errorf("%d rows in view: read %v, want %v:\n%s", rows, got, want, plainScreen(m))
+				}
+			}
+			if len(seen) != other+2 {
+				t.Errorf("rows in view tried: %v, want 0 to %d", seen, other+1)
+			}
+		})
 	}
 }
 

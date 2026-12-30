@@ -518,6 +518,7 @@ func (m *Shell) reactDo(emoji, recent string) tea.Cmd {
 		return nil
 	}
 	shown := m.pv
+	shown.paged = stayRow{} // sent, the view is the picker's, no page's
 	m.reactBack(st)
 	i, id := st.ref.srv, st.id
 	if i < 0 || i >= len(m.servers) {
@@ -569,6 +570,7 @@ func (m *Shell) reactDo(emoji, recent string) tea.Cmd {
 		return m.reactWrite(st, emoji, recent, remove, func() {
 			if w2, n2 := m.paneRoom(); w2 == w && n2 == n && m.pv.sel == shown.sel && slices.Equal(rows, m.itemKeys()) {
 				m.pv.anchor, m.pv.delta, m.pv.anchored, m.pv.bottom = shown.anchor, shown.delta, shown.anchored, shown.bottom
+				m.pv.paged = shown.paged
 			}
 		})
 	})

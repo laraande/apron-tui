@@ -1388,8 +1388,7 @@ func (m *Shell) selected(l line, dim bool) line {
 				st = stMark
 			}
 			mark := s.text
-			if g := strings.TrimSpace(mark.String()); g == m.gutterGlyph() || g == m.glyphs().pend || g == m.glyphs().fail {
-				// Or an outbox row's mark (outbox.go).
+			if m.takesMark(s) {
 				// The gutter is one cell on an empty line: the mark
 				// keeps its width.
 				mark = sanitize.Fit(sanitize.Line(m.glyphs().mark), mark.Width())
@@ -1402,6 +1401,16 @@ func (m *Shell) selected(l line, dim bool) line {
 		out[i] = s
 	}
 	return out
+}
+
+// takesMark reports whether the selection's mark takes the place of s: the
+// gutter, or an outbox row's mark (outbox.go), but not a quote's ↪ or ↗.
+func (m *Shell) takesMark(s seg) bool {
+	if !s.gutter {
+		return false
+	}
+	g := strings.TrimSpace(s.text.String())
+	return g == m.gutterGlyph() || g == m.glyphs().pend || g == m.glyphs().fail
 }
 
 // gutterGlyph is render's gutter in the current glyphs.

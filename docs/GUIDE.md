@@ -908,10 +908,11 @@ until the newest message is on screen, as below, and then all of them count
 as read.
 
 A room counts as read once its newest message has been on screen while you
-were using the terminal, unless messages you have not read are not loaded (a
-row of messages not loaded lies between where you read to and the newest):
-then it stays unread, and the status bar says `unread messages above are not
-loaded · /read marks this room read` until you load them or mark it read.
+were using the terminal: some of the message itself, not only its author's
+line and the line it quotes. But when messages you have not read are not
+loaded (a row of messages not loaded lies between where you read to and the
+newest), it stays unread, and the status bar says `unread messages above are
+not loaded · /read marks this room read` until you load them or mark it read.
 
 apron-tui keeps its own read marks and saves where you read to in each room:
 messages that came while apron-tui was closed count as unread, in rooms with
@@ -957,8 +958,9 @@ rings no bell, and is not counted in `unread elsewhere`. It needs a server
 with history and rooms.
 
 When someone edits a message you have read so that it mentions you, the room
-shows the mention again and opens at that message, which stays unread until it
-has been on screen.
+shows the mention again and opens at that message, which stays unread until
+some of it, not only its author's line and the line it quotes, has been on
+screen.
 
 To mark rooms read yourself, type `/read` for the room in view, or `/read all`
 for every room of its server (threads, muted and direct rooms too); the status
