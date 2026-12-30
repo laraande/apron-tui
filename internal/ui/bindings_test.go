@@ -47,6 +47,8 @@ var assumedKeys = map[string]string{
 	"ctrl+e": "a Ctrl+letter, like Ctrl+K, which every recording delivers (the end of the line, M4.1b)",
 	"ctrl+w": "a Ctrl+letter, like Ctrl+K, which every recording delivers (deleting a word, M4.1b)",
 	"ctrl+z": "a Ctrl+letter, like Ctrl+K, which every recording delivers (undo, M4.1d1)",
+	"ctrl+x": "a Ctrl+letter, like Ctrl+K, which every recording delivers (the editor, M4.1d2)",
+	"ctrl+g": "a Ctrl+letter, like Ctrl+K, which every recording delivers (the editor, M4.1d2)",
 	"delete": "counted as always arriving (docs/KEYS.md, \"How the keys were chosen\"; M4.1b)",
 }
 

@@ -28,6 +28,9 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		}
 	}
 	m.afterCR, m.justCR = m.justCR, false
+	// M4.1d2, B2: any key ends the wait after Ctrl+X.
+	waiting := !m.editorWait.IsZero() && m.within(m.editorWait, noticeFor)
+	m.editorWait = time.Time{}
 	// Every Return marks its press, in any mode and on the welcome screen,
 	// so that a \n right after it is the same press, not a line
 	// break wherever it lands (docs/DESIGN.md §8.3). Also with keyboard
@@ -77,6 +80,12 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	if (k == "enter" || k == "ctrl+j" && !m.enhanced) && m.within(m.ranAt, settleTime) && m.enterWaits() {
 		return nil
 	}
+	// M4.1d2, B17: so too a Return meant for the editor that just ended, in
+	// any mode.
+	if m.strayReturn(k) {
+		m.strayAt = m.clock()
+		return nil
+	}
 	// M3.10a3, B12, and M4.1e2, B10: a held Enter that followed an Apron link
 	// or came to MESSAGES does nothing there, and keeps the bar's text; any
 	// other key ends that.
@@ -110,6 +119,11 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	}
 	if m.msgMenu != nil {
 		return m.msgMenuKey(k) // M4.1e2
+	}
+	if waiting && m.top() == modeInput {
+		if cmd, done := m.editorKey(msg, k); done {
+			return cmd
+		}
 	}
 	switch m.top() {
 	case modeHelp:
@@ -175,7 +189,8 @@ func (m *Shell) enterWaits() bool {
 // escThenKey is Alt+key in the input as Esc, then the key: Esc then a
 // key, typed quickly through a multiplexer, arrives as Alt+key
 // (docs/DESIGN.md §8.2, V-UX-8). Where the Esc stays in the input, one
-// of M4.1b's or M4.1d1's keys then does nothing (B7 and B16; spentByEsc).
+// of M4.1b's or M4.1d1's keys, or Ctrl+X or Ctrl+G (M4.1d2), then does
+// nothing (B7, B16 and B3; spentByEsc).
 func (m *Shell) escThenKey(msg tea.KeyPressMsg) tea.Cmd {
 	if m.slash != nil {
 		// M4.1a2, B22: the line ends, and the key does nothing where it
@@ -252,6 +267,11 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return m.putBack(), true
 	case actUndo:
 		return m.undoKey(), true
+	case actDraftEditor:
+		if k == "ctrl+x" {
+			return m.editorPrefix(), true
+		}
+		return m.openDraftEditor(), true
 	case actLineStart, actLineEnd, actRowStart, actRowEnd, actWordLeft, actWordRight:
 		m.moveDraft(a)
 	case actDeleteWord, actDeleteAfter:
@@ -515,7 +535,7 @@ func (m *Shell) welcomeSignIn() tea.Cmd {
 func (m *Shell) welcomeKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	switch k {
 	case "ctrl+c":
-		return tea.Quit
+		return m.endNow()
 	case "ctrl+l":
 		return tea.ClearScreen
 	case "enter", "alt+enter":

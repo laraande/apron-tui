@@ -116,7 +116,7 @@ var allowedImports = map[string][]string{
 	"internal/testutil/hostile":    nil,
 	"internal/ui": {
 		"internal/addr", "internal/client", "internal/config", "internal/notify", "internal/proto",
-		"internal/render", "internal/safeget", "internal/sanitize", "internal/sendfile", "internal/store",
+		"internal/render", "internal/safeget", "internal/safeopen", "internal/sanitize", "internal/sendfile", "internal/store",
 	},
 }
 

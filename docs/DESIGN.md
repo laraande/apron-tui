@@ -116,7 +116,7 @@ internal/addr/       server address helpers: normalization, loopback test, label
 internal/auth/       account store (token, scheme), OAuth/PKCE sign-in helpers: URL, listener, redirect and paste parsers
 internal/signin/     the sign-in flow of login and the UI: prompts, keys, the page, storing the account; cmd keeps the flags
 internal/persist/    checkpoints and read cursors on disk (XDG state dir)
-internal/safeopen/   opens and reads the config and state files: refuses a file that is not regular without waiting on it, caps the size; a leaf, imported by config, persist and sendfile only
+internal/safeopen/   opens the config and state files, a file to send and the draft's file back from the editor, and reads the first two: refuses a file that is not regular without waiting on it, caps the size; a leaf, imported by config, persist, sendfile and ui only
 internal/config/     config file, server list, flags (XDG config dir); the settings table and the starter config.toml
 internal/sanitize/   the only producer of screen-safe text; confusable skeleton; safe URL form
 internal/out/        the only writer of server data to stdout/stderr for the CLI commands; takes sanitize.Safe and render.Line
@@ -144,7 +144,7 @@ cmd/apron-tui              ──> ui, signin, client, out, debuglog, config,
                                sanitize
 cmd/apron-conform-adapter  ──> client, out, addr, auth, sanitize
 ui                         ──> client, config, notify, render, addr, store, proto,
-                               safeget, sendfile, sanitize
+                               safeget, safeopen, sendfile, sanitize
 signin                     ──> client, out, notify, render, addr, auth, proto, sanitize
 client                     ──> addr, auth, preview, safeget, store, proto, sanitize
 out                        ──> render, sanitize
@@ -182,9 +182,10 @@ Rules that tests enforce (`internal/archtest`):
 - `proto`, `store`, `addr`, `auth`, `persist`, `client`, `livetext`,
   `safeget`, `preview` import no Charm package and nothing from `ui`,
   `render`, or `vtembed`; `sendfile` imports no Charm package either.
-- `safeopen` imports nothing of this module, and only `config`, `persist`
-  and `sendfile` import it: the one place that opens and reads the config and
-  state files (§9.6), and that opens a file to send (D§8.7). No non-test
+- `safeopen` imports nothing of this module, and only `config`, `persist`,
+  `sendfile` and `ui` import it: the one place that opens and reads the config
+  and state files (§9.6), that opens a file to send (D§8.7), and that opens
+  the draft's file back from the editor (D§8.3). No non-test
   file of `config`, `persist` or `auth` calls `os.ReadFile`, `io.ReadAll`,
   `ioutil.ReadFile`, `ioutil.ReadAll` or `fs.ReadFile`, or dot-imports their
   packages; the one uncapped call left is safeopen's own `io.ReadAll` on a
@@ -1205,7 +1206,7 @@ Per room, `R` is my read cursor, a `message_id`:
 | Per-room checkpoint `C`, thread position `T`, read cursor `R` | yes | yes | D§6.2 |
 | Account (scheme, token, `user_id`) | token only while signing in | yes, 0600 | D§7.6 |
 | Outbox | yes | no | D§5.4. Quitting with unsent entries asks first. |
-| Drafts, input history | yes | no | |
+| Drafts, input history | yes | no, but for the text open in your editor | That text is in a `draft.md` of its own in the system's folder for temporary files; a text that could not come back stays there ("The editor", D§8.3; slice M4.1d2, `docs/briefs/M4.1d2.md`). |
 
 What was loaded of a room read without joining (slice M3.10h,
 `docs/briefs/M3.10h.md`; D§6.4 "Reading without joining") is records in
@@ -1374,6 +1375,7 @@ inside a segment (N37).
 | A token read by `--token-stdin` | 16 KiB | Refused: `the token is too long`. | `apron-tui.maxToken` | `TestReadTokenAtLimit`, `TestTailTokenFlagErrors` |
 | The draft | 256 Ki runes (so up to 1 MiB of UTF-8) | Typed or pasted text past it is cut, and the status bar says `the input holds at most 256 KiB: the rest was left out`. A completion that would pass it inserts nothing, keeps the popup open and says `the input is full; not inserted`. Loading a message to edit is refused (`too long to edit here`), and so is putting a failed post or a saved edit back (`no room in the input for it: d discards it`). A recalled history entry is cut, with no message (D§8.7). | `ui.maxDraft` | `TestPasteCutSaysSo`, `TestCompletionPastLimitSaysSo` |
 | The undo steps of one text: a draft, an edit, a title or the command line (D§8.3; slice M4.1d1, `docs/briefs/M4.1d1.md`) | 200 steps, and at most as many deleted runes together as a draft may hold | The oldest steps go; the last one stays, so it can always be taken back. A step keeps what it changed, not a copy of the text. | `ui.undoSteps`, `ui.maxDraft` | `TestUndoBounds` |
+| The text read back from the draft's editor (D§8.3; slice M4.1d2, `docs/briefs/M4.1d2.md`) | four bytes for each character of the draft's limit, and at most that many as the input takes it | The input stays as it was, the file is kept and named when apron-tui ends. One byte more than the limit is read, never more. | `ui.draftFileBytes`, `ui.maxDraft` | `TestDraftEditorKeepsFile` |
 | Asks for the title of a `#room_id` no list has named (M3.10e, docs/briefs/M3.10e.md) | each ID once per connection, 4 waiting, 64 per connection; the first 8 different IDs of one text; an ID of at most 256 bytes | Stays as written; the rest wait for a free place or the next connection, an ID past 8 or 256 bytes is not asked about. | `client.askSlots`, `client.askMax`, `render.MaxRoomIDs`, `client.MaxAskID` | `TestAskRooms`, `TestAskRoomsLongID`, `TestAskRoomsPerMessage` |
 | The ask of an `Enter` on a link to a room not known (M3.10j2, docs/briefs/M3.10j2.md) | one request per session, an ID of at most 4 096 bytes, 30 s from the latest `Enter` for it | An ask about another room drops the older one; a longer ID is not asked about, and the bar says it is too long. An ID of at most 256 bytes stays marked as asked until the connection ends, one for each room asked about, with no cap: each takes a key press (the user, 2026-12-25). | `client.asks.user`, `client.MaxRoomAskID`, `client.NotJoinedTimeout` | `TestAskRoomOne`, `TestAskRoomPast` |
 | Rooms not joined learned for `#room_id` (M3.10d, docs/briefs/M3.10d.md): those of earlier lists and answers to asks (M3.10e), beside the two lists in place | 500 rooms per server, each title cut to 4 096 bytes, an ID of at most 4 096, and so the ID of a thread's room that an answer or `updated` names | The oldest is forgotten; a longer title is cut at a rune's start, a room with a longer ID is not learned, and a longer ID of a thread's room is taken as none. | `ui.maxEarlierRooms`, `ui.maxLearnedTitle`, `ui.maxLearnedID` | `TestKnownRoomLimit`, `TestAskedRoomsLimit`, `TestLearnedParentLimit` |
@@ -4201,13 +4203,14 @@ arrives as `Alt+k`. So in the input, an `Alt+<key>` **that has no binding** is
 handled as `Esc` followed by the key. `Alt+B`, `Alt+F`, `Alt+Left`,
 `Alt+Right` and `Alt+Backspace` have one (slice M4.1b), so they edit. Where
 that `Esc` stays in the input, another key of that slice or one of slice
-M4.1d1's (`Ctrl+K`, `Ctrl+U`, `Ctrl+Y`, `Ctrl+Z`) does nothing after it (D§8.3,
-"The input").
+M4.1d1's (`Ctrl+K`, `Ctrl+U`, `Ctrl+Y`, `Ctrl+Z`), or `Ctrl+X` or `Ctrl+G`
+of slice M4.1d2, does nothing after it (D§8.3, "The input").
 
 - **`Ctrl+C` is always "quit"**, in every mode and with any overlay open. It
   asks first when the outbox is not empty (D§5.4) or a file is being written
-  (D§8.7). It never closes an overlay; `Esc` does. Two exceptions: while the
-  Preferences' editor runs (`e`), the editor gets the `Ctrl+C`, and apron-tui
+  (D§8.7). It never closes an overlay; `Esc` does. Two exceptions: while your
+  editor runs, the Preferences' (`e`) or the input's (`Ctrl+X` `Ctrl+E`,
+  `Ctrl+G`; slice M4.1d2), the editor gets the `Ctrl+C`, and apron-tui
   stays; and at a question that any key but `y` answers no (a copy's, a
   delete's, `/invite`'s and `/remove`'s, `/upload`'s, `/leave`'s about a
   private room or a thread of one, and the one before a message, a reaction, an
@@ -4289,22 +4292,22 @@ menu alone. `Delete` counts as a key that every terminal sends.
 | A word left, right | - | `Alt+Left`, `Ctrl+Left`, `Alt+B`; `Alt+Right`, `Ctrl+Right`, `Alt+F` (slice M4.1b) |
 | Delete the word before | `Ctrl+W` (slice M4.1b) | `Alt+Backspace`, also as `Ctrl+Alt+H` |
 | Delete the character after | `Delete` (slice M4.1b) | - |
+| Write in your editor | `Ctrl+X` then `Ctrl+E`; `Ctrl+G` ("The editor", D§8.3; slice M4.1d2, `docs/briefs/M4.1d2.md`) | - |
 | Return key | `/set return cr`, `/set return lf` (until quit; `return_key` keeps it) | - |
 | Add a server | `/add-server <address>`: sign in to a server while the UI runs (D§7.1) | - |
 | Redraw | `Ctrl+L` | - |
 | Quit | `Ctrl+C` (asks when the outbox is not empty or a file is being written), `/quit` | - |
 
 - **The input** (agreed on the M2.3a mockup, 2026-12-08; built in slice
-  M2.3a). The draft is per room, in memory only (§4.6). Rows after the
-  first are indented under the text, a wrap and a line break alike
-  (decision 1A). The input grows to a third of the rows without the rule
-  and the status bar (one row at 4 to 7 rows), then scrolls with the
-  cursor, and the rule above it says `↑ 5 more · ↓ 2 more` at its
-  right (2A; at 4 to 7 rows, with no rule, the status bar says it,
-  §8.1). `Left` and `Right`
-  move by grapheme cluster and over line breaks, `Up` and `Down` by the
-  rows on screen (below), `Backspace` deletes a
-  cluster.
+  M2.3a). The draft is per room, in memory only (§4.6) but while it is open in
+  your editor ("The editor", below). Rows after the first are indented under
+  the text, a wrap and a line break alike (decision 1A). The input grows to a
+  third of the rows without the rule and the status bar (one row at 4 to 7
+  rows), then scrolls with the cursor, and the rule above it says
+  `↑ 5 more · ↓ 2 more` at its right (2A; at 4 to 7 rows, with no rule, the
+  status bar says it, §8.1). `Left` and `Right` move by grapheme cluster and
+  over line breaks, `Up` and `Down` by the rows on screen (below), `Backspace`
+  deletes a cluster.
 
   **Deleting and undo** (slice M4.1d1, `docs/briefs/M4.1d1.md`, which has
   the rules of each case). `Ctrl+K` deletes to the end of the line typed;
@@ -4328,6 +4331,36 @@ menu alone. `Delete` counts as a key that every terminal sends.
   `Ctrl+U`, `Ctrl+Y` and `Ctrl+Z` do nothing and `Ctrl+K` opens the
   switcher, as `Ctrl+O` does. An `Alt` with one of the four whose `Esc` stays in
   the input does nothing.
+
+  **The editor** (slice M4.1d2, `docs/briefs/M4.1d2.md`, which has the
+  rules of each case and order). `Ctrl+X` then `Ctrl+E`, or `Ctrl+G`, opens
+  the text of the input (a draft, a reply's text, an edit, a thread's title
+  or the command line, empty or not) in the editor, with the command,
+  terminal and `Ctrl+C` rules of the Preferences' `e` (D§8.14). After
+  `Ctrl+X` the bar says `Ctrl+X · then Ctrl+E for your editor` (`Ctrl+E:
+  editor` where that does not fit); the wait ends at any other key, a paste,
+  a click, the wheel or after 10 seconds. A second `Ctrl+X` starts it again,
+  and `Esc`, also that of an `Alt` key without a binding, only ends it. The
+  file is `draft.md` (0600) in a new folder (0700) of the system's folder for
+  temporary files, with a line break at its end. A changed file comes back
+  into the input, whatever the editor's status, cleaned as a paste is (a tab
+  stays in an edit, a title is one line), as one step for `Ctrl+Z`, and
+  nothing is sent; an unchanged one changes nothing. It goes only where it
+  came from, holding the text that went out, with no question open: else
+  `Ctrl+Y` has it (an emptied file leaves what that held, N207), and the bar
+  says so, once a question is answered and the words of a failed upload are
+  gone. A text over the draft's limit, or a file that can't be read or is no
+  ordinary file, is kept, and apron-tui prints its path when it ends; so is a
+  changed text where the user quits, or a SIGTERM comes, before it is in the
+  input or the bar has said where it is. After status 0 with the file as it
+  was, the editor may not have waited: the folder stays until apron-tui ends,
+  and a file changed by then is kept and named. Where `draft.md` is gone but
+  its folder holds another file, the folder is kept and named. A kill, or the
+  terminal's end (SIGHUP), leaves each folder still there, and prints nothing.
+  A change that comes back counts as typing; from the key to the return
+  nothing is read, and the return is input and reads nothing until the next
+  key (N107). A `Return` within a second of the editor's end, held down
+  since, or before its return is taken, does nothing: it was the editor's.
 
   **The rows** (slice M4.1c, `docs/briefs/M4.1c.md`). A line breaks where the
   message pane would break the same text at the same width (`render`'s rule, UAX
@@ -4471,17 +4504,18 @@ menu alone. `Delete` counts as a key that every terminal sends.
   on `Ctrl+O`, `Ctrl+/`, `F1`, `F2` and `F3`, which then do what they do, as
   does `Ctrl+K` with no text after the cursor (with text there it deletes,
   and the list follows; slice M4.1d1, `docs/briefs/M4.1d1.md`); `Ctrl+Y` and
-  `Ctrl+Z` close it when they change the text, and open none; `Ctrl+L` and
-  `Ctrl+T` leave it open; the moving keys of slice
-  M4.1b close it and move, also with nowhere to go, and open none (a list
+  `Ctrl+Z` close it when they change the text, and open none; `Ctrl+X`,
+  `Ctrl+L` and `Ctrl+T` leave it open, and it closes when the editor opens
+  (`Ctrl+E` after `Ctrl+X`, or `Ctrl+G`; slice M4.1d2); the moving keys of
+  slice M4.1b close it and move, also with nowhere to go, and open none (a list
   closed so stays closed for its word until `Tab`, as after `Esc`; a word that
   they, `Up` and `Down` with no list open, or a tap (slice M4.1c) reach from
-  outside it, a `/` word too, waits for typing or `Tab`; a room
-  switch and back ends the wait of a `/` word and opens its list, as on a `/`
-  draft that no key moved in), while `Ctrl+W`, `Alt+Backspace` and `Delete`
-  leave it to follow the text, as `Backspace` does; an `Alt+<key>` with no
-  binding is `Esc`, then the key, so it closes the popup and types the key (one
-  of M4.1b's or M4.1d1's keys does nothing then: "The input", above). Without
+  outside it, a `/` word too, waits for typing or `Tab`; a room switch and back
+  ends the wait of a `/` word and opens its list, as on a `/` draft that no key
+  moved in), while `Ctrl+W`, `Alt+Backspace` and `Delete` leave it to follow
+  the text, as `Backspace` does; an `Alt+<key>` with no binding is `Esc`, then
+  the key, so it closes the popup and types the key (one of M4.1b's or M4.1d1's
+  keys, `Ctrl+X` or `Ctrl+G` does nothing then: "The input", above). Without
   keyboard enhancements, a `Ctrl+J` on the popup is `Enter` (a `\n` may be
   Return, and a typed one runs a one-line command there anyway), as in
   selection mode; a chosen name holds the popup closed (as `Esc` does) until
@@ -6317,8 +6351,11 @@ it (D§7.1).
   setting commented out.`, and the file stays (it sets nothing): `e`
   then edits it. The terminal goes to the editor (Bubble Tea's
   `tea.ExecProcess`), and a Ctrl+C there goes to the editor, not to
-  apron-tui (it ignores SIGINT until the editor's exit is reported);
-  status 0 reloads as `r` does, any other applies nothing, as `git
+  apron-tui (it ignores SIGINT until the editor's exit is reported). The
+  input's editor (`Ctrl+X` `Ctrl+E`, `Ctrl+G`; slice M4.1d2,
+  `docs/briefs/M4.1d2.md`) shares the command, the terminal and the Ctrl+C
+  rule, on a file of its own; what its exit does is in "The editor", D§8.3.
+  After `e`, status 0 reloads as `r` does, any other applies nothing, as `git
   commit` aborts: `! Your editor (nano) exited with status 1: nothing
   applied.`; 127 (not found) says to set `$VISUAL` or `$EDITOR`. An
   editor back within a second with the file as it was (one that opens a
@@ -7455,8 +7492,9 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
   holds no more than that buffer. `--debug` and
   `reads.log` are opened for append the same way. `internal/safeopen` is a
   leaf, imported by `config` and `persist`, with each of which the owner and
-  mode rules above stay, and by `sendfile`, which opens the file to send with
-  it (D§8.7).
+  mode rules above stay, by `sendfile`, which opens the file to send with it
+  (D§8.7), and by `ui`, which opens the file of the draft's editor with it
+  (D§8.3).
 - **The config directory** (V-S-7). `config.toml` and `servers.toml` decide
   which servers are dialed and which origins `pipe` may write to, so another
   user must not be able to change them. Each file, and the directory, must be
