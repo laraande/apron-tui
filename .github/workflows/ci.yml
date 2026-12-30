@@ -95,7 +95,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.docs_only == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15 # above go test's default -timeout, 10 minutes
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -180,10 +180,11 @@ jobs:
         # (CLAUDE.md).
         os: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && fromJSON('["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest"]') || fromJSON('["ubuntu-latest", "ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.os }}
-    # Above go test's -timeout below, so that a hung test is stopped by Go,
-    # which prints where it hung. With -race the job takes up to 20 minutes
-    # on Linux and 26 on macOS; on a pull request, under 4.
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 25 || 45 }}
+    # Above go test's -timeout below, which starts with each package's tests,
+    # so that Go normally stops a hung test first and prints where it hung.
+    # With -race the job takes up to 20 minutes on Linux and 26 on macOS; on
+    # a pull request, under 4.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 45 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

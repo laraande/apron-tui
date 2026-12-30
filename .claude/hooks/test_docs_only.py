@@ -280,8 +280,11 @@ def changes_job(workflow):
 
 def workflow_jobs(workflow):
     """Each job of a workflow: its name and its lines, up to the next job."""
-    text = read(os.path.join(REPO, ".github", "workflows", workflow))
-    parts = re.split(r"^  ([\w-]+):\n", text[text.index("\njobs:\n"):], flags=re.M)
+    return split_jobs(read(os.path.join(REPO, ".github", "workflows", workflow)))
+
+
+def split_jobs(text):
+    parts = re.split(r"^  ([\w-]+):[ \t]*(?:#.*)?\n", text[text.index("\njobs:\n"):], flags=re.M)
     return dict(zip(parts[1::2], parts[2::2]))
 
 
@@ -318,13 +321,16 @@ class JobTimeLimitTest(unittest.TestCase):
     """
 
     def limits(self, job):
-        """The minutes a job's timeout-minutes can give: one number, or both of a condition's."""
-        m = re.search(r"^    timeout-minutes: (.*)$", job, re.M)
+        """The minutes a job's timeout-minutes can give: one number, or both of a single condition's.
+
+        Empty for a job without one, or with one written in any other form.
+        """
+        m = re.search(r"^    timeout-minutes: (.*?)[ \t]*(?:[ \t]#.*)?$", job, re.M)
         if m is None:
             return []
         if m.group(1).isdecimal():
             return [int(m.group(1))]
-        m = re.fullmatch(r"\$\{\{ .* && (\d+) \|\| (\d+) \}\}", m.group(1))
+        m = re.fullmatch(r"\$\{\{ [^&|]* && (\d+) \|\| (\d+) \}\}", m.group(1))
         return [int(n) for n in m.groups()] if m else []
 
     def test_every_job_has_a_limit(self):
@@ -334,14 +340,33 @@ class JobTimeLimitTest(unittest.TestCase):
             for name, job in jobs.items():
                 with self.subTest(workflow=workflow, job=name):
                     limits = self.limits(job)
-                    self.assertTrue(limits, "no timeout-minutes")
+                    self.assertTrue(limits, "no timeout-minutes, or one that limits() cannot read")
                     self.assertLessEqual(max(limits), 60)
 
     def test_go_stops_a_hung_test_first(self):
         # Go's own limit prints where the test hung; the job's prints nothing.
-        job = workflow_jobs("ci.yml")["test"]
-        go = int(re.search(r"^        run: go test .*-timeout=(\d+)m ", job, re.M).group(1))
-        self.assertGreaterEqual(min(self.limits(job), default=0), go + 5)
+        # It starts with each package's tests, so the job needs time for what
+        # comes before. The docs job's commands use Go's default, 10 minutes.
+        jobs = workflow_jobs("ci.yml")
+        go = int(re.search(r"^        run: go test .*-timeout=(\d+)m ", jobs["test"], re.M).group(1))
+        self.assertGreaterEqual(min(self.limits(jobs["test"]), default=0), go + 10)
+        self.assertGreaterEqual(min(self.limits(jobs["docs"]), default=0), 10 + 5)
+
+    def test_reading_a_limit(self):
+        for value, want in (
+            ("15", [15]),
+            ("15 # a cold cache is slow", [15]),
+            ("${{ github.event_name == 'push' && 30 || 45 }}", [30, 45]),
+            ("${{ a == 'x' && 360 || a == 'y' && 25 || 45 }}", []),  # not half read
+            ("${{ matrix.limit }}", []),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(self.limits(f"    timeout-minutes: {value}\n"), want)
+        self.assertEqual(self.limits("    runs-on: ubuntu-latest\n"), [])
+
+    def test_a_commented_job_is_a_job_of_its_own(self):
+        jobs = split_jobs("\njobs:\n  build:\n    timeout-minutes: 10\n  e2e: # slow\n    steps:\n")
+        self.assertEqual(jobs, {"build": "    timeout-minutes: 10\n", "e2e": "    steps:\n"})
 
 
 GATE = "- name: every job of the path passed"
@@ -364,7 +389,7 @@ class GateTest(unittest.TestCase):
         # A job left out of the gate could fail and the PR still merge.
         for workflow, gate in (("ci.yml", "ci-ok"), ("codeql.yml", "codeql-ok")):
             text = read(os.path.join(REPO, ".github", "workflows", workflow))
-            jobs = re.findall(r"^  ([\w-]+):$", text[text.index("\njobs:\n"):], re.M)
+            jobs = list(workflow_jobs(workflow))
             body = text[text.index(f"\n  {gate}:\n"):]
             needs = re.search(r"^    needs: \[(.*)\]$", body, re.M).group(1).split(", ")
             jobs.remove(gate)
