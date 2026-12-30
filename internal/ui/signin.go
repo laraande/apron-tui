@@ -276,6 +276,7 @@ func (m *Shell) dropOtherUsers(i int, srv Server, o SignInOutcome) string {
 	if srv.Session == nil || s.session == nil || s.youID == "" || (!o.Guest && o.User.UserID == s.youID) {
 		return ""
 	}
+	m.dropUploads(i, s.session) // M4.2a4, B20
 	n, was, maybe := len(s.outbox), s.youID, 0
 	for _, e := range s.outbox {
 		if e.MayBePosted {
@@ -414,6 +415,7 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 			s.outbox, s.cmds = nil, nil                                                            // the notes go with their entries (N142)
 			s.saveBases, s.saveBodies, s.saveMoves, s.discarded, s.homes = nil, nil, nil, nil, nil // and the saves' bases with theirs
 			s.saidDropped = nil                                                                    // what the shell said of them, as dropOtherUsers
+			m.dropUploads(i, old)                                                                  // M4.2a4, B20
 			cmd = m.sayErr("the unsent messages of " + s.name().String() + " could not be kept")
 		}
 	}

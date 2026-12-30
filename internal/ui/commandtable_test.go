@@ -133,7 +133,7 @@ func TestCommandFallbackWalk(t *testing.T) {
 	want := map[string]fallback{
 		"/add-server": fallNone, "/keys": fallNone, "/mouse": fallNone, "/nick": fallNone,
 		"/quit": fallNone, "/read": fallNone, "/reconnect": fallNone, "/refresh": fallNone,
-		"/log": fallNone, "/prefs": fallNone,
+		"/log": fallNone, "/prefs": fallNone, "/upload": fallNone,
 		"/create": fallRooms, "/create-private": fallRooms, "/invite": fallRooms, "/thread": fallRooms,
 		"/join": fallRooms, "/leave": fallRooms, "/remove": fallRooms,
 		"/rename": fallRooms, "/topic": fallRooms,

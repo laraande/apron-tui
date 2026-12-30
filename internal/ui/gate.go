@@ -57,6 +57,7 @@ const (
 	gaListRooms                  // the rooms-not-joined listing
 	gaRetryPost                  // a retry of an outbox row
 	gaRetryRow                   // a retry of a failure row; reading a room open to read again
+	gaUpload                     // /upload, its question and its y (M4.2a4, B4)
 	gateActs
 )
 
@@ -77,7 +78,7 @@ var gateClassOf = map[gateAct]gateClass{
 	gaCreate: gcWrite, gaLeave: gcWrite, gaRename: gcWrite, gaInvite: gcWrite,
 	gaMarkRead: gcWrite, gaHelp: gcWrite, gaEditSave: gcWrite, gaDeleteSave: gcWrite, gaMoveSave: gcWrite, gaReactSend: gcWrite,
 	gaStatus: gcRequest, gaMute: gcRequest, gaPause: gcRequest,
-	gaCommandList: gcRequest, gaListRooms: gcRequest,
+	gaCommandList: gcRequest, gaListRooms: gcRequest, gaUpload: gcRequest,
 	gaRetryPost: gcRetry, gaRetryRow: gcRetry,
 }
 
@@ -138,7 +139,7 @@ func (m *Shell) refused(s *server, a gateAct) bool { return m.gate(s, a) != vAll
 // gateStub reports a test standing in for the session of action a.
 func (m *Shell) gateStub(a gateAct) bool {
 	switch a {
-	case gaMessage:
+	case gaMessage, gaUpload:
 		return m.send != nil
 	case gaCommand, gaHelp:
 		return m.sendCmd != nil

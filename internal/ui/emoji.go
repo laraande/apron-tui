@@ -92,9 +92,10 @@ func (m *Shell) emojiWord() (int, bool) {
 // equal to the text first, then the others that start with it, then those
 // that contain it, each group in byte order. A row's name is the emoji, a
 // space and `:name:`; its meta holds the emoji for the insert (B5).
+// There is none in the path of /upload (M4.2a4, B3).
 func (m *Shell) emojiSet() compSet {
 	start, ok := m.emojiWord()
-	if !ok {
+	if !ok || m.inUploadPath(start) {
 		return compSet{}
 	}
 	s := compSet{kind: kindEmoji, start: start, prefix: string(m.draft[start:m.pos()]), ok: true}

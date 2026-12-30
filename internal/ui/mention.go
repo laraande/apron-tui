@@ -195,7 +195,18 @@ func (m *Shell) mentionSpans(d []rune) []runSpan {
 		if off == 0 && !edit {
 			c.name, c.f2 = commandWords(text)
 		}
-		if c.name != "" {
+		if c.name == "/upload" {
+			// M4.2a4, B3: the caption is a message's text, the path none.
+			c.name = ""
+			if at := captionAt(text); at < len(text) {
+				caption := text[at:]
+				_, c.spans = scanOutside(caption, hiddenFrom(caption, true), m.memberOf(ref.srv, ref.id), false, nil)
+				for i := range c.spans {
+					c.spans[i].from += at
+					c.spans[i].to += at
+				}
+			}
+		} else if c.name != "" {
 			c.all = spansOf(text, nil) // N167: a command hides none
 		} else {
 			_, c.spans = scanOutside(text, hiddenFrom(text, md), m.memberOf(ref.srv, ref.id), false, nil)
@@ -231,9 +242,9 @@ func commandWords(d []rune) (name string, f2 []string) {
 
 // lineSendsTokens reports whether a line whose command words are name and
 // f2 (commandWords; "" for a message) carries its mention tokens (B6): a
-// message, or a line sent to the server as a command; not a line a local
-// row runs in the client. mentionSpans and the `@` popup's personLine
+// message, the caption of /upload (slice M4.2a4, B3), or a line sent to
+// the server as a command; no other line a local row runs in the client. mentionSpans and the `@` popup's personLine
 // (slice M3.3a2, B2) both ask it.
 func (m *Shell) lineSendsTokens(name string, f2 []string) bool {
-	return name == "" || !keptBack(name) && m.localRow(name, f2) == nil
+	return name == "" || name == "/upload" || !keptBack(name) && m.localRow(name, f2) == nil
 }

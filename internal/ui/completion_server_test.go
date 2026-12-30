@@ -146,7 +146,7 @@ func helpTextOf(t *testing.T, name string) string {
 }
 
 // C2 (B1): the names apron-tui runs itself, upload, notify and set return
-// are not listed; the local rows' names once; their other forms listed.
+// are not listed as the server's; the local rows' names once; their other forms listed.
 func TestCompletionServerHidden(t *testing.T) {
 	m, _, _ := cmdShell(Options{}, 100, 30)
 	keys(m, "/")
@@ -202,7 +202,11 @@ func TestCompletionServerHiddenFollowsLocalRow(t *testing.T) {
 			}
 		}
 	}
-	for _, w := range []string{"upload", "notify on"} {
+	// /upload is hidden by its local row, /notify as a name kept back.
+	if !hiddenCommand("upload ./a.png") {
+		t.Error("upload not hidden")
+	}
+	for _, w := range []string{"notify", "notify on"} {
 		if !hiddenCommand(w) || !keptBack("/"+strings.Fields(w)[0]) {
 			t.Errorf("%s not kept back", w)
 		}

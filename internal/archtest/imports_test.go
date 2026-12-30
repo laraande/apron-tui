@@ -88,8 +88,8 @@ var allowedImports = map[string][]string{
 	"cmd/apron-conform-adapter": {"internal/addr", "internal/auth", "internal/client", "internal/out", "internal/sanitize"},
 	"cmd/apron-tui": {
 		"internal/addr", "internal/auth", "internal/client", "internal/config", "internal/debuglog",
-		"internal/out", "internal/persist", "internal/proto", "internal/sanitize", "internal/signin", "internal/store",
-		"internal/ui",
+		"internal/out", "internal/persist", "internal/proto", "internal/sanitize", "internal/sendfile", "internal/signin",
+		"internal/store", "internal/ui",
 	},
 	"internal/addr":     nil,
 	"internal/archtest": nil,
@@ -116,7 +116,7 @@ var allowedImports = map[string][]string{
 	"internal/testutil/hostile":    nil,
 	"internal/ui": {
 		"internal/addr", "internal/client", "internal/config", "internal/notify", "internal/proto",
-		"internal/render", "internal/sanitize", "internal/store",
+		"internal/render", "internal/safeget", "internal/sanitize", "internal/sendfile", "internal/store",
 	},
 }
 

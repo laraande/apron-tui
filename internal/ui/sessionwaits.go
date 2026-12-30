@@ -6,11 +6,11 @@ import (
 	"github.com/laraande/apron-tui/internal/client"
 )
 
-// Eight waits of the UI that a change of a server's session ends
+// Nine waits of the UI that a change of a server's session ends
 // (docs/briefs/fix-session-state-ends.md), in one list: each says what
 // every cause does to it. What each state allows is gate.go's table.
 // What is none of the causes is not listed, also where it ends one of the
-// eight. Among the steps of (*Shell).event that do:
+// nine. Among the steps of (*Shell).event that do:
 //   - at Live, the waiting /join lines' lookup and the ends of the two
 //     follows (joinsState, joinState, followState);
 //   - in AwaitServer, SigningIn and Listing, a relist's too, the command
@@ -112,6 +112,17 @@ func sessionWaits() []sessionWait {
 			causeLost:           keptWait, // its requests are answered Lost or NotLive
 			causeSignedOut:      asks,
 			causeClosed:         asks,
+			causeAnotherAccount: keptWait,
+			causeRenamed:        keptWait,
+			causeReplaced:       keptWait,
+		}},
+		// M4.2a4, B6, B14: the look at a file goes on; what changed is
+		// looked at when it would ask (uploadStops), and it ends where its
+		// room goes with the change (lookMoved).
+		{"upload look", [endCauses]waitEnd{
+			causeLost:           keptWait,
+			causeSignedOut:      keptWait,
+			causeClosed:         keptWait,
 			causeAnotherAccount: keptWait,
 			causeRenamed:        keptWait,
 			causeReplaced:       keptWait,

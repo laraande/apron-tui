@@ -86,7 +86,7 @@ What we do with each extension of the spec (`extensions/` upstream, read at
 |---|---|
 | `ext:command_list` | Used: the `/` popup (D§8.8). |
 | `ext:settings` | `read_cursors` used (D§4.5). `read_receipts` not read: nothing here shows others' cursors. `private_rooms` not read: past the limit the server refuses. |
-| `ext:media` | `origins` used for picture previews (D§8.10). `upload`'s limits are read (slice M4.2a1); `/upload` applies them (M4). `avatar` and `emoji` not read. |
+| `ext:media` | `origins` used for picture previews (D§8.10). `upload`'s limits are read (slice M4.2a1); `/upload` applies them (slice M4.2a4). `avatar` and `emoji` not read. |
 | `ext:markdown` | Tables, strikethrough and bare links drawn (D§10.1). Spoilers and task lists: BACKLOG, "Spoilers and task lists in messages". |
 | `ext:editors` | Not yet: BACKLOG, "Say who edited a shared message". |
 | `ext:permissions` | Not yet: BACKLOG, "Offer only what the server lets you do" (N175). |
@@ -140,9 +140,11 @@ module. A package imports only packages below its own line.
 
 ```text
 cmd/apron-tui              ──> ui, signin, client, out, debuglog, config,
-                               addr, auth, persist, store, proto, sanitize
+                               addr, auth, persist, sendfile, store, proto,
+                               sanitize
 cmd/apron-conform-adapter  ──> client, out, addr, auth, sanitize
-ui                         ──> client, config, notify, render, addr, store, proto, sanitize
+ui                         ──> client, config, notify, render, addr, store, proto,
+                               safeget, sendfile, sanitize
 signin                     ──> client, out, notify, render, addr, auth, proto, sanitize
 client                     ──> addr, auth, preview, safeget, store, proto, sanitize
 out                        ──> render, sanitize
@@ -2192,6 +2194,13 @@ built now, it could not go from such a server (D§9.5); slice M4.2a3, which
 brings `write_origins` (D§9.7), decides whether an `https` origin listed there
 changes that.
 
+On screen (slice M4.2a4, `docs/briefs/M4.2a4.md`), its row, unsent or posted
+and not yet in the room, draws the caption and under it `▤ shot.png (2.1
+MB)`, the line alone without a caption; `e` puts the typed `/upload` line and
+the reply back, and a copy takes the row as drawn. The UI drops the outbox of
+a session that no new one adopts, after that session's last state, so that
+its files are closed.
+
 - Before each write, and before the join of one that joins first, the
   connection is looked at. Without `embed:upload` it fails with a cause of
   its own and stays, with its text (N146). Over the limits of the newest
@@ -4130,7 +4139,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Selection | `MESSAGES` | `Esc` or `Up` in an empty input (unless `up_edits_last`, D§8.3) | `Esc`, `i`; `Down` on the last row it stops on, or in a room with no row to select (slice M4.1a1) | The selected row has a `▶` marker. `j`, `Shift+Down`, `Space`, `PgDn`, `G` and the wheel stay on the last row; with the mouse capture off, a terminal that sends the wheel as arrow keys leaves by it as by `Down` |
 | Sidebar cursor | `ROOMS` | `Left` or `h` in selection, with a sidebar | `Enter`, `1`–`9` (switch, then selection mode in the new room); `Right`, `l` (back to selection); `Esc`, `i` (the input) | D§8.4. Over selection mode; the selected message's `▶` is dim meanwhile. A switch keeps the mode it came from, and the cursor counts as selection (slice M2.4h, `docs/briefs/M2.4h.md`) |
 | Completion popup | (as below it) | typing `/`, `@`, `#`, `:`; `Tab` on such a word | `Esc`, a choice | A list right above the input, at the word's column, that completes the text from its trigger to the cursor; not a mode on the stack: the badge stays `WRITE` (`COMMANDS` in the command line, below) and its keys come before the binding table. Built: `/` with the commands that run in apron-tui (slice M3.1c1, `docs/briefs/M3.1c1.md`), `#` with the current server's rooms (slice M3.1c2, `docs/briefs/M3.1c2.md`) and `:` with the emoji names (slice M3.1c3, `docs/briefs/M3.1c3.md`); the server's commands are c4's, `@` f's |
-| Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4), large paste, multi-line copy, a message or a reaction (slice M3.10k3, `docs/briefs/M3.10k3.md`), an edit, a deletion or a new thread (slice M3.10k2, `docs/briefs/M3.10k2.md`) that joins a room open to read first (D§5.4), `/leave` in a private room or a thread of one (D§8.7), `/invite` and `/remove` of a person found by a name that is not their `user_id` (D§8.15) | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is shortened first, where it has a shorter form (a notice's: slice M3.10c), is kept over the question's long part, and goes where even the short question leaves no room. A short question still too wide is cut at its end, but the `/invite` and `/remove` one cuts its ID instead (D§8.15). Other keys do nothing while it asks; `Ctrl+C` still quits (the `/leave` question of a private room is the exception: any key but `y` answers no, `Esc` and `Ctrl+C` too, but a `\n` that is not Return does nothing; slice M3.1d2, B4; so do the delete's, the join's (slice M3.10k3, `docs/briefs/M3.10k3.md`), the copy's (slice M3.10a1) and the `/invite` and `/remove` question; the join's, the copy's and the `/invite` and `/remove` one also drop keys for their first 500 ms, `Ctrl+C` aside, as the insecure-connection question does). The join question cuts the room's name so that `y/N` shows |
+| Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4) or with a file being written, `/upload` (D§8.7; slice M4.2a4, `docs/briefs/M4.2a4.md`), large paste, multi-line copy, a message or a reaction (slice M3.10k3, `docs/briefs/M3.10k3.md`), an edit, a deletion or a new thread (slice M3.10k2, `docs/briefs/M3.10k2.md`) that joins a room open to read first (D§5.4), `/leave` in a private room or a thread of one (D§8.7), `/invite` and `/remove` of a person found by a name that is not their `user_id` (D§8.15) | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is shortened first, where it has a shorter form (a notice's: slice M3.10c), is kept over the question's long part, and goes where even the short question leaves no room. A short question still too wide is cut at its end, but the `/invite` and `/remove` one cuts its ID instead (D§8.15). Other keys do nothing while it asks; `Ctrl+C` still quits (the `/leave` question of a private room is the exception: any key but `y` answers no, `Esc` and `Ctrl+C` too, but a `\n` that is not Return does nothing; slice M3.1d2, B4; so do the delete's, the join's (slice M3.10k3, `docs/briefs/M3.10k3.md`), the copy's (slice M3.10a1), the `/upload` and the `/invite` and `/remove` question; the join's, the copy's, the `/upload` and the `/invite` and `/remove` one also drop keys for their first 500 ms, `Ctrl+C` aside, as the insecure-connection question does). The join question cuts the room's name so that `y/N` shows, and the `/upload` one the file's and the room's |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+O`, `Ctrl+K` | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
 | Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft), `Ctrl+O` or `Ctrl+K` (the draft stays; the switcher opens in its place) | The switcher's box, D§8.3 |
@@ -4175,14 +4184,14 @@ that `Esc` stays in the input, another key of that slice does nothing after it
 (D§8.3, "The input").
 
 - **`Ctrl+C` is always "quit"**, in every mode and with any overlay open. It
-  asks first when the outbox is not empty (D§5.4). It never closes an
-  overlay; `Esc` does. Two exceptions: while the Preferences' editor
-  runs (`e`), the editor gets the `Ctrl+C`, and apron-tui stays; and
-  at a question that any key but `y` answers no (a copy's, a delete's,
-  `/invite`'s and `/remove`'s, `/leave`'s about a private room or a
-  thread of one, and the one before a message, a reaction, an edit, a
-  deletion or a new thread joins a room open to read, slices M3.10k3 and
-  M3.10k2, `docs/briefs/M3.10k2.md`: the Confirm row above), `Ctrl+C`
+  asks first when the outbox is not empty (D§5.4) or a file is being written
+  (D§8.7). It never closes an overlay; `Esc` does. Two exceptions: while the
+  Preferences' editor runs (`e`), the editor gets the `Ctrl+C`, and apron-tui
+  stays; and at a question that any key but `y` answers no (a copy's, a
+  delete's, `/invite`'s and `/remove`'s, `/upload`'s, `/leave`'s about a
+  private room or a thread of one, and the one before a message, a reaction, an
+  edit, a deletion or a new thread joins a room open to read, slices M3.10k3
+  and M3.10k2, `docs/briefs/M3.10k2.md`: the Confirm row above), `Ctrl+C`
   answers no too, at once (a `\n` that is not Return does nothing; slice
   M3.1d2, B4).
 - `Ctrl+O` or `Ctrl+K` while the switcher is open closes it.
@@ -4262,7 +4271,7 @@ menu alone. `Delete` counts as a key that every terminal sends.
 | Return key | `/set return cr`, `/set return lf` (until quit; `return_key` keeps it) | - |
 | Add a server | `/add-server <address>`: sign in to a server while the UI runs (D§7.1) | - |
 | Redraw | `Ctrl+L` | - |
-| Quit | `Ctrl+C` (asks when the outbox is not empty), `/quit` | - |
+| Quit | `Ctrl+C` (asks when the outbox is not empty or a file is being written), `/quit` | - |
 
 - **The input** (agreed on the M2.3a mockup, 2026-12-08; built in slice
   M2.3a). The draft is per room, in memory only (§4.6). Rows after the
@@ -5042,31 +5051,33 @@ move's picker, a digit or the search's Enter in the reaction picker, Enter in a
 thread's title, which `t` asks for before it opens the title) is queued while
 connecting or reconnecting and refused when ended, signed out or not connected;
 a request never queued (`/status`, `/mute`, the `s` and `m` menus, pause, the
-`/` command list, the rooms-not-joined listing) is sent only when live; a retry
-(`Enter` or the menu on a failed row, and `/refresh` in a room open to read,
-slices M4.1e1 and M4.1e4) asks in every state with a session except ended and
-signed out. `y` at the question before a join (slice M3.10k3,
-`docs/briefs/M3.10k3.md`; D§5.4) reads the same session states again: ended or
-signed out refuses it, and in a room still open to read so does every state but
-live; a message then asks the table too, as it is queued. The words of each
-refusal stay with its row below. Not in the table, each deciding for itself:
-`/join`'s lookup of a name (it asks for the listing outside Live by its own
-rules, in its row below), `Ctrl+T` and `/reconnect` (Backoff only), the sign-in
-(`Enter` on a signed-out row, `/add-server`) and the loads of a page (D§6.4: a
-session ends `Closed` only before its first sign-in, when it has no room in
-view, so no page can be asked of it).
+`/` command list, the rooms-not-joined listing, `/upload` at its Enter and at
+its `y`) is sent only when live; a retry (`Enter` or the menu on a failed row,
+and `/refresh` in a room open to read, slices M4.1e1 and M4.1e4) asks in every
+state with a session except ended and signed out. `y` at the question before a
+join (slice M3.10k3, `docs/briefs/M3.10k3.md`; D§5.4) reads the same session
+states again: ended or signed out refuses it, and in a room still open to read
+so does every state but live; a message then asks the table too, as it is
+queued. The words of each refusal stay with its row below. Not in the table,
+each deciding for itself: `/join`'s lookup of a name (it asks for the listing
+outside Live by its own rules, in its row below), `Ctrl+T` and `/reconnect`
+(Backoff only), the sign-in (`Enter` on a signed-out row, `/add-server`) and
+the loads of a page (D§6.4: a session ends `Closed` only before its first
+sign-in, when it has no room in view, so no page can be asked of it).
 
-How a lost, ended or replaced session, or a change of its account, ends eight
+How a lost, ended or replaced session, or a change of its account, ends nine
 waits of the UI is one list in `internal/ui/sessionwaits.go`: for each wait
 (the `/join` lines, the follow of a `/join` or a create, the create checks, the
 command list, the status and mute asks, the sign-in's follow, the holds for a
-late command answer, N145, and the ask about a room not known, D§9.3) it says
-what each cause does, `kept` included. Other events end some of them too, in
-steps of their own, such as a server frame without `rooms` (the join's follow
-and the ask about a room) or a first room list with no room (the sign-in's);
-that file's header names them. What else such a change ends is not in the list:
-a sign-out or another account also drops the server's panes (`pane.go`), and
-`states.go` clears the `retrying` mark of a failure row.
+late command answer, N145, the ask about a room not known, D§9.3, and the look
+at the file of an `/upload`, D§8.7) it says what each cause does, `kept`
+included: the look is kept by each, and what changed is looked at when it would
+ask. Other events end some of them too, in steps of their own, such as a server
+frame without `rooms` (the join's follow and the ask about a room) or a first
+room list with no room (the sign-in's); that file's header names them. What
+else such a change ends is not in the list: a sign-out or another account also
+drops the server's panes (`pane.go`), and `states.go` clears the `retrying`
+mark of a failure row.
 
 | Feature | Protocol | Capability | Fallback |
 |---|---|---|---|
@@ -5094,7 +5105,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/members`, `/set return cr\|lf` | Local; `/set return` is local, and every other `/set` line goes to the server as a `command` (N116; slice M3.1b2, B12). Its usage warning is `/set return cr\|lf`. | - | - |
 | `/keys` | Local: opens the help overlay (D§8.2; slice M3.1b2, B11). Saved to the input history, the draft cleared. With anything after it, `/keys takes nothing after it`, the draft kept. | - | **Never sent as a `command`**: so a server's own `/keys` cannot be reached from the input; `//keys` sends a message. |
 | `/log` | Local: opens the server panel on the current room's server, else the first, as `F3` does (D§8.13; slice M3.10b, brief docs/briefs/M3.10b.md, B8 to B10). Saved to the input history, the draft cleared; `Esc` goes back to the input. With anything after it, `/log takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, whatever the server's capabilities (N116): so a server's own `/log` cannot be reached from the input; `//log` sends a message. `/server` stays the server's (D§8.15). |
-| `/quit` | Local: what `Ctrl+C` does, with its question when entries wait (D§5.4; slice M3.1b2, B11). Saved, the draft cleared. With anything after it, `/quit takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, as `/keys`. |
+| `/quit` | Local: what `Ctrl+C` does, with its question when entries wait (D§5.4; slice M3.1b2, B11) or a file is being written (D§8.7; slice M4.2a4). Saved, the draft cleared. With anything after it, `/quit takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, as `/keys`. |
 | `/mouse` | Local: what `Ctrl+Y` does, mouse capture off or on until apron-tui quits, with a notice (D§8.1; slice M2.4g, brief docs/briefs/M2.4g.md) | - | **Never sent as a `command`**, now or after M3 (N116): so a server's own `/mouse` cannot be reached from the input; `//mouse` sends a message. It is saved to the input history, the draft cleared. With anything after it, it says `/mouse takes nothing after it`, the draft kept. |
 | `/reconnect` | Local: what `Ctrl+T` does, every server that waits to reconnect connects at once (D§5.5; slice M2.4d, brief docs/briefs/M2.4d.md) | - | **Never sent as a `command`**, now or after M3: so a server's own `/reconnect` cannot be reached from the input; `//reconnect` sends a message. When no server waits to reconnect it says `no server is waiting to reconnect`, the draft kept and not saved; when one does it runs, saved to the input history, the draft cleared, with no notice (the status bar's state changes). With anything after it, it says `/reconnect takes nothing after it`, the draft kept. `Ctrl+T` says nothing when no server waits. On the welcome screen the input takes an address, so there `/reconnect` is one. |
 | `/refresh` | Local: reads the room in view again where it is open to read, also from the room list (D§6.4; slice M4.1e1, brief docs/briefs/M4.1e1.md) | - | **Never sent as a `command`** (N116), in any room or state: so a server's own `/refresh` cannot be reached from the input; `//refresh` sends a message. When a read is asked or already runs, the line is saved to the input history and cleared, a reply open in the input staying; where the read is refused (the server asked to wait, can't show the room, too many asks wait, not signed in) it stays. In a joined room, on a server's own row and with no room it says `only in a room not joined`; with anything after it, `/refresh takes nothing after it`. |
@@ -5102,13 +5113,14 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/add-server <address>` | Local: the sign-in to a server, from inside the UI (D§7.1; slice M2.3f) | - | **Never sent as a `command`**, now or after M3: so a server's own `/add-server` cannot be reached from the input, as for `/upload`; `//add-server` sends a message. |
 | `/notify test` | Local: sends one test notification through every configured output (D§8.11) | - | - |
 | `/prefs` | Local: opens the Preferences, as `F2` does (D§8.14; slice M4.1a1, brief docs/briefs/M4.1a1.md, B14). Saved to the input history, the draft cleared; `Esc` goes back to the input. With anything after it, `/prefs takes nothing after it`, the draft kept. Works in a room open to read; in an edit or a thread's title the line is text. | - | **Never sent as a `command`** (N116); `//prefs` sends a message. |
-| `/upload <path> [caption]` | `message` with `embeds: [{kind: "upload", title}]`, then a `PUT` of the file to `write_url` (§4.8.3, §4.8.4). Below. | `embed:upload` | Local notice `this server takes no attachments`. **Never sent as a `command`**: that would send a local path to the server. So a server's own `/upload` cannot be reached from the input (§4.1: which commands exist is server policy); `//upload` sends a message. |
+| `/upload <path> [caption]` | `message` with `embeds: [{kind: "upload", title}]`, then a `PUT` of the file to `write_url` (§4.8.3, §4.8.4). Below. | `embed:upload` | Local notice `this server doesn't take files`. **Never sent as a `command`**: that would send a local path to the server. So a server's own `/upload` cannot be reached from the input (§4.1: which commands exist is server policy); `//upload` sends a message. |
 | `/help` | With `command`: sent to the server, which knows its commands; under the server's answer, or its error, the client adds one local line, `apron-tui keys: /keys (or Esc, then ?)` (slice M3.1b2, B10). With words after it (`/help kick`) it goes as typed, without the line. Without `command`, or when the current server has no session (signed out, or closed) or its capabilities are not known yet (no `server` frame in this run): the local help overlay, saved and the draft cleared, nothing queued (agreed by the user, 2026-12-16). With words after it, `/help` goes the way of any command (signed out or closed: `<server> is not signed in: nothing sent`; before the `server` frame: queued, B8), and only without `command` says `/help takes nothing after it`, the draft kept. | - | - |
 
 The commands the client runs itself in this table, so far `/read`,
 `/set return`, `/mouse`, `/reconnect`, `/refresh`, `/add-server`, `/keys`,
 `/quit`, `/log`,
-`/prefs`, `/nick`, and `/status`, `/mute` and `/unmute` unless the server's
+`/prefs`, `/nick`, `/upload`, and `/status`, `/mute` and `/unmute` unless
+the server's
 frame is known to lack `status` and the server has `command` (B10),
 and `/leave`, `/join`, `/create`, `/create-private`, `/rename`,
 `/topic`, `/invite`, `/remove` and `/thread` unless the frame is known
@@ -5132,10 +5144,10 @@ nothing after it` and keeps the draft, and `//log` sends a message
 `/leave` is local from slice M3.1d2, `/join` from slice M3.1d3,
 `/create` and `/create-private` from slice M3.2a2, `/rename` and
 `/topic` from slice M3.2a3, `/invite` and `/remove` from slice
-M3.2a4, `/thread` from slice M3.7a1). `/upload` and
-`/notify` are kept back until M4: a line
-whose first word is one of them says `/upload comes with M4` (or
-`/notify comes with M4`) as a warning, is never sent, and the draft is
+M3.2a4, `/thread` from slice M3.7a1, `/upload` from slice M4.2a4).
+`/notify` is kept back until M4: a line
+whose first word is it says `/notify comes with M4` as a warning, is never
+sent, and the draft is
 kept and not saved, a line break inside or not (B13). The help lists the
 commands that run here (B15): `/help` is among them, though on a server
 with `command` it goes to the server, which lists its own.
@@ -5161,17 +5173,28 @@ each write, except one sent again with an unanswered `id` (D§5.4, "A post with
 a file"); the write, which goes on when the connection drops and stops when
 the session ends; and how much is sent and how it ended. Of step 4 the
 `write_origins` and the cleanup save, and of step 6 the cancel, are slice
-M4.2a3's. Nothing calls it yet. The file must be on the machine that runs
-apron-tui: under rex the phone or the Mac is often another machine, so a path
-that a terminal pastes after a drag and drop, or a file on the phone, cannot
-be sent. A path that is not found says so, with the host name: `not found on
+M4.2a3's. Slice M4.2a4 (`docs/briefs/M4.2a4.md`) built the screen's part: the
+command, the look at the file off the UI's loop, the question (steps 1 to 3),
+what a failed write says in the status bar (step 6 has no row yet: slice
+M4.2a6) and the question at quit. The file must be on the machine that runs
+apron-tui: under rex the phone or the Mac is often another machine. Rex copies
+a file dropped on its window to that machine and pastes the path of the copy,
+so such a path works; a path of the other machine does not. A path that is not
+found says so, with the host name: `not found on
 pi5: /Users/ada/shot.png (the file must be on this machine)`.
 
-1. `<path>` is taken relative to the directory apron-tui started in; a
+1. `<path>` is the first word after the command, read as a shell reads it:
+   `'…'` literal, `"…"` all but `\"` and `\\`, and outside quotes `\` takes
+   the next character; quotes may start and end inside the word. The rest of
+   the line, without spaces at its ends, is the caption. A line without a path,
+   with an open quote or with a trailing `\` says so and stays, as does a line
+   break. It runs only while the server is connected (in every other state it
+   says why, and nothing is opened), and only with `embed:upload`. The path is
+   taken relative to the directory apron-tui started in; a
    leading `~/`, or `~` alone, is the home directory, and `~name` is not
-   expanded; quotes allow spaces. Where the start directory is not known, a
-   relative path is refused. `Tab` completes it. The file is **opened
-   once**, before anything else, without blocking and without taking a
+   expanded. Where the start directory is not known, a
+   relative path is refused. `Tab` completes it (slice M4.2a5). The file is
+   **opened once**, before anything else, without blocking and without taking a
    terminal (`O_NONBLOCK|O_NOCTTY`: a FIFO cannot hang the open, and a tty
    path cannot become `send`'s controlling terminal). The checks that
    decide are made on what was opened:
@@ -5209,11 +5232,22 @@ pi5: /Users/ada/shot.png (the file must be on this machine)`.
      pattern matches, or one over the deciding `max_bytes`, before the
      message of step 3 is sent, so nothing is posted for it; a file of no
      known type is refused only by `*/*` or an empty `upload` (N105, N106).
-2. The input asks first, every time, as the upload publishes the file to the
-   room: `send shot.png (2.1 MB) to #general? y/N`. The default is no. When
+2. The status bar asks first, every time, as the upload publishes the file
+   to the room: `send shot.png (2.1 MB) to #general? y/N` (on a server without
+   rooms, the server's name). The default is no, and any key but `y` is one,
+   after the half second of D§8.2 (`Ctrl+C` at once). When
    the file opened is not at the path typed (a symlink), the question names
    it too:
-   `send shot.png (→ /home/ada/pics/a.png, 2.1 MB) to #general? y/N`.
+   `send shot.png (→ /home/ada/pics/a.png, 2.1 MB) to #general? y/N`. In a room
+   open to read it asks `join #ops and send shot.png (2.1 MB)? y/N`; where a
+   join is on its way, the plain question, and a join that failed by the `y`
+   asks the join's. Sizes are by thousands, with one decimal from MB up. A
+   narrow bar cuts the names, never the size or `y/N`, but one too narrow for
+   4 cells of each name cuts the question at its end. The limits, the type
+   and the size are looked at as soon as the file is open, and with the
+   connection, the account and the room again at the `y`. The question opens
+   only with the input on top and nothing over it; a change of the line or of
+   the room before it ends the look and closes the file.
 3. The request goes through the outbox (D§5.4) as one `message`, built as
    `Enter` builds one (D§8.7): `text` is the caption (may be empty: text
    with an embed is valid, §3.5.1), with `format: "markdown"` and the
@@ -5246,8 +5280,14 @@ pi5: /Users/ada/shot.png (the file must be on this machine)`.
    runs in the background: rooms can be switched. `d` on the row cancels it
    (after a cancel the client still waits for the snapshot, step 7: a write
    that the server finished just before the cancel is kept, and is not
-   offered again);
-   `/quit` with an upload running asks `1 upload running; quit anyway? y/N`.
+   offered again). The progress row is slice M4.2a6 and the cancel slice
+   M4.2a3; until then a write that fails is said in the status bar only
+   (`shot.png was not sent: <reason>`, `may not have been sent: no answer from
+   the server` when none came, `2 uploads failed; the last: …`; a narrow bar
+   cuts the names first).
+   Quitting with a write running asks `quit and stop 1 upload? y/N`, with
+   unsent messages `quit, drop 2 unsent and stop 1 upload? y/N` (slice
+   M4.2a4).
    The connection can drop and come back meanwhile: the `PUT` is a separate
    HTTP request and goes on.
 7. The outcome is read from the store's current snapshot of the message
@@ -5339,10 +5379,10 @@ Images pasted from a clipboard cannot be sent: a terminal pastes text only.
 
 | Trigger | Source | Capability | Fallback |
 |---|---|---|---|
-| `/` | Local commands plus `ext:command_list` `commands[]` (name, hint, description), asked when the user first types `/` on a connection, kept for one `user_id` (ext_command_list). The local commands, the rows of the binding table that the help lists (apron-tui's own commands; `localRow` sends some of them to a server that takes them), with the help's text, are built (slice M3.1c1, `docs/briefs/M3.1c1.md`: the popup opens on `/` as the draft's first character (also in the command line of D§8.2, and `Enter` in it runs most commands that take no words, D§8.3, slice M4.1a2, `docs/briefs/M4.1a2.md`), matches the start of a name, case as typed, and shows nothing for `//`, a line break or no match); the server's commands are built (slice M3.1c4, `docs/briefs/M3.1c4.md`): asked at the first `/` word typed or opened with `Tab` on a connection, when the server is live and its frame lists both `ext:command_list` and `command` (N149); a dim `asking <server>…` row, never chosen, shows while it waits (a list with room for one row leaves it out while a command matches); the rows come after the local ones, in the server's order, each `/name hint` and its description, at most 200 of them (`+` on the edge's count when one left out matches), without the names apron-tui always runs itself, `upload`, `notify` and `set return`, with a server name equal to a local row's shown once, as the local row, and a name `sanitize.IdentUnchanged` refuses marked `[≈]` and never inserted; a failure (an error, no reply in 30 s, a result that is no list) leaves the local rows and logs one line; a list is kept for one `user_id` (N149) and each server keeps its own | `ext:command_list` | Local commands and `/help` |
-| `@` | The room's members and kept user objects (§4.2.2, §3.3.1). Each choice shows `user_id` and name. Built (slice M3.3a2, `docs/briefs/M3.3a2.md`): titled `people`; `@` at the start of a word (not after an ASCII letter or digit, not before `&`, not inside a URL) opens it in a message, in a line sent as a `command` and in `/remove`, not in `/invite` or a line a local row runs, and in a room open to read in a message or an edit only (slices M3.10k1 and M3.10k2); one row per user `IsMember` counts for the room in view (a public thread's parent's members too; with no complete list the users its memberships name and its senders, never `~` or a leaver), not you (your own ID typed in full lists no row, so `Enter` sends), each `@user_id` and, dim, the name (left out when it equals the ID ignoring case, or when nothing visible is left of it); a row matches by the start of its ID or name shown, case ignored; the order is the ID typed in full, then IDs that start with it, then names, each in byte order, at most 200 (`1–8 of 200+`); a choice puts `@<user_id> ` in the draft and sends nothing; the rows are kept until the word, the room or the index changes. A look-alike (same `sanitize.Key` as another user the people index counts: the server's people, the senders of its rooms with no complete member list, and the members past the 50 000) is marked `[≈]` and its dim column says `looks like @<other> · <name>`, cut from its end so a narrow box keeps `looks like @<other>` whole (the ID column gives way down to 8 cells); an ID that `sanitize.IdentUnchanged` refuses, or that is no whole A.3 ID, is marked and inserts nothing (V-S-3, N148). A name that itself reads `looks like @…` is drawn as any name: the `[≈]` mark and the `@user_id` before it are what tell a look-alike (the user, 2026-12-19, after the spec review). The box, `Esc`, `Tab`, a paste and a recalled draft are as for `#` | member lists need `rooms` | Users seen as `from` in the room |
-| `#` | Known rooms. Built (slice M3.1c2, `docs/briefs/M3.1c2.md`): the joined rooms and threads of the current server, in sidebar order, each `#room_id` and its name; `#` at the start of a word (not after an ASCII letter, digit or `#`) opens it, a row matches by the start of its ID or its name shown, case ignored, at most 200 rows (`1–8 of 200+`); a choice puts `#<room_id> ` in the draft; the `▶` starts on the room whose ID is typed in full (exactly, else with case ignored), and `Enter` sends the draft as typed only when the text after the `#` equals the chosen row's ID exactly (a match with case ignored puts the server's form); a cursor move to a `#` word, a recalled history entry and the draft of another room the view moves to do not open it, typing in it or `Tab` does. An ID that `sanitize.IdentUnchanged` refuses, or that is no whole A.3 ID, is marked `[≈]` and inserts nothing (V-S-3); the server's rooms not joined are slice d's | - | - |
-| `:` | Embedded emoji shortcode table; inserts the emoji itself. Built (slice M3.1c3, `docs/briefs/M3.1c3.md`): gemoji's `db/emoji.json` at v4.1.0 (MIT, notice in `internal/ui/gemoji/LICENSE`), embedded and read once at the first `:` word, each alias its own row (1,913 names). A `:` at the start of a word (not after an ASCII letter or digit: `10:30` and `https:` open nothing) followed by two or more of `a-z 0-9 _ + -` opens it, titled `emoji`, and `Tab` opens it at one; once shown it stays open down to one character, and a bare `:` closes it. A row is the emoji and `:name:`; a name matches by its start or by containing the text (names only, never gemoji's tags), the name equal to the text first, then the others that start with it, then those that contain it, each in byte order, all listed (`1–8 of N`). `Enter` puts the emoji and a space in place of the `:` word and never sends, also on a name typed in full. `Esc`, the waiting of a word reached without typing, and the box's place are as for `#`; with `#` and `:` both reaching the cursor (`#:ta`, `#ops-:e`) the `#` word takes the popup while it lists a room, else the `:` word does (slice M3.1c3, `docs/briefs/M3.1c3.md`, B7); the two are one word for the popup's state, so a close by `Esc` or a choice, a list shown and a wait carry over when the rows move the popup from one to the other, and a `/` command word still comes first | - | - |
+| `/` | Local commands plus `ext:command_list` `commands[]` (name, hint, description), asked when the user first types `/` on a connection, kept for one `user_id` (ext_command_list). The local commands, the rows of the binding table that the help lists (apron-tui's own commands; `localRow` sends some of them to a server that takes them), with the help's text, are built (slice M3.1c1, `docs/briefs/M3.1c1.md`: the popup opens on `/` as the draft's first character (also in the command line of D§8.2, and `Enter` in it runs most commands that take no words, D§8.3, slice M4.1a2, `docs/briefs/M4.1a2.md`), matches the start of a name, case as typed, and shows nothing for `//`, a line break or no match); the server's commands are built (slice M3.1c4, `docs/briefs/M3.1c4.md`): asked at the first `/` word typed or opened with `Tab` on a connection, when the server is live and its frame lists both `ext:command_list` and `command` (N149); a dim `asking <server>…` row, never chosen, shows while it waits (a list with room for one row leaves it out while a command matches); the rows come after the local ones, in the server's order, each `/name hint` and its description, at most 200 of them (`+` on the edge's count when one left out matches), without the names apron-tui always runs itself (`upload` among them), `notify` and `set return`, with a server name equal to a local row's shown once, as the local row, and a name `sanitize.IdentUnchanged` refuses marked `[≈]` and never inserted; a failure (an error, no reply in 30 s, a result that is no list) leaves the local rows and logs one line; a list is kept for one `user_id` (N149) and each server keeps its own | `ext:command_list` | Local commands and `/help` |
+| `@` | The room's members and kept user objects (§4.2.2, §3.3.1). Each choice shows `user_id` and name. Built (slice M3.3a2, `docs/briefs/M3.3a2.md`): titled `people`; `@` at the start of a word (not after an ASCII letter or digit, not before `&`, not inside a URL) opens it in a message, in a line sent as a `command`, in `/remove` and in the caption of an `/upload` (slice M4.2a4), not in `/invite` or a line another local row runs, and in a room open to read only in a message, an edit or the caption of an `/upload` (slices M3.10k1 and M3.10k2); one row per user `IsMember` counts for the room in view (a public thread's parent's members too; with no complete list the users its memberships name and its senders, never `~` or a leaver), not you (your own ID typed in full lists no row, so `Enter` sends), each `@user_id` and, dim, the name (left out when it equals the ID ignoring case, or when nothing visible is left of it); a row matches by the start of its ID or name shown, case ignored; the order is the ID typed in full, then IDs that start with it, then names, each in byte order, at most 200 (`1–8 of 200+`); a choice puts `@<user_id> ` in the draft and sends nothing; the rows are kept until the word, the room or the index changes. A look-alike (same `sanitize.Key` as another user the people index counts: the server's people, the senders of its rooms with no complete member list, and the members past the 50 000) is marked `[≈]` and its dim column says `looks like @<other> · <name>`, cut from its end so a narrow box keeps `looks like @<other>` whole (the ID column gives way down to 8 cells); an ID that `sanitize.IdentUnchanged` refuses, or that is no whole A.3 ID, is marked and inserts nothing (V-S-3, N148). A name that itself reads `looks like @…` is drawn as any name: the `[≈]` mark and the `@user_id` before it are what tell a look-alike (the user, 2026-12-19, after the spec review). The box, `Esc`, `Tab`, a paste and a recalled draft are as for `#` | member lists need `rooms` | Users seen as `from` in the room |
+| `#` | Known rooms. Built (slice M3.1c2, `docs/briefs/M3.1c2.md`): the joined rooms and threads of the current server, in sidebar order, each `#room_id` and its name; `#` at the start of a word (not after an ASCII letter, digit or `#`, nor in the path of an `/upload`: slice M4.2a4) opens it, a row matches by the start of its ID or its name shown, case ignored, at most 200 rows (`1–8 of 200+`); a choice puts `#<room_id> ` in the draft; the `▶` starts on the room whose ID is typed in full (exactly, else with case ignored), and `Enter` sends the draft as typed only when the text after the `#` equals the chosen row's ID exactly (a match with case ignored puts the server's form); a cursor move to a `#` word, a recalled history entry and the draft of another room the view moves to do not open it, typing in it or `Tab` does. An ID that `sanitize.IdentUnchanged` refuses, or that is no whole A.3 ID, is marked `[≈]` and inserts nothing (V-S-3); the server's rooms not joined are slice d's | - | - |
+| `:` | Embedded emoji shortcode table; inserts the emoji itself. Built (slice M3.1c3, `docs/briefs/M3.1c3.md`): gemoji's `db/emoji.json` at v4.1.0 (MIT, notice in `internal/ui/gemoji/LICENSE`), embedded and read once at the first `:` word, each alias its own row (1,913 names). A `:` at the start of a word (not after an ASCII letter or digit: `10:30` and `https:` open nothing; nor in the path of an `/upload`: slice M4.2a4) followed by two or more of `a-z 0-9 _ + -` opens it, titled `emoji`, and `Tab` opens it at one; once shown it stays open down to one character, and a bare `:` closes it. A row is the emoji and `:name:`; a name matches by its start or by containing the text (names only, never gemoji's tags), the name equal to the text first, then the others that start with it, then those that contain it, each in byte order, all listed (`1–8 of N`). `Enter` puts the emoji and a space in place of the `:` word and never sends, also on a name typed in full. `Esc`, the waiting of a word reached without typing, and the box's place are as for `#`; with `#` and `:` both reaching the cursor (`#:ta`, `#ops-:e`) the `#` word takes the popup while it lists a room, else the `:` word does (slice M3.1c3, `docs/briefs/M3.1c3.md`, B7); the two are one word for the popup's state, so a close by `Esc` or a choice, a list shown and a wait carry over when the rows move the popup from one to the other, and a `/` command word still comes first | - | - |
 
 Whatever a completion inserts goes through `sanitize.Ident` first (D§9.1).
 That is the one function for completion, here and in D§9.1. A server's ID
@@ -7618,7 +7658,7 @@ listed cost worse updates its Worst case, and its review reports it.
 | Images nested in each other's alt text: `inlines` copies the spans of what is inside at each level, so drawing them costs the square of the depth. A text beside a link reads the link's label by drawing it (`label`, fix `fix/image-label-mention`), so a link with such a label and a text on both sides is drawn three times. | `inline`, `inlines`, `label`, `internal/render/markdown.go` | One message of 8 KiB (`MaxMarkdownBytes`) with three such links of 450 nested images each: about 45 ms and 280 MiB allocated, not kept, each time it is drawn on the Mac (15 ms and 100 MiB before that fix), several times longer on the Pi. | Append to one list of spans instead of copying at each level, or keep each link's label once read; a test that twice the depth allocates about twice the bytes. | fix-image-label-mention code review, 2026-12-26 |
 | A picture is decoded until its time is up, and one is decoded at a time in the whole program (slice M3.12b, `docs/briefs/M3.12b.md`, B6, B7); the wait for that has no limit. A session fetches one preview at a time, in the order asked (slice M3.12c1, `docs/briefs/M3.12c1.md`, B4), so at most one picture of each server waits, with the bytes it fetched, and one more while a server's old session, just signed out, stops decoding. The UI has at most one ask at each server (slice M3.12c2, `docs/briefs/M3.12c2.md`, B6), for the topmost open preview in view, so none waits in the session's order but behind one just cancelled: the previews that wait in the UI are only those in view, bounded by the screen's rows. | `Fetcher.Fetch`, `slot`, `internal/preview/preview.go`; `Session.FetchPreview`, `Session.FetchPicture`, `internal/client/previews.go` | A small progressive JPEG of very many passes over 25 million pixels keeps one core busy for the 30 s (by its design, not measured), then says `too large`; a message with several, opened by the user, takes 30 s for each. A picture that decodes in time is then made small in the same turn, outside the 30 s, or copied at its own size for the `v` view (`Session.FetchPicture`, slice M3.12e1: up to 96 MiB, kept while it is shown): one more pass over its pixels, at most 25 million (`preview.MaxPixels`), stopped by a cancel; not measured on the Pi (M7). A preview of an honest server waits for at most one of each other server (`TestPreviewsOfAnotherServerNotBehindAll`); one of the same server waits for the one that runs, as the UI asks one at a time. Each one waiting holds up to 32 MiB: a body of up to 20 MiB, in the array that grew with it. | A shorter time for a decode. | M3.12b code review, 2026-12-26 |
 | A server's list of media addresses (`ext.media.origins`, slice M3.12d, `docs/briefs/M3.12d.md`, B1, B10) has no cap on its entries but the read limit (16 MiB, N13): each is parsed, and each well-formed one kept until the next `server` frame, `http` ones of other hosts, which never count, too. And each `server` frame of a server with `ext:media`, one that changes nothing too, makes the UI read again the files of the messages on screen. | `NewOrigins`, `internal/safeget`, on the session's loop, kept in `previewQueue.media`, `internal/client/previews.go`; `mediaFrame`, `internal/ui/previews.go`, on the UI goroutine | One frame of about 1 050 000 short entries: about 0.5 s of that session's loop and about 100 MiB held until its next frame, several times longer on the Pi; each such frame repeats the work. With a message of 10 000 files in view, about 25 ms of the UI for each small repeated frame, against 0.15 ms without `ext:media` (both on the Mac). | Count only the first N entries (it changes B1, so the user decides) and keep none that can't count, with a test of the entries kept; read the files again only where the list changed. | M3.12d code and spec reviews, 2026-12-27 |
-| The limits that a server sets on uploads (`ext.media.upload`, slices M4.2a1 and M4.2a2, `docs/briefs/M4.2a2.md`) have no cap on their patterns but the read limit (16 MiB, N13), and are read at each `server` frame of a server with `ext:media`, also when no file is sent. | `Server.UploadLimits`, `internal/proto/upload.go`; `applyServer`, `internal/client/loop.go`, on the session's loop | One frame of about 1 280 000 short patterns: about 0.5 s of that session's loop, about 470 MiB allocated on the way and about 70 MiB held until its next frame (measured on the Mac), several times longer on the Pi; each such frame repeats the work. | Count only the first N patterns (what a pattern past them means is the user's to decide), with a test of the patterns kept; or read the limits only when a file is sent. | M4.2a2 second code review, 2026-12-29 |
+| The limits that a server sets on uploads (`ext.media.upload`, slices M4.2a1, M4.2a2 and M4.2a4, `docs/briefs/M4.2a2.md`, `docs/briefs/M4.2a4.md`) have no cap on their patterns but the read limit (16 MiB, N13), and are read at each `server` frame of a server with `ext:media`, also when no file is sent. | `Server.UploadLimits`, `internal/proto/upload.go`; `applyServer`, `internal/client/loop.go`, on the session's loop; again in `serverFrame`, `internal/ui/events.go`, on the UI goroutine (slice M4.2a4) | One frame of about 1 280 000 short patterns: about 0.5 s of that session's loop, about 470 MiB allocated on the way and about 70 MiB held until its next frame (measured on the Mac), several times longer on the Pi; each such frame repeats the work. Since slice M4.2a4 the UI reads the same frame a second time (by reading, not measured): the same allocations again, a second copy held for that server until its next frame, and keys and drawing stall for the time it takes. | Hand the limits the session has read to the UI with the frame (a change of `internal/client`), so that they are read and held once; count only the first N patterns (what a pattern past them means is the user's to decide), with a test of the patterns kept; or read the limits only when a file is sent. | M4.2a2 second code review, 2026-12-29; the UI: the spec review of slice M4.2a4, 2026-12-29 |
 | The pieces of an enlarged picture kept out of sight are bounded by their cells, one screen of them, not by their number (slice M3.12e2, `docs/briefs/M3.12e2.md`, B12), and Bubble Tea compares the images of each frame with those of the last pairwise. | `letPiecesGo`, `internal/ui/picturesize.go`; `layoutImages`, `image_render.go` of `charm.land/bubbletea/v2`, for each frame drawn | A picture one cell wide and very tall, such as 1 by 25 million pixels, which has to be made for it: about four pieces a column of the screen are kept, once about as many screens as it has columns were paged through. 400 pieces at 100 by 30 cells cost 0.8 ms a frame, 1 170 at 300 by 80 6.6 ms (measured on the Mac), several times longer on the Pi. It ends with a move to another size, `p` or closing the view. | Bound their number too, with a test of the images listed. | M3.12e2 reviews, 2026-12-28 |
 | The write of a file has no limit on its whole time, only 2 minutes without a byte taken (slice M4.2a1, `docs/briefs/M4.2a1.md`, B15), and nothing limits how many run at once (slice M4.2a2, `docs/briefs/M4.2a2.md`, B11): spec 4.8.3 gives the answer to the `PUT` no time. | `safeget.Put`, `internal/safeget/put.go`; `startUpload`, `internal/client/upload.go`; `Relay`, `internal/client/relay.go` | A server that takes a few bytes within each 2 minutes holds, for each file the user sent, a few goroutines, one open file and one connection, until the sign-out or the quit. Each such write is also listed in every `OutboxChanged`, with the `embed_id` the server gave, which has no cap but the read limit (16 MiB, N13; a `message_id` over 16 digits is dropped): the string is held once, until the write has ended and its end is told, but counts in full in each event. While the UI takes no events (an editor run from the Preferences), about five waiting events with one such write each, or one with five, reach the 64 MiB after which `Relay` takes no more; the session then waits with its next event, and so stops reading its connection until the UI is back, as past 64 MiB of any events (by reading, not measured). The server cannot multiply it: each write needs an `/upload` of the user's. | The cancel of slice M4.2a3 lets the user end one; or a limit on the whole write, by the file's size. For the `embed_id`: a cap on its length, a longer one read as none. | M4.2a2 spec review and second code review, 2026-12-29 |
 
