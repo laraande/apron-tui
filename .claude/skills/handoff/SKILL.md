@@ -74,8 +74,12 @@ records row), so a fresh session costs more than it saves.
    available, run it on this session and add one line to the memory file
    `session-usage-trend.md` (create it if needed): the date, the work,
    the main session's median and maximum context per call, total tokens,
-   and the number of subagents. Say in one line how the median compares
-   with the previous sessions (the aim is well under 200k).
+   and the number of subagents. If the session ran a workflow, give the
+   tokens and the subagents both with and without the run's agents (the
+   script's `Workflow runs:` line); if the script prints no such line
+   after a run, write that the run's agents are not counted. Say in one
+   line how the median compares with the previous sessions (the aim is
+   well under 200k).
 4. **Write the next prompt.** One message the user can paste after
    clearing. It names one task: the current work's next step, or else
    the top of the queue this session works from, never another's: for a
