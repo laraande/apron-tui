@@ -33,8 +33,9 @@ type openRead struct {
 	// ask: ReadRoom is to be asked, once the session watches the room.
 	ask bool
 	// byKey: the running read's end answers the user, so it says `nothing
-	// new` when nothing newer came (B13): R or Enter asked it, or /refresh,
-	// also one typed while a read ran that nobody asked for (M4.1e1, B9).
+	// new` when nothing newer came (B13): Enter or the menu asked it, or
+	// /refresh, also one typed while a read ran that nobody asked for
+	// (M4.1e1, B9).
 	byKey bool
 	// quiet: a link naming a message asked for the read, or found it
 	// running: its end says no `nothing new` (M3.10j1, B7).
@@ -85,7 +86,7 @@ func (m *Shell) viewRoom(ref roomRef) *room {
 // openToRead is Enter in the switcher on a room not joined (B1): the room
 // comes into view in the mode the switcher came from, its history is asked
 // for, and nothing is joined. On the room already open it reads again, as
-// R does (B2).
+// /refresh does (B2).
 func (m *Shell) openToRead(mt match) tea.Cmd {
 	i := mt.row.ref.srv
 	if i < 0 || i >= len(m.servers) {
@@ -255,8 +256,8 @@ func (m *Shell) waitText() string {
 	return m.roomName(p.ref.srv, p.ref.id).String() + ": the server asks to wait " + strconv.Itoa(secs) + "s"
 }
 
-// readAgain is R, or Enter on the room open (B2, B12, B13): the read runs
-// again, or the bar says why not.
+// readAgain is a retry in the room open to read, or Enter in the switcher on
+// that room (B2, B12, B13): the read runs again, or the bar says why not.
 func (m *Shell) readAgain() tea.Cmd {
 	cmd, _ := m.askAgain(false)
 	return cmd
@@ -264,8 +265,8 @@ func (m *Shell) readAgain() tea.Cmd {
 
 // refreshLine is /refresh (slice M4.1e1, B6 to B9,
 // docs/briefs/M4.1e1.md): a local command (N116) that reads the room in
-// view again where it is open to read, with R's words. Its line goes and is
-// saved where a read was asked or already runs; refused, it stays.
+// view again where it is open to read, with readAgain's words. Its line goes
+// and is saved where a read was asked or already runs; refused, it stays.
 func (m *Shell) refreshLine(text string, f []string) tea.Cmd {
 	if len(f) != 1 {
 		return m.say("/refresh takes nothing after it", stWarn)
@@ -367,10 +368,10 @@ func (m *Shell) roomReading(i int, ev client.RoomReading) tea.Cmd {
 			why = m.serverText(ev.Reason)
 		}
 		text := "can't read " + m.roomName(i, ev.RoomID).String() + ": " + why
-		if len(m.bottomPostsAt(ref)) == 0 {
-			// Else Esc selects the unsent row, which R would send (M3.10k1,
-			// B15).
-			text += m.glyphs().sep + "R tries again"
+		// M4.1e3, B12: typed into an edit or a thread's title, /refresh
+		// would become the message's text or the title.
+		if !m.editing() && !m.titling() {
+			text += m.glyphs().sep + "/refresh tries again"
 		}
 		return m.readSay(text)
 	case client.ReadUnavailable:
@@ -546,7 +547,7 @@ func (m *Shell) asksJoin(ref roomRef) bool {
 
 // joinComing reports a join of room ref on its way (B3): a /join queued or
 // not answered, or a write you agreed to that waits unwritten. A failed one
-// that stays in the outbox asks again, unless R was just pressed on it. One
+// that stays in the outbox asks again, unless it was just retried. One
 // you discarded counts for nothing, also when an event made before the
 // discard brought it back.
 func (m *Shell) joinComing(ref roomRef) bool {
@@ -709,11 +710,11 @@ func (m *Shell) joinWriteFailed(i int, f client.JoinFailed) tea.Cmd {
 	return nil
 }
 
-// peekKey is a key of selection mode in a room open to read: a move and a
-// mark are refused at the press, before a picker or a question (M3.10i B7;
-// M3.10k1, B18; M3.10k2, B2); the other writes join first. R acts on a
-// selected outbox row; on any other row, or none, it reads the room again
-// (M3.10k1, B15).
+// peekKey is an action of selection mode in a room open to read that does
+// something else there: a retry, from the menu or Enter, acts on a selected
+// outbox row and on any other reads the room again (M3.10k1, B15). A move
+// and a mark are refused as anywhere (M3.10i B7; M3.10k1, B18); the other
+// writes join first.
 func (m *Shell) peekKey(a action) (cmd tea.Cmd, handled bool) {
 	if !m.reading() || !m.selecting() {
 		return nil, false
@@ -727,16 +728,6 @@ func (m *Shell) peekKey(a action) (cmd tea.Cmd, handled bool) {
 			return cmd, true
 		}
 		return m.readAgain(), true
-	case actMarkRead, actMove:
-		if m.selItem() != nil {
-			_, cmd := m.allowed(a) // refused on every row
-			return cmd, true
-		}
-		gate := gaMarkRead
-		if a == actMove {
-			gate = gaMessage
-		}
-		return m.peekRefusal(gate), true
 	}
 	return nil, false
 }

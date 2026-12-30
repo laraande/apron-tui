@@ -877,7 +877,7 @@ func (m *Shell) reactRowOf(i int, e client.OutboxEntry, now time.Time, o outRow)
 			o.words = "failed: deleted meanwhile" // N171: a tombstone
 			o.offer(g.sep, discardKey)
 		case cause == client.OtherUser && f != nil && s.youID != "" && f.MadeAs != s.youID:
-			o.offer(g.sep, discardKey) // R would react as you
+			o.offer(g.sep, discardKey) // a retry would react as you
 		default:
 			o.retry = !m.retryBlocked(i, e)
 			o.blocked = !o.retry
@@ -898,7 +898,7 @@ func (m *Shell) reactRowOf(i int, e client.OutboxEntry, now time.Time, o outRow)
 		o.words, o.st = led("rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now)), stWarn
 		o.offer(g.sep, discardKey)
 	case e.Held:
-		// V-UX-7: R acts on the head of the queue.
+		// V-UX-7: a retry acts on the head of the queue.
 		o.words, o.retry = led("waiting for the message above"), true
 		o.offer(g.sep, retryAboveKey, discardKey)
 		if m.retryBlocked(i, e) {

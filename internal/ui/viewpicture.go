@@ -10,12 +10,14 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/laraande/apron-tui/internal/addr"
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
 // The view's picture (docs/DESIGN.md §8.10; slice M3.12e1, brief
-// docs/briefs/M3.12e1.md): where `p` has a message's previews open, `v`
+// docs/briefs/M3.12e1.md): `v` on a message with a file it can show
+// (slice M4.1e3, brief docs/briefs/M4.1e3.md)
 // shows the picture over everything above the status bar, whole at first (its
 // other sizes, and moving over it: picturesize.go), and `p` switches between
 // it and the text. One copy at the
@@ -150,23 +152,33 @@ func (m *Shell) filesToView(p *paneData, it *item) []previewFile {
 }
 
 // opensPicture reports whether `v` on the selected row shows the picture
-// (B1): where `p` in the room would close its previews and the view has a
-// file.
+// (M4.1e3, B1, B2): a message or notice with a file the view can show, on a
+// terminal and a screen that show pictures, of a server from which one can
+// be fetched. Whether `p` has it open in the room makes no difference.
 func (m *Shell) opensPicture() bool {
 	it := m.selItem()
 	w, n := m.paneSize()
 	p := m.panes[m.cur]
+	i := m.cur.srv
 	if it == nil || !it.viewable() || p == nil || w <= 0 || n <= 0 || !m.canShow() {
 		return false
 	}
-	files := m.countedFiles(p, it)
-	if len(files) == 0 {
-		return false
-	}
-	if hint, _ := m.itemHint(p, it, w, files); hint != "p: close" {
+	// B2: by ws:// from another machine nothing is fetched (§9.5), though
+	// the server may list the address.
+	if i < 0 || i >= len(m.servers) || addr.IsInsecure(m.servers[i].addr) {
 		return false
 	}
 	return len(m.filesToView(p, it)) > 0
+}
+
+// askImageSupport asks the terminal how it draws pictures, the first time a
+// picture is opened (M4.1e3, B5).
+func (m *Shell) askImageSupport() tea.Cmd {
+	if m.imageSupportAsked {
+		return nil
+	}
+	m.imageSupportAsked = true // M3.12e1, B14
+	return tea.RequestImageSupport
 }
 
 // viewText lets the view's picture go and cancels its ask: the view shows the
@@ -304,11 +316,7 @@ func (m *Shell) viewPictureKey() tea.Cmd {
 	}
 	i := slices.IndexFunc(files, func(f previewFile) bool { return f.key == m.viewer.pic.key })
 	m.showFile(files[max(i, 0)])
-	if !m.imageSupportAsked {
-		m.imageSupportAsked = true // B14
-		return tea.RequestImageSupport
-	}
-	return nil
+	return m.askImageSupport()
 }
 
 // pictureKey is a key on the view's picture (B4).

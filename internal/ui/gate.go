@@ -44,7 +44,7 @@ const (
 	gaLeave                      // /leave
 	gaRename                     // /rename, /topic
 	gaInvite                     // /invite, /remove
-	gaMarkRead                   // /read, /read all, m
+	gaMarkRead                   // /read, /read all, the menu's mark read
 	gaHelp                       // /help going to the server as a command
 	gaEditSave                   // Enter in the EDIT mode: the edit's save
 	gaDeleteSave                 // y at the delete's confirm (M3.5a3, B4)
@@ -55,8 +55,8 @@ const (
 	gaPause                      // pause
 	gaCommandList                // the / command list's ask
 	gaListRooms                  // the rooms-not-joined listing
-	gaRetryPost                  // R on an outbox row
-	gaRetryRow                   // R on a failure row; R and /refresh in a room open to read
+	gaRetryPost                  // a retry of an outbox row
+	gaRetryRow                   // a retry of a failure row; reading a room open to read again
 	gateActs
 )
 

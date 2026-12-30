@@ -69,7 +69,7 @@ func TestHistorySavesAccepted(t *testing.T) {
 	}
 }
 
-// B1: a post that fails later, or is discarded with x, stays in the
+// B1: a post that fails later, or is discarded with d, stays in the
 // history.
 func TestHistoryKeepsFailedAndDiscarded(t *testing.T) {
 	m, s := outShell(Options{}, 100, 30)
@@ -79,7 +79,9 @@ func TestHistoryKeepsFailedAndDiscarded(t *testing.T) {
 		t.Fatalf("sent %q", s.texts())
 	}
 	feed(m, outboxOf(denied(post(1, "first", client.Sending)), post(2, "second", client.Queued)))
-	keys(m, "up", "x", "x")
+	keys(m, "up", "d")
+	step(m, discardWait) // the next row came to the selection by itself
+	keys(m, "d")
 	if len(s.discards) != 2 {
 		t.Fatalf("discards %v", s.discards)
 	}

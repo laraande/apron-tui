@@ -60,22 +60,26 @@ type viewPiece struct {
 // the first line, or with who set at who reacted (a tap on the reactions,
 // slice M2.4g B3): the blank line above them first, or the last page when
 // what follows that line is shorter than the overlay. Where `v` shows the
-// picture (opensPicture, slice M3.12e1, B1) it opens on the first file;
-// with who it is always the text (B2).
-func (m *Shell) openView(who bool) {
+// picture (opensPicture, slice M4.1e3, B1) it opens on the first file, and
+// the command returned asks the terminal how it draws (B5); with who, and
+// with text (the menu's `Read as plain text`, B3, B4), it is always the
+// text.
+func (m *Shell) openView(who, text bool) tea.Cmd {
 	it, _ := m.allowed(actView) // never refused
 	if it == nil {
-		return
+		return nil
 	}
-	picture := !who && m.opensPicture()
+	picture := !who && !text && m.opensPicture()
 	m.links = nil // the VIEW mode is `v`'s here, not `o`'s
 	m.viewText()
 	m.viewer = viewState{ref: m.cur, key: it.key}
 	m.snapView(m.panes[m.cur], it)
 	m.push(modeView)
+	var cmd tea.Cmd
 	if picture {
 		if files := m.viewFiles(); len(files) > 0 {
 			m.showFile(files[0])
+			cmd = m.askImageSupport()
 		}
 	}
 	if who && len(m.viewer.who) > 0 {
@@ -83,6 +87,7 @@ func (m *Shell) openView(who bool) {
 		blank := len(lines) - len(wrapPieces(m.viewer.who, m.width)) - 1
 		m.viewer.top = min(blank, max(len(lines)-max(m.height-1, 1), 0))
 	}
+	return cmd
 }
 
 // snapView keeps what the overlay draws of item it of pane p (B7). The

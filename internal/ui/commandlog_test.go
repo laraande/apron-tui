@@ -109,16 +109,16 @@ func TestCommandLogRoomAtQueueTime(t *testing.T) {
 	}
 }
 
-// C4 (B2): x and e add their words, faint; the words are the status bar's.
+// C4 (B2): d and e add their words, faint; the words are the status bar's.
 func TestCommandLogDiscardAndEdit(t *testing.T) {
 	for _, tc := range []struct {
 		name, key, want string
 		may             bool
 		failed          bool
 	}{
-		{"x written", "x", "#general › /kick @bob — discarded; it may still run", false, false},
-		{"x maybe", "x", "#general › /kick @bob — discarded; it may have run", true, true},
-		{"x failed", "x", "#general › /kick @bob — discarded", false, true},
+		{"d written", "d", "#general › /kick @bob — discarded; it may still run", false, false},
+		{"d maybe", "d", "#general › /kick @bob — discarded; it may have run", true, true},
+		{"d failed", "d", "#general › /kick @bob — discarded", false, true},
 		{"e written", "e", "#general › /kick @bob — back in the input; it may still run", false, false},
 		{"e maybe", "e", "#general › /kick @bob — back in the input; it may have run", true, true},
 		{"e failed", "e", "#general › /kick @bob — back in the input", false, true},
@@ -160,7 +160,7 @@ func TestCommandLogDiscardAndEdit(t *testing.T) {
 }
 
 // C5, C6 (B2): a failed command with no room gets `failed:`; a failed row
-// with a room has no entry until it ends, and R then a result adds one.
+// with a room has no entry until it ends, and a retry then a result adds one.
 func TestCommandLogFailedRows(t *testing.T) {
 	m, _ := outShell(Options{}, 100, 30)
 	sendLine(m, 101, "/kick @bob")

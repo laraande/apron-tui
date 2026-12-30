@@ -12,7 +12,7 @@
   `~/Downloads` or a `download_dir` setting, never over an existing file:
   created with `O_CREAT|O_EXCL|O_NOFOLLOW`, the next name (`report (1).pdf`)
   tried on `EEXIST`, so a dangling symlink there is not followed; mode 0600
-  and a size cap that asks above it. The row shows progress; `x` cancels.
+  and a size cap that asks above it. The row shows progress; `d` cancels.
 - **Why later, and a decision:** DESIGN §9.5 says upload contents are
   never fetched, but for a preview whose `og.image.url` names the file
   itself (M3.12b). This reverses that rule, so the user decides first. `o`

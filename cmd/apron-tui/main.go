@@ -2,11 +2,11 @@
 //
 // Subcommands arrive with the milestones of docs/DESIGN.md §12. M1.1 adds
 // tail; M1.2 adds logout; M1.3 adds login and keys; M2.2b opens the UI when
-// there is no command. Every byte this command
-// writes goes through internal/out, except the out-of-band sequences of
-// internal/notify (the OSC 52 copy of the sign-in link, and in the UI of what
-// `y`, `L` and the `o` view copy), which carry no text of the server's but
-// base64, and the screen of keys, which internal/ui draws from sanitize.Safe
+// there is no command. Every byte this command writes goes through
+// internal/out, except the out-of-band sequences of internal/notify (the OSC
+// 52 copy of the sign-in link, and in the UI of what `y`, `c`, the message
+// menu and the `o` view copy), which carry no text of the server's but base64,
+// and the screen of keys, which internal/ui draws from sanitize.Safe
 // (docs/DESIGN.md §2, V-S-5).
 package main
 

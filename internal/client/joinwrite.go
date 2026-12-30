@@ -443,7 +443,7 @@ func (l *loop) joinReply(id string, err error) bool {
 		over := j.retries.note(MaxRetryAfters)
 		j.until = time.Now().Add(clampedWait(pe))
 		if over {
-			// The next join, R's or that of a write behind, is a new one.
+			// The next join, a retry's or that of a write behind, is a new one.
 			j.retries = 0
 			ob.joinRefused(room, pe, j.until)
 		} else {

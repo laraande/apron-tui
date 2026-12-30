@@ -325,9 +325,9 @@ func (m *Shell) readCurrent() {
 // it stands for.
 //
 // Not held: a room whose R is 0 (B3: no message at R, as a room joined
-// while running), a RowDiscarded row (nothing can be loaded, no row takes
-// m), and a direct room's no-history or memory rows (no row to press m
-// on; B1).
+// while running), a RowDiscarded row (nothing can be loaded, and it has
+// no menu row to mark read past it), and a direct room's no-history or memory rows (no row to
+// mark read past; B1).
 func heldBack(items []item, r store.LogID) bool {
 	if r == 0 {
 		return false // B3

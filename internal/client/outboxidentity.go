@@ -62,8 +62,8 @@ func (e *entry) elapsed(now time.Time) time.Duration {
 // outboxIdentity is step 2 of docs/DESIGN.md §5.7: the connection acts as
 // user from now on, and every entry of another identity fails. same: the
 // same account under a new user_id (§3.3.3 old; N114). A post in flight
-// waits for its answer (found by the code review): failed now, R could
-// post it a second time as the new user.
+// waits for its answer (found by the code review): failed now, a retry
+// could post it a second time as the new user.
 func (l *loop) outboxIdentity(user string, same bool) {
 	ob := &l.s.ob
 	ob.mu.Lock()
@@ -107,7 +107,7 @@ func (ob *outbox) expire(e *entry) {
 // its user is signed in again (agreed in the M2.3b1 spec review): queued
 // when it was never written, else unconfirmed, for the 60 s rule to
 // decide. An entry that had failed for its own user is failed again with
-// that failure (and its maybe), and stays failed until R. It reports
+// that failure (and its maybe), and stays failed until a retry. It reports
 // whether the entry is back in the queue (queued or unconfirmed), not
 // whether it changed: a restored failure reports false. ob.mu held.
 func (ob *outbox) back(e *entry) bool {
@@ -129,7 +129,7 @@ func (ob *outbox) back(e *entry) bool {
 // otherUser fails e as made by another user than ob.user. It may have been
 // posted when it was written since it was last queued and one of its writes
 // may have run: one answered retry_after did not (N113). ran alone is not
-// enough: a post's counts outlive R, written does not. ob.mu held.
+// enough: a post's counts outlive a retry, written does not. ob.mu held.
 func (ob *outbox) otherUser(e *entry, same bool) {
 	if e.fail != nil && e.fail.Cause == OtherUser && e.fail.Now == ob.user {
 		return

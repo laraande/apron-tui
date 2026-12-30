@@ -325,8 +325,8 @@ func (w reactWrite) lost(l *loop, e *entry) outcome {
 }
 
 // failView words the failures the steps give a reaction with their own
-// causes: unavailable is a cut set (B4), and the capability's loss on a
-// stalled one's R, which the step words as a command's, is NoReactions.
+// causes: unavailable is a cut set (B4), and the capability's loss at a retry
+// of a stalled one, which the step words as a command's, is NoReactions.
 func (reactWrite) failView(f *Failure) {
 	switch f.Cause {
 	case Unavailable:

@@ -1055,12 +1055,17 @@ func TestThreadSourceChanges(t *testing.T) {
 			t.Errorf("%s: creates %v", tc.name, r.rooms)
 		}
 	}
-	// d and M on it work as before.
+	// d and the menu's move on it work as before.
 	for _, tc := range []struct{ key string }{{"d"}, {"M"}} {
 		mine := rec{id: at(4, 14, 26), from: "ada", name: "Ada", text: "mine"}
 		m, _, _ := titleShell(Options{}, 100, 30, adaRec, mine)
 		onBob(m)
-		keys(m, "shift+up", tc.key)
+		keys(m, "shift+up")
+		if tc.key == "M" {
+			movePick(m)
+		} else {
+			keys(m, tc.key)
+		}
 		if tc.key == "d" && m.confirm == nil || tc.key == "M" && m.move == nil {
 			t.Errorf("%s: bar %q", tc.key, noteText(m))
 		}

@@ -14,7 +14,7 @@ import (
 // docs/briefs/fix-stalled-command-no-row.md): a command with no room, a
 // name write, a leave, a join, a create, a change of a room or an add or
 // remove of someone, written and with no answer for client.StalledAfter,
-// is dropped as a failure is: it has no row to press R or x on.
+// is dropped as a failure is: it has no row to retry or discard.
 
 const stallWords = ": dropped, no reply in 30 s; the server may still do it"
 
@@ -223,7 +223,7 @@ func TestN145_NoLinkAfterStallDrop(t *testing.T) {
 }
 
 // F6: an entry with a row (a post, a command with a room) keeps it at the
-// stall, for R and x: `no reply yet`, nothing discarded.
+// stall, for a retry and d: `no reply yet`, nothing discarded.
 func TestStalledRowEntriesKept(t *testing.T) {
 	for _, e := range []client.OutboxEntry{
 		post(1, "rolling back now", client.Sending),
@@ -407,7 +407,7 @@ func TestStalledStateGoesWithTheOutbox(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, s, _ := localShell(true)
-			// The old session: a command of #general ended with x while
+			// The old session: a command of #general ended with d while
 			// written, and a roomless command dropped at its stall,
 			// listed again by an event in flight.
 			discardKick(t, m, s, 2)

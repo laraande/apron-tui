@@ -113,7 +113,7 @@ func TestJoinChangeUp(t *testing.T) {
 }
 
 // C4 (B3): what waits in the room decides whether a change asks, as for a
-// post; R never asks.
+// post; a retry never asks.
 func TestJoinChangeWhatWaits(t *testing.T) {
 	for name, tc := range map[string]struct {
 		set  func(m *Shell)
@@ -144,12 +144,12 @@ func TestJoinChangeWhatWaits(t *testing.T) {
 			})
 		}
 	}
-	t.Run("R", func(t *testing.T) {
+	t.Run("Enter", func(t *testing.T) {
 		m, _, _ := changeShell(t, Options{}, 100, 30)
 		var retried []uint64
 		m.retryJoin = func(_ int, k uint64, _ client.RetryFor) bool { retried = append(retried, k); return true }
 		feed(m, outboxOf(labSave(5, client.SaveEdit, client.JoinRefused)))
-		keys(m, "esc", "R")
+		keys(m, "esc", "enter")
 		if m.asking() || !slices.Equal(retried, []uint64{5}) {
 			t.Errorf("asked %q, retried %v:\n%s", questionOf(m), retried, plainScreen(m))
 		}
@@ -636,7 +636,7 @@ func TestJoinChangeAway(t *testing.T) {
 	}
 }
 
-// C19 (B13): the row under the message says joining, with only x.
+// C19 (B13): the row under the message says joining, with only d.
 func TestJoinChangeJoiningRow(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -657,8 +657,8 @@ func TestJoinChangeJoiningRow(t *testing.T) {
 	}
 }
 
-// C20 (B14): a left edit and deletion offer R, which joins with no question;
-// a left move only x.
+// C20 (B14): a left edit and deletion offer a retry, which joins with no
+// question; a left move only d.
 func TestJoinChangeLeft(t *testing.T) {
 	for name, tc := range map[string]struct {
 		kind  client.SaveKind
@@ -675,7 +675,7 @@ func TestJoinChangeLeft(t *testing.T) {
 			if o.retry != tc.retry || !tc.retry && o.keys != "d discard" {
 				t.Errorf("retry %v, keys %q", o.retry, o.keys)
 			}
-			keys(m, "up", "R")
+			keys(m, "up", "enter")
 			if m.asking() || (len(retried) == 1) != tc.retry {
 				t.Errorf("asked %q, retried %v", questionOf(m), retried)
 			}
@@ -683,8 +683,8 @@ func TestJoinChangeLeft(t *testing.T) {
 	}
 }
 
-// C20 (B14): a command left in the room offers only x too. A left edit shown
-// in the server's first room, its own not open, is sent by R with no join.
+// C20 (B14): a command left in the room offers only d too. A left edit shown
+// in the server's first room, its own not open, is sent by Enter with no join.
 func TestJoinChangeLeftElsewhere(t *testing.T) {
 	m, _, _ := changeShell(t, Options{}, 120, 30)
 	cmd := client.OutboxEntry{Key: 5, Method: proto.MethodCommand, State: client.Failed,
@@ -705,7 +705,7 @@ func TestJoinChangeLeftElsewhere(t *testing.T) {
 	if first, _ := m.firstRoom(0); m.cur != first || m.cur == labRef {
 		t.Fatalf("view %v", m.cur)
 	}
-	keys(m, "up", "R")
+	keys(m, "up", "enter")
 	if m.asking() || !slices.Equal(plain, []uint64{5}) || len(joined) != 0 {
 		t.Errorf("asked %q, sent %v, joined %v:\n%s", questionOf(m), plain, joined, plainScreen(m))
 	}

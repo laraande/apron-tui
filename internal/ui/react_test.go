@@ -469,7 +469,7 @@ func TestReactPendingRows(t *testing.T) {
 				s.discards = append(s.discards, key)
 				return tc.e, true
 			}
-			keys(m, "x")
+			keys(m, "d")
 			if !slices.Equal(s.discards, []uint64{1}) {
 				t.Errorf("discards %v", s.discards)
 			}
@@ -1051,7 +1051,7 @@ func TestReactRoomGone(t *testing.T) {
 	}
 }
 
-// B7: another user's failed reaction takes R from its queue's failed and
+// B7: another user's failed reaction takes the retry from its queue's failed and
 // held rows, as such a delete does: RetrySend sends every failed entry of
 // the queue again, as you (found by the reviews). Discarded, or made as
 // you, it takes nothing.
@@ -1090,7 +1090,7 @@ func TestReactOtherUserBlocksRetry(t *testing.T) {
 				if o == nil || o.e.Key != key || o.retry != tc.retry {
 					t.Fatalf("selected %+v", o)
 				}
-				keys(m, "R")
+				pressRetry(m)
 				if got := len(s.retries) != 0; got != tc.retry {
 					t.Errorf("R retried %v", s.retries)
 				}

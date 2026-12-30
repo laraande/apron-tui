@@ -92,7 +92,7 @@ func removedView() client.RoomView {
 // statesShell is paneShell with room g's view v, and its events.
 func statesShell(o Options, w, h int, v client.RoomView, evs ...client.Event) *Shell {
 	m := paneShell(o, w, h)
-	// A session from New, never run, so that R is queued: the zero
+	// A session from New, never run, so that a retry is queued: the zero
 	// Session has no queue and drops every ask (fix-retry-queue-full-mark).
 	sess, err := client.New(client.Config{Address: "wss://chat.example/"})
 	if err != nil {
@@ -139,7 +139,7 @@ func TestStateRowsGolden(t *testing.T) {
 	}
 }
 
-// R acts only on a selected failure row or failure notice (docs/DESIGN.md
+// A retry acts only on a selected failure row or failure notice (docs/DESIGN.md
 // §8.6): it runs the room's recovery again, and the row says so until the
 // result comes [P-m3, UX-10, V-P-1]. The selection passes the other state
 // rows.
@@ -153,11 +153,13 @@ func TestRetryOnFailureRow(t *testing.T) {
 	if it := m.items()[index(m.items(), m.pv.sel)]; it.local == nil || it.local.kind != store.RowFailure {
 		t.Fatalf("k k k selected %+v", it.key)
 	}
-	keys(m, "k", "R")
+	keys(m, "k")
+	pressRetry(m)
 	if strings.Contains(plainScreen(m), "retrying") {
 		t.Error("R on a message retried")
 	}
-	keys(m, "j", "R")
+	keys(m, "j")
+	pressRetry(m)
 	s := plainScreen(m)
 	if !strings.Contains(s, "retrying the history…") || strings.Contains(s, "timed out") {
 		t.Errorf("R on the failure row:\n%s", s)
@@ -356,13 +358,14 @@ func TestServerNoticeNotOwn(t *testing.T) {
 	}
 }
 
-// R between connections does nothing visible: a reconnect recovers every
-// room. A change of the connection clears "retrying", so R works again
+// A retry between connections does nothing visible: a reconnect recovers
+// every room. A change of the connection clears "retrying", so it works again
 // (the M2.2e reviews).
 func TestN95_RetryNotStuck(t *testing.T) {
 	m := statesShell(Options{}, 72, 24, failedView(), failedEv)
 	feed(m, serverMsg{0, client.StateChanged{State: client.Backoff}})
-	keys(m, "esc", "R")
+	keys(m, "esc")
+	pressRetry(m)
 	if strings.Contains(plainScreen(m), "retrying") {
 		t.Error("retrying while not connected")
 	}
@@ -370,7 +373,7 @@ func TestN95_RetryNotStuck(t *testing.T) {
 		t.Errorf("a notice while not connected: %q", n)
 	}
 	feed(m, serverMsg{0, client.StateChanged{State: client.Live}})
-	keys(m, "R")
+	pressRetry(m)
 	if !strings.Contains(plainScreen(m), "retrying") {
 		t.Fatal("no retrying when live")
 	}
@@ -454,13 +457,13 @@ func TestN79_InvalidEntryGolden(t *testing.T) {
 	golden.RequireEqual(t, screen(only))
 }
 
-// fix-retry-queue-full-mark, F2, F3: R on the failure notice or on the
+// fix-retry-queue-full-mark, F2, F3: Enter on the failure notice or on the
 // failure row, when the session's command queue is full, sends nothing,
-// so the row is not marked "retrying the history…": it still offers R,
+// so the row is not marked "retrying the history…": it still offers a retry,
 // and the status bar says, in the plain style, to press it again, live
 // and between connections. statesShell's session is never run, so Retry
-// calls fill its queue, whatever its depth, and the shell's R reaches the
-// dropped ask.
+// calls fill its queue, whatever its depth, and the shell's own reaches
+// the dropped ask.
 func TestRetryQueueFullLeavesRowRetryable(t *testing.T) {
 	for _, state := range []client.State{client.Live, client.Backoff} {
 		for _, form := range []string{"notice", "row"} {
@@ -489,7 +492,7 @@ func TestRetryQueueFullLeavesRowRetryable(t *testing.T) {
 						t.Fatalf("k k k selected %+v", it.key)
 					}
 				}
-				keys(m, "R")
+				pressRetry(m)
 				if s := plainScreen(m); strings.Contains(s, "retrying") {
 					t.Errorf("R with a full queue marked the row:\n%s", s)
 				}

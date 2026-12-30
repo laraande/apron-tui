@@ -395,7 +395,7 @@ func TestReactionNeedsCapability(t *testing.T) {
 		})
 	})
 	t.Run("stalled then R", func(t *testing.T) {
-		// R on a stalled reaction after a server frame dropped reactions
+		// A retry of a stalled reaction after a server frame dropped reactions
 		// (§3.1 replaces the last): not written again, NoReactions as the
 		// UI sees it, maybe posted.
 		synctest.Test(t, func(t *testing.T) {
@@ -475,9 +475,9 @@ func TestReactionResend(t *testing.T) {
 	}
 }
 
-// C13 (B10): the server's error fails the reaction as a post (Rejected); R
-// builds it again from the current set under a new id, x discards it, and a
-// result ends it with no event of its own.
+// C13 (B10): the server's error fails the reaction as a post (Rejected); a
+// retry builds it again from the current set under a new id, a discard takes it
+// out, and a result ends it with no event of its own.
 func TestReactionFailsAsPost(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, c := startReact(t)

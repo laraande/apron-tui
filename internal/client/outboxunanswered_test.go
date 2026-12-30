@@ -76,7 +76,7 @@ func TestN145_OpenWrite(t *testing.T) {
 	})
 }
 
-// N145: a reply of no known shape is no answer, also once R queued the
+// N145: a reply of no known shape is no answer, also once a retry queued the
 // entry again; a second write's result still ends a queued entry.
 func TestN145_OpenWriteOddReplies(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -205,7 +205,7 @@ func TestN113_RetryAfterWithAnOpenWriteMayHaveRun(t *testing.T) {
 		for _, tc := range []struct {
 			name string
 			// steps: w a write taken, r it answered retry_after, d denied, s
-			// 5 s over, S the stall, R the key, c a reconnect as the same
+			// 5 s over, S the stall, R a retry, c a reconnect as the same
 			// user, u another user_id on this connection
 			steps string
 			maybe bool
@@ -278,7 +278,7 @@ func TestN113_RetryAfterWithAnOpenWriteMayHaveRun(t *testing.T) {
 	}
 }
 
-// N113: the retry_after of a write under an id R or a rebuild replaced
+// N113: the retry_after of a write under an id a retry or a rebuild replaced
 // answers that write: with the current one's too, none may have run.
 func TestN113_RetryAfterUnderReplacedID(t *testing.T) {
 	s := &Session{obPoke: make(chan struct{}, 1)}

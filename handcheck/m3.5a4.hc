@@ -1,4 +1,5 @@
-# M3.5a4 (PR #526): `M` moves a message to another room, against aprond.
+# M3.5a4 (PR #526): the menu's `Move to another room…` moves a message,
+# against aprond.
 # You made #design and #ops with bob (aprond refuses a move to a room fewer
 # people can see, so both are public with the same two members), posted in
 # #design, and bob posted after you. The picker, `Esc`, the move itself with
@@ -16,7 +17,7 @@ room  design by me with bob say "i think the deploy is done"
 room  ops by me with bob say "welcome to #ops"
 post  bob design "all quiet on #ops"
 
-check "M on your message opens Move to, listing #ops"
+check "Move in your message's menu opens Move to, listing #ops"
   start
   key   ctrl+k
   type  "design"
@@ -24,7 +25,11 @@ check "M on your message opens Move to, listing #ops"
   see   "all quiet on #ops"
   key   esc
   key   k
-  type  "M"
+  key   enter
+  see   "MENU"
+  key   down down down down down down down down down down down down
+  see   "▶ Move to another room…"
+  key   enter
   see   "Move to"
   see   "#ops"
   type  "ops"
@@ -36,8 +41,11 @@ check "Esc closes the picker saying nothing, and the message stays"
   see-not "Move to"
   see   "i think the deploy is done"
 
-check "M then Enter on #ops moves it: it leaves #design and the bar says moved to #ops"
-  type  "M"
+check "choosing #ops moves it: it leaves #design and the bar says moved to #ops"
+  key   enter
+  key   down down down down down down down down down down down down
+  see   "▶ Move to another room…"
+  key   enter
   type  "ops"
   key   enter
   see   "moved to #ops"
@@ -50,11 +58,18 @@ check "the message is in #ops"
   key   enter
   see   "i think the deploy is done"
 
-check "M on bob's message, Enter: aprond refuses it and the failed row says why"
+check "moving bob's message: aprond refuses it and the failed row says why"
   key   ctrl+k
   type  "design"
   key   enter
-  type  "M"
+  see   "all quiet on #ops"
+  # Another key between the switcher's Enter and the menu's (M4.1e2, B10).
+  key   G
+  key   enter
+  see   "MENU"
+  key   down down down down down down down down down down down down
+  see   "▶ Move to another room…"
+  key   enter
   type  "ops"
   key   enter
   see   "failed: Only the author may edit, move, or delete this message"

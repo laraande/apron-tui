@@ -74,9 +74,9 @@ func (l *loop) writeResult(e *entry, res jsontext.Value) func() {
 }
 
 // postResult ends post e with its result: posted, whatever state the entry
-// was in meanwhile (failed by an identity change, say), also under an id R
-// replaced: its broadcast is the message (§1), if it comes (N115). ob.mu
-// held.
+// was in meanwhile (failed by an identity change, say), also under an id a
+// retry replaced: its broadcast is the message (§1), if it comes (N115).
+// ob.mu held.
 func (l *loop) postResult(e *entry, res jsontext.Value) {
 	ob := &l.s.ob
 	var r struct {
@@ -97,8 +97,8 @@ func (l *loop) postResult(e *entry, res jsontext.Value) {
 	ob.confirmed = append(ob.confirmed, done)
 }
 
-// replyError takes the error err to entry i, e, under the id R replaced if
-// prev. It reports false when the error changes nothing. ob.mu held.
+// replyError takes the error err to entry i, e, under the id a retry
+// replaced if prev. It reports false when the error changes nothing. ob.mu held.
 func (l *loop) replyError(i int, e *entry, prev bool, err error) bool {
 	ob := &l.s.ob
 	var pe *proto.Error
@@ -107,18 +107,18 @@ func (l *loop) replyError(i int, e *entry, prev bool, err error) bool {
 	case ending && (!prev || answersReplaced(e.w)) && e.pending && e.state != Sending && errors.As(err, &pe):
 		// N146: the late error of a write that failed as NoCommands or
 		// NoRoomsCapability on this connection, failed still or queued
-		// again by an R the loop has not stepped yet: the command, join,
+		// again by a retry the loop has not stepped yet: the command, join,
 		// leave or room write is done, with its error (B6). A join, leave
-		// or room write also under an id R replaced: R gives it a new id
+		// or room write also under an id a retry replaced: it gets a new id
 		// (§5.4), and the pending call is the only one this connection can
-		// answer. R as another user clears pending (the call was the old
+		// answer. A retry as another user clears pending (the call was the old
 		// user's), so that user's error does not end the new user's entry
 		// (found by the second code review and its re-check). A command gets
 		// a new id only for another user.
 		w.errorEnd(ob, e, pe)
 		ob.entries = slices.Delete(ob.entries, i, i+1)
 	case prev, e.state != Sending:
-		// An error for an id R replaced, or for an entry the user or an
+		// An error for an id a retry replaced, or for an entry the user or an
 		// identity change already dealt with.
 		return false
 	case errors.Is(err, proto.ErrInvalidReply):
@@ -172,7 +172,7 @@ func (l *loop) refusedAfterIdentityChange(e *entry, pe *proto.Error) {
 // retryAfter takes a retry_after answer pe to e as not executed (N113):
 // wait, then the same id and params. An earlier write of it with no answer
 // may have run: the entry is marked (maybe). Not by ran, which counts a
-// write that was refused and sent again by R.
+// write that was refused and sent again by a retry.
 func retryAfter(e *entry, pe *proto.Error) {
 	e.maybe = e.maybe || e.mayHaveRun()
 	over := e.retries.note(MaxRetryAfters)
@@ -180,7 +180,7 @@ func retryAfter(e *entry, pe *proto.Error) {
 	e.state, e.retryAt = Queued, time.Now().Add(clampedWait(pe))
 	e.held = false // not executed, so nothing of it expires (stepRewrite may have set it)
 	if over {
-		// The third fails it; its delay is kept, and R waits it out
+		// The third fails it; its delay is kept, and a retry waits it out
 		// (agreed for M2.3b1, after the spec review).
 		e.state, e.fail = Failed, &Failure{Cause: RateLimited, Err: pe}
 	}

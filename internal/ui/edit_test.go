@@ -528,7 +528,7 @@ func TestEditSavingRow(t *testing.T) {
 	if o := m.selOut(); o == nil || o.keys != "d discard" {
 		t.Fatalf("selected %+v", o)
 	}
-	keys(m, "x")
+	keys(m, "d")
 	if !slices.Equal(s2.discards, []uint64{1}) {
 		t.Errorf("discards %v", s2.discards)
 	}
@@ -573,7 +573,7 @@ func TestEditFailureRows(t *testing.T) {
 		})
 	}
 	// `e edit again` discards the failed save first and opens on the text
-	// B11 names; R retries the other causes.
+	// B11 names; Enter retries the other causes.
 	m, s, _ := editShell(Options{}, 100, 30)
 	m.discard = func(i int, key uint64) (client.OutboxEntry, bool) {
 		s.discards = append(s.discards, key)
@@ -587,21 +587,21 @@ func TestEditFailureRows(t *testing.T) {
 	m, s, _ = editShell(Options{}, 100, 30)
 	m.retrySend = func(i int, key uint64, _ client.RetryFor) bool { s.retries = append(s.retries, key); return true }
 	feed(m, outboxOf(flaky))
-	keys(m, "up", "k", "R")
+	keys(m, "up", "k", "enter")
 	if !slices.Equal(s.retries, []uint64{1}) {
 		t.Errorf("retries %v", s.retries)
 	}
 	m, s, _ = editShell(Options{}, 100, 30)
 	m.retrySend = func(i int, key uint64, _ client.RetryFor) bool { s.retries = append(s.retries, key); return true }
 	feed(m, outboxOf(failed(saveOf(1, "x", client.Failed), client.NoEdit)))
-	keys(m, "up", "k", "R")
+	keys(m, "up", "k", "enter")
 	if len(s.retries) != 0 {
 		t.Errorf("R retried a NoEdit: %v", s.retries)
 	}
 }
 
 // C13 (B12): a save whose message the view lacks has its row at the
-// bottom, the edit's text dim; `e` puts the text in the input, `x` discards.
+// bottom, the edit's text dim; `e` puts the text in the input, `d` discards.
 func TestEditSaveWithoutMessage(t *testing.T) {
 	shell := func() (*Shell, *outbox) {
 		m, s, _ := editShell(Options{}, 100, 30, bobRec)

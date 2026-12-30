@@ -593,7 +593,7 @@ func TestChangeJoinStates(t *testing.T) {
 			k := changes[what].do(t, h)
 			joinPost(t, h, "one")
 			joinFail(c, takeJoin(t, c).ID)
-			synctest.Wait() // the refusal is read before x
+			synctest.Wait() // the refusal is read before the discard
 			refused(t, h, k, false)
 			h.s.DiscardSend(k)
 			c.Reply(takeJoin(t, c).ID, `{}`)

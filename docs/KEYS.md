@@ -58,7 +58,10 @@ apps use for editing.
    `Alt` or `Shift`, `Ctrl` with an arrow, `Ctrl+/`, `F1`–`F12`, `Home`, `End`,
    `PgUp` and `PgDn` are extras (docs/DESIGN.md §8.3). Two actions have only
    extras: moving by a word, and to the start or end of the row on screen.
-   Without those keys, `←` and `→` get there a character at a time.
+   Without those keys, `←` and `→` get there a character at a time. Trying
+   again, moving a message and copying a link to a message have no key or
+   command of their own: `Enter` or the menu tries again, and the menu does the
+   other two.
 7. **Deleting a message asks first**, since it cannot be undone. Dropping an
    unsent one does not ask: nobody else has seen it.
 
@@ -104,18 +107,18 @@ directly or in the menu that `Enter` opens.
 | React | `+` | now | Discord |
 | Start a thread | `t` | now | Slack |
 | Edit yours | `e` | now | Slack and Discord |
-| Delete yours, or drop an unsent one | `d` | now | One key to get rid of a message. `x` still drops an unsent one. Deleting asks first |
+| Delete yours, or drop an unsent one | `d` | now | One key to get rid of a message. Deleting asks first |
 | Copy the text | `c`; `y` | now | `c` for copy; `y` is vim's and stays |
 | Open a link | `o` | now | "Open"; also in the menu |
-| See the picture large | `v` | M4.1 | "View"; also in the menu. It downloads the picture. Today only after `p` has shown it in the room |
-| Read as plain text | `v` on a message without a picture; `p` in the picture view | now | Also in the menu |
+| See the picture large | `v` | now | "View"; also in the menu. It downloads the picture |
+| Read as plain text | `v` on a message without a picture; on one with a picture, in the menu, or `p` in the picture view | now | Also in the menu. It downloads nothing |
 | Show the picture in the room | `p` | now | "Picture"; also in the menu |
-| Copy a link to the message | in the menu | now | Rare. `L` too until M4.1 is done |
-| Move to another room | in the menu | now | Rare. `M` too until M4.1 is done |
-| Try again, on a failed row | `Enter` | now | The likeliest thing to want there. The menu where it would send as another account. `R` too until M4.1 is done |
-| Read the room again, when it is open to read | `/refresh`; in the menu | now | New messages do not arrive by themselves there. `R` does it too until M4.1 is done |
+| Copy a link to the message | in the menu | now | Rare |
+| Move to another room | in the menu | now | Rare |
+| Try again, on a failed row | `Enter` | now | The likeliest thing to want there. The menu where it would send as another account |
+| Read the room again, when it is open to read | `/refresh`; in the menu | now | New messages do not arrive by themselves there |
 | Load a gap | `Enter`, then `Enter` | now | The menu, as on a message, with "Load them" first |
-| Mark read past a gap | `/read`; in the menu | now | Rare. Today also `m`, which mutes in the room list |
+| Mark read past a gap | `/read`; in the menu | now | Rare |
 
 ## Rooms
 
@@ -131,8 +134,8 @@ directly or in the menu that `Enter` opens.
 | First, last in the room list | `g`, `G` | now | As in the messages |
 | Out of the room list | `→` or `l`; `Esc` or `i` to write | now | |
 | Go to the selected room | `Enter` | now | |
-| Mute the selected room | `m`; `/mute` | now | From M4.1 the only meaning of `m` |
-| Copy a link to the selected room or server | `c` | now | `c` copies, as on a message. `L` does it too until M4.1 is done |
+| Mute the selected room | `m`; `/mute` | now | The only meaning of `m` |
+| Copy a link to the selected room or server | `c` | now | `c` copies, as on a message |
 | Your status, on a server's name | `s`; `/status` | now | |
 
 ## Lists, views and questions
@@ -161,7 +164,7 @@ directly or in the menu that `Enter` opens.
 | Commands, keeping your draft | `/` on a message or in the room list | now | So a rare command is reachable with a draft in the input |
 | Preferences | `,` outside the input; `F2` | now | `Cmd+,` in Slack, Element and Signal |
 | Preferences | `/prefs` | now | Works while writing in every terminal |
-| Server panel and log | `F3`, `/log` | now | Rare. `S` goes in M4.1 |
+| Server panel and log | `F3`, `/log` | now | Rare |
 | Mouse on or off | `/mouse` | now | Rare. `Ctrl+Y` goes in M4.1 |
 | Reconnect now | `/reconnect`; `Ctrl+T` | now | Rare. `Ctrl+T` does something only while a server is disconnected, when the status bar names it |
 | Redraw | `Ctrl+L` | now | Every shell |
@@ -177,13 +180,6 @@ twice. The table lists what is still to move.
 | `Ctrl+K` always opens the room switcher | `Ctrl+O` always does; `Ctrl+K` deletes when there is text after the cursor |
 | `Ctrl+U` deletes the whole line | Deletes to its start |
 | `Ctrl+Y` turns the mouse on or off | Puts back deleted text; the mouse is `/mouse` |
-| `R` tries again, beside `Enter` | `Enter` only |
-| `R` reads a room open to read again | `/refresh`, or the menu |
-| `v` shows a picture only after `p` | It shows the picture at once |
-| `m` on a message marks read past a gap | `/read`, or the menu |
-| `L`, `M` copy a message's link, move it | In the menu |
-| `L` in the room list copies a link | `c` |
-| `S` opens the server panel | `F3` or `/log` |
 
 `Ctrl+U` was also to open a member list in an empty input. That was never
 built, and is dropped: the list, once built, is `/members`.

@@ -115,8 +115,7 @@ func (l *offerList) add(a action, words string, refused ...func() *refusal) {
 }
 
 // offers is what the selected row offers, in order; empty with no row
-// selected (B2: a room open to read keeps its R, m and M there, which
-// peekKey answers).
+// selected (B2).
 func (m *Shell) offers() []offer {
 	it := m.selItem()
 	if it == nil {
@@ -156,7 +155,7 @@ func (m *Shell) allowed(a action) (*item, tea.Cmd) {
 	return it, nil
 }
 
-// retryOffer adds R: on an unsent row what its keys say; in a room open to
+// retryOffer adds retry: on an unsent row what its keys say; in a room open to
 // read it reads the room again on any other row; else on a failure's row or
 // notice, it runs the room's recovery again.
 func (m *Shell) retryOffer(l *offerList, it *item) {
@@ -173,7 +172,7 @@ func (m *Shell) retryOffer(l *offerList, it *item) {
 		x := offer{act: actRetry, words: o.does("R", "retry"), refused: checks{
 			m.retryRefusal(gaRetryPost), func() *refusal { return m.headWaits(i, o.e) }}}
 		if strings.HasPrefix(x.words, "in ") {
-			// B2: `R in 5s` is shown while the press is waited out.
+			// B2: `Enter retry in 5s` is shown while the press is waited out.
 			x.note = "waited out"
 		}
 		*l = append(*l, x)
@@ -181,13 +180,10 @@ func (m *Shell) retryOffer(l *offerList, it *item) {
 	}
 	failure := m.selRetry()
 	x := offer{act: actRetry, words: "retry"}
-	if failure {
-		x.named = "R"
-	}
 	switch {
 	case m.reading():
 		if failure {
-			// B2: R reads the room again, also on its failure row.
+			// B2: it reads the room again, also on its failure row.
 			x.note = "reads the room again"
 		} else {
 			x.words = "read again"
@@ -219,7 +215,7 @@ func (m *Shell) retryRefusal(a gateAct) func() *refusal {
 }
 
 // readRefusal is readAgain's refusal of a session ended or signed out. B2:
-// the hint names R all the same.
+// the hint names the retry all the same.
 func (m *Shell) readRefusal() *refusal {
 	if !m.signedOff(m.cur, gaRetryRow) {
 		return nil
@@ -254,12 +250,12 @@ func (m *Shell) previewFiles(it *item) ([]previewFile, *refusal) {
 }
 
 // onServer reports a message of the room that the server holds: what r, +,
-// t, e, d and M act on.
+// t, e, d and the move act on.
 func (it *item) onServer() bool {
 	return it.message() && it.row.Kind == store.RowMessage && it.row.Msg.ID != 0
 }
 
-// messageOffers adds r, +, t, e, d and x.
+// messageOffers adds r, +, t, e and d.
 func (m *Shell) messageOffers(l *offerList, it *item) {
 	if it.onServer() {
 		*l = append(*l, offer{act: actReply, words: "reply", named: "r", refused: m.replyChecks(it)})
@@ -290,7 +286,6 @@ func (m *Shell) messageOffers(l *offerList, it *item) {
 	switch {
 	case out != nil:
 		l.add(actDelete, "discard")
-		l.add(actDiscard, "discard")
 	case it.onServer():
 		l.add(actDelete, "delete", m.deleteChecks(it)...)
 	}
@@ -423,7 +418,7 @@ func (m *Shell) deleteChecks(it *item) checks {
 	}
 }
 
-// textOffers adds y (and c), L, o and v.
+// textOffers adds y (and c), the link, o and v.
 func (m *Shell) textOffers(l *offerList, it *item) {
 	if it.local == nil {
 		l.add(actCopy, "copy the text", func() *refusal { _, r := m.copyTextOf(it); return r })
@@ -449,9 +444,10 @@ func (m *Shell) copyTextOf(it *item) (string, *refusal) {
 	if len(text) > notify.MaxCopy {
 		why := "too large to copy"
 		if it.viewable() {
-			why += "; press v"
 			if m.opensPicture() {
-				why += ", then p" // M3.12e1, B17
+				why += "; Enter, then Read as plain text" // M4.1e3, B7
+			} else {
+				why += "; press v"
 			}
 		}
 		return "", nowRefusal(why)
@@ -459,7 +455,7 @@ func (m *Shell) copyTextOf(it *item) (string, *refusal) {
 	return text, nil
 }
 
-// linkRefusal is why L copies no link to item it.
+// linkRefusal is why no link is copied to item it.
 func linkRefusal(it *item) *refusal {
 	switch {
 	case it.echo != nil || it.out != nil && !it.out.sent && isCommandEntry(it.out.e):
@@ -483,7 +479,7 @@ func (m *Shell) linksIn(it *item) ([]linkItem, *refusal) {
 	return list, nil
 }
 
-// placeOffers adds M and m.
+// placeOffers adds move and mark read.
 func (m *Shell) placeOffers(l *offerList, it *item) {
 	switch {
 	case m.reading():

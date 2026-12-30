@@ -21,7 +21,8 @@ import (
 	"github.com/laraande/apron-tui/internal/testutil/hostile"
 )
 
-// Copy a link with `L` (A.4; slice M3.10b, docs/briefs/M3.10b.md).
+// Copy a link with `c` in the sidebar cursor and the message menu's row
+// (A.4; slice M3.10b, docs/briefs/M3.10b.md; M4.1e3).
 
 const linkBase = "https://link.apron.chat/#server=wss://chat.example/"
 
@@ -29,9 +30,31 @@ func toMessage(id int64) string {
 	return fmt.Sprintf("%s&room=general&message=%d", linkBase, id)
 }
 
+// linkPick copies a link as the user does: `c` in the sidebar cursor, else
+// the message menu's row.
+func linkPick(t *testing.T, m *Shell) tea.Cmd {
+	t.Helper()
+	if m.top() != modeSelection {
+		return keys(m, "c")
+	}
+	m.menuEnter = time.Time{} // as time passing: Enter opens a menu again
+	keys(m, "enter")
+	cmd := choose(t, m, "Copy link to message")
+	m.menuEnter = time.Time{}
+	return cmd
+}
+
+// linkRefused runs the copy of a link where the menu has no row for it, so
+// that its refusal is still pinned.
+func linkRefused(m *Shell) tea.Cmd {
+	m.notice = nil
+	cmd, _ := m.do(actCopyLink, "", tea.KeyPressMsg{})
+	return cmd
+}
+
 func links1(t *testing.T, m *Shell, note string) string {
 	t.Helper()
-	got, ok := payloadOf(t, keys(m, "L"))
+	got, ok := payloadOf(t, linkPick(t, m))
 	if !ok {
 		t.Fatalf("nothing copied, note %q:\n%s", noteText(m), plainScreen(m))
 	}
@@ -41,10 +64,10 @@ func links1(t *testing.T, m *Shell, note string) string {
 	return got
 }
 
-// noLink fails unless `L` writes nothing and says note.
+// noLink fails unless a copy of the link writes nothing and says note.
 func noLink(t *testing.T, m *Shell, note string) {
 	t.Helper()
-	silent(t, keys(m, "L"))
+	silent(t, linkRefused(m))
 	if noteText(m) != note {
 		t.Errorf("note %q, want %q", noteText(m), note)
 	}
@@ -107,6 +130,9 @@ func TestCopyLinkOtherRows(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			m, _, _ := editShell(Options{}, 100, 30)
 			sel(m)
+			if name == "failed edit" {
+				keys(m, "k") // Enter tries it again: from the message (M4.1e3, B13)
+			}
 			if got := links1(t, m, "copied a link to this message"); got != toMessage(adaRec.id) {
 				t.Errorf("link %q", got)
 			}
@@ -243,7 +269,6 @@ func TestCopyLinkRowOfAMovedMessage(t *testing.T) {
 		room  string
 	}{
 		"edit":              {e: edit, after: []tea.Msg{msg("ops")}, room: "ops"},
-		"failed edit":       {e: failed(edit, client.Rejected), after: []tea.Msg{msg("ops")}, room: "ops"},
 		"delete":            {e: delOf(1, client.Queued), after: []tea.Msg{msg("ops")}, room: "ops"},
 		"move, reply lost":  {e: failed(move, client.Expired), after: []tea.Msg{msg("ops")}, room: "ops"},
 		"reaction":          {e: react, after: []tea.Msg{msg("ops")}, room: "ops"},
@@ -576,7 +601,7 @@ func TestCopyLinkAnyState(t *testing.T) {
 		feed(m, serverMsg{0, client.StateChanged{State: st}})
 		if st != client.SignedOut { // the server's rooms go with a sign-out
 			keys(m, "esc", "up")
-			if _, ok := payloadOf(t, keys(m, "L")); !ok {
+			if _, ok := payloadOf(t, linkPick(t, m)); !ok {
 				t.Errorf("%v: message: nothing copied, %q", st, noteText(m))
 			}
 			keys(m, "h")
@@ -593,6 +618,7 @@ func TestCopyLinkAnyState(t *testing.T) {
 	}
 	m, _ := linkRooms(Options{}, 100, 30)
 	noLink(t, m, "")
+	silent(t, keys(m, "L"))
 	if string(m.draft) != "L" {
 		t.Errorf("draft %q", string(m.draft))
 	}
@@ -605,7 +631,7 @@ func TestCopyLinkAnyState(t *testing.T) {
 		v.RoomID = m.cur.id
 		feed(m, serverMsg{0, v})
 		keys(m, open...)
-		silent(t, keys(m, "L"))
+		silent(t, linkRefused(m))
 		if strings.HasPrefix(noteText(m), "copied") {
 			t.Errorf("%s: %q", name, noteText(m))
 		}
@@ -675,6 +701,7 @@ func TestCopyLinkTooLarge(t *testing.T) {
 	m.servers[0].addr = "wss://chat.example/" + strings.Repeat("a", notify.MaxCopy)
 	keys(m, "esc", "up")
 	noLink(t, m, "too large to copy")
+	silent(t, linkPick(t, m))
 }
 
 // C5 (B5, B6): what is written is read back.
@@ -791,7 +818,7 @@ func TestCopyLinkHostile(t *testing.T) {
 			if head {
 				m.cursor = roomRef{srv: 0}
 			}
-			if _, ok := payloadOf(t, keys(m, "L")); !ok {
+			if _, ok := payloadOf(t, linkPick(t, m)); !ok {
 				t.Fatal("nothing copied")
 			}
 			screens = append(screens, screen(m))
@@ -804,8 +831,8 @@ func TestCopyLinkHostile(t *testing.T) {
 }
 
 // C8 (M4.1e1, B5, docs/briefs/M4.1e1.md): c in the sidebar cursor copies
-// what L copies there, with its words, and nothing with no row; on a
-// message c still copies the text.
+// the link, with its words, and nothing with no row; L does nothing there
+// (M4.1e3, B8); on a message c still copies the text.
 func TestRoomListCopyLink(t *testing.T) {
 	m, _ := linkRooms(Options{}, 100, 30)
 	keys(m, "esc", "h")
@@ -820,15 +847,15 @@ func TestRoomListCopyLink(t *testing.T) {
 		{roomRef{srv: 0}, true, "copied a link to Chat Example", linkBase},
 		{roomRef{0, "gone"}, false, "", ""},
 	} {
-		for _, key := range []string{"c", "L"} {
-			m.cursor, m.cursorHead, m.notice = tc.ref, tc.head, nil
-			got, ok := payloadOf(t, keys(m, key))
-			if ok != (tc.link != "") || got != tc.link || noteText(m) != tc.note {
-				t.Errorf("%s on %+v: %q %q", key, tc.ref, got, noteText(m))
-			}
-			if m.top() != modeRooms {
-				t.Fatalf("%s left the sidebar: %v", key, m.top())
-			}
+		m.cursor, m.cursorHead, m.notice = tc.ref, tc.head, nil
+		got, ok := payloadOf(t, keys(m, "c"))
+		if ok != (tc.link != "") || got != tc.link || noteText(m) != tc.note {
+			t.Errorf("c on %+v: %q %q", tc.ref, got, noteText(m))
+		}
+		m.notice = nil
+		silent(t, keys(m, "L"))
+		if m.top() != modeRooms || m.notice != nil {
+			t.Fatalf("L: %v %q", m.top(), noteText(m))
 		}
 	}
 
@@ -836,10 +863,8 @@ func TestRoomListCopyLink(t *testing.T) {
 	keys(open, "esc", "h")
 	open.cursor, open.cursorHead = labRef, false
 	byC, _ := payloadOf(t, keys(open, "c"))
-	note := noteText(open)
-	byL, _ := payloadOf(t, keys(open, "L"))
-	if byC == "" || byC != byL || note != noteText(open) || !strings.HasSuffix(byC, "&room=lab") {
-		t.Errorf("open to read: c %q, L %q, %q", byC, byL, note)
+	if byC == "" || !strings.HasSuffix(byC, "&room=lab") {
+		t.Errorf("open to read: c %q, %q", byC, noteText(open))
 	}
 
 	text, _ := copyShell(Options{}, 100, 30, adaRec)
@@ -848,7 +873,7 @@ func TestRoomListCopyLink(t *testing.T) {
 		t.Errorf("c on a message copies %q", got)
 	}
 
-	// C9: help lists c beside L in the sidebar's group.
+	// C9: help lists c in the sidebar's group.
 	var listed []string
 	for _, e := range helpGroups()[4].entries {
 		if e.name == "Copy a link" {
@@ -857,7 +882,7 @@ func TestRoomListCopyLink(t *testing.T) {
 			}
 		}
 	}
-	if !slices.Equal(listed, []string{"L", "c"}) {
+	if !slices.Equal(listed, []string{"c"}) {
 		t.Errorf("help lists %q in the sidebar", listed)
 	}
 }

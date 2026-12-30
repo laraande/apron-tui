@@ -591,8 +591,8 @@ func TestSaveQueue(t *testing.T) {
 }
 
 // C13 (B1): the server's error fails the save as a post (Rejected,
-// TooLarge); R retries it built from the current state, x discards it, and
-// a result ends it with no event of its own.
+// TooLarge); a retry builds it from the current state, a discard takes it
+// out, and a result ends it with no event of its own.
 func TestSaveFailsAsPost(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, c := startEdit(t)
@@ -605,7 +605,7 @@ func TestSaveFailsAsPost(t *testing.T) {
 		if e.State != Failed || e.Failure == nil || e.Failure.Cause != Rejected || e.Failure.Err == nil || e.Failure.Err.Message != "Only the author may edit" {
 			t.Fatalf("rejected: %+v", e)
 		}
-		// R: built again from the current state, under a new id.
+		// A retry: built again from the current state, under a new id.
 		c.Notify("message", strings.Replace(richSnap("102", "103", "general", "original"), `"zz":{"k":1}`, `"zz":{"k":2}`, 1))
 		synctest.Wait()
 		h.s.RetrySend(k)
@@ -1003,7 +1003,7 @@ func TestSaveBodyNotEncodable(t *testing.T) {
 	}
 }
 
-// R on a stalled save whose message has a newer snapshot than the one it
+// A retry of a stalled save whose message has a newer snapshot than the one it
 // was built from is no rewrite of its old params, which would undo that
 // change (§4.4): it is checked, and built again under a new id; found done,
 // it ends with nothing sent (found by the second code review).
@@ -1055,7 +1055,7 @@ func TestSaveStalledRewriteRebuilt(t *testing.T) {
 	})
 }
 
-// An edit made while an earlier edit of the message is failed: R on the
+// An edit made while an earlier edit of the message is failed: a retry of the
 // earlier one sends it ahead of this one, and the snapshot it makes is no
 // change meanwhile for this one (found by the second code review).
 func TestSaveEditAfterFailedEditRetried(t *testing.T) {

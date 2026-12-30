@@ -132,7 +132,7 @@ func TestRefreshStates(t *testing.T) {
 			rec.noRead = true
 		}
 	}
-	const cantRead = "can't read #Lab: broken · R tries again"
+	const cantRead = "can't read #Lab: broken · /refresh tries again"
 	for name, tc := range map[string]struct {
 		set   func(*Shell, *joinRec)
 		note  string
@@ -143,7 +143,7 @@ func TestRefreshStates(t *testing.T) {
 	}{
 		"no read running":      {state(), readingAgain, 1, true, labRead, "nothing new"},
 		"no read, then fails":  {state(), readingAgain, 1, true, labFailed, cantRead},
-		"asked by R":           {func(m *Shell, _ *joinRec) { keys(m, "esc", "R", "i"); feed(m, labReading) }, readingAgain, 0, true, labRead, "nothing new"},
+		"asked by /refresh":    {func(m *Shell, _ *joinRec) { refresh(m); feed(m, labReading) }, readingAgain, 0, true, labRead, "nothing new"},
 		"asked by nobody":      {state(labReading), readingAgain, 0, true, labRead, "nothing new"},
 		"nobody, then fails":   {state(labReading), readingAgain, 0, true, labFailed, cantRead},
 		"asked by a link":      {link(), readingAgain, 0, true, labRead, ""},
@@ -180,12 +180,14 @@ func TestRefreshStates(t *testing.T) {
 	}
 }
 
-// C12 (B9): R on a read that nobody asked by key still says nothing.
+// C12 (B9): the menu's row on a read that nobody asked by key still says
+// nothing.
 func TestRefreshLeavesRSilent(t *testing.T) {
 	m, _, rec := refreshShell(t)
 	feed(m, labReading)
 	m.notice = nil
-	keys(m, "esc", "R")
+	keys(m, "esc", "enter")
+	choose(t, m, "Read the room again")
 	if noteText(m) != "" || len(rec.reads) != 0 {
 		t.Errorf("bar %q, reads %v", noteText(m), rec.reads)
 	}
@@ -297,7 +299,8 @@ func TestRefreshOrders(t *testing.T) {
 		m, _, rec := refreshShell(t)
 		feed(m, labReading)
 		followLab(t, m)
-		// Typing the line ends the wait, as any key but R (M3.10j1, B6).
+		// Typing the line ends the wait, as any key but Enter on the failure
+		// row (M4.1e3, B14).
 		keys(m, "i")
 		m.draft, m.notice = nil, nil
 		rec.reads = nil

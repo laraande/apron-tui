@@ -357,7 +357,7 @@ func TestApronOpenTable(t *testing.T) {
 			case "no ID":
 				// B8: a failed read's text takes its place.
 				feed(m, labReading, labFailed)
-				if want := "can't read #Lab: broken · R tries again"; noteText(m) != want {
+				if want := "can't read #Lab: broken · /refresh tries again"; noteText(m) != want {
 					t.Errorf("bar %q, want %q", noteText(m), want)
 				}
 			}
@@ -439,7 +439,7 @@ func withMessage() serverMsg {
 
 // C7 (B5, B6, B7): the second table.
 func TestApronOpenWaitTable(t *testing.T) {
-	const cantRead = "can't read #Lab: broken · R tries again"
+	const cantRead = "can't read #Lab: broken · /refresh tries again"
 	for i, row := range waitRows {
 		said := row.name == "not loaded said"
 		live := row.name != "not live"
@@ -499,11 +499,15 @@ func TestApronOpenWaitTable(t *testing.T) {
 				t.Errorf("waiting %v, bar %q, reads %v", m.msgWait != nil, noteText(m), rec.reads)
 			}
 		})
-		t.Run(row.name+"/R", func(t *testing.T) {
+		// M4.1e3, B14: /refresh is typed, so the wait ends, and the read does
+		// not end at the message.
+		t.Run(row.name+"//refresh", func(t *testing.T) {
 			m, rec := waiting(t, i)
-			keys(m, "R")
+			refresh(m)
 			want, reads := "", 0
 			switch row.name {
+			case "a read runs": // typed, so it says the read
+				want = readingAgain
 			case "failed", "not asked", "not loaded said":
 				want, reads = readingAgain, 1
 			case "not available":
@@ -513,7 +517,7 @@ func TestApronOpenWaitTable(t *testing.T) {
 			case "not live":
 				want, reads = "reads again once connected", 1
 			}
-			if (m.msgWait != nil) == said || noteText(m) != want || len(rec.reads) != reads {
+			if m.msgWait != nil || noteText(m) != want || len(rec.reads) != reads {
 				t.Errorf("waiting %v, bar %q, reads %v", m.msgWait != nil, noteText(m), rec.reads)
 			}
 		})
@@ -631,35 +635,61 @@ func TestApronOpenOrders(t *testing.T) {
 		selected(t, m, heldID)
 		said(t, m, "")
 	})
-	t.Run("a failure, R, then the view", func(t *testing.T) {
+	t.Run("a failure, /refresh, then the view", func(t *testing.T) {
 		m, rec := follow(t, otherID)
 		feed(m, view, labReading, labFailed)
-		keys(m, "R")
+		refresh(m)
 		if len(rec.reads) != 2 {
 			t.Errorf("reads %v", rec.reads)
 		}
 		feed(m, labReading, withMessage())
+		if m.msgWait != nil || m.selItem() != nil && int64(m.selItem().key.id) == otherID {
+			t.Errorf("waiting %v: the read ended at the message", m.msgWait != nil) // M4.1e3, B14
+		}
+	})
+	// M4.1e3, B14: Enter on the failure row still ends at the message.
+	t.Run("a failure, Enter on its row, then the view", func(t *testing.T) {
+		m, rec := follow(t, otherID)
+		st := store.New(store.Config{History: true})
+		st.SetTracked("lab", true)
+		st.SetFailed("lab", true)
+		feed(m, serverMsg{0, roomViewOf(st, "lab", "lars")}, labReading, labFailed)
+		if !m.selRetry() {
+			t.Fatalf("no failure row selected:\n%s", plainScreen(m))
+		}
+		step(m, discardWait) // as time passing: the row came by itself
+		keys(m, "enter")
+		if m.msgWait == nil || len(rec.reads) != 2 {
+			t.Errorf("waiting %v, reads %v, bar %q", m.msgWait != nil, rec.reads, noteText(m))
+		}
+		feed(m, labReading, withMessage())
 		selected(t, m, otherID)
 	})
-	for _, how := range []string{"R", "the link"} {
+	for _, how := range []string{"/refresh", "the link"} {
 		t.Run("nothing newer, asked by "+how, func(t *testing.T) {
 			var m *Shell
-			if how == "R" {
+			if how == "/refresh" {
 				m, _ = follow(t, otherID)
 				feed(m, view, labReading, labFailed)
-				keys(m, "R")
+				refresh(m)
 			} else {
 				m = open(t, fmt.Sprint(otherID))
 				keys(m, "enter")
 			}
 			feed(m, labReading, labRead)
-			said(t, m, notLoaded)
+			if how == "/refresh" {
+				said(t, m, "nothing new") // M4.1e3, B14
+			} else {
+				said(t, m, notLoaded)
+			}
 		})
 	}
 	for _, message := range []string{fmt.Sprint(heldID), "zz"} {
-		t.Run("R, then a link "+message, func(t *testing.T) {
+		t.Run("/refresh, then a link "+message, func(t *testing.T) {
 			m := open(t, message)
-			keys(m, "q", "R", "o")
+			keys(m, "q")
+			refresh(m)
+			keys(m, "o")
 			feed(m, labReading)
 			keys(m, "enter")
 			feed(m, labRead)
@@ -700,7 +730,8 @@ func TestApronOpenOrders(t *testing.T) {
 	})
 	t.Run("the reading again text goes at its end", func(t *testing.T) {
 		m := open(t, fmt.Sprint(heldID))
-		keys(m, "q", "R")
+		keys(m, "q")
+		refresh(m)
 		said(t, m, readingAgain)
 		feed(m, labReading, labRead)
 		said(t, m, "nothing new")

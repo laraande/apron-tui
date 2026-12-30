@@ -141,7 +141,7 @@ func TestNoticeBarTick(t *testing.T) {
 }
 
 // C12 (B6): a newer notice of the same server replaces it and starts a
-// new minute; opening the panel on that server (F3, S, Tab or Shift+Tab
+// new minute; opening the panel on that server (F3, Tab or Shift+Tab
 // onto it) clears it.
 func TestNoticeBarReplacedAndCleared(t *testing.T) {
 	m, now := noteShell(100)
@@ -152,7 +152,7 @@ func TestNoticeBarReplacedAndCleared(t *testing.T) {
 	if bar := statusBar(m); !strings.Contains(bar, "~server: postponed") || strings.Contains(bar, "restart") {
 		t.Errorf("replaced: %q", bar)
 	}
-	for _, k := range [][]string{{"f3"}, {"esc", "S"}} {
+	for _, k := range [][]string{{"f3"}, {"esc", "f3"}} {
 		m, _ := noteShell(100, restart)
 		keys(m, k...)
 		keys(m, "esc")
@@ -170,7 +170,7 @@ func TestNoticeBarReplacedAndCleared(t *testing.T) {
 		m.setCursor(roomRef{1, ""})
 		keys(m, "esc", "left")
 		m.cursor, m.cursorHead = roomRef{1, ""}, true
-		keys(m, "S")
+		keys(m, "f3")
 		if m.servers[1].latest != nil || m.servers[0].latest == nil {
 			t.Fatalf("S on home: home %v, chat %v", m.servers[1].latest, m.servers[0].latest)
 		}
@@ -305,10 +305,10 @@ func TestNoticeBarHints(t *testing.T) {
 	}{
 		{"insert", 100, nil, false, "F3 log · Esc messages"},
 		{"insert short", 58, nil, false, "F3 log"},
-		{"select", 100, []string{"esc"}, false, "Enter actions · S log · i write"}, // M4.1e2, B15
-		{"select short", 58, []string{"esc"}, false, "S log"},
-		{"rooms room", 100, []string{"esc", "left"}, false, "S log · Enter go"},
-		{"rooms heading", 100, []string{"esc", "left"}, true, "S log · i write"},
+		{"select", 100, []string{"esc"}, false, "Enter actions · F3 log · i write"}, // M4.1e2, B15
+		{"select short", 58, []string{"esc"}, false, "F3 log"},
+		{"rooms room", 100, []string{"esc", "left"}, false, "F3 log · Enter go"},
+		{"rooms heading", 100, []string{"esc", "left"}, true, "F3 log · i write"},
 	} {
 		m, _ := noteShell(tc.w, restart)
 		keys(m, tc.keys...)
@@ -324,7 +324,7 @@ func TestNoticeBarHints(t *testing.T) {
 	m, _ := noteShell(100, restart)
 	keys(m, "esc", "left")
 	m.cursor, m.cursorHead = roomRef{1, ""}, true
-	if bar := statusBar(m); strings.Contains(bar, "S log") || !strings.Contains(bar, "i write") {
+	if bar := statusBar(m); strings.Contains(bar, "F3 log") || !strings.Contains(bar, "i write") {
 		t.Errorf("on another server's heading: %q", bar)
 	}
 	// ASCII: the glyph set's separator.
@@ -362,14 +362,14 @@ func TestNoticeBarHintsLose(t *testing.T) {
 	keys(m, "esc")
 	if o := m.selOut(); o == nil {
 		t.Error("no outbox row selected")
-	} else if bar := statusBar(m); strings.Contains(bar, "S log") {
+	} else if bar := statusBar(m); strings.Contains(bar, "F3 log") {
 		t.Errorf("outbox row: %q", bar)
 	}
 	m = statesShell(Options{}, 100, 30, failedView(), failedEv)
 	feed(m, restart)
 	keys(m, "esc", "G")
 	if m.selRetry() {
-		if bar := statusBar(m); !strings.Contains(bar, "Enter retry") || strings.Contains(bar, "S log") {
+		if bar := statusBar(m); !strings.Contains(bar, "Enter retry") || strings.Contains(bar, "F3 log") {
 			t.Errorf("Enter retry: %q", bar)
 		}
 	} else {

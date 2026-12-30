@@ -122,7 +122,7 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 		s.roomlessHeld = false
 	}
 	if key, ok := s.roomHeld[d.Command.RoomID]; ok && d.Key > key && !ownError(d.Err) {
-		// N145: likewise for a room, once a command sent after the one x
+		// N145: likewise for a room, once a command sent after the one d
 		// or e ended is answered; an older one's end says nothing of it.
 		delete(s.roomHeld, d.Command.RoomID)
 	}
@@ -206,14 +206,13 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 // was heard since its write (Sending, Stalled and HeardSince, not so in
 // prev) ends the same way, with the words `dropped, no reply in 30 s; the
 // server may still do it` (fix-stalled-command-no-row, F1-F5, F7): it has
-// no row for R or x either. Stalled alone drops nothing (F8): on a link
-// that died silently the entry waits for the dead-link check, then is sent
-// again under its id after the reconnect (N4). One said and dropped is
+// no row to retry or discard either. Stalled alone drops nothing (F8): on a
+// link that died silently the entry waits for the dead-link check, then is
+// sent again under its id after the reconnect (N4). One said and dropped is
 // not said again; one the session ended meanwhile is not said. N145: the
 // link from roomless notices to a dropped command ends at the drop, and
-// holdLink says whether the next one's is held; N142:
-// a dropped name write no longer
-// waits, so a /nick of the name held is "already" so.
+// holdLink says whether the next one's is held; N142: a dropped name write no
+// longer waits, so a /nick of the name held is "already" so.
 func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 	var cmds []tea.Cmd
 	s := &m.servers[i]

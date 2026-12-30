@@ -341,7 +341,7 @@ func TestJoiningWriteStates(t *testing.T) {
 				e.t.Errorf("behind: %+v", got)
 			}
 			noJoin(e.t, e.c, "behind a failed one")
-			// x: the next has its turn and joins itself.
+			// Discarded: the next has its turn and joins itself.
 			e.h.s.DiscardSend(k)
 			j := takeJoin(e.t, e.c)
 			e.c.Reply(j.ID, `{}`)
@@ -665,7 +665,7 @@ func TestJoiningWriteStates(t *testing.T) {
 			synctest.Wait()
 			e.c = asBob(e.h, e.c)
 			otherUsers(e.t, e.h, k)
-			// R is bob's own join: the old user's wait is not his.
+			// The retry is bob's own join: the old user's wait is not his.
 			e.h.s.RetrySend(k)
 			takeJoin(e.t, e.c)
 		},
@@ -1203,8 +1203,8 @@ func TestN199_OddJoinAnswerFailsTheWrite(t *testing.T) {
 }
 
 // N113, spec 1.2: a write's join is sent again with its id, after a
-// server's wait and after a reconnect; R, and a write made once none waited,
-// send a new one.
+// server's wait and after a reconnect; a retry, and a write made once none
+// waited, send a new one.
 func TestN113_WriteJoinKeepsItsID(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, c := startJoin(t)
@@ -1333,9 +1333,9 @@ func TestOldUsersJoinAnswer(t *testing.T) {
 	}
 }
 
-// B15: R in a room not joined sends no move left from when it was joined,
+// B15: a retry in a room not joined sends no move left from when it was joined,
 // also from a post held behind one. Since M3.10k2 (B14) an edit or a deletion
-// joins on R; a move still does not.
+// joins on a retry; a move still does not.
 func TestRetryJoiningLeavesTheRest(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, c := startJoin(t)
@@ -1369,7 +1369,7 @@ func TestRetryJoiningLeavesTheRest(t *testing.T) {
 	})
 }
 
-// B15: R on a failed post queues only what can join again: a move that
+// B15: a retry of a failed post queues only what can join again: a move that
 // failed behind it stays failed (M3.10k2, B14).
 func TestRetryJoiningStopsAtTheRest(t *testing.T) {
 	s := &Session{obPoke: make(chan struct{}, 1)}
@@ -1424,8 +1424,8 @@ func TestReactionWithoutARoomList(t *testing.T) {
 	})
 }
 
-// N113: after the third wait R, and the join of a write behind the failed
-// one, take a new id.
+// N113: after the third wait a retry, and the join of a write behind the
+// failed one, take a new id.
 func TestN113_WriteJoinNewIDAfterTheThirdWait(t *testing.T) {
 	for name, then := range map[string]func(h *harness, k uint64){
 		"R": func(h *harness, k uint64) { h.s.RetryJoining(k) },
@@ -1457,7 +1457,7 @@ func TestN113_WriteJoinNewIDAfterTheThirdWait(t *testing.T) {
 	}
 }
 
-// B15: R in a room open to read sends a /join that failed there again.
+// B15: a retry in a room open to read sends a /join that failed there again.
 func TestRetryJoiningAFailedJoin(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, c := startJoin(t)
@@ -1481,7 +1481,7 @@ func TestRetryJoiningAFailedJoin(t *testing.T) {
 }
 
 // B13: the posts behind a /join, which has no row, say its wait, not that
-// they wait for a message above, whose R would do nothing.
+// they wait for a message above, whose retry would do nothing.
 func TestPostsBehindAWaitingJoin(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, c := startJoin(t)
