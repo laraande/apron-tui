@@ -196,7 +196,9 @@ func (m *Shell) askPage(l *localRow, side client.Side) {
 // page brings above it push those above up, and a gap row loaded from
 // above stays selected though its key moves with the page. At the newest
 // rows the pane follows them as before, unless a gap or older row is
-// selected: its page's rows come in where the user reads.
+// selected: its page's rows come in where the user reads. A page's view
+// (paneView.paged) keeps its top row where the page fills the gap row: a day
+// separator that the next message gets does not scroll it.
 func (m *Shell) keepSel(p *paneData, v *client.RoomView) {
 	apply := func() { p.view, p.dirty = v, true }
 	w, n := m.paneSize()
@@ -232,21 +234,28 @@ func (m *Shell) keepSel(p *paneData, v *client.RoomView) {
 			mn.key = m.pv.sel
 		}
 	}
-	if keep {
-		// M4.2a7, B7: a header that a failed upload's row, moving with its
-		// message, gives the selected one or takes from it moves no text. One
-		// that stays, for another reason, is no such header.
-		head, _, red := m.selHeader()
-		switch {
-		case red && !hadHead:
-			off--
-			m.pv.lent = m.pv.sel
-		case wasRed && !head:
-			off++
-		case red && wasGiven && off < 0:
-			m.pv.lent = m.pv.sel // out of view already: a progress row's
+	if !keep {
+		return
+	}
+	at := off
+	// M4.2a7, B7: a header that a failed upload's row, moving with its
+	// message, gives the selected one or takes from it moves no text. One
+	// that stays, for another reason, is no such header.
+	head, _, red := m.selHeader()
+	switch {
+	case red && !hadHead:
+		off--
+		m.pv.lent = m.pv.sel
+	case wasRed && !head:
+		off++
+	case red && wasGiven && off < 0:
+		m.pv.lent = m.pv.sel // out of view already: a progress row's
+	}
+	m.pv.anchor, m.pv.delta, m.pv.anchored, m.pv.bottom = m.pv.sel, -off, true, false
+	if gapTo != 0 && m.pv.paged.ok && k > 0 && c.first[k-1] >= 0 {
+		if now := m.items(); len(now) > 0 && now[index(now, m.pv.sel)].key != m.pv.sel {
+			m.pv.anchor, m.pv.delta = items[k-1].key, c.first[k]-at-c.first[k-1]
 		}
-		m.pv.anchor, m.pv.delta, m.pv.anchored, m.pv.bottom = m.pv.sel, -off, true, false
 	}
 }
 

@@ -75,6 +75,13 @@ type paneView struct {
 	// message's own, until the selection or the view moves (M4.2a7, B7). Zero
 	// for none.
 	lent itemKey
+	// paged: Space or b, off the bottom, left the view where the page put
+	// it (DESIGN 8.6), where it stays also when the selected message does
+	// not all show, until the selection or the view moves or the pane's
+	// size changes; n is the height without the reaction picker. Also at the
+	// bottom, short of the writes' rows after the newest row, until the next
+	// key or message (page).
+	paged stayRow
 	// asked: the last p opened previews of the selected message, and
 	// neither the selection nor the view moved since (M3.12c2, B16).
 	asked stayRow
@@ -308,8 +315,9 @@ func (m *Shell) setTop(c *paneLayout, top int) {
 
 // settle keeps the pane consistent after any change: a new room starts at
 // its newest rows; in selection mode a message is selected, and the view
-// moves only as far as it must to show it; otherwise the pane follows the
-// newest rows. It notes the newest item that is in view.
+// moves only as far as it must to show it, but stays where a page put it
+// (paneView.paged), whatever that shows of the message; otherwise the pane
+// follows the newest rows. It notes the newest item that is in view.
 func (m *Shell) settle() {
 	if m.pv.ref != m.cur {
 		m.pv = paneView{ref: m.cur}
@@ -332,6 +340,9 @@ func (m *Shell) settle() {
 	}
 	if a := m.pv.asked; a.ok && (a.sel != m.pv.sel || a.w != w || a.n != room) {
 		m.pv.asked = stayRow{} // M3.12c2, B16: another selection or a resize
+	}
+	if a := m.pv.paged; a.ok && (a.sel != m.pv.sel || a.w != w || a.n != room) {
+		m.pv.paged = stayRow{}
 	}
 	items := m.items()
 	if len(items) == 0 {
@@ -392,6 +403,10 @@ func (m *Shell) settle() {
 	at := index(items, m.pv.sel)
 	gone := items[at].key != m.pv.sel
 	k := stopAt(items, at)
+	// A page's view stays for the row selected in place of one that went, a
+	// gap row that its page filled (found by the code review: it scrolled at
+	// the next update).
+	carried := gone && m.pv.paged.ok && m.pv.paged.sel == m.pv.sel
 	m.pv.sel = items[k].key
 	if m.pv.lent != m.pv.sel {
 		m.pv.lent = itemKey{}
@@ -408,9 +423,27 @@ func (m *Shell) settle() {
 	// The pane is at its bottom, or came to it (atBottom): it shows the
 	// newest rows, the writes' too, as far as the selected message allows.
 	follow := m.pv.bottom && c.end == len(items) || atBottom(c, items, top, n)
+	if carried {
+		// Where that row has no mark in the view, the one that a page to
+		// it selects.
+		if !follow && n == room && !m.marksIn(c, items, k, top, n) {
+			if j := m.pageSel(c, items, top, n); j >= 0 {
+				k = j
+				m.pv.sel = items[k].key
+				m.cameSel = m.pv.sel
+			}
+		}
+		m.pv.paged.sel = m.pv.sel
+	}
+	if follow && m.pv.bottom && m.pv.paged.ok && m.pv.paged.sel == m.pv.sel && n == room && atBottom(c, items, top, n) {
+		follow = false // a page stopped there, short of the writes' rows (page)
+	}
 	a, b := m.selRows(c, items, k, top, n, follow)
 	if follow {
 		top = maxTop
+		if n == room { // the reaction picker gives the page's view back
+			m.pv.paged = stayRow{}
+		}
 	}
 	// M4.2a6, B12: the writes' rows after the newest row count as its last
 	// ones when the view is at the bottom or scrolls to that row. The row's
@@ -422,20 +455,32 @@ func (m *Shell) settle() {
 	}
 	f, st := m.foldBack, m.pv.stay
 	held := f.ok && f.sel == m.pv.sel || st.ok && st.sel == m.pv.sel && st.w == w && st.n == n
-	if !held || a < top || a >= top+n {
-		// B6: right after an unfold the header stays on its screen row,
-		// and the rest runs down past the pane's bottom, until the view
-		// moves (foldBack is cleared then).
-		if toEnd && own <= n && b-a+1 > n {
-			top = b - n + 1 // the rows show, the message's start gives way
-		} else {
-			top = showRows(top, a, b, n)
+	// The page's view holds while it shows a marked row of the selected
+	// message, or no message has one there (page); under the reaction
+	// picker the message is shown as ever.
+	pg, marked := m.pv.paged, m.hasMark(c, k, top, n, false)
+	if pg.ok && pg.sel == m.pv.sel && n == room && !follow && (marked || m.pageSel(c, items, top, n) < 0) {
+		// The newer row that came would cover the only marked row: one
+		// row down.
+		if marked && top < maxTop && !m.marksIn(c, items, k, top, n) {
+			top++
 		}
-	}
-	// The newer row covers the last row: a selection there moves up one
-	// (found by the code review: the row hid it).
-	if top < maxTop && b == top+n-1 && b-a+1 < n && m.newerIn(c, top, n) > 0 {
-		top++
+	} else {
+		if !held || a < top || a >= top+n {
+			// B6: right after an unfold the header stays on its screen row,
+			// and the rest runs down past the pane's bottom, until the view
+			// moves (foldBack is cleared then).
+			if toEnd && own <= n && b-a+1 > n {
+				top = b - n + 1 // the rows show, the message's start gives way
+			} else {
+				top = showRows(top, a, b, n)
+			}
+		}
+		// The newer row covers the last row: a selection there moves up
+		// one (found by the code review: the row hid it).
+		if top < maxTop && b == top+n-1 && b-a+1 < n && m.newerIn(c, top, n) > 0 {
+			top++
+		}
 	}
 	top = min(max(top, 0), maxTop)
 	m.setTop(c, top)
@@ -443,14 +488,78 @@ func (m *Shell) settle() {
 	if m.pv.bottom {
 		m.pv.seen = m.seenAll(items)
 	}
-	// What was wholly in view is seen, above the newer row's place (found
-	// by the spec review: paging back counted it again).
+	m.sawRows(c, items, top, n)
+	m.pv.seen.add(m.pv.sel)
+}
+
+// sawRows notes as seen what is wholly in view in a pane of n rows from row
+// top, above the newer row's place (found by the spec review: paging back
+// counted it again).
+func (m *Shell) sawRows(c *paneLayout, items []item, top, n int) {
 	for r := top; r < min(top+n-1, len(c.rows)); r++ {
 		if i := c.rows[r].item; i >= 0 && c.first[i] >= top && c.last[i] < top+n-1 {
 			m.pv.seen.add(items[i].key)
 		}
 	}
-	m.pv.seen.add(m.pv.sel)
+}
+
+// hasMark reports whether item k has a row with the selection's mark in a
+// pane of n rows from row top of c; covered: the newer row takes the last
+// one. A header row has none, nor has a quote's, which keeps its ↪ or ↗
+// (selected); of a state row or a command's echo only the first has one
+// (selectedLocal).
+func (m *Shell) hasMark(c *paneLayout, k, top, n int, covered bool) bool {
+	end := min(top+n-b2i(covered), len(c.rows))
+	for r := max(c.first[k], top); r <= c.last[k] && r < end; r++ {
+		switch rw := c.rows[r]; {
+		case rw.item != k || rw.part == partHeader:
+		case rw.part == partLocal:
+			if r == c.first[k] {
+				return true
+			}
+		case slices.ContainsFunc(rw.l, m.takesMark):
+			return true
+		}
+	}
+	return false
+}
+
+// coveredBy reports whether the newer row takes the last row of a pane of n
+// rows from row top of c, once item k is selected and that view was seen.
+func (m *Shell) coveredBy(c *paneLayout, items []item, k, top, n int) bool {
+	seen := m.pv.seen
+	defer func() { m.pv.seen = seen }()
+	m.sawRows(c, items, top, n)
+	m.pv.seen.add(items[k].key)
+	return m.newerIn(c, top, n) > 0
+}
+
+// marksIn reports whether item k, once selected, has a marked row in a pane
+// of n rows from row top of c, one that the newer row does not cover.
+func (m *Shell) marksIn(c *paneLayout, items []item, k, top, n int) bool {
+	// coveredBy goes through all of the room's items: only where it matters.
+	return m.hasMark(c, k, top, n, false) &&
+		(m.hasMark(c, k, top, n, true) || !m.coveredBy(c, items, k, top, n))
+}
+
+// pageSel is the message that a page to row top of c selects, in a pane of
+// n rows: the first that starts in that view and has a marked row there,
+// else the one above whose rows are in it; -1 for none.
+func (m *Shell) pageSel(c *paneLayout, items []item, top, n int) int {
+	above := -1
+	for i := c.start; i < min(c.end, len(items)); i++ {
+		if !items[i].selectable() || c.first[i] >= top+n || c.last[i] < top {
+			continue
+		}
+		if !m.marksIn(c, items, i, top, n) {
+			continue
+		}
+		if c.first[i] >= top {
+			return i
+		}
+		above = i
+	}
+	return above
 }
 
 // lastOwn is the newest item that is no write's row; -1 for none.
@@ -521,8 +630,9 @@ func writesAfter(p *paneData, items []item, k int) int {
 
 // showRows is the top row that shows rows a to b of the selected message
 // in n rows, moving as little as it can from top. A message taller than
-// the pane keeps a top within it, so Space and b read through it (found
-// by the code review: it could not be read past its first page).
+// the pane keeps a top within it, so what was read through to stays in
+// view (found by the code review: it could not be read past its first
+// page).
 func showRows(top, a, b, n int) int {
 	if b-a+1 > n {
 		return min(max(top, a), b-n+1)
@@ -617,43 +727,55 @@ func stopAt(items []item, k int) int {
 }
 
 // page moves the view a page less two lines down (d = 1) or up (d = -1),
-// and selects the first message that starts in it; at the bottom, the
-// newest (as the M2.2d mockup does).
-func (m *Shell) page(d int) {
+// and selects the first message that starts in it (pageSel); at the bottom,
+// the newest (as the M2.2d mockup does). Where no message would have a
+// marked row in that view, it moves less or, where that leaves it in
+// place, more (pageTop). It reports whether settle is to leave the view
+// there (paneView.paged): off the bottom, and where following would skip
+// the row under the newer row, it never scrolls on to show the
+// whole selected message, past rows not on the screen yet (DESIGN 8.6).
+func (m *Shell) page(d int) bool {
 	w, n := m.paneSize()
 	items := m.items()
 	if w <= 0 || n <= 0 || len(items) == 0 {
-		return
+		return false
 	}
 	c := m.viewLayout(w, n)
 	maxTop := max(len(c.rows)-n, 0)
 	was, end := m.paneTop(c, n), ownRowsEnd(c, items)
 	top := min(max(was+d*max(n-2, 1), 0), maxTop)
+	// The last row in view, where the newer row covers it and it isn't blank.
+	covered := d > 0 && was+n <= len(c.rows) && c.rows[was+n-1].part != partNone && m.newerIn(c, was, n) > 0
+	short := false // at the bottom, but not followed yet
 	// M4.2a6, B12: the writes' rows after the newest row don't count.
 	switch {
 	case d < 0:
 		top = min(top, max(end-n, 0)) // off the bottom
-	case atBottom(c, items, top, n) && min(maxTop, end) > was+n:
-		top = end - n // settle would show them all, past rows not read yet
+	case !atBottom(c, items, top, n):
+	case min(maxTop+b2i(covered), end) > was+n:
+		// Settle would show them all, past rows not read yet, the one under
+		// the newer row among them.
+		top = end - n
+	case covered && maxTop >= was+n:
+		// The newest row is the one after it, so every view further down is
+		// at the bottom, where settle would show the writes' rows and go
+		// past the covered one: this view first, and the next key goes on.
+		short = true
 	}
-	k := -1
-	for i, f := range c.first {
-		if f >= top {
-			k = i
-			break
-		}
-	}
-	// No message starts in the view: the one that fills it stays selected,
-	// and the view moves through it (showRows).
-	if r := coverOf(c, top); r >= 0 && (k < 0 || c.first[k] >= top+n) && c.last[r] >= top+n-1 {
-		k = r
-	}
-	bottom := atBottom(c, items, top, n)
-	if k < 0 {
-		k = min(c.end, len(items)-1) // none starts in the window's rest
-	}
-	if d > 0 && bottom {
+	top = m.pageTop(c, items, was, top, d, n)
+	k, bottom := m.pageSel(c, items, top, n), atBottom(c, items, top, n)
+	switch {
+	case d > 0 && bottom:
 		k = len(items) - 1
+	case k < 0:
+		// No row near has a mark: more writes' rows than the pane has, the
+		// middle of a tall echo or of a failed upload's row (its first
+		// line only has one), or a pane of a few rows. The view moves the
+		// page all the same, with the item at its top selected.
+		k = coverOf(c, top)
+		for i := top; k < 0 && i < len(c.rows); i++ {
+			k = c.rows[i].item
+		}
 	}
 	if top != was {
 		// M2.4h B7: Space and b inside a message taller than the pane
@@ -664,6 +786,43 @@ func (m *Shell) page(d int) {
 	m.setTop(c, top)
 	m.pv.bottom = bottom
 	m.selectAt(k)
+	return !bottom || short
+}
+
+// pageTop is the top row for a page from row was to row top of c, down
+// (d = 1) or up (d = -1): top itself where a message has a marked row in
+// that view (pageSel), else the nearest before it, else the nearest past it
+// that skips no row but a blank one; top again where there is none. was is
+// no answer: b stayed in place under a message's upload rows (found by the
+// checklist pass).
+func (m *Shell) pageTop(c *paneLayout, items []item, was, top, d, n int) int {
+	if d > 0 && atBottom(c, items, top, n) {
+		return top
+	}
+	for t := top; (t-was)*d > 0; t -= d {
+		if atBottom(c, items, t, n) {
+			break // up from the bottom: settle would go back to it
+		}
+		if m.pageSel(c, items, t, n) >= 0 {
+			return t
+		}
+	}
+	for t := top + d; t >= 0 && (t-was)*d <= n; t += d {
+		bottom := d > 0 && atBottom(c, items, t, n)
+		if bottom {
+			t = max(len(c.rows)-n, 0) // where settle follows to
+		}
+		// A whole pane on, the last row of the upper view must not be one
+		// under the newer row, unless it is blank.
+		up := min(t, was)
+		if gap := (t - was) * d; gap > n || gap == n && c.rows[up+n-1].part != partNone && m.newerIn(c, up, n) > 0 {
+			break
+		}
+		if bottom || m.pageSel(c, items, t, n) >= 0 {
+			return t
+		}
+	}
+	return top
 }
 
 // coverOf is the item that row r of c belongs to, or -1 for none.
@@ -788,6 +947,7 @@ func (m *Shell) scroll(a action) {
 		m.pv.seen = m.seenAll(items)
 	}
 	placed := m.pv.sel
+	paged := false
 	defer func() {
 		// B13: the selection placed when selection mode starts loads from
 		// above, also on a key (Space) that cannot move past it.
@@ -811,6 +971,11 @@ func (m *Shell) scroll(a action) {
 		} else if m.foldBack.ok {
 			m.pv.bottom = bottom
 		}
+		// After letGo. A key that is no page ends the hold also where it
+		// moves nothing: G on the newest message shows all of it (found by
+		// the code review).
+		w, n := m.paneSize()
+		m.pv.paged = stayRow{ok: paged, sel: m.pv.sel, w: w, n: n}
 		if m.pv.sel != placed {
 			// M2.4h B7: open leaves it where the user put it; a key that
 			// leaves it where it was (j on the bottom row) did not move
@@ -843,8 +1008,8 @@ func (m *Shell) scroll(a action) {
 	case actBottom:
 		m.selectAt(len(m.items()) - 1)
 	case actPageUp:
-		m.page(-1)
+		paged = m.page(-1)
 	case actPageDown:
-		m.page(1)
+		paged = m.page(1)
 	}
 }

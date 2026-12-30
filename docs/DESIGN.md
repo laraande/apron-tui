@@ -917,31 +917,32 @@ Per room, `R` is my read cursor, a `message_id`:
     that differs from the last one of its room, and for a dropped one
     that comes again and is applied.
 - **What moves `R`.** While the room is in view and the terminal is
-  **attended**, `R` advances to the room's newest message once any row of
-  it is drawn in the viewport, as the web client does (N97; the M2.2f
-  mockup's decision 5): reading through the middle of a room moves
-  nothing. The mode does not matter: a room opened in selection mode (a
-  switch keeps the mode, D§8.4) is read exactly as one opened in the input
-  (slice M2.4h, B6). It never moves **across content that is not loaded**
-  (N120; slice M2.4b, `docs/briefs/M2.4b.md`). `R` is held back while the
-  room's view has one of these rows after the message at `R`, on screen
-  or not, and the room's newest message is above `R`: a gap row whose
-  range ends after `R`; the "older" row, when `R` is below the oldest
-  message loaded; a failure row at C, when C is at or after `R` (a row at
-  C sits after the message at C). Only a row before the room's newest
-  message holds `R` (N121): one after it, a failure row at C with no
-  message after C, or a gap with no message after it, stands for nothing
-  `R` would cross. Not held: a "discarded" row (nothing
-  can be loaded), a failure row at the top (no tip: it lies above `R`),
-  and a direct room's "no history" and memory rows (a direct room that
-  lost messages has no row to mark read from). It follows the view's rows,
-  not the client's lower-bound flag. While held, `R` does not move at
-  all, not even to the end of the part that holds it: reading through
-  the room moves nothing. Once the gap is loaded and the parts join, `R`
-  moves to the newest message as usual, when it is drawn (V-UX-5). A room
-  whose `R` is 0 (one joined while apron-tui runs, below) is never held:
-  there is no message at `R`, and drawing its newest message reads it,
-  as the web client does.
+  **attended**, `R` advances to the room's newest message once a row of it
+  other than its author line and a reply's quoted line (`↪`) is drawn in the
+  viewport, above the row that counts newer messages (N97; the M2.2f mockup's
+  decision 5, and the user, 2026-12-30): reading through the middle of a room
+  moves nothing. The same holds for an edited message that mentions you (N99);
+  in a pane of one row those two count. The mode does not matter: a room
+  opened in selection mode (a switch keeps the mode, D§8.4) is read exactly as
+  one opened in the input (slice M2.4h, B6). It never moves **across content
+  that is not loaded** (N120; slice M2.4b, `docs/briefs/M2.4b.md`). `R` is
+  held back while the room's view has one of these rows after the message at
+  `R`, on screen or not, and the room's newest message is above `R`: a gap row
+  whose range ends after `R`; the "older" row, when `R` is below the oldest
+  message loaded; a failure row at C, when C is at or after `R` (a row at C
+  sits after the message at C). Only a row before the room's newest message
+  holds `R` (N121): one after it, a failure row at C with no message after C,
+  or a gap with no message after it, stands for nothing `R` would cross. Not
+  held: a "discarded" row (nothing can be loaded), a failure row at the top
+  (no tip: it lies above `R`), and a direct room's "no history" and memory
+  rows (a direct room that lost messages has no row to mark read from). It
+  follows the view's rows, not the client's lower-bound flag. While held, `R`
+  does not move at all, not even to the end of the part that holds it: reading
+  through the room moves nothing. Once the gap is loaded and the parts join,
+  `R` moves to the newest message as usual, when it is drawn (V-UX-5). A room
+  whose `R` is 0 (one joined while apron-tui runs, below) is never held: there
+  is no message at `R`, and drawing its newest message reads it, as the web
+  client does.
 - **The cursor sent** (slice M3.8a2, `docs/briefs/M3.8a2.md`). The
   session sends `activity {room_id, read_message_id}`.
   - *What.* Only what was read here: a read by viewing, `/read`,
@@ -4951,6 +4952,16 @@ in again.
 
 `▶` marks the selected row. Arrow keys or `j`/`k` move; `g`/`G` jump to the
 ends; `Space`/`b` page (a page less two lines; `PgUp`/`PgDn` as extras).
+A page never moves the view past a row that was not on the screen (a blank
+one apart): it selects the first message that starts in the view and has a row
+with `▶` there, else the one above it, and does not scroll on to show all of
+it. Where no message would have such a row, the view moves less or, where that
+would leave it in place, a row or two more; where none has one near (inside a
+tall command echo or a failed upload's row of several lines, or among upload
+rows in a pane of a few rows), it moves the page without a `▶` in view. At the
+pane's bottom `Space` selects the newest message, and the pane follows; where
+the rows of uploads after it would push out a row that was not on the screen,
+it shows them only at the next `Space`.
 Entering selection mode selects the newest message; a room opened in
 selection mode selects its first unread message instead (D§8.4, slice
 M2.4h), or the message that the Apron link followed there names (D§4.5).
