@@ -20,6 +20,6 @@
               [2m│[m                                                         
 [2m──────────────┴─────────────────────────────────────────────────────────[m
 [1m› [ma long line that wraps a long line that wraps a long line that wraps a
-   long line that wraps a long line that wraps a long line that wraps   
+  long line that wraps a long line that wraps a long line that wraps    
 [1;44;30m WRITE [m live[2m · [mExample Chat                  [2mEsc messages · Ctrl+O rooms[m
--- cursor 70,22
+-- cursor 69,22

@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/laraande/apron-tui/internal/client"
+	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/store"
 )
 
@@ -28,11 +29,13 @@ import (
 // reacted (B3), a quote goes to the quoted message, the hint `p: preview`
 // and the like of a file card acts as p there (slice M3.12c3,
 // docs/briefs/M3.12c3.md), the newer row acts as G; a tap on the input goes
-// back to it. Hit tests read the rows shellLines draws (sideLayout,
+// back to it, the cursor at the tapped cell (slice M4.1c,
+// docs/briefs/M4.1c.md, B7, B8). Hit tests read the rows shellLines draws (sideLayout,
 // paneWindow; DESIGN §8.1: no second layout). A tap acts only when the cell
 // still holds what the press found there (tapTarget: the same message and
 // part, the hint in the same words, newer row, sidebar room or server
-// heading); anything else that moved in between is not acted on. Taps and
+// heading); anything else that moved in between is not acted on, but on the
+// input, where the tap then only goes back to it (M4.1c, B8). Taps and
 // the wheel do nothing where B7 says (mouseTakes), and the pane takes
 // neither while it has no room or is still loading (paneIdle).
 
@@ -44,6 +47,9 @@ type mousePress struct {
 	x, y  int
 	moved bool // the pointer left the cell since the press
 	what  tapTarget
+	// noPlace: the press came right after a message's menu closed by itself,
+	// and was meant for it: on the input it places no cursor (M4.1c, B8).
+	noPlace bool
 }
 
 // tapTarget is what a cell holds, read from the layout the rows are drawn
@@ -73,6 +79,11 @@ type tapTarget struct {
 	menu *msgMenu
 	row  int
 	act  action
+	// input: the draft, its room, the text's width, the first row and the
+	// number of rows in view, and the rune of the draft the cell stands for
+	// (M4.1c, B7, B8). pane holds the room.
+	draft                   *rune
+	runes, w, top, rows, at int
 }
 
 // tapTarget reads what cell x, y holds now (B8): the input's rows; a
@@ -92,7 +103,7 @@ func (m *Shell) tapTarget(x, y int) tapTarget {
 	body := m.bodyHeight()
 	switch {
 	case y >= body+m.ruleRows()+m.replyBarHeight() && y < m.height-1:
-		return tapTarget{region: "input"}
+		return m.inputTarget(x, y-(body+m.ruleRows()+m.replyBarHeight()))
 	case y >= body:
 		return tapTarget{} // the rule, the reply bar and the status bar
 	}
@@ -113,6 +124,35 @@ func (m *Shell) tapTarget(x, y int) tapTarget {
 		x -= side + 2
 	}
 	return m.paneTarget(x, y)
+}
+
+// inputTarget is what cell x of the input's row y in view holds (M4.1c,
+// B7): the place before the character drawn there; on the prompt or the
+// indent under it the row's start, and past the row's text where End goes.
+// It reads the rows inputLines draws (inputShape).
+func (m *Shell) inputTarget(x, y int) tapTarget {
+	rows, _, _, top := m.inputShape(m.width, m.height)
+	n := min(len(rows), inputMax(m.height))
+	if y >= n {
+		return tapTarget{}
+	}
+	pw := sanitize.Line(m.glyphs().prompt).Width()
+	return tapTarget{region: "input", pane: m.draftAt, draft: first(m.draft), runes: len(m.draft),
+		w: m.width - pw, top: top, rows: n, at: rowPlace(rows, top+y, x-pw)}
+}
+
+// tapInput goes back to the input and puts the cursor at rune at of the
+// draft (M4.1c, B7): in the draft in view now, so where the return opens a
+// room that /join waits for, the draft left keeps it. It never opens a
+// completion list (B10), but one that the return itself would show, the
+// cursor still in its word, shows.
+func (m *Shell) tapInput(at int) {
+	returning := m.top() != modeInput
+	m.toInput()
+	shown := m.compShown() // by the return alone, the cursor where it was
+	m.setPos(at)
+	c, s := m.comp, m.compSet()
+	m.comp.jumped = !returning || !shown || s.kind != c.kind || s.start != c.start
 }
 
 // sideTarget is what row y of a sidebar side wide holds, read from the rows
@@ -175,7 +215,7 @@ func (m *Shell) mouse(msg tea.MouseMsg) tea.Cmd {
 			if m.menuJustGone() && (t.region == "pane" || t.region == "newer") {
 				break // M4.1e2, B4: meant for a row of the menu
 			}
-			m.pressed = &mousePress{x: mo.X, y: mo.Y, what: t}
+			m.pressed = &mousePress{x: mo.X, y: mo.Y, what: t, noPlace: m.menuJustGone()}
 		}
 	case tea.MouseMotionMsg:
 		if p := m.pressed; p != nil && (mo.X != p.x || mo.Y != p.y) {
@@ -188,7 +228,12 @@ func (m *Shell) mouse(msg tea.MouseMsg) tea.Cmd {
 		m.pressed = nil
 		if p != nil && !p.moved && mo.X == p.x && mo.Y == p.y && plain && m.capturing() && m.mouseTakes() {
 			// F2: the cell must still hold what the press found.
-			if t := m.tapTarget(mo.X, mo.Y); t == p.what {
+			t := m.tapTarget(mo.X, mo.Y)
+			switch {
+			case t.region == "input" && p.what.region == "input" && (p.noPlace || t != p.what):
+				// M4.1c, B8: back to the input, the cursor not placed.
+				m.toInput()
+			case t == p.what:
 				return m.tap(t)
 			}
 		}
@@ -304,12 +349,12 @@ func (m *Shell) wheel(a action) {
 }
 
 // tap acts on what the tapped cell holds (B8; tapTarget): the input's
-// rows go back to the input; a sidebar room and heading and a pane row as
+// rows go back to the input and place the cursor (tapInput); a sidebar room and heading and a pane row as
 // tapSide and tapPane say; anything else does nothing.
 func (m *Shell) tap(t tapTarget) tea.Cmd {
 	switch t.region {
 	case "input":
-		m.toInput()
+		m.tapInput(t.at)
 		return nil
 	case "room", "head":
 		return m.tapSide(t)

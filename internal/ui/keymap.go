@@ -232,9 +232,9 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	case actRight:
 		m.right()
 	case actLineUp:
-		m.lineUp()
+		m.upDown(-1)
 	case actLineDown:
-		m.lineDown()
+		m.upDown(1)
 	case actDeleteLine:
 		m.deleteLine()
 		m.userEmptiedSlash()

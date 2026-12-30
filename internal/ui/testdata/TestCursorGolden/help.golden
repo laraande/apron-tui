@@ -28,8 +28,8 @@
                     │   [1mCtrl+E[m                        End of the line          │                    
                     │   [1mCtrl+W[m[2m, [m[2mAlt+Backspace[m         Delete the word before   │                    
                     │   [1mDelete[m                        Delete the character af… │                    
-                    │   [1m↑[m                             Line above, in a draft   │                    
-                    │   [1m↓[m                             Line below, in a draft   │                    
+                    │   [1m↑[m                             Row above, in a draft    │                    
+                    │   [1m↓[m                             Row below, in a draft    │                    
                     │   [1mCtrl+U[m                        Delete the line          │                    
                     │   [2mHome[m                          Start of the row on scr… │                    
                     │   [2mEnd[m                           End of the row on screen │                    

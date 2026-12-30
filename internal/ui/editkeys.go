@@ -3,11 +3,8 @@ package ui
 import (
 	"slices"
 	"unicode"
-	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
-
-	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
 // The input's keys that move and delete further than one cluster (slice
@@ -90,17 +87,35 @@ func (d *draftText) nextBound() int {
 // drawn there.
 func (m *Shell) rowSpan() (start, end int) {
 	rows, cr, _, _ := m.inputShape(m.width, m.height)
-	start = rows[cr].off
-	end = start + utf8.RuneCountInString(rows[cr].text)
-	if cr+1 < len(rows) && rows[cr+1].off == end { // else a \n is between
-		last := 0
-		sanitize.Clusters(rows[cr].text, func(c string, _ int) bool {
-			last = utf8.RuneCountInString(c)
-			return true
-		})
-		end -= last
+	return rowEnds(rows, cr)
+}
+
+// rowAim is the column a run of Up and Down aims at (M4.1c, B6), and what
+// the last of them left: the next one keeps the column only when it is the
+// next input of the user, on the same text in the same room, with the
+// cursor still there. A new terminal width forgets it.
+type rowAim struct {
+	input     uint64 // Shell.inputs at the last press
+	col       int
+	room      roomRef
+	draft     *rune
+	runes, at int
+}
+
+// upDown is Up (by -1) and Down (by 1) in a draft: to the row above or
+// below, of the same line or another, at the column the first of several
+// presses found the cursor at; on the first row Up stays, and on the last
+// Down (M4.1c, B5, B6). It never opens a completion list (B10).
+func (m *Shell) upDown(by int) {
+	rows, cr, col, _ := m.inputShape(m.width, m.height)
+	if a := m.aim; a.input+1 == m.inputs && a.room == m.draftAt && a.draft == first(m.draft) && a.runes == len(m.draft) && a.at == m.pos() {
+		col = a.col
 	}
-	return start, end
+	if k := cr + by; k >= 0 && k < len(rows) {
+		m.setPos(rowPlace(rows, k, col))
+	}
+	m.aim = rowAim{input: m.inputs, col: col, room: m.draftAt, draft: first(m.draft), runes: len(m.draft), at: m.pos()}
+	m.comp.jumped = true
 }
 
 // moveDraft is a move's key (B1–B3). It never opens a completion list

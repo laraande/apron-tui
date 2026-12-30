@@ -319,23 +319,47 @@ func joins(c byte) bool {
 		strings.IndexByte("/?#=&@%", c) >= 0
 }
 
+// LineBreaks reports where a line may break in s (UAX #14): out[i], that it
+// may after the first i bytes, i being where a grapheme cluster of uniseg
+// ends. The message pane and the input (M4.1c, B1) both break by it. It
+// takes uniseg's line and grapheme rules alone: its sentence rules, which
+// StepString runs too, read ahead and cost the square of a run of spaces.
+func LineBreaks(s string) []bool {
+	ends := make([]bool, len(s)+1)
+	for rest, off, state := s, 0, -1; rest != ""; {
+		var c string
+		c, rest, _, state = uniseg.FirstGraphemeClusterInString(rest, state)
+		off += len(c)
+		ends[off] = true
+	}
+	out := make([]bool, len(s)+1)
+	for rest, off, state := s, 0, -1; rest != ""; {
+		var seg string
+		seg, rest, _, state = uniseg.FirstLineSegmentInString(rest, state)
+		off += len(seg)
+		out[off] = ends[off]
+	}
+	return out
+}
+
+// PlainLines is the text of each line the pane wraps plain text s into at
+// width cells, with no gutter and no least width: what the input's rows are
+// held to (M4.1c, B1; ui's FuzzInputBreaksAsPane).
+func PlainLines(s string, width int) []string {
+	var out []string
+	for _, l := range wrap([]span{{s, 0}}, width, nil, nil, wordWrap) {
+		out = append(out, l.Text())
+	}
+	return out
+}
+
 // clusters splits s into grapheme clusters with their widths, break
 // opportunities, and attributes. The clusters and widths come from the
 // client's table (sanitize), so a line measures what the layout and the
-// renderer measure; uniseg gives only the line-break opportunities (UAX
-// #14), taken where they fall on one of the table's cluster ends.
+// renderer measure; uniseg gives only the line-break opportunities
+// (LineBreaks), taken where they fall on one of the table's cluster ends.
 func clusters(s string, runs []span) []cluster {
-	breaks := map[int]bool{}
-	state := -1
-	for rest, off := s, 0; rest != ""; {
-		var c string
-		var b int
-		c, rest, b, state = uniseg.StepString(rest, state)
-		off += len(c)
-		if b&uniseg.MaskLine != uniseg.LineDontBreak {
-			breaks[off] = true
-		}
-	}
+	breaks := LineBreaks(s)
 	var cl []cluster
 	off := 0
 	ri, runEnd := 0, 0

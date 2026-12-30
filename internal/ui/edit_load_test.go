@@ -233,7 +233,8 @@ func TestInputDrawAgreesWithLayout(t *testing.T) {
 // FuzzInputLayoutLoaded: for a draft as an edit loads it (tabs, wide
 // clusters, marks with no base), at any width down to 1, each row draws
 // as wide as the layout measures it, at most the width unless it is one
-// cluster with cells, and the cursor is on a row, within its drawn width (F3).
+// cluster with cells, and the cursor is on a row, within its drawn width
+// (F3); every character is in exactly one row (M4.1c, C4).
 func FuzzInputLayoutLoaded(f *testing.F) {
 	for _, s := range []string{"", "a\tb", "\t\u0301\tx", "\u0301x\n\u0301", "a\u200b\u0301\t中文\tx", "abcd\te\tf", "x\u0600\ty", "\U0001F468\u200d\U0001F469\t\u0301\u0302", "\thello\u0301x"} {
 		f.Add(s, uint8(10), uint8(3))
@@ -246,6 +247,9 @@ func FuzzInputLayoutLoaded(f *testing.F) {
 		rows, cr, cc := inputLayout(d, pos, width)
 		if cr < 0 || cr >= len(rows) || cc < 0 || cc > dimRange(rows[cr], 0, 0, nil).width() {
 			t.Fatalf("%q w %d at %d: cursor %d,%d in %d rows", s, width, pos, cr, cc, len(rows))
+		}
+		if err := wholeRows(rows, d); err != "" {
+			t.Fatalf("%q w %d at %d: %s", s, width, pos, err)
 		}
 		// The rows without a cursor: one at the end of a full row adds one.
 		rows, _, _ = inputLayout(d, -1, width)
@@ -260,7 +264,7 @@ func FuzzInputLayoutLoaded(f *testing.F) {
 				t.Fatalf("%q w %d: row %q mention to %d draws %d cells, plain %d", s, width, r.text, pos, p, drawn)
 			}
 			n := 0
-			sanitize.Clusters(r.text, func(c string, w int) bool {
+			sanitize.Clusters(r.drawn(), func(c string, w int) bool {
 				if w > 0 || c == "\t" {
 					n++ // a cluster with cells: zero-width ones go with it
 				}
@@ -269,11 +273,11 @@ func FuzzInputLayoutLoaded(f *testing.F) {
 			if drawn > width && n > 1 {
 				t.Fatalf("%q w %d: row %q draws %d cells", s, width, r.text, drawn)
 			}
-			// The layout's width of row i: its cursor at the row's end.
-			end := r.off + utf8.RuneCountInString(r.text)
-			_, er, ec := inputLayout(d[:end], end, width)
-			if er == i && ec != drawn || er != i && drawn < width {
-				t.Fatalf("%q w %d: row %q draws %d cells, laid out %d (row %d of %d)", s, width, r.text, drawn, ec, er, i)
+			// The layout's width of row i: its cursor at the row's end, the
+			// row laid out alone, where its words cannot move it (M4.1c).
+			_, er, ec := inputLayout([]rune(r.text), utf8.RuneCountInString(r.text), width)
+			if er == 0 && len([]rune(r.text)) > 0 && ec != drawn || er != 0 && drawn < width {
+				t.Fatalf("%q w %d: row %d %q draws %d cells, laid out %d (row %d)", s, width, i, r.text, drawn, ec, er)
 			}
 		}
 	})
