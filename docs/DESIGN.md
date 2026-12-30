@@ -4010,7 +4010,19 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     `docs/briefs/M4.1e2.md`);
   - a tap on a card's `p: preview`, `p: close` or `p: try again` acts as `p`
     (D§8.10; slice M3.12c3, `docs/briefs/M3.12c3.md`);
-  - a tap on the input returns to it;
+  - a tap on the input returns to it, and a tap on its text puts the cursor
+    before the character in the tapped cell, on whichever half of a wide one; on
+    the prompt or the indent under it, at that row's start, and past a row's
+    text, where `End` goes there (D§8.3 "The input"; slice M4.1c,
+    `docs/briefs/M4.1c.md`). One tap does both, from `MESSAGES` and `ROOMS` too;
+    where the return opens a room that `/join` waits for, the cursor is placed
+    in the draft of the room left. The cursor is placed only when the release
+    finds in the cell the place in the same text that the press found: when the
+    text, the room or the rows in view changed between them, or the press came
+    right after a message's menu closed by itself, the tap only goes back to the
+    input. With a completion list, a question or an overlay open at the press or
+    at the release, it does nothing. No hint names the tap, and there is no
+    double tap or drag;
   - taps on parts of a message (agreed on the M2.2d mockup; the details
     are settled on the M2.4 mockup): the reactions row opens the `v` view
     at who reacted; `(edited)` opens it at the earlier versions, once they
@@ -4049,16 +4061,19 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     pass with none, or a key or a click comes (D§8.10, "Its size, and moving
     over it"; slice M3.12e2); and with a message's menu open it moves the
     choice (D§8.6; slice M4.1e2).
-  - A tap is a release of the left button in the cell of its press, with
-    no movement between, and the cell must still hold what the press
-    found there (`tapTarget`, `internal/ui/mouse.go`): the same message
-    and part of it in the same room, on a card's preview hint the same
-    words (D§8.10), the newer row of the same room, the same sidebar room,
-    or the same server's heading. Anything else that moved in between (a
-    message arrived, a room was listed) is not acted on, and the release
-    does nothing. Middle and right buttons, the horizontal wheel (but over
-    a picture that moves, D§8.10), and a click or wheel with Shift, Ctrl or
-    Alt do nothing.
+  - A tap is a release of the left button in the cell of its press, with no
+    movement between, and the cell must still hold what the press found there
+    (`tapTarget`, `internal/ui/mouse.go`): the same message and part of it in
+    the same room, on a card's preview hint the same words (D§8.10), the newer
+    row of the same room, the same sidebar room, or the same server's heading.
+    Anything else that moved in between (a message arrived, a room was listed)
+    is not acted on, and the release does nothing. The input is the exception
+    (slice M4.1c, above): when the place in the text that the press found is not
+    there any more, a release on the input still goes back to it, and only the
+    cursor is not placed, but under a completion list, a question or an overlay
+    that opened in between it does nothing. Middle and right buttons, the
+    horizontal wheel (but over a picture that moves, D§8.10), and a click or
+    wheel with Shift, Ctrl or Alt do nothing.
   - Sidebar: a tap on a room switches to it and keeps the mode, as the
     number keys do (from the cursor, selection mode). A heading, its host
     row and its state row count as the heading: a tap puts the cursor on
@@ -4262,7 +4277,7 @@ menu alone. `Delete` counts as a key that every terminal sends.
 | Input history | `Ctrl+R` (a search popup, as in a shell) | - |
 | Complete | `Tab` opens the popup on a word it completes (slice M3.1c1); while it is open, `Up`/`Down`, `Ctrl+P`/`Ctrl+N`, `Tab` move, `Enter` chooses (puts the name and a space in the draft, sends nothing; sends when the text is the name; on most commands that take no words, data in the binding table (`/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`, `/unmute`, `/read`, `/read all`), it runs it at once with nothing after the cursor, after which `Enter` does nothing for 500 ms, slice M4.1a2, `docs/briefs/M4.1a2.md`; the hint says `Enter run` then; a choice past the draft's limit is not put in and the popup stays open, D§4.6), `Esc` closes it and keeps the text | `Shift+Tab` moves up |
 | Delete backward (in the input) | `Backspace`, `Ctrl+H` (some terminals send `^H` for Backspace) | - |
-| Edit the input | `Left`, `Right`; `Up`, `Down` in a draft that holds text; `Ctrl+U` deletes the cursor's line | - |
+| Edit the input | `Left`, `Right`; `Up`, `Down` by the rows on screen in a draft that holds text (slice M4.1c, `docs/briefs/M4.1c.md`); `Ctrl+U` deletes the cursor's line | - |
 | Start, end of the line | `Ctrl+A`, `Ctrl+E` (slice M4.1b, `docs/briefs/M4.1b.md`) | - |
 | Start, end of the row on screen | - | `Home`, `End` (slice M4.1b) |
 | A word left, right | - | `Alt+Left`, `Ctrl+Left`, `Alt+B`; `Alt+Right`, `Ctrl+Right`, `Alt+F` (slice M4.1b) |
@@ -4282,9 +4297,38 @@ menu alone. `Delete` counts as a key that every terminal sends.
   right (2A; at 4 to 7 rows, with no rule, the status bar says it,
   §8.1). `Left` and `Right`
   move by grapheme cluster and over line breaks, `Up` and `Down` by the
-  draft's lines (not the rows they wrap into), `Backspace` deletes a
+  rows on screen (below), `Backspace` deletes a
   cluster, and `Ctrl+U` deletes the cursor's line with a line break next
-  to it (the whole draft when it has one line). Slice M4.1b
+  to it (the whole draft when it has one line).
+
+  **The rows** (slice M4.1c, `docs/briefs/M4.1c.md`). A line breaks where the
+  message pane would break the same text at the same width (`render`'s rule, UAX
+  #14, shared: also after a hyphen; a text with tabs or with marks that have no
+  base is measured the input's own way), and a word wider than a row is split at
+  the last cell that fits. The spaces at a break stay on the row before it, and
+  those that do not fit there are not drawn, with no `…`, nor do they start a
+  row. Only the plain space does this: a tab that does not fit goes to the next
+  row without the word before it, the text after it follows on that row, and a
+  line may break after it. A cursor before a space that is not drawn shows on
+  the row's last cell; at the end of a line whose row is full, its spaces
+  counted, it shows at the start of the next, empty row.
+
+  `Up` and `Down` in a draft that holds text move to the row above or below,
+  of the same line or another; on the first row `Up` stays, and on the last
+  `Down`. The empty row after a full one is there only while the cursor is on
+  it, so a `Down` after an `Up` off it goes by the rows left. They aim at the
+  column, in cells of the text, that the cursor was drawn at when the first of
+  several presses came, kept over a shorter row; the cursor goes before the
+  character that covers it, and past a row's text where `End` goes there.
+  Any other key, a paste, a mouse press or the wheel, another text or room in
+  the input, or a new terminal width ends the column; what arrives from a
+  server and changes none of these does not. These two and a tap (D§8.1) are
+  moves: they are not typing, and they open no completion list (a list that a
+  return to the input shows, the cursor still in its word, shows after a tap
+  too). While a list, a question or a menu has these keys, or over an empty
+  input, they act as before.
+
+  Slice M4.1b
   (`docs/briefs/M4.1b.md`) adds the keys that go further. `Ctrl+A` and
   `Ctrl+E` go to the start and end of the line typed (screen's prefix is
   `Ctrl+A`: there it is `Ctrl+A` then `a`, or `Home`), `Home` and `End`
@@ -4399,8 +4443,9 @@ menu alone. `Delete` counts as a key that every terminal sends.
   on `Ctrl+O`, `Ctrl+K`, `Ctrl+/`, `F1`, `F2` and `F3`, which then do what they
   do; `Ctrl+L`, `Ctrl+T` and `Ctrl+Y` leave it open; the moving keys of slice
   M4.1b close it and move, also with nowhere to go, and open none (a list
-  closed so stays closed for its word until `Tab`, as after `Esc`; a word they
-  reach from outside it, a `/` word too, waits for typing or `Tab`; a room
+  closed so stays closed for its word until `Tab`, as after `Esc`; a word that
+  they, `Up` and `Down` with no list open, or a tap (slice M4.1c) reach from
+  outside it, a `/` word too, waits for typing or `Tab`; a room
   switch and back ends the wait of a `/` word and opens its list, as on a `/`
   draft that no key moved in), while `Ctrl+W`, `Alt+Backspace` and `Delete`
   leave it to follow the text, as `Backspace` does; an `Alt+<key>` with no

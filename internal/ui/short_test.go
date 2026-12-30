@@ -112,7 +112,7 @@ func TestShortScreenOverlaysFit(t *testing.T) {
 // a notice keep their place over it.
 func TestShortScreenInputMoreBothWays(t *testing.T) {
 	m := mouseShell(Options{}, 44, 5)
-	keys(m, typed(strings.Repeat("word ", 25))...)  // three rows at 42 cells
+	keys(m, typed(strings.Repeat("word ", 24))...)  // three rows of eight words at 42 cells
 	keys(m, slices.Repeat([]string{"left"}, 50)...) // the cursor on the middle row
 	bar := statusBar(m)
 	if !strings.Contains(bar, "WRITE") || !strings.Contains(bar, "↑ 1 more · ↓ 1 more") {

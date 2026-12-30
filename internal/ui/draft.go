@@ -153,44 +153,6 @@ func (d *draftText) lineAt(p int) (int, int) {
 	return a, b
 }
 
-// lineUp and lineDown move the cursor to the same column of the line above
-// or below, or to that line's end; on the first or last line nothing
-// moves (the mockup's smaller choices: by the draft's lines, not by the
-// rows they wrap into).
-func (d *draftText) lineUp() {
-	a, _ := d.lineAt(d.pos())
-	if a == 0 {
-		return
-	}
-	col := d.pos() - a
-	pa, pb := d.lineAt(a - 1)
-	d.setPos(min(pa+col, pb))
-	d.snap()
-}
-
-func (d *draftText) lineDown() {
-	a, b := d.lineAt(d.pos())
-	if b >= len(d.draft) {
-		return
-	}
-	col := d.pos() - a
-	na, nb := d.lineAt(b + 1)
-	d.setPos(min(na+col, nb))
-	d.snap()
-}
-
-// snap moves the cursor back to the start of the cluster it is in.
-func (d *draftText) snap() {
-	p := d.pos()
-	at := 0
-	for _, x := range d.bounds() {
-		if x <= p {
-			at = x
-		}
-	}
-	d.setPos(at)
-}
-
 // deleteLine is Ctrl+U on a draft: the cursor's line goes, with a line
 // break next to it; a draft of one line becomes empty.
 func (m *Shell) deleteLine() {

@@ -63,14 +63,15 @@ const (
 // `#` list, so that the ▶ stays on its room when the rooms change (B9).
 // pasted says that the draft's last change was a paste, which never
 // opens the popup, also on a word it starts (B1); compSync clears it.
-// jumped says that a moving key of M4.1b was pressed: a word it reaches, a
-// `/` one too, waits (M4.1b, B9); compSync clears it too.
+// jumped says that a moving key of M4.1b or M4.1c was pressed, or a tap
+// placed the cursor: a word it reaches, a `/` one too, waits (M4.1b, B9;
+// M4.1c, B10); compSync clears it too.
 // draft is the draft's text when compSync last ran; waiting says that a
 // cursor move, the text unchanged, reached the `#` or `:` word, which
 // then opens only once the word is edited or on Tab (B1: it opens as the
 // user types and on Tab), or that the `/` draft came back from a thread's
-// title (endEdit; M3.7a2, B6), or that a moving key of M4.1b reached a word
-// of any kind (jumped), which opens the same way. opened says that
+// title (endEdit; M3.7a2, B6), or that a moving key or a tap (jumped)
+// reached a word of any kind, which opens the same way. opened says that
 // a `:` word was shown: at two characters after the `:` with a row,
 // neither closed nor waiting (emojiShows), or on Tab; it then stays down
 // to one (c3, B2, B3), and compShown draws no `:` word without it.
@@ -451,7 +452,7 @@ func (m *Shell) compSync() {
 	c := &m.comp
 	pasted := c.pasted
 	draft, moved := c.draft, slices.Equal(c.draft, m.draft)
-	// reached: a moving key of M4.1b brought the cursor here.
+	// reached: a move of M4.1b or M4.1c brought the cursor here.
 	reached := c.jumped && moved
 	c.pasted, c.jumped = false, false
 	if !moved {
@@ -464,7 +465,7 @@ func (m *Shell) compSync() {
 	// A `#` word and a `:` word inside it are one word for the popup's
 	// state (c3, B7): the rows moving it from one to the other carry closed,
 	// waiting and shown over, and a flip starts no wait but by a moving key
-	// of M4.1b (reached), which never opens a list (its B9).
+	// or a tap (reached), which never opens a list (M4.1b, B9; M4.1c, B10).
 	flip := s.ok && hash >= 0 && c.hash == hash && s.kind != c.kind &&
 		wordKind(c.kind) && wordKind(s.kind)
 	wasListed := c.listed
@@ -528,11 +529,13 @@ func (m *Shell) compSync() {
 // does not (found by the second re-check); a `/` word keeps c1's rule
 // (its B7: closed while the draft is a `/` word), so a recall from one
 // changes nothing there (found by the third re-check). The wait of a `/`
-// word ends, a title's (endEdit; M3.7a2, B6) and a moving key's (M4.1b,
-// B9): it is that draft's alone, and does not hold the list of another
-// room's `/` draft closed.
+// word ends, a title's (endEdit; M3.7a2, B6) and a moving key's or a tap's
+// (M4.1b, B9; M4.1c, B10): it is that draft's alone, and does not hold the
+// list of another room's `/` draft closed. Nor does a move made in the
+// draft before, in this same update (jumped: a tap whose return opens the
+// room that /join waits for).
 func (m *Shell) compUntyped() {
-	m.comp.draft = slices.Clone(m.draft)
+	m.comp.draft, m.comp.jumped = slices.Clone(m.draft), false
 	if m.comp.kind == kindCommand {
 		m.comp.waiting = false
 	}
