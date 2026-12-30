@@ -1,14 +1,14 @@
 {
  "date": "2026-12-29",
- "commit": "fade25b089021b74ac5308ad20b052aab487879a",
+ "commit": "312d378729a85ca2a621e87bdce3a8a6fde62994",
  "lines": {
   "ci": 1598,
-  "docs": 75142,
-  "integration": 1931,
-  "production": 61313,
+  "docs": 75560,
+  "integration": 2017,
+  "production": 62452,
   "testdata": 27033,
-  "testinfra": 3275,
-  "tests": 171027,
+  "testinfra": 3276,
+  "tests": 173169,
   "tooling": 22215,
   "website": 22221
  },
@@ -49,14 +49,19 @@
    "tests": 1649
   },
   {
+   "path": "internal/proto",
+   "code": 1059,
+   "tests": 2055
+  },
+  {
    "path": "internal/auth",
    "code": 1005,
    "tests": 2511
   },
   {
-   "path": "internal/proto",
-   "code": 917,
-   "tests": 1916
+   "path": "internal/safeget",
+   "code": 935,
+   "tests": 2191
   },
   {
    "path": "internal/persist",
@@ -84,9 +89,9 @@
    "tests": 915
   },
   {
-   "path": "internal/safeget",
-   "code": 270,
-   "tests": 631
+   "path": "internal/sendfile",
+   "code": 331,
+   "tests": 431
   },
   {
    "path": "internal/addr",
@@ -100,8 +105,8 @@
   },
   {
    "path": "internal/safeopen",
-   "code": 143,
-   "tests": 202
+   "code": 144,
+   "tests": 214
   },
   {
    "path": "internal/notify",
@@ -132,7 +137,7 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3636,
+ "funcs": 3693,
  "avg_cyclo": 5.25,
  "hot": [
   {
