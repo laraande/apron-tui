@@ -8,8 +8,9 @@ becomes its lane; a change in another one asks the user first.
   - PreToolUse (Edit, Write, NotebookEdit, and a Bash command that runs
     git commit or git push): answers "ask" when the session has a lane and
     the call changes another worktree. The reason names both. A worktree
-    that `make worktree` made in this session (its lock names the session)
-    is not asked about.
+    that `make worktree` made in this session (its lock names the session
+    and `worktree.py add`; one from `worktree.py claim` doesn't count) is
+    not asked about.
   - PostToolUse (the same calls), and PostToolUseFailure for Bash, whose
     commit may have landed before a later part failed: the call ran, so
     the worktree PreToolUse read for it is noted as the session's. That is

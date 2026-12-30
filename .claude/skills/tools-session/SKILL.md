@@ -118,7 +118,8 @@ items are fixed or hidden. Then go to step 2.
   exists, stop and ask, saying who holds the worktree (`worktree.py
   locks`, as in step 1). One a running session holds is never gone on
   with; any other, if the user says to go on in it, is claimed first
-  (`python3 -I -B .claude/scripts/worktree.py claim <worktree>`).
+  (`python3 -I -B .claude/scripts/worktree.py claim <worktree>`; if it
+  refuses, stop and tell the user what it printed).
 - From the main checkout:
 
   ```sh

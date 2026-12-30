@@ -535,6 +535,7 @@ class ReportTest(unittest.TestCase):
         six = out.getvalue().split("6. Worktrees")[1].split("7. PLAN")[0]
         self.assertEqual(code, 0)
         self.assertIn("/w/it's a: chore/a, locked by a session that is gone", six)
+        self.assertNotIn("none", six)
         self.assertNotIn("/w/b", six)
         self.assertIn("1 other branch worktree(s) kept", six)
 

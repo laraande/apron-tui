@@ -547,14 +547,15 @@ def report(run, snap, now, days, worktrees=None, windows=None):
             print("   %s: %dd since its last %s, %s" % (c(b, 60), age, src, what))
     if worktrees is not None:
         print()
-        print("6. Worktrees make worktree-prune would offer (PR merged, nothing left)")
+        print("6. Worktrees make worktree-prune would offer (PR merged, nothing left), and those locked by a session that is gone")
         got = worktrees()
         if got is None:
             failed = True
             print("   incomplete: git worktree list failed")
         else:
             offer = [w for w in got if not w["reasons"]]
-            if not offer:
+            left = [w for w in got if w.get("lock") == "gone"]
+            if not offer and not left:
                 print("   none")
             for w in offer:
                 print("   %s: %s, #%d merged" % (c(w["path"], 80), c(w["branch"], 60), w["pr"]))
@@ -562,7 +563,6 @@ def report(run, snap, now, days, worktrees=None, windows=None):
             if gh_failed:
                 failed = True
                 print("   incomplete: gh failed for %d worktree(s)" % len(gh_failed))
-            left = [w for w in got if w.get("lock") == "gone"]
             for w in left:
                 print("   %s: %s, locked by a session that is gone (worktree.py locks says how to clear it)"
                       % (c(w["path"], 80), c(w["branch"], 60)))

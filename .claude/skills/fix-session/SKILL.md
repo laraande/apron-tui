@@ -128,7 +128,8 @@ fit. Then step 2.
   holds the worktree (`worktree.py locks`, as in step 1). One a running
   session holds is never gone on with; any other, if the user says to go
   on in it, is claimed first
-  (`python3 -I -B .claude/scripts/worktree.py claim <worktree>`).
+  (`python3 -I -B .claude/scripts/worktree.py claim <worktree>`; if it
+  refuses, stop and tell the user what it printed).
 - From the main checkout: `make worktree BRANCH=fix/<slug>`, and work
   only in that worktree (`parallel-agents-own-worktree`). Push
   nothing: the claim is the worktree and the brief (docs/PROCESS.md,

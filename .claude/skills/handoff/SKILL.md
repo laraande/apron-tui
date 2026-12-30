@@ -34,8 +34,10 @@ records row), so a fresh session costs more than it saves.
    unlock the worktree, from the main checkout (`python3 -I -B
    .claude/scripts/worktree.py release <worktree>`): `make worktree`, or
    `worktree.py claim` in a session that went on with it, locked it for
-   its session, which ends here. If it refuses, another session holds
-   it: leave the lock and the worktree alone and say so. Unlocked,
+   its session, which ends here. If it refuses, tell the user what it
+   printed. When that says another session holds the worktree, or that
+   the holder is not known, leave the lock and the worktree alone; when
+   it is no linked worktree, it was removed already. Unlocked,
    `worktree-done` and `worktree-prune` still keep a worktree whose PR
    hasn't merged or that holds unpushed or uncommitted work.
    If the branch's PR has merged:
@@ -170,6 +172,7 @@ records row), so a fresh session costs more than it saves.
    first step runs none of them begins with naming the tab
    (`rex window rename <name>`, the name docs/PROCESS.md gives), and,
    when it goes on in a worktree that exists, with claiming it
-   (`python3 -I -B .claude/scripts/worktree.py claim <worktree>`).
+   (`python3 -I -B .claude/scripts/worktree.py claim <worktree>`; if it
+   refuses, stop and tell the user what it printed).
 6. **Say it.** Tell the user, in a few lines: what was finished, the
    prompt in a code block, and "clear now" (`/clear`).

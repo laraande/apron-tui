@@ -36,16 +36,19 @@ read, shows the worktree as taken. `claim` and `release` leave a lock
 alone, and exit 1, when another running session holds it, or when they
 can't tell. A session that ends without handoff leaves its lock: `claim`
 takes it over and `release` clears it once that session is gone, and
-`locks`, `prune` and maintain.py name it.
+`locks` names it, and so do `prune` and maintain.py for a worktree on a
+branch.
 
 Whether a session is gone is read from Claude Code's own records,
 sessions/<pid>.json in its config folder (CLAUDE_CONFIG_DIR, or
 ~/.claude): running when one names the session's id and its process
 exists, else gone. After /clear the record holds the new session's id,
 so the old one is gone. The format is Claude Code's, not documented: when
-the records show no running session, or not this one, nothing is known
-and no lock is taken over. A session on another machine, or under another
-config folder, has no record here and reads as gone. A lock without a
+a record can't be read, or they show no running session, or not this
+one, nothing is known and no lock is taken over. A session on another
+machine, or under another config folder, has no record here: it reads as
+gone, and its lock can be taken over. A session that crashed reads as
+running while another process has its process id. A lock without a
 session's id (made by hand) is a person's to clear.
 
 Prints the new worktree's path. On a failure after the worktree was made
@@ -89,6 +92,8 @@ already on origin, a rev that is no commit) or a check fails, or a step
 after a remove fails; 2 on a usage error. Standard library only.
 """
 
+import contextlib
+import fcntl
 import json
 import os
 import re
@@ -218,16 +223,24 @@ def lock_reason(how, sid):
     return "in use by %s since %s (worktree.py %s); unlock once it is gone" % (who, when, how)
 
 
-def running_sessions():
-    """{session id: its name} of the running Claude Code sessions, from its
-    records; None when they can't tell: none is running by them, or this
-    session is missing."""
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except (OSError, OverflowError):  # another user's process too: these records are all this user's
+        return False
+    return True
+
+
+def session_records():
+    """({session id: its name} of the running Claude Code sessions, whether
+    each record could be read), from Claude Code's records. One that can't
+    be read counts unless the process its file is named after has ended."""
     folder = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "sessions")
-    got = {}
+    got, complete = {}, True
     try:
         names = os.listdir(folder)
     except OSError:
-        return None
+        return got, False
     for name in names:
         if not name.endswith(".json"):
             continue
@@ -236,13 +249,23 @@ def running_sessions():
                 rec = json.load(f)
             sid, pid = rec["sessionId"], rec["pid"]
             if not isinstance(sid, str) or type(pid) is not int or pid <= 0:
-                continue
-            os.kill(pid, 0)  # another user's process fails too: these records are all this user's
-        except (OSError, ValueError, KeyError, TypeError, OverflowError):
+                raise ValueError("not a session's record")
+        except (OSError, ValueError, KeyError, TypeError):
+            stem = name[:-len(".json")]
+            if not re.fullmatch(r"[1-9][0-9]*", stem) or alive(int(stem)):
+                complete = False
             continue
-        got[sid] = str(rec.get("name") or "")
+        if alive(pid):
+            got[sid] = str(rec.get("name") or "")
+    return got, complete
+
+
+def running_sessions():
+    """session_records' sessions; None when the records can't tell: one
+    can't be read, none is running by them, or this session is missing."""
+    got, complete = session_records()
     me = session_id()
-    return got if got and (not me or me in got) else None
+    return got if complete and got and (not me or me in got) else None
 
 
 def lock_state(entry):
@@ -266,7 +289,17 @@ def lock_state(entry):
 
 
 def unlock_line(path):
-    return "git worktree unlock %s" % shlex.quote(path)
+    return "git worktree unlock %s" % printsafe.clean(shlex.quote(path))
+
+
+@contextlib.contextmanager
+def one_at_a_time(here):
+    """Holds off another claim or release, which would change a lock between
+    this one's look at it and its unlock."""
+    common = git(here, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.rstrip("\n")
+    with open(os.path.join(common, "worktree-claim.lock"), "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
 
 
 def linked_entry(here, path):
@@ -275,27 +308,33 @@ def linked_entry(here, path):
     for e in worktrees(here):
         if os.path.realpath(e["path"]) == want and not e["main"]:
             return e
-    raise Refused("%s is not the folder of a linked worktree" % path)
+    raise Refused("%s is not the folder of a linked worktree" % printsafe.clean(path))
 
 
 def held(entry, words):
     return Refused("%s: %s. Leave it alone; if the user says nobody works there, they can run: %s"
-                   % (entry["path"], words, unlock_line(entry["path"])))
+                   % (printsafe.clean(entry["path"]), words, unlock_line(entry["path"])))
 
 
 def claim(here, path):
     if not HOLDER.match(lock_reason("claim", session_id())):
-        raise Refused("no Claude Code session id (CLAUDE_CODE_SESSION_ID) to claim %s for" % path)
+        raise Refused("no Claude Code session id (CLAUDE_CODE_SESSION_ID) to claim %s for" % printsafe.clean(path))
     e = linked_entry(here, path)
+    shown = printsafe.clean(e["path"])
     state, words = lock_state(e)
     if state in ("live", "unknown"):
         raise held(e, words)
+    if not os.path.isdir(e["path"]):
+        raise Refused("%s: its folder is gone; `worktree.py release` and then `git worktree prune` clear the entry" % shown)
     if state == "gone":
         git(here, "worktree", "unlock", e["path"])
-        print("took over %s: it was %s" % (e["path"], words))
-    if state != "mine":  # git refuses when another session locked it meanwhile
+        print("took over %s: it was %s" % (shown, words))
+    if state != "mine":  # git refuses when `add` or a person locked it meanwhile
         git(here, "worktree", "lock", "--reason", lock_reason("claim", session_id()), e["path"])
-    print("%s: held by this session" % e["path"])
+    print("%s: held by this session" % shown)
+    if session_id() not in session_records()[0]:
+        print("but Claude Code's records don't show this session as running, so another one may read its lock as gone "
+              "and take it over: tell the user")
     return 0
 
 
@@ -306,7 +345,7 @@ def release(here, path):
         raise held(e, words)
     if state:
         git(here, "worktree", "unlock", e["path"])
-    print("%s: %s" % (e["path"], "unlocked; it was " + words if state else words))
+    print("%s: %s" % (printsafe.clean(e["path"]), "unlocked; it was " + words if state else words))
     return 0
 
 
@@ -317,7 +356,7 @@ def locks(here):
         state, words = lock_state(e)
         if state == "gone":
             words += " (to clear it: %s)" % unlock_line(e["path"])
-        print("%s (%s): %s" % (e["path"], e["branch"] or "detached", words))
+        print("%s (%s): %s" % (printsafe.clean(e["path"]), printsafe.clean(e["branch"] or "detached"), words))
     return 0
 
 
@@ -414,7 +453,7 @@ def check(here, entry):
         # its session may be working there: the lock decides, nothing is probed
         state, words = lock_state(entry)
         more = " (%s: %s)" % (words, unlock_line(entry["path"])) if state == "gone" else ""
-        return ["locked: %s%s" % (entry["locked"], more)], [], None
+        return ["locked: %s%s" % (printsafe.clean(entry["locked"]), more)], [], None
     try:
         changed, ignored = changes(entry["path"])
         if changed:
@@ -564,7 +603,8 @@ def main(argv):
         if argv[:1] in (["claim"], ["release"]):
             if len(argv) != 2 or not argv[1] or argv[1].startswith("-"):
                 raise UsageError("expected %s <dir>" % argv[0])
-            return (claim if argv[0] == "claim" else release)(os.getcwd(), argv[1])
+            with one_at_a_time(os.getcwd()):
+                return (claim if argv[0] == "claim" else release)(os.getcwd(), argv[1])
         if argv[:1] == ["locks"]:
             if argv[1:]:
                 raise UsageError("expected locks")

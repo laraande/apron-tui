@@ -2,12 +2,15 @@
 checkout, each with its submodule from the repository's own copy."""
 
 import contextlib
+import fcntl
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import unittest.mock
 
@@ -622,6 +625,56 @@ class Claims(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertIn("git worktree unlock", err)
                 self.assertIn("session maker", self.reason())
+
+    def test_an_unreadable_record_of_a_running_process_leaves_the_holder_unknown(self):
+        path = os.path.join(self.conf, "sessions", "%d.json")
+        for pid, text, code in ((os.getpid(), "", 1), (os.getpid(), json.dumps({"id": "maker"}), 1), (self.dead_pid(), "", 0)):
+            with open(path % pid, "w") as f:
+                f.write(text)
+            self.assertEqual(self.main("claim", self.wt)[0], code, text)
+            os.remove(path % pid)
+
+    def test_a_claim_waits_for_another_and_reads_the_lock_after_it(self):
+        self.record("other", os.getpid())
+        got = []
+        with open(os.path.join(self.r.top, ".git", "worktree-claim.lock"), "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            t = threading.Thread(target=lambda: got.append(self.main("claim", self.wt)))
+            t.start()
+            t.join(1)
+            waited = t.is_alive()
+            self.unlock()
+            run(self.r.top, "git", "worktree", "lock", "--reason", worktree.lock_reason("claim", "other"), self.wt)
+        t.join(30)
+        self.assertTrue(waited)
+        self.assertEqual(got[0][0], 1)
+        self.assertIn("session other", self.reason())
+
+    def test_claim_says_when_this_session_has_no_record(self):
+        self.unlock()
+        self.assertNotIn("records don't show", self.main("claim", self.wt)[1])
+        self.unlock()
+        code, out, _ = self.main("claim", self.wt, sid="ghost")
+        self.assertEqual(code, 0)
+        self.assertIn("records don't show this session", out)
+
+    def test_claim_refuses_a_worktree_whose_folder_is_gone(self):
+        shutil.rmtree(self.wt)
+        code, _, err = self.main("claim", self.wt)
+        self.assertEqual(code, 1)
+        self.assertIn("git worktree prune", err)
+        self.assertIn("session maker", self.reason())
+        self.assertEqual(self.main("release", self.wt)[0], 0)
+
+    def test_paths_and_branches_are_printed_clean(self):
+        bad = os.path.join(self.r.d, "wt\u202eb")
+        run(self.r.top, "git", "worktree", "add", "-q", "-b", "x\u202ey", bad)
+        out = "".join(self.main(*args)[1] for args in (("locks",), ("claim", bad), ("locks",), ("release", bad)))
+        run(self.r.top, "git", "worktree", "lock", bad)
+        out += self.main("claim", bad)[2]
+        self.assertIn("x?y", out)
+        self.assertIn("wt?b", out)
+        self.assertNotIn("\u202e", out)
 
     def test_a_lock_made_by_hand_is_not_taken_over(self):
         for args in ((), ("--reason", "on a USB disk")):
