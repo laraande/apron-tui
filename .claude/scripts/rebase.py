@@ -54,12 +54,12 @@ by hand once, with rerere on, is replayed):
    changed the same lines) is "changed": the branch is not moved unless
    --accept-changed yes.
 4. `go test ./...` on every rebased commit, oldest first; the first red
-   one stops it. A docs-only commit (.github/scripts/docs-only.sh, from
-   the checkout this script is in) gets the tests CI's docs job runs
-   instead: internal/archtest and those docs-coupled.txt names for its
-   files. Not the last commit, nor one whose parent did not just pass (or
-   is not --onto): those get every test, as does every commit when
-   docs-only.sh fails. In a batch (a fix brief with a heading per bug,
+   one stops it. A docs-only commit (.github/scripts/docs-only.sh, the
+   rebased commit's own) gets the tests CI's docs job runs instead:
+   internal/archtest and those docs-coupled.txt names for its files. Not
+   the last commit, nor one whose parent is neither --onto (taken as
+   green, never tested) nor a commit that just passed: those get every
+   test, as does a commit for which docs-only.sh fails. In a batch (a fix brief with a heading per bug,
    fix_lane.py) each commit after the brief's is tested as fix_lane.py
    move will leave it, without the red tests of the bugs fixed later;
    commits it can't split so (a bug whose BACKLOG entry none of them
@@ -102,7 +102,7 @@ replay. Any difference leaves the old mark. A branch with no such ref
 
 Prints one JSON object: verdict (ok, conflict, changed, fail, not_red), applied,
 old_base, old_head, onto, new_head, commits (short SHA, subject, go_test,
-and for one step 4 tested, tests: all, or docs for a docs-only one),
+and for one step 4 tested, tests: docs when it ran only those, else all),
 changed (files), rerere (files rerere resolved), range_diff (same,
 differs), mark (carried, none, or kept: why), submodules (null unless the
 run moved the branch: updated, or failed: why), brief_commit and red (a
@@ -154,8 +154,7 @@ REV = fix_lane.REV
 # When a pushed branch takes main in (CONTRIBUTING.md, "Pull requests and CI").
 MERGE_WHEN = "only when it is its turn (next_pr.py), or it conflicts and its draft is about to be made ready"
 TAIL = 40
-DOCS_ONLY = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                         ".github", "scripts", "docs-only.sh")
+DOCS_ONLY = os.path.join(".github", "scripts", "docs-only.sh")  # in the scratch worktree
 # rebase.updateRefs off: the user's config must not move other branches
 # from the scratch worktree, a dry run included.
 RERERE = ["-c", "rerere.enabled=true", "-c", "rerere.autoUpdate=true", "-c", "core.editor=true", "-c", "rebase.updateRefs=false"]
@@ -262,9 +261,10 @@ def patch_id(wt, c):
 
 def doc_tests(scratch, c):
     """The commands CI's docs job runs for commit c alone, or None when c is
-    not docs-only or docs-only.sh can't say."""
+    not docs-only or docs-only.sh can't say. The script and its list are
+    c's own, as rebased: the branch's old ones may not fit the tests there."""
     try:
-        p = subprocess.run([DOCS_ONLY, c + "^", c], cwd=scratch, capture_output=True, text=True, env=fix_lane.env())
+        p = subprocess.run([os.path.join(scratch, DOCS_ONLY), c + "^", c], cwd=scratch, capture_output=True, text=True, env=fix_lane.env())
     except OSError:
         return None
     lines = p.stdout.splitlines()

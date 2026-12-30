@@ -21,6 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import rebase  # noqa: E402
 
+REPO = os.path.dirname(os.path.dirname(HERE))
+
 TWO_TEST = "package pkg\n\nimport \"testing\"\n\nfunc TestTwo(t *testing.T) {\n\tif Two() != 2 {\n\t\tt.Fatal()\n\t}\n}\n"
 # The tests a docs-only commit still gets: internal/archtest for any doc,
 # tools/pages-index for docs/PLAN.md (.github/scripts/docs-coupled.txt).
@@ -46,7 +48,7 @@ def sh(cwd, *args, **kw):
 
 class RebaseTest(unittest.TestCase):
     """main: go.mod, pkg/a.go (Two returns 1), README, the two packages that
-    test docs; the branch m2/x: a brief commit, then what a test adds."""
+    test docs, docs-only.sh and its list; the branch m2/x: a brief commit, then what a test adds."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -63,6 +65,9 @@ class RebaseTest(unittest.TestCase):
         self.write("README", "one\ntwo\nthree\n")
         self.write("internal/archtest/doc_test.go", DOC_TEST % ("archtest", "docs/NOTE.md"))
         self.write("tools/pages-index/doc_test.go", DOC_TEST % ("main", "docs/PLAN.md"))
+        for name in ("docs-only.sh", "docs-coupled.txt"):
+            os.makedirs(os.path.join(self.wt, ".github/scripts"), exist_ok=True)
+            shutil.copy(os.path.join(REPO, ".github/scripts", name), os.path.join(self.wt, ".github/scripts", name))
         self.commit("base")
         sh(self.wt, "git", "switch", "-q", "-c", "m2/x")
         self.write("docs/briefs/M2.9a.md", "# brief\n")
@@ -364,6 +369,22 @@ class RebaseTest(unittest.TestCase):
                 self.assertEqual((code, got["verdict"]), (1, "fail"), err)
                 self.assertEqual(self.ran(got), [("pass", "docs"), ("fail", "docs"), ("not run", None)])
                 self.assertIn("a bad doc", got["go_test"])
+
+    def test_the_tests_of_docs_are_those_of_the_rebased_tree(self):
+        # main couples a doc to a test after the branch forked: the branch's
+        # own list, from before the rebase, does not have it.
+        with open(os.path.join(self.wt, ".github/scripts/docs-coupled.txt")) as f:
+            listed = f.read()
+        self.on_main("pkg/doc_test.go", (DOC_TEST % ("pkg", "docs/KEYS.md")).replace("../../", "../"))
+        self.on_main(".github/scripts/docs-coupled.txt", listed + "docs/KEYS.md go test ./pkg\n")
+        self.write("docs/KEYS.md", "BAD\n")
+        self.commit("docs: a bad one")
+        self.write("docs/KEYS.md", "good\n")
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("feat(pkg): b")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (1, "fail"), err)
+        self.assertEqual(self.ran(got), [("pass", "docs"), ("fail", "docs"), ("not run", None)])
 
     def test_the_last_commit_runs_every_test_when_docs_only(self):
         self.on_main("pkg/a_test.go", TWO_TEST)
