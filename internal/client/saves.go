@@ -154,8 +154,8 @@ type saveWrite struct {
 	baseLog  proto.LogID
 	baseText string
 	// ownTexts are the texts of the user's earlier edits of the message
-	// that waited when this edit was made, and of one R sent again after
-	// it was made (RetrySend): a newer snapshot with one of them is no
+	// that waited when this edit was made, and of one a retry sent again
+	// after it was made (RetrySend): a newer snapshot with one of them is no
 	// change meanwhile.
 	ownTexts []string
 	// room is the queue: the room the message was in when the save was
@@ -352,8 +352,8 @@ func (w saveWrite) applied(m store.Message) bool {
 	return false
 }
 
-// resent (R on a failed entry): adds the text of e, when it is an edit
-// that R sends again, to the ownTexts of each edit of the same message
+// resent (a retry of a failed entry): adds the text of e, when it is an edit
+// that the retry sends again, to the ownTexts of each edit of the same message
 // made after it: applied ahead of them, its snapshot is no change meanwhile
 // for them (found by the second code review). ob.mu held.
 func (w saveWrite) resent(ob *outbox, e *entry) {

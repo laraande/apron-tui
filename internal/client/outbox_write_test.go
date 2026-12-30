@@ -324,8 +324,8 @@ func TestN141_IntentResentUnchangedAfterWait(t *testing.T) {
 	})
 }
 
-// R on a write that sets state checks it and builds it again from the
-// current state, under a new id (docs/DESIGN.md §5.4 "R on a failed
+// A retry of a write that sets state checks it and builds it again from the
+// current state, under a new id (docs/DESIGN.md §5.4 "A retry of a failed
 // entry").
 func TestOutboxIntentRetriedRebuilt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -362,7 +362,7 @@ func TestOutboxIntentRetriedRebuilt(t *testing.T) {
 	})
 }
 
-// R on a write failed as another user's sends it as a new operation under
+// A retry of a write failed as another user's sends it as a new operation under
 // the current identity (docs/DESIGN.md §5.4 "Identity"): a creating write
 // with the params it was made with, a write that sets state built from the
 // current state.
@@ -466,8 +466,8 @@ func TestOutboxIntentClosedRebuilt(t *testing.T) {
 
 // The 60 s rule only marks an unconfirmed write that sets state, for its
 // check to run first (docs/DESIGN.md §5.4, N4), also when its user comes
-// back after another's sign-in; a post expires at once. R gives it a new
-// id, and clears the mark: it was never written under that one.
+// back after another's sign-in; a post expires at once. A retry gives it a
+// new id, and clears the mark: it was never written under that one.
 func TestN4_LateIntentMarkedNotExpired(t *testing.T) {
 	s := &Session{obPoke: make(chan struct{}, 1), log: slog.New(slog.DiscardHandler)}
 	l := &loop{s: s, st: &sessionState{store: store.New(store.Config{})}}
@@ -484,7 +484,7 @@ func TestN4_LateIntentMarkedNotExpired(t *testing.T) {
 	if post.state != Failed || post.fail.Cause != Expired {
 		t.Fatalf("post back: %v %+v", post.state, post.fail)
 	}
-	// Failed as another user's again, then R as that user.
+	// Failed as another user's again, then a retry as that user.
 	l.outboxIdentity("guest_2", false)
 	s.RetrySend(1)
 	if intent.state != Queued || intent.late || intent.built != nil || intent.reqID == "r1" {

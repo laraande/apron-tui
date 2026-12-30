@@ -633,7 +633,7 @@ func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) 
 			o.retry = true
 			switch {
 			case m.retryBlocked(i, e):
-				// R would send a delete made as another user again (B4).
+				// A retry would send a delete made as another user again (B4).
 				o.retry, o.blocked, o.edit = false, true, !other
 				o.offer(g.sep, discardKey, editAgainKey)
 				if other {

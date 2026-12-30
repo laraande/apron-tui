@@ -90,10 +90,10 @@ var keySteps = []keyStep{
 	{"text6", "Type these 2 keys: 7p", stepText, []string{"7p"}, false},
 	// s (your status on a server's heading, M2.2h5), assumed like i.
 	{"text7", "Type these 2 keys: 8s", stepText, []string{"8s"}, false},
-	// S (the server panel, M2.4e1) and M (the move's picker, M3.5a4),
-	// assumed like i.
+	// S and M, keys until M4.1e3; the step stays until the terminals are
+	// recorded again.
 	{"text8", "Type these 3 keys: 9SM", stepText, []string{"9SM"}, false},
-	// L (copying a link, M3.10b), assumed like i.
+	// L, a key until M4.1e3, likewise.
 	{"text9", "Type these 2 keys: 0L", stepText, []string{"0L"}, false},
 	// The keys of M4.1 (docs/KEYS.md), those of later slices too, so that
 	// the terminals are recorded once for all of them. Ctrl+O, n, c,

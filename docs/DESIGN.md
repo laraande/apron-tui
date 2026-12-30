@@ -805,18 +805,18 @@ server's notices (M2.2e mockup):
 
 | Row | Where | Action |
 |---|---|---|
-| **Gap** `··· not loaded: 14:02 – 16:40 · messages above may be out of date · Enter to load ···`; loading: `··· loading 14:02 – 16:40… · messages above may be out of date ···`; failed, in the warning color: `··· could not load 14:02 – 16:40: <why> · Enter to retry ···` (`· try again in 12s` while the server's wait runs, counting down); an ask held through the server's wait: `··· loading 14:02 – 16:40 in 12s (the server asked to wait) ···`; in a room whose last recovery failed, until `R` brings it back: `··· not loaded: 14:02 – 16:40 · messages above may be out of date ···`, and nothing loads (slice M2.4a2); in a room that is not tracked (`history` gone): `··· 14:02 – 16:40 · not available · messages above may be out of date ···`, and nothing loads (slice M2.4c) | Between two segments. The times come from the segment bounds (§2.1: a `log_id` is a time). The middle part is there because an edit, delete, or move of a message above the row may itself lie in the gap (D§6.6). `<why>` is the load's reason, and the server's message, sanitized and each cut at 200 characters, as a failed post's message is. | Selectable. Scrolling into it runs `LoadGap` (D§6.4), from below after a move up, else from above, as `Load them` in its menu does, which `Enter` opens and which tries again after a failure (D§8.6 "The menu on the other rows"; slice M4.1e4, `docs/briefs/M4.1e4.md`). `m` marks the room read (D§4.5). |
-| **Older** `··· earlier messages · scroll up to load ···`; loading: `··· loading earlier messages… ···`; failed, in the warning color: `··· could not load earlier messages: <why> · Enter to retry ···` (or `· try again in 12s`); held through the server's wait: `··· loading earlier messages in 12s (the server asked to wait) ···`; without `history`, or in a room whose last recovery failed until `R` brings it back: `··· earlier messages · not available ···` (an ask held from before the failure is sent once `R` brings the room back) (slice M2.4a2); at the memory limit (the store refuses older pages, D§4.6), dim: `··· earlier messages · memory limit reached ···`, also over a failed load, until the room comes into view anew or a trim brings it under the limit; a load in flight keeps its loading words (slice M2.4c) | Above the oldest segment, unless the start is reached; and at the top of a room on a server with `history` trimmed for memory (D§4.6). | Selectable. Scrolling to the top runs `LoadOlder`; so does `Load them` in its menu (`Enter`; M4.1e4), which tries again after a failure; at the memory limit neither asks. `m` marks the room read (D§4.5). |
+| **Gap** `··· not loaded: 14:02 – 16:40 · messages above may be out of date · Enter to load ···`; loading: `··· loading 14:02 – 16:40… · messages above may be out of date ···`; failed, in the warning color: `··· could not load 14:02 – 16:40: <why> · Enter to retry ···` (`· try again in 12s` while the server's wait runs, counting down); an ask held through the server's wait: `··· loading 14:02 – 16:40 in 12s (the server asked to wait) ···`; in a room whose last recovery failed, until a retry brings it back: `··· not loaded: 14:02 – 16:40 · messages above may be out of date ···`, and nothing loads (slice M2.4a2); in a room that is not tracked (`history` gone): `··· 14:02 – 16:40 · not available · messages above may be out of date ···`, and nothing loads (slice M2.4c) | Between two segments. The times come from the segment bounds (§2.1: a `log_id` is a time). The middle part is there because an edit, delete, or move of a message above the row may itself lie in the gap (D§6.6). `<why>` is the load's reason, and the server's message, sanitized and each cut at 200 characters, as a failed post's message is. | Selectable. Scrolling into it runs `LoadGap` (D§6.4), from below after a move up, else from above, as `Load them` in its menu does, which `Enter` opens and which tries again after a failure (D§8.6 "The menu on the other rows"; slice M4.1e4, `docs/briefs/M4.1e4.md`). `Mark read past them` in the menu marks the room read (D§4.5). |
+| **Older** `··· earlier messages · scroll up to load ···`; loading: `··· loading earlier messages… ···`; failed, in the warning color: `··· could not load earlier messages: <why> · Enter to retry ···` (or `· try again in 12s`); held through the server's wait: `··· loading earlier messages in 12s (the server asked to wait) ···`; without `history`, or in a room whose last recovery failed until a retry brings it back: `··· earlier messages · not available ···` (an ask held from before the failure is sent once a retry brings the room back) (slice M2.4a2); at the memory limit (the store refuses older pages, D§4.6), dim: `··· earlier messages · memory limit reached ···`, also over a failed load, until the room comes into view anew or a trim brings it under the limit; a load in flight keeps its loading words (slice M2.4c) | Above the oldest segment, unless the start is reached; and at the top of a room on a server with `history` trimmed for memory (D§4.6). | Selectable. Scrolling to the top runs `LoadOlder`; so does `Load them` in its menu (`Enter`; M4.1e4), which tries again after a failure; at the memory limit neither asks. `Mark read past them` in the menu marks the room read (D§4.5). |
 | **Start** `··· start of the history the server keeps ···` | When the oldest segment reached the floor `F`. | - |
 | **Discarded** `··· earlier messages are no longer kept by the server ···` | Where a room was cleared for a moved floor (D§6.5), above the start row. | - |
-| **Failure** `··· history unavailable: messages after 14:02 may be missing · Enter to retry ···` (without a tip: `··· history unavailable: earlier messages are not loaded · Enter to retry ···`); in a room that is not tracked (`history` gone), without ` · Enter to retry` (slice M2.4c) | Failed mode, at the position of `C`, or at the top. | Selectable. `Enter`, as `R`, runs `Recover` (D§6.5; M4.1e4), in a tracked room only (when the session is too busy to take the ask, or after it ended (`Closed`), nothing runs: D§8.5); `m` marks the room read (D§4.5). |
+| **Failure** `··· history unavailable: messages after 14:02 may be missing · Enter to retry ···` (without a tip: `··· history unavailable: earlier messages are not loaded · Enter to retry ···`); in a room that is not tracked (`history` gone), without ` · Enter to retry` (slice M2.4c) | Failed mode, at the position of `C`, or at the top. | Selectable. `Enter` runs `Recover` (D§6.5; M4.1e4), in a tracked room only (when the session is too busy to take the ask, or after it ended (`Closed`), nothing runs: D§8.5); `/read` marks the room read, as does `Mark read past them` in the menu that `Enter` opens where it does not retry (D§4.5; slice M4.1e3, `docs/briefs/M4.1e3.md`). |
 | **No history** `··· reconnected; messages sent meanwhile are not available ···` | A room that is not tracked, in any mode, on a server without `history`, or at a reconnect without `rooms`: after the newest message that the room showed at each reconnect, and in a room with segments no lower than the top of its tip (slice M2.4c). | - |
 | **No history, top** `··· this server keeps no history; earlier messages are not shown ···` | Direct mode on a server without `history`: at the top of the room (M2.2e mockup). | - |
 | **Memory limit** `··· memory limit reached; older messages are not kept ···` | At the top of a room on a server without `history` that was trimmed for memory (D§4.6, N92), in place of the row above. | - |
 | **Removed account** `··· 3 messages from a removed account ···` | One row for each run of messages of another account the server removed, where they were, without the name (N74). | - |
 | **Loading** `loading…` | In the middle of the pane, in place of it, until the first page of a room arrives (D§8.5). | - |
-| **Pending** (outbox) | At the bottom of the pane (D§5.4). | `Enter` (D§8.6), `R`, `d`, `e` |
-| **Local notice** | At the end of the room, above the input: errors, timeouts, history failure, messages about a server (D§8.5). | `Enter` or `R` where a retry exists |
+| **Pending** (outbox) | At the bottom of the pane (D§5.4). | `Enter` (D§8.6), `d`, `e` |
+| **Local notice** | At the end of the room, above the input: errors, timeouts, history failure, messages about a server (D§8.5). | `Enter` where a retry exists |
 
 Derived per message, at render time:
 
@@ -923,7 +923,7 @@ Per room, `R` is my read cursor, a `message_id`:
   `R` would cross. Not held: a "discarded" row (nothing
   can be loaded), a failure row at the top (no tip: it lies above `R`),
   and a direct room's "no history" and memory rows (a direct room that
-  lost messages has no row to press `m` on). It follows the view's rows,
+  lost messages has no row to mark read from). It follows the view's rows,
   not the client's lower-bound flag. While held, `R` does not move at
   all, not even to the end of the part that holds it: reading through
   the room moves nothing. Once the gap is loaded and the parts join, `R`
@@ -934,7 +934,8 @@ Per room, `R` is my read cursor, a `message_id`:
 - **The cursor sent** (slice M3.8a2, `docs/briefs/M3.8a2.md`). The
   session sends `activity {room_id, read_message_id}`.
   - *What.* Only what was read here: a read by viewing, `/read`,
-    `/read all` and `m`, never a position the client assumed. `/read` and
+    `/read all` and the menu's `Mark read past them`, never a position the
+    client assumed. `/read` and
     `/read all` send and save the newest message held, also with nothing
     unread, never an `R` that names no message. Nothing is sent for a
     room not held, or not joined on a server with `rooms` (N182). The id
@@ -964,7 +965,7 @@ Per room, `R` is my read cursor, a `message_id`:
     status is `invisible` or `invisible` is asked for and not answered
     (N185), nor within an id-less `retry_after`. In a room whose history
     failed to load, a read by viewing waits for the recovery (N122);
-    `/read` and `m` go at once.
+    `/read` and `Mark read past them` go at once.
   - *The saved cursor.* Where the server reports an older one than what
     was read here or saved, that goes, once the room has loaded: after a
     reconnect and at the next start. A room it reports none for is sent
@@ -1000,11 +1001,11 @@ Per room, `R` is my read cursor, a `message_id`:
   room's last `Unread`. An edited mention drawn (N99) is gated the same
   way: until the two agree it stays, and `ReadEdited` carries the view's
   epoch, which the session drops without a word when the room's is another.
-  A Read, `/read` of one room and `m` send the epoch of the view the pane
-  shows (`markRead`; the last `Unread`'s before the pane has a view). The
-  session drops, without a word, a Read at another epoch or as another
-  account. It drops a mark made as another account, and a one-room mark at
-  another epoch of a room that has a read state (one with none, just
+  A Read, `/read` of one room and `Mark read past them` send the epoch of the
+  view the pane shows (`markRead`; the last `Unread`'s before the pane has a
+  view). The session drops, without a word, a Read at another epoch or as
+  another account. It drops a mark made as another account, and a one-room mark
+  at another epoch of a room that has a read state (one with none, just
   restarted, marks nothing: `nothing unread`); `/read all` names no epoch.
   For a dropped mark the status bar says `not marked: the room changed;
   mark it again` (`/read all`: `not marked: the rooms changed; mark them
@@ -1023,12 +1024,13 @@ Per room, `R` is my read cursor, a `message_id`:
   and so does the server's state while it is not live (interim, BACKLOG
   "The held hint while not connected") or reads `reconnected` (D§5.1,
   slice M2.4d).
-  It names `/read`, not `m`, since `m` needs the row selected. `/read`, or
-  `m` in selection mode on a selected gap, failure, or older row (in any
-  state: loadable, loading, failed, waiting, not available; a load keeps
-  going), sets `R` to the newest message the client holds for the room,
-  and clears its unread, mention and reply counts and the edited
-  mentions of N99, so the room shows no mark; the divider stays where
+  It names `/read`, not the menu's row, since that needs the row selected.
+  `/read`, or `Mark read past them` in the menu of a selected gap, failure, or
+  older row (in any state: loadable, loading, failed, waiting, not available; a
+  load keeps going; but a failure row that `Enter` tries again opens no menu, so
+  there only `/read`, slice M4.1e3), sets `R` to the newest message the client
+  holds for the room, and clears its unread, mention and reply counts and the
+  edited mentions of N99, so the room shows no mark; the divider stays where
   it is while the room is current, and what arrives later is unread as
   usual. `/read all` does it for every room of the current room's server
   that the client holds: threads, muted and direct rooms too; a room
@@ -1370,7 +1372,7 @@ inside a segment (N37).
 | Sent rows of one room | 50 | The oldest is dropped. | `ui.maxSent` | `TestSentRowsBounded` |
 | Key log of `apron-tui keys` | 500 events | The oldest is dropped. | `ui.maxLog` | `TestKeysScreenFits` |
 | A terminal recording file, as the terminal-matrix tests read it (`apron-tui keys --record` writes one without this check) | 64 KiB | `ui.ParseRecording` refuses it: `recording too large`. | `ui.maxRecording` | `TestParseRecordingErrors` |
-| An OSC 52 copy: of the sign-in link, of what `y` copies, of a link that `L` copies, or of an address in the `o` view | 100 KiB | Nothing is sent; `Copy` and `Sequence` return `ErrTooLarge`, and `y` says `too large to copy; press v` (`press v, then p` where `v` would show the picture), or `too large to copy` where `v` does not open; `L` says `too large to copy`; the `o` view says `too large to copy; select it here` and starts no browser (D§8.6). | `notify.MaxCopy` | `TestCopyTooLarge`, `TestCopyLimit`, `TestCopyLinkTooLarge`, `TestLinksLimit` |
+| An OSC 52 copy: of the sign-in link, of what `y` copies, of a link that a menu row or `c` copies, or of an address in the `o` view | 100 KiB | Nothing is sent; `Copy` and `Sequence` return `ErrTooLarge`, and `y` says `too large to copy; press v` (`too large to copy; Enter, then Read as plain text` where `v` would show the picture), or `too large to copy` where `v` does not open; a link says `too large to copy`; the `o` view says `too large to copy; select it here` and starts no browser (D§8.6). | `notify.MaxCopy` | `TestCopyTooLarge`, `TestCopyLimit`, `TestCopyLinkTooLarge`, `TestLinksLimit` |
 | The sign-in paste | 8192 bytes | Refused: `this address is too long` (§4.12.2, D§7.3). | `auth.MaxPaste` | `TestPasteReaderLimit` |
 | An address drawn as a terminal link (D§9.3; slice M3.10l, `docs/briefs/M3.10l.md`) | 2 048 bytes | No terminal link; it is drawn as ever, and `o` still lists it (on an unsent message `o` does nothing). The links of a frame take at most 2 088 bytes for each of its rows; from the top down, an address that no longer fits has none, and a shorter one below it still may. | `ui.maxTermLink`, `ui.linkOverhead` | `TestTermLinksLongest`, `TestTermLinksBytes` |
 | Input history, all rooms together, in memory | `input_history_mib` MiB (default 5) | The oldest entries go, from whichever room holds them; a text larger than the whole limit is not saved. | `ui.defaultHistory` | `TestHistoryLimit` |
@@ -1541,7 +1543,7 @@ deviations from the fixtures' profile (D§6.8).
 - `proto.Conn` keeps `pending[id] → waiter`. A frame with `id` and `result` or
   `error` resolves the waiter. A reply with an unknown `id` is logged and
   dropped.
-  A request written again under its `id` while it waits (`R` on a stalled
+  A request written again under its `id` while it waits (a retry of a stalled
   entry) keeps one waiter and may get two replies: after an error one more
   is awaited, never more than frames written; after a result none (N198).
   The session loop also receives each resolved reply through the Conn's
@@ -1640,14 +1642,14 @@ how its result ends it and, for a write that an error answer ends (a save's
 error fails its entry instead), how that error ends it; how an "already
 holds" ends it; the event each reports, if any, and what runs once the lock
 is released; its capability and the lowest apron version it needs; whether
-its check reads history; whether a late error reaches it under an id `R`
+its check reads history; whether a late error reaches it under an id a retry
 replaced (N146); a save's own steps (the missing capability, the rebuild on
-a newer snapshot, the writes that ran, what `R` changes for the others in
+a newer snapshot, the writes that ran, what a retry changes for the others in
 its queue, the room its message is in now, whose recovery it also waits
 for); and what it adds to what the UI sees of an entry. A
 creating write is built once, when it is made, and a frame too large is
 refused then, as for a post (P-m8). A write that sets state is checked
-before each write (but `R` on `no reply yet`, which writes the same frame
+before each write (but a retry of `no reply yet`, which writes the same frame
 again, as the table says), and built from the state as it is then, once
 per request `id`: written again with that `id` it goes unchanged, and one
 never written is built again. A save is the exception to both: one whose
@@ -1680,7 +1682,7 @@ its frame was **written** to a socket, if ever.
 | State | Meaning | What the user sees | What happens next |
 |---|---|---|---|
 | `queued` | Never written: the connection is down, or the room is not ready (for a save, also the room its message is in now). | `queued (offline)` | Sent after the next sign-in **as the same user**, whatever the wait. A frame that was never written cannot be a duplicate. |
-| `sending` | Written, no result yet. | `sending…` | The result resolves it. After 30 s: `no reply yet`, whose menu has `Try again` and `Discard` (M4.1e4, D§8.6). An entry that never has a row (a command with no room, a name write, a leave, a join, a create, a change of a room, an add or remove) has no `R` or `x`: at 30 s, once the server has been heard (a frame or a pong) since it was written, it is discarded, its request forgotten, and the status bar says `<line>: dropped, no reply in 30 s; the server may still do it` (fix-stalled-command-no-row). Heard says only that the link was alive after the write: one that dies silently just after a frame still drops the entry. With nothing heard since the write the link may have died silently: it is not dropped, but stays `sending` until the server is heard or the dead-link check (§5.2 step 3) ends the connection, when it becomes `unconfirmed` and is sent again with its `id` after the reconnect, as a post is. `R` then writes the same frame again, with the same `id` (§1.2); whichever result comes first resolves the entry. A save whose message has a newer snapshot since is checked and built again under a new `id` instead (saves, below). |
+| `sending` | Written, no result yet. | `sending…` | The result resolves it. After 30 s: `no reply yet`, whose menu has `Try again` and `Discard` (M4.1e4, D§8.6). An entry that never has a row (a command with no room, a name write, a leave, a join, a create, a change of a room, an add or remove) can be neither retried nor discarded: at 30 s, once the server has been heard (a frame or a pong) since it was written, it is discarded, its request forgotten, and the status bar says `<line>: dropped, no reply in 30 s; the server may still do it` (fix-stalled-command-no-row). Heard says only that the link was alive after the write: one that dies silently just after a frame still drops the entry. With nothing heard since the write the link may have died silently: it is not dropped, but stays `sending` until the server is heard or the dead-link check (§5.2 step 3) ends the connection, when it becomes `unconfirmed` and is sent again with its `id` after the reconnect, as a post is. A retry then writes the same frame again, with the same `id` (§1.2); whichever result comes first resolves the entry. A save whose message has a newer snapshot since is checked and built again under a new `id` instead (saves, below). |
 | `unconfirmed` | Written; the connection dropped before the result. | `sending…` | If the next sign-in as the same user is within **60 s of the write**: sent again with the **same `id`, method, and params** (§1.2), after the room's recovery completed; a save whose message has a newer snapshot is built again under a new `id` (saves, below). Otherwise it becomes `failed`. |
 | `failed` | An error result (other than `retry_after`), a third `retry_after`, an expired retry, or an identity change. | `failed: <reason>`, with `Enter` (try again), `d` discard, `e` edit and resend, `y` copy (D§8.6; M4.1e4) | Nothing, until the user acts. The text is never lost. |
 
@@ -1709,14 +1711,14 @@ Rules:
   `room_leave` with a `user_id` follow (slice M3.2a1, brief
   docs/briefs/M3.2a1.md): a create (no `room_id`; top-level in a queue of its
   own, a thread's in its parent's) is a creating write, built once and sent
-  again with its `id` by `R`, whose end event carries the result's `room_id`; a
-  change (`room_id`, the title and description given, `""` clearing one, never
-  `parent_room_id`) is checked against the room's record, compared exactly
-  (N142), and done with nothing sent when it holds before any write of it ran
-  (none, or each answered `retry_after`, N113; `R` as another user starts the
-  count again, a new operation; a written one whose record then holds ran, and
-  ends as a result); the record is read only for a joined room on a listed
-  connection, else the change is sent; a change keeps no base and, as `me
+  again with its `id` by a retry, whose end event carries the result's
+  `room_id`; a change (`room_id`, the title and description given, `""` clearing
+  one, never `parent_room_id`) is checked against the room's record, compared
+  exactly (N142), and done with nothing sent when it holds before any write of
+  it ran (none, or each answered `retry_after`, N113; a retry as another user
+  starts the count again, a new operation; a written one whose record then holds
+  ran, and ends as a result); the record is read only for a joined room on a
+  listed connection, else the change is sent; a change keeps no base and, as `me
   {name}`, is never `changed meanwhile`: the newest change wins; an add or
   remove (`user_id`) is never checked against the members held, which may be a
   part of the list (N37). Each ends with one event (`RoomSetDone`,
@@ -1782,7 +1784,7 @@ Rules:
   snapshot is in, looked up at each step: after a move by another connection,
   a later edit is only in the log of the room the message is in now (§4.3.1).
   A move or a delete that the snapshot shows applied has nothing left to send,
-  and waits only for its queue's room. `R` on `no reply yet` with a newer
+  and waits only for its queue's room. A retry of `no reply yet` with a newer
   snapshot leaves the save as it is until both rooms have recovered, so that
   an error reply still ends it; if its message is no longer held by then (its
   room was left), it fails, not sent. It is built from the message's latest
@@ -1799,10 +1801,10 @@ Rules:
   its text differs from the base's, from the edit's own text (N142: a snapshot
   with it is the edit applied, its mentions as the server rewrote them; it is
   sent again), and from the text of each earlier edit of the message that
-  waited, not failed, when it was made, or that `R` sent again since (so the
+  waited, not failed, when it was made, or that a retry sent again since (so the
   snapshot such an edit makes is no change); a delete is never changed
   meanwhile, nor a move. Written and not confirmed (a drop, a `retry_after`:
-  N141, or `R` on `no reply yet`), a save is built again under a new id when
+  N141, or a retry of `no reply yet`), a save is built again under a new id when
   the latest snapshot is newer than the one it was built from, so that its old
   params undo no change. An edit with no text is refused when asked for, as a
   post is (M4's captions of uploads may change this). An edit or a move whose
@@ -1879,43 +1881,45 @@ Rules:
   until a later recovery completes: its check would read the state from
   before the drop (N143). A save waits so for the room its message is in
   now, too.
-- **`R` on a failed entry.** A creating write (`message` without `message_id`,
+- **A retry of a failed entry.** `Enter` on its row, or the retry in the
+  menu that `Enter` opens (D§8.6; the key `R` went in slice M4.1e3,
+  `docs/briefs/M4.1e3.md`). A creating write (`message` without `message_id`,
   `command`, `room_set` without `room_id`) is sent again with the same `id`:
   the user has seen the recovered room and decides. A write that sets state is
   checked as above and built again from the current state, as a new operation
-  with a new `id`. `R` on any failed message row **retries the room's failed
+  with a new `id`. A retry on any failed message row **retries the room's failed
   messages from the head of the queue, oldest first**, each waiting for the
-  one before it. `R` on a row that waits behind its queue's head acts on
+  one before it. A retry on a row that waits behind its queue's head acts on
   that head (V-UX-7: "R on either"). After the session ended (`Closed`),
-  `R` sends nothing: the row keeps offering it, and the status bar says
+  a retry sends nothing: the row keeps offering it, and the status bar says
   `<server> is not signed in: nothing sent` (D§8.5). That case is only
   defensive: a session ends so before its first sign-in, with no room in view
   (D§8.7). A signed-out server's rows are out of view until it signs in
-  again. `x`
+  again. `d`
   discards one entry and lets the queue move on. A post discarded with no
   reply yet may still be posted, also after the one behind it: the user chose
   not to wait for it.
 - **An answer that fits no shape of §1.1** fails the entry with `invalid
   reply` (found in the M2.3b1 code review): whether it was posted is
-  unknown, and `R` sends it again with the same `id`.
+  unknown, and a retry sends it again with the same `id`.
 - **`retry_after`** (§1.1; agreed in M2.1, N113). An entry answered with
   `retry_after` is taken as not executed. It waits the delay, clamped as
   D§9.8 (an absent or invalid delay is the least wait), counted from the
   reply and kept over a reconnect as the same user, then is written
   again with the same `id`, method, and params (§1.2). While it waits it
   holds its room's queue, and the 60 s rule does not run: it has its
-  answer. The third `retry_after` in a row for one entry fails it; `R`
+  answer. The third `retry_after` in a row for one entry fails it; a retry
   sends it again with the same `id`, once that answer's delay is over
   (agreed in the M2.3b1 spec review: sending sooner goes against it). An identity change fails it, as
   below, and does not mark it `MayBePosted` when each write of it was
   answered so; the wait still holds when its own user is back, also when
   the `retry_after` came after the change (fix-rename-lost-reply-words).
-  One that comes while an earlier write of the entry has no answer (`R`
-  on a stalled one) marks it `MayBePosted`, for every kind of entry
+  One that comes while an earlier write of the entry has no answer (a
+  retry of a stalled one) marks it `MayBePosted`, for every kind of entry
   (fix-late-command-answer).
   Its row (agreed for M2.3b1): `rate limited — sending again in
   1m 20s · d discard`, in seconds under a minute and as a clock time
-  past ten minutes (`sending again at 14:05`); `R` is not offered while
+  past ten minutes (`sending again at 14:05`); a retry is not offered while
   it waits, since sending sooner goes against the server's delay. The
   server's message is not shown.
 - **`invalid_params` on a save** (for example an `embed_id` that the message
@@ -1929,11 +1933,11 @@ Rules:
 - **Identity** (§1.2: deduplication is per `user_id`). When `you.user_id`
   differs from an entry's `user_id`, the entry becomes `failed: signed in as
   another user` and is never sent on its own. `Enter` opens its menu,
-  whose `Send as @guest-42` (M4.1e4), as `R`, sends it as a new
+  whose `Send as @guest-42` (M4.1e4), as a retry, sends it as a new
   operation under the current identity. A post in flight when a `user`
   notification changes the identity waits for its answer first (found
   in the M2.3b1 code review): a result removes it, an error fails it as
-  above; failed at once, `R` could post it twice. The same account
+  above; failed at once, a retry could post it twice. The same account
   under a new `user_id` (§3.3.3 `old`) fails the same way, and the row
   says it is the same account (N114). When the entry's own user signs
   in again, it goes back to where it was (agreed in the M2.3b1 spec
@@ -1942,7 +1946,7 @@ Rules:
   `retry_after` wait it has is over. One that had failed for its own
   user before the change (any cause: refused, expired, changed
   meanwhile and the others) is failed again with that failure, its own
-  through any number of other users, and is not sent until `R`; `R` as
+  through any number of other users, and is not sent until a retry; a retry as
   another user drops the kept failure. So is a post refused after the
   change (which user the server ran it as is open, N114), and a write
   whose answer after it can't be read. A command, `/nick`, join, leave
@@ -1982,9 +1986,9 @@ Rules:
   text at full strength behind `✗` (ASCII `!`), so the marks carry the state
   without color. The rows are not stored and do not count as unread or as newer
   messages.
-  - **Keys** (decision 2B): in selection mode, on the selected row, `R`
+  - **Keys** (decision 2B): in selection mode, on the selected row, a retry
     as above (not offered during a `retry_after` wait; on a post failed
-    by its third `retry_after`, `Enter retry in 1m 20s`); `d` (or `x`)
+    by its third `retry_after`, `Enter retry in 1m 20s`); `d`
     discards at once, without asking, and the status bar says
     `discarded` (`discarded; it may still be posted` for one written
     with no answer, `discarded; it may have been posted` for one whose
@@ -1994,8 +1998,8 @@ Rules:
     `sanitize.Block` (S-M11), before any draft there with a line break
     between, so nothing is lost (a `//x` post comes back as `//x`); `e`
     is not offered on a post written with no answer, which may still
-    arrive (`x` first), and on a post that may have been posted it says
-    to check the room before sending it again (N4); after `R` such a
+    arrive (`d` first), and on a post that may have been posted it says
+    to check the room before sending it again (N4); after a retry such a
     post's queued row says `it may have been posted already`. The
     status bar lists the selected row's keys (`Enter retry · d discard
     · e edit`, or `Enter actions · …` where `Enter` opens the row's
@@ -2031,7 +2035,7 @@ Rules:
     comes back on no.
   - A `command` has a row like a post's (slice M3.1b2, B3): the same
     states (`queued`, `waiting for the message above`, `no reply`,
-    `no reply yet`), with `R`, `d` and `e`; `e` puts the line back as
+    `no reply yet`), with a retry, `d` and `e`; `e` puts the line back as
     typed. Where a post's words say `posted`, a command's say `run`:
     `it may have run already`, `discarded; it may still run`,
     `discarded; it may have run`, `back in the input; it may still
@@ -2062,7 +2066,7 @@ Rules:
     its error says `› /kick @bob — Only moderators can kick` as a
     warning; a failure of B3's kinds says `/kick @bob failed:
     <words>; it is in the input history`, and the entry is discarded
-    (it has no row for `x`). With no answer 30 s after it was written it
+    (it has no row for `d`). With no answer 30 s after it was written it
     is discarded the same way, once the server has been heard since the
     write (with nothing heard since, it waits for the reconnect, as
     §5.4 says): the bar says `/kick @bob: dropped, no reply in 30 s;
@@ -2114,7 +2118,7 @@ room, or a joining write you agreed to that is not written yet, waits there,
 nor once the join is confirmed. A deletion then asks `Delete this message?
 y/N` all the same, and the join question follows its `y` when a join has to
 be asked for by then (D§8.6, `d`). A failed joining write that stays makes the
-next one ask again. A retry of a row, by `Enter` or `R`, never asks.
+next one ask again. A retry of a row never asks.
 
 - Slice M3.10k2 (`docs/briefs/M3.10k2.md`) makes an edit, a deletion and a new
   thread join the same way, after the same question; a move and a command do
@@ -2151,9 +2155,9 @@ next one ask again. A retry of a row, by `Enter` or `R`, never asks.
   or `left` says the room is not joined. A written entry is sent again as it
   is, with no join.
 - A join that is refused, or a server without `rooms` at the entry's turn,
-  fails the message with `could not join #x: <why>` (`R` sends the join
+  fails the message with `could not join #x: <why>` (a retry sends the join
   again, an edit or a deletion left there too, and no move or command; a
-  message behind one of those offers no `R`); the reactions waiting before
+  message behind one of those offers no retry); the reactions waiting before
   it go.
   `retry_after` waits and tries again with the same `id`, as a reconnect does
   (N113), and the third one fails. No answer for 30 s while the server is
@@ -2764,7 +2768,8 @@ it"):
   opened) takes its newest known position when first seen as its `T`, and
   saves it: only what comes after marks it (B4, N140). The mark goes, and
   `T` moves to the thread's newest known position and is saved, when a
-  mark read covers it (`m`, `/read`, `/read all`; B5, N140), or when the
+  mark read covers it (`Mark read past them`, `/read`, `/read all`; B5,
+  N140), or when the
   server's read cursor is at or above that position (D§4.5, slice
   M3.8a1). An opened thread is tracked, so it has no mark, and its `T` is
   its `C`, saved as its records come (never from a head its recovery has
@@ -2846,19 +2851,20 @@ Slice M3.10h (`docs/briefs/M3.10h.md`; `internal/client/readroom.go`).
 `history` is asked for a room the user has not joined, with no `room_join`
 (N199). Only an ask does it (`ReadRoom`, or `Retry` on the open room), one
 room at a time, the watched one. The UI asks when `Enter` in the switcher
-opens one, and at `R` (slice M3.10i, `docs/briefs/M3.10i.md`; D§8.4), and
+opens one, at a retry (slice M3.10i, `docs/briefs/M3.10i.md`; D§8.4), and
 when `Enter` on an Apron link opens one (slice M3.10j1,
 `docs/briefs/M3.10j1.md`; D§9.3 "Apron links").
 
-`/refresh` reads the room in view again where it is open to read, through
-the same function as `R` there and with its words (slice M4.1e1,
-`docs/briefs/M4.1e1.md`). It differs from `R` in three cases. While a read
-runs that no key asked for (the open's, or a reconnect's), it says
-`reading again…` and that read's end speaks as if it had asked, where `R`
-says nothing. With an unsent row selected it still reads the room, where `R`
-acts on the row. And typing it ends a link's wait for its message (D§9.3),
-which `R` leaves on. In any other room it says `only in a room not joined`
-(D§8.7).
+`/refresh` reads the room in view again where it is open to read (slice
+M4.1e1, `docs/briefs/M4.1e1.md`), and is the only way with no row selected or on
+an unsent one (the key `R` went in slice M4.1e3, `docs/briefs/M4.1e3.md`): on a
+failure row `Enter` does it too, and on any other `Read the room again` in its
+menu (D§8.6). While a read runs that no key asked for (the
+open's, or a reconnect's), it says `reading again…` and that read's end
+speaks as if it had asked. With an unsent row selected it still reads the
+room. Typing it ends a link's wait for its message (D§9.3), which a retry
+by `Enter` on the failure row leaves on. In any other room it says
+`only in a room not joined` (D§8.7).
 
 - A first read loads the newest page; older pages load on demand. A read
   again pages forward from the position to the page cap, then loads the
@@ -3016,7 +3022,7 @@ fixture that depends on one of these is skipped in the test, with this reason
 | Overtaken, or a floor past `C`: rebuild by paging forward from `F` | Clear, then load the newest page; older pages on demand | No page cap could hold otherwise; §4.3.5 allows either start without a checkpoint (N20) | `history-boundaries` (case `overtaken-checkpoint` of `history.json` is checked for the clear and the new floor, not for `rebuild_from`) |
 | After a failure, the next room record frame rebuilds | Resumes from `C`, which includes the pages applied before the failure (I2d, N67) | `C` is still a true checkpoint (I1), so nothing needs to be fetched twice | `history-recovery-failure` |
 | `retry_after`: apply the pages so far and the buffer, not failed, ask again by itself | A short wait keeps buffering; a long one is `failed` with a delay until the wait is over (D§6.5, N65) | Live records stay visible during a long wait; a short one costs no state change | `history-recovery-failure` (`rate-limited`) |
-| A rejected operation settles and the next one goes | A failed post holds its room's queue until the user acts (D§5.4, V-UX-7); the runner discards it (`x`) when the fixture expects `rejected` | Two posts are never posted in the wrong order | `request-errors` (its sends and its edit run as `TestRequestErrorsSends`) |
+| A rejected operation settles and the next one goes | A failed post holds its room's queue until the user acts (D§5.4, V-UX-7); the runner discards it (`d`) when the fixture expects `rejected` | Two posts are never posted in the wrong order | `request-errors` (its sends and its edit run as `TestRequestErrorsSends`) |
 | Threads never recover on their own | A thread opened once is tracked for the rest of the process | The profile's own MAY | none: `thread-recovery` and `live-checkpoint`'s thread variant, which reconnects, both run (slice M3.7a1, docs/briefs/M3.7a1.md) |
 | A full forward fill, however long | Capped; a gap segment | Decision 3 | none (fixtures stay under the cap) |
 
@@ -3130,7 +3136,7 @@ when it does not read as a URL. The other servers open (N79).
   under the welcome screen's field (the address kept, the notices after
   it) or in the status bar; or `sign-in cancelled`. A sign-in starts a new
   session for the server, which takes over the outbox of the one that
-  ended signed out (its failed posts stay failed until `R`); the sign-in's
+  ended signed out (its failed posts stay failed until a retry); the sign-in's
   `Bare` connection is never adopted (S-L3, N53). While it runs, a
   `SIGINT` cancels the sign-in, not the program. Decided by the user,
   2026-12-09, after the M2.3d2 trial's review:
@@ -3970,8 +3976,8 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     selects its message, and on iOS a tap on an address that is a terminal link
     opens it and does not reach apron-tui.
 
-  On a phone this is the path to the selection keys (`r`, `e`, `+`, `y`,
-  `R`), which are plain letters that a phone keyboard has.
+  On a phone this is the path to the selection keys (`r`, `e`, `+`,
+  `y`), which are plain letters that a phone keyboard has.
   **`Ctrl+Y`, or `/mouse`, toggles capture for the session**, so that the
   terminal's own selection and copy work. The status-bar hint names it:
   `Ctrl+Y select text` while capture is on, `mouse off · Ctrl+Y` while it
@@ -4089,7 +4095,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Member list *(planned)* | `MEMBERS` | `/members` | `Esc`, `q` | |
 | Help | `HELP` | `F1`, `Ctrl+/`, `?` in selection, `/keys` | `Esc`, `q`, `?`, `Ctrl+/` | `/` filters; the scroll keys (`PgUp`/`PgDn`, `Shift+Up`/`Down`) do nothing under it, whichever mode opened it |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor, `/prefs` | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
-| Server panel | `SERVER` | `F3`, `S` in selection and the sidebar cursor, `/log` | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
+| Server panel | `SERVER` | `F3`, `/log` | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
 | Menu (mute, status, pause) | (as below it) | `m` on a room or `s` on a server's heading in the sidebar cursor, `p` in the Preferences | `Esc`, `q`, a choice, `Ctrl+O` or `Ctrl+K` (sending nothing; the switcher opens over the cursor, or in the Preferences' place) | Only `Ctrl+C`, `Ctrl+Y`, `Ctrl+L`, `Ctrl+T`, `Ctrl+O` and `Ctrl+K` work as anywhere: `Ctrl+L` redraws and `Ctrl+T` reconnects, the menu staying open; the other anywhere keys do nothing (D§8.14) |
 | Message menu | `MENU` | `Enter` on a selected row, or a tap on it once selected, but where that tries again (D§8.6; slice M4.1e4, `docs/briefs/M4.1e4.md`) | `Esc`, `q`, a choice, `Ctrl+O` or `Ctrl+K` (the switcher opens); by itself when the selection leaves the message, another room comes into view, or you are signed out or signed in as another | D§8.6 "The message menu" (slice M4.1e2, `docs/briefs/M4.1e2.md`) and "The menu on the other rows" |
 | View | `VIEW` | `v` in selection, `o` | `Esc`, `q`; `v` closes the `v` view, `o` the `o` view | Plain text, no mouse capture but over a picture that moves (D§8.6, D§8.10). Covers the screen above the status bar, whose hint is `q close` (in the `v` view of a message with a file, `p picture · q close` in the text where pictures can be shown, and on a picture `Tab next · p text · q close`, without `Tab next` for a single file and with `Enter try again · ` first after a failure; a picture with more than one size adds `Enter` with the next size and, where it moves, the keys that move it; narrower ones drop parts, D§8.10, and on a picture a live server's guest mark, title and `live` make way for the move and `Enter`, D§8.1), or for `o` `Enter go · y copy · q close` on an Apron link to a joined room (slice M3.10a3) and `Enter read · y copy · q close` on one that opens a room to read (slice M3.10j1) or asks about a room not known (slice M3.10j2), `Enter open · y copy · q close` on a link Enter opens here and else `Enter copy · q close` (`q close` where that has no room; slice M3.10a2); nothing opens over it but a question (Confirm: `Ctrl+C`'s quit question when posts wait in the outbox, a sign-in question), and only `Ctrl+C`, `Ctrl+L` and `Ctrl+T` work as anywhere (slice M2.4f2, B8, B9) |
@@ -4157,7 +4163,11 @@ Bindings that need Alt, Shift+Enter, function keys, `Home`, `End`, PgUp/PgDn,
 fails if an action has only extras, but for four that it names: a word left and
 right, and the start and end of the row on screen, which no key that every
 terminal sends does (slice M4.1b, `docs/briefs/M4.1b.md`; [KEYS.md](KEYS.md),
-"How the keys were chosen"). `Delete` counts as a key that every terminal sends.
+"How the keys were chosen"). Two more, a retry and a move, have no key or
+command of their own: `Enter` and the message menu run a retry, the menu a move
+(D§8.6; slice M4.1e3). `Copy a link` counts as one action with `c`, but that key
+copies only a room's or a server's link: a message's is copied in the message
+menu alone. `Delete` counts as a key that every terminal sends.
 
 | Action | Always arrives | Extra, where the terminal reports it |
 |---|---|---|
@@ -4172,11 +4182,11 @@ terminal sends does (slice M4.1b, `docs/briefs/M4.1b.md`; [KEYS.md](KEYS.md),
 | Commands, keeping your draft | `/` in selection mode and in the sidebar cursor: the command line (D§8.2; slice M4.1a2, `docs/briefs/M4.1a2.md`) | `Alt+/` in the input, as `Esc` then `/` |
 | Scroll the pane | `j`/`k`, `g`/`G`, `Space`/`b` in selection mode; mouse wheel | `PgUp`/`PgDn`, `Shift+Up`/`Shift+Down` |
 | Sidebar cursor | `Left`/`h` in selection mode; in it `Up`/`Down`, `k`/`j`, `g`/`G`, `Enter`, `Right`/`l` (D§8.4) | - |
-| Retry | `Enter` or `R` in selection mode, on a selected failure row, retry notice, or failed message; on another unsent message `R`, or the retry in the menu that `Enter` opens (D§8.6, D§5.4) | - |
-| Discard | `d` or `x` in selection mode, on a selected unsent message (D§5.4; `d` from slice M4.1a1) | - |
+| Retry | `Enter` in selection mode, on a selected failure row, retry notice, or failed message; on another unsent message the retry in the menu that `Enter` opens (D§8.6, D§5.4; slice M4.1e3, `docs/briefs/M4.1e3.md`) | - |
+| Discard | `d` in selection mode, on a selected unsent message (D§5.4; slice M4.1a1) | - |
 | Edit and resend | `e` in selection mode, on a selected unsent message: its text back into the input (D§5.4) | - |
 | Delete | `d` in selection mode, on a selected message of yours, where the server lists `edit` (D§8.6, slice M3.5a3) | - |
-| Move | `M` in selection mode, on a selected message, where the server lists `edit` (D§8.6, slice M3.5a4) | - |
+| Move | `Move to another room…` in the message menu, where the server lists `edit` (D§8.6, slice M3.5a4; the key `M` went in slice M4.1e3) | - |
 | Thread from a message | `t` in selection mode, on a selected message, where the server lists `rooms` (D§8.6, slice M3.7a2) | - |
 | React | `+` in selection mode, on a selected message, where the server lists `reactions` (D§8.6, slice M3.6a2) | - |
 | Help | `?` in selection mode and in the sidebar cursor, `/keys` | `F1`, `Ctrl+/` (also `Ctrl+_`, slice M4.1a1) |
@@ -4186,17 +4196,17 @@ terminal sends does (slice M4.1b, `docs/briefs/M4.1b.md`; [KEYS.md](KEYS.md),
 | Pause notifications | `p` in the Preferences (D§8.14) | - |
 | Mute a room | `m` in the sidebar cursor (D§8.4), `/mute`, `/unmute` | - |
 | Your status | `s` on a server's heading in the sidebar cursor (D§8.4), `/status` | - |
-| Server panel | `S` in selection mode and in the sidebar cursor, `/log` (slice M3.10b); in it `Tab` the next server (D§8.13) | `F3`; in it `Shift+Tab` the previous server |
-| Copy a link | `L` in selection mode, on a message or a row of yours about one, and in the sidebar cursor, on a room, a thread or a server's heading, where `c` does the same (D§8.6, D§8.4, slice M3.10b; `c` there: slice M4.1e1, `docs/briefs/M4.1e1.md`) | - |
+| Server panel | `/log` (slice M3.10b); in it `Tab` the next server (D§8.13) | `F3`; in it `Shift+Tab` the previous server |
+| Copy a link | `Copy link to message` in the message menu, on a message or a row of yours about one (a failed row that `Enter` tries again has no menu); `c` in the sidebar cursor, on a room, a thread or a server's heading (D§8.6, D§8.4, slice M3.10b; `c` there: slice M4.1e1, `docs/briefs/M4.1e1.md`; the key `L` went in slice M4.1e3) | - |
 | Copy | `y` or `c` (slice M4.1a1) in selection mode, on a selected message, notice or row of yours (D§8.6, slice M3.10a1) | - |
-| View | `v` in selection mode, on a selected message, notice or tombstone (D§8.6); in the text `j`/`k`, `Up`/`Down`, `Space`/`b`, `g`/`G` scroll and `p` shows the picture; on a picture `p` shows the text, `Tab`/`Shift+Tab` the next or previous file, `Enter` tries a failed one again and on a shown one with more than one size goes to the next, which the status bar names; on a picture larger than the screen `h`/`j`/`k`/`l`, the arrows, `Space`/`b`, `g`/`G` and the wheel move over it (D§8.10; slices M3.12e1 and M3.12e2) | In the text and on a picture `PgUp`/`PgDn` |
+| View | `v` in selection mode, on a selected message, notice or tombstone (D§8.6): the picture at once where there is one to show, else the text (slice M4.1e3, `docs/briefs/M4.1e3.md`); the menu has `View picture` and `Read as plain text`; in the text `j`/`k`, `Up`/`Down`, `Space`/`b`, `g`/`G` scroll and `p` shows the picture; on a picture `p` shows the text, `Tab`/`Shift+Tab` the next or previous file, `Enter` tries a failed one again and on a shown one with more than one size goes to the next, which the status bar names; on a picture larger than the screen `h`/`j`/`k`/`l`, the arrows, `Space`/`b`, `g`/`G` and the wheel move over it (D§8.10; slices M3.12e1 and M3.12e2) | In the text and on a picture `PgUp`/`PgDn` |
 | Links | `o` in selection mode, on a selected message or notice (D§8.6, slice M3.10a2); in it `j`/`k`, `Up`/`Down` select, `g`/`G` first and last, `Space`/`b` scroll, `Enter` copies and opens, `y` copies, `o` closes | In it `PgUp`/`PgDn` |
 | Open or close image previews | `p` in selection mode, on a message with a file card that has a preview (D§8.10; slice M3.12c2); in the `v` view it switches between the text and the picture (slice M3.12e1) | - |
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
-| Read a room not joined again | `/refresh`, in a room open to read, where `R` does it too (D§6.4; slice M4.1e1, `docs/briefs/M4.1e1.md`) | - |
+| Read a room not joined again | `/refresh`, in a room open to read (D§6.4; slice M4.1e1, `docs/briefs/M4.1e1.md`) | - |
 | Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
 | All you can do with it; retry a failed one | `Enter` in selection mode, on a selected failed row or failure row: tries again at once (D§8.6 "The menu on the other rows"; slice M4.1e4, `docs/briefs/M4.1e4.md`); on every other row, a gap or older row among them: the menu; on a selected message or server notice: the message menu (D§8.6 "The message menu"; slice M4.1e2, `docs/briefs/M4.1e2.md`), whose first row unfolds or folds one over 30 drawn lines (D§8.5 "Long messages"; slice M3.4a2) | - |
-| Mark read past unloaded messages | `/read`, `/read all`; `m` in selection mode, on a selected gap, failure or older row (D§4.5; slice M2.4b) | - |
+| Mark read past unloaded messages | `/read`, `/read all` (D§4.5; slice M2.4b); on a selected gap, failure or older row also `Mark read past them` in the menu (the key `m` went in slice M4.1e3) | - |
 | Input history | `Ctrl+R` (a search popup, as in a shell) | - |
 | Complete | `Tab` opens the popup on a word it completes (slice M3.1c1); while it is open, `Up`/`Down`, `Ctrl+P`/`Ctrl+N`, `Tab` move, `Enter` chooses (puts the name and a space in the draft, sends nothing; sends when the text is the name; on most commands that take no words, data in the binding table (`/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`, `/unmute`, `/read`, `/read all`), it runs it at once with nothing after the cursor, after which `Enter` does nothing for 500 ms, slice M4.1a2, `docs/briefs/M4.1a2.md`; the hint says `Enter run` then; a choice past the draft's limit is not put in and the popup stays open, D§4.6), `Esc` closes it and keeps the text | `Shift+Tab` moves up |
 | Delete backward (in the input) | `Backspace`, `Ctrl+H` (some terminals send `^H` for Backspace) | - |
@@ -4277,7 +4287,7 @@ terminal sends does (slice M4.1b, `docs/briefs/M4.1b.md`; [KEYS.md](KEYS.md),
   whole line; recalled anywhere else it is unchanged (slice M3.7a2, B5,
   B8). A line Enter
   refused (a server without commands, too long, no room, not
-  signed in) is not; a post that later fails, or is discarded with `x`,
+  signed in) is not; a post that later fails, or is discarded with `d`,
   stays. One history per room, keyed by the server's normalized address
   (as the token store keys it), the account's `user_id` on it and the
   room id; a post without a room (the placeholder pane of a server
@@ -4671,12 +4681,12 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   whose `Enter` also lands in selection mode, and a
   terminal narrowed under 60 columns while the cursor is out goes back to
   selection mode. The badge is `ROOMS`, in cyan.
-  `L` copies a link (A.4; D§9.3 "Apron links") to the room or thread under the
+  `c` copies a link (A.4; D§9.3 "Apron links") to the room or thread under the
   cursor (`copied a link to #ops`, a thread's name with its room), or to the
   server on its heading (`copied a link to Chat Example`); the cursor stays
-  (slice M3.10b, `docs/briefs/M3.10b.md`). `c` does the same there; no hint
-  names either key, and the help lists both (slice M4.1e1,
-  `docs/briefs/M4.1e1.md`).
+  (slice M3.10b, `docs/briefs/M3.10b.md`; `c`: slice M4.1e1,
+  `docs/briefs/M4.1e1.md`). No hint names the key, and the help lists it.
+  `L` and `S` do nothing here since slice M4.1e3 (`docs/briefs/M4.1e3.md`).
 - **Scrolling.** With more rows than fit, the sidebar keeps its focus row
   in view: the cursor's in `ROOMS`, else the current room's. It moves from
   where it was only as far as that row needs. Where rooms are cut off, the
@@ -4740,7 +4750,7 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 | Reactions row `👍 2  [🎉 1]` | Reaction sets (§4.7). My own reactions are in brackets, a glyph rather than color (D§8.1). A key that is not an emoji shows as its text, such as `:partyparrot: 1`. That is the terminal's form of §4.7's "placeholder, with the key as its hover text": there is no hover. Who reacted is listed in the `v` view (D§8.6), not in the pane. | `reactions` | Row hidden |
 | Notices | `~server`, `~room`, `~private` (A.1) styled as notices; `~private` is transient. A notice has its own header naming the sender ID, never its free-text name: `~server`, `~room`, `~private (only you)`, in a color of its own; its text is italic and behind the gutter like any message (M2.2d mockup). | - | - |
 | Newer messages below | Scrolled up in selection mode, the pane does not move when messages arrive; its last row says `↓ 2 newer messages · G`, right-aligned, in reverse video, counting those that arrived since the newest was last in view. It goes when they come into view. Back to the input (`i`, `Esc`) goes to the newest message (M2.2d mockup). | - | - |
-| Long messages | A message or notice whose body is over 30 lines as drawn at the pane's width (the text wrapped, the file cards (D§8.10) and embed labels, and an `(edited)` line of its own; not the reply quote, the link quotes, a preview's rows (D§8.10), the header or the reactions) is folded: the pane draws the quote, the first 10 body lines, a dim row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`; behind the gutter, `▶` and the tint when selected) and then the reactions row. Your own messages and the server's notices (`~server`, `~room`, `~private`) fold by the same rule; an outbox row (a post that waits, or one sent whose message the room lacks), a tombstone, a state row, a command's echo and the client's own notices never do. Folded, the body lines past the tenth are hidden with all they hold, the file cards' rows, the embed labels and the `(edited)` mark among them, until it is unfolded or shown with `v` (N170). The message menu's first row, `Unfold` or `Fold` (D§8.6; slice M4.1e2, `docs/briefs/M4.1e2.md`), unfolds it and folds it again: `Enter` twice, or a second tap on its header, body or marker row and a tap on the row (a tap on its reply quote or its reactions row keeps its own action: the quoted message, or who reacted; one on a card's preview hint is `p`, D§8.10). Unfolding keeps the view's top row, so the header stays on its screen row and the rest runs down past the pane's bottom (a pane at its newest rows is held there, and a message that arrives brings the `↓ newer` row); folding again puts the view back where it was before the unfold when it has not moved since (`p`, and a preview's picture or failure that comes with the header in view, count as a move: slice M3.12c2, B17), else keeps the header's screen row, or makes the header the top row when it is above the view. The state is the set of messages unfolded, by room and message (a message's `message_id`, a notice's place), for the run: it holds across width changes, room switches, a reconnect and a new snapshot, and is not saved, so a restart folds again; a message of 30 lines or fewer at the current width is drawn whole and has no `Unfold` row. `j`/`k` treat a folded message as one stop, and `v` shows it whole (slice M3.4a2, `docs/briefs/M3.4a2.md`, B1 to B10). | - | - |
+| Long messages | A message or notice whose body is over 30 lines as drawn at the pane's width (the text wrapped, the file cards (D§8.10) and embed labels, and an `(edited)` line of its own; not the reply quote, the link quotes, a preview's rows (D§8.10), the header or the reactions) is folded: the pane draws the quote, the first 10 body lines, a dim row `… 42 more lines · Enter` (ASCII `... 42 more lines - Enter`; behind the gutter, `▶` and the tint when selected) and then the reactions row. Your own messages and the server's notices (`~server`, `~room`, `~private`) fold by the same rule; an outbox row (a post that waits, or one sent whose message the room lacks), a tombstone, a state row, a command's echo and the client's own notices never do. Folded, the body lines past the tenth are hidden with all they hold, the file cards' rows, the embed labels and the `(edited)` mark among them, until it is unfolded or shown as text: with `v`, or, where `v` shows the message's picture, with `Read as plain text` in its menu (N170; slice M4.1e3, `docs/briefs/M4.1e3.md`). The message menu's first row, `Unfold` or `Fold` (D§8.6; slice M4.1e2, `docs/briefs/M4.1e2.md`), unfolds it and folds it again: `Enter` twice, or a second tap on its header, body or marker row and a tap on the row (a tap on its reply quote or its reactions row keeps its own action: the quoted message, or who reacted; one on a card's preview hint is `p`, D§8.10). Unfolding keeps the view's top row, so the header stays on its screen row and the rest runs down past the pane's bottom (a pane at its newest rows is held there, and a message that arrives brings the `↓ newer` row); folding again puts the view back where it was before the unfold when it has not moved since (`p`, and a preview's picture or failure that comes with the header in view, count as a move: slice M3.12c2, B17), else keeps the header's screen row, or makes the header the top row when it is above the view. The state is the set of messages unfolded, by room and message (a message's `message_id`, a notice's place), for the run: it holds across width changes, room switches, a reconnect and a new snapshot, and is not saved, so a restart folds again; a message of 30 lines or fewer at the current width is drawn whole and has no `Unfold` row. `j`/`k` treat a folded message as one stop, and its text in the view is whole (slice M3.4a2, `docs/briefs/M3.4a2.md`, B1 to B10). | - | - |
 | "New messages" divider | Read cursor `R` (D§4.5). A heavy red rule across the pane with `new messages` at its right, `━` (ASCII `=`), after a blank row and before the first unread message's header (M2.2f mockup, decision 2A). | - | Local cursor |
 | Gap, older, start, discarded, no-history rows | D§4.4 | `history` | - |
 | Loading | `loading…` until the room's first page arrives | `history` | - |
@@ -4753,22 +4763,24 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 |---|---|---|
 | Command error, permission error (`forbidden` on edit, delete, join, post) | `"/edit" refused: <message>`, the server's `message` sanitized after a prefix of ours that names the command (D§9.2). A failed command's text returns to the input. | - |
 | Any other error reply, including a code the client does not know (§1.1 allows codes beyond its table) | `server error: <message>`, the message through `sanitize.Line`, in the room of the request, else in the server log, as an error that replies to no request is (D§4.6, N93). A failed read is that read's failure (D§5.3), and shows the message this way when the failure row does not. A failed write fails its outbox entry with the message (D§5.4): a message's row shows `failed: <message>`, and any other write shows this notice. Not shown: a refusal that a capability fallback expects (`unsupported` where D§6.7 has a fallback, the history probe of N6, `unsupported` to `room_list` of N62), which is logged. | - |
-| Request timed out | `"/kick" timed out — Enter to retry` | `Enter`, `R` |
-| History failure | `history unavailable: <message> — Enter to retry`, as well as the failure row (D§4.4): the row marks where messages may be missing, the notice gives the server's reason and stays near the input. `Enter` and `R` work on either (M2.2e mockup; slice M4.1e4). | `Enter`, `R` |
+| Request timed out | `"/kick" timed out — Enter to retry` | `Enter` |
+| History failure | `history unavailable: <message> — Enter to retry`, as well as the failure row (D§4.4): the row marks where messages may be missing, the notice gives the server's reason and stays near the input. `Enter` works on either (M2.2e mockup; slice M4.1e4). | `Enter` |
 | Text too large | `message is 310 KiB; the limit is 256 KiB` | - |
 | Identity change, token advice, guest notice | D§5.7, D§7.2 | - |
 | A server, not a room: not connected and why (N79), another protocol version (spec 3.1), a token that could not be saved (D§7.6) | `dev box is not connected: <reason>`, `Old Chat speaks Apron v12; some features may not work`, the `Warning` text. Once, in the room in view, or in the first room of that server opened. The sidebar keeps `not connected`. With no room at all, the reason is in the middle of the pane (M2.2e mockup). | - |
 
-`R` acts on the selected notice, failure row, or pending row in selection
+A retry (`Enter`, or the menu's retry) acts on the selected notice, failure
+row, or pending row in selection
 mode; selection mode stops on those rows and on notices, and skips the
 other local rows. While one is selected, the status bar hint starts with
 `Enter retry` (slice M4.1e4, `docs/briefs/M4.1e4.md`). When the session is too
-busy to take a history retry (its command queue is full), `R` runs nothing, the
+busy to take a history retry (its command queue is full), a retry runs
+nothing, the
 row keeps offering its retry, and the status bar says `not retried: too busy;
 press Enter again`, in the plain style, live or between connections (not after
-the session ended, below) (N95). After the session ended (`Closed`), `R` (on
-this row and on an outbox row that offers `R`) asks nothing: the row keeps
-offering `R`, and the bar says `<server> is not signed in: nothing sent`, in
+the session ended, below) (N95). After the session ended (`Closed`), a retry
+(of this row and of an outbox row that offers one) asks nothing: the row keeps
+offering it, and the bar says `<server> is not signed in: nothing sent`, in
 the warning style (the table of D§8.7). That case is only defensive: no room is
 in view then (D§8.7). A signed-out server's rows are out of view until it signs
 in again.
@@ -4795,33 +4807,44 @@ link` (`o`), `Reply` (`r`), `React…` (`+`), `Start a thread` (`t`), `Copy text
 message`, `Move to another room…`, and in a room open to read `Read the room
 again`. What can never be done to the message is left out; what is refused only
 for now stays, and choosing it says why. The rows stay as they were when it
-opened, but for the words of the fold row, `p`'s and `v`'s, which follow what
-the key would do now. Choosing a row closes the menu and does what the row's key
+opened, but for the words of the fold row and of `p`'s, which follow what the
+key would do now. Choosing a row closes the menu and does what the row's key
 does, checked then. The keys that move stop at both ends, `y` is `c`, a capital
-acts as its small letter, and `1` to `9` choose the first nine rows. After an
-`Enter` chose a row, another within a second does nothing, unless another key, a
-paste, a click or the wheel came between; so does one in `MESSAGES` within a
-second of an `Enter` that came there from another mode (`ROOMS`, the switcher, a
-question, the reaction picker), or that closed a mute or status menu over them
-(opened in `ROOMS`, before the terminal became too narrow for the sidebar), as
-after a followed link (D§9.3): held down, it opens no menu. Each starts the
-second again. Opening the menu makes the message and the room the user's choice:
-neither a view that comes late nor a room list moves them. A `/join` or an
-`/add-server` that waits to show its room waits while the menu is open, and a
-choice of `Reply`, `Edit` or `Start a thread` that is not refused ends that
-wait. The menu closes by itself, saying nothing, when the selection is no longer
-on its message, another room comes into view, or you are signed out or signed in
-as another. For half a second after that, while `MESSAGES` is on top, the keys
-it takes (letters, digits, `+`, `Enter`, `Esc` and the moving keys) and a tap on
-the messages, or one pressed then, do nothing; the wheel scrolls, and the first
-other key ends it. The other rows' menu is below.
+acts as its small letter (so `R` is `Reply`), and `1` to `9` choose the first
+nine rows. After an `Enter` chose a row, another within a second does nothing,
+unless another key, a paste, a click or the wheel came between; so does one in
+`MESSAGES` within a second of an `Enter` that came there from another mode
+(`ROOMS`, the switcher, a question, the reaction picker), or that closed a mute
+or status menu over them (opened in `ROOMS`, before the terminal became too
+narrow for the sidebar), as after a followed link (D§9.3): held down, it opens
+no menu. Each starts the second again. Opening the menu makes the message and
+the room the user's choice: neither a view that comes late nor a room list moves
+them. A `/join` or an `/add-server` that waits to show its room waits while the
+menu is open, and a choice of `Reply`, `Edit` or `Start a thread` that is not
+refused ends that wait. The menu closes by itself, saying nothing, when the
+selection is no longer on its message, another room comes into view, or you are
+signed out or signed in as another. For half a second after that, while
+`MESSAGES` is on top, the keys it takes (letters, digits, `+`, `Enter`, `Esc`
+and the moving keys) and a tap on the messages, or one pressed then, do nothing;
+the wheel scrolls, and the first other key ends it. The other rows' menu is
+below.
+
+**A picture from the menu and from `v`** (slice M4.1e3,
+`docs/briefs/M4.1e3.md`). Where `v` would show a picture, the menu has `View
+picture` (`v`) and, after `Delete`, `Read as plain text` without a letter,
+which opens the text and fetches nothing; elsewhere `Read as plain text`
+has `v`. Both rows keep their words and what they do while the menu is open:
+`View picture`, where `v` would by then open the text, opens nothing and
+says `no preview in this message` or `no preview: this terminal can't show
+one`, and on a screen too small closes the menu and does no more. The
+letters `L`, `M`, `R`, `x`, `S` and `m` are not keys on a message or a row.
 
 **The menu on the other rows** (slice M4.1e4, `docs/briefs/M4.1e4.md`).
 `Enter`, or a second tap, on a gap, an older row, a row just sent and a
 command's echo opens the same box, and on an unsent row too: queued, joining,
 rate limited, sending, with no reply, held behind another, or failed with no
-retry. On a failed row that `R` would send again, on the failure row and on its
-notice, `Enter` does at once what `R` does (while a read runs that no key asked
+retry. On a failed row that a retry would send again, on the failure row and on
+its notice, `Enter` retries at once (while a read runs that no key asked
 for it says `reading again…`, as `/refresh` does), unless that would send
 anything as another account: then the menu opens. After it, as after a choice,
 an `Enter` within a second does nothing, nor does a tap on that row, unless the
@@ -4872,19 +4895,19 @@ a middle trim keeps (D§4.6).
 | Key | Action | Protocol | Capability | Fallback |
 |---|---|---|---|---|
 | `r` | Reply | The next `message`, or `command`, carries a bare `reply_to: {message_id}` (§3.5.4, §4.1) | - | - |
-| `e` | Edit own message | In a room open to read, Enter on a changed text asks y/N before it joins and saves (slice M3.10k2, `docs/briefs/M3.10k2.md`; D§5.4). `message` with `message_id`, `room_id`, and every client field of the latest snapshot **except `ext`**, `body.text` replaced; embeds go back with their `embed_id`; `reply_to` bare (§4.4, §4.8.2, §4.13). Built in M3.5a2 (`docs/briefs/M3.5a2.md`): the EDIT mode (D§8.2); `body.mentions` is worked out again from the new text by a post's rule (M3.3a1), an empty list removing them. The text `e` loads is the message's `body.text` with only removals, but for line ends (N177): escape sequences whole, controls other than line breaks and tabs, bidirectional controls, U+FEFF, the prepended concatenation marks (U+0600 and its kind, which other clients may show), the marks past the limit, and a character that would join a cluster after it at a line's end go, with no `␛` or `◌` put in their place; `\r\n`, a lone `\r`, U+2028 and U+2029 are each one line break (`\r` the only one Block doesn't make one); a tab stays. When that differs from `body.text` in more than those line ends, the status bar warns once, `hidden characters removed`, as the EDIT mode opens (`too long to edit here` wins for a text too long, and `e edit again` on a save that may have been written says that instead). The same load serves `e edit again` and Up with `up_edits_last`. Refused, in this order and changing nothing else, with `can't edit a deleted message`, `can't edit someone else's message`, `not connected yet` (before the server's first server frame), `this server doesn't allow editing`, `still streaming; edit when it ends` (a live `append` or `terminal` embed in the latest snapshot: an `append` embed until it is removed, a `terminal` one while it has its `url` or, waiting for its writer, has neither `url` nor kept `output`, spec 4.8.5 and 4.8.6; an `upload` does not count), and, with a delete of it pending, `still deleting this message`, or failed when it may have been written, `may be deleted already — d on the row under it discards the delete` (M3.5a3: an edit behind it could only fail, or save over its tombstone), with an edit of it pending, `still saving your edit` (a pending or failed move of it is no refusal: the edit waits behind it); `too long to edit here` when the text does not fit the input. A pending save is a dim row under the message, `saving…` (`saving… (offline)` while queued and the server is not live), the message keeping the server's text until its snapshot arrives; a failed one says `failed: changed meanwhile — e edit again · d discard` (`e` opens the edit on the message's current text), `failed: deleted meanwhile`, `failed: this server doesn't allow editing now`, `failed: the message is no longer loaded`, or the outbox's words with `Enter retry · d discard · e edit again` (a save made as another user has `Enter actions · d discard`, and `Send as @you` in its menu: the message is not yours to edit). `e edit again` is refused as `e` on the message is, before the failed save is discarded, and says so when the save may have been written. A save whose message the pane lacks is a row at the bottom, as an unsent post's, whose `x` discards it and `e` puts its text into the input as a draft, not an edit, so a tab in it becomes a space as in any draft (N177). A save counts in `N unsent` and in the quit question. | `edit` | The help's `e` is two rows, "Edit unsent message" always and "Edit your message" only while the focused room's server lists `edit`; the key is refused with `this server doesn't allow editing` |
-| `d` | Delete own | Inline confirm `Delete this message? y/N`, then `message {message_id, room_id, reply_to?, deleted: true}` (§4.4). Built in M3.5a3 (`docs/briefs/M3.5a3.md`). In a room open to read it asks the one question before the join, `deleting joins #x, …: join and delete? y/N`, in place of `Delete this message?` (slice M3.10k2, `docs/briefs/M3.10k2.md`). Where no join question is due (D§5.4: one is on its way, or the join is confirmed) it asks `Delete this message? y/N` there too, and if at its `y` a join would have to be asked for after all (the one on its way was refused), the join question follows. On an unsent row it asks nothing and drops the row at once, as `x` does (D§5.4; slice M4.1a1, `docs/briefs/M4.1a1.md`), but not when the selection came to that row by itself, or a question or the reaction picker closed, less than 1 s before (`discardWait`). A `d` that did nothing there starts the second again, so a `d` held down drops one row, unless a repeat comes a second or more after the last. A key or a tap that moves the selection ends the wait after a row went, but not the second after a question or the picker closed. Refused, in this order and changing nothing else: `already deleted`, `can't delete someone else's message`, `not connected yet`, `this server doesn't allow deleting`, `finish or Esc the edit first` (the message the EDIT mode edits), `still saving your edit`, `still deleting this message`; nothing on any row that is no message (a notice, state, gap, older, failure, divider, sent or command row). A live `append` or `terminal` embed is no refusal, nor is an EDIT mode on another message. A message with a failed save of it asks too, and `y` discards that save first. The confirm is `Delete this message? y/N` in the status bar at every width (Confirm, D§8.2): any key but `y` says `not deleted`, and `y` acts on the message asked about, checking again first (`already deleted`, `nothing sent: you are signed in as another account now`, `this server doesn't allow deleting`, `<server> is not signed in: nothing deleted`). A pending delete is a dim row under the message, `deleting…` (`deleting… (offline)` while queued and the server is not live), with `d discard`, until the tombstone arrives; the selection stays on the message. A failed one says `failed: this server doesn't allow deleting now` (`; it may have deleted already` when it may have been written) or `failed: the message is no longer loaded`, with `Enter actions · d discard`, or the outbox's words with `Enter retry · d discard` (`Enter actions · d discard` for one made as another user than you now: a retry would delete that user's message as you; while such a delete is in a room's queue, a retry of any failed or held row of that queue is refused with `discard the failed one made as another user first`, as it sends every failed entry of the queue again); never `e`, and never `changed meanwhile`. A delete whose message the pane lacks is a row at the bottom with the message's text dim and the same words, and `Enter actions · d discard`: no retry, no `e`. A written delete cannot be undone with this client (N171). | `edit` | The help's "Delete your message" is listed only while the focused room's server lists `edit` (hidden before its first server frame); the key is refused with `this server doesn't allow deleting` |
-| `M` | Move a message | `message {message_id, room_id: <destination>, body, reply_to?}`, built as an edit is from the latest snapshot, its text unchanged (§4.4: a save with a different `room_id` moves the message; the destination is a room of the same server that the caller can see). Built in M3.5a4 (`docs/briefs/M3.5a4.md`): `M` opens the room switcher as a picker, `Move to <query>`: the same box and widths, over the joined rooms and threads of the message's server but the message's own room, named as the switcher names them, no `not joined` listing; Enter moves the message to the room under the ▶, with no confirm, also from a private room to a public one; Esc, Ctrl+O and Ctrl+K close it saying nothing. Any message may be tried: the server decides who may move what, and its refusal (`denied`) is the failure row (N175). Refused, in this order and changing nothing else: on an unsent post's row or a save's row `not sent — d discards it`, then `can't move a deleted message`, `not connected yet`, `this server doesn't allow moving`, `finish or Esc the edit first`, `still saving your edit`, `still deleting this message`, `still moving this message`, `may be deleted already — d on the row under it discards the delete` and `no other room to move to`; nothing on any row that is no message. A failed save of the message does not refuse, except a failed delete that may have been written; Enter discards a failed move of it first, and a later `y` on `d` discards it as a failed edit or delete. Enter acts on the message `M` was pressed on, checking again first (`can't move a deleted message`, `nothing sent: you are signed in as another account now`, `this server doesn't allow moving`, `<server> is not signed in: nothing moved`). A pending move is a dim row under the message, `moving to #ops…` (`moving to #ops… (offline)` while queued and the server is not live; the destination as the picker named it), with `d discard`; the selection stays on the message. A failed one says `failed: deleted meanwhile`, `failed: this server doesn't allow moving now` (`; it may have moved already`), `failed: the message is no longer loaded`, each with `Enter actions · d discard`, or the outbox's words with `Enter retry · d discard` (`Enter actions · d discard` for one made as another user than you now, which also keeps its queue's failed and held rows from being retried); never `e`. A move whose message the pane lacks is a row at the bottom with the message's text dim. When it is done you stay in the room: the message leaves its view, the ▶ goes to the nearest newer row (else older), and the bar says `moved to #ops`, dim, for 10 s or until the next key; if the server answered but the message is still in its room (N176) it warns `not moved: the server kept the message in #design`, judged from the room's view: a move done after you left the room says `moved to #ops`, the view it had being stale. | `edit` | The help's "Move a message" is listed only while the focused room's server lists `edit` (hidden before its first server frame); the key is refused with `this server doesn't allow moving` |
+| `e` | Edit own message | In a room open to read, Enter on a changed text asks y/N before it joins and saves (slice M3.10k2, `docs/briefs/M3.10k2.md`; D§5.4). `message` with `message_id`, `room_id`, and every client field of the latest snapshot **except `ext`**, `body.text` replaced; embeds go back with their `embed_id`; `reply_to` bare (§4.4, §4.8.2, §4.13). Built in M3.5a2 (`docs/briefs/M3.5a2.md`): the EDIT mode (D§8.2); `body.mentions` is worked out again from the new text by a post's rule (M3.3a1), an empty list removing them. The text `e` loads is the message's `body.text` with only removals, but for line ends (N177): escape sequences whole, controls other than line breaks and tabs, bidirectional controls, U+FEFF, the prepended concatenation marks (U+0600 and its kind, which other clients may show), the marks past the limit, and a character that would join a cluster after it at a line's end go, with no `␛` or `◌` put in their place; `\r\n`, a lone `\r`, U+2028 and U+2029 are each one line break (`\r` the only one Block doesn't make one); a tab stays. When that differs from `body.text` in more than those line ends, the status bar warns once, `hidden characters removed`, as the EDIT mode opens (`too long to edit here` wins for a text too long, and `e edit again` on a save that may have been written says that instead). The same load serves `e edit again` and Up with `up_edits_last`. Refused, in this order and changing nothing else, with `can't edit a deleted message`, `can't edit someone else's message`, `not connected yet` (before the server's first server frame), `this server doesn't allow editing`, `still streaming; edit when it ends` (a live `append` or `terminal` embed in the latest snapshot: an `append` embed until it is removed, a `terminal` one while it has its `url` or, waiting for its writer, has neither `url` nor kept `output`, spec 4.8.5 and 4.8.6; an `upload` does not count), and, with a delete of it pending, `still deleting this message`, or failed when it may have been written, `may be deleted already — d on the row under it discards the delete` (M3.5a3: an edit behind it could only fail, or save over its tombstone), with an edit of it pending, `still saving your edit` (a pending or failed move of it is no refusal: the edit waits behind it); `too long to edit here` when the text does not fit the input. A pending save is a dim row under the message, `saving…` (`saving… (offline)` while queued and the server is not live), the message keeping the server's text until its snapshot arrives; a failed one says `failed: changed meanwhile — e edit again · d discard` (`e` opens the edit on the message's current text), `failed: deleted meanwhile`, `failed: this server doesn't allow editing now`, `failed: the message is no longer loaded`, or the outbox's words with `Enter retry · d discard · e edit again` (a save made as another user has `Enter actions · d discard`, and `Send as @you` in its menu: the message is not yours to edit). `e edit again` is refused as `e` on the message is, before the failed save is discarded, and says so when the save may have been written. A save whose message the pane lacks is a row at the bottom, as an unsent post's, whose `d` discards it and `e` puts its text into the input as a draft, not an edit, so a tab in it becomes a space as in any draft (N177). A save counts in `N unsent` and in the quit question. | `edit` | The help's `e` is two rows, "Edit unsent message" always and "Edit your message" only while the focused room's server lists `edit`; the key is refused with `this server doesn't allow editing` |
+| `d` | Delete own | Inline confirm `Delete this message? y/N`, then `message {message_id, room_id, reply_to?, deleted: true}` (§4.4). Built in M3.5a3 (`docs/briefs/M3.5a3.md`). In a room open to read it asks the one question before the join, `deleting joins #x, …: join and delete? y/N`, in place of `Delete this message?` (slice M3.10k2, `docs/briefs/M3.10k2.md`). Where no join question is due (D§5.4: one is on its way, or the join is confirmed) it asks `Delete this message? y/N` there too, and if at its `y` a join would have to be asked for after all (the one on its way was refused), the join question follows. On an unsent row it asks nothing and drops the row at once (D§5.4; slice M4.1a1, `docs/briefs/M4.1a1.md`), but not when the selection came to that row by itself, or a question or the reaction picker closed, less than 1 s before (`discardWait`). A `d` that did nothing there starts the second again, so a `d` held down drops one row, unless a repeat comes a second or more after the last. A key or a tap that moves the selection ends the wait after a row went, but not the second after a question or the picker closed. Refused, in this order and changing nothing else: `already deleted`, `can't delete someone else's message`, `not connected yet`, `this server doesn't allow deleting`, `finish or Esc the edit first` (the message the EDIT mode edits), `still saving your edit`, `still deleting this message`; nothing on any row that is no message (a notice, state, gap, older, failure, divider, sent or command row). A live `append` or `terminal` embed is no refusal, nor is an EDIT mode on another message. A message with a failed save of it asks too, and `y` discards that save first. The confirm is `Delete this message? y/N` in the status bar at every width (Confirm, D§8.2): any key but `y` says `not deleted`, and `y` acts on the message asked about, checking again first (`already deleted`, `nothing sent: you are signed in as another account now`, `this server doesn't allow deleting`, `<server> is not signed in: nothing deleted`). A pending delete is a dim row under the message, `deleting…` (`deleting… (offline)` while queued and the server is not live), with `d discard`, until the tombstone arrives; the selection stays on the message. A failed one says `failed: this server doesn't allow deleting now` (`; it may have deleted already` when it may have been written) or `failed: the message is no longer loaded`, with `Enter actions · d discard`, or the outbox's words with `Enter retry · d discard` (`Enter actions · d discard` for one made as another user than you now: a retry would delete that user's message as you; while such a delete is in a room's queue, a retry of any failed or held row of that queue is refused with `discard the failed one made as another user first`, as it sends every failed entry of the queue again); never `e`, and never `changed meanwhile`. A delete whose message the pane lacks is a row at the bottom with the message's text dim and the same words, and `Enter actions · d discard`: no retry, no `e`. A written delete cannot be undone with this client (N171). | `edit` | The help's "Delete your message" is listed only while the focused room's server lists `edit` (hidden before its first server frame); the key is refused with `this server doesn't allow deleting` |
+| menu | Move a message | `message {message_id, room_id: <destination>, body, reply_to?}`, built as an edit is from the latest snapshot, its text unchanged (§4.4: a save with a different `room_id` moves the message; the destination is a room of the same server that the caller can see). Built in M3.5a4 (`docs/briefs/M3.5a4.md`): the menu's `Move to another room…` (the key `M` went in slice M4.1e3) opens the room switcher as a picker, `Move to <query>`: the same box and widths, over the joined rooms and threads of the message's server but the message's own room, named as the switcher names them, no `not joined` listing; Enter moves the message to the room under the ▶, with no confirm, also from a private room to a public one; Esc, Ctrl+O and Ctrl+K close it saying nothing. Any message may be tried: the server decides who may move what, and its refusal (`denied`) is the failure row (N175). Refused, in this order and changing nothing else: on an unsent post's row or a save's row `not sent — d discards it`, then `can't move a deleted message`, `not connected yet`, `this server doesn't allow moving`, `finish or Esc the edit first`, `still saving your edit`, `still deleting this message`, `still moving this message`, `may be deleted already — d on the row under it discards the delete` and `no other room to move to`; nothing on any row that is no message. A failed save of the message does not refuse, except a failed delete that may have been written; Enter discards a failed move of it first, and a later `y` on `d` discards it as a failed edit or delete. Enter acts on the message the menu was opened on, checking again first (`can't move a deleted message`, `nothing sent: you are signed in as another account now`, `this server doesn't allow moving`, `<server> is not signed in: nothing moved`). A pending move is a dim row under the message, `moving to #ops…` (`moving to #ops… (offline)` while queued and the server is not live; the destination as the picker named it), with `d discard`; the selection stays on the message. A failed one says `failed: deleted meanwhile`, `failed: this server doesn't allow moving now` (`; it may have moved already`), `failed: the message is no longer loaded`, each with `Enter actions · d discard`, or the outbox's words with `Enter retry · d discard` (`Enter actions · d discard` for one made as another user than you now, which also keeps its queue's failed and held rows from being retried); never `e`. A move whose message the pane lacks is a row at the bottom with the message's text dim. When it is done you stay in the room: the message leaves its view, the ▶ goes to the nearest newer row (else older), and the bar says `moved to #ops`, dim, for 10 s or until the next key; if the server answered but the message is still in its room (N176) it warns `not moved: the server kept the message in #design`, judged from the room's view: a move done after you left the room says `moved to #ops`, the view it had being stale. | `edit` | The menu's row is there only where the server lists `edit`; choosing it where it no longer does is refused with `this server doesn't allow moving` |
 | `+` | React | The picker; then `reactions {message_id, emojis}` with my complete new set (§4.7). Built in M3.6a2 (`docs/briefs/M3.6a2.md`; the write is M3.6a1's, §5.4): `+` opens the REACT mode, a box drawn with the one box above the input, `react to <author>` with `Esc close`, my recent emojis on `1`–`5` (first 👍 ❤️ 😂 🎉 👀, a pick moves to the front, one list for the run and every server, never saved), the hint `1–5 pick · : search · Esc close` (no `: search` where `:` is refused), and a dim ` : search` row under the recent emojis. A digit sends the emoji as an add, or as a remove when it is in my set as it will be (the held set with the message's pending reactions applied in order, `client.MySet.WillBe`; marked `[👍]`), and closes the picker; the selection stays on the message. In a room open to read a pick, here or in the search, asks y/N before it joins and sends (slice M3.10k3, `docs/briefs/M3.10k3.md`; D§5.4 "A write that joins first"). On the recent line every other key, and a tap, does nothing, but `:`, which starts the search, and `Ctrl+C` and `Ctrl+L`, which work as anywhere (N180). The search (built in M3.6a3, `docs/briefs/M3.6a3.md`): the recent line turns dim and a query line under it starts with `:`; its first row is the emoji with a name in gemoji's table (M3.1c3's) equal to the text, on the message or not, so custom keys can't hide it; then come the message's own reactions, then the table's names, in each group the names that start with the text before those that only hold it, own ones in the reactions row's order, the table's in byte order, one row per emoji, at most 8; case is ignored, one closing `:` changes nothing, and a key that draws as nothing or only as blanks is left out. A bare `:` lists the message's own reactions, or `type an emoji's name` with none; nothing found says `no match`. A row is the emoji and its `:name:`, or the text of a key the table lacks, in double quotes unless it is one emoji (👍🏽) or a plain `:name:` (ASCII letters, digits, `_`, `+`, `-`), so that a key whose text is `💯 :100:` can't pass for 💯's row (B5; the quotes are only drawn); it is marked in brackets when it is in my set as it will be, with a dim `on this message` on an own one; a narrow box cuts the name, to no less than 8 cells, before that note goes, a cut key keeping its closing quote. The rows are worked out when the query changes and hold still until it changes again, the marks staying live. `Up`, `Ctrl+P`, `Shift+Tab` and `Down`, `Ctrl+N`, `Tab` move the `▶`, around the ends; `Enter` (and `Ctrl+J` where the completion popup takes it as `Enter`) picks, with the same checks and the same send as a digit; `Backspace` or `Ctrl+H` deletes a character, on a bare `:` returning to the recent line; any other text joins the query, up to 64 characters; a paste joins it by its first line and never picks, and on the recent line one that starts with `:` starts the search. A picked emoji the table has moves to the front of the recent list, a key it lacks does not. The hint is `Enter pick · ↑↓ move · Esc close`, or `Esc close` with no row to pick or no room for the box; the cursor stands at the query's end. Opening the picker makes the room in view your choice, so that a room list that arrives can't move the view under it. Where the emojis are wider than the box, the spaces between them go, and on a pane under four rows no box is drawn, the keys working (N180). On a pane of 6 rows or more the search's box holds the dim recent line, the query and as many rows as fit, scrolled to the `▶`; on 5, the query and one row; on 4 or fewer `:` is refused (`no room to search here`), and a pane that shrinks under 5 while searching keeps the query, draws no box and refuses `Enter` with the same words; on 4 the box holds the recent line alone (N180). The picker closes when its room leaves the list. Refused, in this order and changing nothing else: `can't react to a deleted message`, `not connected yet`, `this server doesn't allow reactions`, `can't react: this message has more reactions than the client keeps`, `can't react: later history isn't loaded` (`can't react: history not loaded` where the status bar can't hold the long text whole; N179, D§5.4; loading the history lifts it, but at the memory limit, where the earlier messages row loads nothing, and for a message moved with my set held, not empty, from its old room, which that room's later history or a new record of my set lifts; the message menu has no `React…` row for a cut set, slice M4.1e2); nothing on any row that is no message; a second reaction while one is pending is allowed. The pick checks again and closes either way (`nothing sent: you are signed in as another account now`, `<server> is not signed in: nothing sent`). A pending reaction is a dim row under the message, `adding 👍…` or `removing 👍…` (a key cut to 64 cells; ` (offline)` while queued and the server is not live; ` — it may have been added already` after a failure that may have sent it; `adding 👍: no reply yet` with `Enter actions · d discard` once stalled; the outbox's `rate limited — sending again …`, and `waiting for the message above` with `Enter actions · d discard`), with `d discard` and never `e`; the reactions row changes only with the server's record. A failure says `failed: <the server's words> (<code>)`, the outbox's words, or `can't react: later history isn't loaded` (N179; `; it may have been added already` after a write that may have run), with `Enter retry · d discard`, or with `Enter actions · d discard`: `can't react: this message has more reactions than the client keeps`, `failed: this server doesn't allow reactions now` (`; it may have been added already`), `failed: deleted meanwhile`, and one made as another user than you now, which also keeps its queue's failed and held rows from being retried. A reaction whose message the pane lacks is a row at the bottom, `adding 👍 to a message no longer loaded…`, with `d discard`; failed, rate limited or held, it says so after ` — `. Closing the picker puts the pane back where it was, if the box had scrolled it, except when the reaction is sent. | `reactions` | The help's "React to the message" is listed only while the focused room's server lists `reactions`, and the message menu's `React…` row likewise (slice M4.1e2, `docs/briefs/M4.1e2.md`); the key is refused with `this server doesn't allow reactions` |
 | `t` | Start a thread | In a room open to read, Enter on the title asks y/N before it joins and creates; from a thread open to read it goes under a room you are in with no join, else it is refused (slice M3.10k2, `docs/briefs/M3.10k2.md`). Opens the thread title (D§8.2), prefilled from the message's first line that has text, without the marks markdown adds, the `[suspicious link]` warning, or a `␛` or `◌` the sanitizer added, through `sanitize.IdentWhole` (D§9.1), cut at a whole word within 64 columns (empty for a message with no text). Enter does what `/thread <title>` does (D§8.7): `room_set {parent_room_id, title}`, then switch to the new room (§4.2.4), and saves that line to the history. The new thread's input replies to the message (N12; slice M3.7a4, `docs/briefs/M3.7a4.md`), so that its first post is the link: the message as the room holds it at Enter (none if deleted then), parked in the thread from the create's result on, also when it does not open by itself, never under text, a reply, an edit or a title there, and, for a thread asked for as private, only once its row is private (N124). Refused, in this order: `finish or Esc the edit first` (or `thread title first`), `not sent yet: no thread can start from it`, `can't start a thread from a deleted message`, `<server> has no rooms`, `<server> is not signed in: nothing sent`. Built in slice M3.7a2 (`docs/briefs/M3.7a2.md`). | `rooms` | The help's "Start a thread from the message" is listed only while the focused room's server lists `rooms`; the key says `<server> has no rooms` |
-| `y` | Copy | Copies **the text as drawn** (D§9.3; a link drawn as a short label as its address, M3.10f; a room drawn by its title as `#<room_id>`, M3.10g), through the client's own OSC 52 (`notify.Sequence`). Built in slice M3.10a1 (`docs/briefs/M3.10a1.md`). On a message or notice, its text only (D§9.3 "Copying"), a folded one whole; on a row of yours (an unsent post in any state, a sent row, a waiting command, an ended command's echo, an edit's save row) the text as typed, with the second `/` of a post typed as `//x` put back. A delete's or a move's row under its message and a reaction's row say `no text to copy`, as does a row whose text is empty; at the room's bottom a delete's or a move's row copies the message's text it draws. A deleted message says `can't copy a deleted message`; gap, earlier-messages and failure rows, and no row selected, do nothing. Then: `copied — if nothing was copied, press v`, or `copied — no paste? press v` where the status bar has no room for that whole; `copied — if nothing was copied, press v, then p`, narrower `copied — no paste? v, then p`, where `v` would show the picture (D§8.10; slice M3.12e1); only `copied` on a row where `v` does not open, and when the message is gone or deleted, or its room left the view, by the time `y` answers the question. More than one line asks first: `copy 12 lines? y/N`; it drops keys for its first 500 ms, `Ctrl+C` aside, then any key but `y` or `Y` says `not copied`, and `y` copies the text as it was when first asked. More than 100 KiB is refused before any question: `too large to copy; press v` (`press v, then p` where `v` would show the picture; `too large to copy` where `v` does not open). It works in every connection state, asks the server nothing, and leaves the selection and MESSAGES as they were. The help lists it for every server. | - | - |
-| `L` | Copy a link | Copies an Apron link (A.4; D§9.3 "Apron links") to the selected message, in the room in view, a thread by its own ID: `copied a link to this message`, also for a system identity's and a deleted message. A sent row, and a row of yours about a message that has an ID (an edit, a delete, a move, a reaction), link to that message; where the room in view does not hold the message (it moved, or its room left the sidebar), the link names the room it is in now, as the session's records said since you made the row, else the one it was in then. An unsent post says `not sent yet: no link`, a command's row `a command has no link`, a notice `a notice has no link`, all three in the warning color; gap, earlier-messages and failure rows, and no row selected, do nothing. Where the server's address has a query, the link leaves it out and the bar says `copied a link to this message, without the address's ?…` in the warning color (`copied, without the address's ?…` where that has no room; N125). It works in every connection state, asks the server nothing; a link over 100 KiB says `too large to copy`; a terminal that did not take the copy gets no hint, and the link is not shown (slice M3.10b, `docs/briefs/M3.10b.md`). | - | - |
-| `o` | Links and embed URLs | Opens the view of the selected message's links (D§9.3), each `#room_id` drawn as a room among them (slice M3.10d, `docs/briefs/M3.10d.md`; D§9.3 "Apron links"). Built in slice M3.10a2 (`docs/briefs/M3.10a2.md`). On a message or notice, the server's or the client's own, a folded one with all its links, in every connection state; on an unsent, sent, command, save, reaction, gap, earlier-messages or failure row, and with no row selected, it does nothing. It lists each link of the text once, in the order drawn (those in code too), then each `upload` embed's `url` (D§8.10); with none, and on a deleted message, `no links in this message`. The list is the one taken when the view opened. It is the VIEW mode (D§8.2): no frame, no mouse capture, the pane not marked read. Each link is a line with its host in bold (a `[suspicious link]`'s host and mark in the warning color; `not a web link` otherwise), a shared file's name (`title`, else `og.title`; D§8.10, the `upload` row) dim after the separator (cut, or left out, where there is no room; the host wraps and is never cut), then the address whole from column 0, then the shell-characters line (below); a blank row between links. The selected link's host line is in reverse video, the first at open. `j`/`Down`, `k`/`Up` and `g`/`G` select, stopping at the ends, and bring all of the link into view (its host line to the top when taller); `Space`/`PgDn` and `b`/`PgUp` scroll a page, then selecting the nearest link with a row in view if the selected one has none; a resize brings it back. `Enter` copies the address through OSC 52 and runs `$BROWSER` on it when that is set, else opens it when a browser is local (D§9.3; slice M3.10c, `docs/briefs/M3.10c.md`), except on an Apron link (below) and on any other address on the host `link.apron.chat`, which is only copied (D§9.3); `y` only copies; an `Enter` within a second of the `Enter` before it on the same link does nothing. The view stays open; `Esc`, `q` or `o` closes it. The status bar says `copied — if nothing was copied, select it here` (`copied — no paste? select it` where that has no room), `copied, and opened in a browser`, `copied; could not start a browser`, or, over 100 KiB, `too large to copy; select it here`; with `$BROWSER` set, `copied, and started $BROWSER`, or as a warning `copied; could not start $BROWSER` or `copied; $BROWSER can't hold quotes or %s`, or `copied; $BROWSER: no quotes or %s` where that has no room (then the hint is `Enter copy · q close`). A run that fails within 15 s says `$BROWSER failed (exit 3): the page may not have opened`, or `$BROWSER failed (exit 3)` where that has no room (without the parentheses for a signal), also after the view closed. An Apron link that is read (D§9.3; slice M3.10a3, `docs/briefs/M3.10a3.md`) has the host line `Apron link` in bold, ` · not joined`, not dim, for a known room you are not in, then dim where it led when the view opened, cut where there is no room (`#ops`, with ` in <server>` only when that is not the message's own, and `, a message` (slice M3.10g); `other.example/ws, not one of your servers`; `invite or sign-in link`; `names no room`; `can't be read`), a shared file's `title` after it where there is room. On one that leads to a room you are in, the hint is `Enter go · y copy · q close` and `Enter` closes the view and shows that room in MESSAGES, copying nothing (the room already in view says `already in #ops`, or nothing when the link names a message). On one that leads to a known room or thread not joined, on a server that is live and has `rooms`, or to the room open to read in view (whatever its server's state), the hint is `Enter read · y copy · q close` and `Enter` closes the view and opens that room to read, or reads the open one again as `R` does (slice M3.10j1, `docs/briefs/M3.10j1.md`; D§8.4), joining and copying nothing. Either way it ends the wait of `/join` or `/add-server` to open its room. A named message is selected, placed as the first unread message is, once the pane holds it, until the next key, paste, click or wheel (`R` in selection in the room open to read, and `Enter` on its failure row or that failure's notice, keep the wait until a read has completed); `that message is not loaded` is said once, as a warning, when the room is caught up as far as it goes or its server is down, or in a room open to read once a read has completed, never before (at once for one that is no `message_id`). After an `Enter` that followed a link, each `Enter` within a second of the one before does nothing in MESSAGES, until another key, a paste, a click or the wheel. On any other Apron link `Enter` copies it and says `copied; ` and why, in the warning color: `an invite or sign-in link is not followed here`, `that link names no room`, `that link can't be read`, `not one of your servers: /add-server <address>`, `<server> is not signed in`, `is still loading its rooms`, `is not connected`, `has no rooms`. On a link to a room not known whose server is live and has `rooms` the hint is `Enter read · y copy · q close` and `Enter` asks that server about the ID, with `asking about #nope…` in the bar, then opens the room to read, or says `can't open #nope: ` and why (slice M3.10j2, `docs/briefs/M3.10j2.md`; D§9.3 "Apron links"). A `#room_id`'s line is the room's title, `not joined` and the ID, or the ID, `not joined` and the title (D§9.3 "Apron links"; slice M3.10g, `docs/briefs/M3.10g.md`). It never connects, joins, or sends by itself (D§9.3). Each address the view lists that is a terminal link (D§9.3, step 4; slice M3.10l, `docs/briefs/M3.10l.md`) is one here too. The help lists it for every server, as `List the links`; while `terminal_links` is on, a note of its own, `Cmd-click or tap a web address to open it`, is wrapped under the group that lists it. | - | - |
+| `y` | Copy | Copies **the text as drawn** (D§9.3; a link drawn as a short label as its address, M3.10f; a room drawn by its title as `#<room_id>`, M3.10g), through the client's own OSC 52 (`notify.Sequence`). Built in slice M3.10a1 (`docs/briefs/M3.10a1.md`). On a message or notice, its text only (D§9.3 "Copying"), a folded one whole; on a row of yours (an unsent post in any state, a sent row, a waiting command, an ended command's echo, an edit's save row) the text as typed, with the second `/` of a post typed as `//x` put back. A delete's or a move's row under its message and a reaction's row say `no text to copy`, as does a row whose text is empty; at the room's bottom a delete's or a move's row copies the message's text it draws. A deleted message says `can't copy a deleted message`; gap, earlier-messages and failure rows, and no row selected, do nothing. Then: `copied — if nothing was copied, press v`, or `copied — no paste? press v` where the status bar has no room for that whole; `copied — if nothing was copied, press Enter, then Read as plain text`, narrower `copied — no paste? try Enter`, where `v` would show the picture (D§8.10; slice M4.1e3, `docs/briefs/M4.1e3.md`); only `copied` on a row where `v` does not open, and when the message is gone or deleted, or its room left the view, by the time `y` answers the question. More than one line asks first: `copy 12 lines? y/N`; it drops keys for its first 500 ms, `Ctrl+C` aside, then any key but `y` or `Y` says `not copied`, and `y` copies the text as it was when first asked. More than 100 KiB is refused before any question: `too large to copy; press v` (`too large to copy; Enter, then Read as plain text` where `v` would show the picture; `too large to copy` where `v` does not open). It works in every connection state, asks the server nothing, and leaves the selection and MESSAGES as they were. The help lists it for every server. | - | - |
+| menu | Copy a link | Copies an Apron link (A.4; D§9.3 "Apron links") to the selected message, in the room in view, a thread by its own ID: `copied a link to this message`, also for a system identity's and a deleted message. A sent row, and a row of yours about a message that has an ID (an edit, a delete, a move, a reaction), link to that message; where the room in view does not hold the message (it moved, or its room left the sidebar), the link names the room it is in now, as the session's records said since you made the row, else the one it was in then. An unsent post says `not sent yet: no link`, in the warning color; the menu of a command's row, a notice, or a gap, earlier-messages or failure row has no such row. A failed row that `Enter` tries again opens no menu: on an edit's, a delete's, a move's or a reaction's, the link is copied from the message itself, in the room it is in now, where it may have to be loaded first (slice M4.1e3, `docs/briefs/M4.1e3.md`, B13). The key `L` went in slice M4.1e3. Where the server's address has a query, the link leaves it out and the bar says `copied a link to this message, without the address's ?…` in the warning color (`copied, without the address's ?…` where that has no room; N125). It works in every connection state, asks the server nothing; a link over 100 KiB says `too large to copy`; a terminal that did not take the copy gets no hint, and the link is not shown (slice M3.10b, `docs/briefs/M3.10b.md`). | - | - |
+| `o` | Links and embed URLs | Opens the view of the selected message's links (D§9.3), each `#room_id` drawn as a room among them (slice M3.10d, `docs/briefs/M3.10d.md`; D§9.3 "Apron links"). Built in slice M3.10a2 (`docs/briefs/M3.10a2.md`). On a message or notice, the server's or the client's own, a folded one with all its links, in every connection state; on an unsent, sent, command, save, reaction, gap, earlier-messages or failure row, and with no row selected, it does nothing. It lists each link of the text once, in the order drawn (those in code too), then each `upload` embed's `url` (D§8.10); with none, and on a deleted message, `no links in this message`. The list is the one taken when the view opened. It is the VIEW mode (D§8.2): no frame, no mouse capture, the pane not marked read. Each link is a line with its host in bold (a `[suspicious link]`'s host and mark in the warning color; `not a web link` otherwise), a shared file's name (`title`, else `og.title`; D§8.10, the `upload` row) dim after the separator (cut, or left out, where there is no room; the host wraps and is never cut), then the address whole from column 0, then the shell-characters line (below); a blank row between links. The selected link's host line is in reverse video, the first at open. `j`/`Down`, `k`/`Up` and `g`/`G` select, stopping at the ends, and bring all of the link into view (its host line to the top when taller); `Space`/`PgDn` and `b`/`PgUp` scroll a page, then selecting the nearest link with a row in view if the selected one has none; a resize brings it back. `Enter` copies the address through OSC 52 and runs `$BROWSER` on it when that is set, else opens it when a browser is local (D§9.3; slice M3.10c, `docs/briefs/M3.10c.md`), except on an Apron link (below) and on any other address on the host `link.apron.chat`, which is only copied (D§9.3); `y` only copies; an `Enter` within a second of the `Enter` before it on the same link does nothing. The view stays open; `Esc`, `q` or `o` closes it. The status bar says `copied — if nothing was copied, select it here` (`copied — no paste? select it` where that has no room), `copied, and opened in a browser`, `copied; could not start a browser`, or, over 100 KiB, `too large to copy; select it here`; with `$BROWSER` set, `copied, and started $BROWSER`, or as a warning `copied; could not start $BROWSER` or `copied; $BROWSER can't hold quotes or %s`, or `copied; $BROWSER: no quotes or %s` where that has no room (then the hint is `Enter copy · q close`). A run that fails within 15 s says `$BROWSER failed (exit 3): the page may not have opened`, or `$BROWSER failed (exit 3)` where that has no room (without the parentheses for a signal), also after the view closed. An Apron link that is read (D§9.3; slice M3.10a3, `docs/briefs/M3.10a3.md`) has the host line `Apron link` in bold, ` · not joined`, not dim, for a known room you are not in, then dim where it led when the view opened, cut where there is no room (`#ops`, with ` in <server>` only when that is not the message's own, and `, a message` (slice M3.10g); `other.example/ws, not one of your servers`; `invite or sign-in link`; `names no room`; `can't be read`), a shared file's `title` after it where there is room. On one that leads to a room you are in, the hint is `Enter go · y copy · q close` and `Enter` closes the view and shows that room in MESSAGES, copying nothing (the room already in view says `already in #ops`, or nothing when the link names a message). On one that leads to a known room or thread not joined, on a server that is live and has `rooms`, or to the room open to read in view (whatever its server's state), the hint is `Enter read · y copy · q close` and `Enter` closes the view and opens that room to read, or reads the open one again as `/refresh` does (slice M3.10j1, `docs/briefs/M3.10j1.md`; D§8.4), joining and copying nothing. Either way it ends the wait of `/join` or `/add-server` to open its room. A named message is selected, placed as the first unread message is, once the pane holds it, until the next key, paste, click or wheel (`Enter` on the failure row of the room open to read, or on that failure's notice, keeps the wait until a read has completed; `/refresh` ends it, slice M4.1e3, `docs/briefs/M4.1e3.md`); `that message is not loaded` is said once, as a warning, when the room is caught up as far as it goes or its server is down, or in a room open to read once a read has completed, never before (at once for one that is no `message_id`). After an `Enter` that followed a link, each `Enter` within a second of the one before does nothing in MESSAGES, until another key, a paste, a click or the wheel. On any other Apron link `Enter` copies it and says `copied; ` and why, in the warning color: `an invite or sign-in link is not followed here`, `that link names no room`, `that link can't be read`, `not one of your servers: /add-server <address>`, `<server> is not signed in`, `is still loading its rooms`, `is not connected`, `has no rooms`. On a link to a room not known whose server is live and has `rooms` the hint is `Enter read · y copy · q close` and `Enter` asks that server about the ID, with `asking about #nope…` in the bar, then opens the room to read, or says `can't open #nope: ` and why (slice M3.10j2, `docs/briefs/M3.10j2.md`; D§9.3 "Apron links"). A `#room_id`'s line is the room's title, `not joined` and the ID, or the ID, `not joined` and the title (D§9.3 "Apron links"; slice M3.10g, `docs/briefs/M3.10g.md`). It never connects, joins, or sends by itself (D§9.3). Each address the view lists that is a terminal link (D§9.3, step 4; slice M3.10l, `docs/briefs/M3.10l.md`) is one here too. The help lists it for every server, as `List the links`; while `terminal_links` is on, a note of its own, `Cmd-click or tap a web address to open it`, is wrapped under the group that lists it. | - | - |
 | `p` | Open or close the image previews | D§8.10 (slice M3.12c2, `docs/briefs/M3.12c2.md`). Fetches by D§9.5's rules. In the `v` view it switches between the text and the picture, also with no preview open in the room, and opens none there (slice M3.12e1) | - | - |
-| `v` | View | Where `p` would close the message's previews, the picture first (D§8.10, slice M3.12e1, `docs/briefs/M3.12e1.md`), of the first file the view can show: one whose address the server no longer lists, and that the room keeps only made smaller, is left out; else, where none is left, and after `p` there, the text: a plain overlay with the message as drawn, an Apron link with its address and not its short label (D§9.3, M3.10f), a room as `#<room_id>` and not its title (D§4.3, M3.10g), a file card wrapped and without `o: link` (D§8.10, the `upload` row), whole (a folded one too, D§8.5 "Long messages"), without mouse capture, so that the terminal's own selection works. Under it, who reacted: `🎉 bob, sam · 👀 carol`, names as D§4.3 says (M2.2d mockup). Characters that the sanitizer removed from the message's text are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6); names, the reply quote, the file cards and the labels are drawn without them. Built in slice M2.4f2 (`docs/briefs/M2.4f2.md`): no gutter or frame, from column 0, the message drawn by `render` as in the pane. The first line is the author as the pane names them (told apart from the message's reactors too, N86), then the day in the day separator's words and the time, dim: `Bob  Today 14:02`, `Yesterday 09:15`, `Wednesday 2 December 14:02`. A placeholder is in reverse video, with or without color, so that it is told from the same text typed; ASCII `<U+202E>`, `<ESC>`; an escape sequence shows its ESC as `⟨ESC⟩` and the rest as text. Who reacted comes after a blank line, the reactions in the pane's order, each reactor named as an author is (the kept name, else the `user_id`; `Name (@user_id)` when the name matches the name or the `user_id` of another of the reactors and authors), `+3 more` for those counted but not kept (N37), wrapped at `, ` and ` · `; no line without reactions. Open on a notice or tombstone too, not on an unsent or state row; it follows the message's latest snapshot, its scroll kept, and keeps its last copy once the message leaves the view. | - | - |
+| `v` | View | The picture at once, with no `p` first (D§8.10, slices M3.12e1 and M4.1e3, `docs/briefs/M4.1e3.md`), of the first file the view can show: one whose address the server no longer lists, and that the room keeps only made smaller, is left out; else (no such file, ASCII or no colors, a screen too small, a `ws://` server that is not loopback), a tap on the reactions, the menu's `Read as plain text`, and `p` there, the text: a plain overlay with the message as drawn, an Apron link with its address and not its short label (D§9.3, M3.10f), a room as `#<room_id>` and not its title (D§4.3, M3.10g), a file card wrapped and without `o: link` (D§8.10, the `upload` row), whole (a folded one too, D§8.5 "Long messages"), without mouse capture, so that the terminal's own selection works. Under it, who reacted: `🎉 bob, sam · 👀 carol`, names as D§4.3 says (M2.2d mockup). Characters that the sanitizer removed from the message's text are shown as placeholders, such as `⟨U+202E⟩` or `⟨ESC⟩` (decision 6); names, the reply quote, the file cards and the labels are drawn without them. Built in slice M2.4f2 (`docs/briefs/M2.4f2.md`): no gutter or frame, from column 0, the message drawn by `render` as in the pane. The first line is the author as the pane names them (told apart from the message's reactors too, N86), then the day in the day separator's words and the time, dim: `Bob  Today 14:02`, `Yesterday 09:15`, `Wednesday 2 December 14:02`. A placeholder is in reverse video, with or without color, so that it is told from the same text typed; ASCII `<U+202E>`, `<ESC>`; an escape sequence shows its ESC as `⟨ESC⟩` and the rest as text. Who reacted comes after a blank line, the reactions in the pane's order, each reactor named as an author is (the kept name, else the `user_id`; `Name (@user_id)` when the name matches the name or the `user_id` of another of the reactors and authors), `+3 more` for those counted but not kept (N37), wrapped at `, ` and ` · `; no line without reactions. Open on a notice or tombstone too, not on an unsent or state row; it follows the message's latest snapshot, its scroll kept, and keeps its last copy once the message leaves the view. | - | - |
 | `Enter` | Act on the row | On a message or notice, the message menu (below; slice M4.1e2); on a failed row or failure row, try again; on every other row, its menu (below; slice M4.1e4, `docs/briefs/M4.1e4.md`); expand a terminal embed | - | - |
-| `R` / `d` / `e` | Retry (in a room open to read, slice M3.10i: read it again, unless an outbox row is selected, which `R` retries, joining first, slice M3.10k1) / discard (also `x`) / edit and resend | A pending row, local notice, or failure row (D§5.4, D§6.5). On a failed message, `R` retries the room's failed messages in order. After the session ended (`Closed`), `R` sends nothing and says why (D§8.5). `d`, `x` and `e` act on an unsent message (D§5.4: `e` puts its text back into the input); `e` on your own message edits it (the row above); elsewhere they do nothing. | - | - |
-| `m` | Mark read | On a selected gap, failure, or older row: marks the room read, `R` at its newest loaded message, its counts and N99's edited mentions cleared (D§4.5) | - | - |
+| `Enter` / `d` / `e` | Retry (in a room open to read, slice M3.10i: read it again, unless an outbox row is selected, which a retry sends, joining first, slice M3.10k1; `/refresh` reads again with no row) / discard / edit and resend | A pending row, local notice, or failure row (D§5.4, D§6.5). On a failed message, a retry sends the room's failed messages in order. After the session ended (`Closed`), a retry sends nothing and says why (D§8.5). `d` and `e` act on an unsent message (D§5.4: `e` puts its text back into the input); `e` on your own message edits it (the row above); elsewhere they do nothing. The keys `R` and `x` went in slice M4.1e3. | - | - |
+| menu, `/read` | Mark read | `Mark read past them` on a selected gap, failure, or older row, and `/read`: marks the room read, `R` at its newest loaded message, its counts and N99's edited mentions cleared (D§4.5). The key `m` went in slice M4.1e3. | - | - |
 | `1`–`9` | Room by number | Local | - | - |
 | `Left`, `h` | The sidebar cursor (D§8.4); under 60 columns the switcher | Local | - | - |
 | `?` | Help | Local | - | - |
@@ -4901,15 +4924,16 @@ a middle trim keeps (D§4.6).
   marked, and choosing it removes it (the request sends the complete set,
   §4.7).
 - **OSC 52** is the only clipboard path, and the client writes it only on a
-  key press (`y`, `L`, `Enter` or `y` in the `o` view, sign-in). `notify`
-  writes the payload base64-encoded, so it cannot end the sequence, and
+  key press (`y`, `c`, `Enter` or `y` in the `o` view, sign-in) or a menu row.
+  `notify` writes the payload base64-encoded, so it cannot end the sequence, and
   refuses more than 100 KiB of text: `y` says `too large to copy; press v`
-  (`press v, then p` where `v` would show the picture; `too large to copy` on
-  a row where `v` does not open: the `y` row), `L` `too large to copy`, and
+  (`Enter, then Read as plain text` in place of `press v` where `v` would show
+  the picture; `too large to copy` on a row where `v` does not open: the `y`
+  row), `Copy link to message` `too large to copy`, and
   the `o` view `too large to copy; select it here`.
   It may not arrive: tmux needs `set-clipboard`, and rex is to be checked in
   M3 (decision 7). So the view overlay always exists as the fallback, but for
-  the link `L` copies, which is not shown.
+  the link a menu row or `c` copies, which is not shown.
 - **The `o` view** draws each URL from column 0 on rows of its own, with no
   frame, gutter, or prefix, and with mouse capture off, so that a drag gets
   exactly the URL, and a web address there is a terminal link where D§9.3,
@@ -4948,10 +4972,10 @@ a middle trim keeps (D§4.6).
   a browser` or `Enter copies it`. They follow what is true now, as the hint
   does; the list has the rows above
   (`docs/briefs/fix-links-enter-clue.md`).
-- `r`/`R` and `g`/`G` differ only by case. A phone keyboard that capitalizes
-  by itself would turn reply into retry; `R` and `G` act only on rows where
-  they mean something (`R` does nothing on an ordinary message), and the M1
-  hand check notes whether rex's phone keyboard capitalizes.
+- `g`/`G` differ only by case. A phone keyboard that capitalizes by itself
+  would turn `g` into `G`, which acts only on rows where it means something;
+  no key retries or moves by a capital since slice M4.1e3. The M1 hand check
+  notes whether rex's phone keyboard capitalizes.
 
 ### 8.7 Input and commands
 
@@ -4976,18 +5000,18 @@ thread's title, which `t` asks for before it opens the title) is queued while
 connecting or reconnecting and refused when ended, signed out or not connected;
 a request never queued (`/status`, `/mute`, the `s` and `m` menus, pause, the
 `/` command list, the rooms-not-joined listing) is sent only when live; a retry
-(`R`, `Enter` on a failed row, and `/refresh` in a room open to read, slices
-M4.1e1 and M4.1e4) asks in every state with a session except ended and signed
-out. `y` at the question before a join (slice M3.10k3, `docs/briefs/M3.10k3.md`;
-D§5.4) reads the same session states again: ended or signed out refuses it, and
-in a room still open to read so does every state but live; a message then asks
-the table too, as it is queued. The words of each refusal stay with its row
-below. Not in the table, each deciding for itself: `/join`'s lookup of a name
-(it asks for the listing outside Live by its own rules, in its row below),
-`Ctrl+T` and `/reconnect` (Backoff only), the sign-in (`Enter` on a signed-out
-row, `/add-server`) and the loads of a page (D§6.4: a session ends `Closed` only
-before its first sign-in, when it has no room in view, so no page can be asked
-of it).
+(`Enter` or the menu on a failed row, and `/refresh` in a room open to read,
+slices M4.1e1 and M4.1e4) asks in every state with a session except ended and
+signed out. `y` at the question before a join (slice M3.10k3,
+`docs/briefs/M3.10k3.md`; D§5.4) reads the same session states again: ended or
+signed out refuses it, and in a room still open to read so does every state but
+live; a message then asks the table too, as it is queued. The words of each
+refusal stay with its row below. Not in the table, each deciding for itself:
+`/join`'s lookup of a name (it asks for the listing outside Live by its own
+rules, in its row below), `Ctrl+T` and `/reconnect` (Backoff only), the sign-in
+(`Enter` on a signed-out row, `/add-server`) and the loads of a page (D§6.4: a
+session ends `Closed` only before its first sign-in, when it has no room in
+view, so no page can be asked of it).
 
 How a lost, ended or replaced session, or a change of its account, ends eight
 waits of the UI is one list in `internal/ui/sessionwaits.go`: for each wait
@@ -5030,7 +5054,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/quit` | Local: what `Ctrl+C` does, with its question when entries wait (D§5.4; slice M3.1b2, B11). Saved, the draft cleared. With anything after it, `/quit takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, as `/keys`. |
 | `/mouse` | Local: what `Ctrl+Y` does, mouse capture off or on until apron-tui quits, with a notice (D§8.1; slice M2.4g, brief docs/briefs/M2.4g.md) | - | **Never sent as a `command`**, now or after M3 (N116): so a server's own `/mouse` cannot be reached from the input; `//mouse` sends a message. It is saved to the input history, the draft cleared. With anything after it, it says `/mouse takes nothing after it`, the draft kept. |
 | `/reconnect` | Local: what `Ctrl+T` does, every server that waits to reconnect connects at once (D§5.5; slice M2.4d, brief docs/briefs/M2.4d.md) | - | **Never sent as a `command`**, now or after M3: so a server's own `/reconnect` cannot be reached from the input; `//reconnect` sends a message. When no server waits to reconnect it says `no server is waiting to reconnect`, the draft kept and not saved; when one does it runs, saved to the input history, the draft cleared, with no notice (the status bar's state changes). With anything after it, it says `/reconnect takes nothing after it`, the draft kept. `Ctrl+T` says nothing when no server waits. On the welcome screen the input takes an address, so there `/reconnect` is one. |
-| `/refresh` | Local: reads the room in view again where it is open to read, as `R` there does, also from the room list (D§6.4; slice M4.1e1, brief docs/briefs/M4.1e1.md) | - | **Never sent as a `command`** (N116), in any room or state: so a server's own `/refresh` cannot be reached from the input; `//refresh` sends a message. When a read is asked or already runs, the line is saved to the input history and cleared, a reply open in the input staying; where the read is refused (the server asked to wait, can't show the room, too many asks wait, not signed in) it stays. In a joined room, on a server's own row and with no room it says `only in a room not joined`; with anything after it, `/refresh takes nothing after it`. |
+| `/refresh` | Local: reads the room in view again where it is open to read, also from the room list (D§6.4; slice M4.1e1, brief docs/briefs/M4.1e1.md) | - | **Never sent as a `command`** (N116), in any room or state: so a server's own `/refresh` cannot be reached from the input; `//refresh` sends a message. When a read is asked or already runs, the line is saved to the input history and cleared, a reply open in the input staying; where the read is refused (the server asked to wait, can't show the room, too many asks wait, not signed in) it stays. In a joined room, on a server's own row and with no room it says `only in a room not joined`; with anything after it, `/refresh takes nothing after it`. |
 | `/read`, `/read all` | Local: mark the current room read, or every room of its server (D§4.5; slice M2.4b) | - | **Never sent as a `command`**, now or after M3: so a server's own `/read` cannot be reached from the input, as for `/add-server`; `//read` sends a message. Any other line whose first word is `/read` says `/read or /read all`, the draft kept. |
 | `/add-server <address>` | Local: the sign-in to a server, from inside the UI (D§7.1; slice M2.3f) | - | **Never sent as a `command`**, now or after M3: so a server's own `/add-server` cannot be reached from the input, as for `/upload`; `//add-server` sends a message. |
 | `/notify test` | Local: sends one test notification through every configured output (D§8.11) | - | - |
@@ -5132,7 +5156,7 @@ cannot be sent. A path that is not found says so, with the host name:
    while it is read fails the write. Reading is streamed: the file is never
    held in memory.
 6. While it runs, the message's row shows `↑ shot.png  1.2 of 2.1 MB`. It
-   runs in the background: rooms can be switched. `x` on the row cancels it
+   runs in the background: rooms can be switched. `d` on the row cancels it
    (after a cancel the client still waits for the snapshot, step 7: a write
    that the server finished just before the cancel is kept, and is not
    offered again);
@@ -5157,33 +5181,33 @@ cannot be sent. A path that is not found says so, with the host name:
      waiting for `write_url` to expire.
    - Gone after a failed `PUT` of ours: a failure row says `shot.png was
      not sent: <reason>`, with the server's plain-text reason sanitized and
-     never the URL (D§9.6); with `edit` the cleanup of step 9 runs; only then is `R`
-     offered, and it runs steps 1–2 again (open, checks, the question) on
-     the same path.
+     never the URL (D§9.6); with `edit` the cleanup of step 9 runs; only then is
+     a retry offered, and it runs steps 1–2 again (open, checks, the question)
+     on the same path.
    - Gone otherwise: when the message is a tombstone, the row is dropped
      and nothing is sent. When a save from elsewhere (another client of
      this user) removed the embed, the row says `shot.png was removed`,
-     with no `R`.
+     with no retry.
    - When the snapshot may never come, the outcome is unknown: the `PUT`
      ended without a 2xx while the connection was down and the server has
      no `history` to recover it (§4.3.5); a recovery cleared the room; the
      message was evicted from the store (D§4.6); or the message moved to a room this connection does not
      receive. The row says `shot.png: unknown whether it was sent`; no
-     cleanup is sent; `R` posts a new message without the caption, never a
+     cleanup is sent; a retry posts a new message without the caption, never a
      save (the snapshot in the store may be stale). A later snapshot that
-     settles the outcome still does, and withdraws `R`. A `PUT` still
+     settles the outcome still does, and withdraws the retry. A `PUT` still
      running across a reconnect is not unknown: its own answer, and the
      snapshots after the reconnect, settle it.
 8. A retry of the `message` request after a dropped connection keeps its
    `id` (§1.2, D§5.4). An entry that became `failed` because its retry
    expired (D§5.4; not one with an error result, which was not run, nor
    after an identity change) may still have been run by the server: its
-   row adds `may have been sent`, and `R` sends it again with the same `id`,
+   row adds `may have been sent`, and a retry sends it again with the same `id`,
    as D§5.4 does for a creating write. A result without `write_url` (N18):
    with `edit`, one save (step 9) leaves out the write-less `embed_id` and
    adds a new `upload`, whose `write_url` comes in its result (N108);
    without `edit`, a failure row, the server drops the embed in time
-   (§4.8.3), and `R` posts a new message. `pipe`'s delete-and-post-again
+   (§4.8.3), and a retry posts a new message. `pipe`'s delete-and-post-again
    (D§8.12) is not used: it would leave a tombstone and notify the
    mentioned users a second time.
 9. **Cleanup and retry saves** (with `edit`). Each is a full save, as for
@@ -5211,7 +5235,7 @@ cannot be sent. A path that is not found says so, with the host name:
    `upload` fails to its row instead (it could add the file twice). A retry save
    whose result has no `write_url` first removes the embed it added (one
    more cleanup save), then falls back to a new message without the caption
-   (N108). `R` without `edit`, after the message was deleted, or after an
+   (N108). A retry without `edit`, after the message was deleted, or after an
    unknown outcome posts a new message: with the caption when the old
    message is gone, without it when the old message kept it or may have,
    so that it does not show twice.
@@ -5320,7 +5344,7 @@ Mentions (§3.5.5, A.3; decision 8):
 
 | Kind | Rendering | Protocol | Capability | Fallback |
 |---|---|---|---|---|
-| `upload` | A file card (slice M3.12a, `docs/briefs/M3.12a.md`), after the text in place of a label, cards and other embeds' labels in the embeds' order. First row: `▤` (ASCII `[file]`), the title (`title`, else `og.title`, else `file`, the first that shows something once sanitized: `title` is optional, §4.8.4), the media type of `og.video`, else of `og.audio` (that word where it names none; §4.8.1; `og` has no size), and the hint `o: link` (the card's link to `url`, §4.8.4; slice M3.10a2 built `o`), after the `p` hint on a card with a preview (slice M3.12c2, below). The type of `og.image` is not shown: it is the preview's (a `before.png` may have a WebP thumbnail), not the file's. Which title wins, the type taken from `og` and a pending file that has `og` already: N200. Pending (no `url` that `o` would list): `uploading…` in the hint's place. The title is cut at 64 cells at any width, in the `v` view too. The row never wraps: where it does not fit, the type goes first, then `o: link` where there is a `p` hint, then the title is cut further, and the hint goes only where it would leave the title under 4 cells. A second dim row is `og.description`, indented two cells, on one line, cut; none when blank or the same as the title. A shared file with no text, or white space only, starts with its card. The `v` view draws the card without the hint, wrapped, the description at most 1024 cells. A member of the wrong type counts as missing. One-line places (the status bar and server log, a command's answer, `tail`) keep the label `upload: <title>`, and `y` copies no card. Nothing is fetched until `p` (slice M3.12c2, below), and then only the preview's picture, which is the file itself where `og.image.url` names it (D§9.5): `o` lists `url` to copy or open (D§8.6; built in slice M3.10a2, `docs/briefs/M3.10a2.md`). An upload that failed is not in the snapshot (§4.8.3), so nothing is drawn for it. | §4.8.4 | (incoming needs none) | - |
+| `upload` | A file card (slice M3.12a, `docs/briefs/M3.12a.md`), after the text in place of a label, cards and other embeds' labels in the embeds' order. First row: `▤` (ASCII `[file]`), the title (`title`, else `og.title`, else `file`, the first that shows something once sanitized: `title` is optional, §4.8.4), the media type of `og.video`, else of `og.audio` (that word where it names none; §4.8.1; `og` has no size), and the hint `o: link` (the card's link to `url`, §4.8.4; slice M3.10a2 built `o`), after the `p` hint on a card with a preview (slice M3.12c2, below). The type of `og.image` is not shown: it is the preview's (a `before.png` may have a WebP thumbnail), not the file's. Which title wins, the type taken from `og` and a pending file that has `og` already: N200. Pending (no `url` that `o` would list): `uploading…` in the hint's place. The title is cut at 64 cells at any width, in the `v` view too. The row never wraps: where it does not fit, the type goes first, then `o: link` where there is a `p` hint, then the title is cut further, and the hint goes only where it would leave the title under 4 cells. A second dim row is `og.description`, indented two cells, on one line, cut; none when blank or the same as the title. A shared file with no text, or white space only, starts with its card. The `v` view draws the card without the hint, wrapped, the description at most 1024 cells. A member of the wrong type counts as missing. One-line places (the status bar and server log, a command's answer, `tail`) keep the label `upload: <title>`, and `y` copies no card. Nothing is fetched until you ask for the picture, by `p`, `v` or a row of the menu (slices M3.12c2 and M4.1e3, below), and then only the preview's picture, which is the file itself where `og.image.url` names it (D§9.5): `o` lists `url` to copy or open (D§8.6; built in slice M3.10a2, `docs/briefs/M3.10a2.md`). An upload that failed is not in the snapshot (§4.8.3), so nothing is drawn for it. | §4.8.4 | (incoming needs none) | - |
 | `append` | `body.text` followed by the text from `GET url`, as one text in the body's format; U+0008 removes the code point before it, U+000C removes all text from `url` before it; no card (§4.8.5). Without `url`: "waiting for writer". When the GET ends or fails, keep what is shown until the closing snapshot. At most 256 KiB is shown; only the part after the last finished block is parsed again on each update (S-M9). | §4.8.5 | (incoming needs none) | - |
 | `terminal` | `output`, or the bytes of `GET url`, through the VT emulator: a region inside **our own border**, the last rows that have text, sized as in D§8.1; `Enter` opens the expanded view (§4.8.6). Past its budget: a card `output too complex to show` (D§9.4). | §4.8.6 | (incoming needs none) | - |
 | other | From `og` (`title`, `description`, `site_name`) if present; else a card with the kind name, `title`, and `url` (§3.5.2). No media is loaded (§4.8.1). | §3.5.2 | - | - |
@@ -5407,11 +5431,12 @@ Mentions (§3.5.5, A.3; decision 8):
     itself: the sender's bytes never reach the terminal. Bubble Tea picks how,
     in every terminal, apron-tui having no rule of its own: kitty graphics
     where it finds them (rex among them), with 256 colors or more; else iTerm2
-    images, sixel or half-blocks. The terminal is asked at the first `p` that
-    opens, not before; the loading line stands until it answers or a second has
-    passed, and a later answer still makes the picture sharp. In ASCII mode,
-    or without colors (`NO_COLOR`, or a terminal with none), no card has a `p`
-    hint, nothing is fetched, and `p` says `no preview: this terminal can't
+    images, sixel or half-blocks. The terminal is asked at the first `p`, `v` or
+    `View picture` that opens one, once in a run (slice M4.1e3), not before; the
+    loading line stands until it answers or a second has passed, and a later
+    answer still makes the picture sharp. In ASCII mode, or without colors
+    (`NO_COLOR`, or a terminal with none), no card has a `p` hint, nothing is
+    fetched, `v` shows the text, and `p` says `no preview: this terminal can't
     show one` in the status bar; turning ASCII mode on closes every preview.
   - **What is fetched.** Only an open preview that is in view, one ask at each
     server at a time, the topmost first. One that leaves the view before its
@@ -5426,19 +5451,23 @@ Mentions (§3.5.5, A.3; decision 8):
     messages` row, the input or the sidebar, and cut at the pane's edges; the
     parts beside what covers it stay. A tap on a preview's rows does what a
     tap on the card does.
-  - **The view's picture** (slice M3.12e1, `docs/briefs/M3.12e1.md`). `v` on
-    a message whose previews are open (the card says `p: close`), with a file
-    the view can show, shows its first one over everything above the status
-    bar; else the text, which fetches nothing. A tap on the reactions always
-    opens the text. In the view `p` switches between the text and the picture
-    (the file shown last, else the first), `Tab` and `Shift+Tab` go round the
-    files, `Enter` tries a failed one again, and `Esc`, `q` and `v` close it.
-    The files are those `p` counts (the first ten, and open ones past them)
-    whose address the server lists, that the room keeps at its own size, or
-    that the view is at. Line one is `Ada  Today 10:05 · deploys.png · 1 of 3`
-    and, at the right, `whole picture` where the whole is made smaller,
-    `full width` at that size (below), else `actual size`; with half-blocks
-    `coarse: no graphics in this terminal`
+  - **The view's picture** (slice M3.12e1, `docs/briefs/M3.12e1.md`; `v`
+    with nothing open, slice M4.1e3, `docs/briefs/M4.1e3.md`). `v` on a
+    message with a file the view can show, where the terminal can show
+    pictures, shows its first one over everything above the status bar,
+    also with no preview open in the room, closed again, all failed or
+    hidden by a fold; nothing opens, closes or unfolds in the room, and
+    nothing is asked first. Elsewhere (no such file, ASCII or no colors, a
+    screen too small, a `ws://` server that is not loopback) the text, which
+    fetches nothing. A tap on the reactions always opens the text. In the view
+    `p` switches between the text and the picture (the file shown last, else the
+    first), `Tab` and `Shift+Tab` go round the files, `Enter` tries a failed one
+    again, and `Esc`, `q` and `v` close it. The files are those `p` counts (the
+    first ten, and open ones past them) whose address the server lists, that the
+    room keeps at its own size, or that the view is at. Line one is `Ada  Today
+    10:05 · deploys.png · 1 of 3` and, at the right, `whole picture` where the
+    whole is made smaller, `full width` at that size (below), else `actual
+    size`; with half-blocks `coarse: no graphics in this terminal`
     follows the count. Where that does not fit, the size goes, then the
     reason is cut to `coarse`, then the time goes, then the author, then the
     name is cut. Under it the picture, at the left edge, as large as the rows
@@ -5751,8 +5780,8 @@ a status bar that shows only the current state cannot say afterwards that
 the connection dropped, or why. The details are settled on the M2.4
 mockup; this is what it must cover.
 
-- **One overlay per server**, opened by a key (`F3` anywhere, `S` in
-  selection mode and the sidebar cursor; `/log` opens it too, on the
+- **One overlay per server**, opened by a key (`F3` anywhere, the key
+  `S` having gone in slice M4.1e3; `/log` opens it too, on the
   current room's server, else the first (never a local `/server`,
   D§8.15); slice M3.10b, `docs/briefs/M3.10b.md`; D§8.7).
   Its top shows the server: address (without its
@@ -5786,10 +5815,10 @@ mockup; this is what it must cover.
   24 cells with `…`, `(no room)` for a command typed where the pane has
   no room; a command of several lines shows its first, with `…`. How it
   ended follows ` — `: a result adds nothing (plain); an error adds its
-  words (warning style); `x` adds `discarded`, `e` `back in the input`,
+  words (warning style); `d` adds `discarded`, `e` `back in the input`,
   each with `; it may still run` or `; it may have run` where the status
   bar's words say so (faint); a command with no room that fails adds
-  `failed: <words>` (warning). A failed row that waits for `R` has no
+  `failed: <words>` (warning). A failed row that waits for a retry has no
   entry yet. Local commands get none (among them `/nick`, `/keys`, and
   `/status`, `/mute`, `/unmute`, `/leave` on their local paths), nor does the
   `apron-tui keys:` line. A `~private` notice that comes while the
@@ -5817,8 +5846,7 @@ mockup; this is what it must cover.
   `SERVER`, its badge on white as `PREFS`, in the Preferences' box (D§8.14,
   full width under 60 columns). `F3` opens it anywhere but over another
   overlay or popup (the help, the Preferences, the switcher, the input
-  history), a y/N question or a menu, `S` in selection mode and the
-  sidebar cursor. It
+  history), a y/N question or a menu. It
   shows the server of the sidebar cursor's row (a heading or a room),
   else the current room's, else the first server; with no server it opens
   nothing. A fixed first row names the server (its title, or its address
@@ -5876,7 +5904,7 @@ mockup; this is what it must cover.
   `Shift+Up`/`Shift+Down` scroll a line, `Space`/`PgDn` and `b`/`PgUp` a
   page, `g` to the top, `G` to the end, never the pane under it; `Tab` and
   `Shift+Tab` move to the next or previous server, wrapping, each at its
-  log's end; `Esc` or `q` close it; `F1`, `F2`, `F3`, `,` and `S` do
+  log's end; `Esc` or `q` close it; `F1`, `F2`, `F3` and `,` do
   nothing, and `Ctrl+K` swaps it for the switcher. The status bar shows
   the panel's server (its state, name and reason) and `Tab next server ·
   Esc close` on the right, with one server too. The room under it is not
@@ -5939,7 +5967,7 @@ mockup; this is what it must cover.
   connection in the run, the first it answered on with its server frame
   or a welcome, N134; an unlisted `~server` message's first install)
   for one minute from arrival; a newer one replaces it and starts a new
-  minute. Opening the panel on that server (`F3`, `S`, `Tab` or
+  minute. Opening the panel on that server (`F3`, `/log`, `Tab` or
   `Shift+Tab` onto it) clears it, and one that comes while that panel
   is open is seen there and not kept (N133); keys and a change of state
   do not clear it. The
@@ -5954,14 +5982,14 @@ mockup; this is what it must cover.
   `WRITE`, `MESSAGES` and `ROOMS` only: under the help, the Preferences,
   the panel, the switcher, the input history, a menu or a question the
   bar is as before. Its hint replaces the mode's, longest form first:
-  `F3 log · Esc messages` or `F3 log` in `WRITE`; in `MESSAGES` `S log · i
-  write` or `S log`, and on a row with a message menu (D§8.6) `Enter actions · S
-  log · i write`, `Enter actions · S log` or `S log`; in `ROOMS` on a room of
-  the notice's server `S log · Enter go` or `S log`, on its heading `S log · i
-  write` or `S log`, and on another server's row the usual hint. The away hint,
-  `Return made a new line?`, the outbox's `↑ retry or discard`, a menu's `Esc
-  back`, the message menu's `↑↓ move · Enter · Esc` and the selection mode's `R
-  retry` and outbox-row keys win over it.
+  `F3 log · Esc messages` or `F3 log` in `WRITE`; in `MESSAGES` `F3 log · i
+  write` or `F3 log`, and on a row with a message menu (D§8.6) `Enter actions ·
+  F3 log · i write`, `Enter actions · F3 log` or `F3 log`; in `ROOMS` on a room
+  of the notice's server `F3 log · Enter go` or `F3 log`, on its heading `F3 log
+  · i write` or `F3 log`, and on another server's row the usual hint. The away
+  hint, `Return made a new line?`, the outbox's `↑ retry or discard`, a menu's
+  `Esc back`, the message menu's `↑↓ move · Enter · Esc` and the selection
+  mode's `Enter retry` and outbox-row keys win over it.
 - After a reconnect the status bar says so for a minute (D§5.1), so a
   restart is noticed at the time too.
 - Editing is by actions, not by an editor of the files: adding a server is
@@ -6868,8 +6896,8 @@ waiting) copies nothing and just says why.
   server the link's message is on, else the first in the list with the room in
   its sidebar, else the first. A `server` with a query that differs matches
   none. (`/add-server` still tells two addresses apart by their query.)
-- `L` writes the `https` form (slice M3.10b, `docs/briefs/M3.10b.md`): the keys
-  `server`, `room`, `message` in that order, as
+- A copied link is the `https` form (slice M3.10b, `docs/briefs/M3.10b.md`): the
+  keys `server`, `room`, `message` in that order, as
   `application/x-www-form-urlencoded` with `:` and `/` left as they are. The
   `server` is the address as `addr.Normalize` keeps it, a `ws://` one too,
   without its query and its `?`, which may hold a secret; never a `token`
@@ -6883,16 +6911,16 @@ waiting) copies nothing and just says why.
   that is live and has `rooms`, is opened to read, in selection mode, by its
   ID (slice M3.10j1, `docs/briefs/M3.10j1.md`; D§8.4): one read is asked,
   no `room_join` is sent and nothing is copied. A link to the room already
-  open to read closes the list; with no `message` it reads again as `R`
-  does, a `message` the pane holds is selected with nothing read, and one it
-  does not hold is read for, also while the server is not connected or its
-  frame lost `rooms`. A named message is selected as soon as it is held,
+  open to read closes the list; with no `message` it reads again as
+  `/refresh` does, a `message` the pane holds is selected with nothing read, and
+  one it does not hold is read for, also while the server is not connected or
+  its frame lost `rooms`. A named message is selected as soon as it is held,
   also before the read ends; no older page is asked for. In a room open to
   read, `that message is not loaded` is said only once a read has completed
   without it (at once for a `message` that is no ID), so a failed read's
   text stands. The wait ends when the message is selected, another room
-  comes into view, or at a key, a paste, a click or the wheel, but for `R`
-  in selection, or `Enter` on the failure row or its notice, before a read has
+  comes into view, or at a key, a paste, a click or the wheel, but for
+  `Enter` on the failure row or its notice, before a read has
   completed. A read such a link asks for, or finds running, says no `nothing
   new`, nor does one that ends during the wait. A server that is signed out,
   loading, not connected or without `rooms` leaves a link to a room not joined
@@ -6925,12 +6953,12 @@ waiting) copies nothing and just says why.
 - Each `#room_id` the message's text draws as a room (D§4.3; not one in code,
   the reply quote or a URL) is listed once, in the order drawn among the text's
   links, shared files last (slice M3.10d, `docs/briefs/M3.10d.md`). Its
-  address is the `https` link `L` writes for the room, on the message's own
-  server; `Enter` and `y` act as on that link, but the server is held beside
-  the address, not read back from it, so another listed server with the same
-  address without its query is never taken. A link in the text with the same
-  address that leads to the same room is one entry with it, at the first one's
-  place; two that lead to different servers are both listed. Its host line
+  address is an `https` link as `c` in the sidebar cursor writes one, on the
+  message's own server; `Enter` and `y` act as on that link, but the server is
+  held beside the address, not read back from it, so another listed server with
+  the same address without its query is never taken. A link in the text with the
+  same address that leads to the same room is one entry with it, at the first
+  one's place; two that lead to different servers are both listed. Its host line
   (slice M3.10g, `docs/briefs/M3.10g.md`) is, where the message draws the
   title, `#` and the title in bold, ` · not joined`, not dim, for a room you
   are not in, and ` · #<room_id>`, dim; the title is cut at 24 cells and the ID
@@ -7186,7 +7214,7 @@ the client dials as `127.0.0.1`/`::1` itself and does not resolve.
 | WebSocket | `wss://`. `ws://` only to loopback, or after the user says yes or with `--insecure` (D§5.2, N79). Redirects refused through our own `CheckRedirect` (D§5.2). No `Origin`. TLS verification is never turned off. |
 | `GET` live text `url` (§4.8.5) | `https` only (`http` only when the server address itself is loopback). Only when the URL's origin is the server's origin (§4.8.5 "SHOULD NOT connect to live text URLs on other origins", §5.5). No cookies, no `Authorization`, no token, no redirects, no proxy credentials. Read as a stream; UTF-8 decode without BOM, invalid bytes to U+FFFD. |
 | `PUT` `write_url` (§4.8.3, `pipe`, `/upload`, `send`) | The same scheme rule, **the server's origin or one listed in `write_origins`, and no redirects** (D§9.7). No credentials: the URL is the credential. Error status: show the plain-text reason, sanitized. |
-| `GET` `og.image.url` of an `upload` (§4.8.1; the GET built in slice M3.12b, `docs/briefs/M3.12b.md`, `internal/safeget`; asked for in turn and kept, slice M3.12c1, `docs/briefs/M3.12c1.md`; asked for by `p`, slice M3.12c2, `docs/briefs/M3.12c2.md`) | Only for a preview the user opened with `p` (D§8.10): then, and again when a dropped one is back in view while it is still open; and for the `v` view's picture, asked for by `p` or by a `v` after `p`, then by `Tab` or `Shift+Tab` for another file and by `Enter` for a failed one again (slice M3.12e1, `docs/briefs/M3.12e1.md`), again at its own size unless the room keeps it so. Whatever `og.image.url` names, also the shared file itself; nothing else of an embed. `https` only (`http` only when the server address itself is loopback), on the server's origin (that of its WebSocket address) or one listed in its newest `server` frame's `ext.media.origins` with `ext:media` (slice M3.12d, `docs/briefs/M3.12d.md`), scheme, host and port compared once normalized, a relative URL not resolved: N201; no user name or password. A listed entry is a scheme, a host and at most a port, nothing more; a loopback one counts only when the server address is loopback, with `http` or `https`, and `http` counts for no other host; an entry on `0.0.0.0`, `::`, or the IPv4-mapped form of those or of `127.0.0.0/8` never counts (interim: N201); any other, this machine's own network address or a name that leads to it among them, counts over `https`, which needs a certificate valid for it. A URL that meets none of this has no preview and is not requested, and from a `ws://` server that is not loopback nothing is fetched at all. The list is that of the newest frame, through a reconnect; a picture drawn before its address left the list stays until closed (D§8.10). One GET: no cookies, no `Authorization`, no token, no `Referer`, no proxy, no redirect followed, no compressed answer asked for or unpacked, TLS verified, `localhost` names dialed as the WebSocket's are, nothing retried, nothing written to disk. At most 20 MiB, 64 KiB of headers and 30 s; the picture's stated size is checked before it is decoded. Kept in memory only. |
+| `GET` `og.image.url` of an `upload` (§4.8.1; the GET built in slice M3.12b, `docs/briefs/M3.12b.md`, `internal/safeget`; asked for in turn and kept, slice M3.12c1, `docs/briefs/M3.12c1.md`; asked for by `p`, slice M3.12c2, `docs/briefs/M3.12c2.md`) | Only for a preview the user opened with `p` (D§8.10): then, and again when a dropped one is back in view while it is still open; and for the `v` view's picture, asked for by `v`, by the menu's `View picture` or by `p` there (slice M4.1e3, `docs/briefs/M4.1e3.md`), then by `Tab` or `Shift+Tab` for another file and by `Enter` for a failed one again (slice M3.12e1, `docs/briefs/M3.12e1.md`), again at its own size unless the room keeps it so. Whatever `og.image.url` names, also the shared file itself; nothing else of an embed. `https` only (`http` only when the server address itself is loopback), on the server's origin (that of its WebSocket address) or one listed in its newest `server` frame's `ext.media.origins` with `ext:media` (slice M3.12d, `docs/briefs/M3.12d.md`), scheme, host and port compared once normalized, a relative URL not resolved: N201; no user name or password. A listed entry is a scheme, a host and at most a port, nothing more; a loopback one counts only when the server address is loopback, with `http` or `https`, and `http` counts for no other host; an entry on `0.0.0.0`, `::`, or the IPv4-mapped form of those or of `127.0.0.0/8` never counts (interim: N201); any other, this machine's own network address or a name that leads to it among them, counts over `https`, which needs a certificate valid for it. A URL that meets none of this has no preview and is not requested, and from a `ws://` server that is not loopback nothing is fetched at all. The list is that of the newest frame, through a reconnect; a picture drawn before its address left the list stays until closed (D§8.10). One GET: no cookies, no `Authorization`, no token, no `Referer`, no proxy, no redirect followed, no compressed answer asked for or unpacked, TLS verified, `localhost` names dialed as the WebSocket's are, nothing retried, nothing written to disk. At most 20 MiB, 64 KiB of headers and 30 s; the picture's stated size is checked before it is decoded. Kept in memory only. |
 | Other `og` media, avatars, upload contents (but for a file that its `og.image.url` names: the row above) | Never fetched: our rule, stricter than the spec: §4.8.1 only keeps `og` media to the server's origin, and `ext:media` to the ones it lists, and §4.8.7 leaves avatar sources to the client. |
 | Sign-in page | Opened in the system browser only, or shown for the user to open; `https` or loopback `http` (§4.12.1, §4.12.2). |
 | Apron links (A.4) | D§9.3. |
@@ -7789,7 +7817,7 @@ Recovery is built and proven headless first, then the shell on top.
 - **[V-P-1]** On a fakeserver without `history`, three live messages are in
   the pane, and still there after a reconnect, above the "no history" row. A
   room whose first recovery fails shows the live messages that follow, under
-  the failure row; `R` recovers it.
+  the failure row; `Enter` on it recovers it.
 - **[V-P-3]** `history` appears in a later `server` frame while a joined
   thread was never opened: the thread stays `direct`, and after 20 000 live
   records for it no buffer holds anything. The same after an identity change.
@@ -7813,8 +7841,8 @@ Recovery is built and proven headless first, then the shell on top.
   and no `activity` with `read_message_id` is sent; after the gap is loaded,
   or after `/read`, it moves [V-UX-5].
 - A `history` timeout and an error make the room `failed` with the retry
-  notice; `R` recovers from the unchanged `C` [P-m3, UX-10]. An oversized page
-  halves the limit; at 10 the room fails and no further request goes out on
+  notice; `Enter` recovers from the unchanged `C` [P-m3, UX-10]. An oversized
+  page halves the limit; at 10 the room fails and no further request goes out on
   its own [P-m8].
 - A `server` frame after `auth` that adds `rooms` and `history` leads to a
   listing and a recovery; one that removes `history` keeps the pane and stops
@@ -7830,14 +7858,14 @@ Recovery is built and proven headless first, then the shell on top.
 - `room_update.left` during a recovery stops it and drops the buffer [P-m9].
 - Outbox (fake clock): a message queued offline is sent after a 10-minute
   outage; one written 30 s before the reconnect is retried with the same
-  `id`; one written 90 s before is `failed` and is not sent; `R` sends it with
-  the same `id`; after an identity change nothing is sent [decision 4, P-M2,
-  UX-5]. The pending row shows each state and goes when the result arrives. A
-  failed send keeps its text. A frame over 256 KiB is not sent [P-m8]. Two
-  messages sent in a row: the second is written only after the first has its
-  result; with the first `failed`, the second waits, and `R` on either sends
-  them in the original order [V-UX-7]. A write that waits 6 s shows `no
-  reply` in the status bar [V-UX-12].
+  `id`; one written 90 s before is `failed` and is not sent; a retry sends it
+  with the same `id`; after an identity change nothing is sent [decision 4,
+  P-M2, UX-5]. The pending row shows each state and goes when the result
+  arrives. A failed send keeps its text. A frame over 256 KiB is not sent
+  [P-m8]. Two messages sent in a row: the second is written only after the first
+  has its result; with the first `failed`, the second waits, and a retry on
+  either sends them in the original order [V-UX-7]. A write that waits 6 s shows
+  `no reply` in the status bar [V-UX-12].
 - `tail --resume` across a restart prints each message once.
 - `conform_client.py` `token.shape.latest` passes without the note "the
   client did not reconnect by itself": `tail` reconnects after the drop
@@ -7944,7 +7972,7 @@ Recovery is built and proven headless first, then the shell on top.
 - With `rooms`, the switcher lists rooms not joined (`room_list
   {filter:"not_joined"}`, and with `parent_room_id` for a room's
   threads), and Enter opens one to read (spec 4.3; slice M3.10i,
-  docs/briefs/M3.10i.md): nothing is joined, `R` reads it again, and
+  docs/briefs/M3.10i.md): nothing is joined, `/refresh` reads it again, and
   `/join` joins the room in view (`room_join`). A message or reaction
   asks y/N, and on `y` joins first (slices M3.10k1 and M3.10k3,
   docs/briefs/M3.10k3.md; D§5.4); so do an edit, a deletion and a new
@@ -7989,11 +8017,13 @@ Recovery is built and proven headless first, then the shell on top.
   `o` lists its `url`.
 - `p` draws the preview of an `upload` under its card and closes it (D§8.10),
   with graphics or half-blocks, never outside the pane or over a dialog. There
-  is no fetch before the first `p`, and none for a closed preview. By the rules
-  of D§9.5, an origin that is neither the server's own nor one it lists
-  (`ext:media`), a redirect and plain `http` (but from a loopback server) are
-  refused, and no credentials are sent. A decompression bomb stays
-  within the budget, and no byte of the fetched file reaches the terminal.
+  is no fetch before you ask for the picture, by `p`, `v` or a row of the
+  message menu (slice M4.1e3, `docs/briefs/M4.1e3.md`), and a closed preview
+  fetches none by itself. By the rules of D§9.5, an origin that is neither the
+  server's own nor one it lists (`ext:media`), a redirect and plain `http` (but
+  from a loopback server) are refused, and no credentials are sent. A
+  decompression bomb stays within the budget, and no byte of the fetched file
+  reaches the terminal.
 - The session fixtures that D§6.8 skips until M3 run unskipped.
 - **By hand in rex:** whether OSC 52 copies from `y` and `o` (decision 7);
   `Esc` delay.
@@ -8044,12 +8074,12 @@ Recovery is built and proven headless first, then the shell on top.
   N108); the snapshot with `url` arriving before the 2xx shows the card;
   an entry failed by an expired retry says `may have been sent` and is
   retried with the same `id`; a `PUT` still running across a reconnect
-  without `history` settles from its answer, with no `R` meanwhile; a
-  message evicted or moved to a room not received gives `unknown`, and `R`
+  without `history` settles from its answer, with no retry meanwhile; a
+  message evicted or moved to a room not received gives `unknown`, and a retry
   then posts a new message without the caption; a cleanup save never holds
   the room's queue, and a cleanup delete keeps `reply_to`; without `edit`,
-  no cleanup save is sent; `x` just after the last byte,
-  with the server finishing the write, keeps the card and offers no `R`.
+  no cleanup save is sent; `d` just after the last byte,
+  with the server finishing the write, keeps the card and offers no retry.
   Memory stays flat for a 1 GiB
   sparse file (streamed). By hand: a screenshot sent from the Pi shows in
   the web client.

@@ -102,7 +102,7 @@ func TestServerPanelOpenF3(t *testing.T) {
 	}
 }
 
-// C2, B1: S opens the panel in selection mode, and in the sidebar cursor
+// C2, B1 (M4.1e3, B8): F3 opens the panel in selection mode, and in the sidebar cursor
 // on the server of the row under it, a heading or a room.
 func TestServerPanelOpenS(t *testing.T) {
 	m, _ := panelShell(Options{}, 100, 30)
@@ -111,21 +111,25 @@ func TestServerPanelOpenS(t *testing.T) {
 		t.Fatal("S in the input opened the panel")
 	}
 	keys(m, "backspace", "esc", "S")
+	if m.top() != modeSelection {
+		t.Fatalf("S in selection mode: %s", badges(m)) // M4.1e3, B8
+	}
+	keys(m, "f3")
 	if badges(m) != "WRITE>MESSAGES>SERVER" || m.panelSrv != 0 {
-		t.Errorf("S in selection mode: %s, server %d", badges(m), m.panelSrv)
+		t.Errorf("F3 in selection mode: %s, server %d", badges(m), m.panelSrv)
 	}
 	keys(m, "esc", "left", "G") // the cursor on Home Lab's #lab
-	keys(m, "S")
+	keys(m, "f3")
 	if badges(m) != "WRITE>MESSAGES>ROOMS>SERVER" || m.panelSrv != 1 {
-		t.Errorf("S on a room of Home Lab: %s, server %d", badges(m), m.panelSrv)
+		t.Errorf("F3 on a room of Home Lab: %s, server %d", badges(m), m.panelSrv)
 	}
 	keys(m, "esc", "k") // Home Lab's heading
 	if !m.cursorHead || m.cursor.srv != 1 {
 		t.Fatalf("cursor %+v head %v", m.cursor, m.cursorHead)
 	}
-	keys(m, "S")
+	keys(m, "f3")
 	if m.top() != modeServer || m.panelSrv != 1 {
-		t.Errorf("S on Home Lab's heading: %s, server %d", badges(m), m.panelSrv)
+		t.Errorf("F3 on Home Lab's heading: %s, server %d", badges(m), m.panelSrv)
 	}
 	keys(m, "esc")
 	if badges(m) != "WRITE>MESSAGES>ROOMS" {

@@ -192,7 +192,7 @@ func TestN140_OpeningClearsMark(t *testing.T) {
 	})
 }
 
-// M3.1a B5: a mark read of the thread itself (the room `m` is in).
+// M3.1a B5: a mark read of the thread itself (the room in view).
 func TestN140_MarkReadOfThreadClearsMark(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, h, c, _ := threadLive(t, map[string]store.LogID{"t": 100})

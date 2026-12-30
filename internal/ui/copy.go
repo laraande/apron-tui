@@ -18,7 +18,8 @@ import (
 // client's own OSC 52 (notify.Sequence). More than one line asks first in
 // the status bar (B7), and more than notify.MaxCopy bytes is refused (B9).
 // The client can't see whether the terminal took it, so it says to press
-// v, where `v` opens on the row.
+// v, where `v` opens the text on the row, and the menu where it would open
+// a picture (slice M4.1e3, B7).
 
 // copyKey is `y` on the selected row. It does nothing with no row selected
 // and on a gap, earlier-messages or failure row (B8). It sends the server
@@ -70,21 +71,21 @@ func (m *Shell) copyNow(text string, viewable bool) tea.Cmd {
 	start := "copied" + m.glyphs().dash
 	long, short := "if nothing was copied, press v", "no paste? press v"
 	if m.opensPicture() {
-		// M3.12e1, B17: with the picture open, v shows that first.
-		long, short = "if nothing was copied, press v, then p", "no paste? v, then p"
+		// M4.1e3, B7: v would fetch the picture, so the menu is named.
+		long, short = "if nothing was copied, press Enter, then Read as plain text", "no paste? try Enter"
 	}
 	said := m.say(start+long, stPlain)
 	m.notice.short = sanitize.Line(start + short)
 	return tea.Batch(tea.Raw(seq), said)
 }
 
-// linkKey is `L`, and `c` in the sidebar cursor (slices M3.10b and M4.1e1,
-// briefs docs/briefs/M3.10b.md and M4.1e1.md): it copies an
-// Apron link (A.4) to the room or thread under the sidebar cursor, or to
-// the server on a heading (B3), and in selection mode to the selected
-// message (B1, B2). It sends the server nothing, and works in every
-// connection state (B4). It does nothing in any other mode, and on a row
-// that is no message's and no row of yours.
+// linkKey is `c` in the sidebar cursor and the message menu's `Copy link to
+// message` (slices M3.10b, M4.1e1 and M4.1e3, briefs docs/briefs/M3.10b.md,
+// M4.1e1.md and M4.1e3.md): it copies an Apron link (A.4) to the room or
+// thread under the sidebar cursor, or to the server on a heading (B3), and
+// in selection mode to the selected message (B1, B2). It sends the server
+// nothing, and works in every connection state (B4). It does nothing in any
+// other mode, and on a row that is no message's and no row of yours.
 func (m *Shell) linkKey() tea.Cmd {
 	switch m.top() {
 	case modeRooms:

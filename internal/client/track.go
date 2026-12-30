@@ -77,7 +77,7 @@ type track struct {
 	// store's failed flag can be cleared by a reset meanwhile.
 	failed bool
 	// retried (N95): Session.Retry started the running recovery; its failure is
-	// reported even when it repeats one (the R key waits for a result,
+	// reported even when it repeats one (a retry waits for its result,
 	// found in the M2.2e reviews).
 	retried bool
 	// delay runs Recover again when a long retry_after wait is over; while

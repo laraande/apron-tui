@@ -234,7 +234,7 @@ func TestPostNotHeldByAnotherRoom(t *testing.T) {
 
 // stalledMoved is an edit with no reply for 30 s whose message another
 // connection moved to other, which recovers again on the live connection;
-// R was pressed. It returns the edit's key and request, and other's.
+// a retry was asked. It returns the edit's key and request, and other's.
 func stalledMoved(t *testing.T) (h *harness, c *fakeserver.Conn, k uint64, edit, other string) {
 	t.Helper()
 	h, c = startEdit(t)
@@ -258,7 +258,7 @@ func stalledMoved(t *testing.T) (h *harness, c *fakeserver.Conn, k uint64, edit,
 	return h, c, k, edit, other
 }
 
-// R on a stalled save whose message's room still recovers leaves it as it
+// A retry of a stalled save whose message's room still recovers leaves it as it
 // is, so the reply to its first write still ends it; once the room is ready
 // it is built again (F6).
 func TestMovedStalledSaveKeepsItsReply(t *testing.T) {
@@ -383,7 +383,7 @@ func recoverAgain(c *fakeserver.Conn, room string) string {
 	return c.Take("history", `{"room_id":"`+room+`"}`).ID
 }
 
-// R leaves a stalled save as it is, so that an error reply still ends it,
+// A retry leaves a stalled save as it is, so that an error reply still ends it,
 // while either of its two rooms recovers or failed to (F6).
 func TestStalledSaveKeepsItsReplyByRoom(t *testing.T) {
 	for _, tc := range []struct {
@@ -416,7 +416,7 @@ func TestStalledSaveKeepsItsReplyByRoom(t *testing.T) {
 	}
 }
 
-// The message's room is left while R waits for it, which drops its
+// The message's room is left while a retry waits for it, which drops its
 // messages: the save can't be checked, so its old params are not written.
 func TestMovedStalledSaveRoomLeft(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -429,7 +429,7 @@ func TestMovedStalledSaveRoomLeft(t *testing.T) {
 	})
 }
 
-// R on a stalled save that waited for no room writes the same frame again,
+// A retry of a stalled save that waited for no room writes the same frame again,
 // also when its message was dropped from the store meanwhile (F6, as today).
 func TestStalledSaveTrimmedWrittenAgain(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -455,7 +455,7 @@ func TestStalledSaveTrimmedWrittenAgain(t *testing.T) {
 	})
 }
 
-// R's wait on a failed recovery counts for the 60 s, as any save's does
+// A retry's wait on a failed recovery counts for the 60 s, as any save's does
 // (N143, N4); a retry_after answer meanwhile says the first write did not
 // run, so nothing expires (N113).
 func TestN143_StalledSaveWaitExpires(t *testing.T) {

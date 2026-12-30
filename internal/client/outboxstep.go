@@ -118,7 +118,7 @@ func failure(cause FailCause, maybe bool) outcome {
 }
 
 // writable returns the entries to write now: each queue's head, when the
-// connection is live and the room is ready, and a stalled head that R
+// connection is live and the room is ready, and a stalled head that a retry
 // asked to write again. A write that sets state is checked first
 // (docs/DESIGN.md §5.4): one that already holds is done, one changed
 // meanwhile fails, and a queued one is built from the current state. It
@@ -336,8 +336,8 @@ func (l *loop) stepRebuild(e *entry, _ time.Time) outcome {
 
 // stepBuild is step 3, once per id: N141: kept across a retry_after wait.
 // Built from the current state under this id. Written again with the same
-// id (unconfirmed, after a retry_after) it goes unchanged (§1.2); R gives
-// it a new id and builds it again.
+// id (unconfirmed, after a retry_after) it goes unchanged (§1.2); a retry
+// of a failed one gives it a new id and builds it again.
 func (l *loop) stepBuild(e *entry, _ time.Time) outcome {
 	if e.built == nil {
 		e.built = e.w.build(l.st)
@@ -353,16 +353,16 @@ func (l *loop) stepBuild(e *entry, _ time.Time) outcome {
 	return outcome{kind: outSend}
 }
 
-// stepRewrite is a stalled head R asked to write again (the §5.4 table's
-// sending row), unchecked.
+// stepRewrite is a stalled head that a retry asked to write again (the §5.4
+// table's sending row), unchecked.
 func (l *loop) stepRewrite(e *entry) outcome {
-	// Never as another user than it was made as (§1.2): R that came just
+	// Never as another user than it was made as (§1.2): a retry just
 	// before an identity change does not count.
 	if !e.rewrite || e.user != l.s.ob.user {
 		return outcome{kind: outSkip}
 	}
 	if l.lacks(e) {
-		// N146: R on a stalled command, join, leave, room write or save
+		// N146: a retry of a stalled command, join, leave, room write or save
 		// (B6), after a server frame dropped its capability (§3.1 replaces
 		// the last): not written again. It was written, so it may have run
 		// (N4). A save sets no pending call: its late answer ends it as any
@@ -384,8 +384,8 @@ func (l *loop) stepRewrite(e *entry) outcome {
 			e.outdated, e.held = true, e.held || l.behindDrop(e)
 			return outcome{kind: outSkip}
 		}
-		// R on a stalled save whose message has a newer snapshot than the
-		// one it was built from: its old params would undo that change
+		// A retry of a stalled save whose message has a newer snapshot than
+		// the one it was built from: its old params would undo that change
 		// (§4.4), so it is no rewrite. Taken as an unconfirmed write, it is
 		// checked, and built again under a new id, as one is above (found
 		// by the second code review).

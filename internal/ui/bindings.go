@@ -12,6 +12,8 @@ import (
 // keys in selection mode, and slash commands. Bindings that need Alt,
 // Shift+Enter, function keys, Home, End, PgUp/PgDn, Ctrl+/ or Ctrl with an
 // arrow are extras; four actions of M4.1b have only those (extrasOnly).
+// A retry and a move have no binding of their own (M4.1e3, B8): Enter and the
+// message menu run them (keyless in the test).
 // TestBindingTable walks it; the shell looks keys up in it.
 
 // action is something a key or a command does.
@@ -52,7 +54,7 @@ const (
 	actCursorGo    // switch to the cursor's room, in selection mode (M2.4h B1)
 	actCursorBack  // back to the messages without switching
 	// The pane's state rows (slice M2.2e).
-	actRetry // R on a selected failure row or retry notice
+	actRetry // Enter or the menu on a failed row or notice
 	// The Preferences overlay (slice M2.2h1).
 	actPrefs
 	// In the Preferences (slice M2.2h2).
@@ -72,7 +74,6 @@ const (
 	// /set return cr|lf (slice M2.3a): the one command before M3's.
 	actSetReturn
 	// The outbox's rows (slice M2.3b2).
-	actDiscard  // x on a selected post that waits or failed
 	actEditPost // e on one: its text back into the input
 	// /add-server <address> (slice M2.3f): sign in to a server while the
 	// UI runs.
@@ -109,7 +110,7 @@ const (
 	actCancelReply
 	// Delete your message (slice M3.5a3): d on a selected message.
 	actDelete
-	// Move a message (slice M3.5a4): M on a selected message.
+	// Move a message (slice M3.5a4): the message menu's row.
 	actMove
 	// A thread from a message (slice M3.7a2): t on a selected message.
 	actThreadFrom
@@ -121,7 +122,7 @@ const (
 	actCopy
 	// The links view (slice M3.10a2): o.
 	actLinks
-	// Copy a link (slice M3.10b): L.
+	// Copy a link (slice M3.10b): c in the sidebar, the menu's row.
 	actCopyLink
 	// Image previews (slice M3.12c2): p.
 	actPreview
@@ -379,21 +380,20 @@ var bindings = []row{
 	{act: actCursorLast, name: "Sidebar cursor", keys: []binding{always("G", inRooms)}, works: true, help: "Last room"},
 	{act: actCursorGo, name: "Sidebar cursor", keys: []binding{always("enter", inRooms)}, works: true, help: "Go there, or sign in to it"},
 	{act: actCursorBack, name: "Sidebar cursor", keys: []binding{always("right", inRooms), always("l", inRooms)}, works: true, help: "Back to the messages"},
-	// R acts only on a selected row that offers it: a phone keyboard may
-	// capitalize r (docs/DESIGN.md §8.6; slice M2.2e). In a room open to
-	// read it reads the room again, on any row or none (slice M3.10i).
-	{act: actRetry, name: "Retry", keys: []binding{always("R", inSelection)}, works: true, help: "Retry, or read again"},
+	// Retry has no key (M4.1e3, B8): Enter and the message menu run it, on
+	// a row that offers it; in a room open to read it reads the room again
+	// (slice M3.10i).
+	{act: actRetry, name: "Retry", works: true},
 	// d on an unsent message drops it (slice M4.1a1, B11); on your own it
 	// asks first, then deletes it (slice M3.5a3, B8), which the help lists
 	// only for a server that lists edit.
 	{act: actDelete, name: "Delete", keys: []binding{always("d", inSelection)}, works: true, help: "Discard unsent message", cap: "edit", capHelp: "Delete your message"},
-	// x and e on an unsent message (slice M2.3b2): elsewhere they do
-	// nothing; e on your own message edits it (slice M3.5a2).
-	{act: actDiscard, name: "Discard", keys: []binding{always("x", inSelection)}, works: true, help: "Discard, as d does"},
+	// e on an unsent message (slice M2.3b2): elsewhere it does nothing but
+	// on your own message, which it edits (slice M3.5a2).
 	{act: actEditPost, name: "Edit and resend", keys: []binding{always("e", inSelection)}, works: true, help: "Edit unsent message", cap: "edit", capHelp: "Edit your message"},
-	// M opens the room switcher as a picker for the message's move (slice
-	// M3.5a4, B11): listed in the help only for a server that lists edit.
-	{act: actMove, name: "Move", keys: []binding{always("M", inSelection)}, works: true, cap: "edit", capHelp: "Move a message", capOnly: true},
+	// The menu's `Move to another room` opens the room switcher as a picker
+	// for the message's move (slice M3.5a4, B11); no key (M4.1e3, B8).
+	{act: actMove, name: "Move", works: true},
 	// t starts a thread from the message (slice M3.7a2, B16): listed in the
 	// help only for a server that lists rooms.
 	{act: actThreadFrom, name: "Thread from a message", keys: []binding{always("t", inSelection)}, works: true, cap: "rooms", capHelp: "Start a thread from the message", capOnly: true},
@@ -414,11 +414,11 @@ var bindings = []row{
 	// Your status, on the server's heading (§4.5.1; slice M2.2h5, the
 	// mockup's decision 2A). /status runs the same request (slice M3.1b3).
 	{act: actStatus, name: "Your status", keys: []binding{always("s", inRooms)}, commands: []string{"/status"}, works: true, help: "Your status, on a server's heading", fallback: falls(fallStatus, "/status")},
-	// The server panel (slice M2.4e1, B1, B2): S where a capital letter
-	// is not typed, F3 anywhere as F2 opens the Preferences; Tab and
-	// Shift+Tab in it. /log opens it too, never sent (slice M3.10b, B8,
-	// B10); there is no local /server (DESIGN §8.15).
-	{act: actServerPanel, name: "Server panel", keys: []binding{always("S", inSelection), always("S", inRooms), extra("f3", anywhere)}, commands: []string{"/log"}, atOnce: []string{"/log"}, works: true, help: "Server panel", fallback: falls(fallNone, "/log")},
+	// The server panel (slice M2.4e1, B1, B2; M4.1e3, B10): F3 anywhere as
+	// F2 opens the Preferences; Tab and Shift+Tab in it. /log opens it too,
+	// never sent (slice M3.10b, B8, B10); there is no local /server (DESIGN
+	// §8.15).
+	{act: actServerPanel, name: "Server panel", keys: []binding{extra("f3", anywhere)}, commands: []string{"/log"}, atOnce: []string{"/log"}, works: true, help: "Server panel", fallback: falls(fallNone, "/log")},
 	{act: actServerStep, name: "Server panel", keys: []binding{always("tab", inServer), extra("shift+tab", inServer)}, works: true, help: "Next or previous server"},
 	// Reply to a message (slice M3.4a1, B2, B15): r on a selected message
 	// of the room; Esc in the input drops the reply and keeps the text.
@@ -427,13 +427,13 @@ var bindings = []row{
 	// Copy the text of the selected row (slice M3.10a1, B11): y, and c
 	// (slice M4.1a1, B10), for every server.
 	{act: actCopy, name: "Copy", keys: []binding{always("y", inSelection), always("c", inSelection)}, works: true, help: "Copy the text"},
-	// Copy an Apron link (A.4; slice M3.10b, B1, B3): L, to the selected
-	// message, or to the room or server under the sidebar cursor. There c
-	// does the same (slice M4.1e1, B5): no hint names either.
-	{act: actCopyLink, name: "Copy a link", keys: []binding{always("L", inSelection), always("L", inRooms), always("c", inRooms)}, works: true},
+	// Copy an Apron link (A.4; slice M3.10b, B1, B3): c, to the room or
+	// server under the sidebar cursor (slice M4.1e1, B5); a message's is the
+	// message menu's row (M4.1e3, B8).
+	{act: actCopyLink, name: "Copy a link", keys: []binding{always("c", inRooms)}, works: true},
 	// The view overlay (slice M2.4f2, B6, B8): v on a selected message,
 	// notice or tombstone; its keys are its own (viewKey).
-	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View the picture that p opened, or the text"},
+	{act: actView, name: "View", keys: []binding{always("v", inSelection)}, works: true, help: "View the picture, or the text"},
 	// The links view (slice M3.10a2, B15): o on a selected message or
 	// notice; its keys are its own (linksKey).
 	{act: actLinks, name: "Links", keys: []binding{always("o", inSelection)}, works: true, help: "List the links"},
@@ -461,7 +461,7 @@ var bindings = []row{
 	{act: actInvite, name: "Add someone", commands: []string{"/invite"}, works: true, help: "Add someone to this room: /invite @user", fallback: falls(fallRooms, "/invite")},
 	{act: actRemove, name: "Remove someone", commands: []string{"/remove"}, works: true, help: "Remove someone from this room: /remove @user (a server's own /kick may do the same)", fallback: falls(fallRooms, "/remove")},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, atOnce: []string{"/reconnect"}, works: true, fallback: falls(fallNone, "/reconnect")},
-	// Read a room open to read again, as R does there (slice M4.1e1, B6,
+	// Read a room open to read again (slice M4.1e1, B6,
 	// B10, B11): local in every room, N116.
 	{act: actRefresh, name: "Read again", commands: []string{"/refresh"}, atOnce: []string{"/refresh"}, works: true, help: "Read a room you have not joined again", fallback: falls(fallNone, "/refresh")},
 	// Mouse capture (slice M2.4g, B4, B5): Ctrl+Y and /mouse, for the
@@ -472,10 +472,10 @@ var bindings = []row{
 	// loads a gap or older row; on a failed row, or a failure's row or
 	// notice, it tries again at once where it can (enterRow).
 	{act: actLoad, name: "Load the gap or earlier messages; fold or unfold a long message", keys: []binding{always("enter", inSelection)}, works: true, help: "All you can do with it; retry a failed one", find: "unfold load a gap"},
-	// m acts on a selected gap, older or failure row only, and /read and
-	// /read all run locally (slice M2.4b, B4, B7); m in the sidebar
-	// cursor mutes.
-	{act: actMarkRead, name: "Mark read past unloaded messages", keys: []binding{always("m", inSelection)}, commands: []string{"/read", "/read all"}, atOnce: []string{"/read", "/read all"}, works: true, fallback: falls(fallNone, "/read")},
+	// Mark read on a selected gap, older or failure row is the menu's row
+	// (M4.1e3, B8), and /read and /read all run locally (slice M2.4b, B4,
+	// B7); m in the sidebar cursor mutes.
+	{act: actMarkRead, name: "Mark read past unloaded messages", commands: []string{"/read", "/read all"}, atOnce: []string{"/read", "/read all"}, works: true, fallback: falls(fallNone, "/read")},
 	// The input history (slice M2.3e): Ctrl+R its popup.
 	{act: actHistory, name: "Input history", keys: []binding{always("ctrl+r", inInput)}, works: true},
 	// The completion popup (slice M3.1c1, B14): Tab opens it on a word it

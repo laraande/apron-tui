@@ -32,10 +32,10 @@ type localRow struct {
 	from  store.LogID // RowFailure: C, or 0 at the top; RowGap: the range
 	to    store.LogID
 	count int  // RowRemoved
-	load  bool // RowGap, RowOlder: Loadable, and the room not failed (no page loads until R brings it back)
+	load  bool // RowGap, RowOlder: Loadable, and the room not failed (no page loads until a retry brings it back)
 	// tracked is the row's Loadable: false once the room is not tracked
 	// (history gone): a gap row reads `not available` and the failure row
-	// offers no R (slice M2.4c B2, B4).
+	// offers no retry (slice M2.4c B2, B4).
 	tracked bool
 	// limit: RowOlder of a tracked room whose store refuses older pages
 	// (client.RoomView.OlderLimit): it reads `memory limit reached` and
@@ -50,7 +50,7 @@ type ownNote struct {
 	key   itemKey
 	at    time.Time
 	text  string // raw: server data in it goes through render
-	retry bool   // R retries the room's history
+	retry bool   // Enter retries the room's history
 }
 
 // pendNote is a notice about a server that waits for a room to show it
@@ -277,7 +277,7 @@ func (m *Shell) localText(it *item) string {
 			// B4: history went away; nothing will load it.
 			return span + sep + "not available" + sep + "messages above may be out of date"
 		}
-		// A tracked failed room's: nothing loads until R brings it back.
+		// A tracked failed room's: nothing loads until a retry brings it back.
 		return "not loaded: " + span + sep + "messages above may be out of date"
 	}
 	return ""
@@ -479,7 +479,7 @@ func (m *Shell) selectedLocal(l line, first bool) line {
 	return out
 }
 
-// selRetry reports whether the selected item offers R: a failure row of a
+// selRetry reports whether the selected item offers a retry: a failure row of a
 // tracked room (an untracked one has nothing to retry, slice M2.4c B2) or
 // a failure's notice.
 func (m *Shell) selRetry() bool {
@@ -491,7 +491,7 @@ func (m *Shell) selRetry() bool {
 	return it.key == m.pv.sel && !it.retrying && (it.retry || it.local != nil && it.local.kind == store.RowFailure && it.local.tracked)
 }
 
-// retrySelected is R on the selected row, outside a room open to read
+// retrySelected is the retry of the selected row, outside a room open to read
 // (peekKey): a resend of an unsent row, or the room's recovery.
 func (m *Shell) retrySelected() tea.Cmd {
 	it, cmd := m.allowed(actRetry)
@@ -504,17 +504,16 @@ func (m *Shell) retrySelected() tea.Cmd {
 	return m.retry()
 }
 
-// retry is R (docs/DESIGN.md §8.6): on a selected failure row or a
+// retry (docs/DESIGN.md §8.6): on a selected failure row or a
 // failure's notice, the room's recovery runs again from its unchanged C
-// (§6.5); anywhere else nothing happens, since a phone keyboard may have
-// capitalized r.
+// (§6.5); anywhere else nothing happens.
 func (m *Shell) retry() tea.Cmd {
 	if !m.selRetry() {
 		return nil
 	}
 	s := &m.servers[m.cur.srv]
 	// N95: the table's Retries (gate.go): an ended or signed-out session
-	// is asked nothing and the row keeps offering R; the offer says why
+	// is asked nothing and the row keeps offering the retry; the offer says why
 	// (retryRefusal).
 	if m.refused(s, gaRetryRow) {
 		return nil
@@ -524,13 +523,13 @@ func (m *Shell) retry() tea.Cmd {
 	}
 	if !s.session.Retry(m.cur.id) {
 		// N95: the queue is full, so nothing was asked: no "retrying"
-		// mark, R stays, and the notice says so, live or not.
+		// mark, the retry stays, and the notice says so, live or not.
 		m.notTried()
 		return m.say("not retried: too busy; press Enter again", stPlain)
 	}
 	// N95: the client says how it went (RoomRecovery). Between connections
 	// Retry does nothing, as a reconnect recovers every room: no
-	// "retrying" then, and any change of the connection clears it, so R
+	// "retrying" then, and any change of the connection clears it, so a retry
 	// never waits on a result that will not come (the M2.2e reviews).
 	if s.state == client.Live {
 		p := m.paneOf(m.cur)
@@ -540,7 +539,7 @@ func (m *Shell) retry() tea.Cmd {
 }
 
 // selectable: the selection stops on messages, notices, and rows that
-// offer a key (the failure row's R; the gap and older rows' Enter, slice
+// offer a key (the failure row's retry; the gap and older rows' Enter, slice
 // M2.4a2 B4); the other local rows it passes.
 func (it *item) selectable() bool {
 	if it.local == nil {

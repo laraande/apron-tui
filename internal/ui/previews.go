@@ -508,9 +508,8 @@ func (m *Shell) previewKey() tea.Cmd {
 	m.pv.moved, m.foldBack = true, foldBack{}
 	_, room := m.paneRoom()
 	m.pv.asked = stayRow{ok: !closing, sel: it.key, w: w, n: room}
-	if !closing && !m.imageSupportAsked {
-		m.imageSupportAsked = true
-		return tea.RequestImageSupport
+	if !closing {
+		return m.askImageSupport()
 	}
 	return nil
 }

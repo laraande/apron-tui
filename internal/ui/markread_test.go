@@ -41,9 +41,59 @@ func noticeText(m *Shell) string {
 	return m.notice.text.String()
 }
 
-// C9, B4: m on a selected gap row, older row and failure row asks to
-// mark the current room read; a page that is loading keeps loading (m
-// asks for no page and cancels none). The session's answer is said:
+// markPick marks read on the selected gap, older or failure row as the user
+// does (M4.1e3, B8, B13): the menu's row, or /read where Enter tries the row
+// again.
+func markPick(t *testing.T, m *Shell) {
+	t.Helper()
+	if m.retriesAtOnce(m.selItem()) {
+		keys(m, typed("/read")...)
+		keys(m, "enter")
+		return
+	}
+	m.menuEnter = time.Time{} // as time passing: Enter opens a menu again
+	keys(m, "enter")
+	choose(t, m, "Mark read past them")
+	m.menuEnter = time.Time{}
+}
+
+// pressRetry does what R did (M4.1e3, B8): Enter where it tries the selected
+// row at once, else the menu's row for it; on a row with neither it runs the
+// action, so that its refusal, or its silence, is still pinned.
+func pressRetry(m *Shell) tea.Cmd {
+	// As time passing: Enter acts again, also on a row the selection came to.
+	m.menuEnter, m.triedAt, m.cameAt, m.notice = time.Time{}, time.Time{}, time.Time{}, nil
+	if it := m.selItem(); it != nil && m.top() == modeSelection {
+		if m.retriesAtOnce(it) {
+			return keys(m, "enter")
+		}
+		keys(m, "enter")
+		if m.msgMenu != nil {
+			for n, r := range m.msgMenu.rows {
+				if r.act != actRetry {
+					continue
+				}
+				for range m.msgMenu.rows {
+					keys(m, "up")
+				}
+				for range n {
+					keys(m, "down")
+				}
+				cmd := keys(m, "enter")
+				m.menuEnter = time.Time{}
+				return cmd
+			}
+			keys(m, "esc")
+		}
+	}
+	cmd, _ := m.do(actRetry, "", tea.KeyPressMsg{})
+	return tea.Batch(cmd, feed(m, nil))
+}
+
+// C9, B4: the mark on a selected gap row, older row and failure row (the
+// menu's, or /read where Enter retries) asks to mark the current room read; a
+// page that is loading keeps loading (the mark asks for no page and cancels
+// none). The session's answer is said:
 // "marked read", and R is saved.
 func TestMarkReadOnRows(t *testing.T) {
 	for _, tc := range []struct {
@@ -68,7 +118,7 @@ func TestMarkReadOnRows(t *testing.T) {
 			}
 			before := len(*pages)
 			load := m.paneOf(m.cur).view.Load
-			keys(m, "m")
+			markPick(t, m)
 			if len(rec.asks) != 1 || rec.asks[0].Room != "g" || rec.asks[0].All || rec.srv[0] != 0 {
 				t.Fatalf("asks %+v", rec.asks)
 			}
@@ -344,8 +394,8 @@ func TestMarkReadWelcomeAndSignedOut(t *testing.T) {
 	}
 }
 
-// C28, B12: on a server with no session, /read, /read all and m say "not
-// connected" and keep the draft, saving nothing to the input history.
+// C28, B12: on a server with no session, /read, /read all and the menu's mark
+// say "not connected" and keep the draft, saving nothing to the input history.
 func TestMarkReadNotConnected(t *testing.T) {
 	for _, line := range []string{"/read", "/read all"} {
 		m, s := inputShell(Options{}, 100, 30)
@@ -372,7 +422,7 @@ func TestMarkReadNotConnected(t *testing.T) {
 	if selKind(m) != store.RowGap {
 		t.Fatalf("selected %v", selKind(m))
 	}
-	keys(m, "m")
+	markPick(t, m)
 	if got := noticeText(m); got != "not connected" {
 		t.Errorf("m: notice %q", got)
 	}
@@ -450,7 +500,7 @@ func TestMarkReadDroppedSaysSo(t *testing.T) {
 			t.Errorf("%q: the earlier answer: notice %q", line, got)
 		}
 	}
-	// m on a gap row says the same as /read.
+	// The menu's mark on a gap row says the same as /read.
 	m, _ := pagingShell(100, 40, gapView(true, nil))
 	rec := recordMarks(m)
 	rec.drop = true
@@ -458,11 +508,11 @@ func TestMarkReadDroppedSaysSo(t *testing.T) {
 	if selKind(m) != store.RowGap {
 		t.Fatalf("selected %v", selKind(m))
 	}
-	keys(m, "m")
+	markPick(t, m)
 	if got := noticeText(m); len(rec.asks) != 1 || got != one || m.notice.st != stPlain {
 		t.Errorf("m: asks %d, notice %q, want %q", len(rec.asks), got, one)
 	}
-	// m while an earlier m waits: the drop is said, and the earlier
+	// A mark while an earlier one waits: the drop is said, and the earlier
 	// answer still comes.
 	m, _ = pagingShell(100, 40, gapView(true, nil))
 	rec = recordMarks(m)
@@ -471,9 +521,9 @@ func TestMarkReadDroppedSaysSo(t *testing.T) {
 	if selKind(m) != store.RowGap {
 		t.Fatalf("selected %v", selKind(m))
 	}
-	keys(m, "m")
+	markPick(t, m)
 	rec.drop = true
-	keys(m, "m")
+	markPick(t, m)
 	if got := noticeText(m); len(rec.asks) != 2 || got != one {
 		t.Errorf("m, one waits: asks %d, notice %q, want %q", len(rec.asks), got, one)
 	}
@@ -567,9 +617,9 @@ func TestMarkWithoutViewSendsTheUnreadsEpoch(t *testing.T) {
 	}
 }
 
-// N3, F5 (found by the second code review of this fix): m on a selected
-// row, the third form of the mark, names the user_id the UI acts as and
-// the epoch of the view the pane shows, and its Dropped answer is said.
+// N3, F5 (found by the second code review of this fix): the menu's mark on a
+// selected row, the third form of the mark, names the user_id the UI acts as
+// and the epoch of the view the pane shows, and its Dropped answer is said.
 func TestMarkKeyDroppedSaysMarkAgain(t *testing.T) {
 	v := gapView(true, nil)
 	v.Epoch = 9
@@ -580,7 +630,7 @@ func TestMarkKeyDroppedSaysMarkAgain(t *testing.T) {
 	if selKind(m) != store.RowGap {
 		t.Fatalf("selected %v", selKind(m))
 	}
-	keys(m, "m")
+	markPick(t, m)
 	if want := (client.MarkAsk{ID: rec.asks[0].ID, Room: m.cur.id, User: "u-ada", Epoch: 9}); len(rec.asks) != 1 || rec.asks[0] != want {
 		t.Fatalf("asks %+v, want %+v", rec.asks, want)
 	}
@@ -610,8 +660,8 @@ func TestMarkReadAfterClosed(t *testing.T) {
 	}
 }
 
-// fix-signed-out-send-gates, F3: m on a selected gap row after Closed
-// shares /read's gate: "not connected", nothing asked.
+// fix-signed-out-send-gates, F3: the menu's mark on a selected gap row after
+// Closed shares /read's gate: "not connected", nothing asked.
 func TestMarkKeyAfterClosed(t *testing.T) {
 	m, _ := pagingShell(100, 40, gapView(true, nil))
 	rec := recordMarks(m)
@@ -620,7 +670,7 @@ func TestMarkKeyAfterClosed(t *testing.T) {
 	if selKind(m) != store.RowGap {
 		t.Fatalf("selected %v", selKind(m))
 	}
-	keys(m, "m")
+	markPick(t, m)
 	if len(rec.asks) != 0 || noticeText(m) != "not connected" {
 		t.Errorf("asks %+v, notice %q", rec.asks, noticeText(m))
 	}

@@ -12,7 +12,7 @@ import (
 )
 
 // A session started after a signed-out one takes its outbox over (slice
-// M2.3d2): a failed post stays failed, with its key, until R; a queued
+// M2.3d2): a failed post stays failed, with its key, until a retry; a queued
 // one goes once its room is ready; a new post gets a key of its own.
 func TestAdoptKeepsOutbox(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -178,7 +178,7 @@ func TestAdoptUnconfirmed(t *testing.T) {
 // A new session that signs in as another user than the adopted one's
 // reports the identity it replaces (SignedIn.Previous), so the UI drops
 // the previous account's rooms (docs/DESIGN.md §5.7, N84); the post made
-// as the previous user fails as OtherUser, and R sends it with a new id
+// as the previous user fails as OtherUser, and a retry sends it with a new id
 // (spec 1.2: deduplication is per user).
 func TestAdoptOtherUser(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

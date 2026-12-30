@@ -239,7 +239,7 @@ func TestOutboxQueuedSentAfterLongOutage(t *testing.T) {
 
 // N4: a post written and not answered is sent again with the same id when
 // the next sign-in, as the same user, is within 60 s of the write, after
-// the room's recovery; later, it fails and is not sent, and R sends it
+// the room's recovery; later, it fails and is not sent, and a retry sends it
 // with the same id (docs/DESIGN.md §12 M2 Outbox: 30 s and 90 s before the
 // reconnect).
 func TestN4_ResendOnlyWithin60s(t *testing.T) {
@@ -273,7 +273,7 @@ func TestN4_ResendOnlyWithin60s(t *testing.T) {
 					resumeGeneral(t, c)
 					noPost(t, c, "expired")
 					h.s.RetrySend(k)
-					// R keeps the mark: the server may have the first write.
+					// A retry keeps the mark: the server may have the first write.
 					if e := h.entryOf(k); !e.MayBePosted {
 						t.Fatalf("after R: %+v", e)
 					}
@@ -300,7 +300,7 @@ func TestN4_ResendOnlyWithin60s(t *testing.T) {
 }
 
 // An identity change fails every entry, and nothing is sent (docs/DESIGN.md
-// §5.4, §5.7 step 2; §12 M2 Outbox); R sends as the new user with a new
+// §5.4, §5.7 step 2; §12 M2 Outbox); a retry sends as the new user with a new
 // id, in order.
 func TestOutboxIdentityChangeFailsAll(t *testing.T) {
 	for _, how := range []string{"reconnect", "notification"} {
@@ -373,7 +373,7 @@ func TestOutboxBeforeFirstSignIn(t *testing.T) {
 }
 
 // An error result fails the entry, and keeps its text; an unknown code
-// too (P-M2 item 30). The post behind it waits, and R on either sends
+// too (P-M2 item 30). The post behind it waits, and a retry of either sends
 // them in the original order (V-UX-7).
 func TestOutboxFailedHeadHolds(t *testing.T) {
 	for _, code := range []int{proto.CodeDenied, -31999} {
@@ -414,7 +414,7 @@ func TestOutboxFailedHeadHolds(t *testing.T) {
 	}
 }
 
-// x discards one entry, and the queue moves on.
+// DiscardSend takes one entry out, and the queue moves on.
 func TestOutboxDiscard(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)
@@ -441,7 +441,7 @@ func TestOutboxDiscard(t *testing.T) {
 	})
 }
 
-// x on a post being sent, still without a reply: the next post goes at
+// A discard of a post being sent, still without a reply: the next post goes at
 // once, the discarded post's call is forgotten on the connection, and its
 // late result changes nothing (docs/DESIGN.md §5.4).
 func TestOutboxDiscardWhileSending(t *testing.T) {
@@ -554,7 +554,7 @@ func TestOutboxServerTooLarge(t *testing.T) {
 }
 
 // A post that waits 6 s shows no reply (V-UX-12); at 30 s it is stalled
-// and holds its queue; R writes it again with the same id, and the result
+// and holds its queue; a retry writes it again with the same id, and the result
 // resolves it (docs/DESIGN.md §5.3, §5.4).
 func TestOutboxNoReplyAndStalled(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -603,7 +603,7 @@ func TestOutboxNoReplyAndStalled(t *testing.T) {
 // waits the delay, clamped (an absent one is the least wait), holding its
 // queue, then is written again with the same id and params; the wait is
 // kept over a reconnect as the same user; the third in a row fails it, and
-// R sends it again with the same id once that answer's delay is over.
+// a retry sends it again with the same id once that answer's delay is over.
 func TestN113_RetryAfterWaitsAndResendsSameID(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)
@@ -626,7 +626,7 @@ func TestN113_RetryAfterWaitsAndResendsSameID(t *testing.T) {
 		if e := h.entryOf(k2); !e.Held {
 			t.Fatalf("behind a wait: %+v", e)
 		}
-		h.s.RetrySend(k) // R does nothing during the wait
+		h.s.RetrySend(k) // a retry does nothing during the wait
 		time.Sleep(MinRetryAfter - time.Millisecond)
 		noPost(t, c, "during the wait")
 		time.Sleep(time.Millisecond)
@@ -648,13 +648,13 @@ func TestN113_RetryAfterWaitsAndResendsSameID(t *testing.T) {
 			t.Fatalf("after the reconnect: id %s, want %s", third.ID, f.ID)
 		}
 
-		// The third in a row fails it; R sends it again with the same id.
+		// The third in a row fails it; a retry sends it again with the same id.
 		retryAfter(third.ID, `,"data":{"retry_after":5}`)
 		e := h.entryOf(k)
 		if e.State != Failed || e.Failure.Cause != RateLimited || e.Failure.Err.Code != proto.CodeRetryAfter {
 			t.Fatalf("third: %+v", e)
 		}
-		// R waits out the third answer's delay (agreed for M2.3b1).
+		// A retry waits out the third answer's delay (agreed for M2.3b1).
 		if !e.RetryAt.Equal(time.Now().Add(5 * time.Second)) {
 			t.Fatalf("third: the delay was not kept: %+v", e)
 		}
@@ -858,8 +858,8 @@ func TestOutboxInvalidReplyFails(t *testing.T) {
 }
 
 // Found by the code review: a post in flight when the identity changes
-// waits for its answer, so that R cannot post it a second time as the new
-// user. Its result removes it; an error fails it as another user's.
+// waits for its answer, so that a retry cannot post it a second time as the
+// new user. Its result removes it; an error fails it as another user's.
 func TestOutboxIdentityChangeWhileSending(t *testing.T) {
 	for _, ok := range []bool{true, false} {
 		synctest.Test(t, func(t *testing.T) {
@@ -924,7 +924,7 @@ func TestN113_WaitEndReported(t *testing.T) {
 	})
 }
 
-// Found by the code review: R during the write of a rewrite does not
+// Found by the code review: a retry during the write of a rewrite does not
 // write it a third time.
 func TestOutboxRewriteClearedOnWrite(t *testing.T) {
 	s := &Session{obPoke: make(chan struct{}, 1), log: slog.New(slog.DiscardHandler)}
@@ -1023,7 +1023,7 @@ func TestOutboxWaitEndsDuringAWrite(t *testing.T) {
 				l.life, l.base = t.Context(), time.Now().Add(-time.Minute)
 				l.conn = proto.NewConn(hookTransport{func() { time.Sleep(write) }}, nil, nil)
 				defer l.stopTimers()
-				// A stalled post of another room that R writes again.
+				// A stalled post of another room that a retry writes again.
 				other := &entry{key: 1, post: Post{Text: "x"}, params: paramsOf(Post{Text: "x", Format: "plain"}), reqID: "r1", state: Sending, noReply: true, stalled: true, heard: true, rewrite: true}
 				waits := tt.wait(l)
 				s.ob.entries = []*entry{other, waits}
@@ -1111,7 +1111,7 @@ func TestN114_SameAccountRenameFailsEntries(t *testing.T) {
 	})
 }
 
-// A late result to an id that R replaced means the post was posted: the
+// A late result to an id that a retry replaced means the post was posted: the
 // entry goes, and the new id's result is ignored (found by the code
 // review).
 func TestOutboxLateResultToReplacedID(t *testing.T) {
@@ -1283,7 +1283,7 @@ func TestOutboxDiscardedNotWritten(t *testing.T) {
 	}
 }
 
-// Found by the re-check: an R that came just before an identity change
+// Found by the re-check: a retry that came just before an identity change
 // does not write the post again as the new user; it then fails as the
 // previous user's, keeping that it is the same account (N114).
 func TestOutboxRewriteAcrossIdentityChange(t *testing.T) {
@@ -1352,7 +1352,7 @@ func allCauses() []FailCause {
 // trip": an entry that failed for its own user (any cause but OtherUser)
 // fails as another user's while someone else is signed in, and shows its
 // own failure again, still failed, when its user comes back: never queued
-// or written again without R, and MayBePosted as it was. Each cause on the
+// or written again without a retry, and MayBePosted as it was. Each cause on the
 // kind of entry outbox.go gives it, with the maybe and pending it sets: a
 // post's Rejected, TooLarge, RateLimited, Expired and InvalidReply, written
 // (and TooLarge never written: too large to build); a write that sets
@@ -1394,7 +1394,7 @@ func TestOutboxFailedStaysFailedAcrossUserRoundTrip(t *testing.T) {
 		{"save", saveWrite{kind: SaveDelete, id: 5, baseLog: 5, room: "general"}, Failure{Cause: NoEdit}, true, true, false, 0},
 		// Slice M3.6a1: a reaction stores the steps' causes, which the UI
 		// sees as its own: a cut set's Unavailable as SetCut (B4, never
-		// written), a stalled one's NoCommands on R as NoReactions; and the
+		// written), a stalled one's NoCommands on a retry as NoReactions; and the
 		// NoReactions its lost gives, written before (B8).
 		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: Unavailable}, false, false, false, SetCut},
 		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: NoCommands}, true, true, false, NoReactions},
@@ -1468,9 +1468,9 @@ func TestOutboxFailedStaysFailedAcrossUserRoundTrip(t *testing.T) {
 }
 
 // A write failed for its own user before another user's sign-in, restored
-// when its user is back, then R as a: a command keeps its id (the same
+// when its user is back, then retried as a: a command keeps its id (the same
 // user), a write that sets state gets a new id and is built again (§5.4),
-// and neither keeps what was restored. Then R as b, after another round
+// and neither keeps what was restored. A retry as b, after another round
 // trip, makes it b's with a new id.
 func TestOutboxRestoredWriteThenR(t *testing.T) {
 	for way, signIn := range roundTripWays {
@@ -1721,7 +1721,7 @@ func TestN114_CommandErrorOtherUserFlag(t *testing.T) {
 	})
 }
 
-// F3: an entry Sending when it failed as another user's (R on a stalled
+// F3: an entry Sending when it failed as another user's (a retry of a stalled
 // write across an identity change) had no failure of its own: when its
 // user comes back it goes back to unconfirmed, as before the fix.
 func TestOutboxStalledFailedByOtherUserGoesBack(t *testing.T) {
@@ -1747,9 +1747,9 @@ func TestOutboxStalledFailedByOtherUserGoesBack(t *testing.T) {
 }
 
 // F2: a queued post behind a restored failed head stays queued, behind it,
-// and neither is written until R or x on the head.
+// and neither is written until a retry or a discard of the head.
 // F4: through a, b, c and back to a, the failure kept is a's own.
-// F5: R as b sends it as b's, not posted before (the server refused a's
+// F5: a retry as b sends it as b's, not posted before (the server refused a's
 // write); nothing is restored when a returns.
 func TestOutboxFailedKeptThroughOtherUsers(t *testing.T) {
 	errNo := &proto.Error{Code: proto.CodeDenied, Message: "No"}
@@ -2027,7 +2027,7 @@ func TestN113_WaitHoldsAcrossIdentityChange(t *testing.T) {
 	}
 }
 
-// N113, N114: R as the new user drops the old user's wait, also one whose
+// N113, N114: a retry as the new user drops the old user's wait, also one whose
 // retry_after came after the change: sent at once, with a new id.
 func TestN113_RetryAsNewUserDropsLateWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -2053,7 +2053,7 @@ func TestN113_RetryAsNewUserDropsLateWait(t *testing.T) {
 
 // N113: a retry_after after the identity change counts as one in a row:
 // the third fails the post for its own user, shown when that user is back,
-// and R then waits out its delay.
+// and a retry then waits out its delay.
 func TestN113_ThirdRetryAfterLateFails(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)
@@ -2091,9 +2091,9 @@ func TestN113_ThirdRetryAfterLateFails(t *testing.T) {
 	})
 }
 
-// N114: a post the server refused, queued again by R while offline and not
+// N114: a post the server refused, queued again by a retry while offline and not
 // written since, is not marked by another user's sign-in, though its count
-// of writes outlives R.
+// of writes outlives the retry.
 func TestN114_RefusedThenQueuedNotMaybe(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)

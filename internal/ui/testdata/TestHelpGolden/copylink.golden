@@ -3,16 +3,16 @@
               [2m│[m                                                         
 [1m…example:8443[m [2m│[m                                                         
 [2msigned out[m    [2m│[m                                                         
+              [2m│[m                                                         
+              [2m│[m                                                         
       ┌──────────────────────────────────────────────────────────┐      
       │ [1mHelp[m                                                     │      
       │                                                          │      
-      │ [1mMessages (Esc)[m                                           │      
-      │   [1mL[m         Copy a link                                  │      
-      │                                                          │      
       │ [1mSidebar (Left)[m                                           │      
-      │   [1mL[m[2m, [m[1mc[m      Copy a link                                  │      
+      │   [1mc[m         Copy a link                                  │      
       │ [2mfilter: [m[1mcopy a link[m[2m · [m[2m/ change[m[2m · [m[2mEsc clear[m               │      
       └──────────────────────────────────────────────────────────┘      
+              [2m│[m                                                         
               [2m│[m                                                         
               [2m│[m                                                         
               [2m│[m                                                         

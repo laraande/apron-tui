@@ -96,7 +96,7 @@ func TestCreateRoomWrite(t *testing.T) {
 
 // C2 (B1): a create written and not answered is sent again with its id and
 // params after a drop; one that waited past the 60 s rule is a failed entry
-// (it may have run), and R sends it again with the same id and params.
+// (it may have run), and a retry sends it again with the same id and params.
 func TestCreateRoomResent(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)
@@ -537,7 +537,7 @@ func TestN146_RoomWritesNeedRooms(t *testing.T) {
 
 // N146: a create written on a connection with rooms and not answered may
 // have run: on a next connection without rooms it fails as an entry that
-// says so, and R ends it with the client's error.
+// says so, and a retry ends it with the client's error.
 func TestN146_RoomSetWrittenThenRoomsGone(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)
@@ -659,7 +659,7 @@ func TestN158_OldServerRoomWrites(t *testing.T) {
 // N158: a write already sent, then a server frame whose apron is too old
 // for it though it lists rooms: it is not written again, and fails as one
 // that may have run (NoRoomsCapability, as N146's), on a reconnect and
-// for R on a stalled entry.
+// for a retry of a stalled entry.
 func TestN158_SentThenOldServer(t *testing.T) {
 	old := `{"apron":9,"auth":["guest"],"capabilities":["rooms","history","command"]}`
 	t.Run("reconnect", func(t *testing.T) {
@@ -955,9 +955,9 @@ func TestN126_UnsupportedEndsMemberWrite(t *testing.T) {
 	})
 }
 
-// B2 (found by the second code review): R gives a change made as another
+// B2 (found by the second code review): a retry gives a change made as another
 // user a new operation (§1.2), so the other user's writes are not its own.
-// guest_1's change ran before guest_2 signed in; on R, the record holds
+// guest_1's change ran before guest_2 signed in; at the retry, the record holds
 // it, and none of guest_2's writes ran: it already holds.
 func TestUpdateRoomOtherUserThenHolds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

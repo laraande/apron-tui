@@ -206,7 +206,8 @@ func bubble(t *testing.T, name string, f func(t *testing.T)) {
 	t.Run(name, func(t *testing.T) { synctest.Test(t, f) })
 }
 
-// C1: a read by viewing, /read, /read all and m each send the cursor.
+// C1: a read by viewing, /read, /read all and the menu's mark each send the
+// cursor.
 func TestCursorSent(t *testing.T) {
 	bubble(t, "view", func(t *testing.T) {
 		x := sendLive(t, sendServer)
@@ -214,7 +215,7 @@ func TestCursorSent(t *testing.T) {
 		x.view(t, "a", 130)
 		x.wantSent(t, "a:130")
 	})
-	// m is the same MarkRead as /read.
+	// The menu's mark is the same MarkRead as /read.
 	bubble(t, "read", func(t *testing.T) {
 		x := sendLive(t, sendServer)
 		x.post("130", "a")

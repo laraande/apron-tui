@@ -170,7 +170,7 @@ func TestOpenToReadJoinKeepsTheScroll(t *testing.T) {
 }
 
 // B5, C7: with the join confirmed and no row, the sent post's row shows and
-// M still says the room is not listed.
+// a move still says the room is not listed.
 func TestOpenToReadNotListedSent(t *testing.T) {
 	m, s, _, _ := joiningShell(t, Options{}, 100, 30)
 	feed(m, labJoined)
@@ -181,7 +181,8 @@ func TestOpenToReadNotListedSent(t *testing.T) {
 	if len(s.posts) != 1 || !strings.Contains(plainScreen(m), "hello") {
 		t.Errorf("posts %v:\n%s", s.posts, plainScreen(m))
 	}
-	keys(m, "esc", "M")
+	keys(m, "esc")
+	movePick(m)
 	if got := noteText(m); got != "! #Lab is not listed yet, nothing sent" {
 		t.Errorf("M: bar %q", got)
 	}
@@ -367,13 +368,14 @@ func TestOpenToReadRefusedJoinRow(t *testing.T) {
 	if bar := lastRow(m); !strings.Contains(bar, "Enter retry · d discard · e edit") {
 		t.Errorf("selected: bar %q", bar)
 	}
-	keys(m, "R")
+	keys(m, "enter")
 	if !slices.Equal(got.retries, []uint64{1}) || len(s.retries) != 0 || len(rec.reads) != 1 {
-		t.Errorf("R: %v, %v, reads %v", got.retries, s.retries, rec.reads)
+		t.Errorf("Enter: %v, %v, reads %v", got.retries, s.retries, rec.reads)
 	}
-	keys(m, "x")
+	step(m, discardWait) // the row came to the selection by itself
+	keys(m, "d")
 	if !slices.Equal(s.discards, []uint64{1}) {
-		t.Errorf("x: %v", s.discards)
+		t.Errorf("d: %v", s.discards)
 	}
 
 	m, s, _, _ = joiningShell(t, Options{}, 100, 30)
@@ -435,9 +437,9 @@ func TestOpenToReadJoiningRow(t *testing.T) {
 	if bar := lastRow(m); !strings.Contains(bar, "d discard") || strings.Contains(bar, "retry") || strings.Contains(bar, "e edit") {
 		t.Errorf("selected: bar %q", bar)
 	}
-	keys(m, "x")
+	keys(m, "d")
 	if !slices.Equal(s.discards, []uint64{1}) {
-		t.Errorf("x: %v", s.discards)
+		t.Errorf("d: %v", s.discards)
 	}
 	m, _, _, _ = joiningShell(t, Options{}, 100, 30)
 	w := labPost(1, "hello", client.Queued)
@@ -448,8 +450,8 @@ func TestOpenToReadJoiningRow(t *testing.T) {
 	}
 }
 
-// B15, C14: a move left from when the room was joined offers only x. Since
-// M3.10k2 (B14) an edit offers R and e.
+// B15, C14: a move left from when the room was joined offers only d. Since
+// M3.10k2 (B14) an edit offers a retry and e.
 func TestOpenToReadLeftSave(t *testing.T) {
 	m, s, rec, got := joiningShell(t, Options{}, 100, 30)
 	e := client.OutboxEntry{Key: 5, Method: proto.MethodMessage, Room: "lab", State: client.Failed,
@@ -461,15 +463,16 @@ func TestOpenToReadLeftSave(t *testing.T) {
 	if bar := lastRow(m); !strings.Contains(bar, "d discard") || strings.Contains(bar, "retry") || strings.Contains(bar, "e edit") {
 		t.Errorf("bar %q:\n%s", bar, plainScreen(m))
 	}
-	keys(m, "R")
+	keys(m, "enter")
 	if len(got.retries)+len(s.retries) != 0 {
 		t.Errorf("R retried %v %v, reads %v", got.retries, s.retries, rec.reads)
 	}
 }
 
 // B15: a post or a reaction behind a move or a command left from when the
-// room was joined offers no R, which would act on that one; one ahead of it
-// does. Since M3.10k2 (B14) an edit and a deletion join on R and block none.
+// room was joined offers no retry, which would act on that one; one ahead of
+// it does. Since M3.10k2 (B14) an edit and a deletion join on a retry and
+// block none.
 func TestOpenToReadBehindALeftWrite(t *testing.T) {
 	left := map[string]client.OutboxEntry{
 		"move": {Key: 5, Method: proto.MethodMessage, Room: "lab", State: client.Failed, Post: client.Post{RoomID: "lab"},
@@ -487,7 +490,7 @@ func TestOpenToReadBehindALeftWrite(t *testing.T) {
 			if bar := lastRow(m); strings.Contains(bar, "retry") || !strings.Contains(bar, "d discard · e edit") {
 				t.Errorf("behind: bar %q\n%s", bar, plainScreen(m))
 			}
-			keys(m, "R")
+			keys(m, "enter")
 			if len(got.retries)+len(s.retries) != 0 {
 				t.Errorf("R: %v %v", got.retries, s.retries)
 			}
@@ -521,7 +524,7 @@ func TestOpenToReadJoinOverAPostsJoin(t *testing.T) {
 	refused := []client.MembershipDone{{Key: 401, Room: "lab", Join: true, Err: nope}}
 
 	m := start(t)
-	keys(m, "up", "x")
+	keys(m, "up", "d")
 	feed(m, serverMsg{0, client.OutboxChanged{Memberships: refused}})
 	if got := noteText(m); got != "could not join #Lab: nope" {
 		t.Errorf("x, then refused: bar %q", got)
@@ -565,12 +568,12 @@ func TestOpenToReadJoinElsewhereAnsweredByAPosts(t *testing.T) {
 	}
 }
 
-// B15: a failed read promises R only where R reads: with an unsent row at
-// the room's bottom, which Esc selects, R would send that.
+// B15 (M4.1e3, B12): a failed read names /refresh, which reads also with an
+// unsent row at the room's bottom.
 func TestOpenToReadFailedReadOverUnsent(t *testing.T) {
 	m, _, _, _ := joiningShell(t, Options{}, 100, 30)
 	feed(m, outboxOf(labRefused(1, "hello", nope)), readingEv("lab", client.ReadFailed, func(r *client.RoomReading) { r.Message = "nope" }))
-	if got := noteText(m); got != "can't read #Lab: nope" {
+	if got := noteText(m); got != "can't read #Lab: nope · /refresh tries again" {
 		t.Errorf("bar %q", got)
 	}
 }

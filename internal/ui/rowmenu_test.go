@@ -23,8 +23,8 @@ import (
 // docs/briefs/M4.1e4.md).
 
 // barKeys is what the status bar says on an unsent row of entry e whose
-// keys are keys (B14): Enter for R, which on a failed row tries again at
-// once and on another opens the menu.
+// keys are keys (B14): Enter for the retry (`R`), which on a failed row
+// tries again at once and on another opens the menu.
 func barKeys(keys string, e client.OutboxEntry) string {
 	var rest []string
 	enter := "Enter actions"
@@ -147,7 +147,7 @@ func TestRowEnter(t *testing.T) {
 	}
 }
 
-// C2 (B2): Enter that tries again leaves the shell as R does, in every
+// C2 (B2): Enter that tries again leaves the shell as the retry does, in every
 // state of every such row.
 func TestRowEnterDoesTheRetry(t *testing.T) {
 	n := 0
@@ -157,7 +157,7 @@ func TestRowEnterDoesTheRetry(t *testing.T) {
 			continue
 		}
 		n++
-		keys(m, "R")
+		pressRetry(m)
 		byR := skSnap(m, f)
 		m, f = skShell(t, c.reading, c.row, c.more)
 		keys(m, "enter")
@@ -619,7 +619,7 @@ func TestRowMenuRefusals(t *testing.T) {
 		t.Errorf("untracked: %q", got)
 	}
 
-	// Try again, by R and by the menu.
+	// Try again, by the retry itself and by the menu.
 	blocked := delOf(1, client.Failed)
 	blocked.Failure = &client.Failure{Cause: client.OtherUser, MadeAs: "guest"}
 	clock, _ := outShell(Options{}, 100, 30)
@@ -643,7 +643,7 @@ func TestRowMenuRefusals(t *testing.T) {
 			tc.more(m)
 		}
 		m.notice = nil
-		keys(m, "R")
+		pressRetry(m)
 		if noteText(m) != tc.want || len(s.retries) != 0 {
 			t.Errorf("%s by R: %q, %v, want %q", tc.name, noteText(m), s.retries, tc.want)
 		}
@@ -667,7 +667,7 @@ func TestRowMenuRefusals(t *testing.T) {
 	}, func(it *item) bool { return it.out != nil && it.out.e.Key == 7 }}
 	r, f := skShell(t, true, ahead, nil)
 	const first = "discard the move or command above first"
-	keys(r, "R")
+	pressRetry(r)
 	if noteText(r) != first || len(f.calls) != 0 {
 		t.Errorf("move ahead by R: %q %q", noteText(r), f.calls)
 	}
@@ -678,7 +678,7 @@ func TestRowMenuRefusals(t *testing.T) {
 		t.Errorf("move ahead by the menu: %q %q", noteText(r), f.calls)
 	}
 
-	// Left out: what R never sends again.
+	// Left out: what a retry never sends again.
 	for _, name := range []string{"edit, changed", "deletion, made as another", "reaction, made as another", "reaction, changed", "far reaction, failed", "edit, held"} {
 		m, _ := queueShell(rowCases()[name])
 		selectKey(t, m, 5)
@@ -687,9 +687,9 @@ func TestRowMenuRefusals(t *testing.T) {
 			t.Errorf("%s: %q", name, got)
 		}
 	}
-	// An untracked failure row; R says nothing there.
+	// An untracked failure row; a retry says nothing there.
 	u, uf := skShell(t, false, untrackedFailRow, nil)
-	keys(u, "R")
+	pressRetry(u)
 	if noteText(u) != "" || len(uf.calls) != 0 || u.panes[u.cur].retrying {
 		t.Errorf("R on an untracked failure row: %q %q", noteText(u), uf.calls)
 	}
@@ -699,7 +699,7 @@ func TestRowMenuRefusals(t *testing.T) {
 	}
 	// A failure row whose retry runs.
 	q, _ := skShell(t, false, skNamed(t, "failure retrying"), nil)
-	keys(q, "R")
+	pressRetry(q)
 	if noteText(q) != tryingText {
 		t.Errorf("R while retrying: %q", noteText(q))
 	}
@@ -724,14 +724,16 @@ func TestRowMenuRefusals(t *testing.T) {
 	}{
 		"Edit":                  {post(1, "x", client.Sending), "e", "can't edit it while it is being sent"},
 		"Start a thread":        {post(1, "x", client.Queued), "t", "not sent yet: no thread can start from it"},
-		"Copy link to message":  {post(1, "x", client.Queued), "L", "not sent yet: no link"},
-		"Move to another room…": {post(1, "x", client.Queued), "M", "not sent — d discards it"},
+		"Copy link to message":  {post(1, "x", client.Queued), "", "not sent yet: no link"},
+		"Move to another room…": {post(1, "x", client.Queued), "", "not sent — d discards it"},
 	} {
 		m, _ := queueShell(tc.e)
 		selectKey(t, m, 1)
-		keys(m, tc.key)
-		if noteText(m) != tc.want {
-			t.Errorf("%s by %s: %q", word, tc.key, noteText(m))
+		if tc.key != "" {
+			keys(m, tc.key)
+			if noteText(m) != tc.want {
+				t.Errorf("%s by %s: %q", word, tc.key, noteText(m))
+			}
 		}
 		m.notice = nil
 		keys(m, "enter")
@@ -792,28 +794,23 @@ func TestRowMenuRetryFollowsMessage(t *testing.T) {
 }
 
 // C9 (B7, B9): a row chosen by its letter and by a tap does what the
-// row's key does.
+// row's key does, or, without one (M4.1e3, B8), what its action does.
 func TestRowMenuDoesTheKey(t *testing.T) {
 	keyOf := func(words string) string {
 		switch {
-		case strings.HasPrefix(words, "Try"), strings.HasPrefix(words, "Send"), words == "Read the room again":
-			return "R"
-		case words == "Mark read past them":
-			return "m"
 		case strings.HasPrefix(words, "Edit"):
 			return "e"
 		case words == "Copy text":
 			return "c"
 		case words == "Start a thread":
 			return "t"
-		case words == "Copy link to message":
-			return "L"
-		case strings.HasPrefix(words, "Move"):
-			return "M"
 		case words == "Discard":
 			return "d"
 		}
-		return "" // Load them has no letter: TestPagingEnter
+		return ""
+	}
+	noKey := func(a action) bool {
+		return a == actRetry || a == actMarkRead || a == actCopyLink || a == actMove
 	}
 	done := 0
 	for _, c := range skCases() {
@@ -831,11 +828,16 @@ func TestRowMenuDoesTheKey(t *testing.T) {
 		}
 		for _, row := range slices.Clone(m.msgMenu.rows) {
 			k := keyOf(row.words)
-			if k == "" {
-				continue
+			if k == "" && !noKey(row.act) {
+				continue // Load them has no letter: TestPagingEnter
 			}
 			m, f := skShell(t, c.reading, c.row, c.more)
-			keys(m, k)
+			if k != "" {
+				keys(m, k)
+			} else {
+				// The command's answer is not run, as keys does not run one.
+				m.do(row.act, "", tea.KeyPressMsg{})
+			}
 			want := skSnap(m, f)
 			m, f = skShell(t, c.reading, c.row, c.more)
 			keys(m, "enter")
@@ -1117,7 +1119,7 @@ func TestRowMenuHostile(t *testing.T) {
 }
 
 // C16 (B14): the hint on each row, its parts dropped from the right; no
-// width names R; the wait counts down.
+// width names the letter `R`; the wait counts down.
 func TestRowHints(t *testing.T) {
 	for name, tc := range map[string]struct {
 		e    client.OutboxEntry
@@ -1210,7 +1212,6 @@ func TestRowEnterReadingAndTiny(t *testing.T) {
 		for by, act := range map[string]func(m *Shell){
 			"Enter": func(m *Shell) { keys(m, "enter") },
 			"tap":   func(m *Shell) { tapSel(m) },
-			"R":     func(m *Shell) { keys(m, "R") },
 		} {
 			m, f := skShell(t, true, skNamed(t, "failure"), nil)
 			tc.set(m, f)
@@ -1225,7 +1226,8 @@ func TestRowEnterReadingAndTiny(t *testing.T) {
 					t.Errorf("%s, %s: %q, want %q", tc.name, by, got, want)
 				}
 			}
-			// The next one asks, and holds the one after it; R has no hold.
+			// The next one asks, and holds the one after it; the action itself
+			// ("R") has no hold.
 			tc.clear(m, f)
 			before := len(f.reads.reads)
 			act(m)
@@ -1267,7 +1269,7 @@ func TestRowMenuWorkBound(t *testing.T) {
 
 // C26 (B17): a retry says which user the screen knows and which it showed as
 // another's entry in the queue, and one the session refuses says so, by
-// Enter, R and the menu.
+// Enter and the menu.
 func TestRetryForAnotherUserSendsNothing(t *testing.T) {
 	const said = "not sent: you are signed in as another account now"
 	refusing := func(es ...client.OutboxEntry) (*Shell, *[]client.RetryFor) {
@@ -1283,21 +1285,21 @@ func TestRetryForAnotherUserSendsNothing(t *testing.T) {
 			t.Errorf("%s: %q on %+v, want %+v", name, noteText(m), on, want)
 		}
 	}
-	for _, k := range []string{"enter", "R"} {
+	{
 		m, on := refusing(mineFailed(1))
-		keys(m, k)
-		check(k, m, *on, client.RetryFor{User: "lars"})
+		keys(m, "enter")
+		check("enter", m, *on, client.RetryFor{User: "lars"})
 	}
 	// One shown as another's and one not yet: only the first is named.
 	m, on := refusing(mineFailed(1), theirsFailed(2), mineFailed(3), behind(4))
-	keys(m, "R")
-	check("R beside another's", m, *on, client.RetryFor{User: "lars", Others: []uint64{2}})
+	pressRetry(m)
+	check("beside another's", m, *on, client.RetryFor{User: "lars", Others: []uint64{2}})
 	// Both shown, the one in another room's queue apart.
 	ops := theirsFailed(4)
 	ops.Post.RoomID = "ops"
 	m, on = refusing(mineFailed(1), theirsFailed(2), theirsFailed(3), ops)
-	keys(m, "R")
-	check("R beside two of another's", m, *on, client.RetryFor{User: "lars", Others: []uint64{2, 3}})
+	pressRetry(m)
+	check("beside two of another's", m, *on, client.RetryFor{User: "lars", Others: []uint64{2, 3}})
 	m, on = refusing(theirsFailed(1))
 	keys(m, "enter", "down", "up")
 	choose(t, m, "Send as @lars")
@@ -1315,7 +1317,7 @@ func TestRetryForAnotherUserSendsNothing(t *testing.T) {
 	// The same beside one that the screen shows as another's already.
 	m, on = refusing(mineFailed(1), theirsFailed(2))
 	feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "bob", Name: proto.Some("Bob")}}})
-	keys(m, "R")
+	pressRetry(m)
 	check("before the outbox's news, beside another's", m, *on, client.RetryFor{User: "bob", Others: []uint64{2}})
 
 	// In a room open to read, those that join first.
@@ -1329,7 +1331,7 @@ func TestRetryForAnotherUserSendsNothing(t *testing.T) {
 	feed(m, outboxOf(es...))
 	var as []client.RetryFor
 	m.retryJoin = func(_ int, _ uint64, by client.RetryFor) bool { as = append(as, by); return false }
-	keys(m, "R")
+	pressRetry(m)
 	check("a room open to read", m, as, client.RetryFor{User: m.servers[0].youID, Others: []uint64{8}})
 }
 

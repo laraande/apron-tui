@@ -40,9 +40,6 @@ var assumedKeys = map[string]string{
 	",":      "plain ASCII punctuation, like ? and /, which every recording delivers (the Preferences, M2.2h1)",
 	"p":      "a plain ASCII letter, like j and k (the pause in the Preferences, M2.2h3)",
 	"s":      "a plain ASCII letter, like j and k (your status on a server's heading, M2.2h5)",
-	"S":      "a plain ASCII letter, like R, which every recording delivers (the server panel, M2.4e1)",
-	"M":      "a plain ASCII letter, like R, which every recording delivers (the move's picker, M3.5a4)",
-	"L":      "a plain ASCII letter, like R, which every recording delivers (copying a link, M3.10b)",
 	"ctrl+o": "a Ctrl+letter, like Ctrl+K, which every recording delivers (the room switcher, M4.1a1)",
 	"n":      "a plain ASCII letter, like j and k (the next unread room, M4.1a1)",
 	"c":      "a plain ASCII letter, like y, which every recording delivers (copying, M4.1a1)",
@@ -63,10 +60,20 @@ var extrasOnly = map[action]string{
 	actRowEnd:    "End of the row on screen",
 }
 
+// keyless are the actions without a key or a command (M4.1e3, B8): the
+// message menu runs them, and Enter a retry.
+var keyless = map[action]string{actRetry: "Retry", actMove: "Move"}
+
 // onlyExtrasProblem is what is wrong with row r's keys under decision 9, ""
 // for nothing.
 func onlyExtrasProblem(r row) string {
 	hasAlways := len(r.commands) > 0 || slices.ContainsFunc(r.keys, func(b binding) bool { return !b.extra })
+	if name, none := keyless[r.act]; none {
+		if len(r.keys)+len(r.commands) > 0 || name != r.helpText() {
+			return name + " has a key or a command now, or another name: see keyless"
+		}
+		return ""
+	}
 	switch name, allowed := extrasOnly[r.act]; {
 	case !allowed && !hasAlways:
 		return r.helpText() + " has only extras: it needs a key that always arrives or a slash command"
@@ -213,7 +220,7 @@ func TestLookup(t *testing.T) {
 		{"left", rooms, true, 0},
 		{"ctrl+n", rooms, true, actNextRoom},
 		{"shift+up", rooms, true, actScrollUp}, // an extra that holds anywhere: the shell scrolls the pane in ROOMS too
-		{"R", sel, true, actRetry},
+		{"R", sel, true, 0},                    // no key retries (M4.1e3, B8)
 		{"R", rooms, true, 0},
 		{"R", in, true, 0},
 	} {
@@ -232,7 +239,7 @@ func TestBindingRowsAsDesigned(t *testing.T) {
 		}
 	}
 	want := []string{"Send", "Newline", "Room switcher", "Next room", "Previous room", "Next unread room", "Room by number", "Member list",
-		"Selection mode", "Back to the input", "Commands, keeping your draft", "Scroll the pane", "Sidebar cursor", "Retry", "Delete", "Discard", "Edit and resend", "Move", "Thread from a message", "React", "Help", "Preferences", "Edit config.toml", "Reload config.toml", "Pause notifications", "Mute a room", "Your status", "Server panel", "Reply", "Cancel the reply", "Copy", "Copy a link", "View", "Links", "Image previews", "Your name", "Join a room", "Make a room", "Make a private room", "Start a thread", "Leave the room", "Rename the room", "Set the topic", "Add someone", "Remove someone", "Reconnect now", "Read again", "Mouse capture on/off",
+		"Selection mode", "Back to the input", "Commands, keeping your draft", "Scroll the pane", "Sidebar cursor", "Retry", "Delete", "Edit and resend", "Move", "Thread from a message", "React", "Help", "Preferences", "Edit config.toml", "Reload config.toml", "Pause notifications", "Mute a room", "Your status", "Server panel", "Reply", "Cancel the reply", "Copy", "Copy a link", "View", "Links", "Image previews", "Your name", "Join a room", "Make a room", "Make a private room", "Start a thread", "Leave the room", "Rename the room", "Set the topic", "Add someone", "Remove someone", "Reconnect now", "Read again", "Mouse capture on/off",
 		"Load the gap or earlier messages; fold or unfold a long message", "Mark read past unloaded messages", "Input history", "Complete", "Delete backward", "Edit the input", "Return key", "Add a server", "Redraw", "Quit"}
 	if !slices.Equal(names, want) {
 		t.Errorf("rows:\n got %q\nwant %q", names, want)

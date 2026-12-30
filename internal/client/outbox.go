@@ -30,7 +30,7 @@ const (
 	// `no reply` in the status bar (V-UX-12).
 	NoReplyAfter = 6 * time.Second
 	// StalledAfter: a post that waits this long shows `no reply yet` with
-	// R and x, and holds its room's queue (docs/DESIGN.md §5.3).
+	// a retry and discard, and holds its room's queue (docs/DESIGN.md §5.3).
 	StalledAfter = 30 * time.Second
 	// ResendWindow: a post written and not answered before the connection
 	// dropped is sent again only when the next sign-in, as the same user,
@@ -129,7 +129,7 @@ const (
 	Sending
 	// Unconfirmed: written; the connection dropped before the result.
 	Unconfirmed
-	// Failed: waits for the user (R, x, e). Failure says why.
+	// Failed: waits for the user (a retry, d, e). Failure says why.
 	Failed
 )
 
@@ -152,10 +152,10 @@ const (
 	// ResendWindow after the write (N4).
 	Expired
 	// OtherUser: made as MadeAs, and you are now Now (§1.2: deduplication
-	// is per user_id). R sends it as a new post, with a new id.
+	// is per user_id). A retry sends it as a new post, with a new id.
 	OtherUser
 	// InvalidReply: the server's answer fits no shape of §1.1, so whether
-	// it was posted is unknown. R sends it again with the same id.
+	// it was posted is unknown. A retry sends it again with the same id.
 	InvalidReply
 	// Changed: a write that sets state found its record changed since the
 	// snapshot it was based on, to something other than it sets
@@ -201,7 +201,7 @@ const (
 	SetBehind
 	// JoinRefused: a post, an edit or a deletion that joins first, whose
 	// room_join was refused (Err), or not answered for StalledAfter (Err
-	// nil). It was not sent; R joins again.
+	// nil). It was not sent; a retry joins again.
 	JoinRefused
 )
 
@@ -226,7 +226,7 @@ type Failure struct {
 // UI sees it. It is a copy.
 type OutboxEntry struct {
 	// Key names the entry for RetrySend and DiscardSend. It stays the same
-	// when the request id changes (R after OtherUser).
+	// when the request id changes (a retry after OtherUser).
 	Key uint64
 	// Method is the write's method: proto.MethodMessage for a post, whose
 	// Post this is, or for a save (Save not nil), whose Post is zero;
@@ -260,7 +260,7 @@ type OutboxEntry struct {
 	// Written is when it was last written; zero when never.
 	Written time.Time
 	// NoReply: Sending for NoReplyAfter. Stalled: Sending for
-	// StalledAfter; R writes it again with the same id.
+	// StalledAfter; a retry writes it again with the same id.
 	NoReply, Stalled bool
 	// HeardSince: Stalled, and the server was heard (a frame or a pong)
 	// since its write, with no answer to it (fix-stalled-command-no-row,
@@ -273,10 +273,11 @@ type OutboxEntry struct {
 	// drops an entry with no row on it, never on Stalled alone.
 	HeardSince bool
 	// RetryAt is when a retry_after wait ends; zero when none runs, or once
-	// the loop saw it end. R does nothing meanwhile: sending sooner goes
-	// against the server's delay. A post failed by its third retry_after
-	// keeps that answer's delay, and R makes it wait until then. Between connections nothing clears it:
-	// a RetryAt in the past is a wait that is over.
+	// the loop saw it end. A retry does nothing meanwhile: sending sooner
+	// goes against the server's delay. A post failed by its third
+	// retry_after keeps that answer's delay, and a retry makes it wait until
+	// then. Between connections nothing clears it: a RetryAt in the past is
+	// a wait that is over.
 	RetryAt time.Time
 	// Held: it waits behind a post that is failed, stalled, or waiting
 	// out a retry_after (`waiting for the message above`), as of the event.
@@ -291,11 +292,12 @@ type OutboxEntry struct {
 	React *ReactInfo
 	// MayBePosted: it failed after a write with no usable answer (N4:
 	// Expired, InvalidReply, or OtherUser with a write not answered
-	// retry_after, N113), so the server may have posted it; R, which sends
-	// it again with its id where it can, keeps the mark. Set also, in any
-	// state, once a write of it was answered retry_after while an earlier
-	// one had no answer (R on a stalled one, N113). The one exception: R on an entry failed as OtherUser
-	// over a failure of its own takes that failure's mark, so a post the
+	// retry_after, N113), so the server may have posted it; a retry, which
+	// sends it again with its id where it can, keeps the mark. Set also, in
+	// any state, once a write of it was answered retry_after while an
+	// earlier one had no answer (a retry of a stalled one, N113). The one
+	// exception: a retry of an entry failed as OtherUser over a failure of
+	// its own takes that failure's mark, so a post the
 	// server refused loses the mark another user's sign-in gave it. Its text
 	// sent as a new post (e) may post it twice.
 	MayBePosted bool
@@ -401,11 +403,12 @@ type write interface {
 	// head waits for its room to be ready, as a post does (a movingWrite's
 	// for a second room too).
 	queue() string
-	// creates: a creating write (§5.4 "R on a failed entry"): built once,
-	// never checked, and R sends it again with the same id (a new one when
-	// made as another user, as for a post). Otherwise it sets state: it is
-	// an intent, checked before each write but R's rewrite of a stalled
-	// one, and built again, under a new id, by R on a failed one.
+	// creates: a creating write (§5.4 "A retry of a failed entry"): built
+	// once, never checked, and a retry sends it again with the same id (a
+	// new one when made as another user, as for a post). Otherwise it sets
+	// state: it is an intent, checked before each write but a retry's
+	// rewrite of a stalled one, and built again, under a new id, by a retry
+	// of a failed one.
 	creates() bool
 	// check is steps 1 and 2 of §5.4 for a write that sets state, against
 	// the current state after the room's recovery (N143: never a failed
@@ -461,9 +464,9 @@ type versionedWrite interface{ minApron() int }
 type historyFreeWrite interface{ readsNoHistory() bool }
 
 // replacedWrite is a write that a late N146 error reaches also under an
-// id R replaced: R gives it a new id (§5.4), and the pending call is the
-// only one this connection can answer. A write without it only under its
-// current id.
+// id a retry replaced: the retry gives it a new id (§5.4), and the pending
+// call is the only one this connection can answer. A write without it only
+// under its current id.
 type replacedWrite interface{ answersReplaced() bool }
 
 // lossyWrite is a write that has its own end for a lost capability: a
@@ -493,9 +496,9 @@ type movingWrite interface {
 	stateRoom(st *sessionState) string
 }
 
-// resendingWrite is a write that R sends again with a say in the others of
-// its queue: resent tells the writes behind e, the entry made from it, what
-// R's send changed for them (a save's ownTexts). ob.mu held.
+// resendingWrite is a write that a retry sends again with a say in the
+// others of its queue: resent tells the writes behind e, the entry made from
+// it, what the retry's send changed for them (a save's ownTexts). ob.mu held.
 type resendingWrite interface{ resent(ob *outbox, e *entry) }
 
 // failingWrite is a write that words its own failure for the UI: failView
@@ -542,7 +545,7 @@ func opt[I any](w write) (I, bool) {
 	return i, ok
 }
 
-// resent tells the writes behind e what R's send of e changes for them.
+// resent tells the writes behind e what a retry of e changes for them.
 // ob.mu held.
 func (ob *outbox) resent(e *entry) {
 	if w, ok := opt[resendingWrite](e.w); ok {
@@ -622,8 +625,9 @@ type entry struct {
 	// from (slice M3.5a1).
 	builtFrom proto.LogID
 	reqID     string
-	// prevIDs are the ids it was written with before R gave it a new one
-	// (OtherUser, or any write that sets state): a late result to one of them still means it was posted.
+	// prevIDs are the ids it was written with before a retry gave it a new
+	// one (OtherUser, or any write that sets state): a late result to one of
+	// them still means it was posted.
 	prevIDs []string
 	// user is the user_id it was made as; "" before the first sign-in of
 	// the process: it takes that sign-in's identity (agreed for M2.3b1).
@@ -660,18 +664,18 @@ type entry struct {
 	// InvalidReply, Changed once written, or OtherUser once written with a
 	// write that may have run: ran, N113), or one of its writes was
 	// answered retry_after while an earlier one had no answer
-	// (retryAfter), so it may have been posted or
-	// applied; R keeps it, except that R on an OtherUser failure that kept
-	// a failure of its own (own) takes ownMaybe.
+	// (retryAfter), so it may have been posted or applied; a retry keeps
+	// it, except that a retry of an OtherUser failure that kept a failure of
+	// its own (own) takes ownMaybe.
 	maybe bool
 	fail  *Failure
 	// own is the failure it had for its own user when another user's
 	// sign-in failed it as OtherUser, and ownMaybe the maybe it had; back
 	// restores them, so a failed post stays failed when its user returns.
-	// back and R clear them (R keeps ownMaybe as maybe).
+	// back and a retry clear them (a retry keeps ownMaybe as maybe).
 	own      *Failure
 	ownMaybe bool
-	// rewrite: R on a stalled post: write it again with the same id.
+	// rewrite: a retry of a stalled post: write it again with the same id.
 	rewrite bool
 	// sameAccount: in flight when the account's user_id changed (N114);
 	// its failure says so when its answer comes.
@@ -684,11 +688,11 @@ type entry struct {
 	// ResendWindow (N4): it expires unless its check finds it done or
 	// changed (docs/DESIGN.md §5.4: the 60 s rule is step 3's).
 	late bool
-	// outdated: R found the message with a newer snapshot than builtFrom's
-	// and had to wait: R does not write built again, also when the message
-	// is not held by then.
+	// outdated: a retry found the message with a newer snapshot than
+	// builtFrom's and had to wait: it does not write built again, also when
+	// the message is not held by then.
 	outdated bool
-	// held: unconfirmed, or stalled with R waiting, it waited on the failed
+	// held: unconfirmed, or stalled with a retry waiting, it waited on the failed
 	// recovery of its queue's room or, a save, of the room its message is
 	// in now (N143);
 	// the 60 s rule runs again at its check, however long that took.
@@ -709,8 +713,7 @@ type outbox struct {
 	// moved lastHeard, so one of the two sees the other.
 	waitHeard atomic.Bool
 	// forget are the ids of entries discarded while sending, or answered
-	// under an id R replaced: the loop drops
-	// their calls.
+	// under an id a retry replaced: the loop drops their calls.
 	forget []string
 	// joins are the joins the writes wait for, by room; lateJoins the
 	// room_joins that timed out, by id, whose answers may still come.
@@ -865,7 +868,7 @@ func (s *Session) Adopt(old *Session) error {
 	case old == s || !old.ended.Load():
 		return errors.New("client: Adopt of a session that has not ended")
 	}
-	// Both at once: a Send or R on old meanwhile is neither lost nor
+	// Both at once: a Send or a retry on old meanwhile is neither lost nor
 	// kept twice. s has not run, so nothing else holds its lock.
 	old.ob.mu.Lock()
 	defer old.ob.mu.Unlock()
@@ -888,14 +891,14 @@ func (s *Session) Adopt(old *Session) error {
 	return nil
 }
 
-// RetrySend is R (docs/DESIGN.md §5.4). On a failed entry it sends the
+// RetrySend is a retry (docs/DESIGN.md §5.4). On a failed entry it sends the
 // failed entries of its queue again, from the head, oldest first: with
 // the same id, or as a new operation with a new id when it was made as
 // another user than the current one, or is a write that sets state (built
 // again from the current state, after its check). On a stalled entry it
 // writes the same frame again, with the same id, unchecked (the §5.4
 // table's sending row). On an entry held behind its queue's head, it
-// acts on that head (V-UX-7: R on either). Otherwise it does nothing; in
+// acts on that head (V-UX-7: a retry of either). Otherwise it does nothing; in
 // particular during a retry_after wait.
 //
 // pressedFor, when given, is what the retry was pressed on. Where that is
@@ -946,8 +949,8 @@ func (s *Session) retry(key uint64, join bool, pressedFor []RetryFor) bool {
 			if q.queue() != e.queue() || q.state != Failed || stays(q) {
 				continue
 			}
-			// A RateLimited entry keeps the delay of its last answer: R
-			// waits it out.
+			// A RateLimited entry keeps the delay of its last answer: a
+			// retry waits it out.
 			q.state, q.fail, q.retries = Queued, nil, 0
 			if join && q.joinsFirst() {
 				q.joining = true
@@ -994,7 +997,7 @@ func (s *Session) retry(key uint64, join bool, pressedFor []RetryFor) bool {
 		}
 	case e.state == Sending && e.stalled && e.user != ob.user:
 		// In flight across an identity change: written again it would be
-		// a new operation (§1.2). It fails, and R then sends it as one.
+		// a new operation (§1.2). It fails, and a retry then sends it as one.
 		ob.otherUser(e, e.sameAccount)
 	case e.state == Sending && e.stalled:
 		e.rewrite = true
@@ -1042,7 +1045,7 @@ func (ob *outbox) head(room string) *entry {
 	return nil
 }
 
-// DiscardSend is x: it removes one entry, and its queue moves on. It
+// DiscardSend is d: it removes one entry, and its queue moves on. It
 // returns the entry, so that e (edit and resend) can take its text. A
 // post being written as it is discarded may still be posted; its result
 // is then ignored.

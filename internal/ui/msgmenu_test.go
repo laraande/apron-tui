@@ -212,7 +212,7 @@ func TestMessageMenuIsYourChoice(t *testing.T) {
 func TestMessageMenuRows(t *testing.T) {
 	letters := map[string]string{"Unfold": "", "View picture": "v", "Show picture in the room": "p", "Open link": "o",
 		"Reply": "r", "React…": "+", "Start a thread": "t", "Copy text": "c", "Edit": "e", "Delete": "d",
-		"Read as plain text": "v", "Copy link to message": "", "Move to another room…": "", "Read the room again": ""}
+		"Read as plain text": "", "Copy link to message": "", "Move to another room…": "", "Read the room again": ""}
 	for _, tc := range []struct {
 		reading bool
 		row     string
@@ -220,7 +220,7 @@ func TestMessageMenuRows(t *testing.T) {
 	}{
 		{false, "your message", []string{"Open link", "Reply", "React…", "Start a thread", "Copy text", "Edit", "Delete", "Read as plain text", "Copy link to message", "Move to another room…"}},
 		{false, "folding", []string{"Unfold", "Reply", "React…", "Start a thread", "Copy text", "Edit", "Delete", "Read as plain text", "Copy link to message", "Move to another room…"}},
-		{false, "with a file", []string{"Show picture in the room", "Open link", "Reply", "React…", "Start a thread", "Copy text", "Read as plain text", "Copy link to message", "Move to another room…"}},
+		{false, "with a file", []string{"View picture", "Show picture in the room", "Open link", "Reply", "React…", "Start a thread", "Copy text", "Read as plain text", "Copy link to message", "Move to another room…"}},
 		{false, "server notice", []string{"Open link", "Copy text", "Read as plain text"}},
 		{false, "deleted", []string{"Read as plain text", "Copy link to message"}},
 		{true, "deleted", []string{"Read as plain text", "Copy link to message", "Read the room again"}},
@@ -231,7 +231,12 @@ func TestMessageMenuRows(t *testing.T) {
 			t.Errorf("reading %v, %s: %q, want %q", tc.reading, tc.row, got, tc.want)
 		}
 		for _, r := range m.msgMenu.rows {
-			if want, ok := letters[r.words]; !ok || r.letter != want {
+			want, ok := letters[r.words]
+			// Read as plain text is v where the menu has no View picture (M4.1e3, B3).
+			if r.words == "Read as plain text" && !slices.Contains(menuWords(m), "View picture") {
+				want = "v"
+			}
+			if !ok || r.letter != want {
 				t.Errorf("%q: letter %q, want %q", r.words, r.letter, want)
 			}
 		}
@@ -254,13 +259,13 @@ func TestMessageMenuPictureRows(t *testing.T) {
 			t.Errorf("%s: %q, want %q and %q", step, got, row, view)
 		}
 	}
-	has("closed", "Show picture in the room", "Read as plain text")
+	has("closed", "Show picture in the room", "View picture") // M4.1e3, B1
 	choose(t, m, "Show picture in the room")
 	keys(m, "k", "j", "enter")
 	has("loading", "Close picture in the room", "View picture") // as v: the picture
 	at := slices.Index(menuWords(m), "Close picture in the room")
 	picFail(t, m, "no answer")
-	has("failed", "Try the picture again", "Read as plain text")
+	has("failed", "Try the picture again", "View picture")
 	if got := slices.Index(menuWords(m), "Try the picture again"); got != at {
 		t.Errorf("the row moved: %d, was %d", got, at)
 	}
@@ -268,7 +273,7 @@ func TestMessageMenuPictureRows(t *testing.T) {
 	picAnswer(t, m, pictureSize)
 	keys(m, "k", "j", "enter")
 	has("drawn", "Close picture in the room", "View picture")
-	if got := menuWords(m); got[0] != "View picture" || slices.Contains(got, "Read as plain text") {
+	if got := menuWords(m); got[0] != "View picture" || !slices.Contains(got, "Read as plain text") {
 		t.Errorf("drawn: %q", got)
 	}
 	choose(t, m, "Close picture in the room")
@@ -306,12 +311,108 @@ func TestMessageMenuPictureChangesUnderIt(t *testing.T) {
 	edited.log = edited.id + 5000
 	feed(m, serverMsg{0, viewOf(edited)})
 	got := menuWords(m)
-	if len(m.previews) != 0 || len(got) != len(was) || got[0] != "Read as plain text" || got[1] != "Show picture in the room" {
+	if len(m.previews) != 0 || len(got) != len(was) || got[0] != "View picture" || got[1] != "Show picture in the room" {
 		t.Errorf("closed: %d open, %q", len(m.previews), got)
 	}
 	choose(t, m, "Show picture in the room")
 	if stateOf(m, "b") != "asked" {
 		t.Errorf("after Show: %s", stateOf(m, "b"))
+	}
+
+	// M4.1e3, B4: both rows keep their words and what they do while the menu
+	// is open, whatever the message has become.
+	const none = "no preview in this message"
+	const cannot = "no preview: this terminal can't show one"
+	edit := func(files []map[string]any) func(*Shell) {
+		return func(m *Shell) {
+			r := picRec(1, "one", files...)
+			r.log = r.id + 5000
+			feed(m, serverMsg{0, viewOf(r)})
+		}
+	}
+	for name, tc := range map[string]struct {
+		change  func(*Shell)
+		said    string // what View picture says, "" for the picture or nothing
+		picture bool
+		before  string // a key pressed before the menu opens
+	}{
+		"nothing": {change: func(*Shell) {}, picture: true},
+		"the message is deleted": {change: func(m *Shell) {
+			r := picRec(1, "one", pics("a")...)
+			r.log, r.extra = r.id+5000, map[string]any{"deleted": true}
+			feed(m, serverMsg{0, viewOf(r)})
+		}, said: none},
+		"the address is listed no more": {change: func(m *Shell) {
+			m.hasPreview = func(int, string) bool { return false }
+		}, said: none},
+		"the picture fails in the room": {change: func(m *Shell) { picFail(t, m, "404") }, picture: true, before: "p"},
+		"the picture goes":              {change: edit(nil), said: none},
+		"another file type":             {change: edit([]map[string]any{upl("a.txt", "https://example.invalid/a.txt", nil)}), said: none},
+		"ASCII from Preferences":        {change: func(m *Shell) { m.opts.ASCII = true }, said: cannot},
+		"no colors":                     {change: func(m *Shell) { m.opts.NoColor = true }, said: cannot},
+		"the screen is too small":       {change: func(m *Shell) { feed(m, tea.WindowSizeMsg{Width: 10, Height: 2}) }},
+	} {
+		for _, row := range []string{"View picture", "Read as plain text"} {
+			m, f := picShell(Options{}, 100, 60, picRec(1, "one", pics("a")...))
+			keys(m, "up")
+			if tc.before != "" {
+				keys(m, tc.before)
+			}
+			keys(m, "enter")
+			tc.change(m)
+			if m.msgMenu == nil || !slices.Contains(menuWords(m), "View picture") {
+				t.Fatalf("%s: rows %q", name, menuWords(m))
+			}
+			choose(t, m, row)
+			if m.msgMenu != nil {
+				t.Errorf("%s, %s: menu still open", name, row)
+			}
+			if row == "Read as plain text" {
+				if m.top() != modeView || m.viewer.pic.on || len(f.large) != 0 {
+					t.Errorf("%s: plain text: %s, %d fetches", name, badges(m), len(f.large))
+				}
+				if deleted := strings.Contains(plainScreen(m), "message deleted"); deleted != (name == "the message is deleted") {
+					t.Errorf("%s: plain text: message deleted %v:\n%s", name, deleted, plainScreen(m))
+				}
+				continue
+			}
+			shown := m.top() == modeView && m.viewer.pic.on
+			if noteText(m) != tc.said || shown != tc.picture || tc.picture != (len(f.large) == 1) {
+				t.Errorf("%s: View picture: bar %q, %s, %d fetches", name, noteText(m), badges(m), len(f.large))
+			}
+		}
+	}
+
+	// A file that comes while the menu is open adds no View picture: the
+	// text, by the row and by v, and nothing fetched.
+	for _, key := range []string{"v", "row"} {
+		m, f := picShell(Options{}, 100, 60, picRec(1, "one"))
+		keys(m, "up", "enter")
+		edit(pics("a"))(m)
+		if m.msgMenu == nil || slices.Contains(menuWords(m), "View picture") {
+			t.Fatalf("an upload finishes: rows %q", menuWords(m))
+		}
+		if key == "v" {
+			keys(m, "v")
+		} else {
+			choose(t, m, "Read as plain text")
+		}
+		if m.top() != modeView || m.viewer.pic.on || len(f.large) != 0 {
+			t.Errorf("an upload finishes, %s: %s, %d fetches", key, badges(m), len(f.large))
+		}
+	}
+
+	// A sign-out or another account closes the menu.
+	for name, msg := range map[string]client.Event{
+		"signed out":      client.StateChanged{State: client.SignedOut},
+		"another account": client.SignedIn{You: proto.User{UserID: "eve"}, Previous: "lars"},
+	} {
+		m, f := picShell(Options{}, 100, 60, picRec(1, "one", pics("a")...))
+		keys(m, "up", "enter")
+		feed(m, serverMsg{0, msg})
+		if m.msgMenu != nil || len(f.large) != 0 {
+			t.Errorf("%s: menu %v, %d fetches", name, m.msgMenu != nil, len(f.large))
+		}
 	}
 }
 
@@ -346,18 +447,26 @@ func TestMessageMenuJoinedMeanwhile(t *testing.T) {
 // C7 (B6): each row, by its letter or place and by a tap, leaves the shell
 // as its key on the message does.
 func TestMessageMenuDoesTheKey(t *testing.T) {
+	// Copy link, Move and Read the room again have no key (M4.1e3, B8): their
+	// action is run.
 	keyOf := map[action]string{actView: "v", actPreview: "p", actLinks: "o", actReply: "r", actReact: "+",
-		actThreadFrom: "t", actCopy: "c", actEditPost: "e", actDelete: "d", actCopyLink: "L", actMove: "M", actRetry: "R"}
+		actThreadFrom: "t", actCopy: "c", actEditPost: "e", actDelete: "d"}
 	diff := func(a, b []string) string { return strings.Join(a, "  ") + "\n" + strings.Join(b, "  ") }
 	for _, reading := range []bool{false, true} {
 		for _, row := range []string{"your message", "their message", "folding", "with a file", "deleted", "server notice"} {
 			m, _ := menuOn(t, reading, row, nil)
 			for i, r := range m.msgMenu.rows {
 				byKey, kf := skShell(t, reading, skNamed(t, row), nil)
-				if r.act == actLoad {
+				switch {
+				case r.text:
+					byKey.openView(false, true)
+				case r.act == actLoad:
 					byKey.toggleFold()
-				} else {
+				case keyOf[r.act] != "":
 					keys(byKey, keyOf[r.act])
+				default:
+					// The command's answer is not run, as keys does not run one.
+					byKey.do(r.act, "", tea.KeyPressMsg{})
 				}
 				want := skSnap(byKey, kf)
 
@@ -1300,7 +1409,7 @@ func TestMessageMenuHint(t *testing.T) {
 		if got := m.selectionHints(g, false, false)[0]; strings.Contains(got, "rooms") {
 			t.Errorf("%s without rooms: %q", tc.row, got)
 		}
-		if got, want := m.selectionHints(g, true, true), []string{"Enter actions · S log · i write", "Enter actions · S log", "S log"}; !slices.Equal(got, want) {
+		if got, want := m.selectionHints(g, true, true), []string{"Enter actions · F3 log · i write", "Enter actions · F3 log", "F3 log"}; !slices.Equal(got, want) {
 			t.Errorf("%s with a notice: %q", tc.row, got)
 		}
 	}
@@ -1388,6 +1497,7 @@ func TestMessageMenuRefusals(t *testing.T) {
 		reactBehind:                                                          forNow,
 		strandedText:                                                         forNow,
 		"too large to copy; press v":                                         forNow,
+		"too large to copy; Enter, then Read as plain text":                  forNow, // M4.1e3, B7
 		// The other rows' (M4.1e4, B9).
 		"a command has no link":                             forGood,
 		"not sent yet: no thread can start from it":         forNow,

@@ -434,7 +434,7 @@ func (r *fxRun) post(arg jsontext.Value) {
 	}
 	unmarshalT(r.t, arg, &p)
 	// A failed entry of an earlier operation, which the user would discard
-	// (x), holds the queue: the runner does it before the next post.
+	// (d), holds the queue: the runner does it before the next post.
 	synctest.Wait()
 	r.drain()
 	k, err := r.h.s.Send(Post{RoomID: p.Room, Text: p.Text, Format: p.Format, ReplyTo: p.ReplyTo, Mentions: p.Mentions})
@@ -703,7 +703,7 @@ func (r *fxRun) notJoined(e NotJoined) {
 
 // outbox takes the outcomes of the posts from the outbox: a post that
 // left it was fulfilled; a failed one was rejected, and is discarded, as
-// the user would (x): a failed post holds its room's queue
+// the user would (d): a failed post holds its room's queue
 // (docs/DESIGN.md §6.8).
 func (r *fxRun) outbox(oc OutboxChanged) {
 	for _, d := range oc.Commands {
@@ -1304,7 +1304,7 @@ func TestSignInOurOrder(t *testing.T) {
 // request-errors is skipped for its command. Its sends, its edit, its
 // createRoom and its command run here: the fixture without the steps that
 // answer the command. A rejected post or edit fails and is
-// discarded (the runner's x); the next post in the room goes on (wire
+// discarded (the runner's d); the next post in the room goes on (wire
 // README, operations).
 //
 // Its command goes to a server without the command capability, and the

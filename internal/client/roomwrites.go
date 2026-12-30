@@ -54,8 +54,8 @@ type RoomSetDone struct {
 	Room string
 	// Holds: a change whose fields the room's record had already before
 	// any write of it ran (never written, or each write answered
-	// retry_after, N113), counted from R as another user, which makes it
-	// a new operation (§1.2); nothing was sent (B2). A change written before,
+	// retry_after, N113), counted from a retry as another user, which makes
+	// it a new operation (§1.2); nothing was sent (B2). A change written before,
 	// whose reply was lost and whose record then holds it, ran: it ends
 	// with Holds false and Err nil, as a result does.
 	Holds bool
@@ -276,7 +276,7 @@ func (memberWrite) check(*sessionState) verdict {
 // rooms capability (N146), a check that reads no history (N143: a join or
 // leave's reads only the sidebar rows, M3.1d1, B1; a change's the room's
 // record, an add or remove's nothing, M3.2a1, B4), and a late N146 error
-// that reaches them also under an id R replaced: R gives them a new id
+// that reaches them also under an id a retry replaced: it gives them a new id
 // (§5.4), and the pending call is the only one this connection can answer.
 type roomsWrite struct{}
 

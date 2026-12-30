@@ -440,7 +440,7 @@ func TestKnownRoomAddress(t *testing.T) {
 func TestKnownRoomAddressAsL(t *testing.T) {
 	m := knownShell(Options{}, 100, 30, "#general", true)
 	keys(m, "esc", "h")
-	l, ok := payloadOf(t, keys(m, "L"))
+	l, ok := payloadOf(t, linkPick(t, m))
 	if !ok || l != chatLink+"general" {
 		t.Fatalf("L copied %q", l)
 	}

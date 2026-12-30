@@ -22,7 +22,7 @@ import (
 // M3.10j2). Nothing here joins, connects or signs in; an open asks the room's
 // history. An Enter that leads to none of these copies the link; one on a room
 // not known that may not be asked about now only says why (enterAsk).
-// `L` writes such a link (slice M3.10b, brief
+// `c` and the message menu write such a link (slice M3.10b, brief
 // docs/briefs/M3.10b.md).
 
 // apronKeys is an Apron link's keys as read.
@@ -214,7 +214,7 @@ func (m *Shell) apronAt(k apronKeys, home int) (apronCase, roomRef) {
 		return apronGo, ref
 	}
 	if m.reading() && m.cur == ref {
-		// Whatever the server's state: R says what it can do (B10).
+		// Whatever the server's state: the read says what it can do (B10).
 		return apronAgain, ref
 	}
 	switch s := &m.servers[ref.srv]; {
@@ -508,15 +508,14 @@ func (m *Shell) endMsgWait() {
 	m.msgWait = nil
 }
 
-// keepsMsgWait reports that the key k is R in selection mode in the room
-// open to read, before a read completed: it reads again, and the wait for the
-// message stays, so `R tries again` ends at it (M3.10j1, B6).
+// keepsMsgWait reports that the key k is Enter on a failure row in selection
+// mode in the room open to read, before a read completed: it reads again, and
+// the wait for the message stays (M3.10j1, B6; M4.1e3, B14).
 func (m *Shell) keepsMsgWait(k string) bool {
 	w := m.msgWait
 	return w != nil && !w.read && w.ref == m.cur && m.reading() &&
 		m.top() == modeSelection && !m.menuOpen() && !m.welcome &&
-		(lookup(k, modeSelection, len(m.draft) == 0) == actRetry ||
-			m.isReturn(k) && m.selRetry()) // M4.1e4, B15
+		m.isReturn(k) && m.selRetry() // M4.1e4, B15
 }
 
 // inputAfterLink is a key k, or a paste, a click or the wheel (k ""), after

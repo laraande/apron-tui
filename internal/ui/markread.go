@@ -11,11 +11,13 @@ import (
 )
 
 // Marking read on purpose (docs/DESIGN.md §4.5; slice M2.4b, brief
-// docs/briefs/M2.4b.md): `m` on a selected gap, older or failure row, and
-// /read, mark the current room read to its newest loaded message; /read
-// all marks every room of the current room's server. The session moves
-// each R (client.Session.MarkRead), sends the counts, and answers with
-// the rooms it changed: the shell saves their R and says what happened.
+// docs/briefs/M2.4b.md): the menu's `Mark read past them` on a selected gap,
+// older or failure row, and /read, mark the current room read to its newest
+// loaded message (M4.1e3, B8: no key does; a failure row that Enter tries
+// again opens no menu, so there only /read does, B13); /read all marks every
+// room of the current room's server. The session moves each R (client.Session.MarkRead),
+// sends the counts, and answers with the rooms it changed: the shell saves
+// their R and says what happened.
 // It works whether or not the terminal is attended: it was asked for.
 
 // markAsk is the MarkRead the status bar waits on: the latest one.
@@ -135,9 +137,11 @@ func (m *Shell) markLine(text string, f []string) tea.Cmd {
 	return m.markRead(all)
 }
 
-// selMarkable reports whether the selected item is a row that `m` marks
+// selMarkable reports whether the selected item is a row that can be marked
 // read past (B4): a gap, older or failure row, in any state (loadable,
-// loading, failed, waiting, not available).
+// loading, failed, waiting, not available). Its menu does it, but for a
+// failure row that Enter tries again: that opens no menu, so there only /read
+// marks past it (M4.1e3, B13).
 func (m *Shell) selMarkable() bool {
 	items := m.items()
 	if m.reading() || !m.selecting() || !m.pv.hasSel || len(items) == 0 {

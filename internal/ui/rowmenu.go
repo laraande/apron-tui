@@ -44,7 +44,7 @@ func (m *Shell) enterRow(tap bool) tea.Cmd {
 	m.menuEnter = m.clock()
 	m.triedKey, m.triedAt = it.key, m.clock()
 	if m.reading() && m.selOut() == nil {
-		// B2: as R, which says nothing of a read no key asked for; Enter
+		// B2: as a retry, which says nothing of a read no key asked for; Enter
 		// says it runs, as /refresh does.
 		if it, cmd := m.allowed(actRetry); it == nil {
 			return cmd
@@ -55,7 +55,7 @@ func (m *Shell) enterRow(tap bool) tea.Cmd {
 		}
 		return cmd
 	}
-	cmd, _ := m.do(actRetry, "R", tea.KeyPressMsg{})
+	cmd, _ := m.do(actRetry, "", tea.KeyPressMsg{})
 	return cmd
 }
 
@@ -66,7 +66,7 @@ func (m *Shell) notTried() { m.menuEnter, m.triedAt = time.Time{}, time.Time{} }
 
 // retriesAtOnce reports that Enter on the selected item it tries again at
 // once (B2 to B4): a failure row or notice that can be retried, or a failed
-// unsent row that R would send again without sending anything as another
+// unsent row that a retry would send again without sending anything as another
 // account.
 func (m *Shell) retriesAtOnce(it *item) bool {
 	if it == nil {
@@ -80,7 +80,7 @@ func (m *Shell) retriesAtOnce(it *item) bool {
 }
 
 // queueOther reports a failed entry of e's queue, e too, made as another
-// user than you now, which R would send with the rest (B3). One pass over
+// user than you now, which a retry would send with the rest (B3). One pass over
 // the server's outbox.
 func (m *Shell) queueOther(i int, e client.OutboxEntry) bool {
 	return slices.ContainsFunc(m.servers[i].outbox, m.otherIn(i, e))
@@ -113,7 +113,7 @@ func (m *Shell) otherIn(i int, e client.OutboxEntry) func(client.OutboxEntry) bo
 	}
 }
 
-// queueRefusal is why R is refused for what e's queue holds (B9).
+// queueRefusal is why a retry is refused for what e's queue holds (B9).
 func (m *Shell) queueRefusal(i int, e client.OutboxEntry) *refusal {
 	switch {
 	case m.otherBlocks(i, e):
@@ -124,8 +124,8 @@ func (m *Shell) queueRefusal(i int, e client.OutboxEntry) *refusal {
 	return nil
 }
 
-// headWaits refuses R on a held entry whose queue's head waits for the
-// server: a retry would do nothing (B9).
+// headWaits refuses a retry of a held entry whose queue's head waits for the
+// server: it would do nothing (B9).
 func (m *Shell) headWaits(i int, e client.OutboxEntry) *refusal {
 	if !e.Held {
 		return nil
@@ -179,14 +179,14 @@ func pagingRow(it *item) bool {
 }
 
 // retryRowShown reports that unsent row o has the retry row: it failed, has
-// no reply yet or waits for the one above, and R sends it again or will
+// no reply yet or waits for the one above, and a retry sends it again or will
 // (B7, B9).
 func (m *Shell) retryRowShown(o *outRow) bool {
 	e := o.e
 	return (o.retry || o.blocked) && (e.State == client.Failed || e.Stalled || e.Held)
 }
 
-// retryWords are the retry row's words, what R would do on unsent row o now
+// retryWords are the retry row's words, what a retry of unsent row o would do now
 // (B8), and whether that sends as another account.
 func (m *Shell) retryWords(o *outRow) (string, bool) {
 	i, e := m.cur.srv, o.e

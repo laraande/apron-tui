@@ -408,8 +408,7 @@ func (m *Shell) tapPane(t tapTarget) tea.Cmd {
 		return m.say(text, stPlain)
 	case partReactions:
 		m.tapSelect(k, false)
-		m.openView(true)
-		return nil
+		return m.openView(true, false) // M4.1e3, B2: always the text
 	}
 	return m.tapSelect(k, true)
 }

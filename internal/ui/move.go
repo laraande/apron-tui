@@ -16,15 +16,15 @@ import (
 )
 
 // Move a message (docs/DESIGN.md §8.2, §8.6; slice M3.5a4, brief
-// docs/briefs/M3.5a4.md): `M` in selection mode opens the room switcher as
-// a picker, `Move to <query>`, over the joined rooms and threads of the
-// message's server but its own room; Enter hands the move to the session's
-// MoveMessage, and a dim `moving to #ops…` row stays under the message
-// until it leaves the room (delete.go's row, with its own words). The
+// docs/briefs/M3.5a4.md): `Move to another room…` in the message menu opens
+// the room switcher as a picker, `Move to <query>`, over the joined rooms and
+// threads of the message's server but its own room; Enter hands the move to
+// the session's MoveMessage, and a dim `moving to #ops…` row stays under the
+// message until it leaves the room (delete.go's row, with its own words). The
 // server decides who may move what (N175): its refusal is the failure row.
 
-// moveState is the open picker: the message `M` was pressed on, as it was
-// then (B4), the room it was in and the account it was pressed as.
+// moveState is the open picker: the message chosen, as it was then
+// (B4), the room it was in and the account it was chosen as.
 type moveState struct {
 	from roomRef
 	base store.Message
@@ -37,8 +37,8 @@ func (m *Shell) picking() bool {
 	return m.move != nil && slices.Contains(m.stack, modeSwitch)
 }
 
-// moveRefusal is why `M` does not open the picker for the message of item
-// it (B1), "" when it may: the first match wins; and whether that is for
+// moveRefusal is why the move does not open the picker for the message of
+// item it (B1), "" when it may: the first match wins; and whether that is for
 // good (M4.1e2, B7). With no other room to move to, offers.go refuses it
 // after these.
 func (m *Shell) moveRefusal(it *item) (string, sorting) {
@@ -80,8 +80,8 @@ func (m *Shell) moveRefusal(it *item) (string, sorting) {
 	return "", unsorted
 }
 
-// moveKey is `M` on the selected item (B1): it opens the picker, or says
-// why not, or does nothing on the rows that are no message.
+// moveKey is the menu's move on the selected item (B1): it opens the picker,
+// or says why not, or does nothing on the rows that are no message.
 func (m *Shell) moveKey() tea.Cmd {
 	it, cmd := m.allowed(actMove)
 	if it == nil {
@@ -119,8 +119,8 @@ func (m *Shell) moveList() (stops []match, items []swItem) {
 }
 
 // moveEnter is Enter in the picker on stop mt (B4): the checks again, in
-// order, then the move of the message `M` was pressed on, after its failed
-// moves are discarded (B5).
+// order, then the move of the message chosen, after its failed moves are
+// discarded (B5).
 func (m *Shell) moveEnter(mt match) tea.Cmd {
 	st := m.move
 	m.move = nil
@@ -134,7 +134,7 @@ func (m *Shell) moveNow(ref roomRef, base store.Message, you writer, dest, name 
 	}
 	s := &m.servers[i]
 	if cur := m.heldMessage(ref, base.ID); cur != nil {
-		if cur.Deleted { // N171, as at `M`
+		if cur.Deleted { // N171, as when the picker opened
 			return m.say("can't move a deleted message", stWarn)
 		}
 		base = *cur
