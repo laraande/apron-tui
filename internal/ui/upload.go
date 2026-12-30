@@ -29,6 +29,14 @@ import (
 // in a command of its own.
 type Files struct {
 	Open func(path string) (*sendfile.File, error)
+	// List is sendfile.List with what it is told of the machine, for Tab in
+	// the path (slice M4.2a5); it may block, and runs in a command of its
+	// own. Folder names a folder as the list does (sendfile.FolderName),
+	// without touching the disk, and Home says that the home directory is
+	// known.
+	List   func(folder string) (sendfile.Listing, error)
+	Folder func(folder string) string
+	Home   bool
 }
 
 // uploadLook is the one /upload under way, from Enter to the question's
@@ -121,40 +129,10 @@ func parseUpload(line []rune) (path, caption string, at int, why string) {
 		i++
 	}
 	var b strings.Builder
-	quote := rune(0)
-word:
-	for ; i < len(line); i++ {
-		r := line[i]
-		switch {
-		case quote == '\'':
-			if r == '\'' {
-				quote = 0
-				continue
-			}
-		case quote == '"':
-			if r == '"' {
-				quote = 0
-				continue
-			}
-			if r == '\\' && i+1 < len(line) && (line[i+1] == '"' || line[i+1] == '\\') {
-				i++
-				r = line[i]
-			}
-		case r == '\'' || r == '"':
-			quote = r
-			continue
-		case r == '\\':
-			if i+1 == len(line) {
-				return "", "", none, uploadOpenEsc
-			}
-			i++
-			r = line[i]
-		case r == ' ' || r == '\t' || strings.ContainsRune(pathBreaks, r):
-			break word
-		}
-		b.WriteRune(r)
-	}
+	i, quote, esc := readWord(line, i, func(r rune, _ int, _ bool) { b.WriteRune(r) }, func(int) {})
 	switch {
+	case esc:
+		return "", "", none, uploadOpenEsc
 	case quote != 0:
 		return "", "", none, uploadOpenQuote
 	case b.Len() == 0:
@@ -166,6 +144,49 @@ word:
 		caption = strings.TrimSpace(string(line[i:]))
 	}
 	return b.String(), caption, at, ""
+}
+
+// readWord reads the word of line from rune i as a shell reads it, for
+// parseUpload and for Tab in the path (pathWord): take gets each rune read,
+// where it is in line and whether a `\` took it, and quoted each place where
+// a quote opens or closes. end is where the word ends, quote the one still
+// open there, and esc reports a `\` with nothing after it, outside quotes.
+func readWord(line []rune, i int, take func(r rune, at int, escaped bool), quoted func(at int)) (end int, quote rune, esc bool) {
+	for ; i < len(line); i++ {
+		r, escaped := line[i], false
+		switch {
+		case quote == '\'':
+			if r == '\'' {
+				quote = 0
+				quoted(i)
+				continue
+			}
+		case quote == '"':
+			if r == '"' {
+				quote = 0
+				quoted(i)
+				continue
+			}
+			if r == '\\' && i+1 < len(line) && (line[i+1] == '"' || line[i+1] == '\\') {
+				i++
+				r, escaped = line[i], true
+			}
+		case r == '\'' || r == '"':
+			quote = r
+			quoted(i)
+			continue
+		case r == '\\':
+			if i+1 == len(line) {
+				return len(line), 0, true
+			}
+			i++
+			r, escaped = line[i], true
+		case r == ' ' || r == '\t' || strings.ContainsRune(pathBreaks, r):
+			return i, 0, false
+		}
+		take(r, i, escaped)
+	}
+	return i, quote, false
 }
 
 // captionAt is the rune of draft d, a /upload line, where its caption may

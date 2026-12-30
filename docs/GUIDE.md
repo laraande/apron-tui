@@ -157,11 +157,12 @@ rule above the input; at 4 to 7 rows (a phone in landscape with the keyboard
 up) a compact layout of the pane, a one-line input and the status bar, with
 the count of a long draft's rows out of view (`↑ 2 more`) at the status bar's
 right, where the key hint goes (a question, a notice, the away hint, a
-warning, a menu, the completion list of `/`, `#`, `@` and `:`, and the
-overlays keep their own keys there). Where the count and the server's name do
-not both fit, the count takes the name's place, never the place of the reason
-or `Ctrl+T now` shown while the server is not connected: the count shows
-beside those when it fits and gives way to them when it does not.
+warning, a menu, the completion list of `/`, `#`, `@` and `:` and of an
+`/upload` path, and the overlays keep their own keys there). Where the count
+and the server's name do not both fit, the count takes the name's place, never
+the place of the reason or `Ctrl+T now` shown while the server is not
+connected: the count shows beside those when it fits and gives way to them when
+it does not.
 
 In a short terminal the menus and the completion list are smaller. [A message's
 menu](#the-message-menu) covers the header and the input where it needs their
@@ -177,12 +178,12 @@ where the menu can be no wider. `1`–`9`, `j`/`k`, `Enter` and `Esc` work as
 ever, also for a choice out of view. At 4 rows (5 with the reply bar, or another
 bar in its place) the completion list is its top border and one row, and the
 border says which row and how to close it (`1 of 23 · Esc close`; where both do
-not fit, the position alone; with one match, only `Esc close`). At 4 rows with
-such a bar it does not open, and `Enter` does what the bar is for with the text
-as typed: it sends the reply (a `/` line still runs as a command), saves the
-edit or creates the thread (for these two a `/` line is text), or in the [line
-for one command](#a-command-with-a-draft-in-the-input) runs the command typed in
-full.
+not fit, the position alone; with one match, only `Esc close`, but `1 of 1+`
+too in a folder with names left unread). At 4 rows with such a bar it does not
+open, and `Enter` does what the bar is for with the text as typed: it sends the
+reply (a `/` line still runs as a command), saves the edit or creates the
+thread (for these two a `/` line is text), or in the [line for one
+command](#a-command-with-a-draft-in-the-input) runs the command typed in full.
 
 In that compact layout under 60 columns nothing names the room: the switcher
 (`←`) does. Below 30 columns or 4 rows, only `apron-tui: terminal too small`.
@@ -2425,6 +2426,32 @@ command](#a-command-with-a-draft-in-the-input) no reply goes with it. A path
 that rex pastes when you drop a file on the window works when rex has copied
 the file to this machine.
 
+`Tab` in the path lists the files and folders whose names start with what is
+typed (case ignored; names that start with `.` only when you typed the dot), in
+the same kind of list as the commands'. Nothing is listed before a `Tab`, and
+completing a path sends nothing to the server; the file you then send goes with
+its name, but not its folder. A `Tab` that finds one name puts it in at once: a
+folder with a `/`, and then what is in it is listed; a file with a space after
+it, ready for the caption. Otherwise `Tab`, `Shift+Tab`, `↑`/`↓` and
+`Ctrl+P`/`Ctrl+N` move the `▶`, `Enter` chooses, and `Esc` closes the list and
+keeps your text. `Enter` runs the line when the `▶` is on a file you typed in
+full, exactly as it is on the disk (its case too), with no quote open and the
+cursor at the path's end; otherwise it puts the name in. Typing narrows the
+list, and typing a `/`, or deleting one, lists that folder; moving the cursor
+closes it. `~` alone and `..` become `~/` and `../` at a `Tab`.
+
+The top edge names the folder, and a long name is cut in the middle so that its
+end shows. A chosen name is written so that the line reads it back: with `\`
+before a space or a quote, or inside the quote you opened, which stays open
+after a folder and is closed after a file. A name that holds characters the
+input can't keep, or shows nothing, is marked `[≈]` (`[~=]` with `--ascii`) and
+is not put in. A folder on a slow or dead disk shows `reading <folder>…`;
+`Enter` still runs the line and `Esc` ends the wait. Where there is nothing to
+list, the status bar says why, for example `no such folder: ~/Pics` or `nothing
+in ~/Pictures starts with "sh"`. At most 20,000 names of a folder are read, and
+200 listed. Where names were left unread the count in the list's edge ends in
+`+` (`1–3 of 3+`), and a single match is listed, not put in.
+
 The file is opened and checked first; the bar says `looking at shot.png…`
 meanwhile, and changing the line or the room ends that. Then the status bar
 asks, every time:
@@ -2606,11 +2633,12 @@ one. It is sent without your reply: a command that answers a message is typed
 in the input after `r`, not here. The line never sends a message: `Enter` on
 text that is not one command says `a command starts with one /`.
 
-`Esc` ends the line (with a list of people, rooms or emoji open, the first
-`Esc` closes only that list), and so does deleting all its text (`Backspace`,
-`Ctrl+U`, `Ctrl+W`, `Ctrl+K`, `Alt+Backspace` or `Delete`; a `Ctrl+W`,
-`Alt+Backspace`, `Delete` or `Ctrl+K` held down then does nothing more). The
-other keys that edit the input edit the line too; `Ctrl+Z` never empties it.
+`Esc` ends the line (with a list of people, rooms, emoji or the files of an
+`/upload` path open, the first `Esc` closes only that list), and so does
+deleting all its text (`Backspace`, `Ctrl+U`, `Ctrl+W`, `Ctrl+K`,
+`Alt+Backspace` or `Delete`; a `Ctrl+W`, `Alt+Backspace`, `Delete` or `Ctrl+K`
+held down then does nothing more). The other keys that edit the input edit the
+line too; `Ctrl+Z` never empties it.
 When it ends you are back where you were, in the messages or the sidebar
 cursor. Three cases differ: after a `/join` of a room you are in already you
 are in the input, in that room; with the sidebar gone, or while a room that the
@@ -2671,8 +2699,9 @@ draft, followed by a space, and sends nothing; the list stays closed after the
 choice, so the next `Enter` sends what you chose. The bar says `Enter run` or
 `Enter choose` accordingly. With the whole name typed (`/quit`), `Enter` sends
 the line as it does with no list. Once closed with `Esc`, it stays closed while
-you go on typing that word; `Tab` opens it again on a word it completes, and
-does nothing elsewhere.
+you go on typing that word; `Tab` opens it again on a word it completes;
+elsewhere it does nothing, but in the path of an
+[`/upload`](#sending-a-file-upload).
 
 In any of these lists, a choice that doesn't fit in what is left of the input
 (it holds 256 Ki characters) is not put in: the list stays open, and the bar

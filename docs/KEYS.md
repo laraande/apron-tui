@@ -88,7 +88,7 @@ The status bar says `WRITE` here.
 | Undo | `Ctrl+Z` | now | `Cmd+Z` everywhere else |
 | Write in your editor | `Ctrl+X` then `Ctrl+E`; `Ctrl+G` | now | Both as in Claude Code, the first also in bash. zellij, and Chrome on a Mac, take `Ctrl+G` |
 | Search what you sent | `Ctrl+R` | now | Every shell |
-| Complete a name or command | `Tab` | now | Every shell |
+| Complete a name, command or path | `Tab` (a path: in `/upload`) | now | Every shell |
 | Commands | `/` in an empty input | now | Chat apps and Claude Code. Most commands that take no words run with one `Enter`; `/leave` and `/quit` need a second |
 
 ## On a message

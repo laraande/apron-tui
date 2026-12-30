@@ -184,11 +184,15 @@ type compSet struct {
 	local int
 }
 
-// compSet works out the word at the cursor: the `/` of a command first,
+// compSet works out the word at the cursor: the path of /upload where its
+// list is there (completion_path.go), else the `/` of a command first,
 // else the `#` word when it lists at least one room, closed or not (c2,
 // B1, B3), else the `:` word (c3, B7). So a `:` inside a `#` word (`#:ta`,
 // `#ops-:e`) lists emoji only when no room matches the `#` word.
 func (m *Shell) compSet() compSet {
+	if s, ok := m.pathSet(); ok {
+		return s
+	}
 	if m.titling() {
 		// M3.7a2, B6: a title is plain text, but for the emoji names.
 		if _, ok := m.emojiWord(); ok {
@@ -448,6 +452,9 @@ func wordKind(k rune) bool { return k == kindRoom || k == kindPerson || k == kin
 // the rooms change, and goes to the first row if that room left (c2,
 // B9).
 func (m *Shell) compSync() {
+	if m.pathSync() {
+		return
+	}
 	s := m.compSet()
 	c := &m.comp
 	pasted := c.pasted
@@ -521,6 +528,7 @@ func (m *Shell) compSync() {
 // typed (a recalled history entry, another room's saved draft): a `#`
 // or `:` word it ends in waits for typing or Tab, as one a cursor move
 // reached (c2, B1; c3, B2; found by the re-check of the review fixes).
+// The list of a /upload path closes (M4.2a5, B4).
 //
 // It forgets the word last seen, so the next sync takes the draft's word
 // as another one, also where it starts at the same place (found by the
@@ -535,6 +543,7 @@ func (m *Shell) compSync() {
 // draft before, in this same update (jumped: a tap whose return opens the
 // room that /join waits for).
 func (m *Shell) compUntyped() {
+	m.closePath()
 	m.comp.draft, m.comp.jumped = slices.Clone(m.draft), false
 	if m.comp.kind == kindCommand {
 		m.comp.waiting = false
@@ -547,6 +556,7 @@ func (m *Shell) compUntyped() {
 // compPasted holds the popup closed for a paste (B1): on the word it is
 // in, and on a word the paste starts.
 func (m *Shell) compPasted() {
+	m.closePath() // M4.2a5, B4: drawn or not
 	m.comp.closed, m.comp.pasted = true, true
 }
 
@@ -616,7 +626,10 @@ func (m *Shell) compOpenForm(rule int) bool { return m.compact() && rule-m.compH
 
 // compTab is Tab with the popup closed (B6): on a word it would open
 // for, it opens it, also after Esc; elsewhere nothing.
-func (m *Shell) compTab() {
+func (m *Shell) compTab() tea.Cmd {
+	if cmd, ok := m.pathTab(); ok {
+		return cmd // M4.2a5
+	}
 	s := m.compSet()
 	if s.ok && s.kind == kindCommand {
 		m.askCommands() // c4, B3: Tab opens it, so it asks
@@ -626,6 +639,7 @@ func (m *Shell) compTab() {
 		m.comp.closed, m.comp.waiting = false, false
 		m.comp.opened = m.comp.opened || s.kind == kindEmoji
 	}
+	return nil
 }
 
 // compKey handles key k while the popup is shown (B5–B9); it reports
@@ -633,6 +647,9 @@ func (m *Shell) compTab() {
 // popup follows the draft.
 func (m *Shell) compKey(msg tea.KeyPressMsg, k string) (tea.Cmd, bool) {
 	m.compSync()
+	if m.pathc != nil {
+		return m.pathKey(msg, k) // M4.2a5, also while it is not drawn
+	}
 	if !m.compShown() {
 		return nil, false
 	}
@@ -767,6 +784,9 @@ func (m *Shell) compRun(name string) tea.Cmd {
 // full, or one that runs at once (M4.1a2, B18).
 func (m *Shell) compRuns() bool {
 	s := m.compSet()
+	if s.kind == kindPath {
+		return m.pathRuns(s)
+	}
 	if s.kind != kindCommand || len(s.rows) == 0 {
 		return false
 	}
@@ -901,12 +921,29 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 	if asking {
 		// B4: dim, never chosen, not counted in the edge. The server's
 		// name as the status bar shows it, cut to the box.
-		say := sanitize.Fit(sanitize.Line("  asking "+m.servers[m.currentIndex()].name().String()+m.glyphs().ell), inner)
-		body = append(body, line{sp(say, stFaint)})
+		var say sanitize.Safe
+		if set.kind == kindPath {
+			// M4.2a5, B11: the folder named as on the edge.
+			const lead = "  reading "
+			ell := m.glyphs().ell
+			name := cutStart(m.pathc.name, inner-len(lead)-sanitize.StringWidth(ell), ell)
+			say = sanitize.Line(lead + name.String() + ell)
+		} else {
+			say = sanitize.Line("  asking " + m.servers[m.currentIndex()].name().String() + m.glyphs().ell)
+		}
+		body = append(body, line{sp(sanitize.Fit(say, inner), stFaint)})
 	}
 	f := boxFrame{st: stFaint, title: title, right: " Esc close ", footer: m.compMore(set, g.first, lines)}
 	if g.open {
 		f.right = m.compOpenRight(set, g.first, g.bw, title)
+	}
+	if set.kind == kindPath {
+		// M4.2a5, B8: a folder too long for the edge is cut at its start.
+		cells := g.bw - 4 - sanitize.StringWidth(f.right) - 2
+		f.title = " " + cutStart(m.pathc.name, cells, m.glyphs().ell).String() + " "
+		if cells < 1 {
+			f.title = ""
+		}
 	}
 	m.drawBox(out, w, g.box, f, body)
 }
@@ -914,9 +951,9 @@ func (m *Shell) overlayComplete(out []line, w, h int) {
 // compOpenRight is the top edge's right end in the popup's short form, bw
 // wide: the position the bottom edge would hold, then `Esc close`, which
 // gives way where both do not fit beside the title. With one row in all,
-// only `Esc close`.
+// only `Esc close`, but where compPartly.
 func (m *Shell) compOpenRight(set compSet, first, bw int, title string) string {
-	if len(set.rows) <= 1 {
+	if len(set.rows) <= 1 && !compPartly(set) {
 		return " Esc close "
 	}
 	pos := " " + strconv.Itoa(first+1) + " of " + compTotal(set)
@@ -943,6 +980,12 @@ func (m *Shell) compPlace(set compSet, w, n int) (g compLayout, title string, ok
 	rule := n - 2 - m.inputHeight() - m.replyBarHeight() // compRule, for the lines given
 	pw := sanitize.Line(m.glyphs().prompt).Width()
 	col, title := pw, " commands "
+	if set.kind == kindPath {
+		// M4.2a5, B8: at the column where the completed name starts, under
+		// the folder's name.
+		_, _, cc := inputLayout(m.draft, set.start, w-pw)
+		col, title = pw+cc, " "+sanitize.Line(m.pathc.name).String()+" "
+	}
 	if wordKind(set.kind) {
 		// The box's left edge is at the screen column of the `#`, `@` or `:`
 		// (c2, B8; c3, B8; M3.3a2, B13).
@@ -956,6 +999,11 @@ func (m *Shell) compPlace(set compSet, w, n int) (g compLayout, title string, ok
 		}
 	}
 	lay := rows
+	defer func() {
+		if ok && set.kind == kindPath {
+			g = m.widenPath(set, g, col, w, title)
+		}
+	}()
 	if set.asking {
 		// The `asking` row is the last line of the box, under the rows (c4,
 		// B4): the box is laid out with one more row, of no width.
@@ -972,11 +1020,29 @@ func (m *Shell) compPlace(set compSet, w, n int) (g compLayout, title string, ok
 	return g, title, ok
 }
 
+// widenPath makes the box of a path's list wide enough for its folder's
+// name in the top edge and in the `reading` row, as far as a box may be
+// (M4.2a5, B8).
+func (m *Shell) widenPath(set compSet, g compLayout, col, w int, title string) compLayout {
+	want := sanitize.StringWidth(title) + sanitize.StringWidth(" Esc close ") + 4
+	if set.asking {
+		want = max(want, sanitize.StringWidth("  reading "+title+m.glyphs().ell)+2)
+	}
+	side := sidebarWidth(w)
+	minX := 0
+	if side > 0 {
+		minX = side + 2
+	}
+	g.bw = max(g.bw, min(want, compBoxWidth(w, side)))
+	g.x = max(minX, min(col, w-g.bw))
+	return g
+}
+
 // compNameMax caps the name column of the set's popup on a w-wide screen.
 func compNameMax(set compSet, w int) int {
 	switch set.kind {
-	case kindEmoji:
-		return compBoxMax - compRowPad // no help text (c3, B4)
+	case kindEmoji, kindPath:
+		return compBoxMax - compRowPad // no help text (c3, B4; M4.2a5, B8)
 	case kindPerson:
 		// M3.3a2, B8: a narrow box keeps `looks like @<other>` whole: the
 		// ID column gives way to the widest shown, down to compIDMin cells.
@@ -1009,7 +1075,9 @@ func (m *Shell) compRowLine(set compSet, j int, chosen bool, colW, inner int) li
 	if r.hint != "" {
 		hint = sanitize.Line(r.hint)
 	}
-	if r.labelWidth() > colW {
+	if set.kind == kindPath {
+		nm = cutNameMiddle(nm, colW, m.glyphs().ell) // M4.2a5, B8
+	} else if r.labelWidth() > colW {
 		// A server command's hint gives way first (c4, B2); the name
 		// is cut at the column's edge. Fit pads, so only a cut.
 		if rest := colW - nm.Width() - 1; hint.Width() > 0 && rest > 0 {
@@ -1046,15 +1114,21 @@ func (m *Shell) compRowLine(set compSet, j int, chosen bool, colW, inner int) li
 	return l
 }
 
+// compPartly reports a path's list that may lack names: its count is on the
+// edge, with the `+`, also where all its rows fit (M4.2a5, B13).
+func compPartly(set compSet) bool {
+	return set.kind == kindPath && set.more && len(set.rows) > 0
+}
+
 // compMore is the popup's bottom edge text: the window of the list shown
-// out of all its rows, empty when they all fit.
+// out of all its rows, empty when they all fit, but where compPartly.
 func (m *Shell) compMore(set compSet, first, lines int) string {
-	if len(set.rows) <= lines {
+	if len(set.rows) <= lines && !compPartly(set) {
 		return ""
 	}
 	dash := "–"
 	if m.opts.ASCII {
 		dash = "-"
 	}
-	return " " + strconv.Itoa(first+1) + dash + strconv.Itoa(first+lines) + " of " + compTotal(set) + " "
+	return " " + strconv.Itoa(first+1) + dash + strconv.Itoa(min(first+lines, len(set.rows))) + " of " + compTotal(set) + " "
 }

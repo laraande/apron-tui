@@ -384,7 +384,12 @@ func uiFiles(env uiEnv, dir string) *ui.Files {
 	}
 	e := sendfile.Env{Start: known(env.cwd), Home: known(env.home), Host: known(env.hostname),
 		Own: []string{dir, known(env.stateDir)}}
-	return &ui.Files{Open: func(path string) (*sendfile.File, error) { return sendfile.Open(path, e) }}
+	return &ui.Files{
+		Open:   func(path string) (*sendfile.File, error) { return sendfile.Open(path, e) },
+		List:   func(folder string) (sendfile.Listing, error) { return sendfile.List(folder, e) },
+		Folder: func(folder string) string { return sendfile.FolderName(folder, e) },
+		Home:   e.Home != "",
+	}
 }
 
 // displayFlags are the glyphs and color the UI draws with, and the sign-in

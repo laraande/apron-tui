@@ -149,6 +149,7 @@ func (m *Shell) inputTarget(x, y int) tapTarget {
 // cursor still in its word, shows.
 func (m *Shell) tapInput(at int) {
 	returning := m.top() != modeInput
+	m.closePath() // M4.2a5, B4: a tap that places the cursor closes it
 	m.toInput()
 	shown := m.compShown() // by the return alone, the cursor where it was
 	m.setPos(at)
