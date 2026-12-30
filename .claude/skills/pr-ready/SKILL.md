@@ -20,6 +20,11 @@ output to agents and take back only result lines and findings.
   every command with `cd <worktree> &&` (or use `git -C <worktree>`), and
   name the worktree path in every agent's brief. Print the `cd` line the
   user needs for anything they run by hand.
+- Claim the worktree, from the main checkout: `python3 -I -B
+  .claude/scripts/worktree.py claim <worktree>`. It locks it for this
+  session, so that other sessions see it is taken (docs/PROCESS.md,
+  "Who holds a worktree"). If it refuses, another session may be
+  working there: stop, and tell the user what it printed.
 - Name the rex tab, unless it already has this branch's name
   (docs/PROCESS.md, "Session names"): `rex window rename
   <kind>-<slug>`, or with the PR's number once there is one,

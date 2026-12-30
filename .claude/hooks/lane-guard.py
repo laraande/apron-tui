@@ -167,10 +167,13 @@ def lanes_changed(tool, inp, cwd, common):
 
 
 def made_by(top, session):
-    """Whether `make worktree` made this worktree in this session: its lock says so."""
+    """Whether `make worktree` made this worktree in this session: its lock
+    says so. A lock from `worktree.py claim` names a session that goes on in
+    a worktree it didn't make, so it doesn't count."""
     try:
         with open(git(top, "rev-parse", "--path-format=absolute", "--git-path", "locked"), encoding="utf-8") as fh:
-            return session in re.findall(r"[A-Za-z0-9_-]+", fh.read())
+            reason = fh.read()
+        return "(worktree.py claim)" not in reason and session in re.findall(r"[A-Za-z0-9_-]+", reason)
     except (GitFailed, OSError):
         return False
 

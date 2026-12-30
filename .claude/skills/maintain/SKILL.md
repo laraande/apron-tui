@@ -64,6 +64,9 @@ what stands out, for example:
   user.
 - a worktree in list 6: its PR merged and nothing is left in it;
   `make worktree-prune` in the main checkout removes it, asking first;
+- a worktree in list 6 locked by a session that is gone: `python3 -I -B
+  .claude/scripts/worktree.py locks` prints the command that unlocks it,
+  for the user to run once they agree nobody works there;
 - a window in list 8: `make worktree-prune` offers to close it too.
 
 ## 3. Stop
