@@ -99,7 +99,9 @@ items are fixed or hidden. Then go to step 2.
      worktrees and branches only, a claim's PR state unknown).
 4. **Show** a numbered list, one line each:
    `n. [<Size>] <title>: <first clause of What hurt>`, then one
-   line per hidden item: `hidden: <title> (../apron-tui-<x>, #<pr>)`.
+   line per hidden item: `hidden: <title> (../apron-tui-<x>, #<pr>)`,
+   with who holds its worktree when `python3 -I -B
+   .claude/scripts/worktree.py locks` names a session, running or gone.
    Then ask with AskUserQuestion: the top 3 as options (the first marked
    "(Recommended)"); Other takes any number or name from the list. With
    one item listed, ask a yes/no question naming it; with none, say
@@ -113,7 +115,11 @@ items are fixed or hidden. Then go to step 2.
   `chore/<slug>` for other tooling work, `docs/<slug>` for a
   docs-only chore (CLAUDE.md, "Git workflow"). If the branch (local
   or on origin) or `../apron-tui-<slug>`
-  exists, stop and ask.
+  exists, stop and ask, saying who holds the worktree (`worktree.py
+  locks`, as in step 1). One a running session holds is never gone on
+  with; any other, if the user says to go on in it, is claimed first
+  (`python3 -I -B .claude/scripts/worktree.py claim <worktree>`; if it
+  refuses, stop and tell the user what it printed).
 - From the main checkout:
 
   ```sh

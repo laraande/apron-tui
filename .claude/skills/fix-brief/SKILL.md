@@ -18,6 +18,10 @@ by the builder, kept after the merge and not edited then, as a slice's.
 
 ## 1. Read
 
+First, if the fix's worktree is there already, claim it
+(`python3 -I -B .claude/scripts/worktree.py claim <worktree>`, from the
+main checkout; if it refuses, stop and tell the user what it printed).
+
 - Where the bug was found (a review finding, a hand check, an issue), and
   the code it is in: enough to name the function, its callers and its
   tests.
@@ -258,7 +262,7 @@ as they are):
   user, in a few lines, what goes wrong today, what the fix does that
   they would notice, and that the build starts.
 - Branch and worktree as CLAUDE.md says (`fix/<slug>`, `make worktree
-  BRANCH=fix/<slug>`), unless `fix-session` made them already. Stage
+  BRANCH=fix/<slug>`), unless they are there already (step 1 claimed it). Stage
   the brief and the red test alone, run `check_brief.py --staged
   docs/briefs/fix-<slug>.md` (it refuses anything else staged, and
   works only with an `origin/main` ref, to find the PLAN lines the

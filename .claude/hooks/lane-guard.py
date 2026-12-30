@@ -8,8 +8,9 @@ becomes its lane; a change in another one asks the user first.
   - PreToolUse (Edit, Write, NotebookEdit, and a Bash command that runs
     git commit or git push): answers "ask" when the session has a lane and
     the call changes another worktree. The reason names both. A worktree
-    that `make worktree` made in this session (its lock names the session)
-    is not asked about.
+    that `make worktree` made in this session (its lock names the session
+    and `worktree.py add`; one from `worktree.py claim` doesn't count) is
+    not asked about.
   - PostToolUse (the same calls), and PostToolUseFailure for Bash, whose
     commit may have landed before a later part failed: the call ran, so
     the worktree PreToolUse read for it is noted as the session's. That is
@@ -167,10 +168,13 @@ def lanes_changed(tool, inp, cwd, common):
 
 
 def made_by(top, session):
-    """Whether `make worktree` made this worktree in this session: its lock says so."""
+    """Whether `make worktree` made this worktree in this session: its lock
+    says so. A lock from `worktree.py claim` names a session that goes on in
+    a worktree it didn't make, so it doesn't count."""
     try:
         with open(git(top, "rev-parse", "--path-format=absolute", "--git-path", "locked"), encoding="utf-8") as fh:
-            return session in re.findall(r"[A-Za-z0-9_-]+", fh.read())
+            reason = fh.read()
+        return "(worktree.py claim)" not in reason and session in re.findall(r"[A-Za-z0-9_-]+", reason)
     except (GitFailed, OSError):
         return False
 

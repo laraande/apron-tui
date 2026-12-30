@@ -917,31 +917,32 @@ Per room, `R` is my read cursor, a `message_id`:
     that differs from the last one of its room, and for a dropped one
     that comes again and is applied.
 - **What moves `R`.** While the room is in view and the terminal is
-  **attended**, `R` advances to the room's newest message once any row of
-  it is drawn in the viewport, as the web client does (N97; the M2.2f
-  mockup's decision 5): reading through the middle of a room moves
-  nothing. The mode does not matter: a room opened in selection mode (a
-  switch keeps the mode, D§8.4) is read exactly as one opened in the input
-  (slice M2.4h, B6). It never moves **across content that is not loaded**
-  (N120; slice M2.4b, `docs/briefs/M2.4b.md`). `R` is held back while the
-  room's view has one of these rows after the message at `R`, on screen
-  or not, and the room's newest message is above `R`: a gap row whose
-  range ends after `R`; the "older" row, when `R` is below the oldest
-  message loaded; a failure row at C, when C is at or after `R` (a row at
-  C sits after the message at C). Only a row before the room's newest
-  message holds `R` (N121): one after it, a failure row at C with no
-  message after C, or a gap with no message after it, stands for nothing
-  `R` would cross. Not held: a "discarded" row (nothing
-  can be loaded), a failure row at the top (no tip: it lies above `R`),
-  and a direct room's "no history" and memory rows (a direct room that
-  lost messages has no row to mark read from). It follows the view's rows,
-  not the client's lower-bound flag. While held, `R` does not move at
-  all, not even to the end of the part that holds it: reading through
-  the room moves nothing. Once the gap is loaded and the parts join, `R`
-  moves to the newest message as usual, when it is drawn (V-UX-5). A room
-  whose `R` is 0 (one joined while apron-tui runs, below) is never held:
-  there is no message at `R`, and drawing its newest message reads it,
-  as the web client does.
+  **attended**, `R` advances to the room's newest message once a row of it
+  other than its author line and a reply's quoted line (`↪`) is drawn in the
+  viewport, above the row that counts newer messages (N97; the M2.2f mockup's
+  decision 5, and the user, 2026-12-30): reading through the middle of a room
+  moves nothing. The same holds for an edited message that mentions you (N99);
+  in a pane of one row those two count. The mode does not matter: a room
+  opened in selection mode (a switch keeps the mode, D§8.4) is read exactly as
+  one opened in the input (slice M2.4h, B6). It never moves **across content
+  that is not loaded** (N120; slice M2.4b, `docs/briefs/M2.4b.md`). `R` is
+  held back while the room's view has one of these rows after the message at
+  `R`, on screen or not, and the room's newest message is above `R`: a gap row
+  whose range ends after `R`; the "older" row, when `R` is below the oldest
+  message loaded; a failure row at C, when C is at or after `R` (a row at C
+  sits after the message at C). Only a row before the room's newest message
+  holds `R` (N121): one after it, a failure row at C with no message after C,
+  or a gap with no message after it, stands for nothing `R` would cross. Not
+  held: a "discarded" row (nothing can be loaded), a failure row at the top
+  (no tip: it lies above `R`), and a direct room's "no history" and memory
+  rows (a direct room that lost messages has no row to mark read from). It
+  follows the view's rows, not the client's lower-bound flag. While held, `R`
+  does not move at all, not even to the end of the part that holds it: reading
+  through the room moves nothing. Once the gap is loaded and the parts join,
+  `R` moves to the newest message as usual, when it is drawn (V-UX-5). A room
+  whose `R` is 0 (one joined while apron-tui runs, below) is never held: there
+  is no message at `R`, and drawing its newest message reads it, as the web
+  client does.
 - **The cursor sent** (slice M3.8a2, `docs/briefs/M3.8a2.md`). The
   session sends `activity {room_id, read_message_id}`.
   - *What.* Only what was read here: a read by viewing, `/read`,
@@ -4951,6 +4952,15 @@ in again.
 
 `▶` marks the selected row. Arrow keys or `j`/`k` move; `g`/`G` jump to the
 ends; `Space`/`b` page (a page less two lines; `PgUp`/`PgDn` as extras).
+A page never moves the view past a row that was not on the screen (a blank
+one apart): it selects the first message that starts in the view and has a row
+with `▶` there, else the one above it, and does not scroll on to show all of
+it. Where no message would have such a row, the view moves less or, where that
+would leave it in place, a row or two more; where none has one near (inside a
+tall command echo or a failed upload's row of several lines, or in a pane of a
+few rows), it moves the page without a `▶` in view. A running or failed
+upload's row counts as a message here (slice M4.2a3). At the pane's bottom
+`Space` selects the newest row, and the pane follows.
 Entering selection mode selects the newest message; a room opened in
 selection mode selects its first unread message instead (D§8.4, slice
 M2.4h), or the message that the Apron link followed there names (D§4.5).
@@ -7876,7 +7886,7 @@ in the pre-filter; the fixtures decide, not this table.
 | Sign-in conformance | `protocol/tests/conformance/conform_client.py`, per `protocol/DEVELOPMENT.md` | `uv run protocol/tests/conformance/conform_client.py --adapter "go run ./cmd/apron-conform-adapter"`. The adapter speaks the driver's JSON lines (`reset`, `connect`, `sign_in`, `redirect`, ...) and drives the real `apron-tui` binary with config and state directories of its own: `connect` runs `tail` with the stored account (with none stored, it holds a bare connection that sends no `auth`, only pings when the server frame asks for them, for the welcome screen of D§7.1; a `login` still running gets a moment to store its account first), `sign_in` runs `login --no-browser`, and the link that `login` prints is reported as `open_url`. A redirect is loaded in `login`'s loopback listener, or with `--paste` pasted on its stdin; `done` is sent before the handover, since the driver counts what the client sends after it (N58). It declares schemes `guest`, `external`, `webauthn`, and an `rp_id` (`--rp-id`, default `localhost`): apron-tui runs no ceremony for any RP ID (D§1), so `webauthn.A1.rp-id` checks that it uses the passkey page (N58). Expected, in both redirect modes: every `token.*`, `external.*`, `webauthn.*`, and `core.shape.schema` check passes, except `external.A1.iss`, which skips (it applies to clients that redeem at a token endpoint; ours redeem on the connection); `email.*` skips; `external.A2.webview` is MANUAL (the link opens in the user's own browser). After a drop, `tail` reconnects by itself (D§5.5), and so does the held connection, as the welcome screen would: with `tail` when an account is stored by then. `go test -count=1 -v -tags conformance -run TestConformance ./cmd/apron-conform-adapter` runs both modes and fails on any other result: a PASS count other than 13, any other SKIP, MANUAL, WARN, or FAIL, a `token.A1.per-server` without the note that the session on A resumed with A's token, or the note that the client did not reconnect by itself. The `Conformance` workflow runs it on every PR that touches sign-in (the paths of docs/CONFORMANCE.md). The developer's guide, with each test and what to do on a failure, is docs/CONFORMANCE.md. |
 | Integration | The real server in `../apron-server-go`, started with a memory store | `go test -tags integration ./...`. Skips when the checkout is missing. Covers guest sign-in, send, edit, delete, react, history paging, kill-and-reconnect recovery, a terminal embed written with `pipe` and read back. |
 | Sign-in in a browser | The passkey paths of `login` with the real server of `../apron-server-go` and its passkey page, in headless Chrome with a virtual authenticator per tab: a new account, a sign-in, and both additions of N59 | `go test -count=1 -v -tags browser -run TestBrowser ./cmd/apron-tui`. A missing Chrome (`$CHROME` names one elsewhere) or checkout fails the run. CI runs it where it runs the conformance tests. |
-| Whole tree | `go vet`, `go test -race ./...`, the import-graph test of D§2 | Every milestone |
+| Whole tree | `make check` (`go vet` and every test with `-race` among its checks), the import-graph test of D§2 | Every milestone |
 
 ---
 
@@ -7890,7 +7900,7 @@ tests, and NOTES.md update described below. The primary target is a
 Raspberry Pi 5 (linux/arm64): the time budgets in M4 are re-measured there and
 re-set in the M4 PR if needed; CI checks only work bounds, not wall-clock time.
 
-Each ends with green tests (`go test ./...`, `go test -race ./...`, `go vet`),
+Each ends with green tests (`go test ./...`, `make check`),
 a spec review, a commit, a note of what to try by hand in rex, and new
 NOTES.md entries. The finding IDs in brackets say which review finding a
 criterion closes.

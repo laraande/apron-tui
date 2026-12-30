@@ -526,6 +526,19 @@ class ReportTest(unittest.TestCase):
         self.assertIn("1 other branch worktree(s) kept", six)
         self.assertNotIn("\x1b", six)
 
+    def test_a_lock_whose_session_is_gone_is_listed(self):
+        got = [{"path": "/w/it's a", "branch": "chore/a", "reasons": ["locked: x"], "pr": None, "ignored": [], "lock": "gone"},
+               {"path": "/w/b", "branch": "fix/b", "reasons": ["locked: y"], "pr": None, "ignored": [], "lock": "live"}]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = maintain.report(self.fake, self.snap, NOW, 3, lambda: got)
+        six = out.getvalue().split("6. Worktrees")[1].split("7. PLAN")[0]
+        self.assertEqual(code, 0)
+        self.assertIn("/w/it's a: chore/a, locked by a session that is gone", six)
+        self.assertNotIn("none", six)
+        self.assertNotIn("/w/b", six)
+        self.assertIn("1 other branch worktree(s) kept", six)
+
     def test_worktrees_failing_is_incomplete(self):
         for got in (None, [{"path": "/w/a", "branch": "chore/a", "reasons": ["gh pr: HTTP 401"], "pr": None,
                             "ignored": []}]):

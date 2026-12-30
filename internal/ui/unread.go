@@ -21,9 +21,9 @@ import (
 //
 // A room is read only while it is in view: current, the terminal
 // attended, and chosen by a key (4B). Then R moves to the room's newest
-// message once any row of it is drawn in the pane, as the web client does
-// (N97); reading through the middle moves nothing. It never moves across
-// messages that are not loaded (heldBack, N120).
+// message once a row of its own, not its author line nor the line it quotes,
+// is drawn in the pane (N97); reading through the middle moves nothing. It
+// never moves across messages that are not loaded (heldBack, N120).
 
 // The defaults of config.toml's away_after and idle_after (the M2.2f
 // mockup's decision 3).
@@ -433,8 +433,12 @@ func newestMessage(items []item) int {
 	return -1
 }
 
-// drawn reports whether any row of item k is drawn in the pane, above the
-// newer-messages row.
+// drawn reports whether a row of item k other than its author line and a
+// reply's quoted line, another person's text, is drawn in the pane, above the
+// newer-messages row (N97: Space can leave those alone on the last rows). They
+// count in a pane of one row, where nothing else may fit; of an item with no
+// other row, the last one does. A day separator and the divider above an item
+// are no rows of it.
 func (m *Shell) drawn(k int) bool {
 	w, n := m.paneSize()
 	if w <= 0 || n <= 0 {
@@ -449,7 +453,13 @@ func (m *Shell) drawn(k int) bool {
 	if m.newerIn(c, top, n) > 0 {
 		end = top + n - 2
 	}
-	return c.first[k] <= end && c.last[k] >= top
+	first := c.first[k]
+	if n > 1 {
+		for first < c.last[k] && (c.rows[first].part == partHeader || c.rows[first].part == partQuote) {
+			first++
+		}
+	}
+	return first <= end && c.last[k] >= top
 }
 
 // setDiv places the divider after message id; it shows only with a
