@@ -33,7 +33,7 @@ type slashLine struct {
 	// room is the name the room in view had last, for B9's words; the
 	// zero Safe where there is none.
 	room sanitize.Safe
-	// byUser: your Esc, Backspace or Ctrl+U emptied it (B8).
+	// byUser: your Esc, Backspace, Ctrl+U or Ctrl+K emptied it (B8).
 	byUser bool
 }
 

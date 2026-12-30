@@ -156,7 +156,7 @@ func (m *Shell) runSignIn(i int, addr string, insecure bool, add *addLine) tea.C
 	if a == nil || a.SignIn == nil || a.Connect == nil {
 		why := noSignInHere(addr)
 		if fromWelcome(i, add) {
-			m.welcomeSays = []string{why} // under the field: only Ctrl+Y's notice shows on the welcome screen
+			m.welcomeSays = []string{why} // under the field: the status bar says `no servers`
 			return nil
 		}
 		return m.sayErr(why)
@@ -373,6 +373,9 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	}
 	m.dropViewPicture(i) // M3.12e1, B15: the session is replaced
 	s.session, s.problem, s.askInsecure = srv.Session, srv.Problem, false
+	if srv.Session != nil {
+		m.setUploads(i, nil) // M4.2a6, B4: the old session's writes ended with it
+	}
 	// What an adopted outbox holds, its first event shows; with none adopted
 	// the keys start again.
 	s.agreed = nil

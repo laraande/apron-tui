@@ -276,8 +276,8 @@ func (m *Shell) applyOptions(n Options) tea.Cmd {
 		m.history.trim(m.historyLimit())
 	}
 	if n.MouseOff != was.MouseOff || prefMouse(n) != prefMouse(was) {
-		// B9 of slice M2.4g: the file changed mouse: it wins over Ctrl+Y
-		// and /mouse; a reload that leaves it keeps their toggle.
+		// B9 of slice M2.4g: the file changed mouse: it wins over /mouse;
+		// a reload that leaves it keeps its toggle.
 		m.opts.MouseOff, m.mouseOff = n.MouseOff, n.MouseOff
 	}
 	if n.ReturnLF != was.ReturnLF || prefReturn(n) != prefReturn(was) {
@@ -350,7 +350,7 @@ func prefsDiff(a, b *Prefs) []string {
 }
 
 // prefMouse is mouse as config.toml sets it: "" when unset, so that a
-// file that comes to set true wins over Ctrl+Y too (slice M2.4g, B9).
+// file that comes to set true wins over /mouse too (slice M2.4g, B9).
 func prefMouse(o Options) string {
 	if o.Prefs == nil || o.Prefs.Mouse == nil {
 		return ""

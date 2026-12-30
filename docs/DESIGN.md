@@ -1373,6 +1373,7 @@ inside a segment (N37).
 | Earlier `user_id`s linked to one kept user (N87) | 64 | A further one is not linked: it keeps the name it has, without the account's later renames. | `client.maxOldIDs` | `TestKeptUsersOldIDPastBoundLeavesEarlierAccount` |
 | A token read by `--token-stdin` | 16 KiB | Refused: `the token is too long`. | `apron-tui.maxToken` | `TestReadTokenAtLimit`, `TestTailTokenFlagErrors` |
 | The draft | 256 Ki runes (so up to 1 MiB of UTF-8) | Typed or pasted text past it is cut, and the status bar says `the input holds at most 256 KiB: the rest was left out`. A completion that would pass it inserts nothing, keeps the popup open and says `the input is full; not inserted`. Loading a message to edit is refused (`too long to edit here`), and so is putting a failed post or a saved edit back (`no room in the input for it: d discards it`). A recalled history entry is cut, with no message (D§8.7). | `ui.maxDraft` | `TestPasteCutSaysSo`, `TestCompletionPastLimitSaysSo` |
+| The undo steps of one text: a draft, an edit, a title or the command line (D§8.3; slice M4.1d1, `docs/briefs/M4.1d1.md`) | 200 steps, and at most as many deleted runes together as a draft may hold | The oldest steps go; the last one stays, so it can always be taken back. A step keeps what it changed, not a copy of the text. | `ui.undoSteps`, `ui.maxDraft` | `TestUndoBounds` |
 | Asks for the title of a `#room_id` no list has named (M3.10e, docs/briefs/M3.10e.md) | each ID once per connection, 4 waiting, 64 per connection; the first 8 different IDs of one text; an ID of at most 256 bytes | Stays as written; the rest wait for a free place or the next connection, an ID past 8 or 256 bytes is not asked about. | `client.askSlots`, `client.askMax`, `render.MaxRoomIDs`, `client.MaxAskID` | `TestAskRooms`, `TestAskRoomsLongID`, `TestAskRoomsPerMessage` |
 | The ask of an `Enter` on a link to a room not known (M3.10j2, docs/briefs/M3.10j2.md) | one request per session, an ID of at most 4 096 bytes, 30 s from the latest `Enter` for it | An ask about another room drops the older one; a longer ID is not asked about, and the bar says it is too long. An ID of at most 256 bytes stays marked as asked until the connection ends, one for each room asked about, with no cap: each takes a key press (the user, 2026-12-25). | `client.asks.user`, `client.MaxRoomAskID`, `client.NotJoinedTimeout` | `TestAskRoomOne`, `TestAskRoomPast` |
 | Rooms not joined learned for `#room_id` (M3.10d, docs/briefs/M3.10d.md): those of earlier lists and answers to asks (M3.10e), beside the two lists in place | 500 rooms per server, each title cut to 4 096 bytes, an ID of at most 4 096, and so the ID of a thread's room that an answer or `updated` names | The oldest is forgotten; a longer title is cut at a rune's start, a room with a longer ID is not learned, and a longer ID of a thread's room is taken as none. | `ui.maxEarlierRooms`, `ui.maxLearnedTitle`, `ui.maxLearnedID` | `TestKnownRoomLimit`, `TestAskedRoomsLimit`, `TestLearnedParentLimit` |
@@ -4042,10 +4043,16 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
 
   On a phone this is the path to the selection keys (`r`, `e`, `+`,
   `y`), which are plain letters that a phone keyboard has.
-  **`Ctrl+Y`, or `/mouse`, toggles capture for the session**, so that the
-  terminal's own selection and copy work. The status-bar hint names it:
-  `Ctrl+Y select text` while capture is on, `mouse off · Ctrl+Y` while it
-  is off. The view overlays (`v`, `o`) and the server panel turn capture
+  **`/mouse` toggles capture for the session**, so that the terminal's
+  own selection and copy work (`Ctrl+Y` did too until slice M4.1d1,
+  `docs/briefs/M4.1d1.md`, which gave the key to the input). The
+  status-bar hint names it: `/mouse select text` while capture is on,
+  `mouse off · /mouse` while it is off; where `/` opens no command line
+  (in `WRITE` with text in the draft; in `MESSAGES` and `ROOMS` while an
+  edit, a title or the command line is open) it says nothing while
+  capture is on and `mouse off` while it is off. The welcome screen leaves
+  the mouse to the terminal, whatever `mouse` says, a question or menu
+  over it too. The view overlays (`v`, `o`) and the server panel turn capture
   off while they are open; the `v` view's picture takes it back while it
   has something to move over (D§8.10; slice M3.12e2,
   `docs/briefs/M3.12e2.md`).
@@ -4100,25 +4107,23 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     divider and blank rows do nothing, as do the rule, the status bar and the
     header without a sidebar. A state row the selection does not stop on is left
     alone.
-  - Taps and the wheel do nothing on the welcome screen, a terminal too small,
-    under a question, and under help, Preferences, the switcher, the history
-    popup or a mute, pause or status menu (a message's menu takes them,
-    D§8.6); capture still follows the setting there. On a pane with no room or
+  - Taps and the wheel do nothing on a terminal too small, under a question,
+    and under help, Preferences, the switcher, the history popup or a mute,
+    pause or status menu (a message's menu takes them, D§8.6); capture still
+    follows the setting there. On the welcome screen apron-tui does not take
+    the mouse at all (slice M4.1d1). On a pane with no room or
     still loading, taps on the pane and the wheel do nothing, and taps on the
     sidebar and the input work (B7). A loaded room with nothing in its pane
     takes taps (the sidebar, the input) and the wheel, which enters selection
     mode there as `Shift+Up` does.
-  - `Ctrl+Y` and `/mouse` say `mouse off · Ctrl+Y turns it back on` or
+  - `/mouse` says `mouse off · /mouse turns it back on` or
     `mouse on` (B4); `/mouse` with a word after it says `/mouse takes
     nothing after it`. The toggle lasts until apron-tui quits and is never
     written to config.toml; a reload that changes `mouse` replaces it.
     Terminal links (`terminal_links`, D§9.3) do not depend on `mouse`,
     color or ASCII mode, and `r` in the Preferences applies a change at
     once (slice M3.10l, `docs/briefs/M3.10l.md`).
-    `Ctrl+Y` works wherever it does in the input, also in help,
-    Preferences, the switcher, the history popup, a menu and on the
-    welcome screen, and does nothing in the view, the server panel and a
-    question. The hint ends the mode's
+    The hint ends the mode's
     longest hint in WRITE, MESSAGES and ROOMS, so a narrow bar drops it
     first (B5).
 - **Time:** `HH:MM`, 24-hour, local time zone (`time_format` in the config). A
@@ -4156,14 +4161,14 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Completion popup | (as below it) | typing `/`, `@`, `#`, `:`; `Tab` on such a word | `Esc`, a choice | A list right above the input, at the word's column, that completes the text from its trigger to the cursor; not a mode on the stack: the badge stays `WRITE` (`COMMANDS` in the command line, below) and its keys come before the binding table. Built: `/` with the commands that run in apron-tui (slice M3.1c1, `docs/briefs/M3.1c1.md`), `#` with the current server's rooms (slice M3.1c2, `docs/briefs/M3.1c2.md`) and `:` with the emoji names (slice M3.1c3, `docs/briefs/M3.1c3.md`); the server's commands are c4's, `@` f's |
 | Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4) or with a file being written, `/upload` (D§8.7; slice M4.2a4, `docs/briefs/M4.2a4.md`), large paste, multi-line copy, a message or a reaction (slice M3.10k3, `docs/briefs/M3.10k3.md`), an edit, a deletion or a new thread (slice M3.10k2, `docs/briefs/M3.10k2.md`) that joins a room open to read first (D§5.4), `/leave` in a private room or a thread of one (D§8.7), `/invite` and `/remove` of a person found by a name that is not their `user_id` (D§8.15) | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is shortened first, where it has a shorter form (a notice's: slice M3.10c), is kept over the question's long part, and goes where even the short question leaves no room. A short question still too wide is cut at its end, but the `/invite` and `/remove` one cuts its ID instead (D§8.15). Other keys do nothing while it asks; `Ctrl+C` still quits (the `/leave` question of a private room is the exception: any key but `y` answers no, `Esc` and `Ctrl+C` too, but a `\n` that is not Return does nothing; slice M3.1d2, B4; so do the delete's, the join's (slice M3.10k3, `docs/briefs/M3.10k3.md`), the copy's (slice M3.10a1), the `/upload` and the `/invite` and `/remove` question; the join's, the copy's, the `/upload` and the `/invite` and `/remove` one also drop keys for their first 500 ms, `Ctrl+C` aside, as the insecure-connection question does). The join question cuts the room's name so that `y/N` shows, and the `/upload` one the file's and the room's |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
-| Switcher | `SWITCH` | `Ctrl+O`, `Ctrl+K` | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
+| Switcher | `SWITCH` | `Ctrl+O`; `Ctrl+K` with no text after the cursor, or outside the input | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
 | Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft), `Ctrl+O` or `Ctrl+K` (the draft stays; the switcher opens in its place) | The switcher's box, D§8.3 |
-| Command line | `COMMANDS` | `/` in selection mode or the sidebar cursor; `Alt+/` in the input, as `Esc` then `/` | `Esc`, its text emptied (`Backspace`, `Ctrl+U`, or a deletion of slice M4.1b, whose key held down then does nothing more), a command that ran, the view going to another room | Input mode holding one command over the draft (slice M4.1a2, `docs/briefs/M4.1a2.md`): the draft, its cursor, its reply and the popup's state are set aside and come back; the command list is above the input, and a bar says `command in #general (Esc cancels)` (`command for <server> (Esc cancels)` with no room), at every height. It never sends a message (`a command starts with one /`), sends no `reply_to` (a command that answers a message is typed in the input after `r`) and no typing notice, and acts on the room in view. It returns to the mode, row or cursor it was opened from (selection mode when there is no sidebar or a follow is under way; the input after a `/join` of a joined room, which moves the view). The view going elsewhere drops it (`your command in #general ended, not run` when it moved by itself and more than `/` was typed, unless that is a `/join` or `/add-server` that ran and still waits, or a command whose question is still open: those go on), the draft staying with its room. Selection mode over it (scroll, wheel, tap) keeps it; `r`, `e`, `t` then say `finish or Esc the command first`. An edit or a title refuses it |
+| Command line | `COMMANDS` | `/` in selection mode or the sidebar cursor; `Alt+/` in the input, as `Esc` then `/` | `Esc`, its text emptied (`Backspace`, `Ctrl+U`, `Ctrl+K`, or a deletion of slice M4.1b, whose key held down then does nothing more), a command that ran, the view going to another room | Input mode holding one command over the draft (slice M4.1a2, `docs/briefs/M4.1a2.md`): the draft, its cursor, its reply and the popup's state are set aside and come back; the command list is above the input, and a bar says `command in #general (Esc cancels)` (`command for <server> (Esc cancels)` with no room), at every height. It never sends a message (`a command starts with one /`), sends no `reply_to` (a command that answers a message is typed in the input after `r`) and no typing notice, and acts on the room in view. It returns to the mode, row or cursor it was opened from (selection mode when there is no sidebar or a follow is under way; the input after a `/join` of a joined room, which moves the view). The view going elsewhere drops it (`your command in #general ended, not run` when it moved by itself and more than `/` was typed, unless that is a `/join` or `/add-server` that ran and still waits, or a command whose question is still open: those go on), the draft staying with its room. Selection mode over it (scroll, wheel, tap) keeps it; `r`, `e`, `t` then say `finish or Esc the command first`. An edit or a title refuses it |
 | Member list *(planned)* | `MEMBERS` | `/members` | `Esc`, `q` | |
 | Help | `HELP` | `F1`, `Ctrl+/`, `?` in selection, `/keys` | `Esc`, `q`, `?`, `Ctrl+/` | `/` filters; the scroll keys (`PgUp`/`PgDn`, `Shift+Up`/`Down`) do nothing under it, whichever mode opened it |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor, `/prefs` | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
 | Server panel | `SERVER` | `F3`, `/log` | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
-| Menu (mute, status, pause) | (as below it) | `m` on a room or `s` on a server's heading in the sidebar cursor, `p` in the Preferences | `Esc`, `q`, a choice, `Ctrl+O` or `Ctrl+K` (sending nothing; the switcher opens over the cursor, or in the Preferences' place) | Only `Ctrl+C`, `Ctrl+Y`, `Ctrl+L`, `Ctrl+T`, `Ctrl+O` and `Ctrl+K` work as anywhere: `Ctrl+L` redraws and `Ctrl+T` reconnects, the menu staying open; the other anywhere keys do nothing (D§8.14) |
+| Menu (mute, status, pause) | (as below it) | `m` on a room or `s` on a server's heading in the sidebar cursor, `p` in the Preferences | `Esc`, `q`, a choice, `Ctrl+O` or `Ctrl+K` (sending nothing; the switcher opens over the cursor, or in the Preferences' place) | Only `Ctrl+C`, `Ctrl+L`, `Ctrl+T`, `Ctrl+O` and `Ctrl+K` work as anywhere: `Ctrl+L` redraws and `Ctrl+T` reconnects, the menu staying open; the other anywhere keys do nothing (D§8.14) |
 | Message menu | `MENU` | `Enter` on a selected row, or a tap on it once selected, but where that tries again (D§8.6; slice M4.1e4, `docs/briefs/M4.1e4.md`) | `Esc`, `q`, a choice, `Ctrl+O` or `Ctrl+K` (the switcher opens); by itself when the selection leaves the message, another room comes into view, or you are signed out or signed in as another | D§8.6 "The message menu" (slice M4.1e2, `docs/briefs/M4.1e2.md`) and "The menu on the other rows" |
 | View | `VIEW` | `v` in selection, `o` | `Esc`, `q`; `v` closes the `v` view, `o` the `o` view | Plain text, no mouse capture but over a picture that moves (D§8.6, D§8.10). Covers the screen above the status bar, whose hint is `q close` (in the `v` view of a message with a file, `p picture · q close` in the text where pictures can be shown, and on a picture `Tab next · p text · q close`, without `Tab next` for a single file and with `Enter try again · ` first after a failure; a picture with more than one size adds `Enter` with the next size and, where it moves, the keys that move it; narrower ones drop parts, D§8.10, and on a picture a live server's guest mark, title and `live` make way for the move and `Enter`, D§8.1), or for `o` `Enter go · y copy · q close` on an Apron link to a joined room (slice M3.10a3) and `Enter read · y copy · q close` on one that opens a room to read (slice M3.10j1) or asks about a room not known (slice M3.10j2), `Enter open · y copy · q close` on a link Enter opens here and else `Enter copy · q close` (`q close` where that has no room; slice M3.10a2); nothing opens over it but a question (Confirm: `Ctrl+C`'s quit question when posts wait in the outbox, a sign-in question), and only `Ctrl+C`, `Ctrl+L` and `Ctrl+T` work as anywhere (slice M2.4f2, B8, B9) |
 | Expanded embed | `EMBED` | Enter on a terminal embed | `Esc`, `q` | D§8.10 |
@@ -4195,8 +4200,9 @@ names the setting. The reverse also happens: `Esc` then `k`, typed quickly,
 arrives as `Alt+k`. So in the input, an `Alt+<key>` **that has no binding** is
 handled as `Esc` followed by the key. `Alt+B`, `Alt+F`, `Alt+Left`,
 `Alt+Right` and `Alt+Backspace` have one (slice M4.1b), so they edit. Where
-that `Esc` stays in the input, another key of that slice does nothing after it
-(D§8.3, "The input").
+that `Esc` stays in the input, another key of that slice or one of slice
+M4.1d1's (`Ctrl+K`, `Ctrl+U`, `Ctrl+Y`, `Ctrl+Z`) does nothing after it (D§8.3,
+"The input").
 
 - **`Ctrl+C` is always "quit"**, in every mode and with any overlay open. It
   asks first when the outbox is not empty (D§5.4) or a file is being written
@@ -4240,7 +4246,7 @@ menu alone. `Delete` counts as a key that every terminal sends.
 |---|---|---|
 | Send | `Enter` | - |
 | Newline | `Ctrl+J` | `Alt+Enter`, `Shift+Enter` |
-| Room switcher | `Ctrl+O`, `Ctrl+K` (always the switcher) | - |
+| Room switcher | `Ctrl+O` (always); `Ctrl+K` with no text after the cursor, and outside the input (slice M4.1d1) | - |
 | Next / previous room | `Ctrl+N` / `Ctrl+P` | `Alt+Down` / `Alt+Up` (slice M4.1a1) |
 | Next unread room | `n` in selection mode and in the sidebar cursor (slice M4.1a1, `docs/briefs/M4.1a1.md`) | `Alt+A` |
 | Room by number | `1`–`9` in selection mode and in the sidebar cursor | `Alt+1`–`Alt+9` |
@@ -4271,13 +4277,13 @@ menu alone. `Delete` counts as a key that every terminal sends.
 | Open or close image previews | `p` in selection mode, on a message with a file card that has a preview (D§8.10; slice M3.12c2); in the `v` view it switches between the text and the picture (slice M3.12e1) | - |
 | Reconnect now | `Ctrl+T`, `/reconnect` | - |
 | Read a room not joined again | `/refresh`, in a room open to read (D§6.4; slice M4.1e1, `docs/briefs/M4.1e1.md`) | - |
-| Mouse capture on/off | `Ctrl+Y`, `/mouse` | - |
+| Mouse capture on/off | `/mouse` | - |
 | All you can do with it; retry a failed one | `Enter` in selection mode, on a selected failed row or failure row: tries again at once (D§8.6 "The menu on the other rows"; slice M4.1e4, `docs/briefs/M4.1e4.md`); on every other row, a gap or older row among them: the menu; on a selected message or server notice: the message menu (D§8.6 "The message menu"; slice M4.1e2, `docs/briefs/M4.1e2.md`), whose first row unfolds or folds one over 30 drawn lines (D§8.5 "Long messages"; slice M3.4a2) | - |
 | Mark read past unloaded messages | `/read`, `/read all` (D§4.5; slice M2.4b); on a selected gap, failure or older row also `Mark read past them` in the menu (the key `m` went in slice M4.1e3) | - |
 | Input history | `Ctrl+R` (a search popup, as in a shell) | - |
 | Complete | `Tab` opens the popup on a word it completes (slice M3.1c1); while it is open, `Up`/`Down`, `Ctrl+P`/`Ctrl+N`, `Tab` move, `Enter` chooses (puts the name and a space in the draft, sends nothing; sends when the text is the name; on most commands that take no words, data in the binding table (`/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`, `/unmute`, `/read`, `/read all`), it runs it at once with nothing after the cursor, after which `Enter` does nothing for 500 ms, slice M4.1a2, `docs/briefs/M4.1a2.md`; the hint says `Enter run` then; a choice past the draft's limit is not put in and the popup stays open, D§4.6), `Esc` closes it and keeps the text | `Shift+Tab` moves up |
 | Delete backward (in the input) | `Backspace`, `Ctrl+H` (some terminals send `^H` for Backspace) | - |
-| Edit the input | `Left`, `Right`; `Up`, `Down` by the rows on screen in a draft that holds text (slice M4.1c, `docs/briefs/M4.1c.md`); `Ctrl+U` deletes the cursor's line | - |
+| Edit the input | `Left`, `Right`; `Up`, `Down` by the rows on screen in a draft that holds text (slice M4.1c, `docs/briefs/M4.1c.md`); `Ctrl+K`, `Ctrl+U`, `Ctrl+Y`, `Ctrl+Z` ("Deleting and undo", D§8.3; slice M4.1d1, `docs/briefs/M4.1d1.md`) | - |
 | Start, end of the line | `Ctrl+A`, `Ctrl+E` (slice M4.1b, `docs/briefs/M4.1b.md`) | - |
 | Start, end of the row on screen | - | `Home`, `End` (slice M4.1b) |
 | A word left, right | - | `Alt+Left`, `Ctrl+Left`, `Alt+B`; `Alt+Right`, `Ctrl+Right`, `Alt+F` (slice M4.1b) |
@@ -4298,8 +4304,30 @@ menu alone. `Delete` counts as a key that every terminal sends.
   §8.1). `Left` and `Right`
   move by grapheme cluster and over line breaks, `Up` and `Down` by the
   rows on screen (below), `Backspace` deletes a
-  cluster, and `Ctrl+U` deletes the cursor's line with a line break next
-  to it (the whole draft when it has one line).
+  cluster.
+
+  **Deleting and undo** (slice M4.1d1, `docs/briefs/M4.1d1.md`, which has
+  the rules of each case). `Ctrl+K` deletes to the end of the line typed;
+  at the end of a line with more lines under it, nothing; with no text
+  after the cursor, or outside the input, it opens the switcher. After it
+  deleted, the bar says `deleted to the end · Ctrl+Y puts it back`
+  (`Ctrl+Y puts it back` where that does not fit), and a `Ctrl+K` within a
+  second does nothing, each starting the second anew, until another key,
+  a paste, a click or the wheel. `Ctrl+U` deletes from the line's start to
+  the cursor. `Ctrl+Y` inserts what `Ctrl+K`, `Ctrl+U`, `Ctrl+W` or
+  `Alt+Backspace` deleted last, deletions one after another joined; it is
+  one buffer for all texts, in memory, and inserts as a paste does, without
+  the question. `Ctrl+Z` takes back a step: a word typed with what follows
+  it, a run of `Backspace` or of `Delete`, or one paste, deletion, list
+  choice or history recall. Each draft, edit, title and command line has
+  its own steps (the last 200, at most the draft's limit of deleted
+  characters), which stay with it while parked and go when it is sent, run
+  or cancelled; a change that is no step (`e` on an unsent post or a failed
+  save, a refused command put back, a line that a sign-in or `/join` took
+  out, two drafts joined) starts them anew. Outside the input
+  `Ctrl+U`, `Ctrl+Y` and `Ctrl+Z` do nothing and `Ctrl+K` opens the
+  switcher, as `Ctrl+O` does. An `Alt` with one of the four whose `Esc` stays in
+  the input does nothing.
 
   **The rows** (slice M4.1c, `docs/briefs/M4.1c.md`). A line breaks where the
   message pane would break the same text at the same width (`render`'s rule, UAX
@@ -4440,8 +4468,11 @@ menu alone. `Delete` counts as a key that every terminal sends.
   list it runs most commands that take no words, D§8.3). The completion popup
   (slice M3.1c1, `docs/briefs/M3.1c1.md`, B5–B9) also closes on `Left`,
   `Right`, `Ctrl+U`, `Ctrl+J`, `Shift+Up`/`Shift+Down` and `PgUp`/`PgDn`, and
-  on `Ctrl+O`, `Ctrl+K`, `Ctrl+/`, `F1`, `F2` and `F3`, which then do what they
-  do; `Ctrl+L`, `Ctrl+T` and `Ctrl+Y` leave it open; the moving keys of slice
+  on `Ctrl+O`, `Ctrl+/`, `F1`, `F2` and `F3`, which then do what they do, as
+  does `Ctrl+K` with no text after the cursor (with text there it deletes,
+  and the list follows; slice M4.1d1, `docs/briefs/M4.1d1.md`); `Ctrl+Y` and
+  `Ctrl+Z` close it when they change the text, and open none; `Ctrl+L` and
+  `Ctrl+T` leave it open; the moving keys of slice
   M4.1b close it and move, also with nowhere to go, and open none (a list
   closed so stays closed for its word until `Tab`, as after `Esc`; a word that
   they, `Up` and `Down` with no list open, or a tap (slice M4.1c) reach from
@@ -4450,12 +4481,12 @@ menu alone. `Delete` counts as a key that every terminal sends.
   draft that no key moved in), while `Ctrl+W`, `Alt+Backspace` and `Delete`
   leave it to follow the text, as `Backspace` does; an `Alt+<key>` with no
   binding is `Esc`, then the key, so it closes the popup and types the key (one
-  of M4.1b's keys does nothing then: "The input", above). Without keyboard
-  enhancements, a `Ctrl+J` on the popup is `Enter` (a `\n` may be Return, and a
-  typed one runs a one-line command there anyway), as in selection mode; a
-  chosen name holds the popup closed (as `Esc` does) until `Tab`, a room
-  switch, or a draft that is no longer a command word (`compSync`), so the next
-  `Enter` sends it.
+  of M4.1b's or M4.1d1's keys does nothing then: "The input", above). Without
+  keyboard enhancements, a `Ctrl+J` on the popup is `Enter` (a `\n` may be
+  Return, and a typed one runs a one-line command there anyway), as in
+  selection mode; a chosen name holds the popup closed (as `Esc` does) until
+  `Tab`, a room switch, or a draft that is no longer a command word
+  (`compSync`), so the next `Enter` sends it.
 - **`?` is an ordinary character in the input.** It opens help only in
   selection mode (UX-11), whose status-bar hint names it (`? help · i write`);
   the input's hint says `Esc messages`, the way there (in a bar too narrow for
@@ -4480,11 +4511,11 @@ menu alone. `Delete` counts as a key that every terminal sends.
   "Anywhere" group a dim note names keys of that group that need `Esc`
   first in a menu, the switcher, the input history or another overlay,
   which ignore them or give them another use (not all of them: the
-  reaction picker also ignores `Ctrl+O`, `Ctrl+K`, `Ctrl+Y` and
-  `Ctrl+T`): `In a menu, the switcher, the input history or another
+  reaction picker also ignores `Ctrl+O`, `Ctrl+K` and `Ctrl+T`):
+  `In a menu, the switcher, the input history or another
   overlay, Esc first for F1–F3,
   Ctrl+/, Ctrl+N/P, Alt+A, Alt+1–9, Alt+↑/↓, PgUp/PgDn and Shift+↑/↓; in
-  the view also Ctrl+O, Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y.`
+  the view also Ctrl+O and Ctrl+K.`
   (`Ctrl+/` closes the help itself; `-` and `Up/Down` in
   ASCII), wrapped to the width; with a filter it shows while an
   "Anywhere" entry matches (fix-help-keys-anywhere-screens). The list's
@@ -4498,9 +4529,7 @@ menu alone. `Delete` counts as a key that every terminal sends.
   It is wrapped, never cut. The filter finds it by "About" and "Version",
   not by its text, which would answer a search for a key.
   Servers are still sent `main.version` alone (`agent`).
-  The welcome screen has no help: its few keys are on the screen, but
-  for `Ctrl+Y` (slice M2.4g, B5), which works there too and says what it
-  did in the status bar.
+  The welcome screen has no help: its few keys are on the screen.
 - **`apron-tui keys`** is a diagnostic: it prints each key event as received,
   and the granted enhancements, focus events, mouse events, and paste events.
   It asks the user to press Return and says which byte arrived. It is how rex
@@ -4539,10 +4568,10 @@ menu alone. `Delete` counts as a key that every terminal sends.
 - Bindings are to be changeable in the config (BACKLOG "Key profiles").
   docs/GUIDE.md notes that zellij's default keys take `Ctrl+T`, `Ctrl+N`,
   `Ctrl+P`, `Ctrl+H`, `Ctrl+O`, `Alt+Up` and `Alt+Down`; each of these actions
-  also has a slash command or another key (`Ctrl+K` for `Ctrl+O`), and zellij's
-  locked mode passes them all. It takes `Alt+Left`, `Alt+Right` and `Alt+F` too
-  (slice M4.1b): `Ctrl+Left` and `Ctrl+Right` move by a word instead, or
-  `Alt+B` to the left.
+  also has a slash command or another key (`Ctrl+K` for `Ctrl+O`, in the input
+  only with no text after the cursor), and zellij's locked mode passes them
+  all. It takes `Alt+Left`, `Alt+Right` and `Alt+F` too (slice M4.1b):
+  `Ctrl+Left` and `Ctrl+Right` move by a word instead, or `Alt+B` to the left.
 
 **Line endings** (V-UX-3). A phone keyboard, a multiplexer, and a paste can
 each deliver a line break as `\r`, `\n`, or `\r\n`.
@@ -5151,7 +5180,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/keys` | Local: opens the help overlay (D§8.2; slice M3.1b2, B11). Saved to the input history, the draft cleared. With anything after it, `/keys takes nothing after it`, the draft kept. | - | **Never sent as a `command`**: so a server's own `/keys` cannot be reached from the input; `//keys` sends a message. |
 | `/log` | Local: opens the server panel on the current room's server, else the first, as `F3` does (D§8.13; slice M3.10b, brief docs/briefs/M3.10b.md, B8 to B10). Saved to the input history, the draft cleared; `Esc` goes back to the input. With anything after it, `/log takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, whatever the server's capabilities (N116): so a server's own `/log` cannot be reached from the input; `//log` sends a message. `/server` stays the server's (D§8.15). |
 | `/quit` | Local: what `Ctrl+C` does, with its question when entries wait (D§5.4; slice M3.1b2, B11) or a file is being written (D§8.7; slice M4.2a4). Saved, the draft cleared. With anything after it, `/quit takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, as `/keys`. |
-| `/mouse` | Local: what `Ctrl+Y` does, mouse capture off or on until apron-tui quits, with a notice (D§8.1; slice M2.4g, brief docs/briefs/M2.4g.md) | - | **Never sent as a `command`**, now or after M3 (N116): so a server's own `/mouse` cannot be reached from the input; `//mouse` sends a message. It is saved to the input history, the draft cleared. With anything after it, it says `/mouse takes nothing after it`, the draft kept. |
+| `/mouse` | Local: mouse capture off or on until apron-tui quits, with a notice (D§8.1; slice M2.4g, brief docs/briefs/M2.4g.md) | - | **Never sent as a `command`**, now or after M3 (N116): so a server's own `/mouse` cannot be reached from the input; `//mouse` sends a message. It is saved to the input history, the draft cleared. With anything after it, it says `/mouse takes nothing after it`, the draft kept. |
 | `/reconnect` | Local: what `Ctrl+T` does, every server that waits to reconnect connects at once (D§5.5; slice M2.4d, brief docs/briefs/M2.4d.md) | - | **Never sent as a `command`**, now or after M3: so a server's own `/reconnect` cannot be reached from the input; `//reconnect` sends a message. When no server waits to reconnect it says `no server is waiting to reconnect`, the draft kept and not saved; when one does it runs, saved to the input history, the draft cleared, with no notice (the status bar's state changes). With anything after it, it says `/reconnect takes nothing after it`, the draft kept. `Ctrl+T` says nothing when no server waits. On the welcome screen the input takes an address, so there `/reconnect` is one. |
 | `/refresh` | Local: reads the room in view again where it is open to read, also from the room list (D§6.4; slice M4.1e1, brief docs/briefs/M4.1e1.md) | - | **Never sent as a `command`** (N116), in any room or state: so a server's own `/refresh` cannot be reached from the input; `//refresh` sends a message. When a read is asked or already runs, the line is saved to the input history and cleared, a reply open in the input staying; where the read is refused (the server asked to wait, can't show the room, too many asks wait, not signed in) it stays. In a joined room, on a server's own row and with no room it says `only in a room not joined`; with anything after it, `/refresh takes nothing after it`. |
 | `/read`, `/read all` | Local: mark the current room read, or every room of its server (D§4.5; slice M2.4b) | - | **Never sent as a `command`**, now or after M3: so a server's own `/read` cannot be reached from the input, as for `/add-server`; `//read` sends a message. Any other line whose first word is `/read` says `/read or /read all`, the draft kept. |
@@ -5220,13 +5249,13 @@ the session ends; and how much is sent and how it ended. Of step 4 the
 `write_origins` and the cleanup save, and of step 6 the cancel, are slice
 M4.2a3's. Slice M4.2a4 (`docs/briefs/M4.2a4.md`) built the screen's part: the
 command, the look at the file off the UI's loop, the question (steps 1 to 3),
-what a failed write says in the status bar (step 6 has no row yet: slice
-M4.2a6) and the question at quit. The file must be on the machine that runs
-apron-tui: under rex the phone or the Mac is often another machine. Rex copies
-a file dropped on its window to that machine and pastes the path of the copy,
-so such a path works; a path of the other machine does not. A path that is not
-found says so, with the host name: `not found on
-pi5: /Users/ada/shot.png (the file must be on this machine)`.
+what a failed write says in the status bar (the progress row of step 6 is
+slice M4.2a6's, a failure's row slice M4.2a7's) and the question at quit. The
+file must be on the machine that runs apron-tui: under rex the phone or the
+Mac is often another machine. Rex copies a file dropped on its window to that
+machine and pastes the path of the copy, so such a path works; a path of the
+other machine does not. A path that is not found says so, with the host name:
+`not found on pi5: /Users/ada/shot.png (the file must be on this machine)`.
 
 1. `<path>` is the first word after the command, read as a shell reads it:
    `'…'` literal, `"…"` all but `\"` and `\\`, and outside quotes `\` takes
@@ -5321,11 +5350,16 @@ pi5: /Users/ada/shot.png (the file must be on this machine)`.
    neither a cancel nor the 2 minutes, after which the write fails with `the
    file could not be read`. An answer counts whenever it comes, a 2xx before
    the whole file is sent too (N206).
-6. While it runs, the message's row shows `↑ shot.png  1.2 of 2.1 MB`. It
+6. While it runs, a row shows `↑ shot.png  1.2 of 2.1 MB`. It
    runs in the background: rooms can be switched. `d` on the row cancels it
    (after a cancel the client still waits for the snapshot, step 7: a write
    that the server finished just before the cancel is kept, and is not
-   offered again). The progress row is slice M4.2a6 and the cancel slice
+   offered again). The progress row is slice M4.2a6
+   (`docs/briefs/M4.2a6.md`): a row of its own, shown once the write has run
+   for a second, under the message with the card, or where the message is not
+   loaded at the room's bottom among the unsent ones; with all bytes out it
+   reads `↑ shot.png  2.1 MB, waiting for the server…`, and it goes when the
+   write ends. A failure's row is slice M4.2a7 and the cancel slice
    M4.2a3; until then a write that fails is said in the status bar only
    (`shot.png was not sent: <reason>`, `may not have been sent: no answer from
    the server` when none came, `2 uploads failed; the last: …`; a narrow bar
@@ -6227,7 +6261,7 @@ it (D§7.1).
   Name, value and source on one row (a name longer than its column,
   `input_history_mib`, followed by one space), the source at the right
   (`config.toml` in bold, `default`, `locale`, `NO_COLOR`, `/set, until
-  quit` for `return_key`, `Ctrl+Y or /mouse, until quit` for `mouse`), or
+  quit` for `return_key`, `/mouse, until quit` for `mouse`), or
   before what it does where it does not fit; what it does and the values
   it takes below, dim. A value set to its default in the file still says
   `config.toml`. The status record row says `on`, `asking the terminal`,
@@ -6255,7 +6289,7 @@ it (D§7.1).
   `idle_after` (measured again from the last input or focus change; as
   `r` and the editor's return are input, a new time starts from them),
   `return_key` (winning over `/set return`), `mouse` (when it changed,
-  winning over `Ctrl+Y` and `/mouse`; one that did not keeps their
+  winning over `/mouse`; one that did not keeps its
   toggle), `up_edits_last` and `terminal_links` (at once),
   `title_unread` (turned on, the count is in the title at once; turned
   off, the title is `apron-tui` at once),
@@ -7705,7 +7739,7 @@ listed cost worse updates its Worst case, and its review reports it.
 | A server's list of media addresses (`ext.media.origins`, slice M3.12d, `docs/briefs/M3.12d.md`, B1, B10) has no cap on its entries but the read limit (16 MiB, N13): each is parsed, and each well-formed one kept until the next `server` frame, `http` ones of other hosts, which never count, too. And each `server` frame of a server with `ext:media`, one that changes nothing too, makes the UI read again the files of the messages on screen. | `NewOrigins`, `internal/safeget`, on the session's loop, kept in `previewQueue.media`, `internal/client/previews.go`; `mediaFrame`, `internal/ui/previews.go`, on the UI goroutine | One frame of about 1 050 000 short entries: about 0.5 s of that session's loop and about 100 MiB held until its next frame, several times longer on the Pi; each such frame repeats the work. With a message of 10 000 files in view, about 25 ms of the UI for each small repeated frame, against 0.15 ms without `ext:media` (both on the Mac). | Count only the first N entries (it changes B1, so the user decides) and keep none that can't count, with a test of the entries kept; read the files again only where the list changed. | M3.12d code and spec reviews, 2026-12-27 |
 | The limits that a server sets on uploads (`ext.media.upload`, slices M4.2a1, M4.2a2 and M4.2a4, `docs/briefs/M4.2a2.md`, `docs/briefs/M4.2a4.md`) have no cap on their patterns but the read limit (16 MiB, N13), and are read at each `server` frame of a server with `ext:media`, also when no file is sent. | `Server.UploadLimits`, `internal/proto/upload.go`; `applyServer`, `internal/client/loop.go`, on the session's loop; again in `serverFrame`, `internal/ui/events.go`, on the UI goroutine (slice M4.2a4) | One frame of about 1 280 000 short patterns: about 0.5 s of that session's loop, about 470 MiB allocated on the way and about 70 MiB held until its next frame (measured on the Mac), several times longer on the Pi; each such frame repeats the work. Since slice M4.2a4 the UI reads the same frame a second time (by reading, not measured): the same allocations again, a second copy held for that server until its next frame, and keys and drawing stall for the time it takes. | Hand the limits the session has read to the UI with the frame (a change of `internal/client`), so that they are read and held once; count only the first N patterns (what a pattern past them means is the user's to decide), with a test of the patterns kept; or read the limits only when a file is sent. | M4.2a2 second code review, 2026-12-29; the UI: the spec review of slice M4.2a4, 2026-12-29 |
 | The pieces of an enlarged picture kept out of sight are bounded by their cells, one screen of them, not by their number (slice M3.12e2, `docs/briefs/M3.12e2.md`, B12), and Bubble Tea compares the images of each frame with those of the last pairwise. | `letPiecesGo`, `internal/ui/picturesize.go`; `layoutImages`, `image_render.go` of `charm.land/bubbletea/v2`, for each frame drawn | A picture one cell wide and very tall, such as 1 by 25 million pixels, which has to be made for it: about four pieces a column of the screen are kept, once about as many screens as it has columns were paged through. 400 pieces at 100 by 30 cells cost 0.8 ms a frame, 1 170 at 300 by 80 6.6 ms (measured on the Mac), several times longer on the Pi. It ends with a move to another size, `p` or closing the view. | Bound their number too, with a test of the images listed. | M3.12e2 reviews, 2026-12-28 |
-| The write of a file has no limit on its whole time, only 2 minutes without a byte taken (slice M4.2a1, `docs/briefs/M4.2a1.md`, B15), and nothing limits how many run at once (slice M4.2a2, `docs/briefs/M4.2a2.md`, B11): spec 4.8.3 gives the answer to the `PUT` no time. | `safeget.Put`, `internal/safeget/put.go`; `startUpload`, `internal/client/upload.go`; `Relay`, `internal/client/relay.go` | A server that takes a few bytes within each 2 minutes holds, for each file the user sent, a few goroutines, one open file and one connection, until the sign-out or the quit. Each such write is also listed in every `OutboxChanged`, with the `embed_id` the server gave, which has no cap but the read limit (16 MiB, N13; a `message_id` over 16 digits is dropped): the string is held once, until the write has ended and its end is told, but counts in full in each event. While the UI takes no events (an editor run from the Preferences), about five waiting events with one such write each, or one with five, reach the 64 MiB after which `Relay` takes no more; the session then waits with its next event, and so stops reading its connection until the UI is back, as past 64 MiB of any events (by reading, not measured). The server cannot multiply it: each write needs an `/upload` of the user's. | The cancel of slice M4.2a3 lets the user end one; or a limit on the whole write, by the file's size. For the `embed_id`: a cap on its length, a longer one read as none. | M4.2a2 spec review and second code review, 2026-12-29 |
+| The write of a file has no limit on its whole time, only 2 minutes without a byte taken (slice M4.2a1, `docs/briefs/M4.2a1.md`, B15), and nothing limits how many run at once (slice M4.2a2, `docs/briefs/M4.2a2.md`, B11): spec 4.8.3 gives the answer to the `PUT` no time. | `safeget.Put`, `internal/safeget/put.go`; `startUpload`, `internal/client/upload.go`; `Relay`, `internal/client/relay.go`; `outTick`, `internal/ui/outbox.go`; `readUploads` and `holdUploadRows`, `internal/ui/uploadrow.go` | A server that takes a few bytes within each 2 minutes holds, for each file the user sent, a few goroutines, one open file and one connection, until the sign-out or the quit. Each such write is also listed in every `OutboxChanged`, with the `embed_id` the server gave, which has no cap but the read limit (16 MiB, N13; a `message_id` over 16 digits is dropped): the string is held once, until the write has ended and its end is told, but counts in full in each event. While the UI takes no events (an editor run from the Preferences), about five waiting events with one such write each, or one with five, reach the 64 MiB after which `Relay` takes no more; the session then waits with its next event, and so stops reading its connection until the UI is back, as past 64 MiB of any events (by reading, not measured). Since slice M4.2a6 (`docs/briefs/M4.2a6.md`, B11) such a write also costs the UI work once a second while the room it was sent to is in view: a redraw, one lock of the session's outbox for each write, scrolled up a layout of the rows around the view, and, when its number changes, the pane's list of rows built again; no message is rendered again for a new number alone. It lasts until the sign-out, the quit or the room is left. The server cannot multiply it: each write needs an `/upload` of the user's. | The cancel of slice M4.2a3 lets the user end one; or a limit on the whole write, by the file's size. For the `embed_id`: a cap on its length, a longer one read as none. | M4.2a2 spec review and second code review, 2026-12-29 |
 
 ---
 
@@ -8088,8 +8122,8 @@ Recovery is built and proven headless first, then the shell on top.
   (fake clock), it does not, the bell rings for it, and no
   `read_message_id` is sent, until a key is pressed [UX-6, V-UX-6].
 - Mouse [D2]: a tap on a message row enters selection mode on it; a tap on a
-  sidebar row switches rooms; wheel scrolls; `Ctrl+Y` and `/mouse` turn
-  capture off and on, and the hint follows.
+  sidebar row switches rooms; wheel scrolls; `/mouse` turns capture off and
+  on, and the hint follows.
 - In-UI sign-in that is cancelled returns to the UI with the draft and the
   outbox intact [V-UX-1]. An unreachable address on the welcome screen shows
   the reason and keeps the text [V-UX-11].
@@ -8280,7 +8314,8 @@ Recovery is built and proven headless first, then the shell on top.
   at most six times per room; notification text holds no `<`, `&`, or `;`
   [S-L7]. `notify_passthrough = "tmux"` wraps the sequences; `/notify test`
   [UX-22].
-- `/members` shows members with status; `Ctrl+U` only deletes [decision 9].
+- `/members` shows members with status; `Ctrl+U` only deletes, to the start of
+  the line (M4.1d1, `docs/briefs/M4.1d1.md`) [decision 9].
 - `tail` (and later `pipe`) sends `status {idle: 0}` after sign-in, when the
   server has `status` (D§8.9).
 - The memory limits of D§4.6 hold under a fakeserver that sends 100 000
@@ -8361,7 +8396,7 @@ The three questions that revision 2 raised were decided on the same day
 | # | Decision | Where |
 |---|---|---|
 | D1 | A guest without a token reconnects automatically as a new guest. The status bar shows `guest (new identity)` (but D§8.1 on a picture), and each room gets a one-line notice that earlier messages can no longer be edited. | D§5.2, D§5.7, D§7.2 |
-| D2 | Mouse capture is on by default: wheel or swipe scrolls, a tap selects a room or a message. `Ctrl+Y` (or `/mouse`) turns capture off and on, and the status-bar hint names it. `mouse` in the config sets the default. | D§8.1, D§8.3 |
+| D2 | Mouse capture is on by default: wheel or swipe scrolls, a tap selects a room or a message. `/mouse` turns capture off and on, and the status-bar hint names it (slice M4.1d1, `docs/briefs/M4.1d1.md`; `Ctrl+Y` did until then). `mouse` in the config sets the default. | D§8.1, D§8.3 |
 | D3 | `pipe` writes only to the server's origin, or to an origin in that server's `write_origins`. A refusal names the origin and how to allow it, and deletes the empty embed message (for `/upload` and `send`, added later: what is left follows N106). The key was named `pipe_write_origins` in the decision; renamed on 2026-12-06, before any code, because uploads use it too. | D§9.7, D§8.12 |
 
 **No decision is open.** Things that a hand check may still change, each with
@@ -8461,8 +8496,8 @@ The review's list "spec §5 items the design omits" is covered by S-M1, S-M2
 | UX-11 | `?` on an empty input | fixed | D§8.3, D§8.7 | `?` only in selection; `/keys`. `/help` goes to the server, and the client adds a line that points to `/keys` (V-UX-10). |
 | UX-12 | `Up` and input history | fixed | D§8.3 | Decision 1. History on `Ctrl+R`: the suggested `Ctrl+Up`/`Alt+Up` do not always arrive. |
 | UX-13 | `Ctrl+N`/`Ctrl+P`/`Tab` in popups | fixed | D§8.3 | M3. |
-| UX-14 | `Ctrl+U` shadows kill-line | fixed | D§8.3 | Decision 9; since the key review (2026-12-28) `Ctrl+U` only deletes. M4. |
-| UX-15 | Mouse | fixed | D§8.1 | Decision D2: on by default, tap selects, `Ctrl+Y` toggles (V-UX-4). M2. |
+| UX-14 | `Ctrl+U` shadows kill-line | fixed | D§8.3 | Decision 9; since the key review (2026-12-28) `Ctrl+U` only deletes, to the line's start (M4.1d1). M4. |
+| UX-15 | Mouse | fixed | D§8.1 | Decision D2: on by default, tap selects, `/mouse` toggles (V-UX-4; `Ctrl+Y` until M4.1d1, `docs/briefs/M4.1d1.md`). M2. |
 | UX-16 | Reaction picker | fixed | D§8.6 | M3. |
 | UX-17 | Expanded terminal embed | fixed | D§8.10 | M4. |
 | UX-18 | Color-only cues; `NO_COLOR` | fixed | D§8.1, D§8.4 | M2. |

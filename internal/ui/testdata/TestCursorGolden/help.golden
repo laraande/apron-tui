@@ -2,21 +2,19 @@
 [2mchat.example[m        ┌──────────────────────────────────────────────────────────┐                    
 [1;7m▶ [m[7m🔒 ada, bob[m[7m       [m│ [1mHelp[m                                             [2m↑↓ more[m │                    
 [2m2 [m#design-reviews   │                                                          │                    
-[2m3 [m#general          │   [2mPgDn[m                          Page down                │                    
-[2m4 [m#ops              │   [2mPgUp[m                          Page up                  │                    
-[2m5 [m[2m ↳ [mdeploy friday  │   [2mF1[m[2m, [m[2mCtrl+/[m                    This help                │                    
-[2m6 [m[2m ↳ [mpager rota     │   [2mF2[m                            Preferences              │                    
-[2m7 [m#random           │   [2mF3[m                            Server panel             │                    
-                    │ [2m  In a menu, the switcher, the input history or another[m  │                    
-[1mHome Lab[m            │ [2m  overlay, Esc first for F1–F3, Ctrl+/, Ctrl+N/P, Alt+A,[m │                    
-[2mhome.example[m        │ [2m  Alt+1–9, Alt+↑/↓, PgUp/PgDn and Shift+↑/↓; in the view[m │                    
-[2m8 [m#rm-1a07d4        │ [2m  also Ctrl+O, Ctrl+K and Ctrl+Y, in the server panel[m    │                    
-[2m9 [m#rm-4f2a91        │ [2m  Ctrl+Y.[m                                                │                    
-[2m  [m#rm-8c11e0        │                                                          │                    
-[2m  [m#rm-c07e3b        │ [1mWriting[m                                                  │                    
-[2m  [m#rm-f3d2a6        │   [1mEnter[m                         Send                     │                    
-                    │   [1mCtrl+J[m[2m, [m[2mAlt+Enter[m[2m, [m[2mShift+Enter[m  New line               │                    
-                    │   [1mEsc[m                           To the messages          │                    
+[2m3 [m#general          │   [2mPgUp[m                          Page up                  │                    
+[2m4 [m#ops              │   [2mF1[m[2m, [m[2mCtrl+/[m                    This help                │                    
+[2m5 [m[2m ↳ [mdeploy friday  │   [2mF2[m                            Preferences              │                    
+[2m6 [m[2m ↳ [mpager rota     │   [2mF3[m                            Server panel             │                    
+[2m7 [m#random           │ [2m  In a menu, the switcher, the input history or another[m  │                    
+                    │ [2m  overlay, Esc first for F1–F3, Ctrl+/, Ctrl+N/P, Alt+A,[m │                    
+[1mHome Lab[m            │ [2m  Alt+1–9, Alt+↑/↓, PgUp/PgDn and Shift+↑/↓; in the view[m │                    
+[2mhome.example[m        │ [2m  also Ctrl+O and Ctrl+K.[m                                │                    
+[2m8 [m#rm-1a07d4        │                                                          │                    
+[2m9 [m#rm-4f2a91        │ [1mWriting[m                                                  │                    
+[2m  [m#rm-8c11e0        │   [1mEnter[m                         Send                     │                    
+[2m  [m#rm-c07e3b        │   [1mCtrl+J[m[2m, [m[2mAlt+Enter[m[2m, [m[2mShift+Enter[m  New line               │                    
+[2m  [m#rm-f3d2a6        │   [1mEsc[m                           To the messages          │                    
                     │   [1m↑[m                             To the messages, input … │                    
                     │   [1mEsc[m                           The text stays           │                    
                     │   [1mCtrl+R[m                        Input history            │                    
@@ -30,14 +28,16 @@
                     │   [1mDelete[m                        Delete the character af… │                    
                     │   [1m↑[m                             Row above, in a draft    │                    
                     │   [1m↓[m                             Row below, in a draft    │                    
-                    │   [1mCtrl+U[m                        Delete the line          │                    
+                    │   [1mCtrl+K[m                        Delete to the end of the │                    
+                    │                                 line, if text follows    │                    
+                    │   [1mCtrl+U[m                        Delete to the start of   │                    
+                    │                                 the line                 │                    
+                    │   [1mCtrl+Y[m                        Put back what was        │                    
+                    │                                 deleted                  │                    
+                    │   [1mCtrl+Z[m                        Undo                     │                    
                     │   [2mHome[m                          Start of the row on scr… │                    
                     │   [2mEnd[m                           End of the row on screen │                    
                     │   [2mAlt+←[m[2m, [m[2mCtrl+←[m[2m, [m[2mAlt+B[m          A word left              │                    
-                    │   [2mAlt+→[m[2m, [m[2mCtrl+→[m[2m, [m[2mAlt+F[m          A word right             │                    
-                    │                                                          │                    
-                    │ [1mCommand list (/)[m                                         │                    
-                    │   [1m↑[m[2m, [m[1m↓[m[2m, [m[1mCtrl+P[m[2m, [m[1mCtrl+N[m[2m, [m[1mTab[m[2m, [m[2mShift+Tab[m  Move in the list │                    
                     │ [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                   │                    
 [2m────────────────────[m└──────────────────────────────────────────────────────────┘[2m────────────────────[m
 [2m› [m                                                                                                  

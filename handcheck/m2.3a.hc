@@ -38,7 +38,7 @@ check "a line that starts with / is a command, not a message"
   see   "set the topic of #General to hello"
   see-not "/topic hello"
 
-check "Ctrl+U deletes the line; // sends a line that starts with /"
+check "Ctrl+U deletes to the start of the line; // sends a line that starts with /"
   type  "not this"
   see   "› not this"
   key   ctrl+u
@@ -76,7 +76,12 @@ check "the input grows to a third of the pane, then says what is out of view"
   see-not "› l1"
   key   up up up up up up up up up up up
   see   "› l1"
-  key   ctrl+u ctrl+u ctrl+u ctrl+u ctrl+u ctrl+u ctrl+u ctrl+u ctrl+u ctrl+u ctrl+u ctrl+u
+  # Ctrl+U stops at its line's start (M4.1d1): a Backspace joins the line
+  # to the one above.
+  key   down down down down down down down down down down down ctrl+e
+  key   ctrl+u backspace ctrl+u backspace ctrl+u backspace ctrl+u backspace
+  key   ctrl+u backspace ctrl+u backspace ctrl+u backspace ctrl+u backspace
+  key   ctrl+u backspace ctrl+u backspace ctrl+u backspace ctrl+u
   see-not "more"
 
 check "the draft stays with its room"

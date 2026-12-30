@@ -7,7 +7,7 @@ package ui
 // it ends, and decides what goes to the server.
 //
 // A change is text the user writes: the places that write it say so
-// (Shell.wrote: insert, deleteBack, deleteLine, deleteKeyed and
+// (Shell.wrote: put, deleteBack, deleteKeyed, kill, undoKey and
 // compChoose). Text that
 // comes into the input any other way (a recalled line, a kept draft) is
 // none (B4).

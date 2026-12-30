@@ -63,7 +63,7 @@ check "Enter puts the text in the input, replacing nothing, and sends nothing"
   see   "› Rolling back now" above "  the login page is broken"
 
 check "with a draft, the box says Enter replaces it, and Esc keeps the draft"
-  key   ctrl+u ctrl+u
+  key   ctrl+u backspace ctrl+u
   type  "half typed"
   key   ctrl+r
   see   "Enter replaces your draft"
@@ -79,7 +79,7 @@ check "Ctrl+R in the popup moves to the next older match; Enter replaces the dra
   see-not "half typed"
 
 check "another room has its own history"
-  key   ctrl+u ctrl+u
+  key   ctrl+u backspace ctrl+u
   key   ctrl+n
   see   "welcome to #ops"
   key   ctrl+r

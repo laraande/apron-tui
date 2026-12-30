@@ -46,6 +46,7 @@ check "Ctrl+W, Alt+Backspace and Delete delete"
   see   "WRITE"
 
 check "Home and End go to the start and end of the row on screen"
+  key   ctrl+e
   key   ctrl+u
   type  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
   see   "  yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"

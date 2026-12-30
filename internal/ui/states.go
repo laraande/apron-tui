@@ -540,8 +540,11 @@ func (m *Shell) retry() tea.Cmd {
 
 // selectable: the selection stops on messages, notices, and rows that
 // offer a key (the failure row's retry; the gap and older rows' Enter, slice
-// M2.4a2 B4); the other local rows it passes.
+// M2.4a2 B4); the other local rows and a write's row it passes.
 func (it *item) selectable() bool {
+	if it.write != nil {
+		return false // M4.2a6, B8
+	}
 	if it.local == nil {
 		return true
 	}

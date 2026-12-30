@@ -413,7 +413,7 @@ func TestStatusDrops(t *testing.T) {
 	m, _ = outShell(Options{}, 100, 30)
 	for _, w := range []int{100, 72, 60} {
 		got := ansi.Strip(m.status(w).styled(false, true))
-		if !strings.Contains(got, "Esc messages · Ctrl+O rooms") || strings.Contains(got, "/ commands") != (w > 60) || strings.Contains(got, "Ctrl+Y") != (w == 100) {
+		if !strings.Contains(got, "Esc messages · Ctrl+O rooms") || strings.Contains(got, "/ commands") != (w > 60) || strings.Contains(got, "/mouse") != (w == 100) {
 			t.Errorf("width %d: %q", w, got)
 		}
 	}

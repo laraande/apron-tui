@@ -12,7 +12,7 @@
   `Enter` would go, so the click never joins a room and never opens a
   browser. A link still drawn as its address (an invite, a room not
   joined) and a web address keep today's click, which selects the
-  message. No setting of its own: `mouse = false` and `Ctrl+Y` turn
+  message. No setting of its own: `mouse = false` and `/mouse` turn
   clicks off. All the rows of a wrapped label count as the label.
 - **Why later:** it changes the rule that a tap never opens a link
   (docs/DESIGN.md §8.1), and the choice of slice

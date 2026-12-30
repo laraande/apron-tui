@@ -46,6 +46,7 @@ var assumedKeys = map[string]string{
 	"ctrl+a": "a Ctrl+letter, like Ctrl+K, which every recording delivers (the start of the line, M4.1b)",
 	"ctrl+e": "a Ctrl+letter, like Ctrl+K, which every recording delivers (the end of the line, M4.1b)",
 	"ctrl+w": "a Ctrl+letter, like Ctrl+K, which every recording delivers (deleting a word, M4.1b)",
+	"ctrl+z": "a Ctrl+letter, like Ctrl+K, which every recording delivers (undo, M4.1d1)",
 	"delete": "counted as always arriving (docs/KEYS.md, \"How the keys were chosen\"; M4.1b)",
 }
 
@@ -184,10 +185,11 @@ func TestLookup(t *testing.T) {
 		{"i", in, true, 0}, // types an i
 		{"j", sel, true, actScrollDown},
 		{"j", in, true, 0},
-		{"ctrl+u", in, true, actMembers},
-		{"ctrl+u", in, false, actDeleteLine}, // deletes the line (M2.3a)
+		{"ctrl+u", in, true, actDeleteToStart},
+		{"ctrl+u", in, false, actDeleteToStart}, // to the line's start (M4.1d1)
 		{"ctrl+c", sel, false, actQuit},
-		{"ctrl+k", in, false, actSwitcher},
+		{"ctrl+k", in, false, actDeleteToEnd}, // or else the switcher (M4.1d1, B7)
+		{"ctrl+k", sel, false, actSwitcher},
 		{"1", sel, true, actRoomByNumber},
 		{"1", in, true, 0},
 		{"alt+1", in, false, actRoomByNumber},

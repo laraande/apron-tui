@@ -442,10 +442,10 @@ func (m *Shell) prefsRows(w int) []line {
 		case "ascii":
 			setting(s.Key, plain(fmt.Sprint(m.opts.ASCII)), src(p.ASCII != nil, "locale"), s.Does)
 		case "mouse":
-			// Ctrl+Y and /mouse change it until quit (slice M2.4g, B4).
+			// /mouse changes it until quit (slice M2.4g, B4).
 			from := src(p.Mouse != nil, "default")
 			if m.mouseOff != m.opts.MouseOff {
-				from = "Ctrl+Y or /mouse, until quit"
+				from = "/mouse, until quit"
 			}
 			setting(s.Key, plain(fmt.Sprint(!m.mouseOff)), from, s.Does)
 		case "return_key":

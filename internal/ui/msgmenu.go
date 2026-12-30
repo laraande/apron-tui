@@ -231,8 +231,6 @@ func (m *Shell) msgMenuKey(k string) tea.Cmd {
 	case k == "ctrl+c":
 		c, _ := m.do(actQuit, k, tea.KeyPressMsg{})
 		return c
-	case k == "ctrl+y":
-		return m.toggleMouse()
 	case k == "ctrl+l", k == "ctrl+t":
 		c, _ := m.do(lookupAnywhere(k), k, tea.KeyPressMsg{})
 		return c

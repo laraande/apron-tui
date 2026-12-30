@@ -6,9 +6,8 @@
  [2m  history or another overlay, Esc first[m    
  [2m  for F1–F3, Ctrl+/, Ctrl+N/P, Alt+A,[m      
  [2m  Alt+1–9, Alt+↑/↓, PgUp/PgDn and[m          
- [2m  Shift+↑/↓; in the view also Ctrl+O,[m      
- [2m  Ctrl+K and Ctrl+Y, in the server panel[m   
- [2m  Ctrl+Y.[m                                  
+ [2m  Shift+↑/↓; in the view also Ctrl+O and[m   
+ [2m  Ctrl+K.[m                                  
                                             
  [1mMessages (Esc)[m                             
    [1m?[m           This help                    
@@ -19,6 +18,7 @@
  [1mCommands[m                                   
    [1m/keys[m       This help                    
    [1m/help[m       This help, or server's       
+                                            
  [2mfilter: [m[1mhelp[m[2m · [m[2m/ change[m[2m · [m[2mEsc clear[m        
 [1;45;30m HELP [m live[2m · [mExample Chat                  
 -- no cursor
