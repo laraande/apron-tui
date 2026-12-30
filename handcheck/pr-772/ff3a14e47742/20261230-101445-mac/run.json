@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 772,
+  "head": "ff3a14e477420fe2c485b0fef9b2079b05d604b8",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "420e197345c06c061040d68cd096c080ac6859ba",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-30T10:14:45-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.3a.hc",
+      "sha256": "27e7b6bb8abfdbdbafe5175e976d48a188bd7ae7dac00a892fcf5af7b885e30e",
+      "checks": [
+        {
+          "label": "Enter sends, and the message shows when the server sends it back",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+J makes a new line, and the input grows a row",
+          "result": "pass"
+        },
+        {
+          "label": "a line that starts with / is a command, not a message",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+U deletes to the start of the line; // sends a line that starts with /",
+          "result": "pass"
+        },
+        {
+          "label": "the input grows to a third of the pane, then says what is out of view",
+          "result": "pass"
+        },
+        {
+          "label": "the draft stays with its room",
+          "result": "pass"
+        },
+        {
+          "label": "/set return lf says how to keep it, and Preferences show it",
+          "result": "pass"
+        },
+        {
+          "label": "Alt+k is Esc, then k: the messages, one message up",
+          "result": "pass"
+        },
+        {
+          "label": "help lists Enter, Ctrl+J and /set return",
+          "result": "pass"
+        }
+      ],
+      "passed": 9,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m2.3e.hc",
+      "sha256": "d97bf5a2ecd46dd1589adf1d2e37fda2e38835dab3cda7dd64c3f371a712ddc6",
+      "checks": [
+        {
+          "label": "with nothing sent, Ctrl+R says so, and Esc closes it",
+          "result": "pass"
+        },
+        {
+          "label": "what was sent is listed newest first, a text of more lines with ↵ +1 line",
+          "result": "pass"
+        },
+        {
+          "label": "typing searches, case ignored, and shows the line that matched after …",
+          "result": "pass"
+        },
+        {
+          "label": "no match says so",
+          "result": "pass"
+        },
+        {
+          "label": "Enter puts the text in the input, replacing nothing, and sends nothing",
+          "result": "pass"
+        },
+        {
+          "label": "with a draft, the box says Enter replaces it, and Esc keeps the draft",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+R in the popup moves to the next older match; Enter replaces the draft",
+          "result": "pass"
+        },
+        {
+          "label": "another room has its own history",
+          "result": "pass"
+        }
+      ],
+      "passed": 8,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m2.4g.hc",
+      "sha256": "7af2c1be762d01492a8ce7b0690579169be5a81b34f20ff22b870496e8f0fa28",
+      "checks": [
+        {
+          "label": "/mouse shows the notice, and the hint says mouse off · /mouse",
+          "result": "pass"
+        },
+        {
+          "label": "/mouse again brings /mouse select text back",
+          "result": "pass"
+        },
+        {
+          "label": "/mouse with a word after it says it takes none",
+          "result": "pass"
+        },
+        {
+          "label": "in MESSAGES the mode's keys show, the mouse's hint dropped first at 100 columns",
+          "result": "pass"
+        },
+        {
+          "label": "VIEW's bar has q close and no hint",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.1b1.hc",
+      "sha256": "fd21b4d563401a8a3f65bdf8ac61c1ca8b8e6b58b3a513a070f0fda0cdb8c2a0",
+      "checks": [
+        {
+          "label": "a command with a line break inside says it takes one line",
+          "result": "pass"
+        },
+        {
+          "label": "a line break and spaces at the end do not count",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m4.1b.hc",
+      "sha256": "92b12e9e092baae63afb690d275ff03ec190e267a43eaeb1e47b38bd98ab0e65",
+      "checks": [
+        {
+          "label": "Ctrl+A and Ctrl+E go to the start and end of the line",
+          "result": "pass"
+        },
+        {
+          "label": "Alt+B, Alt+F and Alt with the arrows move by a word",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+W, Alt+Backspace and Delete delete",
+          "result": "pass"
+        },
+        {
+          "label": "Home and End go to the start and end of the row on screen",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m4.1d1.hc",
+      "sha256": "748a7f80bcecbf68fb544d6f438c838af7c7c754c5b14a64d809c35631501012",
+      "checks": [
+        {
+          "label": "words typed are undone one at a time",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+K in the middle of a line says so, and Ctrl+Y puts it back",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+U deletes to the start of the line",
+          "result": "pass"
+        },
+        {
+          "label": "Ctrl+K at the end of the line opens the switcher",
+          "result": "pass"
+        },
+        {
+          "label": "a draft emptied keeps its steps through another room",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 6,
+    "paths": 1
+  },
+  "again": "make handcheck PR=772",
+  "published_by": "laraande"
+}

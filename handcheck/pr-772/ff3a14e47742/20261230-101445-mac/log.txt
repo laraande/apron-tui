@@ -1,0 +1,36 @@
+=== handcheck/m2.3a.hc
+time=2026-12-30T10:14:45.489-08:00 level=INFO msg=serving store=memory static_dir="" upload_dir=$CACHE/handcheck/runs/hc-pr772/state/aprond-uploads
+time=2026-12-30T10:14:45.489-08:00 level=WARN msg="webpush has no VAPID subject, which some push services refuse; set --push.vapid-subject or an https --public-url"
+time=2026-12-30T10:14:45.489-08:00 level=WARN msg="email sign-in codes are written to this log, not sent; use --email.sender smtp in a deployment"
+time=2026-12-30T10:14:45.489-08:00 level=INFO msg="apron server listening" addr=127.0.0.1:59422
+2026/12/30 10:14:45 INFO email sign-in code (not sent; development sender) to=me@hc.test server=ws://127.0.0.1:59422/ws code=… link=""
+=== handcheck/m2.3e.hc
+time=2026-12-30T10:14:57.022-08:00 level=INFO msg=serving store=memory static_dir="" upload_dir=$CACHE/handcheck/runs/hc-pr772/state/aprond-uploads
+time=2026-12-30T10:14:57.022-08:00 level=WARN msg="webpush has no VAPID subject, which some push services refuse; set --push.vapid-subject or an https --public-url"
+time=2026-12-30T10:14:57.022-08:00 level=WARN msg="email sign-in codes are written to this log, not sent; use --email.sender smtp in a deployment"
+time=2026-12-30T10:14:57.022-08:00 level=INFO msg="apron server listening" addr=127.0.0.1:59432
+2026/12/30 10:14:57 INFO email sign-in code (not sent; development sender) to=me@hc.test server=ws://127.0.0.1:59432/ws code=… link=""
+=== handcheck/m2.4g.hc
+time=2026-12-30T10:15:04.660-08:00 level=INFO msg=serving store=memory static_dir="" upload_dir=$CACHE/handcheck/runs/hc-pr772/state/aprond-uploads
+time=2026-12-30T10:15:04.660-08:00 level=WARN msg="webpush has no VAPID subject, which some push services refuse; set --push.vapid-subject or an https --public-url"
+time=2026-12-30T10:15:04.660-08:00 level=WARN msg="email sign-in codes are written to this log, not sent; use --email.sender smtp in a deployment"
+time=2026-12-30T10:15:04.660-08:00 level=INFO msg="apron server listening" addr=127.0.0.1:59442
+2026/12/30 10:15:04 INFO email sign-in code (not sent; development sender) to=me@hc.test server=ws://127.0.0.1:59442/ws code=… link=""
+=== handcheck/m3.1b1.hc
+time=2026-12-30T10:15:09.235-08:00 level=INFO msg=serving store=memory static_dir="" upload_dir=$CACHE/handcheck/runs/hc-pr772/state/aprond-uploads
+time=2026-12-30T10:15:09.235-08:00 level=WARN msg="webpush has no VAPID subject, which some push services refuse; set --push.vapid-subject or an https --public-url"
+time=2026-12-30T10:15:09.235-08:00 level=WARN msg="email sign-in codes are written to this log, not sent; use --email.sender smtp in a deployment"
+time=2026-12-30T10:15:09.236-08:00 level=INFO msg="apron server listening" addr=127.0.0.1:59450
+2026/12/30 10:15:09 INFO email sign-in code (not sent; development sender) to=me@hc.test server=ws://127.0.0.1:59450/ws code=… link=""
+=== handcheck/m4.1b.hc
+time=2026-12-30T10:15:11.630-08:00 level=INFO msg=serving store=memory static_dir="" upload_dir=$CACHE/handcheck/runs/hc-pr772/state/aprond-uploads
+time=2026-12-30T10:15:11.630-08:00 level=WARN msg="webpush has no VAPID subject, which some push services refuse; set --push.vapid-subject or an https --public-url"
+time=2026-12-30T10:15:11.630-08:00 level=WARN msg="email sign-in codes are written to this log, not sent; use --email.sender smtp in a deployment"
+time=2026-12-30T10:15:11.630-08:00 level=INFO msg="apron server listening" addr=127.0.0.1:59457
+2026/12/30 10:15:11 INFO email sign-in code (not sent; development sender) to=me@hc.test server=ws://127.0.0.1:59457/ws code=… link=""
+=== handcheck/m4.1d1.hc
+time=2026-12-30T10:15:22.722-08:00 level=INFO msg=serving store=memory static_dir="" upload_dir=$CACHE/handcheck/runs/hc-pr772/state/aprond-uploads
+time=2026-12-30T10:15:22.722-08:00 level=WARN msg="webpush has no VAPID subject, which some push services refuse; set --push.vapid-subject or an https --public-url"
+time=2026-12-30T10:15:22.722-08:00 level=WARN msg="email sign-in codes are written to this log, not sent; use --email.sender smtp in a deployment"
+time=2026-12-30T10:15:22.722-08:00 level=INFO msg="apron server listening" addr=127.0.0.1:59468
+2026/12/30 10:15:22 INFO email sign-in code (not sent; development sender) to=me@hc.test server=ws://127.0.0.1:59468/ws code=… link=""
