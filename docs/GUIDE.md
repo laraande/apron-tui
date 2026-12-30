@@ -2484,12 +2484,29 @@ Nothing is sent, and the line stays, when:
   to <server> is not secure`);
 - the file can't be opened or is not a regular file (a directory, `/dev/null`),
   or is one of apron-tui's own config or state files;
+- apron-tui can't tell whether the file is one of its own, which stops every
+  file: `can't send any file: too many files in <folder> (limit 10,000)` or
+  `can't send any file: can't read <path>: <reason>`, the reason in the
+  system's words, such as `permission denied` (what to do is below);
 - the server doesn't take its type (`shot.png: the server doesn't take this
   type of file (image/png)`) or its size (`shot.png is too large for the
   server: at most 2.0 MB`);
 - the line can't be read: `/upload needs a file, for example /upload
   ~/shot.png`, `/upload: a quote is not closed` or `/upload: nothing follows
   the \`.
+
+For too many files: files and folders are counted over the config and state
+folders together. Look in both, as the one not named can hold more, and move
+out what isn't apron-tui's. A symlink there to a folder counts everything in
+that folder, so then remove the symlink, not what it points to.
+
+For `can't read`: a folder there can't be listed or entered, or something in it
+can't be looked at; a file that only can't be opened stops nothing. Make a
+folder both readable and enterable (`chmod u+rx <folder>`). If it already is,
+or `chmod` fails, the cause is a folder above it, or what a symlink points to,
+or the thing named is itself broken, as a mount whose server is gone: unmount
+it or move it out. A narrow bar says `too many in <folder>` or `can't read
+<path>`.
 
 At the `y` the connection, what the server takes and its limits are looked at
 again, and `nothing sent: …` says if the account or the room changed meanwhile.

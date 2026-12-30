@@ -554,11 +554,8 @@ func editorCmd(editor, path string) *exec.Cmd {
 // config init show it.
 func tilde(home func() (string, error), dir string) string {
 	if home != nil {
-		if h, err := home(); err == nil && filepath.Clean(h) != "/" && h != "" {
-			h = filepath.Clean(h) // $HOME may end in a slash (the code review)
-			if rest, ok := strings.CutPrefix(dir, h+string(filepath.Separator)); ok {
-				return filepath.Join("~", rest)
-			}
+		if h, err := home(); err == nil {
+			return sendfile.Tilde(h, dir)
 		}
 	}
 	return dir
