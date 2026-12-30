@@ -74,7 +74,11 @@ records row), so a fresh session costs more than it saves.
    loads the memory and takes it for its own work. That goes in the
    next prompt (step 4) and in docs/PLAN.md or a backlog. Don't record
    what docs/PLAN.md, NOTES.md or git already hold. Keep its MEMORY.md
-   line short.
+   line short. Once the work's PR has merged and no check is owed, move
+   that line, word for word, to `finished-work.md`, the second index in
+   the same folder, which isn't loaded at the start of a session; the
+   topic file stays where it is. A line that holds a general working
+   rule or an open decision stays in MEMORY.md.
 3. **Record the session's usage.** If the `session-usage` skill is
    available, run it on this session, with its id (`python3
    ~/.claude/skills/session-usage/session_usage.py
