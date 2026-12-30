@@ -46,17 +46,19 @@ type outRow struct {
 	// for `L` (M3.10b).
 	id   store.LogID
 	room string
-	// words are the header's, in style st; keys are what the row offers,
-	// for the status bar ("" for none), and short the same as letters, for
-	// a narrow one.
-	words       string
-	st          style
-	keys, short string
+	// words are the header's, in style st; keys are what the row offers
+	// ("" for none), which a save's words name.
+	words string
+	st    style
+	keys  string
 	// rowKeys are the keys of keys, for what the row offers (offers.go).
 	rowKeys []rowKey
 	// What R, d and e do on it; attention: failed, or no reply for 30 s
 	// (the input's `↑ retry or discard`).
 	retry, discard, edit, attention bool
+	// blocked: R is refused for the row's queue only, so it stays in the
+	// menu and the key says why (M4.1e4, B9).
+	blocked bool
 	// under: a save's row drawn as one dim row under its message (M3.5a2,
 	// B10), the view holding the message; a save whose message the view
 	// lacks is drawn as an unsent post's row (B12).
@@ -428,7 +430,8 @@ func (m *Shell) bottomPostsAt(ref roomRef) []client.OutboxEntry {
 
 // syncOut gives ref's pane its outbox rows as of now, and marks it to be
 // built again when what they draw changed: their state, their words
-// (a wait counts down), or their keys.
+// (a wait counts down), their keys, or whether a retry is offered or refused
+// for now, which no word or key of the row need say (M4.1e4, B9).
 func (m *Shell) syncOut(ref roomRef, p *paneData) {
 	now := m.clock()
 	var outs []outRow
@@ -436,7 +439,7 @@ func (m *Shell) syncOut(ref roomRef, p *paneData) {
 	for _, e := range m.postsAt(ref) {
 		o := m.outRowOf(ref.srv, e, now)
 		outs = append(outs, o)
-		fmt.Fprintf(&b, "%d\x00%s\x00%d\x00%s\n", e.Key, o.words, o.st, o.keys)
+		fmt.Fprintf(&b, "%d\x00%s\x00%d\x00%s\x00%t %t\n", e.Key, o.words, o.st, o.keys, o.retry, o.blocked)
 	}
 	if stamp := b.String(); stamp != p.outStamp {
 		p.outs, p.outStamp, p.dirty = outs, stamp, true
@@ -444,8 +447,8 @@ func (m *Shell) syncOut(ref roomRef, p *paneData) {
 }
 
 // rowKey is a key an unsent row offers: the key, and what it does there.
-// The key is given apart from the words, so that the short form is the keys
-// and not the first letter of each text (M4.1a1, B1).
+// The key is given apart from the words, so that a key is never
+// read out of the words (M4.1a1, B1).
 type rowKey struct{ key, does string }
 
 // The keys an unsent row offers; `R send as @you` and `R in 5 s` are made
@@ -459,9 +462,9 @@ var (
 )
 
 // offer makes keys the row's: keys as `R retry · d discard`, sep between
-// them, and short as their keys alone.
+// them.
 func (o *outRow) offer(sep string, keys ...rowKey) {
-	o.keys, o.short, o.rowKeys = "", "", nil
+	o.keys, o.rowKeys = "", nil
 	o.alsoOffer(sep, keys...)
 }
 
@@ -470,9 +473,9 @@ func (o *outRow) alsoOffer(sep string, keys ...rowKey) {
 	o.rowKeys = append(o.rowKeys, keys...)
 	for _, k := range keys {
 		if o.keys != "" {
-			o.keys, o.short = o.keys+sep, o.short+" "
+			o.keys += sep
 		}
-		o.keys, o.short = o.keys+k.key+" "+k.does, o.short+k.key
+		o.keys += k.key + " " + k.does
 	}
 }
 
@@ -483,7 +486,7 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 	// M3.10k1, B15; M3.10k2, B14: a move or a command left in a room open to
 	// read offers only x.
 	if !joinable(e) && m.peeking(m.postRoom(i, entryRoom(e))) {
-		o.retry, o.edit = false, false
+		o.retry, o.edit, o.blocked = false, false, false
 		o.offer(m.glyphs().sep, discardKey)
 	}
 	return o
@@ -525,7 +528,7 @@ func (m *Shell) entryRow(i int, e client.OutboxEntry, now time.Time) outRow {
 		}
 		switch {
 		case m.retryBlocked(i, e):
-			o.retry = false
+			o.retry, o.blocked = false, true
 			o.offer(g.sep, discardKey, editKeyName)
 		case waiting && !other:
 			// N113: R waits out the third retry_after's delay.
@@ -546,7 +549,7 @@ func (m *Shell) entryRow(i int, e client.OutboxEntry, now time.Time) outRow {
 		o.words, o.retry, o.edit = "waiting for the message above", true, true
 		o.offer(g.sep, retryAboveKey, discardKey, editKeyName)
 		if m.retryBlocked(i, e) {
-			o.retry = false
+			o.retry, o.blocked = false, true
 			o.offer(g.sep, discardKey, editKeyName)
 		}
 	case e.State == client.Queued:
@@ -839,6 +842,22 @@ func (m *Shell) retryPost(o *outRow) tea.Cmd {
 		return nil
 	}
 	joins := m.reading() // M3.10k1, B15: R there joins first
+	// M4.1e4, B17: the retry says which user the screen knows, and which
+	// failed entries it showed as made as another.
+	as, sent := client.RetryFor{User: m.servers[i].youID, Others: m.queueOthers(i, o.e)}, true
+	switch {
+	case joins && m.retryJoin != nil:
+		sent = m.retryJoin(i, o.e.Key, as)
+	case joins && m.servers[i].session != nil:
+		sent = m.servers[i].session.RetryJoining(o.e.Key, as)
+	case m.retrySend != nil:
+		sent = m.retrySend(i, o.e.Key, as)
+	case m.servers[i].session != nil:
+		sent = m.servers[i].session.RetrySend(o.e.Key, as)
+	}
+	if !sent {
+		return m.say("not sent: you are signed in as another account now", stPlain)
+	}
 	if joins {
 		m.noteJoinName(i, entryRoom(o.e))
 		// M3.10k3, B3: the failed ones wait again from this press.
@@ -847,16 +866,6 @@ func (m *Shell) retryPost(o *outRow) tea.Cmd {
 				m.noteAgreed(i, e.Key, entryRoom(e))
 			}
 		}
-	}
-	switch {
-	case joins && m.retryJoin != nil:
-		m.retryJoin(i, o.e.Key)
-	case joins && m.servers[i].session != nil:
-		m.servers[i].session.RetryJoining(o.e.Key)
-	case m.retrySend != nil:
-		m.retrySend(i, o.e.Key)
-	case m.servers[i].session != nil:
-		m.servers[i].session.RetrySend(o.e.Key)
 	}
 	return nil
 }

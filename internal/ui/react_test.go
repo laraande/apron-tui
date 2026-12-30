@@ -453,11 +453,8 @@ func TestReactPendingRows(t *testing.T) {
 				t.Fatalf("no row %q:\n%s", tc.words, plainScreen(m))
 			}
 			// The row is selected; its keys are the bar's, never `e`.
-			if st := lastRow(m); !strings.Contains(st, tc.keys) || strings.Contains(st, "e edit") {
-				t.Errorf("status %q, want %q", st, tc.keys)
-			}
-			if st := lastRow(m); strings.Contains(st, "R retry") != strings.Contains(tc.keys, "R retry") {
-				t.Errorf("status %q, want R as in %q", st, tc.keys)
+			if st := lastRow(m); !strings.Contains(st, barKeys(tc.keys, tc.e)) || strings.Contains(st, "e edit") {
+				t.Errorf("status %q, want %q", st, barKeys(tc.keys, tc.e))
 			}
 			o := m.selOut()
 			if o == nil || o.edit {
@@ -550,8 +547,8 @@ func TestReactFailureRows(t *testing.T) {
 			if !strings.Contains(plainScreen(m), tc.words) {
 				t.Fatalf("no %q:\n%s", tc.words, plainScreen(m))
 			}
-			if st := lastRow(m); !strings.Contains(st, tc.keys) || strings.Contains(st, "e edit") || tc.keys == "d discard" && strings.Contains(st, "R retry") {
-				t.Errorf("status %q, want %q", st, tc.keys)
+			if st, want := lastRow(m), barKeys(tc.keys, tc.e); !strings.Contains(st, want) || strings.Contains(st, "e edit") || tc.keys == "d discard" && strings.Contains(st, "Enter retry") {
+				t.Errorf("status %q, want %q", st, want)
 			}
 			if o := m.selOut(); o == nil || o.edit || o.retry != strings.Contains(tc.keys, "R retry") {
 				t.Errorf("row %+v", o)
@@ -679,9 +676,11 @@ func TestReactSelectionHint(t *testing.T) {
 	}
 	feed(m, outboxOf(post(1, "waiting", client.Queued)))
 	keys(m, "j", "enter")
-	if m.msgMenu != nil {
-		t.Errorf("a menu on an unsent post:\n%s", plainScreen(m))
+	// M4.1e4: an unsent post has a menu, with no React row.
+	if m.msgMenu == nil || strings.Contains(plainScreen(m), "React"+m.glyphs().ell) {
+		t.Errorf("the menu on an unsent post:\n%s", plainScreen(m))
 	}
+	keys(m, "esc")
 	m, _, _ = reactShell(Options{}, 100, 30, nil)
 	m.servers[0].caps = []string{"rooms"}
 	keys(m, "up")
@@ -1078,7 +1077,7 @@ func TestReactOtherUserBlocksRetry(t *testing.T) {
 		for _, key := range []uint64{2, 3, 4} {
 			t.Run(tc.name+" "+strconv.FormatUint(key, 10), func(t *testing.T) {
 				m, s, _ := reactShell(Options{}, 160, 30, nil)
-				m.retrySend = func(i int, key uint64) { s.retries = append(s.retries, key) }
+				m.retrySend = func(i int, key uint64, _ client.RetryFor) bool { s.retries = append(s.retries, key); return true }
 				feed(m, outboxOf(tc.outs...))
 				keys(m, "up")
 				for range 10 {

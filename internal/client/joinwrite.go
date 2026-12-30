@@ -119,7 +119,9 @@ func (s *Session) CreateRoomJoining(n NewRoom) (uint64, error) {
 // post, reaction, edit and deletion of its queue that it queues again joins
 // first. A move or a command stays as it is, also at the queue's head
 // (slice M3.10k1, B15; M3.10k2, B14).
-func (s *Session) RetryJoining(key uint64) { s.retry(key, true) }
+func (s *Session) RetryJoining(key uint64, pressedFor ...RetryFor) bool {
+	return s.retry(key, true, pressedFor)
+}
 
 // join is room's join state, made on first use. ob.mu held.
 func (ob *outbox) join(room string) *roomJoin {

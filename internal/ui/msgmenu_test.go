@@ -91,12 +91,13 @@ func menuOn(t *testing.T, reading bool, name string, more func(*Shell)) (*Shell,
 // C1 (B1): the rows Enter opens the menu on, and the rows it leaves to
 // their own Enter.
 func TestMessageMenuOpens(t *testing.T) {
-	opens := []string{"your message", "their message", "folding", "with a file", "deleted", "server notice", "own notice"}
+	// M4.1e4: every row but those Enter tries again on at once.
+	again := []string{"retry notice", "failed", "retry after", "failure", "no row"}
 	for _, reading := range []bool{false, true} {
 		for _, r := range skRows() {
 			m, _ := skShell(t, reading, r, nil)
 			keys(m, "enter")
-			if want := slices.Contains(opens, r.name); (m.msgMenu != nil) != want {
+			if want := !slices.Contains(again, r.name); (m.msgMenu != nil) != want {
 				t.Errorf("reading %v, %s: menu %v, want %v:\n%s", reading, r.name, m.msgMenu != nil, want, plainScreen(m))
 			}
 		}
@@ -1347,8 +1348,8 @@ func TestMessageMenuGolden(t *testing.T) {
 	}
 }
 
-// C8 (B7): every reason offers() gives a message's action is sorted, as
-// for good or for now.
+// C8 (B7; M4.1e4, B9): every reason offers() gives an action of a row with
+// a menu is sorted, as for good or for now.
 func TestMessageMenuRefusals(t *testing.T) {
 	want := map[string]sorting{
 		"can't reply to a deleted message":                                   forGood,
@@ -1387,13 +1388,22 @@ func TestMessageMenuRefusals(t *testing.T) {
 		reactBehind:                                                          forNow,
 		strandedText:                                                         forNow,
 		"too large to copy; press v":                                         forNow,
+		// The other rows' (M4.1e4, B9).
+		"a command has no link":                             forGood,
+		"not sent yet: no thread can start from it":         forNow,
+		"not sent yet: no link":                             forNow,
+		"not sent — d discards it":                          forNow,
+		"can't edit it while it is being sent":              forNow,
+		tryingText:                                          forNow,
+		"discard the failed one made as another user first": forNow,
+		"the one above is sent again in 5s":                 forNow,
 	}
 	// A move in a room open to read is left out whatever its words are.
 	moveWords := map[string]bool{}
 	seen := map[string]bool{}
 	walk := func(name string, m *Shell) {
 		t.Helper()
-		if !m.menuRowHere(m.selItem()) {
+		if it := m.selItem(); it == nil || m.retriesAtOnce(it) {
 			return
 		}
 		for _, o := range m.offers() {
@@ -1477,6 +1487,19 @@ func TestMessageMenuRefusals(t *testing.T) {
 				walk(fmt.Sprintf("%s, %s, reading %v", name, row, reading), m)
 			}
 		}
+	}
+	theirs := delOf(1, client.Failed)
+	theirs.Failure = &client.Failure{Cause: client.OtherUser, MadeAs: "guest"}
+	waits := post(1, "first", client.Queued)
+	clock, _ := outShell(Options{}, 100, 30)
+	waits.RetryAt = clock.clock().Add(5 * time.Second)
+	for name, es := range map[string][]client.OutboxEntry{
+		"behind another's delete": {theirs, mineFailed(2)},
+		"behind one that waits":   {waits, behind(2)},
+	} {
+		m, _ := queueShell(es...)
+		selectKey(t, m, 2)
+		walk(name, m)
 	}
 	for why := range want {
 		if !seen[why] {

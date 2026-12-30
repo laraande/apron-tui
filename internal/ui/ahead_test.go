@@ -330,7 +330,7 @@ func TestAheadAfterFailure(t *testing.T) {
 			}
 			n = len(*asks)
 			keys(m, "j", "k") // onto it again: a move onto it asks
-			keys(m, "enter")
+			loadByEnter(m)
 			if len(*asks) != n+2 {
 				t.Errorf("a move onto it and Enter asked %+v", (*asks)[n:])
 			}
@@ -346,7 +346,7 @@ func TestAheadAfterFailure(t *testing.T) {
 		nearby(t, m, asks, "during the wait")
 		keys(m, "k") // onto the gap row
 		n := len(*asks)
-		keys(m, "enter")
+		loadByEnter(m)
 		if len(*asks) != n+1 {
 			t.Fatalf("Enter during the wait asked %+v", (*asks)[n:])
 		}
@@ -377,7 +377,7 @@ func TestAheadAfterFailure(t *testing.T) {
 		if len(*asks) != n {
 			t.Errorf("k on the failed older row asked %+v", (*asks)[n:])
 		}
-		keys(m, "enter")
+		loadByEnter(m)
 		if len(*asks) != n+1 || !(*asks)[n].older {
 			t.Errorf("Enter on the failed older row: %+v", (*asks)[n:])
 		}
@@ -396,7 +396,7 @@ func TestAheadEnterKeepsUp(t *testing.T) {
 	}
 	feed(m, serverMsg{0, tallView(olderLoad(true, 0))})
 	n := len(*asks)
-	keys(m, "enter")
+	loadByEnter(m)
 	feed(m, serverMsg{0, tallView(olderLoad(false, 0))})
 	feed(m, serverMsg{0, olderPage(3)})
 	older := loadAsk{room: "g", older: true, side: client.FromBelow}
@@ -414,7 +414,7 @@ func TestAheadRetryNotFailedByOldView(t *testing.T) {
 	keys(m, "esc", "g")
 	feed(m, serverMsg{0, tallView(olderLoad(true, 0))})
 	n := len(*asks)
-	keys(m, "enter")
+	loadByEnter(m)
 	liveMsg := rec{id: at(0, 9, 46), from: "bob", name: "Bob", text: "live"}
 	feed(m, serverMsg{0, tallView(olderLoad(true, 0), liveMsg)}) // sent before the ask
 	feed(m, serverMsg{0, tallView(olderLoad(false, 0), liveMsg)})
@@ -461,7 +461,7 @@ func TestAheadRetryUnseenLoad(t *testing.T) {
 		keys(m, "esc", "g")
 		feed(m, serverMsg{0, gapView(true, olderLoad(true, 0))})
 		n := len(*asks)
-		keys(m, "enter")
+		loadByEnter(m)
 		if len(*asks) != n+1 {
 			t.Fatalf("Enter on the failed older row asked %+v", (*asks)[n:])
 		}
@@ -478,7 +478,7 @@ func TestAheadRetryUnseenLoad(t *testing.T) {
 		keys(m, "esc", "g")
 		feed(m, serverMsg{0, tallView(olderLoad(true, 0))})
 		n := len(*asks)
-		keys(m, "enter")
+		loadByEnter(m)
 		feed(m, serverMsg{0, olderPage(3)})
 		older := loadAsk{room: "g", older: true, side: client.FromBelow}
 		if want := []loadAsk{older, older}; !equalAsks((*asks)[n:], want) {
@@ -524,7 +524,7 @@ func TestAheadSide(t *testing.T) {
 		if selKind(m) != store.RowGap || last(asks) != gapAsk(tc.want) {
 			t.Errorf("%s: selected %v, asked %+v, want %+v", tc.name, selKind(m), last(asks), gapAsk(tc.want))
 		}
-		keys(m, "enter")
+		loadByEnter(m)
 		if last(asks) != gapAsk(tc.want) {
 			t.Errorf("Enter after %s: %+v", tc.name, last(asks))
 		}
@@ -537,11 +537,12 @@ func TestAheadSide(t *testing.T) {
 	if selKind(m) != store.RowGap || len(*asks) != 0 {
 		t.Fatalf("selection mode started on %v, asked %+v", selKind(m), *asks)
 	}
-	keys(m, "enter")
+	loadByEnter(m)
 	if last(asks) != gapAsk(client.FromAbove) {
 		t.Errorf("Enter with no move: %+v", last(asks))
 	}
-	keys(m, "b", "G", "enter")
+	keys(m, "b", "G")
+	loadByEnter(m)
 	if a := *asks; a[len(a)-2] != gapAsk(client.FromAbove) || last(asks) != gapAsk(client.FromAbove) {
 		t.Errorf("G and Enter: %+v", a)
 	}
@@ -576,7 +577,7 @@ func TestAheadSide(t *testing.T) {
 			if last(asks) != aheadAsk {
 				t.Errorf("%s onto the gap row asked %+v, want from below", k, last(asks))
 			}
-			keys(m, "enter")
+			loadByEnter(m)
 			if last(asks) != aheadAsk {
 				t.Errorf("Enter after %s: %+v", k, last(asks))
 			}
@@ -617,5 +618,15 @@ func TestAheadRoomStates(t *testing.T) {
 	feed(m, serverMsg{0, live(1)})
 	if len(*asks) != 2 {
 		t.Errorf("a changed view: %+v", *asks)
+	}
+}
+
+// loadByEnter is Enter on a gap or older row: the menu, then its `Load
+// them` (M4.1e4, B1).
+func loadByEnter(m *Shell) {
+	keys(m, "enter")
+	if m.msgMenu != nil && len(m.msgMenu.rows) > 0 && m.msgMenu.rows[0].act == actLoad {
+		keys(m, "enter")
+		m.menuEnter = time.Time{}
 	}
 }

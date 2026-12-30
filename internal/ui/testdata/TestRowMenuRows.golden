@@ -1,0 +1,97 @@
+command, changed: Try again, Edit, Copy text, Discard
+command, failed: Try again, Edit, Copy text, Discard
+command, held: Try the one above again, Edit, Copy text, Discard
+command, joining: Edit, Copy text, Discard
+command, made as another: Send as @lars, Edit, Copy text, Discard
+command, no reply: Try again, Edit, Copy text, Discard
+command, queued: Edit, Copy text, Discard
+command, sending: Edit, Copy text, Discard
+command, waiting: Edit, Copy text, Discard
+deletion, changed: Try again, Copy link to message, Discard
+deletion, failed: Try again, Copy link to message, Discard
+deletion, held: Copy link to message, Discard
+deletion, joining: Copy link to message, Discard
+deletion, made as another: Copy link to message, Discard
+deletion, no reply: Try again, Copy link to message, Discard
+deletion, queued: Copy link to message, Discard
+deletion, sending: Copy link to message, Discard
+deletion, waiting: Copy link to message, Discard
+edit, changed: Edit again, Copy text, Copy link to message, Discard
+edit, failed: Try again, Edit again, Copy text, Copy link to message, Discard
+edit, held: Copy text, Copy link to message, Discard
+edit, joining: Copy text, Copy link to message, Discard
+edit, made as another: Send as @lars, Copy text, Copy link to message, Discard
+edit, no reply: Try again, Copy text, Copy link to message, Discard
+edit, queued: Copy text, Copy link to message, Discard
+edit, sending: Copy text, Copy link to message, Discard
+edit, waiting: Copy text, Copy link to message, Discard
+far reaction, changed: Copy link to message, Discard
+far reaction, failed: Copy link to message, Discard
+far reaction, held: Copy link to message, Discard
+far reaction, joining: Copy link to message, Discard
+far reaction, made as another: Copy link to message, Discard
+far reaction, no reply: Copy link to message, Discard
+far reaction, queued: Copy link to message, Discard
+far reaction, sending: Copy link to message, Discard
+far reaction, waiting: Copy link to message, Discard
+move, changed: Copy link to message, Discard
+move, failed: Try again, Copy link to message, Discard
+move, held: Copy link to message, Discard
+move, joining: Copy link to message, Discard
+move, made as another: Copy link to message, Discard
+move, no reply: Try again, Copy link to message, Discard
+move, queued: Copy link to message, Discard
+move, sending: Copy link to message, Discard
+move, waiting: Copy link to message, Discard
+post, changed: Try again, Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
+post, failed: Try again, Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
+post, held: Try the one above again, Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
+post, joining: Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
+post, made as another: Send as @lars, Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
+post, no reply: Try again, Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
+post, queued: Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
+post, sending: Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
+post, waiting: Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
+reaction, changed: Copy link to message, Discard
+reaction, failed: Try again, Copy link to message, Discard
+reaction, held: Try the one above again, Copy link to message, Discard
+reaction, joining: Copy link to message, Discard
+reaction, made as another: Copy link to message, Discard
+reaction, no reply: Try again, Copy link to message, Discard
+reaction, queued: Copy link to message, Discard
+reaction, sending: Copy link to message, Discard
+reaction, waiting: Copy link to message, Discard
+reading false, failed: Try again, Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
+reading false, queued: Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
+reading false, sending: Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
+reading false, held: Try the one above again, Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
+reading false, no reply: Try again, Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
+reading false, retry after: Try again, Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
+reading false, command: Edit, Copy text, Discard
+reading false, save under: Copy text, Copy link to message, Discard
+reading false, reaction under: Copy link to message, Discard
+reading false, sent: Copy text, Copy link to message
+reading false, echo: Copy text
+reading false, gap: Load them, Mark read past them
+reading false, older: Load them, Mark read past them
+reading false, failure: Try again, Mark read past them
+reading false, failure retrying: Try again, Mark read past them
+reading false, untracked gap: Mark read past them
+reading false, untracked failure: Mark read past them
+reading true, failed: Try again, Edit, Copy text, Start a thread, Copy link to message, Discard
+reading true, queued: Edit, Copy text, Start a thread, Copy link to message, Discard
+reading true, sending: Edit, Copy text, Start a thread, Copy link to message, Discard
+reading true, held: Try the one above again, Edit, Copy text, Start a thread, Copy link to message, Discard
+reading true, no reply: Try again, Edit, Copy text, Start a thread, Copy link to message, Discard
+reading true, retry after: Try again, Edit, Copy text, Start a thread, Copy link to message, Discard
+reading true, command: Copy text, Discard
+reading true, save under: Copy text, Copy link to message, Discard
+reading true, reaction under: Copy link to message, Discard
+reading true, sent: Copy text, Copy link to message, Read the room again
+reading true, echo: Copy text, Read the room again
+reading true, gap: Load them, Read the room again
+reading true, older: Load them, Read the room again
+reading true, failure: Read the room again
+reading true, failure retrying: Read the room again
+reading true, untracked gap: Read the room again
+reading true, untracked failure: Read the room again

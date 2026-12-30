@@ -8,7 +8,7 @@
               [2m│[m                                                         
               [2m│[m [1;48;2;50;51;54m▶ [m[48;2;50;51;54m   [m[33;48;2;50;51;54m··· history unavailable: messages after 14:00[m[48;2;50;51;54m      [m
               [2m│[m [48;2;50;51;54m  [m[48;2;50;51;54m                  [m[33;48;2;50;51;54mmay be missing ·[m[48;2;50;51;54m                    [m
-              [2m│[m [48;2;50;51;54m  [m[48;2;50;51;54m                    [m[33;48;2;50;51;54mR retry ···[m[48;2;50;51;54m                       [m
+              [2m│[m [48;2;50;51;54m  [m[48;2;50;51;54m                 [m[33;48;2;50;51;54mEnter to retry ···[m[48;2;50;51;54m                   [m
               [2m│[m                                                         
               [2m│[m [1;31mBob[m  [2m14:30[m                                              
               [2m│[m [2m▏ [mpackages are up                                       
@@ -17,9 +17,9 @@
               [2m│[m [2m▏ [mnotes are out too                                     
               [2m│[m                                                         
               [2m│[m [1;36mapron-tui[m  [2m09:50[m                                        
-              [2m│[m [2m▏ [m[3;36mhistory unavailable: the history request timed out — R[m
-              [2m│[m [2m▏ [m[3;36mretry[m                                                 
+              [2m│[m [2m▏ [m[3;36mhistory unavailable: the history request timed out —[m  
+              [2m│[m [2m▏ [m[3;36mEnter to retry[m                                        
 [2m──────────────┴─────────────────────────────────────────────────────────[m
 [2m› [m                                                                      
-[1;43;30m MESSAGES [m live[2m · [mExample Chat              [2mR retry · j/k move · i write[m
+[1;43;30m MESSAGES [m live[2m · [mExample Chat          [2mEnter retry · j/k move · i write[m
 -- no cursor

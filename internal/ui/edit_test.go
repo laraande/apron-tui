@@ -567,7 +567,7 @@ func TestEditFailureRows(t *testing.T) {
 			if o == nil || o.keys != tc.keys {
 				t.Fatalf("selected %+v", o)
 			}
-			if !strings.Contains(lastRow(m), tc.keys) {
+			if !strings.Contains(lastRow(m), barKeys(tc.keys, tc.e)) {
 				t.Errorf("status %q", lastRow(m))
 			}
 		})
@@ -585,14 +585,14 @@ func TestEditFailureRows(t *testing.T) {
 		t.Errorf("editing %v, draft %q, discards %v", m.editing(), string(m.draft), s.discards)
 	}
 	m, s, _ = editShell(Options{}, 100, 30)
-	m.retrySend = func(i int, key uint64) { s.retries = append(s.retries, key) }
+	m.retrySend = func(i int, key uint64, _ client.RetryFor) bool { s.retries = append(s.retries, key); return true }
 	feed(m, outboxOf(flaky))
 	keys(m, "up", "k", "R")
 	if !slices.Equal(s.retries, []uint64{1}) {
 		t.Errorf("retries %v", s.retries)
 	}
 	m, s, _ = editShell(Options{}, 100, 30)
-	m.retrySend = func(i int, key uint64) { s.retries = append(s.retries, key) }
+	m.retrySend = func(i int, key uint64, _ client.RetryFor) bool { s.retries = append(s.retries, key); return true }
 	feed(m, outboxOf(failed(saveOf(1, "x", client.Failed), client.NoEdit)))
 	keys(m, "up", "k", "R")
 	if len(s.retries) != 0 {

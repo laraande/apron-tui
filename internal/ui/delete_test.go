@@ -347,21 +347,21 @@ func TestDeleteFailureRows(t *testing.T) {
 			if o == nil || o.keys != tc.keys || o.edit {
 				t.Fatalf("selected %+v", o)
 			}
-			if !strings.Contains(lastRow(m), tc.keys) || strings.Contains(lastRow(m), "e edit") {
+			if !strings.Contains(lastRow(m), barKeys(tc.keys, tc.e)) || strings.Contains(lastRow(m), "e edit") {
 				t.Errorf("status %q", lastRow(m))
 			}
 		})
 	}
 	// R retries a server error, and not a NoEdit.
 	m, s, _ := delShell(Options{}, 100, 30)
-	m.retrySend = func(i int, key uint64) { s.retries = append(s.retries, key) }
+	m.retrySend = func(i int, key uint64, _ client.RetryFor) bool { s.retries = append(s.retries, key); return true }
 	feed(m, outboxOf(flaky))
 	keys(m, "up", "k", "R", "e")
 	if !slices.Equal(s.retries, []uint64{1}) || m.editing() {
 		t.Errorf("retries %v, editing %v", s.retries, m.editing())
 	}
 	m, s, _ = delShell(Options{}, 100, 30)
-	m.retrySend = func(i int, key uint64) { s.retries = append(s.retries, key) }
+	m.retrySend = func(i int, key uint64, _ client.RetryFor) bool { s.retries = append(s.retries, key); return true }
 	feed(m, outboxOf(failed(delOf(1, client.Failed), client.NoEdit)))
 	keys(m, "up", "k", "R")
 	if len(s.retries) != 0 {
@@ -678,7 +678,7 @@ func TestDeleteOtherUserBlocksRetry(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, s, _ := delShell(Options{}, 160, 30)
-			m.retrySend = func(i int, key uint64) { s.retries = append(s.retries, key) }
+			m.retrySend = func(i int, key uint64, _ client.RetryFor) bool { s.retries = append(s.retries, key); return true }
 			feed(m, outboxOf(del, sv, p, held))
 			keys(m, "up")
 			for range 10 {
@@ -699,7 +699,7 @@ func TestDeleteOtherUserBlocksRetry(t *testing.T) {
 	}
 	// Once that delete is discarded, R comes back.
 	m, s, _ := delShell(Options{}, 160, 30)
-	m.retrySend = func(i int, key uint64) { s.retries = append(s.retries, key) }
+	m.retrySend = func(i int, key uint64, _ client.RetryFor) bool { s.retries = append(s.retries, key); return true }
 	feed(m, outboxOf(sv, p))
 	keys(m, "up", "R")
 	if !slices.Equal(s.retries, []uint64{2}) {

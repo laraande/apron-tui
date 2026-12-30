@@ -515,7 +515,8 @@ func (m *Shell) keepsMsgWait(k string) bool {
 	w := m.msgWait
 	return w != nil && !w.read && w.ref == m.cur && m.reading() &&
 		m.top() == modeSelection && !m.menuOpen() && !m.welcome &&
-		lookup(k, modeSelection, len(m.draft) == 0) == actRetry
+		(lookup(k, modeSelection, len(m.draft) == 0) == actRetry ||
+			m.isReturn(k) && m.selRetry()) // M4.1e4, B15
 }
 
 // inputAfterLink is a key k, or a paste, a click or the wheel (k ""), after

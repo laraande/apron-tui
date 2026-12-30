@@ -359,7 +359,7 @@ R     -
 m     -
 enter menu: Copy text, Read as plain text
 ## joined, retry notice, live
-hint:  MESSAGES  live · Example Chat                                                                                                                                              R retry · j/k move · i write
+hint:  MESSAGES  live · Example Chat                                                                                                                                          Enter retry · j/k move · i write
 r     -
 +     -
 t     -
@@ -375,9 +375,9 @@ L     note=22 a notice has no link /
 M     -
 R     retrying=true
 m     -
-enter -
+enter retrying=true
 ## joined, retry notice, offline
-hint:  MESSAGES  reconnecting · Example Chat                                                                                                                                      R retry · j/k move · i write
+hint:  MESSAGES  reconnecting · Example Chat                                                                                                                                  Enter retry · j/k move · i write
 r     -
 +     -
 t     -
@@ -395,7 +395,7 @@ R     -
 m     -
 enter -
 ## joined, retry notice, ended
-hint:  MESSAGES  disconnected · Example Chat                                                                                                                                      R retry · j/k move · i write
+hint:  MESSAGES  disconnected · Example Chat                                                                                                                                  Enter retry · j/k move · i write
 r     -
 +     -
 t     -
@@ -411,9 +411,9 @@ L     note=22 a notice has no link /
 M     -
 R     note=22 ! Example Chat is not signed in: nothing sent / 
 m     -
-enter -
+enter note=22 ! Example Chat is not signed in: nothing sent / 
 ## joined, failed, live
-hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                    Enter retry · d discard · e edit
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
@@ -429,9 +429,9 @@ L     note=22 not sent yet: no link /
 M     note=22 not sent — d discards it / 
 R     calls=retry 7
 m     -
-enter -
+enter calls=retry 7
 ## joined, failed, offline
-hint:  MESSAGES  reconnecting · Example Chat · 1 unsent · 1 failed                                                                                                                R retry · d discard · e edit
+hint:  MESSAGES  reconnecting · Example Chat · 1 unsent · 1 failed                                                                                                            Enter retry · d discard · e edit
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
@@ -447,9 +447,9 @@ L     note=22 not sent yet: no link /
 M     note=22 not sent — d discards it / 
 R     calls=retry 7
 m     -
-enter -
+enter calls=retry 7
 ## joined, failed, ended
-hint:  MESSAGES  disconnected · Example Chat · 1 unsent · 1 failed                                                                                                                R retry · d discard · e edit
+hint:  MESSAGES  disconnected · Example Chat · 1 unsent · 1 failed                                                                                                            Enter retry · d discard · e edit
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
@@ -465,9 +465,9 @@ L     note=22 not sent yet: no link /
 M     note=22 not sent — d discards it / 
 R     note=22 ! Example Chat is not signed in: nothing sent / 
 m     -
-enter -
+enter note=22 ! Example Chat is not signed in: nothing sent / 
 ## joined, failed, editing
-hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                    Enter retry · d discard · e edit
 r     -
 +     -
 t     note=22 finish or Esc the edit first / 
@@ -483,9 +483,9 @@ L     note=22 not sent yet: no link /
 M     note=22 not sent — d discards it / 
 R     calls=retry 7
 m     -
-enter -
+enter calls=retry 7
 ## joined, failed, title
-hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                    Enter retry · d discard · e edit
 r     -
 +     -
 t     note=22 finish or Esc the thread title first / 
@@ -501,9 +501,9 @@ L     note=22 not sent yet: no link /
 M     note=22 not sent — d discards it / 
 R     calls=retry 7
 m     -
-enter -
+enter calls=retry 7
 ## joined, failed, command line
-hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                    Enter retry · d discard · e edit
 r     -
 +     -
 t     note=22 finish or Esc the command first / 
@@ -519,9 +519,9 @@ L     note=22 not sent yet: no link /
 M     note=22 not sent — d discards it / 
 R     calls=retry 7
 m     -
-enter -
+enter calls=retry 7
 ## joined, queued, live
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                             d discard · e edit
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                             Enter actions · d discard · e edit
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
@@ -537,13 +537,13 @@ L     note=22 not sent yet: no link /
 M     note=22 not sent — d discards it / 
 R     -
 m     -
-enter -
+enter menu: Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
 ## joined, sending, live
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                      Enter actions · d discard
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
-e     -
+e     note=22 can't edit it while it is being sent / 
 d     note=22 discarded; it may still be posted /   calls=discard [7]
 x     note=22 discarded; it may still be posted /   calls=discard [7]
 c     note=0 copied / 
@@ -555,9 +555,9 @@ L     note=22 not sent yet: no link /
 M     note=22 not sent — d discards it / 
 R     -
 m     -
-enter -
+enter menu: Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
 ## joined, held, live
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                     R retry the one above · d discard · e edit
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                             Enter actions · d discard · e edit
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
@@ -573,13 +573,13 @@ L     note=22 not sent yet: no link /
 M     note=22 not sent — d discards it / 
 R     calls=retry 7
 m     -
-enter -
+enter menu: Try the one above again, Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
 ## joined, no reply, live
-hint:  MESSAGES  live · Example Chat · 1 unsent · no reply                                                                                                                                 R retry · d discard
+hint:  MESSAGES  live · Example Chat · 1 unsent · no reply                                                                                                                           Enter actions · d discard
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
-e     -
+e     note=22 can't edit it while it is being sent / 
 d     note=22 discarded; it may still be posted /   calls=discard [7]
 x     note=22 discarded; it may still be posted /   calls=discard [7]
 c     note=0 copied / 
@@ -591,9 +591,9 @@ L     note=22 not sent yet: no link /
 M     note=22 not sent — d discards it / 
 R     calls=retry 7
 m     -
-enter -
+enter menu: Try again, Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
 ## joined, retry after, live
-hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        d discard · e edit · R in 5s
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                              Enter retry in 5s · d discard · e edit
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
@@ -609,9 +609,9 @@ L     note=22 not sent yet: no link /
 M     note=22 not sent — d discards it / 
 R     calls=retry 7
 m     -
-enter -
+enter calls=retry 7
 ## joined, command, live
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                             d discard · e edit
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                             Enter actions · d discard · e edit
 r     -
 +     -
 t     -
@@ -627,9 +627,9 @@ L     note=22 a command has no link /
 M     -
 R     -
 m     -
-enter -
+enter menu: Edit, Copy text, Discard
 ## joined, save under, live
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                      Enter actions · d discard
 r     -
 +     -
 t     -
@@ -645,9 +645,9 @@ L     note=0 copied a link to this message /
 M     note=22 not sent — d discards it / 
 R     -
 m     -
-enter -
+enter menu: Copy text, Copy link to message, Discard
 ## joined, save under, editing
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                      Enter actions · d discard
 r     -
 +     -
 t     -
@@ -663,9 +663,9 @@ L     note=0 copied a link to this message /
 M     note=22 not sent — d discards it / 
 R     -
 m     -
-enter -
+enter menu: Copy text, Copy link to message, Discard
 ## joined, save under, title
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                      Enter actions · d discard
 r     -
 +     -
 t     -
@@ -681,9 +681,9 @@ L     note=0 copied a link to this message /
 M     note=22 not sent — d discards it / 
 R     -
 m     -
-enter -
+enter menu: Copy text, Copy link to message, Discard
 ## joined, save under, command line
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                      Enter actions · d discard
 r     -
 +     -
 t     -
@@ -699,9 +699,9 @@ L     note=0 copied a link to this message /
 M     note=22 not sent — d discards it / 
 R     -
 m     -
-enter -
+enter menu: Copy text, Copy link to message, Discard
 ## joined, reaction under, live
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                      Enter actions · d discard
 r     -
 +     -
 t     -
@@ -717,9 +717,9 @@ L     note=0 copied a link to this message /
 M     note=22 not sent — d discards it / 
 R     -
 m     -
-enter -
+enter menu: Copy link to message, Discard
 ## joined, sent, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     -
 +     -
 t     -
@@ -735,9 +735,9 @@ L     note=0 copied a link to this message /
 M     -
 R     -
 m     -
-enter -
+enter menu: Copy text, Copy link to message
 ## joined, echo, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     -
 +     -
 t     -
@@ -753,9 +753,9 @@ L     note=22 a command has no link /
 M     -
 R     -
 m     -
-enter -
+enter menu: Copy text
 ## joined, gap, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     -
 +     -
 t     -
@@ -771,9 +771,9 @@ L     -
 M     -
 R     -
 m     calls=mark
-enter calls=page general
+enter menu: Load them, Mark read past them
 ## joined, older, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     -
 +     -
 t     -
@@ -789,9 +789,9 @@ L     -
 M     -
 R     -
 m     calls=mark
-enter calls=page general
+enter menu: Load them, Mark read past them
 ## joined, failure, live
-hint:  MESSAGES  live · Example Chat                                                                                                                                              R retry · j/k move · i write
+hint:  MESSAGES  live · Example Chat                                                                                                                                          Enter retry · j/k move · i write
 r     -
 +     -
 t     -
@@ -807,9 +807,9 @@ L     -
 M     -
 R     retrying=true
 m     calls=mark
-enter -
+enter retrying=true
 ## joined, failure, offline
-hint:  MESSAGES  reconnecting · Example Chat                                                                                                                                      R retry · j/k move · i write
+hint:  MESSAGES  reconnecting · Example Chat                                                                                                                                  Enter retry · j/k move · i write
 r     -
 +     -
 t     -
@@ -827,7 +827,7 @@ R     -
 m     calls=mark
 enter -
 ## joined, failure, ended
-hint:  MESSAGES  disconnected · Example Chat                                                                                                                                      R retry · j/k move · i write
+hint:  MESSAGES  disconnected · Example Chat                                                                                                                                  Enter retry · j/k move · i write
 r     -
 +     -
 t     -
@@ -843,9 +843,9 @@ L     -
 M     -
 R     note=22 ! Example Chat is not signed in: nothing sent / 
 m     note=0 not connected / 
-enter -
+enter note=22 ! Example Chat is not signed in: nothing sent / 
 ## joined, failure retrying, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     -
 +     -
 t     -
@@ -859,9 +859,9 @@ v     -
 p     -
 L     -
 M     -
-R     -
+R     note=22 already trying again / 
 m     calls=mark
-enter -
+enter menu: Try again, Mark read past them
 ## joined, no row, live
 hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
 r     -
@@ -1277,7 +1277,7 @@ R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
 enter menu: Copy text, Read as plain text, Read the room again
 ## reading, retry notice, live
-hint:  MESSAGES  live · Example Chat                                                                                                                                              R retry · j/k move · i write
+hint:  MESSAGES  live · Example Chat                                                                                                                                          Enter retry · j/k move · i write
 r     -
 +     -
 t     -
@@ -1293,9 +1293,9 @@ L     note=22 a notice has no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter note=22 reading again… /   calls=read [{0 lab}]
 ## reading, retry notice, offline
-hint:  MESSAGES  reconnecting · Example Chat                                                                                                                                      R retry · j/k move · i write
+hint:  MESSAGES  reconnecting · Example Chat                                                                                                                                  Enter retry · j/k move · i write
 r     -
 +     -
 t     -
@@ -1311,9 +1311,9 @@ L     note=22 a notice has no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reads again once connected /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter note=22 reads again once connected /   calls=read [{0 lab}]
 ## reading, retry notice, ended
-hint:  MESSAGES  disconnected · Example Chat                                                                                                                                      R retry · j/k move · i write
+hint:  MESSAGES  disconnected · Example Chat                                                                                                                                  Enter retry · j/k move · i write
 r     -
 +     -
 t     -
@@ -1329,9 +1329,9 @@ L     note=22 a notice has no link /
 M     note=22 ! Example Chat is not signed in: nothing sent / 
 R     note=22 ! Example Chat is not signed in: nothing sent / 
 m     note=0 not connected / 
-enter -
+enter note=22 ! Example Chat is not signed in: nothing sent / 
 ## reading, failed, live
-hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                    Enter retry · d discard · e edit
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
@@ -1347,9 +1347,9 @@ L     note=22 not sent yet: no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     calls=retry joining 7
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter calls=retry joining 7
 ## reading, failed, offline
-hint:  MESSAGES  reconnecting · Example Chat · 1 unsent · 1 failed                                                                                                                R retry · d discard · e edit
+hint:  MESSAGES  reconnecting · Example Chat · 1 unsent · 1 failed                                                                                                            Enter retry · d discard · e edit
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
@@ -1365,9 +1365,9 @@ L     note=22 not sent yet: no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     calls=retry joining 7
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter calls=retry joining 7
 ## reading, failed, ended
-hint:  MESSAGES  disconnected · Example Chat · 1 unsent · 1 failed                                                                                                                R retry · d discard · e edit
+hint:  MESSAGES  disconnected · Example Chat · 1 unsent · 1 failed                                                                                                            Enter retry · d discard · e edit
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
@@ -1383,9 +1383,9 @@ L     note=22 not sent yet: no link /
 M     note=22 ! Example Chat is not signed in: nothing sent / 
 R     note=22 ! Example Chat is not signed in: nothing sent / 
 m     note=0 not connected / 
-enter -
+enter note=22 ! Example Chat is not signed in: nothing sent / 
 ## reading, failed, editing
-hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                    Enter retry · d discard · e edit
 r     -
 +     -
 t     note=22 finish or Esc the edit first / 
@@ -1401,9 +1401,9 @@ L     note=22 not sent yet: no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     calls=retry joining 7
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter calls=retry joining 7
 ## reading, failed, title
-hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                    Enter retry · d discard · e edit
 r     -
 +     -
 t     note=22 finish or Esc the thread title first / 
@@ -1419,9 +1419,9 @@ L     note=22 not sent yet: no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     calls=retry joining 7
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter calls=retry joining 7
 ## reading, failed, command line
-hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        R retry · d discard · e edit
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                    Enter retry · d discard · e edit
 r     -
 +     -
 t     note=22 finish or Esc the command first / 
@@ -1437,9 +1437,9 @@ L     note=22 not sent yet: no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     calls=retry joining 7
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter calls=retry joining 7
 ## reading, queued, live
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                             d discard · e edit
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                             Enter actions · d discard · e edit
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
@@ -1455,13 +1455,13 @@ L     note=22 not sent yet: no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     -
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Edit, Copy text, Start a thread, Copy link to message, Discard
 ## reading, sending, live
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                      Enter actions · d discard
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
-e     -
+e     note=22 can't edit it while it is being sent / 
 d     note=22 discarded; it may still be posted /   calls=discard [7]
 x     note=22 discarded; it may still be posted /   calls=discard [7]
 c     note=0 copied / 
@@ -1473,9 +1473,9 @@ L     note=22 not sent yet: no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     -
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Edit, Copy text, Start a thread, Copy link to message, Discard
 ## reading, held, live
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                     R retry the one above · d discard · e edit
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                             Enter actions · d discard · e edit
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
@@ -1491,13 +1491,13 @@ L     note=22 not sent yet: no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     calls=retry joining 7
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Try the one above again, Edit, Copy text, Start a thread, Copy link to message, Discard
 ## reading, no reply, live
-hint:  MESSAGES  live · Example Chat · 1 unsent · no reply                                                                                                                                 R retry · d discard
+hint:  MESSAGES  live · Example Chat · 1 unsent · no reply                                                                                                                           Enter actions · d discard
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
-e     -
+e     note=22 can't edit it while it is being sent / 
 d     note=22 discarded; it may still be posted /   calls=discard [7]
 x     note=22 discarded; it may still be posted /   calls=discard [7]
 c     note=0 copied / 
@@ -1509,9 +1509,9 @@ L     note=22 not sent yet: no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     calls=retry joining 7
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Try again, Edit, Copy text, Start a thread, Copy link to message, Discard
 ## reading, retry after, live
-hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                                        d discard · e edit · R in 5s
+hint:  MESSAGES  live · Example Chat · 1 unsent · 1 failed                                                                                                              Enter retry in 5s · d discard · e edit
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
@@ -1527,9 +1527,9 @@ L     note=22 not sent yet: no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     calls=retry joining 7
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter calls=retry joining 7
 ## reading, command, live
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                      Enter actions · d discard
 r     -
 +     -
 t     -
@@ -1545,9 +1545,9 @@ L     note=22 a command has no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     -
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Copy text, Discard
 ## reading, save under, live
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                      Enter actions · d discard
 r     -
 +     -
 t     -
@@ -1563,9 +1563,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     -
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Copy text, Copy link to message, Discard
 ## reading, save under, editing
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                      Enter actions · d discard
 r     -
 +     -
 t     -
@@ -1581,9 +1581,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     -
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Copy text, Copy link to message, Discard
 ## reading, save under, title
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                      Enter actions · d discard
 r     -
 +     -
 t     -
@@ -1599,9 +1599,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     -
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Copy text, Copy link to message, Discard
 ## reading, save under, command line
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                      Enter actions · d discard
 r     -
 +     -
 t     -
@@ -1617,9 +1617,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     -
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Copy text, Copy link to message, Discard
 ## reading, reaction under, live
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                                      d discard
+hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                                      Enter actions · d discard
 r     -
 +     -
 t     -
@@ -1635,9 +1635,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     -
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Copy link to message, Discard
 ## reading, sent, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     -
 +     -
 t     -
@@ -1653,9 +1653,9 @@ L     note=0 copied a link to this message /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Copy text, Copy link to message, Read the room again
 ## reading, echo, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     -
 +     -
 t     -
@@ -1671,9 +1671,9 @@ L     note=22 a command has no link /
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Copy text, Read the room again
 ## reading, gap, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     -
 +     -
 t     -
@@ -1689,9 +1689,9 @@ L     -
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter calls=page lab
+enter menu: Load them, Read the room again
 ## reading, older, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     -
 +     -
 t     -
@@ -1707,9 +1707,9 @@ L     -
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter calls=page lab
+enter menu: Load them, Read the room again
 ## reading, failure, live
-hint:  MESSAGES  live · Example Chat                                                                                                                                              R retry · j/k move · i write
+hint:  MESSAGES  live · Example Chat                                                                                                                                          Enter retry · j/k move · i write
 r     -
 +     -
 t     -
@@ -1725,9 +1725,9 @@ L     -
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter note=22 reading again… /   calls=read [{0 lab}]
 ## reading, failure, offline
-hint:  MESSAGES  reconnecting · Example Chat                                                                                                                                      R retry · j/k move · i write
+hint:  MESSAGES  reconnecting · Example Chat                                                                                                                                  Enter retry · j/k move · i write
 r     -
 +     -
 t     -
@@ -1743,9 +1743,9 @@ L     -
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reads again once connected /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter note=22 reads again once connected /   calls=read [{0 lab}]
 ## reading, failure, ended
-hint:  MESSAGES  disconnected · Example Chat                                                                                                                                      R retry · j/k move · i write
+hint:  MESSAGES  disconnected · Example Chat                                                                                                                                  Enter retry · j/k move · i write
 r     -
 +     -
 t     -
@@ -1761,9 +1761,9 @@ L     -
 M     note=22 ! Example Chat is not signed in: nothing sent / 
 R     note=22 ! Example Chat is not signed in: nothing sent / 
 m     note=0 not connected / 
-enter -
+enter note=22 ! Example Chat is not signed in: nothing sent / 
 ## reading, failure retrying, live
-hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
+hint:  MESSAGES  live · Example Chat                                                                                                Enter actions · i write · ? help · j/k move · ← rooms · Ctrl+Y select text
 r     -
 +     -
 t     -
@@ -1779,7 +1779,7 @@ L     -
 M     note=22 ! not joined, nothing sent · /join first / 
 R     note=22 reading again… /   calls=read [{0 lab}]
 m     note=22 ! not joined, nothing sent · /join first / 
-enter -
+enter menu: Read the room again
 ## reading, no row, live
 hint:  MESSAGES  live · Example Chat                                                                                      j/k move · g/G ends · Space/b page · ← rooms · ? help · i write · Ctrl+Y select text
 r     -

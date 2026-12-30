@@ -299,7 +299,7 @@ func TestPagingMoveOntoRows(t *testing.T) {
 	// Without history the rows still stop the selection, and nothing
 	// loads (C3).
 	m, asks = pagingShell(100, 40, gapView(false, nil))
-	keys(m, "esc", "k", "k", "enter", "g", "enter")
+	keys(m, "esc", "k", "k", "enter", "esc", "g", "enter", "esc") // M4.1e4: menus
 	if selKind(m) != store.RowOlder || len(*asks) != 0 {
 		t.Errorf("without history: selected %v, asks %+v", selKind(m), *asks)
 	}
@@ -356,29 +356,32 @@ func TestPagingEnter(t *testing.T) {
 		t.Fatalf("Enter on a message asked %+v", *asks)
 	}
 	// M2.4a3 B16: the first k asks ahead for the gap row in view.
-	keys(m, "k", "k", "enter")
+	keys(m, "k", "k")
+	loadByEnter(m)
 	if got := (*asks)[len(*asks)-1]; got.side != client.FromBelow || len(*asks) != 3 {
 		t.Errorf("Enter after k: %+v", *asks)
 	}
-	keys(m, "k", "j", "enter")
+	keys(m, "k", "j")
+	loadByEnter(m)
 	if got := (*asks)[len(*asks)-1]; got.side != client.FromAbove || got.from != gapFrom || got.older {
 		t.Errorf("Enter after j: %+v", *asks)
 	}
 	// The gap row failed: Enter tries again.
 	feed(m, serverMsg{0, gapView(true, gapLoad(true, 0))})
 	n := len(*asks)
-	keys(m, "enter")
+	loadByEnter(m)
 	if len(*asks) != n+1 {
 		t.Errorf("Enter on a failed row asked nothing")
 	}
-	keys(m, "g", "enter")
+	keys(m, "g")
+	loadByEnter(m)
 	if got := (*asks)[len(*asks)-1]; !got.older {
 		t.Errorf("Enter on the older row: %+v", got)
 	}
 	// The session takes it: LoadOlder of the oldest segment, LoadGap of
 	// the row (a session that is not running drops it).
 	m.loadPage = nil
-	keys(m, "enter")
+	loadByEnter(m)
 }
 
 // C7, B4: where Return sends \n (return_key = "lf", no keyboard
@@ -390,12 +393,18 @@ func TestPagingEnterReturnLF(t *testing.T) {
 	m.returnSet = returnLF
 	keys(m, "esc", "k", "k")
 	n := len(*asks)
-	keys(m, "ctrl+j")
+	keys(m, "ctrl+j", "ctrl+j") // M4.1e4: the menu, then `Load them`
+	m.menuEnter = time.Time{}
 	if len(*asks) != n+1 || (*asks)[n].from != gapFrom {
 		t.Fatalf("ctrl+j with return lf on the gap row: %+v", (*asks)[n:])
 	}
-	// A \r\n: one press, one ask.
+	// A \r\n: one press, which opens the menu and chooses nothing.
 	keys(m, "enter", "ctrl+j")
+	if len(*asks) != n+1 || m.msgMenu == nil {
+		t.Fatalf("\\r\\n asked %d times with the menu %v", len(*asks)-n-1, m.msgMenu != nil)
+	}
+	keys(m, "enter")
+	m.menuEnter = time.Time{}
 	if len(*asks) != n+2 {
 		t.Errorf("\\r\\n asked %d times, want once", len(*asks)-n-1)
 	}
@@ -417,28 +426,35 @@ func TestCRLFSelectionGapRow(t *testing.T) {
 	m.returnSet = returnLF
 	keys(m, "esc", "k", "k")
 	n := len(*asks)
+	keys(m, "ctrl+j") // M4.1e4: the menu
+	if m.msgMenu == nil || m.sawCR || m.justCR {
+		t.Fatalf("a lone \\n on the gap row: menu %v, sawCR %v, justCR %v", m.msgMenu != nil, m.sawCR, m.justCR)
+	}
 	keys(m, "ctrl+j")
+	m.menuEnter = time.Time{}
 	if len(*asks) != n+1 || m.sawCR || m.justCR {
 		t.Fatalf("a lone \\n on the gap row: %d asks, sawCR %v, justCR %v; want 1, unmarked",
 			len(*asks)-n, m.sawCR, m.justCR)
 	}
-	keys(m, "ctrl+j")
+	keys(m, "ctrl+j", "ctrl+j")
+	m.menuEnter = time.Time{}
 	if len(*asks) != n+2 {
 		t.Errorf("a \\n right after the remapped \\n: %d asks, want 2", len(*asks)-n)
 	}
 	keys(m, "enter")
 	step(m, time.Second)
 	keys(m, "ctrl+j")
-	if len(*asks) != n+4 {
-		t.Errorf("lf: Enter, then a \\n a second later: %d asks, want 4", len(*asks)-n)
+	m.menuEnter = time.Time{}
+	if len(*asks) != n+3 {
+		t.Errorf("lf: Enter, then a \\n a second later: %d asks, want 3", len(*asks)-n)
 	}
 	m.returnSet = returnCR
 	keys(m, "enter")
 	step(m, time.Second)
 	keys(m, "ctrl+j")
-	if len(*asks) != n+5 || badges(m) != "WRITE>MESSAGES" {
-		t.Errorf("cr: Enter, then a \\n a second later: %d asks, stack %s; want 5, WRITE>MESSAGES",
-			len(*asks)-n, badges(m))
+	if len(*asks) != n+3 || m.msgMenu == nil {
+		t.Errorf("cr: Enter, then a \\n a second later: %d asks, menu %v; want 3 and the menu",
+			len(*asks)-n, m.msgMenu != nil)
 	}
 }
 

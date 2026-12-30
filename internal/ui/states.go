@@ -103,8 +103,8 @@ func (m *Shell) rowsRecovery(i int, ev client.RoomRecovery) {
 		p := m.paneOf(ref)
 		p.dropFailure()
 		if ev.Phase == client.PhaseFailed {
-			// D§8.5: the server's reason, near the input; R retries.
-			m.addOwn(ref, "history unavailable: "+ev.Reason+" — R retry", true, true)
+			// D§8.5: the server's reason, near the input; Enter retries.
+			m.addOwn(ref, "history unavailable: "+ev.Reason+" — Enter to retry", true, true)
 		}
 	}
 }
@@ -245,7 +245,7 @@ func (m *Shell) localText(it *item) string {
 	case store.RowDiscarded:
 		return "earlier messages are no longer kept by the server"
 	case store.RowFailure:
-		retry := sep + "R retry"
+		retry := sep + "Enter to retry"
 		if !l.tracked {
 			retry = "" // B2: untracked, nothing retries it
 		} else if it.retrying {
@@ -525,7 +525,8 @@ func (m *Shell) retry() tea.Cmd {
 	if !s.session.Retry(m.cur.id) {
 		// N95: the queue is full, so nothing was asked: no "retrying"
 		// mark, R stays, and the notice says so, live or not.
-		return m.say("not retried: too busy; press R again", stPlain)
+		m.notTried()
+		return m.say("not retried: too busy; press Enter again", stPlain)
 	}
 	// N95: the client says how it went (RoomRecovery). Between connections
 	// Retry does nothing, as a reconnect recovers every room: no

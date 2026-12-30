@@ -15,7 +15,7 @@
                         [2m│[m [2m▏ [mbuilding the packages                                                   
                         [2m│[m                                                                           
                         [2m│[m       [33m··· history unavailable: messages after 14:00 may be missing ·[m      
-                        [2m│[m                                [33mR retry ···[m                                
+                        [2m│[m                             [33mEnter to retry ···[m                            
                         [2m│[m                                                                           
                         [2m│[m [1;31mBob[m  [2m14:30[m                                                                
                         [2m│[m [2m▏ [mpackages are up                                                         
@@ -24,7 +24,7 @@
                         [2m│[m [2m▏ [mnotes are out too                                                       
                         [2m│[m                                                                           
                         [2m│[m [1;36mapron-tui[m  [2m09:50[m                                                          
-                        [2m│[m [2m▏ [m[3;36mhistory unavailable: the history request timed out — R retry[m            
+                        [2m│[m [2m▏ [m[3;36mhistory unavailable: the history request timed out — Enter to retry[m     
 [2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
 [1m› [m                                                                                                  
 [1;44;30m WRITE [m live[2m · [mExample Chat            [2mEsc messages · Ctrl+O rooms · / commands · Ctrl+Y select text[m

@@ -38,7 +38,7 @@ func joiningShell(t *testing.T, o Options, w, h int) (*Shell, *outbox, *joinRec,
 		got.reacts = append(got.reacts, msg.String()+" "+room+" +"+strings.Join(adds, ",")+" -"+strings.Join(removes, ","))
 		return 700, nil
 	}
-	m.retryJoin = func(_ int, key uint64) { got.retries = append(got.retries, key) }
+	m.retryJoin = func(_ int, key uint64, _ client.RetryFor) bool { got.retries = append(got.retries, key); return true }
 	return m, s, rec, got
 }
 
@@ -364,7 +364,7 @@ func TestOpenToReadRefusedJoinRow(t *testing.T) {
 	}
 	m.draft = nil
 	keys(m, "up")
-	if bar := lastRow(m); !strings.Contains(bar, "R retry · d discard · e edit") {
+	if bar := lastRow(m); !strings.Contains(bar, "Enter retry · d discard · e edit") {
 		t.Errorf("selected: bar %q", bar)
 	}
 	keys(m, "R")

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -18,7 +19,7 @@ import (
 // done with it. Its rows come from offers() (offers.go), and choosing one
 // does what the row's key does.
 
-// msgMenu is the open menu: of one message, in one room, for one account
+// msgMenu is the open menu: of one row, in one room, for one account
 // (B4).
 type msgMenu struct {
 	ref  roomRef
@@ -26,6 +27,14 @@ type msgMenu struct {
 	you  writer
 	rows []msgRow
 	sel  int
+	// kind is the row's (rowKind): another kind under the same key closes
+	// the menu (M4.1e4, B12).
+	kind int
+	// signedOut: the server was already signed out when the menu opened.
+	signedOut bool
+	// held is the Enter that opened the menu, until another key or the
+	// wheel (M4.1e4, B6); zero for a tap.
+	held time.Time
 }
 
 // msgRow is a row of the menu: the action it takes, its words, which for
@@ -35,6 +44,9 @@ type msgRow struct {
 	act    action
 	words  string
 	letter string
+	// other: it sends as another account (M4.1e4, B6). reread: it reads a
+	// room open to read again.
+	other, reread bool
 }
 
 // msgMenuWidth is the box's width, with its borders, where the pane has
@@ -45,19 +57,18 @@ const msgMenuWidth = 44
 // message's.
 func (m *Shell) menuOpen() bool { return m.menu != nil || m.msgMenu != nil }
 
-// menuRowHere reports that Enter on item it opens the menu (B1): a message
-// or a notice, but for a notice that offers `R retry`. The other rows are
-// M4.1e4's.
-func (m *Shell) menuRowHere(it *item) bool { return it != nil && it.viewable() && !m.selRetry() }
-
-// openMsgMenu opens the menu on the selected item, where it has one. Not on
-// a screen too small to draw (B1).
-func (m *Shell) openMsgMenu() {
+// openMsgMenu opens the menu on the selected item; byEnter: by Enter, not
+// by a tap. Not on a screen too small to draw (B1).
+func (m *Shell) openMsgMenu(byEnter bool) {
 	it := m.selItem()
-	if m.width < minWidth || m.height < minHeight || !m.menuRowHere(it) {
+	if m.width < minWidth || m.height < minHeight || it == nil {
 		return
 	}
-	m.msgMenu = &msgMenu{ref: m.cur, key: it.key, you: m.writerIn(m.cur), rows: m.msgRows()}
+	m.msgMenu = &msgMenu{ref: m.cur, key: it.key, you: m.writerIn(m.cur), rows: m.msgRows(),
+		kind: rowKind(it), signedOut: m.servers[m.cur.srv].signedOut}
+	if byEnter {
+		m.msgMenu.held = m.clock()
+	}
 	// B2: the message and the room are your choice now.
 	m.pv.moved, m.pv.late = true, false
 	m.moved = true
@@ -67,6 +78,9 @@ func (m *Shell) openMsgMenu() {
 // offers, but for what can never be done to it (B7). `v` shows the picture
 // or the text, so its row has one of two places.
 func (m *Shell) msgRows() []msgRow {
+	if it := m.selItem(); it != nil && !it.viewable() {
+		return m.rowRows(it)
+	}
 	offered := map[action]offer{}
 	for _, o := range m.offers() {
 		offered[o.act] = o
@@ -79,7 +93,7 @@ func (m *Shell) msgRows() []msgRow {
 		if !ok || o.gone() != nil {
 			return
 		}
-		rows = append(rows, msgRow{act: a, words: words, letter: letter})
+		rows = append(rows, msgRow{act: a, words: words, letter: letter, reread: a == actRetry})
 	}
 	if w := m.foldWords(); w != "" {
 		add(actLoad, w, "")
@@ -147,8 +161,8 @@ func (m *Shell) checkMsgMenu() {
 	}
 	i := mn.ref.srv
 	it := m.selItem()
-	if m.cur != mn.ref || it == nil || it.key != mn.key || i < 0 || i >= len(m.servers) ||
-		m.servers[i].signedOut || !m.sameWriter(mn.ref, mn.you) {
+	if m.cur != mn.ref || it == nil || it.key != mn.key || rowKind(it) != mn.kind || i < 0 || i >= len(m.servers) ||
+		m.servers[i].signedOut && !mn.signedOut || !m.sameWriter(mn.ref, mn.you) {
 		m.msgMenu = nil
 		// The keys and taps meant for it do nothing for a while (B4); n and
 		// d wait as after a question that closed.
@@ -163,6 +177,10 @@ func (m *Shell) checkMsgMenu() {
 		r := &mn.rows[k]
 		words := ""
 		switch r.act {
+		case actRetry:
+			if o := m.selOut(); o != nil && !r.reread && m.retryRowShown(o) {
+				words, r.other = m.retryWords(o)
+			}
 		case actLoad:
 			words = m.foldWords()
 		case actPreview:
@@ -200,6 +218,9 @@ func meantForMenu(k string) bool {
 // msgMenuKey handles a key while the menu is open (B3, B9).
 func (m *Shell) msgMenuKey(k string) tea.Cmd {
 	mn := m.msgMenu
+	if k != "enter" && !m.isReturn(k) {
+		mn.held = time.Time{} // M4.1e4, B6: also a key handled just below
+	}
 	switch {
 	case lookupAnywhere(k) == actSwitcher:
 		m.msgMenu = nil
@@ -227,6 +248,12 @@ func (m *Shell) msgMenuKey(k string) tea.Cmd {
 	case "up", "k", "ctrl+p":
 		mn.sel = max(mn.sel-1, 0)
 	case "enter":
+		// M4.1e4, B6: a held Enter never sends as another account or
+		// marks read.
+		if r := mn.rows[mn.sel]; (r.other || r.act == actMarkRead) && !mn.held.IsZero() && m.within(mn.held, enterAgain) {
+			mn.held = m.clock()
+			return nil
+		}
 		m.menuEnter = m.clock() // B10
 		return m.chooseMsg(mn.sel)
 	default:
@@ -252,19 +279,22 @@ func (m *Shell) chooseMsg(n int) tea.Cmd {
 	row := m.msgMenu.rows[n]
 	m.msgMenu = nil
 	m.notice = nil // as at a key
-	reply, edit := m.reply, m.edit
+	reply, edit, draft := m.reply, m.edit, string(m.draft)
 	var cmd tea.Cmd
+	it := m.selItem()
 	switch {
+	case it != nil && !it.viewable():
+		cmd = m.chooseRow(row, it)
 	case row.act == actLoad:
 		if !m.toggleFold() {
 			cmd = m.say("this message no longer folds", stWarn)
 		}
-	case row.act == actRetry && !m.reading():
+	case row.reread && !m.reading():
 		cmd = m.say("only in a room not joined", stWarn)
 	default:
 		cmd, _ = m.do(row.act, row.letter, tea.KeyPressMsg{})
 	}
-	if m.reply != reply || m.edit != edit {
+	if m.reply != reply || m.edit != edit || row.act == actEditPost && string(m.draft) != draft {
 		// B17: a reply, an edit or a thread's title began, so the view stays
 		// with it. A refused one began nothing: the wait goes on.
 		m.userMoved()
@@ -341,6 +371,8 @@ func (m *Shell) msgMenuTitle(room int) sanitize.Safe {
 	switch {
 	case it == nil:
 		return sanitize.Safe{}
+	case !it.viewable():
+		return cutCells(sanitize.Line(m.rowTitle(it)), room, ell)
 	case it.notice:
 		return cutCells(sanitize.Line("notice"), room, ell)
 	case it.userID != "" && it.userID == m.youIn(m.cur):

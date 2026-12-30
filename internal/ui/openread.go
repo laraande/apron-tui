@@ -57,7 +57,7 @@ const openShortWidth = 43
 // The texts of B11 and B13.
 const (
 	unavailableText = "this server can't show rooms you haven't joined"
-	busyText        = "not read: too busy; press R again"
+	busyText        = "not read: too busy; try again"
 )
 
 // peeking reports ref the room open to read, not joined.
