@@ -118,10 +118,10 @@ A slice or a fix is built by the `brief-to-pr` workflow
 which the planner starts from slice-brief or fix-brief, step 5. The
 run does this skill's step 1 for a `.hc` scenario, steps 2 and 3,
 step 4's re-check and second code review (what they find it leaves
-unfixed, in `left`), and after the last fix a final check (`make
-check`, and `rebase.py --dry-run yes`, or `fold.py rehearse` for a
-claim it refuses, for the fold and `go test` on each commit), in
-agents. It pushes nothing, rebases nothing and opens
+unfixed, in `left`), and after the last fix, when `left` is empty, a
+final check (`make check`, and `rebase.py --dry-run yes`, or `fold.py
+rehearse` for a claim it refuses, for the fold and `go test` on each
+commit), in agents. It pushes nothing, rebases nothing and opens
 no PR. When it returns `built`, the session that started it hands
 off at once, whatever its context (below), and a fresh session does
 the rest,
@@ -203,9 +203,10 @@ What the run returned says where to start:
      handcheck` (step 1) when a `.hc` file changed since
      `checks.head`. The run's `handcheck`, when there is one, is that
      hand check, run on its `head`: the last fix's. A `final check`
-     in `not_run` (its agent did not return, or the fold was refused
-     or ran out of time: `final_check` says why) is covered by item
-     6's fold and `mark-ready.sh`; only when the refusal was a dirty
+     in `not_run` (the run skipped it because `left` holds findings,
+     its agent did not return, or the fold was refused or ran out of
+     time, which `final_check` then shows) is covered by item 6's fold
+     and `mark-ready.sh`, after the fixes; only when the refusal was a dirty
      tree, first see what `git status` lists: a file a fixer forgot to
      commit is committed, anything else goes to the user.
      Findings are triaged and fixed as step 3 says.

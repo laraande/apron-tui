@@ -8,7 +8,7 @@ export const meta = {
     { title: 'Review', detail: 'the checklist pass, the code and security reviews, the spec review where the table calls for it' },
     { title: 'Fix', detail: 'one fixer triages and fixes (pr-ready, step 3), on sonnet when no finding is code; deferred findings and questions go on' },
     { title: 'Re-check', detail: 'only when a fix changed non-test code: a re-check of the fixes, a second code review; what they find is left to the planner\'s triage, with no second fix round' },
-    { title: 'Final check', detail: 'only when a fix committed after the checks: make check and rebase.py --dry-run yes on the last fix; red: one fix round, red again ends the run; a refusal: neither' },
+    { title: 'Final check', detail: 'only when a fix committed after the checks and the last reviews left no finding: make check and rebase.py --dry-run yes on the last fix; red: one fix round, red again ends the run; a refusal: neither' },
     { title: 'Hand check', detail: 'only when a fix committed after the checks: make handcheck again if a .hc file changed since; red ends the run' },
   ],
 }
@@ -354,9 +354,23 @@ async function fix(found, what, code) {
 // again. A red one ends the run `red`, as red checks do. One red by a
 // refusal alone starts no fix round and ends nothing: the fold was not
 // checked, so it is in `not_run`, as a dead one is, with its result kept.
+// With findings in `left` it is not started and is in `not_run` too: pr-ready
+// may fix some, and runs the same checks after that (#754).
 async function afterFixes() {
   const last = out.fixes.filter(f => f.name !== 'fix checks').pop()
   if (!last || last.head === checks.head) return out
+  if (out.left.length) { log('final check: not run, findings are left to pr-ready'); out.not_run.push('final check') }
+  else if (!await finalCheck()) return out
+  phase('Hand check')
+  const hc = await agent(handcheckPrompt(checks.head), { label: 'hand check', phase: 'Hand check', model: 'sonnet', schema: HANDCHECK })
+  out.handcheck = hc
+  if (!hc) { out.not_run.push('hand check'); return out }
+  if (hc.ran && !hc.passed) return end('red', 'handcheck', 'the hand check is red after the review fixes')
+  return out
+}
+
+// The final check and its one fix round; false when it ended the run.
+async function finalCheck() {
   phase('Final check')
   const FINAL_OPTS = { label: 'final check', phase: 'Final check', model: 'sonnet', schema: FINAL }
   let final = await agent(finalCheckPrompt(), FINAL_OPTS)
@@ -364,7 +378,7 @@ async function afterFixes() {
     log('final check red: one fix round')
     out.final_check = final
     const f = await agent(fixFinalPrompt(final), { label: 'fix final check', phase: 'Final check', agentType: 'builder', schema: FIXES })
-    if (!f) return end('stopped', 'final check', 'the final check is red and its fixer did not return')
+    if (!f) { end('stopped', 'final check', 'the final check is red and its fixer did not return'); return false }
     out.fixes.push({ name: 'fix final check', ...f }); ask(f)
     final = await agent(finalCheckPrompt(), FINAL_OPTS)
   }
@@ -372,14 +386,9 @@ async function afterFixes() {
   else {
     out.final_check = final
     if (onlyRefused(final)) { log('final check: refused, so not run'); out.not_run.push('final check') }
-    else if (!final.green) return end('red', 'final check', 'the final check is red after one fix round')
+    else if (!final.green) { end('red', 'final check', 'the final check is red after one fix round'); return false }
   }
-  phase('Hand check')
-  const hc = await agent(handcheckPrompt(checks.head), { label: 'hand check', phase: 'Hand check', model: 'sonnet', schema: HANDCHECK })
-  out.handcheck = hc
-  if (!hc) { out.not_run.push('hand check'); return out }
-  if (hc.ran && !hc.passed) return end('red', 'handcheck', 'the hand check is red after the review fixes')
-  return out
+  return true
 }
 
 const bad = badArgs()
