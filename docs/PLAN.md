@@ -75,13 +75,13 @@ lane starts once the one before it there is merged. This order, not the
 tables', is the build order:
 
 - **Messages:** M4.1e4, M4.1e3.
-- **Input and files:** M4.1b, M4.2a, M4.2b, M4.1c, M4.1d.
+- **Input and files:** M4.1b, M4.2a1, M4.2a2, M4.2a3, M4.2b, M4.1c, M4.1d.
 
 M4.1d also waits for M4.1e3, since M4.1d is the last slice that moves keys
 and closes the key review. A slice that is split puts its new part in its
 lane too, right after the first. A session works in one lane only, and bugs
 still come before the next slice of either (MAINTAINING.md, "Scheduling").
-Once M4.1e4, M4.1e3, M4.1b and M4.2a are merged, the user looks at the
+Once M4.1e4, M4.1e3, M4.1b and M4.2a3 are merged, the user looks at the
 conflicts and the cost, and keeps the lanes or goes back to one slice at a
 time; until that is decided, the lanes go on.
 
@@ -917,6 +917,9 @@ file to the terminal's host and type its path there. M4.2 corrects D§8.7, and
 changes two more of its rules: an attached file is sent without the question,
 since its name and size are in view (the mockup's decision 6), and a message
 may hold several files (decision 7). `/upload` with a typed path still asks.
+Trying a failed upload again always posts the file as a new message, also
+where its caption stayed in the first one (the user, 2026-12-29): D§8.7's
+saves that add an `upload` to the same message are not built.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
@@ -934,7 +937,9 @@ may hold several files (decision 7). `/upload` with a typed path still asks.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M4.2a** `/upload` | D§8.7's steps: the checks on the file, the question, the write, progress, cancel and failures, whose errors hold no URL path or query | item 6a, item 7 (the write), [S-M7] for the PUT | planned | |
+| **M4.2a1** the file and the write | `/upload`, split in three before the build (the user, 2026-12-29). What it needs below the screen, by tests alone: a file opened once and checked (an ordinary one, never one of apron-tui's own), its type, the server's size and type limits, the write URLs in a message's result, and the one `PUT`, to the server's own origin, whose errors hold no URL path or query. `/upload` still says that it comes with M4 | item 7 (the write), [S-M7] for the PUT | in review; brief `docs/briefs/M4.2a1.md` | #757 |
+| **M4.2a2** `/upload` sends | Right after a1. The command, the question, the message with its `upload`, the progress on its row, a failure row with the reason, and `/quit` asking while one runs; a file over the server's limits is refused before the message is sent. Corrects D§8.7 on dropped files | item 6a (but what a3 has) | planned | |
+| **M4.2a3** when it goes wrong | Right after a2, before M4.2b. Cancelling, waiting for the server's word and an unknown outcome, removing what a failed upload leaves behind, trying again as a new message, and `write_origins` for a server with another upload host | the rest of item 6a | planned | |
 | **M4.2b** attach by drop or paste | A paste that is only paths of existing files attaches them to the draft, shown above the text: a picture at once, any other file after a question; `Enter` sends them with the text as the caption, in one message of at most 10 files, and asks first when more than three are attached, since not all of them show. First check what rex types for a dropped file | extends item 6a | planned | |
 
 ## Next

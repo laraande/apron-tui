@@ -1,9 +1,15 @@
-// Package safeget is the one HTTPS GET of a media URL that a server names
-// (docs/DESIGN.md §9.5): the server's own origin and those it lists for its
-// media (ext:media) only, no credentials, no redirect, no proxy, nothing
-// retried or unpacked, within a size and a time. No error of it holds a URL
-// (§9.6, S-M7); a failure's text is fixed words that hold nothing from the
-// server but the status number. It imports only internal/addr.
+// Package safeget holds the HTTPS requests to a URL that a server names
+// (docs/DESIGN.md §9.5): the one GET of a media URL, and the one PUT of a
+// file to a write_url (put.go).
+//
+// The GET: the server's own origin and those it lists for its media
+// (ext:media) only, no credentials, no redirect, no proxy, nothing retried or
+// unpacked, within a size and a time. No error of it holds a URL (§9.6,
+// S-M7); a failure's text is fixed words that hold nothing from the server
+// but the status number. The PUT goes to the server's own origin only, its
+// errors hold no path or query of the URL, and the server's reason for a
+// refusal is kept apart from the error's text. It imports only internal/addr
+// and, to tell how that reason will read, internal/sanitize.
 package safeget
 
 import (

@@ -1,6 +1,7 @@
 // Package safeopen opens and reads the files the commands read (config and
 // state files) without waiting on a named pipe and without reading more
-// than a limit (docs/DESIGN.md §9.6). A leaf: it imports nothing of this
+// than a limit (docs/DESIGN.md §9.6). internal/sendfile opens the file that
+// /upload sends with Open too (§8.7). A leaf: it imports nothing of this
 // module. The callers keep their own rules for owner and mode, and wrap
 // its errors with their own prefix.
 package safeopen
@@ -82,6 +83,10 @@ func check(path string, fi fs.FileInfo) error {
 	return nil
 }
 
+// readFlags are how Open opens: without waiting, and without taking a
+// terminal as the controlling one.
+const readFlags = os.O_RDONLY | syscall.O_NONBLOCK | syscall.O_NOCTTY
+
 // Open opens path for reading and returns its descriptor and info. With
 // follow it follows a symlink (a Stat first); without, it refuses one
 // (an Lstat first, and O_NOFOLLOW) with ErrSymlink. A file that is not
@@ -90,11 +95,12 @@ func check(path string, fi fs.FileInfo) error {
 // Stat is opened with O_NONBLOCK, which keeps a named pipe's open from
 // waiting, and refused by the check on the descriptor before anything is
 // read. For a regular file the flag is cleared before it is read. A
+// terminal never becomes the controlling one (O_NOCTTY). A
 // missing file is an error that matches fs.ErrNotExist.
 func Open(path string, follow bool) (*os.File, fs.FileInfo, error) {
 	var fi fs.FileInfo
 	var err error
-	flags := os.O_RDONLY | syscall.O_NONBLOCK
+	flags := readFlags
 	if follow {
 		fi, err = os.Stat(path)
 	} else {
