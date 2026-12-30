@@ -177,8 +177,9 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - `internal/signin` — the sign-in flow of `login` and the UI: prompts,
   keys, the page, storing the account. `cmd` keeps the flags.
 - `internal/persist` — checkpoints and read cursors on disk. `internal/config` — config + flags.
-  `internal/safeopen` — the one opener of config and state files and of a
-  file to send, and capped reader of the first two (a leaf).
+  `internal/safeopen` — the one opener of config and state files, of a
+  file to send and of the draft's file back from the editor, and capped
+  reader of the first two (a leaf).
 - `internal/safeget` — the one GET of a media URL that a server names, and
   the one PUT of a file to a `write_url`.
   `internal/sendfile` — the file `/upload` sends: opened once and checked

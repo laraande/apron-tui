@@ -148,6 +148,8 @@ const (
 	actUndo        // the last step
 	// /upload <path> [caption] (slice M4.2a4).
 	actUpload
+	// The input's text in your editor (slice M4.1d2).
+	actDraftEditor
 )
 
 // scope is where a key has its binding.
@@ -523,6 +525,10 @@ var bindings = []row{
 	{act: actDeleteToStart, name: "Edit the input", wrap: true, keys: []binding{always("ctrl+u", inInput)}, works: true, help: "Delete to the start of the line"},
 	{act: actPutBack, name: "Edit the input", wrap: true, keys: []binding{always("ctrl+y", inInput)}, works: true, help: "Put back what was deleted"},
 	{act: actUndo, name: "Edit the input", wrap: true, keys: []binding{always("ctrl+z", inInput)}, works: true, help: "Undo"},
+	// Slice M4.1d2, B1, B15. Ctrl+X is the first of two keys, Ctrl+E the
+	// second (editorKey; helpKeyName draws both): the table has no form for
+	// that.
+	{act: actDraftEditor, name: "Edit the input", wrap: true, keys: []binding{always("ctrl+x", inInput), always("ctrl+g", inInput)}, works: true, help: "Write in your editor"},
 	{act: actSetReturn, name: "Return key", commands: []string{"/set return"}, works: true, help: "What Return does: cr, or lf where it sends \\n", fallback: falls(fallSet, "/set")},
 	{act: actAddServer, name: "Add a server", commands: []string{"/add-server"}, works: true, help: "Sign in to the server at <address>", fallback: falls(fallNone, "/add-server")},
 	{act: actRedraw, name: "Redraw", keys: []binding{always("ctrl+l", anywhere)}, works: true, help: "Redraw the screen"},

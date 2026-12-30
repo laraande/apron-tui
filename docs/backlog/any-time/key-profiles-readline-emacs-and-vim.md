@@ -4,21 +4,22 @@
 - **What:** the default bindings (docs/DESIGN.md §8.3) take keys that
   readline and Emacs users type without thinking: `Ctrl+K` with no text after
   the cursor (switcher; readline: nothing, or Emacs's join with the next line),
-  `Ctrl+H`, `Ctrl+T`. `Ctrl+G` (Emacs's cancel) is unbound; `Ctrl+A`, `Ctrl+E`
-  and `Ctrl+W` (slice M4.1b), and `Ctrl+K` with text after the cursor, `Ctrl+U`
-  and `Ctrl+Y` (slice M4.1d1), edit as in a shell. Bindings cannot be changed
-  in the config yet (DESIGN §8.3 says they can: this item, or a smaller one
-  before it, builds that, one binding at a time).
+  `Ctrl+H`, `Ctrl+T`, `Ctrl+G` (Emacs's cancel; in the input it opens your
+  editor, slice M4.1d2); `Ctrl+A`, `Ctrl+E` and `Ctrl+W` (slice M4.1b),
+  `Ctrl+K` with text after the cursor, `Ctrl+U` and `Ctrl+Y` (slice M4.1d1),
+  and `Ctrl+X` `Ctrl+E` (slice M4.1d2) work as in a shell. Bindings cannot be
+  changed in the config yet (DESIGN §8.3 says they can: this item, or a smaller
+  one before it, builds that, one binding at a time).
 - **Proposal:** a named profile in the config, `keys = "default"`,
   `"emacs"` or `"vim"`, that sets the whole binding table at once: for
   `emacs`, readline editing in the input, `Ctrl+G` as a second `Esc` that
   only closes and cancels (rules 1 and 2 of the `Esc` rule, never entering
-  selection mode), and the actions moved off those keys onto other keys
-  or slash commands; for `vim`, today's table plus vim's habits in
-  selection mode. A profile may also say whether the badge shows while
-  typing (Emacs users expect no `WRITE` badge; asked on the M2.2b
-  mockup, 2026-12-03). Single bindings in the config still override the
-  profile.
+  selection mode) in place of the editor, which keeps `Ctrl+X` `Ctrl+E`, and
+  the actions moved off those keys onto other keys or slash commands; for
+  `vim`, today's table plus vim's habits in selection mode. A profile may also
+  say whether the badge shows while typing (Emacs users expect no `WRITE`
+  badge; asked on the M2.2b mockup, 2026-12-03). Single bindings in the config
+  still override the profile.
 - **Why later:** the user chose to backlog it during the M2.2b mockup
   review (2026-12-03). The default table (M2.2b, #47) and the input
   editing keys (M2.3, #116) it waited for are done; that choice alone

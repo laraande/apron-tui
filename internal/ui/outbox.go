@@ -1181,11 +1181,11 @@ func (m *Shell) dropOut(i int, key uint64) {
 func (m *Shell) quit() tea.Cmd {
 	n, _, _, _ := m.unsent()
 	if n == 0 && m.uploading() == 0 || (m.confirm != nil && m.confirm.quit) {
-		return tea.Quit
+		return m.endNow()
 	}
 	prev := m.confirm
 	q := &confirmState{quit: true,
-		yes: func() tea.Cmd { return tea.Quit },
+		yes: m.endNow,
 		no: func() tea.Cmd {
 			if prev != nil && !prev.dropped {
 				m.ask(prev)
