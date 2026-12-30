@@ -373,9 +373,10 @@ connection in a run that the server answers; later ones replace it in the log.
 
 `Ctrl+C` quits (except while the Preferences' editor runs: there it goes to
 the editor; and at a yes/no question that any key but `y` answers no, which
-are those of `y`, `d`, `/invite`, `/remove` and `/leave`, and the one before a
-message, a reaction, an edit, a deletion or a new thread joins a room: there it
-answers no), `Ctrl+T` reconnects at once instead of waiting, `Ctrl+L` redraws.
+are those of `y`, `d`, `/invite`, `/remove`, `/leave` and `/upload`, and the
+one before a message, a reaction, an edit, a deletion or a new thread joins a
+room: there it answers no), `Ctrl+T` reconnects at once instead of waiting,
+`Ctrl+L` redraws.
 
 `/reconnect` in the input does what `Ctrl+T` does; when no server is waiting
 to reconnect it says so and keeps the line.
@@ -459,6 +460,9 @@ While it is open:
   when the server confirmed your join but has not listed the room yet,
   `! #ops is not listed yet, nothing sent`; when you are signed out or the
   session has ended, that you are not signed in or not connected.
+- `/upload` works there too: its question asks to join the room and send the
+  file, or, while a join is already on its way, only to send it ([Sending a
+  file](#sending-a-file-upload)).
 - Reading, copying (`y`, `c`, `Copy link to message`), the `v` and `o` views,
   [image previews](#image-previews) (`p`), `/join <name>`, `/create`,
   `/create-private`, `/nick`, `/status`, `/read all`, `/help` and apron-tui's
@@ -2019,7 +2023,8 @@ one has waited for the server for a few seconds. A message the server took but
 did not send back shows as `sent · it shows here when the room reloads`.
 
 `Ctrl+C` with unsent messages asks in the status bar `quit and drop 2 unsent?
-y/N`; a second `Ctrl+C` quits too, and the unsent messages are lost.
+y/N`; a second `Ctrl+C` quits too, and the unsent messages are lost. It asks
+too while a file is being written ([Sending a file](#sending-a-file-upload)).
 
 ### Pasting
 
@@ -2196,26 +2201,26 @@ discard`.
 ### Commands
 
 A line that starts with `/` is a command (not while you edit a message: see
-[Editing](#editing)). The commands that run in apron-tui are
-`/add-server <address>` ([Adding a server](#adding-a-server)), `/read` and
-`/read all` ([Unread messages](#unread-messages)), `/reconnect` (as `Ctrl+T`:
-[Other keys](#other-keys)), `/refresh` (reads a room you have not joined
-again: [Reading without joining](#reading-without-joining); in any other room
-it says `only in a room not joined`), `/mouse` (as `Ctrl+Y`:
-[Mouse](#mouse)), `/prefs`
+[Editing](#editing)). The commands that run in apron-tui are `/add-server
+<address>` ([Adding a server](#adding-a-server)), `/read` and `/read all`
+([Unread messages](#unread-messages)), `/reconnect` (as `Ctrl+T`: [Other
+keys](#other-keys)), `/refresh` (reads a room you have not joined again:
+[Reading without joining](#reading-without-joining); in any other room it says
+`only in a room not joined`), `/mouse` (as `Ctrl+Y`: [Mouse](#mouse)), `/prefs`
 (the [Preferences](#preferences-f2), as `F2`), `/keys` (the help, as `?` or
 `F1`), `/log` (opens the [server panel](#server-panel-f3), as `F3`), `/quit`
-(as `Ctrl+C`, with its question when messages are unsent), `/nick` ([Your
-name](#your-name-nick)), `/status`, `/mute` and `/unmute` ([Notifications and
-status](#notifications-and-status); on a server whose server frame lists no
-`status` but that takes commands, these three go to the server as commands
-instead, and a mute or status it sends back is not shown or applied), `/join`,
-`/leave`, `/create`, `/create-private`, `/thread`, `/rename`, `/topic`,
-`/invite` and `/remove` ([Rooms](#rooms)), and `/set return lf` (and
-`/set return cr`), for a terminal where Return makes a new line instead of
-sending (some phone keyboards send `Ctrl+J`'s byte for Return; the status bar
-then says `Return made a new line? /set return lf`). It lasts until apron-tui
-quits; `return_key` in [Settings](CONFIGURATION.md#settings) keeps it.
+(as `Ctrl+C`, with its question when messages are unsent or a file is being
+written), `/nick` ([Your name](#your-name-nick)), `/status`, `/mute` and
+`/unmute` ([Notifications and status](#notifications-and-status); on a server
+whose server frame lists no `status` but that takes commands, these three go to
+the server as commands instead, and a mute or status it sends back is not shown
+or applied), `/join`, `/leave`, `/create`, `/create-private`, `/thread`,
+`/rename`, `/topic`, `/invite` and `/remove` ([Rooms](#rooms)), `/upload`
+([Sending a file](#sending-a-file-upload)), and `/set return lf` (and `/set
+return cr`), for a terminal where Return makes a new line instead of sending
+(some phone keyboards send `Ctrl+J`'s byte for Return; the status bar then says
+`Return made a new line? /set return lf`). It lasts until apron-tui quits;
+`return_key` in [Settings](CONFIGURATION.md#settings) keeps it.
 
 Any other line that starts with `/` goes to the server as a command, with its
 line breaks, in the room in view: `/help`, say, which asks the server for its
@@ -2287,7 +2292,92 @@ Start a line with `//` to send a message that starts with `/`.
 After a sign-out or a closed session, a message, a command and `/nick` send
 nothing and keep the line: the bar says `<server> is not signed in: nothing
 sent` (`/read` says `not connected`), and a bare `/help` opens the local help.
-`/upload` and `/notify` come in a later version.
+`/notify` comes in a later version.
+
+### Sending a file: `/upload`
+
+`/upload <path> [caption]` sends a file of the machine apron-tui runs on to the
+room in view. It is never sent as a command, on any server, so the path stays
+on your machine. In the `/` list, `Enter` on it puts `/upload ` in the input;
+with `/upload` typed in full, `Enter` runs the line, which says that it needs a
+file.
+
+```text
+/upload ~/shot.png
+/upload 'my shot.png' the graph from **today**
+/upload ~/My\ Pictures/shot.png
+```
+
+The path is the first word after the command, read as a shell reads it:
+`'…'` keeps everything as it is, `"…"` keeps everything but `\"` and `\\`, and
+outside quotes `\` takes the next character. Quotes may start and end inside
+the word. A relative path starts from the directory apron-tui started in, and
+`~/` is your home directory. The rest of the line is the caption: a message's
+text, with markdown, mentions and the reply you have waiting. The `@`, `#` and
+`:` lists open in the caption, never in the path. On the [line for one
+command](#a-command-with-a-draft-in-the-input) no reply goes with it. A path
+that rex pastes when you drop a file on the window works when rex has copied
+the file to this machine.
+
+The file is opened and checked first; the bar says `looking at shot.png…`
+meanwhile, and changing the line or the room ends that. Then the status bar
+asks, every time:
+
+```text
+send shot.png (2.1 MB) to #general? y/N
+```
+
+`y` sends; any other key says `nothing sent` and keeps the line (keys in the
+first half second do nothing, but `Ctrl+C` is a no at once; `Ctrl+J` does
+nothing where the terminal tells it from `Enter`). When the file opened is not
+at the path typed (a symlink), the question names the real file too: `send
+shot.png (→ /home/ada/pics/a.png, 2.1 MB) to #general? y/N`. In a [room you
+have not joined](#reading-without-joining) it asks `join #ops and send shot.png
+(2.1 MB)? y/N`, or, while a join is already on its way, only `send shot.png
+(2.1 MB) to #ops? y/N`. A narrow bar cuts the names, not the size; one too
+narrow for 4 cells of each name (about 30 columns) cuts the question at its
+end. The question waits while a menu, a list, the help or another question is
+open, or the keys are on the messages or the sidebar.
+
+After a `y` the line goes to the [input history](#writing) and the message
+waits in the outbox like any other, drawn as the caption over `▤ shot.png
+(2.1 MB)`; `e` on an unsent one puts your `/upload` line back, and `d`
+discards it. The message is posted first and the file written after it, so its
+card says `uploading…` for a while.
+
+Nothing is sent, and the line stays, when:
+
+- you are signed out (`<server> is not signed in: nothing sent`) or not
+  connected (`not connected, nothing sent`);
+- the server takes no files (`this server doesn't take files`), or it is
+  reached by `ws://` from another machine (`can't send a file: the connection
+  to <server> is not secure`);
+- the file can't be opened or is not a regular file (a directory, `/dev/null`),
+  or is one of apron-tui's own config or state files;
+- the server doesn't take its type (`shot.png: the server doesn't take this
+  type of file (image/png)`) or its size (`shot.png is too large for the
+  server: at most 2.0 MB`);
+- the line can't be read: `/upload needs a file, for example /upload
+  ~/shot.png`, `/upload: a quote is not closed` or `/upload: nothing follows
+  the \`.
+
+At the `y` the connection, what the server takes and its limits are looked at
+again, and `nothing sent: …` says if the account or the room changed meanwhile.
+The file is not: what goes is the file opened at `Enter`, also when another one
+has its path by then. A server that stops taking the file before the message is
+written fails its row (`failed: this server doesn't take files now`, with `it
+may have been posted already` when it may have been).
+
+If writing the file fails, the status bar says so, whatever room you are in:
+`shot.png was not sent: the server says 413: …`, `shot.png may not have been
+sent: no answer from the server`, or `2 uploads failed; the last: …`. A narrow
+bar cuts the file's name, and the room's, so that you see what happened. There
+is no progress row, cancel or retry yet: send the file again with a new
+`/upload`.
+
+Quitting while a file is being written asks `quit and stop 1 upload? y/N`, or
+`quit, drop 2 unsent and stop 1 upload? y/N` with unsent messages. It closes by
+itself when nothing is left to lose.
 
 ### A command with a draft in the input
 
@@ -2418,8 +2508,8 @@ line as typed). In a short terminal, a list with room for one row leaves the
 
 A server command whose first word is one apron-tui always runs itself (`/keys`,
 `/log`, `/quit`, `/mouse`, `/reconnect`, `/refresh`, `/read`, `/add-server`,
-`/nick`),
-`/upload`, `/notify` or `/set return` is not listed; `/help`, `/status`,
+`/nick`, `/upload`),
+`/notify` or `/set return` is not listed; `/help`, `/status`,
 `/mute`, `/unmute`, `/join`, `/create`, `/create-private`, `/thread`, `/leave`,
 `/rename`, `/topic`, `/invite` and `/remove` show once, as apron-tui's; other
 forms, such as `/set` and `/help topics`, are listed. A name with characters
@@ -2443,7 +2533,8 @@ from an earlier connection.
 
 Typing `#` at the start of a word (the start of the draft, or after anything
 but an ASCII letter or digit, or another `#`: `(#ops` and `see #ops` open it,
-`tag#ops` does not; a paste never opens it) opens the same kind of list,
+`tag#ops` does not; a paste never opens it, nor does the path of an
+[`/upload`](#sending-a-file-upload)) opens the same kind of list,
 titled `rooms`, above the input at the `#`: the joined rooms and threads of
 the server in view, in the sidebar's order, each as `#room_id` and its name.
 
@@ -2480,8 +2571,8 @@ an `@` inside a URL do not; a paste never opens it) opens a list titled
 `people`, above the input at the `@`: the members of the room in view, except
 you, each as `@user_id` and, dim, their name (left out when it is the ID, case
 ignored, or shows nothing). In a public thread its parent's members are listed
-too. In a room you have not joined it opens in a message or an edit only, with
-the people [a message there can
+too. In a room you have not joined it opens only in a message, an edit or the
+caption of an `/upload`, with the people [a message there can
 mention](#posting-in-a-room-you-have-not-joined).
 
 A person matches when their ID or their name starts with what you typed after
@@ -2490,16 +2581,16 @@ the `@`, ignoring case (`@bo` finds `bob`, `bobby` and, by her name, `u_42`
 then IDs that start with it, then names, and at most 200 are listed.
 
 The list opens in a message, in a line sent to the server as a command (`/kick
-@bo`) and in `/remove`, not in `/invite` or in a command apron-tui runs itself
-(`/topic`, `/nick`, ...). `Enter` puts `@user_id` and a space in place of the
-word and sends nothing; the token is then drawn in cyan as a mention, and a
-`@user_id` typed in full, your own too, sends with `Enter`. The keys, `Esc`,
-`Tab`, a paste, a cursor move and a recalled draft are those of the `#` list.
-In a message or an edit, an `@user_id` inside an escape that is drawn as `␛`
-(such as one written `&#27;]0;…`) stays plain and pings no one. One like that
-with no end takes the rest of its line, up to the next escape, so an
-`@user_id` there is inside it too. A line sent as a command keeps every
-`@user_id`.
+@bo`), in `/remove` and in the caption of an `/upload`, not in `/invite` or in
+another command apron-tui runs itself (`/topic`, `/nick`, ...). `Enter` puts
+`@user_id` and a space in place of the word and sends nothing; the token is
+then drawn in cyan as a mention, and a `@user_id` typed in full, your own too,
+sends with `Enter`. The keys, `Esc`, `Tab`, a paste, a cursor move and a
+recalled draft are those of the `#` list. In a message or an edit, an
+`@user_id` inside an escape that is drawn as `␛` (such as one written
+`&#27;]0;…`) stays plain and pings no one. One like that with no end takes the
+rest of its line, up to the next escape, so an `@user_id` there is inside it
+too. A line sent as a command keeps every `@user_id`.
 
 An ID that looks like another person's (`alice` and `aIice`) is marked `[≈]`
 (`[~=]` with `--ascii`) and says `looks like @…`; each inserts its own ID. One
@@ -2509,7 +2600,8 @@ it inserts nothing and says why in the status bar.
 ### Completing an emoji: `:`
 
 Typing `:` at the start of the draft or after anything but an ASCII letter or
-digit (`(:ta` and `::ta` open it, `10:30` and `https:` do not) and then two
+digit (`(:ta` and `::ta` open it, `10:30` and `https:` do not, nor does one in
+the path of an [`/upload`](#sending-a-file-upload)) and then two
 characters of `a-z`, `0-9`, `_`, `+` or `-` opens a list titled `emoji`, above
 the input at the `:`, of the emoji whose names match (`:ta` lists `:tada:` and
 `:taco:`); `Tab` opens it after one character.

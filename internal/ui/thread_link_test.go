@@ -292,6 +292,7 @@ func TestThreadLinkCommands(t *testing.T) {
 		"/create-private": "/create-private Ops room", "/thread": "/thread Next", "/leave": "/leave",
 		"/rename": "/rename Other", "/topic": "/topic words", "/invite": "/invite @bob",
 		"/remove": "/remove @bob", "/log": "/log", "/mute": "/mute", "/unmute": "/unmute", "/status": "/status dnd",
+		"/upload": "/upload a.png",
 	}
 	setup := func(t *testing.T, word string, reply bool) *Shell {
 		t.Helper()
@@ -337,8 +338,9 @@ func TestThreadLinkCommands(t *testing.T) {
 				}
 				joinLineRun(m, line)
 				// /refresh is refused in a room I have joined, so its line and
-				// any reply stay (M4.1e1, B7).
-				refused := word == "/refresh"
+				// any reply stay (M4.1e1, B7). /upload's line stays until its
+				// question's y, and the reply with it (M4.2a4, B3, B15).
+				refused := word == "/refresh" || word == "/upload"
 				if d := linkOf(m, depRef); word != "/leave" && reply {
 					wantLink(t, word, m, depRef, bobID)
 				} else if d != nil && !refused {

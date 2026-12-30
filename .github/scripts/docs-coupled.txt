@@ -21,6 +21,7 @@
 #
 # hooktest.py --since (make check) reads this list too: it skips the hook
 # tests for a changed doc that is not `full`, and runs the doc's command.
+# rebase.py runs the commands for a docs-only commit, through docs-only.sh.
 
 # Test data: which tests read it varies (first, so no
 # command line below shadows it).

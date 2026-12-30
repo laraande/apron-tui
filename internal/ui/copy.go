@@ -162,6 +162,9 @@ func (m *Shell) copyText(it *item) string {
 		return m.copyDrawn(it)
 	case it.out.sent:
 		text, _ := bodyText(it.m.Body)
+		if f := it.out.file; f != nil {
+			return m.fileCopy(text, f) // M4.2a4, B16
+		}
 		return typedPost(text)
 	}
 	e := it.out.e
@@ -180,6 +183,8 @@ func (m *Shell) copyText(it *item) string {
 		return m.copyDrawn(it)
 	case isCommandEntry(e):
 		return e.Command.Text
+	case e.Post.File != nil:
+		return m.fileCopy(e.Post.Text, e.Post.File) // M4.2a4, B16
 	}
 	return typedPost(e.Post.Text)
 }

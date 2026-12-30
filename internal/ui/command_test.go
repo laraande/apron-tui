@@ -523,10 +523,11 @@ func TestCommandKeysAndQuit(t *testing.T) {
 	}
 }
 
-// C16 (B13): /upload and /notify are kept back until M4: never sent, the
-// draft kept and not saved, a line break inside does not change that.
+// C16 (B13): /notify is kept back until M4: never sent, the draft kept and
+// not saved, a line break inside does not change that. (/upload runs here
+// since slice M4.2a4: upload_test.go.)
 func TestCommandKeptBackUntilM4(t *testing.T) {
-	for _, line := range []string{"/upload ./a.png", "/notify on", "/upload", "/upload\nx", "/notify\n"} {
+	for _, line := range []string{"/notify on", "/notify", "/notify\nx", "/notify\n"} {
 		m, s := outShell(Options{}, 100, 30)
 		m.draft = []rune(line)
 		keys(m, "enter")

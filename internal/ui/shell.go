@@ -115,6 +115,10 @@ type Options struct {
 	// LinksOff is config.toml's terminal_links = false: no address is
 	// written as a terminal link (termlinks.go, slice M3.10l, B9).
 	LinksOff bool
+	// Files opens the file /upload sends (upload.go, slice M4.2a4); nil:
+	// no file can be sent. A reload of the settings keeps it. (A pointer
+	// keeps Options comparable.)
+	Files *Files
 	// Accounts signs in from inside the UI and connects the servers it
 	// asked about (signin.go, slice M2.3d2); nil: neither.
 	Accounts *Accounts
@@ -263,6 +267,13 @@ type server struct {
 	// it (typing.go, slice M3.9b1).
 	typing     client.Typing
 	typingKept typingKept
+
+	// takesFiles: the latest server frame has embed:upload, and limits
+	// its limits on uploads; uploads are the writes that run, as the last
+	// OutboxChanged said (upload.go, slice M4.2a4).
+	takesFiles bool
+	limits     proto.UploadLimits
+	uploads    []client.Upload
 
 	// idle is what its session was last handed of the terminal
 	// (unread.go, slice M3.9a); nil before.
@@ -415,6 +426,15 @@ type Shell struct {
 	// deleteSave stands in for the session's DeleteMessage in tests
 	// (delete.go, M3.5a3).
 	deleteSave func(i int, base store.Message) (uint64, error)
+	// look is the /upload under way, nil for none, lookSeq counts them,
+	// uploadNotes are the messages with a file in an outbox or being
+	// written, and uploadFails the writes that failed and are not said yet,
+	// lastFail the last of them (upload.go, slice M4.2a4).
+	look        *uploadLook
+	lookSeq     uint64
+	uploadNotes map[replyCopyKey]*uploadNote
+	uploadFails int
+	lastFail    uploadFailure
 	// move is the move whose picker is open, moveSave stands in for the
 	// session's MoveMessage in tests, and movedWait are the moves that
 	// are done and whose message the view still holds (move.go, M3.5a4).
@@ -960,8 +980,9 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.saveActive()
 	m.settleInput()
 	m.compSync()
-	m.handRooms()  // the unknown `#room_id`s now on screen (M3.10e)
-	m.handQuotes() // the linked messages of what is laid out (M3.10m)
+	cmd = tea.Batch(cmd, m.settleUpload()) // M4.2a4: after the popup, which holds it
+	m.handRooms()                          // the unknown `#room_id`s now on screen (M3.10e)
+	m.handQuotes()                         // the linked messages of what is laid out (M3.10m)
 	m.reportIdle()
 	m.reportTyping()
 	if t := m.attendTimer(); t != nil {
@@ -1082,6 +1103,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		}
 	case serverMsg:
 		return m.event(msg)
+	case uploadLookedMsg:
+		return m.uploadLooked(msg)
 	case outTickMsg:
 		m.outTicking = false // Update asks for the next
 	case loadTickMsg:

@@ -142,6 +142,8 @@ const (
 	actWordRight
 	actDeleteWord  // the word before the cursor
 	actDeleteAfter // the character after it
+	// /upload <path> [caption] (slice M4.2a4).
+	actUpload
 )
 
 // scope is where a key has its binding.
@@ -299,6 +301,7 @@ func init() {
 		actHelp:          (*Shell).helpLine,
 		actPrefs:         (*Shell).prefsLine,
 		actQuit:          (*Shell).quitLine,
+		actUpload:        (*Shell).uploadLine,
 		actNick:          (*Shell).nickLine,
 		actJoin:          (*Shell).joinLine,
 		actCreate:        (*Shell).createLine,
@@ -460,6 +463,9 @@ var bindings = []row{
 	// rooms, N116.
 	{act: actInvite, name: "Add someone", commands: []string{"/invite"}, works: true, help: "Add someone to this room: /invite @user", fallback: falls(fallRooms, "/invite")},
 	{act: actRemove, name: "Remove someone", commands: []string{"/remove"}, works: true, help: "Remove someone from this room: /remove @user (a server's own /kick may do the same)", fallback: falls(fallRooms, "/remove")},
+	// Send a file (slice M4.2a4, B1): always here, never sent as a command
+	// (N116).
+	{act: actUpload, name: "Send a file", commands: []string{"/upload"}, works: true, help: "Send a file: /upload <path> [caption]", fallback: falls(fallNone, "/upload")},
 	{act: actReconnect, name: "Reconnect now", keys: []binding{always("ctrl+t", anywhere)}, commands: []string{"/reconnect"}, atOnce: []string{"/reconnect"}, works: true, fallback: falls(fallNone, "/reconnect")},
 	// Read a room open to read again (slice M4.1e1, B6,
 	// B10, B11): local in every room, N116.

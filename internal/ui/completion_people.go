@@ -141,20 +141,22 @@ type personCache struct {
 }
 
 // personSet is the `@` word and the room's people that match it (B1 to B8).
-// In a room open to read they are those a message there can mention, and
-// only a message or an edit lists them. Its rows are kept until the text, the
-// room or the index changes.
+// There is none in the path of /upload (M4.2a4, B3). In a room open to
+// read they are those a message there can mention, and only a message, an edit
+// or the caption of an /upload lists them. Its rows are kept until the text,
+// the room or the index changes.
 func (m *Shell) personSet() compSet {
 	if !m.personLine() {
 		return compSet{}
 	}
 	start, ok := m.atWord()
-	if !ok {
+	if !ok || m.inUploadPath(start) {
 		return compSet{}
 	}
 	s := compSet{kind: kindPerson, start: start, prefix: string(m.draft[start:m.pos()]), ok: true}
 	ref := m.cur
-	if name, _ := commandWords(m.draft); name != "" && m.reading() && !m.editing() {
+	name, _ := commandWords(m.draft)
+	if name != "" && name != "/upload" && m.reading() && !m.editing() {
 		// A command there lists nobody, as before (M3.10k1, B9). An edit's
 		// line that starts with / is text (M3.5a2, B9).
 		return s

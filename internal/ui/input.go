@@ -190,10 +190,7 @@ func (m *Shell) postDraft() tea.Cmd {
 	// The history saves it as typed: //x as //x (history.go, B1).
 	typed := text
 	text = strings.TrimPrefix(text, "/") // "//x" sends "/x"
-	i, room := m.cur.srv, m.cur.id
-	if m.roomOf(m.cur) == nil && !joins {
-		room = "" // a server's own row: that server's default room
-	}
+	i, room := m.cur.srv, m.postPlace(m.cur)
 	if i < 0 || i >= len(m.servers) {
 		return m.sayErr("no server to send to: nothing sent")
 	}
@@ -201,10 +198,7 @@ func (m *Shell) postDraft() tea.Cmd {
 	if m.refused(s, gaMessage) {
 		return m.sayErr(s.name().String() + " is not signed in: nothing sent")
 	}
-	if room == "" && (s.hasRooms || !s.hasStatusKnown) {
-		// A post without room_id goes to the server's one default room:
-		// sent only to a server known to lack rooms (§4, the rooms
-		// fallback); the design's choice, not a §3.5.1 rule.
+	if noPlace(s, room) {
 		return m.sayErr("no room to send to yet: nothing sent")
 	}
 	// The mentions are the members' @<user_id> tokens of the text as it is
@@ -213,28 +207,55 @@ func (m *Shell) postDraft() tea.Cmd {
 	text = sanitize.Outgoing(text)
 	post := client.Post{RoomID: room, Text: text, Format: "markdown", Mentions: m.sentMentions(i, room, text, m.draftMarkdown()),
 		ReplyTo: m.replyID(), Join: joins} // N169: a target deleted meanwhile is sent as is (B14)
-	var err error
-	var key uint64
-	if m.send != nil {
-		key, err = m.send(i, post)
-	} else {
-		key, err = s.session.Send(post)
+	if _, err := m.sendPost(i, post); err != nil {
+		return m.sayNotSent(err)
 	}
-	if tl, ok := errors.AsType[*proto.TooLargeError](err); ok {
-		// P-m8: not sent; the text stays to be cut.
-		return m.sayErr(fmt.Sprintf("too long to send: %d KiB, at most %d KiB", (tl.Size+1023)/1024, proto.MaxFrameSize/1024))
-	}
-	if err != nil {
-		return m.sayErr("not sent: " + err.Error())
-	}
-	if joins {
-		m.noteJoinName(i, room)
-		m.noteAgreed(i, key, room)
-	}
-	m.noteReply(i, key, m.reply)
 	m.accepted(typed)
 	m.reply = nil // a post carries its reply, a thread's link too
 	return nil
+}
+
+// postPlace is the room_id of a post, with a file or not, from ref's view:
+// "" for a server's own row, which is that server's default room.
+func (m *Shell) postPlace(ref roomRef) string {
+	if m.viewRoom(ref) == nil {
+		return ""
+	}
+	return ref.id
+}
+
+// noPlace reports that a post to room of server s has nowhere to go: one
+// without room_id goes to the server's one default room, so it is sent only
+// to a server known to lack rooms (§4, the rooms fallback); the design's
+// choice, not a §3.5.1 rule.
+func noPlace(s *server, room string) bool { return room == "" && (s.hasRooms || !s.hasStatusKnown) }
+
+// sendPost puts a post of the view into server i's outbox, and notes the
+// room it joins first and its reply. With an error nothing was sent.
+func (m *Shell) sendPost(i int, post client.Post) (key uint64, err error) {
+	if m.send != nil {
+		key, err = m.send(i, post)
+	} else {
+		key, err = m.servers[i].session.Send(post)
+	}
+	if err != nil {
+		return 0, err
+	}
+	if post.Join {
+		m.noteJoinName(i, post.RoomID)
+		m.noteAgreed(i, key, post.RoomID)
+	}
+	m.noteReply(i, key, m.reply)
+	return key, nil
+}
+
+// sayNotSent says why the outbox did not take a post, whose text stays.
+func (m *Shell) sayNotSent(err error) tea.Cmd {
+	if tl, ok := errors.AsType[*proto.TooLargeError](err); ok {
+		// P-m8: the text stays to be cut.
+		return m.sayErr(fmt.Sprintf("too long to send: %d KiB, at most %d KiB", (tl.Size+1023)/1024, proto.MaxFrameSize/1024))
+	}
+	return m.sayErr("not sent: " + err.Error())
 }
 
 // accepted ends Enter on a line the outbox took, a post's or a command's:
@@ -270,8 +291,9 @@ func (m *Shell) accepted(typed string) bool {
 // (serverCommand; slice M3.1b2, B1), and keeps its line breaks (B4,
 // N144). /add-server is never sent (slice M2.3f, B9), nor /read and /read
 // all (slice M2.4b, B7), /reconnect (slice M2.4d, B10), /refresh (slice
-// M4.1e1, B11), /mouse (slice M2.4g, B4), /keys and /quit (slice M3.1b2, B11); /upload and /notify
-// are kept back until M4 (B13).
+// M4.1e1, B11), /mouse (slice M2.4g, B4), /keys and /quit (slice M3.1b2, B11), /upload (slice M4.2a4, B1:
+// a local path must not reach the server); /notify is kept back until M4
+// (B13).
 func (m *Shell) command(text string) tea.Cmd {
 	f := strings.Fields(text)
 	name := f[0]
@@ -295,7 +317,7 @@ func (m *Shell) command(text string) tea.Cmd {
 		return r.run(m, line, f)
 	}
 	if keptBack(name) {
-		// B13: DESIGN §8.7: a local path must not reach the server.
+		// B13.
 		return m.say(name+" comes with M4", stWarn)
 	}
 	return m.serverCommand(strings.TrimRightFunc(text, unicode.IsSpace))
@@ -303,7 +325,7 @@ func (m *Shell) command(text string) tea.Cmd {
 
 // keptBack reports a command kept back until M4, never sent (B13); the
 // `/` popup does not list it either (slice M3.1c4, B1).
-func keptBack(name string) bool { return name == "/upload" || name == "/notify" }
+func keptBack(name string) bool { return name == "/notify" }
 
 // localRow is the row whose run takes the line that starts with name, or
 // nil when the line goes to the server, by the command's fallback in the

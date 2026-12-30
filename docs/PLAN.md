@@ -74,7 +74,7 @@ by side, with at most one slice in progress in each. The next slice of a
 lane starts once the one before it there is merged. This order, not the
 tables', is the build order:
 
-- **Files:** M4.2a2, M4.2a4, M4.2a3, M4.2b.
+- **Files:** M4.2a2, M4.2a4, M4.2a6, M4.2a3, M4.2b.
 - **Input:** M4.1c, M4.1d, M4.2a5.
 
 These are the lanes since M4.2a2 was split (the user, 2026-12-29): the first
@@ -944,9 +944,10 @@ saves that add an `upload` to the same message are not built.
 |---|---|---|---|---|
 | **M4.2a1** the file and the write | `/upload`, split in three before the build (the user, 2026-12-29). What it needs below the screen, by tests alone: a file opened once and checked (an ordinary one, never one of apron-tui's own), its type, the server's size and type limits, the write URLs in a message's result, and the one `PUT`, to the server's own origin, whose errors hold no URL path or query. `/upload` still says that it comes with M4 | item 7 (the write), [S-M7] for the PUT | done; brief `docs/briefs/M4.2a1.md` | #757 |
 | **M4.2a2** the message with a file | Right after a1. `/upload` on top of a1 was split in three before the build, for its size (the user, 2026-12-29): this slice, a4 and a5. In the session, by tests alone: a message that carries an open file, sent through the outbox; the file kept open while the post is in the outbox; the server's `embed:upload` and limits looked at again before it goes; the write once its result gives the address, which goes on when the connection drops and stops when the session ends; how much is sent, and how it ended. `/upload` still says that it comes with M4 | item 6a (the message and its write, below the screen) | done; brief `docs/briefs/M4.2a2.md` | #763 |
-| **M4.2a4** `/upload` on screen | Right after a2. The command, the question, the progress on its row, a failure row with the reason, and `/quit` asking while one runs; a file over the server's limits is refused before the question. Corrects D§8.7 on dropped files | item 6a (the command and its rows, but what a3 has) | planned | |
+| **M4.2a4** `/upload` on screen | Right after a2. The command, the question, the waiting message's row, and `/quit` asking while an upload runs; a file over the server's limits is refused before the question. A failed upload is said in the status bar until a6, which this slice was split from before the build, for its size (the user, 2026-12-29). Corrects D§8.7 on dropped files | item 6a (the command and the question, but what a3 and a6 have) | in review; brief `docs/briefs/M4.2a4.md` | #766 |
+| **M4.2a6** the upload's row | Right after a4, before a3. A row of its own under the message, at the room's bottom where the message is not loaded: how much is sent, shown after a second, then gone; on a failure the reason, in red, until `d` (the user, 2026-12-29) | item 6a (its rows, but what a3 has) | planned | |
 | **M4.2a5** `Tab` completes the path | After a4, in the other lane. `Tab` in `/upload`'s path lists the files and folders that fit; listing a folder can hang, so it runs apart from the screen | none of its own | planned | |
-| **M4.2a3** when it goes wrong | Right after a4, before M4.2b. Cancelling, waiting for the server's word and an unknown outcome, removing what a failed upload leaves behind, trying again as a new message, and `write_origins` for a server with another upload host | the rest of item 6a | planned | |
+| **M4.2a3** when it goes wrong | Right after a6, before M4.2b. Cancelling, waiting for the server's word and an unknown outcome, removing what a failed upload leaves behind, trying again as a new message, and `write_origins` for a server with another upload host | the rest of item 6a | planned | |
 | **M4.2b** attach by drop or paste | A paste that is only paths of existing files attaches them to the draft, shown above the text: a picture at once, any other file after a question; `Enter` sends them with the text as the caption, in one message of at most 10 files, and asks first when more than three are attached, since not all of them show. First check what rex types for a dropped file | extends item 6a | planned | |
 
 ## Next

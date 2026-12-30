@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/render"
 	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/store"
 )
@@ -66,6 +68,8 @@ type outRow struct {
 	// reply is what the post replies to (M3.4a1, B9), nil for none and
 	// for a command.
 	reply *replyDraft
+	// file is the file a post carries (M4.2a4, B16), nil for none.
+	file *client.PostFile
 	// body is what the row draws as its text, when entryMessage's is not:
 	// a delete's at the room's bottom draws the message's own (M3.5a3,
 	// B7).
@@ -83,6 +87,8 @@ type sentNote struct {
 	form string // the post's format, as it was sent
 	// reply is what it replied to (M3.4a1, B9); nil for none.
 	reply *replyDraft
+	// file is the message's file (M4.2a4, B16); nil for none.
+	file *client.PostFile
 }
 
 // maxSent bounds the sent rows a room keeps.
@@ -95,6 +101,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	s := &m.servers[i]
 	prev := s.outbox
 	s.outbox = ev.Entries
+	m.uploadEvent(i, ev) // M4.2a4, B18, B19
 	s.agreedSeen(ev)
 	s.noteNeedy()
 	moved := m.movesDone(i, prev) // before their bases and names are pruned
@@ -143,7 +150,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 		m.seq++
 		// Keyed by its message_id: the row sorts where the message will.
 		p.sent = append(p.sent, sentNote{key: itemKey{id, m.seq, 0}, at: m.clock(), id: id, room: ref.id, text: c.Post.Text, form: c.Post.Format,
-			reply: m.entryReply(i, client.OutboxEntry{Key: c.Key, Post: c.Post})})
+			reply: m.entryReply(i, client.OutboxEntry{Key: c.Key, Post: c.Post}), file: c.Post.File})
 		if len(p.sent) > maxSent {
 			p.sent = p.sent[1:]
 		}
@@ -151,10 +158,10 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	}
 	m.pruneReplies(i) // after the sent rows took their copies
 	if c := m.confirm; c != nil && c.quit {
-		// Ctrl+C's question says the count as it is now; with nothing
-		// left unsent it has nothing to ask.
-		if n, _, _, _ := m.unsent(); n == 0 {
-			return m.answer(false)
+		// Ctrl+C's question says the counts as they are now; with nothing
+		// left unsent and no write running it has nothing to ask.
+		if n, _, _, _ := m.unsent(); n == 0 && m.uploading() == 0 {
+			return tea.Batch(append(cmds, m.answer(false))...)
 		}
 		c.question, c.short = m.quitQuestion()
 	}
@@ -512,6 +519,7 @@ func (m *Shell) entryRow(i int, e client.OutboxEntry, now time.Time) outRow {
 	}
 	if !isCommandEntry(e) {
 		o.reply = m.entryReply(i, e) // B9: a post's row quotes its target, a command's none
+		o.file = e.Post.File         // M4.2a4, B16
 	}
 	waiting := e.RetryAt.After(now)
 	switch {
@@ -597,6 +605,24 @@ func (m *Shell) failWords(e client.OutboxEntry) string {
 		return "may not have been sent: the server's answer was not understood"
 	case client.Changed:
 		return "failed: changed meanwhile"
+	case client.NoUploads:
+		// M4.2a4, B17 (N146).
+		w := "failed: this server doesn't take files now"
+		if e.MayBePosted {
+			w += "; it may have " + m.did(e) + " already"
+		}
+		return w
+	case client.FileRefused:
+		// M4.2a4, B17 (N106).
+		w := "failed: the server doesn't take this type of file now"
+		var large *proto.UploadTooLargeError
+		if errors.As(f.Limit, &large) {
+			w = "failed: too large for the server now, at most " + fileSize(large.Max, true)
+		}
+		if e.MayBePosted {
+			w += "; it may have " + m.did(e) + " already"
+		}
+		return w
 	case client.Unavailable:
 		// M3.5a2, B11: the session no longer holds the message.
 		return "failed: the message is no longer loaded"
@@ -676,7 +702,7 @@ func (p *paneData) outItems() []item {
 		p.sent = slices.DeleteFunc(p.sent, func(s sentNote) bool { return have[s.id] })
 	}
 	for _, s := range p.sent {
-		items = append(items, item{key: s.key, at: s.at, out: &outRow{sent: true, id: s.id, room: s.room, st: stFaint}, m: postMessage(s.text, s.form), reply: s.reply})
+		items = append(items, item{key: s.key, at: s.at, out: &outRow{sent: true, id: s.id, room: s.room, st: stFaint, file: s.file}, m: postMessage(s.text, s.form), reply: s.reply})
 	}
 	for k := range p.outs {
 		o := &p.outs[k]
@@ -756,7 +782,11 @@ func (m *Shell) outLines(p *paneData, it *item, w int) []line {
 	if o.e.React != nil {
 		return out // a reaction has no text to draw (M3.6a2, B8)
 	}
-	body := m.body(p, it, w)
+	var body []render.Line
+	// M4.2a4, B16: a file without a caption has no text to draw.
+	if text, _ := bodyText(it.m.Body); o.file == nil || text != "" {
+		body = m.body(p, it, w)
+	}
 	for _, rl := range body {
 		l := fromRender(rl, m.opts.NoColor, p.bodies[it.key].addrs)
 		if !o.sent {
@@ -771,6 +801,18 @@ func (m *Shell) outLines(p *paneData, it *item, w int) []line {
 			}
 		}
 		out = append(out, l)
+	}
+	if o.file != nil {
+		// Behind the row's mark, as the caption; a sent row's behind the
+		// ordinary gutter.
+		gutter, gst, fst := mark, markSt, stPlain
+		if o.sent {
+			gutter, gst = m.gutterGlyph(), stFaint
+		} else if o.e.State != client.Failed {
+			fst = stFaint
+		}
+		out = append(out, line{{text: sanitize.Line(gutter + " "), st: gst, gutter: true},
+			{text: m.fileRow(o.file, max(w-2, 1)), st: fst}})
 	}
 	return out
 }
@@ -959,6 +1001,13 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 	var back []rune
 	if isCommandEntry(o.e) {
 		back = cleanDraftText(o.e.Command.Text) // as typed (B3)
+	} else if f := o.e.Post.File; f != nil {
+		// M4.2a4, B16: the typed /upload line.
+		line := "/upload " + f.Name
+		if n := m.uploadNotes[replyCopyKey{m.cur.srv, o.e.Key}]; n != nil {
+			line = n.line
+		}
+		back = cleanDraftText(line)
 	} else {
 		// Cleaned first, so that no character it removes hides the /.
 		back = []rune(typedPost(string(cleanDraftText(o.e.Post.Text))))
@@ -1131,7 +1180,7 @@ func (m *Shell) dropOut(i int, key uint64) {
 // paste) comes back on no.
 func (m *Shell) quit() tea.Cmd {
 	n, _, _, _ := m.unsent()
-	if n == 0 || (m.confirm != nil && m.confirm.quit) {
+	if n == 0 && m.uploading() == 0 || (m.confirm != nil && m.confirm.quit) {
 		return tea.Quit
 	}
 	prev := m.confirm
@@ -1161,6 +1210,23 @@ func (m *Shell) quit() tea.Cmd {
 // short one, without what may still post, for a narrow status bar.
 func (m *Shell) quitQuestion() (question, short string) {
 	n, _, written, _ := m.unsent()
+	if u := m.uploading(); u > 0 {
+		// M4.2a4, B19.
+		stop := "stop 1 upload"
+		if u > 1 {
+			stop = fmt.Sprintf("stop %d uploads", u)
+		}
+		if n == 0 {
+			short = "quit and " + stop + "? y/N"
+			return short, short
+		}
+		short = fmt.Sprintf("quit, drop %d, %s? y/N", n, stop)
+		may := ""
+		if written > 0 {
+			may = fmt.Sprintf(" (%d may still post)", written)
+		}
+		return fmt.Sprintf("quit, drop %d unsent%s and %s? y/N", n, may, stop), short
+	}
 	short = fmt.Sprintf("quit and drop %d unsent? y/N", n)
 	if written > 0 {
 		return fmt.Sprintf("quit and drop %d unsent, %d may still post? y/N", n, written), short
