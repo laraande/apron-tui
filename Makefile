@@ -22,7 +22,7 @@ build:
 
 help:
 	@echo "make, make build          ./apron-tui for this machine (go build -o apron-tui ./cmd/apron-tui)"
-	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race (in UTC; a pull request's CI leaves out -race), archtest uncached, golangci-lint, govulncheck, hooktest; and, not in CI, the .md line length"
+	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race (in UTC; a pull request's CI leaves out -race), archtest uncached, golangci-lint, govulncheck, hooktest (skipped when only product code, scenarios or docs changed); and, not in CI, the .md line length"
 	@echo "make lint                 golangci-lint, at the version in lint/go.mod, with .golangci.yml"
 	@echo "make hooktest             the tests of the Claude Code hooks and skill scripts in .claude/"
 	@echo "make conform              sign-in conformance, if this branch changes sign-in code against main (needs uv)"
@@ -62,7 +62,7 @@ check:
 	go test -count=1 ./internal/archtest
 	$(MAKE) --no-print-directory lint
 	go run $(GOVULNCHECK) ./...
-	$(MAKE) --no-print-directory hooktest
+	python3 -I -B .claude/scripts/hooktest.py --since origin/main
 
 # lint/go.mod is tidy and on the Go version of go.mod (a Go bump changes both).
 lint:
@@ -71,12 +71,11 @@ lint:
 	if [ "$$want" != "$$got" ]; then echo "lint/go.mod says go $$got, go.mod go $$want: bump them together"; exit 1; fi
 	$(GOLANGCI_LINT) run ./...
 
-# The tests of the Claude Code hooks and skill scripts (python3, standard library only).
+# The tests of the Claude Code hooks and skill scripts (python3, standard
+# library only), the test files side by side. Always all of them, as in CI;
+# make check skips them when no changed file can affect them (hooktest.py).
 hooktest:
-	python3 -I -B -m unittest discover -s .claude/hooks -p 'test_*.py'
-	python3 -I -B -m unittest discover -s .claude/skills/slice-brief -p 'test_*.py'
-	python3 -I -B -m unittest discover -s .claude/scripts -p 'test_*.py'
-	python3 -I -B -m unittest discover -s .claude/workflows -p 'test_*.py'
+	python3 -I -B .claude/scripts/hooktest.py
 
 conform:
 	@changed=$$(git diff --name-only main...HEAD -- $(SIGNIN_PATHS)) || exit 1; \
