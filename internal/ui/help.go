@@ -30,6 +30,7 @@ type helpEntry struct {
 	keys []binding
 	name string
 	find string // the row's (bindings.go)
+	wrap bool   // the name is wrapped, not cut (M4.1d1, B20)
 }
 
 // helpGroup is a heading and its entries.
@@ -60,7 +61,7 @@ func helpGroupsFor(has func(string) bool) []helpGroup {
 		name := r.helpText()
 		add := func(g int, keys []binding, name string) {
 			if len(keys) > 0 {
-				groups[g].entries = append(groups[g].entries, helpEntry{keys: keys, name: name, find: r.find})
+				groups[g].entries = append(groups[g].entries, helpEntry{keys: keys, name: name, find: r.find, wrap: r.wrap})
 			}
 		}
 		add(0, by[anywhere], name)
@@ -220,15 +221,14 @@ const anywhereTitle = "Anywhere"
 // anywhereNote is the dim note under the Anywhere group: which of its keys
 // need Esc first, out of a menu, the switcher, the input history or
 // another overlay (the help, the Preferences, the server panel, the view),
-// and the two more the view ignores (its agreed keys, slice M2.4f2 B8)
-// and the server panel's Ctrl+Y (capture is off there, M2.4g B5).
+// and the two more the view ignores (its agreed keys, slice M2.4f2 B8).
 func anywhereNote(ascii bool) string {
 	dash := "–"
 	if ascii {
 		dash = "-"
 	}
 	arrows := helpKeyName("up", ascii) + "/" + helpKeyName("down", ascii)
-	return "In a menu, the switcher, the input history or another overlay, Esc first for F1" + dash + "F3, Ctrl+/, Ctrl+N/P, Alt+A, Alt+1" + dash + "9, Alt+" + arrows + ", PgUp/PgDn and Shift+" + arrows + "; in the view also Ctrl+O, Ctrl+K and Ctrl+Y, in the server panel Ctrl+Y."
+	return "In a menu, the switcher, the input history or another overlay, Esc first for F1" + dash + "F3, Ctrl+/, Ctrl+N/P, Alt+A, Alt+1" + dash + "9, Alt+" + arrows + ", PgUp/PgDn and Shift+" + arrows + "; in the view also Ctrl+O and Ctrl+K."
 }
 
 // linkNote is the dim note under the group that lists `o`, while terminal
@@ -331,8 +331,17 @@ func (m *Shell) helpRows(w int) []line {
 			}
 			// An arrow in an entry's words is named as the keys are.
 			name := strings.ReplaceAll(e.name, "↓", helpKeyName("down", ascii))
-			l = append(l, glyph(strings.Repeat(" ", max(2+keyW-l.width()+2, 2)), stPlain), glyph(name, stPlain))
-			out = append(out, l)
+			l = append(l, glyph(strings.Repeat(" ", max(2+keyW-l.width()+2, 2)), stPlain))
+			if !e.wrap {
+				out = append(out, append(l, glyph(name, stPlain)))
+				continue
+			}
+			// The rest of a wrapped name goes on under its start.
+			at := l.width()
+			for _, s := range wrapWords(name, max(w-at, 1)) {
+				out = append(out, append(l, glyph(s, stPlain)))
+				l = line{glyph(strings.Repeat(" ", at), stPlain)}
+			}
 		}
 		if !m.opts.LinksOff && slices.ContainsFunc(g.entries, listsLinks) {
 			for _, s := range wrapWords(linkNote, max(w-2, 1)) {
@@ -603,8 +612,8 @@ func (m *Shell) openHelp() {
 	m.filter, m.filtering, m.helpScroll = nil, false, 0
 }
 
-// helpKey handles a key while the help is open. Ctrl+C, Ctrl+L, Ctrl+T
-// and Ctrl+Y (slice M2.4g) work as anywhere; F1 does nothing (agreed on the
+// helpKey handles a key while the help is open. Ctrl+C, Ctrl+L and Ctrl+T
+// work as anywhere; F1 does nothing (agreed on the
 // mockup); ? and Ctrl+/ close it (M4.1a1, B13).
 func (m *Shell) helpKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	switch a := lookupAnywhere(k); a {

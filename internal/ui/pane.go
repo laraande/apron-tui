@@ -97,18 +97,26 @@ type item struct {
 	// echo is a command that ended, shown as its echo (command.go); nil
 	// for anything else.
 	echo *echoNote
+	// write is the row of a file's running write (uploadrow.go), writeUnder
+	// one drawn under its message; nil for anything else. It is no outRow:
+	// nothing acts on it.
+	write      *upWrite
+	writeUnder bool
 }
 
 // block reports an item drawn as a block of its own, in no day or group:
-// a state row or an outbox row.
-func (it *item) block() bool { return it.local != nil || it.out != nil || it.echo != nil }
+// a state row, an outbox row, an echo or a write's row.
+func (it *item) block() bool {
+	return it.local != nil || it.out != nil || it.echo != nil || it.write != nil
+}
 
 // viewable reports an item that `v` opens on (openView): a message or a
 // notice.
 func (it *item) viewable() bool { return !it.block() }
 
-// under reports a save's row drawn under its message (M3.5a2, B10).
-func (it *item) under() bool { return it.out != nil && it.out.under }
+// under reports a row drawn under its message: a save's (M3.5a2, B10), a
+// write's (M4.2a6, B5).
+func (it *item) under() bool { return it.out != nil && it.out.under || it.writeUnder }
 
 // message reports an item that is a message of the room.
 func (it *item) message() bool { return !it.block() && !it.notice }
@@ -129,6 +137,10 @@ type paneData struct {
 	// room lacks (N115).
 	outs     []outRow
 	outStamp string
+	// The writes' rows (uploadrow.go): as of the last syncUploads, and what
+	// they said then.
+	ups     []upWrite
+	upStamp string
 	// loadStamp is the countdown a gap or older row shows (paging.go).
 	loadStamp string
 	sent      []sentNote
@@ -187,6 +199,7 @@ type paneData struct {
 		rev          int
 		loc          *time.Location
 		newDay, head []bool
+		given        []bool // a header that only a write's row gives (M4.2a6)
 	}
 }
 
@@ -608,6 +621,7 @@ func (p *paneData) mergeItems() {
 		p.items = append(p.items, item{key: e.key, at: e.at, echo: e})
 	}
 	p.items = append(p.items, p.outItems()...)
+	p.items = append(p.items, p.uploadItems()...)
 	slices.SortStableFunc(p.items, func(a, b item) int { return a.key.cmp(b.key) })
 }
 
@@ -640,6 +654,7 @@ const (
 	partLocal                 // a state row (states.go)
 	partDivider               // the "new messages" divider (unread.go)
 	partOut                   // an outbox row (outbox.go)
+	partUpload                // a write's row (uploadrow.go)
 )
 
 // prow is one row of the pane's layout.
@@ -693,6 +708,7 @@ func (m *Shell) layoutPane() *paneData {
 	}
 	p := m.paneOf(m.cur)
 	m.syncOut(m.cur, p)
+	m.syncUploads(m.cur, p)
 	m.syncQuoted(p)
 	m.syncLoad(p)
 	s := &m.servers[m.cur.srv]
@@ -750,6 +766,19 @@ func (m *Shell) layoutAround(w, k, above, below int) *paneLayout {
 	return c
 }
 
+// layoutToEnd is the layout of the current room's items from item start to
+// the last at width w.
+func (m *Shell) layoutToEnd(w, start int) *paneLayout {
+	p := m.layoutPane()
+	if p == nil {
+		return &paneLayout{}
+	}
+	newDay, head := m.groups(p)
+	c := m.layoutItems(p, w, start, len(p.items), newDay, head)
+	c.need = -1
+	return c
+}
+
 // layoutItems lays out items start up to end, and caches the layout.
 func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool) *paneLayout {
 	now := m.clock()
@@ -763,14 +792,16 @@ func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool)
 	for k := start; k < end; k++ {
 		it := &p.items[k]
 		if it.block() {
-			// A state row (states.go) or an outbox row (outbox.go): a
-			// blank row above, then the row; a save's row under its message
-			// has none (M3.5a2, B10).
+			// A state row (states.go), an outbox row (outbox.go) or a
+			// write's (uploadrow.go): a blank row above, then the row; one
+			// under its message has none (M3.5a2, B10).
 			if k > 0 && !it.under() {
 				add(nil, -1, partNone)
 			}
 			c.first[k] = len(c.rows)
-			if it.out != nil {
+			if it.write != nil {
+				add(m.uploadRowLine(it.write, w), k, partUpload)
+			} else if it.out != nil {
 				for _, l := range m.outLines(p, it, w) {
 					add(l, k, partOut)
 				}
@@ -856,22 +887,31 @@ func (m *Shell) groups(p *paneData) (newDay, head []bool) {
 	if g.newDay != nil && g.rev == p.rev && g.loc == m.zone() {
 		return g.newDay, g.head
 	}
-	defer func() { g.rev, g.loc, g.newDay, g.head = p.rev, m.zone(), newDay, head }()
+	given := make([]bool, len(p.items))
+	defer func() { g.rev, g.loc, g.newDay, g.head, g.given = p.rev, m.zone(), newDay, head, given }()
 	newDay, head = make([]bool, len(p.items)), make([]bool, len(p.items))
 	var groupAt time.Time
 	lastDay := "" // of the last message or notice: a local row has no day
-	for k := range p.items {
+	// The groups without the writes' rows: prev is the item before k then.
+	for k, prev := 0, -1; k < len(p.items); k++ {
 		it := &p.items[k]
+		if it.write != nil {
+			continue
+		}
+		was := prev
+		prev = k
 		if it.block() {
 			continue // its own block (states.go, outbox.go), in no day or group
 		}
 		day := it.at.In(m.zone()).Format(time.DateOnly)
 		newDay[k], lastDay = day != lastDay, day
-		head[k] = newDay[k] || k == p.divK || it.notice || p.items[k-1].notice || p.items[k-1].block() ||
-			it.userID != p.items[k-1].userID || it.at.Sub(groupAt) > groupSpan
-		if head[k] {
+		own := newDay[k] || k == p.divK || it.notice || p.items[was].notice || p.items[was].block() ||
+			it.userID != p.items[was].userID || it.at.Sub(groupAt) > groupSpan
+		if own {
 			groupAt = it.at
 		}
+		given[k] = !own && p.items[k-1].write != nil
+		head[k] = own || given[k]
 	}
 	return newDay, head
 }
@@ -883,7 +923,9 @@ func (m *Shell) itemRows(p *paneData, w, k int, newDay, head []bool) int {
 	it := &p.items[k]
 	if it.block() {
 		var rows int
-		if it.out != nil {
+		if it.write != nil {
+			rows = 1
+		} else if it.out != nil {
 			rows = len(m.outLines(p, it, w))
 		} else if it.echo != nil {
 			rows = len(m.echoLines(it, w))

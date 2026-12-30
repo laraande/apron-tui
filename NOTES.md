@@ -121,7 +121,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N3 | `latest_log_id` below our checkpoint | upstream | M1 | `TestN3_HeadBelowCheckpointResets`, `TestN3_StaleLatestDoesNotReset`, `TestN3_ReadOfOldLogDroppedAfterRestart`, `TestN3_QueuedReadsOfTwoEpochsNotMerged`, `TestN3_MarkOfOldLogDropped`, `TestN3_EpochChangesOnlyAtRestartAndAccountChange`, `TestN3_EpochKeptAcrossReconnectAndSameAccountChange`, `TestN3_GuestReconnectIsAnotherAccount`, `TestN3_EpochOfTrackedRoomAndJoin`, `TestN3_EpochsUniqueAcrossSessions`, `TestN3_ViewSumIncludesEpoch`, `TestN3_SaveTakenDropsOldEpoch`, `TestN3_MarkOfRoomWithoutReadStateNotDropped`, `TestN3_MarkUserChecked`, `TestN3_DroppedMarkKeepsThreadMark`, `TestReadAtDirectEpochAppliesWhenSettled`, `TestReadWaitsForTheViewOfTheUnreadsEpoch`, `TestN99_EditedReadOfOldLogDropped`, `TestN99_EditedReadOfOldAccountDropped`, `TestN99_EditedMentionWaitsForTheViewOfTheUnreadsEpoch`, `TestReadKeepsEpochBeforeTheNextUnread`, `TestMarkDroppedSaysMarkAgain`, `TestMarkKeyDroppedSaysMarkAgain`, `TestMarkDroppedEarlierAskSaysNothing`, `TestMarkWithoutViewSendsTheUnreadsEpoch`, `TestServerCursorStates`, `TestServerCursorJoinedRestart`, `TestReadRoomHeadAndFloor`, `TestN96_ReadRoomOtherLogAtJoinDuringWait` | open, interim; M3.8a1: the server's read cursor is dropped with the old log, and until `R` starts again; M3.10h: also for a room read without joining, by the head of any history reply |
 | N4 | How long a server remembers a request `id` | upstream | M2 | `TestN4_ResendOnlyWithin60s`, `TestN4_SleepCountsOnTheWallClock`, `TestFailWords`, `TestN4_MayBePostedWarns`, `TestAdoptUnconfirmed`, `TestAdoptOtherUser`, `TestAdoptAtSignedOutEvent`, `TestSignInOtherUserDropsQueued`, `TestSignInOtherUserDropNoticeMayHaveBeenSent`, `TestN4_UnconfirmedIntentChecked`, `TestN4_StalledRowlessResentAfterDrop`, `TestRoomChangeFailed`, `TestCreateEndTexts`, `TestThreadEndTexts`, `TestInviteRemoveFailed` | open, interim; a rowless entry stalled with the server heard since its write is dropped at 30 s instead of kept for a same-id resend (fix-stalled-command-no-row, 2026-12-20); a write that sets state is checked before the 60 s rule, so one already done is done however late, and one changed meanwhile after a write may have been applied (refactor/outbox-writes, 2026-12-16); a UI sign-in as another user drops the queue, and its notice says how many may have been sent (2026-12-09); M2.3b2: an `Expired` post, and one written before an `OtherUser` failure, reads `may not have been sent` in its row; `OutboxEntry.MayBePosted` stays through a retry (except on an `OtherUser` failure over one of its own, which takes its own failure's mark: a refused post loses it, fix/failed-post-resent, 2026-12-20), the queued row says `it may have been posted already`, and `e` and `d` say to check the room before sending the text again, which takes a new `id`; second proposal added 2026-12-08: the request `id` (or a client nonce) in the message record; observed: aprond (`3b08304`) posts once a post resent with the same `id` after its result was lost with the connection, as the same account (`TestIntegrationOutbox`), and a guest on an aprond without sign-in schemes gets a new `user_id` on every connection, 2026-12-08; a `/create`, `/thread`, `/invite`, `/remove`, `/rename` or `/topic` with no usable answer says `it may have <did> already` first in the status bar (not a `/rename` or `/topic` that expired, whose check did not find exactly that value or had no record to read; a server without `rooms` now says it last, N146; fix-rename-lost-reply-words, 2026-12-23) |
 | N5 | Eviction when the lower bound advances | upstream | M2 | `TestN5_RecordsBelowFloorIgnored`, `TestMoveBelowDestinationFloorNoGhost`, `TestN15_BufferedBelowFloorDropped` | open, interim |
-| N6 | Default room without `rooms` | ours | M1 | `TestN6_PartialListingAddsRooms`, `TestN6_ProbeRoomsReachRoomList`, `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom`, `TestN6_RoomlessHistoryMovesToFirstRoom`, `TestN6_RoomlessHistoryMovesOnProbe`, `TestN6_RoomlessDraftMovesToFirstRoom`, `TestN6_ParkedAndRoomlessDraftsJoined`, `TestN62_AddServerFollowsOnlyFirstList`, `TestN6_OversizedProbeHalvesThenGivesUp`, `TestN6_HalvedProbePageApplies`, `TestN6_OtherCloseKeepsProbeLimit`, `TestN6_GivenUpProbeNotSentWhenHistoryReturns`, `TestN6_TimedOutProbeOversizedHalves`, `TestN6_ProbeHalvingAndGiveUpLogged`, `TestN6_IdentityChangeKeepsProbeLimit`, `TestN6_DroppedProbeNotHalved`, `TestN6_HalvedProbeKeepsLimitAfterSuccess`, `TestN6_TimedOutProbeSmallReplyNotHalved`, `TestN6_TimedOutThenDroppedProbeNotHalved`, `TestN6_ProbePastRoomLimit`, `TestTailerFindsRoomWithoutRowAndWatchesIt` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it); a page with more records than its `limit` is not refused (no count check, the user's choice 2026-12-18) |
+| N6 | Default room without `rooms` | ours | M1 | `TestN6_PartialListingAddsRooms`, `TestN6_ProbeRoomsReachRoomList`, `TestN6_ProbeFindsRooms`, `TestN6_ProbeUnsupported`, `TestN6_ProbeFollowsServerFrames`, `TestN6_ProbeDroppedWhenRoomsAppear`, `TestN6_ProbeThenRoomsResumes`, `TestTailerPartialListingNoLostRoom`, `TestN6_RoomlessHistoryMovesToFirstRoom`, `TestN6_RoomlessHistoryMovesOnProbe`, `TestN6_RoomlessDraftMovesToFirstRoom`, `TestN6_ParkedAndRoomlessDraftsJoined`, `TestN6_RoomlessDraftUndoSteps`, `TestN62_AddServerFollowsOnlyFirstList`, `TestN6_OversizedProbeHalvesThenGivesUp`, `TestN6_HalvedProbePageApplies`, `TestN6_OtherCloseKeepsProbeLimit`, `TestN6_GivenUpProbeNotSentWhenHistoryReturns`, `TestN6_TimedOutProbeOversizedHalves`, `TestN6_ProbeHalvingAndGiveUpLogged`, `TestN6_IdentityChangeKeepsProbeLimit`, `TestN6_DroppedProbeNotHalved`, `TestN6_HalvedProbeKeepsLimitAfterSuccess`, `TestN6_TimedOutProbeSmallReplyNotHalved`, `TestN6_TimedOutThenDroppedProbeNotHalved`, `TestN6_ProbePastRoomLimit`, `TestTailerFindsRoomWithoutRowAndWatchesIt` | open, interim; no server without `rooms` known (demo, apron-go/10 and /11 all have it); a page with more records than its `limit` is not refused (no count check, the user's choice 2026-12-18) |
 | N7 | Edit vs. other later snapshots ("(edited)") | upstream | M1 | `TestN7_ClassifyLaterSnapshots`, `TestN7_PaneEditedAlone` | open, interim |
 | N8 | Default port in the server's origin | ours | M1 | `TestN8_OriginDropsDefaultPort` | open, interim |
 | N10 | No request ends a session | upstream | M1 | `TestN10_LogoutIsLocalOnly`, `TestLogoutStateWithoutAccount`, `TestLogoutUnreadableAccount`, `TestLogoutAccountGoneStateStays`, `TestLogoutAccountListUnwritable`, `TestLogoutForcedPastSignInStateOnly`, `TestN10_LogoutGuestWithoutToken`, `TestN10_LogoutGuestCases` | open, interim |
@@ -529,6 +529,10 @@ may reply `unsupported`.
   draft, a line break, then the placeholder text, the cursor at the end;
   past the input's limit the end is cut with the usual notice (the
   user's answer, 2026-12-15; `TestN6_ParkedAndRoomlessDraftsJoined`).
+- M4.1d1 (2026-12-30): the placeholder's text takes its undo steps with
+  it, also when it was typed and emptied again. Two drafts joined start
+  none, and where a draft already waits in the room the emptied text's
+  steps go (`TestN6_RoomlessDraftUndoSteps`).
 - M2.3e (2026-12-09): the input history keeps a post sent before any
   `room_id` is known under the server's room-less key; when rooms are
   first learned (from a message, or from this probe's listing, even
@@ -4453,25 +4457,24 @@ return cr|lf` or `/add-server` can never be reached from this client.
 - Question (upstream, clarification needed): may a client keep command
   names for its own settings, and how does a user then reach a server
   command of the same name?
-- Interim (M2.3a; widened in M2.3f, 2026-12-09, in M2.4b,
-  2026-12-11, in M2.4d, 2026-12-12, and in M2.4g, 2026-12-14): exactly
-  `/set return cr`, `/set return lf`, `/add-server <address>` (the
-  sign-in to a server from inside the UI, design §7.1), `/read` and
-  `/read all` (marking read on purpose, design §4.5), `/reconnect` (what
-  `Ctrl+T` does, design §8.7) and `/mouse` (what `Ctrl+Y` does, design
-  §8.1) run locally. `/add-server`, `/read`, `/read all`, `/reconnect`
-  and `/mouse` are never sent as a `command`, now or after M3, so a
-  server's own `/add-server`, `/read`, `/reconnect` or `/mouse` cannot
-  be reached from the input, as for `/upload` (design §8.7);
-  `//add-server`, `//read`, `//reconnect` and `//mouse` send a message.
-  Any other line whose first word is `/read` says `/read or /read all`,
-  the draft kept; one whose first word is `/reconnect` or `/mouse` with
-  words after it says `/reconnect takes nothing after it` or `/mouse
-  takes nothing after it`, the draft kept. A line whose first word is
-  one of these local commands and that has a line break inside says
-  `<name> takes one line` instead, nothing sent and the draft kept, as
-  design §8.7 states it (M3.1b1, 2026-12-16).
-  `/read` matches nothing the client sends only until M3.x sends
+- Interim (M2.3a; widened in M2.3f, 2026-12-09, in M2.4b, 2026-12-11, in M2.4d,
+  2026-12-12, and in M2.4g, 2026-12-14): exactly `/set return cr`,
+  `/set return lf`, `/add-server <address>` (the sign-in to a server from
+  inside the UI, design §7.1), `/read` and `/read all` (marking read on
+  purpose, design §4.5), `/reconnect` (what `Ctrl+T` does, design §8.7) and
+  `/mouse` (mouse capture off and on, design §8.1; `Ctrl+Y` did too until
+  M4.1d1) run locally. `/add-server`, `/read`, `/read all`, `/reconnect` and
+  `/mouse` are never sent as a `command`, now or after M3, so a server's own
+  `/add-server`, `/read`, `/reconnect` or `/mouse` cannot be reached from the
+  input, as for `/upload` (design §8.7); `//add-server`, `//read`,
+  `//reconnect` and `//mouse` send a message. Any other line whose first word
+  is `/read` says `/read or /read all`, the draft kept; one whose first word is
+  `/reconnect` or `/mouse` with words after it says
+  `/reconnect takes nothing after it` or `/mouse takes nothing after it`, the
+  draft kept. A line whose first word is one of these local commands and that
+  has a line break inside says `<name> takes one line` instead, nothing sent
+  and the draft kept, as design §8.7 states it (M3.1b1, 2026-12-16). `/read`
+  matches nothing the client sends only until M3.x sends
   `activity.read_message_id` (§4.6; `activity` is a notification, not a
   request, so the bullet's "matches a request" applies to it by
   extension): from then it is the bullet's case of a command that

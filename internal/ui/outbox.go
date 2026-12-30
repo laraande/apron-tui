@@ -168,24 +168,24 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	return tea.Batch(cmds...) // Update asks for outTick
 }
 
-// outTickMsg redraws the rows that count down a retry_after wait.
+// outTickMsg redraws the rows that count down a retry_after wait, or say how
+// much of a file is sent.
 type outTickMsg struct{}
 
 // outTick asks for a redraw in a second while a post of the current room
-// waits out a retry_after (its row counts down); nil otherwise, or while
-// one is asked for already.
+// waits out a retry_after (its row counts down), or a write of it runs
+// (M4.2a6, B11); nil otherwise, or while one is asked for already.
 func (m *Shell) outTick() tea.Cmd {
 	if m.outTicking {
 		return nil
 	}
 	now := m.clock()
-	for _, e := range m.postsAt(m.cur) {
-		if e.RetryAt.After(now) {
-			m.outTicking = true
-			return tea.Tick(time.Second, func(time.Time) tea.Msg { return outTickMsg{} })
-		}
+	waits := slices.ContainsFunc(m.postsAt(m.cur), func(e client.OutboxEntry) bool { return e.RetryAt.After(now) })
+	if !waits && len(m.writesIn(m.cur)) == 0 {
+		return nil
 	}
-	return nil
+	m.outTicking = true
+	return tea.Tick(time.Second, func(time.Time) tea.Msg { return outTickMsg{} })
 }
 
 // unsent counts the posts in the outboxes of every server, failed ones

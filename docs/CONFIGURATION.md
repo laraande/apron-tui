@@ -64,7 +64,7 @@ idle_after = "15m"
   UTF-8.
 - `mouse`: `true`, the default: taps and the wheel go to apron-tui.
   `false`: the terminal's own text selection works, and apron-tui starts
-  with the mouse off. `Ctrl+Y` or `/mouse` changes it until apron-tui
+  with the mouse off. `/mouse` changes it until apron-tui
   quits; `r` in the Preferences applies a `mouse` that changed in the
   file, in place of that.
 - `terminal_links`: `true`, the default: a web address in a message, or in

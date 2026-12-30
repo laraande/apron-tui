@@ -130,7 +130,7 @@ func (m *Shell) openHistory() {
 }
 
 // historyKey handles a key while the popup is open (B8). Ctrl+C,
-// Ctrl+L, Ctrl+T and Ctrl+Y (slice M2.4g) work as anywhere: Ctrl+C
+// Ctrl+L and Ctrl+T work as anywhere: Ctrl+C
 // quits, asking when the outbox is not empty. Ctrl+O closes the popup,
 // the draft as it was, and opens the switcher in its place, as helpKey.
 func (m *Shell) historyKey(msg tea.KeyPressMsg, k string) tea.Cmd {
@@ -159,7 +159,7 @@ func (m *Shell) historyKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		return nil
 	}
 	switch a := lookupAnywhere(k); a {
-	case actQuit, actRedraw, actReconnect, actMouse:
+	case actQuit, actRedraw, actReconnect:
 		cmd, _ := m.do(a, k, msg)
 		return cmd
 	case actSwitcher:
@@ -186,13 +186,15 @@ func (m *Shell) addHistQuery(s string) {
 }
 
 // useHistory puts text in the input in place of the draft, the cursor at
-// its end (B8). The draft is a new array (insert's rule).
+// its end (B8). It is a step, so Ctrl+Z brings the draft back (M4.1d1,
+// B3).
 func (m *Shell) useHistory(text string) {
 	if m.titling() {
 		text = recalledTitle(text) // M3.7a2, B5
 	}
 	recalled := []rune(text)
-	m.replaceText(recalled[:min(len(recalled), maxDraft)])
+	m.change(undoOwn, 0, len(m.draft), recalled[:min(len(recalled), maxDraft)])
+	m.setPos(len(m.draft)) // also where the text was the draft's
 	m.inTop = 0
 	m.compUntyped()
 }

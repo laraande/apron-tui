@@ -579,7 +579,7 @@ func (m *Shell) uploading() int {
 // entries that are gone, with no write, go, as pruneReplies does.
 func (m *Shell) uploadEvent(i int, ev client.OutboxChanged) {
 	s := &m.servers[i]
-	s.uploads = ev.Uploads
+	m.setUploads(i, keptWrites(s.uploads, ev.Uploads, m.clock()))
 	for _, u := range ev.Uploaded {
 		if u.Err != nil {
 			m.uploadFailed(i, u)
@@ -613,7 +613,7 @@ func (m *Shell) dropUploads(i int, old *client.Session) {
 	if old != nil {
 		old.DropOutbox()
 	}
-	m.servers[i].uploads = nil
+	m.setUploads(i, nil)
 	for k := range m.uploadNotes {
 		if k.srv == i {
 			delete(m.uploadNotes, k)

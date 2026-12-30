@@ -143,7 +143,9 @@ func (m *Shell) selItem() *item {
 		return nil
 	}
 	it := &items[index(items, m.pv.sel)]
-	if it.key != m.pv.sel {
+	// M4.2a6, B8: a write's row is selected only where there is nothing
+	// else, and nothing acts on it.
+	if it.key != m.pv.sel || it.write != nil {
 		return nil
 	}
 	return it

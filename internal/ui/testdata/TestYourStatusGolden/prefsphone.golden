@@ -8,8 +8,8 @@
    mouse          true              [2mdefault[m 
      [2mtrue: taps and the wheel go to[m         
      [2mapron-tui. false: the terminal's own[m   
-     [2mtext selection works. Ctrl+Y or /mouse[m 
-     [2mchanges it until apron-tui quits.[m      
+     [2mtext selection works. /mouse changes[m   
+     [2mit until apron-tui quits.[m              
    terminal_links true              [2mdefault[m 
      [2mtrue: a web address in a message or in[m 
      [2mthe o view is a link the terminal[m      

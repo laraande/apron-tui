@@ -46,6 +46,16 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	case k == "ctrl+j" && m.afterCR && m.clock().Sub(m.lastEnter) < crlfWindow:
 		return nil // the \n of a \r\n
 	}
+	// M4.1d1, B9: within killHold of a Ctrl+K that deleted, another does
+	// nothing: no switcher opens and no other text is deleted. It starts the
+	// wait again and keeps the bar's words and an open list; any other key,
+	// a paste, a click or the wheel ends it.
+	if !m.killedAt.IsZero() {
+		if lookup(k, modeInput, false) == actDeleteToEnd && m.within(m.killedAt, killHold) && m.enterWaits() {
+			return m.holdKill()
+		}
+		m.killedAt = time.Time{}
+	}
 	// M4.1e2, B10: another Enter within enterAgain of one that chose a menu
 	// row does nothing, wherever it lands; any other key, a paste, a click
 	// or the wheel ends that.
@@ -81,13 +91,12 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		m.inputAfterLink(k)
 	}
 	// A notice goes at the next key (slice M2.2h3); on the welcome screen
-	// too (Ctrl+Y's). The \n dropped above is no key of its own: what the
+	// too. The \n dropped above is no key of its own: what the
 	// Return said stays.
 	m.notice = nil
 	if m.welcome && m.top() != modeConfirm {
-		// No help here: the welcome screen's few keys are on it, but
-		// for Ctrl+Y, whose notice says what it did (docs/DESIGN.md
-		// §8.3). Its question (N79) has the keys first.
+		// No help here: the welcome screen's few keys are on it
+		// (docs/DESIGN.md §8.3). Its question (N79) has the keys first.
 		return m.welcomeKey(msg, k)
 	}
 	if m.top() == modeConfirm {
@@ -141,7 +150,7 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	if a == 0 {
 		// A key without a binding types its text in the input.
 		if m.top() == modeInput && msg.Text != "" {
-			return m.insert(msg.Text)
+			return m.typeIn(msg.Text)
 		}
 		return nil
 	}
@@ -166,7 +175,7 @@ func (m *Shell) enterWaits() bool {
 // escThenKey is Alt+key in the input as Esc, then the key: Esc then a
 // key, typed quickly through a multiplexer, arrives as Alt+key
 // (docs/DESIGN.md §8.2, V-UX-8). Where the Esc stays in the input, one
-// of M4.1b's keys then does nothing (its B7; spentByEsc).
+// of M4.1b's or M4.1d1's keys then does nothing (B7 and B16; spentByEsc).
 func (m *Shell) escThenKey(msg tea.KeyPressMsg) tea.Cmd {
 	if m.slash != nil {
 		// M4.1a2, B22: the line ends, and the key does nothing where it
@@ -182,7 +191,7 @@ func (m *Shell) escThenKey(msg tea.KeyPressMsg) tea.Cmd {
 	}
 	plain := withoutAlt(msg)
 	if m.spentByEsc(plain) {
-		return nil // M4.1b, B7
+		return nil // M4.1b, B7; M4.1d1, B16
 	}
 	return m.key(plain)
 }
@@ -235,9 +244,14 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		m.upDown(-1)
 	case actLineDown:
 		m.upDown(1)
-	case actDeleteLine:
-		m.deleteLine()
-		m.userEmptiedSlash()
+	case actDeleteToStart:
+		m.deleteToStart()
+	case actDeleteToEnd:
+		return m.deleteToEnd(k, msg), true
+	case actPutBack:
+		return m.putBack(), true
+	case actUndo:
+		return m.undoKey(), true
 	case actLineStart, actLineEnd, actRowStart, actRowEnd, actWordLeft, actWordRight:
 		m.moveDraft(a)
 	case actDeleteWord, actDeleteAfter:
@@ -498,14 +512,10 @@ func (m *Shell) welcomeSignIn() tea.Cmd {
 
 // welcomeKey handles the welcome screen's keys: the address field. Esc does
 // nothing: there is nothing to select (agreed on the M2.2b mockup).
-// Ctrl+Y turns mouse capture off and on, as anywhere but VIEW, SERVER and
-// a question (B5 of M2.4g).
 func (m *Shell) welcomeKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 	switch k {
 	case "ctrl+c":
 		return tea.Quit
-	case "ctrl+y":
-		return m.toggleMouse()
 	case "ctrl+l":
 		return tea.ClearScreen
 	case "enter", "alt+enter":
