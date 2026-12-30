@@ -70,8 +70,8 @@ type paneView struct {
 	// the selected message's header keeps its screen row until the view
 	// moves (M3.12c2, B16).
 	stay stayRow
-	// lent is the selected message where a failed write's row gave it a
-	// header: the header may stay out of view, also when it becomes the
+	// lent is the selected message where a write's row, running or failed,
+	// gave it a header: the header may stay out of view, also when it becomes the
 	// message's own, until the selection or the view moves (M4.2a7, B7). Zero
 	// for none.
 	lent itemKey
@@ -149,19 +149,6 @@ func (m *Shell) paneRoom() (int, int) {
 // every key renders about three pages however far back it goes. A
 // selection outside the window, after g or G, moves the view to it.
 func (m *Shell) viewLayout(w, n int) *paneLayout {
-	c, items := m.viewWindow(w, n), m.items()
-	if j := lastOwn(items); j >= 0 && c.end > j && c.end < len(items) {
-		// M4.2a6, B12: a window that ends at the newest row leaves out the
-		// writes' rows after it, and the pane would not be at its bottom
-		// (found by the code review).
-		c = m.layoutToEnd(w, c.start)
-	}
-	return c
-}
-
-// viewWindow is viewLayout's window, which may leave out the writes' rows
-// after the newest row.
-func (m *Shell) viewWindow(w, n int) *paneLayout {
 	items := m.items()
 	if (!m.selecting() && !m.pv.held) || len(items) == 0 {
 		return m.layout(w, n)
@@ -169,10 +156,8 @@ func (m *Shell) viewWindow(w, n int) *paneLayout {
 	if m.selecting() && (!m.pv.anchored || m.pv.bottom) {
 		// At the newest rows: they and a page above, if that holds the
 		// selected message; else the view stays on it (settle).
-		// M4.2a6, B12: and the writes' rows, two rows each: in a short pane
-		// they alone fill the page (found by the fixes' test).
 		k := index(items, m.pv.sel)
-		c := m.layout(w, 2*n+2*len(m.writeRows(m.cur)))
+		c := m.layout(w, 2*n)
 		if !m.pv.hasSel || c.first[k] >= 0 {
 			return c
 		}
@@ -406,19 +391,11 @@ func (m *Shell) settle() {
 	maxTop := max(len(c.rows)-n, 0)
 	top := m.paneTop(c, n)
 	// The pane is at its bottom, or came to it (atBottom): it shows the
-	// newest rows, the writes' too, as far as the selected message allows.
+	// newest rows, as far as the selected message allows.
 	follow := m.pv.bottom && c.end == len(items) || atBottom(c, items, top, n)
-	a, b := m.selRows(c, items, k, top, n, follow)
+	a, b := m.selRows(c, items, k, top, follow)
 	if follow {
 		top = maxTop
-	}
-	// M4.2a6, B12: the writes' rows after the newest row count as its last
-	// ones when the view is at the bottom or scrolls to that row. The row's
-	// own last one stays in view, however short the pane is (found by the
-	// code review: the keys acted on a message out of view).
-	own, toEnd := b-a+1, false
-	if end := lastWriteRow(c, items, k); end > b && (follow || b >= top+n) {
-		b, toEnd = min(end, b+n-1), true
 	}
 	f, st := m.foldBack, m.pv.stay
 	held := f.ok && f.sel == m.pv.sel || st.ok && st.sel == m.pv.sel && st.w == w && st.n == n
@@ -426,11 +403,7 @@ func (m *Shell) settle() {
 		// B6: right after an unfold the header stays on its screen row,
 		// and the rest runs down past the pane's bottom, until the view
 		// moves (foldBack is cleared then).
-		if toEnd && own <= n && b-a+1 > n {
-			top = b - n + 1 // the rows show, the message's start gives way
-		} else {
-			top = showRows(top, a, b, n)
-		}
+		top = showRows(top, a, b, n)
 	}
 	// The newer row covers the last row: a selection there moves up one
 	// (found by the code review: the row hid it).
@@ -453,70 +426,28 @@ func (m *Shell) settle() {
 	m.pv.seen.add(m.pv.sel)
 }
 
-// lastOwn is the newest item that is no write's row; -1 for none.
-func lastOwn(items []item) int {
-	j := len(items) - 1
-	for j >= 0 && items[j].write != nil {
-		j--
-	}
-	return j
-}
-
-// ownRowsEnd is the last row of c but for the writes' rows after the newest
-// other row.
-func ownRowsEnd(c *paneLayout, items []item) int {
-	if j := lastOwn(items); j >= 0 && c.last[j] >= 0 {
-		return c.last[j]
-	}
-	return len(c.rows) - 1
-}
-
 // atBottom reports whether a pane of n rows from row top of c is at its
-// bottom: the newest rows are in view, but for writes' rows after them. So
-// it is at its bottom, and follows, where it would be without the writes
-// (M4.2a6, B12); settle brings their rows into view as far as they fit.
+// bottom: the newest rows are in view.
 func atBottom(c *paneLayout, items []item, top, n int) bool {
-	return c.end == len(items) && top+n > ownRowsEnd(c, items)
+	return c.end == len(items) && top+n >= len(c.rows)
 }
 
 // selRows are the first and last row to show of the selected item k, with
-// the pane of n rows at row top; follow: it is at its bottom.
-func (m *Shell) selRows(c *paneLayout, items []item, k, top, n int, follow bool) (a, b int) {
+// the pane at row top; follow: it is at its bottom.
+func (m *Shell) selRows(c *paneLayout, items []item, k, top int, follow bool) (a, b int) {
 	a, b = c.first[k], c.last[k]
 	p := m.panes[m.cur]
 	switch {
 	case k == 0:
 		a = 0 // the day separator above the first message
 	case p == nil:
-	case (p.grouped.given[k] || p.grouped.head[k] && m.pv.lent == items[k].key) && (follow || a == top-1):
-		// M4.2a6, B9: a header that only a write's row above gives it does
+	case p.grouped.head[k] && m.pv.lent == items[k].key && (follow || a == top-1):
+		// M4.2a6, B9: a header that only a write's row above gave it does
 		// not move the view, nor end the following (found by the code
-		// review). A failed write's row stays, so the header it gave counts
-		// as any other once the selection or the view moved (M4.2a7).
+		// review), until the selection or the view moves (M4.2a7).
 		a++
-	case follow && k == p.divK && ownRowsEnd(c, items) < len(c.rows)-1 && a+n-1 > ownRowsEnd(c, items):
-		a-- // the divider stays in view where it does without the writes' rows
-	}
-	// B12: rows that writes add between it and the newest row don't end the
-	// following either: its start gives way for them, never its last row.
-	if low := ownRowsEnd(c, items) - n + 1; follow && p != nil && a < low && b >= low && a+writesAfter(p, items, k) >= low {
-		a = low
 	}
 	return a, b
-}
-
-// writesAfter is how many rows the running writes add between item k and the
-// newest other row: theirs, and the headers they give, with the blank rows above.
-func writesAfter(p *paneData, items []item, k int) int {
-	rows := 0
-	for j := k + 1; j <= lastOwn(items); j++ {
-		if items[j].write != nil {
-			rows += 1 + b2i(!items[j].under())
-		} else if p.grouped.given[j] {
-			rows += 2
-		}
-	}
-	return rows
 }
 
 // showRows is the top row that shows rows a to b of the selected message
@@ -627,15 +558,8 @@ func (m *Shell) page(d int) {
 	}
 	c := m.viewLayout(w, n)
 	maxTop := max(len(c.rows)-n, 0)
-	was, end := m.paneTop(c, n), ownRowsEnd(c, items)
+	was := m.paneTop(c, n)
 	top := min(max(was+d*max(n-2, 1), 0), maxTop)
-	// M4.2a6, B12: the writes' rows after the newest row don't count.
-	switch {
-	case d < 0:
-		top = min(top, max(end-n, 0)) // off the bottom
-	case atBottom(c, items, top, n) && min(maxTop, end) > was+n:
-		top = end - n // settle would show them all, past rows not read yet
-	}
 	k := -1
 	for i, f := range c.first {
 		if f >= top {
@@ -701,8 +625,7 @@ func (m *Shell) paneLines(w, n int) []line {
 	}
 	for i, r := range vis {
 		l := m.drawRow(r)
-		// M4.2a6, B8: a write's row is never marked.
-		if r.item >= 0 && r.item == selIdx && r.part != partUpload {
+		if r.item >= 0 && r.item == selIdx {
 			if r.part == partLocal {
 				l = m.selectedLocal(l, top+i == c.first[r.item])
 			} else {

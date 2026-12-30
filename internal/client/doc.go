@@ -236,6 +236,11 @@
 //     caller until the picture or a failure is there, so it runs in a
 //     Bubble Tea command, never in Update. HasPreview beside it only answers.
 //
+// CancelUpload (upload.go) takes none of the four shapes: from any goroutine
+// and without the loop, under the outbox's lock, it stops the running write of
+// one entry's file at once, and answers false when none runs. How the write
+// ended comes later, in an OutboxChanged's Uploaded.
+//
 // UploadSent (upload.go) is no command but a read, under the outbox's lock:
 // how much of a file's running write is sent. It sends no event.
 package client

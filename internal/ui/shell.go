@@ -578,6 +578,8 @@ type Shell struct {
 	// uploadSent stands in for the sessions' UploadSent in tests
 	// (uploadrow.go).
 	uploadSent func(i int, key uint64) (int64, bool)
+	// uploadCancel stands in for the sessions' CancelUpload in tests.
+	uploadCancel func(i int, key uint64) bool
 	// outTicking: an outTickMsg is on its way (outbox.go).
 	outTicking bool
 	// loadPage asks for a page in place of the sessions, in tests;
@@ -678,7 +680,7 @@ type Shell struct {
 	// Ctrl+E; draftJob the editor asked for whose return was not taken;
 	// draftFiles the folders that stay until the end; editorSay the words of
 	// a return not said yet (sayEditor), and failSaid the notice of an upload
-	// that failed, which they wait for; stopping says that the program is
+	// that failed or was cancelled, which they wait for; stopping says that the program is
 	// being ended from outside (RunShell), quitting that the user ended it;
 	// editorEnd is when the last editor ended, and strayAt when a Return
 	// meant for it came (strayReturn).

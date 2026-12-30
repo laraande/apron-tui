@@ -143,9 +143,7 @@ func (m *Shell) selItem() *item {
 		return nil
 	}
 	it := &items[index(items, m.pv.sel)]
-	// M4.2a6, B8: a write's row is selected only where there is nothing
-	// else, and nothing acts on it.
-	if it.key != m.pv.sel || it.write != nil {
+	if it.key != m.pv.sel {
 		return nil
 	}
 	return it
@@ -211,7 +209,7 @@ func (m *Shell) keepSel(p *paneData, v *client.RoomView) {
 	k := index(items, m.pv.sel)
 	keep := (!m.pv.bottom || row) && len(c.first) == len(items) && c.first[k] >= 0
 	off := 0
-	hadHead, wasGiven, wasRed := m.selHeader()
+	hadHead, wasByRow := m.selHeader()
 	if keep {
 		off = c.first[k] - m.paneTop(c, n)
 	}
@@ -233,18 +231,16 @@ func (m *Shell) keepSel(p *paneData, v *client.RoomView) {
 		}
 	}
 	if keep {
-		// M4.2a7, B7: a header that a failed upload's row, moving with its
+		// M4.2a7, B7: a header that an upload's row, moving with its
 		// message, gives the selected one or takes from it moves no text. One
 		// that stays, for another reason, is no such header.
-		head, _, red := m.selHeader()
+		head, byRow := m.selHeader()
 		switch {
-		case red && !hadHead:
+		case byRow && !hadHead:
 			off--
 			m.pv.lent = m.pv.sel
-		case wasRed && !head:
+		case wasByRow && !head:
 			off++
-		case red && wasGiven && off < 0:
-			m.pv.lent = m.pv.sel // out of view already: a progress row's
 		}
 		m.pv.anchor, m.pv.delta, m.pv.anchored, m.pv.bottom = m.pv.sel, -off, true, false
 	}

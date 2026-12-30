@@ -68,11 +68,11 @@ func (m *Shell) within(t time.Time, wait time.Duration) bool {
 // on an unsent row waits longer (discardWait).
 func (m *Shell) justClosed() bool { return m.within(m.closedAt, settleTime) }
 
-// discardHeld reports a `d` on an unsent row or a failed upload's that is not
-// to discard it: the selection came there by itself, or something closed,
-// less than discardWait ago (M4.1a1, B20, B22; M4.2a7, B9). The time starts
-// again, so that a d held down drops one row, unless a repeat comes
-// discardWait after the last (B20).
+// discardHeld reports a `d` on an unsent row, a failed upload's or a running
+// one's that is not to discard or cancel it: the selection came there by
+// itself, or something closed, less than discardWait ago (M4.1a1, B20, B22;
+// M4.2a7, B9; M4.2a3, B4). The time starts again, so that a d held down drops
+// one row, unless a repeat comes discardWait after the last (B20).
 func (m *Shell) discardHeld() bool {
 	if !m.within(m.closedAt, discardWait) && (m.cameSel != m.pv.sel || !m.within(m.cameAt, discardWait)) {
 		return false
@@ -82,12 +82,15 @@ func (m *Shell) discardHeld() bool {
 }
 
 // deleteKey is `d` on the selected item (B1): it asks, or says why not, or
-// drops an unsent row or a failed upload's, or does nothing on the rows that
-// are no message.
+// drops an unsent row or a failed upload's, or cancels a running write
+// (M4.2a3), or does nothing on the rows that are no message.
 func (m *Shell) deleteKey() tea.Cmd {
 	it, cmd := m.allowed(actDelete)
 	if it == nil {
 		return cmd
+	}
+	if w := it.write; w != nil {
+		return m.cancelKey(w)
 	}
 	if f := it.lost; f != nil {
 		if m.discardHeld() {

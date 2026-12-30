@@ -960,7 +960,7 @@ func (m *Shell) showSelected() {
 	maxTop := max(len(c.rows)-n, 0)
 	top := m.paneTop(c, n)
 	follow := m.pv.bottom && c.end == len(items)
-	a, b := m.selRows(c, items, k, top, n, follow)
+	a, b := m.selRows(c, items, k, top, follow)
 	if follow {
 		top = maxTop
 	}

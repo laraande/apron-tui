@@ -99,7 +99,7 @@ type item struct {
 	echo *echoNote
 	// write is the row of a file's running write (uploadrow.go), writeUnder
 	// one drawn under its message; nil for anything else. It is no outRow:
-	// nothing acts on it. lost is the row of a write that failed
+	// `d` cancels it (M4.2a3). lost is the row of a write that failed
 	// (uploadfail.go), and writeUnder one of either drawn under its message.
 	write      *upWrite
 	lost       *failedUpload
@@ -203,8 +203,7 @@ type paneData struct {
 		rev          int
 		loc          *time.Location
 		newDay, head []bool
-		given        []bool // a header that only running writes' rows give (M4.2a6)
-		red          []bool // one that a failed write's row gives, which stays (M4.2a7)
+		byRow        []bool // a header that only a write's row above gives (M4.2a7)
 	}
 }
 
@@ -659,7 +658,6 @@ const (
 	partLocal                 // a state row (states.go)
 	partDivider               // the "new messages" divider (unread.go)
 	partOut                   // an outbox row (outbox.go)
-	partUpload                // a write's row (uploadrow.go)
 )
 
 // prow is one row of the pane's layout.
@@ -772,19 +770,6 @@ func (m *Shell) layoutAround(w, k, above, below int) *paneLayout {
 	return c
 }
 
-// layoutToEnd is the layout of the current room's items from item start to
-// the last at width w.
-func (m *Shell) layoutToEnd(w, start int) *paneLayout {
-	p := m.layoutPane()
-	if p == nil {
-		return &paneLayout{}
-	}
-	newDay, head := m.groups(p)
-	c := m.layoutItems(p, w, start, len(p.items), newDay, head)
-	c.need = -1
-	return c
-}
-
 // layoutItems lays out items start up to end, and caches the layout.
 func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool) *paneLayout {
 	now := m.clock()
@@ -806,7 +791,7 @@ func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool)
 			}
 			c.first[k] = len(c.rows)
 			if it.write != nil {
-				add(m.uploadRowLine(it.write, w), k, partUpload)
+				add(m.uploadRowLine(it.write, w), k, partLocal) // M4.2a3, B1
 			} else if it.lost != nil {
 				for _, l := range m.failLines(p, it.lost, w) {
 					add(l, k, partLocal) // M4.2a7, B3: marked as a state row
@@ -897,10 +882,8 @@ func (m *Shell) groups(p *paneData) (newDay, head []bool) {
 	if g.newDay != nil && g.rev == p.rev && g.loc == m.zone() {
 		return g.newDay, g.head
 	}
-	given, red := make([]bool, len(p.items)), make([]bool, len(p.items))
-	defer func() {
-		g.rev, g.loc, g.newDay, g.head, g.given, g.red = p.rev, m.zone(), newDay, head, given, red
-	}()
+	byRow := make([]bool, len(p.items))
+	defer func() { g.rev, g.loc, g.newDay, g.head, g.byRow = p.rev, m.zone(), newDay, head, byRow }()
 	newDay, head = make([]bool, len(p.items)), make([]bool, len(p.items))
 	var groupAt time.Time
 	lastDay := "" // of the last message or notice: a local row has no day
@@ -908,7 +891,7 @@ func (m *Shell) groups(p *paneData) (newDay, head []bool) {
 	for k, prev := 0, -1; k < len(p.items); k++ {
 		it := &p.items[k]
 		if it.uploadGoes() {
-			continue // M4.2a7, B6: as a write's row, so no header comes or goes
+			continue // M4.2a7, B6: so no header comes or goes
 		}
 		was := prev
 		prev = k
@@ -922,11 +905,8 @@ func (m *Shell) groups(p *paneData) (newDay, head []bool) {
 		if own {
 			groupAt = it.at
 		}
-		if !own && k-1 != was { // rows of writes between
-			red[k] = slices.ContainsFunc(p.items[was+1:k], func(it item) bool { return it.lost != nil })
-			given[k] = !red[k]
-		}
-		head[k] = own || given[k] || red[k]
+		byRow[k] = !own && k-1 != was // rows of writes between
+		head[k] = own || byRow[k]
 	}
 	return newDay, head
 }

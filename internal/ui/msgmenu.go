@@ -70,10 +70,10 @@ func (m *Shell) openMsgMenu(byEnter bool) {
 	if byEnter {
 		m.msgMenu.held = m.clock()
 	}
-	// B2: the message and the room are your choice now. A failed upload's row
-	// is no message: what is unread still takes the selection, and closes
-	// its menu (M4.2a7, B8).
-	if it.lost == nil {
+	// B2: the message and the room are your choice now. An upload's row is no
+	// message: what is unread still takes the selection, and closes its menu
+	// (M4.2a7, B8).
+	if !it.uploadGoes() {
 		m.pv.moved, m.pv.late = true, false
 	}
 	m.moved = true

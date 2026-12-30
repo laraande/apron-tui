@@ -467,7 +467,7 @@ func TestFailedUploadTopRow(t *testing.T) {
 		keys(m, "up", "g")
 		w, n := m.paneSize()
 		c := m.viewLayout(w, n)
-		m.setTop(c, rowOfPart(c, 0, partUpload))
+		m.setTop(c, rowOfWrite(m, c, 0))
 		m.pv.sel = itemKey{store.LogID(recs[5].id), 0, 0}
 		feed(m, nil)
 		feed(m, writeFailed(5, "general", "shot.png", recs[3].id, long))
@@ -721,13 +721,13 @@ func TestFailedUploadScrolledOffHeader(t *testing.T) {
 		first := func() int {
 			return slices.IndexFunc(shownRows(m), func(s string) bool { return strings.HasSuffix(s, " first") })
 		}
-		if head, given, red := m.selHeader(); first() != 0 || !head || given || red {
+		if head, byRow := m.selHeader(); first() != 0 || !head || byRow {
 			t.Fatalf("the header alone is not scrolled off:\n%s", plainScreen(m))
 		}
 		if loads {
 			feed(m, serverMsg{0, with})
-			if _, _, red := m.selHeader(); first() != 0 || !red {
-				t.Fatalf("text at row %d, red %v after the load:\n%s", first(), red, plainScreen(m))
+			if _, byRow := m.selHeader(); first() != 0 || !byRow {
+				t.Fatalf("text at row %d, byRow %v after the load:\n%s", first(), byRow, plainScreen(m))
 			}
 		}
 		feed(m, tea.WindowSizeMsg{Width: 100, Height: 21})
