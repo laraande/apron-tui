@@ -64,10 +64,15 @@ type Prefs struct {
 	// footer and the hints ("nano").
 	Edit   func() (cmd *exec.Cmd, created bool, err error)
 	Editor string
+	// Draft is the command that runs that editor on the file of the
+	// input's text, for Ctrl+X Ctrl+E and Ctrl+G (drafteditor.go, slice
+	// M4.1d2); nil: no editor.
+	Draft func(path string) *exec.Cmd
 	// IgnoreInterrupt, called, makes SIGINT do nothing in apron-tui until
-	// the undo it returns is called; nil: no hook. e calls it before the
-	// terminal goes to the editor and undoes it before the editor's exit
-	// is reported: a Ctrl+C there belongs to the editor.
+	// the undo it returns is called; nil: no hook. e, and the input's
+	// editor keys, call it before the terminal goes to the editor and undo
+	// it before the editor's exit is reported: a Ctrl+C there belongs to
+	// the editor.
 	IgnoreInterrupt func() (undo func())
 	// Link is the target, as shown, of a config.toml that is a symlink to
 	// a missing file (a dotfiles checkout): e then creates nothing, and

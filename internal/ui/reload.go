@@ -86,6 +86,13 @@ func (m *Shell) editPrefs() tea.Cmd {
 		m.prefsApplied = nil
 		return nil
 	}
+	return m.runEditor(c, func(err error, start time.Time) tea.Msg { return prefsEditedMsg{err, start} })
+}
+
+// runEditor gives the terminal to the editor's command c, for the
+// Preferences' e and for the input's text (drafteditor.go); done makes the
+// message of its exit.
+func (m *Shell) runEditor(c *exec.Cmd, done func(error, time.Time) tea.Msg) tea.Cmd {
 	// The editor reads the terminal itself, not the paste tap around it
 	// (see Shell.term); a Stdin the command already has is kept.
 	if c.Stdin == nil && m.term != nil {
@@ -99,9 +106,9 @@ func (m *Shell) editPrefs() tea.Cmd {
 	// F1: a SIGINT is the editor's from here until its exit is reported,
 	// including the moment before it takes the terminal raw.
 	undo := func() {}
-	if p.IgnoreInterrupt != nil {
+	if p := m.opts.Prefs; p != nil && p.IgnoreInterrupt != nil {
 		undo = sync.OnceFunc(p.IgnoreInterrupt())
-		// An earlier e whose exec Bubble Tea has not taken yet keeps its
+		// An earlier editor whose exec Bubble Tea has not taken yet keeps its
 		// undo too: RunShell lifts each ignore still in force.
 		prev, this := m.prefsUndo, undo
 		m.prefsUndo = func() {
@@ -114,7 +121,7 @@ func (m *Shell) editPrefs() tea.Cmd {
 	m.handOver()
 	return run(c, func(err error) tea.Msg {
 		undo()
-		return prefsEditedMsg{err, start}
+		return done(err, start)
 	})
 }
 
@@ -129,10 +136,7 @@ func (m *Shell) prefsEdited(msg prefsEditedMsg) tea.Cmd {
 	m.resumed()
 	m.prefsApplied = nil
 	if msg.err != nil {
-		name := "Your editor"
-		if p := m.opts.Prefs; p != nil && p.Editor != "" {
-			name += " (" + p.Editor + ")"
-		}
+		name := m.editorName()
 		var exit *exec.ExitError
 		switch {
 		case errors.As(msg.err, &exit) && exit.ExitCode() == 127:
@@ -197,11 +201,7 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 	}
 	changed := prefsDiff(was, m.opts.Prefs)
 	quick := func() prefsNotice {
-		editor := "Your editor"
-		if p := m.opts.Prefs; p != nil && p.Editor != "" {
-			editor += " (" + p.Editor + ")"
-		}
-		return prefsNotice{kind: noticeWarn, text: editor + ` returned at once. If it opens a window, set $VISUAL to a command that waits for it, such as "code -w".`}
+		return prefsNotice{kind: noticeWarn, text: m.editorName() + ` returned at once. If it opens a window, set $VISUAL to a command that waits for it, such as "code -w".`}
 	}
 	switch {
 	case created && len(changed) == 0:

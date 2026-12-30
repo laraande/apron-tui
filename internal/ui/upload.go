@@ -669,9 +669,11 @@ func (m *Shell) sayUploadsFailed() tea.Cmd {
 		first = fmt.Sprintf("%d uploads failed; the last: ", m.uploadFails)
 	}
 	m.uploadFails, m.lastFail = 0, uploadFailure{}
-	return m.sayFile(func(file, room string) string {
+	cmd := m.sayFile(func(file, room string) string {
 		return first + file + failed + to + room + ": " + reason
 	}, f.name, room)
+	m.failSaid = m.notice // the editor's words wait for it (M4.1d2, B19)
+	return cmd
 }
 
 // fileMark is the mark of a file, as on its card (D§8.10).

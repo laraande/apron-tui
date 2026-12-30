@@ -2,7 +2,8 @@
 // state files) without waiting on a named pipe and without reading more
 // than a limit (docs/DESIGN.md §9.6). internal/sendfile opens the file that
 // /upload sends with Open too (§8.7). A leaf: it imports nothing of this
-// module. The callers keep their own rules for owner and mode, and wrap
+// module. internal/ui reads the draft's file back from the user's editor with
+// Open (§8.3). The callers keep their own rules for owner and mode, and wrap
 // its errors with their own prefix.
 package safeopen
 

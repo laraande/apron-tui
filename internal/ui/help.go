@@ -117,6 +117,9 @@ func onlyExtras(e helpEntry) int {
 // helpKeyName is how the help names a key.
 func helpKeyName(k string, ascii bool) string {
 	switch k {
+	case "ctrl+x":
+		// Its row's first key is two (M4.1d2, B15).
+		return "Ctrl+X Ctrl+E"
 	case "up":
 		if ascii {
 			return "Up"

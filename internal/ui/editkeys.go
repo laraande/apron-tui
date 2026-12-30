@@ -172,8 +172,9 @@ func (m *Shell) deleteKeyed(a action, k string) {
 }
 
 // spentByEsc reports that the Esc of an Alt+key stayed in the input and the
-// key alone, plain, is one of those, which then does nothing (M4.1b, B7;
-// M4.1d1, B16).
+// key alone, plain, is one of those, or one of the editor's (M4.1d2, B3),
+// which then does nothing (M4.1b, B7; M4.1d1, B16).
 func (m *Shell) spentByEsc(plain tea.KeyPressMsg) bool {
-	return m.top() == modeInput && editsDraft(lookup(plain.String(), modeInput, len(m.draft) == 0))
+	a := lookup(plain.String(), modeInput, len(m.draft) == 0)
+	return m.top() == modeInput && (editsDraft(a) || a == actDraftEditor)
 }

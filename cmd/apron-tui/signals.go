@@ -10,10 +10,10 @@ import (
 )
 
 // interruptRouter decides what SIGINT does. Normally it ends the program,
-// as SIGTERM does; while the Preferences' editor runs it does nothing
-// (ignore); while a sign-in runs, login's or one from inside the UI, it is
-// diverted to that sign-in (divert), as a press of a cancel key
-// (docs/DESIGN.md §7.1's table; V-UX-1: cancelling never quits
+// as SIGTERM does; while the user's editor runs, the Preferences' or the
+// input's, it does nothing (ignore); while a sign-in runs, login's or one
+// from inside the UI, it is diverted to that sign-in (divert), as a press of
+// a cancel key (docs/DESIGN.md §7.1's table; V-UX-1: cancelling never quits
 // the app). The sign-in reads Ctrl+C as a byte in raw mode; the signal
 // comes from a Ctrl+C typed while the terminal is in its usual mode, just
 // before or after, or from kill -INT. The router is the UI's only
@@ -62,11 +62,11 @@ func (r *interruptRouter) divert(cancel func()) (undo func()) {
 	}
 }
 
-// ignore makes SIGINT do nothing until undo is called: the editor of the
-// Preferences has the terminal, and a Ctrl+C there is its own (the
-// terminal sends it to the editor too). SIGTERM still ends the program.
-// A divert set meanwhile still gets its SIGINT, and undo touches only
-// what ignore set. undo may be called more than once.
+// ignore makes SIGINT do nothing until undo is called: the user's
+// editor (Prefs.IgnoreInterrupt) has the terminal, and a Ctrl+C there is its
+// own (the terminal sends it to the editor too). SIGTERM still ends the
+// program. A divert set meanwhile still gets its SIGINT, and undo touches
+// only what ignore set. undo may be called more than once.
 func (r *interruptRouter) ignore() (undo func()) {
 	r.mu.Lock()
 	r.quiet++
