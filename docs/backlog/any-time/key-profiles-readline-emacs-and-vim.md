@@ -24,7 +24,7 @@
   editing keys (M2.3, #116) it waited for are done; that choice alone
   holds it. The basics are for everyone
   (`Ctrl+A`, `Ctrl+E`, `Ctrl+W` and moving by a word built in slice M4.1b;
-  `Ctrl+K`, `Ctrl+U` and `Ctrl+Y` planned in M4.1d, docs/PLAN.md); this item
+  `Ctrl+K`, `Ctrl+U` and `Ctrl+Y` planned in M4.1d1, docs/PLAN.md); this item
   keeps the profiles.
 - **Done when:** each profile is a binding table that passes the binding
   table test (every action has a binding that always arrives, but the four

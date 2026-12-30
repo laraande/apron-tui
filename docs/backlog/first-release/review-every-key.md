@@ -16,8 +16,8 @@
   meanings in two modes; and keys that a terminal or a multiplexer takes.
   Each finding gets a proposed key, and the user decides on a mockup.
 - **When:** slice M4.1a1 (docs/PLAN.md), which moves the first
-  keys; M4.1d moves the last and closes this entry. The release waits for
-  all of M4.1 (docs/BACKLOG.md, "Before the first release").
+  keys; M4.1d1 moves the last, and M4.1d2 closes this entry. The release
+  waits for all of M4.1 (docs/BACKLOG.md, "Before the first release").
 - **Done when:** the user has agreed the whole table and it is in
   docs/KEYS.md, with the keys that a later slice builds marked so; the keys that
   move have moved, in the help and docs/GUIDE.md too; and every key in the
