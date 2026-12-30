@@ -2,12 +2,15 @@
 checkout, each with its submodule from the repository's own copy."""
 
 import contextlib
+import fcntl
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import unittest.mock
 
@@ -536,6 +539,198 @@ class Lock(unittest.TestCase):
             self.assertNotIn("locked", entries[old])
 
 
+class Claims(unittest.TestCase):
+    """worktree.py claim, release and locks: a session that resumes a
+    worktree holds its lock, judged against Claude Code's session records."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        d = os.path.realpath(self.tmp.name)
+        self.r = Repo(os.path.join(d, "repo dir"))
+        self.conf = os.path.join(d, "conf")
+        self.wt = os.path.join(self.r.d, "wt a")
+        self.record("me", os.getpid())
+        self.assertEqual(self.main("add", "chore/x", self.wt, sid="maker")[0], 0)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def record(self, sid, pid, name="tools-x", text=None):
+        """Claude Code's record of a session: sessions/<pid>.json."""
+        os.makedirs(os.path.join(self.conf, "sessions"), exist_ok=True)
+        with open(os.path.join(self.conf, "sessions", "%s.json" % sid), "w") as f:
+            f.write(text if text is not None else json.dumps({"sessionId": sid, "pid": pid, "name": name}))
+
+    def dead_pid(self):
+        p = subprocess.Popen([sys.executable, "-c", ""])
+        p.wait()
+        return p.pid
+
+    def main(self, *args, sid="me"):
+        return self.r.main(*args, env={"CLAUDE_CODE_SESSION_ID": sid, "CLAUDE_CONFIG_DIR": self.conf})
+
+    def reason(self):
+        return next(e["locked"] for e in worktree.worktrees(self.r.top) if e["path"] == self.wt)
+
+    def unlock(self):
+        run(self.r.top, "git", "worktree", "unlock", self.wt)
+
+    def test_claim_locks_an_unlocked_worktree_with_the_session(self):
+        self.unlock()
+        code, out, err = self.main("claim", self.wt)
+        self.assertEqual(code, 0, err)
+        self.assertIn(self.wt, out)
+        self.assertIn("Claude Code session me since", self.reason())
+        self.assertIn("(worktree.py claim)", self.reason())
+
+    def test_claim_again_by_the_same_session_changes_nothing(self):
+        self.record("maker", os.getpid())
+        before = self.reason()
+        self.assertEqual(self.main("claim", self.wt, sid="maker")[0], 0)
+        self.assertEqual(self.reason(), before)
+
+    def test_claim_and_release_refuse_a_running_sessions_lock_and_name_it(self):
+        self.record("maker", os.getpid(), name="fix-tab\x1b[31m")
+        before = self.reason()
+        for cmd in ("claim", "release"):
+            code, _, err = self.main(cmd, self.wt)
+            self.assertEqual(code, 1, cmd)
+            self.assertIn("session maker", err)
+            self.assertIn("fix-tab", err)
+            self.assertNotIn("\x1b", err)
+            self.assertEqual(self.reason(), before)
+
+    def test_claim_takes_over_the_lock_of_a_session_that_is_gone(self):
+        # no record (after /clear the record has the new id), and a record whose process ended
+        for setup in (lambda: None, lambda: self.record("maker", self.dead_pid())):
+            setup()
+            code, out, err = self.main("claim", self.wt)
+            self.assertEqual(code, 0, err)
+            self.assertIn("maker", out)
+            self.assertIn("session me since", self.reason())
+            self.unlock()
+            run(self.r.top, "git", "worktree", "lock", "--reason", worktree.lock_reason("add", "maker"), self.wt)
+
+    def test_a_holder_that_cannot_be_judged_is_not_taken_over(self):
+        def no_records():
+            os.remove(os.path.join(self.conf, "sessions", "me.json"))
+
+        def unreadable():
+            self.record("me", 0, text="[]")
+            self.record("other", 0, text="not json")
+        for setup in (no_records, unreadable):  # this session's own record is missing: the records say nothing
+            setup()
+            for cmd in ("claim", "release"):
+                code, _, err = self.main(cmd, self.wt)
+                self.assertEqual(code, 1)
+                self.assertIn("git worktree unlock", err)
+                self.assertIn("session maker", self.reason())
+
+    def test_an_unreadable_record_of_a_running_process_leaves_the_holder_unknown(self):
+        path = os.path.join(self.conf, "sessions", "%d.json")
+        for pid, text, code in ((os.getpid(), "", 1), (os.getpid(), json.dumps({"id": "maker"}), 1), (self.dead_pid(), "", 0)):
+            with open(path % pid, "w") as f:
+                f.write(text)
+            self.assertEqual(self.main("claim", self.wt)[0], code, text)
+            os.remove(path % pid)
+
+    def test_a_claim_waits_for_another_and_reads_the_lock_after_it(self):
+        self.record("other", os.getpid())
+        got = []
+        with open(os.path.join(self.r.top, ".git", "worktree-claim.lock"), "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            t = threading.Thread(target=lambda: got.append(self.main("claim", self.wt)))
+            t.start()
+            t.join(1)
+            waited = t.is_alive()
+            self.unlock()
+            run(self.r.top, "git", "worktree", "lock", "--reason", worktree.lock_reason("claim", "other"), self.wt)
+        t.join(30)
+        self.assertTrue(waited)
+        self.assertEqual(got[0][0], 1)
+        self.assertIn("session other", self.reason())
+
+    def test_claim_says_when_this_session_has_no_record(self):
+        self.unlock()
+        self.assertNotIn("records don't show", self.main("claim", self.wt)[1])
+        self.unlock()
+        code, out, _ = self.main("claim", self.wt, sid="ghost")
+        self.assertEqual(code, 0)
+        self.assertIn("records don't show this session", out)
+
+    def test_claim_refuses_a_worktree_whose_folder_is_gone(self):
+        shutil.rmtree(self.wt)
+        code, _, err = self.main("claim", self.wt)
+        self.assertEqual(code, 1)
+        self.assertIn("git worktree prune", err)
+        self.assertIn("session maker", self.reason())
+        self.assertEqual(self.main("release", self.wt)[0], 0)
+
+    def test_paths_and_branches_are_printed_clean(self):
+        bad = os.path.join(self.r.d, "wt\u202eb")
+        run(self.r.top, "git", "worktree", "add", "-q", "-b", "x\u202ey", bad)
+        out = "".join(self.main(*args)[1] for args in (("locks",), ("claim", bad), ("locks",), ("release", bad)))
+        run(self.r.top, "git", "worktree", "lock", bad)
+        out += self.main("claim", bad)[2]
+        self.assertIn("x?y", out)
+        self.assertIn("wt?b", out)
+        self.assertNotIn("\u202e", out)
+
+    def test_a_lock_made_by_hand_is_not_taken_over(self):
+        for args in ((), ("--reason", "on a USB disk")):
+            self.unlock()
+            run(self.r.top, "git", "worktree", "lock", *args, self.wt)
+            for cmd in ("claim", "release"):
+                self.assertEqual(self.main(cmd, self.wt)[0], 1)
+            self.assertNotIn("session me", self.reason())
+
+    def test_claim_needs_a_session_id_and_a_linked_worktree(self):
+        self.unlock()
+        self.assertEqual(self.main("claim", self.wt, sid="")[0], 1)
+        self.assertIsNone(self.reason())
+        for d in (self.r.top, self.r.d, os.path.join(self.r.d, "none")):
+            code, _, err = self.main("claim", d)
+            self.assertEqual(code, 1, d)
+            self.assertIn(d, err)
+
+    def test_release_unlocks_its_own_a_gone_sessions_and_no_lock(self):
+        self.assertEqual(self.main("release", self.wt)[0], 0)  # maker is gone
+        self.assertIsNone(self.reason())
+        self.assertEqual(self.main("release", self.wt)[0], 0)  # not locked
+        self.assertEqual(self.main("claim", self.wt)[0], 0)
+        self.assertEqual(self.main("release", self.wt)[0], 0)  # its own
+        self.assertIsNone(self.reason())
+
+    def test_locks_says_who_holds_each_worktree(self):
+        def line():
+            code, out, err = self.main("locks")
+            self.assertEqual(code, 0, err)
+            self.assertNotIn(self.r.top + " ", out)
+            return next(ln for ln in out.splitlines() if ln.startswith(self.wt + " (chore/x): "))
+        self.assertIn("gone", line())
+        self.record("maker", os.getpid(), name="slice-m1")
+        self.assertIn("held by a running session", line())
+        self.assertIn("slice-m1", line())
+        self.record("maker", self.dead_pid())
+        self.main("claim", self.wt)
+        self.assertIn("held by this session", line())
+        self.unlock()
+        self.assertIn("not locked", line())
+        run(self.r.top, "git", "worktree", "lock", self.wt)
+        self.assertIn("not known", line())
+
+    def test_prune_and_survey_name_a_lock_whose_session_is_gone(self):
+        code, out, err = self.main("prune", "--list")
+        self.assertEqual(code, 0, err)
+        self.assertIn("gone", out)
+        self.assertIn("git worktree unlock '%s'" % self.wt, out)
+        with unittest.mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": self.conf, "CLAUDE_CODE_SESSION_ID": "me"}):
+            self.assertEqual([w["lock"] for w in worktree.survey(self.r.top)], ["gone"])
+            self.record("maker", os.getpid())
+            self.assertEqual([w["lock"] for w in worktree.survey(self.r.top)], ["live"])
+        self.assertNotIn("gone:", self.main("prune", "--list")[1])
+
+
 class Prune(unittest.TestCase):
     """worktree.py prune: offers the worktrees done would remove, one by one."""
 
@@ -690,7 +885,8 @@ class Gh(unittest.TestCase):
 class TestUsage(unittest.TestCase):
     def test_usage_errors_exit_2(self):
         for args in ([], ["add", "x"], ["scratch"], ["remove", "a", "b"], ["add", "a", "b", "c"],
-                     ["done"], ["done", "a", "b"], ["done", "-x"], ["prune", "x"]):
+                     ["done"], ["done", "a", "b"], ["done", "-x"], ["prune", "x"],
+                     ["claim"], ["claim", "a", "b"], ["release"], ["release", "-x"], ["locks", "x"]):
             err = io.StringIO()
             with contextlib.redirect_stderr(err):
                 self.assertEqual(worktree.main(args), 2, args)

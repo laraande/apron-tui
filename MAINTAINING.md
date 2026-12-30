@@ -16,13 +16,13 @@ The `maintain` skill (`/maintain`) gathers what below waits on the
 maintainer into one view: pull requests ready to merge, in a suggested
 order, with their conflicts and Deferred items; backlog PRs to accept;
 "(the user decides)" entries; the tooling backlog's Now entries and
-how many are parked;
-stale branches and draft PRs; this machine's worktrees
-whose PR has merged with nothing left in them, which `make
-worktree-prune` would offer; the `docs/PLAN.md` rows left
-`in review` whose pull requests have merged; and, in rex, the
-hand-check windows whose pull requests merged or closed, which `make
-worktree-prune` offers to close too. It acts on nothing.
+how many are parked; stale branches and draft PRs; this machine's
+worktrees whose PR has merged with nothing left in them, which `make
+worktree-prune` would offer, and those locked by a session that is gone;
+the `docs/PLAN.md` rows left `in review` whose pull requests have
+merged; and, in rex, the hand-check windows whose pull requests merged
+or closed, which `make worktree-prune` offers to close too. It acts on
+nothing.
 
 ## Intake: what goes into the backlog
 

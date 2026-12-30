@@ -48,7 +48,9 @@ fit. Then step 2.
    merged or not (a session that has just started has no commit yet,
    so its branch sits at `origin/main`'s tip and counts as merged).
    When it is unclear which entry such a new worktree is for, show the
-   entry with `maybe taken by <worktree>` rather than hide it. One that
+   entry with `maybe taken by <worktree>` rather than hide it, adding
+   who holds it when `python3 -I -B .claude/scripts/worktree.py locks`
+   names a session, running or gone. One that
    only changes a file the entry names doesn't hide it: note
    `shares <file> with <branch>`. A docs
    PR that only adds a sighting to the entry hides nothing: note `seen
@@ -122,7 +124,12 @@ fit. Then step 2.
 
 - Slug: about four words from the title, lower-case, `[a-z0-9-]`; for a
   batch, from its area or shared cause. If `fix/<slug>` (local or on
-  origin) or `../apron-tui-<slug>` exists, stop and ask.
+  origin) or `../apron-tui-<slug>` exists, stop and ask, saying who
+  holds the worktree (`worktree.py locks`, as in step 1). One a running
+  session holds is never gone on with; any other, if the user says to go
+  on in it, is claimed first
+  (`python3 -I -B .claude/scripts/worktree.py claim <worktree>`; if it
+  refuses, stop and tell the user what it printed).
 - From the main checkout: `make worktree BRANCH=fix/<slug>`, and work
   only in that worktree (`parallel-agents-own-worktree`). Push
   nothing: the claim is the worktree and the brief (docs/PROCESS.md,

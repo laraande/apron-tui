@@ -210,7 +210,9 @@ says why.
    or on `origin`, is refused.
 
    The new worktree is locked (`git worktree lock`), so nothing removes
-   it while you work there; unlock it when your session ends. Once its
+   it while you work there; unlock it when your session ends. (A Claude
+   Code session that goes on in a worktree claims its lock:
+   docs/PROCESS.md, "Who holds a worktree".) Once its
    PR has merged, remove it and its branch from the main checkout:
 
    ```sh

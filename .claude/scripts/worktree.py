@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Make a worktree of this repository, with its submodules, without the
-network; remove a branch's worktree once its pull request has merged.
+network; say which session works in one; remove a branch's worktree once
+its pull request has merged.
 
 Usage:
   worktree.py add <branch> <dir>       a new branch from origin/main, no upstream, locked
   worktree.py scratch <dir> <rev>      a detached checkout of <rev>
+  worktree.py claim <dir>              lock a worktree for this session, which goes on with its work
+  worktree.py release <dir>            unlock it, when this session ends
+  worktree.py locks                    each linked worktree, and who holds it
   worktree.py done <branch>            remove the branch's worktree and the branch
   worktree.py prune [--list]           offer each branch worktree done would remove
 
@@ -22,11 +26,30 @@ still reaches GitHub. The shared config is never written.
 `add` locks the new worktree (`git worktree lock`, the reason naming
 the Claude Code session, CLAUDE_CODE_SESSION_ID, when there is one), so
 no `done`, `prune` or `git worktree prune` removes it while its session
-works there; the handoff skill unlocks it (`git worktree unlock`) when
+works there; the handoff skill unlocks it (`release`) when
 the session ends, merged or not (the checks below still keep a worktree
-whose PR is open or that holds work). A session that ends without
-handoff leaves the lock, which a person clears once they know the
-session is gone. `scratch` doesn't lock.
+whose PR is open or that holds work). `scratch` doesn't lock.
+
+A later session that goes on in the worktree (pr-ready after a handoff)
+takes the lock with `claim`, so that `locks`, which the session skills
+read, shows the worktree as taken. `claim` and `release` leave a lock
+alone, and exit 1, when another running session holds it, or when they
+can't tell. A session that ends without handoff leaves its lock: `claim`
+takes it over and `release` clears it once that session is gone, and
+`locks` names it, and so do `prune` and maintain.py for a worktree on a
+branch.
+
+Whether a session is gone is read from Claude Code's own records,
+sessions/<pid>.json in its config folder (CLAUDE_CONFIG_DIR, or
+~/.claude): running when one names the session's id and its process
+exists, else gone. After /clear the record holds the new session's id,
+so the old one is gone. The format is Claude Code's, not documented: when
+a record can't be read, or they show no running session, or not this
+one, nothing is known and no lock is taken over. A session on another
+machine, or under another config folder, has no record here: it reads as
+gone, and its lock can be taken over. A session that crashed reads as
+running while another process has its process id. A lock without a
+session's id (made by hand) is a person's to clear.
 
 Prints the new worktree's path. On a failure after the worktree was made
 it is removed again (and, for add, its branch); what can't be removed is
@@ -69,17 +92,24 @@ already on origin, a rev that is no commit) or a check fails, or a step
 after a remove fails; 2 on a usage error. Standard library only.
 """
 
+import contextlib
+import fcntl
 import json
 import os
+import re
+import shlex
 import subprocess
 import sys
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fix_lane  # noqa: E402
+import printsafe  # noqa: E402
 
 USAGE = ("usage: worktree.py add <branch> <dir> | worktree.py scratch <dir> <rev> | "
+         "worktree.py claim <dir> | worktree.py release <dir> | worktree.py locks | "
          "worktree.py done <branch> | worktree.py prune [--list]")
+HOLDER = re.compile(r"in use by Claude Code session ([A-Za-z0-9_-]+) since ")  # lock_reason's
 SHOWN = 5  # paths named per kind in a reason
 
 
@@ -168,7 +198,7 @@ def make(here, form, a, b):
         fix_lane.submodules(wt)
         reset_origins(wt)
         if form == "add":
-            git(here, "worktree", "lock", "--reason", lock_reason(), wt)
+            git(here, "worktree", "lock", "--reason", lock_reason("add", session_id()), wt)
     except BaseException:
         left = []
         if git(here, "worktree", "remove", "--force", wt, check=False).returncode != 0:
@@ -181,11 +211,153 @@ def make(here, form, a, b):
     return wt
 
 
-def lock_reason():
-    sid = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+def session_id():
+    return os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+
+
+def lock_reason(how, sid):
+    """The lock's text; `how` is the command that made it, which
+    lane-guard.py reads (made_by)."""
     when = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     who = "Claude Code session %s" % sid if sid else "a session with no Claude Code session id"
-    return "in use by %s since %s (worktree.py add); unlock once it is gone" % (who, when)
+    return "in use by %s since %s (worktree.py %s); unlock once it is gone" % (who, when, how)
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except (OSError, OverflowError):  # another user's process too: these records are all this user's
+        return False
+    return True
+
+
+def session_records():
+    """({session id: its name} of the running Claude Code sessions, whether
+    each record could be read), from Claude Code's records. One that can't
+    be read counts unless the process its file is named after has ended."""
+    folder = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "sessions")
+    got, complete = {}, True
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return got, False
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                rec = json.load(f)
+            sid, pid = rec["sessionId"], rec["pid"]
+            if not isinstance(sid, str) or type(pid) is not int or pid <= 0:
+                raise ValueError("not a session's record")
+        except (OSError, ValueError, KeyError, TypeError):
+            stem = name[:-len(".json")]
+            if not re.fullmatch(r"[1-9][0-9]*", stem) or alive(int(stem)):
+                complete = False
+            continue
+        if alive(pid):
+            got[sid] = str(rec.get("name") or "")
+    return got, complete
+
+
+def running_sessions():
+    """session_records' sessions; None when the records can't tell: one
+    can't be read, none is running by them, or this session is missing."""
+    got, complete = session_records()
+    me = session_id()
+    return got if complete and got and (not me or me in got) else None
+
+
+def lock_state(entry):
+    """Who holds an entry of worktrees: (state, words for a message). The
+    state is None (not locked), "mine", "live" (another running session),
+    "gone" (its session ended) or "unknown"."""
+    if not entry["locked"]:
+        return None, "not locked"
+    m = HOLDER.match(entry["locked"])
+    if not m:
+        return "unknown", "locked, by whom is not known: %s" % printsafe.clean(entry["locked"], 200)
+    sid = m.group(1)
+    if sid == session_id():
+        return "mine", "held by this session"
+    running = running_sessions()
+    if running is None:
+        return "unknown", "locked by session %s; whether it still runs is not known" % sid
+    if sid in running:
+        return "live", "held by a running session, %s (session %s)" % (printsafe.clean(running[sid], 60) or "no name", sid)
+    return "gone", "locked by session %s, which is gone" % sid
+
+
+def unlock_line(path):
+    return "git worktree unlock %s" % printsafe.clean(shlex.quote(path))
+
+
+@contextlib.contextmanager
+def one_at_a_time(here):
+    """Holds off another claim or release, which would change a lock between
+    this one's look at it and its unlock."""
+    common = git(here, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.rstrip("\n")
+    with open(os.path.join(common, "worktree-claim.lock"), "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def linked_entry(here, path):
+    """The linked worktree at `path`, as worktrees gives it."""
+    want = os.path.realpath(path)
+    for e in worktrees(here):
+        if os.path.realpath(e["path"]) == want and not e["main"]:
+            return e
+    raise Refused("%s is not the folder of a linked worktree" % printsafe.clean(path))
+
+
+def held(entry, words):
+    return Refused("%s: %s. Leave it alone; if the user says nobody works there, they can run: %s"
+                   % (printsafe.clean(entry["path"]), words, unlock_line(entry["path"])))
+
+
+def claim(here, path):
+    if not HOLDER.match(lock_reason("claim", session_id())):
+        raise Refused("no Claude Code session id (CLAUDE_CODE_SESSION_ID) to claim %s for" % printsafe.clean(path))
+    e = linked_entry(here, path)
+    shown = printsafe.clean(e["path"])
+    state, words = lock_state(e)
+    if state in ("live", "unknown"):
+        raise held(e, words)
+    if not os.path.isdir(e["path"]):
+        raise Refused("%s: its folder is gone; `worktree.py release` and then `git worktree prune` clear the entry" % shown)
+    if state == "gone":
+        git(here, "worktree", "unlock", e["path"])
+        print("took over %s: it was %s" % (shown, words))
+    if state != "mine":  # git refuses when `add` or a person locked it meanwhile
+        git(here, "worktree", "lock", "--reason", lock_reason("claim", session_id()), e["path"])
+    print("%s: held by this session" % shown)
+    if session_id() not in session_records()[0]:
+        print("but Claude Code's records don't show this session as running, so another one may read its lock as gone "
+              "and take it over: tell the user")
+    return 0
+
+
+def release(here, path):
+    e = linked_entry(here, path)
+    state, words = lock_state(e)
+    if state in ("live", "unknown"):
+        raise held(e, words)
+    if state:
+        git(here, "worktree", "unlock", e["path"])
+    print("%s: %s" % (printsafe.clean(e["path"]), "unlocked; it was " + words if state else words))
+    return 0
+
+
+def locks(here):
+    for e in worktrees(here):
+        if e["main"] or e["bare"]:
+            continue
+        state, words = lock_state(e)
+        if state == "gone":
+            words += " (to clear it: %s)" % unlock_line(e["path"])
+        print("%s (%s): %s" % (printsafe.clean(e["path"]), printsafe.clean(e["branch"] or "detached"), words))
+    return 0
 
 
 def worktrees(here):
@@ -279,7 +451,9 @@ def check(here, entry):
     branch = entry["branch"]
     if entry["locked"]:
         # its session may be working there: the lock decides, nothing is probed
-        return ["locked: %s" % entry["locked"]], [], None
+        state, words = lock_state(entry)
+        more = " (%s: %s)" % (words, unlock_line(entry["path"])) if state == "gone" else ""
+        return ["locked: %s%s" % (printsafe.clean(entry["locked"]), more)], [], None
     try:
         changed, ignored = changes(entry["path"])
         if changed:
@@ -312,13 +486,15 @@ def check(here, entry):
 
 def survey(here):
     """Each worktree with a branch but the main checkout, with check's
-    verdict: dicts of path, branch, reasons, ignored, pr. Reads only."""
+    verdict: dicts of path, branch, reasons, ignored, pr, and lock (lock_state's
+    state). Reads only."""
     got = []
     for e in worktrees(here):
         if e["main"] or e["bare"] or not e["branch"]:
             continue
         reasons, ignored, pr = check(here, e)
-        got.append({"path": e["path"], "branch": e["branch"], "reasons": reasons, "ignored": ignored, "pr": pr})
+        got.append({"path": e["path"], "branch": e["branch"], "reasons": reasons, "ignored": ignored, "pr": pr,
+                    "lock": lock_state(e)[0]})
     return got
 
 
@@ -424,8 +600,17 @@ def main(argv):
             if argv[1:] not in ([], ["--list"]):
                 raise UsageError("expected prune [--list]")
             return prune(os.getcwd(), argv[1:] == ["--list"])
+        if argv[:1] in (["claim"], ["release"]):
+            if len(argv) != 2 or not argv[1] or argv[1].startswith("-"):
+                raise UsageError("expected %s <dir>" % argv[0])
+            with one_at_a_time(os.getcwd()):
+                return (claim if argv[0] == "claim" else release)(os.getcwd(), argv[1])
+        if argv[:1] == ["locks"]:
+            if argv[1:]:
+                raise UsageError("expected locks")
+            return locks(os.getcwd())
         if len(argv) != 3 or argv[0] not in ("add", "scratch"):
-            raise UsageError("expected add <branch> <dir>, scratch <dir> <rev>, done <branch> or prune [--list]")
+            raise UsageError("expected add <branch> <dir>, scratch <dir> <rev>, claim <dir>, release <dir>, locks, done <branch> or prune [--list]")
         print(make(os.getcwd(), *argv))
         return 0
     except UsageError as e:

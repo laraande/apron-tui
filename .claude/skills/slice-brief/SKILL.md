@@ -27,6 +27,10 @@ path from the PLAN row to the merged PR.
 
 First name the rex tab: `rex window rename slice-<row-id>-<slug>`,
 the row id in lower case without dots (docs/PROCESS.md, "Session names").
+If the slice's worktree is there already, from an earlier session, claim
+it before any change in it (`python3 -I -B .claude/scripts/worktree.py
+claim <worktree>`, from the main checkout; if it refuses, stop and tell
+the user).
 
 - The slice's row in `docs/PLAN.md` (`## Now: <increment>`, or
   `## Planned: <increment>` for a slice of "Two lanes"): its scope,
