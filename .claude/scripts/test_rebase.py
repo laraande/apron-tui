@@ -22,6 +22,22 @@ sys.path.insert(0, HERE)
 import rebase  # noqa: E402
 
 TWO_TEST = "package pkg\n\nimport \"testing\"\n\nfunc TestTwo(t *testing.T) {\n\tif Two() != 2 {\n\t\tt.Fatal()\n\t}\n}\n"
+# The tests a docs-only commit still gets: internal/archtest for any doc,
+# tools/pages-index for docs/PLAN.md (.github/scripts/docs-coupled.txt).
+DOC_TEST = """package %s
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestDoc(t *testing.T) {
+	if b, _ := os.ReadFile("../../%s"); strings.Contains(string(b), "BAD") {
+		t.Fatal("a bad doc")
+	}
+}
+"""
 
 
 def sh(cwd, *args, **kw):
@@ -29,8 +45,8 @@ def sh(cwd, *args, **kw):
 
 
 class RebaseTest(unittest.TestCase):
-    """main: go.mod, pkg/a.go (Two returns 1), README; the branch m2/x: a
-    brief commit, then what a test adds."""
+    """main: go.mod, pkg/a.go (Two returns 1), README, the two packages that
+    test docs; the branch m2/x: a brief commit, then what a test adds."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -45,6 +61,8 @@ class RebaseTest(unittest.TestCase):
         self.write("go.mod", "module example.com/x\n\ngo 1.21\n")
         self.write("pkg/a.go", "package pkg\n\nfunc Two() int { return 1 }\n")
         self.write("README", "one\ntwo\nthree\n")
+        self.write("internal/archtest/doc_test.go", DOC_TEST % ("archtest", "docs/NOTE.md"))
+        self.write("tools/pages-index/doc_test.go", DOC_TEST % ("main", "docs/PLAN.md"))
         self.commit("base")
         sh(self.wt, "git", "switch", "-q", "-c", "m2/x")
         self.write("docs/briefs/M2.9a.md", "# brief\n")
@@ -315,6 +333,67 @@ class RebaseTest(unittest.TestCase):
         self.assertIn("Two", got["go_test"])
         self.assertEqual(self.rev("HEAD"), old)
         self.assertClean()
+
+    def ran(self, got):
+        return [(c["go_test"], c.get("tests")) for c in got["commits"]]
+
+    def test_a_docs_only_commit_runs_only_the_tests_of_docs(self):
+        # #754: each docs-only commit ran every test. TestTwo, red on main
+        # until the second commit, shows which commits ran it.
+        self.on_main("pkg/a_test.go", TWO_TEST)
+        self.write("docs/PLAN.md", "| a |\n")
+        self.commit("docs(plan): a")
+        self.write("pkg/a.go", "package pkg\n\nfunc Two() int { return 2 }\n")
+        self.commit("feat(pkg): two")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (0, "ok"), (err, got))
+        self.assertEqual(self.ran(got), [("pass", "docs"), ("pass", "docs"), ("pass", "all")])
+
+    def test_a_docs_only_commit_that_fails_a_doc_test_stops(self):
+        # One doc that only internal/archtest reads, one whose line in
+        # docs-coupled.txt names its tests.
+        for doc in ("docs/NOTE.md", "docs/PLAN.md"):
+            with self.subTest(doc):
+                sh(self.wt, "git", "reset", "-q", "--hard", self.brief)
+                self.write(doc, "BAD\n")
+                self.commit("docs: a bad one")
+                self.write(doc, "good\n")
+                self.write("pkg/b.go", "package pkg\n")
+                self.commit("feat(pkg): b")
+                code, got, err = self.run_it()
+                self.assertEqual((code, got["verdict"]), (1, "fail"), err)
+                self.assertEqual(self.ran(got), [("pass", "docs"), ("fail", "docs"), ("not run", None)])
+                self.assertIn("a bad doc", got["go_test"])
+
+    def test_the_last_commit_runs_every_test_when_docs_only(self):
+        self.on_main("pkg/a_test.go", TWO_TEST)
+        self.write("docs/NOTE.md", "a note\n")
+        self.commit("docs: a note")
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (1, "fail"), err)
+        self.assertEqual(self.ran(got), [("pass", "docs"), ("fail", "all")])
+
+    def test_a_docs_only_commit_on_a_red_one_runs_every_test(self):
+        # Between a fix's red brief commit and the fix: the commit before
+        # it did not pass, so the tests of docs alone would hide that.
+        self.fix_branch()
+        fix = self.rev("HEAD")
+        sh(self.wt, "git", "reset", "-q", "--hard", "HEAD~1")
+        self.write("docs/NOTE.md", "a note\n")
+        self.commit("docs: a note")
+        sh(self.wt, "git", "cherry-pick", fix)
+        code, got, err = self.run_it()
+        self.assertEqual((code, got["verdict"]), (1, "fail"), err)
+        self.assertEqual(self.ran(got), [("fail", "all"), ("not run", None)])
+
+    def test_every_test_runs_when_docs_only_cannot_say(self):
+        self.write("pkg/b.go", "package pkg\n")
+        self.commit("feat(pkg): b")
+        for script in ("/nope/docs-only.sh", "/usr/bin/false"):
+            with self.subTest(script), mock.patch.object(rebase, "DOCS_ONLY", script):
+                code, got, err = self.run_it("--dry-run", "yes")
+                self.assertEqual((code, got["verdict"]), (0, "ok"), err)
+                self.assertEqual(self.ran(got), [("pass", "all"), ("pass", "all")])
 
     def test_the_review_mark_carries_over_a_clean_rebase(self):
         a = self.branch_with_a_fixup()

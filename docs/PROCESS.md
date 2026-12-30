@@ -319,16 +319,17 @@ through the fix lane. What differs from a slice:
   It works in a scratch worktree, with git rerere on. It fetches
   `origin/main`, folds the fixups onto the branch's old base, rebases
   the folded commits onto `origin/main`, and runs `go test ./...` on
-  each rebased commit. It also checks that each file's changes are
-  unchanged: the lines the branch adds and removes, without their
-  positions, the same after the rebase as after the fold. It moves the
-  branch only when all of that passes. It stops on a conflict rerere
-  can't resolve, on a red commit, and on a file whose changes differ
-  (`changed`). `--dry-run yes` moves nothing. `--accept-changed yes`
-  moves the branch despite a changed file, once the planner has looked
-  at the file. The JSON it prints has `old_head`: `git reset --keep
-  <old_head>`, then `git submodule update --init` (the reset leaves the
-  submodules where they are), undoes it.
+  each rebased commit (on a docs-only one before the last, only the
+  tests CI's docs job runs, when the commit before it passed). It also
+  checks that each file's changes are unchanged: the lines the branch
+  adds and removes, without their positions, the same after the rebase
+  as after the fold. It moves the branch only when all of that passes.
+  It stops on a conflict rerere can't resolve, on a red commit, and on a
+  file whose changes differ (`changed`). `--dry-run yes` moves nothing.
+  `--accept-changed yes` moves the branch despite a changed file, once
+  the planner has looked at the file. The JSON it prints has `old_head`:
+  `git reset --keep <old_head>`, then `git submodule update --init` (the
+  reset leaves the submodules where they are), undoes it.
   The worktree's submodules follow the branch, from the repository's own
   copy where it holds the commit. If that fails, the branch has moved all
   the same: `submodules` in the JSON says `failed` and why, and stderr has
