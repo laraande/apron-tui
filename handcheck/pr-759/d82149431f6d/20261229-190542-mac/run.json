@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 759,
+  "head": "d82149431f6dcaced8872e2284f61b7ab88e8c62",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "e9f9bbc8527e996b1bfbd82e3368ae4a7ec91295",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-29T19:05:42-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m2.4e1.hc",
+      "sha256": "55877376f0f0abd5717126a5262b5ce1d939cd6130274bd6eb30beb14e141d4b",
+      "checks": [
+        {
+          "label": "F3 opens the panel: the top and the connection's lines",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes it, back to the input",
+          "result": "pass"
+        },
+        {
+          "label": "F3 in selection mode opens it, Esc goes back to selection mode",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.10b.hc",
+      "sha256": "1057ca119377840b059aae6926ab44529a8d9dde2956ea0742bc9f8e43c4f43c",
+      "checks": [
+        {
+          "label": "a #room_id in a message shows the room's title",
+          "result": "pass"
+        },
+        {
+          "label": "the menu's Copy link to message copies a link to it",
+          "result": "pass"
+        },
+        {
+          "label": "c in the sidebar cursor copies a link to the room",
+          "result": "pass"
+        },
+        {
+          "label": "c on the server's heading copies a link to the server",
+          "result": "pass"
+        },
+        {
+          "label": "/log opens the server panel",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.10i.hc",
+      "sha256": "6a56cc53cc3fe5d2560fec0796cd0561be863630bf44a6ad61725a578eef8a00",
+      "checks": [
+        {
+          "label": "Enter in the switcher opens the room to read, without joining",
+          "result": "pass"
+        },
+        {
+          "label": "/leave is refused and stays typed",
+          "result": "pass"
+        },
+        {
+          "label": "/refresh reads it again and says there is nothing new",
+          "result": "pass"
+        },
+        {
+          "label": "a message bob posts shows only after /refresh",
+          "result": "pass"
+        },
+        {
+          "label": "/join joins the room in view, and the line goes",
+          "result": "pass"
+        },
+        {
+          "label": "/join in a room you are in says so",
+          "result": "pass"
+        }
+      ],
+      "passed": 6,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.12e1.hc",
+      "sha256": "e7a4c5e9ff4395445a1062152a221436244d7196beec9635c42ad59f20e61ae9",
+      "checks": [
+        {
+          "label": "v on a message with no preview open shows the picture",
+          "result": "pass"
+        },
+        {
+          "label": "after p, v shows the picture over the sidebar and the input",
+          "result": "pass"
+        },
+        {
+          "label": "p shows the text, and p the picture again",
+          "result": "pass"
+        },
+        {
+          "label": "q leaves the small preview in the room",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m3.5a4.hc",
+      "sha256": "512e7639da22f7f15830449247891a3291eaed44b42947f2c7a97012d86b2f46",
+      "checks": [
+        {
+          "label": "Move in your message's menu opens Move to, listing #ops",
+          "result": "pass"
+        },
+        {
+          "label": "Esc closes the picker saying nothing, and the message stays",
+          "result": "pass"
+        },
+        {
+          "label": "choosing #ops moves it: it leaves #design and the bar says moved to #ops",
+          "result": "pass"
+        },
+        {
+          "label": "the message is in #ops",
+          "result": "pass"
+        },
+        {
+          "label": "moving bob's message: aprond refuses it and the failed row says why",
+          "result": "pass"
+        }
+      ],
+      "passed": 5,
+      "failed": 0,
+      "not_run": 0
+    },
+    {
+      "path": "handcheck/m4.1e3.hc",
+      "sha256": "247ae6e6622c1c5afabe65d05c1b0c758286747dcab7527dfea8d0361c3800db",
+      "checks": [
+        {
+          "label": "v on a picture nobody opened shows it",
+          "result": "pass"
+        },
+        {
+          "label": "q leaves the card at p: preview",
+          "result": "pass"
+        },
+        {
+          "label": "the menu's Read as plain text shows the text",
+          "result": "pass"
+        },
+        {
+          "label": "the letters that went do nothing on the message",
+          "result": "pass"
+        }
+      ],
+      "passed": 4,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 6,
+    "paths": 1
+  },
+  "again": "make handcheck PR=759",
+  "published_by": "laraande"
+}
