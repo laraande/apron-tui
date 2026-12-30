@@ -127,6 +127,13 @@ td.miss{padding:5px 8px}
  <a href="../">The journal</a>
 </nav>
 <main>
+<article class="day" id="2026-12-30">
+ <h2><a class="self" href="#2026-12-30">Wednesday 30 December</a></h2>
+ <dl>
+  <dt>CI</dt><dd>1 run: 0 passed, 1 running</dd>
+  <dt>CodeQL</dt><dd>1 run: 0 passed, 1 running</dd>
+ </dl>
+</article>
 <article class="day" id="2026-12-29">
  <h2><a class="self" href="#2026-12-29">Tuesday 29 December</a></h2>
  <dl>
@@ -145,8 +152,8 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/759">#759</a></p><ul><li><b>Code review:</b> sixteen findings, all fixed: guide, design and notes text that named the letters or gave the old words, test gaps, comments, and one field nothing read any more.</li><li><b>Security review:</b> no findings.</li><li><b>Spec review:</b> no must-fix; two should-fix, both fixed: entries in NOTES.md that still named <code>R</code>.</li><li><b>Check against the plan&#39;s checklist:</b> five items with gaps in tests or docs, all filled.</li><li><b>Re-check of the fixes:</b> one, fixed: comments that still named the letters.</li><li><b>Second code review:</b> eleven findings, ten fixed.</li><li><b>Last re-check:</b> five findings, all low or minor, four fixed: a test that still pressed <code>M</code> and so checked nothing (it now chooses the move, and fails when the move is wrongly offered), two comments, and one exception missing in the guide…</li><li><b>Read by hand:</b> <code>docs/KEYS.md</code> lists <code>v</code> as built, and only what is still to move under &#34;What changes in M4.1&#34;.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/763">#763</a></p><ul><li><b>Checklist against the brief:</b> four items lacked a test case (a discard after the limits changed; a result for a message whose fate is unknown; a write that runs across a drop and ends after the next sign-in; a session closed for good).</li><li><b>Code review</b>, 10 findings:</li><li><b>Security review:</b> no findings.</li><li><b>Spec review</b>, 2 findings: a write has no limit on its whole time (a known gap, below); two fields did not say that a file&#39;s name is not safe to draw (fixed).</li><li><b>Re-check of those fixes</b>, 1 finding: the unchanged case, a message without a file sent to a session whose outbox is gone, had no test.</li><li><b>Second code review</b>, 11 findings:</li><li><b>Last re-check</b>, of the fixes to those, 2 findings, both wording: two texts said &#34;never&#34; and &#34;lost&#34; where a later slice or a rare order of calls could differ.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>83 runs: 77 passed, <span class="bad">2 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52658415209">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/52601418709">main</a>), 3 cancelled, 1 running · median 3 min</dd>
-  <dt>CodeQL</dt><dd>82 runs: 81 passed, 1 running · median 2 min</dd>
+  <dt>CI</dt><dd>83 runs: 78 passed, <span class="bad">2 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52658415209">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/52601418709">main</a>), 3 cancelled · median 3 min</dd>
+  <dt>CodeQL</dt><dd>82 runs: 82 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>5 runs: 5 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 12 min, longest 8 h 33 min (<a href="https://github.com/laraande/apron-tui/pull/742">#742</a>)</dd>
  </dl>
