@@ -70,6 +70,11 @@ type paneView struct {
 	// the selected message's header keeps its screen row until the view
 	// moves (M3.12c2, B16).
 	stay stayRow
+	// lent is the selected message where a failed write's row gave it a
+	// header: the header may stay out of view, also when it becomes the
+	// message's own, until the selection or the view moves (M4.2a7, B7). Zero
+	// for none.
+	lent itemKey
 	// asked: the last p opened previews of the selected message, and
 	// neither the selection nor the view moved since (M3.12c2, B16).
 	asked stayRow
@@ -262,7 +267,8 @@ func (m *Shell) storeView() (keep, hi store.LogID, atBottom bool) {
 
 // items are the current room's items, built from its latest view.
 func (m *Shell) items() []item {
-	if m.panes[m.cur] == nil && len(m.postsAt(m.cur)) == 0 && len(m.writeRows(m.cur)) == 0 {
+	if m.panes[m.cur] == nil && len(m.postsAt(m.cur)) == 0 && len(m.writeRows(m.cur)) == 0 &&
+		len(m.failsAt(m.cur)) == 0 {
 		return nil // no pane yet, and none to make for posts
 	}
 	if p := m.layoutPane(); p != nil {
@@ -387,6 +393,9 @@ func (m *Shell) settle() {
 	gone := items[at].key != m.pv.sel
 	k := stopAt(items, at)
 	m.pv.sel = items[k].key
+	if m.pv.lent != m.pv.sel {
+		m.pv.lent = itemKey{}
+	}
 	if gone {
 		m.cameSel, m.cameAt = m.pv.sel, m.clock() // M4.1a1, B20
 	}
@@ -479,10 +488,11 @@ func (m *Shell) selRows(c *paneLayout, items []item, k, top, n int, follow bool)
 	case k == 0:
 		a = 0 // the day separator above the first message
 	case p == nil:
-	case p.grouped.given[k] && (follow || a == top-1):
+	case (p.grouped.given[k] || p.grouped.head[k] && m.pv.lent == items[k].key) && (follow || a == top-1):
 		// M4.2a6, B9: a header that only a write's row above gives it does
 		// not move the view, nor end the following (found by the code
-		// review).
+		// review). A failed write's row stays, so the header it gave counts
+		// as any other once the selection or the view moved (M4.2a7).
 		a++
 	case follow && k == p.divK && ownRowsEnd(c, items) < len(c.rows)-1 && a+n-1 > ownRowsEnd(c, items):
 		a-- // the divider stays in view where it does without the writes' rows
@@ -495,8 +505,8 @@ func (m *Shell) selRows(c *paneLayout, items []item, k, top, n int, follow bool)
 	return a, b
 }
 
-// writesAfter is how many rows the writes add between item k and the newest
-// other row: theirs, and the headers they give, with the blank rows above.
+// writesAfter is how many rows the running writes add between item k and the
+// newest other row: theirs, and the headers they give, with the blank rows above.
 func writesAfter(p *paneData, items []item, k int) int {
 	rows := 0
 	for j := k + 1; j <= lastOwn(items); j++ {
@@ -741,8 +751,8 @@ func (m *Shell) newer(c *paneLayout, end int) int {
 	k := 0
 	for i, f := range c.first {
 		// Past the window's end is below the view too. An outbox row, a
-		// write's row or an echo is yours, not news.
-		if (f >= end || i >= c.end) && items[i].out == nil && items[i].echo == nil && items[i].write == nil && !m.pv.seen.has(items[i].key) {
+		// write's row, running or failed, or an echo is yours, not news.
+		if (f >= end || i >= c.end) && items[i].out == nil && items[i].echo == nil && !items[i].uploadGoes() && !m.pv.seen.has(items[i].key) {
 			k++
 		}
 	}
