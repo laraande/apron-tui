@@ -111,6 +111,7 @@ type outcome struct {
 	cause  FailCause
 	maybe  bool
 	tooOld bool
+	limit  error // FileRefused's
 }
 
 func failure(cause FailCause, maybe bool) outcome {
@@ -151,7 +152,7 @@ func (l *loop) writable(now time.Time) []*entry {
 			i-- // the queue's head is another now
 			seen[q] = false
 		case outFail:
-			e.state, e.fail = Failed, &Failure{Cause: o.cause}
+			e.state, e.fail = Failed, &Failure{Cause: o.cause, Limit: o.limit}
 			e.maybe = e.maybe || o.maybe
 			ob.dirty = true
 		case outDone, outEndUnwritten:
@@ -239,6 +240,9 @@ func (l *loop) writePhase(room string) Phase {
 // capability (§4 names only the fallback: no commands; one default room,
 // which no join or leave names).
 func (l *loop) stepCapability(e *entry, _ time.Time) outcome {
+	if e.file != nil {
+		return l.stepFile(e)
+	}
 	if !l.lacks(e) {
 		return outcome{}
 	}
@@ -255,6 +259,28 @@ func (l *loop) stepCapability(e *entry, _ time.Time) outcome {
 	// Never written: it ends as an error result (slice M3.1b2, B8;
 	// M3.1d1); the entry behind it is the head now.
 	return outcome{kind: outEndUnwritten, tooOld: l.tooOld(e) && l.server.HasCapability(e.capability())}
+}
+
+// stepFile is what a post with a file is looked at for before each write of
+// it, ahead of the join of one that joins first, so that nobody joins a room
+// for a post that then fails (slice M4.2a2, B5 and B6). It fails as an entry
+// that stays, also when never written. The limits are not looked at for one
+// with a write under its current id that got no answer and may have run: it
+// goes with its id, so that the result it may already have comes (§1.2).
+func (l *loop) stepFile(e *entry) outcome {
+	ran := len(e.noAnswer) > 0
+	if l.lacks(e) {
+		return failure(NoUploads, ran) // N146
+	}
+	if slices.Contains(e.noAnswer, e.reqID) {
+		return outcome{}
+	}
+	if err := l.uploadLimits.Check(e.post.File.Type, e.post.File.Size); err != nil {
+		o := failure(FileRefused, ran) // N106
+		o.limit = err
+		return o
+	}
+	return outcome{}
 }
 
 // stepSetsState: a post and a creating write are written as they are; only
@@ -401,8 +427,12 @@ func (e *entry) ran() bool { return e.writes > e.notRun }
 
 // capability is the capability e's write is never written without (§4;
 // N146): command for a command, rooms for a join, leave or room write,
-// edit for a save (B6); "" for any other entry.
+// edit for a save (B6), embed:upload for a post with a file; "" for any
+// other entry.
 func (e *entry) capability() string {
+	if e.file != nil {
+		return "embed:upload"
+	}
 	if w, ok := opt[capableWrite](e.w); ok {
 		return w.capability()
 	}
@@ -432,9 +462,11 @@ func (l *loop) tooOld(e *entry) bool {
 // noCapability is the failure of an entry that lacks its capability after
 // a write that may have run (N146): NoEdit for a save (B6),
 // NoRoomsCapability for a join, leave or room write, NoCommands for a
-// command.
+// command; NoUploads for a post with a file.
 func (e *entry) noCapability() FailCause {
 	switch e.capability() {
+	case "embed:upload":
+		return NoUploads
 	case "edit":
 		return NoEdit
 	case "rooms":

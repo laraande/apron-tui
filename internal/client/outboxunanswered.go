@@ -17,6 +17,7 @@ type sentWrite struct {
 // others here.
 func (e *entry) sent(id string) {
 	e.unanswered = append(e.unanswered, sentWrite{id: id, open: true})
+	e.noAnswer = append(e.noAnswer, id)
 }
 
 // answered takes an answer to a write of e under id, or notes that it was
@@ -27,6 +28,9 @@ func (e *entry) answered(id string) bool {
 	for i, w := range slices.Backward(e.unanswered) {
 		if w.open && w.id == id {
 			e.unanswered = slices.Delete(e.unanswered, i, i+1)
+			if j := slices.Index(e.noAnswer, id); j >= 0 {
+				e.noAnswer = slices.Delete(e.noAnswer, j, j+1)
+			}
 			return true
 		}
 	}

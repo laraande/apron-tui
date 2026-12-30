@@ -42,6 +42,8 @@ type harness struct {
 	notJoined   []NotJoined
 	roomThreads []RoomThreads
 	youUpd      []YouUpdated
+	// obs are the OutboxChanged events, in order.
+	obs []OutboxChanged
 	// changed are the threads the RoomLists read so far marked changed
 	// (threadpos_test.go).
 	changed map[string]bool
@@ -81,6 +83,7 @@ func (h *harness) epoch(room string) uint64 {
 func (h *harness) note(e Event) {
 	if oc, ok := e.(OutboxChanged); ok {
 		h.ob, h.last = oc.Entries, oc.Last
+		h.obs = append(h.obs, oc)
 		h.confirmed = append(h.confirmed, oc.Confirmed...)
 		h.commands = append(h.commands, oc.Commands...)
 		h.names = append(h.names, oc.Names...)

@@ -39,6 +39,7 @@ type Server struct {
 	mu       sync.Mutex
 	redirect string // non-empty: answer every request with 302 to it
 	hits     int    // HTTP requests seen
+	put      http.HandlerFunc
 	open     []*Conn
 
 	mem *memListener
@@ -105,6 +106,14 @@ func (s *Server) Redirect(to string) {
 	s.mu.Unlock()
 }
 
+// HandlePut makes the server answer every later PUT with h: the write of a
+// file (§4.8.3), at the server's own address.
+func (s *Server) HandlePut(h http.HandlerFunc) {
+	s.mu.Lock()
+	s.put = h
+	s.mu.Unlock()
+}
+
 // Hits is the number of HTTP requests the server has seen.
 func (s *Server) Hits() int {
 	s.mu.Lock()
@@ -116,7 +125,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.hits++
 	redirect := s.redirect
+	put := s.put
 	s.mu.Unlock()
+	if r.Method == http.MethodPut && put != nil {
+		put(w, r)
+		return
+	}
 	if redirect != "" {
 		http.Redirect(w, r, redirect, http.StatusFound)
 		return

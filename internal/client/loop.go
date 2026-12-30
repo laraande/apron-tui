@@ -258,6 +258,9 @@ type loop struct {
 	// had; nil before that result, and once one has (status.go, N159).
 	statusListed bool
 	held         *heldStatus
+	// uploadLimits are the newest server frame's limits on uploads (N106),
+	// read once for each frame.
+	uploadLimits proto.UploadLimits
 	// statusIgnored: something of status was ignored, or held, on this
 	// connection (heedsStatus, N159).
 	statusIgnored bool
@@ -745,6 +748,7 @@ func (l *loop) applyServer(srv proto.Server) error {
 	prev := l.server
 	l.server = &srv
 	l.readCursors = srv.ReadCursors()
+	l.uploadLimits = srv.UploadLimits()
 	l.st.side.server(&srv)
 	// ext:media: before ServerChanged, so the UI finds the new list.
 	l.s.previews.list(srv.MediaOrigins())

@@ -74,12 +74,17 @@ by side, with at most one slice in progress in each. The next slice of a
 lane starts once the one before it there is merged. This order, not the
 tables', is the build order:
 
-- **Messages:** M4.1e4, M4.1e3.
-- **Input and files:** M4.1b, M4.2a1, M4.2a2, M4.2a3, M4.2b, M4.1c, M4.1d.
+- **Files:** M4.2a2, M4.2a4, M4.2a3, M4.2b.
+- **Input:** M4.1c, M4.1d, M4.2a5.
 
-M4.1d also waits for M4.1e3, since M4.1d is the last slice that moves keys
-and closes the key review. A slice that is split puts its new part in its
-lane too, right after the first. A session works in one lane only, and bugs
+These are the lanes since M4.2a2 was split (the user, 2026-12-29): the first
+two, "Messages" (M4.1e4, M4.1e3) and "Input and files" (M4.1b, M4.2a1), are
+merged that far, and what was left was dealt out again so that two slices can
+run at once. M4.2a5 also waits for M4.2a4, whose command it completes. M4.1d
+is the last slice that moves keys and closes the key review. A slice that is
+split puts its new part in its lane too, right after the first, unless the
+user deals it to the other one, as M4.2a5.
+A session works in one lane only, and bugs
 still come before the next slice of either (MAINTAINING.md, "Scheduling").
 Once M4.1e4, M4.1e3, M4.1b and M4.2a3 are merged, the user looks at the
 conflicts and the cost, and keeps the lanes or goes back to one slice at a
@@ -928,7 +933,7 @@ saves that add an `upload` to the same message are not built.
 | **e1** what a row offers | Right after a2. The message menu, split in three before the build (the user, 2026-12-29), so that a key goes only once what replaces it is merged. First the two refactors above, which change nothing on screen: one list of what the selected row offers, read by the keys and the hints, and what gives way in the status bar, as data. Then two small additions: `c` in the room list copies a room's or server's link (`L` still does too until e3), and `/refresh` reads a room open to read again (`R` still does too until e3). | none of its own | done; brief `docs/briefs/M4.1e1.md`; closes no §12 item of its own | #744 |
 | **e2** the message menu | Right after e1. `Enter` on a message or a notice, or a second tap on it, opens a menu of what can be done with it, at the message, the likeliest action first, each with its letter if it has one, with a row for reading a room open to read again. What can never be done to the message is left out; what is refused only for now stays, and says why when chosen (the user, 2026-12-29). A tap on a row chooses it. The hints name `Enter`. Every old letter still works. The rows that are no message are e4's: the slice was split for its size before the build (the user, 2026-12-29). The same mockup | none of its own | done; brief `docs/briefs/M4.1e2.md`; closes no §12 item of its own | #746 |
 | **e4** the menu on the other rows | Right after e2, before e3. `Enter` on a gap or an older row opens the menu, `Load them` first, then `Mark read past them`; on a failed row, and on a `history unavailable` row or its notice, it tries again at once, but opens the menu where `R` would send as another account, that action first; on the other unsent rows, one that waits for the message above among them, and on a row just sent or a command's line, it opens the menu too (the user, 2026-12-29). A retry sends nothing when a reconnect has just signed you in as another account and the screen does not know yet (the user, 2026-12-29). The hints and the rows' own words name `Enter`. Every old letter still works. The same mockup | none of its own | done; brief `docs/briefs/M4.1e4.md`; closes no §12 item of its own | #751 |
-| **e3** the letters that go | Right after e4. `v` and the menu show a message's picture without `p` first, and the menu there also has `Read as plain text`, which downloads nothing (the user, 2026-12-29). Then `L`, `M`, `R`, `x`, `S`, and `m` on a message go (`L` and `S` in the room list too), since the menu, `Enter`, `d`, `F3`, `/log`, `/read`, `/refresh` and `c` do their work. The same mockup | none of its own | in review; brief `docs/briefs/M4.1e3.md`; closes no §12 item of its own | #759 |
+| **e3** the letters that go | Right after e4. `v` and the menu show a message's picture without `p` first, and the menu there also has `Read as plain text`, which downloads nothing (the user, 2026-12-29). Then `L`, `M`, `R`, `x`, `S`, and `m` on a message go (`L` and `S` in the room list too), since the menu, `Enter`, `d`, `F3`, `/log`, `/read`, `/refresh` and `c` do their work. The same mockup | none of its own | done; brief `docs/briefs/M4.1e3.md`; closes no §12 item of its own | #759 |
 | **b** keys | Move by a word, to the start and end of the line typed (`Ctrl+A`, `Ctrl+E`) and of the row on screen (`Home`, `End`); delete a word (`Ctrl+W`, `Alt+Backspace`) and the character after the cursor. `Alt` with one of these keys edits instead of acting as `Esc`, then the key. Takes the basics out of BACKLOG "Key profiles" | none of its own | done; brief `docs/briefs/M4.1b.md`; closes no §12 item of its own | #754 |
 | **c** rows | The input breaks lines between words, `Up` and `Down` move by the rows on screen, and a click or tap places the cursor. Holds BACKLOG "Wrap the input at word breaks" and "A tap in the input puts the cursor at the tapped column", with their tests | none of its own | planned | |
 | **d** undo and the editor | `Ctrl+Z` takes back typing, a deletion or a paste (`Ctrl+/`, the same key as `Ctrl+_` in older terminals, is help). `Ctrl+K` deletes to the end of the line when text follows the cursor, and opens the switcher otherwise; `Ctrl+U` deletes to its start, and `Ctrl+Y` puts back what was deleted, so the mouse is `/mouse` alone from here. `Ctrl+X` then `Ctrl+E` opens the draft in `$VISUAL` or `$EDITOR`, and saving puts it back without sending; `Ctrl+G` does it too, where it arrives (zellij, and Chrome on a Mac, take it). The last slice that moves keys: closes BACKLOG "Review every key" | none of its own | planned | |
@@ -937,9 +942,11 @@ saves that add an `upload` to the same message are not built.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M4.2a1** the file and the write | `/upload`, split in three before the build (the user, 2026-12-29). What it needs below the screen, by tests alone: a file opened once and checked (an ordinary one, never one of apron-tui's own), its type, the server's size and type limits, the write URLs in a message's result, and the one `PUT`, to the server's own origin, whose errors hold no URL path or query. `/upload` still says that it comes with M4 | item 7 (the write), [S-M7] for the PUT | in review; brief `docs/briefs/M4.2a1.md` | #757 |
-| **M4.2a2** `/upload` sends | Right after a1. The command, the question, the message with its `upload`, the progress on its row, a failure row with the reason, and `/quit` asking while one runs; a file over the server's limits is refused before the message is sent. Corrects D§8.7 on dropped files | item 6a (but what a3 has) | planned | |
-| **M4.2a3** when it goes wrong | Right after a2, before M4.2b. Cancelling, waiting for the server's word and an unknown outcome, removing what a failed upload leaves behind, trying again as a new message, and `write_origins` for a server with another upload host | the rest of item 6a | planned | |
+| **M4.2a1** the file and the write | `/upload`, split in three before the build (the user, 2026-12-29). What it needs below the screen, by tests alone: a file opened once and checked (an ordinary one, never one of apron-tui's own), its type, the server's size and type limits, the write URLs in a message's result, and the one `PUT`, to the server's own origin, whose errors hold no URL path or query. `/upload` still says that it comes with M4 | item 7 (the write), [S-M7] for the PUT | done; brief `docs/briefs/M4.2a1.md` | #757 |
+| **M4.2a2** the message with a file | Right after a1. `/upload` on top of a1 was split in three before the build, for its size (the user, 2026-12-29): this slice, a4 and a5. In the session, by tests alone: a message that carries an open file, sent through the outbox; the file kept open while the post is in the outbox; the server's `embed:upload` and limits looked at again before it goes; the write once its result gives the address, which goes on when the connection drops and stops when the session ends; how much is sent, and how it ended. `/upload` still says that it comes with M4 | item 6a (the message and its write, below the screen) | in review; brief `docs/briefs/M4.2a2.md` | #763 |
+| **M4.2a4** `/upload` on screen | Right after a2. The command, the question, the progress on its row, a failure row with the reason, and `/quit` asking while one runs; a file over the server's limits is refused before the question. Corrects D§8.7 on dropped files | item 6a (the command and its rows, but what a3 has) | planned | |
+| **M4.2a5** `Tab` completes the path | After a4, in the other lane. `Tab` in `/upload`'s path lists the files and folders that fit; listing a folder can hang, so it runs apart from the screen | none of its own | planned | |
+| **M4.2a3** when it goes wrong | Right after a4, before M4.2b. Cancelling, waiting for the server's word and an unknown outcome, removing what a failed upload leaves behind, trying again as a new message, and `write_origins` for a server with another upload host | the rest of item 6a | planned | |
 | **M4.2b** attach by drop or paste | A paste that is only paths of existing files attaches them to the draft, shown above the text: a picture at once, any other file after a question; `Enter` sends them with the text as the caption, in one message of at most 10 files, and asks first when more than three are attached, since not all of them show. First check what rex types for a dropped file | extends item 6a | planned | |
 
 ## Next
@@ -949,7 +956,8 @@ saves that add an `upload` to the same message are not built.
   above, their order in "Two lanes". The card of an upload is M3.12a.
 - **The first release**, 0.1.0, comes once all of M4.1 is merged and the
   binary has its name (the user, 2026-12-28): docs/BACKLOG.md, "Before the
-  first release". In the lanes' order that is after M4.2a and M4.2b too.
+  first release". The lanes may finish M4.1 before M4.2, so it can come
+  without all of M4.2.
 - **M4.3** Pictures without a key (the user, 2026-12-29). Today a picture is
   fetched only once you have opened it, with a key, a tap or the menu, as
   agreed on 2026-12-22 (`docs/mockups/m3.12-image-previews.html`). That stays

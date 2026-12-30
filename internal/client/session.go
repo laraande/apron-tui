@@ -156,6 +156,11 @@ type Session struct {
 	cmdSeq atomic.Uint64
 	// previews are the asks for image previews (previews.go).
 	previews previewQueue
+	// uploadCtx is the context of the writes of files (upload.go), ended by
+	// uploadStop and with Run's; uploadDone is poked when one ends.
+	uploadCtx  context.Context
+	uploadStop context.CancelFunc
+	uploadDone chan struct{}
 	// people is the people index as last built (people.go).
 	people atomic.Pointer[PeopleIndex]
 	// runCtx is Run's context, for the events of a command run between
@@ -245,7 +250,7 @@ func New(cfg Config) (*Session, error) {
 		// docs/DESIGN.md §7.4: ws:// and wss:// are different addresses.
 		return nil, errors.New("client: the credentials belong to another server address")
 	}
-	s := &Session{cfg: cfg, log: l, events: make(chan Event), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), askPoke: make(chan struct{}, 1), quotePoke: make(chan struct{}, 1), rand: rand.Float64}
+	s := &Session{cfg: cfg, log: l, events: make(chan Event), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), askPoke: make(chan struct{}, 1), quotePoke: make(chan struct{}, 1), uploadDone: make(chan struct{}, 1), rand: rand.Float64}
 	s.previews.fetch = (&preview.Fetcher{RootCAs: cfg.RootCAs, DialContext: cfg.DialContext}).Fetch
 	// A side of the most pixels holds every picture a fetch takes, so none
 	// is made small.
@@ -304,6 +309,9 @@ func (s *Session) Run(ctx context.Context) error {
 	// when ctx ends, else when Run returns.
 	s.previews.running(ctx)
 	defer s.previews.stop()
+	// A write of a file ends with the program too, and nothing waits for it.
+	s.uploadCtx, s.uploadStop = context.WithCancel(ctx)
+	defer s.uploadStop()
 	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted, rlog: s.cfg.ReadLog, savedState: savedState{saved: s.cfg.Saved, ctx: ctx}}
 	st.side.max, st.side.log = s.cfg.Limits.Rooms, s.log
 	st.side.held = func(room string) bool { t := st.tracks[room]; return t != nil && t.tooLarge }
@@ -365,6 +373,11 @@ func (s *Session) Run(ctx context.Context) error {
 			return err
 		}
 		if endsSignedOut(ee, st) {
+			// The writes of files stop, and how they ended is told, while
+			// the session still counts as running (slice M4.2a2, B10), and
+			// before the rooms go: the wait shows no half signed-out screen.
+			s.stopUploads(ctx)
+			s.emitOutbox(func(e Event) { s.emit(ctx, e) })
 			// The rooms go with a sign-out, before the event says so.
 			s.clearPeople(st)
 			st.side.state(ee.State)
