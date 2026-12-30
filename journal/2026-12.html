@@ -138,7 +138,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/767">#767</a></p><ul><li><b>Code review</b> (10 findings):</li><li><b>Security review</b>: no findings.</li><li><b>Re-check of the fixes</b> (1 finding): the test for the first bug left out words that start with <code>:</code>.</li><li><b>Second code review</b> (6 findings):</li></ul>
   </details></dd>
   <dt>CI</dt><dd>10 runs: 8 passed, 2 running · median 3 min</dd>
-  <dt>CodeQL</dt><dd>10 runs: 8 passed, 2 running · median 2 min</dd>
+  <dt>CodeQL</dt><dd>10 runs: 9 passed, 1 running · median 2 min</dd>
   <dt>Conformance</dt><dd>2 runs: 2 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 58 min, longest 8 h 17 min (<a href="https://github.com/laraande/apron-tui/pull/767">#767</a>)</dd>
  </dl>
@@ -241,8 +241,8 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/683">#683</a></p><ul><li><b>Code review</b>, five findings, all minor, all fixed: in step 6 a label broke right after its arrow, which the app never does; the reason against fetching a message left out that the server may have nothing to give; the page said a label st…</li><li><b>Private-data pass:</b> nothing private.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/690">#690</a></p><ul><li><b>Code review</b>, 10 findings, 9 fixed: one long name was copied once for each earlier ID of its account (now one shared copy); <code>/nick</code> with the start of your longer name was never sent; <code>/nick</code> could refuse to set an old long name back; wro…</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix, 3 should-fix.</li><li><b>Re-check</b> of the fixes, 2 findings, both fixed: two DESIGN passages on <code>/nick</code>, and N203 not cited in the code.</li><li><b>Second code review</b>, 7 findings:</li><li><b>Last re-check</b>, of those fixes: no findings.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>100 runs: 84 passed, <span class="bad">3 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52039654385">m3/image-fetch</a>; test (ubuntu-latest), test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51999302227">fix/handcheck-outside-rex</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/51997513408">main</a>), 13 cancelled · median 9 min</dd>
-  <dt>CodeQL</dt><dd>99 runs: 99 passed · median 2 min</dd>
+  <dt>CI</dt><dd>101 runs: 85 passed, <span class="bad">3 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52039654385">m3/image-fetch</a>; test (ubuntu-latest), test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51999302227">fix/handcheck-outside-rex</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/51997513408">main</a>), 13 cancelled · median 9 min</dd>
+  <dt>CodeQL</dt><dd>100 runs: 100 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>20 runs: 20 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 27 min, longest 20 h 5 min (<a href="https://github.com/laraande/apron-tui/pull/651">#651</a>)</dd>
  </dl>
@@ -376,7 +376,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/566">#566</a></p><ul><li><b>Code review</b> (9 findings).</li><li><b>Security review:</b> no findings.</li><li><b>Spec review</b> (2 findings, both fixed): the N25 test name, as above, and a</li><li><b>Checklist against the brief:</b> every item found.</li><li><b>No re-check or second code review:</b> the fixes changed only tests, docs</li><li><b>After the reviews:</b> the brief&#39;s correction, the removal of the backlog</li></ul>
   </details></dd>
   <dt>CI</dt><dd>99 runs: 92 passed, 7 cancelled · median 5 min</dd>
-  <dt>CodeQL</dt><dd>100 runs: 100 passed · median 2 min</dd>
+  <dt>CodeQL</dt><dd>99 runs: 99 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>12 runs: 11 passed, 1 cancelled · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 34 min, longest 15 h 55 min (<a href="https://github.com/laraande/apron-tui/pull/534">#534</a>)</dd>
  </dl>
@@ -713,7 +713,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/116">#116</a></p><ul><li><b>Code review</b> (<code>/code-review</code>, level high): 5 important findings, 4 nits.</li><li><b>Security review</b> (<code>/security-review</code>): no findings.</li><li><b>Spec review</b> (spec-architect): 1 must-fix, 6 should-fix.</li><li><b>Re-check of the fixups</b>: no bugs.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/117">#117</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high), 4 important, 4 nits:</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix; 6 should-fix:</li><li><b>After opening:</b> CI&#39;s linux/arm64 <code>go test -race</code> found a data race in the new <code>TestPasteTapThroughBubbleTea</code>: the test closed its pipe&#39;s read end while Bubble Tea&#39;s input goroutine could still ask it for its fd.</li><li><b>Decided 2026-12-08:</b> <code>return_key = &#34;lf&#34;</code> stays for legacy mode only, as DESIGN 8.3 now says.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>49 runs: 46 passed, <span class="bad">2 failed</span> (test (ubuntu-24.04-arm) on <a href="https://github.com/laraande/apron-tui/actions/runs/48209636079">m2/paste</a>; test (ubuntu-latest), test (ubuntu-24.04-arm) on <a href="https://github.com/laraande/apron-tui/actions/runs/48163545841">ci/conformance-break-check</a>), 1 cancelled · median 2 min</dd>
+  <dt>CI</dt><dd>50 runs: 47 passed, <span class="bad">2 failed</span> (test (ubuntu-24.04-arm) on <a href="https://github.com/laraande/apron-tui/actions/runs/48209636079">m2/paste</a>; test (ubuntu-latest), test (ubuntu-24.04-arm) on <a href="https://github.com/laraande/apron-tui/actions/runs/48163545841">ci/conformance-break-check</a>), 1 cancelled · median 2 min</dd>
   <dt>CodeQL</dt><dd>48 runs: 48 passed · median 1 min</dd>
   <dt>Conformance</dt><dd>12 runs: 11 passed, <span class="bad">1 failed</span> (conformance on <a href="https://github.com/laraande/apron-tui/actions/runs/48163545944">ci/conformance-break-check</a>) · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 11 min, longest 1 d 13 h (<a href="https://github.com/laraande/apron-tui/pull/100">#100</a>)</dd>
