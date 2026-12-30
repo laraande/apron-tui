@@ -169,6 +169,8 @@ func (m *Shell) slashReturns(l *slashLine) {
 		m.pv.sel, m.pv.hasSel = v.sel, true
 		m.pv.anchor, m.pv.delta, m.pv.anchored = v.anchor, v.delta, v.anchored
 		m.pv.bottom, m.pv.held = v.bottom, false
+		// A page's view stays too (found by the code review: it scrolled on).
+		m.pv.paged = v.paged
 		// What the last move left: a selection you moved stays where it is
 		// when a read state or a view comes (unread.go, open), and Enter on
 		// a gap row loads from the side you came from (found by the code

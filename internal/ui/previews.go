@@ -782,10 +782,11 @@ func (m *Shell) askedFor(k previewKey) bool {
 }
 
 // letGo ends what holds until the user moves the selection or the view: the
-// view before an unfold (M3.4a2 B7), a header's row and what p asked for
-// (M3.12c2, B16), and a header out of view (M4.2a7, B7).
+// view before an unfold (M3.4a2 B7), a page's view, a header's row and what
+// p asked for (M3.12c2, B16), and a header out of view (M4.2a7, B7).
 func (m *Shell) letGo() {
 	m.foldBack, m.pv.stay, m.pv.asked, m.pv.lent = foldBack{}, stayRow{}, stayRow{}, itemKey{}
+	m.pv.paged = stayRow{}
 }
 
 // holdRows applies apply, which changes the number of a preview's rows, and
@@ -948,7 +949,7 @@ func (r prow) preview() bool { return r.file != nil && r.file.row >= 0 }
 func (m *Shell) showSelected() {
 	w, n := m.paneSize()
 	items := m.items()
-	m.pv.stay = stayRow{}
+	m.pv.stay, m.pv.paged = stayRow{}, stayRow{}
 	if w <= 0 || n <= 0 || len(items) == 0 || !m.pv.hasSel {
 		return
 	}
