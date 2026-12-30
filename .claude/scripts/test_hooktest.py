@@ -3,9 +3,11 @@
 import contextlib
 import io
 import os
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
 
@@ -39,6 +41,29 @@ class T(unittest.TestCase):
     def test_broken(self):
         self.fail("the reason")
 """
+SKIPPING = """import unittest
+class T(unittest.TestCase):
+    def test_a(self):
+        pass
+    @unittest.skip("no node")
+    def test_b(self):
+        pass
+"""
+KILLED = """import os, signal, unittest
+class T(unittest.TestCase):
+    def test_a(self):
+        os.kill(os.getpid(), signal.SIGKILL)
+"""
+# Hangs, with a child process of its own; writes both ids to the file "pids".
+HANGS = """import os, subprocess, unittest
+class T(unittest.TestCase):
+    def test_a(self):
+        p = subprocess.Popen(["sleep", "60"])
+        with open("pids.tmp", "w") as f:
+            f.write("%d %d" % (os.getpid(), p.pid))
+        os.rename("pids.tmp", "pids")
+        p.wait()
+"""
 # Passes only while the other of the two runs too.
 MEETS = """import os, time, unittest
 class T(unittest.TestCase):
@@ -50,6 +75,14 @@ class T(unittest.TestCase):
             self.assertLess(time.monotonic(), end, "ran alone")
             time.sleep(0.02)
 """
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
 
 
 def clean_env():
@@ -127,6 +160,55 @@ class Run(Scratch):
         self.assertLess(oks[-1], next(i for i, l in enumerate(lines) if "the reason" in l))
         self.assertIn("failed: .claude/hooks/test_bad.py, .claude/scripts/test_import.py", out.splitlines()[-1])
 
+    def test_skipped_tests_are_counted(self):
+        self.write(".claude/hooks/test_ok.py", SKIPPING)
+        code, out = self.main()
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"(?m)^ok .*hooks/test_ok\.py: Ran 2 tests, 1 skipped$")
+        self.assertRegex(out.splitlines()[-1], r", 1 test skipped, all passed$")
+
+    def test_a_killed_file_names_its_exit_code(self):
+        self.write(".claude/hooks/test_bad.py", KILLED)
+        code, out = self.main()
+        self.assertEqual(code, 1)
+        # mark-ready.sh greps "FAIL: " from the line's start.
+        self.assertRegex(out, r"(?m)^FAIL: \.claude/hooks/test_bad\.py \(exit -9\)$")
+
+    def test_a_stopped_run_shows_its_failures_and_leaves_nothing_running(self):
+        self.write(".claude/hooks/test_bad.py", FAILING)
+        self.write(".claude/scripts/test_hangs.py", HANGS)
+        run = "import sys; sys.path.insert(0, %r); import hooktest; hooktest.REPO = %r; hooktest.jobs = lambda: 6; " \
+              "hooktest.run_main(['hooktest.py'])" % (HERE, self.root)
+        for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            with self.subTest(signal=sig.name):
+                p = subprocess.Popen([sys.executable, "-I", "-B", "-c", run], stdout=subprocess.PIPE, text=True)
+                self.addCleanup(p.stdout.close)
+                self.addCleanup(p.kill)
+                # Read up to the failed file's line; pids comes from the hanging one.
+                seen = ""
+                while "test_bad.py" not in seen:
+                    line = p.stdout.readline()
+                    self.assertTrue(line, seen)
+                    seen += line
+                pids = os.path.join(self.root, "pids")
+                self.wait(lambda: os.path.exists(pids))
+                with open(pids) as f:
+                    children = [int(n) for n in f.read().split()]
+                os.remove(pids)
+                p.send_signal(sig)
+                out = p.communicate(timeout=30)[0]
+                self.assertEqual(p.returncode, 130, out)
+                self.assertIn("the reason", out)
+                self.assertNotIn("all passed", out)
+                for pid in children:
+                    self.wait(lambda: not alive(pid))
+
+    def wait(self, done):
+        end = time.monotonic() + 30
+        while not done():
+            self.assertLess(time.monotonic(), end, "waited too long")
+            time.sleep(0.02)
+
     def test_files_run_side_by_side(self):
         self.write(".claude/hooks/test_m1.py", MEETS % ("m1", "m2"))
         self.write(".claude/hooks/test_m2.py", MEETS % ("m2", "m1"))
@@ -185,6 +267,14 @@ class Skip(Scratch):
         self.assertSkips(True)
         self.write(".claude/hooks/new.py")
         self.assertSkips(False)
+
+    def test_a_binary_change_counts(self):
+        for path, want in (("internal/ui/testdata/a b.png", True), ("docs/a b.png", False)):
+            with self.subTest(path=path):
+                self.git("checkout", "-q", "-B", "work", "base")
+                self.write(path, "\0\1\2")
+                self.commit()
+                self.assertSkips(want)
 
     def test_deleted_renamed_and_mode_changed_files_count(self):
         def rename():

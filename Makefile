@@ -22,7 +22,7 @@ build:
 
 help:
 	@echo "make, make build          ./apron-tui for this machine (go build -o apron-tui ./cmd/apron-tui)"
-	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race (in UTC; a pull request's CI leaves out -race), archtest uncached, golangci-lint, govulncheck, hooktest (skipped when only product code, scenarios or docs changed); and, not in CI, the .md line length"
+	@echo "make check                what CI runs: gofmt, go mod tidy, vet, go test -race (in UTC; a pull request's CI leaves out -race), archtest uncached, golangci-lint, govulncheck, hooktest (skipped when no changed file can affect it); and, not in CI, the .md line length"
 	@echo "make lint                 golangci-lint, at the version in lint/go.mod, with .golangci.yml"
 	@echo "make hooktest             the tests of the Claude Code hooks and skill scripts in .claude/"
 	@echo "make conform              sign-in conformance, if this branch changes sign-in code against main (needs uv)"

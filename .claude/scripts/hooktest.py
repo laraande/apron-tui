@@ -8,7 +8,9 @@ files side by side.
 
 Each test_*.py in DIRS runs in a python3 of its own, at most MAX_JOBS at a
 time. A file that passes gets one line; the output of those that fail comes
-after all of them, and the last line names them.
+after all of them, and the last line names them and counts the skipped
+tests. A run that is stopped (Ctrl+C, SIGTERM, SIGHUP) prints the failures it
+has seen and stops the files still running.
 
 --since skips the tests when every path changed from the merge base of BASE
 and HEAD to the working tree (commits, uncommitted edits, untracked files,
@@ -23,12 +25,13 @@ both sides of a rename) is one of
 
 and none is a CLAUDE.md or CLAUDE.local.md, or in a .claude/ directory.
 In doubt they run: when nothing changed, and when git or the list cannot be
-read. BASE is read as it is locally, without a fetch: a stale one can only
-add changed paths. CI never passes --since: it runs the tests on every pull
+read. BASE is read as it is locally, without a fetch: `git fetch origin main`
+first refreshes origin/main. A stale one adds main's own changes, and hides a
+change of main's that the branch merged and then undid. CI never passes --since: it runs the tests on every pull
 request that is not docs-only.
 
 Exit 0 when all passed or were skipped, 1 when a test or a command failed, 2
-on a usage error or a directory without tests. Standard library only.
+on a usage error or a directory without tests, 130 when stopped. Standard library only.
 """
 
 import concurrent.futures
@@ -36,14 +39,17 @@ import fnmatch
 import glob
 import os
 import re
+import signal
 import subprocess
 import sys
+import threading
 import time
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DIRS = (".claude/hooks", ".claude/skills/slice-brief", ".claude/scripts", ".claude/workflows")
 MAX_JOBS = 6  # measured 2026-12-29: 87 s instead of 242; test_rebase.py alone takes 70
 COUPLED = ".github/scripts/docs-coupled.txt"
+STOP_WAIT = 5  # seconds a stopped test file gets to clean up
 GO_TEST = re.compile(r"go test \./[A-Za-z0-9_./-]+")
 
 
@@ -124,20 +130,77 @@ def run_docs(commands):
     return code
 
 
-def run_file(path):
-    """Runs one test file; (path, exit code, output, seconds)."""
+class Files:
+    """The test files running now, each in a process group of its own, so that
+    stop reaches what a test started too."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.running = set()
+        self.stopped = False
+
+    def start(self, argv):
+        """The started process, or None after stop."""
+        with self.lock:
+            if self.stopped:
+                return None
+            p = subprocess.Popen(argv, cwd=REPO, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, start_new_session=True)
+            self.running.add(p)
+            return p
+
+    def ended(self, p):
+        with self.lock:
+            self.running.discard(p)
+
+    def stop(self):
+        """Ctrl+C for every running file; SIGKILL for one still there after STOP_WAIT."""
+        with self.lock:
+            self.stopped = True
+        self.signal(signal.SIGINT)
+        end = time.monotonic() + STOP_WAIT
+        while self.running and time.monotonic() < end:
+            time.sleep(0.02)
+        self.signal(signal.SIGKILL)
+
+    def signal(self, sig):
+        with self.lock:
+            for p in self.running:
+                try:
+                    os.killpg(p.pid, sig)
+                except (ProcessLookupError, PermissionError):  # it just ended (a Mac says the second)
+                    pass
+
+
+def run_file(path, files):
+    """Runs one test file; (path, exit code, output, seconds), or None after files.stop."""
     start = time.monotonic()
-    r = subprocess.run([sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", os.path.dirname(path),
-                        "-p", os.path.basename(path)],
-                       cwd=REPO, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    return path, r.returncode, r.stdout.decode(errors="replace"), time.monotonic() - start
+    p = files.start([sys.executable, "-I", "-B", "-m", "unittest", "discover", "-s", os.path.dirname(path),
+                     "-p", os.path.basename(path)])
+    if p is None:
+        return None
+    try:
+        out = p.communicate()[0]
+    finally:
+        files.ended(p)
+    return path, p.returncode, out.decode(errors="replace"), time.monotonic() - start
+
+
+def tests(n):
+    return "%d test%s" % (n, "" if n == 1 else "s")
+
+
+def print_failed(failed):
+    for path, code, out in sorted(failed):
+        # mark-ready.sh finds "FAIL: " at a line's start, also when unittest printed none.
+        print("\nFAIL: %s (exit %d)\n%s" % (path, code, out.rstrip()), flush=True)
 
 
 def run_all():
     """Runs every test file; the exit code."""
     files = []
     for d in DIRS:
-        found = glob.glob("test_*.py", root_dir=os.path.join(REPO, d))
+        found = [os.path.basename(f) for f in glob.glob(os.path.join(glob.escape(os.path.join(REPO, d)), "test_*.py"))]
         if not found:
             print("hook tests: no test_*.py in %s" % d, file=sys.stderr)
             return 2
@@ -146,24 +209,31 @@ def run_all():
     files.sort(key=lambda f: (-os.path.getsize(os.path.join(REPO, f)), f))
     start = time.monotonic()
     failed = []
+    skipped = 0
+    running = Files()
     pool = concurrent.futures.ThreadPoolExecutor(jobs())
     try:
-        for done in concurrent.futures.as_completed([pool.submit(run_file, f) for f in files]):
+        for done in concurrent.futures.as_completed([pool.submit(run_file, f, running) for f in files]):
             path, code, out, took = done.result()
             if code:
-                failed.append((path, out))
+                failed.append((path, code, out))
             ran = re.findall(r"(?m)^Ran (\d+ tests?) in ", out)
-            print("%-4s %5.1fs  %s: Ran %s" % ("FAIL" if code else "ok", took, path, ran[-1] if ran else "no tests"),
-                  flush=True)
-    finally:
-        # Ctrl+C: start none of the files still waiting.
-        pool.shutdown(cancel_futures=True)
-    failed.sort()
-    for path, out in failed:
-        print("\n%s:\n%s" % (path, out.rstrip()), flush=True)
-    print("hook tests: %d files in %.0f s%s"
-          % (len(files), time.monotonic() - start,
-             "; failed: " + ", ".join(p for p, _ in failed) if failed else ", all passed"), flush=True)
+            missed = re.findall(r"(?m)^(?:OK|FAILED) \(.*\bskipped=(\d+)", out)
+            missed = int(missed[-1]) if missed else 0
+            skipped += missed
+            print("%-4s %5.1fs  %s: Ran %s%s" % ("FAIL" if code else "ok", took, path, ran[-1] if ran else "no tests",
+                                                 ", %d skipped" % missed if missed else ""), flush=True)
+    except KeyboardInterrupt:
+        pool.shutdown(wait=False, cancel_futures=True)
+        running.stop()
+        print_failed(failed)
+        print("\nhook tests: stopped", flush=True)
+        raise
+    pool.shutdown()
+    print_failed(failed)
+    print("hook tests: %d files in %.0f s%s%s"
+          % (len(files), time.monotonic() - start, ", %s skipped" % tests(skipped) if skipped else "",
+             "; failed: " + ", ".join(sorted(f[0] for f in failed)) if failed else ", all passed"), flush=True)
     return 1 if failed else 0
 
 
@@ -180,8 +250,19 @@ def main(argv):
     return run_all()
 
 
-if __name__ == "__main__":
+def interrupt(signum, frame):
+    raise KeyboardInterrupt
+
+
+def run_main(argv):
+    """main, for a process of its own: SIGTERM and SIGHUP stop it as Ctrl+C does."""
+    for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(s, interrupt)
     try:
-        sys.exit(main(sys.argv))
+        sys.exit(main(argv))
     except KeyboardInterrupt:
         sys.exit(130)
+
+
+if __name__ == "__main__":
+    run_main(sys.argv)
