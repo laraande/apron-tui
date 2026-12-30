@@ -1,8 +1,9 @@
 // Package sendfile is what /upload does with a file before it is sent
 // (docs/DESIGN.md §8.7, "Sending a file", step 1): the file is opened once
 // and checked, and its media type is named. It refuses a file that is not
-// regular, and one of apron-tui's own, which hold the account token. It
-// imports only internal/safeopen.
+// regular, and one of apron-tui's own, which hold the account token. It also
+// lists a folder for Tab in the path (List, §8.8). It imports only
+// internal/safeopen.
 //
 // The errors hold the path as it was typed: the caller sanitizes them, as
 // any text, before they are drawn (docs/briefs/M4.2a1.md, B6).

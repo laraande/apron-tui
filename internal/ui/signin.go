@@ -697,8 +697,8 @@ func (m *Shell) followsServer(i int) bool {
 }
 
 // editEndsFollow ends the wait for the first room of the server
-// /add-server added when msg, a key, a paste or the editor's return,
-// changed the draft of the room in view (was: the draft before it): typed
+// /add-server added when msg, a key, a paste, the editor's return or a
+// path that Tab fills in, changed the draft of the room in view (was: the draft before it): typed
 // or deleted text, a recalled line, or a send, which empties it. From then on the view never
 // moves by itself, so a line being typed can't go to the new server.
 // B13 (brief M2.3f). The /add-server line leaving the input on success
@@ -710,21 +710,22 @@ func (m *Shell) editEndsFollow(msg tea.Msg, was []rune) {
 	}
 }
 
-// draftEdited reports whether msg, a key, a paste or the editor's return
-// (M4.1d2, B10), changed the draft (was: the draft before it). The draft is
+// draftEdited reports whether msg, a key, a paste, the editor's return
+// (M4.1d2, B10) or the end of a folder's read, whose one name Tab fills in
+// (M4.2a5, B3), changed the draft (was: the draft before it). The draft is
 // never changed in place (draftText): a changed one is another array or
 // length.
 func (m *Shell) draftEdited(msg tea.Msg, was []rune) bool {
 	switch msg.(type) {
-	case tea.KeyPressMsg, tea.PasteMsg, editorReturnMsg:
+	case tea.KeyPressMsg, tea.PasteMsg, editorReturnMsg, pathReadMsg:
 		return first(was) != first(m.draft) || len(was) != len(m.draft)
 	}
 	return false
 }
 
 // editChoosesRoom makes the room in view the user's choice (m.moved) when
-// msg, a key, a paste or the editor's return, changed its draft (was: the
-// draft before it), or a key or a paste opened the paste question, as a key
+// msg, a key, a paste, the editor's return or a path that Tab fills in,
+// changed its draft (was: the draft before it), or a key or a paste opened the paste question, as a key
 // that moves does: a room that appears later, sorting first, then never
 // takes the view or the draft.
 // Where there is no room (a placeholder pane) typing chooses nothing: the
@@ -738,7 +739,7 @@ func (m *Shell) editChoosesRoom(msg tea.Msg, was []rune) {
 		if m.draftEdited(msg, was) || m.confirm != nil && m.confirm.paste != nil {
 			m.moved = true
 		}
-	case editorReturnMsg:
+	case editorReturnMsg, pathReadMsg:
 		if m.draftEdited(msg, was) {
 			m.moved = true
 		}

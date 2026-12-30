@@ -178,6 +178,7 @@
 //   - completion_people.go, completion_server.go: its `@` words, and the
 //     server's own commands in it.
 //   - emoji.go: its `:` words, and the emoji table.
+//   - completion_path.go: the path of /upload, listed in it on Tab.
 //
 // Drawing and moving on the screen:
 //

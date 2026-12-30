@@ -114,9 +114,10 @@ func (m *Shell) joinSettle() {
 	m.jf = nil
 }
 
-// editEndsJoinFollow ends the follow that msg, a key, a paste or the
-// editor's return, found there (before: the follow before the update) when
-// it changed the draft (was: the draft before it): B2, as editEndsFollow counts it. A follow
+// editEndsJoinFollow ends the follow that msg, a key, a paste, the
+// editor's return or a path that Tab fills in, found there (before: the
+// follow before the update) when it changed the draft (was: the draft before
+// it): B2, as editEndsFollow counts it. A follow
 // started by the update itself, by the Enter that queued the line and
 // cleared it (B1), is no edit's.
 func (m *Shell) editEndsJoinFollow(msg tea.Msg, was []rune, before *joinFollow) {

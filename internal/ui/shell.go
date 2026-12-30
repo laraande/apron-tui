@@ -523,6 +523,11 @@ type Shell struct {
 	// comp is the completion popup's state over WRITE (completion.go,
 	// slice M3.1c1).
 	comp completion
+	// pathc is the list of a /upload path, nil while it is closed, and
+	// pathReads the folders whose read has not ended (M4.2a5,
+	// completion_path.go).
+	pathc     *pathList
+	pathReads map[string]bool
 	// confirm is the question of confirm mode, while it is open (paste.go).
 	confirm *confirmState
 	// send, discard and retrySend stand in for the sessions in tests.
@@ -1010,6 +1015,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.saveActive()
 	m.settleInput()
 	m.compSync()
+	cmd = tea.Batch(cmd, m.settlePath())   // M4.2a5: after the popup names the folder
 	cmd = tea.Batch(cmd, m.settleUpload()) // M4.2a4: after the popup, which holds it
 	m.handRooms()                          // the unknown `#room_id`s now on screen (M3.10e)
 	m.handQuotes()                         // the linked messages of what is laid out (M3.10m)
@@ -1138,6 +1144,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		}
 	case serverMsg:
 		return m.event(msg)
+	case pathReadMsg:
+		return m.pathRead(msg)
 	case uploadLookedMsg:
 		return m.uploadLooked(msg)
 	case outTickMsg:

@@ -165,6 +165,7 @@ func (m *Shell) openDraftEditor() tea.Cmd {
 	if p == nil || p.Draft == nil || m.draftJob != nil {
 		return nil
 	}
+	m.closePath() // M4.2a5, B4: drawn or not
 	if m.compShown() {
 		m.comp.closed = true // B4
 	}
