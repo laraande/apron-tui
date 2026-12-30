@@ -18,6 +18,9 @@
 # `full` nor names that package (./<dir>). It cannot see the Python
 # tests, so add theirs by hand; the full CI on every push to main
 # catches one that was missed.
+#
+# hooktest.py --since (make check) reads this list too: it skips the hook
+# tests for a changed doc that is not `full`, and runs the doc's command.
 
 # Test data: which tests read it varies (first, so no
 # command line below shadows it).

@@ -150,8 +150,12 @@ lines the branch adds since `origin/main` (committed, or edits to
 tracked files) fit in 80 columns; CI doesn't. Tables, code blocks,
 headings, lines with a URL, HISTORY.md's entries and a few files are
 exempt (docs/review/STANDARDS.md, Docs). It needs an `origin/main` ref, read
-without a fetch: `git fetch origin main` first. Only CI runs
-actionlint, `GOOS=darwin go vet`, the cross-builds and CodeQL.
+without a fetch: `git fetch origin main` first. It skips the hook tests
+when the branch changes only product code, scenarios or docs that cannot
+affect them (`.claude/scripts/hooktest.py` has the rule). `make hooktest`
+runs them all, as CI does on every pull request that is not docs-only.
+Only CI runs actionlint, `GOOS=darwin go vet`, the cross-builds and
+CodeQL.
 
 To check a pull request by hand, run `make handcheck PR=<number>` inside
 rex: it builds and runs the pull request's code (so only for pull requests

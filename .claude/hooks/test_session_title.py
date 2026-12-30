@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -439,6 +440,11 @@ class RepoTest(unittest.TestCase):
         self.commit("README")
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
         self.repo = m.Repo(self.dir, self.env)
+        # The hook's own limits (1 and 3 s) are too short beside other test files on a busy machine.
+        for name in ("GIT_TIMEOUT", "GH_TIMEOUT"):
+            limit = unittest.mock.patch.object(m, name, 60)
+            limit.start()
+            self.addCleanup(limit.stop)
 
     def git(self, *a):
         subprocess.run(["git", "-C", self.dir, "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True,

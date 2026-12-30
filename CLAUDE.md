@@ -41,7 +41,7 @@ git submodule update --init         # fetch the spec
 go build ./...                      # build
 go test ./...                       # unit tests (must be green before any push)
 go test -race ./...                 # run before every PR
-make check                          # most of CI's checks (gofmt, tidy, vet, test -race, golangci-lint, govulncheck, hooktest) and the .md line length, before every PR
+make check                          # most of CI's checks (gofmt, tidy, vet, test -race, golangci-lint, govulncheck, hooktest if a changed file can affect it) and the .md line length, before every PR
 make handcheck PR=<n>               # a PR's hand-check scenarios, inside rex; builds and runs the PR's code as you (handcheck/README.md)
 go vet ./...
 go run ./cmd/apron-tui --help
