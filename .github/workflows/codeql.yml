@@ -10,6 +10,7 @@ on:
 permissions:
   contents: read
 
+# Every job has a timeout-minutes, as in ci.yml, which says why.
 jobs:
   # A docs-only pull request (.github/scripts/docs-only.sh) skips analyze.
   # The ruleset requires codeql-ok, not analyze: a job skipped by its `if`
@@ -19,6 +20,7 @@ jobs:
   # The same split as ci.yml's changes job.
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       docs_only: ${{ steps.classify.outputs.docs_only }}
       tests: ${{ steps.classify.outputs.tests }}
@@ -74,6 +76,7 @@ jobs:
     # broken classifier never passes the required check by a skip.
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       security-events: write
@@ -108,6 +111,7 @@ jobs:
     if: always()
     needs: [changes, analyze]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: every job of the path passed
         env:
