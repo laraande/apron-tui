@@ -4,8 +4,7 @@ How the chat UI works, in detail. To try it first, start with the
 [README](../README.md). In the app, `?` (or `F1`) lists the keys that work
 now, and you can filter the list.
 
-The keys on one page, with the reason for each and the changes agreed for
-M4.1, is in [KEYS.md](KEYS.md).
+The keys on one page, with the reason for each, are in [KEYS.md](KEYS.md).
 
 The other commands (`login`, `tail`, `check`, ...) are in
 [COMMANDS.md](COMMANDS.md); `config.toml` and the files on disk are in
@@ -55,6 +54,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
 - [Writing](#writing)
   - [Typing and sending](#typing-and-sending)
   - [Deleting and undo](#deleting-and-undo)
+  - [Writing in your editor](#writing-in-your-editor)
   - [Unsent messages](#unsent-messages)
   - [Pasting](#pasting)
   - [Replies](#replies)
@@ -376,12 +376,12 @@ connection in a run that the server answers; later ones replace it in the log.
 
 ### Other keys
 
-`Ctrl+C` quits (except while the Preferences' editor runs: there it goes to
-the editor; and at a yes/no question that any key but `y` answers no, which
-are those of `y`, `d`, `/invite`, `/remove`, `/leave` and `/upload`, and the
-one before a message, a reaction, an edit, a deletion or a new thread joins a
-room: there it answers no), `Ctrl+T` reconnects at once instead of waiting,
-`Ctrl+L` redraws.
+`Ctrl+C` quits (except while your editor runs, from the Preferences or [from
+the input](#writing-in-your-editor): there it goes to the editor; and at a
+yes/no question that any key but `y` answers no, which are those of `y`, `d`,
+`/invite`, `/remove`, `/leave` and `/upload`, and the one before a message, a
+reaction, an edit, a deletion or a new thread joins a room: there it answers
+no), `Ctrl+T` reconnects at once instead of waiting, `Ctrl+L` redraws.
 
 `/reconnect` in the input does what `Ctrl+T` does; when no server is waiting
 to reconnect it says so and keeps the line.
@@ -995,8 +995,8 @@ also where a tap or the wheel does nothing else.
 After `idle_after` without a key or the mouse, apron-tui also tells the server
 that you are idle, so others may see you idle and the server may notify your
 other devices; what ends it on screen ends it there too. You are reported idle
-also while your status is invisible, but not while the editor of the
-Preferences or a sign-in inside apron-tui is open. A connection made while the
+also while your status is invisible, but not while your editor or a sign-in
+inside apron-tui is open. A connection made while the
 terminal is out of focus is reported idle at once. There is no setting to turn
 it off.
 
@@ -2027,11 +2027,13 @@ last (not `Backspace` or `Delete`). Deletions one after another, with the
 cursor and text left as they are between them, are put back as one. It can be
 pressed again and again, one for every text, and in any room, until apron-tui
 quits. It inserts as a paste does, without a paste's question: a title takes
-one line.
+one line. It also holds a text from [your
+editor](#writing-in-your-editor) that could not go back in.
 
 `Ctrl+Z` takes back one step: a word typed with the spaces after it, a run of
-`Backspace` or of `Delete`, or one paste, deletion, list choice or message
-taken from [the input history](#commands-and-completion). Each draft, edit,
+`Backspace` or of `Delete`, or one paste, deletion, list choice, text back
+from your editor or message taken from [the input
+history](#commands-and-completion). Each draft, edit,
 title and command line has its own steps (the last 200), which stay with it
 while you are in another room and go when it is sent, run or cancelled. It
 never brings back what was sent, dropped or cancelled, and it stops where the
@@ -2045,6 +2047,52 @@ keys, where `Alt` is `Esc` and then the key and the `Esc` stays in the input,
 does nothing.
 
 Each room keeps its own draft while apron-tui runs.
+
+### Writing in your editor
+
+`Ctrl+X` then `Ctrl+E` opens the text of the input in your editor
+(`$VISUAL`, else `$EDITOR`, else `vi`); `Ctrl+G` does the same, where it
+arrives ([KEYS.md](KEYS.md#keys-that-something-else-takes)). It works on a
+draft, a reply, an edit, a thread's title and the command line, an empty one
+too. After `Ctrl+X` the status bar says `Ctrl+X · then Ctrl+E for your editor`
+(`Ctrl+E: editor` in a narrow window). The wait ends after 10 seconds, or at
+any other key, a paste, a click or the wheel, each of which does what it always
+does. A second `Ctrl+X` starts the wait again, and `Esc` only ends it; so does
+the `Esc` of an `Alt` key without a use, whose key alone then does its work.
+
+Save and quit, and what you saved is in the input, the cursor at its end.
+Nothing is sent: press `Enter` for that (within a second of the editor's
+end it does nothing, so that an `Enter` meant for the editor sends nothing).
+`Ctrl+Z` takes the change back. The text is cleaned as a paste is (a tab is a
+space, but in an edit), one line break at its end is dropped, a title becomes
+one line, and no question is asked, however many lines. Quit without saving,
+and nothing changes. An editor that exits with an error still gives back a
+changed text, and the bar says so (macOS's `vi` does after a mistyped command).
+
+An editor that opens a window must wait for you: `VISUAL="code -w"`.
+
+The text goes back only where it came from. If that is not in the input any
+more (you moved to another room, it was sent or cancelled, the room went), or
+a yes/no question is open, what is there stays, and `Ctrl+Y` puts your text
+in; the bar says so, after the question's answer, and after the words of an
+upload that failed. An emptied file then changes nothing, and `Ctrl+Y` keeps
+what it held.
+
+A text over the input's limit, or a file that can't be read, stays in its
+file, and apron-tui prints the path when you quit. It does the same with a
+changed text where you quit, or a `SIGTERM` ends apron-tui, before the text is
+in the input or the bar has said where it is. Where `draft.md` is gone and
+other files are in its folder, the folder stays, and its path is printed.
+
+While the editor is open, the text is on disk: in `draft.md`, readable only by
+you, in a new folder of its own under the system's folder for temporary files
+(`$TMPDIR`). The folder goes when the text has been taken. It stays until you
+quit where the editor ended well with the file unchanged (it may still be
+open in a window). If you save there later, the text does not come back into
+the input: the file is kept, and apron-tui prints its path when you quit. If
+apron-tui is killed or its terminal closes, each folder still there, while the
+editor is open or later, stays for the system to clear, and no path is
+printed.
 
 ### Unsent messages
 
@@ -2601,8 +2649,9 @@ sends `\n`, `Ctrl+J` is `Enter` while the list is open; `Ctrl+O`, `F1`,
 `Ctrl+/`, `F2` and `F3` close it and open their overlay, as does `Ctrl+K` with
 no text after the cursor (with text there it deletes, and the list follows);
 `Ctrl+U` closes it, and `Ctrl+Y` and `Ctrl+Z` close it when they change the
-text; `Ctrl+L` and `Ctrl+T` leave it open; `Alt` with a key it has no use for
-is `Esc`, then the key ([tmux](#tmux) names the keys that then do nothing).
+text; `Ctrl+X`, `Ctrl+L` and `Ctrl+T` leave it open, and it closes when [your
+editor](#writing-in-your-editor) opens; `Alt` with a key it has no use for is
+`Esc`, then the key ([tmux](#tmux) names the keys that then do nothing).
 Taps and the mouse wheel do nothing while it is open.
 
 When the server offers its commands (the `ext:command_list` extension), they
@@ -2922,11 +2971,12 @@ that key: in the input, apron-tui takes an `Alt` key it has no use for as
 sending](#typing-and-sending)), so `Esc` then one of those keys typed quickly
 moves or deletes a word. Where the `Esc` stays in the input (it closed a list,
 or cancelled a reply, an edit or a thread's title), `Delete`, `Home`, `End`,
-`Ctrl+A`, `Ctrl+E`, `Ctrl+W`, `Ctrl+K`, `Ctrl+U`, `Ctrl+Y`, `Ctrl+Z`, `Ctrl+←`
-and `Ctrl+→` do nothing after it: `Esc` then `Delete` typed quickly cancels the
-reply and deletes no text. `Esc` then `↑` can arrive as `Alt+↑`, the previous
-room; your draft stays in the room you left. For [`y`](#copying-a-message-y),
-[`o`](#the-links-of-a-message-o) and the sign-in link to reach your clipboard,
+`Ctrl+A`, `Ctrl+E`, `Ctrl+W`, `Ctrl+K`, `Ctrl+U`, `Ctrl+Y`, `Ctrl+Z`, `Ctrl+X`,
+`Ctrl+G`, `Ctrl+←` and `Ctrl+→` do nothing after it: `Esc` then `Delete` typed
+quickly cancels the reply and deletes no text. `Esc` then `↑` can arrive as
+`Alt+↑`, the previous room; your draft stays in the room you left. For
+[`y`](#copying-a-message-y), [`o`](#the-links-of-a-message-o) and the sign-in
+link to reach your clipboard,
 tmux needs `set -g set-clipboard on`. For sharp pictures it needs
 `set -g allow-passthrough on`: see [Image previews](#image-previews).
 

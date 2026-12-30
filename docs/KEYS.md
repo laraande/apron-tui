@@ -3,10 +3,9 @@
 The keys of apron-tui, what each does, and why it is that key. Agreed on
 2026-12-28 after a review of all the keys together.
 
-**This page is ahead of the app.** A row marked **M4.1** is agreed but not
-built yet. A row marked **now** works today. For what works in your copy,
-press `?` in selection mode, or `F1`; [GUIDE.md](GUIDE.md) describes it in
-detail.
+Every key on this page is built: a row marked **now** works today. For what
+works in your copy, press `?` in selection mode, or `F1`; [GUIDE.md](GUIDE.md)
+describes it in detail.
 
 - [The five to remember](#the-five-to-remember)
 - [How the keys were chosen](#how-the-keys-were-chosen)
@@ -86,7 +85,7 @@ The status bar says `WRITE` here.
 | Delete to the start of the line | `Ctrl+U` | now | Most shells; pairs with `Ctrl+K`. |
 | Put back what was deleted | `Ctrl+Y` | now | Bash, Claude Code, WeeChat and irssi. |
 | Undo | `Ctrl+Z` | now | `Cmd+Z` everywhere else |
-| Write in your editor | `Ctrl+X` then `Ctrl+E`; `Ctrl+G` | M4.1 | Both as in Claude Code, the first also in bash. zellij, and Chrome on a Mac, take `Ctrl+G` |
+| Write in your editor | `Ctrl+X` then `Ctrl+E`; `Ctrl+G` | now | Both as in Claude Code, the first also in bash. zellij, and Chrome on a Mac, take `Ctrl+G` |
 | Search what you sent | `Ctrl+R` | now | Every shell |
 | Complete a name or command | `Tab` | now | Every shell |
 | Commands | `/` in an empty input | now | Chat apps and Claude Code. Most commands that take no words run with one `Enter`; `/leave` and `/quit` need a second |

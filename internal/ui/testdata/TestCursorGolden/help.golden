@@ -35,9 +35,9 @@
                     │   [1mCtrl+Y[m                        Put back what was        │                    
                     │                                 deleted                  │                    
                     │   [1mCtrl+Z[m                        Undo                     │                    
+                    │   [1mCtrl+X Ctrl+E[m[2m, [m[1mCtrl+G[m         Write in your editor     │                    
                     │   [2mHome[m                          Start of the row on scr… │                    
                     │   [2mEnd[m                           End of the row on screen │                    
-                    │   [2mAlt+←[m[2m, [m[2mCtrl+←[m[2m, [m[2mAlt+B[m          A word left              │                    
                     │ [2m/ filter[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                   │                    
 [2m────────────────────[m└──────────────────────────────────────────────────────────┘[2m────────────────────[m
 [2m› [m                                                                                                  

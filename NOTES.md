@@ -219,7 +219,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom`, `TestN104_UnmuteLineUnmutesTheRoom` | open, interim; clarification needed |
 | N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | `TestN105_ContentType`, `TestN105_UploadLimitsUnknownType`, `TestN105_UploadRefusedByLimits` | open, interim (M4.2a1: the types, and a file of no known type refused only by `*/*` or an empty `upload`); clarification needed; answered in part by `ext:media`, 2026-12-28; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
 | N106 | An upload limit learned only after the message is published | upstream | M4 | `TestN106_UploadLimits`, `TestN106_UploadLimitsMalformed`, `TestN106_LimitsBeforeTheWrite`, `TestN106_UploadWriteFails` | open, interim (the limits are read, malformed ones set none, M4.2a1; looked at again before each write of a message with a file, except one sent again with an unanswered `id`, M4.2a2); clarification needed; answered in part by `ext:media` (`upload`), 2026-12-28; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
-| N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing`, `TestN107_EditorReturnSendsNoCursor`, `TestN107_EditorReturnAndIdle` | closed; decided by the user, 2026-12-22 (M3.8a2, B15; M3.9a, B5): the return reads nothing and sends no cursor; no new idle report while the terminal is handed over |
+| N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing`, `TestN107_EditorReturnSendsNoCursor`, `TestN107_EditorReturnAndIdle`, `TestN107_DraftEditorReadsNothing` | closed; decided by the user, 2026-12-22 (M3.8a2, B15; M3.9a, B5): the return reads nothing and sends no cursor; no new idle report while the terminal is handed over |
 | N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | — | open, interim; no longer needed once M4.2a3 is built: a failed upload is tried again as a new message (the user, 2026-12-29); observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
 | N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | — | open, interim; clarification needed |
 | N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI), `TestN110_AnotherAccountReplyNotEchoed` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
@@ -318,6 +318,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N204 | Files in one message without an `embed_id`, or with the same one (§4.8.1, §4.8.2) | upstream | M3 | `TestN204_FilesWithoutTheirOwnID`, `TestN204_ViewPictureFollowsThePlace` | open, interim (M3.12c2; the `v` view's picture, M3.12e1): told apart by their place among the message's files; not observed |
 | N205 | Whether a client that shows `og.image` also shows its `alt`, and uses its `width` and `height` (§4.8.1) | upstream | M3 | `TestN205_PreviewAltAndSizeNotUsed` | open, interim (M3.12c2): only `url` is read; the box is worked out from the picture that came; not observed |
 | N206 | What the answer to a write means: a 2xx before the whole file is sent, a reason with no `text/plain`, a 3xx or 101 (§4.8.3) | upstream | M4 | `TestN206_EarlySuccess`, `TestN206_PutAnswers`, `TestPutRedirectNotFollowed` | open, interim (M4.2a1): any 2xx is a success whenever it comes, a reason counts only as `text/plain`, a 3xx is an error and is not followed, a 101 is a refusal; not observed |
+| N207 | An emptied file from the draft's editor whose place is gone | ours | M4 | `TestN207_EmptiedTextNowhereToGo` | open, interim (M4.1d2): nothing is said, and `Ctrl+Y` keeps what it held |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -6867,6 +6868,19 @@ text, or what a 3xx or a 101 is. Found in the M4.2a1 spec review, 2026-12-29.
 - Tests: `TestN206_EarlySuccess`, `TestN206_PutAnswers`,
   `TestPutRedirectNotFollowed`.
 
+### N207. An emptied file from the draft's editor whose place is gone (D§8.3)
+
+`docs/briefs/M4.1d2.md`, B8, says that changed text which can't go back is
+what `Ctrl+Y` puts in, and that the bar says so. An emptied file is changed
+text with nothing in it.
+
+- Question (ours): does it replace what `Ctrl+Y` held, and does the bar say
+  anything?
+- Interim: neither. There is nothing to put in, and replacing would lose what
+  was deleted before.
+- Code: `internal/ui/drafteditor.go` (`editorReturned`).
+- Test: `TestN207_EmptiedTextNowhereToGo`.
+
 ## Closed
 
 ### N107. Whether coming back from the editor counts as attention — closed
@@ -6882,7 +6896,11 @@ a window of its own (`code -w`) may keep the user away the whole time.
   with `status {idle}` (§4.5.3) and `activity` `read_message_id` (§4.6)?
 - Nothing is read by the return: the Preferences still cover the pane, so a
   room is read only after the key that closes them (N97), and after a
-  sign-in only after the next key.
+  sign-in only after the next key. So too after the input's editor
+  (`Ctrl+X` `Ctrl+E`, `Ctrl+G`; slice M4.1d2): the pane is in view, but
+  messages that came meanwhile are read at the next key. Nothing is read
+  before the return either, whatever key came before the editor had the
+  terminal; and a Return just after it was the editor's, and reads nothing.
 - Closed, the cursor half, decided by the user, 2026-12-22 (M3.8a2, brief
   B15): the return sends no `read_message_id`.
 - Closed, the idle half, decided by the user, 2026-12-22 (M3.9a, briefs B5
@@ -6890,11 +6908,12 @@ a window of its own (`code -w`) may keep the user away the whole time.
   by a tick, a server's event or a reconnect; a report owed from before
   still goes. The return is input: it sends `idle: false` where the server
   was told idle, and nothing elsewhere.
-- Code: `internal/ui/reload.go` (`prefsEdited`), `internal/ui/signin.go`
-  (`signedIn`), `internal/ui/unread.go` (`reportIdle`, `resumed`).
+- Code: `internal/ui/reload.go` (`prefsEdited`), `internal/ui/drafteditor.go`
+  (`editorReturned`, `strayReturn`), `internal/ui/signin.go` (`signedIn`),
+  `internal/ui/unread.go` (`inView`, `attend`, `reportIdle`, `resumed`).
 - Tests: `TestN107_EditorReturnIsInputButReadsNothing`,
   `TestN107_EditorReturnSendsNoCursor`, `TestN107_EditorReturnAndIdle`,
-  `TestSignInReturnIsInput`.
+  `TestN107_DraftEditorReadsNothing`, `TestSignInReturnIsInput`.
 
 ### N122. A failed room marked read past its tip C (§4.3.5, §4.6) — closed
 

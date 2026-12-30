@@ -95,7 +95,7 @@ has what's new each week, and [docs/PLAN.md](docs/PLAN.md) what comes next.
 ## Documentation
 
 - [Using apron-tui](docs/GUIDE.md): every part of the chat UI, in detail
-- [Keys](docs/KEYS.md): the keys, why each was chosen, and what changes next
+- [Keys](docs/KEYS.md): the keys, and why each was chosen
 - [Commands](docs/COMMANDS.md): `login`, `tail`, `logout`, `check`, `keys`,
   `config`, `servers`, and how server addresses work
 - [Configuration](docs/CONFIGURATION.md): settings, and where files are kept

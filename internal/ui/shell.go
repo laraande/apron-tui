@@ -666,13 +666,31 @@ type Shell struct {
 	// exec gives the terminal to a command (tea.ExecProcess when nil; the
 	// tests run it on their own).
 	exec func(*exec.Cmd, tea.ExecCallback) tea.Cmd
-	// prefsUndo undoes the SIGINT ignore of each e so far (Prefs.
+	// prefsUndo undoes the SIGINT ignore of each editor so far (Prefs.
 	// IgnoreInterrupt); one already undone, by its exec's callback or an
 	// earlier call, is not undone again. RunShell calls it
 	// when the program ends: Bubble Tea may end before it takes the
 	// exec, and then the exec's callback, which undoes it otherwise,
 	// never runs (found by the code review).
 	prefsUndo func()
+	// The input's text in your editor (drafteditor.go, slice M4.1d2):
+	// editorWait is when Ctrl+X was pressed, while the next key may be
+	// Ctrl+E; draftJob the editor asked for whose return was not taken;
+	// draftFiles the folders that stay until the end; editorSay the words of
+	// a return not said yet (sayEditor), and failSaid the notice of an upload
+	// that failed, which they wait for; stopping says that the program is
+	// being ended from outside (RunShell), quitting that the user ended it;
+	// editorEnd is when the last editor ended, and strayAt when a Return
+	// meant for it came (strayReturn).
+	editorWait time.Time
+	draftJob   *draftJob
+	draftFiles []*draftJob
+	editorSay  *editorWords
+	failSaid   *barNotice
+	stopping   func() bool
+	quitting   bool
+	editorEnd  time.Time
+	strayAt    time.Time
 	// term is the terminal RunShell was given (nil without it). The editor
 	// of e (editPrefs) is handed this *os.File as Stdin: os/exec passes
 	// only an *os.File straight through, and for any other reader, such as
@@ -997,6 +1015,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.handQuotes()                         // the linked messages of what is laid out (M3.10m)
 	m.reportIdle()
 	m.reportTyping()
+	cmd = tea.Batch(cmd, m.sayEditor()) // M4.1d2: after settleUpload, whose words it waits for
 	if t := m.attendTimer(); t != nil {
 		cmd = tea.Batch(cmd, t)
 	}
@@ -1057,10 +1076,11 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	case tea.MouseClickMsg, tea.MouseReleaseMsg, tea.MouseMotionMsg, tea.MouseWheelMsg:
 		switch msg.(type) {
 		case tea.MouseClickMsg, tea.MouseWheelMsg:
-			m.inputs++                // M4.1c, B6
-			m.inputAfterLink("")      // M3.10a3, B11
-			m.menuEnter = time.Time{} // M4.1e2, B10: as another key
-			m.killedAt = time.Time{}  // M4.1d1, B9
+			m.inputs++                 // M4.1c, B6
+			m.inputAfterLink("")       // M3.10a3, B11
+			m.menuEnter = time.Time{}  // M4.1e2, B10: as another key
+			m.killedAt = time.Time{}   // M4.1d1, B9
+			m.editorWait = time.Time{} // M4.1d2, B2
 		}
 		return m.mouse(msg.(tea.MouseMsg)) // mouse.go, slice M2.4g
 	case signInDone:
@@ -1068,10 +1088,11 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	case browserEnded:
 		return m.browserFailed(msg)
 	case tea.PasteMsg:
-		m.inputs++                // M4.1c, B6
-		m.inputAfterLink("")      // M3.10a3, B11
-		m.menuEnter = time.Time{} // M4.1e2, B10: as another key
-		m.killedAt = time.Time{}  // M4.1d1, B9
+		m.inputs++                 // M4.1c, B6
+		m.inputAfterLink("")       // M3.10a3, B11
+		m.menuEnter = time.Time{}  // M4.1e2, B10: as another key
+		m.killedAt = time.Time{}   // M4.1d1, B9
+		m.editorWait = time.Time{} // M4.1d2, B2
 		if m.welcome && m.top() != modeConfirm {
 			// The first line only: an address has none after it. While the
 			// N79 question is open the paste is left out (below), as typed
@@ -1159,6 +1180,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		return m.prefsReloaded(msg)
 	case prefsEditedMsg:
 		return m.prefsEdited(msg)
+	case editorReturnMsg:
+		m.editorReturned(msg)
 	}
 	return nil
 }

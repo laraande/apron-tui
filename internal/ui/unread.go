@@ -93,7 +93,10 @@ func (m *Shell) attend(msg tea.Msg) bool {
 		m.lastInput, m.focusOut, m.chosen = m.clock(), false, true
 		return true
 	case tea.KeyPressMsg, tea.PasteMsg, tea.MouseMsg:
-		m.lastInput, m.focusOut, m.chosen = m.clock(), false, true
+		k, isKey := msg.(tea.KeyPressMsg)
+		m.lastInput, m.focusOut = m.clock(), false
+		// M4.1d2, B17: a Return meant for the editor reads nothing.
+		m.chosen = m.chosen || !isKey || !m.strayReturn(k.String())
 		return true
 	case tea.BlurMsg:
 		if !m.focusOut {
@@ -114,11 +117,12 @@ func (m *Shell) attended() bool {
 // terminal is attended, the room was chosen, by a key, or by input since
 // it became current on its own (at start, or after the current room went;
 // the M2.2f mockup's decision 4B) or a sign-in inside the UI returned
-// (M3.9a, B12), and no overlay covers the pane (the
+// (M3.9a, B12), no editor was asked for on the input's text whose return
+// was not taken (M4.1d2, B10), and no overlay covers the pane (the
 // switcher and help can cover all of it; found by the code review; the
 // view overlay covers all of it, slice M2.4f2).
 func (m *Shell) inView() bool {
-	return m.roomOf(m.cur) != nil && m.chosen && m.attended() &&
+	return m.roomOf(m.cur) != nil && m.chosen && m.attended() && m.draftJob == nil &&
 		!slices.Contains(m.stack, modeSwitch) && !slices.Contains(m.stack, modeHelp) &&
 		!slices.Contains(m.stack, modePrefs) && !slices.Contains(m.stack, modeHistory) &&
 		!slices.Contains(m.stack, modeServer) && !slices.Contains(m.stack, modeView)
