@@ -283,7 +283,7 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		// /create-private, /thread, /leave, /rename, /topic, /invite, /remove, /upload), run from the input
 		// (input.go).
 	case actComplete:
-		m.compTab()
+		return m.compTab(), true
 	case actCompleteMove, actCompleteChoose, actCompleteClose:
 		// The popup's keys (compKey); nothing elsewhere.
 	case actRedraw:
