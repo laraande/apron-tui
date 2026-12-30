@@ -273,7 +273,7 @@ type server struct {
 	// OutboxChanged said (upload.go, slice M4.2a4).
 	takesFiles bool
 	limits     proto.UploadLimits
-	uploads    []client.Upload
+	uploads    []upWrite
 
 	// idle is what its session was last handed of the terminal
 	// (unread.go, slice M3.9a); nil before.
@@ -574,6 +574,9 @@ type Shell struct {
 	askThreads func(i int, parent string) bool
 	discard    func(i int, key uint64) (client.OutboxEntry, bool)
 	retrySend  func(i int, key uint64, as client.RetryFor) bool
+	// uploadSent stands in for the sessions' UploadSent in tests
+	// (uploadrow.go).
+	uploadSent func(i int, key uint64) (int64, bool)
 	// outTicking: an outTickMsg is on its way (outbox.go).
 	outTicking bool
 	// loadPage asks for a page in place of the sessions, in tests;
@@ -971,6 +974,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd = tea.Batch(cmd, m.askPeek())
 	m.placePending()
 	m.closeGonePreviews() // M3.12c2, B10: before the pane settles
+	m.readUploads()       // M4.2a6, B11: the rows' numbers, before the pane settles
 	m.settle()
 	if !input && m.selecting() && (m.cur != prev || m.pv.sel != sel) {
 		// No key or tap chose this row: the room in view went, and the
