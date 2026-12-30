@@ -95,8 +95,12 @@ func TestRealBacklog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(b.Tooling.Now) > 0 && b.Tooling.Now[0].Path == "" || b.Tooling.Parked < 10 {
-		t.Errorf("tooling %+v", b.Tooling)
+	parked, err := filepath.Glob("../../docs/tooling/parked/*/*.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b.Tooling.Now) > 0 && b.Tooling.Now[0].Path == "" || b.Tooling.Parked != len(parked) {
+		t.Errorf("tooling %+v, want %d parked", b.Tooling, len(parked))
 	}
 	for _, s := range b.Sections {
 		for _, e := range s.Entries {
