@@ -112,9 +112,8 @@ Entries: [backlog/bugs/](backlog/bugs/)
 
 0.1.0 is the first release: a chat client good enough for daily use in
 rex. It waits for the binary's name, which the release files carry, and
-for the key changes of M4.1 ("Review every key"). Later versions follow M4
-and M5. DESIGN.md §7.7 has the rules for how one version reads another's
-files.
+for all of M4.1 (docs/PLAN.md). Later versions follow M4 and M5. DESIGN.md
+§7.7 has the rules for how one version reads another's files.
 
 Entries: [backlog/first-release/](backlog/first-release/)
 

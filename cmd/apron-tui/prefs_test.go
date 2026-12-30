@@ -161,6 +161,30 @@ func TestUIPrefsEdit(t *testing.T) {
 	}
 }
 
+// The input's editor (slice M4.1d2, B11): its command gets the draft's file
+// as a word of its own, so a path with a space, a quote or a command in it
+// is opened, never run.
+func TestUIPrefsDraftPath(t *testing.T) {
+	var r uiRun
+	env := uiTestEnv(t, "", "", "", map[string]string{"VISUAL": editorScript(t, `printf more >> "$1"`)}, &r, nil)
+	base := t.TempDir()
+	path := filepath.Join(base, `a b'$(touch pwned)"`, "draft.md")
+	if err := errors.Join(os.Mkdir(filepath.Dir(path), 0o700), os.WriteFile(path, []byte("draft "), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	c := prefsOf(t, env, &r).Draft(path)
+	c.Dir = base
+	if err := c.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != "draft more" {
+		t.Errorf("file %q, %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(base, "pwned")); err == nil {
+		t.Error("the path ran in the shell")
+	}
+}
+
 // The editor, as git chooses it: $VISUAL, then $EDITOR, then vi; blank is
 // unset; its name is its command's base name.
 func TestEditorOf(t *testing.T) {

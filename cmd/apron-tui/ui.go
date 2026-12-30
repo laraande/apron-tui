@@ -502,6 +502,7 @@ func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 			}
 			return editorCmd(editor, filepath.Join(dir, config.ConfigFile)), err == nil, nil
 		},
+		Draft:  func(path string) *exec.Cmd { return editorCmd(editor, path) },
 		Editor: name}
 }
 
