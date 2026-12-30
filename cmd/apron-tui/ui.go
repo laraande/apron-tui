@@ -22,18 +22,22 @@ import (
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/sanitize"
+	"github.com/laraande/apron-tui/internal/sendfile"
 	"github.com/laraande/apron-tui/internal/signin"
 	"github.com/laraande/apron-tui/internal/ui"
 )
 
 // uiEnv is what runUI needs from outside, so tests can replace it.
 type uiEnv struct {
-	stdin      *os.File
-	terminal   func(stdout io.Writer) bool // stdin and stdout are terminals
-	configDir  func() (string, error)
-	stateDir   func() (string, error)
-	getenv     func(string) string
-	home       func() (string, error) // the home directory, shown as ~
+	stdin     *os.File
+	terminal  func(stdout io.Writer) bool // stdin and stdout are terminals
+	configDir func() (string, error)
+	stateDir  func() (string, error)
+	getenv    func(string) string
+	home      func() (string, error) // the home directory, shown as ~
+	// cwd and hostname are what /upload's opener is told (uiFiles).
+	cwd        func() (string, error)
+	hostname   func() (string, error)
 	newSession func(client.Config) (*client.Session, error)
 	run        func(ctx context.Context, in *os.File, out io.Writer, servers []ui.Server, o ui.Options) error
 	// goos and openBrowser are for Enter in the links view (signin.BrowserLocal,
@@ -60,6 +64,8 @@ var defaultUIEnv = uiEnv{
 	stateDir:   config.StateDir,
 	getenv:     os.Getenv,
 	home:       os.UserHomeDir,
+	cwd:        os.Getwd,
+	hostname:   os.Hostname,
 	newSession: client.New,
 	run:        ui.RunShell,
 
@@ -86,6 +92,7 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 	}
 	var servers []ui.Server
 	opts := uiOptions(env, dir, cfg)
+	opts.Files = uiFiles(env, dir)
 	acc := &uiAccounts{ctx: ctx, env: env, ascii: opts.ASCII, login: uiLoginEnv(env), states: map[string]*uiState{}}
 	defer func() {
 		for _, l := range acc.reads {
@@ -358,6 +365,26 @@ func pageCap(s *client.Session, room string) int {
 		return 20
 	}
 	return 5
+}
+
+// uiFiles is what /upload opens a file with (docs/DESIGN.md §8.7; slice
+// M4.2a4): the start and home directories, the host's name, and apron-tui's
+// config directory dir and state directory, whose files are never sent. A
+// directory not known leaves "", which refuses what depends on it.
+func uiFiles(env uiEnv, dir string) *ui.Files {
+	known := func(f func() (string, error)) string {
+		if f == nil {
+			return ""
+		}
+		s, err := f()
+		if err != nil {
+			return ""
+		}
+		return s
+	}
+	e := sendfile.Env{Start: known(env.cwd), Home: known(env.home), Host: known(env.hostname),
+		Own: []string{dir, known(env.stateDir)}}
+	return &ui.Files{Open: func(path string) (*sendfile.File, error) { return sendfile.Open(path, e) }}
 }
 
 // displayFlags are the glyphs and color the UI draws with, and the sign-in

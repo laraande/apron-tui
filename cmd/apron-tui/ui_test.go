@@ -18,6 +18,7 @@ import (
 	"github.com/laraande/apron-tui/internal/debuglog"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/persist"
+	"github.com/laraande/apron-tui/internal/sendfile"
 	"github.com/laraande/apron-tui/internal/ui"
 )
 
@@ -99,7 +100,10 @@ func TestUINoServers(t *testing.T) {
 	if r.opts.Restored == nil {
 		t.Error("no Restored callback")
 	}
-	if r.opts.Prefs, r.opts.Accounts, r.opts.Restored = nil, nil, nil; r.opts != (ui.Options{Status: true, Version: versionText()}) {
+	if r.opts.Files == nil || r.opts.Files.Open == nil {
+		t.Error("nothing opens a file for /upload")
+	}
+	if r.opts.Prefs, r.opts.Accounts, r.opts.Restored, r.opts.Files = nil, nil, nil, nil; r.opts != (ui.Options{Status: true, Version: versionText()}) {
 		t.Errorf("opts %+v", r.opts)
 	}
 }
@@ -393,8 +397,8 @@ func TestUIOptions(t *testing.T) {
 		if r.opts.Prefs == nil {
 			t.Errorf("%q: no Prefs", tc.settings)
 		}
-		r.opts.Prefs, r.opts.Accounts, r.opts.Restored = nil, nil, nil // TestUIPrefs, TestUINoServers, TestUIReleasesHoldWhenTerminalRestored
-		tc.want.Version = versionText()                                // TestVersionTextUses
+		r.opts.Prefs, r.opts.Accounts, r.opts.Restored, r.opts.Files = nil, nil, nil, nil // TestUIPrefs, TestUINoServers, TestUIReleasesHoldWhenTerminalRestored
+		tc.want.Version = versionText()                                                   // TestVersionTextUses
 		if code != 0 || r.opts != tc.want {
 			t.Errorf("%q %v: code %d, opts %+v, want %+v, stderr %q", tc.settings, tc.env, code, r.opts, tc.want, stderr)
 		}
@@ -735,4 +739,30 @@ func TestUIBrowser(t *testing.T) {
 	if defaultUIEnv.openBrowser == nil || defaultUIEnv.goos == "" {
 		t.Error("apron-tui has no browser's start")
 	}
+}
+
+// /upload's opener is told the real config and state directories, so that
+// apron-tui's own files are never sent (slice M4.2a4, B7).
+func TestUIFilesRefusesOwnFiles(t *testing.T) {
+	config, state := t.TempDir(), t.TempDir()
+	account, plain := filepath.Join(state, "account.json"), filepath.Join(t.TempDir(), "a.txt")
+	for _, p := range []string{account, filepath.Join(config, "config.toml"), plain} {
+		if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var r uiRun
+	env := uiTestEnv(t, "", "", "", map[string]string{"LANG": "en_US.UTF-8"}, &r, nil)
+	env.stateDir = func() (string, error) { return state, nil }
+	files := uiFiles(env, config)
+	for _, p := range []string{account, filepath.Join(config, "config.toml")} {
+		if f, err := files.Open(p); !errors.Is(err, sendfile.ErrOwn) {
+			t.Errorf("%s: %v %v", p, f, err)
+		}
+	}
+	f, err := files.Open(plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.File.Close()
 }

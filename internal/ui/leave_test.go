@@ -4,8 +4,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/exp/golden"
 
 	"github.com/laraande/apron-tui/internal/client"
@@ -587,4 +589,45 @@ func TestLeaveTypedAfterSignOut(t *testing.T) {
 	if len(rec.rooms) != 0 || m.confirm != nil || len(s.cmds) != 0 {
 		t.Errorf("SignedOut: leaves %v, question %v, commands %q", rec.rooms, m.confirm != nil, s.cmdTexts())
 	}
+}
+
+// The quit question that closes by itself, its last entry refused, keeps the
+// timer that ends the refusal's words.
+func TestQuitClosedByRefusalKeepsTimer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m, _, _ := leaveShell(Options{}, 100, 30)
+		m.goTo(roomRef{0, "ops"})
+		m.swapDraft()
+		enterLine(m, "/leave")
+		feed(m, outboxOf(leaveEntry(301, "ops", client.Queued)))
+		m.quit()
+		if m.confirm == nil {
+			t.Fatal("not asked")
+		}
+		ev := client.OutboxChanged{Last: 301}
+		ev.Memberships = memberMsg(301, "ops", &proto.Error{Code: proto.CodeDenied, Message: "no"}).ev.(client.OutboxChanged).Memberships
+		cmd := m.outboxEvent(0, ev)
+		if m.confirm != nil || !strings.HasPrefix(noteText(m), "could not leave #ops") {
+			t.Fatalf("asked %v, bar %q", m.confirm, noteText(m))
+		}
+		ended := false
+		var run func(tea.Cmd)
+		run = func(c tea.Cmd) {
+			if c == nil {
+				return
+			}
+			switch msg := c().(type) {
+			case tea.BatchMsg:
+				for _, c := range msg {
+					run(c)
+				}
+			case noticeTick:
+				ended = ended || msg.at.Equal(m.notice.at)
+			}
+		}
+		run(cmd)
+		if !ended {
+			t.Error("nothing ends the notice")
+		}
+	})
 }

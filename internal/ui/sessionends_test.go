@@ -207,6 +207,12 @@ func endsWaits() []endsWait {
 		}, checks, endsWant(`checks 0`, map[string]string{
 			"syncing": `checks 1`,
 		})},
+		{"upload look", "upload look under way", 0, uploadLooking, func(m *Shell) string {
+			return fmt.Sprintf("looking %v", m.look != nil)
+		}, endsWant(`looking true`, map[string]string{
+			// The room goes with the sign-out: as at a change (B6, B14).
+			"signed out": "looking false",
+		})},
 		{"command list", "command list asked", 0, func(*testing.T) *Shell {
 			m, _, _ := cmdShell(Options{}, 100, 30)
 			keys(m, "/")
