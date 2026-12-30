@@ -124,9 +124,9 @@ yourself and move it to In Progress.
 
 ## Development
 
-You need Go (the version in `go.mod`) and the `protocol/` submodule, which
-holds the spec (`git submodule update --init`). The design is in
-[docs/DESIGN.md](docs/DESIGN.md), the plan and its status in
+You need Go (the version in `go.mod`), `python3` for `make check`, and the
+`protocol/` submodule, which holds the spec (`git submodule update --init`).
+The design is in [docs/DESIGN.md](docs/DESIGN.md), the plan and its status in
 [docs/PLAN.md](docs/PLAN.md), and open spec questions in
 [NOTES.md](NOTES.md).
 
@@ -137,9 +137,14 @@ with `go doc ./internal/ui` and `go doc ./internal/client`, or run `make docs`
 and open the links it prints, in a browser on the same machine.
 
 ```sh
-go test -race ./...
-make check        # most of CI's checks (make help lists the targets)
+make check
 ```
+
+It runs most of CI's checks (`make help` lists the targets), the tests with
+the race detector among them, so there is no need to run those as well. To
+run them alone, use `python3 -I -B .claude/scripts/racetest.py`, which is
+much faster than `go test -race ./...`; for one package, use
+`go test -race ./internal/<package>`.
 
 `make check` runs gofmt, `go mod tidy`, `go vet`, `go test -race` (in
 UTC, as CI does, so a golden that holds your local time fails here too),

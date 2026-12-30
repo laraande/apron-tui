@@ -730,7 +730,7 @@ and the done M2.5 rows in `docs/PLAN.md` still cite that path.
 | `notes_numbers.py` | `check`: `mark-ready.sh`, and pr-ready, step 5, before `gh pr ready`; `next`: whoever adds a NOTES.md entry (e.g. the builder; pr-ready, step 3) or names a new one in a brief |
 | `nits.py`, `proposals.py` | the archives' checks in `make hooktest`; `nits.py find` |
 | `hooktest.py` | `make hooktest`; `--since origin/main`: `make check`, which skips the hook tests when no changed file can affect them; imported by `racetest.py` |
-| `racetest.py` | `make check`: every Go test with `-race`, `internal/ui`'s in parts side by side |
+| `racetest.py` | `make check`, or by hand (CLAUDE.md, Commands; CONTRIBUTING.md, Development): every Go test with `-race`, `internal/ui`'s in parts side by side |
 | `guide_dupes.py` | pr-ready, step 0; by hand: lists the sentences two or more guides repeat or reword, to find a rule's copies before a guide change (STANDARDS.md, Docs: a guide points to a rule's home) |
 
 The workflow that builds a slice or a fix is not here: it is
