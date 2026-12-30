@@ -320,4 +320,5 @@ func (s *server) serverFrame(ev client.ServerChanged) {
 	s.hasCmdList = ev.Server.HasCapability("ext:command_list") && s.hasCommand
 	s.cl.serverFrame(s.hasCmdList)
 	s.statusList = slices.Clone(ev.Server.Status)
+	s.takesFiles, s.limits = ev.Server.HasCapability("embed:upload"), ev.Server.UploadLimits()
 }

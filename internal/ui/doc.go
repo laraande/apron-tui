@@ -75,7 +75,7 @@
 // event's comment lists: the server log, the sidebar's rooms, the pane, the
 // notices, the state rows, the shell's own fields, a sign-in's follow-up. A
 // change of the session (a lost connection, another account) ends what it
-// must of the eight waits that sessionwaits.go lists, in one place, endWaits;
+// must of the nine waits that sessionwaits.go lists, in one place, endWaits;
 // the read of a room open to read ends in openread.go (peekState,
 // dropPeekOf). How an event gets this far is in the package comment of
 // internal/client; what each one carries is at its type there.
@@ -159,6 +159,8 @@
 //     deletions of a word and of the character after the cursor.
 //   - input.go: Enter (sendDraft, postDraft), running or sending a command,
 //     each room's own draft, and drawing the input.
+//   - upload.go: /upload: the line, the look at the file, the question, the
+//     message with it, and what is said of a write that failed.
 //   - paste.go: a paste into the input, and the questions (confirmState).
 //   - paste_tap.go, paste_tap_unix.go: finding a paste in a terminal without
 //     bracketed paste.

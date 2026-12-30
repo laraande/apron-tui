@@ -112,7 +112,7 @@ type compRow struct {
 // compCommands are the rows of `/`: one for each slash command of a
 // working row of the binding table that apron-tui runs itself, in the
 // help's order, each with the help's text (B2). /members does not work,
-// and /upload and /notify have no row (M4).
+// and /notify has no row (M4).
 func compCommands() []compRow {
 	var out []compRow
 	for _, r := range bindings {
@@ -296,10 +296,10 @@ func (m *Shell) roomWord() (int, bool) {
 
 // roomSet is the `#` word and the rooms of the current server that match
 // it (c2, B2–B5): the open room's server, or the first one when no room
-// is open.
+// is open. There is none in the path of /upload (M4.2a4, B3).
 func (m *Shell) roomSet() compSet {
 	start, ok := m.roomWord()
-	if !ok {
+	if !ok || m.inUploadPath(start) {
 		return compSet{}
 	}
 	s := compSet{kind: kindRoom, start: start, prefix: string(m.draft[start:m.pos()]), ok: true}
