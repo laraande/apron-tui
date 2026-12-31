@@ -94,6 +94,8 @@
 //     a delete or a move of a message. reaction.go: a reaction (the user's
 //     set on a message). joinwrite.go: the join a
 //     post, a reaction, an edit, a deletion or a new thread waits for.
+//   - ends.go: what a failure does with its entry: an action ends, an edit
+//     holds nothing, any other write holds its queue.
 //   - commandlist.go: the server's command list (ext:command_list).
 //   - people.go: the people index (Session.People).
 //   - saved.go: the saved positions, which the session owns.

@@ -1390,13 +1390,14 @@ func TestOutboxFailedStaysFailedAcrossUserRoundTrip(t *testing.T) {
 		{"command", cmd, Failure{Cause: InvalidReply}, true, true, false, 0},
 		// Slice M3.5a1: a save's Unavailable (never written), and its NoEdit
 		// after a write, which sets no pending call (B5, B6).
-		{"save", saveWrite{kind: SaveDelete, id: 5, baseLog: 5, room: "general"}, Failure{Cause: Unavailable}, false, false, false, 0},
+		// An edit: a deletion with it ends at once (F1).
+		{"save", saveWrite{kind: SaveEdit, id: 5, baseLog: 5, room: "general"}, Failure{Cause: Unavailable}, false, false, false, 0},
 		{"save", saveWrite{kind: SaveDelete, id: 5, baseLog: 5, room: "general"}, Failure{Cause: NoEdit}, true, true, false, 0},
 		// Slice M3.6a1: a reaction stores the steps' causes, which the UI
-		// sees as its own: a cut set's Unavailable as SetCut (B4, never
-		// written), a stalled one's NoCommands on a retry as NoReactions; and the
+		// sees as its own: a cut set's Unavailable as SetCut (B4; kept only
+		// where a write may have run, F2), a stalled one's NoCommands on a retry as NoReactions; and the
 		// NoReactions its lost gives, written before (B8).
-		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: Unavailable}, false, false, false, SetCut},
+		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: Unavailable}, true, true, false, SetCut},
 		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: NoCommands}, true, true, false, NoReactions},
 		{"react", reactWrite{msg: 5, room: "general", adds: []string{"x"}}, Failure{Cause: NoReactions}, true, true, false, 0},
 		// A set that may be behind (N179), written before.
@@ -1939,7 +1940,7 @@ func TestN113_RateLimitedNotMaybeForOtherUser(t *testing.T) {
 						}
 						c.Send(`{"id":"` + id + `"` + wait)
 					}
-					e := h.entryOf(k)
+					e := h.failedEntry(k) // the reaction ends (F1)
 					if e.State != Failed || e.Failure == nil || e.Failure.Cause != OtherUser || e.Failure.SameAccount != same {
 						t.Fatalf("after the change: %+v %+v", e, e.Failure)
 					}

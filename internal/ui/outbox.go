@@ -105,7 +105,10 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	m.uploadEvent(i, ev) // M4.2a4, B18, B19
 	s.agreedSeen(ev)
 	s.noteNeedy()
-	moved := m.movesDone(i, prev) // before their bases and names are pruned
+	for _, e := range ev.Ended {
+		m.refusedAction(i, e) // before their bases and names are pruned
+	}
+	moved := m.movesDone(i, prev, ev.Ended) // as above
 	for k := range s.discarded {
 		if !slices.ContainsFunc(s.outbox, func(e client.OutboxEntry) bool { return e.Key == k }) {
 			delete(s.discarded, k)

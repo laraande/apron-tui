@@ -405,11 +405,13 @@ const maxAddress = 1024
 
 // Shell is the Bubble Tea model of the UI.
 type Shell struct {
-	opts    Options
-	servers []server
-	width   int
-	height  int
-	stack   []mode // the top receives the keys; never empty
+	opts Options
+	// refusals are the writes refused and not acknowledged (refusal.go).
+	refusals refusalBox
+	servers  []server
+	width    int
+	height   int
+	stack    []mode // the top receives the keys; never empty
 
 	// The input (input.go, slice M2.3a): the current room's draft and
 	// the cursor in it, as runes after it (draft.go); the other rooms'
@@ -1096,6 +1098,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// The status bar's notice goes at its minute's end.
 		cmd = tea.Batch(cmd, t)
 	}
+	m.syncBox() // last: whether a refusal has its keys now
 	return m, cmd
 }
 
@@ -1128,8 +1131,12 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	case tea.MouseClickMsg, tea.MouseReleaseMsg, tea.MouseMotionMsg, tea.MouseWheelMsg:
 		switch msg.(type) {
 		case tea.MouseClickMsg, tea.MouseWheelMsg:
-			m.inputs++                 // M4.1c, B6
-			m.inputAfterLink("")       // M3.10a3, B11
+			m.inputs++ // M4.1c, B6
+			if mo := msg.(tea.MouseMsg).Mouse(); mo.Button != tea.MouseLeft || m.tapTarget(mo.X, mo.Y).region != "refusal" {
+				// But for a press on a refusal's box, as its keys.
+				m.inputAfterLink("") // M3.10a3, B11
+			}
+			m.goEnter = time.Time{}    // M3.10a3, B12
 			m.menuEnter = time.Time{}  // M4.1e2, B10: as another key
 			m.killedAt = time.Time{}   // M4.1d1, B9
 			m.editorWait = time.Time{} // M4.1d2, B2

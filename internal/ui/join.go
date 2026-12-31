@@ -124,6 +124,12 @@ func (m *Shell) joinHere(i int, text string, bare bool) tea.Cmd {
 	case m.joinWaiting(i, ref.id):
 		m.joinAccepted(w)
 		cmd := m.say("joining "+name.String()+m.glyphs().ell, stPlain)
+		for k, n := range m.servers[i].cmds {
+			if n.join == ref.id {
+				n.bar = m.notice // gone if the join is refused
+				m.servers[i].cmds[k] = n
+			}
+		}
 		m.peek.joining = m.notice
 		return cmd
 	}
@@ -587,8 +593,8 @@ func (m *Shell) queueJoin(i int, room string, name sanitize.Safe, w joinWait) te
 	if s.cmds == nil {
 		s.cmds = map[uint64]cmdNote{}
 	}
-	s.cmds[key] = cmdNote{unsaved: !saved, room: name, join: room}
 	cmd := m.say("joining "+name.String()+m.glyphs().ell, stPlain)
+	s.cmds[key] = cmdNote{unsaved: !saved, room: name, join: room, bar: m.notice}
 	if f := w.f; f != nil && f == m.jf {
 		f.bar = m.notice
 	}

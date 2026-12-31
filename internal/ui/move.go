@@ -21,7 +21,8 @@ import (
 // threads of the message's server but its own room; Enter hands the move to
 // the session's MoveMessage, and a dim `moving to #ops…` row stays under the
 // message until it leaves the room (delete.go's row, with its own words). The
-// server decides who may move what (N175): its refusal is the failure row.
+// server decides who may move what (N175): its refusal ends the move, said in
+// a box (refusal.go).
 
 // moveState is the open picker: the message chosen, as it was then
 // (B4), the room it was in and the account it was chosen as.
@@ -216,15 +217,16 @@ const movedGrace = 2 * time.Second
 // event without failing (B9), prev being the outbox before it. The shell's
 // own discard has dropped its entry from prev already, and one an earlier
 // event brought back is in discarded.
-func (m *Shell) movesDone(i int, prev []client.OutboxEntry) []movedNote {
+func (m *Shell) movesDone(i int, prev, ended []client.OutboxEntry) []movedNote {
 	s := &m.servers[i]
 	var out []movedNote
 	for _, e := range prev {
 		if e.Save == nil || e.Save.Kind != client.SaveMove || e.State == client.Failed || s.discarded[e.Key] {
 			continue
 		}
-		if slices.ContainsFunc(s.outbox, func(d client.OutboxEntry) bool { return d.Key == e.Key }) {
-			continue
+		same := func(d client.OutboxEntry) bool { return d.Key == e.Key }
+		if slices.ContainsFunc(s.outbox, same) || slices.ContainsFunc(ended, same) {
+			continue // waiting, or refused
 		}
 		ref := m.postRoom(i, entryRoom(e))
 		kept := sanitize.Ident(ref.id).String()

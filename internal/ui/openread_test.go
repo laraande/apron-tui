@@ -1094,7 +1094,7 @@ func TestOpenToReadJoinOrders(t *testing.T) {
 	for _, tc := range []joinOrder{
 		{"answer, row", []tea.Msg{answer, row}, false, ""},
 		{"row, answer", []tea.Msg{row, answer}, false, ""},
-		{"fails", []tea.Msg{refused}, true, "could not join #Lab: no"},
+		{"fails", []tea.Msg{refused}, true, ""},
 		{"answer, no row", []tea.Msg{answer}, false, ""},
 		{"answer, no row, relisted without it", []tea.Msg{answer, serverMsg{0, client.RoomsListed{}}}, true, ""},
 		{"answer, no row, a reconnect whose list lacks it", []tea.Msg{answer,
@@ -1142,6 +1142,13 @@ func TestOpenToReadJoinOrders(t *testing.T) {
 				}
 				if got := topRow(); got != was || selText(m) != selWas {
 					t.Errorf("scrolled from %q to %q, selected %q, was %q", was, got, selText(m), selWas)
+				}
+				var box []string
+				if tc.name == "fails" {
+					box = []string{"not joined: #Lab||Example Chat: no"}
+				}
+				if got := refusals(m); !slices.Equal(got, box) {
+					t.Errorf("boxes %q, want %q", got, box)
 				}
 				k := m.index(labRef)
 				if k < 0 || m.order[k].open != tc.open() || (m.numberOf(k) == 0) != tc.open() {
@@ -1588,8 +1595,8 @@ func TestOpenToReadJoiningTextGoes(t *testing.T) {
 	joinLineRun(m, "/join")
 	joinLineRun(m, "/join")
 	feed(m, joinEnd(401, "lab", &proto.Error{Code: proto.CodeDenied, Message: "no"}))
-	if got := noteText(m); got != "could not join #Lab: no" {
-		t.Errorf("fails: bar %q", got)
+	if got := refusals(m); !slices.Equal(got, []string{"not joined: #Lab||Example Chat: no"}) || noteText(m) != "" {
+		t.Errorf("fails: boxes %q, bar %q", got, noteText(m))
 	}
 }
 

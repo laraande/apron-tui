@@ -735,7 +735,7 @@ func TestMoveGolden(t *testing.T) {
 }
 
 // N175 (M3.5a4, B2): a move is tried on anyone's message; the server decides,
-// and its refusal is the failure row.
+// and its refusal ends the move, said in a box, with no row left.
 func TestN175_MoveLeftToServer(t *testing.T) {
 	m, _, l := mvShell(Options{}, 100, 30)
 	keys(m, "up") // bob's message, the newest
@@ -747,11 +747,21 @@ func TestN175_MoveLeftToServer(t *testing.T) {
 	if len(l.calls) != 1 || l.calls[0].base.ID != proto.LogID(bobRec.id) {
 		t.Errorf("calls %+v", l.calls)
 	}
-	denied := failed(mvOf(1, client.Failed), client.Rejected)
+	mv := mvOf(101, client.Sending)
+	mv.Save.Message = proto.LogID(bobRec.id)
+	feed(m, outboxOf(mv))
+	if !strings.Contains(plainScreen(m), "moving to #ops") {
+		t.Fatalf("no waiting row:\n%s", plainScreen(m))
+	}
+	denied := failed(mv, client.Rejected)
 	denied.Failure.Err = &proto.Error{Code: proto.CodeDenied, Message: "only the author may move it"}
-	o := moveRowOf(t, m, denied)
-	if !strings.Contains(o.words, "only the author may move it") || o.keys != "R retry · d discard" {
-		t.Errorf("row %q, keys %q", o.words, o.keys)
+	feed(m, endedMsg(denied))
+	got := refusals(m)
+	if len(got) != 1 || !strings.HasPrefix(got[0], "not moved to #ops|") || !strings.HasSuffix(got[0], ": only the author may move it") {
+		t.Errorf("boxes %q", got)
+	}
+	if p := plainScreen(m); strings.Contains(p, "moving to") || strings.Contains(p, "failed:") || strings.Contains(p, "unsent") {
+		t.Errorf("a row is left:\n%s", p)
 	}
 }
 

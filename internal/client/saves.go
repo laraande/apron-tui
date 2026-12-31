@@ -197,6 +197,18 @@ func (saveWrite) creates() bool   { return false }
 // nor does a cleanup, which never joins (M4.2a8, B8).
 func (w saveWrite) joinsFirst() bool { return w.kind != SaveMove && w.cleanup == nil }
 
+// failEnd: a move and a deletion are actions, an edit keeps its text; a
+// cleanup never stays failed anyway (dropCleanups).
+func (w saveWrite) failEnd() failEnd {
+	switch {
+	case w.cleanup != nil:
+		return failHolds
+	case w.kind == SaveEdit:
+		return failFrees
+	}
+	return failDrops
+}
+
 func (w saveWrite) joinFailed(done *JoinFailed) joinEnd {
 	done.Edit = done.Edit || w.kind == SaveEdit
 	done.Delete = done.Delete || w.kind == SaveDelete

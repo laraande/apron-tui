@@ -454,6 +454,27 @@ func TestJoinChangeMovedFailedEdit(t *testing.T) {
 	}
 }
 
+// A refused edit that holds nothing does not hide the join on its way behind
+// it: the next message asks nothing. One that holds the queue does.
+func TestJoinComingPastRefusedEdit(t *testing.T) {
+	for _, free := range []bool{true, false} {
+		m, _, _ := changeShell(t, Options{}, 100, 30)
+		e := labSave(5, client.SaveEdit, client.Rejected)
+		e.HoldsNothing = free
+		if !m.asksJoin(labRef) {
+			t.Fatal("asks nothing with nothing on its way")
+		}
+		feed(m, outboxOf(e))
+		if !m.asksJoin(labRef) {
+			t.Errorf("free %v: the refused edit counts as a join on its way", free)
+		}
+		feed(m, outboxOf(e, labPost(6, "one", client.Queued)))
+		if got := m.asksJoin(labRef); got == free {
+			t.Errorf("free %v: asks to join %v", free, got)
+		}
+	}
+}
+
 // `e edit again` on a failed edit's own row is refused as `e` on the message
 // is, before the failed edit is discarded (B6).
 func TestJoinChangeEditAgainRefused(t *testing.T) {
@@ -546,16 +567,16 @@ func TestJoinChangeThreadFails(t *testing.T) {
 	done := client.RoomSetDone{Key: 801, Create: true, JoinRoom: "lab", Err: nope}
 	feed(m, serverMsg{0, client.OutboxChanged{Last: 801, RoomSets: []client.RoomSetDone{done},
 		JoinsFailed: []client.JoinFailed{{Room: "lab", Creates: 1, Reactions: 1, Edit: true, Err: nope}}}})
-	want := "could not create #Lab › Plan: could not join #Lab: " + m.errWords(nope)
-	if noteText(m) != want {
-		t.Errorf("bar %q, want %q", noteText(m), want)
+	want := []string{"not created: #Lab › Plan||could not join #Lab: " + m.errWords(nope)}
+	if got := refusals(m); !slices.Equal(got, want) || m.notice != nil {
+		t.Errorf("boxes %q, bar %q, want %q", got, noteText(m), want)
 	}
 	if m.jf != nil || len(m.servers[0].outbox) != 0 || len(m.servers[0].cmds) != 0 || !slices.Contains(m.historyHere(), "/thread Plan") {
 		t.Errorf("follow %v, history %v", m.jf, m.historyHere())
 	}
 	two := []client.RoomSetDone{done, {Key: 802, Create: true, JoinRoom: "lab", JoinNoReply: true, Err: &proto.Error{}}}
 	feed(m, serverMsg{0, client.OutboxChanged{Last: 802, RoomSets: two}})
-	if got := noteText(m); !strings.HasSuffix(got, "could not join #Lab: no reply in 30 s") {
+	if got := refusals(m); len(got) != 3 || !strings.HasSuffix(got[2], "|could not join #Lab: no reply in 30 s") {
 		t.Errorf("two: %q", got)
 	}
 	// A server's own error with no code and no words is no missing answer.
@@ -611,7 +632,7 @@ func TestJoinChangeAway(t *testing.T) {
 		say  string
 	}{
 		"edit":     {client.SaveEdit, client.JoinFailed{Room: "lab", Edit: true, Err: nope}, "not saved: could not join #Lab: "},
-		"deletion": {client.SaveDelete, client.JoinFailed{Room: "lab", Delete: true, Err: nope}, "not deleted: could not join #Lab: "},
+		"deletion": {client.SaveDelete, client.JoinFailed{Room: "lab", Delete: true, Err: nope}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			m, _, _ := changeShell(t, Options{}, 100, 30)
@@ -620,6 +641,17 @@ func TestJoinChangeAway(t *testing.T) {
 			joinYes(m)
 			keys(m, "esc", "i", "alt+1")
 			e := labSave(801, tc.kind, client.JoinRefused)
+			if tc.kind == client.SaveDelete {
+				// A deletion ends with its join: a box, and no words in
+				// the bar (F6).
+				ev := refusedEv(nil, tc.f)
+				endsAs(&ev, e)
+				feed(m, ev)
+				if got := refusals(m); len(got) != 1 || !strings.HasPrefix(got[0], "not deleted|") || noteText(m) != "" {
+					t.Errorf("boxes %q, bar %q", got, noteText(m))
+				}
+				return
+			}
 			feed(m, refusedEv([]client.OutboxEntry{e}, tc.f))
 			if got := noteText(m); got != tc.say+m.errWords(nope) {
 				t.Errorf("bar %q", got)
@@ -940,7 +972,14 @@ func TestJoinChangeHostile(t *testing.T) {
 		changeAsks[what].do(m)
 		joinYes(m)
 		keys(m, "alt+1")
-		feed(m, refusedEv([]client.OutboxEntry{e}, client.JoinFailed{Room: "lab", Edit: kind == client.SaveEdit, Delete: kind == client.SaveDelete, Err: refusal}))
+		if kind == client.SaveDelete {
+			ev := refusedEv(nil, client.JoinFailed{Room: "lab", Delete: true, Err: refusal})
+			endsAs(&ev, e)
+			feed(m, ev)
+			named(t, m, what+" box", "could not join ")
+			continue
+		}
+		feed(m, refusedEv([]client.OutboxEntry{e}, client.JoinFailed{Room: "lab", Edit: true, Err: refusal}))
 		named(t, m, what+" away", ": could not join ")
 	}
 	m := titled(t)
@@ -948,7 +987,7 @@ func TestJoinChangeHostile(t *testing.T) {
 	changeAsks["thread"].do(m)
 	joinYes(m)
 	feed(m, serverMsg{0, client.OutboxChanged{Last: 801, RoomSets: []client.RoomSetDone{{Key: 801, Create: true, JoinRoom: "lab", Err: refusal}}}})
-	named(t, m, "thread", "could not create #xTITLE › Plan: could not join ")
+	named(t, m, "thread", "could not join ")
 }
 
 // C13 (B9; N12): the thread made under a room joined for it opens, and its

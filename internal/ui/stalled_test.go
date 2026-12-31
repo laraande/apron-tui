@@ -164,6 +164,7 @@ func TestStalledRowlessKindsDropped(t *testing.T) {
 		name string
 		e    client.OutboxEntry
 	}{
+		{"name", nickEntry(501, "Ada", client.Sending)},
 		{"leave", leaveEntry(501, "general", client.Sending)},
 		{"join", joinEntry(501, "lab", client.Sending)},
 		{"create", createEntry(501, "vault", false, client.Sending)},
@@ -178,6 +179,9 @@ func TestStalledRowlessKindsDropped(t *testing.T) {
 		}
 		if !slices.Equal(s.discards, []uint64{501}) || len(m.servers[0].outbox) != 0 {
 			t.Errorf("%s: discards %v, outbox %v", tc.name, s.discards, m.servers[0].outbox)
+		}
+		if got := refusals(m); got != nil {
+			t.Errorf("%s: a box for a dropped line: %q", tc.name, got)
 		}
 	}
 }

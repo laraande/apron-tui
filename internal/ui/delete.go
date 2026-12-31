@@ -266,8 +266,12 @@ func (m *Shell) deleteBody(i int, key uint64) *proto.Message {
 // entry is discarded.
 // In a room open to read a move or a command ahead of e blocks it too: it
 // would act on that one, which is not sent without joining (M3.10k1, B15;
-// M3.10k2, B14).
+// M3.10k2, B14). An edit that holds nothing is retried alone, and nothing
+// blocks it.
 func (m *Shell) retryBlocked(i int, e client.OutboxEntry) bool {
+	if e.HoldsNothing {
+		return false
+	}
 	return m.otherBlocks(i, e) || m.aheadBlocks(i, e)
 }
 
