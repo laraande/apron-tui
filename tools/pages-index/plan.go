@@ -20,8 +20,7 @@ type Plan struct {
 	// fails on them.
 	Warnings []string
 	// PlannedErrs are the rows under "## Planned:" that cannot be read:
-	// only the tech tree fails for them; the journal takes their pull
-	// requests as not in the plan.
+	// only the tech tree fails for them; the journal leaves them out.
 	PlannedErrs []error
 }
 
@@ -32,7 +31,8 @@ type Increment struct {
 	Slices            []*Slice
 	// Planned are its rows under "## Planned: ...", labeled with their
 	// full id (M3.12a) until the increment starts. The tech tree shows
-	// them, and the journal takes their pull requests as in the plan.
+	// them, and the journal takes their pull requests as in the plan,
+	// unless a Done or "Other work" row says otherwise.
 	Planned []*Slice
 	Mockups []string
 }

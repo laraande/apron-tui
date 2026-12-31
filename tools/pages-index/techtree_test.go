@@ -256,7 +256,7 @@ func TestTreeErrors(t *testing.T) {
 }
 
 // The rows under "## Planned:" are read, and one that cannot be is an
-// error of the tech tree, the only page that shows them.
+// error of the tech tree alone: the journal leaves it out.
 func TestPlannedRows(t *testing.T) {
 	p, err := ParsePlan(techPlan)
 	if err != nil {

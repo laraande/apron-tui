@@ -193,21 +193,23 @@ func TestPlanned(t *testing.T) {
 }
 
 // A slice built while its rows are still under "## Planned:" (as in a
-// second lane) is in the plan, by its full id; a row with no pull request
-// adds nothing, and "Other work" still wins over a planned row.
+// second lane) is in the plan, by its full id. A row with no pull request,
+// or one that cannot be read, adds nothing. A row under "## Now:", an
+// off-plan Done row and "Other work" each win over a planned row.
 func TestPlannedSection(t *testing.T) {
 	p, err := ParsePlan("## Increments\n" +
 		"| **M4.1** | x | y | in progress |\n| **M4.2** | x | y | next |\n" +
 		"## Now: M4.1, x\n| **a** k | s | c | done | #1 |\n" +
 		"## Planned: M4.2, x\n| **M4.2a4** p | s | c | done | #2, #3 |\n" +
-		"| **M4.2b** q | s | c | planned | |\n| **M4.2c** r | s | c | done | #4 |\n" +
-		"## Done\n### Other work\n| #4 | z |\n")
+		"| **M4.2b** q | s | c | planned | |\n| **M4.2c** r | s | c | done | #4, #6 |\n" +
+		"| **M4.1b** t | s | c | done | #1 |\n| **M4.2d** u | s | #7 |\n" +
+		"## Done\n| #6 | (M4.2 fix) | w | v |\n### Other work\n| #4 | z |\n")
 	if err != nil {
 		t.Fatal(err)
 	}
 	merged := at("2026-12-03T18:00:00Z")
 	var d Data
-	for _, n := range []int{1, 2, 3, 4, 5} {
+	for _, n := range []int{1, 2, 3, 4, 5, 6, 7} {
 		d.PRs = append(d.PRs, ghPR{Number: n, Title: "feat(x): y (M4.2a4)", CreatedAt: merged, MergedAt: &merged})
 	}
 	j := buildJournal(merged, time.UTC, p, d)
@@ -215,7 +217,7 @@ func TestPlannedSection(t *testing.T) {
 	for _, m := range j.Today.Merged {
 		got = append(got, fmt.Sprintf("#%d %s %s", m.Num, m.Inc, m.What))
 	}
-	want := []string{"#1 M4.1a y (M4.2a4)", "#2 M4.2a4 y", "#3 M4.2a4 y", "#4  y (M4.2a4)", "#5  y (M4.2a4)"}
+	want := []string{"#1 M4.1a y (M4.2a4)", "#2 M4.2a4 y", "#3 M4.2a4 y", "#4  y (M4.2a4)", "#5  y (M4.2a4)", "#6  y (M4.2a4)", "#7  y (M4.2a4)"}
 	if !slices.Equal(got, want) || j.Today.Planned != 3 {
 		t.Errorf("planned %d, got\n%q, want\n%q", j.Today.Planned, got, want)
 	}
