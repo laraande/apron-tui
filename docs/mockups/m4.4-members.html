@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/* The same system as docs/mockups/m4.3-pictures.html: aluminium ground, black ink, an orange frame for the proposed option */
+/* The same system as docs/mockups/m4.3-pictures.html: aluminium ground, black ink, an orange frame for the agreed option */
 :root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{box-sizing:border-box;min-width:0}
@@ -62,8 +62,8 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .tag{font-size:13px;border-radius:99px;padding:1px 9px;border:1px solid var(--line);color:var(--mut)}
 .pane>p{font-size:15px;color:var(--mut);margin:0;padding:2px 14px 12px}
 .pane pre{margin:0;padding:10px 14px 12px;font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;overflow-x:auto;background:color-mix(in srgb,var(--ink) 4%,transparent);border-top:1px solid var(--line)}
-.pick{border:2px solid var(--acc)}
-.pick .tag{background:var(--acc);border-color:var(--acc);color:#fff}
+.agreed{border:2px solid var(--acc)}
+.agreed .tag{background:var(--acc);border-color:var(--acc);color:#fff}
 ul.plain{padding-left:20px;max-width:85ch}
 ul.plain li{margin:5px 0}
 .foot{font-size:14px;color:var(--mut);margin-top:30px}
@@ -76,7 +76,7 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 <p class="lede">Today apron-tui does not show who is in a room, who of them is around, or what the room is for. This page answers with two commands, <code>/members</code> for the people and <code>/topic</code> for the topic, and shows the topic in the room when you join it.</p>
 <p class="lede"><b>Settled already:</b> <code>/members</code> opens the list, <kbd>Esc</kbd> or <kbd>q</kbd> closes it. When a server sends only part of a long list, the list says how many people there are in all. On a server that sends no list, it shows those who wrote in the room.</p>
 <p class="lede"><b>Agreed on 2026-12-31:</b> the list shows people only. <code>/topic</code> alone shows the topic, where today it clears it for everyone; <code>/topic -delete</code> clears it, and <code>/topic</code> with a text sets it, as now. irssi does the same.</p>
-<p class="lede"><b>Still open:</b> the seven decisions <a href="#decide">below</a>. An orange frame marks the proposal, and most of them can be tried here.</p>
+<p class="lede"><b>Agreed the same day:</b> the seven decisions <a href="#decide">below</a>. An orange frame marks the choice, and the others stay to compare.</p>
 
 <div class="bar" role="group" aria-label="Switches">
   <div class="ctl"><span>Size</span><div class="seg" data-s="size"><button type="button" data-v="44">Phone 44×26</button><button type="button" data-v="44s">44×6</button><button type="button" data-v="72">72×24</button><button type="button" data-v="100">100×28</button></div></div>
@@ -111,10 +111,10 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 </div>
 
 <h2 id="decide">Seven decisions</h2>
-<p class="lede">The orange frame is the proposal; nothing here is agreed yet.</p>
+<p class="lede">All seven are agreed (2026-12-31); an orange frame marks the choice.</p>
 
 <section class="dec"><h3>1. The order</h3><p>The question is mostly "who is around?". Switch 1 tries all three.</p><div class="opts">
-<div class="pane pick"><header><h4>A · by status, then by name</h4><span class="tag">proposed</span></header><p>Who is here comes first: online, idle and do not disturb. Then those whose status is not known, then who is offline. The catch: a person moves when their status does. Your cursor goes with them.</p><pre>Here now · 6
+<div class="pane agreed"><header><h4>A · by status, then by name</h4><span class="tag">agreed</span></header><p>Who is here comes first: online, idle and do not disturb. Then those whose status is not known, then who is offline. The catch: a person moves when their status does. Your cursor goes with them.</p><pre>Here now · 6
 Status not known · 3
 Offline · 3</pre></div>
 <div class="pane"><header><h4>B · by name</h4><span class="tag">alternative</span></header><p>Nobody moves, and a name is found by eye. Who is around is spread over the whole list.</p></div>
@@ -122,40 +122,40 @@ Offline · 3</pre></div>
 </div></section>
 
 <section class="dec"><h3>2. On a phone</h3><p>Under 60 columns the list takes the whole screen, as the server panel does; from 60 on it is a box. Switch 2 tries both rows.</p><div class="opts">
-<div class="pane pick"><header><h4>A · one row for a person</h4><span class="tag">proposed</span></header><p>Twice as many people on the screen. The ID shows where it fits, and always where two people share a name or an ID looks like another. A long name is cut before the ID is.</p><pre>● Ada (@ada)       admin · online
+<div class="pane agreed"><header><h4>A · one row for a person</h4><span class="tag">agreed</span></header><p>Twice as many people on the screen. The ID shows where it fits, and always where two people share a name or an ID looks like another. A long name is cut before the ID is.</p><pre>● Ada (@ada)       admin · online
 ○ Eli (@eli-h)         seen 14:20</pre></div>
 <div class="pane"><header><h4>B · two rows</h4><span class="tag">alternative</span></header><p>Every ID and role in full, and more room for a thumb. About ten people fill the phone.</p><pre>● Ada
   @ada · admin · online</pre></div>
 </div></section>
 
 <section class="dec"><h3>3. Finding a person</h3><p>By name or ID, in any case. Switch 3 tries both.</p><div class="opts">
-<div class="pane pick"><header><h4>A · <kbd>/</kbd>, then type</h4><span class="tag">proposed</span></header><p>As in the help. The letters stay keys: <kbd>j</kbd>, <kbd>k</kbd>, <kbd>c</kbd>, <kbd>q</kbd>. <kbd>Esc</kbd> first clears the search, then closes the list.</p></div>
+<div class="pane agreed"><header><h4>A · <kbd>/</kbd>, then type</h4><span class="tag">agreed</span></header><p>As in the help. The letters stay keys: <kbd>j</kbd>, <kbd>k</kbd>, <kbd>c</kbd>, <kbd>q</kbd>. <kbd>Esc</kbd> first clears the search, then closes the list.</p></div>
 <div class="pane"><header><h4>B · just type</h4><span class="tag">alternative</span></header><p>As in the room switcher, one key less. Then <kbd>q</kbd> does not close the list, though that is settled, and no letter can be a key here.</p></div>
 <div class="pane"><header><h4>C · no search</h4><span class="tag">alternative</span></header><p>Less to build. Fine for ten people, poor for two hundred.</p></div>
 </div></section>
 
 <section class="dec"><h3>4. <kbd>Enter</kbd>, or a second tap, on a person</h3><p>Switch 4 tries both.</p><div class="opts">
-<div class="pane pick"><header><h4>A · a menu, as on a message</h4><span class="tag">proposed</span></header><p>The likeliest first, so <kbd>Enter</kbd> twice mentions them. Removing someone asks first. On yourself the menu only copies your ID.</p><pre>▶ Mention in your message
+<div class="pane agreed"><header><h4>A · a menu, as on a message</h4><span class="tag">agreed</span></header><p>The likeliest first, so <kbd>Enter</kbd> twice mentions them. Removing someone asks first. On yourself the menu only copies your ID.</p><pre>▶ Mention in your message
   Copy @bo                 c
   Remove from #ops</pre></div>
 <div class="pane"><header><h4>B · mentions them at once</h4><span class="tag">alternative</span></header><p>One key less for one action. Removing stays <code>/remove</code>, where you type the ID.</p></div>
 </div></section>
 
 <section class="dec"><h3>5. What opens it</h3><p>Both can be tried above, once the list is closed.</p><div class="opts">
-<div class="pane pick"><header><h4>A · <code>/members</code>, and a tap on the room's name</h4><span class="tag">proposed</span></header><p>The name in the top line, which is there under 60 columns; a tap on it does nothing today. It saves typing on the phone. The agreed inbox takes the left end of that line later, and the two fit side by side.</p></div>
+<div class="pane agreed"><header><h4>A · <code>/members</code>, and a tap on the room's name</h4><span class="tag">agreed</span></header><p>The name in the top line, which is there under 60 columns; a tap on it does nothing today. It saves typing on the phone. The agreed inbox takes the left end of that line later, and the two fit side by side.</p></div>
 <div class="pane"><header><h4>B · also a key, <kbd>w</kbd> for "who"</h4><span class="tag">alternative</span></header><p>On a message and in the room list. <kbd>m</kbd> is taken by mute. One more letter to learn for something done now and then.</p></div>
 <div class="pane"><header><h4>C · only <code>/members</code></h4><span class="tag">alternative</span></header><p>The least to explain.</p></div>
 </div></section>
 
 <section class="dec"><h3>6. The topic in the room</h3><p>So that you learn what a room is for without asking. Switch 6 tries all three; "Join the room" shows the first.</p><div class="opts">
-<div class="pane pick"><header><h4>A · when you join</h4><span class="tag">proposed</span></header><p>Under the messages, where you are looking: how many people are here, and the topic, at most three rows. Only you see it, and new messages push it up. It costs no row afterwards. As irssi and WeeChat do. The catch: in a room you joined long ago, only <code>/topic</code> shows it.</p><pre>─── You joined #ops · 12 people ───
+<div class="pane agreed"><header><h4>A · when you join</h4><span class="tag">agreed</span></header><p>Under the messages, where you are looking: how many people are here, and the topic, at most three rows. Only you see it, and new messages push it up. It costs no row afterwards. As irssi and WeeChat do. The catch: in a room you joined long ago, only <code>/topic</code> shows it.</p><pre>─── You joined #ops · 12 people ───
 Topic: Ops chatter: deploys, …</pre></div>
 <div class="pane"><header><h4>B · always, one row at the top</h4><span class="tag">alternative</span></header><p>As gomuks does. Always there, also after a change. It takes a row of every room that has a topic, on a phone too, and a long topic is cut.</p></div>
 <div class="pane"><header><h4>C · only <code>/topic</code></h4><span class="tag">alternative</span></header><p>Nothing is added to the room, and few people will find the topic.</p></div>
 </div></section>
 
 <section class="dec"><h3>7. A long list</h3><p>apron-tui keeps at most 10 000 people of a room. Switch 7 tries both, in the room of 3214.</p><div class="opts">
-<div class="pane pick"><header><h4>A · everyone we were sent</h4><span class="tag">proposed</span></header><p>Who is here is at the top, so the length does no harm, and nothing is hidden. The title says <code>200 of 3214</code>, and the last row says that the rest were not sent.</p></div>
+<div class="pane agreed"><header><h4>A · everyone we were sent</h4><span class="tag">agreed</span></header><p>Who is here is at the top, so the length does no harm, and nothing is hidden. The title says <code>200 of 3214</code>, and the last row says that the rest were not sent.</p></div>
 <div class="pane"><header><h4>B · offline folded when over 20</h4><span class="tag">alternative</span></header><p>The end of the list is near. One more thing to open, and it only works with order 1A.</p></div>
 </div></section>
 
@@ -168,7 +168,7 @@ Topic: Ops chatter: deploys, …</pre></div>
 <li>On a screen of 4 to 7 rows (a phone on its side with the keyboard up) the topic takes one row when you join and none after, and the list has no blank rows.</li>
 <li><code>/topic</code> shows the whole topic, however long: it scrolls. A tap on the topic in the room opens the same view. In a room without one, the status bar says so.</li>
 <li>In a room without a topic, joining shows only the line that says you joined.</li>
-<li>After a restart or a reconnect the topic is not shown again: you joined already.</li>
+<li>The topic shows when you join from this apron-tui: with <code>/join</code>, from the room switcher, or by posting in a room that was only open to read. When someone adds you, or you join from another device, nothing is added to the room. Nor is it after a restart or a reconnect.</li>
 <li>In a thread, the list is that of the thread's own people.</li>
 <li>Searching a list that was cut says so: a person it does not find may still be in the room.</li>
 <li>On a server without a list, those who wrote in the room are shown without a status, and the menu has no "Remove".</li>
@@ -183,7 +183,15 @@ Topic: Ops chatter: deploys, …</pre></div>
 <li>A row in the room when the topic changes. The server does not say who changed it.</li>
 <li>A person's own text about themselves: it is in the backlog.</li>
 </ul>
-<p class="foot">A hand-written mockup, for increment M4.x, <code>docs/mockups/m4.x-members.html</code>. The plan is in <a href="https://github.com/laraande/apron-tui/blob/main/docs/PLAN.md" target="_blank" rel="noopener">docs/PLAN.md</a>. The screens are drawn by a script in this page. Names, rooms, addresses and times are made up, and nothing you type is sent.</p>
+<h2>How it is built</h2>
+<p class="lede">In four slices, also agreed, all before notifications.</p>
+<ul class="plain">
+<li><b>a1, the list:</b> who is in the room, with status and roles (decisions 1, 2 and 7).</li>
+<li><b>a2, using it:</b> the search, the menu, and the tap on the room's name (decisions 3, 4 and 5).</li>
+<li><b>b1, <code>/topic</code>:</b> alone it shows the topic, and <code>-delete</code> clears it.</li>
+<li><b>b2, on joining:</b> the topic in the room (decision 6).</li>
+</ul>
+<p class="foot">A hand-written mockup, for increment M4.4, <code>docs/mockups/m4.4-members.html</code>. The plan is in <a href="https://github.com/laraande/apron-tui/blob/main/docs/PLAN.md" target="_blank" rel="noopener">docs/PLAN.md</a>. The screens are drawn by a script in this page. Names, rooms, addresses and times are made up, and nothing you type is sent.</p>
 </div></div>
 <script>
 "use strict";
