@@ -484,7 +484,7 @@ For review:
    meanwhile. A branch with neither an open pull request nor a worktree
    of your clone is not seen.
 2. **Two plan edits at once.** `docs/PLAN.md` stays one file. Two slice
-   PRs editing it together is usual while its "Two lanes" trial runs; a
-   conflict there is resolved by hand, in the PR that merges second.
+   PRs editing it together is usual with its "Two lanes"; a conflict
+   there is resolved by hand, in the PR that merges second.
 3. **When phase 2 starts.** A signal to watch: backlog conflicts again,
    or a second contributor.
