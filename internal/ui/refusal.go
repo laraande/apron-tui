@@ -74,7 +74,7 @@ func (m *Shell) boxInBar() bool {
 		return false
 	}
 	_, n := m.paneRoom()
-	return m.boxRows(n) == nil
+	return m.noteRows(n) == nil
 }
 
 // syncBox notes when the box came to show: its keys wait settleTime from
@@ -150,11 +150,11 @@ func (m *Shell) boxCount() string {
 	return fmt.Sprintf("%d of %d", r.closed+1, r.closed+len(r.list))
 }
 
-// boxRows are the rows inside the oldest refusal's box in a pane of n
+// noteRows are the rows inside the oldest refusal's box in a pane of n
 // rows, nil where the box does not fit and the status bar says it. The
 // pane keeps two rows while the box can shrink, and one always: the box
 // gives up the reason's rows down to one, then the second row.
-func (m *Shell) boxRows(n int) []line {
+func (m *Shell) noteRows(n int) []line {
 	if len(m.refusals.list) == 0 || m.compact() {
 		return nil
 	}
@@ -233,7 +233,7 @@ func (m *Shell) boxHeight(n int) int {
 // boxNeeds is the rows the oldest refusal's box needs of a pane of n rows,
 // on screen or not.
 func (m *Shell) boxNeeds(n int) int {
-	if rows := m.boxRows(n); rows != nil {
+	if rows := m.noteRows(n); rows != nil {
 		return len(rows) + 2
 	}
 	return 0
@@ -242,7 +242,7 @@ func (m *Shell) boxNeeds(n int) int {
 // overlayRefusal draws the oldest refusal's box.
 func (m *Shell) overlayRefusal(out []line, w int) {
 	_, n := m.paneRoom()
-	rows := m.boxRows(n)
+	rows := m.noteRows(n)
 	if rows == nil {
 		return
 	}
