@@ -263,12 +263,16 @@ func (m *Shell) applyOptions(n Options) tea.Cmd {
 	}
 	m.opts.UpEditsLast = n.UpEditsLast // M3.5a3, B9: applies without a restart
 	m.opts.LinksOff = n.LinksOff       // M3.10l, B9: the next frame has it
+	m.opts.AutoDownload = n.AutoDownload
 	if n.ASCII != was.ASCII {
 		// The ellipsis a long room title is cut with changed (M3.10g, B3).
 		for i := range m.servers {
 			m.servers[i].learned.changed = true
 			m.noteTitles(i)
 		}
+	}
+	if n.AutoDownload != was.AutoDownload {
+		m.autoChanged(n.AutoDownload) // M4.3a, B3: at once
 	}
 	if n.InputHistory != was.InputHistory {
 		// A lower limit drops the oldest entries at once (history.go, B4).
@@ -338,6 +342,7 @@ func prefsDiff(a, b *Prefs) []string {
 		{"ascii", ascii(a.ASCII), ascii(b.ASCII)},
 		{"mouse", ascii(a.Mouse), ascii(b.Mouse)},
 		{"terminal_links", ascii(a.TerminalLinks), ascii(b.TerminalLinks)},
+		{"auto_pictures", a.AutoPictures, b.AutoPictures},
 		{"return_key", a.ReturnKey, b.ReturnKey},
 		{"input_history_mib", mib(a.InputHistoryMiB), mib(b.InputHistoryMiB)},
 		{"up_edits_last", ascii(a.UpEditsLast), ascii(b.UpEditsLast)},

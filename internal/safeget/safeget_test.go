@@ -415,7 +415,7 @@ func FuzzCheck(f *testing.F) {
 	f.Fuzz(func(t *testing.T, server, entries, raw string) {
 		lines := strings.Split(entries, "\n")
 		list := NewOrigins(lines)
-		u, err := target(server, raw, list)
+		u, own, err := target(server, raw, list)
 		if err != nil {
 			if !errors.Is(err, ErrNoPreview) && !errors.Is(err, ErrNotSecure) {
 				t.Fatalf("error %v", err)
@@ -435,8 +435,12 @@ func FuzzCheck(f *testing.F) {
 		if addr.IsLoopback(u.Hostname()) && !addr.IsLoopback(s.Hostname()) && u.Host != s.Host {
 			t.Fatalf("loopback %q for %q", u, server)
 		}
-		if u.Host == s.Host && u.Scheme == map[string]string{"wss": "https", "ws": "http"}[s.Scheme] {
-			return // its own address
+		atOwn := u.Host == s.Host && u.Scheme == map[string]string{"wss": "https", "ws": "http"}[s.Scheme]
+		if own != atOwn {
+			t.Fatalf("target(%q, %q, %q) = %q, own %v", server, entries, raw, u, own)
+		}
+		if own {
+			return
 		}
 		got, ok := parseOrigin(u.Scheme + "://" + u.Host)
 		listed := false

@@ -216,6 +216,7 @@
 //   - viewoverlay.go: the view of one message, and who reacted (VIEW).
 //   - embeds.go: a message's embeds as cards and labels.
 //   - previews.go: the picture previews under file cards.
+//   - autopictures.go: the pictures that download by themselves.
 //   - viewpicture.go, picturesize.go: a picture in the view, its sizes and
 //     moving in it.
 //   - mention.go: the `@` mentions of a text as it is sent.

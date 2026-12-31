@@ -76,7 +76,7 @@ merged. This order, not the tables', is the build order:
 
 - **Files:** M4.2a2, M4.2a4, M4.2a6, M4.2a7, M4.2a3, M4.2a8, M4.2a9, M4.2b.
 - **Input:** M4.1c, M4.1d1, M4.1d2, M4.2a5.
-  Then, in the same lane, **Pictures:** M4.3a, M4.3b.
+  Then, in the same lane, **Pictures:** M4.3a, M4.3a2, M4.3b.
 
 M4.3a needs nothing from M4.2b and is built beside it. M4.3b is never in
 progress at the same time as the part of M4.2b that puts several files on
@@ -981,7 +981,8 @@ What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M4.3a** `download` | `auto_pictures` with `off` and `download`, and its row in the Preferences; which pictures in view are downloaded by themselves, and in what order; the limits; an address on your own network waits for your key. `show` is not accepted yet. The mockup `docs/mockups/m4.3-pictures.html`, decisions 1 to 5 and 8 | changes M3's item 21 (the preview on `p`): with the setting on, a picture is fetched before you ask | in progress (m4/auto-pictures-download) | |
+| **M4.3a** `download` | `auto_pictures` with `off` and `download`, and its row in the Preferences; which pictures in view are downloaded by themselves, and in what order; the limits. `show` is not accepted yet. The mockup `docs/mockups/m4.3-pictures.html`, decisions 1 to 5. The rule for your own network is M4.3a2, by the brief's size stop; until it is built only a picture at the chat server's own address loads by itself | changes M3's item 21 (the preview on `p`): with the setting on, a picture is fetched before you ask | in review; brief `docs/briefs/M4.3a.md`; closes item 21's change for the server's own address (its checklist, but for M4.3a2's items) | #796 |
+| **M4.3a2** your own network | Right after a and before b, a slice of its own, split off by a's brief's size stop (agreed, the user, 2026-12-30). Pictures at the other addresses that a server lists load by themselves too, but for those on your own network, which wait for `p` and say `your network` on the card: decision 8, and B13 to B15 of `docs/briefs/M4.3a.md`, with the `your network` parts of its B9 and B17. Its checklist items C13, C14, C28 and C31 (the public demo, whose pictures are at a listed address), and the own-network parts of C9, C15, C17, C32 and C33. It takes the sentence `For now only pictures at the chat server's own address.` out of the setting's text again (the user, 2026-12-30), and the guides then say the same | the rest of item 21's change under `download` | planned | |
 | **M4.3b** `show` | After a, never beside the part of M4.2b that puts several files on screen. Pictures that open by themselves, the ones you closed, and the rows kept free. The same mockup, decisions 6 and 7 | changes M3's item 21: a picture opens without `p` | planned | |
 
 ## Next
@@ -1018,7 +1019,10 @@ What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
   Two slices, agreed the same day: **a** `download`, with the setting, its
   row in the Preferences, the order, the limits and the rule for your own
   network; then **b** `show`, with pictures that open by themselves, the ones
-  you closed, and the rows kept free. Until b, `show` is not accepted.
+  you closed, and the rows kept free. Until b, `show` is not accepted. The
+  rule for your own network became a slice of its own, **a2**, by the size
+  stop of a's brief; until it is built, only pictures at the chat server's own
+  address load by themselves.
 
   The setting says its cost: with no key pressed, whoever runs a picture's
   address sees your IP address and about when you read the message; your

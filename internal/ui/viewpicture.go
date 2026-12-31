@@ -104,8 +104,9 @@ func (m *Shell) findFile(p *paneData, it *item, k previewKey) (previewFile, bool
 // roomCopy is the room's picture of k, from url, where it is kept at its own
 // size (B11).
 func (m *Shell) roomCopy(k previewKey, url string) (client.Preview, bool) {
-	o := m.previews[k]
-	if o == nil || o.url != url {
+	// M4.3a, B22: a ready one is the room's too.
+	o, e := m.previews[k], m.auto[k]
+	if (o == nil || o.url != url) && (e == nil || e.url != url || e.state != autoReady) {
 		return client.Preview{}, false
 	}
 	p, ok := m.pictures.Get(k)
@@ -236,9 +237,10 @@ func (m *Shell) askViewPicture() tea.Cmd {
 		return nil
 	}
 	srv := v.key.ref.srv
-	if m.previewAsks[srv] != nil {
+	if a := m.previewAsks[srv]; a != nil && !a.byItself {
 		return nil
 	}
+	m.cancelByItself(srv) // M4.3a, B8, B9
 	ctx, cancel := context.WithCancel(context.Background())
 	m.askCount++
 	n := m.askCount

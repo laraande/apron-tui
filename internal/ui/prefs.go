@@ -41,10 +41,11 @@ type Prefs struct {
 	ReadAt time.Time
 	// The settings as config.toml set them: nil, or 0, when it did not.
 	Notify, NotifyAbout  []string
-	TitleUnread          *bool // nil when not set (slice M3.11a)
-	ASCII, Mouse         *bool // Mouse: slice M2.4g
-	UpEditsLast          *bool // nil when not set (slice M3.5a3)
-	TerminalLinks        *bool // nil when not set (slice M3.10l)
+	TitleUnread          *bool  // nil when not set (slice M3.11a)
+	ASCII, Mouse         *bool  // Mouse: slice M2.4g
+	UpEditsLast          *bool  // nil when not set (slice M3.5a3)
+	TerminalLinks        *bool  // nil when not set (slice M3.10l)
+	AutoPictures         string // "" when not set (slice M4.3a)
 	AwayAfter, IdleAfter time.Duration
 	ReturnKey            string // "" when not set (slice M2.3a)
 	InputHistoryMiB      *int   // nil when not set (slice M2.3e)
@@ -462,6 +463,12 @@ func (m *Shell) prefsRows(w int) []line {
 			setting(s.Key, plain(m.returnKeyName()), from, s.Does)
 		case "terminal_links":
 			setting(s.Key, plain(fmt.Sprint(!m.opts.LinksOff)), src(p.TerminalLinks != nil, "default"), s.Does)
+		case "auto_pictures":
+			value := "off"
+			if m.opts.AutoDownload {
+				value = "download"
+			}
+			setting(s.Key, plain(value), src(p.AutoPictures != "", "default"), s.Does)
 		case "up_edits_last":
 			setting(s.Key, plain(fmt.Sprint(m.opts.UpEditsLast)), src(p.UpEditsLast != nil, "default"), s.Does)
 		case "input_history_mib":

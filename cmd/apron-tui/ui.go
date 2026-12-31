@@ -412,7 +412,8 @@ func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
 	opts := ui.Options{ASCII: ascii, NoColor: noColor, Version: versionText(),
 		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, ReturnLF: cfg.ReturnKey == "lf",
 		MouseOff: cfg.Mouse != nil && !*cfg.Mouse,
-		LinksOff: cfg.TerminalLinks != nil && !*cfg.TerminalLinks, UpEditsLast: cfg.UpEditsLast != nil && *cfg.UpEditsLast}
+		LinksOff: cfg.TerminalLinks != nil && !*cfg.TerminalLinks, UpEditsLast: cfg.UpEditsLast != nil && *cfg.UpEditsLast,
+		AutoDownload: cfg.AutoPictures == "download"} // slice M4.3a
 	// docs/DESIGN.md §8.11: the record in the terminal unless notify
 	// leaves it out, the bell when notify names it; OSC 9 and 777 come
 	// with M4, and say so once.
@@ -467,9 +468,9 @@ func uiPrefs(env uiEnv, dir string, cfg config.Config) *ui.Prefs {
 	}
 	return &ui.Prefs{Path: path, Found: cfg.Found, ReadAt: time.Now(), Link: link,
 		Notify: cfg.Notify, NotifyAbout: cfg.NotifyAbout, ASCII: cfg.ASCII, Mouse: cfg.Mouse, UpEditsLast: cfg.UpEditsLast,
-		TerminalLinks: cfg.TerminalLinks,
-		TitleUnread:   cfg.TitleUnread,
-		AwayAfter:     cfg.AwayAfter, IdleAfter: cfg.IdleAfter, ReturnKey: cfg.ReturnKey, Unknown: cfg.Unknown,
+		TerminalLinks: cfg.TerminalLinks, AutoPictures: cfg.AutoPictures,
+		TitleUnread: cfg.TitleUnread,
+		AwayAfter:   cfg.AwayAfter, IdleAfter: cfg.IdleAfter, ReturnKey: cfg.ReturnKey, Unknown: cfg.Unknown,
 		InputHistoryMiB: cfg.InputHistoryMiB,
 		Recheck: func() ui.PrefsChange {
 			ch := config.Recheck(dir, cfg)
