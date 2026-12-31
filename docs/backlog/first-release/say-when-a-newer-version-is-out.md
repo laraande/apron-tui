@@ -10,7 +10,7 @@
   release, in the background, and keeps the answer in the state folder.
   - The request carries no account, server address or install id. GitHub
     still sees the IP address it comes from.
-  - Only a plain `X.Y.Z` tag is accepted and shown, never other text from
+  - Only a plain `vX.Y.Z` tag is accepted and shown, never other text from
     the answer.
   - A failed check says nothing. Nothing is downloaded or installed.
   - A build with no release version, such as one from source, doesn't
@@ -18,7 +18,8 @@
 - **Decided** (the user, 2026-12-30): the check is on by default, with a
   setting that turns it off; the line shows at start; it is built before
   0.1.0.
-- **When:** with the release workflow, before the first release: a 0.1.0
+- **When:** after the release workflow, before the first release
+  (docs/PLAN.md, "Next"): a 0.1.0
   without the check can never tell its users about 0.2.0.
 - **Done when:** an older release build shows the line at start, once for
   each new version, and keeps it in the help; a current build, a source
