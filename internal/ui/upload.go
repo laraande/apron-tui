@@ -85,6 +85,9 @@ type uploadNote struct {
 	room  sanitize.Safe
 	reply *replyDraft
 	seen  bool
+	// pasted is the paste a message's attached file came from, "" for one
+	// that /upload or a try made (M4.2b1, B20).
+	pasted string
 }
 
 // uploadFailure is a write that failed, to be said in the status bar.
@@ -447,7 +450,8 @@ func (m *Shell) uploadLooked(msg uploadLookedMsg) tea.Cmd {
 // that failed, where their red rows are not on screen, once no question is
 // open (B22; M4.2a7, B12). Update calls it last, so that its words stand.
 func (m *Shell) settleUpload() tea.Cmd {
-	var cmd tea.Cmd
+	n, held := len(m.draft), m.attachHeight()
+	cmd := m.watchAttach() // M4.2b1: before a question is asked
 	if l := m.look; l != nil && l.try != nil && !slices.Contains(m.failed, l.try) {
 		m.dropTry(l)
 	}
@@ -462,11 +466,18 @@ func (m *Shell) settleUpload() tea.Cmd {
 		case l.file != nil && m.confirm == nil && m.top() == at && !m.menuOpen() && !m.compShown() && !m.welcome:
 			if stop, no := m.uploadStops(l); no {
 				m.endLook()
-				cmd = stop
+				cmd = tea.Batch(cmd, stop)
 			} else {
 				m.askUpload(l)
 			}
 		}
+	}
+	// M4.2b1, B5: after /upload's question, which is asked first, and before
+	// the failures are said, which wait for every question.
+	cmd = tea.Batch(cmd, m.settleAttach())
+	if len(m.draft) != n || m.attachHeight() != held {
+		m.settle()
+		m.settleInput()
 	}
 	return tea.Batch(cmd, m.sayUploadsFailed())
 }
@@ -656,10 +667,7 @@ func (m *Shell) sendUpload(l *uploadLook) tea.Cmd {
 	key, err := m.postWith(i, post, reply)
 	if err != nil {
 		m.endLook() // a post not taken leaves the file open
-		if errors.Is(err, client.ErrOutboxGone) {
-			return m.sayErr("not sent: the session ended")
-		}
-		return m.sayNotSent(err)
+		return m.sayFileNotSent(err)
 	}
 	m.look = nil // the file is the session's
 	n := &uploadNote{line: l.saved}
@@ -682,6 +690,14 @@ func (m *Shell) sendUpload(l *uploadLook) tea.Cmd {
 	m.accepted(l.saved)
 	m.reply = nil // the message carries its reply, a thread's link too
 	return nil
+}
+
+// sayFileNotSent says why the outbox did not take a message with a file.
+func (m *Shell) sayFileNotSent(err error) tea.Cmd {
+	if errors.Is(err, client.ErrOutboxGone) {
+		return m.sayErr("not sent: the session ended")
+	}
+	return m.sayNotSent(err)
 }
 
 // uploading counts the writes that run, on all servers (B19).

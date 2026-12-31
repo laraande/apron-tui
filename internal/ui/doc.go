@@ -49,7 +49,8 @@
 //
 // Enter in the input goes on to keyEnter and sendDraft (input.go): an edit
 // is saved (saveEdit), a thread's title creates it (createFromTitle), a line
-// with one / is a command (command), and the rest is posted (postDraft). A
+// with one / is a command (command), but one that looks like a path stays
+// (looksLikePath), and the rest is posted (postDraft). A
 // blank draft is not posted; an empty one signs in where the pane says so
 // (signInTarget). A command runs here when the table's row has a run and
 // localRow does not leave it to the server; any other goes to the server
@@ -175,6 +176,8 @@
 //   - uploadclean.go: asking for the deletion of a message that a write
 //     left empty, but for one being edited.
 //   - paste.go: a paste into the input, and the questions (confirmState).
+//   - attach.go: a file attached by dropping or pasting its path: the look,
+//     the question, its row above the input, and sending it.
 //   - paste_tap.go, paste_tap_unix.go: finding a paste in a terminal without
 //     bracketed paste.
 //   - history.go, history_popup.go: the input history, and its popup.

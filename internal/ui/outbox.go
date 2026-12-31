@@ -1012,6 +1012,11 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 	if o.e.Save != nil {
 		return m.saveAgain(o.e, nil) // M3.5a2, B11, B12
 	}
+	if o.e.Post.File != nil && !isCommandEntry(o.e) {
+		if n := m.uploadNotes[replyCopyKey{m.cur.srv, o.e.Key}]; n != nil && n.pasted != "" {
+			return m.editAttached(o, n) // M4.2b1, B20
+		}
+	}
 	// S-M11: text back into the input goes through Block.
 	var back []rune
 	if isCommandEntry(o.e) {

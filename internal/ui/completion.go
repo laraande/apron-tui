@@ -602,7 +602,9 @@ func (m *Shell) compShown() bool {
 // the input, or in the compact layout, which has none, the pane's last
 // row (overlayComplete). In the short form (compOpenForm) that row holds
 // the list's one row, and the border, one lower, is not drawn.
-func (m *Shell) compRule() int { return m.height - 2 - m.inputHeight() - m.replyBarHeight() }
+func (m *Shell) compRule() int {
+	return m.height - 2 - m.inputHeight() - m.replyBarHeight() - m.attachHeight()
+}
 
 // compHead is the rows the room header takes above the pane: one without
 // a sidebar, none with one or in the compact layout (§8.1).
@@ -977,7 +979,7 @@ func compTotal(set compSet) string {
 // it starts at, the name column's cap and the title, per kind.
 func (m *Shell) compPlace(set compSet, w, n int) (g compLayout, title string, ok bool) {
 	rows := set.rows
-	rule := n - 2 - m.inputHeight() - m.replyBarHeight() // compRule, for the lines given
+	rule := n - 2 - m.inputHeight() - m.replyBarHeight() - m.attachHeight() // compRule, for the lines given
 	pw := sanitize.Line(m.glyphs().prompt).Width()
 	col, title := pw, " commands "
 	if set.kind == kindPath {

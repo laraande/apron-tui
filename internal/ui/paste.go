@@ -10,7 +10,8 @@ import (
 
 // Slice M2.3c, paste (docs/DESIGN.md §8.2 Confirm, §8.3 "Paste"; the
 // decisions agreed on the M2.3c mockup, docs/mockups/m2.3c-paste.html): a
-// paste only inserts, and one of more than pasteAsk lines asks first
+// paste only inserts (one that is the path of a file attaches it, slice
+// M4.2b1, attach.go), and one of more than pasteAsk lines asks first
 // whether to wrap it in a code block (2A y puts it in the input, 3A a
 // backtick fence). The question is in the status bar (option A, agreed
 // 2026-12-09, in place of the mockup's 1A, a row over the input). A paste
