@@ -205,6 +205,14 @@ comes back, it says `reconnected 14:02 (1012 service restart)`, with why it
 dropped. An error the server sends that answers nothing you asked is its
 reason, `server error: <message>`, until the next connection starts.
 
+Other words can take the place of the state and the name: what came of
+something you did, for 10 seconds or until the next key, a question until you
+answer it, and `asking about #ops…` until that ask ends. While the server is
+live, so can the hint that unread messages above are not loaded, and
+`converting IMG_1.HEIC…` for as long as a [HEIC photo](#heic-photos) is being
+converted. If the connection is lost meanwhile, its state shows again, at most
+10 seconds after the conversion began or you pressed `Enter`.
+
 While others type in the room or thread you have open, the last part of the
 left side says who: `Ada is typing…`, `Ada and Bob are typing…`, or `4 people
 are typing…`. A server whose server frame lists no `activity` shows none. It
@@ -2276,7 +2284,8 @@ shot.png (2.1 MB)? y/N`. The message, its card, its progress and its failures
 are as for [`/upload`](#sending-a-file-upload).
 
 A PNG, JPEG, GIF or WebP attaches at once when its name ends so and its first
-bytes say it is a picture. Any other file asks first, `attach report.pdf
+bytes say it is a picture, and so does a [HEIC photo](#heic-photos) that could
+be made a JPEG. Any other file asks first, `attach report.pdf
 (2.1 MB)? y/N` (for a symlink `attach shot.png (→ /home/ada/a.png, 2.1 MB)?
 y/N`): `y` attaches it, any other key puts its path in the text (keys in the
 first half second do nothing, but `Ctrl+C` is a no at once; `Ctrl+J` does
@@ -2320,11 +2329,83 @@ nothing sent` in a narrow window, and in that line, which sends no messages).
 Delete it, or type a `/` before it to send it as a message. `/photo.png` and
 `/My Files/a.png`, with no other `/` before the first space, are commands.
 
-While the file is opened the bar says `looking at shot.png…`. You can type on,
+While the file is opened the bar says `looking at shot.png…` (for a [HEIC
+photo](#heic-photos) `converting IMG_1.HEIC…`). You can type on,
 but `Enter` sends nothing until the file is attached: press it again then.
 Leaving the room while it is being opened ends it: `shot.png was not attached`.
 A file whose size has changed since is not sent (`shot.png changed since it
-was attached: nothing sent`): take it off and drop it again.
+was attached: nothing sent`): take it off and drop it again. A HEIC photo that
+was made a JPEG goes as it was when you attached it, and a later change of the
+photo is not noticed: to send the changed one, take it off and drop it again.
+
+### HEIC photos
+
+A HEIC photo, as a phone takes them, goes as a JPEG: attached by dropping or
+pasting its path, sent with `/upload`, or tried again. The JPEG is the right way
+up and holds no location, date, camera or other details. It is named as the
+photo, `IMG_1.jpg`, and the row above the input and the questions say what it
+was made from and how large the JPEG is:
+
+```text
+▤ IMG_1.jpg (from HEIC, 2.4 MB)  ⌫ takes it off
+send IMG_1.jpg (from HEIC, 2.4 MB) to #general? y/N
+```
+
+A file is converted when its name ends in `.heic` or `.heif` and its contents
+say it is a HEIC photo. Of a file with several pictures one is sent. Every other
+file is sent as it is, so a JPEG keeps its location and its other details.
+
+apron-tui has no HEIC decoder of its own: it runs a tool of the machine it is
+on. On macOS that is `sips`, which the system has. On Linux, and in WSL, it is
+`heif-dec`, or else `heif-convert`, found in your `PATH`. They come from your
+system's packages, and on some systems their HEIC support is a package of its
+own.
+
+While it runs the bar says `converting IMG_1.HEIC…`, or, when the connection is
+lost meanwhile, [the connection's state](#the-status-bar). Beside a photo you
+dropped or pasted you can type on; leaving the room or taking it off stops the
+conversion. For `/upload`, a change of its line stops it too: what ends those is
+told under [`/upload`](#sending-a-file-upload) and [Trying
+again](#trying-again). One photo is converted at a time, and another waits for
+its turn.
+
+Where a photo can't be converted, a question says why and offers the file as it
+is. **Sent as it is, the photo keeps its location and all its details.**
+
+```text
+can't convert IMG_1.HEIC: heif-convert is not installed; attach it as it is? y/N
+can't convert IMG_1.HEIC: it took too long; send it as it is to #general? y/N
+```
+
+In a room you have not joined, `/upload` asks `…; join #ops and send it as it
+is? y/N`. A narrow bar leaves out the names, then the reason, but still says
+that the photo goes as it is and that `y` joins: `join and send HEIC as it is?
+y/N`. For one that may already be sent see [Trying again](#trying-again).
+
+`y` attaches or sends the photo itself. Any other key does what a no does for
+any file: the path goes into the text, or `/upload` keeps its line. The reasons:
+
+| The question says | What happened |
+|---|---|
+| `heif-convert is not installed` | On Linux, neither tool is in your `PATH`. |
+| `heif-convert has no HEIC support` (or `heif-dec`) | The tool is there but can't decode HEIC. |
+| `sips is missing` | On macOS, `/usr/bin/sips` is not there. |
+| `it took too long` | The conversion passed 30 seconds. |
+| `it is too large` | The photo is over 100 MiB, or its JPEG over 256 MiB. |
+| `sips could not read it` (or `heif-dec`, `heif-convert`) | The tool failed, or what it wrote is no whole JPEG. |
+| `no private copy could be made` | The temporary folder or the copy in it could not be written. |
+
+Where the server takes no HEIC file, or none that large, nothing is asked: the
+bar says `can't convert IMG_1.HEIC: <why>; the server doesn't take it as it
+is`. A JPEG over the server's limits is refused as any file is, and is not made
+smaller.
+
+The tool works on a copy in a folder of the system's temporary folder that only
+you can read, which is removed when it ends. The folder, `apron-tui-heic-…`,
+with the photo in it, can stay, and the tool finishes by itself, if apron-tui
+crashes or the terminal closes while a photo is converted, or if a second
+signal ends apron-tui while it is still stopping a conversion (a second at
+most).
 
 ### Replies
 
@@ -2630,7 +2711,8 @@ in ~/Pictures starts with "sh"`. At most 20,000 names of a folder are read, and
 `+` (`1–3 of 3+`), and a single match is listed, not put in.
 
 The file is opened and checked first; the bar says `looking at shot.png…`
-meanwhile, and changing the line or the room ends that. Then the status bar
+meanwhile, and changing the line or the room ends that. A [HEIC
+photo](#heic-photos) goes as a JPEG, made meanwhile. Then the status bar
 asks, every time:
 
 ```text
@@ -2774,10 +2856,11 @@ itself when nothing is left to lose.
 `Try again` is the first row of a red row's menu, whatever the failure was. It
 opens the file anew from the path you typed, with the same checks as
 `/upload`, and takes the file as it is now, so you can make it smaller or
-write it again first. The bar says `looking at shot.png…` meanwhile. Where the
-user ID you have now is not the one the file was sent as, the row reads `Try
-again as @guest2`, and an `Enter` held from opening the menu does not choose
-it.
+write it again first. The bar says `looking at shot.png…` meanwhile. A [HEIC
+photo](#heic-photos) is converted anew, and the bar says `converting
+IMG_1.HEIC…`. Where the user ID you have now is not the one the file was sent
+as, the row reads `Try again as @guest2`, and an `Enter` held from opening the
+menu does not choose it.
 
 Then it asks what `/upload` asks, or, after no answer, and after signing out
 stopped a write that had taken the whole file:
@@ -2789,6 +2872,17 @@ shot.png may already be sent; send it again? y/N
 A symlink's target is named after the file, and a room you have not joined
 reads `shot.png may already be sent; join #ops and send it again? y/N`. A
 narrow bar says `shot.png may be sent; send again? y/N`.
+
+A [HEIC photo](#heic-photos) that can't be converted this time says that too,
+since a `y` sends the photo itself, with its location:
+
+```text
+can't convert IMG_1.HEIC: <why>; it may already be sent; send it again as it is? y/N
+```
+
+With a join it ends `join #ops and send it again as it is? y/N`. A narrow bar
+leaves out the names, then the reason: `may be sent; send HEIC as it is? y/N`,
+or `may be sent; join, send HEIC as it is? y/N`.
 
 At the `y` the red row goes and the file is posted as a new message, **without
 the caption**, with the reply of the first one if it had one. The bar says

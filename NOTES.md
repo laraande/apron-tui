@@ -217,7 +217,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`, `TestN102_StatusDroppedBeforeLive`, `TestN102_StatusFrameAgainBeforeLive`, `TestStatusMuteLimitAtSignIn`, `TestN102_QuietToldAtNewSignIn`, `TestQuietForgottenAtNewSignIn`, `TestStatusForgottenAtNewSignIn`, `TestRecordCountsAfterNewSignIn`, `TestPrefsNotKnownAfterNewSignIn`, `TestQuietKeptWithoutNewSession` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1); a new session after a sign-in from the UI starts with nothing silenced and the status not known; M3.11a: the window title counts the same, so a number may show for a moment at a start or sign-in (`TestTitleUnreadIsRecordSum`) |
 | N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally`, `TestStatusMuteLimitLineAfterDrop` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) echoes the seconds asked and sends `mute: false` at the end, 2026-12-06; observe the demo; M3.11a: the window title counts the same (`TestTitleUnreadIsRecordSum`, `TestTitleUnreadMutes`) |
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom`, `TestN104_UnmuteLineUnmutesTheRoom` | open, interim; clarification needed |
-| N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | `TestN105_ContentType`, `TestN105_UploadLimitsUnknownType`, `TestN105_UploadRefusedByLimits`, `TestAttachSends` | open, interim (M4.2a1: the types, and a file of no known type refused only by `*/*` or an empty `upload`); clarification needed; answered in part by `ext:media`, 2026-12-28; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11; an attached file goes with the same types (M4.2b1) |
+| N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | `TestN105_ContentType`, `TestN105_UploadLimitsUnknownType`, `TestN105_UploadRefusedByLimits`, `TestAttachSends`, `TestHEICHead`, `TestUploadHEIC`, `TestHEICAsItIs` | open, interim (M4.2a1: the types, and a file of no known type refused only by `*/*` or an empty `upload`); clarification needed; answered in part by `ext:media`, 2026-12-28; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11; an attached file goes with the same types (M4.2b1); `heif` added, and a converted HEIC goes as `image/jpeg` (M4.2b4) |
 | N106 | An upload limit learned only after the message is published | upstream | M4 | `TestN106_UploadLimits`, `TestN106_UploadLimitsMalformed`, `TestN106_LimitsBeforeTheWrite`, `TestN106_UploadWriteFails`, `TestN106_EmptiedMessageDeleted`, `TestN106_AttachedLimitsAtEnter` | open, interim (the limits are read, malformed ones set none, M4.2a1; looked at again before each write of a message with a file, except one sent again with an unanswered `id`, M4.2a2; a message left with no text and no file is deleted, M4.2a8; a try posts a new message, M4.2a9, `TestN108_TryAgainIsNewMessage`); clarification needed; answered in part by `ext:media` (`upload`), 2026-12-28; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo; an attached file is held to the limits when it is attached, at `Enter` and at the `y` of the join's question, M4.2b1, 2026-12-30 |
 | N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing`, `TestN107_EditorReturnSendsNoCursor`, `TestN107_EditorReturnAndIdle`, `TestN107_DraftEditorReadsNothing` | closed; decided by the user, 2026-12-22 (M3.8a2, B15; M3.9a, B5): the return reads nothing and sends no cursor; no new idle report while the terminal is handed over |
 | N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | `TestN108_TryAgainIsNewMessage`, `TestAttachTryAgain` | open, interim; no save that adds an `upload` is sent: a failed upload is tried again as a new message (the user, 2026-12-29; built, M4.2a9); observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11; the same for a message with an attached file, M4.2b1, 2026-12-30 |
@@ -4005,8 +4005,8 @@ offers `og.image`, and how a browser treats the file when a reader opens
   `Content-Type` with the `PUT`, and may a server trust it?
 - Interim: send `Content-Type` from the file's extension, without regard to
   case, through a table built into apron-tui (`png`, `jpg`, `jpeg`, `gif`,
-  `webp`, `heic`, `pdf`, `txt`, `log`, `md`, `json`, `csv`, `zip`, `gz`,
-  `mp4`, `mov`, `webm`, `mp3`, `m4a`, `wav`, `ogg`), not the system's MIME
+  `webp`, `heic`, `heif`, `pdf`, `txt`, `log`, `md`, `json`, `csv`, `zip`,
+  `gz`, `mp4`, `mov`, `webm`, `mp3`, `m4a`, `wav`, `ogg`), not the system's MIME
   files, which differ between machines. No `charset` is given. An unknown
   extension sends no `Content-Type`, so the server can sniff.
 - Answered in part by `ext:media`: a file's type is the `Content-Type` of
@@ -4022,6 +4022,9 @@ offers `og.image`, and how a browser treats the file when a reader opens
 - Observed: aprond at `3b08304` (`aprond/embeds.go`, `writeUpload`) uses
   the header's type and sniffs the first bytes when there is none. To
   observe: the demo and apron-go/11.
+- A HEIC photo goes as a JPEG (slice M4.2b4), with `image/jpeg`; one that
+  can't be converted and is sent as it is goes with `image/heic` or
+  `image/heif` (`TestHEICAsItIs`).
 - Design §8.7.
 - On screen (slice M4.2a4): a type the newest frame's limits don't take is
   refused before the question, `<name>: the server doesn't take this type
@@ -4031,7 +4034,9 @@ offers `og.image`, and how a browser treats the file when a reader opens
   (`UploadLimits.Check`), `internal/ui/upload.go` (`uploadLimits`).
 - Tests: `TestN105_ContentType` (`internal/sendfile`),
   `TestN105_UploadLimitsUnknownType` (`internal/proto`),
-  `TestN105_UploadRefusedByLimits` (`internal/ui`).
+  `TestN105_UploadRefusedByLimits` (`internal/ui`), `TestHEICHead` (`heif`,
+  `internal/sendfile`), `TestUploadHEIC` and `TestHEICAsItIs`
+  (`internal/ui`).
 
 ### N106. An upload limit learned only after the message is published (§4.8.3)
 

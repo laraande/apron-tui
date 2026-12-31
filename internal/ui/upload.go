@@ -31,6 +31,11 @@ import (
 // in a command of its own.
 type Files struct {
 	Open func(path string) (*sendfile.File, error)
+	// Convert makes a JPEG of a HEIC photo that Open gave, and gives it in
+	// its place, or the photo with why not (sendfile.Converter.Convert;
+	// slice M4.2b4). It blocks, and ends with ctx. Nil leaves a HEIC as any
+	// file.
+	Convert func(ctx context.Context, f *sendfile.File) *sendfile.File
 	// List is sendfile.List with what it is told of the machine, for Tab in
 	// the path (slice M4.2a5); it may block, and runs in a command of its
 	// own. Folder names a folder as the list does (sendfile.FolderName),
@@ -67,6 +72,8 @@ type uploadLook struct {
 	// slash say for /upload.
 	try  *failedUpload
 	view roomRef
+	// cancel stops the look's conversion (M4.2b4, B16).
+	cancel context.CancelFunc
 }
 
 // uploadLookedMsg is the end of look seq.
@@ -278,15 +285,21 @@ func (m *Shell) startLook(l *uploadLook) tea.Cmd {
 	l.seq = m.lookSeq
 	m.look = l
 	open, path, seq := m.opts.Files.Open, l.typed, l.seq
+	convert, cancel := m.converter()
+	l.cancel = cancel
 	return tea.Batch(m.sayLooking(l), func() tea.Msg {
 		f, err := open(path)
+		if err == nil {
+			f = convert(f)
+		}
 		return uploadLookedMsg{seq, f, err}
 	})
 }
 
 // sayLooking is B6's notice.
 func (m *Shell) sayLooking(l *uploadLook) tea.Cmd {
-	cmd := m.say("looking at "+filepath.Base(l.typed)+m.glyphs().ell, stPlain)
+	name := filepath.Base(l.typed)
+	cmd := m.say(m.lookVerb(name)+name+m.glyphs().ell, stPlain)
 	l.note = m.notice
 	return cmd
 }
@@ -401,6 +414,7 @@ func (m *Shell) endLook() {
 			m.notice = nil
 		}
 		closeFile(l.file)
+		l.cancel()
 	}
 }
 
@@ -423,6 +437,7 @@ func (m *Shell) uploadLooked(msg uploadLookedMsg) tea.Cmd {
 		closeFile(msg.file)
 		return nil
 	}
+	l.cancel() // the look has its result
 	if msg.err != nil {
 		m.look = nil
 		cmd := m.say(msg.err.Error(), stWarn)
@@ -435,7 +450,7 @@ func (m *Shell) uploadLooked(msg uploadLookedMsg) tea.Cmd {
 		}
 		return cmd
 	}
-	if why := m.uploadLimits(l.ref.srv, msg.file); why != nil {
+	if why := m.lookLimits(l.ref.srv, msg.file); why != nil {
 		m.look = nil
 		closeFile(msg.file)
 		return m.sayFile(why, sanitize.Line(msg.file.Name), sanitize.Safe{})
@@ -464,7 +479,8 @@ func (m *Shell) settleUpload() tea.Cmd {
 		case m.lookMoved(l):
 			m.endLook()
 		case l.file != nil && m.confirm == nil && m.top() == at && !m.menuOpen() && !m.compShown() && !m.welcome:
-			if stop, no := m.uploadStops(l); no {
+			// M4.2b4, B15: limits that changed before the question.
+			if stop, no := m.uploadStops(l, m.lookLimits); no {
 				m.endLook()
 				cmd = tea.Batch(cmd, stop)
 			} else {
@@ -484,9 +500,9 @@ func (m *Shell) settleUpload() tea.Cmd {
 
 // uploadStops looks again at what may have changed since Enter, when the
 // question opens and at its y (B14): the connection, who you are, the room,
-// the server's capability and limits. no reports that nothing is sent, and
-// cmd says why.
-func (m *Shell) uploadStops(l *uploadLook) (cmd tea.Cmd, no bool) {
+// the server's capability and limits, which limits words. no reports that
+// nothing is sent, and cmd says why.
+func (m *Shell) uploadStops(l *uploadLook, limits func(int, *sendfile.File) fileWords) (cmd tea.Cmd, no bool) {
 	ref := l.ref
 	if r := m.uploadConn(ref); r != nil {
 		return m.sayRefused(r), true
@@ -504,7 +520,7 @@ func (m *Shell) uploadStops(l *uploadLook) (cmd tea.Cmd, no bool) {
 	if r := m.uploadRefusal(ref); r != nil {
 		return m.sayRefused(r), true
 	}
-	if why := m.uploadLimits(ref.srv, l.file); why != nil {
+	if why := limits(ref.srv, l.file); why != nil {
 		return m.sayFile(why, sanitize.Line(l.file.Name), sanitize.Safe{}), true
 	}
 	return nil, false
@@ -528,10 +544,21 @@ type uploadAsk struct {
 	name, real, base sanitize.Safe
 	room             sanitize.Safe
 	size             string
+	// from: the file is the JPEG made of a HEIC (M4.2b4, B9). why: the HEIC
+	// could not be converted, and is sent as it is (B12).
+	from bool
+	why  string
 }
 
 // question is the whole question (B9, B10; M4.2a9, B6).
 func (q uploadAsk) question() string {
+	if q.why != "" {
+		file := q.name.String()
+		if q.arrow != "" {
+			file += " (" + q.arrow + q.real.String() + ")"
+		}
+		return q.asIs(file, q.room.String())
+	}
 	if q.again {
 		file := q.name.String()
 		if q.arrow != "" {
@@ -546,6 +573,9 @@ func (q uploadAsk) question() string {
 	if q.arrow != "" {
 		in = q.arrow + q.real.String() + ", " + q.size
 	}
+	if q.from {
+		in = fromHEIC + in
+	}
 	file := q.name.String() + " (" + in + ")"
 	if q.join {
 		return "join " + q.room.String() + " and send " + file + "? y/N"
@@ -556,6 +586,8 @@ func (q uploadAsk) question() string {
 // form is the short form with the file named file and the room room (B12).
 func (q uploadAsk) form(file, room string) string {
 	switch {
+	case q.why != "":
+		return q.asIs(q.arrow+file, room)
 	case q.again && q.join:
 		return q.arrow + file + " may be sent; join, send again? y/N"
 	case q.again:
@@ -576,6 +608,21 @@ func (q uploadAsk) file() sanitize.Safe {
 
 func (q uploadAsk) short() string { return q.form(q.file().String(), q.room.String()) }
 
+// asIs is the question about a HEIC that could not be converted, with the
+// file named file (M4.2b4, B12).
+func (q uploadAsk) asIs(file, room string) string {
+	head := "can't convert " + file + ": " + q.why + "; "
+	switch {
+	case q.again && q.join:
+		return head + "it may already be sent; join " + room + " and send it again as it is? y/N"
+	case q.again:
+		return head + "it may already be sent; send it again as it is? y/N"
+	case q.join:
+		return head + "join " + room + " and send it as it is? y/N"
+	}
+	return head + "send it as it is to " + room + "? y/N"
+}
+
 // narrow is the short form in cells cells: the names cut at their ends,
 // never the size or y/N. Too narrow for 4 cells of each, it is left to be
 // cut at its end (B12).
@@ -583,6 +630,9 @@ func (q uploadAsk) narrow(cells int) string {
 	const least = 4
 	avail := cells - sanitize.StringWidth(q.form("", ""))
 	file, room := q.file(), q.room
+	if q.why != "" {
+		return q.narrowAsIs(cells)
+	}
 	if q.join || q.again { // one name
 		if avail < least {
 			return q.short()
@@ -595,11 +645,49 @@ func (q uploadAsk) narrow(cells int) string {
 	return q.form(cutNames(file, room, avail))
 }
 
+// narrowAsIs is narrow for a HEIC that could not be converted (M4.2b4,
+// B13): the names cut, then without them, then without the reason. Each form
+// says that the file goes as it is and, where they hold, that y joins and
+// that the file may be sent.
+func (q uploadAsk) narrowAsIs(cells int) string {
+	file, room := q.file(), q.room
+	if q.again && !q.join {
+		room = sanitize.Safe{} // the question names none
+	}
+	avail := cells - sanitize.StringWidth(q.form("", ""))
+	if avail >= min(4, file.Width())+min(4, room.Width()) {
+		if room.Width() == 0 {
+			return q.form(cutName(file, avail), "")
+		}
+		return q.form(cutNames(file, room, avail))
+	}
+	var forms []string
+	switch {
+	case q.again && q.join:
+		forms = []string{q.why + "; may be sent; join, send again as it is? y/N",
+			"may be sent; join, send HEIC as it is? y/N", "may be sent; join, send as is? y/N"}
+	case q.again:
+		forms = []string{q.why + "; may be sent; send again as it is? y/N",
+			"may be sent; send HEIC as it is? y/N", "may be sent; send as is? y/N"}
+	case q.join:
+		forms = []string{q.why + "; join and send as it is? y/N",
+			"join and send HEIC as it is? y/N", "join, send HEIC as is? y/N"}
+	default:
+		forms = []string{q.why + "; send as it is? y/N", "send HEIC as it is? y/N"}
+	}
+	for _, s := range forms {
+		if sanitize.StringWidth(s) <= cells {
+			return s
+		}
+	}
+	return forms[len(forms)-1]
+}
+
 // askUpload asks whether to send the held file of l (B9, B10, B13). Any key
 // but y answers no.
 func (m *Shell) askUpload(l *uploadLook) {
 	ref, f := l.ref, l.file
-	q := uploadAsk{join: m.asksJoin(ref), name: sanitize.Line(f.Name), room: m.uploadRoom(ref), size: fileSize(f.Size, false)}
+	q := uploadAsk{join: m.asksJoin(ref), name: sanitize.Line(f.Name), room: m.uploadRoom(ref), size: fileSize(f.Size, false), from: f.FromHEIC, why: f.Why}
 	if f.RealPath != "" {
 		q.arrow = "→ "
 		if m.opts.ASCII {
@@ -622,7 +710,7 @@ func (m *Shell) askUpload(l *uploadLook) {
 			if m.look != l {
 				return nil
 			}
-			if cmd, no := m.uploadStops(l); no {
+			if cmd, no := m.uploadStops(l, m.uploadLimits); no {
 				m.endLook()
 				return cmd
 			}

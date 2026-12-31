@@ -122,7 +122,8 @@ internal/sanitize/   the only producer of screen-safe text; confusable skeleton;
 internal/out/        the only writer of server data to stdout/stderr for the CLI commands; takes sanitize.Safe and render.Line
 internal/debuglog/   the --debug frame log and the UI's read-state log (reads.log): redacts secrets, escapes through sanitize, opens its private files through persist and rotates them itself; imported by cmd only (and client's tests)
 internal/render/     markdown and message rendering to styled lines
-internal/sendfile/   the file that `/upload` sends: opened once and checked (regular, none of apron-tui's own), its path as the system gives it, its media type (slice M4.2a1, `docs/briefs/M4.2a1.md`), whether it is a symlink and a picture by its bytes (slice M4.2b1, `docs/briefs/M4.2b1.md`); and the listing of a folder, within bounds, for `Tab` in the path (slice M4.2a5, `docs/briefs/M4.2a5.md`)
+internal/sendfile/   the file that `/upload` sends: opened once and checked (regular, none of apron-tui's own), its path as the system gives it, its media type (slice M4.2a1, `docs/briefs/M4.2a1.md`), whether it is a symlink and a picture by its bytes (slice M4.2b1, `docs/briefs/M4.2b1.md`), and the JPEG made of a HEIC photo by a tool of the machine (slice M4.2b4, `docs/briefs/M4.2b4.md`); and the listing of a folder, within bounds, for `Tab` in the path (slice M4.2a5, `docs/briefs/M4.2a5.md`)
+internal/preview/exif/  the orientation a JPEG's Exif gives (slice M4.2b4, `docs/briefs/M4.2b4.md`): a leaf, imported by preview and sendfile
 internal/safeget/    the one HTTPS PUT of a file to a server's write_url (slice M4.2a1, `docs/briefs/M4.2a1.md`), and the one HTTPS GET of a server's media URL: origin (the server's and those it lists, M3.12d), redirect and credential rules, size and time caps, URL-free errors (D§9.5, D§9.6); built for preview (M3.12b, docs/briefs/M3.12b.md)
 internal/preview/    an og.image through safeget: header check, decode (PNG, JPEG, WebP, a GIF's first frame), limits, one decode at a time (M3.12b), then made small (M3.12c1), or for the `v` view copied at its own size (M3.12e1); `client` calls it when the UI asks: on `p` (M3.12c2), and for the view's picture (M3.12e1)
 internal/livetext/   HTTPS GET of live text, append edits, PUT writer (for pipe), URL-free errors
@@ -150,15 +151,15 @@ client                     ──> addr, auth, preview, safeget, store, proto, s
 out                        ──> render, sanitize
 debuglog                   ──> addr, persist, sanitize
 config                     ──> safeopen
-preview                    ──> safeget
+preview                    ──> preview/exif, safeget
 safeget                    ──> addr, sanitize
 render                     ──> sanitize
 auth                       ──> addr, persist
 persist                    ──> safeopen
-sendfile                   ──> safeopen
+sendfile                   ──> preview/exif, safeopen
 store                      ──> proto
-addr, archtest, notify, proto, sanitize, safeopen,
-testutil/fakeserver, testutil/hostile
+addr, archtest, notify, preview/exif, proto, sanitize,
+safeopen, testutil/fakeserver, testutil/hostile
                            import nothing of this module
 
 Planned, no code yet:
@@ -1373,6 +1374,7 @@ inside a segment (N37).
 | Image previews one `p` opens for a message (D§8.10) | 10 | The first ten files that have a preview open; the cards after them keep only `o: link`. | `ui.maxPreviews` | `TestPreviewFirstTen` |
 | Rooms learned without a listing (from messages, or the probe's partial listing) | the room limit above | As the Rooms row above says. | `store.Limits.Rooms` | `TestRoomListLearnedRoomsCapped` |
 | Joined rooms of one server | the room limit above; the session notes at most 64 more joined rooms with no row (`client.droppedExtra`) | As the Rooms row above says. | `store.Limits.Rooms`, `client.droppedExtra` | `TestRoomListJoinedFloodBoundsStoreAndSession` |
+| A HEIC photo made a JPEG (D§8.7; slice M4.2b4, `docs/briefs/M4.2b4.md`): the time from the look for the tool to the cleaned JPEG; the photo; the tool's JPEG; bytes kept of what the tool prints; conversions at once; what the program's end waits for their folders | 30 s; 100 MiB; 256 MiB; 64 KiB; 1; 1 s | Past the time the tool and what it started are killed and the photo counts as not converted, also where a read of it, or of a folder of `PATH`, hangs; a larger photo is not converted, and a larger JPEG is a failure (`it is too large`); the rest of what a tool prints is dropped and none is shown; a further conversion waits, in order, and its 30 s start with it | `sendfile.convertTime`, `sendfile.maxPhoto`, `sendfile.maxJPEG`, `sendfile.maxToolSays`, `sendfile.closeWait` | `TestConvertLimits`, `TestConvertToolPrints`, `TestConvertOneAtATime`, `TestConvertStopped`, `TestConvertCloseWaitsOnce`, `TestConvertToolLookHangs` |
 | The path of `/upload` (D§8.8; slice M4.2a5, `docs/briefs/M4.2a5.md`): names of a folder read; rows listed; reads that have not ended at once; symlinks looked at at once, all lists together, and the time a folder's symlinks get | 20 000, in the system's order; 200; 8; 64; 1 s | The edge shows the count with its `+`, also where all rows fit (`1–3 of 3+`), one match is listed, not filled in, and a text that fits none says `nothing among the first 20000 names in <folder> starts with …`; more matches are left out, with the `+`; a ninth read is refused, `can't read <folder>: other folders are still being read`, and the list closes; a symlink not told is listed as a file. A folder being read is not read twice | `sendfile.MaxNames`, `ui.compPaths`, `ui.pathReadsMax`, `sendfile.linkSlots`, `sendfile.linkWait` | `TestListBound`, `TestPathBounds`, `TestPathFillNotPartlyRead`, `TestCompMorePathOnly`, `TestListSymlinkNeverTold` |
 | `#` popup matches | 200 | The popup keeps the first 200 rows, and its edge reads `1–8 of 200+`; working out the rows visits each room at most once. | `ui.compRooms` | `TestCompletionRoomsCap` |
 | `@` popup matches | 200 | The popup keeps the first 200 rows, and its edge reads `1–8 of 200+`. | `ui.compPeople` | `TestCompletionPeopleCap` |
@@ -1421,7 +1423,9 @@ SignedOut  <── auth `denied`, or an id-less `denied` error (no automatic ret
 ```
 
 The status bar always shows the state and, when there is one, the reason
-(except while a question asks, D§8.2, or a result shows for 10 s, D§8.1):
+(except while a question asks, D§8.2, a result shows for 10 s, D§8.1, or an
+ask about a room runs, D§9.3; and, while the server is live only, under the
+hint for unread messages above, D§4.5, or `converting IMG_1.HEIC…`, D§8.7):
 `connecting`, `signing in`, `syncing`, `live`,
 `reconnecting in 12s · <title> · connection refused · Ctrl+T now`,
 `signed out · <title> · <reason>`, `disconnected · <title> · <reason>`.
@@ -5574,11 +5578,13 @@ of the send, its row, its write and its failures are `/upload`'s.
   `MESSAGES` and `ROOMS` the bar says `not attached: go back to the input
   first`.
 - The file is opened once, off the UI's loop, with step 1's checks, and that
-  open file is the one sent. What is no file to send goes in as text, with
+  open file is the one sent; of a converted HEIC photo it is the JPEG made of
+  it ("A HEIC photo", below). What is no file to send goes in as text, with
   `/upload`'s words for a refusal other than a path not found or not a
   regular file. A PNG, JPEG, GIF or WebP by its name's ending and its first
-  bytes, the file itself no symlink, attaches at once; any other asks
-  `attach report.pdf (2.1 MB)? y/N`, and a no puts the path in.
+  bytes, and a converted HEIC photo, the file itself no symlink, attaches at
+  once; any other asks `attach report.pdf (2.1 MB)? y/N`, or for a HEIC photo
+  that can't be converted the question below, and a no puts the path in.
 - The result waits until the input is on top with the draft in it (and the
   editor's text is back). Leaving the room, or signing in as another user,
   ends the look: `shot.png was not attached`.
@@ -5615,6 +5621,40 @@ of the send, its row, its write and its failures are `/upload`'s.
   `/My Files/a.png` (a plain space) are still commands. The line is
   looked at in one place, before anything else about the command
   (`looksLikePath`).
+
+**A HEIC photo** (slice M4.2b4, `docs/briefs/M4.2b4.md`, which has the rules
+of each case and the table of its states). A photo attached by a paste, or sent
+by `/upload` or `Try again`, goes as a JPEG, made by a tool the machine already
+has; apron-tui holds no HEVC code. It is a file whose name ends in `.heic` or
+`.heif` and whose first bytes are an `ftyp` box naming `heic`, `heix`, `heim`
+or `heis`.
+
+- The conversion is a stage of the look at the file, off the UI's loop, and
+  what ends the look stops it, as does the end of apron-tui. The bar says
+  `converting IMG_1.HEIC…` until the look has its result, but not beside an
+  open question; the words said as the look starts, or at `Enter`, stand as
+  any notice does, and come back after it, or after another, only while the
+  server shown is live, so that a lost connection's state shows.
+- macOS runs `/usr/bin/sips`; Linux, WSL too, `heif-dec`, else
+  `heif-convert`, from an absolute folder of `PATH`. It runs without a shell
+  on a copy of the open file, in a folder of mode 0700 that is its working
+  folder, with `PATH`, `HOME`, `TMPDIR` (that folder) and `LC_ALL=C` alone.
+  One runs at a time, within the limits of D§4.6.
+- Of the tool's JPEG only the frame, the tables, the scans, the restart
+  interval, an ICC profile and an Adobe segment are kept, so no date, place
+  or camera goes. From `sips`, which leaves the pixels as they lie, the Exif
+  turn mark is put back, alone.
+- The JPEG is opened and the folder removed; that open file is the one sent,
+  named as the photo with `.jpg`. It is a picture, shown with `from HEIC, `
+  before its size in the row above the input and in the questions.
+- Where it can't be converted, a question says why and offers to send the
+  file as it is, details and all: `can't convert IMG_1.HEIC: <why>; attach it
+  as it is? y/N`, or `…; send it as it is to #general? y/N`. In a bar too
+  narrow for the names, every form still says that the file goes as it is,
+  that `y` joins where it does, and that the file may be sent already where
+  it may. The one exception: the last form for a try that may be sent and joins
+  needs 35 columns, and is cut at its end under that. Where the server's
+  limits don't take it as it is, the bar says so and nothing asks.
 
 Images pasted from a clipboard cannot be sent: a terminal pastes text only.
 
@@ -8534,6 +8574,10 @@ Recovery is built and proven headless first, then the shell on top.
   Memory stays flat for a 1 GiB
   sparse file (streamed). By hand: a screenshot sent from the Pi shows in
   the web client.
+  A HEIC photo goes as a JPEG without its location, date or camera, made by
+  the machine's own tool within the limits of D§4.6, or a question says why
+  not and offers the file as it is (slice M4.2b4, D§8.7,
+  `docs/briefs/M4.2b4.md`).
 - No fetch goes to an origin that D§9.5 does not allow, or over `http` (test
   with a recording transport).
 - Bell and OSC 9/777 follow `dnd` and mutes. 1 000 mentions in a minute ring

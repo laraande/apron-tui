@@ -1,6 +1,7 @@
 package sendfile
 
 import (
+	"encoding/binary"
 	"io"
 	"path/filepath"
 	"strings"
@@ -16,6 +17,7 @@ var types = map[string]string{
 	"gif":  "image/gif",
 	"webp": "image/webp",
 	"heic": "image/heic",
+	"heif": "image/heif",
 	"pdf":  "application/pdf",
 	"txt":  "text/plain",
 	"log":  "text/plain",
@@ -60,4 +62,56 @@ func isPicture(f io.ReaderAt, name string) bool {
 		strings.HasPrefix(head, "\xff\xd8\xff") ||
 		strings.HasPrefix(head, "GIF87a") || strings.HasPrefix(head, "GIF89a") ||
 		len(head) == 12 && head[:4] == "RIFF" && head[8:] == "WEBP"
+}
+
+// HEICName reports whether name ends as a HEIC photo's does, in any case
+// (docs/briefs/M4.2b4.md, B1).
+func HEICName(name string) bool {
+	switch ContentType(name) {
+	case "image/heic", "image/heif":
+		return true
+	}
+	return false
+}
+
+// headBytes is how far into a file its `ftyp` box is read (M4.2b4, B1).
+const headBytes = 64
+
+// isHEIC reports whether name ends as a HEIC does and the first bytes of f
+// name one. ReadAt leaves f's offset where it is.
+func isHEIC(f io.ReaderAt, name string) bool {
+	if !HEICName(name) {
+		return false
+	}
+	var b [headBytes]byte
+	n, _ := f.ReadAt(b[:], 0) // a short file is judged by what it has
+	return heicHead(b[:n])
+}
+
+// heicHead reports whether b starts with an `ftyp` box that names a HEVC
+// picture, as its major brand or among the compatible ones in the first 64
+// bytes (M4.2b4, B1).
+func heicHead(b []byte) bool {
+	b = b[:min(len(b), headBytes)]
+	if len(b) < 12 || string(b[4:8]) != "ftyp" {
+		return false
+	}
+	// A size of 0 goes to the file's end; 1 says that a longer size
+	// follows, where the brands would be: no photo has that.
+	switch size := binary.BigEndian.Uint32(b); {
+	case size == 1 || size > 1 && size < 12:
+		return false
+	case size > 1 && uint64(size) < uint64(len(b)):
+		b = b[:size]
+	}
+	for i := 8; i+4 <= len(b); i += 4 {
+		if i == 12 {
+			continue // the minor version
+		}
+		switch string(b[i : i+4]) {
+		case "heic", "heix", "heim", "heis":
+			return true
+		}
+	}
+	return false
 }
