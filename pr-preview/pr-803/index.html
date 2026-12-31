@@ -226,9 +226,9 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   <p><a href="https://github.com/laraande/apron-tui/pull/798">#798</a></p><ul><li><b>Code review (medium):</b></li><li><b>Private-data pass:</b> none.</li></ul>
   <p><a href="https://github.com/laraande/apron-tui/pull/799">#799</a></p><ul><li><b>Checklist pass:</b> one missing test, for connections that all hang until the time is up.</li><li><b>Code review (first): 10 findings, 9 fixed.</b> Fixed: the next address could start before the last one had its 0.3 seconds; the guide, the configuration page and DESIGN 8.10 and 9.10 where they were incomplete; a missing comment naming N201…</li><li><b>Security review: no findings.</b> The addresses that were checked are the only ones connected to; no credentials, proxy or redirect; no address in an error.</li><li><b>Spec review: no must-fix, 2 should-fix</b>, both fixed: the N201 comment, and a fuzz test for the rule that decides what is on your own network.</li><li><b>Re-check of the fixes: 1 finding, fixed:</b> that fuzz test failed on a right result when the address was the chat server&#39;s own.</li><li><b>Second code review: 8 findings, fixed.</b> The room moved by a row with no key pressed when a picture&#39;s address left the server&#39;s list just before the app was told; such a picture was asked for once more (with no request) after <code>v</code> or <code>p</code> o…</li><li><b>Last re-check, of the fixes after that: no bug, 2 remarks.</b> Some keys now check the addresses of all files of one message again, which only a message of thousands of files makes noticeable: added to its row in DESIGN 9.10, and no review …</li></ul></div></details>
  <details class="g"><summary><span>Checks</span><span class="n">none failed</span></summary><div>
-  <p><strong>CI</strong> 18 runs: 17 passed, 1 running · median 4 min</p>
-  <p><strong>CodeQL</strong> 18 runs: 17 passed, 1 running · median 2 min</p>
-  <p><strong>Conformance</strong> 4 runs: 3 passed, 1 running · median 1 min</p></div></details>
+  <p><strong>CI</strong> 19 runs: 18 passed, 1 running · median 4 min</p>
+  <p><strong>CodeQL</strong> 19 runs: 19 passed · median 2 min</p>
+  <p><strong>Conformance</strong> 4 runs: 4 passed · median 1 min</p></div></details>
  <p class="more">Open to merge: median 2 h 55 min, longest 5 h 19 min (<a href="https://github.com/laraande/apron-tui/pull/793">#793</a>)</p>
  <p class="more"><a href="journal/2026-12.html#2026-12-31">This day in the archive</a></p>
 </section>
