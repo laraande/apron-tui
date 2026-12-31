@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -636,8 +637,8 @@ func TestJoinFollowEnds(t *testing.T) {
 	m, _, _ := joinShell(Options{}, 100, 30)
 	joinLineRun(m, "/join lab")
 	endsCase(t, m, "failed at once", []any{outboxOf(failed)})
-	if !strings.HasPrefix(noteText(m), "/join #Lab failed: ") {
-		t.Errorf("bar %q", noteText(m))
+	if got := refusals(m); len(got) != 1 || !strings.HasPrefix(got[0], "not joined: #Lab||") || m.notice != nil {
+		t.Errorf("boxes %q, bar %q", got, noteText(m))
 	}
 }
 
@@ -670,7 +671,7 @@ func TestJoinFollowSaysNothing(t *testing.T) {
 	}
 	m, _ = joinQueuedShell(t)
 	feed(m, joinEnd(401, "lab", &proto.Error{Code: proto.CodeDenied, Message: "You are banned"}))
-	if noteText(m) != "could not join #Lab: You are banned" {
-		t.Errorf("bar %q", noteText(m))
+	if got := refusals(m); !slices.Equal(got, []string{"not joined: #Lab||Example Chat: You are banned"}) || m.notice != nil {
+		t.Errorf("boxes %q, bar %q", got, noteText(m))
 	}
 }

@@ -111,7 +111,7 @@ func otherUsers(t *testing.T, h *harness, keys ...uint64) {
 	t.Helper()
 	synctest.Wait()
 	for _, k := range keys {
-		if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != OtherUser {
+		if e := h.failedEntry(k); e.State != Failed || e.Failure.Cause != OtherUser {
 			t.Errorf("entry %+v %+v", e, e.Failure)
 		}
 	}
@@ -1347,7 +1347,8 @@ func TestRetryJoiningLeavesTheRest(t *testing.T) {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		c.ReplyError(c.Take("message", "").ID, proto.CodeDenied, "nope")
+		// A refused move would end (F1): one with no usable answer stays.
+		c.Send(`{"id":"` + c.Take("message", "").ID + `","error":"not an object"}`)
 		k := joinPost(t, h, "one")
 		if e := h.entryOf(left); e.State != Failed {
 			t.Fatalf("the move: %+v", e)

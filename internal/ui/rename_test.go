@@ -448,20 +448,25 @@ func TestRoomChangeErrors(t *testing.T) {
 		err  *proto.Error
 		want string
 	}{
-		{"/rename x", client.RoomFields{Title: strp("x")}, &proto.Error{Code: proto.CodeDenied, Message: "Not an owner"}, "could not rename #ops: Not an owner"},
-		{"/topic x", client.RoomFields{Description: strp("x")}, &proto.Error{Code: proto.CodeDenied, Message: "Not an owner"}, "could not set the topic of #ops: Not an owner"},
-		{"/topic", client.RoomFields{Description: strp("")}, &proto.Error{Code: proto.CodeDenied, Message: "Not an owner"}, "could not clear the topic of #ops: Not an owner"},
+		// A server's error is a refusal's box, `title||reason`.
+		{"/rename x", client.RoomFields{Title: strp("x")}, &proto.Error{Code: proto.CodeDenied, Message: "Not an owner"}, "not renamed: #ops||Example Chat: Not an owner"},
+		{"/topic x", client.RoomFields{Description: strp("x")}, &proto.Error{Code: proto.CodeDenied, Message: "Not an owner"}, "topic not changed: #ops||Example Chat: Not an owner"},
+		{"/topic", client.RoomFields{Description: strp("")}, &proto.Error{Code: proto.CodeDenied, Message: "Not an owner"}, "topic not changed: #ops||Example Chat: Not an owner"},
 		{"/rename x", client.RoomFields{Title: strp("x")}, &proto.Error{Message: client.ErrNoRooms}, "could not rename #ops: Example Chat has no rooms"},
 		{"/topic x", client.RoomFields{Description: strp("x")}, &proto.Error{Message: client.ErrNoRooms}, "could not set the topic of #ops: Example Chat has no rooms"},
 		{"/topic", client.RoomFields{Description: strp("")}, &proto.Error{Message: client.ErrNoRooms}, "could not clear the topic of #ops: Example Chat has no rooms"},
-		{"/rename x", client.RoomFields{Title: strp("x")}, &proto.Error{Code: proto.CodeUnsupported}, "Example Chat cannot rename rooms: nothing changed"},
-		{"/topic x", client.RoomFields{Description: strp("x")}, &proto.Error{Code: proto.CodeUnsupported}, "Example Chat cannot change topics: nothing changed"},
-		{"/topic", client.RoomFields{Description: strp("")}, &proto.Error{Code: proto.CodeUnsupported}, "Example Chat cannot change topics: nothing changed"},
+		{"/rename x", client.RoomFields{Title: strp("x")}, &proto.Error{Code: proto.CodeUnsupported}, "not renamed: #ops||Example Chat cannot rename rooms"},
+		{"/topic x", client.RoomFields{Description: strp("x")}, &proto.Error{Code: proto.CodeUnsupported}, "topic not changed: #ops||Example Chat cannot change topics"},
+		{"/topic", client.RoomFields{Description: strp("")}, &proto.Error{Code: proto.CodeUnsupported}, "topic not changed: #ops||Example Chat cannot change topics"},
 	} {
 		m, _, rec := changeQueued(t, tc.line, tc.f)
 		feed(m, changeEnd(601, "ops", false, tc.err), outboxOf())
-		if noteText(m) != tc.want || m.notice.st != stWarn || len(rec.rec) != 1 {
-			t.Errorf("%q: bar %q (%v), want %q", tc.line, noteText(m), m.notice.st, tc.want)
+		if tc.err.Code != 0 {
+			if got := refusals(m); !slices.Equal(got, []string{tc.want}) || m.notice != nil || len(rec.rec) != 1 {
+				t.Errorf("%q: boxes %q, bar %q, want %q", tc.line, got, noteText(m), tc.want)
+			}
+		} else if noteText(m) != tc.want || m.notice.st != stWarn || len(rec.rec) != 1 {
+			t.Errorf("%q: bar %q, want %q", tc.line, noteText(m), tc.want)
 		}
 	}
 }
@@ -516,12 +521,6 @@ func TestRoomChangeFailed(t *testing.T) {
 		maybe bool
 		want  string
 	}{
-		{"/rename incidents", client.RoomFields{Title: strp("incidents")}, rate, false,
-			"/rename #incidents failed: rate limited three times in a row; it is in the input history"},
-		{"/topic x", client.RoomFields{Description: strp("pager rota")}, rate, false,
-			"/topic pager rota failed: rate limited three times in a row; it is in the input history"},
-		{"/topic", client.RoomFields{Description: strp("")}, rate, false,
-			"/topic failed: rate limited three times in a row; it is in the input history"},
 		{"/rename incidents", client.RoomFields{Title: strp("incidents")}, client.Failure{Cause: client.NoRoomsCapability}, true,
 			"/rename #incidents failed: Example Chat is too old for that now; it may have changed already; it is in the input history"},
 		// Written, and unknown whether it was done: that comes first, so the
@@ -558,6 +557,23 @@ func TestRoomChangeFailed(t *testing.T) {
 			t.Errorf("%q: rows %v", tc.line, p)
 		}
 	}
+	// The third retry_after is a refusal's box.
+	for _, tc := range []struct {
+		line  string
+		f     client.RoomFields
+		title string
+	}{
+		{"/rename incidents", client.RoomFields{Title: strp("incidents")}, "not renamed: #ops"},
+		{"/topic x", client.RoomFields{Description: strp("pager rota")}, "topic not changed: #ops"},
+		{"/topic", client.RoomFields{Description: strp("")}, "topic not changed: #ops"},
+	} {
+		m, s, _ := changeQueued(t, tc.line, tc.f)
+		feed(m, outboxOf(failedWith(changeEntry(601, "ops", tc.f, client.Failed), rate, false)))
+		want := []string{tc.title + "||rate limited three times in a row"}
+		if got := refusals(m); !slices.Equal(got, want) || m.notice != nil || !slices.Equal(s.discards, []uint64{601}) {
+			t.Errorf("%q: boxes %q, bar %q, discards %v", tc.line, got, noteText(m), s.discards)
+		}
+	}
 	// A lost reply, and the server without rooms now.
 	m, _, _ := changeQueued(t, "/topic x", client.RoomFields{Description: strp("x")})
 	m.servers[0].hasRooms = false
@@ -572,8 +588,8 @@ func TestRoomChangeFailed(t *testing.T) {
 	m, s, _ := renameShell(Options{}, 100, 30)
 	add := client.OutboxEntry{Key: 701, Method: proto.MethodRoomJoin, Room: "ops", User: "u_bob", State: client.Failed, Failure: &rate}
 	feed(m, outboxOf(add))
-	if !slices.Equal(s.discards, []uint64{701}) || !strings.HasPrefix(noteText(m), "/invite @u_bob failed: ") {
-		t.Errorf("member: discards %v, bar %q", s.discards, noteText(m))
+	if got := refusals(m); !slices.Equal(s.discards, []uint64{701}) || len(got) != 1 || !strings.HasPrefix(got[0], "not added: @u_bob|to #ops|") {
+		t.Errorf("member: discards %v, boxes %q", s.discards, got)
 	}
 }
 
@@ -654,13 +670,12 @@ func TestRoomChangeHostileText(t *testing.T) {
 		joinLineRun(m, tc.line)
 		feed(m, outboxOf(changeEntry(601, "general", tc.f, client.Queued)),
 			changeEnd(601, "general", false, &proto.Error{Code: proto.CodeDenied, Message: hostile.All}), outboxOf())
-		check(tc.name+": error", noteText(m))
+		check(tc.name+": refused", strings.Join(refusals(m), ""))
 		m, _, _ = renameShell(Options{}, 100, 30)
 		joinLineRun(m, tc.line)
 		feed(m, outboxOf(failedWith(changeEntry(601, "general", tc.f, client.Failed), client.Failure{Cause: client.RateLimited}, false)))
-		if tc.name != "clear" {
-			check(tc.name+": failed", noteText(m))
-		}
+		// The third retry_after's box names the room, not the line typed.
+		hostile.Check(t, tc.name+": rate limited", strings.Join(refusals(m), ""), nil)
 	}
 }
 

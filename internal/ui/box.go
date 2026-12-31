@@ -22,6 +22,7 @@ type boxFrame struct {
 	title  string // in the top edge, after one rule
 	right  string // in the top edge, at its right end
 	footer string // in the bottom edge, at its right end
+	warn   bool   // the title is in the warning style, not the border's
 }
 
 // drawBox lays b over the shell's lines out, w wide: the top edge with its
@@ -38,7 +39,12 @@ func (m *Shell) drawBox(out []line, w int, b box, f boxFrame, rows []line) {
 	width := func(s string) int { return sanitize.Line(s).Width() }
 	edge := func(s string) line { return line{glyph(s, f.st)} }
 	fill := max(b.bw-4-width(f.title)-width(f.right), 0)
-	over(b.y, edge(gl.tl+gl.hrule+f.title+strings.Repeat(gl.hrule, fill)+f.right+gl.hrule+gl.tr))
+	rest := strings.Repeat(gl.hrule, fill) + f.right + gl.hrule + gl.tr
+	if f.warn {
+		over(b.y, edge(gl.tl+gl.hrule).cat(line{glyph(f.title, stWarn)}).cat(edge(rest)))
+	} else {
+		over(b.y, edge(gl.tl+gl.hrule+f.title+rest))
+	}
 	for i, r := range rows {
 		over(b.y+1+i, edge(gl.vrule+f.pad).cat(r).cat(edge(f.pad+gl.vrule)))
 	}

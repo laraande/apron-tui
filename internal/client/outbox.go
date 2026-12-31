@@ -321,6 +321,9 @@ type OutboxEntry struct {
 	// server refused loses the mark another user's sign-in gave it. Its text
 	// sent as a new post (e) may post it twice.
 	MayBePosted bool
+	// HoldsNothing: a failed edit that holds nothing behind it, and that a
+	// retry sends alone (fix-refused-actions-end, F3, F4).
+	HoldsNothing bool
 	// OpenWrite: a write of it on the current connection, or one being
 	// written, got no answer, so one may still come, whatever State is: a
 	// retry_after answers one of two writes. A reply of no known shape is
@@ -328,7 +331,8 @@ type OutboxEntry struct {
 	OpenWrite bool
 }
 
-// OutboxChanged is the whole outbox, in the order the entries were made,
+// OutboxChanged is the whole outbox, in the order the entries were made (but
+// for an edit queued again, which goes to the end; F4),
 // after each change: a new entry, a write, a result, a state change, the
 // NoReplyAfter and StalledAfter marks, and the end of a retry_after wait;
 // and after the end of a file's write, which changes no entry and may come
@@ -371,6 +375,10 @@ type OutboxChanged struct {
 	// each once (slice M4.2a8, B2). A write that ended with its file there
 	// already says so in Uploaded (UploadEnd.Came).
 	Came []uint64
+	// Ended are the moves, deletions and reactions that failed and left the
+	// outbox since the last event, as they were, each with its Failure and
+	// once (fix-refused-actions-end, F1).
+	Ended []OutboxEntry
 	// Due are the messages whose deletion is due as of this event, each
 	// left empty by a write (B6): DeleteEmptied asks for one.
 	Due []Due
@@ -791,6 +799,9 @@ type outbox struct {
 	due      []Due
 	came     []uint64
 	reads    int
+	// refused are the actions that ended since the last OutboxChanged
+	// (end).
+	refused []OutboxEntry
 	// confirmed are the results since the last OutboxChanged.
 	confirmed []Confirmed
 	// commands are the commands that ended since then.
@@ -1013,6 +1024,56 @@ func (s *Session) RetrySend(key uint64, pressedFor ...RetryFor) bool {
 	return s.retry(key, false, pressedFor)
 }
 
+// queueAgain queues the failed entry q again, for a retry; join: it joins
+// its room first if it can. ob.mu held.
+func (ob *outbox) queueAgain(q *entry, join bool) {
+	// A RateLimited entry keeps the delay of its last answer: a
+	// retry waits it out.
+	q.state, q.fail, q.retries = Queued, nil, 0
+	if join && q.joinsFirst() {
+		q.joining = true
+	}
+	q.joinDue = q.joining
+	if q.own != nil {
+		// Its own failure said what its writes did; another user's
+		// only says they may have posted (found by the code review
+		// of fix/failed-post-resent).
+		q.maybe = q.ownMaybe
+	}
+	q.own, q.ownMaybe = nil, false
+	ob.resent(q)
+	other := q.user != ob.user && ob.user != ""
+	if other || q.intent() {
+		// §1.2: deduplication is per user_id; a new operation. A
+		// write that sets state is always one (§5.4): checked and
+		// built again from the current state before it goes. A
+		// creating write keeps its params, as a post does.
+		q.prevIDs = append(q.prevIDs, q.reqID)
+		q.reqID = proto.NewRequestID()
+		if q.intent() {
+			q.built = nil
+		}
+	}
+	if other {
+		q.user = ob.user
+		q.retryAt = time.Time{} // the previous user's wait
+		// The call pending under the replaced id was the previous
+		// user's: its late answer is not this entry's (N146).
+		q.pending = false
+		if q.w != nil {
+			// A new operation: the previous user's writes are not
+			// its own, so it holds already when none of this
+			// user's runs (RoomSetDone.Holds). A post keeps its
+			// count, read only for Resent.
+			q.writes, q.notRun = 0, 0
+		}
+	}
+	// Answered or given up: the 60 s rule runs again from its next
+	// write.
+	q.written, q.writtenWall, q.late, q.held = time.Time{}, time.Time{}, false, false
+	q.sentAgain()
+}
+
 // RetryFor is what the screen showed when a retry was pressed.
 type RetryFor struct {
 	// User is the user it showed as signed in.
@@ -1049,56 +1110,16 @@ func (s *Session) retry(key uint64, join bool, pressedFor []RetryFor) bool {
 	switch {
 	case stays(e):
 		return true
+	case e.free():
+		// F4: it goes alone, behind what its queue holds.
+		ob.queueAgain(e, join)
+		ob.toEnd([]*entry{e})
 	case e.state == Failed:
 		for _, q := range ob.entries {
-			if q.queue() != e.queue() || q.state != Failed || stays(q) {
+			if q.queue() != e.queue() || q.state != Failed || stays(q) || q.free() {
 				continue
 			}
-			// A RateLimited entry keeps the delay of its last answer: a
-			// retry waits it out.
-			q.state, q.fail, q.retries = Queued, nil, 0
-			if join && q.joinsFirst() {
-				q.joining = true
-			}
-			q.joinDue = q.joining
-			if q.own != nil {
-				// Its own failure said what its writes did; another user's
-				// only says they may have posted (found by the code review
-				// of fix/failed-post-resent).
-				q.maybe = q.ownMaybe
-			}
-			q.own, q.ownMaybe = nil, false
-			ob.resent(q)
-			other := q.user != ob.user && ob.user != ""
-			if other || q.intent() {
-				// §1.2: deduplication is per user_id; a new operation. A
-				// write that sets state is always one (§5.4): checked and
-				// built again from the current state before it goes. A
-				// creating write keeps its params, as a post does.
-				q.prevIDs = append(q.prevIDs, q.reqID)
-				q.reqID = proto.NewRequestID()
-				if q.intent() {
-					q.built = nil
-				}
-			}
-			if other {
-				q.user = ob.user
-				q.retryAt = time.Time{} // the previous user's wait
-				// The call pending under the replaced id was the previous
-				// user's: its late answer is not this entry's (N146).
-				q.pending = false
-				if q.w != nil {
-					// A new operation: the previous user's writes are not
-					// its own, so it holds already when none of this
-					// user's runs (RoomSetDone.Holds). A post keeps its
-					// count, read only for Resent.
-					q.writes, q.notRun = 0, 0
-				}
-			}
-			// Answered or given up: the 60 s rule runs again from its next
-			// write.
-			q.written, q.writtenWall, q.late, q.held = time.Time{}, time.Time{}, false, false
-			q.sentAgain()
+			ob.queueAgain(q, join)
 		}
 	case e.state == Sending && e.stalled && e.user != ob.user:
 		// In flight across an identity change: written again it would be
@@ -1107,7 +1128,7 @@ func (s *Session) retry(key uint64, join bool, pressedFor []RetryFor) bool {
 			ob.forget = append(ob.forget, e.reqID) // it goes, its call too
 		}
 		ob.otherUser(e, e.sameAccount)
-		ob.dropCleanups()
+		ob.dropFailed()
 	case e.state == Sending && e.stalled:
 		e.rewrite = true
 	default:
@@ -1131,7 +1152,8 @@ func (ob *outbox) notShown(e *entry, by RetryFor, stays func(*entry) bool) bool 
 		return false
 	case e.state == Failed:
 		return slices.ContainsFunc(ob.entries, func(q *entry) bool {
-			if q.queue() != e.queue() || q.state != Failed || stays(q) {
+			// An edit that holds nothing is retried alone (F4).
+			if q.queue() != e.queue() || q.state != Failed || stays(q) || q != e && (q.free() || e.free()) {
 				return false
 			}
 			shown := slices.Contains(by.Others, q.key)
@@ -1144,10 +1166,11 @@ func (ob *outbox) notShown(e *entry, by RetryFor, stays func(*entry) bool) bool 
 	return e.state == Sending && e.stalled && e.user != ob.user && by.User != ob.user
 }
 
-// head is the first entry of a room's queue; nil when it has none.
+// head is the first entry of a room's queue that is not an edit that holds
+// nothing (F4); nil when it has none.
 func (ob *outbox) head(room string) *entry {
 	for _, e := range ob.entries {
-		if e.queue() == room {
+		if e.queue() == room && !e.free() {
 			return e
 		}
 	}
@@ -1209,7 +1232,7 @@ func (ob *outbox) find(key uint64) *entry {
 }
 
 func (e *entry) view(held bool) OutboxEntry {
-	v := OutboxEntry{Key: e.key, Joins: e.joining, Method: e.method(), Post: e.post, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, HeardSince: e.heard, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe, OpenWrite: e.openWrite()}
+	v := OutboxEntry{Key: e.key, Joins: e.joining, Method: e.method(), Post: e.post, State: e.state, Written: e.written, NoReply: e.noReply, Stalled: e.stalled, HeardSince: e.heard, RetryAt: e.retryAt, Held: held, MayBePosted: e.maybe, HoldsNothing: e.free(), OpenWrite: e.openWrite()}
 	if w, ok := opt[viewingWrite](e.w); ok {
 		w.view(&v)
 	}
@@ -1240,18 +1263,19 @@ func (ob *outbox) snapshot(now time.Time) (OutboxChanged, bool) {
 		return OutboxChanged{}, false
 	}
 	ob.dirty = false
-	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Last: ob.seq, Confirmed: ob.confirmed, Commands: ob.commands, Names: ob.names, Memberships: ob.memberships, RoomSets: ob.roomSets, Members: ob.members, JoinsFailed: ob.joinsFailed, Uploaded: ob.uploaded, Came: ob.came, Due: slices.Clone(ob.due)}
+	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Last: ob.seq, Ended: ob.refused, Confirmed: ob.confirmed, Commands: ob.commands, Names: ob.names, Memberships: ob.memberships, RoomSets: ob.roomSets, Members: ob.members, JoinsFailed: ob.joinsFailed, Uploaded: ob.uploaded, Came: ob.came, Due: slices.Clone(ob.due)}
 	for _, u := range ob.uploads {
 		ev.Uploads = append(ev.Uploads, u.Upload)
 	}
-	ob.uploaded, ob.came = nil, nil
+	ob.uploaded, ob.came, ob.refused = nil, nil, nil
 	ob.confirmed, ob.commands, ob.names, ob.memberships, ob.roomSets, ob.members, ob.joinsFailed = nil, nil, nil, nil, nil, nil, nil
 	heads := map[string]*entry{}
 	for _, e := range ob.entries {
 		q := e.queue()
 		h := heads[q]
 		ownJoin := h != nil && h.ownJoin()
-		v := e.view(h != nil && !ownJoin && h.holds(now))
+		free := e.free()
+		v := e.view(h != nil && !ownJoin && !free && h.holds(now))
 		if ownJoin && h.retryAt.After(v.RetryAt) {
 			v.RetryAt = h.retryAt // B13
 		}
@@ -1259,8 +1283,8 @@ func (ob *outbox) snapshot(now time.Time) (OutboxChanged, bool) {
 			v.Joining = true
 		}
 		ev.Entries = append(ev.Entries, v)
-		if h == nil {
-			heads[q] = e
+		if h == nil && !free {
+			heads[q] = e // one that holds nothing is no queue's head (F4)
 		}
 	}
 	return ev, true

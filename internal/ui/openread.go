@@ -547,7 +547,8 @@ func (m *Shell) asksJoin(ref roomRef) bool {
 
 // joinComing reports a join of room ref on its way (B3): a /join queued or
 // not answered, or a write you agreed to that waits unwritten. A failed one
-// that stays in the outbox asks again, unless it was just retried. One
+// that stays in the outbox asks again, unless it was just retried or it is an
+// edit that holds nothing, as what waits behind that one still goes. One
 // you discarded counts for nothing, also when an event made before the
 // discard brought it back.
 func (m *Shell) joinComing(ref roomRef) bool {
@@ -561,7 +562,7 @@ func (m *Shell) joinComing(ref roomRef) bool {
 		coming = coming || room == ref.id
 	}
 	for _, e := range s.outbox {
-		if _, ok := s.agreed[e.Key]; ok || s.discarded[e.Key] || !e.Joins || entryRoom(e) != ref.id {
+		if _, ok := s.agreed[e.Key]; ok || s.discarded[e.Key] || !e.Joins || e.HoldsNothing || entryRoom(e) != ref.id {
 			continue
 		}
 		if e.State == client.Failed {
@@ -688,24 +689,19 @@ func (m *Shell) joinWhy(err *proto.Error) string {
 }
 
 // joinWriteFailed says in the status bar that the join a write of server i
-// waited for failed (B11, B12): once for a join; with the room in view a
-// post's row says it. The `joining` text of a /join typed meanwhile is that
-// line's: its own end takes it away. With a new thread ended too, the bar
-// keeps the thread's words (M3.10k2, B10, roomSetDone).
+// waited for failed (B11, B12): once for a join, for a post or an edit that
+// keeps its row, with the room not in view. The `joining` text of a /join
+// typed meanwhile is that line's: its own end takes it away. A deletion, a
+// reaction and a new thread ended with the join are each a refusal's box
+// (refusal.go).
 func (m *Shell) joinWriteFailed(i int, f client.JoinFailed) tea.Cmd {
 	words := "could not join " + m.joinedName(i, f.Room).String() + ": " + m.joinWhy(f.Err)
 	away := m.cur != (roomRef{i, f.Room})
 	switch {
-	case f.Creates > 0:
-		return nil
-	case f.Reactions > 0:
-		return m.say("reaction not sent: "+words, stWarn)
 	case f.Post && away:
 		return m.say("not sent: "+words, stWarn)
 	case f.Edit && away:
 		return m.say("not saved: "+words, stWarn) // M3.10k2, B12
-	case f.Delete && away:
-		return m.say("not deleted: "+words, stWarn)
 	}
 	return nil
 }

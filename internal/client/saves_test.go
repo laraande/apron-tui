@@ -390,17 +390,13 @@ func TestN171_SaveOfDeletedFailsChanged(t *testing.T) {
 				resumeAhead(t, n, tomb)
 				synctest.Wait()
 				noWrite(t, n, "message", "a tombstone")
-				var found bool
-				for _, e := range h.outbox() {
-					if e.Key == k {
-						found = true
-						if !tc.fail || e.State != Failed || e.Failure == nil || e.Failure.Cause != Changed {
-							t.Fatalf("entry %+v", e)
-						}
+				if tc.fail {
+					// The edit stays; the move ends (F1).
+					if e := h.failedEntry(k); e.State != Failed || e.Failure == nil || e.Failure.Cause != Changed {
+						t.Fatalf("entry %+v", e)
 					}
-				}
-				if found != tc.fail {
-					t.Fatalf("in the outbox: %v, want %v", found, tc.fail)
+				} else if len(h.refused) != 0 || !h.isGone(k) {
+					t.Fatalf("the delete is not done: %+v %+v", h.ob, h.refused)
 				}
 				h.cancel()
 				h.runEnded()
@@ -457,10 +453,11 @@ func TestSaveUnavailable(t *testing.T) {
 			}
 			synctest.Wait()
 			noWrite(t, c, "message", name)
-			e := h.entryOf(k)
+			e := h.failedEntry(k) // the move and the delete end (F1)
 			if e.State != Failed || e.Failure == nil || e.Failure.Cause != Unavailable || e.MayBePosted {
 				t.Fatalf("%s: %+v", name, e)
 			}
+			nextGoes(t, h, c)
 			h.s.DiscardSend(k)
 		}
 		h.cancel()
@@ -1055,18 +1052,18 @@ func TestSaveStalledRewriteRebuilt(t *testing.T) {
 	})
 }
 
-// An edit made while an earlier edit of the message is failed: a retry of the
-// earlier one sends it ahead of this one, and the snapshot it makes is no
-// change meanwhile for this one (found by the second code review).
+// An edit made while an earlier edit of the message is failed for good
+// reason (its answer unknown, so it holds): a retry of the earlier one sends
+// it ahead of this one, and the snapshot it makes is no change meanwhile for
+// this one (found by the second code review).
 func TestSaveEditAfterFailedEditRetried(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, c := startEdit(t)
 		base := baseOf(t, h, 102)
 		ka, _ := h.s.EditMessage(base, "A", nil)
 		synctest.Wait()
-		a := c.Take("message", "")
-		c.ReplyError(a.ID, proto.CodeDenied, "no")
-		if e := h.entryOf(ka); e.State != Failed {
+		c.Send(`{"id":"` + c.Take("message", "").ID + `","error":"not an object"}`)
+		if e := h.entryOf(ka); e.State != Failed || e.HoldsNothing {
 			t.Fatalf("first edit: %+v", e)
 		}
 		kb, _ := h.s.EditMessage(baseOf(t, h, 102), "B", nil)

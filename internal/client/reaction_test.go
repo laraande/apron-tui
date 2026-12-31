@@ -251,7 +251,7 @@ func TestN37_ReactionCutSetFails(t *testing.T) {
 					synctest.Wait()
 					k := react(t, h, "general", tc.adds, tc.removes)
 					noReact(t, c, set.name)
-					if e := h.entryOf(k); e.State != Failed || e.Failure == nil || e.Failure.Cause != SetCut || e.MayBePosted {
+					if e := h.endedOf(k); e.State != Failed || e.Failure == nil || e.Failure.Cause != SetCut || e.MayBePosted {
 						t.Fatalf("entry %+v", e)
 					}
 					h.cancel()
@@ -271,7 +271,7 @@ func TestN171_ReactionOfDeletedFailsChanged(t *testing.T) {
 		synctest.Wait()
 		k := react(t, h, "general", []string{"👍"}, nil)
 		noReact(t, c, "tombstone")
-		if e := h.entryOf(k); e.State != Failed || e.Failure == nil || e.Failure.Cause != Changed {
+		if e := h.endedOf(k); e.State != Failed || e.Failure == nil || e.Failure.Cause != Changed {
 			t.Fatalf("entry %+v", e)
 		}
 		h.cancel()
@@ -387,7 +387,7 @@ func TestReactionNeedsCapability(t *testing.T) {
 			k := react(t, h, "general", []string{"👍"}, nil)
 			liveRooms(h, c, "guest_1")
 			noReact(t, c, "no capability")
-			if e := h.entryOf(k); e.State != Failed || e.Failure == nil || e.Failure.Cause != NoReactions || e.MayBePosted {
+			if e := h.endedOf(k); e.State != Failed || e.Failure == nil || e.Failure.Cause != NoReactions || e.MayBePosted {
 				t.Fatalf("entry %+v", e)
 			}
 			h.cancel()
@@ -475,30 +475,22 @@ func TestReactionResend(t *testing.T) {
 	}
 }
 
-// C13 (B10): the server's error fails the reaction as a post (Rejected); a
-// retry builds it again from the current set under a new id, a discard takes it
-// out, and a result ends it with no event of its own.
+// C13 (B10): the server's error ends the reaction (Rejected, F1): it leaves
+// the outbox, reported once, and there is nothing to retry or discard. A
+// result ends one with no event of its own.
 func TestReactionFailsAsPost(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, c := startReact(t)
 		k := react(t, h, "general", []string{"👍"}, nil)
 		f := takeReact(t, c)
 		c.ReplyError(f.ID, proto.CodeInvalidParams, "Unknown message")
-		e := h.entryOf(k)
-		if e.State != Failed || e.Failure == nil || e.Failure.Cause != Rejected {
+		if e := h.endedOf(k); e.State != Failed || e.Failure.Cause != Rejected {
 			t.Fatalf("entry %+v", e)
 		}
 		h.s.RetrySend(k)
-		g := takeReact(t, c)
-		if g.ID == f.ID || !jsonEq(t, g.Params, `{"message_id":"102","emojis":["👍"]}`) {
-			t.Fatalf("retry: %s %s", g.ID, g.Params)
-		}
-		c.ReplyError(g.ID, proto.CodeInvalidParams, "Unknown message")
-		if e := h.entryOf(k); e.State != Failed {
-			t.Fatalf("entry %+v", e)
-		}
-		if _, ok := h.s.DiscardSend(k); !ok {
-			t.Fatal("not discarded")
+		noReact(t, c, "a retry of one that ended")
+		if _, ok := h.s.DiscardSend(k); ok {
+			t.Fatal("discarded one that ended")
 		}
 		// A result ends it: no entry, no event of its own.
 		k = react(t, h, "general", []string{"🎉"}, nil)
@@ -678,7 +670,7 @@ func TestN178_ListYieldsToCutSet(t *testing.T) {
 		synctest.Wait()
 		k := react(t, h, "general", []string{"🎉"}, nil)
 		noReact(t, c, "a set not known")
-		if e := h.entryOf(k); e.State != Failed || e.Failure == nil || e.Failure.Cause != SetCut {
+		if e := h.endedOf(k); e.State != Failed || e.Failure == nil || e.Failure.Cause != SetCut {
 			t.Fatalf("entry %+v", e)
 		}
 		h.cancel()

@@ -35,7 +35,9 @@ func (l *loop) outboxSignedIn(user string) {
 		ob.dropJoins()
 	}
 	ob.user = user
+	var back []*entry
 	for _, e := range ob.entries {
+		free := e.free()
 		switch {
 		case e.user == "":
 			e.user = user // agreed for M2.3b1: it was never written
@@ -48,8 +50,12 @@ func (l *loop) outboxSignedIn(user string) {
 			// N4: the server may have forgotten the id by now.
 			ob.expire(e)
 		}
+		if free && e.state != Failed {
+			back = append(back, e)
+		}
 	}
-	ob.dropCleanups()
+	ob.toEnd(back) // F4
+	ob.dropFailed()
 }
 
 // elapsed is the time since e was written, by the monotonic clock or the
@@ -77,7 +83,9 @@ func (l *loop) outboxIdentity(user string, same bool) {
 	}
 	ob.user = user
 	now := time.Now()
+	var back []*entry
 	for _, e := range ob.entries {
+		free := e.free()
 		switch {
 		case e.user != user && e.state == Sending:
 			// It waits for its answer (above); no rewrite as the new user.
@@ -87,8 +95,12 @@ func (l *loop) outboxIdentity(user string, same bool) {
 		case e.user == user && ob.back(e) && e.state == Unconfirmed && e.elapsed(now) > ResendWindow:
 			ob.expire(e) // N4
 		}
+		if free && e.state != Failed {
+			back = append(back, e)
+		}
 	}
-	ob.dropCleanups()
+	ob.toEnd(back) // F4
+	ob.dropFailed()
 }
 
 // expire applies the 60 s rule (N4) to an unconfirmed entry written too

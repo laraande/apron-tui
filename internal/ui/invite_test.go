@@ -322,16 +322,22 @@ func TestInviteRemoveDone(t *testing.T) {
 	}{
 		{"/invite @carol", nil, "added carol to #ops", stFaint},
 		{"/remove @carol", nil, "removed carol from #ops", stFaint},
-		{"/invite @carol", denied, "could not add carol to #ops: Not an owner", stWarn},
-		{"/remove @carol", denied, "could not remove carol from #ops: Not an owner", stWarn},
-		{"/invite @carol", &proto.Error{Code: proto.CodeDenied}, "could not add carol to #ops: " + (&proto.Error{Code: proto.CodeDenied}).Name(), stWarn},
+		// A server's error is a refusal's box, not a bar's words.
+		{"/invite @carol", denied, "not added: @carol|to #ops|Example Chat: Not an owner", stWarn},
+		{"/remove @carol", denied, "not removed: @carol|from #ops|Example Chat: Not an owner", stWarn},
+		{"/invite @carol", &proto.Error{Code: proto.CodeDenied}, "not added: @carol|to #ops|Example Chat: (" + (&proto.Error{Code: proto.CodeDenied}).Name() + ")", stWarn},
 		{"/invite @carol", &proto.Error{Message: client.ErrNoRooms}, "could not add carol to #ops: Example Chat has no rooms", stWarn},
 		{"/remove @carol", &proto.Error{Message: client.ErrNoRooms}, "could not remove carol from #ops: Example Chat has no rooms", stWarn},
 	} {
 		m, _, _ := inviteQueued(t, tc.line)
 		add := strings.HasPrefix(tc.line, "/invite")
 		feed(m, memberEnd(701, add, "carol", tc.err), outboxOf())
-		if noteText(m) != tc.want || m.notice.st != tc.st {
+		if tc.err != nil && tc.err.Code != 0 {
+			if got := refusals(m); !slices.Equal(got, []string{tc.want}) || m.notice != nil {
+				t.Errorf("%q: boxes %q, bar %q, want %q", tc.line, got, noteText(m), tc.want)
+			}
+			m.refusals = refusalBox{} // acknowledged: the pane is checked below
+		} else if noteText(m) != tc.want || m.notice.st != tc.st {
 			t.Errorf("%q: bar %q (%v), want %q (%v)", tc.line, noteText(m), m.notice.st, tc.want, tc.st)
 		}
 		if bar := linePlain(m.status(100)); strings.Contains(bar, "unsent") {
@@ -403,7 +409,7 @@ func TestInviteHostile(t *testing.T) {
 		joinLineRun(m, word+" @"+id)
 		feed(m, outboxOf(memberEntry(701, add, id, client.Queued)))
 		feed(m, memberEnd(701, add, id, &proto.Error{Code: proto.CodeDenied, Message: hostile.All}), outboxOf())
-		safe(word+" error", noteText(m))
+		safe(word+" refused", strings.Join(refusals(m), ""))
 		// A failed entry.
 		m, _, _ = inviteShell(Options{}, 100, 30)
 		m.cur = roomRef{0, "ops"}
@@ -463,13 +469,13 @@ func TestN158_InviteRemoveOldServer(t *testing.T) {
 // sent again.
 func TestN126_InviteRemoveUnsupported(t *testing.T) {
 	for _, tc := range []struct{ line, want string }{
-		{"/invite @carol", "Example Chat cannot add people to rooms: nothing changed"},
-		{"/remove @carol", "Example Chat cannot remove people from rooms: nothing changed"},
+		{"/invite @carol", "Example Chat cannot add people to rooms"},
+		{"/remove @carol", "Example Chat cannot remove people from rooms"},
 	} {
 		m, s, rec := inviteQueued(t, tc.line)
 		feed(m, memberEnd(701, strings.HasPrefix(tc.line, "/invite"), "carol", &proto.Error{Code: proto.CodeUnsupported, Message: "Unsupported"}), outboxOf())
-		if noteText(m) != tc.want || m.notice.st != stWarn {
-			t.Errorf("%q: bar %q, want %q", tc.line, noteText(m), tc.want)
+		if got := refusals(m); len(got) != 1 || !strings.HasSuffix(got[0], "#ops|"+tc.want) || m.notice != nil {
+			t.Errorf("%q: boxes %q, bar %q, want %q", tc.line, got, noteText(m), tc.want)
 		}
 		if len(rec.rec) != 1 || len(s.retries) != 0 || len(s.cmds) != 0 {
 			t.Errorf("%q: writes %v, retries %v", tc.line, rec.rec, s.retries)
@@ -489,8 +495,6 @@ func TestInviteRemoveFailed(t *testing.T) {
 		may  bool
 		want string
 	}{
-		{"/invite @carol", true, rate, false, "/invite @carol failed: rate limited three times in a row; it is in the input history"},
-		{"/remove @carol", false, rate, false, "/remove @carol failed: rate limited three times in a row; it is in the input history"},
 		// A lost reply (B10): written, and no answer that counts.
 		{"/invite @carol", true, client.Failure{Cause: client.Expired}, true, "/invite @carol failed: it may have been added already: no answer before the connection dropped; it is in the input history"},
 		{"/remove @carol", false, client.Failure{Cause: client.Expired}, true, "/remove @carol failed: it may have been removed already: no answer before the connection dropped; it is in the input history"},
@@ -515,6 +519,18 @@ func TestInviteRemoveFailed(t *testing.T) {
 			t.Errorf("%q: still counts: %q", tc.line, bar)
 		}
 	}
+	// The third retry_after is a refusal's box.
+	for _, add := range []bool{true, false} {
+		line, want := "/remove @carol", "not removed: @carol|from #ops|rate limited three times in a row"
+		if add {
+			line, want = "/invite @carol", "not added: @carol|to #ops|rate limited three times in a row"
+		}
+		m, s, _ := inviteQueued(t, line)
+		feed(m, outboxOf(failedWith(memberEntry(701, add, "carol", client.Failed), rate, false)))
+		if got := refusals(m); !slices.Equal(got, []string{want}) || m.notice != nil || !slices.Equal(s.discards, []uint64{701}) {
+			t.Errorf("%q: boxes %q, bar %q, discards %v", line, got, noteText(m), s.discards)
+		}
+	}
 	// Without a frame that has rooms, the usual words.
 	m, _, _ := inviteQueued(t, "/remove @carol")
 	m.servers[0].hasRooms = false
@@ -527,8 +543,9 @@ func TestInviteRemoveFailed(t *testing.T) {
 	n := m.servers[0].cmds[701]
 	n.unsaved = true
 	m.servers[0].cmds[701] = n
-	feed(m, outboxOf(failedWith(memberEntry(701, true, "carol", client.Failed), rate, false)))
-	if want := "/invite @carol failed: rate limited three times in a row"; noteText(m) != want {
+	lost := client.Failure{Cause: client.InvalidReply}
+	feed(m, outboxOf(failedWith(memberEntry(701, true, "carol", client.Failed), lost, true)))
+	if want := "/invite @carol failed: it may have been added already: the server's answer was not understood"; noteText(m) != want {
 		t.Errorf("unsaved: bar %q, want %q", noteText(m), want)
 	}
 }
@@ -648,8 +665,8 @@ func TestInviteRemoveFakeserver(t *testing.T) {
 			t.Errorf("remove: bar %q, want %q", noteText(m), want)
 		}
 		run("/invite @nobody", "room_join", `{"room_id":"ops","user_id":"nobody"}`, `Unknown user "nobody"`)
-		if want := `could not add nobody to #ops: Unknown user "nobody"`; noteText(m) != want || m.notice.st != stWarn {
-			t.Errorf("error: bar %q, want %q", noteText(m), want)
+		if got := refusals(m); len(got) != 1 || !strings.HasPrefix(got[0], "not added: @nobody|to #ops|") || !strings.HasSuffix(got[0], `: Unknown user "nobody"`) {
+			t.Errorf("error: boxes %q, bar %q", got, noteText(m))
 		}
 		if n, _, _, _ := m.unsent(); n != 0 {
 			t.Errorf("%d unsent", n)
@@ -841,8 +858,8 @@ func TestN86_InviteNamesToldApart(t *testing.T) {
 	runYes(m, "/remove @u_1")
 	feed(m, outboxOf(memberEntry(701, false, "u_1", client.Queued)))
 	feed(m, memberEnd(701, false, "u_1", &proto.Error{Code: proto.CodeDenied, Message: "Not an owner"}), outboxOf())
-	if want := "could not remove Ann (@u_1) from #ops: Not an owner"; noteText(m) != want {
-		t.Errorf("error: bar %q, want %q", noteText(m), want)
+	if got := refusals(m); !slices.Equal(got, []string{"not removed: @Ann (@u_1)|from #ops|Example Chat: Not an owner"}) {
+		t.Errorf("error: boxes %q, bar %q", got, noteText(m))
 	}
 }
 
@@ -854,21 +871,21 @@ func TestInviteRemoveFailedByName(t *testing.T) {
 	runYes(m, "/invite @carol")
 	feed(m, outboxOf(memberEntry(701, true, "u_17", client.Queued)))
 	feed(m, outboxOf(failedWith(memberEntry(701, true, "u_17", client.Failed), rate, false)))
-	if want := "/invite @carol failed: rate limited three times in a row; it is in the input history"; noteText(m) != want {
-		t.Errorf("bar %q, want %q", noteText(m), want)
+	if got := refusals(m); !slices.Equal(got, []string{"not added: @Carol (@u_17)|to #ops|rate limited three times in a row"}) {
+		t.Errorf("boxes %q, bar %q", got, noteText(m))
 	}
 	// Without a note (the entry came from elsewhere): the ID.
 	m, _, _ = peopleShell(client.Person{UserID: "u_17", Name: "Carol"})
 	feed(m, outboxOf(failedWith(memberEntry(702, false, "u_17", client.Failed), rate, false)))
-	if !strings.HasPrefix(noteText(m), "/remove @u_17 failed: rate limited three times in a row") {
-		t.Errorf("no note: bar %q", noteText(m))
+	if got := refusals(m); !slices.Equal(got, []string{"not removed: @u_17|from #ops|rate limited three times in a row"}) {
+		t.Errorf("no note: boxes %q", got)
 	}
-	// A long argument is cut.
+	// A long name is cut.
 	m, _, _ = peopleShell(client.Person{UserID: "u_17", Name: "Carol " + strings.Repeat("c", 50)})
 	runYes(m, "/invite @Carol "+strings.Repeat("c", 50))
 	feed(m, outboxOf(memberEntry(701, true, "u_17", client.Queued)))
 	feed(m, outboxOf(failedWith(memberEntry(701, true, "u_17", client.Failed), rate, false)))
-	if got := noteText(m); !strings.Contains(got, m.glyphs().ell+" failed") || strings.Contains(got, strings.Repeat("c", 50)) {
+	if got := strings.Join(refusals(m), ""); !strings.Contains(got, m.glyphs().ell) || strings.Contains(got, strings.Repeat("c", 50)) {
 		t.Errorf("not cut: %q", got)
 	}
 }
@@ -885,7 +902,7 @@ func TestInviteHostileByName(t *testing.T) {
 	}
 	feed(m, outboxOf(memberEntry(701, true, "u_1", client.Queued)))
 	feed(m, memberEnd(701, true, "u_1", &proto.Error{Code: proto.CodeDenied, Message: hostile.All}), outboxOf())
-	hostile.Check(t, "error", noteText(m), nil)
+	hostile.Check(t, "refused", strings.Join(refusals(m), ""), nil)
 	// The user_ids of the matches, and the argument.
 	m, _, _ = peopleShell(client.Person{UserID: "u_1" + hostile.All, Name: "Bob"}, client.Person{UserID: "u_2", Name: "Bob"})
 	joinLineRun(m, "/invite @Bob")
@@ -937,17 +954,17 @@ func TestInviteByNameShowsID(t *testing.T) {
 		runYes(m, tc.line)
 		feed(m, outboxOf(memberEntry(701, true, tc.id, client.Queued)))
 		feed(m, memberEnd(701, true, tc.id, denied), outboxOf())
-		if want := "could not add " + tc.who + " to #ops: Not an owner"; noteText(m) != want {
-			t.Errorf("%q: error %q, want %q", tc.line, noteText(m), want)
+		if got, want := refusals(m), "not added: @"+tc.who+"|to #ops|Example Chat: Not an owner"; !slices.Equal(got, []string{want}) {
+			t.Errorf("%q: error %q, want %q", tc.line, got, want)
 		}
-		// Failed: the line as typed (it names no one else).
+		// Rate limited: the person as the texts name them.
 		m, _, _ = peopleShell(people...)
 		runYes(m, tc.line)
 		feed(m, outboxOf(memberEntry(701, true, tc.id, client.Queued)))
 		e := failedWith(memberEntry(701, true, tc.id, client.Failed), rate, false)
 		feed(m, outboxOf(e))
-		if want := tc.line + " failed: rate limited three times in a row"; !strings.HasPrefix(noteText(m), want) {
-			t.Errorf("%q: failed %q, want prefix %q", tc.line, noteText(m), want)
+		if got, want := refusals(m), "not added: @"+tc.who+"|to #ops|rate limited three times in a row"; !slices.Equal(got, []string{want}) {
+			t.Errorf("%q: rate limited %q, want %q", tc.line, got, want)
 		}
 	}
 	// An ID Ident would change is marked, as in the matches text.
@@ -2115,9 +2132,9 @@ func TestN86_InviteLongNameKeepsID(t *testing.T) {
 	for what, tc := range all {
 		for _, ascii := range []bool{false, true} {
 			for _, add := range []bool{true, false} {
-				verb, words := "/invite", [3]string{"adding ", "added ", "could not add "}
+				verb, words := "/invite", [3]string{"adding ", "added ", "not added: @"}
 				if !add {
-					verb, words = "/remove", [3]string{"removing ", "removed ", "could not remove "}
+					verb, words = "/remove", [3]string{"removing ", "removed ", "not removed: @"}
 				}
 				m, rec, _ := peopleShell(client.Person{UserID: tc.id, Name: tc.name}, tc.other)
 				m.opts.ASCII = ascii
@@ -2130,7 +2147,17 @@ func TestN86_InviteLongNameKeepsID(t *testing.T) {
 				}
 				check := func(state int) {
 					t.Helper()
-					if got := noteText(m); !strings.HasPrefix(got, words[state]+tc.start) || !strings.Contains(got, end+" ") {
+					got := noteText(m)
+					if state == 2 { // a refusal: its title ends with the ID
+						title := refusals(m)
+						if len(title) != 1 {
+							t.Fatalf("%s: boxes %q", what, title)
+						}
+						got, _, _ = strings.Cut(title[0], "|")
+						got += " "
+						m.refusals = refusalBox{}
+					}
+					if !strings.HasPrefix(got, words[state]+tc.start) || !strings.Contains(got, end+" ") {
 						t.Errorf("%s, ascii %v: %q, want %q in it", what, ascii, got, end)
 					}
 				}

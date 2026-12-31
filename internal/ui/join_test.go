@@ -764,8 +764,8 @@ func TestJoinEnd(t *testing.T) {
 	m, _, _ = joinShell(Options{}, 100, 30)
 	joinLineRun(m, "/join lab")
 	feed(m, outboxOf(joinEntry(401, "lab", client.Queued)), joinEnd(401, "lab", &proto.Error{Code: proto.CodeDenied, Message: "You are banned"}), outboxOf())
-	if noteText(m) != "could not join #Lab: You are banned" || m.notice.st != stWarn {
-		t.Errorf("bar %q (%v)", noteText(m), m.notice.st)
+	if got := refusals(m); !slices.Equal(got, []string{"not joined: #Lab||Example Chat: You are banned"}) || m.notice != nil {
+		t.Errorf("boxes %q, bar %q", got, noteText(m))
 	}
 	m, _, _ = joinShell(Options{}, 100, 30)
 	joinLineRun(m, "/join lab")
@@ -784,9 +784,8 @@ func TestJoinFailed(t *testing.T) {
 	e := joinEntry(401, "lab", client.Failed)
 	e.Failure = &client.Failure{Cause: client.RateLimited}
 	feed(m, outboxOf(joinEntry(401, "lab", client.Queued)), outboxOf(e))
-	want := "/join #Lab failed: rate limited three times in a row; it is in the input history"
-	if noteText(m) != want || m.notice.st != stWarn {
-		t.Errorf("bar %q, want %q", noteText(m), want)
+	if got := refusals(m); !slices.Equal(got, []string{"not joined: #Lab||rate limited three times in a row"}) || m.notice != nil {
+		t.Errorf("boxes %q, bar %q", got, noteText(m))
 	}
 	if !slices.Equal(s.discards, []uint64{401}) || len(m.servers[0].outbox) != 0 {
 		t.Errorf("discards %v, outbox %v", s.discards, m.servers[0].outbox)
@@ -801,7 +800,7 @@ func TestJoinFailed(t *testing.T) {
 	e.Written, e.MayBePosted = time.Now(), true
 	e.Failure = &client.Failure{Cause: client.NoRoomsCapability}
 	feed(m, outboxOf(joinEntry(401, "lab", client.Queued)), outboxOf(e))
-	want = "/join #Lab failed: this server has no rooms now; it may have joined already; it is in the input history"
+	want := "/join #Lab failed: this server has no rooms now; it may have joined already; it is in the input history"
 	if noteText(m) != want || m.notice.st != stWarn {
 		t.Errorf("bar %q, want %q", noteText(m), want)
 	}
@@ -838,7 +837,8 @@ func TestJoinHostileName(t *testing.T) {
 		t.Errorf("a private room has no lock: %q", noteText(m))
 	}
 	feed(m, outboxOf(joinEntry(402, "bad2", client.Queued)), joinEnd(402, "bad2", &proto.Error{Code: proto.CodeDenied, Message: hostile.All}))
-	check("error", noteText(m))
+	check("error", strings.Join(refusals(m), ""))
+	m.refusals = refusalBox{}
 	if len(rec.rooms) != 2 {
 		t.Errorf("joins %v", rec.rooms)
 	}

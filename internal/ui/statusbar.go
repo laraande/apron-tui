@@ -46,6 +46,9 @@ func (m *Shell) status(w int) line {
 	if m.asking() {
 		return m.askStatus(w, badge)
 	}
+	if m.boxInBar() {
+		return m.refusalStatus(w, badge) // a notice waits under it
+	}
 	// The left first: its held hint asks away() before the hints do, as
 	// before the split. On the edge of idle the first to ask decides which
 	// of them shows (found by the code review). The selection hints' look
@@ -205,6 +208,9 @@ func (m *Shell) statusHints(top mode, note bool) ([]string, style) {
 	g := m.glyphs()
 	if m.welcome {
 		return []string{"Ctrl+C quits"}, stFaint
+	}
+	if m.boxShows() {
+		return []string{"Enter ok"}, stWarn
 	}
 	hints := m.modeHints(top, note)
 	if m.menu != nil {

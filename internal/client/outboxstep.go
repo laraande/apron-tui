@@ -134,6 +134,9 @@ func (l *loop) writable(now time.Time) []*entry {
 	for i := 0; i < len(ob.entries); i++ {
 		e := ob.entries[i]
 		q := e.queue()
+		if e.free() {
+			continue // no queue's head (F4)
+		}
 		if seen[q] {
 			continue
 		}
@@ -164,6 +167,15 @@ func (l *loop) writable(now time.Time) []*entry {
 			e.state, e.fail = Failed, &Failure{Cause: o.cause, Limit: o.limit}
 			e.maybe = e.maybe || o.maybe
 			ob.dirty = true
+			switch {
+			case e.dropsNow():
+				ob.end(e)
+				ob.entries = slices.Delete(ob.entries, i, i+1)
+				i-- // the entry behind it is its queue's head now
+				seen[q] = false
+			case e.free():
+				seen[q] = false
+			}
 		case outDone, outEndUnwritten:
 			if o.kind == outDone {
 				ob.holdsEnd(e)

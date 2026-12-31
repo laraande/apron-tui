@@ -153,8 +153,8 @@ func TestNickErrorResult(t *testing.T) {
 	m, _, _ := localShell(true)
 	enterLine(m, "/nick Ada")
 	feed(m, serverMsg{0, client.OutboxChanged{Names: []client.NameDone{{Key: 201, Name: "Ada", Err: &proto.Error{Code: proto.CodeDenied, Message: "that name is taken"}}}}})
-	if want := m.glyphs().prompt + "/nick Ada" + m.glyphs().dash + "that name is taken"; noteText(m) != want || m.notice.st != stWarn {
-		t.Errorf("bar %q, want %q", noteText(m), want)
+	if got := refusals(m); !slices.Equal(got, []string{"name not changed|/nick Ada|Example Chat: that name is taken"}) || m.notice != nil {
+		t.Errorf("boxes %q, bar %q", got, noteText(m))
 	}
 	if len(m.draft) != 0 {
 		t.Errorf("draft %q", string(m.draft))
@@ -175,7 +175,7 @@ func TestNickHostileResult(t *testing.T) {
 		okBar = m.status(100).styled(false, true)
 		enterLine(m, "/nick Bea")
 		feed(m, serverMsg{0, client.OutboxChanged{Names: []client.NameDone{{Key: 202, Name: "Bea", Err: &proto.Error{Code: proto.CodeDenied, Message: p + "MARK"}}}}})
-		return okBar, m.status(100).styled(false, true)
+		return okBar, screen(m)
 	}
 	plainOK, plainErr := render("plain ")
 	okBar, errBar := render(hostile.All)

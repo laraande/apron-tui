@@ -118,9 +118,12 @@ func (w reactWrite) queue() string  { return w.room }
 func (reactWrite) creates() bool    { return false }
 func (reactWrite) joinsFirst() bool { return true }
 
+// failEnd: a reaction is an action (F1).
+func (reactWrite) failEnd() failEnd { return failDrops }
+
 func (reactWrite) joinFailed(done *JoinFailed) joinEnd {
 	done.Reactions++
-	return joinDrops
+	return joinFails
 }
 
 // mySet is the user's set on msg as the reactions here see it (B7):

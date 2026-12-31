@@ -528,12 +528,13 @@ While you edit or type the title, its bar takes the place of the line `not
 joined: …`. The edit or title stays with the room when you switch away.
 
 An edit or a deletion goes once the room has its newest messages, as a reaction
-does (below). A join that fails leaves it as a failed row, `could not join
-#ops: <why>`, with `Enter retry · d discard` (and `e edit again` on an edit);
-one left from when you were in the room offers it too, which joins without a
-question. With another room in view the bar says `not saved: could not join
-#ops: <why>` or `not deleted: …`. A thread whose join fails is not made: `could
-not create #ops › Plan: could not join #ops: <why>`.
+does (below). A join that fails leaves an edit as a failed row, `could not join
+#ops: <why>`, with `Enter retry · d discard · e edit again`; one left from when
+you were in the room offers it too, which joins without a question. A deletion
+is dropped, and a [box](#when-the-server-refuses) says `not deleted`. With
+another room in view the bar says `not saved: could not join #ops: <why>` for
+the edit. A thread whose join fails is not made: a box says `not created: #ops
+› Plan`, with `could not join #ops: <why>`.
 
 `y` sends nothing and says why when, meanwhile, you lost the connection,
 signed out or became another user, the room is no longer open, or the message
@@ -559,13 +560,14 @@ room's newest messages, which bring what you changed in another client. A
 server that confirms the join but never lists the room holds it up for at
 most 30 seconds. What you send in the room after it waits behind it.
 
-- If the server refuses the join, or has no rooms by then, nothing is sent.
-  The message stays as a failed row, `could not join #ops: <why>`, with
-  `Enter retry` (which joins again), `d discard` and `e edit`. Messages you sent
-  after it wait behind it. A reaction goes, and the status bar says
-  `reaction not sent: could not join #ops: <why>`. With another room in view,
-  the status bar says `not sent: could not join #ops: <why>`, and the row is
-  there when you open the room again.
+- If the server refuses the join, or has no rooms by then, nothing is sent. The
+  message stays as a failed row, `could not join #ops: <why>`, with `Enter
+  retry` (which joins again), `d discard` and `e edit`. Messages you sent after
+  it wait behind it. A reaction or a deletion goes, and a
+  [box](#when-the-server-refuses) says so; one that may have been done already
+  keeps its failed row instead. With another room in view, the status bar says
+  `not sent: could not join #ops: <why>` for the message, and its row is there
+  when you open the room again.
 - A join waits out a server's `retry_after` as a post does (`rate limited —
   sending again in 12s`) and fails at the third, or after 30 seconds with no
   answer (`no reply in 30 s`).
@@ -663,14 +665,15 @@ still there after the reconnect: then it opens. Scrolling, selection mode,
 help, and the switcher or sidebar cursor closed without moving to another room
 don't count as moving.
 
-An error always shows: `could not join #ops: <why>`, or, when the outbox gives
-it up, `/join #ops failed: <why>; it is in the input history`. A name with no
-spaces that no room has is joined as a room ID, as typed, and the server says
-whether it has one (`could not join #opps: <why>`); the list of rooms you have
-not joined may be cut short without saying so, so a room it lacks, a thread
-you have not joined among them, is joined by its ID. `/join` does not look
-for a thread by its title: open one from the switcher (`Ctrl+K`, in its
-room) and `/join` there, or use its ID.
+An error always shows, in a [box](#when-the-server-refuses) titled `not
+joined: #ops`; when the outbox gives the join up for a reason of its own, the
+status bar says `/join #ops failed: <why>; it is in the input history`. A name
+with no spaces that no room has is joined as a room ID, as typed, and the
+server says whether it has one (a box titled `not joined: #opps`); the list of
+rooms you have not joined may be cut short without saying so, so a room it
+lacks, a thread you have not joined among them, is joined by its ID. `/join`
+does not look for a thread by its title: open one from the switcher (`Ctrl+K`,
+in its room) and `/join` there, or use its ID.
 
 If you signed in as another account while it waited for the list, nothing is
 queued, a valid ID included, and the bar says `could not look up #ops on
@@ -699,9 +702,10 @@ counts it in `1 unsent`. The new room opens when the server says it exists and
 it is in the sidebar, with no text, under the same rules as `/join` (typing or
 moving to another room first stops it; the bar then says `created #vault`).
 
-An error shows as `could not create #vault: <why>`; a server that cannot make
-rooms says `<server> cannot create rooms: nothing created`, one that has no
-private rooms `<server> has no private rooms: nothing created`. If the server
+An error shows in a [box](#when-the-server-refuses) titled `not created:
+#vault`; for a server that cannot make rooms it says `<server> cannot create
+rooms: nothing created`, for one that has no private rooms `<server> has no
+private rooms: nothing created`. If the server
 makes a `/create-private` room public, the room is not opened, and the bar
 warns `#vault was created public on <server>; not opened: open it and /leave`
 (`/leave` leaves the room in view). On a server without rooms the line goes to
@@ -724,9 +728,10 @@ sent.
 
 It waits in the outbox behind the room's unsent messages, and the bar says
 `creating #general › Deploy…`, counted in `1 unsent`; it opens and reports
-errors as `/create` does (`could not create #general › Deploy: <why>`; a
-server that cannot make threads says `<server> cannot create threads: nothing
-created`, or `<server> cannot create a private thread here: nothing created`).
+errors as `/create` does, in a box titled `not created: #general › Deploy`;
+for a server that cannot make threads it says `<server> cannot create threads:
+nothing created`, or `<server> cannot create a private thread here: nothing
+created`.
 If the server makes a private thread public, it is not opened, and the bar
 warns as for `/create-private`. On a server without rooms the line goes to the
 server as a command, or the bar says `<server> has no rooms`. `//thread` sends
@@ -785,9 +790,10 @@ no topic`), unless an earlier change of the same field is still waiting, or
 the server is not connected or has not listed its rooms yet: then the line is
 queued, and the client checks again when its turn comes.
 
-An error shows as `could not rename #ops: <why>`; a server that cannot do it
-says `<server> cannot rename rooms: nothing changed` (`cannot change topics`),
-and one older than protocol 10, or one that names no protocol version,
+An error shows in a [box](#when-the-server-refuses) titled `not renamed: #ops`
+(`topic not changed: #ops`); for a server that cannot do it, the box says
+`<server> cannot rename rooms` (`cannot change topics`). For a server older than
+protocol 10, or one that names no protocol version, the status bar says
 `<server> is too old to rename rooms: nothing sent` (`to change topics`). On a
 server without rooms the line goes to the server as a command, or the bar says
 `<server> has no rooms`. `//rename` and `//topic` send messages.
@@ -853,12 +859,13 @@ Carol to #ops…`, `/remove @u_17` says `removing Carol from #ops…`, counted i
 `1 unsent`), and then the bar says `added Carol to #ops` or `removed Carol
 from #ops`.
 
-An error shows as `could not add Carol to #ops: <why>`; a server that cannot
-do it says `<server> cannot add people to rooms: nothing changed`, and one
-older than protocol 7, or one that names no protocol version, `<server> is too
-old to add people to rooms: nothing sent` (a line typed before the server said
-its version waits, and then says `could not add Carol to #ops: <server> is too
-old to add people to rooms`).
+An error shows in a [box](#when-the-server-refuses) titled `not added: @Carol`
+(`not removed: @Carol`), with `to #ops` under it; for a server that cannot do
+it, the box says `<server> cannot add people to rooms`. For a server older than
+protocol 7, or one that names no protocol version, the status bar says `<server>
+is too old to add people to rooms: nothing sent` (a line typed before the server
+said its version waits, and then says `could not add Carol to #ops: <server> is
+too old to add people to rooms`).
 
 `/invite` and `/remove` with no argument say `/invite @user` (`/remove
 @user`); a name no one has that is no valid ID (one with a space, say) says
@@ -883,7 +890,8 @@ another account now`. If the session signed out or closed while it asked, `y`
 sends nothing and the bar says `<server> is not signed in: nothing sent`.
 
 The room goes from the sidebar when the server says so, and the bar says `left
-#ops` (or `could not leave #ops: <why>`) for 10 seconds or until the next key.
+#ops` for 10 seconds or until the next key. A refused leave shows in a
+[box](#when-the-server-refuses) titled `not left: #ops`.
 Anything after `/leave` says `/leave takes nothing after it`.
 
 On a server without rooms the whole line goes to the server as a command, or,
@@ -1974,12 +1982,13 @@ nothing is copied (`y` still copies). The hint then says `Enter go`. A link to
 the room you are looking at only closes the list, and the bar says `already in
 #ops`, unless the link names a message. A link that names a message selects it
 once it is loaded; older messages are not fetched to find it, and the bar says
-`that message is not loaded`. Your next key, a paste, a click or the wheel
-stops that wait, except `Enter` on a `history unavailable` row or its
-notice, in a room open to read (below). After an `Enter` that went to a room or
-opened one, each further `Enter` within a second of the one before does nothing,
-so holding the key is safe; any other key, a paste, a click or the wheel ends
-that at once.
+`that message is not loaded`. Your next key, a paste, a click or the wheel stops
+that wait, except `Enter` on a `history unavailable` row or its notice, in a
+room open to read (below), and an `Enter`, `Esc` or tap meant for a [refusal's
+box](#when-the-server-refuses). After an `Enter` that went to a room or opened
+one, each further `Enter` within a second of the one before does nothing, so
+holding the key is safe; any other key, a paste, a click or the wheel ends that
+at once.
 
 `Enter` on a link to a room or thread you have not joined, on a server that is
 connected and has rooms, closes the list and opens it [to
@@ -2251,9 +2260,10 @@ with what it waits for where a message has its time: `sending…`, `queued
 (offline)` while the connection is down (it is sent when apron-tui is
 connected again), `rate limited — sending again in 45s`, `waiting for the
 message above`, `no reply yet`. If the server refuses it, the row turns red
-and says why (`failed: …`), and the text stays. With `queued — it may have
-been posted already`, an earlier try got no answer, so the server may have
-it: look at the room before you send its text again.
+and says why (`failed: …`), and the text stays. A refused move, deletion or
+reaction has no row: a [box](#when-the-server-refuses) says so. With `queued —
+it may have been posted already`, an earlier try got no answer, so the server
+may have it: look at the room before you send its text again.
 
 `↑` in an empty input selects the newest of them (with `up_edits_last` in
 [Settings](CONFIGURATION.md#settings), it puts that one's text back into the
@@ -2406,7 +2416,8 @@ edit; a reply that came back is cancelled too), move to the message, and press
 
 Until the server has the new text, a dim `saving…` row is under the message,
 which keeps its old text; if the message changed meanwhile, the row says
-`failed: changed meanwhile — e edit again · d discard`. On a selected save row
+`failed: changed meanwhile — e edit again · d discard`. A refused edit keeps
+its row and text, and holds back nothing sent after it. On a selected save row
 `d` discards it, and `e` edits again where the row offers `e edit again`. A
 save counts as unsent.
 
@@ -2433,14 +2444,17 @@ wherever you move. In a room [open to
 read](#posting-in-a-room-you-have-not-joined), the question is the one that
 joins, unless your join is already on its way or confirmed.
 
-A failed delete's row says why, with `Enter retry · d discard`, or `Enter
-actions · d discard` where a retry can't help: the server no longer allows
-deleting, the message is no longer loaded, or the delete was made as another
-user than you are now. While such a delete waits in a room, no failed or held
-(`waiting for the message above`) row of that room can be retried: that would
-send the delete again as you. Discard it first. A delete whose message the room
-no longer shows has its row at the room's bottom, with the message's text dim;
-it can't be sent again, and its hint is `Enter actions · d discard`.
+A delete that did not run leaves no row: a [box](#when-the-server-refuses)
+says `not deleted` and why. One that may have run (no answer before its time
+ran out, an answer apron-tui did not understand, another account) keeps a
+failed row, with `Enter retry · d discard`, or `Enter actions · d discard`
+where a retry can't help: the server no longer allows deleting, the message is
+no longer loaded, or the delete was made as another user than you are now.
+While such a delete waits in a room, no failed or held (`waiting for the
+message above`) row of that room can be retried: that would send the delete
+again as you. Discard it first. A delete whose message the room no longer shows
+has its row at the room's bottom, with the message's text dim; it can't be sent
+again, and its hint is `Enter actions · d discard`.
 
 ### Moving a message
 
@@ -2450,21 +2464,23 @@ the rooms and threads you are in on that server, but the message's own room;
 typing filters, `Enter` moves the message there, `Esc` closes it. Nothing asks
 first, also when it leaves a private room.
 
-You may try any message: the server decides who may move what, and says
-`denied` on the row. A dim `moving to #ops…` row is under the message until it
-has moved; `d` on it discards the move before it is written. You stay in the
-room: the message goes, and the bar says `moved to #ops`, or `not moved: the
-server kept the message in #design` when the server answered and left it there
-(seen only while you stay in the room: once you leave, it says `moved to
-#ops`).
+You may try any message: the server decides who may move what, and a
+[box](#when-the-server-refuses) says when it refuses. A dim `moving to #ops…`
+row is under the message until it has moved; `d` on it discards the move before
+it is written. You stay in the room: the message goes, and the bar says `moved
+to #ops`, or `not moved: the server kept the message in #design` when the server
+answered and left it there (seen only while you stay in the room: once you
+leave, it says `moved to #ops`).
 
 The row says why when it can't open the picker: `not sent — d discards it`,
 `still moving this message` and others. A message that can't be moved at all has
 no such row: a deleted one, one on a server that doesn't allow moving, or one
-with no other room to move to. A failed move's row says why, with `Enter retry ·
-d discard`, or `Enter actions · d discard` where a retry can't help. A failed
-move made as another user than you are now keeps its room's failed and held rows
-from being retried, as such a delete does: discard it first.
+with no other room to move to. A move that did not run leaves no row: the box
+says `not moved to #ops` and why. One that may have run keeps a failed row,
+with `Enter retry · d discard`, or `Enter actions · d discard` where a retry
+can't help. Such a move made as another user than you are now keeps its room's
+failed and held rows from being retried, as such a delete does: discard it
+first.
 
 ### Reactions
 
@@ -2519,14 +2535,44 @@ limit](#earlier-messages-and-gaps), and that a message moved here from another
 room can stay refused with all of this room loaded, for good if the other
 room's later history can't be loaded.
 
-A failed reaction's row says why, with `Enter retry · d discard`, or `Enter
-actions · d discard` where a retry can't help. Until you discard it, or a retry
-sends it, what you sent after it in the room shows `waiting for the message
-above` and is not sent. One made as another user than you are now keeps its
-room's failed and held rows from being retried, as such a delete does: discard
-it first. A reaction whose message the room no longer shows has its row at the
-room's bottom; it can't be sent again, and its hint is `Enter actions · d
-discard`.
+A reaction that did not run leaves no row: a [box](#when-the-server-refuses)
+says `👍 not added` or `👍 not removed` and why. One that may have run keeps a
+failed row, with `Enter retry · d discard`, or `Enter actions · d discard`
+where a retry can't help. Until you discard it, or a retry sends it, what you
+sent after it in the room shows `waiting for the message above` and is not
+sent. One made as another user than you are now keeps its room's failed and
+held rows from being retried, as such a delete does: discard it first. A
+reaction whose message the room no longer shows has its row at the room's
+bottom; it can't be sent again, and its hint is `Enter actions · d discard`.
+
+### When the server refuses
+
+A move, deletion or reaction that did not run, and a join, leave, new room or
+thread, `/invite`, `/remove`, `/nick`, `/rename` or `/topic` the server
+refuses, is said in a box right above the input's rule:
+
+```text
+┌─ not moved to #ops ──────────── Enter ok ─┐
+│ Bob in #general: “all quiet on #ops”      │
+│ Example Chat: Only the author may edit,   │
+│ move, or delete this message              │
+└───────────────────────────────────────────┘
+```
+
+The top says what did not happen, the dim row which message or command, and the
+rows below why. Nothing is held back by it, and it is not counted as unsent.
+`Enter`, `Esc` or a tap on it closes it, and does nothing else: your draft stays
+and is not sent. Other keys work as usual, so you can go on typing with the box
+open, but for two that count as one of those: `Ctrl+J` where the terminal can't
+tell it from `Enter`, and, while you type, `Alt` with a key that has no use
+there, which is an `Esc` and then the key. An open completion list has the keys
+first. For the box's first half second `Enter`, `Esc` and a tap do nothing, so
+that a key meant for something else can't close a box unread, and for a second
+after an `Enter` that closed one, another `Enter` does nothing. Several boxes
+show one at a time, the oldest first, with `1 of 2`, in whatever room you are. A
+box waits while a menu, an overlay or a question is open, and on a very short
+screen the status bar says the title and `Enter ok` instead; only the keys close
+it there, not a tap. A box is not kept when you quit.
 
 ## Commands and completion
 
@@ -3003,16 +3049,15 @@ unsent` until the server answers (for at most 30 seconds after it is sent,
 below), and `Ctrl+C` asks about it as about a message.
 
 The server's answer changes your name everywhere (`<server>: your name is
-Ada.`; an answer without your name says nothing), or its error says why not
-(`› /nick Ada — <message>`).
+Ada.`; an answer without your name says nothing), or a
+[box](#when-the-server-refuses) titled `name not changed` says why not.
 
-When the outbox gives it up (for example rate limited three times in a row, no
-answer before the connection dropped, or a sign-in as another user), the bar
-says `/nick Ada failed: <why>; it is in the input history`. With no answer 30
-seconds after it was sent, once the server has been heard from since, it is
-dropped: the bar says `/nick Ada: dropped, no reply in 30 s; the server may
-still do it; it is in the input history`, it no longer counts, and a later
-`/nick` no longer waits behind it.
+When the outbox gives it up (for example no answer before the connection
+dropped, or a sign-in as another user), the bar says `/nick Ada failed: <why>;
+it is in the input history`. With no answer 30 seconds after it was sent, once
+the server has been heard from since, it is dropped: the bar says `/nick Ada:
+dropped, no reply in 30 s; the server may still do it; it is in the input
+history`, it no longer counts, and a later `/nick` no longer waits behind it.
 
 Typing the name you already have sends nothing, unless it is over 4,092 bytes
 long: such a name is always sent. While an earlier `/nick` still waits, it waits

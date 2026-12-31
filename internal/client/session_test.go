@@ -39,6 +39,8 @@ type harness struct {
 	roomSets    []RoomSetDone
 	joinsFailed []JoinFailed
 	members     []MemberDone
+	// refused are every OutboxChanged's Ended.
+	refused     []OutboxEntry
 	notJoined   []NotJoined
 	roomThreads []RoomThreads
 	youUpd      []YouUpdated
@@ -91,6 +93,7 @@ func (h *harness) note(e Event) {
 		h.joinsFailed = append(h.joinsFailed, oc.JoinsFailed...)
 		h.roomSets = append(h.roomSets, oc.RoomSets...)
 		h.members = append(h.members, oc.Members...)
+		h.refused = append(h.refused, oc.Ended...)
 	}
 	if n, ok := e.(NotJoined); ok {
 		h.notJoined = append(h.notJoined, n)
@@ -1013,4 +1016,42 @@ func TestN93_ServerErrorsReported(t *testing.T) {
 			h.cancel()
 		})
 	}
+}
+
+// endedOf is the action with key that ended (F1), as its one report held it;
+// it is in the outbox no more.
+func (h *harness) endedOf(key uint64) OutboxEntry {
+	h.t.Helper()
+	var got []OutboxEntry
+	for _, e := range h.outbox() {
+		if e.Key == key {
+			h.t.Fatalf("still in the outbox: %+v %+v", e, e.Failure)
+		}
+	}
+	for _, e := range h.refused {
+		if e.Key == key {
+			got = append(got, e)
+		}
+	}
+	if len(got) != 1 || got[0].Failure == nil {
+		h.t.Fatalf("ended %d times, want once: %+v", len(got), got)
+	}
+	return got[0]
+}
+
+// failedEntry is the entry with key as it failed: in the outbox, or, an
+// action that ended (F1), as it was reported. An action that no write of
+// may have run does not stay.
+func (h *harness) failedEntry(key uint64) OutboxEntry {
+	h.t.Helper()
+	for _, e := range h.outbox() {
+		if e.Key == key {
+			action := e.React != nil || e.Save != nil && e.Save.Kind != SaveEdit
+			if action && e.State == Failed && !e.MayBePosted {
+				h.t.Fatalf("an action that stayed: %+v %+v", e, e.Failure)
+			}
+			return e
+		}
+	}
+	return h.endedOf(key)
 }

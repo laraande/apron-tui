@@ -195,12 +195,14 @@ func (m *Shell) queueMember(ref roomRef, id string, name sanitize.Safe, n *membe
 	if s.cmds == nil {
 		s.cmds = map[uint64]cmdNote{}
 	}
-	s.cmds[key] = cmdNote{unsaved: !saved, room: name, member: n}
-	return m.say(n.waiting()+name.String()+m.glyphs().ell, stPlain)
+	cmd := m.say(n.waiting()+name.String()+m.glyphs().ell, stPlain)
+	s.cmds[key] = cmdNote{unsaved: !saved, room: name, member: n, bar: m.notice}
+	return cmd
 }
 
 // memberDone applies the end of the add or remove d of server i in the
-// status bar (B3, B5 to B7, B13: nothing in the pane).
+// status bar (B3, B5 to B7, B13: nothing in the pane), but the server's
+// error, a refusal's box (refusal.go).
 func (m *Shell) memberDone(i int, d client.MemberDone) tea.Cmd {
 	s := &m.servers[i]
 	note := s.cmds[d.Key]
@@ -214,6 +216,15 @@ func (m *Shell) memberDone(i int, d client.MemberDone) tea.Cmd {
 	if name == "" {
 		name = m.roomName(i, d.Room).String()
 	}
+	if d.Err != nil && d.Err.Code != 0 {
+		m.endWaiting(note)
+		reason := m.serverSaid(i, d.Err)
+		if d.Err.Code == proto.CodeUnsupported {
+			reason = srv + " cannot " + memberWords(n.add)
+		}
+		m.refuseMember(n, name, reason)
+		return nil
+	}
 	if d.Err != nil {
 		var words string
 		switch {
@@ -221,17 +232,21 @@ func (m *Shell) memberDone(i int, d client.MemberDone) tea.Cmd {
 			words = srv + " has no rooms" // B5
 		case d.Err.Code == 0 && d.Err.Message == client.ErrOldServer:
 			words = srv + " is too old to " + memberWords(n.add) // B6
-		case d.Err.Code == proto.CodeUnsupported:
-			if n.add {
-				return m.say(srv+" cannot add people to rooms: nothing changed", stWarn) // B7
-			}
-			return m.say(srv+" cannot remove people from rooms: nothing changed", stWarn)
 		default:
 			words = m.errWords(d.Err) // B5
 		}
 		return m.say(n.could()+name+": "+words, stWarn)
 	}
 	return m.say(n.done()+name, stFaint)
+}
+
+// refuseMember is the refusal of the add or remove n of room.
+func (m *Shell) refuseMember(n *memberNote, room, reason string) {
+	if n.add {
+		m.refuse("not added: @"+n.user, "to "+room, reason)
+		return
+	}
+	m.refuse("not removed: @"+n.user, "from "+room, reason)
 }
 
 // memberLine is the line of a failed member entry e (a4 B10, a5 B7): as

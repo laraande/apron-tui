@@ -269,8 +269,9 @@ func (m *Shell) nickLine(text string, _ []string) tea.Cmd {
 	if s.cmds == nil {
 		s.cmds = map[uint64]cmdNote{}
 	}
-	s.cmds[key] = cmdNote{unsaved: !saved, name: true}
-	return m.say(m.nickText(name), stPlain)
+	cmd := m.say(m.nickText(name), stPlain)
+	s.cmds[key] = cmdNote{unsaved: !saved, name: true, bar: m.notice}
+	return cmd
 }
 
 // nameWaits reports a name write of server s still waiting: in its
@@ -293,12 +294,19 @@ func (m *Shell) nickText(name string) string { return m.glyphs().prompt + "/nick
 // isNickEntry reports an entry that is a name write (slice M3.1b3).
 func isNickEntry(e client.OutboxEntry) bool { return e.Method == proto.MethodMe }
 
-// nameDone applies the end of name write d of server i in the status bar
-// (B3): the name that came back, or the error. The you it carried was
-// applied as YouUpdated.
+// nameDone applies the end of name write d of server i: the name that came
+// back, or the client's own error, in the status bar (B3); the server's
+// error is a refusal's box (refusal.go). The you it carried was applied as
+// YouUpdated.
 func (m *Shell) nameDone(i int, d client.NameDone) tea.Cmd {
 	s := &m.servers[i]
+	note := s.cmds[d.Key]
 	delete(s.cmds, d.Key)
+	if d.Err != nil && d.Err.Code != 0 {
+		m.endWaiting(note)
+		m.refuse("name not changed", "/nick "+d.Name, m.serverSaid(i, d.Err))
+		return nil
+	}
 	if d.Err != nil {
 		return m.say(m.nickText(d.Name)+m.glyphs().dash+m.errWords(d.Err), stWarn)
 	}
@@ -410,8 +418,9 @@ func (m *Shell) queueLeave(i int, room string, name sanitize.Safe, text string) 
 	if s.cmds == nil {
 		s.cmds = map[uint64]cmdNote{}
 	}
-	s.cmds[key] = cmdNote{unsaved: !saved, room: name}
-	return m.say("leaving "+name.String()+m.glyphs().ell, stPlain)
+	cmd := m.say("leaving "+name.String()+m.glyphs().ell, stPlain)
+	s.cmds[key] = cmdNote{unsaved: !saved, room: name, bar: m.notice}
+	return cmd
 }
 
 // leaveAccepted ends a leave's line typed in ref (B3, B5), and an add's
@@ -431,9 +440,10 @@ func (m *Shell) leaveName(i int, room string, n cmdNote) string {
 	return m.roomName(i, room).String()
 }
 
-// membershipDone applies the end of join or leave d of server i in the
-// status bar (B6; M3.1d3, B8): `left #ops` or `joined #ops`, dim, or the
-// server's error as a warning. The room goes from the sidebar, and joins
+// membershipDone applies the end of join or leave d of server i: `left #ops`
+// or `joined #ops`, dim, or the client's own error as a warning, in the
+// status bar (B6; M3.1d3, B8); the server's error is a refusal's box
+// (refusal.go). The room goes from the sidebar, and joins
 // it, only with its room_update (spec 4.2.3). A join whose follow lasts
 // (joinfollow.go, slice M3.1d4) says no `joined`: its room opens, or the
 // follow ends with the row there.
@@ -450,6 +460,15 @@ func (m *Shell) membershipDone(i int, d client.MembershipDone) tea.Cmd {
 		verb = "join"
 	}
 	mine := d.Join && m.joinAnswered(i, d, d.Err != nil)
+	if d.Err != nil && d.Err.Code != 0 {
+		m.endWaiting(note)
+		title := "not left: "
+		if d.Join {
+			title = "not joined: "
+		}
+		m.refuse(title+name, "", m.serverSaid(i, d.Err))
+		return nil
+	}
 	if d.Err != nil {
 		return m.say("could not "+verb+" "+name+": "+m.errWords(d.Err), stWarn)
 	}

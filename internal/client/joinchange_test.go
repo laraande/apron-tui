@@ -566,7 +566,7 @@ func TestLeftChangeGoesWithoutAJoin(t *testing.T) {
 func TestChangeJoinStates(t *testing.T) {
 	refused := func(t *testing.T, h *harness, k uint64, noReply bool) {
 		t.Helper()
-		e := h.entryOf(k)
+		e := h.failedEntry(k)
 		if e.State != Failed || e.Failure.Cause != JoinRefused || (e.Failure.Err == nil) != noReply {
 			t.Errorf("entry %+v %+v", e, e.Failure)
 		}
@@ -577,6 +577,19 @@ func TestChangeJoinStates(t *testing.T) {
 			behind := joinPost(t, h, "one")
 			joinFail(c, takeJoin(t, c).ID)
 			refused(t, h, k, false)
+			if what == "deletion" {
+				// It ended (F6), so the post behind had its turn at the
+				// same join, and failed with it.
+				if e := h.entryOf(behind); e.State != Failed || e.Failure.Cause != JoinRefused {
+					t.Errorf("behind: %+v", e)
+				}
+				noJoin(t, c, "a failed head")
+				h.s.RetryJoining(behind)
+				c.Reply(takeJoin(t, c).ID, `{}`)
+				takePost(t, c, "one")
+				none(t, c, "message", "twice")
+				return
+			}
 			if e := h.entryOf(behind); e.State != Queued || !e.Held {
 				t.Errorf("behind: %+v", e)
 			}
@@ -591,11 +604,19 @@ func TestChangeJoinStates(t *testing.T) {
 		},
 		"refused, x lets the next have its turn": func(t *testing.T, h *harness, c *fakeserver.Conn, what string) {
 			k := changes[what].do(t, h)
-			joinPost(t, h, "one")
+			behind := joinPost(t, h, "one")
 			joinFail(c, takeJoin(t, c).ID)
 			synctest.Wait() // the refusal is read before the discard
 			refused(t, h, k, false)
-			h.s.DiscardSend(k)
+			_, ok := h.s.DiscardSend(k)
+			if what == "deletion" {
+				// It ended (F1): x finds nothing, and the post failed with
+				// the same join.
+				if ok {
+					t.Error("discarded one that ended")
+				}
+				h.s.RetryJoining(behind)
+			}
 			c.Reply(takeJoin(t, c).ID, `{}`)
 			takePost(t, c, "one")
 		},
@@ -608,6 +629,10 @@ func TestChangeJoinStates(t *testing.T) {
 			synctest.Wait()
 			refused(t, h, k, true)
 			h.s.RetrySend(k)
+			if what == "deletion" {
+				noWrite(t, c, "message", "one that ended")
+				return
+			}
 			labRecordAt(c)
 			labRecovery(t, c, m("110", "110", "lab"))
 			taken(t, c, "message")
@@ -703,7 +728,11 @@ func TestChangeJoinStates(t *testing.T) {
 			joinFail(c, takeJoin(t, c).ID)
 			synctest.Wait()
 			c = asBob(h, c)
-			otherUsers(t, h, k)
+			if what == "deletion" {
+				refused(t, h, k, false) // ended before the change, and once
+			} else {
+				otherUsers(t, h, k)
+			}
 			noJoin(t, c, "a failed one")
 		},
 		"x while the join is out": func(t *testing.T, h *harness, c *fakeserver.Conn, what string) {
@@ -722,7 +751,7 @@ func TestChangeJoinStates(t *testing.T) {
 			signInUser(t, n, reactServer, "guest_1", generalList)
 			h.waitState(Live)
 			noJoin(t, n, "a server without edit")
-			if e := h.entryOf(k); e.State != Failed || e.Failure.Cause != NoEdit {
+			if e := h.failedEntry(k); e.State != Failed || e.Failure.Cause != NoEdit {
 				t.Errorf("entry %+v %+v", e, e.Failure)
 			}
 		},

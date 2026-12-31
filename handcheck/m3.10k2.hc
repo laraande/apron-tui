@@ -98,5 +98,5 @@ check "t, Enter and y join, make the thread and open it"
   see-not "can't start a thread"
   key   y
   see   "↳ hi from lab" in reverse
-  see-not "could not create"
+  see-not "not created"
   see-not "new messages don't show"

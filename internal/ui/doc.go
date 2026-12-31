@@ -194,6 +194,7 @@
 //     welcome screen.
 //   - line.go: a row's segs, styles, and the glyphs with their ASCII forms.
 //   - box.go: the frame of a popup or an overlay.
+//   - refusal.go: the box of a refusal: its words, keys and drawing.
 //   - sidebar.go: the sidebar's rows.
 //   - cursor.go: the sidebar cursor (ROOMS).
 //   - statusbar.go: the status bar and its key hints.

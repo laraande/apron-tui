@@ -31,10 +31,9 @@ type joinsFirstWrite interface {
 type joinEnd uint8
 
 const (
-	// joinDrops: the write goes: a reaction.
-	joinDrops joinEnd = iota
-	// joinFails: it fails as a post does: an edit or a deletion.
-	joinFails
+	// joinFails: it fails as a post does: an edit, a deletion or a reaction,
+	// the last two of which then end (F6).
+	joinFails joinEnd = iota
 	// joinEnds: it ends with the join's error: a new thread.
 	joinEnds
 )
@@ -77,9 +76,10 @@ type roomJoin struct {
 }
 
 // JoinFailed is a join for a write that failed: refused, or unanswered for
-// StalledAfter. The posts, edits and deletions it failed are entries with
-// cause JoinRefused; the reactions it dropped are gone, and the new threads
-// it ended are in RoomSets.
+// StalledAfter. The posts and edits it failed are entries with cause
+// JoinRefused; the deletions and reactions it ended are in Ended, but one
+// that may have been done stays as such an entry, and the new threads it
+// ended are in RoomSets.
 type JoinFailed struct {
 	Room string
 	// Err is the server's error, or the client's own for a connection
@@ -275,8 +275,9 @@ func (l *loop) stepJoin(e *entry, now time.Time) outcome {
 }
 
 // joinRefused ends the writes of room's queue that waited for a join, from
-// its head: the reactions go and the new threads end with err, up to the
-// first post, edit or deletion, which fails with err (nil: no reply). A
+// its head: the reactions and deletions end as failed (F6) and the new
+// threads end with err, up to the first post or edit, or an action that may
+// have been done, which fails with err (nil: no reply). A
 // /join put ahead of them, not written yet, ends with
 // err too, one join for all; with no reply it stays, and asks itself. It
 // reports nothing when none waited. ob.mu held.
@@ -284,7 +285,7 @@ func (ob *outbox) joinRefused(room string, err *proto.Error, retryAt time.Time) 
 	done := JoinFailed{Room: room, Err: err}
 	for i := 0; i < len(ob.entries); i++ {
 		e := ob.entries[i]
-		if e.queue() != room {
+		if e.queue() != room || e.free() {
 			continue
 		}
 		if e.ownJoin() && (e.state == Queued || e.state == Unconfirmed) {
@@ -304,16 +305,20 @@ func (ob *outbox) joinRefused(room string, err *proto.Error, retryAt time.Time) 
 		} else {
 			done.Post = true
 		}
-		if end != joinFails {
-			if end == joinEnds {
-				ob.threadRefused(e, room, err)
-			}
+		if end == joinEnds {
+			ob.threadRefused(e, room, err)
 			ob.entries = slices.Delete(ob.entries, i, i+1)
 			i--
 			continue
 		}
 		e.state, e.fail = Failed, &Failure{Cause: JoinRefused, Err: err}
 		e.retryAt = retryAt
+		if e.dropsNow() {
+			ob.end(e)
+			ob.entries = slices.Delete(ob.entries, i, i+1)
+			i--
+			continue
+		}
 		break
 	}
 	if done.Post || done.Edit || done.Delete || done.Reactions > 0 || done.Creates > 0 {

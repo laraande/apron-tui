@@ -110,6 +110,9 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 	case modeReact:
 		cur = m.overlayReact(out, w, h)
 	}
+	if m.boxDrawn() {
+		m.overlayRefusal(out, w) // under the completion list
+	}
 	if m.compShown() {
 		m.overlayComplete(out, w, h) // over the input, under a menu (M3.1c1)
 	}

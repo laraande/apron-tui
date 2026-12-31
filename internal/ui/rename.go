@@ -178,8 +178,9 @@ func (m *Shell) changeCmd(text string, f []string, kind changeKind) tea.Cmd {
 	if s.cmds == nil {
 		s.cmds = map[uint64]cmdNote{}
 	}
-	s.cmds[key] = cmdNote{unsaved: !saved, room: name, change: ch}
-	return m.say(kind.waiting()+name.String()+m.glyphs().ell, stPlain)
+	cmd := m.say(kind.waiting()+name.String()+m.glyphs().ell, stPlain)
+	s.cmds[key] = cmdNote{unsaved: !saved, room: name, change: ch, bar: m.notice}
+	return cmd
 }
 
 // oldRoomWrite is the apron version that made room_set merge (N158).
@@ -241,7 +242,8 @@ func (m *Shell) roomNameTitled(i int, room, title string) sanitize.Safe {
 }
 
 // changeDone applies the end of change d of server i, whose note is
-// note, in the status bar (B4, B6, B8 to B11).
+// note, in the status bar (B4, B6, B8 to B11), but the server's error, a
+// refusal's box (refusal.go).
 func (m *Shell) changeDone(i int, d client.RoomSetDone, note cmdNote) tea.Cmd {
 	ch := note.change
 	if ch == nil {
@@ -252,6 +254,18 @@ func (m *Shell) changeDone(i int, d client.RoomSetDone, note cmdNote) tea.Cmd {
 	if name == "" {
 		name = m.roomName(i, d.Room).String()
 	}
+	if d.Err != nil && d.Err.Code != 0 {
+		m.endWaiting(note)
+		reason := m.serverSaid(i, d.Err)
+		if d.Err.Code == proto.CodeUnsupported {
+			reason = srv + " cannot change topics"
+			if ch.kind.title() {
+				reason = srv + " cannot rename rooms"
+			}
+		}
+		m.refuseChange(ch.kind.title(), name, reason)
+		return nil
+	}
 	if d.Err != nil {
 		var words string
 		switch {
@@ -259,11 +273,6 @@ func (m *Shell) changeDone(i int, d client.RoomSetDone, note cmdNote) tea.Cmd {
 			words = srv + " has no rooms" // B9
 		case d.Err.Code == 0 && d.Err.Message == client.ErrOldServer:
 			words = srv + " is too old to " + ch.kind.oldWords() // B11
-		case d.Err.Code == proto.CodeUnsupported:
-			if ch.kind.title() {
-				return m.say(srv+" cannot rename rooms: nothing changed", stWarn) // B10
-			}
-			return m.say(srv+" cannot change topics: nothing changed", stWarn)
 		default:
 			words = m.errWords(d.Err) // B8
 		}
@@ -283,6 +292,15 @@ func (m *Shell) changeDone(i int, d client.RoomSetDone, note cmdNote) tea.Cmd {
 		words += " (was: " + ch.was.String() + ")"
 	}
 	return m.say(words, stFaint)
+}
+
+// refuseChange is the refusal of a change of room's name or topic.
+func (m *Shell) refuseChange(title bool, room, reason string) {
+	what := "topic not changed: "
+	if title {
+		what = "not renamed: "
+	}
+	m.refuse(what+room, "", reason)
 }
 
 // changeLine is the line of a failed change entry e (B12): as typed.

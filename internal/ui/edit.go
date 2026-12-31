@@ -679,7 +679,7 @@ func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) 
 	return o
 }
 
-// saveFailWords say why the save e of server i failed; a refused join as a
+// saveFailWords say why the save or reaction e of server i failed; a refused join as a
 // post's row words it (M3.10k2, B11).
 func (m *Shell) saveFailWords(i int, e client.OutboxEntry) string {
 	if f := e.Failure; f != nil && f.Cause == client.JoinRefused {

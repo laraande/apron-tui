@@ -51,6 +51,8 @@ type mousePress struct {
 	// noPlace: the press came right after a message's menu closed by itself,
 	// and was meant for it: on the input it places no cursor (M4.1c, B8).
 	noPlace bool
+	// early: the press came before a refusal's box could be meant.
+	early bool
 }
 
 // tapTarget is what a cell holds, read from the layout the rows are drawn
@@ -100,6 +102,11 @@ func (m *Shell) tapTarget(x, y int) tapTarget {
 	}
 	if m.msgMenu != nil {
 		return m.msgMenuTarget(x, y)
+	}
+	if _, n := m.paneRoom(); m.boxHeight(n) > 0 {
+		if b := m.boxAt(m.boxHeight(n) - 2); x >= b.x && x < b.x+b.bw && y >= b.y && y < b.y+b.bh {
+			return tapTarget{region: "refusal", row: int(m.refusals.list[0].id)}
+		}
 	}
 	body := m.bodyHeight()
 	switch {
@@ -185,6 +192,8 @@ func (m *Shell) paneTarget(x, y int) tapTarget {
 	c, top, pad, newer := m.paneWindow(w, n)
 	r := top + y - pad
 	switch {
+	case y >= n:
+		return tapTarget{} // beside a refusal's box
 	case y == n-1 && newer > 0:
 		return tapTarget{region: "newer", pane: m.cur}
 	case y < pad || r >= len(c.rows) || c.rows[r].item < 0:
@@ -217,7 +226,7 @@ func (m *Shell) mouse(msg tea.MouseMsg) tea.Cmd {
 			if m.menuJustGone() && (t.region == "pane" || t.region == "newer") {
 				break // M4.1e2, B4: meant for a row of the menu
 			}
-			m.pressed = &mousePress{x: mo.X, y: mo.Y, what: t, noPlace: m.menuJustGone()}
+			m.pressed = &mousePress{x: mo.X, y: mo.Y, what: t, noPlace: m.menuJustGone(), early: m.boxEarly()}
 		}
 	case tea.MouseMotionMsg:
 		if p := m.pressed; p != nil && (mo.X != p.x || mo.Y != p.y) {
@@ -232,6 +241,8 @@ func (m *Shell) mouse(msg tea.MouseMsg) tea.Cmd {
 			// F2: the cell must still hold what the press found.
 			t := m.tapTarget(mo.X, mo.Y)
 			switch {
+			case t.region == "refusal" && (p.early || m.boxEarly()):
+				// The box came to show under the finger.
 			case t.region == "input" && p.what.region == "input" && (p.noPlace || t != p.what):
 				// M4.1c, B8: back to the input, the cursor not placed.
 				m.toInput()
@@ -364,6 +375,8 @@ func (m *Shell) tap(t tapTarget) tea.Cmd {
 		return m.tapPane(t)
 	case "menurow", "menuborder", "menuout":
 		return m.tapMenu(t)
+	case "refusal":
+		m.closeBox()
 	}
 	return nil
 }

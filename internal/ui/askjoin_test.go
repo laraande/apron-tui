@@ -326,6 +326,7 @@ func TestAskJoinWhatWaits(t *testing.T) {
 			m, _, _, _ := joiningShell(t, Options{}, 100, 30)
 			tc.set(m)
 			m.draft, m.notice = nil, nil
+			m.refusals = refusalBox{} // a refusal's box acknowledged
 			state := m.servers[0].state
 			joinLineRun(m, "next")
 			if state != client.Live {

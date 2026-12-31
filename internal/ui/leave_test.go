@@ -293,8 +293,8 @@ func TestLeaveEnd(t *testing.T) {
 	m.swapDraft()
 	enterLine(m, "/leave")
 	feed(m, outboxOf(leaveEntry(301, "ops", client.Queued)), memberMsg(301, "ops", &proto.Error{Code: proto.CodeDenied, Message: "You are the only owner"}), outboxOf())
-	if noteText(m) != "could not leave #ops: You are the only owner" || m.notice.st != stWarn {
-		t.Errorf("bar %q", noteText(m))
+	if got := refusals(m); !slices.Equal(got, []string{"not left: #ops||Example Chat: You are the only owner"}) || m.notice != nil {
+		t.Errorf("boxes %q, bar %q", got, noteText(m))
 	}
 	if len(m.servers[0].cmds) != 0 {
 		t.Errorf("notes left: %v", m.servers[0].cmds)
@@ -323,9 +323,8 @@ func TestLeaveFailed(t *testing.T) {
 	e := leaveEntry(301, "general", client.Failed)
 	e.Failure = &client.Failure{Cause: client.RateLimited}
 	feed(m, outboxOf(leaveEntry(301, "general", client.Queued)), outboxOf(e))
-	want := "/leave #general failed: rate limited three times in a row; it is in the input history"
-	if noteText(m) != want || m.notice.st != stWarn {
-		t.Errorf("bar %q, want %q", noteText(m), want)
+	if got := refusals(m); !slices.Equal(got, []string{"not left: #general||rate limited three times in a row"}) || m.notice != nil {
+		t.Errorf("boxes %q, bar %q", got, noteText(m))
 	}
 	if !slices.Equal(s.discards, []uint64{301}) || len(m.servers[0].outbox) != 0 {
 		t.Errorf("discards %v, outbox %v", s.discards, m.servers[0].outbox)
@@ -377,10 +376,11 @@ func TestLeaveHostileName(t *testing.T) {
 	m.swapDraft()
 	enterLine(m, "/leave")
 	feed(m, outboxOf(leaveEntry(302, "bad2", client.Queued)), memberMsg(302, "bad2", &proto.Error{Code: proto.CodeDenied, Message: hostile.All}))
-	check("error", noteText(m))
+	check("error", strings.Join(refusals(m), ""))
 	if strings.Contains(noteText(m), "\x1b") {
 		t.Errorf("bar %q", noteText(m))
 	}
+	hostile.Check(t, "box", screen(m), hostile.Styles(screen(m)))
 }
 
 // The question of a private room, at 100 columns and narrow.
@@ -407,7 +407,7 @@ func TestLeaveQuestionGolden(t *testing.T) {
 // C7 (B6): the end's notice goes at the next key too, not only after
 // its 10 s.
 func TestLeaveEndGoesAtNextKey(t *testing.T) {
-	for _, err := range []*proto.Error{nil, {Code: proto.CodeDenied, Message: "You are the only owner"}} {
+	for _, err := range []*proto.Error{nil, {Message: client.ErrNoRooms}} {
 		m, _, _ := leaveShell(Options{}, 100, 30)
 		m.goTo(roomRef{0, "ops"})
 		m.swapDraft()
@@ -605,7 +605,7 @@ func TestQuitClosedByRefusalKeepsTimer(t *testing.T) {
 			t.Fatal("not asked")
 		}
 		ev := client.OutboxChanged{Last: 301}
-		ev.Memberships = memberMsg(301, "ops", &proto.Error{Code: proto.CodeDenied, Message: "no"}).ev.(client.OutboxChanged).Memberships
+		ev.Memberships = memberMsg(301, "ops", &proto.Error{Message: client.ErrNoRooms}).ev.(client.OutboxChanged).Memberships
 		cmd := m.outboxEvent(0, ev)
 		if m.confirm != nil || !strings.HasPrefix(noteText(m), "could not leave #ops") {
 			t.Fatalf("asked %v, bar %q", m.confirm, noteText(m))
