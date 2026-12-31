@@ -78,6 +78,9 @@ merged. This order, not the tables', is the build order:
   M4.2b4, M4.2b2, M4.2b3.
 - **Input:** M4.1c, M4.1d1, M4.1d2, M4.2a5.
   Then, in the same lane, **Pictures:** M4.3a, M4.3a2, M4.3b.
+  Then, in the same lane, **First release** (the user, 2026-12-31): the
+  release workflow with the third-party notices, the line that says a newer
+  version is out, our glyphs with `RUNEWIDTH_EASTASIAN`, then 0.1.0 itself.
 
 M4.3a needs nothing from M4.2b and is built beside it. M4.3b is never in
 progress at the same time as the part of M4.2b that puts several files on
@@ -147,7 +150,7 @@ and adds something the user can run or check.
 | **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10, but for M3.12a and b, which come before M3.10l, and c1 to c3, built beside M3.10l and before M3.10m (the user, 2026-12-26) | See a shared picture in the message pane | done |
 | **M4.1** | Editing the input: word keys, `Home` and `End`; lines broken between words, `Up` and `Down` by the rows on screen; undo, and the text in your editor — sliced | Fix a word in the middle of a long message without retyping it | done |
 | **M4.2** | Sending files: `/upload`, then a picture dropped or pasted into the terminal — sliced | Drop a screenshot on the terminal, type a caption, press `Enter` | in progress |
-| **M4.3** | Pictures without a key: shared pictures downloaded, or shown in the room, by themselves; a setting, off by default — sliced | Turn it on, and a picture a friend shares shows in the room by itself | next |
+| **M4.3** | Pictures without a key: shared pictures downloaded, or shown in the room, by themselves; a setting, off by default — sliced | Turn it on, and a picture a friend shares shows in the room by itself | done |
 | **M4.x** | One PR each: append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `write_origins`, its first key, for `pipe`, `send` and `/upload` (the last moved from M4.2a3, the user, 2026-12-30; a server reached by `ws://` from another machine takes no file, also with an `https` origin listed) | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
@@ -987,16 +990,28 @@ What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
 |---|---|---|---|---|
 | **M4.3a** `download` | `auto_pictures` with `off` and `download`, and its row in the Preferences; which pictures in view are downloaded by themselves, and in what order; the limits. `show` is not accepted yet. The mockup `docs/mockups/m4.3-pictures.html`, decisions 1 to 5. The rule for your own network is M4.3a2, by the brief's size stop; until it is built only a picture at the chat server's own address loads by itself | changes M3's item 21 (the preview on `p`): with the setting on, a picture is fetched before you ask | done; brief `docs/briefs/M4.3a.md`; closes item 21's change for the server's own address (its checklist, but for M4.3a2's items) | #796 |
 | **M4.3a2** your own network | Right after a and before b, a slice of its own, split off by a's brief's size stop (agreed, the user, 2026-12-30). Pictures at the other addresses that a server lists load by themselves too, but for those on your own network, which are not contacted, wait for `p` and say `your network` on the card: decision 8, and B1 to B11 of `docs/briefs/M4.3a2.md`. It takes the sentence `For now only pictures at the chat server's own address.` out of the setting's text again (the user, 2026-12-30), and the guides say what loads | the rest of item 21's change under `download` | done; brief `docs/briefs/M4.3a2.md`; closes item 21's change for listed addresses | #799 |
-| **M4.3b** `show` | After a, never beside the part of M4.2b that puts several files on screen. Pictures that open by themselves, the ones you closed, and the rows kept free. The same mockup, decisions 6 and 7 | changes M3's item 21: a picture opens without `p` | in review; brief `docs/briefs/M4.3b.md`; closes item 21's change for pictures that open without `p` | #803 |
+| **M4.3b** `show` | After a, never beside the part of M4.2b that puts several files on screen. Pictures that open by themselves, the ones you closed, and the rows kept free. The same mockup, decisions 6 and 7 | changes M3's item 21: a picture opens without `p` | done; brief `docs/briefs/M4.3b.md`; closes item 21's change for pictures that open without `p` | #803 |
 
 ## Next
 
 - **M4.2**, sending files, is in "Now" above; M4.1 is done. The order of the
   slices is in "Two lanes", which builds M4.3 beside the end of M4.2. The
   card of an upload is M3.12a.
-- **The first release**, 0.1.0, comes once all of M4.1 is merged,
-  which it is, and the binary has its name (the user, 2026-12-28):
-  docs/BACKLOG.md, "Before the first release". It can come without all of M4.2.
+- **The first release**, 0.1.0, is built now, beside M4.2 (docs/BACKLOG.md,
+  "Before the first release"). All of M4.1 is merged, and the name is decided:
+  it stays `apron-tui`, and the OAuth `client_id` stays
+  `io.github.laraande.apron-tui` (the user, 2026-12-31). It can come without
+  all of M4.2. The order (the user, 2026-12-31), one pull request each but
+  for the last, which has two (the formula's and the README's):
+  1. the release workflow, with the third-party notices, then a trial tag,
+     `v0.1.0-rc.1`: early, so that it is tried before the release that matters;
+  2. the line that says a newer version is out; it never announces a trial
+     tag's release;
+  3. our glyphs with `RUNEWIDTH_EASTASIAN`;
+  4. the tag `v0.1.0`, the Homebrew formula, an install on the Mac and the
+     Pi, and the README, which says how to install it once that works. Before
+     the tag, the user says whether the repository moves to an organization
+     first (`docs/tooling/parked/other/a-merge-queue-in-an-organization.md`).
 - **M4.3** Pictures without a key (the user, 2026-12-29). Today a picture is
   fetched only once you have opened it, with a key, a tap or the menu, as
   agreed on 2026-12-22 (`docs/mockups/m3.12-image-previews.html`). That stays
@@ -1023,7 +1038,7 @@ What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
   Two slices, agreed the same day: **a** `download`, with the setting, its
   row in the Preferences, the order, the limits and the rule for your own
   network; then **b** `show`, with pictures that open by themselves, the ones
-  you closed, and the rows kept free. Until b, `show` is not accepted. The
+  you closed, and the rows kept free. The
   rule for your own network became a slice of its own, **a2**, by the size
   stop of a's brief.
 

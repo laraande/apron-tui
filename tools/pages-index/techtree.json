@@ -464,21 +464,13 @@
    "stated": {"siege": "PLAN.md M7: driven by M6's load mode"}
   },
   {
-   "id": "name",
-   "name": "Choose the name",
-   "lane": "platform",
-   "icon": "tag",
-   "benefit": "A short name that is easy to type and to find.",
-   "backlog": ["Name the binary (the user decides)"]
-  },
-  {
    "id": "release-workflow",
    "name": "Release workflow",
    "lane": "platform",
    "icon": "wheel",
    "benefit": "Ready-made programs to download that you can check are genuine.",
    "backlog": ["Release workflow and 0.1.0", "The release archives carry the third-party notices"],
-   "stated": {"name": "BACKLOG.md \"Release workflow and 0.1.0\": after the name is chosen", "editing": "BACKLOG.md \"Release workflow and 0.1.0\": after all of M4.1"}
+   "stated": {"editing": "BACKLOG.md \"Before the first release\": after all of M4.1"}
   },
   {
    "id": "release",
@@ -486,9 +478,9 @@
    "lane": "platform",
    "icon": "castle",
    "benefit": "The first release: install apron-tui with one command and use it every day.",
-   "backlog": ["Release workflow and 0.1.0", "Our glyphs with `RUNEWIDTH_EASTASIAN`"],
+   "backlog": ["Release workflow and 0.1.0", "Our glyphs with `RUNEWIDTH_EASTASIAN`", "Say when a newer version is out"],
    "wonder": true,
-   "stated": {"mouse": "BACKLOG.md \"Before the first release\": a client used day to day (M2.4g was M2's last slice)", "editing": "BACKLOG.md \"Before the first release\": once its keys are reviewed and moved (all of M4.1)", "name": "BACKLOG.md \"Before the first release\": the name comes first", "release-workflow": "BACKLOG.md \"Release workflow and 0.1.0\""}
+   "stated": {"mouse": "BACKLOG.md \"Before the first release\": a client used day to day (M2.4g was M2's last slice)", "editing": "BACKLOG.md \"Before the first release\": once its keys are reviewed and moved (all of M4.1)", "release-workflow": "BACKLOG.md \"Release workflow and 0.1.0\""}
   },
   {
    "id": "skills",

@@ -111,8 +111,10 @@ Entries: [backlog/bugs/](backlog/bugs/)
 ## Before the first release
 
 0.1.0 is the first release: a chat client good enough for daily use in
-rex. It waits for the binary's name, which the release files carry, and
-for all of M4.1 (docs/PLAN.md). Later versions follow M4 and M5. DESIGN.md
+rex. Nothing outside this section holds it back: all of M4.1 is
+merged, and the name stays `apron-tui`, with the OAuth `client_id`
+`io.github.laraande.apron-tui` (the user, 2026-12-31). docs/PLAN.md, "Next",
+has the order of the entries. Later versions follow M4 and M5. DESIGN.md
 §7.7 has the rules for how one version reads another's files.
 
 Entries: [backlog/first-release/](backlog/first-release/)
