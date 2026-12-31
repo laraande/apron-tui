@@ -1,22 +1,22 @@
 {
  "date": "2026-12-30",
- "commit": "7e338ed90a4343430df5116a26aa985de037031a",
+ "commit": "723e2c383a7fe1e867ac195c192b1df3b175e450",
  "lines": {
   "ci": 1620,
-  "docs": 78675,
+  "docs": 78838,
   "integration": 2074,
-  "production": 65669,
-  "testdata": 27545,
+  "production": 65721,
+  "testdata": 27587,
   "testinfra": 3287,
-  "tests": 186555,
+  "tests": 186807,
   "tooling": 22219,
   "website": 22622
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 31322,
-   "tests": 91513
+   "code": 31326,
+   "tests": 91602
   },
   {
    "path": "internal/client",
@@ -30,7 +30,7 @@
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3362,
+   "code": 3359,
    "tests": 16442
   },
   {
@@ -74,14 +74,14 @@
    "tests": 1489
   },
   {
+   "path": "internal/sendfile",
+   "code": 592,
+   "tests": 788
+  },
+  {
    "path": "cmd/apron-conform-adapter",
    "code": 565,
    "tests": 1194
-  },
-  {
-   "path": "internal/sendfile",
-   "code": 541,
-   "tests": 625
   },
   {
    "path": "internal/preview",
@@ -137,7 +137,7 @@
    "cmd/apron-tui/state.go:165,174"
   ]
  ],
- "funcs": 3870,
+ "funcs": 3874,
  "avg_cyclo": 5.27,
  "hot": [
   {
