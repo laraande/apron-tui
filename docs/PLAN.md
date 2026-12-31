@@ -1003,8 +1003,8 @@ The mockup for all four is `docs/mockups/m4.4-members.html`.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M4.4a1** the list | `/members` opens the people of the room in view: by status, then by name; one row for a person, with roles, status and when they were last seen; look-alike IDs marked; `200 of 3214` where the server cut the list; those who wrote in the room where it sends none; kept up to date while open. The client keeps the status, roles and `seen` of other people for it. Its first commit moves the members block of `(*Store).applyDelivery` to `applyMembers`, with no change in what it does. If the brief comes out over about 800 lines, what the client keeps becomes a slice before it. Decisions 1, 2 and 7 | item 9 (`/members`); item 14 (the session fixtures); M3's item 6 (the member list's look-alike mark) [V-S-3] | next | |
-| **M4.4a2** using the list | After a1. `/` finds a person; `Enter` or a second tap opens a menu: mention, copy the ID, remove from the room, which asks first; under 60 columns a tap on the room's name in the top line opens the list. Decisions 3, 4 and 5 | extends item 9 | planned | |
+| **M4.4a1** the list | `/members` opens the people of the room in view: by status, then by name; one row for a person, with roles, status and when they were last seen; look-alike IDs marked; `200 of 3214` where the server cut the list; those who wrote in the room where it sends none; kept up to date while open. The client keeps the status, roles and `seen` of other people for it. Its first commit moves the members block of `(*Store).applyDelivery` to `applyMembers`, with no change in what it does. If the brief comes out over about 800 lines, what the client keeps becomes a slice before it. Decisions 1, 2 and 7 | item 9 (`/members`); item 14, its status, `seen` and roles; M3's item 6 (the member list's look-alike mark) [V-S-3] | next | |
+| **M4.4a2** using the list | After a1. `/` finds a person; `Enter` or a second tap opens a menu: mention, copy the ID, remove from the room, which asks first; where the top line is drawn (under 60 columns, from 8 rows) a tap on the room's name in it opens the list. Decisions 3, 4 and 5 | extends item 9 | planned | |
 | **M4.4b1** `/topic` | After a2. `/topic` alone shows the room's topic, all of it, in a view of its own; `/topic -delete` clears it, which `/topic` alone did until then (a breaking change); `/topic <text>` sets it, as before | item 12 (the room's description) | planned | |
 | **M4.4b2** the topic on joining | After b1. When you join from this apron-tui, a line under the messages says so, with the number of people and at most three rows of the topic. Decision 6 | extends item 12 | planned | |
 
@@ -1076,16 +1076,16 @@ The mockup for all four is `docs/mockups/m4.4-members.html`.
   agreed (the user, 2026-12-31), and built before the rest of it. The mockup,
   `docs/mockups/m4.4-members.html`, has seven decisions, agreed the same day,
   and the smaller rules that go with them:
-  - who is here first (online, idle, do not disturb), then those whose status
-    is not known, then who is offline; by name in each;
+  - who is here first (online, idle, do not disturb), then those with
+    no status or an unknown one, then who is offline; by name in each;
   - one row for a person; under 60 columns the list takes the whole screen;
   - `/` finds a person, and the letters stay keys;
   - `Enter` on a person opens a menu: mention, copy the ID, remove;
   - `/members` opens the list, and so does a tap on the room's name in the
-    top line, under 60 columns; no key does;
+    top line, where that is drawn; no key does;
   - the topic shows in the room when you join it, and only when you join from
     this apron-tui: not when someone adds you or you join elsewhere;
-  - everyone the server sent is listed, also in a long list.
+  - everyone the client holds is listed, at most 10 000 people (D§4.6).
 
   The list shows people only. A room's topic, its `description`, was to stand
   above them; it gets its own command instead: `/topic` alone shows it, where
@@ -1388,7 +1388,7 @@ Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass
 ### M4
 
 Item 6a is done, and the PUT's part of item 7 and of [S-M7]. The rest is
-open, for the M4.x PRs:
+open, for the M4.4 and M4.x PRs:
 
 1. `terminal.json` with the pre-filter.
 2. Pre-filter bounds [S-H1, V-S-1].
@@ -1412,13 +1412,15 @@ open, for the M4.x PRs:
    PUT of a file, done, #757)
 8. Bell and OSC 9/777 rules [S-L7, UX-22].
 9. `/members`; `Ctrl+U` only deletes [decision 9, changed in the key review,
-   `docs/KEYS.md`].
+   `docs/KEYS.md`]. (`/members`: M4.4a1, a2)
 10. `tail` sends `status {idle: 0}` (D§8.9).
 11. Memory limits under load [S-M9, V-S-6].
 12. Room descriptions (spec 4.2) in the view that `/topic` opens, no longer
-    in the member list (the user, 2026-12-31).
+    in the member list (the user, 2026-12-31). (M4.4b1, b2)
 13. `actions` embeds render as any unknown kind, `og` or the card; their `commands` are never sent (spec C.3, 3.5.2).
-14. The session fixtures D§6.8 holds until M4.
+14. The session fixtures D§6.8 holds until M4. (Status, `seen` and roles:
+    M4.4a1; `status.json/mute`: with notifications, M4.x; `avatar` stays out
+    until something draws one.)
 15. By hand: bell, OSC 9, OSC 777 on the phone and the Mac.
 
 Items 12–14 added 2026-12-11, from the same pass as M3's 13–19.
