@@ -19,23 +19,46 @@ import (
 // says how much of it is sent, under its message where the room in view
 // holds it, else at the room's bottom. The numbers are read by Update
 // (readUploads) and kept, never read while drawing. Selected, `d` cancels
-// the write (slice M4.2a3, docs/briefs/M4.2a3.md).
+// the write (slice M4.2a3, docs/briefs/M4.2a3.md). Each file of a message
+// has a row of its own, one that waits its turn too (slice M4.2b3,
+// docs/briefs/M4.2b3.md).
 
 // uploadRowAfter is how long a write runs before it has a row (B4), and
 // how old its numbers may get before they are read again (B11).
 const uploadRowAfter = time.Second
 
+// rowStep is the room an outbox entry's key takes in the item keys of rows,
+// so that each of its files has one of its own: more than client.MaxFiles.
+const rowStep = 16
+
+// entryAt is where the row of outbox entry key stands among rows.
+func entryAt(key uint64) int { return int(key) * rowStep }
+
+// fileAt is where the row of the file at place of entry key stands: after the
+// entry's own, by place (M4.2b3, B3), and never where another entry's is.
+func fileAt(key uint64, place int) int { return entryAt(key) + 1 + place }
+
+// bottomRow is the key of a row at its room's bottom that stands at n.
+func bottomRow(n int) itemKey { return itemKey{lastKey, postBase + n, 0} }
+
+// underRow is the key of a row under message id that stands at n.
+func underRow(id store.LogID, n int) itemKey { return itemKey{id, 0, 1 + n} }
+
 // upWrite is a write that runs or waits, as the shell keeps it.
 type upWrite struct {
 	client.Upload
 	since time.Time // when an outbox event first listed it
-	shown bool      // it has run a second, and has a row
+	shown bool      // it has run or waited a second, and has a row
 	sent  int64     // the bytes last read
-	read  time.Time // when sent was read; zero before it is shown
+	read  time.Time // when sent was read; zero until then, on a shown row too
 	// cancelled: `d` asked the session to stop it, and its end is not told
 	// yet (M4.2a3, B4).
 	cancelled bool
 }
+
+// waiting reports a file whose row says that it waits: it waits its turn, or
+// it has started and its bytes were never read (M4.2b3, B2).
+func (w *upWrite) waiting() bool { return w.Waiting || w.shown && w.read.IsZero() }
 
 // keptWrites is uploads as the shell keeps them, with what old held of each
 // that ran before; a new one starts its second at now.
@@ -60,12 +83,12 @@ func keptWrites(old []upWrite, uploads []client.Upload, now time.Time) []upWrite
 // pane's place (B9).
 func (m *Shell) setUploads(i int, writes []upWrite, gone []*failedUpload, failed ...*failedUpload) {
 	moves := slices.ContainsFunc(m.writeRows(m.cur), func(o upWrite) bool {
-		return m.cur.srv == i && !slices.ContainsFunc(writes, func(w upWrite) bool { return w.Key == o.Key })
+		return m.cur.srv == i && !slices.ContainsFunc(writes, func(w upWrite) bool { return w.Key == o.Key && w.Place == o.Place })
 	}) || slices.ContainsFunc(slices.Concat(gone, failed), func(f *failedUpload) bool { return m.failIn(m.cur, f) })
 	// M4.2a3, B3: the red row takes the selected progress row's place under
 	// the same key, so it has come there by itself: d leaves it a while.
 	if it := m.selItem(); it != nil && it.write != nil && m.cur.srv == i &&
-		slices.ContainsFunc(failed, func(f *failedUpload) bool { return f.key == it.write.Key }) {
+		slices.ContainsFunc(failed, func(f *failedUpload) bool { return f.key == it.write.Key && f.place == it.write.Place }) {
 		m.cameSel, m.cameAt = m.pv.sel, m.clock()
 	}
 	apply := func() {
@@ -116,15 +139,20 @@ func (m *Shell) writeRows(ref roomRef) []upWrite {
 	return out
 }
 
-// readUploads gives the writes of the room in view that have run a second
-// their rows, and reads the numbers of those that are a second old or were
-// never read (B4, B11).
+// readUploads gives the writes of the room in view that have run or waited a
+// second their rows, and reads the numbers of those that are a second old or
+// were never read (B4, B11; M4.2b3, B1, B2).
 func (m *Shell) readUploads() {
 	now := m.clock()
 	var due []*upWrite
 	var sent []int64
 	for _, w := range m.writesIn(m.cur) {
-		if now.Sub(w.since) < uploadRowAfter || w.shown && now.Sub(w.read) < uploadRowAfter {
+		if now.Sub(w.since) < uploadRowAfter || w.shown && (w.Waiting || now.Sub(w.read) < uploadRowAfter) {
+			continue
+		}
+		// M4.2b3, B1: one that waits has a row and no bytes to ask for.
+		if w.Waiting {
+			due, sent = append(due, w), append(sent, 0)
 			continue
 		}
 		// B10: one that has ended keeps its last numbers; one never read has
@@ -138,7 +166,10 @@ func (m *Shell) readUploads() {
 	}
 	m.holdUploadRows(func() {
 		for k, w := range due {
-			w.shown, w.sent, w.read = true, sent[k], now
+			w.shown = true
+			if !w.Waiting {
+				w.sent, w.read = sent[k], now
+			}
 		}
 	})
 }
@@ -165,7 +196,7 @@ func (m *Shell) syncUploads(ref roomRef, p *paneData) {
 	rows := m.writeRows(ref)
 	var b strings.Builder
 	for _, w := range rows {
-		fmt.Fprintf(&b, "%d\x00%s\n", w.Key, m.uploadWords(&w, false))
+		fmt.Fprintf(&b, "%d\x00%d\x00%s\n", w.Key, w.Place, m.uploadWords(&w, false))
 	}
 	if stamp := b.String(); stamp != p.upStamp {
 		p.ups, p.upStamp, p.dirty = rows, stamp, true
@@ -173,22 +204,24 @@ func (m *Shell) syncUploads(ref roomRef, p *paneData) {
 }
 
 // uploadItems are p's writes as items: under their message where the view
-// holds it, else at the room's bottom in the order sent (B5).
+// holds it, else at the room's bottom in the order sent (B5), the rows of one
+// message by their files' places, running, waiting and failed ones mixed
+// (M4.2b3, B3).
 func (p *paneData) uploadItems() []item {
 	var items []item
 	for k := range p.ups {
 		w := &p.ups[k]
-		it := item{key: itemKey{lastKey, postBase + int(w.Key), 0}, at: w.since, write: w, m: proto.Message{}}
+		it := item{key: bottomRow(fileAt(w.Key, w.Place)), at: w.since, write: w, m: proto.Message{}}
 		if id, err := proto.ParseLogID(w.MessageID); err == nil && p.holds(id) {
-			it.key, it.writeUnder = itemKey{id, 0, 1 + int(w.Key)}, true
+			it.key, it.writeUnder = underRow(id, fileAt(w.Key, w.Place)), true
 		}
 		items = append(items, it)
 	}
 	for _, f := range p.fails {
 		// M4.2a7, B4: where the progress row of the write was.
-		it := item{key: itemKey{lastKey, postBase + int(f.key), 0}, at: f.at, lost: f, m: proto.Message{}}
+		it := item{key: bottomRow(fileAt(f.key, f.place)), at: f.at, lost: f, m: proto.Message{}}
 		if p.holds(f.msg) {
-			it.key, it.writeUnder = itemKey{f.msg, 0, 1 + int(f.key)}, true
+			it.key, it.writeUnder = underRow(f.msg, fileAt(f.key, f.place)), true
 		}
 		items = append(items, it)
 	}
@@ -223,11 +256,17 @@ func sentWords(sent int64, total string) string {
 	return fmt.Sprintf("%d.%d", q/10, q%10)
 }
 
-// uploadWords is what a write's row says after its name (B1, B2); short is
-// B2's words in a narrow pane.
+// uploadWords is what a write's row says after its name (B1, B2; M4.2b3, B2);
+// short is B2's words in a narrow pane.
 func (m *Shell) uploadWords(w *upWrite, short bool) string {
 	if w.cancelled {
 		return "cancelling" + m.glyphs().ell // M4.2a3, B4
+	}
+	if w.waiting() {
+		if short {
+			return "waiting"
+		}
+		return "waiting its turn"
 	}
 	total := fileSize(w.Size, false)
 	if w.sent < w.Size {
@@ -259,7 +298,7 @@ func (m *Shell) uploadRowLine(w *upWrite, width int) line {
 func (m *Shell) uploadParts(w *upWrite, width int) (name sanitize.Safe, words string) {
 	name = uploadName(w.Name)
 	words = m.uploadWords(w, false)
-	if left := uploadRoom(m.glyphs().up, words, width); name.Width() > left && left < 8 && w.sent >= w.Size {
+	if left := uploadRoom(m.glyphs().up, words, width); name.Width() > left && left < 8 && (w.waiting() || w.sent >= w.Size) {
 		words = m.uploadWords(w, true)
 	}
 	return name, words

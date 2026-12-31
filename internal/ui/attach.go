@@ -809,7 +809,7 @@ func (m *Shell) postAttached(a *attachment, ref roomRef) tea.Cmd {
 	}
 	delete(m.attached, ref) // the file is the session's
 	// N108: `Try again` reads this line and posts a new message.
-	n := &uploadNote{line: "/upload " + escapePath(a.path), pasted: a.pasted}
+	n := &uploadNote{lines: []string{"/upload " + escapePath(a.path)}, pasted: a.pasted}
 	if post.ReplyTo != "" {
 		n.reply = reply
 	}

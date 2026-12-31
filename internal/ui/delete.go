@@ -82,7 +82,7 @@ func (m *Shell) discardHeld() bool {
 }
 
 // deleteKey is `d` on the selected item (B1): it asks, or says why not, or
-// drops an unsent row or a failed upload's, or cancels a running write
+// drops an unsent row or a failed upload's, or cancels a file's write
 // (M4.2a3), or does nothing on the rows that are no message.
 func (m *Shell) deleteKey() tea.Cmd {
 	it, cmd := m.allowed(actDelete)

@@ -306,8 +306,8 @@ func TestFailedUploadPlace(t *testing.T) {
 	was := m.pv.sel
 	view(card, gone, later)
 	// The nearest row to where it stood, the bottom, is the other one there.
-	nearest := itemKey{lastKey, postBase + 7, 0}
-	if m.msgMenu != nil || was != (itemKey{lastKey, postBase + 9, 0}) || m.pv.sel != nearest {
+	nearest := bottomRow(fileAt(7, 0))
+	if m.msgMenu != nil || was != bottomRow(fileAt(9, 0)) || m.pv.sel != nearest {
 		t.Errorf("menu %v, sel %v:\n%s", m.msgMenu, m.pv.sel, plainScreen(m))
 	}
 }
@@ -1066,7 +1066,7 @@ func TestFailedUploadDiscard(t *testing.T) {
 func TestFailedUploadMenu(t *testing.T) {
 	m, _ := rowShell(Options{}, 100, 30)
 	// The typed line, which `Try again` opens anew (M4.2a9, B1).
-	m.uploadNotes = map[replyCopyKey]*uploadNote{{0, 5}: {line: "/upload a.png"}}
+	m.uploadNotes = map[replyCopyKey]*uploadNote{{0, 5}: {lines: []string{"/upload a.png"}}}
 	feed(m, writeFailed(5, "general", "a.png", 0, errFull))
 	want := "a.png was not sent: the server says 413: This upload is limited to 1048576 bytes"
 	tapText(t, m, "a.png was")

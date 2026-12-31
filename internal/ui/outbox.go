@@ -68,8 +68,8 @@ type outRow struct {
 	// reply is what the post replies to (M3.4a1, B9), nil for none and
 	// for a command.
 	reply *replyDraft
-	// file is the file a post carries (M4.2a4, B16), nil for none.
-	file *client.PostFile
+	// files are the files a post carries, in order (M4.2a4, B16; M4.2b3, B8).
+	files []client.PostFile
 	// body is what the row draws as its text, when entryMessage's is not:
 	// a delete's at the room's bottom draws the message's own (M3.5a3,
 	// B7).
@@ -91,12 +91,12 @@ type sentNote struct {
 	form string // the post's format, as it was sent
 	// reply is what it replied to (M3.4a1, B9); nil for none.
 	reply *replyDraft
-	// file is the message's file (M4.2a4, B16); nil for none.
-	file *client.PostFile
+	// files are the message's files, in order (M4.2a4, B16; M4.2b3, B8).
+	files []client.PostFile
 }
 
-// postFile is the file a post's row shows, nil for none. The UI puts one
-// file in a post (M4.2b2); more are M4.2b3's.
+// postFile is the first file of a post, nil for none: the one `e` puts back.
+// The UI puts one file in a post until M4.2b5, which gives `e` them all.
 func postFile(p client.Post) *client.PostFile {
 	if len(p.Files) == 0 {
 		return nil
@@ -167,7 +167,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 		m.seq++
 		// Keyed by its message_id: the row sorts where the message will.
 		p.sent = append(p.sent, sentNote{key: itemKey{id, m.seq, 0}, at: m.clock(), id: id, room: ref.id, text: c.Post.Text, form: c.Post.Format,
-			reply: m.entryReply(i, client.OutboxEntry{Key: c.Key, Post: c.Post}), file: postFile(c.Post)})
+			reply: m.entryReply(i, client.OutboxEntry{Key: c.Key, Post: c.Post}), files: c.Post.Files})
 		if len(p.sent) > maxSent {
 			p.sent = p.sent[1:]
 		}
@@ -194,7 +194,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 type outTickMsg struct{}
 
 // outTick asks for a redraw in a second while a post of the current room
-// waits out a retry_after (its row counts down), or a write of it runs
+// waits out a retry_after (its row counts down), or a write of it runs or waits
 // (M4.2a6, B11); nil otherwise, or while one is asked for already.
 func (m *Shell) outTick() tea.Cmd {
 	if m.outTicking {
@@ -590,7 +590,7 @@ func (m *Shell) entryRow(i int, e client.OutboxEntry, now time.Time) outRow {
 	}
 	if !isCommandEntry(e) {
 		o.reply = m.entryReply(i, e) // B9: a post's row quotes its target, a command's none
-		o.file = postFile(e.Post)    // M4.2a4, B16
+		o.files = e.Post.Files       // M4.2a4, B16
 	}
 	waiting := e.RetryAt.After(now)
 	switch {
@@ -688,10 +688,15 @@ func (m *Shell) failWords(e client.OutboxEntry) string {
 		return w
 	case client.FileRefused:
 		// M4.2a4, B17 (N106).
-		w := "failed: the server doesn't take this type of file now"
+		// M4.2b3, B9: of several files, the first that does not fit is named.
+		name := ""
+		if files := e.Post.Files; len(files) > 1 && f.Place >= 0 && f.Place < len(files) {
+			name = m.cutCells(uploadName(files[f.Place].Name), maxNameCells) + ": "
+		}
+		w := "failed: " + name + "the server doesn't take this type of file now"
 		var large *proto.UploadTooLargeError
 		if errors.As(f.Limit, &large) {
-			w = "failed: too large for the server now, at most " + fileSize(large.Max, true)
+			w = "failed: " + name + "too large for the server now, at most " + fileSize(large.Max, true)
 		}
 		if e.MayBePosted {
 			w += "; it may have " + m.did(e) + " already"
@@ -776,24 +781,24 @@ func (p *paneData) outItems() []item {
 		p.sent = slices.DeleteFunc(p.sent, func(s sentNote) bool { return have[s.id] })
 	}
 	for _, s := range p.sent {
-		items = append(items, item{key: s.key, at: s.at, out: &outRow{sent: true, id: s.id, room: s.room, st: stFaint, file: s.file}, m: postMessage(s.text, s.form), reply: s.reply})
+		items = append(items, item{key: s.key, at: s.at, out: &outRow{sent: true, id: s.id, room: s.room, st: stFaint, files: s.files}, m: postMessage(s.text, s.form), reply: s.reply})
 	}
 	for k := range p.outs {
 		o := &p.outs[k]
-		key := itemKey{lastKey, postBase + int(o.e.Key), 0}
+		key := bottomRow(entryAt(o.e.Key))
 		o.under = false
 		if sv := o.e.Save; sv != nil {
 			if _, ok := p.parsed[sv.Message]; ok {
 				// M3.5a2, B10: under its message; B12 otherwise.
 				o.under = true
-				key = itemKey{sv.Message, 0, 1 + int(o.e.Key)}
+				key = underRow(sv.Message, entryAt(o.e.Key))
 			}
 		}
 		if r := o.e.React; r != nil {
 			if _, ok := p.parsed[r.Message]; ok {
 				// M3.6a2, B6: under its message; B8 otherwise.
 				o.under = true
-				key = itemKey{r.Message, 0, 1 + int(o.e.Key)}
+				key = underRow(r.Message, entryAt(o.e.Key))
 			}
 		}
 		msg := entryMessage(o.e)
@@ -860,7 +865,7 @@ func (m *Shell) outLines(p *paneData, it *item, w int) []line {
 	// M4.2a4, B16: a file without a caption has no text to draw, but its
 	// reply's quote, the body's first line (M4.2a9, B15).
 	switch text, _ := bodyText(it.m.Body); {
-	case o.file == nil || text != "":
+	case len(o.files) == 0 || text != "":
 		body = m.body(p, it, w)
 	case it.reply != nil:
 		body = m.body(p, it, w)
@@ -881,7 +886,7 @@ func (m *Shell) outLines(p *paneData, it *item, w int) []line {
 		}
 		out = append(out, l)
 	}
-	if o.file != nil {
+	if len(o.files) > 0 {
 		// Behind the row's mark, as the caption; a sent row's behind the
 		// ordinary gutter.
 		gutter, gst, fst := mark, markSt, stPlain
@@ -890,8 +895,10 @@ func (m *Shell) outLines(p *paneData, it *item, w int) []line {
 		} else if o.e.State != client.Failed {
 			fst = stFaint
 		}
-		out = append(out, line{{text: sanitize.Line(gutter + " "), st: gst, gutter: true},
-			{text: m.fileRow(o.file, max(w-2, 1)), st: fst}})
+		for k := range o.files { // M4.2b3, B8: a line for each
+			out = append(out, line{{text: sanitize.Line(gutter + " "), st: gst, gutter: true},
+				{text: m.fileRow(&o.files[k], max(w-2, 1)), st: fst}})
+		}
 	}
 	return out
 }
@@ -1089,10 +1096,11 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 	if isCommandEntry(o.e) {
 		back = cleanDraftText(o.e.Command.Text) // as typed (B3)
 	} else if f := postFile(o.e.Post); f != nil {
-		// M4.2a4, B16: the typed /upload line.
+		// M4.2a4, B16: the typed /upload line; of the first file only, as
+		// postFile says.
 		line := "/upload " + f.Name
 		if n := m.uploadNotes[replyCopyKey{m.cur.srv, o.e.Key}]; n != nil {
-			line = n.line
+			line = n.lines[0]
 		}
 		back = cleanDraftText(line)
 	} else {
