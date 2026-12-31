@@ -1,27 +1,27 @@
 {
  "date": "2026-12-31",
- "commit": "477a636663d23b3e56ee948bb9266a54fe490194",
+ "commit": "36eca0b4569cc918531cd87ae77d2a6d1438ca6d",
  "lines": {
   "ci": 1620,
-  "docs": 82474,
-  "integration": 2171,
-  "production": 69622,
+  "docs": 82796,
+  "integration": 2293,
+  "production": 69858,
   "testdata": 28512,
   "testinfra": 3288,
-  "tests": 201562,
+  "tests": 203309,
   "tooling": 22251,
   "website": 22982
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 33903,
-   "tests": 102156
+   "code": 33909,
+   "tests": 102214
   },
   {
    "path": "internal/client",
-   "code": 15008,
-   "tests": 52209
+   "code": 15238,
+   "tests": 53898
   },
   {
    "path": "internal/render",
@@ -146,7 +146,7 @@
    "internal/ui/previews.go:781,787"
   ]
  ],
- "funcs": 4092,
+ "funcs": 4106,
  "avg_cyclo": 5.33,
  "hot": [
   {
@@ -324,16 +324,16 @@
    "lines": 1433
   },
   {
-   "file": "internal/ui/shell.go",
+   "file": "internal/client/outbox.go",
    "lines": 1326
   },
   {
    "file": "internal/ui/outbox.go",
-   "lines": 1317
+   "lines": 1326
   },
   {
-   "file": "internal/client/outbox.go",
-   "lines": 1306
+   "file": "internal/ui/shell.go",
+   "lines": 1326
   },
   {
    "file": "internal/ui/previews.go",
