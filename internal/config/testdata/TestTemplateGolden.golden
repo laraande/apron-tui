@@ -75,9 +75,10 @@
 
 # "off": a picture is fetched only when you ask. "download":
 # pictures on screen in rooms you joined are fetched by
-# themselves, so p shows them at once. Whoever runs a picture's
-# address then sees your IP address and about when you read, and
-# anyone who can post there can make this computer fetch and
-# decode a file. At most 5 MiB each, and none starts once 200
-# MiB have come, until you quit.
+# themselves, so p shows them at once. "show": they are also
+# drawn there by themselves, and p closes them. Whoever runs a
+# picture's address then sees your IP address and about when you
+# read, and anyone who can post there can make this computer
+# fetch and decode a file. At most 5 MiB each, and none starts
+# once 200 MiB have come, until you quit.
 # auto_pictures = "off"

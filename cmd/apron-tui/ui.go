@@ -419,7 +419,8 @@ func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
 		AwayAfter: cfg.AwayAfter, IdleAfter: cfg.IdleAfter, ReturnLF: cfg.ReturnKey == "lf",
 		MouseOff: cfg.Mouse != nil && !*cfg.Mouse,
 		LinksOff: cfg.TerminalLinks != nil && !*cfg.TerminalLinks, UpEditsLast: cfg.UpEditsLast != nil && *cfg.UpEditsLast,
-		AutoDownload: cfg.AutoPictures == "download"} // slice M4.3a
+		AutoDownload: cfg.AutoPictures == "download" || cfg.AutoPictures == "show", // slice M4.3a
+		AutoShow:     cfg.AutoPictures == "show"}                                   // slice M4.3b
 	// docs/DESIGN.md §8.11: the record in the terminal unless notify
 	// leaves it out, the bell when notify names it; OSC 9 and 777 come
 	// with M4, and say so once.

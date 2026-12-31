@@ -91,6 +91,13 @@ idle_after = "15m"
   More:
   [Pictures that download by
   themselves](GUIDE.md#pictures-that-download-by-themselves).
+  `"show"`: they are also drawn in the room by themselves, with the same
+  limits and cost. Their rows are kept free from the start where the server
+  states the size, `p` closes them, and one you closed stays closed until you
+  open it or quit, with a few exceptions that the guide lists. `p` on a message
+  with a picture open and another held back or failed opens that one first, and
+  the next `p` closes all. More: [Pictures that open by
+  themselves](GUIDE.md#pictures-that-open-by-themselves).
   `r` in the Preferences applies a change at once; `"off"` frees what was
   loaded.
 
