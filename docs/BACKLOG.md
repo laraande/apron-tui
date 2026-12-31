@@ -12,7 +12,7 @@ entries don't conflict.
 | Section | What it holds | When it is worked |
 |---|---|---|
 | [Bugs](#bugs) | something broken | first, by severity |
-| [Before the first release](#before-the-first-release) | what 0.1.0 needs | before 0.1.0 |
+| [Before the first release](#before-the-first-release) | what 0.1.0 needs | before 0.1.0, once the member list and notifications are merged |
 | [Any time](#any-time-small-independent-of-the-milestones) | small items that wait on no milestone | whenever someone is free to |
 | [When the phone can reach the Pi](#when-the-phone-can-reach-the-pi) | checks that need that connection | once it exists |
 | [After M5](#after-m5) | larger items | after M7 (the name is older than M6 and M7) |
@@ -111,11 +111,12 @@ Entries: [backlog/bugs/](backlog/bugs/)
 ## Before the first release
 
 0.1.0 is the first release: a chat client good enough for daily use in
-rex. Nothing outside this section holds it back: all of M4.1 is
-merged, and the name stays `apron-tui`, with the OAuth `client_id`
-`io.github.laraande.apron-tui` (the user, 2026-12-31). docs/PLAN.md, "Next",
-has the order of the entries. Later versions follow M4 and M5. DESIGN.md
-§7.7 has the rules for how one version reads another's files.
+rex. It comes once all of M4 is done. Release candidates start before that,
+once notifications and the member list are merged, and the entries here are
+worked from then on (the user, 2026-12-31): docs/PLAN.md, "Next", has the
+order. The name stays `apron-tui`, with the OAuth `client_id`
+`io.github.laraande.apron-tui` (the user, 2026-12-31). Later versions follow
+M5. DESIGN.md §7.7 has the rules for how one version reads another's files.
 
 Entries: [backlog/first-release/](backlog/first-release/)
 
