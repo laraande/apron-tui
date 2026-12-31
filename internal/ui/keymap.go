@@ -391,6 +391,9 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 				}
 			}
 			m.enterSelect() // Up in an empty input (decision 1)
+			if k == "up" {
+				m.upToNeedy()
+			}
 		}
 	case actScrollUp, actScrollDown, actPageUp, actPageDown, actTop, actBottom:
 		m.scrollKey(a, k)

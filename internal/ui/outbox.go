@@ -74,6 +74,10 @@ type outRow struct {
 	// a delete's at the room's bottom draws the message's own (M3.5a3,
 	// B7).
 	body *proto.Message
+	// waits are a held row's words, `waiting for …` ("" for one not held);
+	// above: they are `the message above`.
+	waits string
+	above bool
 }
 
 // sentNote is a post that was posted while its room lacked the message
@@ -104,7 +108,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	unsaid := len(m.unsaid)
 	m.uploadEvent(i, ev) // M4.2a4, B18, B19
 	s.agreedSeen(ev)
-	s.noteNeedy()
+	s.noteNeedy(m.clock())
 	for _, e := range ev.Ended {
 		m.refusedAction(i, e) // before their bases and names are pruned
 	}
@@ -379,29 +383,41 @@ func entryMessage(e client.OutboxEntry) proto.Message {
 // postsAt are the outbox entries that show in ref's pane, in the order
 // sent. A command with no room has no row (B9), nor has a name write
 // (slice M3.1b3, B1), a leave (slice M3.1d2, B3), a join (M3.1d3, B7), or
-// a room_set, add or remove (M3.2a2, B10). Nor has one that closedWaiting
-// reports.
+// a room_set, add or remove (M3.2a2, B10), but a new thread that waits. Nor
+// has one that closedWaiting reports.
 func (m *Shell) postsAt(ref roomRef) []client.OutboxEntry {
 	if ref.srv < 0 || ref.srv >= len(m.servers) {
 		return nil
 	}
 	var out []client.OutboxEntry
 	for _, e := range m.servers[ref.srv].outbox {
-		if isNickEntry(e) || isLeaveEntry(e) || isJoinEntry(e) || isRoomSetEntry(e) || isMemberEntry(e) || isCommandEntry(e) && e.Command.RoomID == "" {
-			continue
-		}
-		if m.postRoom(ref.srv, entryRoom(e)) == ref && !m.closedWaiting(ref.srv, e) {
+		if m.rowIn(ref, e) {
 			out = append(out, e)
 		}
 	}
 	return out
 }
 
+// rowIn reports that entry e of ref's server has a row in ref's pane: see
+// postsAt. A new thread has one once noteWaiting gave it.
+func (m *Shell) rowIn(ref roomRef, e client.OutboxEntry) bool {
+	if isNickEntry(e) || isLeaveEntry(e) || isJoinEntry(e) || isMemberEntry(e) || isCommandEntry(e) && e.Command.RoomID == "" {
+		return false
+	}
+	if isRoomSetEntry(e) && !(isThreadEntry(e) && m.servers[ref.srv].cmds[e.Key].rowed) {
+		return false
+	}
+	return m.postRoom(ref.srv, m.rowRoom(ref.srv, e)) == ref && !m.closedWaiting(ref.srv, e)
+}
+
 // noteNeedy records each command that failed, or had no reply for 30 s: it
 // needs you, and from then on has a row wherever postRoom puts it, so that a
-// retry does not take the row away from under the selection.
-func (s *server) noteNeedy() {
+// retry does not take the row away from under the selection. And each new
+// thread that waits (noteWaiting); it runs at each outbox event and at each
+// change of the server's state.
+func (s *server) noteNeedy(now time.Time) {
 	for _, e := range s.outbox {
+		s.noteWaiting(e, now)
 		if n, ok := s.cmds[e.Key]; ok && (e.State == client.Failed || e.Stalled) {
 			n.needed = true
 			s.cmds[e.Key] = n
@@ -409,16 +425,29 @@ func (s *server) noteNeedy() {
 	}
 }
 
+// rowRoom is the room whose pane has the row of e, of server i (postRoom says
+// which has it once that room is gone): the room e is for, but for a new
+// thread made under a room neither joined nor open to read, the room it was
+// typed in.
+func (m *Shell) rowRoom(i int, e client.OutboxEntry) string {
+	room := entryRoom(e)
+	if n := m.servers[i].cmds[e.Key]; isThreadEntry(e) && n.from != "" && m.viewRoom(roomRef{i, room}) == nil {
+		return n.from
+	}
+	return room
+}
+
 // closedWaiting reports e, of server i, a command sent from a room open to
 // read that is closed now (not joined either) and that has never needed you:
-// no other room shows it, where it would read as typed there.
+// no other room shows it, where it would read as typed there. So too a new
+// thread typed in such a room, whether or not it needs you: it ends by itself.
 func (m *Shell) closedWaiting(i int, e client.OutboxEntry) bool {
 	// M3.10k1, B12: a write that joins first shows in its own room alone.
 	if e.Joins && m.viewRoom(roomRef{i, entryRoom(e)}) == nil {
 		return true
 	}
 	n := m.servers[i].cmds[e.Key]
-	return !n.needed && m.openRoomClosed(i, n, entryRoom(e))
+	return (!n.needed || isThreadEntry(e)) && m.openRoomClosed(i, n, m.rowRoom(i, e))
 }
 
 // openRoomClosed reports that the command n notes, of server i to room, was
@@ -433,19 +462,21 @@ func (m *Shell) openRoomClosed(i int, n cmdNote, room string) bool {
 func (m *Shell) bottomPostsAt(ref roomRef) []client.OutboxEntry {
 	var out []client.OutboxEntry
 	for _, e := range m.postsAt(ref) {
-		if e.Save != nil {
-			if held, _ := m.saveMsg(ref.srv, e); held {
-				continue
-			}
+		if !m.underMessage(ref.srv, e) {
+			out = append(out, e)
 		}
-		if e.React != nil {
-			if m.reactHeld(ref.srv, e) {
-				continue // under its message (M3.6a2, B6)
-			}
-		}
-		out = append(out, e)
 	}
 	return out
+}
+
+// underMessage reports a save or a reaction of server i drawn under its
+// message (M3.5a2, B10; M3.6a2, B6).
+func (m *Shell) underMessage(i int, e client.OutboxEntry) bool {
+	if e.Save != nil {
+		held, _ := m.saveMsg(i, e)
+		return held
+	}
+	return e.React != nil && m.reactHeld(i, e)
 }
 
 // syncOut gives ref's pane its outbox rows as of now, and marks it to be
@@ -477,6 +508,7 @@ type rowKey struct{ key, does string }
 var (
 	retryKey      = rowKey{"R", "retry"}
 	retryAboveKey = rowKey{"R", "retry the one above"}
+	retryWaitKey  = rowKey{"R", "retry the one it waits for"}
 	discardKey    = rowKey{"d", "discard"}
 	editKeyName   = rowKey{"e", "edit"}
 	editAgainKey  = rowKey{"e", "edit again"}
@@ -504,6 +536,9 @@ func (o *outRow) alsoOffer(sep string, keys ...rowKey) {
 // and the keys the mockup's smaller choices give each state.
 func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 	o := m.entryRow(i, e, now)
+	if isThreadEntry(e) {
+		m.threadRow(&o)
+	}
 	// M3.10k1, B15; M3.10k2, B14: a move or a command left in a room open to
 	// read offers only d.
 	if !joinable(e) && m.peeking(m.postRoom(i, entryRoom(e))) {
@@ -511,6 +546,14 @@ func (m *Shell) outRowOf(i int, e client.OutboxEntry, now time.Time) outRow {
 		o.offer(m.glyphs().sep, discardKey)
 	}
 	return o
+}
+
+// holderRetry is the key that retries what a held row waits for.
+func (o *outRow) holderRetry() rowKey {
+	if o.above {
+		return retryAboveKey
+	}
+	return retryWaitKey
 }
 
 // joinable reports an entry a retry can send in a room not joined, joining
@@ -523,7 +566,13 @@ func joinable(e client.OutboxEntry) bool {
 func (m *Shell) entryRow(i int, e client.OutboxEntry, now time.Time) outRow {
 	g := m.glyphs()
 	s := &m.servers[i]
+	// A held entry with no holder reads as one not held.
+	d, held := m.holderOf(i, e)
+	e.Held = held
 	o := outRow{e: e, st: stFaint, discard: true}
+	if held {
+		o.waits, o.above = m.waitsFor(i, d, e)
+	}
 	if e.Save != nil {
 		return m.saveRowOf(i, e, now, o)
 	}
@@ -568,8 +617,8 @@ func (m *Shell) entryRow(i int, e client.OutboxEntry, now time.Time) outRow {
 		o.offer(g.sep, discardKey, editKeyName)
 	case e.Held:
 		// V-UX-7: a retry acts on the head of the queue.
-		o.words, o.retry, o.edit = "waiting for the message above", true, true
-		o.offer(g.sep, retryAboveKey, discardKey, editKeyName)
+		o.words, o.retry, o.edit = o.waits, true, true
+		o.offer(g.sep, o.holderRetry(), discardKey, editKeyName)
 		if m.retryBlocked(i, e) {
 			o.retry, o.blocked = false, true
 			o.offer(g.sep, discardKey, editKeyName)
@@ -591,6 +640,9 @@ func (m *Shell) entryRow(i int, e client.OutboxEntry, now time.Time) outRow {
 		// Sending or unconfirmed: written, no answer yet. e is not offered:
 		// it may still be posted (d first).
 		o.words = "sending" + g.ell
+		if isThreadEntry(e) {
+			o.words = "creating" + g.ell
+		}
 		o.offer(g.sep, discardKey)
 	}
 	return o
@@ -995,6 +1047,9 @@ func (m *Shell) discardRow(o *outRow) tea.Cmd {
 	if may := m.mayWords(e); may != "" {
 		words += "; " + may
 	}
+	if isThreadEntry(e) {
+		m.joinFailed(m.cur.srv, e.Key) // nothing waits for its room to open
+	}
 	m.logEnded(m.cur.srv, e, m.glyphs().dash+words)
 	m.holdLink(m.cur.srv, e)
 	m.dropOut(m.cur.srv, e.Key)
@@ -1145,6 +1200,9 @@ func (m *Shell) do1(e client.OutboxEntry) string {
 	}
 	if isCommandEntry(e) {
 		return "run"
+	}
+	if isCreateEntry(e) {
+		return "be created"
 	}
 	return "be posted"
 }

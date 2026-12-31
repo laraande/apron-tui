@@ -298,8 +298,8 @@ type OutboxEntry struct {
 	// then. Between connections nothing clears it: a RetryAt in the past is
 	// a wait that is over.
 	RetryAt time.Time
-	// Held: it waits behind a post that is failed, stalled, or waiting
-	// out a retry_after (`waiting for the message above`), as of the event.
+	// Held: it waits behind a write that is failed, stalled, or waiting
+	// out a retry_after (its row says `waiting for …`), as of the event.
 	// Never behind a /join, which has no row: RetryAt is then its wait.
 	Held    bool
 	Failure *Failure

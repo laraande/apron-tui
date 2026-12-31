@@ -118,41 +118,41 @@ func (m *Shell) otherIn(i int, e client.OutboxEntry) func(client.OutboxEntry) bo
 	}
 }
 
-// queueRefusal is why a retry is refused for what e's queue holds (B9).
-func (m *Shell) queueRefusal(i int, e client.OutboxEntry) *refusal {
+// queueRefusal is why a retry is refused for what the queue of row o holds
+// (B9).
+func (m *Shell) queueRefusal(i int, o *outRow) *refusal {
+	e := o.e
 	switch {
 	case m.otherBlocks(i, e):
 		return nowRefusal("discard the failed one made as another user first")
+	case m.aheadBlocks(i, e) && e.Held && !o.above:
+		return nowRefusal("discard the move or command ahead of it first")
 	case m.aheadBlocks(i, e):
 		return nowRefusal("discard the move or command above first")
 	}
 	return nil
 }
 
-// headWaits refuses a retry of a held entry whose queue's head waits for the
-// server: it would do nothing (B9).
-func (m *Shell) headWaits(i int, e client.OutboxEntry) *refusal {
-	if !e.Held {
-		return nil
-	}
+// headWaits refuses a retry of held row o whose holder waits for the server:
+// it would do nothing (B9).
+func (m *Shell) headWaits(i int, o *outRow) *refusal {
+	d, held := m.holderOf(i, o.e)
 	now := m.clock()
-	for _, d := range m.servers[i].outbox {
-		if isNickEntry(d) || entryRoom(d) != entryRoom(e) || d.HoldsNothing {
-			continue
-		}
-		if d.State != client.Failed && d.RetryAt.After(now) {
-			return nowRefusal("the one above is sent again " + m.untilWords(d.RetryAt, now))
-		}
+	if !held || d.State == client.Failed || !d.RetryAt.After(now) {
 		return nil
 	}
-	return nil
+	which := "the one it waits for"
+	if o.above {
+		which = "the one above"
+	}
+	return nowRefusal(which + " is sent again " + m.untilWords(d.RetryAt, now))
 }
 
 // editWaits reports a post or command that e will work on again: it is
 // being sent, joining or has no reply (B7, B9).
 func (m *Shell) editWaits(o *outRow) bool {
 	e := o.e
-	if o.sent || e.Save != nil || e.React != nil {
+	if o.sent || e.Save != nil || e.React != nil || isThreadEntry(e) {
 		return false
 	}
 	if isCommandEntry(e) && m.peeking(m.postRoom(m.cur.srv, entryRoom(e))) {
@@ -199,14 +199,21 @@ func (m *Shell) retryRowShown(o *outRow) bool {
 // (B8), and whether that sends as another account.
 func (m *Shell) retryWords(o *outRow) (string, bool) {
 	i, e := m.cur.srv, o.e
+	// The session sets Held on a failed entry behind a failed head too: its
+	// row says why it failed, and names nothing it waits for.
+	held := e.Held && e.State != client.Failed
 	s := &m.servers[i]
 	at := "@" + sanitize.Ident(s.youID).String()
 	other := (e.Held || e.State == client.Failed) && m.queueOther(i, e)
+	which := "the one it waits for"
+	if o.above {
+		which = "the one above"
+	}
 	switch {
-	case e.Held && other:
-		return "Send the one above as " + at, true
-	case e.Held:
-		return "Try the one above again", false
+	case held && other:
+		return "Send " + which + " as " + at, true
+	case held:
+		return "Try " + which + " again", false
 	case e.State == client.Failed && e.Failure != nil && e.Failure.Cause == client.OtherUser && e.Failure.MadeAs != s.youID:
 		return "Send as " + at, true
 	case other:
@@ -261,7 +268,7 @@ func (m *Shell) rowRows(it *item) []msgRow {
 	if can(actCopy) {
 		add(actCopy, "Copy text", "c")
 	}
-	post := o != nil && o.e.Save == nil && o.e.React == nil && !isCommandEntry(o.e)
+	post := o != nil && o.e.Save == nil && o.e.React == nil && !isCommandEntry(o.e) && !isThreadEntry(o.e)
 	if post && can(actThreadFrom) {
 		add(actThreadFrom, "Start a thread", "t")
 	}
@@ -368,6 +375,8 @@ func (m *Shell) rowTitle(it *item) string {
 		return "your reaction"
 	case isCommandEntry(e):
 		return "your command"
+	case isThreadEntry(e):
+		return "your new thread"
 	}
 	return "your message"
 }

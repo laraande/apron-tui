@@ -901,8 +901,8 @@ func (m *Shell) reactRowOf(i int, e client.OutboxEntry, now time.Time, o outRow)
 		o.offer(g.sep, discardKey)
 	case e.Held:
 		// V-UX-7: a retry acts on the head of the queue.
-		o.words, o.retry = led("waiting for the message above"), true
-		o.offer(g.sep, retryAboveKey, discardKey)
+		o.words, o.retry = lead+": "+o.waits, true
+		o.offer(g.sep, o.holderRetry(), discardKey)
 		if m.retryBlocked(i, e) {
 			o.retry, o.blocked = false, true
 			o.offer(g.sep, discardKey)

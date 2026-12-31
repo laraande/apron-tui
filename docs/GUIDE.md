@@ -735,11 +735,23 @@ name (only `🔒` or `🔕`, or only invisible characters), it says `/thread
 sent.
 
 It waits in the outbox behind the room's unsent messages, and the bar says
-`creating #general › Deploy…`, counted in `1 unsent`; it opens and reports
-errors as `/create` does, in a box titled `not created: #general › Deploy`;
-for a server that cannot make threads it says `<server> cannot create threads:
-nothing created`, or `<server> cannot create a private thread here: nothing
-created`.
+`creating #general › Deploy…`, counted in `1 unsent`. While it waits for
+another write, a rate limit or a lost connection, it has a row, `↳ new thread:
+Deploy`, with what it waits for, at the bottom of the room it is made under. If
+that room is neither joined nor [open to read](#reading-without-joining), the
+row is in the thread you typed it in, or once you have left that one too, in
+the first of the server's rooms you have joined. A thread that joins a room
+open to read first has its row in that room alone, and while the room is closed
+and not joined only the count shows it. Only the count shows it too when you
+started it in a thread open to read that is closed now and you have left the
+room it is made under. `d` on the row discards the thread, and the bar says
+`discarded`, with `; it may still be created` or `; it may have been created`
+where the server may have it: look for the thread before you make it again.
+
+It opens and reports errors as `/create` does, in a box titled `not created:
+#general › Deploy`; for a server that cannot make threads it says `<server>
+cannot create threads: nothing created`, or `<server> cannot create a private
+thread here: nothing created`.
 If the server makes a private thread public, it is not opened, and the bar
 warns as for `/create-private`. On a server without rooms the line goes to the
 server as a command, or the bar says `<server> has no rooms`. `//thread` sends
@@ -1131,7 +1143,7 @@ The other rows have a menu too:
 | `history unavailable` while it is being tried again | `Try again`, `Mark read past them` |
 | `history unavailable` once the server keeps no history | `Mark read past them` |
 | An unsent message | a retry where one is possible, `Edit`, `Copy text`, `Start a thread`, `Copy link to message`, `Move to another room…`, `Discard` |
-| Another unsent row (an edit, a deletion, a reaction, a command) | those of the above that fit it |
+| Another unsent row (an edit, a deletion, a move, a reaction, a command, a new thread) | those of the above that fit it |
 | A message just sent | `Copy text`, `Copy link to message` |
 | A command's line | `Copy text` |
 | A [running upload's](#cancelling-an-upload) progress row | `Copy text`, `Cancel upload` |
@@ -1142,10 +1154,11 @@ and every row but an unsent one and an upload's has `Read the room again`
 last. The retry row says what it will do: `Try again`, `Send as @you` for a
 message made as another user than you are now (`Try all again as @you` where
 another one waiting in the room is), and `Try the one above again` on a message
-that waits for the one above it. What can never be done is left out; what can't
+that waits for the one above it (`Try the one it waits for again` where the row
+names something else). What can never be done is left out; what can't
 be done just now stays, and choosing it says why. `Discard` is never the first
 row. The menu's title says what the row is (`your message`, `these messages`,
-`made as @id`).
+`made as @id`, `your new thread`).
 On a gap the menu stays while its messages load, and closes when the gap is
 gone. While the chosen row sends as another account or marks read, an `Enter`
 within a second of the one that opened the menu does nothing, so a held key
@@ -2273,6 +2286,27 @@ reaction has no row: a [box](#when-the-server-refuses) says so. With `queued —
 it may have been posted already`, an earlier try got no answer, so the server
 may have it: look at the room before you send its text again.
 
+What waits behind another write says what it waits for: `waiting for your
+unsent message`, `waiting for the move to #ops`, `… an edit`, `… a deletion`,
+`… a reaction`, `… your command`, `… a new thread`, `… your /leave` (or
+`/rename`, `/topic`, `/invite`, `/remove`), or `… an unsent message` for one
+made as another user than you are now. `waiting for the message above` is only
+for the row right under that message. A move, an edit, a deletion or a
+reaction says what it is first, such as `deleting: waiting for …`, and with no
+reply `moving to #ops: no reply yet`, `saving: no reply yet` or `deleting: no
+reply yet`.
+
+A [new thread](#starting-a-thread-thread) that has to wait has a row too, `↳
+new thread: <title>`; that section says in which room. `d` discards it, and its
+[menu](#the-message-menu) has `Copy text` and `Discard` alone; `e` does nothing
+on it. The row goes once the thread is made, refused or given up, for example
+when you sign in as another user, or when no answer came in time:
+[Commands](#commands), at the ones that are dropped or fail, says when that is
+and what the status bar says then. `↑`, below, passes over the row where
+another unsent row failed or has no reply. With `up_edits_last` it passes over
+it to a message it can edit; where there is none, it selects the newest row,
+which may be the thread's.
+
 `↑` in an empty input selects the newest of them (with `up_edits_last` in
 [Settings](CONFIGURATION.md#settings), it puts that one's text back into the
 input instead, unless one failed or has no reply: the status bar then says
@@ -2495,8 +2529,9 @@ instead, press `Esc` until the badge says `MESSAGES` (the first one cancels the
 edit; a reply that came back is cancelled too), move to the message, and press
 `d`. While you edit, a line that starts with `/` is text, not a command.
 
-Until the server has the new text, a dim `saving…` row is under the message,
-which keeps its old text; if the message changed meanwhile, the row says
+Until the server has the new text, a dim `saving…` row is under the message
+(`saving: waiting for …` while something ahead holds it), which keeps its old
+text; if the message changed meanwhile, the row says
 `failed: changed meanwhile — e edit again · d discard`. A refused edit keeps
 its row and text, and holds back nothing sent after it. On a selected save row
 `d` discards it, and `e` edits again where the row offers `e edit again`. A
@@ -2512,7 +2547,8 @@ before it joins.
 In selection mode, `d` on your own message asks `Delete this message? y/N` in
 the status bar, where the server allows editing; `y` deletes it, and any other
 key says `not deleted`. A dim `deleting…` row is under the message until the
-server has made it a deleted message; `d` on that row discards the delete
+server has made it a deleted message (`deleting: waiting for …` while
+something ahead holds it); `d` on that row discards the delete
 before it is written. A delete cannot be undone once the server has it.
 
 `d` says why when it can't ask: `can't delete someone else's message`,
@@ -2531,8 +2567,8 @@ ran out, an answer apron-tui did not understand, another account) keeps a
 failed row, with `Enter retry · d discard`, or `Enter actions · d discard`
 where a retry can't help: the server no longer allows deleting, the message is
 no longer loaded, or the delete was made as another user than you are now.
-While such a delete waits in a room, no failed or held (`waiting for the
-message above`) row of that room can be retried: that would send the delete
+While such a delete waits in a room, no failed or held (`waiting for …`) row
+of that room can be retried: that would send the delete
 again as you. Discard it first. A delete whose message the room no longer shows
 has its row at the room's bottom, with the message's text dim; it can't be sent
 again, and its hint is `Enter actions · d discard`.
@@ -2548,7 +2584,8 @@ first, also when it leaves a private room.
 You may try any message: the server decides who may move what, and a
 [box](#when-the-server-refuses) says when it refuses. A dim `moving to #ops…`
 row is under the message until it has moved; `d` on it discards the move before
-it is written. You stay in the room: the message goes, and the bar says `moved
+it is written (while something ahead holds it, the row says `moving to #ops:
+waiting for …`). You stay in the room: the message goes, and the bar says `moved
 to #ops`, or `not moved: the server kept the message in #design` when the server
 answered and left it there (seen only while you stay in the room: once you
 leave, it says `moved to #ops`).
@@ -2602,7 +2639,8 @@ again, and `Backspace` past the `:` brings `1` to `5` back.
 
 A dim `adding 👍…` or `removing 👍…` row is under the message until the server
 has it, and only then does the message's row of reactions change; `d` on that
-row discards the reaction before it is written. A reaction counts as unsent.
+row discards the reaction before it is written (while something ahead holds it,
+the row says `adding 👍: waiting for …`). A reaction counts as unsent.
 
 `+` says why when it can't open the picker: `can't react to a deleted
 message`, `not connected yet`, `this server doesn't allow reactions`, `can't
@@ -2620,7 +2658,7 @@ A reaction that did not run leaves no row: a [box](#when-the-server-refuses)
 says `👍 not added` or `👍 not removed` and why. One that may have run keeps a
 failed row, with `Enter retry · d discard`, or `Enter actions · d discard`
 where a retry can't help. Until you discard it, or a retry sends it, what you
-sent after it in the room shows `waiting for the message above` and is not
+sent after it in the room says that it waits for a reaction and is not
 sent. One made as another user than you are now keeps its room's failed and
 held rows from being retried, as such a delete does: discard it first. A
 reaction whose message the room no longer shows has its row at the room's
@@ -2718,9 +2756,11 @@ while it waits.
 With no answer 30 seconds after it was sent, once the server has been heard
 from since it was sent, it is dropped, as are `/join`, `/leave`, `/create`,
 `/create-private`, `/thread`, `/rename`, `/topic`, `/invite` and `/remove`,
-which have no row either: the bar says `/join #ops: dropped, no reply in 30 s;
-the server may still do it; it is in the input history`, and a command with no
-room gets `(no room) › /help — dropped, no reply in 30 s` in the server log.
+which have no row either (but a [new thread](#starting-a-thread-thread) that
+had to wait, whose row goes with it): the bar says `/join #ops: dropped, no
+reply in 30 s; the server may still do it; it is in the input history`, and a
+command with no room gets `(no room) › /help — dropped, no reply in 30 s` in
+the server log.
 Being heard from says only that the connection was alive after the command was
 sent: one that goes silent just after still drops it. If nothing was heard
 since, it waits, and is sent again after the reconnect when that comes within

@@ -988,10 +988,11 @@ func (m *Shell) body(p *paneData, it *item, w int) []render.Line {
 	}
 	var apron bool
 	var quotes []quoteRef
-	// M3.10f, B2: not a command's row, nor the client's own notes: their
+	// M3.10f, B2: not a command's row or a waiting thread's, whose title is
+	// drawn as it will be created, nor the client's own notes: their
 	// links are a server's words about itself (its title), not a link of
 	// the pane's server to follow.
-	if !it.own && (it.out == nil || !isCommandEntry(it.out.e)) {
+	if !it.own && (it.out == nil || !isCommandEntry(it.out.e) && !isThreadEntry(it.out.e)) {
 		// M3.10m, B4, B5: a message's own links name what is quoted, not
 		// its reply quote's; an outbox row has none.
 		var found *[]quoteRef

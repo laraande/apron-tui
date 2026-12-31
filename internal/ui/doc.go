@@ -61,8 +61,9 @@
 // Before it writes, an action asks gate.go whether the session's state allows
 // it. Most writes go into the session's outbox, and come back with the next
 // OutboxChanged: posts, edits, deletes, moves, reactions and a room's
-// commands as rows of its pane (postsAt, outbox.go). The others (a new name,
-// a join, an invitation, a room's settings) have no row: they end in a
+// commands as rows of its pane (postsAt, outbox.go), and a new thread once it
+// has to wait (noteWaiting, waitrow.go). The others (a new name, a join, an
+// invitation, a room's settings, a thread made at once) have no row: they end in a
 // notice, or in the room opening. Your status, a mute and a read mark don't
 // use the outbox: "Commands from the UI" in the package comment of
 // internal/client says how they go.
@@ -248,6 +249,8 @@
 //   - msgmenu.go: the message menu that Enter opens on a message or notice.
 //   - rowmenu.go: Enter on the rows that are no message: the retry it starts
 //     and what their menu holds.
+//   - waitrow.go: what waits behind another write: its holder, the words
+//     that name it, and the row of a new thread that waits.
 //   - reply.go: replies, the reply bar and the quote over a reply.
 //   - edit.go: editing a message, and the bar of what set the draft aside.
 //   - delete.go, move.go, react.go: deleting one, moving one to another

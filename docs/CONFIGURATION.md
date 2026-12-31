@@ -52,13 +52,14 @@ idle_after = "15m"
   sent (`Ctrl+R` searches it), in MiB across all rooms: a whole number
   from 0 to 64. The default is `5`; `0` keeps none. It is in memory only
   and lost on quit; past the limit the oldest entries go.
-- `up_edits_last`: `false`, the default: `Up` in an empty input selects
-  as before (the newest row, or the first unread message in a room opened
-  at its unread line), and `e` edits a message of yours. `true`: `Up`
-  there edits your newest message in the room (or thread) instead, as `e`
-  does, or your newest unsent message; with none, where `e` would refuse,
-  or while the status bar says `↑ retry or discard`, it selects as before.
-  `r` in the Preferences applies a change.
+- `up_edits_last`: `false`, the default: `Up` in an empty input selects as
+  before (the newest row, or the first unread message in a room opened at its
+  unread line; the unsent message that failed or has no reply where the newest
+  row is a [new thread that waits](GUIDE.md#unsent-messages)), and `e` edits a
+  message of yours. `true`: `Up` there edits your newest message in the room
+  (or thread) instead, as `e` does, or your newest unsent message; with none,
+  where `e` would refuse, or while the status bar says `↑ retry or discard`, it
+  selects as before. `r` in the Preferences applies a change.
 - `ascii`: `true` draws ASCII glyphs, `false` line and other symbols,
   whatever the locale. Unset, the locale decides: ASCII when it is not
   UTF-8.

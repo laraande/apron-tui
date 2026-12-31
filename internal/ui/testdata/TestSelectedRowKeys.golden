@@ -588,7 +588,7 @@ S     -
 m     -
 enter menu: Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
 ## joined, held, live
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                             Enter actions · d discard · e edit
+hint:  MESSAGES  live · Example Chat · 2 unsent · no reply                                                                                                                  Enter actions · d discard · e edit
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 
@@ -1557,7 +1557,7 @@ S     -
 m     -
 enter menu: Edit, Copy text, Start a thread, Copy link to message, Discard
 ## reading, held, live
-hint:  MESSAGES  live · Example Chat · 1 unsent                                                                                                                             Enter actions · d discard · e edit
+hint:  MESSAGES  live · Example Chat · 2 unsent · no reply                                                                                                                  Enter actions · d discard · e edit
 r     -
 +     -
 t     note=22 not sent yet: no thread can start from it / 

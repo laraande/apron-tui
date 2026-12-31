@@ -54,7 +54,7 @@ post, sending: Edit, Copy text, Start a thread, Copy link to message, Move to an
 post, waiting: Edit, Copy text, Start a thread, Copy link to message, Move to another room…, Discard
 reaction, changed: Copy link to message, Discard
 reaction, failed: Try again, Copy link to message, Discard
-reaction, held: Try the one above again, Copy link to message, Discard
+reaction, held: Try the one it waits for again, Copy link to message, Discard
 reaction, joining: Copy link to message, Discard
 reaction, made as another: Copy link to message, Discard
 reaction, no reply: Try again, Copy link to message, Discard
