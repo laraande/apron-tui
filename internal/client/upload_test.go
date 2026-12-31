@@ -1442,8 +1442,8 @@ func TestUploadsRunAtOnce(t *testing.T) {
 	})
 }
 
-// C15: whatever the order of result, end, drop, discard and the session's
-// end, a write has at most one end, is in no later list of the running, and
+// C15, and M4.2a3's C19: whatever the order of cancel, result, end, drop,
+// discard and the session's end, a write has at most one end, is in no later list of the running, and
 // its file is closed once.
 func TestUploadOrders(t *testing.T) {
 	for seed := range uint64(60) {
@@ -1455,6 +1455,7 @@ func TestUploadOrders(t *testing.T) {
 				var keys []uint64
 				var ids []string
 				var running []*gotPut
+				cancelled := map[uint64]bool{}
 				takeAll := func() {
 					synctest.Wait()
 					for {
@@ -1476,7 +1477,7 @@ func TestUploadOrders(t *testing.T) {
 				}
 				for range 12 {
 					takeAll()
-					switch rnd.IntN(6) {
+					switch rnd.IntN(7) {
 					case 0:
 						f := newFile("data")
 						files = append(files, f)
@@ -1489,7 +1490,10 @@ func TestUploadOrders(t *testing.T) {
 						if len(running) > 0 {
 							i := rnd.IntN(len(running))
 							if rnd.IntN(2) == 0 {
-								running[i].ok(t)
+								// A cancelled one's body ends early.
+								running[i].answer <- func(_ http.ResponseWriter, r *http.Request) {
+									_, _ = io.Copy(io.Discard, r.Body)
+								}
 							} else {
 								running[i].refuse(500, "no")
 							}
@@ -1507,6 +1511,11 @@ func TestUploadOrders(t *testing.T) {
 						u.h.waitState(Live)
 					case 5:
 						time.Sleep(time.Duration(rnd.IntN(5)) * time.Second)
+					case 6:
+						if len(keys) > 0 {
+							k := keys[rnd.IntN(len(keys))]
+							cancelled[k] = u.h.s.CancelUpload(k) || cancelled[k]
+						}
 					}
 					u.serveRooms(t)
 				}
@@ -1522,6 +1531,9 @@ func TestUploadOrders(t *testing.T) {
 							t.Errorf("seed %d: %d ended twice", seed, x.Key)
 						}
 						ended[x.Key] = true
+						if x.Cancelled != cancelled[x.Key] {
+							t.Errorf("seed %d: %d cancelled %v, want %v", seed, x.Key, x.Cancelled, cancelled[x.Key])
+						}
 					}
 					for _, x := range oc.Uploads {
 						if ended[x.Key] {

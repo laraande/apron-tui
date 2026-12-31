@@ -798,10 +798,11 @@ var ErrEmptyPost = errors.New("client: a post needs text")
 // which closes it; a post that is not queued leaves it open. One with a file
 // is refused with safeget.ErrNotSecure when the server is reached by ws://
 // from another machine: as the write is built now it could not go
-// (docs/DESIGN.md §9.5), so nothing is posted for it. Slice M4.2a3 decides
-// whether an https origin in write_origins (§9.7) changes that. One with a
-// file is also refused, with ErrOutboxGone, once the outbox was adopted or
-// dropped. A post without a file is not refused then: it gets a key, and on a
+// (docs/DESIGN.md §9.5), so nothing is posted for it. Such a server takes no
+// file, also with an https origin listed in write_origins (§9.7, M5's; the
+// user, 2026-12-30). One with a file is also refused, with ErrOutboxGone, once
+// the outbox was adopted or dropped. A post without a file is not refused
+// then: it gets a key, and on a
 // session that has ended it stays in an outbox that nothing sends, unless a
 // later Adopt of that session takes it over.
 func (s *Session) Send(p Post) (uint64, error) {

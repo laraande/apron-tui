@@ -77,20 +77,20 @@ func (m *Shell) failsAt(ref roomRef) []*failedUpload {
 }
 
 // selHeader reports whether the selected message has a header (head), and
-// whether only a write's row above gives it: a running one's (given) or a
-// failed one's (red; B6).
-func (m *Shell) selHeader() (head, given, red bool) {
+// whether only a write's row above, running or failed, gives it (byRow;
+// M4.2a7, B6; M4.2a3, B2).
+func (m *Shell) selHeader() (head, byRow bool) {
 	items := m.items()
 	p := m.panes[m.cur]
 	if p == nil || len(items) == 0 || m.pv.ref != m.cur || !m.pv.hasSel {
-		return false, false, false
+		return false, false
 	}
 	k := index(items, m.pv.sel)
 	if items[k].key != m.pv.sel {
-		return false, false, false
+		return false, false
 	}
 	m.groups(p)
-	return p.grouped.head[k], p.grouped.given[k], p.grouped.red[k]
+	return p.grouped.head[k], p.grouped.byRow[k]
 }
 
 // failLines draws row f of pane p at width w (B1): red, wrapped between
