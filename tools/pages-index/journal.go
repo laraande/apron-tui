@@ -284,16 +284,20 @@ func buildJournal(now time.Time, loc *time.Location, plan *Plan, d Data) *Journa
 	return j
 }
 
-// planned maps each pull request of the plan to its row.
+// planned maps each pull request of the plan to its row, also a slice's
+// whose table is still under "## Planned:": a second lane builds those
+// before their increment is the current one.
 func planned(p *Plan) map[int]PR {
 	out := map[int]PR{}
 	if p == nil {
 		return out
 	}
 	for _, inc := range p.Increments {
-		for _, s := range inc.Slices {
-			for _, n := range s.PRs {
-				out[n] = PR{Num: n, Inc: inc.ID + s.Letter}
+		for _, list := range [][]*Slice{inc.Planned, inc.Slices} {
+			for _, s := range list {
+				for _, n := range s.PRs {
+					out[n] = PR{Num: n, Inc: inc.ID + s.Letter}
+				}
 			}
 		}
 		for _, pr := range inc.PRs {
