@@ -1,32 +1,32 @@
 {
  "date": "2026-12-31",
- "commit": "3bd3a9497dd0e651d691e739d1c39482e84f3eb1",
+ "commit": "2e137d96710ac4e66b54e0f0092f5856ffa44b9e",
  "lines": {
   "ci": 1620,
-  "docs": 80600,
+  "docs": 80823,
   "integration": 2171,
-  "production": 67547,
-  "testdata": 27826,
+  "production": 67768,
+  "testdata": 27825,
   "testinfra": 3287,
-  "tests": 193555,
+  "tests": 194720,
   "tooling": 22251,
   "website": 22983
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 32706,
-   "tests": 96583
+   "code": 32722,
+   "tests": 97166
   },
   {
    "path": "internal/client",
-   "code": 14893,
-   "tests": 51465
+   "code": 14891,
+   "tests": 51499
   },
   {
    "path": "internal/render",
    "code": 3476,
-   "tests": 5688
+   "tests": 5692
   },
   {
    "path": "cmd/apron-tui",
@@ -49,6 +49,11 @@
    "tests": 1649
   },
   {
+   "path": "internal/safeget",
+   "code": 1160,
+   "tests": 2800
+  },
+  {
    "path": "internal/proto",
    "code": 1119,
    "tests": 2055
@@ -57,11 +62,6 @@
    "path": "internal/auth",
    "code": 1005,
    "tests": 2511
-  },
-  {
-   "path": "internal/safeget",
-   "code": 957,
-   "tests": 2279
   },
   {
    "path": "internal/persist",
@@ -85,8 +85,8 @@
   },
   {
    "path": "internal/preview",
-   "code": 535,
-   "tests": 1957
+   "code": 539,
+   "tests": 1980
   },
   {
    "path": "internal/debuglog",
@@ -137,12 +137,12 @@
    "cmd/apron-tui/state.go:165,174"
   ],
   [
-   "internal/ui/autopictures.go:314,320",
-   "internal/ui/previews.go:692,698"
+   "internal/ui/autopictures.go:323,329",
+   "internal/ui/previews.go:702,708"
   ]
  ],
- "funcs": 3982,
- "avg_cyclo": 5.3,
+ "funcs": 3986,
+ "avg_cyclo": 5.31,
  "hot": [
   {
    "score": 109,
@@ -268,7 +268,7 @@
    "score": 46,
    "pkg": "ui",
    "func": "(*Shell).update",
-   "at": "internal/ui/shell.go:1104"
+   "at": "internal/ui/shell.go:1102"
   },
   {
    "score": 46,
@@ -314,7 +314,7 @@
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1301
+   "lines": 1299
   },
   {
    "file": "internal/client/outbox.go",
