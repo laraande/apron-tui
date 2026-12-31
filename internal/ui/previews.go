@@ -22,6 +22,7 @@ import (
 // file cards. An open preview is fetched only while it is in view, one ask
 // at a server at a time; its picture is kept in Shell.pictures, and Bubble
 // Tea draws it from View.Images where the finished screen shows its rows.
+// Pictures that load by themselves: autopictures.go.
 
 const (
 	// maxPreviews is the most files of a message one p opens (B2).
@@ -91,6 +92,9 @@ type openPreview struct {
 	// size is the picture's own, which the box is worked out from (B14).
 	size   image.Point
 	failed string
+	// why it was held back, when it had been, before it was opened
+	// (M4.3a, B17).
+	why string
 }
 
 // previewAsk is a server's one ask that is not cancelled (B6).
@@ -98,6 +102,10 @@ type previewAsk struct {
 	key    previewKey
 	n      uint64
 	cancel context.CancelFunc
+	// byItself: nobody asked for it, so yours cancels it (M4.3a, B8).
+	// limited: it has the limits of one that loads by itself, also once p
+	// made it yours (B9).
+	byItself, limited bool
 }
 
 // previewMsg is the answer to server srv's ask n.
@@ -106,6 +114,8 @@ type previewMsg struct {
 	n   uint64
 	p   client.Preview
 	err error
+	// bytes are those of a body that loaded by itself (M4.3a, B11).
+	bytes int64
 }
 
 // picCells marks the cells of one row of a picture's box.
@@ -119,6 +129,7 @@ type picCells struct {
 type fileRow struct {
 	key             previewKey
 	row, cols, rows int
+	url             string // of a card's row (M4.3a)
 }
 
 // stayRow holds the selected message's header on its screen row (B16),
@@ -222,12 +233,16 @@ func (m *Shell) countedFiles(p *paneData, it *item) []previewFile {
 }
 
 // previewHint is the cards' hint for files (B1): what p does with them,
-// where the fold hides none (hintShown).
+// where the fold hides none (hintShown). One that failed by itself makes it
+// `p: try again` (M4.3a, B18).
 func (m *Shell) previewHint(files []previewFile) string {
 	hint := "p: preview"
 	for _, f := range files {
 		switch o := m.previews[f.key]; {
 		case o == nil:
+			if e := m.auto[f.key]; e != nil && e.state == autoFailed {
+				hint = "p: try again"
+			}
 		case o.failed == "":
 			return "p: close"
 		default:
@@ -272,6 +287,8 @@ func (m *Shell) previewMark(p *paneData, it *item) string {
 		b.WriteString("," + strconv.Itoa(f.card))
 		if m.previews[f.key] != nil {
 			b.WriteString("o") // and on which are open
+		} else if e := m.auto[f.key]; e != nil && m.held(f.key, e) {
+			b.WriteString("h" + e.why) // M4.3a, B17
 		}
 	}
 	return b.String()
@@ -284,8 +301,13 @@ func (m *Shell) cardHints(p *paneData, it *item, rm *render.Message, hint string
 		return
 	}
 	for _, f := range files {
-		if f.card < len(rm.Cards) {
-			rm.Cards[f.card].Preview = hint
+		if f.card >= len(rm.Cards) {
+			continue
+		}
+		rm.Cards[f.card].Preview = hint
+		// M4.3a, B17: on that card alone, and never after `p: close`.
+		if e := m.auto[f.key]; e != nil && hint != "p: close" && m.previews[f.key] == nil && m.held(f.key, e) {
+			rm.Cards[f.card].Why = e.why
 		}
 	}
 }
@@ -311,7 +333,8 @@ func (u underRows) count() int {
 // cardRows is underRows for item it at width w, whose body shows its first
 // shown rows: a card past the fold is hidden with its preview (B5).
 func (m *Shell) cardRows(p *paneData, it *item, w, shown int) (u underRows) {
-	if len(m.previews) == 0 {
+	marks := m.marksCards()
+	if len(m.previews) == 0 && !marks {
 		return u
 	}
 	files := m.countedFiles(p, it)
@@ -322,7 +345,7 @@ func (m *Shell) cardRows(p *paneData, it *item, w, shown int) (u underRows) {
 	spans := p.bodies[it.key].cards
 	for _, f := range files {
 		o := m.previews[f.key]
-		if o == nil || !cardShown(spans, f.card, shown) {
+		if o == nil && !marks || !cardShown(spans, f.card, shown) {
 			continue
 		}
 		if u.cards == nil {
@@ -330,9 +353,11 @@ func (m *Shell) cardRows(p *paneData, it *item, w, shown int) (u underRows) {
 		}
 		s := spans[f.card]
 		for j := s.Start; j < s.End; j++ {
-			u.cards[j] = &fileRow{key: f.key, row: -1}
+			u.cards[j] = &fileRow{key: f.key, row: -1, url: f.url}
 		}
-		u.under[s.End-1] = m.previewRows(f.key, o, w)
+		if o != nil {
+			u.under[s.End-1] = m.previewRows(f.key, o, w)
+		}
 	}
 	return u
 }
@@ -486,7 +511,7 @@ func (m *Shell) previewKey() tea.Cmd {
 	m.holdRows(true, func() {
 		if closing {
 			for _, f := range files {
-				m.closePreview(f.key)
+				m.closeByKey(f.key)
 			}
 			return
 		}
@@ -498,8 +523,7 @@ func (m *Shell) previewKey() tea.Cmd {
 		}
 		for _, f := range files {
 			if o := m.previews[f.key]; o == nil || o.failed != "" {
-				m.previews[f.key] = &openPreview{url: f.url}
-				m.previewGen++
+				m.openCard(f)
 			}
 		}
 	})
@@ -541,7 +565,10 @@ func (m *Shell) previewStatus() string {
 
 // closePreview closes one preview: its ask is cancelled and its picture
 // freed (B9).
-func (m *Shell) closePreview(k previewKey) {
+func (m *Shell) closePreview(k previewKey) { m.closeOpen(k, true) }
+
+// closeOpen is closePreview; with free unset the picture stays kept.
+func (m *Shell) closeOpen(k previewKey, free bool) {
 	o := m.previews[k]
 	if o == nil {
 		return
@@ -552,7 +579,9 @@ func (m *Shell) closePreview(k previewKey) {
 	}
 	delete(m.previews, k)
 	m.previewGen++
-	m.pictures.Drop(k)
+	if free {
+		m.pictures.Drop(k)
+	}
 	if a := m.previewAsks[k.ref.srv]; a != nil && a.key == k {
 		a.cancel()
 		delete(m.previewAsks, k.ref.srv)
@@ -564,6 +593,11 @@ func (m *Shell) closeItemPreviews(ref roomRef, item itemKey) {
 	for k := range m.previews {
 		if k.ref == ref && k.item == item {
 			m.closePreview(k)
+		}
+	}
+	for k := range m.auto {
+		if k.ref == ref && k.item == item {
+			m.forgetAuto(k)
 		}
 	}
 }
@@ -578,6 +612,11 @@ func (m *Shell) closeServerPreviews(i int) {
 		}
 	}
 	m.closeHeld(gone)
+	for k := range m.auto {
+		if k.ref.srv == i {
+			m.forgetAuto(k)
+		}
+	}
 }
 
 // closeHeld closes gone, holding the pane's place.
@@ -665,14 +704,21 @@ func (m *Shell) gonePreviews() []previewKey {
 
 // syncPreviews hands the pictures the keys in view, when they changed, and
 // asks for the topmost preview in view that waits, where its server has no
-// ask of ours (B6, B7).
+// ask of ours (B6, B7); then, with nothing of yours waiting, for the topmost
+// picture that loads by itself (M4.3a, B7).
 func (m *Shell) syncPreviews() tea.Cmd {
 	var view []previewKey
-	if w, n := m.paneSize(); len(m.previews) > 0 && w > 0 && n > 0 && m.hasPane() && !m.loadingPane() {
+	var cards []*fileRow // of the pictures that are not open (M4.3a)
+	if w, n := m.paneSize(); (len(m.previews) > 0 || m.downloading()) && w > 0 && n > 0 && m.hasPane() && !m.loadingPane() {
 		c, top, _, _ := m.paneWindow(w, n)
 		for _, r := range c.rows[top:min(top+n, len(c.rows))] {
-			if f := r.file; f != nil && m.previews[f.key] != nil && !slices.Contains(view, f.key) {
-				view = append(view, f.key)
+			f := r.file
+			if f == nil || m.previews[f.key] == nil && !m.marksCards() || slices.Contains(view, f.key) {
+				continue
+			}
+			view = append(view, f.key)
+			if m.previews[f.key] == nil {
+				cards = append(cards, f)
 			}
 		}
 	}
@@ -680,6 +726,7 @@ func (m *Shell) syncPreviews() tea.Cmd {
 		m.previewsInView = view
 		m.pictures.SetView(view)
 	}
+	m.lookAtCards(cards)
 	// M3.12e1, B12: while the view shows a picture or its lines, the room
 	// asks for no other.
 	if m.viewer.pic.on {
@@ -688,14 +735,19 @@ func (m *Shell) syncPreviews() tea.Cmd {
 	var cmds []tea.Cmd
 	for _, k := range view {
 		o, srv := m.previews[k], k.ref.srv
-		if o.failed != "" || m.previewAsks[srv] != nil {
+		if o == nil || o.failed != "" {
 			continue
 		}
 		if _, held := m.pictures.Get(k); o.got && held {
 			continue
 		}
+		if a := m.previewAsks[srv]; a != nil && !a.byItself {
+			continue
+		}
+		m.cancelByItself(srv) // M4.3a, B8
 		cmds = append(cmds, m.askPreview(k, o.url))
 	}
+	cmds = append(cmds, m.loadByItself(cards))
 	return tea.Batch(cmds...)
 }
 
@@ -723,16 +775,26 @@ func (m *Shell) askPreview(k previewKey, url string) tea.Cmd {
 // dropped (B9). A cancel we did not ask for, the session having ended,
 // closes the preview with no words (B10).
 func (m *Shell) previewDone(msg previewMsg) {
+	m.autoBytes += msg.bytes // M4.3a, B11: also where the answer is dropped
 	a := m.previewAsks[msg.srv]
 	if a == nil || a.n != msg.n {
 		return
 	}
 	delete(m.previewAsks, msg.srv)
 	a.cancel()
+	if a.byItself {
+		m.autoDone(a.key, msg)
+		return
+	}
 	o := m.previews[a.key]
 	switch {
 	case o == nil:
-	case errors.Is(msg.err, context.Canceled) || errors.Is(msg.err, client.ErrNoPreview):
+	case a.limited && errors.Is(msg.err, client.ErrOverBytes):
+		// M4.3a, B9: asked again as yours, with the loading line standing.
+	case errors.Is(msg.err, context.Canceled):
+		m.closeHeld([]previewKey{a.key})
+		m.putAway(a.key, o.url, o.why) // M4.3a, B23
+	case errors.Is(msg.err, client.ErrNoPreview):
 		m.closeHeld([]previewKey{a.key})
 	case msg.err != nil:
 		m.holdRows(a.key.ref == m.cur, func() { o.got, o.failed = false, sanitize.Line(msg.err.Error()).String() })

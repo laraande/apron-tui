@@ -112,6 +112,9 @@ type Options struct {
 	// UpEditsLast is config.toml's up_edits_last (docs/DESIGN.md §8.14,
 	// slice M3.5a3, B9): Up in an empty input edits your newest message.
 	UpEditsLast bool
+	// AutoDownload is config.toml's auto_pictures = "download" (slice
+	// M4.3a): the pictures in view are fetched with no key.
+	AutoDownload bool
 	// LinksOff is config.toml's terminal_links = false: no address is
 	// written as a terminal link (termlinks.go, slice M3.10l, B9).
 	LinksOff bool
@@ -881,8 +884,18 @@ type Shell struct {
 	askCount       uint64
 	pictures       *client.Pictures[previewKey]
 	previewsInView []previewKey
+	// What is known of the pictures that are not open, and the bytes that
+	// loaded by themselves (autopictures.go, slice M4.3a). autoStale: a
+	// view, a list or an account changed, and all of them are looked at
+	// after this update; autoLooked counts those looked at, for the work
+	// test; autoSaid: the total's words were shown.
+	auto                map[previewKey]*autoPic
+	autoBytes           int64
+	autoStale, autoSaid bool
+	autoLooked          int
 	// cell is a cell's size in pixels, zero until the terminal said how it
-	// draws images, which it is asked at the first p that opens (B18);
+	// draws images, which it is asked at the first p that opens (B18), or
+	// when the first picture loads by itself (M4.3a, B19);
 	// noColors: the terminal has no colors (B4).
 	cell              image.Point
 	imageSupportAsked bool
@@ -899,6 +912,10 @@ type Shell struct {
 	// hasPreview and fetchPreview stand in for the sessions in tests.
 	hasPreview   func(i int, url string) bool
 	fetchPreview func(i int, ctx context.Context, url string) func() (client.Preview, error)
+	// loadsByItself stands in for the sessions' LoadsByItself in tests.
+	loadsByItself func(i int, url string) bool
+	// fetchAuto is as fetchPreview, for a picture loading by itself.
+	fetchAuto func(i int, ctx context.Context, url string) func() (client.Preview, int64, error)
 	// fetchPicture is as fetchPreview, for the view's picture.
 	fetchPicture func(i int, ctx context.Context, url string) func() (client.Preview, error)
 	// titleCleans counts the room titles cleaned for `#room_id` (M3.10d,
@@ -944,7 +961,8 @@ type Shell struct {
 // welcome screen (docs/DESIGN.md §7.1, UX-1).
 func NewShell(servers []Server, o Options) *Shell {
 	m := &Shell{opts: o, stack: []mode{modeInput}, welcome: len(servers) == 0, mouseOff: o.MouseOff, browserWait: browserWatch,
-		previews: map[previewKey]*openPreview{}, previewAsks: map[int]*previewAsk{}, pictures: client.NewPictures[previewKey]()}
+		previews: map[previewKey]*openPreview{}, previewAsks: map[int]*previewAsk{}, pictures: client.NewPictures[previewKey](),
+		auto: map[previewKey]*autoPic{}}
 	for _, s := range servers {
 		m.addServer(s)
 	}
@@ -1027,6 +1045,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.placePending()
 	m.askEmptied()        // M4.2a8, B9: after the drafts, which may hold an edit
 	m.closeGonePreviews() // M3.12c2, B10: before the pane settles
+	m.sweepAuto(prev)     // M4.3a, B23
 	m.readUploads()       // M4.2a6, B11: the rows' numbers, before the pane settles
 	m.settle()
 	if !input && m.selecting() && (m.cur != prev || m.pv.sel != sel) {

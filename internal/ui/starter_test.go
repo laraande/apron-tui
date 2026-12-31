@@ -206,6 +206,8 @@ func TestSettingsTableDefaults(t *testing.T) {
 			want = "true" // Options.MouseOff false (slice M2.4g)
 		case "terminal_links":
 			want = "true" // Options.LinksOff false (slice M3.10l)
+		case "auto_pictures":
+			want = `"off"` // Options.AutoDownload false (slice M4.3a)
 		case "return_key":
 			want = `"cr"` // Options.ReturnLF false (slice M2.3a)
 		case "up_edits_last":

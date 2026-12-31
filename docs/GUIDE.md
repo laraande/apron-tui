@@ -1208,8 +1208,10 @@ least 4 cells are left for the name. On a card that also names `p`, `o: link`
 goes before the name is cut.
 
 apron-tui fetches nothing for a card until you ask for its picture, with `p`,
-`v` or a row of the message menu ([image previews](#image-previews)). What it
-fetches then is the picture that
+`v` or a row of the message menu ([image previews](#image-previews)), unless
+`auto_pictures` is `"download"`
+([Pictures that download by themselves](#pictures-that-download-by-themselves)).
+What it fetches then is the picture that
 the server names as the preview, which may be the shared file itself; a file
 without a preview is never fetched. Other embeds are shown by their kind and
 title, as `[image: cat.png]`, and so is a file in the one-line places: the
@@ -1226,9 +1228,10 @@ A shared picture of which the server offers a preview says so on its card:
 Select the message, or a server notice, and press `p`: the pictures of its
 files are drawn under their cards, at most 40 columns wide and 12 rows high,
 in their own shape and never enlarged. `p` on the message again closes them.
-Nothing is fetched before you ask: `p`, and `Show picture in the room` or `Try
-the picture again` in the menu, fetch the pictures on screen, and `v` or `View
-picture` the one [over the whole screen](#the-picture-over-the-whole-screen).
+With `auto_pictures` at `"off"`, the default, nothing is fetched before you
+ask: `p`, and `Show picture in the room` or `Try the picture again` in the
+menu, fetch the pictures on screen, and `v` or `View picture` the one
+[over the whole screen](#the-picture-over-the-whole-screen).
 `p` fetches them one at a time for each server: one you scroll to later is
 fetched then. The server chooses what the preview is: some make a small picture,
 and others, aprond among them, name the shared file itself, which is then
@@ -1252,7 +1255,8 @@ encryption, no picture is fetched at all: `p` is there on its cards, and says
 The card's hint says what `p` does: `p: preview`, `p: close` while a picture
 of the message is drawn or loading, or `p: try again` when none is and one
 failed. The [message menu](#the-message-menu) has a row for `p`. In a
-narrow window the media type goes first, then `o: link`, then the name is
+narrow window the media type goes first, then `o: link`, then the reason
+`large` ([below](#pictures-that-download-by-themselves)), then the name is
 cut, and the hint goes where fewer than 4 cells would be left for the name.
 
 While a picture is on its way, a dim `loading the preview…` stands in its
@@ -1316,8 +1320,63 @@ apron-tui runs, they are too, unless `~/.tmux.conf` has `set -g
 allow-passthrough on` (tmux before 3.3 needs no line). With it, rex, kitty and
 Ghostty get kitty graphics, and any other terminal Sixel, if both it and tmux
 support that. The option lets every program in a tmux pane send to your terminal
-directly, as it could without tmux. apron-tui looks once, at the first `p`:
-start it again after a change, or after attaching tmux from another terminal.
+directly, as it could without tmux. apron-tui looks once, at the first `p` or
+`v`, or with `auto_pictures = "download"` when the first picture loads by
+itself, which may be before you press anything for it: start it again after a
+change, or after attaching tmux from another terminal.
+
+### Pictures that download by themselves
+
+`auto_pictures = "download"` in
+[`config.toml`](CONFIGURATION.md#settings) fetches the pictures on screen with
+no key, so that `p` draws one at once. It is `"off"` by default. It has a
+cost: whoever runs a picture's address then sees your IP address and about
+when you read, and anyone who can post in a room you joined can make this
+computer fetch and decode a file.
+
+- For now, only the pictures at the chat server's own address (scheme, host
+  and port) load by themselves. One at any other address, another port of the
+  same machine or one the server lists for its files included, waits for `p`.
+- Only in a room you joined, the first ten files of a message that have a
+  preview, those on screen, one at a time for each server, the topmost first.
+  A card under a fold is not on screen.
+- One starts only while the room counts as being read: not while the terminal
+  has lost focus or you are idle; not under the help, the switcher, the
+  Preferences, the input history, the server panel or the `v` view; not while
+  an editor is open on your text; and not before your next key in a room that
+  became current without one (at the start, or when the room you were in
+  went), or after your editor or a sign-in returned. Nor while the server's
+  connection is down. One that has started finishes.
+- Yours come first: `p` or `v` on another picture cancels the one that loads
+  by itself, which loads again later. `p` on the one that loads makes it
+  yours.
+- One that loads by itself is at most 5 MiB, and once 200 MiB have come for
+  all of them, on all servers, no other starts until you quit. The status bar
+  then says, once, `200 MiB of pictures loaded: p loads the next`, and those
+  loaded stay.
+- On screen nothing changes while one loads or once it is there. A card says
+  `p: preview · large` for one too large to load by itself (`p` then fetches
+  it, up to 20 MiB, or says `no preview: too large`). One that fails by itself
+  shows no line: the hint is `p: try again`, and `p` says why if it fails
+  again. It is not tried again by itself (but see below).
+- `p` on a picture that is loaded draws it with no request, and closing it
+  keeps it. Closing one that has not come yet keeps it from loading again
+  until you ask for it or quit (but see below).
+- What failed, was too large or was closed is forgotten, and may load by itself
+  again, after a sign-out, when another account signs in, when you leave the
+  room, when you turn the setting off and on, when its message leaves memory
+  and comes back, when the server gives the picture another address or stops
+  offering it for a while, and when pictures can't be shown for a while (ASCII
+  mode on, then off). A guest whom the server gave no token is another account
+  on each connection: there every reconnect forgets it, and a picture you
+  closed may be fetched with no key.
+- They share the 64 MiB of all pictures; one on screen is never dropped, and
+  a dropped one loads again when it is back on screen.
+
+`r` in the Preferences turns it on or off at once. Turned off, the fetch that
+runs by itself is cancelled and what was loaded is freed; open pictures stay.
+Where pictures can't be shown (no colors, ASCII mode), or from a `ws://`
+server on another machine, nothing loads.
 
 ### The picture over the whole screen
 

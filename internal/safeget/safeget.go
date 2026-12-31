@@ -59,6 +59,12 @@ type Options struct {
 	RootCAs  *x509.CertPool
 	// DialContext replaces the dialer in tests.
 	DialContext func(ctx context.Context, network, address string) (net.Conn, error)
+	// OwnAddressOnly refuses, with ErrNoPreview and no request, any address
+	// but the server's own (OwnAddress).
+	OwnAddressOnly bool
+	// Received, when set, gets the bytes of the body that came, also with
+	// an error or a cancel.
+	Received *int64
 }
 
 // Origins are the addresses that a server lists for its media (ext:media),
@@ -153,21 +159,22 @@ func (k origin) hostPort() string {
 // ErrNotSecure: the server is reached by ws:// from another machine, so
 // nothing is fetched from it.
 func Check(server, rawURL string, list Origins) error {
-	_, err := target(server, rawURL, list)
+	_, _, err := target(server, rawURL, list)
 	return err
 }
 
 // target is the URL to request for rawURL: its host and port are the
 // server's own or a listed entry's, as normalized, so what is dialed is what
-// was checked. N201: og media is loaded from the origin of the server's
-// WebSocket address and from those of ext.media.origins (ext:media), and a
-// relative URL is not resolved (§4.8.1, §5.5).
-func target(server, rawURL string, list Origins) (*url.URL, error) {
+// was checked; own says that they, and the scheme, are the server's own.
+// N201: og media is loaded from the origin of the server's WebSocket address
+// and from those of ext.media.origins (ext:media), and a relative URL is not
+// resolved (§4.8.1, §5.5).
+func target(server, rawURL string, list Origins) (u *url.URL, own bool, err error) {
 	s, err := url.Parse(server)
 	if err != nil {
-		return nil, ErrNoPreview
+		return nil, false, ErrNoPreview
 	}
-	u, err := url.Parse(rawURL)
+	u, err = url.Parse(rawURL)
 	bad := err != nil || rawURL == ""
 	var scheme string
 	switch s.Scheme {
@@ -177,40 +184,48 @@ func target(server, rawURL string, list Origins) (*url.URL, error) {
 		// http only from a loopback server (docs/DESIGN.md §9.5).
 		if !addr.IsLoopback(s.Hostname()) {
 			if bad {
-				return nil, ErrNoPreview
+				return nil, false, ErrNoPreview
 			}
-			return nil, ErrNotSecure
+			return nil, false, ErrNotSecure
 		}
 		scheme = "http"
 	default:
-		return nil, ErrNoPreview
+		return nil, false, ErrNoPreview
 	}
 	if bad || u.Opaque != "" || u.User != nil {
-		return nil, ErrNoPreview
+		return nil, false, ErrNoPreview
 	}
 	host, err := addr.Host(u.Hostname())
 	if err != nil {
-		return nil, ErrNoPreview
+		return nil, false, ErrNoPreview
 	}
 	want, err := addr.Host(s.Hostname())
 	if err != nil {
-		return nil, ErrNoPreview
+		return nil, false, ErrNoPreview
 	}
 	k := origin{u.Scheme, host, port(u, u.Scheme)}
 	switch {
 	case k.port == 0:
-		return nil, ErrNoPreview
+		return nil, false, ErrNoPreview
 	case k.scheme == scheme && k.host == want && k.port == port(s, scheme):
-		u.Host = s.Host
+		u.Host, own = s.Host, true
 	case list.counts(k, addr.IsLoopback(s.Hostname())):
 		u.Host = k.hostPort()
 	default:
-		return nil, ErrNoPreview
+		return nil, false, ErrNoPreview
 	}
 	u.Fragment, u.RawFragment = "", ""
 	// url.Parse leaves a space in the query, which breaks the request line.
 	u.RawQuery = strings.ReplaceAll(u.RawQuery, " ", "%20")
-	return u, nil
+	return u, own, nil
+}
+
+// OwnAddress reports that rawURL may be fetched and has the server's own
+// scheme, host and port. It makes no request. N201: the only address a
+// picture nobody asked for is fetched from.
+func OwnAddress(server, rawURL string, list Origins) bool {
+	_, own, err := target(server, rawURL, list)
+	return err == nil && own
 }
 
 // port is u's port, or scheme's default; 0 for one that is no port.
@@ -235,9 +250,12 @@ func port(u *url.URL, scheme string) int {
 // ctx's own error when ctx ends.
 func Get(ctx context.Context, server, rawURL string, list Origins, o Options) (body []byte, err error) {
 	defer func() { err = Redact(err) }()
-	u, err := target(server, rawURL, list)
+	u, own, err := target(server, rawURL, list)
 	if err != nil {
 		return nil, err
+	}
+	if o.OwnAddressOnly && !own {
+		return nil, ErrNoPreview
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -267,7 +285,11 @@ func Get(ctx context.Context, server, rawURL string, list Origins, o Options) (b
 	default:
 		return nil, &StatusError{Code: resp.StatusCode}
 	}
-	body, err = readBody(resp.Body, resp.ContentLength, o.MaxBytes)
+	in := &counted{r: resp.Body}
+	body, err = readBody(in, resp.ContentLength, o.MaxBytes)
+	if o.Received != nil {
+		*o.Received = in.n
+	}
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
@@ -275,6 +297,18 @@ func Get(ctx context.Context, server, rawURL string, list Origins, o Options) (b
 		return nil, failure(ctx, err)
 	}
 	return body, err
+}
+
+// counted counts the bytes read through it.
+type counted struct {
+	r io.Reader
+	n int64
+}
+
+func (c *counted) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	return n, err
 }
 
 // readBody reads a body of the stated length (-1: none stated) of at most

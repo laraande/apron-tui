@@ -23,6 +23,10 @@ type Card struct {
 	// docs/briefs/M3.12c2.md, B1, B11). A pending card shows none, and nor
 	// does View.
 	Preview string
+	// Why says why the card's picture did not load by itself, `large` and
+	// the like, after Preview and never without it (M4.3a, B17). It goes
+	// before the title is cut.
+	Why string
 }
 
 // CardSpan is the rows of one card in the lines Body returns: from Start up
@@ -56,7 +60,7 @@ func cardLines(c Card, o Options, gutter []span) ([]Line, CardSpan) {
 	g := o.glyphs()
 	view := gutter == nil
 	title := c.Title.String()
-	var typ, tail, pv string
+	var typ, tail, pv, bare string
 	if t := c.Type.String(); t != "" {
 		typ = g.cardSep + t
 	}
@@ -66,19 +70,28 @@ func cardLines(c Card, o Options, gutter []span) ([]Line, CardSpan) {
 	case !view:
 		tail = "  " + cardHint
 		if c.Preview != "" {
-			pv = "  " + c.Preview
+			bare = "  " + c.Preview
+			pv = bare
+			if c.Why != "" {
+				pv += g.cardSep + c.Why
+			}
 			tail = pv + g.cardSep + cardHint
 		}
 	}
 	var hint CardSpan
 	if !view {
-		title, typ, tail = fitCard(title, typ, tail, pv, o, gutter)
-		// M3.12c3, B3: fitCard drops pv whole or keeps it at tail's start.
-		if pv != "" && strings.HasPrefix(tail, pv) {
+		title, typ, tail = fitCard(title, typ, tail, pv, bare, o, gutter)
+		// M3.12c3, B3: fitCard drops the hint whole or keeps it at tail's
+		// start. M4.3a, B17: the reason is part of it for a tap.
+		words := strings.TrimPrefix(pv, "  ")
+		if pv != "" && !strings.HasPrefix(tail, pv) {
+			words = c.Preview
+		}
+		if pv != "" && strings.HasPrefix(tail, bare) {
 			from := spansWidth(gutter) + sanitize.StringWidth(g.file) +
 				sanitize.StringWidth(title) + sanitize.StringWidth(typ) + len("  ")
-			if to := from + sanitize.StringWidth(c.Preview); to <= o.width() {
-				hint = CardSpan{Hint: c.Preview, From: from, To: to}
+			if to := from + sanitize.StringWidth(words); to <= o.width() {
+				hint = CardSpan{Hint: words, From: from, To: to}
 			}
 		}
 	}
@@ -112,8 +125,10 @@ func cardLines(c Card, o Options, gutter []span) ([]Line, CardSpan) {
 // then the title is cut; the hint stays unless it would leave the title
 // fewer than cardTitleMin cells (B5). With pv, the hint of the previews
 // alone, `o: link` goes before the title is cut, and pv where it would
-// leave the title under cardTitleMin cells (M3.12c2, B11).
-func fitCard(title, typ, tail, pv string, o Options, gutter []span) (string, string, string) {
+// leave the title under cardTitleMin cells (M3.12c2, B11). pv may end in a
+// reason, which goes after `o: link` and before the title is cut, leaving
+// bare (M4.3a, B17).
+func fitCard(title, typ, tail, pv, bare string, o Options, gutter []span) (string, string, string) {
 	g := o.glyphs()
 	room := o.width() - spansWidth(gutter) - sanitize.StringWidth(g.file)
 	tw, tailW := sanitize.StringWidth(title), sanitize.StringWidth(tail)
@@ -125,6 +140,10 @@ func fitCard(title, typ, tail, pv string, o Options, gutter []span) (string, str
 	}
 	if pv != "" {
 		tail, tailW = pv, sanitize.StringWidth(pv)
+		if tw+tailW <= room {
+			return title, "", tail
+		}
+		tail, tailW = bare, sanitize.StringWidth(bare)
 		if tw+tailW <= room {
 			return title, "", tail
 		}
