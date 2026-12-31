@@ -981,7 +981,7 @@ What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M4.3a** `download` | `auto_pictures` with `off` and `download`, and its row in the Preferences; which pictures in view are downloaded by themselves, and in what order; the limits; an address on your own network waits for your key. `show` is not accepted yet. The mockup `docs/mockups/m4.3-pictures.html`, decisions 1 to 5 and 8 | changes M3's item 21 (the preview on `p`): with the setting on, a picture is fetched before you ask | planned | |
+| **M4.3a** `download` | `auto_pictures` with `off` and `download`, and its row in the Preferences; which pictures in view are downloaded by themselves, and in what order; the limits; an address on your own network waits for your key. `show` is not accepted yet. The mockup `docs/mockups/m4.3-pictures.html`, decisions 1 to 5 and 8 | changes M3's item 21 (the preview on `p`): with the setting on, a picture is fetched before you ask | in progress (m4/auto-pictures-download) | |
 | **M4.3b** `show` | After a, never beside the part of M4.2b that puts several files on screen. Pictures that open by themselves, the ones you closed, and the rows kept free. The same mockup, decisions 6 and 7 | changes M3's item 21: a picture opens without `p` | planned | |
 
 ## Next
