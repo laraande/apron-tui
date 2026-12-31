@@ -1,37 +1,37 @@
 {
  "date": "2026-12-31",
- "commit": "dad67395327165976bfea483f9fa647b6dff2d8c",
+ "commit": "ab8ba44dcae8851647c35157323e26d275b9f5f1",
  "lines": {
   "ci": 1620,
-  "docs": 80119,
+  "docs": 80556,
   "integration": 2171,
-  "production": 67136,
-  "testdata": 27778,
+  "production": 67547,
+  "testdata": 27826,
   "testinfra": 3287,
-  "tests": 192017,
+  "tests": 193555,
   "tooling": 22251,
   "website": 22622
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 32383,
-   "tests": 95329
+   "code": 32706,
+   "tests": 96583
   },
   {
    "path": "internal/client",
-   "code": 14872,
-   "tests": 51436
+   "code": 14893,
+   "tests": 51465
   },
   {
    "path": "internal/render",
-   "code": 3463,
-   "tests": 5637
+   "code": 3476,
+   "tests": 5688
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3359,
-   "tests": 16442
+   "code": 3360,
+   "tests": 16470
   },
   {
    "path": "internal/signin",
@@ -60,8 +60,8 @@
   },
   {
    "path": "internal/safeget",
-   "code": 935,
-   "tests": 2191
+   "code": 957,
+   "tests": 2279
   },
   {
    "path": "internal/persist",
@@ -69,14 +69,14 @@
    "tests": 1652
   },
   {
+   "path": "internal/config",
+   "code": 617,
+   "tests": 1524
+  },
+  {
    "path": "internal/sendfile",
    "code": 613,
    "tests": 843
-  },
-  {
-   "path": "internal/config",
-   "code": 607,
-   "tests": 1489
   },
   {
    "path": "cmd/apron-conform-adapter",
@@ -85,8 +85,8 @@
   },
   {
    "path": "internal/preview",
-   "code": 514,
-   "tests": 1904
+   "code": 535,
+   "tests": 1957
   },
   {
    "path": "internal/debuglog",
@@ -135,16 +135,20 @@
   [
    "cmd/apron-tui/state.go:152,161",
    "cmd/apron-tui/state.go:165,174"
+  ],
+  [
+   "internal/ui/autopictures.go:314,320",
+   "internal/ui/previews.go:692,698"
   ]
  ],
- "funcs": 3957,
- "avg_cyclo": 5.29,
+ "funcs": 3982,
+ "avg_cyclo": 5.3,
  "hot": [
   {
-   "score": 106,
+   "score": 109,
    "pkg": "ui",
    "func": "(*Shell).prefsRows",
-   "at": "internal/ui/prefs.go:263"
+   "at": "internal/ui/prefs.go:264"
   },
   {
    "score": 71,
@@ -264,7 +268,7 @@
    "score": 46,
    "pkg": "ui",
    "func": "(*Shell).update",
-   "at": "internal/ui/shell.go:1085"
+   "at": "internal/ui/shell.go:1104"
   },
   {
    "score": 46,
@@ -309,11 +313,11 @@
    "lines": 1432
   },
   {
-   "file": "internal/client/outbox.go",
-   "lines": 1282
+   "file": "internal/ui/shell.go",
+   "lines": 1301
   },
   {
-   "file": "internal/ui/shell.go",
+   "file": "internal/client/outbox.go",
    "lines": 1282
   },
   {
