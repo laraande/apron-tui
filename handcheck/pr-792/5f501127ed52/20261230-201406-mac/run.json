@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 792,
+  "head": "5f501127ed524523a028ab34450f4b700f570d80",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "dca89cee42775d76be0a48a87ea743170594082e",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-30T20:14:06-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m4.2a9.hc",
+      "sha256": "b7c051a94386cd7acb81fc0b99838d3f7c3fc7ac4d9a31ac7ce85c5b6bade400",
+      "checks": [
+        {
+          "label": "the upload fails, with a red row",
+          "result": "pass"
+        },
+        {
+          "label": "Try again asks as /upload does, and n keeps the row",
+          "result": "pass"
+        },
+        {
+          "label": "at the y a second message without the caption is posted and refused",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=792",
+  "published_by": "laraande"
+}
