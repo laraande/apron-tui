@@ -205,15 +205,15 @@ header{display:block}h1{margin:10px 0 8px}
 <dl class="facts">
 <div><dt>Current age</dt><dd><a href="#age-4" id="now">Age of Heralds (M4)</a></dd></div>
 <div><dt>Researched</dt><dd>37 of 56 techs</dd></div>
-<div><dt>Researching now</dt><dd>Send files</dd></div>
+<div><dt>Researching now</dt><dd>Send files, Pictures by themselves</dd></div>
 </dl>
 </header>
 <div class="tools">
 <input type="search" id="q" placeholder="Search techs" aria-label="Search techs" autocomplete="off">
 <div class="grp" role="group" aria-label="Show only one state">
 <button type="button" data-state="researched" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researched"/></svg>Researched 37</button>
-<button type="button" data-state="researching" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researching"/></svg>Researching 1</button>
-<button type="button" data-state="available" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-available"/></svg>Available 6</button>
+<button type="button" data-state="researching" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researching"/></svg>Researching 2</button>
+<button type="button" data-state="available" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-available"/></svg>Available 5</button>
 <button type="button" data-state="locked" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-locked"/></svg>Locked 11</button>
 <button type="button" data-state="deferred" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-deferred"/></svg>Deferred 1</button>
 </div>
@@ -500,9 +500,9 @@ header{display:block}h1{margin:10px 0 8px}
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-cart"/></svg></span>
 <span><b>Send files</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researching"/></svg>Researching 9 of 13</span></span><span class="pb" aria-hidden="true"><span style="width:69%"></span></span>
 </button>
-<button type="button" class="card available" id="n-auto-pictures" style="left:3379px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="auto-pictures" data-state="available" data-needs="preferences previews" data-unlocks="" data-find="pictures by themselves see the pictures friends share without pressing a key, once you turn it on. reading age of heralds m4.3a download m4.3b show">
+<button type="button" class="card researching" id="n-auto-pictures" style="left:3379px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="auto-pictures" data-state="researching" data-needs="preferences previews" data-unlocks="" data-find="pictures by themselves see the pictures friends share without pressing a key, once you turn it on. reading age of heralds m4.3a download m4.3a2 your own network m4.3b show">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-picture"/></svg></span>
-<span><b>Pictures by themselves</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-available"/></svg>Available</span></span>
+<span><b>Pictures by themselves</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researching"/></svg>Researching 0 of 3</span></span><span class="pb" aria-hidden="true"><span style="width:0%"></span></span>
 </button>
 <button type="button" class="card available" id="n-live-text" style="left:3379px;top:514px" tabindex="-1" aria-haspopup="dialog" data-id="live-text" data-state="available" data-needs="pane" data-unlocks="live-terminal" data-find="live text watch a message grow while a bot or a build is still writing it. reading age of heralds m4.x append embeds">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-stream"/></svg></span>
@@ -763,7 +763,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="auto-pictures">Pictures by themselves</button> <span class="s">(available)</span></li><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(available)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="auto-pictures">Pictures by themselves</button> <span class="s">(researching)</span></li><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(available)</span></li></ul>
 </template>
 <template id="t-send">
 <h2 id="ptitle">Write and send</h2>
@@ -994,7 +994,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="file-card">File cards</button> <span class="s">(researched)</span><small>PLAN.md M3.12: they hang from the file card</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="auto-pictures">Pictures by themselves</button> <span class="s">(available)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="auto-pictures">Pictures by themselves</button> <span class="s">(researching)</span></li></ul>
 </template>
 <template id="t-editing">
 <h2 id="ptitle">Easy editing</h2>
@@ -1020,11 +1020,10 @@ header{display:block}h1{margin:10px 0 8px}
 </template>
 <template id="t-auto-pictures">
 <h2 id="ptitle">Pictures by themselves</h2>
-<p class="where"><b>Available</b>, 0 of 2 parts done · Age of Heralds (M4) · Reading</p>
+<p class="where"><b>Researching</b>, 0 of 3 parts done · Age of Heralds (M4) · Reading</p>
 <p class="say">See the pictures friends share without pressing a key, once you turn it on.</p>
-<p>The plan builds M4.2 first.</p>
 <h3>Parts</h3>
-<ul><li><b>M4.3a</b> <code>download</code> <span class="s">(planned)</span></li><li><b>M4.3b</b> <code>show</code> <span class="s">(planned)</span></li></ul>
+<ul><li><b>M4.3a</b> <code>download</code> <span class="s">(in review)</span> <a href="https://github.com/laraande/apron-tui/pull/796">#796</a></li><li><b>M4.3a2</b> your own network <span class="s">(planned)</span></li><li><b>M4.3b</b> <code>show</code> <span class="s">(planned)</span></li></ul>
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="preferences">Preferences</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="previews">Image previews</button> <span class="s">(researched)</span><small>PLAN.md &#34;Next&#34;, M4.3: a setting for the pictures of M3.12</small></li></ul>
 <h3>Unlocks</h3>
