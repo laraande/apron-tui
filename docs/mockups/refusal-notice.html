@@ -61,8 +61,8 @@ code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;over
 .pane>p{font-size:14px;color:var(--mut);margin:0;padding:2px 14px 12px}
 .pane .term{border-radius:0}
 .tag{font-size:13px;border-radius:99px;padding:1px 9px;border:1px solid var(--line);color:var(--mut)}
-.pane.rec{border:2px dashed var(--acc)}
-.rec .tag{border-color:var(--acc);color:var(--ink)}
+.pane.agreed{border:2px solid var(--acc)}
+.agreed .tag{background:var(--acc);border-color:var(--acc);color:#fff}
 .bar{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0;align-items:center}
 .seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
 .seg button{font:inherit;font-size:14px;min-height:44px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer}
@@ -83,7 +83,7 @@ table.k th{font-weight:500;color:var(--mut)}
 <h1>When the server refuses</h1>
 <p class="lede">Today a move the server refuses stays in the room as unsent work. Until you discard it, what you do later in that room waits behind it: later moves, edits and deletions read as if under way, and new threads don't show at all. This page draws the fix: a box above the input says what was refused and why, and stays until you acknowledge it.</p>
 <p class="lede"><b>Decided (2026-12-30):</b> a refused move, deletion or reaction ends at once, holds nothing back and isn't counted as unsent. A refused edit keeps its row, but holds nothing back. A refused message, and anything the server hasn't answered, stay as they are.</p>
-<p class="lede"><b>Three questions are open</b>, each with a recommendation: <a href="#d1">the wording</a>, <a href="#d2">several refusals</a>, and <a href="#d3">joins, leaves and new rooms</a>.</p>
+<p class="lede"><b>Agreed (2026-12-31):</b> <a href="#d1">the wording</a> says what didn't happen, to which message, and why; <a href="#d2">several refusals</a> show one by one; and <a href="#d3">other refused commands</a>, such as joining a room, get the box too.</p>
 
 <div class="stepbar">
   <button class="nav" id="back" type="button">← Back</button>
@@ -123,8 +123,8 @@ table.k th{font-weight:500;color:var(--mut)}
 </section>
 
 <section class="sum">
-<h2>Three questions</h2>
-<p class="lede">A dashed orange frame marks what I recommend.</p>
+<h2>Three questions, answered</h2>
+<p class="lede">All three are agreed (2026-12-31); an orange frame marks the choice. The others stay to compare.</p>
 <div class="dec" id="d1"><h3>1. What does the box say?</h3><p>The reason is the server's own text. The rest is ours.</p><div class="opts" id="o1"></div></div>
 <div class="dec" id="d2"><h3>2. What do several refusals do?</h3><p>This can happen after a reconnect, when several waiting actions are answered together.</p><div class="opts" id="o2"></div></div>
 <div class="dec" id="d3"><h3>3. Do refused joins, leaves and new rooms get the box too?</h3><p>Today the status bar says it for 10 seconds, or until your next key. New threads count as new rooms here.</p><div class="opts" id="o3"></div></div>
@@ -269,7 +269,7 @@ const STEPS=[
   n:"The box is the same in every room, and names the room it is about: <code>Bob in #general</code>. Closing it here closes it everywhere."},
  {k:"Step 6 · two refusals",q:"The server refuses a move, and then a deletion.",
   o:{room:"#general",ms:[DAY,ADA,BOB,MINE],q:[MOVE,DEL]},
-  n:"One box at a time, the oldest first: <code>1 of 2</code>. This is question 2; the list is drawn there."},
+  n:"One box at a time, the oldest first: <code>1 of 2</code>. The other way, one list, is drawn under question 2."},
  {k:"Step 7 · the second one",q:"You press Enter.",t:"Enter",
   o:{room:"#general",ms:[DAY,ADA,BOB,MINE],q:[DEL],of:"2 of 2"},
   n:"The next <kbd>Enter</kbd> closes this one too. Your message was never removed, so there is nothing to put back."},
@@ -341,7 +341,7 @@ $("counts").innerHTML=[
 
 // ---- the questions ----
 const OW=44;
-const opt=(name,rec,p,L)=>'<div class="pane'+(rec?" rec":"")+'"><header><h4>'+name+'</h4><span class="tag">'+(rec?"recommended":"alternative")+"</span></header><p>"+p+'</p><div class="term"><pre>'+html(L)+"</pre></div></div>";
+const opt=(name,rec,p,L)=>'<div class="pane'+(rec?" agreed":"")+'"><header><h4>'+name+'</h4><span class="tag">'+(rec?"agreed":"alternative")+"</span></header><p>"+p+'</p><div class="term"><pre>'+html(L)+"</pre></div></div>";
 const stack=(...b)=>b.flatMap((x,i)=>i?[[],...x]:x);
 $("o1").innerHTML=
  opt("A · what, which one, why",1,"The title says what didn't happen, so a glance is enough. Then the message and its room, then the server's reason with the server's name before it, so you can tell whose words they are.",stack(box([MOVE],OW),box([DEL],OW),box([REACT],OW)))+
@@ -352,7 +352,7 @@ $("o2").innerHTML=
  opt("B · one list",0,"One Enter for all. But the box grows over the room, and a line that arrives just as you press Enter is gone before you read it.",box([MOVE,DEL],OW,"A","B"));
 const st=(t,c)=>fit([[" WRITE ","bi"],[" "+t,c]],72);
 $("o3").innerHTML=
- opt("A · yes, the box",1,"One rule for what leaves no row or line in a room. A refused thread or join is easy to miss today, as the next key you type clears it. What apron-tui itself turns down, such as a room name it doesn't know, stays in the status bar. <code>/invite</code>, <code>/remove</code>, <code>/nick</code> and changes to a room's name or topic are also refused in the status bar: say if they should follow.",box([JOIN],OW))+
+ opt("A · yes, the box",1,"One rule for what leaves no row or line in a room. A refused thread or join is easy to miss today, as the next key you type clears it. The same goes for a refused <code>/invite</code>, <code>/remove</code> or <code>/nick</code>, and for a refused change to a room's name or topic. What apron-tui itself turns down, such as a room name it doesn't know, stays in the status bar.",box([JOIN],OW))+
  opt("B · no, the status bar as now",0,"You have just typed the command, so you are probably looking. But the words go at your next key, and a phone cuts them.",[st("could not join #lab: "+JOIN.why,"wa")]);
 draw();live();
 })();
