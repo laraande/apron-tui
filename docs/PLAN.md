@@ -75,14 +75,19 @@ below). The next slice of a lane starts once the one before it there is
 merged. This order, not the tables', is the build order:
 
 - **Files:** M4.2a2, M4.2a4, M4.2a6, M4.2a7, M4.2a3, M4.2a8, M4.2a9, M4.2b1,
-  M4.2b4, M4.2b2, M4.2b3.
+  M4.2b4, M4.2b2, M4.2b3, M4.2b5.
+  Then, in the same lane (the user, 2026-12-31), **Notifications**, then
+  **Append embeds**.
 - **Input:** M4.1c, M4.1d1, M4.1d2, M4.2a5.
   Then, in the same lane, **Pictures:** M4.3a, M4.3a2, M4.3b.
   Then, in the same lane (the user, 2026-12-31), **Member list**, the lane's
-  next work: M4.4a1, M4.4a2, M4.4b1, M4.4b2. Then **Notifications**, then
-  **First release**: the release workflow with the first release candidate, and
-  on in the order that "Next" gives at "The first release". Notifications are
-  part of M4.x: they are sliced, and the slices agreed, before they start.
+  next work: M4.4a1, M4.4a2, M4.4b1, M4.4b2. Then **First release**: the
+  release workflow with the first release candidate, and on in the order that
+  "Next" gives at "The first release". The candidate waits for notifications
+  too, in the other lane.
+
+Notifications and append embeds are parts of M4.x: each is sliced, and its
+slices agreed, before it starts.
 
 M4.3a needs nothing from M4.2b and is built beside it. M4.3b is never in
 progress at the same time as the part of M4.2b that puts several files on
@@ -983,8 +988,9 @@ saves that add an `upload` to the same message are not built.
 | **a9** trying again | Right after a8, before M4.2b. `Try again` in the red row's menu opens the file again from the same path and asks as `/upload` does, or, after no answer, `shot.png may already be sent; send it again? y/N`; at the `y` the red row goes and the file is posted as a new message without the caption, only to the room it was sent to (the user, 2026-12-29 and 30) | the rest of item 6a | done; brief `docs/briefs/M4.2a9.md`; closes the rest of item 6a | #792 |
 | **b1** attach one file by drop or paste | M4.2b, split in four (the user, 2026-12-30). A paste that is only the path of an existing file, starting with `/` or `~/`, attaches it to the draft, shown above the text: a PNG, JPEG, GIF or WebP by its name and its first bytes, not behind a symlink, at once; any other file after `attach report.pdf (2.1 MB)? y/N`, whose no puts the path in as text. `Enter` sends it with the text as the caption and asks only before a join. `Backspace` at the start of the text takes it off, `Ctrl+Z` right after the paste puts the path in its place. A paste of several paths goes in as text until b3 (what rex types for a dropped file is recorded in the brief) | extends item 6a | done; brief `docs/briefs/M4.2b1.md` | #793 |
 | **b4** HEIC photos as JPEG | Right after b1. A HEIC photo attaches as a picture does and is sent as a JPEG, the right way up and without its location, date and other details, made by a tool the machine already has (`sips` on a Mac, `heif-dec` or `heif-convert` on Linux and in WSL), for `/upload` and `Try again` too. apron-tui holds and ships no HEVC code. Without a tool, or when it fails, a question says why and offers to send the file as it is (the user, 2026-12-30 and 31) | extends item 6a | done; brief `docs/briefs/M4.2b4.md` | #801 |
-| **b2** a message with several files | After b4. In the session, below the screen: one message with at most 10 files, a write for each, and the server's word and the cleanup for a message with several (the user, 2026-12-30). The files go up one after another, and all that still wait start after a minute (the user, 2026-12-31) | extends item 6a | in review; brief `docs/briefs/M4.2b2.md` | #807 |
-| **b3** several files on screen | After b2. A paste of several paths attaches them all, at most 10 in one message; `Enter` asks first when more than three are attached, since not all of them show; a progress row and a red row for each file (the user, 2026-12-30) | extends item 6a | planned | |
+| **b2** a message with several files | After b4. In the session, below the screen: one message with at most 10 files, a write for each, and the server's word and the cleanup for a message with several (the user, 2026-12-30). The files go up one after another, and all that still wait start after a minute (the user, 2026-12-31) | extends item 6a | done; brief `docs/briefs/M4.2b2.md` | #807 |
+| **b3** a row for each file | After b2. Putting several files on screen was split in two before the build, for its size (the user, 2026-12-31): this slice and b5. A message with several files shows each on a row of its own: while it is written, while it waits its turn, so that `d` can cancel it too (the user, 2026-12-31), and in red after a failure, with its own `Try again`; its unsent message lists them all. By tests alone, since nothing sends several yet | extends item 6a | in progress (m4/files-on-screen) | |
+| **b5** attach several files | Right after b3. A paste of several paths attaches them all, and a second paste adds to them, at most 10 in one message. Where one can't be sent nothing attaches and the paste goes in as text. Files that are no pictures are asked about in one question that names them, HEIC photos that can't be converted in one of their own. With more than three the last three show, under a line with the number of the others and the size of all, and `Enter` asks first. No warning that a server may not take them all, and nothing is remembered of what one refused. `e` on such an unsent message attaches the files that are still there and puts the path of a missing one in the text (the user, 2026-12-30 and 31) | extends item 6a | planned | |
 
 ## Planned: M4.3, pictures without a key
 
@@ -1021,15 +1027,16 @@ The mockup for all four is `docs/mockups/m4.4-members.html`.
   `apron-tui`, and the OAuth `client_id` stays `io.github.laraande.apron-tui`
   (the user, 2026-12-31). The order, where 2, 3 and 4 are a pull request each,
   and 6 has two, the formula's and then the README's:
-  1. the member list and the topic (M4.4), then notifications (M4.x);
+  1. the member list and the topic (M4.4), and notifications in the other
+     lane (M4.x);
   2. the release workflow, with the third-party notices, then the tag
      `v0.1.0-rc.1`, a GitHub pre-release. A later candidate is tagged when the
      user wants one;
   3. the line that says a newer version is out; it never announces a
      candidate;
   4. our glyphs with `RUNEWIDTH_EASTASIAN`;
-  5. the rest of M4: append embeds, then terminal embeds, and in the other
-     lane what is left of M4.2;
+  5. the rest of M4: append embeds, in the other lane right after
+     notifications, then terminal embeds;
   6. the tag `v0.1.0`, the Homebrew formula, an install on the Mac and the
      Pi, and the README, which says how to install it once that works. Before
      the tag, the user says whether the repository moves to an organization
@@ -1090,12 +1097,13 @@ The mockup for all four is `docs/mockups/m4.4-members.html`.
   The list shows people only. A room's topic, its `description`, was to stand
   above them; it gets its own command instead: `/topic` alone shows it, where
   until then it clears it, and `/topic -delete` clears it, as in irssi. Four
-  slices, agreed the same day, all before notifications: **a1**, **a2**,
+  slices, agreed the same day: **a1**, **a2**,
   **b1** and **b2**, above. a1 takes the split of `(*Store).applyDelivery`
   (`docs/backlog/any-time/named-steps-in-four-long-functions.md`).
 - **M4.x** Notifications; append embeds, with `actions` embeds; VT pre-filter
   and terminal embeds. They are built in this order (the user, 2026-12-31;
-  "The first release", above). There is no mockup of notifications yet.
+  "The first release", above), dealt to the lanes as "Two lanes" says.
+  There is no mockup of notifications yet.
   The append embeds slice opens with a refactor: an item's rows made once
   (`docs/health/2026-12-28-m3.md`, #5).
 - **M5** `pipe`, `send` and `login --qr`.
