@@ -32,9 +32,10 @@ All in `internal/ui/waitrow_test.go`, and all fail at the brief commit.
   deletion and a reaction with no reply, name what they wait for.
 - `TestNoReplyRowSaysWhat`: a move, an edit and a deletion with no reply say
   which they are.
-- `TestWaitingThreadHasARow`: a held new thread has a row right under the
-  refused message, which offers `d discard` alone; it stays while the thread is
-  sent, and goes when the entry leaves the outbox.
+- `TestWaitingThreadHasARow`: a held new thread has a row under the refused
+  message, with the blank row every unsent row has above it, which offers `d
+  discard` alone; it stays while the thread is sent, and goes when the entry
+  leaves the outbox.
 
 ```
 waitrow_test.go:80: no row "deleting: waiting for the move to #ops":
@@ -90,8 +91,13 @@ none until the session's next event (planner, 2026-12-31).
   reply holds no more once the connection drops (`outboxLost`), and what waited
   behind it then reads as today, `… (offline)`.
 - **F6** A new thread that waits has a row at the bottom of the room it is
-  made under (its `Room`: from inside a thread, that thread's parent), in the
-  order made, drawn as an unsent message: your name, the state's words, and
+  made under (its `Room`: from inside a thread, that thread's parent). Where
+  that room is neither joined nor open to read, the row is in the room the
+  thread was typed in (user, 2026-12-31), and where that is gone too, in the
+  server's first room; typed in a room open to read that is closed now, it has
+  none, as a command has none (planner, 2026-12-31). It is in the order made,
+  with a blank row above, as any unsent row (planner, 2026-12-31: the mockup),
+  drawn as an unsent message: your name, the state's words, and
   `↳ new thread: pager rota` behind `┆` (in ASCII `-> new thread: …` behind
   `.`). The title is drawn as plain text, never as markdown.
 - **F7** It has the row from when it is held, waits out a `retry_after`, or is
@@ -115,7 +121,10 @@ none until the session's next event (planner, 2026-12-31).
   newest row that does instead of the thread's, or the hint would lead to a
   row where `d` drops the thread. With `up_edits_last` Up edits the newest row
   it can, passing over the thread's as over a reaction; where a row needs you
-  it selects, as said (planner, 2026-12-31).
+  it selects, as said (planner, 2026-12-31). This is for the key Up alone: a
+  tap, the wheel, Shift+Up, PgUp and Esc from the input start at the newest
+  row, as today, and never move the view to the row that needs you (planner,
+  2026-12-31).
 - **F9** Where a held row offers a retry of its holder and doesn't say `the
   message above`, the words name no "above": the menu says `Try the one it
   waits for again` and `Send the one it waits for as @you`, the refusals `the
@@ -162,7 +171,7 @@ A waiting thread's row against the keys:
 | sending, unconfirmed, no reply | discards, `discarded; it may still be created` (F8) | the menu (F8) | nothing (F8) | copies the title (F8) | the same (F8) |
 | queued again with `MayBePosted` | discards, `discarded; it may have been created` (F8) | the menu (F8) | nothing (F8) | copies the title (F8) | the same (F8) |
 | it leaves the outbox while selected | as today: the selection goes to the nearest row | as today | as today | as today | as today |
-| its menu open as it leaves | as today for a row that goes: `no longer possible` (`chooseRow`) | as today | as today | as today | as today |
+| its menu open as it leaves | as today for a row that goes: the menu closes, and says nothing (`checkMsgMenu`) | as today | as today | as today | as today |
 
 Orders of events:
 
@@ -173,7 +182,10 @@ Orders of events:
 | `d` on the thread as its result comes | made first: `d` finds nothing, as today (`discardPost`); discarded first: the late result is dropped, as today |
 | the holder is retried and refused again | held again by the same one: the same words (F1) |
 | the holder's message comes to be loaded or unloaded | its words don't change (F1), but `the message above` may (F2) |
-| the room the thread is made under is left while it waits | its row goes to the server's first room, as a message's does (`postRoom`) |
+| the room the thread is made under is left while it waits | its row goes to the room it was typed in, or where that is gone too, to the server's first room, as a message's does (F6) |
+| the room it is made under, not joined before, is joined or opened to read while it waits | its row goes there (F6) |
+| the room it was typed in is left while it waits, the one it is made under not joined | its row goes to the server's first room (F6) |
+| it was typed in a room open to read, closed while it waits, the one it is made under not joined | no row anywhere, as for a command (`closedWaiting`); it counts (F6) |
 | a room open to read is closed while a thread that joins it waits | no row anywhere, as for a message (`closedWaiting`); it counts |
 | the connection drops with a thread queued, and no outbox event comes | the state change gives it its row (F7) |
 
@@ -214,12 +226,12 @@ Orders of events:
 | C5 | A holder discarded with two entries behind it, and a holder that ended: the words of the next event, and between the two those of an entry not held | F1 | test |
 | C6 | `no reply yet` with what it is, under the message and at the room's bottom | F4 | test |
 | C7 | The thread's row comes when held, rate limited, and queued or unconfirmed offline (also with no outbox event at the drop), not behind a message being sent, not for a thread sent at once; it stays through each later state, with the words of F7, and goes when made, refused, dropped or another user signs in | F7 | test |
-| C8 | From inside a thread, the row is in the parent's room; its room left, in the server's first; in a room open to read, in that room alone | F6 | test |
-| C9 | Each cell of the thread row's key table; Up with a refused message and a waiting thread under it selects the message, with `up_edits_last` too | F8 | test |
+| C8 | From inside a thread, the row is in the parent's room; its room left, or never joined, in the room it was typed in, and with that gone too in the server's first; in a room open to read, in that room alone; `the message above` is right there too, with an unsent message of the room it was typed in before it | F6 | test |
+| C9 | Each cell of the thread row's key table; Up with a refused message and a waiting thread under it selects the message, with `up_edits_last` too; a tap, a wheel step and PgUp from the input, with the message out of view above, don't jump to it | F8 | test |
 | C10 | The bar has no `↑ retry or discard` for a thread's row; `d` leaves nothing that opens a room later | F8 | test |
 | C11 | A title with markdown, controls, ESC, bidi marks or 300 characters, as `t` can take from a server's message, and a hostile room title in `the move to …`, are drawn plain, sanitized and within the pane | F1; F6 | test |
 | C12 | The menu's and refusals' words for a held row that says `the message above`, and for one that doesn't | F9 | test |
-| C13 | Goldens of steps 8 and 10 at 44 and 100 columns, step 8 in ASCII too, and a thread's menu at 44 | F1; F3; F4; F6; F8 | golden |
+| C13 | Goldens of steps 8 and 10 at 44 and 100 columns, step 8 in ASCII too, and a thread's menu at 44; the thread's row has its blank row above | F1; F3; F4; F6; F8 | golden |
 | C14 | The counts, and Ctrl+C's question, are what they were | F10 | test |
 | C15 | A new scenario: a rate limited message, then a reaction to an older one and `/thread pager rota`; each says what it waits for, and `d` takes the thread's row away | F1; F3; F6; F8 | hc fix-waiting-rows-say-why.hc |
 | C16 | `m2.3b2.hc` and `m4.1e4.hc` still pass, their words changed only where F1, F2 or F9 says so | F2; F9 | hc m4.1e4.hc |
