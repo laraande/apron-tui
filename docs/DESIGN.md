@@ -2212,10 +2212,11 @@ cancelled, and whether the whole file had been taken.
 
 On screen (slice M4.2a4, `docs/briefs/M4.2a4.md`), its row, unsent or posted
 and not yet in the room, draws the caption and under it `▤ shot.png (2.1
-MB)`, the line alone without a caption; `e` puts the typed `/upload` line and
-the reply back, and a copy takes the row as drawn. The UI drops the outbox of
-a session that no new one adopts, after that session's last state, so that
-its files are closed.
+MB)`, the line alone without a caption (under its reply's quote, where it has
+one, slice M4.2a9); `e` puts the typed `/upload` line and the reply back, and
+a copy takes the caption and the file's line, without the quote. The UI drops
+the outbox of a session that no new one adopts, after that session's last
+state, so that its files are closed.
 
 - Before each write, and before the join of one that joins first, the
   connection is looked at. Without `embed:upload` it fails with a cause of
@@ -2231,7 +2232,8 @@ its files are closed.
   waits, 2 s at most in all, to tell how each ended before the last state;
   the end of the program stops it and waits for nothing.
 - `OutboxChanged` lists the writes that run and those that ended since the
-  last event; the bytes sent are asked for by key and send no event.
+  last event; the bytes sent are asked for by key and send no event. An end
+  names the user whose entry the post was as its result came (slice M4.2a9).
 
 ### 5.5 Reconnect
 
@@ -4035,7 +4037,8 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     in the draft of the room left. The cursor is placed only when the release
     finds in the cell the place in the same text that the press found: when the
     text, the room or the rows in view changed between them, or the press came
-    right after a message's menu closed by itself, the tap only goes back to the
+    right after a message's menu, or the question of `Try again` (D§8.7,
+    "Sending a file", step 8), closed by itself, the tap only goes back to the
     input. With a completion list, a question or an overlay open at the press or
     at the release, it does nothing. No hint names the tap, and there is no
     double tap or drag;
@@ -4174,7 +4177,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Selection | `MESSAGES` | `Esc` or `Up` in an empty input (unless `up_edits_last`, D§8.3) | `Esc`, `i`; `Down` on the last row it stops on, or in a room with no row to select (slice M4.1a1) | The selected row has a `▶` marker. `j`, `Shift+Down`, `Space`, `PgDn`, `G` and the wheel stay on the last row; with the mouse capture off, a terminal that sends the wheel as arrow keys leaves by it as by `Down` |
 | Sidebar cursor | `ROOMS` | `Left` or `h` in selection, with a sidebar | `Enter`, `1`–`9` (switch, then selection mode in the new room); `Right`, `l` (back to selection); `Esc`, `i` (the input) | D§8.4. Over selection mode; the selected message's `▶` is dim meanwhile. A switch keeps the mode it came from, and the cursor counts as selection (slice M2.4h, `docs/briefs/M2.4h.md`) |
 | Completion popup | (as below it) | typing `/`, `@`, `#`, `:`; `Tab` on such a word, or in the path of `/upload` | `Esc`, a choice | A list right above the input, at the word's column, that completes the text from its trigger to the cursor; not a mode on the stack: the badge stays `WRITE` (`COMMANDS` in the command line, below) and its keys come before the binding table. Built: `/` with the commands that run in apron-tui (slice M3.1c1, `docs/briefs/M3.1c1.md`), `#` with the current server's rooms (slice M3.1c2, `docs/briefs/M3.1c2.md`) and `:` with the emoji names (slice M3.1c3, `docs/briefs/M3.1c3.md`); the server's commands are c4's, `@` f's; the path of `/upload` is M4.2a5's (D§8.8), opened by `Tab` alone |
-| Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4) or with a file being written, `/upload` (D§8.7; slice M4.2a4, `docs/briefs/M4.2a4.md`), large paste, multi-line copy, a message or a reaction (slice M3.10k3, `docs/briefs/M3.10k3.md`), an edit, a deletion or a new thread (slice M3.10k2, `docs/briefs/M3.10k2.md`) that joins a room open to read first (D§5.4), `/leave` in a private room or a thread of one (D§8.7), `/invite` and `/remove` of a person found by a name that is not their `user_id` (D§8.15) | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is shortened first, where it has a shorter form (a notice's: slice M3.10c), is kept over the question's long part, and goes where even the short question leaves no room. A short question still too wide is cut at its end, but the `/invite` and `/remove` one cuts its ID instead (D§8.15). Other keys do nothing while it asks; `Ctrl+C` still quits (the `/leave` question of a private room is the exception: any key but `y` answers no, `Esc` and `Ctrl+C` too, but a `\n` that is not Return does nothing; slice M3.1d2, B4; so do the delete's, the join's (slice M3.10k3, `docs/briefs/M3.10k3.md`), the copy's (slice M3.10a1), the `/upload` and the `/invite` and `/remove` question; the join's, the copy's, the `/upload` and the `/invite` and `/remove` one also drop keys for their first 500 ms, `Ctrl+C` aside, as the insecure-connection question does). The join question cuts the room's name so that `y/N` shows, and the `/upload` one the file's and the room's |
+| Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4) or with a file being written, `/upload` (D§8.7; slice M4.2a4, `docs/briefs/M4.2a4.md`), a failed upload's `Try again` (D§8.7; slice M4.2a9, `docs/briefs/M4.2a9.md`; its question is as `/upload`'s in all that follows), large paste, multi-line copy, a message or a reaction (slice M3.10k3, `docs/briefs/M3.10k3.md`), an edit, a deletion or a new thread (slice M3.10k2, `docs/briefs/M3.10k2.md`) that joins a room open to read first (D§5.4), `/leave` in a private room or a thread of one (D§8.7), `/invite` and `/remove` of a person found by a name that is not their `user_id` (D§8.15) | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is shortened first, where it has a shorter form (a notice's: slice M3.10c), is kept over the question's long part, and goes where even the short question leaves no room. A short question still too wide is cut at its end, but the `/invite` and `/remove` one cuts its ID instead (D§8.15). Other keys do nothing while it asks; `Ctrl+C` still quits (the `/leave` question of a private room is the exception: any key but `y` answers no, `Esc` and `Ctrl+C` too, but a `\n` that is not Return does nothing; slice M3.1d2, B4; so do the delete's, the join's (slice M3.10k3, `docs/briefs/M3.10k3.md`), the copy's (slice M3.10a1), the `/upload` and the `/invite` and `/remove` question; the join's, the copy's, the `/upload` and the `/invite` and `/remove` one also drop keys for their first 500 ms, `Ctrl+C` aside, as the insecure-connection question does). The join question cuts the room's name so that `y/N` shows, and the `/upload` one the file's and the room's |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+O`; `Ctrl+K` with no text after the cursor, or outside the input | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
 | Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft), `Ctrl+O` or `Ctrl+K` (the draft stays; the switcher opens in its place) | The switcher's box, D§8.3 |
@@ -4221,16 +4224,18 @@ of slice M4.1d2, does nothing after it (D§8.3, "The input").
 
 - **`Ctrl+C` is always "quit"**, in every mode and with any overlay open. It
   asks first when the outbox is not empty (D§5.4) or a file is being written
-  (D§8.7). It never closes an overlay; `Esc` does. Two exceptions: while your
+  (D§8.7). It never closes an overlay; `Esc` does. Three exceptions: while your
   editor runs, the Preferences' (`e`) or the input's (`Ctrl+X` `Ctrl+E`,
   `Ctrl+G`; slice M4.1d2), the editor gets the `Ctrl+C`, and apron-tui
-  stays; and at a question that any key but `y` answers no (a copy's, a
-  delete's, `/invite`'s and `/remove`'s, `/upload`'s, `/leave`'s about a
-  private room or a thread of one, and the one before a message, a reaction, an
-  edit, a deletion or a new thread joins a room open to read, slices M3.10k3
-  and M3.10k2, `docs/briefs/M3.10k2.md`: the Confirm row above), `Ctrl+C`
-  answers no too, at once (a `\n` that is not Return does nothing; slice
-  M3.1d2, B4).
+  stays; at a question that any key but `y` answers no (a copy's, a
+  delete's, `/invite`'s and `/remove`'s, `/upload`'s and a failed upload's
+  `Try again`'s, `/leave`'s about a private room or a thread of one, and the
+  one before a message, a reaction, an edit, a deletion or a new thread joins a
+  room open to read, slices M3.10k3 and M3.10k2, `docs/briefs/M3.10k2.md`: the
+  Confirm row above), `Ctrl+C` answers no too, at once (a `\n` that is not
+  Return does nothing; slice M3.1d2, B4); and for half a second after the
+  question of `Try again` closed by itself it does nothing (D§8.7, "Sending a
+  file", step 8; slice M4.2a9).
 - `Ctrl+O` or `Ctrl+K` while the switcher is open closes it.
 - Selection can land on every row, also pending rows, local notices, and gap
   rows. `Up` in an empty input selects the bottom row, which is a pending or
@@ -5047,7 +5052,8 @@ one above as @you`), `Mark read past them`, `Edit` or `Edit again`, `Copy text`,
 `Read the room again`; what can never be done is left out, what is refused only
 for now says why. The title is `these messages`, `your message`, `your edit`,
 `your deletion`, `your move`, `your reaction`, `your command`, `your upload`
-(a failed upload's row, slice M4.2a7: `Copy text` and `Discard` alone; a running
+(a failed upload's row, slice M4.2a7: `Copy text` and `Discard`, and before
+them `Try again`, slice M4.2a9, D§8.7 step 8; a running
 one's, slice M4.2a3: `Copy text` and `Cancel upload` alone) or `made as @<id>`.
 A gap's menu stays with the gap while its pages land; it closes when the row is
 gone or a row of another kind stands under its key. While the chosen row sends
@@ -5448,18 +5454,18 @@ other machine does not. A path that is not found says so, with the host name:
    from the server` when none came, red, where the progress row stood (under
    the message, else at the room's bottom; in the server's first room, naming
    the room, once the room is gone), in the UI's memory only, until `d`
-   discards it without a question, the server shows the file after all (step
-   7), the user signs in as another, a new session cannot take the old outbox
-   over (a failed `Adopt`) or apron-tui ends. The
-   selection takes it; `d`, `Enter` (the menu: `Copy text`, `Discard`), a
-   second tap, `c` and `y` act on it, and no other key does. The status bar
-   counts it in `1 failed` and says the failure only when the row's first line
-   is not on screen, when the session's end stopped the write, or when the
-   write's end closed the quit question; several said together are `2 uploads
-   failed; the last: …`, counting those alone (a narrow bar cuts the names
-   first). Quitting with a write running asks `quit and stop 1 upload? y/N`,
-   with unsent messages `quit, drop 2 unsent and stop 1 upload? y/N` (slice
-   M4.2a4).
+   discards it without a question, a `Try again` posts its file anew (step 8),
+   the server shows the file after all (step 7), the user signs in as another,
+   a new session cannot take the old outbox over (a failed `Adopt`) or
+   apron-tui ends. The selection takes it; `d`, `Enter` (the menu: `Try
+   again`, step 8, `Copy text`, `Discard`), a second tap, `c` and `y` act on
+   it, and no other key does. The status bar counts it in `1 failed` and says
+   the failure only when the row's first line is not on screen, when the
+   session's end stopped the write, or when the write's end closed the quit
+   question; several said together are `2 uploads failed; the last: …`,
+   counting those alone (a narrow bar cuts the names first). Quitting with a
+   write running asks `quit and stop 1 upload? y/N`, with unsent messages
+   `quit, drop 2 unsent and stop 1 upload? y/N` (slice M4.2a4).
    The connection can drop and come back meanwhile: the `PUT` is a separate
    HTTP request and goes on.
 7. **The server's word** (slice M4.2a8, `docs/briefs/M4.2a8.md`). A write
@@ -5489,12 +5495,26 @@ other machine does not. A path that is not found says so, with the host name:
    failure row, and the server drops the embed in time (§4.8.3). `pipe`'s
    delete-and-post-again (D§8.12) is not used for a retry: it would leave a
    tombstone and notify the mentioned users a second time.
-   **Trying a failed upload again** (slice M4.2a9, not built yet; the user,
-   2026-12-29 and 30): `Try again` in the failure row's menu opens the file
-   again from the same path and asks as `/upload` does, or, after no answer,
-   `shot.png may already be sent; send it again? y/N`; at the `y` the failure
-   row goes and the file is posted as a new message without the caption, also
-   where the caption stayed in the first one.
+   **Trying a failed upload again** (slice M4.2a9, `docs/briefs/M4.2a9.md`;
+   the user, 2026-12-29 and 30). `Try again` is the first row of the failure
+   row's menu (`Try again as @<id>` where your user ID is not the one the file
+   was sent as, and then an `Enter` held from opening the menu does not choose
+   it). It goes only to the room or thread the message was sent to; where that
+   is gone, or `/upload` would refuse, it says why and opens nothing. Else it
+   opens the file anew from the path as first typed, off the UI's loop, with
+   the checks of step 1, and asks as `/upload` does, or, after a write with no
+   answer and after one that the session's end stopped with the whole file
+   taken, `shot.png may already be sent; send it again? y/N`. The question
+   opens only with the messages on top; leaving the room or going back to the
+   input ends the look. There is one look at a time, `/upload`'s among them.
+   At the `y`, once the outbox took the post, the failure row goes and the file
+   is posted as a new message: no text, no mentions, the first one's
+   `reply_to`, also where the caption stayed in the first one. A file that came
+   after all before the `y` ends the look and closes the question, and for half
+   a second the keys and taps meant for it do nothing, as after a menu that
+   closed by itself (D§8.6), nor does `Ctrl+C`; after the `y`, the status bar
+   says `the first shot.png was sent after all`, and nothing is cancelled or
+   deleted.
 9. **What is left behind** (slice M4.2a8, `docs/briefs/M4.2a8.md`; the
    user, 2026-12-30). A message with no text (white space is text) and
    nothing in its embeds but this upload, without a `url`, is deleted by

@@ -1065,6 +1065,8 @@ func TestFailedUploadDiscard(t *testing.T) {
 // read too; a tap selects and a second opens it; the hint; the copy.
 func TestFailedUploadMenu(t *testing.T) {
 	m, _ := rowShell(Options{}, 100, 30)
+	// The typed line, which `Try again` opens anew (M4.2a9, B1).
+	m.uploadNotes = map[replyCopyKey]*uploadNote{{0, 5}: {line: "/upload a.png"}}
 	feed(m, writeFailed(5, "general", "a.png", 0, errFull))
 	want := "a.png was not sent: the server says 413: This upload is limited to 1048576 bytes"
 	tapText(t, m, "a.png was")
@@ -1073,7 +1075,7 @@ func TestFailedUploadMenu(t *testing.T) {
 	}
 	past(m)
 	tapText(t, m, "a.png was")
-	if got := menuWords(m); !slices.Equal(got, []string{"Copy text", "Discard"}) || !strings.Contains(plainScreen(m), "your upload") {
+	if got := menuWords(m); !slices.Equal(got, []string{"Try again", "Copy text", "Discard"}) || !strings.Contains(plainScreen(m), "your upload") {
 		t.Fatalf("menu %q:\n%s", got, plainScreen(m))
 	}
 	golden.RequireEqual(t, []byte(screen(m)))

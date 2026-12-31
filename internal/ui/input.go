@@ -233,6 +233,12 @@ func noPlace(s *server, room string) bool { return room == "" && (s.hasRooms || 
 // sendPost puts a post of the view into server i's outbox, and notes the
 // room it joins first and its reply. With an error nothing was sent.
 func (m *Shell) sendPost(i int, post client.Post) (key uint64, err error) {
+	return m.postWith(i, post, m.reply)
+}
+
+// postWith is sendPost of a post that carries reply r, not the draft's
+// (M4.2a9, B15).
+func (m *Shell) postWith(i int, post client.Post, r *replyDraft) (key uint64, err error) {
 	if m.send != nil {
 		key, err = m.send(i, post)
 	} else {
@@ -245,7 +251,7 @@ func (m *Shell) sendPost(i int, post client.Post) (key uint64, err error) {
 		m.noteJoinName(i, post.RoomID)
 		m.noteAgreed(i, key, post.RoomID)
 	}
-	m.noteReply(i, key, m.reply)
+	m.noteReply(i, key, r)
 	return key, nil
 }
 

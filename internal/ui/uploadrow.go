@@ -273,11 +273,15 @@ func uploadRoom(mark, words string, width int) int {
 // uploadName is a file's name as it is drawn, `the file` where nothing
 // visible is in it.
 func uploadName(s string) sanitize.Safe {
-	name := sanitize.LineCells(s, sanitize.MaxLineWidth)
-	if name.Width() == 0 {
+	if nameless(s) {
 		return sanitize.Line("the file")
 	}
-	return name
+	return sanitize.LineCells(s, sanitize.MaxLineWidth)
+}
+
+// nameless reports that nothing visible is in the file name s.
+func nameless(s string) bool {
+	return sanitize.LineCells(s, sanitize.MaxLineWidth).Width() == 0
 }
 
 // uploadCopy is what a copy of a write's row takes: the row's words as drawn,

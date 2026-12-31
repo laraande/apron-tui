@@ -793,9 +793,14 @@ func (m *Shell) outLines(p *paneData, it *item, w int) []line {
 		return out // a reaction has no text to draw (M3.6a2, B8)
 	}
 	var body []render.Line
-	// M4.2a4, B16: a file without a caption has no text to draw.
-	if text, _ := bodyText(it.m.Body); o.file == nil || text != "" {
+	// M4.2a4, B16: a file without a caption has no text to draw, but its
+	// reply's quote, the body's first line (M4.2a9, B15).
+	switch text, _ := bodyText(it.m.Body); {
+	case o.file == nil || text != "":
 		body = m.body(p, it, w)
+	case it.reply != nil:
+		body = m.body(p, it, w)
+		body = body[:min(1, len(body))]
 	}
 	for _, rl := range body {
 		l := fromRender(rl, m.opts.NoColor, p.bodies[it.key].addrs)
@@ -1187,7 +1192,8 @@ func (m *Shell) dropOut(i int, key uint64) {
 // quit is Ctrl+C: with posts in any outbox it asks first (decision 4A), in
 // the status bar (option A, agreed 2026-12-09): `quit and drop 2 unsent,
 // 1 may still post? y/N`; a second Ctrl+C quits. A question open before it (a
-// paste) comes back on no.
+// paste) comes back on no. key drops one just after `Try again`'s question
+// closed by itself (M4.2a9, B10).
 func (m *Shell) quit() tea.Cmd {
 	n, _, _, _ := m.unsent()
 	if n == 0 && m.uploading() == 0 || (m.confirm != nil && m.confirm.quit) {

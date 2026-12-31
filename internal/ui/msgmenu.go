@@ -191,6 +191,8 @@ func (m *Shell) checkMsgMenu() {
 		case actRetry:
 			if o := m.selOut(); o != nil && !r.reread && m.retryRowShown(o) {
 				words, r.other = m.retryWords(o)
+			} else if it.lost != nil && !r.reread {
+				words, r.other = m.tryWords(it.lost)
 			}
 		case actLoad:
 			words = m.foldWords()

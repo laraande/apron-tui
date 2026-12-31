@@ -238,6 +238,10 @@ func (m *Shell) rowRows(it *item) []msgRow {
 		rows = append(rows, msgRow{act: actRetry, words: words, other: other})
 	case failure && it.local.tracked && !reading:
 		add(actRetry, "Try again", "")
+	case it.lost != nil && it.lost.line != "":
+		// M4.2a9, B1, B2: the first row of a red row's menu.
+		words, other := m.tryWords(it.lost)
+		rows = append(rows, msgRow{act: actRetry, words: words, other: other})
 	}
 	if m.selMarkable() {
 		add(actMarkRead, "Mark read past them", "")
@@ -284,6 +288,8 @@ func (m *Shell) chooseRow(row msgRow, it *item) tea.Cmd {
 			return gone()
 		}
 		return m.loadChosen(it.local)
+	case row.act == actRetry && it.lost != nil:
+		return m.tryAgain(it.lost) // M4.2a9
 	case row.reread && !m.reading():
 		return m.say("only in a room not joined", stWarn)
 	}
