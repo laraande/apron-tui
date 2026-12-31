@@ -201,7 +201,7 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <a href="backlog.html"><span>Backlog</span><b>83</b><small>entries, 6 bugs</small></a>
 <a href="handcheck/"><span>Hand checks</span><b>Browse</b><small>every published run</small></a>
 <a href="health.html"><span>Repo health</span><b>27</b><small>functions over complexity 40</small></a>
-<a href="roi.html"><span>Tooling ROI</span><b>11.4M</b><small>cost units per product PR, 28 Dec–3 Jan</small></a>
+<a href="roi.html"><span>Tooling ROI</span><b>11.9M</b><small>cost units per product PR, 28 Dec–3 Jan</small></a>
 <a href="mockups/"><span>Mockups</span><b>42</b><small>design pages</small></a>
 <a href="journal/2026-12.html"><span>Archive</span><b>30 days</b><small>December 2026, in full</small></a>
 </nav>
@@ -229,9 +229,9 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   <p><a href="https://github.com/laraande/apron-tui/pull/796">#796</a></p><ul><li><b>Code review (first): 14 findings.</b> Fixed: a card lost its <code>large</code> reason when the session ended during your own fetch; the missing or weak tests (a body cut short, a room or account that goes, a second ask closed early); the guide&#39;s list…</li><li><b>Security review: no findings.</b> A fetch with no key goes only to the server&#39;s own address, without credentials, redirects or a proxy.</li><li><b>Spec review: no must-fix, 3 should-fix</b>, all in documents and fixed: the DESIGN 9.10 row on decoding, the N201 entry, and a checklist item the plan claimed too early.</li><li><b>Re-check of the fixes: 3 findings, fixed.</b> The <code>large</code> reason could be missing on screen when the message&#39;s first line was scrolled out; a DESIGN sentence; a test&#39;s name.</li><li><b>Second code review: 6 findings.</b> Fixed: a card still said <code>large</code> after the setting was turned off and on; two gaps in the guide&#39;s lists; the 200 MiB wording; the test&#39;s name again.</li><li><b>Last re-check, of the fixes after that: 1 finding, fixed:</b> that new row understated its worst case.</li></ul>
   <p><a href="https://github.com/laraande/apron-tui/pull/798">#798</a></p><ul><li><b>Code review (medium):</b></li><li><b>Private-data pass:</b> none.</li></ul></div></details>
  <details class="g"><summary><span>Checks</span><span class="n">none failed</span></summary><div>
-  <p><strong>CI</strong> 14 runs: 12 passed, 2 running · median 4 min</p>
-  <p><strong>CodeQL</strong> 14 runs: 14 passed · median 2 min</p>
-  <p><strong>Conformance</strong> 2 runs: 2 passed · median 1 min</p></div></details>
+  <p><strong>CI</strong> 15 runs: 13 passed, 2 running · median 4 min</p>
+  <p><strong>CodeQL</strong> 15 runs: 14 passed, 1 running · median 2 min</p>
+  <p><strong>Conformance</strong> 3 runs: 2 passed, 1 running · median 1 min</p></div></details>
  <p class="more">Open to merge: median 4 h 28 min, longest 5 h 19 min (<a href="https://github.com/laraande/apron-tui/pull/793">#793</a>)</p>
  <p class="more"><a href="journal/2026-12.html#2026-12-31">This day in the archive</a></p>
 </section>
@@ -325,7 +325,7 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   <p><a href="https://github.com/laraande/apron-tui/pull/704">#704</a></p><ul><li><b>Code review</b> (7 findings), all fixed: the room and quote timers kept waking each other for seconds after one message; two sentences in the design document that were too broad; a gap in the test of a change of account; one comment and two…</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no findings.</li><li><b>Re-check of those fixes</b> (2 findings) and <b>second code review</b> (5 findings):</li><li><b>Last re-check</b> (1 finding, low, already on main): a related case, where a quote shown just before a reconnect starts is answered only at the new connection&#39;s first message.</li></ul>
   <p><a href="https://github.com/laraande/apron-tui/pull/706">#706</a></p><ul><li><b>Code review</b> (7 findings, all minor), all fixed: the scenario&#39;s header claimed more than it proves; a test did not follow the order of a real reconnect; the case of a server never signed in to had no test; NOTES.md did not list the tests…</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b> (1 finding), fixed: the same missing tests and code reference in NOTES.md.</li></ul></div></details>
  <details class="g"><summary><span>Checks</span><span class="n">none failed</span></summary><div>
-  <p><strong>CI</strong> 64 runs: 61 passed, 3 cancelled · median 3 min</p>
+  <p><strong>CI</strong> 65 runs: 62 passed, 3 cancelled · median 3 min</p>
   <p><strong>CodeQL</strong> 63 runs: 63 passed · median 2 min</p>
   <p><strong>Conformance</strong> 14 runs: 13 passed, 1 cancelled · median 1 min</p></div></details>
  <p class="more">Open to merge: median 1 h 23 min, longest 9 h 46 min (<a href="https://github.com/laraande/apron-tui/pull/687">#687</a>)</p>
