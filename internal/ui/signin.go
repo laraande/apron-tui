@@ -277,6 +277,7 @@ func (m *Shell) dropOtherUsers(i int, srv Server, o SignInOutcome) string {
 		return ""
 	}
 	m.dropUploads(i, s.session) // M4.2a4, B20
+	m.takeFiles(i, "")          // M4.2b1, B12
 	n, was, maybe := 0, s.youID, 0
 	for _, e := range s.outbox {
 		if isCleanup(e) {

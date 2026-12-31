@@ -15,7 +15,7 @@ import (
 // line break in it would be Return. So each read is looked at before
 // Bubble Tea decodes it: a read of text holding a line break with more
 // text after it is a paste, and goes on between the bracketed-paste
-// markers, so that the shell gets one tea.PasteMsg, which only inserts.
+// markers, so that the shell gets one tea.PasteMsg, which never sends.
 // Input that comes within pasteGap of it belongs to the same paste (a
 // long paste arrives in several reads); the end marker goes on once the
 // input pauses, and one line break at the paste's end is dropped. Every

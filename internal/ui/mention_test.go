@@ -183,12 +183,15 @@ func TestMentionsHighlightIsSent(t *testing.T) {
 	alphabet := []string{"@", "@", "@&", "bob", "carol", "a", "_", ".", "-", "+", ":", " ", "\n", "x", "9", "https://", "http://", ">", "`", "/", "/kick ", "/nick ", "é", "@bob", "@carol", "&#27;]0;", "&#7;", "&#27;[", `\`}
 	members := []string{"bob", "carol", "a", "a.b", "x9", "bob@carol"}
 	rng := rand.New(rand.NewPCG(1, 2))
-	for range 2000 {
+	for k := range 2000 {
 		var b strings.Builder
 		for range rng.IntN(14) {
 			b.WriteString(alphabet[rng.IntN(len(alphabet))])
 		}
 		text := b.String()
+		if k == 0 {
+			text = "/my\u00a0@bob/x" // M4.2b1, B23: a path, not sent
+		}
 		m, s, _ := mentionShell(Options{}, 100, 30, members...)
 		m.draft, m.back = []rune(text), 0
 		spans := m.mentionSpans(m.draft)

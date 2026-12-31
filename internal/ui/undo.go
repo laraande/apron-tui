@@ -137,6 +137,9 @@ func wordEnd(s []rune) int {
 // undoKey is Ctrl+Z (B1). One that changes the text counts as typing (B13)
 // and closes the completion popup, which it never opens (B14).
 func (m *Shell) undoKey() tea.Cmd {
+	if cmd, ok := m.undoAttach(); ok {
+		return cmd // M4.2b1, B14
+	}
 	if !m.takeBack() {
 		return m.say("nothing to undo", stPlain)
 	}

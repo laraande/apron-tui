@@ -1,6 +1,7 @@
 package sendfile
 
 import (
+	"io"
 	"path/filepath"
 	"strings"
 )
@@ -41,4 +42,22 @@ func ContentType(name string) string {
 		return ""
 	}
 	return types[strings.ToLower(ext)]
+}
+
+// isPicture reports whether name ends as a PNG, JPEG, GIF or WebP does and
+// the first bytes of f are those of one of the four. ReadAt leaves f's
+// offset where it is.
+func isPicture(f io.ReaderAt, name string) bool {
+	switch ContentType(name) {
+	case "image/png", "image/jpeg", "image/gif", "image/webp":
+	default:
+		return false
+	}
+	var b [12]byte
+	n, _ := f.ReadAt(b[:], 0) // a short file is no picture
+	head := string(b[:n])
+	return strings.HasPrefix(head, "\x89PNG\r\n\x1a\n") ||
+		strings.HasPrefix(head, "\xff\xd8\xff") ||
+		strings.HasPrefix(head, "GIF87a") || strings.HasPrefix(head, "GIF89a") ||
+		len(head) == 12 && head[:4] == "RIFF" && head[8:] == "WEBP"
 }

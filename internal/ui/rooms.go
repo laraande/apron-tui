@@ -373,6 +373,7 @@ func (m *Shell) roomsIdentity(i int, ev client.IdentityChanged) {
 		// N70 (B15): the same account under a new user_id keeps its
 		// input history, as its read positions (state.go).
 		m.history.moveUser(s.addr, ev.Previous, ev.You.UserID)
+		m.renameFiles(i, ev.Previous, ev.You.UserID) // M4.2b1, B12
 	}
 	s.you(ev.You)
 	m.loadState(i)
