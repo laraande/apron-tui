@@ -40,8 +40,11 @@ type cmdNote struct {
 	private bool        // asked for as private: a /create-private's, or a /thread's (M3.7a1)
 	quiet   bool        // a join whose room opened before its answer: no `joined` (M3.1d4, B10)
 	join    string      // the room_id a join is of (slice M3.10i, B18)
-	open    bool        // sent from a room open to read (slice M3.10i)
-	needed  bool        // it failed or stalled: it keeps its row (noteNeedy)
+	// bar is the waiting text said for the write (`joining #lab…`), which
+	// goes when the write is refused.
+	bar    *barNotice
+	open   bool // sent from a room open to read (slice M3.10i)
+	needed bool // it failed or stalled: it keeps its row (noteNeedy)
 	// room is how the log names its room, taken when the command was
 	// queued (M3.1b4, B1); answer is what the server said while it was
 	// written (B5, B6, B8).
@@ -202,7 +205,8 @@ func (m *Shell) commandDone(i int, d client.CommandDone) tea.Cmd {
 // server i's outbox that failed since prev, the outbox before this event (M3.1b2's B3 kinds), its
 // words in the status bar, and discards it, out of the outbox too, so it
 // no longer counts as unsent: it has no row to act on, and would hold its
-// queue (B9). One with no answer for client.StalledAfter while the server
+// queue (B9). One ended by its third retry_after, but a command, is said in a
+// refusal's box instead (refuseRateLimited). One with no answer for client.StalledAfter while the server
 // was heard since its write (Sending, Stalled and HeardSince, not so in
 // prev) ends the same way, with the words `dropped, no reply in 30 s; the
 // server may still do it` (fix-stalled-command-no-row, F1-F5, F7): it has
@@ -262,6 +266,11 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 			s.saidDropped = map[uint64]bool{}
 		}
 		s.saidDropped[e.Key] = true
+		if !stall && e.Failure != nil && e.Failure.Cause == client.RateLimited && !isCommandEntry(e) {
+			m.refuseRateLimited(i, e, note)
+			delete(s.cmds, e.Key)
+			continue
+		}
 		line := e.Command.Text
 		switch {
 		case isNickEntry(e):
@@ -318,6 +327,44 @@ func (m *Shell) commandsFailed(i int, prev []client.OutboxEntry) []tea.Cmd {
 		cmds = append(cmds, m.say(m.oneLine(line)+sep+words, stWarn))
 	}
 	return cmds
+}
+
+// refuseRateLimited is the refusal of rowless write e of server i, ended by
+// its third retry_after.
+func (m *Shell) refuseRateLimited(i int, e client.OutboxEntry, note cmdNote) {
+	m.endWaiting(note)
+	switch {
+	case isNickEntry(e):
+		m.refuse("name not changed", "/nick "+e.Name, rateLimitedWords)
+	case isLeaveEntry(e):
+		m.refuse("not left: "+m.leaveName(i, e.Room, note), "", rateLimitedWords)
+	case isJoinEntry(e):
+		m.joinFailed(i, e.Key)
+		m.refuse("not joined: "+m.leaveName(i, e.Room, note), "", rateLimitedWords)
+	case isCreateEntry(e):
+		m.joinFailed(i, e.Key)
+		name := m.leaveName(i, e.Room, note)
+		if e.Room != "" && e.Fields.Title != nil {
+			name = m.cutWords(*e.Fields.Title).String()
+			if note.room.Width() > 0 {
+				name = note.room.String()
+			}
+		}
+		m.refuse("not created: "+name, "", rateLimitedWords)
+	case isChangeEntry(e):
+		name := note.room.String()
+		if name == "" {
+			name = m.roomName(i, e.Room).String()
+		}
+		m.refuseChange(e.Fields.Title != nil, name, rateLimitedWords)
+	case isMemberEntry(e):
+		n, room := note.member, note.room.String()
+		if n == nil {
+			n = &memberNote{add: e.Method == proto.MethodRoomJoin, user: m.cutWords(e.User).String()}
+			room = m.roomName(i, e.Room).String()
+		}
+		m.refuseMember(n, room, rateLimitedWords)
+	}
 }
 
 // lostReplyWords are failed, the reason rowless entry e failed, with `it

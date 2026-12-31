@@ -399,12 +399,9 @@ func TestCreateEndTexts(t *testing.T) {
 	// The server's error; the text goes after 10 s.
 	m, _, _ = createQueued(t, "/create vault", false)
 	feed(m, createEnd(501, "", &proto.Error{Code: proto.CodeDenied, Message: "Too many rooms"}), outboxOf())
-	if noteText(m) != "could not create #vault: Too many rooms" || m.notice.st != stWarn || m.jf != nil {
-		t.Errorf("bar %q (%v), follow %+v", noteText(m), m.notice.st, m.jf)
-	}
-	feed(m, noticeTick{m.notice.at})
-	if m.notice != nil {
-		t.Errorf("the notice stays: %q", noteText(m))
+	// A refusal: its box, and the waiting words go.
+	if got := refusals(m); !slices.Equal(got, []string{"not created: #vault||Example Chat: Too many rooms"}) || m.notice != nil || m.jf != nil {
+		t.Errorf("boxes %q, bar %q, follow %+v", got, noteText(m), m.jf)
 	}
 	// Written, but only ever answered retry_after: not MayBePosted (N113).
 	rateLimitedOther := failedWith(createEntry(501, "vault", false, client.Failed), client.Failure{Cause: client.OtherUser}, false)
@@ -416,8 +413,6 @@ func TestCreateEndTexts(t *testing.T) {
 		e       client.OutboxEntry
 		want    string
 	}{
-		{"/create vault", false, failedWith(createEntry(501, "vault", false, client.Failed), client.Failure{Cause: client.RateLimited}, false),
-			"/create #vault failed: rate limited three times in a row; it is in the input history"},
 		{"/create-private vault", true, failedWith(createEntry(501, "vault", true, client.Failed), client.Failure{Cause: client.NoRoomsCapability}, true),
 			"/create-private #vault failed: this server has no rooms now; it may have been created already; it is in the input history"},
 		{"/create vault", false, failedWith(createEntry(501, "vault", false, client.Failed), client.Failure{Cause: client.Expired}, true),
@@ -445,6 +440,15 @@ func TestCreateEndTexts(t *testing.T) {
 		if m.did(tc.e) != "been created" {
 			t.Errorf("did %q", m.did(tc.e))
 		}
+	}
+	// The third retry_after is a refusal.
+	m, s, _ := createQueued(t, "/create vault", false)
+	feed(m, outboxOf(failedWith(createEntry(501, "vault", false, client.Failed), client.Failure{Cause: client.RateLimited}, false)))
+	if got := refusals(m); !slices.Equal(got, []string{"not created: #vault||rate limited three times in a row"}) || m.notice != nil {
+		t.Errorf("boxes %q, bar %q", got, noteText(m))
+	}
+	if !slices.Equal(s.discards, []uint64{501}) || len(m.servers[0].outbox) != 0 || m.jf != nil {
+		t.Errorf("discards %v, outbox %v, follow %+v", s.discards, m.servers[0].outbox, m.jf)
 	}
 	// A discarded entry ends the follow with no text.
 	m, _, _ = createQueued(t, "/create vault", false)
@@ -570,7 +574,6 @@ func TestN146_CreateNoRooms(t *testing.T) {
 		want string
 	}{
 		{&proto.Error{Message: client.ErrNoRooms}, "could not create #vault: Example Chat has no rooms"},
-		{&proto.Error{Code: proto.CodeDenied, Message: client.ErrNoRooms}, "could not create #vault: " + client.ErrNoRooms},
 		{&proto.Error{Message: client.ErrOldServer}, "could not create #vault: " + client.ErrOldServer},
 	} {
 		m, _, _ := createQueued(t, "/create vault", false)
@@ -578,6 +581,15 @@ func TestN146_CreateNoRooms(t *testing.T) {
 		if noteText(m) != tc.want || m.notice.st != stWarn {
 			t.Errorf("%+v: bar %q, want %q", tc.err, noteText(m), tc.want)
 		}
+		if got := refusals(m); got != nil {
+			t.Errorf("%+v: a box for the client's own error: %q", tc.err, got)
+		}
+	}
+	// A server's error has a code, whatever it says.
+	m, _, _ := createQueued(t, "/create vault", false)
+	feed(m, createEnd(501, "", &proto.Error{Code: proto.CodeDenied, Message: client.ErrNoRooms}), outboxOf())
+	if got := refusals(m); !slices.Equal(got, []string{"not created: #vault||Example Chat: " + client.ErrNoRooms}) || m.notice != nil {
+		t.Errorf("boxes %q, bar %q", got, noteText(m))
 	}
 }
 
@@ -593,8 +605,8 @@ func TestCreateUnsupported(t *testing.T) {
 	} {
 		m, _, rec := createQueued(t, tc.line, tc.private)
 		feed(m, createEnd(501, "", &proto.Error{Code: proto.CodeUnsupported, Message: "no such method"}), outboxOf())
-		if noteText(m) != tc.want || m.notice.st != stWarn || len(rec.rooms) != 1 || m.jf != nil {
-			t.Errorf("%q: bar %q (%v), creates %v", tc.line, noteText(m), m.notice.st, rec.rooms)
+		if got := refusals(m); !slices.Equal(got, []string{"not created: #vault||" + tc.want}) || m.notice != nil || len(rec.rooms) != 1 || m.jf != nil {
+			t.Errorf("%q: boxes %q, bar %q, creates %v", tc.line, got, noteText(m), rec.rooms)
 		}
 	}
 }
@@ -627,8 +639,9 @@ func TestRoomWriteEntriesNotOwn(t *testing.T) {
 	failed := add
 	failed.State, failed.Failure = client.Failed, &client.Failure{Cause: client.RateLimited}
 	feed(m, outboxOf(joinEntry(601, "lab", client.Queued), failed, rm))
-	if !strings.HasPrefix(noteText(m), "/invite @u_bob failed: ") || strings.Contains(noteText(m), "/join") || !slices.Equal(s.discards, []uint64{701}) || m.jf == nil {
-		t.Errorf("bar %q, discards %v, follow %+v", noteText(m), s.discards, m.jf)
+	want := []string{"not added: @u_bob|to #ops|rate limited three times in a row"}
+	if got := refusals(m); !slices.Equal(got, want) || !slices.Equal(s.discards, []uint64{701}) || m.jf == nil {
+		t.Errorf("boxes %q, discards %v, follow %+v", got, s.discards, m.jf)
 	}
 }
 
@@ -682,11 +695,11 @@ func TestCreateHostileText(t *testing.T) {
 	m, _, _ = createShell(Options{}, 100, 30)
 	joinLineRun(m, "/create "+title)
 	feed(m, outboxOf(createEntry(501, title, false, client.Queued)), createEnd(501, "", &proto.Error{Code: proto.CodeDenied, Message: hostile.All}), outboxOf())
-	check("could not create", noteText(m))
+	check("not created", strings.Join(refusals(m), ""))
 	m, _, _ = createShell(Options{}, 100, 30)
 	joinLineRun(m, "/create "+title)
 	feed(m, outboxOf(failedWith(createEntry(501, title, false, client.Failed), client.Failure{Cause: client.RateLimited}, false)))
-	check("failed", noteText(m))
+	check("rate limited", strings.Join(refusals(m), ""))
 }
 
 // C7 (B6): a check of one server ends no create follow of another whose
@@ -736,8 +749,9 @@ func TestCreateResultKeepsTypedLineText(t *testing.T) {
 	keys(m, typed("/create ops")...)
 	keys(m, "enter")
 	feed(m, createEnd(501, "", &proto.Error{Code: proto.CodeDenied, Message: "no"}))
-	if want := "could not create #vault: no"; noteText(m) != want || m.notice.st != stWarn {
-		t.Errorf("replaced create's error: bar %q, want %q", noteText(m), want)
+	waiting := "creating #ops" + m.glyphs().ell
+	if got := refusals(m); !slices.Equal(got, []string{"not created: #vault||Example Chat: no"}) || noteText(m) != waiting {
+		t.Errorf("replaced create's error: boxes %q, bar %q", got, noteText(m))
 	}
 	// Its unsupported still says its words.
 	m, _, _ = createQueued(t, "/create vault", false)
@@ -745,8 +759,8 @@ func TestCreateResultKeepsTypedLineText(t *testing.T) {
 	keys(m, typed("/create ops")...)
 	keys(m, "enter")
 	feed(m, createEnd(501, "", &proto.Error{Code: proto.CodeUnsupported, Message: "x"}))
-	if want := "Example Chat cannot create rooms: nothing created"; noteText(m) != want {
-		t.Errorf("replaced create's unsupported: bar %q, want %q", noteText(m), want)
+	if got := refusals(m); !slices.Equal(got, []string{"not created: #vault||Example Chat cannot create rooms: nothing created"}) || noteText(m) != waiting {
+		t.Errorf("replaced create's unsupported: boxes %q, bar %q", got, noteText(m))
 	}
 	// Its outbox failure still says its line.
 	m, _, _ = createQueued(t, "/create vault", false)
@@ -754,8 +768,8 @@ func TestCreateResultKeepsTypedLineText(t *testing.T) {
 	keys(m, typed("/create ops")...)
 	keys(m, "enter")
 	feed(m, outboxOf(failedWith(createEntry(501, "vault", false, client.Failed), client.Failure{Cause: client.RateLimited}, false)))
-	if want := "/create #vault failed: rate limited three times in a row; it is in the input history"; noteText(m) != want {
-		t.Errorf("replaced create's failure: bar %q, want %q", noteText(m), want)
+	if got := refusals(m); !slices.Equal(got, []string{"not created: #vault||rate limited three times in a row"}) || noteText(m) != waiting {
+		t.Errorf("replaced create's failure: boxes %q, bar %q", got, noteText(m))
 	}
 	// A /join that waits for the listing: its `looking for #zed…` stays.
 	m, _, _ = createQueued(t, "/create vault", false)

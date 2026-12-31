@@ -19,14 +19,14 @@ func failsUnsent(t *testing.T, h *harness, c *fakeserver.Conn, k uint64) {
 	if f, ok := c.TryTake("reactions", ""); ok {
 		t.Fatalf("reactions written: %s", f.Params)
 	}
-	if e := h.entryOf(k); e.State != Failed || e.Failure == nil || e.MayBePosted {
+	if e := h.endedOf(k); e.State != Failed || e.MayBePosted {
 		t.Fatalf("entry %+v", e)
 	}
 }
 
 // F1, one device: message 50 shows through its edit at 95, above the
 // history not loaded, where my 👍 at 60 lies. A reaction is not sent from an
-// empty set; once the older page is in, a retry sends it with the 👍.
+// empty set; once the older page is in, the same reaction is sent with the 👍.
 func TestN179_ReactionOnOldEditedMessage(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)
@@ -48,7 +48,9 @@ func TestN179_ReactionOnOldEditedMessage(t *testing.T) {
 		hr = c.Take("history", `{"room_id":"general"}`)
 		c.Reply(hr.ID, `{"messages":[],"reactions":[`+reacRecOn("60", "50", "general", "guest_1", "👍")+`],"first_log_id":"1","last_log_id":"89","more":false,"latest_log_id":"100","history_log_id":"1"}`)
 		wantSegs(t, h, "general", "[1 100]")
-		h.s.RetrySend(k)
+		if _, err := h.s.React(50, "general", []string{"🎉"}, nil); err != nil {
+			t.Fatal(err)
+		}
 		f := takeReact(t, c)
 		if !jsonEq(t, f.Params, `{"message_id":"50","emojis":["👍","🎉"]}`) {
 			t.Fatalf("params %s", f.Params)
@@ -148,7 +150,7 @@ func TestN179_ReactionBehindFails(t *testing.T) {
 				}
 				k := react(t, h, "general", tc.adds, tc.removes)
 				failsUnsent(t, h, n, k)
-				if got := h.entryOf(k).Failure.Cause; got != tc.cause {
+				if got := h.endedOf(k).Failure.Cause; got != tc.cause {
 					t.Errorf("cause %v, want %v", got, tc.cause)
 				}
 				h.cancel()
@@ -248,7 +250,7 @@ func TestN179_UnheldMessageBehind(t *testing.T) {
 			t.Fatal(err)
 		}
 		failsUnsent(t, h, c, k)
-		if got := h.entryOf(k).Failure.Cause; got != SetBehind {
+		if got := h.endedOf(k).Failure.Cause; got != SetBehind {
 			t.Errorf("cause %v", got)
 		}
 		h.cancel()
@@ -256,26 +258,18 @@ func TestN179_UnheldMessageBehind(t *testing.T) {
 	})
 }
 
-// N179: a reaction failed as behind holds the post after it, as any failed
-// entry does (docs/DESIGN.md §5.4, "Order"), also after a retry, until it is
-// discarded.
-func TestN179_BehindHoldsQueue(t *testing.T) {
+// N179: a reaction that fails as behind ends (F1): the post after it is
+// written, with nothing discarded.
+func TestN179_BehindHoldsNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, srv, c := gapReact(t, "👍")
 		c.Close()
 		synctest.Wait() // the client knows: the reaction is not tried on c
 		k := react(t, h, "general", []string{"🎉"}, nil)
-		p := send(t, h, "general", "after")
+		send(t, h, "general", "after")
 		n := gapDrop(t, h, srv, c)
-		failsUnsent(t, h, n, k)
-		h.s.RetrySend(k)
-		failsUnsent(t, h, n, k)
-		noPost(t, n, "behind the failed reaction")
-		if e := h.entryOf(p); !e.Held {
-			t.Errorf("the post is not held: %+v", e)
-		}
-		h.s.DiscardSend(k)
 		takePost(t, n, "after")
+		failsUnsent(t, h, n, k)
 		h.cancel()
 		h.runEnded()
 	})

@@ -1,0 +1,25 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m            [2m│[m                                                                           
+[2m1 [m🔒 ada, bob           [2m│[m                                                                           
+[2m2 [m#design-reviews       [2m│[m                                                                           
+[7m3 [m[7m#general[m[7m             [m [2m│[m                                                                           
+[2m4 [m#ops                  [2m│[m                                                                           
+[2m5 [m[2m ↳ [mdeploy friday      [2m│[m                                                                           
+[2m6 [m[2m ↳ [mpager rota         [2m│[m                                                                           
+[2m7 [m#random            [2m …[m [2m│[m                                                                           
+                        [2m│[m [2m───────────────────────────[m[1m Tuesday 8 December [m[2m───────────────────────────[m
+[1mHome Lab[m                [2m│[m [1;31mbob[m  [2m15:01[m                                                                
+[2mhome.example[m            [2m│[m [2m▏[m                                                                         
+[2m8 [m#rm-1a07d4            [2m│[m [2m▏ [mall quiet on [36m#ops[m                                                       
+[2m9 [m#rm-4f2a91            [2m│[m [2m▏ [msecond line                                                             
+[2m  [m#rm-8c11e0            [2m│[m [2m▏ [ma long line of words a long line of words a long line of words a long   
+[2m  [m#rm-c07e3b            [2m│[m [2m▏ [mline of words a long line of words a long line of words a long line of  
+[2m  [m#rm-f3d2a6            [2m│[m [2m▏ [mwords a long line of words                                              
+                        [2m│[m ┌─[33m not moved to #ops [m─────────────────────────────────────── Enter ok ─┐  
+                        [2m│[m │ [2mbob in #general: “all quiet on #ops”[m                                 │  
+                        [2m│[m │ Example Chat: Only the author may edit, move, or delete this message │  
+                        [2m│[m └──────────────────────────────────────────────────────────────────────┘  
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[1m› [m                                                                                                  
+[1;44;30m WRITE [m live[2m · [mExample Chat                                                                 [33mEnter ok[m
+-- cursor 2,22

@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -162,8 +163,9 @@ func TestSwitchThreadsName(t *testing.T) {
 	e := joinEntry(401, "dep", client.Failed)
 	e.Failure = &client.Failure{Cause: client.RateLimited}
 	feed(m, outboxOf(joinEntry(401, "dep", client.Queued)), outboxOf(e))
-	if want := "/join #general › Deploy failed: rate limited three times in a row; it is in the input history"; noteText(m) != want {
-		t.Errorf("bar %q, want %q", noteText(m), want)
+	want := []string{"not joined: #general › Deploy||rate limited three times in a row"}
+	if got := refusals(m); !slices.Equal(got, want) || m.notice != nil {
+		t.Errorf("boxes %q, bar %q", got, noteText(m))
 	}
 
 	m, _, _ = thShell(t, 100, 30)

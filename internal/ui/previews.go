@@ -143,7 +143,7 @@ type fileRow struct {
 
 // stayRow holds the selected message's header on its screen row (B16),
 // while the selection and the pane's size stay; paneView.asked is held as
-// long, with the pane's height without the reaction picker.
+// long, with the height paneKept gives.
 type stayRow struct {
 	ok   bool
 	sel  itemKey
@@ -606,7 +606,7 @@ func (m *Shell) previewKey() tea.Cmd {
 	m.showSelected()
 	// B17: p is a move after an unfold.
 	m.pv.moved, m.foldBack = true, foldBack{}
-	_, room := m.paneRoom()
+	_, room := m.paneKept()
 	m.pv.asked = stayRow{ok: !closing, sel: it.key, w: w, n: room}
 	if !closing {
 		return m.askImageSupport()
@@ -976,7 +976,7 @@ func (m *Shell) holdRows(here bool, apply func()) {
 		apply()
 		m.lay, m.quotesFrom = nil, nil
 	}
-	w, n := m.paneSize()
+	w, n := m.paneSettled()
 	c, top, head := m.heldAt(w, n)
 	// B17: right after an unfold the header keeps its row, also where the
 	// newest rows are in view.
@@ -1006,7 +1006,7 @@ func (m *Shell) holdView(apply func()) {
 	for k := range m.previews {
 		here = here || k.ref == m.cur
 	}
-	w, n := m.paneSize()
+	w, n := m.paneSettled()
 	if !here {
 		apply()
 		return

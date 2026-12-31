@@ -54,7 +54,7 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 	} else if !l.replyError(i, e, prev, err) {
 		return true
 	} else {
-		ob.dropCleanups() // M4.2a8, B10
+		ob.dropFailed() // F1; M4.2a8, B10
 	}
 	if e.ownJoin() && e.user == ob.user && !e.retryAt.IsZero() {
 		ob.join(e.queue()).until = e.retryAt // the join a write sends waits too
@@ -151,6 +151,7 @@ func (l *loop) replyError(i int, e *entry, prev bool, err error) bool {
 		ob.entries = slices.Delete(ob.entries, i, i+1)
 	default:
 		e.state, e.fail = Failed, refused(pe)
+		e.notExecuted()
 	}
 	return true
 }
@@ -170,6 +171,10 @@ func (l *loop) refusedAfterIdentityChange(e *entry, pe *proto.Error) {
 		retryAfter(e, pe)
 	} else {
 		e.state, e.fail = Failed, refused(pe)
+		if e.failEnd() == failDrops {
+			return // F2: it ends with its refusal, not as another user's
+		}
+		e.notExecuted()
 	}
 	l.s.ob.otherUser(e, e.sameAccount)
 }
@@ -188,6 +193,15 @@ func retryAfter(e *entry, pe *proto.Error) {
 		// The third fails it; its delay is kept, and a retry waits it out
 		// (agreed for M2.3b1, after the spec review).
 		e.state, e.fail = Failed, &Failure{Cause: RateLimited, Err: pe}
+	}
+}
+
+// notExecuted counts the refused write of an edit as one that did not run,
+// as a retry_after's is (N113), so that a later failure of it does not say it
+// may have been saved (F3).
+func (e *entry) notExecuted() {
+	if e.failEnd() == failFrees {
+		e.notRun++
 	}
 }
 

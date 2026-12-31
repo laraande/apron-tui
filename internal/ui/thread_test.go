@@ -585,14 +585,21 @@ func TestThreadEndTexts(t *testing.T) {
 		want       string
 	}{
 		{"general", "", nil, "created " + deployName},
-		{"general", "", &proto.Error{Code: proto.CodeDenied, Message: "Too many"}, "could not create " + deployName + ": Too many"},
+		// A server's error is a refusal's box, `title||reason`.
+		{"general", "", &proto.Error{Code: proto.CodeDenied, Message: "Too many"}, "not created: " + deployName + "||Example Chat: Too many"},
 		{"general", "", &proto.Error{Message: client.ErrNoRooms}, "could not create " + deployName + ": Example Chat has no rooms"},
-		{"general", "", &proto.Error{Code: proto.CodeUnsupported, Message: "x"}, "Example Chat cannot create threads: nothing created"},
-		{"sec", "", &proto.Error{Code: proto.CodeUnsupported, Message: "x"}, "Example Chat cannot create a private thread here: nothing created"},
+		{"general", "", &proto.Error{Code: proto.CodeUnsupported, Message: "x"}, "not created: " + deployName + "||Example Chat cannot create threads: nothing created"},
+		{"sec", "", &proto.Error{Code: proto.CodeUnsupported, Message: "x"}, "not created: 🔒 ops › Deploy||Example Chat cannot create a private thread here: nothing created"},
 	} {
 		m, _, rec := threadQueued(t, tc.view, secretRoom)
 		feed(m, createEnd(501, tc.room, tc.err), outboxOf())
-		if noteText(m) != tc.want || m.jf != nil || len(rec.rooms) != 1 || m.cur.id != tc.view {
+		said := noteText(m)
+		if tc.err != nil && tc.err.Code != 0 {
+			if got := refusals(m); len(got) == 1 && said == "" {
+				said = got[0]
+			}
+		}
+		if said != tc.want || m.jf != nil || len(rec.rooms) != 1 || m.cur.id != tc.view {
 			t.Errorf("%+v: bar %q, want %q; creates %v, view %v", tc.err, noteText(m), tc.want, rec.rooms, m.cur)
 		}
 	}
@@ -601,7 +608,6 @@ func TestThreadEndTexts(t *testing.T) {
 		maybe bool
 		want  string
 	}{
-		{client.Failure{Cause: client.RateLimited}, false, "/thread Deploy failed: rate limited three times in a row; it is in the input history"},
 		{client.Failure{Cause: client.NoRoomsCapability}, true, "/thread Deploy failed: this server has no rooms now; it may have been created already; it is in the input history"},
 		{client.Failure{Cause: client.Expired}, true, "/thread Deploy failed: it may have been created already: no answer before the connection dropped; it is in the input history"},
 		{client.Failure{Cause: client.InvalidReply}, true, "/thread Deploy failed: it may have been created already: the server's answer was not understood; it is in the input history"},
@@ -619,8 +625,8 @@ func TestThreadEndTexts(t *testing.T) {
 	}
 }
 
-// B6: a long title is cut in the outbox-failure line, as /rename's is, so
-// the bar still says that it failed and why.
+// B6: a long title is cut in the refusal of the third retry_after, so the
+// box still says why.
 func TestThreadFailedLongTitle(t *testing.T) {
 	m, _, rec := threadView("general")
 	title := strings.Repeat("long title ", 11) + "end"
@@ -630,12 +636,11 @@ func TestThreadFailedLongTitle(t *testing.T) {
 	}
 	e := threadEntry(501, "general", title, false, client.Failed)
 	feed(m, outboxOf(failedWith(e, client.Failure{Cause: client.RateLimited}, false)))
-	want := "/thread " + title[:39] + m.glyphs().ell + " failed: rate limited"
-	if !strings.HasPrefix(noteText(m), want) {
-		t.Errorf("bar %q, want it to start %q", noteText(m), want)
+	if got := refusals(m); len(got) != 1 || !strings.HasPrefix(got[0], "not created: ") || !strings.HasSuffix(got[0], "||rate limited three times in a row") || strings.Contains(got[0], "end") {
+		t.Errorf("boxes %q", got)
 	}
-	if bar := linePlain(m.status(100)); !strings.Contains(bar, "failed: rate limited") {
-		t.Errorf("drawn bar %q", bar)
+	if p := plainScreen(m); !strings.Contains(p, "rate limited three times in a row") {
+		t.Errorf("not drawn:\n%s", p)
 	}
 }
 
@@ -724,7 +729,7 @@ func TestThreadHostileText(t *testing.T) {
 		m, e = run(t, tc.view, tc.title)
 		err := &proto.Error{Code: proto.CodeDenied, Message: hostile.All + inError}
 		feed(m, outboxOf(e), createEnd(501, "", err), outboxOf())
-		check(tc.view+" could not create", noteText(m), "could not create ", tc.mark, inError)
+		check(tc.view+" not created", strings.Join(refusals(m), ""), "not created: ", tc.mark, inError)
 	}
 	m, e := run(t, "bad", title)
 	feed(m, outboxOf(e), createEnd(501, "dep", nil), outboxOf(), roomsPut(0, client.Room{ID: "dep", Title: title, Parent: "bad"}))
@@ -738,6 +743,6 @@ func TestThreadHostileText(t *testing.T) {
 		m, e = run(t, "general", p.title)
 		e.State = client.Failed
 		feed(m, outboxOf(failedWith(e, client.Failure{Cause: client.RateLimited}, false)))
-		check("failed", noteText(m), p.mark)
+		check("rate limited", strings.Join(refusals(m), ""), strings.TrimSuffix(p.mark, " failed: "), "rate limited")
 	}
 }

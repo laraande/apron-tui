@@ -195,6 +195,7 @@ func (m *Shell) joinAnswered(i int, d client.MembershipDone, failed bool) bool {
 		return false
 	}
 	if failed {
+		f.endBar(m)
 		m.jf = nil
 		return true
 	}

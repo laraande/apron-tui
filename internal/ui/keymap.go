@@ -74,8 +74,11 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	// row does nothing, wherever it lands; any other key, a paste, a click
 	// or the wheel ends that.
 	if !m.menuEnter.IsZero() {
-		if (m.isReturn(k) || k == "alt+enter") && m.within(m.menuEnter, enterAgain) {
+		if box := m.enterAfterBox(k); (box || m.isReturn(k) || k == "alt+enter") && m.within(m.menuEnter, enterAgain) {
 			m.menuEnter = m.clock()
+			if box {
+				m.boxEnter()
+			}
 			return nil
 		}
 		m.menuEnter = time.Time{}
@@ -109,8 +112,9 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	// B11: the wait for a link's message ends at a key, but for the Enter
-	// that reads again (M3.10j1, B6; M4.1e3, B14).
-	if m.keepsMsgWait(k) {
+	// that reads again (M3.10j1, B6; M4.1e3, B14) and a refusal's keys,
+	// which do nothing but close its box.
+	if m.keepsMsgWait(k) || m.boxTakes(k) {
 		m.goEnter = time.Time{}
 	} else {
 		m.inputAfterLink(k)
@@ -118,7 +122,9 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	// A notice goes at the next key (slice M2.2h3); on the welcome screen
 	// too. The \n dropped above is no key of its own: what the
 	// Return said stays.
-	m.notice = nil
+	if !m.boxInBar() {
+		m.notice = nil // else it waits under the refusal's title
+	}
 	if m.welcome && m.top() != modeConfirm {
 		// No help here: the welcome screen's few keys are on it
 		// (docs/DESIGN.md §8.3). Its question (N79) has the keys first.
@@ -135,6 +141,9 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	}
 	if m.msgMenu != nil {
 		return m.msgMenuKey(k) // M4.1e2
+	}
+	if m.boxKey(k) {
+		return nil // a refusal, under no completion list
 	}
 	if waiting && m.top() == modeInput {
 		if cmd, done := m.editorKey(msg, k); done {
@@ -168,8 +177,17 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	if m.top() == modeInput {
 		// The completion popup, when shown, has its keys before the
 		// table (slice M3.1c1, B5–B9).
+		shown := m.compShown()
 		if cmd, ok := m.compKey(msg, k); ok {
 			return cmd
+		}
+		if shown && len(m.refusals.list) > 0 && (k == "enter" || k == "ctrl+j" && !m.enhanced) {
+			// An Enter the list lets through, meant for the box under it:
+			// it closes the list alone.
+			m.comp.closed = true
+			m.boxEnter()
+			m.closePath()
+			return nil
 		}
 	}
 	a := lookup(k, m.top(), len(m.draft) == 0)
@@ -208,6 +226,15 @@ func (m *Shell) enterWaits() bool {
 // of M4.1b's or M4.1d1's keys, or Ctrl+X or Ctrl+G (M4.1d2), then does
 // nothing (B7, B16 and B3; spentByEsc).
 func (m *Shell) escThenKey(msg tea.KeyPressMsg) tea.Cmd {
+	if m.boxKey("esc") {
+		// The Esc is the refusal's: the key follows one that stayed in the
+		// input.
+		plain := withoutAlt(msg)
+		if m.spentByEsc(plain) {
+			return nil
+		}
+		return m.key(plain)
+	}
 	if m.slash != nil {
 		// M4.1a2, B22: the line ends, and the key does nothing where it
 		// began, so that it costs no unsent message.

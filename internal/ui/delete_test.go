@@ -698,6 +698,29 @@ func TestDeleteOtherUserBlocksRetry(t *testing.T) {
 			}
 		})
 	}
+	// An edit that holds nothing is retried alone, whatever another user's
+	// delete says (F4); its row offers its keys (F3).
+	t.Run("free save", func(t *testing.T) {
+		free := sv
+		free.HoldsNothing = true
+		m, s, _ := delShell(Options{}, 160, 30)
+		m.retrySend = func(i int, key uint64, _ client.RetryFor) bool { s.retries = append(s.retries, key); return true }
+		feed(m, outboxOf(del, free))
+		keys(m, "up")
+		for range 10 {
+			if o := m.selOut(); o != nil && o.e.Key == 3 {
+				break
+			}
+			keys(m, "k")
+		}
+		o := m.selOut()
+		if o == nil || !o.retry || !strings.Contains(o.keys, "e edit again") || !strings.Contains(o.keys, "d discard") {
+			t.Fatalf("selected %+v", o)
+		}
+		if m.retryBlocked(0, o.e) {
+			t.Error("blocked")
+		}
+	})
 	// Once that delete is discarded, the retry comes back.
 	m, s, _ := delShell(Options{}, 160, 30)
 	m.retrySend = func(i int, key uint64, _ client.RetryFor) bool { s.retries = append(s.retries, key); return true }

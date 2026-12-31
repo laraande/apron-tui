@@ -56,4 +56,4 @@ check "a reaction in another room asks, and y sends it"
   # The reactions row, once aprond's record came.
   see   "[👍 1]"
   see-not "new messages don't show"
-  see-not "reaction not sent"
+  see-not "not added"

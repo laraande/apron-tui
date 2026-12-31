@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -609,8 +610,8 @@ func TestSwitchNJEnterJoinFailed(t *testing.T) {
 	e := joinEntry(401, "lab", client.Failed)
 	e.Failure = &client.Failure{Cause: client.RateLimited}
 	feed(m, outboxOf(joinEntry(401, "lab", client.Queued)), outboxOf(e))
-	want := "/join #Lab failed: rate limited three times in a row; it is in the input history"
-	if noteText(m) != want || m.notice.st != stWarn {
-		t.Errorf("bar %q, want %q", noteText(m), want)
+	want := []string{"not joined: #Lab||rate limited three times in a row"}
+	if got := refusals(m); !slices.Equal(got, want) || m.notice != nil {
+		t.Errorf("boxes %q, bar %q", got, noteText(m))
 	}
 }

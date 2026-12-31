@@ -80,6 +80,21 @@ func refusedEv(e []client.OutboxEntry, f ...client.JoinFailed) serverMsg {
 
 var nope = &proto.Error{Code: proto.CodeDenied, Message: "nope"}
 
+// labReaction is a reaction in #lab that ended as its join was refused.
+func labReaction(key uint64) client.OutboxEntry {
+	return client.OutboxEntry{Key: key, Method: proto.MethodReactions, State: client.Failed, Joins: true,
+		React:   &client.ReactInfo{Room: "lab", Message: store.LogID(at(4, 15, 3)), Adds: []string{"👍"}},
+		Failure: &client.Failure{Cause: client.JoinRefused, Err: nope}}
+}
+
+// endsAs has ev report e as an action that ended.
+func endsAs(ev *serverMsg, e client.OutboxEntry) {
+	oc := ev.ev.(client.OutboxChanged)
+	oc.Ended = append(oc.Ended, e)
+	oc.Last = max(oc.Last, e.Key)
+	ev.ev = oc
+}
+
 var labJoined = serverMsg{0, client.OutboxChanged{Memberships: []client.MembershipDone{{Room: "lab", Join: true}}}}
 
 // B1, B2: a message, a reply and a // line are sent to join first; a pick
@@ -402,8 +417,9 @@ func TestOpenToReadRefusedJoinRow(t *testing.T) {
 	}
 }
 
-// B11, C12: the bar's words for the reactions of a refused join.
-// Sends and picks answer y at the question first (M3.10k3).
+// B11, C12: a reaction of a refused join ends, a refusal's box of its own,
+// and the bar says nothing of it. Sends and picks answer y at the question
+// first (M3.10k3).
 func TestOpenToReadRefusedReaction(t *testing.T) {
 	for _, away := range []bool{false, true} {
 		m, _, _, _ := joiningShell(t, Options{}, 100, 30)
@@ -412,9 +428,12 @@ func TestOpenToReadRefusedReaction(t *testing.T) {
 		if away {
 			keys(m, "i", "ctrl+n")
 		}
-		feed(m, refusedEv(nil, client.JoinFailed{Room: "lab", Err: nope, Reactions: 3, Post: true}))
-		if got := noteText(m); got != "reaction not sent: could not join #Lab: nope" {
-			t.Errorf("away %v: bar %q", away, got)
+		ev := refusedEv(nil, client.JoinFailed{Room: "lab", Err: nope, Reactions: 1})
+		endsAs(&ev, labReaction(2))
+		feed(m, ev)
+		want := []string{"👍 not added|a message in #Lab|could not join #Lab: nope"}
+		if got := refusals(m); !slices.Equal(got, want) || noteText(m) != "" {
+			t.Errorf("away %v: boxes %q, bar %q", away, got, noteText(m))
 		}
 	}
 }
@@ -525,16 +544,17 @@ func TestOpenToReadJoinOverAPostsJoin(t *testing.T) {
 
 	m := start(t)
 	keys(m, "up", "d")
+	box := []string{"not joined: #Lab||Example Chat: nope"}
 	feed(m, serverMsg{0, client.OutboxChanged{Memberships: refused}})
-	if got := noteText(m); got != "could not join #Lab: nope" {
-		t.Errorf("x, then refused: bar %q", got)
+	if got := refusals(m); !slices.Equal(got, box) || noteText(m) != "discarded" {
+		t.Errorf("x, then refused: boxes %q, bar %q", got, noteText(m))
 	}
 
 	m = start(t)
 	feed(m, serverMsg{0, client.OutboxChanged{Entries: []client.OutboxEntry{labRefused(1, "hello", nope)}, Memberships: refused,
 		JoinsFailed: []client.JoinFailed{{Room: "lab", Err: nope, Post: true}}}})
-	if got := noteText(m); got != "could not join #Lab: nope" {
-		t.Errorf("refused: bar %q", got)
+	if got := refusals(m); !slices.Equal(got, box) || noteText(m) != "" {
+		t.Errorf("refused: boxes %q, bar %q", got, noteText(m))
 	}
 
 	m = start(t)
@@ -718,11 +738,17 @@ func TestOpenToReadWriteHostile(t *testing.T) {
 		away   bool
 		marker string
 	}{
-		"joining row":  {outboxOf(joining), false, "NAME"},
-		"failed row":   {outboxOf(labRefused(1, "hello", err)), false, "WHY"},
-		"post's bar":   {refusedEv([]client.OutboxEntry{labRefused(1, "hello", err)}, client.JoinFailed{Room: "lab", Err: err, Post: true}), true, "WHY"},
-		"reaction bar": {refusedEv(nil, client.JoinFailed{Room: "lab", Err: err, Reactions: 1}), false, "WHY"},
-		"joined bar":   {labJoined, true, "NAME"},
+		"joining row": {outboxOf(joining), false, "NAME"},
+		"failed row":  {outboxOf(labRefused(1, "hello", err)), false, "WHY"},
+		"post's bar":  {refusedEv([]client.OutboxEntry{labRefused(1, "hello", err)}, client.JoinFailed{Room: "lab", Err: err, Post: true}), true, "WHY"},
+		"reaction box": {func() serverMsg {
+			ev := refusedEv(nil, client.JoinFailed{Room: "lab", Err: err, Reactions: 1})
+			e := labReaction(2)
+			e.Failure.Err = err
+			endsAs(&ev, e)
+			return ev
+		}(), false, "WHY"},
+		"joined bar": {labJoined, true, "NAME"},
 	} {
 		m, _, _ := joinShell(Options{}, 300, 30)
 		feed(m, listing(0, client.NotJoinedRoom{ID: "lab", Title: bad + "NAME"}))

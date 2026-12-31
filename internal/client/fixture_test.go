@@ -736,6 +736,13 @@ func (r *fxRun) outbox(oc OutboxChanged) {
 			delete(r.opKeys, d.Key)
 		}
 	}
+	for _, e := range oc.Ended {
+		// An action that failed left the outbox (F1).
+		if as, ok := r.opKeys[e.Key]; ok {
+			r.ops[as] = "rejected"
+			delete(r.opKeys, e.Key)
+		}
+	}
 	in := map[uint64]bool{}
 	for _, e := range oc.Entries {
 		in[e.Key] = true

@@ -554,6 +554,7 @@ func TestThreadTitleOneLine(t *testing.T) {
 		keys(m, "enter")
 		feed(m, outboxOf(threadEntry(501, "general", "Deploy", false, client.Queued)))
 		feed(m, createEnd(501, "", &proto.Error{Code: proto.CodeDenied, Message: "no"}), outboxOf())
+		m.refusals = refusalBox{} // its box acknowledged
 		onBob(m)
 		keys(m, ks...)
 		titled(t, m, "Deploy")

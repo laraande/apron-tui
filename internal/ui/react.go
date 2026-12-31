@@ -158,7 +158,7 @@ func (m *Shell) reactOpen() tea.Cmd {
 		from := *it.m.From
 		st.from = &from
 	}
-	w, n := m.paneRoom()
+	w, n := m.paneKept()
 	items := m.items()
 	if c, k := m.viewLayout(w, n), index(items, m.pv.sel); len(c.first) == len(items) && c.first[k] >= 0 {
 		st.placed, st.bottom, st.sel, st.off, st.w, st.n = true, m.pv.bottom, m.pv.sel, c.first[k]-m.paneTop(c, n), w, n
@@ -177,7 +177,7 @@ func (m *Shell) reactOpen() tea.Cmd {
 // the message's row, as keepSel keeps it, so that messages that came or
 // went above it meanwhile don't move it.
 func (m *Shell) reactBack(st *reactState) {
-	if w, n := m.paneRoom(); st.placed && st.ref == m.cur && st.sel == m.pv.sel && st.w == w && st.n == n {
+	if w, n := m.paneKept(); st.placed && st.ref == m.cur && st.sel == m.pv.sel && st.w == w && st.n == n {
 		m.pv.anchor, m.pv.delta, m.pv.anchored, m.pv.bottom = st.sel, -st.off, true, st.bottom
 	}
 }
@@ -556,7 +556,7 @@ func (m *Shell) reactDo(emoji, recent string) tea.Cmd {
 	}
 	// M3.10k3, B10: after y the pane shows the reaction's row, unless the
 	// window or the pane's rows changed while it asked.
-	w, n := m.paneRoom()
+	w, n := m.paneKept()
 	rows := m.itemKeys()
 	m.askJoin(st.ref, words, gaReactSend, func() tea.Cmd {
 		var held client.MySet
@@ -568,7 +568,7 @@ func (m *Shell) reactDo(emoji, recent string) tea.Cmd {
 			return m.sayRefusal(why)
 		}
 		return m.reactWrite(st, emoji, recent, remove, func() {
-			if w2, n2 := m.paneRoom(); w2 == w && n2 == n && m.pv.sel == shown.sel && slices.Equal(rows, m.itemKeys()) {
+			if w2, n2 := m.paneKept(); w2 == w && n2 == n && m.pv.sel == shown.sel && slices.Equal(rows, m.itemKeys()) {
 				m.pv.anchor, m.pv.delta, m.pv.anchored, m.pv.bottom = shown.anchor, shown.delta, shown.anchored, shown.bottom
 				m.pv.paged = shown.paged
 			}
@@ -871,7 +871,7 @@ func (m *Shell) reactRowOf(i int, e client.OutboxEntry, now time.Time, o outRow)
 		if f != nil {
 			cause = f.Cause
 		}
-		o.words = m.failWords(e)
+		o.words = m.saveFailWords(i, e) // a refused join, as an edit's row
 		switch {
 		case cause == client.SetCut, cause == client.NoReactions:
 			o.offer(g.sep, discardKey)

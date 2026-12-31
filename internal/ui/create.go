@@ -119,7 +119,8 @@ func (m *Shell) queueCreate(i int, n client.NewRoom, note cmdNote, text string) 
 	}
 	s.cmds[key] = note
 	cmd := m.say("creating "+note.room.String()+m.glyphs().ell, stPlain)
-	f.bar = m.notice
+	note.bar, f.bar = m.notice, m.notice
+	s.cmds[key] = note
 	return cmd, true
 }
 
@@ -139,13 +140,33 @@ func (m *Shell) roomSetDone(i int, d client.RoomSetDone) tea.Cmd {
 		if mine {
 			m.jf = nil
 		}
+		// A thread whose parent's join got no reply has no code.
+		refused := d.Err.Code != 0 || d.JoinRoom != "" && d.JoinNoReply
+		var reason string
 		if d.JoinRoom != "" {
 			// M3.10k2, B10.
 			why := d.Err
 			if d.JoinNoReply {
 				why = nil
 			}
-			return m.say("could not create "+name+": could not join "+m.joinedName(i, d.JoinRoom).String()+": "+m.joinWhy(why), stWarn)
+			reason = "could not join " + m.joinedName(i, d.JoinRoom).String() + ": " + m.joinWhy(why)
+			if why != nil && why.Code == proto.CodeRetryAfter {
+				reason = "could not join " + m.joinedName(i, d.JoinRoom).String() + ": " + rateLimitedWords
+			}
+		}
+		if refused {
+			m.endWaiting(note)
+			if reason == "" {
+				reason = strings.TrimPrefix(m.createErrText(i, name, note, d.Err), "could not create "+name+": ")
+				if d.Err.Code != proto.CodeUnsupported {
+					reason = m.serverSaid(i, d.Err)
+				}
+			}
+			m.refuse("not created: "+name, "", reason)
+			return nil
+		}
+		if reason != "" {
+			return m.say("could not create "+name+": "+reason, stWarn)
 		}
 		return m.say(m.createErrText(i, name, note, d.Err), stWarn)
 	}

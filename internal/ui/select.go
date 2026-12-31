@@ -78,7 +78,7 @@ type paneView struct {
 	// paged: Space or b, off the bottom, left the view where the page put
 	// it (DESIGN 8.6), where it stays also when the selected message does
 	// not all show, until the selection or the view moves or the pane's
-	// size changes; n is the height without the reaction picker.
+	// size changes; n is the height paneKept gives.
 	paged stayRow
 	// asked: the last p opened previews of the selected message, and
 	// neither the selection nor the view moved since (M3.12c2, B16).
@@ -129,15 +129,17 @@ func (m *Shell) seenAll(items []item) seenMark {
 func (m *Shell) selecting() bool { return slices.Contains(m.stack, modeSelection) }
 
 // paneSize is the pane's width and height at the current size, less the
-// rows the reaction picker takes at its bottom (M3.6a2, C16): the pane is
-// shorter, so it keeps the selected message in view above the box.
+// rows the reaction picker (M3.6a2, C16) or a refusal's box takes at its
+// bottom: the pane is shorter, so it keeps the selected message in view
+// above the box.
 func (m *Shell) paneSize() (int, int) {
 	w, n := m.paneRoom()
-	return w, n - m.reactRows(n)
+	return w, n - m.reactRows(n) - m.boxHeight(n)
 }
 
-// paneRoom is the pane's width and height without the reaction picker:
-// beside the sidebar after the rule and a space, or under the room header.
+// paneRoom is the pane's width and height without the reaction picker and a
+// refusal's box: beside the sidebar after the rule and a space, or under
+// the room header.
 func (m *Shell) paneRoom() (int, int) {
 	if m.width < minWidth || m.height < minHeight || m.welcome {
 		return 0, 0
@@ -146,6 +148,30 @@ func (m *Shell) paneRoom() (int, int) {
 		return m.width - side - 2, m.bodyHeight()
 	}
 	return m.width, m.bodyHeight() - 1 + b2i(m.compact())
+}
+
+// paneKept is the size that a view's place is kept for (paged, asked,
+// foldBack, the picker's): the pane's without the reaction picker, less the
+// rows of a refusal's box, on screen or waiting under the picker, a menu or
+// a question. Only a resize, or a box that comes, changes or is closed,
+// changes it.
+func (m *Shell) paneKept() (int, int) {
+	w, n := m.paneRoom()
+	return w, n - m.boxNeeds(n)
+}
+
+// paneSettled is the size the view is settled for: paneSize, less the rows
+// of a refusal's box that waits under a menu, an overlay or a question. The
+// pane draws those rows while it waits, but near the room's end a view
+// settled for them would have moved when the box shows again. Under the
+// reaction picker it is paneSize: closed, the picker puts the view back.
+func (m *Shell) paneSettled() (int, int) {
+	w, n := m.paneSize()
+	_, full := m.paneRoom()
+	if _, kept := m.paneKept(); m.reactRows(full) == 0 {
+		n = min(n, kept)
+	}
+	return w, n
 }
 
 // viewLayout is the layout the pane's view needs (layout is bounded): its
@@ -312,9 +338,12 @@ func (m *Shell) settle() {
 		m.closeReact()
 		m.closedAt = m.clock() // M4.1a1, B22
 	}
-	w, n := m.paneSize()
-	// The height without the reaction picker: opening it is no resize.
-	_, room := m.paneRoom()
+	w, n := m.paneSettled()
+	// The height without the reaction picker: opening it is no resize, nor
+	// is what opens over a refusal's box.
+	_, room := m.paneKept()
+	_, full := m.paneRoom()
+	picker := m.reactRows(full) > 0
 	if m.foldBack.ok && (!m.selecting() || m.foldBack.w != w || m.foldBack.n != room) {
 		m.foldBack = foldBack{} // B7: leaving selection mode and a resize are moves
 	}
@@ -409,7 +438,7 @@ func (m *Shell) settle() {
 	if carried {
 		// Where that row has no mark in the view, the one that a page to
 		// it selects.
-		if !follow && n == room && !m.marksIn(c, items, k, top, n) {
+		if !follow && !picker && !m.marksIn(c, items, k, top, n) {
 			if j := m.pageSel(c, items, top, n); j >= 0 {
 				k = j
 				m.pv.sel = items[k].key
@@ -421,7 +450,7 @@ func (m *Shell) settle() {
 	a, b := m.selRows(c, items, k, top, follow)
 	if follow {
 		top = maxTop
-		if n == room { // the reaction picker gives the page's view back
+		if !picker { // the reaction picker gives the page's view back
 			m.pv.paged = stayRow{}
 		}
 	}
@@ -431,7 +460,7 @@ func (m *Shell) settle() {
 	// message, or no message has one there (page); under the reaction
 	// picker the message is shown as ever.
 	pg, marked := m.pv.paged, m.hasMark(c, k, top, n, false)
-	if pg.ok && pg.sel == m.pv.sel && n == room && !follow && (marked || m.pageSel(c, items, top, n) < 0) {
+	if pg.ok && pg.sel == m.pv.sel && !picker && !follow && (marked || m.pageSel(c, items, top, n) < 0) {
 		// The newer row that came would cover the only marked row: one
 		// row down.
 		if marked && top < maxTop && !m.marksIn(c, items, k, top, n) {

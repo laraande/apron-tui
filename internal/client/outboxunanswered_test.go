@@ -221,7 +221,8 @@ func TestN113_RetryAfterWithAnOpenWriteMayHaveRun(t *testing.T) {
 			{"refused with one open, then R", "wSRwdRwr", false, true},
 			{"refused with one open, then R as another user", "wSRwduRwr", false, true},
 		} {
-			if tc.fails && w.name != "post" && w.name != "save" && w.name != "reaction" {
+			// A refused reaction ends (F1): no retry follows.
+			if tc.fails && w.name != "post" && w.name != "save" {
 				continue
 			}
 			t.Run(w.name+"/"+tc.name, func(t *testing.T) {

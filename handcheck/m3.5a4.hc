@@ -4,7 +4,7 @@
 # people can see, so both are public with the same two members), posted in
 # #design, and bob posted after you. The picker, `Esc`, the move itself with
 # `moved to #ops` in the bar, the message in #ops, and aprond's refusal of
-# bob's message (only the author may move it) are checked here; the dim
+# bob's message (only the author may move it) in its box are checked here; the dim
 # `moving to #ops…` row is checked by the tests (a local aprond answers
 # before the next screen is read), and so are the failure rows by cause, a
 # server without `edit` and the shared-text editor's move that aprond answers
@@ -58,7 +58,7 @@ check "the message is in #ops"
   key   enter
   see   "i think the deploy is done"
 
-check "moving bob's message: aprond refuses it and the failed row says why"
+check "moving bob's message: aprond refuses it and a box says why"
   key   ctrl+k
   type  "design"
   key   enter
@@ -72,4 +72,14 @@ check "moving bob's message: aprond refuses it and the failed row says why"
   key   enter
   type  "ops"
   key   enter
-  see   "failed: Only the author may edit, move, or delete this message"
+  see   "not moved to #ops"
+  see   "Only the author may edit, move,"
+  see   "Enter ok"
+  see-not "failed:"
+
+check "Enter closes the box, and the message is as it was"
+  # The box takes no key for its first 500 ms: the see-not waits a second.
+  see-not "failed:"
+  key   enter
+  see-not "not moved to #ops"
+  see   "all quiet on #ops"

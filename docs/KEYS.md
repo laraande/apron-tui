@@ -158,6 +158,7 @@ directly or in the menu that `Enter` opens.
 | Server panel | `Tab` the next server, `Shift+Tab` the one before, `q` closes | now |
 | Long lists and views | also `j`, `k`, `Space`, `b`, `g`, `G`, `PgUp`, `PgDn`, where there is something to scroll | now |
 | A yes or no question | `y` yes, `n` or `Esc` no | now |
+| The box of a refusal | `Enter` or `Esc` closes it, and does nothing else | now |
 
 ## The app
 

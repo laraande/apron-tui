@@ -108,6 +108,11 @@ func (m *Shell) otherIn(i int, e client.OutboxEntry) func(client.OutboxEntry) bo
 	// (M3.10k1, B15).
 	peeking := m.peeking(roomRef{i, q})
 	return func(d client.OutboxEntry) bool {
+		// An edit that holds nothing is retried alone (docs/DESIGN.md
+		// §5.4): no other row's retry takes it, and its retry no other.
+		if (d.HoldsNothing || e.HoldsNothing) && d.Key != e.Key {
+			return false
+		}
 		return !isNickEntry(d) && entryRoom(d) == q && d.State == client.Failed && (!peeking || joinable(d)) &&
 			d.Failure != nil && d.Failure.Cause == client.OtherUser && d.Failure.MadeAs != s.youID
 	}
@@ -132,7 +137,7 @@ func (m *Shell) headWaits(i int, e client.OutboxEntry) *refusal {
 	}
 	now := m.clock()
 	for _, d := range m.servers[i].outbox {
-		if isNickEntry(d) || entryRoom(d) != entryRoom(e) {
+		if isNickEntry(d) || entryRoom(d) != entryRoom(e) || d.HoldsNothing {
 			continue
 		}
 		if d.State != client.Failed && d.RetryAt.After(now) {
