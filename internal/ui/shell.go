@@ -1081,6 +1081,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.reportIdle()
 	m.reportTyping()
 	cmd = tea.Batch(cmd, m.sayEditor()) // M4.1d2: after settleUpload, whose words it waits for
+	m.keepConverting()                  // M4.2b4, B10: where no other words stand
 	if t := m.attendTimer(); t != nil {
 		cmd = tea.Batch(cmd, t)
 	}

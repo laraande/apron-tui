@@ -17,7 +17,7 @@ import (
 func TestN105_ContentType(t *testing.T) {
 	want := map[string]string{
 		"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp",
-		"heic": "image/heic", "pdf": "application/pdf", "txt": "text/plain", "log": "text/plain",
+		"heic": "image/heic", "heif": "image/heif", "pdf": "application/pdf", "txt": "text/plain", "log": "text/plain",
 		"md": "text/markdown", "json": "application/json", "csv": "text/csv", "zip": "application/zip",
 		"gz": "application/gzip", "mp4": "video/mp4", "mov": "video/quicktime", "webm": "video/webm",
 		"mp3": "audio/mpeg", "m4a": "audio/mp4", "wav": "audio/wav", "ogg": "audio/ogg",

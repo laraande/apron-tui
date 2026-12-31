@@ -42,6 +42,9 @@ type barNotice struct {
 	narrow func(room int) sanitize.Safe
 	st     style
 	at     time.Time
+	// kept: keepConverting said it, and says it again or drops it at each
+	// update (slice M4.2b4, B10).
+	kept bool
 	// asks are the requests an "asking…" notice is for (room "" for a
 	// pause): a result without the status clears it, and only it;
 	// asksStatus the servers whose status request it is for (slice

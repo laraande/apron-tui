@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -101,6 +102,8 @@ type attachLook struct {
 	// asking and ask: the question is open.
 	asking bool
 	ask    *confirmState
+	// cancel stops the look's conversion (M4.2b4, B16).
+	cancel context.CancelFunc
 }
 
 // attachLookedMsg is the end of look seq.
@@ -207,6 +210,8 @@ func (m *Shell) startAttach(paths []string, pasted string, again bool, words str
 		cmd = m.sayAttachLooking()
 	}
 	open, seq := m.opts.Files.Open, l.seq
+	convert, cancel := m.converter()
+	l.cancel = cancel
 	return tea.Batch(cmd, func() tea.Msg {
 		var msg attachLookedMsg
 		for _, p := range paths { // B1: at most two opens
@@ -216,6 +221,9 @@ func (m *Shell) startAttach(paths []string, pasted string, again bool, words str
 				break
 			}
 		}
+		if msg.err == nil {
+			msg.file = convert(msg.file)
+		}
 		return msg
 	})
 }
@@ -223,7 +231,8 @@ func (m *Shell) startAttach(paths []string, pasted string, again bool, words str
 // sayAttachLooking says that the file is looked at (B5, B16).
 func (m *Shell) sayAttachLooking() tea.Cmd {
 	l := m.attach
-	cmd := m.sayFile(func(file, _ string) string { return "looking at " + file + m.glyphs().ell }, l.name, sanitize.Safe{})
+	verb := m.lookVerb(l.name.String())
+	cmd := m.sayFile(func(file, _ string) string { return verb + file + m.glyphs().ell }, l.name, sanitize.Safe{})
 	m.notice.st = stPlain
 	l.note = m.notice
 	return cmd
@@ -237,6 +246,7 @@ func (m *Shell) attachLooked(msg attachLookedMsg) {
 		closeFile(msg.file)
 		return
 	}
+	l.cancel() // the look has its result
 	l.done, l.path, l.file, l.err = true, msg.path, msg.file, msg.err
 }
 
@@ -248,6 +258,7 @@ func (m *Shell) endAttach() {
 		return
 	}
 	m.attach = nil
+	l.cancel()
 	closeFile(l.file)
 	if m.notice == l.note {
 		m.notice = nil
@@ -357,7 +368,7 @@ func (m *Shell) settleAttach() tea.Cmd {
 	command := isCommand(string(m.draft))
 	var why fileWords
 	if l.err == nil {
-		why = m.uploadLimits(l.ref.srv, l.file)
+		why = m.lookLimits(l.ref.srv, l.file)
 	}
 	switch {
 	case l.err == nil && why == nil && l.file.Picture && !l.file.Link:
@@ -461,17 +472,39 @@ type attachAsk struct {
 	arrow            string // "" for no symlink
 	name, real, base sanitize.Safe
 	size             string
+	// from and why are as uploadAsk's (M4.2b4, B9, B11).
+	from bool
+	why  string
 }
 
 func (q attachAsk) question() string {
+	if q.why != "" {
+		file := q.name.String()
+		if q.arrow != "" {
+			file += " (" + q.arrow + q.real.String() + ")"
+		}
+		return q.asIs(file)
+	}
 	in := q.size
 	if q.arrow != "" {
 		in = q.arrow + q.real.String() + ", " + q.size
 	}
+	if q.from {
+		in = fromHEIC + in
+	}
 	return "attach " + q.name.String() + " (" + in + ")? y/N"
 }
 
+// asIs is the question about a HEIC that could not be converted, with the
+// file named file (M4.2b4, B11).
+func (q attachAsk) asIs(file string) string {
+	return "can't convert " + file + ": " + q.why + "; attach it as it is? y/N"
+}
+
 func (q attachAsk) form(file string) string {
+	if q.why != "" {
+		return q.asIs(q.arrow + file)
+	}
 	return "attach " + q.arrow + file + " (" + q.size + ")? y/N"
 }
 
@@ -485,9 +518,17 @@ func (q attachAsk) file() sanitize.Safe {
 func (q attachAsk) short() string { return q.form(q.file().String()) }
 
 // narrow cuts the name, not under 4 cells, never the size or y/N.
+// For a HEIC that could not be converted, the name goes next, and then the
+// reason (M4.2b4, B13).
 func (q attachAsk) narrow(cells int) string {
 	avail := cells - sanitize.StringWidth(q.form(""))
-	if avail < 4 {
+	switch {
+	case q.why != "" && avail < min(4, q.file().Width()):
+		if s := q.why + "; attach as it is? y/N"; sanitize.StringWidth(s) <= cells {
+			return s
+		}
+		return "attach HEIC as it is? y/N"
+	case q.why == "" && avail < 4:
 		return q.short()
 	}
 	return q.form(cutName(q.file(), avail))
@@ -504,7 +545,7 @@ func (m *Shell) arrowOf() string {
 // askAttach asks whether to attach the file of l (B8). Only y is a yes.
 func (m *Shell) askAttach(l *attachLook) {
 	f := l.file
-	q := attachAsk{name: sanitize.Line(f.Name), size: fileSize(f.Size, false)}
+	q := attachAsk{name: sanitize.Line(f.Name), size: fileSize(f.Size, false), from: f.FromHEIC, why: f.Why}
 	if f.Link {
 		q.arrow, q.real, q.base = m.arrowOf(), sanitize.Line(f.RealPath), sanitize.Line(filepath.Base(f.RealPath))
 	}
@@ -549,9 +590,16 @@ func (m *Shell) attachHeight() int { return b2i(m.attachShown()) }
 // name is cut, never the size.
 func (m *Shell) attachRow(w int) line {
 	f := m.attached[m.draftAt].file
-	row := sanitize.Line(m.fileMark() + sanitize.Line(f.Name).String() + " (" + fileSize(f.Size, false) + ")")
+	from := ""
+	if f.FromHEIC {
+		from = fromHEIC // M4.2b4, B9: after the hint, before the name is cut
+	}
+	row := sanitize.Line(m.fileMark() + sanitize.Line(f.Name).String() + " (" + from + fileSize(f.Size, false) + ")")
 	if hint := "  " + m.glyphs().bksp + " takes it off"; row.Width()+sanitize.StringWidth(hint) <= w {
 		return line{sp(row, stPlain), glyph(hint, stFaint)}.fit(w)
+	}
+	if from != "" && row.Width() <= w {
+		return line{sp(row, stPlain)}.fit(w)
 	}
 	return line{sp(m.fileRow(&client.PostFile{Name: f.Name, Size: f.Size}, w), stPlain)}.fit(w)
 }
@@ -712,7 +760,7 @@ func (m *Shell) sendAttached(a *attachment) tea.Cmd {
 func (m *Shell) askJoinFile(a *attachment, ref roomRef) {
 	f := a.file
 	room := m.uploadRoom(ref)
-	q := uploadAsk{join: true, name: sanitize.Line(f.Name), room: room, size: fileSize(f.Size, false)}
+	q := uploadAsk{join: true, name: sanitize.Line(f.Name), room: room, size: fileSize(f.Size, false), from: f.FromHEIC}
 	if f.Link {
 		q.arrow, q.real, q.base = m.arrowOf(), sanitize.Line(f.RealPath), sanitize.Line(filepath.Base(f.RealPath))
 	}

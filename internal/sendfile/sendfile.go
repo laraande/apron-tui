@@ -2,8 +2,10 @@
 // (docs/DESIGN.md §8.7, "Sending a file", step 1): the file is opened once
 // and checked, and its media type is named. It refuses a file that is not
 // regular, and one of apron-tui's own, which hold the account token. It also
-// lists a folder for Tab in the path (List, §8.8). It imports only
-// internal/safeopen.
+// lists a folder for Tab in the path (List, §8.8). A HEIC photo it makes
+// into a JPEG with a tool of the machine (Converter, "Attaching a file";
+// slice M4.2b4, docs/briefs/M4.2b4.md): apron-tui holds no HEVC code. It
+// imports only internal/safeopen and internal/preview/exif.
 //
 // The errors hold the path as it was typed: the caller sanitizes them, as
 // any text, before they are drawn (docs/briefs/M4.2a1.md, B6). An
@@ -117,6 +119,14 @@ type File struct {
 	// Picture: a PNG, JPEG, GIF or WebP by its name's ending and by its
 	// first bytes, which may be another of the four (M4.2b1, B7).
 	Picture bool
+	// HEIC: a HEIC photo by its name's ending and by its first bytes, which
+	// Converter.Convert makes a JPEG of (M4.2b4, B1).
+	HEIC bool
+	// FromHEIC: File is the JPEG made of one.
+	FromHEIC bool
+	// Why says why a HEIC could not be converted, "" where it was or nothing
+	// tried (M4.2b4, B11).
+	Why string
 }
 
 // refusal is an error with its own words that matches a sentinel.
@@ -194,6 +204,7 @@ func open(typed string, env Env, h hooks) (*File, error) {
 	}
 	res := &File{File: f, Size: fi.Size(), Name: filepath.Base(typed)}
 	res.Picture = isPicture(f, res.Name)
+	res.HEIC = isHEIC(f, res.Name)
 	if li, err := os.Lstat(abs); err == nil && li.Mode()&fs.ModeSymlink != 0 {
 		res.Link = true
 	}

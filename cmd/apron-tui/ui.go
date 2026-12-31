@@ -93,6 +93,11 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 	var servers []ui.Server
 	opts := uiOptions(env, dir, cfg)
 	opts.Files = uiFiles(env, dir)
+	// Slice M4.2b4: a HEIC photo goes as a JPEG. The conversions end with
+	// the program, and it waits for their folders, 1 s at most (B16).
+	photos := sendfile.NewConverter(sendfile.ConvertEnv{GOOS: env.goos, Getenv: env.getenv})
+	defer photos.Close()
+	opts.Files.Convert = photos.Convert
 	acc := &uiAccounts{ctx: ctx, env: env, ascii: opts.ASCII, login: uiLoginEnv(env), states: map[string]*uiState{}}
 	defer func() {
 		for _, l := range acc.reads {
@@ -156,6 +161,7 @@ func uiWith(ctx context.Context, env uiEnv, o, e *out.Printer, stdout io.Writer)
 	opts.Restored = &release
 	err = env.run(ctx, env.stdin, stdout, servers, opts)
 	release()
+	photos.Close() // the screen is restored
 	if err != nil {
 		e.Printf("apron-tui: %s", sanitize.Line(err.Error()))
 		return 1

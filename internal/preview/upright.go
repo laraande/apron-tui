@@ -2,9 +2,10 @@ package preview
 
 import (
 	"bytes"
-	"encoding/binary"
 	"image"
 	"image/color"
+
+	"github.com/laraande/apron-tui/internal/preview/exif"
 )
 
 // orientation is the EXIF orientation of a JPEG, 1 to 8: 1, as stored, for
@@ -13,43 +14,8 @@ import (
 func orientation(data []byte) int {
 	for marker, body := range segments(data) {
 		if tiff, ok := bytes.CutPrefix(body, []byte("Exif\x00\x00")); ok && marker == 0xe1 {
-			return tiffOrientation(tiff)
+			return exif.Orientation(tiff)
 		}
-	}
-	return 1
-}
-
-func tiffOrientation(b []byte) int {
-	if len(b) < 8 {
-		return 1
-	}
-	var order binary.ByteOrder
-	switch string(b[:2]) {
-	case "II":
-		order = binary.LittleEndian
-	case "MM":
-		order = binary.BigEndian
-	default:
-		return 1
-	}
-	dir := uint64(order.Uint32(b[4:]))
-	if order.Uint16(b[2:]) != 42 || dir+2 > uint64(len(b)) {
-		return 1
-	}
-	entries := b[dir+2:]
-	for range order.Uint16(b[dir:]) {
-		if len(entries) < 12 {
-			break
-		}
-		// Tag 0x0112, one SHORT, held in the value field.
-		if order.Uint16(entries) == 0x0112 {
-			v := int(order.Uint16(entries[8:]))
-			if order.Uint16(entries[2:]) != 3 || order.Uint32(entries[4:]) != 1 || v < 1 || v > 8 {
-				return 1
-			}
-			return v
-		}
-		entries = entries[12:]
 	}
 	return 1
 }

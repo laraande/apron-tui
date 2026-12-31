@@ -176,6 +176,8 @@
 //   - uploadclean.go: asking for the deletion of a message that a write
 //     left empty, but for one being edited.
 //   - paste.go: a paste into the input, and the questions (confirmState).
+//   - heic.go: a HEIC photo's conversion as a stage of the look at it, and
+//     what the bar says meanwhile.
 //   - attach.go: a file attached by dropping or pasting its path: the look,
 //     the question, its row above the input, and sending it.
 //   - paste_tap.go, paste_tap_unix.go: finding a paste in a terminal without
