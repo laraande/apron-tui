@@ -74,6 +74,20 @@ idle_after = "15m"
   depend on `mouse`, colour or `ascii`, and no terminal is detected: one that
   does not know terminal links should ignore them. `r` in the Preferences
   applies a change at once.
+- `auto_pictures`: `"off"`, the default: a picture is fetched only when you
+  ask. `"download"`: the pictures on screen in rooms you joined are fetched
+  by themselves, so that `p` shows them at once. For now only a picture at
+  the chat server's own address (scheme, host and port) loads by itself; one
+  anywhere else waits for `p`. Whoever runs a picture's address then sees
+  your IP address and about when you read, and anyone who can post in such a
+  room can make this computer fetch and decode a file. One picture that loads
+  by itself is at most 5 MiB, and none starts once 200 MiB have come for all
+  of them, until you quit; one you ask for may be 20 MiB, as with `"off"`.
+  More:
+  [Pictures that download by
+  themselves](GUIDE.md#pictures-that-download-by-themselves).
+  `r` in the Preferences applies a change at once; `"off"` frees what was
+  loaded.
 
 The times are such as `"30s"` or `"10m"`, at most `"24h"`. A setting this
 version does not know is ignored, and named in the Preferences, in case of

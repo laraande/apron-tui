@@ -806,6 +806,7 @@ func TestOpenToReadAgain(t *testing.T) {
 		t.Errorf("full: bar %q", noteText(m))
 	}
 	rec.reads = nil
+	m.clearText() // the refused line stayed
 	feed(m, serverMsg{0, client.StateChanged{State: client.Closed}})
 	refresh(m)
 	if noteText(m) != "! Example Chat is not signed in: nothing sent" || len(rec.reads) != 0 {

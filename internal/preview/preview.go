@@ -28,7 +28,10 @@ const (
 	MaxBytes  = 20 << 20         // the bytes fetched
 	MaxPixels = 25_000_000       // the pixels the picture's header states
 	Timeout   = 30 * time.Second // the fetch and the decode together
-	MaxMemory = 320 << 20        // the bytes a decode may allocate
+	// AutoBytes is the most bytes fetched of a picture nobody asked for
+	// (FetchByItself).
+	AutoBytes = 5 << 20
+	MaxMemory = 320 << 20 // the bytes a decode may allocate
 	// The size a picture is kept at, at most: 40 by 12 cells of up to 20 by
 	// 40 pixels.
 	MaxWidth  = 800
@@ -49,7 +52,15 @@ var (
 	ErrTooLarge    = safeget.ErrTooLarge
 	ErrCertificate = safeget.ErrCertificate
 	ErrNoAnswer    = safeget.ErrNoAnswer
+	// ErrOverBytes is FetchByItself's for a body over its limit of bytes,
+	// which a fetch you ask for may take; it is an ErrTooLarge.
+	ErrOverBytes error = overBytes{}
 )
+
+type overBytes struct{}
+
+func (overBytes) Error() string        { return ErrTooLarge.Error() }
+func (overBytes) Is(target error) bool { return target == ErrTooLarge }
 
 // Origins are the addresses a server lists for its media (safeget.Origins).
 type Origins = safeget.Origins
@@ -92,12 +103,33 @@ type Fetcher struct {
 	now     func() time.Time
 	waiting func() // called before the wait for the slot
 	formats []format
+	// received is set by FetchByItself, on its copy: the fetch is then one
+	// nobody asked for.
+	received *int64
+}
+
+// FetchByItself is Fetch for a picture that nobody asked for (docs/DESIGN.md
+// §8.10; slice M4.3a, B10): at most AutoBytes, or MaxBytes where that is
+// less, and only from the server's own address.
+// received is the bytes of the body that came, also with an error.
+func (f *Fetcher) FetchByItself(ctx context.Context, server, url string, list Origins) (small image.Image, size image.Point, received int64, err error) {
+	g := *f
+	g.MaxBytes = AutoBytes
+	if f.MaxBytes > 0 {
+		g.MaxBytes = min(f.MaxBytes, AutoBytes)
+	}
+	g.received = &received
+	small, size, err = g.Fetch(ctx, server, url, list)
+	return small, size, received, err
 }
 
 // Check says whether url may be fetched for the server at the normalized
 // address server, which lists list, with no request: nil, ErrNoPreview or
 // ErrNotSecure.
 func Check(server, url string, list Origins) error { return safeget.Check(server, url, list) }
+
+// OwnAddress is safeget.OwnAddress.
+func OwnAddress(server, url string, list Origins) bool { return safeget.OwnAddress(server, url, list) }
 
 // Fetch fetches the picture at url, which the server at server, which lists
 // list, named, decodes it and makes it small (see shrink): a new *image.RGBA
@@ -126,8 +158,12 @@ func (f *Fetcher) Fetch(ctx context.Context, server, url string, list Origins) (
 	start := now()
 	data, err := safeget.Get(ctx, server, url, list, safeget.Options{
 		MaxBytes: max, Timeout: limit, RootCAs: f.RootCAs, DialContext: f.DialContext,
+		OwnAddressOnly: f.received != nil, Received: f.received,
 	})
 	if err != nil {
+		if f.received != nil && errors.Is(err, safeget.ErrTooLarge) {
+			err = ErrOverBytes
+		}
 		return nil, image.Point{}, err
 	}
 	left := limit - now().Sub(start)

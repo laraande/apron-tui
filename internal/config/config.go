@@ -104,6 +104,9 @@ type Config struct {
 	// terminal without keyboard enhancements; "" when the file does not
 	// set it.
 	ReturnKey string
+	// AutoPictures is config.toml's `auto_pictures` (docs/DESIGN.md §8.10;
+	// slice M4.3a, B1): "off" or "download", "" when not set, which is off.
+	AutoPictures string
 	// InputHistoryMiB is config.toml's `input_history_mib` (docs/DESIGN.md
 	// §8.3, slice M2.3e): the input history's limit in MiB across all
 	// rooms, 0 to MaxInputHistoryMiB, 0 turning it off; nil when the file
@@ -291,6 +294,13 @@ func LoadSettings(dir string) (Config, error) {
 			return c, fmt.Errorf("%s: %s must be a time such as \"10s\" or \"5m\", above 0 and at most 24h", filepath.Join(dir, ConfigFile), d.key)
 		}
 		*d.to = n
+	}
+	if v, ok := settings["auto_pictures"]; ok {
+		k, isText := v.(string)
+		if !isText || k != "off" && k != "download" {
+			return c, fmt.Errorf(`%s: auto_pictures must be "off" or "download"`, filepath.Join(dir, ConfigFile))
+		}
+		c.AutoPictures = k
 	}
 	if v, ok := settings["return_key"]; ok {
 		k, isString := v.(string)

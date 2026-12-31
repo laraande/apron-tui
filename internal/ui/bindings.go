@@ -499,7 +499,9 @@ var bindings = []row{
 	{act: actCompleteMove, name: "Complete", keys: []binding{always("up", inComplete), always("down", inComplete), always("ctrl+p", inComplete), always("ctrl+n", inComplete), always("tab", inComplete), extra("shift+tab", inComplete)}, works: true, help: "Move in the list"},
 	{act: actCompleteChoose, name: "Complete", keys: []binding{always("enter", inComplete)}, works: true, help: "Choose; most commands without words run"},
 	{act: actCompleteClose, name: "Complete", keys: []binding{always("esc", inComplete)}, works: true, help: "Close the list, the text stays"},
-	{act: actDeleteBack, name: "Delete backward", keys: []binding{always("backspace", inInput), always("ctrl+h", inInput)}, works: true},
+	// At the start of the text they take the attached file off (M4.2b1,
+	// B13).
+	{act: actDeleteBack, name: "Delete backward", wrap: true, keys: []binding{always("backspace", inInput), always("ctrl+h", inInput)}, works: true, help: "Delete, or take file off"},
 	// The input's editing keys (slice M2.3a, the mockup's smaller
 	// choices). Up in an empty input is selection mode (actSelect, the
 	// row before).

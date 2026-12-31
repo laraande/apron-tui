@@ -111,6 +111,12 @@ type File struct {
 	// RealPath is where the opened file is, when that is not the typed path
 	// made absolute; else "".
 	RealPath string
+	// Link: the file itself is a symlink; a symlinked folder on the way
+	// does not count (docs/briefs/M4.2b1.md, B7, B8).
+	Link bool
+	// Picture: a PNG, JPEG, GIF or WebP by its name's ending and by its
+	// first bytes, which may be another of the four (M4.2b1, B7).
+	Picture bool
 }
 
 // refusal is an error with its own words that matches a sentinel.
@@ -187,6 +193,10 @@ func open(typed string, env Env, h hooks) (*File, error) {
 		}
 	}
 	res := &File{File: f, Size: fi.Size(), Name: filepath.Base(typed)}
+	res.Picture = isPicture(f, res.Name)
+	if li, err := os.Lstat(abs); err == nil && li.Mode()&fs.ModeSymlink != 0 {
+		res.Link = true
+	}
 	// B5: compared byte by byte.
 	if real != filepath.Clean(abs) {
 		res.RealPath = real

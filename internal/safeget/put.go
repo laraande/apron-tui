@@ -130,7 +130,7 @@ func writeTarget(server, rawURL string) (*url.URL, error) {
 	if len(rawURL) > maxWriteURL {
 		return nil, ErrNoWriteURL
 	}
-	u, err := target(server, rawURL, Origins{})
+	u, _, err := target(server, rawURL, Origins{})
 	switch {
 	case err == nil:
 		return u, nil

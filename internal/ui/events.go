@@ -85,6 +85,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 			s.cl.idle() // B6, B7: the next Live asks again
 		}
 	case client.ServerChanged:
+		m.autoStale = true // M4.3a, B23
 		m.logServer(i, ev)
 		s.roomsFrame(ev)
 		if !s.hasRooms {
@@ -100,6 +101,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.mediaFrame(i, ev.Server)
 		m.noteLabels() // M3.10f, B10: the server's title
 	case client.SignedIn:
+		m.autoStale = true // M4.3a, B23
 		m.logSignedIn(i, ev)
 		if ev.AnotherAccount() {
 			out = m.endWaits(i, causeAnotherAccount)
@@ -115,6 +117,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		s.cl.signedIn(ev.You.UserID, ev.Previous)
 		s.acct = account{scheme: ev.Scheme, id: ev.You.UserID, tokenless: ev.NewIdentity && !ev.TokenIssued, known: true}
 	case client.IdentityChanged:
+		m.autoStale = true // M4.3a, B23
 		m.logIdentity(i, ev.You.UserID, ev.Previous)
 		// A §3.3.3 user notification as another account, or an N70
 		// rename.
@@ -137,12 +140,14 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		m.sideRooms(i, roomless, true)
 		m.dirtyPanes(i)
 	case client.RoomList:
+		m.autoStale = true // M4.3a, B23
 		s.roomsList(ev)
 		m.sideRooms(i, roomless, true)
 		m.prunePanes(i)
 	case client.RoomMarks:
 		s.roomsMarks(ev) // marks alone: no order, name or label changes
 	case client.RoomsListed:
+		m.autoStale = true // M4.3a, B23
 		m.logListed(i, ev)
 		m.followListed(i, ev)
 		m.forgetUnlisted(i, ev)
@@ -158,6 +163,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 	case client.Unread:
 		s.unreadEvent(ev)
 	case client.RoomView:
+		m.autoStale = true // M4.3a, B23
 		m.paneRoomView(i, ev)
 	case client.Typing:
 		s.setTyping(ev) // drawn by the status bar (typing.go)

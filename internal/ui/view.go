@@ -135,7 +135,8 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 	in, cx, cy := m.inputLines(w, h)
 	bar := m.replyBarHeight()
 	rule := m.ruleRows()
-	body := h - 1 - rule - len(in) - bar // the rule, the reply bar, the input, the status bar
+	// The rule, the reply bar, the attached file, the input, the status bar.
+	body := h - 1 - rule - len(in) - bar - m.attachHeight()
 	var out []line
 	pw, ph := m.paneSize()
 	pane := m.paneLines(pw, ph)
@@ -185,6 +186,9 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 		default:
 			out = append(out, m.replyBar(w)) // M3.4a1, B6
 		}
+	}
+	if m.attachShown() {
+		out = append(out, m.attachRow(w)) // M4.2b1, B10
 	}
 	out = append(out, in...)
 	out = append(out, m.status(w))

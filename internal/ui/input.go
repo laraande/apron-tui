@@ -128,6 +128,45 @@ func isCommand(text string) bool {
 	return strings.HasPrefix(text, "/") && !strings.HasPrefix(text, "//")
 }
 
+// The words of a line that looks like a path (looksLikePath).
+const (
+	pathLine      = "that looks like a path: nothing sent; another / in front sends it as a message"
+	pathLineShort = "a path: nothing sent"
+)
+
+// looksLikePath reports a line that starts with one / and has another / in
+// its first word (pathWordOf): it is never run or sent as a command (M4.2b1,
+// B23; N116). Any other / line still is, /photo.png and /My Files/a.png too.
+func looksLikePath(text string) bool {
+	return isCommand(text) && strings.Contains(pathWordOf(text)[1:], "/")
+}
+
+// pathWordOf is the text up to its first space, tab or line break. A space
+// after a \ does not end it: rex types a dropped /My\ Files/shot.png so. Nor
+// does any other white space, as a no-break space in a folder's name: a paste
+// is read as a path so too (attachPaths).
+func pathWordOf(text string) string {
+	prev := rune(0)
+	for i, r := range text {
+		if r == ' ' && prev != '\\' || strings.ContainsRune("\t\n\u2028\u2029", r) {
+			return text[:i]
+		}
+		prev = r
+	}
+	return text
+}
+
+// sayPathLine says that such a line is not sent; the command line, which
+// sends no message, has the short words alone.
+func (m *Shell) sayPathLine() tea.Cmd {
+	if m.slash != nil {
+		return m.say(pathLineShort, stWarn)
+	}
+	cmd := m.say(pathLine, stWarn)
+	m.notice.short = sanitize.Line(pathLineShort)
+	return cmd
+}
+
 // draftKind reports whether Enter takes d as nothing or as a command:
 // sendDraft and messageDraft (typingsend.go) go by it.
 func draftKind(d []rune) (blank, command bool) {
@@ -149,13 +188,19 @@ func (m *Shell) sendDraft() tea.Cmd {
 	}
 	text := strings.TrimRight(string(m.draft), "\n")
 	blank, command := draftKind(m.draft)
+	var file *attachment
+	if m.draftAt == m.cur {
+		file = m.attached[m.cur] // M4.2b1
+	}
 	if blank {
 		if i := m.signInTarget(); i >= 0 && len(m.draft) == 0 {
 			// No room at all, and a server signed out: the pane says
 			// Enter signs in (signin.go).
 			return m.signIn(i, m.servers[i].addr)
 		}
-		return nil
+		if file == nil && m.attach == nil {
+			return nil
+		}
 	}
 	if command {
 		cmd := m.command(text)
@@ -167,6 +212,13 @@ func (m *Shell) sendDraft() tea.Cmd {
 			m.reply = keptByCommand(m.reply)
 		}
 		return cmd
+	}
+	if m.attach != nil {
+		m.comp.closed = true        // also through a list on a word typed in full
+		return m.sayAttachLooking() // M4.2b1, B16
+	}
+	if file != nil {
+		return m.sendAttached(file) // M4.2b1, B15
 	}
 	// M3.10k1, B1, B6: in a room open to read the post joins it first; not
 	// live, it is refused and the draft stays. M3.10k3, B1: it asks first.
@@ -284,7 +336,9 @@ func (m *Shell) accepted(typed string) bool {
 	return saved
 }
 
-// command runs a line that starts with one /. N116: the client runs
+// command runs a line that starts with one /; every line you type that runs
+// or goes to the server as a command comes through here. N116: one that looks
+// like a path does neither, and stays (looksLikePath). The client runs
 // /set return cr|lf, /add-server, /read, /read all, /reconnect, /refresh,
 // /mouse, /keys and /quit itself, and /help where the server has no commands;
 // none matches a request, so running them here departs from §4.1, which
@@ -301,6 +355,9 @@ func (m *Shell) accepted(typed string) bool {
 // a local path must not reach the server); /notify is kept back until M4
 // (B13).
 func (m *Shell) command(text string) tea.Cmd {
+	if looksLikePath(text) {
+		return m.sayPathLine()
+	}
 	f := strings.Fields(text)
 	name := f[0]
 	r := m.localRow(name, f)
@@ -962,7 +1019,7 @@ func first(d []rune) *rune {
 // bodyHeight is the rows above the rule (or the reply bar and the input): the sidebar's and, with it, the
 // pane's. An open question takes none: it is in the status bar.
 func (m *Shell) bodyHeight() int {
-	return m.height - 1 - m.ruleRows() - m.inputHeight() - m.replyBarHeight()
+	return m.height - 1 - m.ruleRows() - m.inputHeight() - m.replyBarHeight() - m.attachHeight()
 }
 
 // asking reports whether a question is open (paste.go): the status bar

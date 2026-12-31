@@ -112,6 +112,9 @@ type Options struct {
 	// UpEditsLast is config.toml's up_edits_last (docs/DESIGN.md §8.14,
 	// slice M3.5a3, B9): Up in an empty input edits your newest message.
 	UpEditsLast bool
+	// AutoDownload is config.toml's auto_pictures = "download" (slice
+	// M4.3a): the pictures in view are fetched with no key.
+	AutoDownload bool
 	// LinksOff is config.toml's terminal_links = false: no address is
 	// written as a terminal link (termlinks.go, slice M3.10l, B9).
 	LinksOff bool
@@ -436,8 +439,22 @@ type Shell struct {
 	// written, unsaid the writes that failed and are not said yet (upload.go,
 	// slice M4.2a4), and failed the red rows of failed writes, on all
 	// servers (uploadfail.go, slice M4.2a7).
-	look        *uploadLook
-	lookSeq     uint64
+	look    *uploadLook
+	lookSeq uint64
+	// attach is the pasted path being looked at, attachSeq counts them, and
+	// attached are the files of the rooms' drafts (attach.go, M4.2b1).
+	// attachGone: when its question closed by itself; attachTaken: the
+	// names of the files that another account's sign-in took off; backAt and
+	// backBefore: the last Backspace or Ctrl+H and the one before it
+	// (B13). statFile stands in for the open file's Stat in tests.
+	attach      *attachLook
+	attachSeq   uint64
+	attached    map[roomRef]*attachment
+	attachGone  time.Time
+	attachTaken []sanitize.Safe
+	backAt      time.Time
+	backBefore  time.Time
+	statFile    func(*os.File) (os.FileInfo, error)
 	uploadNotes map[replyCopyKey]*uploadNote
 	unsaid      []uploadFailure
 	failed      []*failedUpload
@@ -867,8 +884,18 @@ type Shell struct {
 	askCount       uint64
 	pictures       *client.Pictures[previewKey]
 	previewsInView []previewKey
+	// What is known of the pictures that are not open, and the bytes that
+	// loaded by themselves (autopictures.go, slice M4.3a). autoStale: a
+	// view, a list or an account changed, and all of them are looked at
+	// after this update; autoLooked counts those looked at, for the work
+	// test; autoSaid: the total's words were shown.
+	auto                map[previewKey]*autoPic
+	autoBytes           int64
+	autoStale, autoSaid bool
+	autoLooked          int
 	// cell is a cell's size in pixels, zero until the terminal said how it
-	// draws images, which it is asked at the first p that opens (B18);
+	// draws images, which it is asked at the first p that opens (B18), or
+	// when the first picture loads by itself (M4.3a, B19);
 	// noColors: the terminal has no colors (B4).
 	cell              image.Point
 	imageSupportAsked bool
@@ -885,6 +912,10 @@ type Shell struct {
 	// hasPreview and fetchPreview stand in for the sessions in tests.
 	hasPreview   func(i int, url string) bool
 	fetchPreview func(i int, ctx context.Context, url string) func() (client.Preview, error)
+	// loadsByItself stands in for the sessions' LoadsByItself in tests.
+	loadsByItself func(i int, url string) bool
+	// fetchAuto is as fetchPreview, for a picture loading by itself.
+	fetchAuto func(i int, ctx context.Context, url string) func() (client.Preview, int64, error)
 	// fetchPicture is as fetchPreview, for the view's picture.
 	fetchPicture func(i int, ctx context.Context, url string) func() (client.Preview, error)
 	// titleCleans counts the room titles cleaned for `#room_id` (M3.10d,
@@ -930,7 +961,8 @@ type Shell struct {
 // welcome screen (docs/DESIGN.md §7.1, UX-1).
 func NewShell(servers []Server, o Options) *Shell {
 	m := &Shell{opts: o, stack: []mode{modeInput}, welcome: len(servers) == 0, mouseOff: o.MouseOff, browserWait: browserWatch,
-		previews: map[previewKey]*openPreview{}, previewAsks: map[int]*previewAsk{}, pictures: client.NewPictures[previewKey]()}
+		previews: map[previewKey]*openPreview{}, previewAsks: map[int]*previewAsk{}, pictures: client.NewPictures[previewKey](),
+		auto: map[previewKey]*autoPic{}}
 	for _, s := range servers {
 		m.addServer(s)
 	}
@@ -991,6 +1023,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.settleRooms()
 	cmd = tea.Batch(cmd, m.settleSlash(input)) // M4.1a2: before the drafts swap
 	cmd = tea.Batch(cmd, m.dropPaste())
+	cmd = tea.Batch(cmd, m.moveFile()) // M4.2b1, B11: before the drafts swap
 	if swapped, c := m.swapDraft(); swapped {
 		// The sidebar's window follows the new room's input height.
 		m.settleRooms()
@@ -1012,6 +1045,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.placePending()
 	m.askEmptied()        // M4.2a8, B9: after the drafts, which may hold an edit
 	m.closeGonePreviews() // M3.12c2, B10: before the pane settles
+	m.sweepAuto(prev)     // M4.3a, B23
 	m.readUploads()       // M4.2a6, B11: the rows' numbers, before the pane settles
 	m.settle()
 	if !input && m.selecting() && (m.cur != prev || m.pv.sel != sel) {
@@ -1140,9 +1174,13 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 			// open one (slice M3.1c1, B1), also on a word it starts
 			// (slice M3.1c2, B1).
 			m.compPasted()
-			// A paste only inserts, bracketed or found by the burst rule
-			// (pasteTap), and more than 20 lines ask (paste.go; UX-9).
-			return m.paste(msg.Content)
+			// A paste, bracketed or found by the burst rule (pasteTap),
+			// inserts or attaches its file (attach.go, M4.2b1), and more
+			// than 20 lines ask (paste.go; UX-9).
+			return m.pasteInput(msg.Content)
+		}
+		if !m.welcome && !m.menuOpen() && (m.top() == modeSelection || m.top() == modeRooms) {
+			return m.sayAway(msg.Content) // M4.2b1, B21
 		}
 		if m.top() == modeConfirm {
 			// The question is open: this paste is left out, and the
@@ -1162,6 +1200,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		return m.pathRead(msg)
 	case uploadLookedMsg:
 		return m.uploadLooked(msg)
+	case attachLookedMsg:
+		m.attachLooked(msg)
 	case outTickMsg:
 		m.outTicking = false // Update asks for the next
 	case loadTickMsg:

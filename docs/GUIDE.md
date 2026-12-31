@@ -175,13 +175,15 @@ the bottom border stay where there are rows left. When not all choices fit (a
 4-row screen shows two), the list follows the cursor and the top border says
 which show (`1–2 of 4`). The box widens for a long title, which is cut only
 where the menu can be no wider. `1`–`9`, `j`/`k`, `Enter` and `Esc` work as
-ever, also for a choice out of view. At 4 rows (5 with the reply bar, or another
-bar in its place) the completion list is its top border and one row, and the
-border says which row and how to close it (`1 of 23 · Esc close`; where both do
-not fit, the position alone; with one match, only `Esc close`, but `1 of 1+`
-too in a folder with names left unread). At 4 rows with such a bar it does not
-open, and `Enter` does what the bar is for with the text as typed: it sends the
-reply (a `/` line still runs as a command), saves the edit or creates the
+ever, also for a choice out of view. At 4 rows (5 with the reply bar, another
+bar in its place, or the row of an [attached
+file](#attaching-a-file-drop-or-paste); 6 with a bar and that row) the
+completion list is its top border and one row, and the border says which row
+and how to close it (`1 of 23 · Esc close`; where both do not fit, the position
+alone; with one match, only `Esc close`, but `1 of 1+` too in a folder with
+names left unread). One row shorter than that it does not open, and `Enter`
+does what the bar or the file is for with the text as typed: it sends the reply
+or the file (a `/` line still runs as a command), saves the edit or creates the
 thread (for these two a `/` line is text), or in the [line for one
 command](#a-command-with-a-draft-in-the-input) runs the command typed in full.
 
@@ -381,11 +383,12 @@ connection in a run that the server answers; later ones replace it in the log.
 `Ctrl+C` quits (except while your editor runs, from the Preferences or [from
 the input](#writing-in-your-editor): there it goes to the editor; and at a
 yes/no question that any key but `y` answers no, which are those of `y`, `d`,
-`/invite`, `/remove`, `/leave`, `/upload` and a failed upload's [`Try
-again`](#trying-again), and the one before a message, a reaction, an edit, a
-deletion or a new thread joins a room: there it answers no; and for half a
-second after the question of `Try again` closed by itself, when it does
-nothing), `Ctrl+T` reconnects at once instead of waiting, `Ctrl+L` redraws.
+`/invite`, `/remove`, `/leave`, `/upload`, a failed upload's [`Try
+again`](#trying-again) and an [attached file](#attaching-a-file-drop-or-paste),
+and the one before a message, a reaction, an edit, a deletion or a new thread
+joins a room: there it answers no; and for half a second after the question of
+`Try again` or of an attached file closed by itself, when it does nothing),
+`Ctrl+T` reconnects at once instead of waiting, `Ctrl+L` redraws.
 
 `/reconnect` in the input does what `Ctrl+T` does; when no server is waiting
 to reconnect it says so and keeps the line.
@@ -473,6 +476,7 @@ While it is open:
 - `/upload` works there too: its question asks to join the room and send the
   file, or, while a join is already on its way, only to send it ([Sending a
   file](#sending-a-file-upload)).
+  So does `Enter` with an [attached file](#attaching-a-file-drop-or-paste).
 - Reading, copying (`y`, `c`, `Copy link to message`), the `v` and `o` views,
   [image previews](#image-previews) (`p`), `/join <name>`, `/create`,
   `/create-private`, `/nick`, `/status`, `/read all`, `/help` and apron-tui's
@@ -1204,8 +1208,10 @@ least 4 cells are left for the name. On a card that also names `p`, `o: link`
 goes before the name is cut.
 
 apron-tui fetches nothing for a card until you ask for its picture, with `p`,
-`v` or a row of the message menu ([image previews](#image-previews)). What it
-fetches then is the picture that
+`v` or a row of the message menu ([image previews](#image-previews)), unless
+`auto_pictures` is `"download"`
+([Pictures that download by themselves](#pictures-that-download-by-themselves)).
+What it fetches then is the picture that
 the server names as the preview, which may be the shared file itself; a file
 without a preview is never fetched. Other embeds are shown by their kind and
 title, as `[image: cat.png]`, and so is a file in the one-line places: the
@@ -1222,9 +1228,10 @@ A shared picture of which the server offers a preview says so on its card:
 Select the message, or a server notice, and press `p`: the pictures of its
 files are drawn under their cards, at most 40 columns wide and 12 rows high,
 in their own shape and never enlarged. `p` on the message again closes them.
-Nothing is fetched before you ask: `p`, and `Show picture in the room` or `Try
-the picture again` in the menu, fetch the pictures on screen, and `v` or `View
-picture` the one [over the whole screen](#the-picture-over-the-whole-screen).
+With `auto_pictures` at `"off"`, the default, nothing is fetched before you
+ask: `p`, and `Show picture in the room` or `Try the picture again` in the
+menu, fetch the pictures on screen, and `v` or `View picture` the one
+[over the whole screen](#the-picture-over-the-whole-screen).
 `p` fetches them one at a time for each server: one you scroll to later is
 fetched then. The server chooses what the preview is: some make a small picture,
 and others, aprond among them, name the shared file itself, which is then
@@ -1248,7 +1255,8 @@ encryption, no picture is fetched at all: `p` is there on its cards, and says
 The card's hint says what `p` does: `p: preview`, `p: close` while a picture
 of the message is drawn or loading, or `p: try again` when none is and one
 failed. The [message menu](#the-message-menu) has a row for `p`. In a
-narrow window the media type goes first, then `o: link`, then the name is
+narrow window the media type goes first, then `o: link`, then the reason
+`large` ([below](#pictures-that-download-by-themselves)), then the name is
 cut, and the hint goes where fewer than 4 cells would be left for the name.
 
 While a picture is on its way, a dim `loading the preview…` stands in its
@@ -1312,8 +1320,63 @@ apron-tui runs, they are too, unless `~/.tmux.conf` has `set -g
 allow-passthrough on` (tmux before 3.3 needs no line). With it, rex, kitty and
 Ghostty get kitty graphics, and any other terminal Sixel, if both it and tmux
 support that. The option lets every program in a tmux pane send to your terminal
-directly, as it could without tmux. apron-tui looks once, at the first `p`:
-start it again after a change, or after attaching tmux from another terminal.
+directly, as it could without tmux. apron-tui looks once, at the first `p` or
+`v`, or with `auto_pictures = "download"` when the first picture loads by
+itself, which may be before you press anything for it: start it again after a
+change, or after attaching tmux from another terminal.
+
+### Pictures that download by themselves
+
+`auto_pictures = "download"` in
+[`config.toml`](CONFIGURATION.md#settings) fetches the pictures on screen with
+no key, so that `p` draws one at once. It is `"off"` by default. It has a
+cost: whoever runs a picture's address then sees your IP address and about
+when you read, and anyone who can post in a room you joined can make this
+computer fetch and decode a file.
+
+- For now, only the pictures at the chat server's own address (scheme, host
+  and port) load by themselves. One at any other address, another port of the
+  same machine or one the server lists for its files included, waits for `p`.
+- Only in a room you joined, the first ten files of a message that have a
+  preview, those on screen, one at a time for each server, the topmost first.
+  A card under a fold is not on screen.
+- One starts only while the room counts as being read: not while the terminal
+  has lost focus or you are idle; not under the help, the switcher, the
+  Preferences, the input history, the server panel or the `v` view; not while
+  an editor is open on your text; and not before your next key in a room that
+  became current without one (at the start, or when the room you were in
+  went), or after your editor or a sign-in returned. Nor while the server's
+  connection is down. One that has started finishes.
+- Yours come first: `p` or `v` on another picture cancels the one that loads
+  by itself, which loads again later. `p` on the one that loads makes it
+  yours.
+- One that loads by itself is at most 5 MiB, and once 200 MiB have come for
+  all of them, on all servers, no other starts until you quit. The status bar
+  then says, once, `200 MiB of pictures loaded: p loads the next`, and those
+  loaded stay.
+- On screen nothing changes while one loads or once it is there. A card says
+  `p: preview · large` for one too large to load by itself (`p` then fetches
+  it, up to 20 MiB, or says `no preview: too large`). One that fails by itself
+  shows no line: the hint is `p: try again`, and `p` says why if it fails
+  again. It is not tried again by itself (but see below).
+- `p` on a picture that is loaded draws it with no request, and closing it
+  keeps it. Closing one that has not come yet keeps it from loading again
+  until you ask for it or quit (but see below).
+- What failed, was too large or was closed is forgotten, and may load by itself
+  again, after a sign-out, when another account signs in, when you leave the
+  room, when you turn the setting off and on, when its message leaves memory
+  and comes back, when the server gives the picture another address or stops
+  offering it for a while, and when pictures can't be shown for a while (ASCII
+  mode on, then off). A guest whom the server gave no token is another account
+  on each connection: there every reconnect forgets it, and a picture you
+  closed may be fetched with no key.
+- They share the 64 MiB of all pictures; one on screen is never dropped, and
+  a dropped one loads again when it is back on screen.
+
+`r` in the Preferences turns it on or off at once. Turned off, the fetch that
+runs by itself is cancelled and what was loaded is freed; open pictures stay.
+Where pictures can't be shown (no colors, ASCII mode), or from a `ws://`
+server on another machine, nothing loads.
 
 ### The picture over the whole screen
 
@@ -1978,7 +2041,8 @@ shows one line, and the status bar says how many are out of view at its right,
 where the key hint goes ([Layouts by width](#layouts-by-width) says what keeps
 its place there). `←`/`→` move in the text, `↑`/`↓` move between the rows on
 screen, and `Backspace` (or `Ctrl+H`) deletes ([Deleting and
-undo](#deleting-and-undo) has the other deletions).
+undo](#deleting-and-undo) has the other deletions); at the start of the text it
+takes off an [attached file](#attaching-a-file-drop-or-paste).
 
 A long line breaks between words, where the same text would break in a message
 (after a hyphen too); a word wider than a row is split. Spaces at a break stay
@@ -2055,7 +2119,12 @@ opens the room switcher, as `Ctrl+O` does. `Alt` with one of these four
 keys, where `Alt` is `Esc` and then the key and the `Esc` stays in the input,
 does nothing.
 
-Each room keeps its own draft while apron-tui runs.
+Right after you [attach a file](#attaching-a-file-drop-or-paste), while the
+text is as it was, `Ctrl+Z` takes the file off and puts its path in the text;
+the next `Ctrl+Z` takes that back. After any change of the text, once you have
+been in another room, and in a command, it leaves the file alone.
+
+Each room keeps its own draft, with its attached file, while apron-tui runs.
 
 ### Writing in your editor
 
@@ -2123,6 +2192,17 @@ discards it, and `e` puts its text back into the input to change and send
 again. The status bar says what `Enter` does there (`y`
 [copies its text](#copying-a-message-y) too).
 
+For a message with an [attached file](#attaching-a-file-drop-or-paste), `e`
+puts the text back and attaches the file again, opening it anew from its path
+as you pasted it (a file that is no picture asks again, as when you pasted it);
+a path that is no longer found is said. It is refused while the input has a
+file already (`the input has a file already: send it or take it off first`).
+Where the server takes no files now, its address is not secure, or the
+message's room is gone, the path goes in as text, after the message's own, and
+the bar says why. But when the message has no text and the input holds a
+command, `e` is refused there (`the input has a command: send it or clear it
+first`) and the message stays.
+
 After the server's session closed for good, `Enter` here and on a
 `history unavailable` row sends nothing and the status bar says `<server> is
 not signed in: nothing sent`.
@@ -2139,13 +2219,14 @@ too while a file is being written ([Sending a file](#sending-a-file-upload)).
 ### Pasting
 
 A paste goes into the input and is never sent by itself: look it over and
-press `Enter`. A paste of more than 20 lines asks (except in a thread's title:
-see [A thread from a message](#a-thread-from-a-message-t)) in the status bar
-`paste 21 lines as a code block? y/N`: `y` puts it in between two ` ``` `
-lines, so it shows line for line, in a fixed-width font (messages are
-Markdown, which would turn `#` into headings, `*` into emphasis and drop
-indentation; tabs become spaces either way); `n`, `Esc` or `Enter` put it in
-as it is.
+press `Enter` (a paste that is only the path of a file
+[attaches the file](#attaching-a-file-drop-or-paste)). A paste of more than 20
+lines asks (except in a thread's title: see
+[A thread from a message](#a-thread-from-a-message-t)) in the status bar `paste
+21 lines as a code block? y/N`: `y` puts it in between two ` ``` ` lines, so it
+shows line for line, in a fixed-width font (messages are Markdown, which would
+turn `#` into headings, `*` into emphasis and drop indentation; tabs become
+spaces either way); `n`, `Esc` or `Enter` put it in as it is.
 
 Most terminals mark a paste (bracketed paste); where one does not, for example
 a multiplexer whose outer terminal does not, apron-tui finds the paste by the
@@ -2155,6 +2236,75 @@ in a shell, unless it opened the command list (a strict start of a command's
 name, such as `/se`): the line break then chooses a row, which runs some
 commands at once (see [Completing a command](#completing-a-command-)) and
 otherwise sends nothing.
+
+### Attaching a file: drop or paste
+
+Drop a file on the rex window, or paste its path, and the file goes with the
+message you are writing. A picture shows at once, on a row right above the
+input, under a reply's bar:
+
+```text
+▤ shot.png (2.1 MB)  ⌫ takes it off
+› look at this
+```
+
+Type the text if you like, and press `Enter`: one message is posted with the
+text as its caption (with its line breaks, mentions and the reply you have
+waiting) and the file. No text is fine too. It does not ask first, except in a
+[room you have not joined](#reading-without-joining): `join #ops and send
+shot.png (2.1 MB)? y/N`. The message, its card, its progress and its failures
+are as for [`/upload`](#sending-a-file-upload).
+
+A PNG, JPEG, GIF or WebP attaches at once when its name ends so and its first
+bytes say it is a picture. Any other file asks first, `attach report.pdf
+(2.1 MB)? y/N` (for a symlink `attach shot.png (→ /home/ada/a.png, 2.1 MB)?
+y/N`): `y` attaches it, any other key puts its path in the text (keys in the
+first half second do nothing, but `Ctrl+C` is a no at once; `Ctrl+J` does
+nothing where the terminal tells it from `Enter`).
+
+The path must be the whole paste: one line of at most 8 KiB starting with `~/`,
+or with `/` and with another `/` before its first space, quoted, escaped or as
+it is. So `/photo.png` and `/My\ Files/shot.png` stay text, as `/read` does. It
+is read on the machine apron-tui runs on; rex copies a dropped file there.
+Several paths, a relative path or a path with other text go in as text, and so
+does the path of a file that isn't found or is a folder. A file that may not be
+sent (one of apron-tui's own, one over the server's limits) goes in as text
+too, and the status bar says why.
+
+A paste is plain text, with nothing opened, while you edit a message, write a
+thread's title or a command (a draft that starts with `/`, so that `/upload `
+takes a dropped path), where there is no room to send to, and on a server that
+takes no files, has not said yet that it does, or is reached by an address that
+is not secure. In `MESSAGES` and `ROOMS` the bar says `not attached: go back to
+the input first`.
+
+There is one file a message: with one attached, another path goes in as text
+(`one file a message: the path is in the text`). The file belongs to the
+room's draft, as a reply does, and is there when you come back. `Backspace` or
+`Ctrl+H` at the start of the text takes it off (`shot.png taken off`). The row
+shows `Backspace` as `⌫`; on a Mac keyboard it is the `delete` key, above
+`return`. A key held down to delete the text stops before the file:
+`press ⌫ again to take the file off`. `Ctrl+Z` right after attaching
+[puts the path in its place](#deleting-and-undo). If you sign in as
+another account, it is taken off (`3 files taken off: …` where several rooms
+had one). A guest without a token is a new user on each connection, so there it
+goes when the connection is lost and comes back. Quitting does not ask about
+it.
+
+A path left in the text is not sent as a command: a line whose first word
+starts with `/` and has another `/` in it (`\ ` does not end the word) stays in
+the input, also in the [line for one
+command](#a-command-with-a-draft-in-the-input), and the bar says `that looks
+like a path: nothing sent; another / in front sends it as a message` (`a path:
+nothing sent` in a narrow window, and in that line, which sends no messages).
+Delete it, or type a `/` before it to send it as a message. `/photo.png` and
+`/My Files/a.png`, with no other `/` before the first space, are commands.
+
+While the file is opened the bar says `looking at shot.png…`. You can type on,
+but `Enter` sends nothing until the file is attached: press it again then.
+Leaving the room while it is being opened ends it: `shot.png was not attached`.
+A file whose size has changed since is not sent (`shot.png changed since it
+was attached: nothing sent`): take it off and drop it again.
 
 ### Replies
 
@@ -2334,7 +2484,10 @@ return cr`), for a terminal where Return makes a new line instead of sending
 
 Any other line that starts with `/` goes to the server as a command, with its
 line breaks, in the room in view: `/help`, say, which asks the server for its
-commands (and adds a line that names `/keys`).
+commands (and adds a line that names `/keys`). But a line with another `/` in
+its first word, as `/tmp/shot.png`, [looks like a
+path](#attaching-a-file-drop-or-paste) and is not sent, so a server's command
+with a `/` in its name can't be run from the input.
 
 A command waits in the room's queue behind what you sent before it, with a row
 like a message's: `Enter` retries a failed one or opens its menu (as for a
@@ -2427,7 +2580,8 @@ text, with markdown, mentions and the reply you have waiting. The `@`, `#` and
 `:` lists open in the caption, never in the path. On the [line for one
 command](#a-command-with-a-draft-in-the-input) no reply goes with it. A path
 that rex pastes when you drop a file on the window works when rex has copied
-the file to this machine.
+the file to this machine. (Dropped into a message, not after `/upload `, it
+[attaches the file](#attaching-a-file-drop-or-paste) instead.)
 
 `Tab` in the path lists the files and folders whose names start with what is
 typed (case ignored; names that start with `.` only when you typed the dot), in
@@ -2632,10 +2786,11 @@ is gone, the bar says `#general is no longer open: nothing sent`. It is also
 refused, with `/upload`'s words, while you are not connected or signed out, or
 the server takes no files. Looking at the file ends, saying nothing, when you
 leave the room or go back to the input; the question waits for the help, a list
-or another question to close. There is one look at a time: an `/upload`, or a
-`Try again` on another row, ends the one before; one that is refused ends
+or another question to close. There is one such look at a time: an `/upload`, or
+a `Try again` on another row, ends the one before; one that is refused ends
 nothing, and one on the same row goes on with the look it has, unless your user
-ID has changed since.
+ID has changed since. The look at a file you [drop or
+paste](#attaching-a-file-drop-or-paste) goes on beside it.
 
 If the first file turns out to have arrived after all, before the `y`, the
 question closes by itself, nothing is sent, and the bar says `shot.png was

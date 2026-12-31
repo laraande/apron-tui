@@ -54,6 +54,9 @@ var Settings = []Setting{
 	// Slice M3.10l, B9.
 	{"terminal_links", "Display", "true",
 		"true: a web address in a message or in the o view is a link the terminal opens (Cmd-click or tap). false: it is text only."},
+	// Slice M4.3a, B2.
+	{"auto_pictures", "Display", `"off"`,
+		`"off": a picture is fetched only when you ask. "download": pictures on screen in rooms you joined are fetched by themselves, so p shows them at once. For now only pictures at the chat server's own address. Whoever runs a picture's address then sees your IP address and about when you read, and anyone who can post there can make this computer fetch and decode a file. At most 5 MiB each, and none starts once 200 MiB have come, until you quit.`},
 }
 
 // SettingsURL is where each setting is explained: docs/CONFIGURATION.md's

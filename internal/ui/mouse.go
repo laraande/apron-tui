@@ -103,10 +103,10 @@ func (m *Shell) tapTarget(x, y int) tapTarget {
 	}
 	body := m.bodyHeight()
 	switch {
-	case y >= body+m.ruleRows()+m.replyBarHeight() && y < m.height-1:
-		return m.inputTarget(x, y-(body+m.ruleRows()+m.replyBarHeight()))
+	case y >= body+m.ruleRows()+m.replyBarHeight()+m.attachHeight() && y < m.height-1:
+		return m.inputTarget(x, y-(body+m.ruleRows()+m.replyBarHeight()+m.attachHeight()))
 	case y >= body:
-		return tapTarget{} // the rule, the reply bar and the status bar
+		return tapTarget{} // the rule, the bars over the input and the status bar
 	}
 	side := sidebarWidth(m.width)
 	switch {
