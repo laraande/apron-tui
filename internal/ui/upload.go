@@ -402,6 +402,10 @@ func (m *Shell) uploadLooked(msg uploadLookedMsg) tea.Cmd {
 		if errors.Is(msg.err, sendfile.ErrNotFound) {
 			m.notice.short = sanitize.Line("not found: " + l.typed) // B7
 		}
+		var folder *sendfile.OwnFolderError
+		if errors.As(msg.err, &folder) {
+			m.notice.short = sanitize.Line(folder.Short())
+		}
 		return cmd
 	}
 	if why := m.uploadLimits(l.ref.srv, msg.file); why != nil {
