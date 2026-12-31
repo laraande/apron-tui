@@ -578,12 +578,12 @@ How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
   their IDs (A.3, §5.3), so `аlice` (Cyrillic `а`) and `alice` can both exist.
   When two known `user_id`s have the same key, each is a **look-alike ID**:
   wherever it is shown (author, mention, member list, completion) it carries
-  the marker `[≈]` (ASCII `[~=]`), and the member list and the completion
-  popup add `looks like @alice`. A `user_id` that changes under
-  `sanitize.Ident` (it holds invisible or removed characters) is marked the
-  same way, and is never inserted by completion (D§8.8). The `/invite` and
-  `/remove` texts also compare the ID of a person found by name with the
-  argument typed (D§8.15, Arguments).
+  the marker `[≈]` (ASCII `[~=]`), and the completion popup adds
+  `looks like @alice` (the member list has no room for it). A `user_id` that
+  changes under `sanitize.Ident` (it holds invisible or removed characters) is
+  marked the same way, and is never inserted by completion (D§8.8). The
+  `/invite` and `/remove` texts also compare the ID of a person found by name
+  with the argument typed (D§8.15, Arguments).
 - A name with nothing visible after sanitizing is shown as the `user_id`.
 - The **people index** (slice M3.2a5): the members of the rooms the client holds
   on a server, joined or not, as `store.Members` lists them (the listed members,
@@ -4313,7 +4313,8 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Switcher | `SWITCH` | `Ctrl+O`; `Ctrl+K` with no text after the cursor, or outside the input | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
 | Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft), `Ctrl+O` or `Ctrl+K` (the draft stays; the switcher opens in its place) | The switcher's box, D§8.3 |
 | Command line | `COMMANDS` | `/` in selection mode or the sidebar cursor; `Alt+/` in the input, as `Esc` then `/` | `Esc`, its text emptied (`Backspace`, `Ctrl+U`, `Ctrl+K`, or a deletion of slice M4.1b, whose key held down then does nothing more), a command that ran, the view going to another room | Input mode holding one command over the draft (slice M4.1a2, `docs/briefs/M4.1a2.md`): the draft, its cursor, its reply and the popup's state are set aside and come back; the command list is above the input, and a bar says `command in #general (Esc cancels)` (`command for <server> (Esc cancels)` with no room), at every height. It never sends a message (`a command starts with one /`), sends no `reply_to` (a command that answers a message is typed in the input after `r`) and no typing notice, and acts on the room in view. It returns to the mode, row or cursor it was opened from (selection mode when there is no sidebar or a follow is under way; the input after a `/join` of a joined room, which moves the view). The view going elsewhere drops it (`your command in #general ended, not run` when it moved by itself and more than `/` was typed, unless that is a `/join` or `/add-server` that ran and still waits, or a command whose question is still open: those go on), the draft staying with its room. Selection mode over it (scroll, wheel, tap) keeps it; `r`, `e`, `t` then say `finish or Esc the command first`. An edit or a title refuses it |
-| Member list *(planned)* | `MEMBERS` | `/members` | `Esc`, `q` | |
+| Member list *(planned)* | `MEMBERS` | `/members`; where the header is drawn (under 60 columns, from 8 rows) also a tap on the room's name in it | `Esc`, `q`, `× close` | `/` filters; `Enter` opens a person's menu (D§8.9) |
+| Topic *(planned)* | `TOPIC` | `/topic` with no text | `Esc`, `q`, `× close` | The room's `description`, whole (D§8.9) |
 | Help | `HELP` | `F1`, `Ctrl+/`, `?` in selection, `/keys` | `Esc`, `q`, `?`, `Ctrl+/` | `/` filters; the scroll keys (`PgUp`/`PgDn`, `Shift+Up`/`Down`) do nothing under it, whichever mode opened it |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor, `/prefs` | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
 | Server panel | `SERVER` | `F3`, `/log` | `Esc`, `q` | One server's top and log; `Tab`/`Shift+Tab` the next or previous server (D§8.13, slice M2.4e1) |
@@ -5931,7 +5932,8 @@ Mentions (§3.5.5, A.3; decision 8):
 | Show typing | Built in slice M3.9b1 (docs/briefs/M3.9b1.md). Incoming `activity` with `typing > 0`, **not from me** (another connection of mine echoes it): kept for that many seconds, at most 30 (D§9.8), or until a new message from that user arrives there; `0` stops (§4.6). Only for the room or thread in view, last on the left of the status bar: `Ada is typing…`, `Ada and Bob are typing…`, `4 people are typing…`, a name cut to 16 cells, the ID in place of a shared, empty or `~`, `@`, `#` name. Shared: another user of the people index (a person, or one it knows only as a sender or a member past its cap) or another typist has its collision key, as their name or their `user_id` (`NameTaken`), or one of the pane's authors, as their name or their `user_id` (`nameOwned`, as for a mention). The ID is marked `[≈]` where a mention's is, and also where the typist is not in the index and the ID looks like that of a user it holds or of the other typist (D§4.3). Where it does not fit beside the hint: `Ada typing…`, `2 typing…`, `typing…`, then nothing. The hint may be short or gone already; where any other part is shortened, cut or dropped, nothing. A shared name as the ID alone: N187. | `activity` | Not shown |
 | Read cursor | D§4.5 | `activity`, and not `read_cursors: false` | Local only |
 | Idle | Built in slice M3.9a (docs/briefs/M3.9a.md). After `idle_after` (5 minutes) without input: `status {idle: <seconds since last input>}`; on the next input: `status {idle: false}` (§4.5.3). The same timer ends "attended" (D§4.5); losing focus alone is not reported. A new connection starts attended: one that signs in while nobody attends (focus out, or idle) is told right after the sign-in, before the listing. One request at a time per server, the latest state; refused with `retry_after` it is sent after the wait (five refusals in a row stop it until the state changes), and another error or no answer in 30 s is not asked again. An editor or a sign-in that holds the terminal sends no new idle report, and its return is input. `tail` (M4) and `pipe` (M5) send `status {idle: 0}` after sign-in: nobody attends them. | `status` | Nothing sent |
-| Member list | The room's `description` above the list (spec 4.2; M4); members from `members` plus memberships (§4.2.2); status from kept user objects: `online`, `idle`, `dnd`, `offline`, unknown values as written, `seen` only while `offline` (§4.5.2); roles as badges (§3.3.4); `member_count` when truncated | `rooms`; status needs `status` | Senders seen in the room; no status |
+| Member list *(planned: slices M4.4a1 and M4.4a2; the mockup `docs/mockups/m4.4-members.html`, agreed 2026-12-31)* | People only, in groups by status, then by name: here now (`online`, `idle`, `dnd`), other, `offline`. Other holds an unknown value (`unknown: away`), an empty one (`no status`) and a user without a status (no word). Your own row shows your chosen status, also `invisible`, among those here now. One row for a person: name, `(@user_id)` where it fits and always for a shared name or a look-alike, then at the right the roles and the status. `/` filters by name and ID; `Enter`, or a tap on the selected person, opens a menu: mention, copy the ID, remove (asks first, and the question never cuts the `[≈]`; not in a room you have not joined, nor where the server has no `rooms`). In a room open to read, not joined, the people are asked for as the list opens (`room_list {room_id, members: true}`), and later changes are not followed. Members from `members` plus memberships (§4.2.2); status from kept user objects: `seen` only while `offline` (§4.5.2); roles as badges (§3.3.4). When the list is cut, by the server (`member_count`) or by the client's own limit (D§4.6), the title says `200 of 3214` and the last row how many are missing; each later join or leave moves both numbers | `rooms`; status needs `status` | Senders seen in the room; no status |
+| Topic *(planned: slices M4.4b1 and M4.4b2; the same mockup)* | The room's `description` (spec 4.2) in a view of its own, opened by `/topic` with no text, which until then clears it; `/topic -delete` clears it (D§8.15). On a join that this client makes (`/join`, or a write in a room open to read), a local line under the messages says `You joined #ops · 12 people`, with at most three rows of the description under it, one in the compact layout; it does not change later | `rooms` | As the `/topic` row says: sent as a `command` if the server has `command`, else `<server> has no rooms` |
 
 ### 8.10 Embeds
 
@@ -6956,7 +6958,11 @@ and the outbox checks it when its turn comes (D§8.7).
 **Arguments.**
 
 - Free text is last and is the rest of the line, with spaces at either end
-  dropped. Inside it nothing is a keyword.
+  dropped. Inside it nothing is a keyword. One exception, agreed 2026-12-31
+  (the user) and built with slice M4.4b1: `/topic -delete`, as the whole
+  text, clears the topic. Any other single word that starts with `-` is
+  then refused with the synopsis and nothing is sent, so that a slip such as
+  `-del` does not become the topic.
 - A room is written `#name`, a person `@name`. One leading `#` or `@` is
   dropped first, as `/join` does, so the bare name works as well.
 - A room is looked up as `/join` does (D§8.7). A person is looked up by
@@ -8787,7 +8793,7 @@ Recovery is built and proven headless first, then the shell on top.
   With 50 000 users of 64 KiB `ext` each, 10 000 rooms, and messages of
   900 KiB, the process heap stays under a fixed bound derived from the byte
   budgets [V-S-6].
-- With `rooms`, the member list overlay shows the room's `description`
+- With `rooms`, the view that `/topic` opens shows the room's `description`
   (spec 4.2) as CommonMark through `internal/render`, with no raw HTML; a
   room record without it clears it.
 - An `actions` embed (spec C.3, under consideration) renders as any unknown
