@@ -42,10 +42,10 @@ h1{font:600 28px/1.1 var(--title);letter-spacing:.04em;margin:0;color:var(--gold
 .frame>svg:nth-of-type(3){left:-14px;bottom:-14px;transform:scaleY(-1)}.frame>svg:nth-of-type(4){right:-14px;bottom:-14px;transform:scale(-1)}
 .view{position:absolute;inset:0;overflow:auto;scroll-padding:calc(92px*var(--z,1) + 8px) 60px 60px calc(132px*var(--z,1) + 28px);cursor:grab;overscroll-behavior:contain}
 .view.drag{cursor:grabbing;user-select:none}
-.map{position:relative;width:5568px;height:1663px;background:radial-gradient(ellipse at 30% 20%,#fff6da88,transparent 55%),radial-gradient(ellipse at 80% 75%,#b9966033,transparent 50%),var(--parch)}
+.map{position:relative;width:5833px;height:1691px;background:radial-gradient(ellipse at 30% 20%,#fff6da88,transparent 55%),radial-gradient(ellipse at 80% 75%,#b9966033,transparent 50%),var(--parch)}
 .lane{position:absolute;left:0;width:100%;border-top:1px solid #b59f70}
 .lane:nth-of-type(even){background:#c9b07b26}
-.lanes{position:sticky;left:0;top:0;z-index:4;width:132px;height:1663px;float:left;background:linear-gradient(90deg,var(--wood),var(--wood2));color:var(--gold2);border-right:3px double var(--gold2)}
+.lanes{position:sticky;left:0;top:0;z-index:4;width:132px;height:1691px;float:left;background:linear-gradient(90deg,var(--wood),var(--wood2));color:var(--gold2);border-right:3px double var(--gold2)}
 .lanes b{position:absolute;left:0;width:100%;padding:0 12px;display:flex;align-items:center;font:600 16px/1.25 var(--title);border-top:1px solid #8a6a35}
 .age>h2{position:absolute;top:0;height:100%;margin:0;pointer-events:none;font:600 17px/1.15 var(--title)}
 .age>h2>span{position:sticky;top:0;z-index:3;display:block;height:80px;background:var(--tint);color:#fff6dc;border-right:2px solid var(--gold2);filter:drop-shadow(0 3px 3px #0006)}
@@ -92,7 +92,7 @@ h1{font:600 28px/1.1 var(--title);letter-spacing:.04em;margin:0;color:var(--gold
 .card.sel{outline:4px solid var(--ink);outline-offset:2px}
 .panel{position:fixed;z-index:10;right:22px;top:22px;bottom:22px;width:min(400px,calc(100vw - 28px));overflow:auto;overscroll-behavior:contain;background:var(--parch);border:3px solid var(--gold);outline:7px solid #2a180b;box-shadow:0 0 0 9px var(--gold),0 8px 40px 8px #0009;padding:18px 20px}
 .panel[hidden]{display:none}
-.page:has(~.panel:not([hidden])) .view::after{content:"";position:absolute;left:0;top:0;height:1px;width:calc(5568px*var(--z,1) + 440px)}
+.page:has(~.panel:not([hidden])) .view::after{content:"";position:absolute;left:0;top:0;height:1px;width:calc(5833px*var(--z,1) + 440px)}
 .panel h2{font:600 23px/1.15 var(--title);margin:0 44px 4px 0}
 .panel h3{font:600 16px/1.2 var(--title);margin:18px 0 4px;border-bottom:1px solid var(--line);padding-bottom:3px}
 .panel p{margin:6px 0}
@@ -183,7 +183,6 @@ header{display:block}h1{margin:10px 0 8px}
 <symbol id="i-qr" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v3h-2M14 21h3M21 20v1M6.5 6.5h.01M17.5 6.5h.01M6.5 17.5h.01"/></symbol>
 <symbol id="i-swords" viewBox="0 0 24 24"><path d="M3 3l12 12M21 3L9 15M3 3v3M21 3v3M12.5 17.5l5-5M6.5 12.5l5 5M16 16l4 4M8 16l-4 4"/></symbol>
 <symbol id="i-anvil" viewBox="0 0 24 24"><path d="M7 7h14c0 4-3 5-6 5v3l3 4H6l3-4v-3C5 12 3 10 2 7zM5 21h14M12 2v2M8 3l1 1.5M16 3l-1 1.5"/></symbol>
-<symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/><path d="M11 14l3-3"/></symbol>
 <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v6.5M12 14.5V21M3 12h6.5M14.5 12H21M5.6 5.6l4.6 4.6M13.8 13.8l4.6 4.6M18.4 5.6l-4.6 4.6M10.2 13.8l-4.6 4.6"/></symbol>
 <symbol id="i-castle" viewBox="0 0 24 24"><path d="M2 21V10h2v2h2v-2h2V6h2v2h1V3l4 1.5L12 6v2h2V6h2v4h2v2h2v-2h2v11zM10 21v-4a2 2 0 0 1 4 0v4M8 10v2M16 10v2"/></symbol>
 <symbol id="i-helm" viewBox="0 0 24 24"><path d="M5 20V11a7 7 0 0 1 14 0v9l-5 1v-6h-4v6zM5 12h5v2h4v-2h5M12 4v8M12 4c0-2 3-3 5-1"/></symbol>
@@ -205,7 +204,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h1>Tech tree</h1>
 <dl class="facts">
 <div><dt>Current age</dt><dd><a href="#age-4" id="now">Age of Heralds (M4)</a></dd></div>
-<div><dt>Researched</dt><dd>38 of 56 techs</dd></div>
+<div><dt>Researched</dt><dd>38 of 55 techs</dd></div>
 <div><dt>Researching now</dt><dd>Send files</dd></div>
 </dl>
 </header>
@@ -214,8 +213,8 @@ header{display:block}h1{margin:10px 0 8px}
 <div class="grp" role="group" aria-label="Show only one state">
 <button type="button" data-state="researched" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researched"/></svg>Researched 38</button>
 <button type="button" data-state="researching" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researching"/></svg>Researching 1</button>
-<button type="button" data-state="available" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-available"/></svg>Available 5</button>
-<button type="button" data-state="locked" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-locked"/></svg>Locked 11</button>
+<button type="button" data-state="available" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-available"/></svg>Available 2</button>
+<button type="button" data-state="locked" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-locked"/></svg>Locked 13</button>
 <button type="button" data-state="deferred" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-deferred"/></svg>Deferred 1</button>
 </div>
 <span id="found" role="status"></span>
@@ -226,105 +225,110 @@ header{display:block}h1{margin:10px 0 8px}
 <main class="map" id="map">
 <div class="lane" style="top:92px;height:136px"></div>
 <div class="lane" style="top:228px;height:124px"></div>
-<div class="lane" style="top:352px;height:248px"></div>
-<div class="lane" style="top:600px;height:337px"></div>
-<div class="lane" style="top:937px;height:138px"></div>
-<div class="lane" style="top:1075px;height:344px"></div>
-<div class="lane" style="top:1419px;height:244px"></div>
-<div class="lanes" aria-hidden="true"><b style="top:92px;height:136px">Protocol and sync</b><b style="top:228px;height:124px">Sign-in and security</b><b style="top:352px;height:248px">Reading</b><b style="top:600px;height:337px">Writing</b><b style="top:937px;height:138px">Rooms and people</b><b style="top:1075px;height:344px">Terminal and platform</b><b style="top:1419px;height:244px">Scripting</b></div>
-<svg class="wires" width="5568" height="1663" aria-hidden="true">
-<path d="M1087 1494H1103V1436H3850V1516H3874" data-from="tail" data-to="pipe"/>
-<path d="M1324 303H1348V245H3843V295H3874" data-from="passkey" data-to="qr"/>
-<path d="M1568 1164H1592V1318H4575V1362H4606" data-from="shell" data-to="lxterminal"/>
-<path d="M1826 427H1842V486H3349V543H3379" data-from="pane" data-to="live-text"/>
-<path d="M1826 427H1842V369H4575V404H4606" data-from="pane" data-to="versions"/>
-<path d="M1826 1164H1863V1092H3342V1181H3379" data-from="preferences" data-to="notifications"/>
-<path d="M2091 668H2115V726H3349V777H3379" data-from="send" data-to="upload"/>
-<path d="M2091 1164H2108V1106H5077V1150H5101" data-from="mouse" data-to="release"/>
-<path d="M2579 668H2610V719H3356V807H3379" data-from="commands" data-to="upload"/>
-<path d="M2579 668H2610V1113H3356V1146H3379" data-from="commands" data-to="notifications"/>
-<path d="M3081 1026H3098V954H3349V1008H3379" data-from="manage" data-to="members"/>
-<path d="M2579 888H2603V479H4575V435H4606" data-from="edit" data-to="versions"/>
-<path d="M3325 1026H3349V1215H4575V1249H4606" data-from="threads" data-to="rex-blocks"/>
-<path d="M2579 1026H2617V975H3363V1043H3379" data-from="presence" data-to="members"/>
-<path d="M2837 427H2854V733H3363V762H3379" data-from="file-card" data-to="upload"/>
-<path d="M3583 668H3600V1092H4827V1146H4850" data-from="editing" data-to="release-workflow"/>
-<path d="M3583 668H3600V1092H5070V1138H5101" data-from="editing" data-to="release"/>
-<path d="M3583 785H3607V1443H3857V1486H3874" data-from="upload" data-to="pipe"/>
-<path d="M3583 785H3607V1546H3857V1596H3874" data-from="upload" data-to="post"/>
-<path d="M3583 551H3600V551H3623" data-from="live-text" data-to="live-terminal"/>
-<path d="M3827 551H3843V1471H3874" data-from="live-terminal" data-to="pipe"/>
-<path d="M4078 1494H4095V311H4118" data-from="pipe" data-to="siege"/>
-<path d="M4078 1494H4095V1546H4575V1596H4606" data-from="pipe" data-to="skills"/>
-<path d="M4078 1604H4102V325H4118" data-from="post" data-to="siege"/>
-<path d="M4078 1604H4102V1553H4589V1626H4606" data-from="post" data-to="skills"/>
-<path d="M4078 303H4095V303H4118" data-from="qr" data-to="siege"/>
-<path d="M4322 303H4338V1156H4355" data-from="siege" data-to="pi"/>
-<path d="M4559 1164H4582V1581H4606" data-from="pi" data-to="skills"/>
-<path d="M4559 1164H4582V449H4606" data-from="pi" data-to="versions"/>
-<path d="M4559 1164H4582V1284H4606" data-from="pi" data-to="rex-blocks"/>
-<path d="M4559 1164H4582V1099H5321V1146H5338" data-from="pi" data-to="distribution"/>
-<path d="M4810 1164H4834V1164H4850" data-from="name" data-to="release-workflow"/>
-<path d="M4810 1164H4834V1113H5084V1177H5101" data-from="name" data-to="release"/>
-<path d="M5054 1164H5070V1164H5101" data-from="release-workflow" data-to="release"/>
-<path d="M5305 1164H5321V1164H5338" data-from="release" data-to="distribution"/>
+<div class="lane" style="top:352px;height:241px"></div>
+<div class="lane" style="top:593px;height:337px"></div>
+<div class="lane" style="top:930px;height:138px"></div>
+<div class="lane" style="top:1068px;height:379px"></div>
+<div class="lane" style="top:1447px;height:244px"></div>
+<div class="lanes" aria-hidden="true"><b style="top:92px;height:136px">Protocol and sync</b><b style="top:228px;height:124px">Sign-in and security</b><b style="top:352px;height:241px">Reading</b><b style="top:593px;height:337px">Writing</b><b style="top:930px;height:138px">Rooms and people</b><b style="top:1068px;height:379px">Terminal and platform</b><b style="top:1447px;height:244px">Scripting</b></div>
+<svg class="wires" width="5833" height="1691" aria-hidden="true">
+<path d="M1087 1522H1103V1464H4338V1544H4362" data-from="tail" data-to="pipe"/>
+<path d="M1324 303H1348V245H4331V295H4362" data-from="passkey" data-to="qr"/>
+<path d="M1568 1192H1592V1346H5063V1390H5094" data-from="shell" data-to="lxterminal"/>
+<path d="M1826 427H1842V369H3857V409H3874" data-from="pane" data-to="live-text"/>
+<path d="M1826 427H1842V369H5063V404H5094" data-from="pane" data-to="versions"/>
+<path d="M1826 1192H1863V1084H3620V1214H3637" data-from="preferences" data-to="notifications"/>
+<path d="M2091 661H2115V719H3341V770H3372" data-from="send" data-to="upload"/>
+<path d="M2091 1192H2108V1098H5322V1214H5366" data-from="mouse" data-to="release"/>
+<path d="M2579 661H2610V712H3348V800H3372" data-from="commands" data-to="upload"/>
+<path d="M2579 661H2610V1105H3599V1169H3637" data-from="commands" data-to="notifications"/>
+<path d="M3081 1019H3098V947H3341V1001H3372" data-from="manage" data-to="members"/>
+<path d="M2579 881H2603V478H5063V435H5094" data-from="edit" data-to="versions"/>
+<path d="M3325 1019H3341V1243H5063V1277H5094" data-from="threads" data-to="rex-blocks"/>
+<path d="M2579 1019H2617V968H3348V1036H3372" data-from="presence" data-to="members"/>
+<path d="M2837 427H2854V726H3355V755H3372" data-from="file-card" data-to="upload"/>
+<path d="M3576 661H3599V1091H5315V1184H5366" data-from="editing" data-to="release"/>
+<path d="M3576 778H3606V1471H4345V1514H4362" data-from="upload" data-to="pipe"/>
+<path d="M3576 778H3606V1574H4345V1624H4362" data-from="upload" data-to="post"/>
+<path d="M3576 778H3606V1112H5336V1207H5366" data-from="upload" data-to="release"/>
+<path d="M3576 427H3592V1119H5343V1162H5366" data-from="auto-pictures" data-to="release"/>
+<path d="M4078 427H4094V427H4111" data-from="live-text" data-to="live-terminal"/>
+<path d="M4078 427H4094V1105H5329V1169H5366" data-from="live-text" data-to="release"/>
+<path d="M4315 427H4331V1499H4362" data-from="live-terminal" data-to="pipe"/>
+<path d="M4315 427H4331V1133H5350V1176H5366" data-from="live-terminal" data-to="release"/>
+<path d="M3841 1192H3857V444H3874" data-from="notifications" data-to="live-text"/>
+<path d="M3841 1192H3857V1084H5063V1209H5094" data-from="notifications" data-to="release-workflow"/>
+<path d="M3576 1019H3613V1184H3637" data-from="members" data-to="notifications"/>
+<path d="M3576 1019H3613V1126H5077V1174H5094" data-from="members" data-to="release-workflow"/>
+<path d="M4566 1522H4583V311H4606" data-from="pipe" data-to="siege"/>
+<path d="M4566 1522H4583V1574H5063V1624H5094" data-from="pipe" data-to="skills"/>
+<path d="M4566 1632H4590V325H4606" data-from="post" data-to="siege"/>
+<path d="M4566 1632H4590V1581H5077V1654H5094" data-from="post" data-to="skills"/>
+<path d="M4566 303H4583V303H4606" data-from="qr" data-to="siege"/>
+<path d="M4810 303H4826V1184H4843" data-from="siege" data-to="pi"/>
+<path d="M5047 1192H5070V1609H5094" data-from="pi" data-to="skills"/>
+<path d="M5047 1192H5070V449H5094" data-from="pi" data-to="versions"/>
+<path d="M5047 1192H5070V1312H5094" data-from="pi" data-to="rex-blocks"/>
+<path d="M5047 1192H5070V1140H5586V1174H5603" data-from="pi" data-to="distribution"/>
+<path d="M5298 1192H5315V1192H5366" data-from="release-workflow" data-to="release"/>
+<path d="M5570 1192H5586V1192H5603" data-from="release" data-to="distribution"/>
 <path d="M362 179H378V179H395" data-from="protocol" data-to="store" class="gold"/>
 <path d="M362 179H378V121H616V171H639" data-from="protocol" data-to="connection" class="gold"/>
-<path d="M362 303H378V1436H867V1511H883" data-from="safe-text" data-to="tail" class="gold"/>
+<path d="M362 303H378V1464H867V1539H883" data-from="safe-text" data-to="tail" class="gold"/>
 <path d="M362 303H378V369H1599V419H1622" data-from="safe-text" data-to="pane" class="gold"/>
 <path d="M599 179H623V128H1348V161H1364" data-from="store" data-to="reconnect" class="gold"/>
 <path d="M599 179H623V376H1606V404H1622" data-from="store" data-to="pane" class="gold"/>
-<path d="M843 179H860V1476H883" data-from="connection" data-to="tail" class="gold"/>
+<path d="M843 179H860V1504H883" data-from="connection" data-to="tail" class="gold"/>
 <path d="M843 179H860V295H883" data-from="connection" data-to="accounts" class="gold"/>
 <path d="M843 179H860V121H1341V196H1364" data-from="connection" data-to="reconnect" class="gold"/>
-<path d="M843 179H860V1092H1341V1146H1364" data-from="connection" data-to="shell" class="gold"/>
-<path d="M1087 1494H1103V1436H1592V1511H1622" data-from="tail" data-to="resume" class="gold"/>
+<path d="M843 179H860V1084H1341V1174H1364" data-from="connection" data-to="shell" class="gold"/>
+<path d="M1087 1522H1103V1464H1592V1539H1622" data-from="tail" data-to="resume" class="gold"/>
 <path d="M1087 303H1103V303H1120" data-from="accounts" data-to="passkey" class="gold"/>
 <path d="M1324 303H1348V245H1592V285H1622" data-from="passkey" data-to="signin-ui" class="gold"/>
-<path d="M843 1164H867V1099H1348V1181H1364" data-from="keys" data-to="shell" class="gold"/>
-<path d="M1568 179H1585V1476H1622" data-from="reconnect" data-to="resume" class="gold"/>
-<path d="M1568 179H1585V616H1856V650H1887" data-from="reconnect" data-to="send" class="gold"/>
-<path d="M1568 179H1585V479H1856V533H1887" data-from="reconnect" data-to="scrollback" class="gold"/>
-<path d="M1568 179H1585V1249H1622" data-from="reconnect" data-to="server-panel" class="gold"/>
+<path d="M843 1192H867V1091H1348V1209H1364" data-from="keys" data-to="shell" class="gold"/>
+<path d="M1568 179H1585V1504H1622" data-from="reconnect" data-to="resume" class="gold"/>
+<path d="M1568 179H1585V609H1856V643H1887" data-from="reconnect" data-to="send" class="gold"/>
+<path d="M1568 179H1585V478H1856V526H1887" data-from="reconnect" data-to="scrollback" class="gold"/>
+<path d="M1568 179H1585V1277H1622" data-from="reconnect" data-to="server-panel" class="gold"/>
 <path d="M1568 179H1585V121H2352V161H2375" data-from="reconnect" data-to="read-sync" class="gold"/>
-<path d="M1568 1164H1592V1034H1622" data-from="shell" data-to="sidebar" class="gold"/>
-<path d="M1568 1164H1592V449H1622" data-from="shell" data-to="pane" class="gold"/>
-<path d="M1568 1164H1592V1164H1622" data-from="shell" data-to="preferences" class="gold"/>
-<path d="M1568 1164H1592V320H1622" data-from="shell" data-to="signin-ui" class="gold"/>
-<path d="M1568 1164H1592V1284H1622" data-from="shell" data-to="server-panel" class="gold"/>
-<path d="M1826 1026H1849V444H1887" data-from="sidebar" data-to="unread" class="gold"/>
-<path d="M1826 1026H1849V954H2603V1043H2633" data-from="sidebar" data-to="join" class="gold"/>
-<path d="M1826 1026H1849V954H2359V905H2375" data-from="sidebar" data-to="edit" class="gold"/>
+<path d="M1568 1192H1592V1027H1622" data-from="shell" data-to="sidebar" class="gold"/>
+<path d="M1568 1192H1592V449H1622" data-from="shell" data-to="pane" class="gold"/>
+<path d="M1568 1192H1592V1192H1622" data-from="shell" data-to="preferences" class="gold"/>
+<path d="M1568 1192H1592V320H1622" data-from="shell" data-to="signin-ui" class="gold"/>
+<path d="M1568 1192H1592V1312H1622" data-from="shell" data-to="server-panel" class="gold"/>
+<path d="M1826 1019H1849V444H1887" data-from="sidebar" data-to="unread" class="gold"/>
+<path d="M1826 1019H1849V947H2603V1036H2633" data-from="sidebar" data-to="join" class="gold"/>
+<path d="M1826 1019H1849V947H2359V898H2375" data-from="sidebar" data-to="edit" class="gold"/>
 <path d="M1826 427H1842V427H1887" data-from="pane" data-to="unread" class="gold"/>
-<path d="M1826 427H1842V685H1887" data-from="pane" data-to="send" class="gold"/>
-<path d="M1826 427H1842V568H1887" data-from="pane" data-to="scrollback" class="gold"/>
-<path d="M1826 427H1842V1156H1887" data-from="pane" data-to="mouse" class="gold"/>
+<path d="M1826 427H1842V678H1887" data-from="pane" data-to="send" class="gold"/>
+<path d="M1826 427H1842V561H1887" data-from="pane" data-to="scrollback" class="gold"/>
+<path d="M1826 427H1842V1184H1887" data-from="pane" data-to="mouse" class="gold"/>
 <path d="M2091 427H2108V252H2352V196H2375" data-from="unread" data-to="read-sync" class="gold"/>
-<path d="M2091 427H2108V1099H2603V1146H2633" data-from="unread" data-to="title" class="gold"/>
-<path d="M1826 1164H1863V1092H2352V1043H2375" data-from="preferences" data-to="presence" class="gold"/>
-<path d="M1826 1164H1863V493H3342V444H3379" data-from="preferences" data-to="auto-pictures" class="gold"/>
-<path d="M2091 668H2115V668H2131" data-from="send" data-to="paste" class="gold"/>
-<path d="M2091 668H2115V616H2352V650H2375" data-from="send" data-to="commands" class="gold"/>
-<path d="M2091 668H2115V726H2352V777H2375" data-from="send" data-to="replies" class="gold"/>
-<path d="M2091 668H2115V836H2352V870H2375" data-from="send" data-to="edit" class="gold"/>
-<path d="M2091 668H2115V961H2352V1008H2375" data-from="send" data-to="presence" class="gold"/>
-<path d="M2091 668H2115V479H2352V409H2375" data-from="send" data-to="links" class="gold"/>
-<path d="M2091 668H2115V616H3349V660H3379" data-from="send" data-to="editing" class="gold"/>
-<path d="M1826 1267H1870V719H2359V685H2375" data-from="server-panel" data-to="commands" class="gold"/>
-<path d="M1826 1267H1870V500H2359V444H2375" data-from="server-panel" data-to="links" class="gold"/>
-<path d="M2579 668H2610V668H2633" data-from="commands" data-to="completion" class="gold"/>
-<path d="M2579 668H2610V1008H2633" data-from="commands" data-to="join" class="gold"/>
-<path d="M2579 668H2610V961H2854V1008H2877" data-from="commands" data-to="manage" class="gold"/>
-<path d="M2837 668H2861V668H2877" data-from="completion" data-to="mentions" class="gold"/>
-<path d="M2837 668H2861V870H2877" data-from="completion" data-to="reactions" class="gold"/>
-<path d="M2837 1026H2854V1026H2877" data-from="join" data-to="manage" class="gold"/>
-<path d="M3081 1026H3098V1026H3121" data-from="manage" data-to="threads" class="gold"/>
-<path d="M2579 785H2617V968H3105V1008H3121" data-from="replies" data-to="threads" class="gold"/>
-<path d="M2579 888H2603V836H2854V905H2877" data-from="edit" data-to="reactions" class="gold"/>
-<path d="M2579 427H2596V1181H2633" data-from="links" data-to="title" class="gold"/>
+<path d="M2091 427H2108V1091H2603V1174H2633" data-from="unread" data-to="title" class="gold"/>
+<path d="M1826 1192H1863V1084H2352V1036H2375" data-from="preferences" data-to="presence" class="gold"/>
+<path d="M1826 1192H1863V485H3341V444H3372" data-from="preferences" data-to="auto-pictures" class="gold"/>
+<path d="M2091 661H2115V661H2131" data-from="send" data-to="paste" class="gold"/>
+<path d="M2091 661H2115V609H2352V643H2375" data-from="send" data-to="commands" class="gold"/>
+<path d="M2091 661H2115V719H2352V770H2375" data-from="send" data-to="replies" class="gold"/>
+<path d="M2091 661H2115V829H2352V863H2375" data-from="send" data-to="edit" class="gold"/>
+<path d="M2091 661H2115V954H2352V1001H2375" data-from="send" data-to="presence" class="gold"/>
+<path d="M2091 661H2115V478H2352V409H2375" data-from="send" data-to="links" class="gold"/>
+<path d="M2091 661H2115V609H3341V653H3372" data-from="send" data-to="editing" class="gold"/>
+<path d="M1826 1295H1870V712H2359V678H2375" data-from="server-panel" data-to="commands" class="gold"/>
+<path d="M1826 1295H1870V492H2359V444H2375" data-from="server-panel" data-to="links" class="gold"/>
+<path d="M2579 661H2610V661H2633" data-from="commands" data-to="completion" class="gold"/>
+<path d="M2579 661H2610V1001H2633" data-from="commands" data-to="join" class="gold"/>
+<path d="M2579 661H2610V954H2854V1001H2877" data-from="commands" data-to="manage" class="gold"/>
+<path d="M2837 661H2861V661H2877" data-from="completion" data-to="mentions" class="gold"/>
+<path d="M2837 661H2861V863H2877" data-from="completion" data-to="reactions" class="gold"/>
+<path d="M2837 1019H2854V1019H2877" data-from="join" data-to="manage" class="gold"/>
+<path d="M3081 1019H3098V1019H3121" data-from="manage" data-to="threads" class="gold"/>
+<path d="M2579 778H2617V961H3105V1001H3121" data-from="replies" data-to="threads" class="gold"/>
+<path d="M2579 881H2603V829H2854V898H2877" data-from="edit" data-to="reactions" class="gold"/>
+<path d="M2579 427H2596V1209H2633" data-from="links" data-to="title" class="gold"/>
 <path d="M2579 427H2596V427H2633" data-from="links" data-to="file-card" class="gold"/>
 <path d="M2837 427H2854V427H2877" data-from="file-card" data-to="previews" class="gold"/>
-<path d="M3081 427H3098V376H3342V409H3379" data-from="previews" data-to="auto-pictures" class="gold"/>
+<path d="M3081 427H3098V376H3341V409H3372" data-from="previews" data-to="auto-pictures" class="gold"/>
 </svg>
 <section class="age t0" id="age-0" aria-labelledby="h-0" data-left="145">
 <h2 id="h-0" style="left:145px;width:474px"><span><i><span class="crest" aria-hidden="true">M0</span><span>Age of Foundations<small>3 of 3 done</small></span></i></span></h2>
@@ -350,7 +354,7 @@ header{display:block}h1{margin:10px 0 8px}
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-bridge"/></svg></span>
 <span><b>Live connection</b><span class="ln">Protocol and sync</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-tail" style="left:883px;top:1457px" tabindex="-1" aria-haspopup="dialog" data-id="tail" data-state="researched" data-needs="safe-text connection" data-unlocks="resume pipe" data-find="watch with tail see every new message of a server as a line in your shell, or as json for a script. scripting age of keys m1.1c apron-tui tail --guest">
+<button type="button" class="card researched" id="n-tail" style="left:883px;top:1485px" tabindex="-1" aria-haspopup="dialog" data-id="tail" data-state="researched" data-needs="safe-text connection" data-unlocks="resume pipe" data-find="watch with tail see every new message of a server as a line in your shell, or as json for a script. scripting age of keys m1.1c apron-tui tail --guest">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></span>
 <span><b>Watch with tail</b><span class="ln">Scripting</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
@@ -362,7 +366,7 @@ header{display:block}h1{margin:10px 0 8px}
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-fingerprint"/></svg></span>
 <span><b>Passkey sign-in</b><span class="ln">Sign-in and security</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-keys" style="left:639px;top:1127px" tabindex="-1" aria-haspopup="dialog" data-id="keys" data-state="researched" data-needs="" data-unlocks="shell" data-find="key check find out what your terminal really sends for each key you press. terminal and platform age of keys m1.3e apron-tui keys">
+<button type="button" class="card researched" id="n-keys" style="left:639px;top:1155px" tabindex="-1" aria-haspopup="dialog" data-id="keys" data-state="researched" data-needs="" data-unlocks="shell" data-find="key check find out what your terminal really sends for each key you press. terminal and platform age of keys m1.3e apron-tui keys">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-keyboard"/></svg></span>
 <span><b>Key check</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
@@ -375,15 +379,15 @@ header{display:block}h1{margin:10px 0 8px}
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-cycle"/></svg></span>
 <span><b>Reconnect and catch up</b><span class="ln">Protocol and sync</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-resume" style="left:1622px;top:1457px" tabindex="-1" aria-haspopup="dialog" data-id="resume" data-state="researched" data-needs="tail reconnect" data-unlocks="" data-find="resume tail stop tail and start it again later without losing or repeating a message. scripting age of halls m2.1c tail --resume, persisted checkpoints">
+<button type="button" class="card researched" id="n-resume" style="left:1622px;top:1485px" tabindex="-1" aria-haspopup="dialog" data-id="resume" data-state="researched" data-needs="tail reconnect" data-unlocks="" data-find="resume tail stop tail and start it again later without losing or repeating a message. scripting age of halls m2.1c tail --resume, persisted checkpoints">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-bookmark"/></svg></span>
 <span><b>Resume tail</b><span class="ln">Scripting</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-shell" style="left:1364px;top:1127px" tabindex="-1" aria-haspopup="dialog" data-id="shell" data-state="researched" data-needs="connection keys" data-unlocks="sidebar pane preferences signin-ui server-panel lxterminal" data-find="full-screen ui run apron-tui for a chat screen that fits your terminal, with help for every key that works. terminal and platform age of halls m2.2b welcome &#43; shell m2.2g help">
+<button type="button" class="card researched" id="n-shell" style="left:1364px;top:1155px" tabindex="-1" aria-haspopup="dialog" data-id="shell" data-state="researched" data-needs="connection keys" data-unlocks="sidebar pane preferences signin-ui server-panel lxterminal" data-find="full-screen ui run apron-tui for a chat screen that fits your terminal, with help for every key that works. terminal and platform age of halls m2.2b welcome &#43; shell m2.2g help">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-hall"/></svg></span>
 <span><b>Full-screen UI</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-sidebar" style="left:1622px;top:989px" tabindex="-1" aria-haspopup="dialog" data-id="sidebar" data-state="researched" data-needs="shell" data-unlocks="unread join edit" data-find="sidebar and switcher see all your rooms and jump to any of them by typing part of its name. rooms and people age of halls m2.2c sidebar &#43; switcher m2.2d4 sidebar cursor m2.4h a switch keeps the mode">
+<button type="button" class="card researched" id="n-sidebar" style="left:1622px;top:982px" tabindex="-1" aria-haspopup="dialog" data-id="sidebar" data-state="researched" data-needs="shell" data-unlocks="unread join edit" data-find="sidebar and switcher see all your rooms and jump to any of them by typing part of its name. rooms and people age of halls m2.2c sidebar &#43; switcher m2.2d4 sidebar cursor m2.4h a switch keeps the mode">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-compass"/></svg></span>
 <span><b>Sidebar and switcher</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
@@ -395,15 +399,15 @@ header{display:block}h1{margin:10px 0 8px}
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg></span>
 <span><b>Unread marks and alerts</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-preferences" style="left:1622px;top:1127px" tabindex="-1" aria-haspopup="dialog" data-id="preferences" data-state="researched" data-needs="shell" data-unlocks="presence auto-pictures notifications" data-find="preferences change settings, mute rooms and set your status without leaving the ui. terminal and platform age of halls m2.2h preferences">
+<button type="button" class="card researched" id="n-preferences" style="left:1622px;top:1155px" tabindex="-1" aria-haspopup="dialog" data-id="preferences" data-state="researched" data-needs="shell" data-unlocks="presence auto-pictures notifications" data-find="preferences change settings, mute rooms and set your status without leaving the ui. terminal and platform age of halls m2.2h preferences">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg></span>
 <span><b>Preferences</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-send" style="left:1887px;top:631px" tabindex="-1" aria-haspopup="dialog" data-id="send" data-state="researched" data-needs="reconnect pane" data-unlocks="paste commands replies edit presence links editing upload" data-find="write and send type and send; a message waits its turn while you are offline and is never lost silently. writing age of halls m2.3a input &#43; send m2.3b outbox m2.3q questions in the status bar">
+<button type="button" class="card researched" id="n-send" style="left:1887px;top:624px" tabindex="-1" aria-haspopup="dialog" data-id="send" data-state="researched" data-needs="reconnect pane" data-unlocks="paste commands replies edit presence links editing upload" data-find="write and send type and send; a message waits its turn while you are offline and is never lost silently. writing age of halls m2.3a input &#43; send m2.3b outbox m2.3q questions in the status bar">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-quill"/></svg></span>
 <span><b>Write and send</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-paste" style="left:2131px;top:631px" tabindex="-1" aria-haspopup="dialog" data-id="paste" data-state="researched" data-needs="send" data-unlocks="" data-find="paste and history paste many lines without sending them by accident, and find what you sent before. writing age of halls m2.3c paste m2.3e input history">
+<button type="button" class="card researched" id="n-paste" style="left:2131px;top:624px" tabindex="-1" aria-haspopup="dialog" data-id="paste" data-state="researched" data-needs="send" data-unlocks="" data-find="paste and history paste many lines without sending them by accident, and find what you sent before. writing age of halls m2.3c paste m2.3e input history">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-pages"/></svg></span>
 <span><b>Paste and history</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
@@ -411,56 +415,56 @@ header{display:block}h1{margin:10px 0 8px}
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-gate"/></svg></span>
 <span><b>Sign in from the UI</b><span class="ln">Sign-in and security</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-scrollback" style="left:1887px;top:514px" tabindex="-1" aria-haspopup="dialog" data-id="scrollback" data-state="researched" data-needs="reconnect pane" data-unlocks="" data-find="scroll back older messages load as you scroll up, and gaps from time away fill in. reading age of halls m2.4a paging m2.4c memory limits and history loss">
+<button type="button" class="card researched" id="n-scrollback" style="left:1887px;top:507px" tabindex="-1" aria-haspopup="dialog" data-id="scrollback" data-state="researched" data-needs="reconnect pane" data-unlocks="" data-find="scroll back older messages load as you scroll up, and gaps from time away fill in. reading age of halls m2.4a paging m2.4c memory limits and history loss">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-hourglass"/></svg></span>
 <span><b>Scroll back</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-server-panel" style="left:1622px;top:1230px" tabindex="-1" aria-haspopup="dialog" data-id="server-panel" data-state="researched" data-needs="reconnect shell" data-unlocks="commands links" data-find="server panel see why a server isn&#39;t working, and when the next try is. terminal and platform age of halls m2.4d reconnect states m2.4e server panel and log">
+<button type="button" class="card researched" id="n-server-panel" style="left:1622px;top:1258px" tabindex="-1" aria-haspopup="dialog" data-id="server-panel" data-state="researched" data-needs="reconnect shell" data-unlocks="commands links" data-find="server panel see why a server isn&#39;t working, and when the next try is. terminal and platform age of halls m2.4d reconnect states m2.4e server panel and log">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-tower"/></svg></span>
 <span><b>Server panel</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-mouse" style="left:1887px;top:1127px" tabindex="-1" aria-haspopup="dialog" data-id="mouse" data-state="researched" data-needs="pane" data-unlocks="release" data-find="mouse and touch scroll with the wheel or a swipe, and tap a message to pick it. terminal and platform age of halls m2.4g mouse">
+<button type="button" class="card researched" id="n-mouse" style="left:1887px;top:1155px" tabindex="-1" aria-haspopup="dialog" data-id="mouse" data-state="researched" data-needs="pane" data-unlocks="release" data-find="mouse and touch scroll with the wheel or a swipe, and tap a message to pick it. terminal and platform age of halls m2.4g mouse">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-hand"/></svg></span>
 <span><b>Mouse and touch</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
 </div>
 </section>
 <section class="age t3" id="age-3" aria-labelledby="h-3" data-left="2355">
-<h2 id="h-3" style="left:2355px;width:997px"><span><i><span class="crest" aria-hidden="true">M3</span><span>Age of Voices<small>15 of 15 done</small></span></i></span></h2>
+<h2 id="h-3" style="left:2355px;width:994px"><span><i><span class="crest" aria-hidden="true">M3</span><span>Age of Voices<small>15 of 15 done</small></span></i></span></h2>
 <div class="list">
-<button type="button" class="card researched" id="n-commands" style="left:2375px;top:631px" tabindex="-1" aria-haspopup="dialog" data-id="commands" data-state="researched" data-needs="send server-panel" data-unlocks="completion join manage upload notifications" data-find="slash commands type / to run a command, here or on the server. writing age of voices m3.1b1 command table m3.1b2 server commands m3.1b3 local commands m3.1b4 command log">
+<button type="button" class="card researched" id="n-commands" style="left:2375px;top:624px" tabindex="-1" aria-haspopup="dialog" data-id="commands" data-state="researched" data-needs="send server-panel" data-unlocks="completion join manage upload notifications" data-find="slash commands type / to run a command, here or on the server. writing age of voices m3.1b1 command table m3.1b2 server commands m3.1b3 local commands m3.1b4 command log">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-slash"/></svg></span>
 <span><b>Slash commands</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-completion" style="left:2633px;top:631px" tabindex="-1" aria-haspopup="dialog" data-id="completion" data-state="researched" data-needs="commands" data-unlocks="mentions reactions" data-find="autocomplete commands, rooms and emoji complete as you type. writing age of voices m3.1c1 popup and / m3.1c2 # rooms m3.1c3 : emoji m3.1c4 server commands">
+<button type="button" class="card researched" id="n-completion" style="left:2633px;top:624px" tabindex="-1" aria-haspopup="dialog" data-id="completion" data-state="researched" data-needs="commands" data-unlocks="mentions reactions" data-find="autocomplete commands, rooms and emoji complete as you type. writing age of voices m3.1c1 popup and / m3.1c2 # rooms m3.1c3 : emoji m3.1c4 server commands">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg></span>
 <span><b>Autocomplete</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-join" style="left:2633px;top:989px" tabindex="-1" aria-haspopup="dialog" data-id="join" data-state="researched" data-needs="sidebar commands" data-unlocks="manage" data-find="join and leave rooms find rooms you are not in, join them, and leave them again. rooms and people age of voices m3.1d1 join, leave and rooms not joined m3.1d2 /leave m3.1d3 /join m3.1d4 open once joined m3.1d5 switcher group">
+<button type="button" class="card researched" id="n-join" style="left:2633px;top:982px" tabindex="-1" aria-haspopup="dialog" data-id="join" data-state="researched" data-needs="sidebar commands" data-unlocks="manage" data-find="join and leave rooms find rooms you are not in, join them, and leave them again. rooms and people age of voices m3.1d1 join, leave and rooms not joined m3.1d2 /leave m3.1d3 /join m3.1d4 open once joined m3.1d5 switcher group">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-door"/></svg></span>
 <span><b>Join and leave rooms</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-manage" style="left:2877px;top:989px" tabindex="-1" aria-haspopup="dialog" data-id="manage" data-state="researched" data-needs="commands join" data-unlocks="threads members" data-find="manage rooms create a room, rename it, set its topic, and invite or remove people. rooms and people age of voices m3.2a1 client writes m3.2a2 /create m3.2a3 /rename, /topic m3.2a4 /invite, /remove m3.2a5 lookup by name">
+<button type="button" class="card researched" id="n-manage" style="left:2877px;top:982px" tabindex="-1" aria-haspopup="dialog" data-id="manage" data-state="researched" data-needs="commands join" data-unlocks="threads members" data-find="manage rooms create a room, rename it, set its topic, and invite or remove people. rooms and people age of voices m3.2a1 client writes m3.2a2 /create m3.2a3 /rename, /topic m3.2a4 /invite, /remove m3.2a5 lookup by name">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-crown"/></svg></span>
 <span><b>Manage rooms</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-mentions" style="left:2877px;top:631px" tabindex="-1" aria-haspopup="dialog" data-id="mentions" data-state="researched" data-needs="completion" data-unlocks="" data-find="mentions type @ to pick someone and get their attention; mentions of you stand out. writing age of voices m3.3a1 send m3.3a2 @ popup m3.3a3 in messages">
+<button type="button" class="card researched" id="n-mentions" style="left:2877px;top:624px" tabindex="-1" aria-haspopup="dialog" data-id="mentions" data-state="researched" data-needs="completion" data-unlocks="" data-find="mentions type @ to pick someone and get their attention; mentions of you stand out. writing age of voices m3.3a1 send m3.3a2 @ popup m3.3a3 in messages">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-at"/></svg></span>
 <span><b>Mentions</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-replies" style="left:2375px;top:748px" tabindex="-1" aria-haspopup="dialog" data-id="replies" data-state="researched" data-needs="send" data-unlocks="threads" data-find="replies answer a certain message, so everyone sees what you mean. writing age of voices m3.4a1 reply m3.4a2 folding">
+<button type="button" class="card researched" id="n-replies" style="left:2375px;top:741px" tabindex="-1" aria-haspopup="dialog" data-id="replies" data-state="researched" data-needs="send" data-unlocks="threads" data-find="replies answer a certain message, so everyone sees what you mean. writing age of voices m3.4a1 reply m3.4a2 folding">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-reply"/></svg></span>
 <span><b>Replies</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-edit" style="left:2375px;top:851px" tabindex="-1" aria-haspopup="dialog" data-id="edit" data-state="researched" data-needs="sidebar send" data-unlocks="reactions versions" data-find="edit, delete, move fix a message you sent, take it back, or move it to the right room. writing age of voices m3.5a1 saves m3.5a2 edit m3.5a3 delete m3.5a4 move">
+<button type="button" class="card researched" id="n-edit" style="left:2375px;top:844px" tabindex="-1" aria-haspopup="dialog" data-id="edit" data-state="researched" data-needs="sidebar send" data-unlocks="reactions versions" data-find="edit, delete, move fix a message you sent, take it back, or move it to the right room. writing age of voices m3.5a1 saves m3.5a2 edit m3.5a3 delete m3.5a4 move">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg></span>
 <span><b>Edit, delete, move</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-reactions" style="left:2877px;top:851px" tabindex="-1" aria-haspopup="dialog" data-id="reactions" data-state="researched" data-needs="completion edit" data-unlocks="" data-find="reactions answer a message with an emoji. writing age of voices m3.6a1 reaction write m3.6a2 &#43; picker m3.6a3 : search">
+<button type="button" class="card researched" id="n-reactions" style="left:2877px;top:844px" tabindex="-1" aria-haspopup="dialog" data-id="reactions" data-state="researched" data-needs="completion edit" data-unlocks="" data-find="reactions answer a message with an emoji. writing age of voices m3.6a1 reaction write m3.6a2 &#43; picker m3.6a3 : search">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg></span>
 <span><b>Reactions</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-threads" style="left:3121px;top:989px" tabindex="-1" aria-haspopup="dialog" data-id="threads" data-state="researched" data-needs="manage replies" data-unlocks="rex-blocks" data-find="threads take a side discussion out of the room, linked to the message it began with. rooms and people age of voices m3.7a1 /thread m3.7a2 t m3.7a4 thread&#39;s link m3.7a3 switcher&#39;s threads">
+<button type="button" class="card researched" id="n-threads" style="left:3121px;top:982px" tabindex="-1" aria-haspopup="dialog" data-id="threads" data-state="researched" data-needs="manage replies" data-unlocks="rex-blocks" data-find="threads take a side discussion out of the room, linked to the message it began with. rooms and people age of voices m3.7a1 /thread m3.7a2 t m3.7a4 thread&#39;s link m3.7a3 switcher&#39;s threads">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-branch"/></svg></span>
 <span><b>Threads</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
@@ -468,7 +472,7 @@ header{display:block}h1{margin:10px 0 8px}
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg></span>
 <span><b>Read here, read everywhere</b><span class="ln">Protocol and sync</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-presence" style="left:2375px;top:989px" tabindex="-1" aria-haspopup="dialog" data-id="presence" data-state="researched" data-needs="preferences send" data-unlocks="members" data-find="idle and typing see who is typing, and let others see when you are away. rooms and people age of voices m3.9a idle status m3.9b1 who is typing m3.9b2 your own typing">
+<button type="button" class="card researched" id="n-presence" style="left:2375px;top:982px" tabindex="-1" aria-haspopup="dialog" data-id="presence" data-state="researched" data-needs="preferences send" data-unlocks="members" data-find="idle and typing see who is typing, and let others see when you are away. rooms and people age of voices m3.9a idle status m3.9b1 who is typing m3.9b2 your own typing">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-candle"/></svg></span>
 <span><b>Idle and typing</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
@@ -476,7 +480,7 @@ header{display:block}h1{margin:10px 0 8px}
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-chain"/></svg></span>
 <span><b>Copy and links</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researched" id="n-title" style="left:2633px;top:1127px" tabindex="-1" aria-haspopup="dialog" data-id="title" data-state="researched" data-needs="unread links" data-unlocks="" data-find="unread in the title see the number of unread mentions in your terminal&#39;s tab. terminal and platform age of voices m3.11a window title">
+<button type="button" class="card researched" id="n-title" style="left:2633px;top:1155px" tabindex="-1" aria-haspopup="dialog" data-id="title" data-state="researched" data-needs="unread links" data-unlocks="" data-find="unread in the title see the number of unread mentions in your terminal&#39;s tab. terminal and platform age of voices m3.11a window title">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-pennant"/></svg></span>
 <span><b>Unread in the title</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
@@ -490,106 +494,102 @@ header{display:block}h1{margin:10px 0 8px}
 </button>
 </div>
 </section>
-<section class="age t4 cur" id="age-4" aria-labelledby="h-4" data-left="3352">
-<h2 id="h-4" style="left:3352px;width:499px"><span><i><span class="crest" aria-hidden="true">M4</span><span>Age of Heralds<small>Now, 2 of 7 done</small></span></i></span></h2>
+<section class="age t4 cur" id="age-4" aria-labelledby="h-4" data-left="3349">
+<h2 id="h-4" style="left:3349px;width:990px"><span><i><span class="crest" aria-hidden="true">M4</span><span>Age of Heralds<small>Now, 2 of 7 done</small></span></i></span></h2>
 <div class="list">
-<button type="button" class="card researched" id="n-editing" style="left:3379px;top:631px" tabindex="-1" aria-haspopup="dialog" data-id="editing" data-state="researched" data-needs="send" data-unlocks="release-workflow release" data-find="easy editing move by words, undo a slip, or finish a long message in your own editor. writing age of heralds m4.1a1 the keys m4.1a2 the / list m4.1e1 what a row offers m4.1e2 the message menu m4.1e4 the menu on the other rows m4.1e3 the letters that go m4.1b keys m4.1c rows m4.1d1 undo and the delete keys m4.1d2 the editor">
+<button type="button" class="card researched" id="n-editing" style="left:3372px;top:624px" tabindex="-1" aria-haspopup="dialog" data-id="editing" data-state="researched" data-needs="send" data-unlocks="release" data-find="easy editing move by words, undo a slip, or finish a long message in your own editor. writing age of heralds m4.1a1 the keys m4.1a2 the / list m4.1e1 what a row offers m4.1e2 the message menu m4.1e4 the menu on the other rows m4.1e3 the letters that go m4.1b keys m4.1c rows m4.1d1 undo and the delete keys m4.1d2 the editor">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-inkwell"/></svg></span>
 <span><b>Easy editing</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researching" id="n-upload" style="left:3379px;top:748px" tabindex="-1" aria-haspopup="dialog" data-id="upload" data-state="researching" data-needs="send commands file-card" data-unlocks="pipe post" data-find="send files drop a picture on the terminal, or name a file, and send it to the room. writing age of heralds m4.2a1 the file and the write m4.2a2 the message with a file m4.2a4 /upload on screen m4.2a6 the upload&#39;s row, while it is sent m4.2a7 the upload&#39;s row, after a failure m4.2a5 tab completes the path m4.2a3 cancelling an upload m4.2a8 the server&#39;s word, and cleanup m4.2a9 trying again m4.2b1 attach one file by drop or paste m4.2b4 heic photos as jpeg m4.2b2 a message with several files m4.2b3 several files on screen">
+<button type="button" class="card researching" id="n-upload" style="left:3372px;top:741px" tabindex="-1" aria-haspopup="dialog" data-id="upload" data-state="researching" data-needs="send commands file-card" data-unlocks="pipe post release" data-find="send files drop a picture on the terminal, or name a file, and send it to the room. writing age of heralds m4.2a1 the file and the write m4.2a2 the message with a file m4.2a4 /upload on screen m4.2a6 the upload&#39;s row, while it is sent m4.2a7 the upload&#39;s row, after a failure m4.2a5 tab completes the path m4.2a3 cancelling an upload m4.2a8 the server&#39;s word, and cleanup m4.2a9 trying again m4.2b1 attach one file by drop or paste m4.2b4 heic photos as jpeg m4.2b2 a message with several files m4.2b3 several files on screen">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-cart"/></svg></span>
 <span><b>Send files</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researching"/></svg>Researching 11 of 13</span></span><span class="pb" aria-hidden="true"><span style="width:84%"></span></span>
 </button>
-<button type="button" class="card researched" id="n-auto-pictures" style="left:3379px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="auto-pictures" data-state="researched" data-needs="preferences previews" data-unlocks="" data-find="pictures by themselves see the pictures friends share without pressing a key, once you turn it on. reading age of heralds m4.3a download m4.3a2 your own network m4.3b show">
+<button type="button" class="card researched" id="n-auto-pictures" style="left:3372px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="auto-pictures" data-state="researched" data-needs="preferences previews" data-unlocks="release" data-find="pictures by themselves see the pictures friends share without pressing a key, once you turn it on. reading age of heralds m4.3a download m4.3a2 your own network m4.3b show">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-picture"/></svg></span>
 <span><b>Pictures by themselves</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card available" id="n-live-text" style="left:3379px;top:514px" tabindex="-1" aria-haspopup="dialog" data-id="live-text" data-state="available" data-needs="pane" data-unlocks="live-terminal" data-find="live text watch a message grow while a bot or a build is still writing it. reading age of heralds m4.x append embeds">
+<button type="button" class="card locked" id="n-live-text" style="left:3874px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="live-text" data-state="locked" data-needs="pane notifications" data-unlocks="live-terminal release" data-find="live text watch a message grow while a bot or a build is still writing it. reading age of heralds m4.x append embeds">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-stream"/></svg></span>
-<span><b>Live text</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-available"/></svg>Available</span></span>
+<span><b>Live text</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
 </button>
-<button type="button" class="card locked" id="n-live-terminal" style="left:3623px;top:514px" tabindex="-1" aria-haspopup="dialog" data-id="live-terminal" data-state="locked" data-needs="live-text" data-unlocks="pipe" data-find="live terminals watch someone&#39;s terminal output, in color, inside a message. reading age of heralds m4.x terminal embeds">
+<button type="button" class="card locked" id="n-live-terminal" style="left:4111px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="live-terminal" data-state="locked" data-needs="live-text" data-unlocks="pipe release" data-find="live terminals watch someone&#39;s terminal output, in color, inside a message. reading age of heralds m4.x terminal embeds">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-screen"/></svg></span>
 <span><b>Live terminals</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
 </button>
-<button type="button" class="card available" id="n-notifications" style="left:3379px;top:1127px" tabindex="-1" aria-haspopup="dialog" data-id="notifications" data-state="available" data-needs="preferences commands" data-unlocks="" data-find="desktop notifications get a notification on your phone or mac when someone needs you. terminal and platform age of heralds m4.x notifications">
+<button type="button" class="card locked" id="n-notifications" style="left:3637px;top:1155px" tabindex="-1" aria-haspopup="dialog" data-id="notifications" data-state="locked" data-needs="preferences commands members" data-unlocks="live-text release-workflow" data-find="desktop notifications get a notification on your phone or mac when someone needs you. terminal and platform age of heralds m4.x notifications">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-horn"/></svg></span>
-<span><b>Desktop notifications</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-available"/></svg>Available</span></span>
+<span><b>Desktop notifications</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
 </button>
-<button type="button" class="card available" id="n-members" style="left:3379px;top:989px" tabindex="-1" aria-haspopup="dialog" data-id="members" data-state="available" data-needs="manage presence" data-unlocks="" data-find="member list see who is in a room, who is around, and what the room is for. rooms and people age of heralds m4.x member list">
+<button type="button" class="card available" id="n-members" style="left:3372px;top:982px" tabindex="-1" aria-haspopup="dialog" data-id="members" data-state="available" data-needs="manage presence" data-unlocks="notifications release-workflow" data-find="member list see who is in a room, who is around, and what the room is for. rooms and people age of heralds m4.x member list">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-people"/></svg></span>
 <span><b>Member list</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-available"/></svg>Available</span></span>
 </button>
 </div>
 </section>
-<section class="age t5" id="age-5" aria-labelledby="h-5" data-left="3851">
-<h2 id="h-5" style="left:3851px;width:247px"><span><i><span class="crest" aria-hidden="true">M5</span><span>Age of Engines<small>0 of 3 done</small></span></i></span></h2>
+<section class="age t5" id="age-5" aria-labelledby="h-5" data-left="4339">
+<h2 id="h-5" style="left:4339px;width:247px"><span><i><span class="crest" aria-hidden="true">M5</span><span>Age of Engines<small>0 of 3 done</small></span></i></span></h2>
 <div class="list">
-<button type="button" class="card locked" id="n-pipe" style="left:3874px;top:1457px" tabindex="-1" aria-haspopup="dialog" data-id="pipe" data-state="locked" data-needs="tail upload live-terminal" data-unlocks="siege skills" data-find="stream a command show a command&#39;s output live in a room while it runs. scripting age of engines m5 pipe">
+<button type="button" class="card locked" id="n-pipe" style="left:4362px;top:1485px" tabindex="-1" aria-haspopup="dialog" data-id="pipe" data-state="locked" data-needs="tail upload live-terminal" data-unlocks="siege skills" data-find="stream a command show a command&#39;s output live in a room while it runs. scripting age of engines m5 pipe">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-pipe"/></svg></span>
 <span><b>Stream a command</b><span class="ln">Scripting</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
 </button>
-<button type="button" class="card locked" id="n-post" style="left:3874px;top:1567px" tabindex="-1" aria-haspopup="dialog" data-id="post" data-state="locked" data-needs="upload" data-unlocks="siege skills" data-find="post from a script send a message or a file from a script, with one command. scripting age of engines m5 send">
+<button type="button" class="card locked" id="n-post" style="left:4362px;top:1595px" tabindex="-1" aria-haspopup="dialog" data-id="post" data-state="locked" data-needs="upload" data-unlocks="siege skills" data-find="post from a script send a message or a file from a script, with one command. scripting age of engines m5 send">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span>
 <span><b>Post from a script</b><span class="ln">Scripting</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
 </button>
-<button type="button" class="card available" id="n-qr" style="left:3874px;top:266px" tabindex="-1" aria-haspopup="dialog" data-id="qr" data-state="available" data-needs="passkey" data-unlocks="siege" data-find="qr sign-in scan a code with your phone instead of copying a long sign-in link. sign-in and security age of engines m5 login --qr">
+<button type="button" class="card available" id="n-qr" style="left:4362px;top:266px" tabindex="-1" aria-haspopup="dialog" data-id="qr" data-state="available" data-needs="passkey" data-unlocks="siege" data-find="qr sign-in scan a code with your phone instead of copying a long sign-in link. sign-in and security age of engines m5 login --qr">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-qr"/></svg></span>
 <span><b>QR sign-in</b><span class="ln">Sign-in and security</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-available"/></svg>Available</span></span>
 </button>
 </div>
 </section>
-<section class="age t6" id="age-6" aria-labelledby="h-6" data-left="4098">
-<h2 id="h-6" style="left:4098px;width:241px"><span><i><span class="crest" aria-hidden="true">M6</span><span>Age of Sieges<small>0 of 1 done</small></span></i></span></h2>
+<section class="age t6" id="age-6" aria-labelledby="h-6" data-left="4586">
+<h2 id="h-6" style="left:4586px;width:241px"><span><i><span class="crest" aria-hidden="true">M6</span><span>Age of Sieges<small>0 of 1 done</small></span></i></span></h2>
 <div class="list">
-<button type="button" class="card locked" id="n-siege" style="left:4118px;top:266px" tabindex="-1" aria-haspopup="dialog" data-id="siege" data-state="locked" data-needs="pipe post qr" data-unlocks="pi" data-find="hostile server defenses apron-tui stays quick and within its memory, whatever a server throws at it. sign-in and security age of sieges m6 hostile server: a load mode for the test server that runs against the real binary (16 mib records, many room ids, capabilities switched on and off, long command names), and every design §9.10 row closed (see next)">
+<button type="button" class="card locked" id="n-siege" style="left:4606px;top:266px" tabindex="-1" aria-haspopup="dialog" data-id="siege" data-state="locked" data-needs="pipe post qr" data-unlocks="pi" data-find="hostile server defenses apron-tui stays quick and within its memory, whatever a server throws at it. sign-in and security age of sieges m6 hostile server: a load mode for the test server that runs against the real binary (16 mib records, many room ids, capabilities switched on and off, long command names), and every design §9.10 row closed (see next)">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-swords"/></svg></span>
 <span><b>Hostile server defenses</b><span class="ln">Sign-in and security</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
 </button>
 </div>
 </section>
-<section class="age t7" id="age-7" aria-labelledby="h-7" data-left="4339">
-<h2 id="h-7" style="left:4339px;width:244px"><span><i><span class="crest" aria-hidden="true">M7</span><span>Age of the Small Forge<small>0 of 1 done</small></span></i></span></h2>
+<section class="age t7" id="age-7" aria-labelledby="h-7" data-left="4827">
+<h2 id="h-7" style="left:4827px;width:244px"><span><i><span class="crest" aria-hidden="true">M7</span><span>Age of the Small Forge<small>0 of 1 done</small></span></i></span></h2>
 <div class="list">
-<button type="button" class="card locked" id="n-pi" style="left:4355px;top:1127px" tabindex="-1" aria-haspopup="dialog" data-id="pi" data-state="locked" data-needs="siege" data-unlocks="skills versions rex-blocks distribution" data-find="fast on the pi everything stays quick on a raspberry pi 5, measured there. terminal and platform age of the small forge m7 pi performance and compatibility: m5&#39;s owed pi checks moved here, and the time budgets measured on the pi 5 in rex, driven by m6&#39;s load mode (see next)">
+<button type="button" class="card locked" id="n-pi" style="left:4843px;top:1155px" tabindex="-1" aria-haspopup="dialog" data-id="pi" data-state="locked" data-needs="siege" data-unlocks="skills versions rex-blocks distribution" data-find="fast on the pi everything stays quick on a raspberry pi 5, measured there. terminal and platform age of the small forge m7 pi performance and compatibility: m5&#39;s owed pi checks moved here, and the time budgets measured on the pi 5 in rex, driven by m6&#39;s load mode (see next)">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-anvil"/></svg></span>
 <span><b>Fast on the Pi</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
 </button>
 </div>
 </section>
-<section class="age t8" id="age-8" aria-labelledby="h-8" data-left="4583">
-<h2 id="h-8" style="left:4583px;width:985px"><span><i><span class="crest" aria-hidden="true">?</span><span>The Uncharted Lands<small>0 of 8 done</small></span></i></span></h2>
+<section class="age t8" id="age-8" aria-labelledby="h-8" data-left="5071">
+<h2 id="h-8" style="left:5071px;width:762px"><span><i><span class="crest" aria-hidden="true">?</span><span>The Uncharted Lands<small>0 of 7 done</small></span></i></span></h2>
 <div class="list">
-<button type="button" class="card available" id="n-name" style="left:4606px;top:1127px" tabindex="-1" aria-haspopup="dialog" data-id="name" data-state="available" data-needs="" data-unlocks="release-workflow release" data-find="choose the name a short name that is easy to type and to find. terminal and platform the uncharted lands  name the binary (the user decides)">
-<span class="ic"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg></span>
-<span><b>Choose the name</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-available"/></svg>Available</span></span>
-</button>
-<button type="button" class="card locked" id="n-release-workflow" style="left:4850px;top:1127px" tabindex="-1" aria-haspopup="dialog" data-id="release-workflow" data-state="locked" data-needs="editing name" data-unlocks="release" data-find="release workflow ready-made programs to download that you can check are genuine. terminal and platform the uncharted lands  release workflow and 0.1.0  the release archives carry the third-party notices">
+<button type="button" class="card locked" id="n-release-workflow" style="left:5094px;top:1155px" tabindex="-1" aria-haspopup="dialog" data-id="release-workflow" data-state="locked" data-needs="notifications members" data-unlocks="release" data-find="release workflow ready-made programs to download that you can check are genuine. terminal and platform the uncharted lands  release workflow and the first candidate  the release archives carry the third-party notices">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-wheel"/></svg></span>
 <span><b>Release workflow</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
 </button>
-<button type="button" class="card locked wonder" id="n-release" style="left:5101px;top:1127px" tabindex="-1" aria-haspopup="dialog" data-id="release" data-state="locked" data-needs="mouse editing name release-workflow" data-unlocks="distribution" data-find="release 0.1.0 the first release: install apron-tui with one command and use it every day. terminal and platform the uncharted lands  release workflow and 0.1.0  our glyphs with runewidth_eastasian">
+<button type="button" class="card locked wonder" id="n-release" style="left:5366px;top:1155px" tabindex="-1" aria-haspopup="dialog" data-id="release" data-state="locked" data-needs="mouse editing upload auto-pictures live-text live-terminal release-workflow" data-unlocks="distribution" data-find="release 0.1.0 the first release: install apron-tui with one command and use it every day. terminal and platform the uncharted lands  release 0.1.0  our glyphs with runewidth_eastasian  say when a newer version is out">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-castle"/></svg></span>
 <span><b>Release 0.1.0</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
 </button>
-<button type="button" class="card locked" id="n-skills" style="left:4606px;top:1567px" tabindex="-1" aria-haspopup="dialog" data-id="skills" data-state="locked" data-needs="pipe post pi" data-unlocks="" data-find="agent skills let an ai agent read and post in the rooms you allow, and no others. scripting the uncharted lands  agent skills for the cli">
+<button type="button" class="card locked" id="n-skills" style="left:5094px;top:1595px" tabindex="-1" aria-haspopup="dialog" data-id="skills" data-state="locked" data-needs="pipe post pi" data-unlocks="" data-find="agent skills let an ai agent read and post in the rooms you allow, and no others. scripting the uncharted lands  agent skills for the cli">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-helm"/></svg></span>
 <span><b>Agent skills</b><span class="ln">Scripting</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
 </button>
-<button type="button" class="card locked" id="n-versions" style="left:4606px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="versions" data-state="locked" data-needs="pane edit pi" data-unlocks="" data-find="earlier versions see what an edited message said before. reading the uncharted lands  earlier versions of an edited message">
+<button type="button" class="card locked" id="n-versions" style="left:5094px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="versions" data-state="locked" data-needs="pane edit pi" data-unlocks="" data-find="earlier versions see what an edited message said before. reading the uncharted lands  earlier versions of an edited message">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg></span>
 <span><b>Earlier versions</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
 </button>
-<button type="button" class="card locked" id="n-rex-blocks" style="left:4606px;top:1230px" tabindex="-1" aria-haspopup="dialog" data-id="rex-blocks" data-state="locked" data-needs="threads pi" data-unlocks="" data-find="rex blocks let rex lay out the sidebar, the messages and a thread as panes of their own. terminal and platform the uncharted lands  run as rex blocks">
+<button type="button" class="card locked" id="n-rex-blocks" style="left:5094px;top:1258px" tabindex="-1" aria-haspopup="dialog" data-id="rex-blocks" data-state="locked" data-needs="threads pi" data-unlocks="" data-find="rex blocks let rex lay out the sidebar, the messages and a thread as panes of their own. terminal and platform the uncharted lands  run as rex blocks">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-blocks"/></svg></span>
 <span><b>Rex blocks</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
 </button>
-<button type="button" class="card deferred" id="n-lxterminal" style="left:4606px;top:1333px" tabindex="-1" aria-haspopup="dialog" data-id="lxterminal" data-state="deferred" data-needs="shell" data-unlocks="" data-find="lxterminal use apron-tui in the raspberry pi desktop&#39;s own terminal. terminal and platform the uncharted lands  lxterminal compatibility">
+<button type="button" class="card deferred" id="n-lxterminal" style="left:5094px;top:1361px" tabindex="-1" aria-haspopup="dialog" data-id="lxterminal" data-state="deferred" data-needs="shell" data-unlocks="" data-find="lxterminal use apron-tui in the raspberry pi desktop&#39;s own terminal. terminal and platform the uncharted lands  lxterminal compatibility">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-hut"/></svg></span>
 <span><b>LXTerminal</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-deferred"/></svg>Deferred</span></span>
 </button>
-<button type="button" class="card locked" id="n-distribution" style="left:5338px;top:1127px" tabindex="-1" aria-haspopup="dialog" data-id="distribution" data-state="locked" data-needs="pi release" data-unlocks="" data-find="homebrew and apt install and update apron-tui with your system&#39;s own package manager. terminal and platform the uncharted lands">
+<button type="button" class="card locked" id="n-distribution" style="left:5603px;top:1155px" tabindex="-1" aria-haspopup="dialog" data-id="distribution" data-state="locked" data-needs="pi release" data-unlocks="" data-find="homebrew and apt install and update apron-tui with your system&#39;s own package manager. terminal and platform the uncharted lands">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-ship"/></svg></span>
 <span><b>Homebrew and apt</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
 </button>
@@ -742,7 +742,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="safe-text">Safe text</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="store">Message store</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="unread">Unread marks and alerts</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="scrollback">Scroll back</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="mouse">Mouse and touch</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="live-text">Live text</button> <span class="s">(available)</span></li><li><button type="button" class="go" data-go="versions">Earlier versions</button> <span class="s">(locked)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="unread">Unread marks and alerts</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="scrollback">Scroll back</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="mouse">Mouse and touch</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="live-text">Live text</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="versions">Earlier versions</button> <span class="s">(locked)</span></li></ul>
 </template>
 <template id="t-unread">
 <h2 id="ptitle">Unread marks and alerts</h2>
@@ -764,7 +764,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="shell">Full-screen UI</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="auto-pictures">Pictures by themselves</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(available)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="auto-pictures">Pictures by themselves</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(locked)</span></li></ul>
 </template>
 <template id="t-send">
 <h2 id="ptitle">Write and send</h2>
@@ -841,7 +841,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>PLAN.md M3.1b2: after &#34;The outbox takes every write&#34;</small></li><li><button type="button" class="go" data-go="server-panel">Server panel</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="completion">Autocomplete</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="join">Join and leave rooms</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researching)</span></li><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(available)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="completion">Autocomplete</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="join">Join and leave rooms</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researching)</span></li><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(locked)</span></li></ul>
 </template>
 <template id="t-completion">
 <h2 id="ptitle">Autocomplete</h2>
@@ -1006,7 +1006,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="release-workflow">Release workflow</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span></li></ul>
 </template>
 <template id="t-upload">
 <h2 id="ptitle">Send files</h2>
@@ -1017,7 +1017,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>PLAN.md M3.1b2: /upload kept back until M4</small></li><li><button type="button" class="go" data-go="file-card">File cards</button> <span class="s">(researched)</span><small>PLAN.md &#34;Next&#34;: the card of an upload is M3.12a</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="post">Post from a script</button> <span class="s">(locked)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="post">Post from a script</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span></li></ul>
 </template>
 <template id="t-auto-pictures">
 <h2 id="ptitle">Pictures by themselves</h2>
@@ -1028,61 +1028,61 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="preferences">Preferences</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="previews">Image previews</button> <span class="s">(researched)</span><small>PLAN.md &#34;Next&#34;, M4.3: a setting for the pictures of M3.12</small></li></ul>
 <h3>Unlocks</h3>
-<p>Nothing yet.</p>
+<ul><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span></li></ul>
 </template>
 <template id="t-live-text">
 <h2 id="ptitle">Live text</h2>
-<p class="where"><b>Available</b>, 0 of 1 part done · Age of Heralds (M4) · Reading</p>
+<p class="where"><b>Locked</b>, 0 of 1 part done · Age of Heralds (M4) · Reading</p>
 <p class="say">Watch a message grow while a bot or a build is still writing it.</p>
-<p>The plan builds M4.2 and M4.3 first.</p>
+<p>The plan builds M4.2 first.</p>
 <h3>Parts</h3>
 <ul><li><b>M4.x</b> append embeds <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
+<ul><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(locked)</span><small>PLAN.md &#34;Next&#34;, M4.x: notifications come first</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="live-terminal">Live terminals</button> <span class="s">(locked)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="live-terminal">Live terminals</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span></li></ul>
 </template>
 <template id="t-live-terminal">
 <h2 id="ptitle">Live terminals</h2>
 <p class="where"><b>Locked</b>, 0 of 1 part done · Age of Heralds (M4) · Reading</p>
 <p class="say">Watch someone&#39;s terminal output, in color, inside a message.</p>
-<p>The plan builds M4.2 and M4.3 first.</p>
+<p>The plan builds M4.2 first.</p>
 <h3>Parts</h3>
 <ul><li><b>M4.x</b> terminal embeds <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="live-text">Live text</button> <span class="s">(available)</span><small>Inferred: our reading of the plan</small></li></ul>
+<ul><li><button type="button" class="go" data-go="live-text">Live text</button> <span class="s">(locked)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span></li></ul>
 </template>
 <template id="t-notifications">
 <h2 id="ptitle">Desktop notifications</h2>
-<p class="where"><b>Available</b>, 0 of 1 part done · Age of Heralds (M4) · Terminal and platform</p>
+<p class="where"><b>Locked</b>, 0 of 1 part done · Age of Heralds (M4) · Terminal and platform</p>
 <p class="say">Get a notification on your phone or Mac when someone needs you.</p>
-<p>The plan builds M4.2 and M4.3 first.</p>
+<p>The plan builds M4.2 first.</p>
 <h3>Parts</h3>
 <ul><li><b>M4.x</b> notifications <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="preferences">Preferences</button> <span class="s">(researched)</span><small>PLAN.md M2.2h: the setting side of M4&#39;s mutes</small></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>PLAN.md M3.1b2: /notify kept back until M4</small></li></ul>
+<ul><li><button type="button" class="go" data-go="preferences">Preferences</button> <span class="s">(researched)</span><small>PLAN.md M2.2h: the setting side of M4&#39;s mutes</small></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>PLAN.md M3.1b2: /notify kept back until M4</small></li><li><button type="button" class="go" data-go="members">Member list</button> <span class="s">(available)</span><small>PLAN.md &#34;Next&#34;, M4.x: the member list comes first</small></li></ul>
 <h3>Unlocks</h3>
-<p>Nothing yet.</p>
+<ul><li><button type="button" class="go" data-go="live-text">Live text</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="release-workflow">Release workflow</button> <span class="s">(locked)</span></li></ul>
 </template>
 <template id="t-members">
 <h2 id="ptitle">Member list</h2>
 <p class="where"><b>Available</b>, 0 of 1 part done · Age of Heralds (M4) · Rooms and people</p>
 <p class="say">See who is in a room, who is around, and what the room is for.</p>
-<p>The plan builds M4.2 and M4.3 first.</p>
+<p>The plan builds M4.2 first.</p>
 <h3>Parts</h3>
 <ul><li><b>M4.x</b> member list <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
-<p>Nothing yet.</p>
+<ul><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="release-workflow">Release workflow</button> <span class="s">(locked)</span></li></ul>
 </template>
 <template id="t-pipe">
 <h2 id="ptitle">Stream a command</h2>
 <p class="where"><b>Locked</b>, 0 of 1 part done · Age of Engines (M5) · Scripting</p>
 <p class="say">Show a command&#39;s output live in a room while it runs.</p>
-<p>The plan builds M4.2, M4.3 and M4.x first.</p>
+<p>The plan builds M4.2 and M4.x first.</p>
 <h3>Parts</h3>
 <ul><li><b>M5</b> <code>pipe</code> <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
@@ -1094,7 +1094,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h2 id="ptitle">Post from a script</h2>
 <p class="where"><b>Locked</b>, 0 of 1 part done · Age of Engines (M5) · Scripting</p>
 <p class="say">Send a message or a file from a script, with one command.</p>
-<p>The plan builds M4.2, M4.3 and M4.x first.</p>
+<p>The plan builds M4.2 and M4.x first.</p>
 <h3>Parts</h3>
 <ul><li><b>M5</b> <code>send</code> <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
@@ -1106,7 +1106,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h2 id="ptitle">QR sign-in</h2>
 <p class="where"><b>Available</b>, 0 of 1 part done · Age of Engines (M5) · Sign-in and security</p>
 <p class="say">Scan a code with your phone instead of copying a long sign-in link.</p>
-<p>The plan builds M4.2, M4.3 and M4.x first.</p>
+<p>The plan builds M4.2 and M4.x first.</p>
 <h3>Parts</h3>
 <ul><li><b>M5</b> <code>login --qr</code> <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
@@ -1118,7 +1118,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h2 id="ptitle">Hostile server defenses</h2>
 <p class="where"><b>Locked</b>, 0 of 1 part done · Age of Sieges (M6) · Sign-in and security</p>
 <p class="say">apron-tui stays quick and within its memory, whatever a server throws at it.</p>
-<p>The plan builds M4.2, M4.3, M4.x and M5 first.</p>
+<p>The plan builds M4.2, M4.x and M5 first.</p>
 <h3>Parts</h3>
 <ul><li><b>M6</b> Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
@@ -1130,7 +1130,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h2 id="ptitle">Fast on the Pi</h2>
 <p class="where"><b>Locked</b>, 0 of 1 part done · Age of the Small Forge (M7) · Terminal and platform</p>
 <p class="say">Everything stays quick on a Raspberry Pi 5, measured there.</p>
-<p>The plan builds M4.2, M4.3, M4.x, M5 and M6 first.</p>
+<p>The plan builds M4.2, M4.x, M5 and M6 first.</p>
 <h3>Parts</h3>
 <ul><li><b>M7</b> Pi performance and compatibility: M5&#39;s owed Pi checks moved here, and the time budgets measured on the Pi 5 in rex, driven by M6&#39;s load mode (see Next) <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
@@ -1138,25 +1138,14 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="skills">Agent skills</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="versions">Earlier versions</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="rex-blocks">Rex blocks</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="distribution">Homebrew and apt</button> <span class="s">(locked)</span></li></ul>
 </template>
-<template id="t-name">
-<h2 id="ptitle">Choose the name</h2>
-<p class="where"><b>Available</b> · The Uncharted Lands · Terminal and platform</p>
-<p class="say">A short name that is easy to type and to find.</p>
-<h3>Parts</h3>
-<ul><li>Name the binary (the user decides) <span class="s">(in the backlog)</span></li></ul>
-<h3>Needs</h3>
-<p>Nothing.</p>
-<h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="release-workflow">Release workflow</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span></li></ul>
-</template>
 <template id="t-release-workflow">
 <h2 id="ptitle">Release workflow</h2>
 <p class="where"><b>Locked</b> · The Uncharted Lands · Terminal and platform</p>
 <p class="say">Ready-made programs to download that you can check are genuine.</p>
 <h3>Parts</h3>
-<ul><li>Release workflow and 0.1.0 <span class="s">(in the backlog)</span></li><li>The release archives carry the third-party notices <span class="s">(in the backlog)</span></li></ul>
+<ul><li>Release workflow and the first candidate <span class="s">(in the backlog)</span></li><li>The release archives carry the third-party notices <span class="s">(in the backlog)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="editing">Easy editing</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Release workflow and 0.1.0&#34;: after all of M4.1</small></li><li><button type="button" class="go" data-go="name">Choose the name</button> <span class="s">(available)</span><small>BACKLOG.md &#34;Release workflow and 0.1.0&#34;: after the name is chosen</small></li></ul>
+<ul><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(locked)</span><small>PLAN.md &#34;Next&#34;: release candidates start once notifications and the member list are merged</small></li><li><button type="button" class="go" data-go="members">Member list</button> <span class="s">(available)</span><small>PLAN.md &#34;Next&#34;: release candidates start once notifications and the member list are merged</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -1165,9 +1154,9 @@ header{display:block}h1{margin:10px 0 8px}
 <p class="where"><b>Locked</b> · The Uncharted Lands · Terminal and platform</p>
 <p class="say">The first release: install apron-tui with one command and use it every day.</p>
 <h3>Parts</h3>
-<ul><li>Release workflow and 0.1.0 <span class="s">(in the backlog)</span></li><li>Our glyphs with <code>RUNEWIDTH_EASTASIAN</code> <span class="s">(in the backlog)</span></li></ul>
+<ul><li>Release 0.1.0 <span class="s">(in the backlog)</span></li><li>Our glyphs with <code>RUNEWIDTH_EASTASIAN</code> <span class="s">(in the backlog)</span></li><li>Say when a newer version is out <span class="s">(in the backlog)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="mouse">Mouse and touch</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Before the first release&#34;: a client used day to day (M2.4g was M2&#39;s last slice)</small></li><li><button type="button" class="go" data-go="editing">Easy editing</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Before the first release&#34;: once its keys are reviewed and moved (all of M4.1)</small></li><li><button type="button" class="go" data-go="name">Choose the name</button> <span class="s">(available)</span><small>BACKLOG.md &#34;Before the first release&#34;: the name comes first</small></li><li><button type="button" class="go" data-go="release-workflow">Release workflow</button> <span class="s">(locked)</span><small>BACKLOG.md &#34;Release workflow and 0.1.0&#34;</small></li></ul>
+<ul><li><button type="button" class="go" data-go="mouse">Mouse and touch</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Before the first release&#34;: a client used day to day (M2.4g was M2&#39;s last slice)</small></li><li><button type="button" class="go" data-go="editing">Easy editing</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Before the first release&#34;: once all of M4 is done</small></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researching)</span><small>BACKLOG.md &#34;Before the first release&#34;: once all of M4 is done</small></li><li><button type="button" class="go" data-go="auto-pictures">Pictures by themselves</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Before the first release&#34;: once all of M4 is done</small></li><li><button type="button" class="go" data-go="live-text">Live text</button> <span class="s">(locked)</span><small>BACKLOG.md &#34;Before the first release&#34;: once all of M4 is done</small></li><li><button type="button" class="go" data-go="live-terminal">Live terminals</button> <span class="s">(locked)</span><small>BACKLOG.md &#34;Before the first release&#34;: once all of M4 is done</small></li><li><button type="button" class="go" data-go="release-workflow">Release workflow</button> <span class="s">(locked)</span><small>PLAN.md &#34;Next&#34;: candidates come before 0.1.0</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="distribution">Homebrew and apt</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -1371,7 +1360,7 @@ document.querySelectorAll("[data-state][aria-pressed]").forEach(function(b){
 
 
 var z=1;
-var W= 5568 ,H= 1663 ;
+var W= 5833 ,H= 1691 ;
 function fit(){return Math.min(view.clientWidth/W,view.clientHeight/H)} 
 function zoom(to,x,y){
   to=Math.min(1.6,Math.max(Math.min(.2,fit()),to));
