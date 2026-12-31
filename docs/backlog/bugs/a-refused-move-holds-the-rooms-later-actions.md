@@ -18,5 +18,8 @@
   2026-12-30). It holds nothing and isn't counted as unsent. A refused edit
   keeps its row and text but holds nothing. A refused message, and a write
   with no answer, stay as now. Whatever still waits says so, new threads
-  included. Agree the box on a mockup first. DESIGN 5.4 and the guide change
-  with it. Route: `fix-brief`.
+  included. The box is drawn in docs/mockups/refusal-notice.html, agreed
+  2026-12-31: it says what didn't happen, to which message and why, and
+  several show one by one. Refused joins, leaves, new rooms and threads,
+  `/invite`, `/remove`, `/nick` and changes to a room's name or topic get
+  the box too. DESIGN 5.4 and the guide change with it. Route: `fix-brief`.
