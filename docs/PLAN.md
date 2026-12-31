@@ -107,10 +107,10 @@ before them unless it says otherwise.
 The checks and the build runs also got faster in those days, so the lanes
 are not the only cause.
 
-M4.2's rows stay under "Planned", with their Status kept there, until M4.1
+M4.3's rows stay under "Planned", with their Status kept there, until M4.2
 is done: the site's plan page shows one increment's slices, and its tech
-tree says that M4.1 is built first. It says so for M4.3 too, of M4.1 and
-M4.2, since it doesn't know the lanes: this section holds.
+tree says that M4.2 is built first, since it doesn't know the lanes: this
+section holds.
 
 ## Increments
 
@@ -144,8 +144,8 @@ and adds something the user can run or check.
 | **M3.10** | Copy and links: `y`, the `o` view, `L`, `/log` — sliced | Copy a message link | done |
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | done |
 | **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10, but for M3.12a and b, which come before M3.10l, and c1 to c3, built beside M3.10l and before M3.10m (the user, 2026-12-26) | See a shared picture in the message pane | done |
-| **M4.1** | Editing the input: word keys, `Home` and `End`; lines broken between words, `Up` and `Down` by the rows on screen; undo, and the text in your editor — sliced | Fix a word in the middle of a long message without retyping it | in progress |
-| **M4.2** | Sending files: `/upload`, then a picture dropped or pasted into the terminal — sliced | Drop a screenshot on the terminal, type a caption, press `Enter` | next |
+| **M4.1** | Editing the input: word keys, `Home` and `End`; lines broken between words, `Up` and `Down` by the rows on screen; undo, and the text in your editor — sliced | Fix a word in the middle of a long message without retyping it | done |
+| **M4.2** | Sending files: `/upload`, then a picture dropped or pasted into the terminal — sliced | Drop a screenshot on the terminal, type a caption, press `Enter` | in progress |
 | **M4.3** | Pictures without a key: shared pictures downloaded, or shown in the room, by themselves; a setting, off by default — sliced | Turn it on, and a picture a friend shares shows in the room by itself | next |
 | **M4.x** | One PR each: append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `write_origins`, its first key, for `pipe`, `send` and `/upload` (the last moved from M4.2a3, the user, 2026-12-30; a server reached by `ws://` from another machine takes no file, also with an `https` origin listed) | Stream a command into a room; post a message or a file from a script | next |
@@ -878,6 +878,43 @@ before M3.10's last slice.
 | **e2** its size, and moving over it | After e1. `Enter` goes on to the full width, then to actual size, then back, a step that would look about the same left out. Where the picture is larger than the screen, the keys that scroll, with `h`, `l`, Left and Right, and the wheel move over it, and the top line says how far. The mouse is apron-tui's only while there is something to move over, and the room drops what is left of a swing after such a view closes. A resize, and `p` to the text and back, keep the size and the place. On a picture a narrow status bar gives up the guest mark, the server's name and `live` for the hint that names its keys. One PR (the user, 2026-12-28). The same mockup | none of its own; extends item 21 | done; brief `docs/briefs/M3.12e2.md`; closes no §12 item of its own (extends item 21) | #710 |
 | **c3** taps | After c2, and after e2. A tap on a card's `p` hint acts as `p`: on the hint's own cells only, at the first tap, and only when the cell holds the same words of the same message at the release; nothing new on screen. Kitty graphics in rex over ssh, once planned here, need nothing of ours: Bubble Tea 2.4.1 finds rex by the name it answers with. Tried 2026-12-28 over an ssh login on one machine, not yet from another; dropped from the slice (the user, 2026-12-28) | item 21 (the rest) | done; brief `docs/briefs/M3.12c3.md`; closes item 21 (the rest) | #725 |
 
+### M4.1: editing the input
+
+Agreed 2026-12-28 (the user): editing and attaching are designed together,
+since both change the input. Mockup: `docs/mockups/m4.1-input.html`, whose
+decisions are agreed (the user, 2026-12-28). The room switcher moves to
+`Ctrl+O`, so that `Ctrl+K` can delete to the end of the line. The key review
+later that day changed some of its keys: `docs/KEYS.md` is the agreed list,
+and holds where the two differ.
+
+From the repo health review of 2026-12-28 (`docs/health/2026-12-28-m3.md`,
+all six accepted by the user that day), refactors that change nothing on
+screen:
+
+- before M4.1a, a small pull request of its own: a map of `internal/ui`
+  (its `doc.go`), the client's brought up to date, and a test that both name
+  every file (#6; done, #735);
+- M4.1a1's first commit: an unsent row's keys written once (#2). In the same
+  slice, the menu, the switcher and the completion popup take the switcher's
+  key from the binding table;
+- M4.1e1's first commits: one list of what the selected row offers (#1), then
+  what gives way in the status bar, as data, each piece under cognitive
+  complexity 40 (#4);
+- M4.1b's first commit: the draft as a type of its own (#3).
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a1** the keys | The key review, agreed 2026-12-28 on `docs/mockups/m4.1a-keys.html`, the list in `docs/KEYS.md` (BACKLOG "Review every key", which d2 closes); split in two that day, before the build (the user). The keys that need no new screen: `Ctrl+O` opens the room switcher everywhere (`Ctrl+K` still does too, and from d1 only with no text after the cursor); `n` and `Alt+A` go to the next unread room, but not to a muted one without a mention; `Alt+Up` and `Alt+Down` to the previous and next room; `Down` on the newest message goes back to the input; `c` copies, `d` also drops an unsent message; `Ctrl+/` is help, `/prefs` the Preferences; the badges say `WRITE` and `MESSAGES`, and the hints and the help name the new keys (`Esc messages`, `i write`, `d discard`); `x` still drops an unsent message, and `Alt+Up` and `Alt+Down` no longer step through what you sent. The new keys of all the slices are checked here, in rex on the Mac and the phone and in Terminal.app, and get their steps in `keys --record`. With that check go BACKLOG "Phone checks of `apron-tui keys`", which this slice closes, and "Record the terminals again" for rex and Terminal.app, which stays open for Ghostty | none of its own | done; brief `docs/briefs/M4.1a1.md`; closes no §12 item of its own | #738 |
+| **a2** the `/` list | Right after a1. `/` on a message or in the room list lists the commands, and runs one while the draft stays in the input. The same mockup. A command that takes words gets them in the line, then `Enter`; most that take none run with one `Enter` from the list, in an empty input's list too (not `/leave` and `/quit`) | none of its own | done; brief `docs/briefs/M4.1a2.md`; closes no §12 item of its own | #742 |
+| **e1** what a row offers | Right after a2. The message menu, split in three before the build (the user, 2026-12-29), so that a key goes only once what replaces it is merged. First the two refactors above, which change nothing on screen: one list of what the selected row offers, read by the keys and the hints, and what gives way in the status bar, as data. Then two small additions: `c` in the room list copies a room's or server's link (`L` still does too until e3), and `/refresh` reads a room open to read again (`R` still does too until e3). | none of its own | done; brief `docs/briefs/M4.1e1.md`; closes no §12 item of its own | #744 |
+| **e2** the message menu | Right after e1. `Enter` on a message or a notice, or a second tap on it, opens a menu of what can be done with it, at the message, the likeliest action first, each with its letter if it has one, with a row for reading a room open to read again. What can never be done to the message is left out; what is refused only for now stays, and says why when chosen (the user, 2026-12-29). A tap on a row chooses it. The hints name `Enter`. Every old letter still works. The rows that are no message are e4's: the slice was split for its size before the build (the user, 2026-12-29). The same mockup | none of its own | done; brief `docs/briefs/M4.1e2.md`; closes no §12 item of its own | #746 |
+| **e4** the menu on the other rows | Right after e2, before e3. `Enter` on a gap or an older row opens the menu, `Load them` first, then `Mark read past them`; on a failed row, and on a `history unavailable` row or its notice, it tries again at once, but opens the menu where `R` would send as another account, that action first; on the other unsent rows, one that waits for the message above among them, and on a row just sent or a command's line, it opens the menu too (the user, 2026-12-29). A retry sends nothing when a reconnect has just signed you in as another account and the screen does not know yet (the user, 2026-12-29). The hints and the rows' own words name `Enter`. Every old letter still works. The same mockup | none of its own | done; brief `docs/briefs/M4.1e4.md`; closes no §12 item of its own | #751 |
+| **e3** the letters that go | Right after e4. `v` and the menu show a message's picture without `p` first, and the menu there also has `Read as plain text`, which downloads nothing (the user, 2026-12-29). Then `L`, `M`, `R`, `x`, `S`, and `m` on a message go (`L` and `S` in the room list too), since the menu, `Enter`, `d`, `F3`, `/log`, `/read`, `/refresh` and `c` do their work. The same mockup | none of its own | done; brief `docs/briefs/M4.1e3.md`; closes no §12 item of its own | #759 |
+| **b** keys | Move by a word, to the start and end of the line typed (`Ctrl+A`, `Ctrl+E`) and of the row on screen (`Home`, `End`); delete a word (`Ctrl+W`, `Alt+Backspace`) and the character after the cursor. `Alt` with one of these keys edits instead of acting as `Esc`, then the key. Takes the basics out of BACKLOG "Key profiles" | none of its own | done; brief `docs/briefs/M4.1b.md`; closes no §12 item of its own | #754 |
+| **c** rows | The input breaks lines between words, `Up` and `Down` move by the rows on screen, and a click or tap places the cursor. Holds BACKLOG "Wrap the input at word breaks" and "A tap in the input puts the cursor at the tapped column", with their tests | none of its own | done; brief `docs/briefs/M4.1c.md`; closes no §12 item of its own | #767 |
+| **d1** undo and the delete keys | Right after c. Undo and the editor were split in two before the build, for their size (the user, 2026-12-30): this slice and d2. `Ctrl+Z` takes back typing, a deletion or a paste (`Ctrl+/`, the same key as `Ctrl+_` in older terminals, is help). `Ctrl+K` deletes to the end of the line when text follows the cursor, and opens the switcher otherwise; `Ctrl+U` deletes to its start, and `Ctrl+Y` puts back what was deleted, so the mouse is `/mouse` alone from here, and the welcome screen, which has no commands, leaves the mouse to the terminal (the user, 2026-12-30). The last slice that moves keys | none of its own | done; brief `docs/briefs/M4.1d1.md`; closes no §12 item of its own | #772 |
+| **d2** the editor | Right after d1, before M4.2a5. `Ctrl+X` then `Ctrl+E` opens the input's text (a draft, a reply, an edit, a title, the command line) in `$VISUAL`, `$EDITOR` or `vi`, and saving puts it back without sending; `Ctrl+G` does it too, where it arrives (zellij, and Chrome on a Mac, take it). Closes BACKLOG "Review every key" | none of its own | done; brief `docs/briefs/M4.1d2.md`; closes no §12 item of its own | #776 |
+
 ### Other work
 
 | PR | What landed |
@@ -909,29 +946,10 @@ before M3.10's last slice.
 | #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 | #361 | The M2 review, agreed 2026-12-05, done 2026-12-16: the 2026-12-15 repo health review, the design review (`docs/reviews/design-m2.md`), the refactors #324, #325, #328, #331 and #332, the code review's fixes (#340 to #357), and design decision 1 (#361); its chore "The outbox takes every write" merged as #365 |
 
-## Now: M4.1, editing the input
+## Now: M4.2, sending files
 
-Agreed 2026-12-28 (the user): editing and attaching are designed together,
-since both change the input. Mockup: `docs/mockups/m4.1-input.html`, whose
-decisions are agreed (the user, 2026-12-28). The room switcher moves to
-`Ctrl+O`, so that `Ctrl+K` can delete to the end of the line. The key review
-later that day changed some of its keys: `docs/KEYS.md` is the agreed list,
-and holds where the two differ.
-
-From the repo health review of 2026-12-28 (`docs/health/2026-12-28-m3.md`,
-all six accepted by the user that day), refactors that change nothing on
-screen:
-
-- before M4.1a, a small pull request of its own: a map of `internal/ui`
-  (its `doc.go`), the client's brought up to date, and a test that both name
-  every file (#6; done, #735);
-- M4.1a1's first commit: an unsent row's keys written once (#2). In the same
-  slice, the menu, the switcher and the completion popup take the switcher's
-  key from the binding table;
-- M4.1e1's first commits: one list of what the selected row offers (#1), then
-  what gives way in the status bar, as data, each piece under cognitive
-  complexity 40 (#4);
-- M4.1b's first commit: the draft as a type of its own (#3).
+Agreed with M4.1 on 2026-12-28 (the user), on the same mockup,
+`docs/mockups/m4.1-input.html`.
 
 The design of `/upload` (D§8.7) says that a path a terminal pastes after a
 drag and drop cannot be sent when apron-tui runs on another machine. That no
@@ -946,31 +964,16 @@ saves that add an `upload` to the same message are not built.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a1** the keys | The key review, agreed 2026-12-28 on `docs/mockups/m4.1a-keys.html`, the list in `docs/KEYS.md` (BACKLOG "Review every key", which d2 closes); split in two that day, before the build (the user). The keys that need no new screen: `Ctrl+O` opens the room switcher everywhere (`Ctrl+K` still does too, and from d1 only with no text after the cursor); `n` and `Alt+A` go to the next unread room, but not to a muted one without a mention; `Alt+Up` and `Alt+Down` to the previous and next room; `Down` on the newest message goes back to the input; `c` copies, `d` also drops an unsent message; `Ctrl+/` is help, `/prefs` the Preferences; the badges say `WRITE` and `MESSAGES`, and the hints and the help name the new keys (`Esc messages`, `i write`, `d discard`); `x` still drops an unsent message, and `Alt+Up` and `Alt+Down` no longer step through what you sent. The new keys of all the slices are checked here, in rex on the Mac and the phone and in Terminal.app, and get their steps in `keys --record`. With that check go BACKLOG "Phone checks of `apron-tui keys`", which this slice closes, and "Record the terminals again" for rex and Terminal.app, which stays open for Ghostty | none of its own | done; brief `docs/briefs/M4.1a1.md`; closes no §12 item of its own | #738 |
-| **a2** the `/` list | Right after a1. `/` on a message or in the room list lists the commands, and runs one while the draft stays in the input. The same mockup. A command that takes words gets them in the line, then `Enter`; most that take none run with one `Enter` from the list, in an empty input's list too (not `/leave` and `/quit`) | none of its own | done; brief `docs/briefs/M4.1a2.md`; closes no §12 item of its own | #742 |
-| **e1** what a row offers | Right after a2. The message menu, split in three before the build (the user, 2026-12-29), so that a key goes only once what replaces it is merged. First the two refactors above, which change nothing on screen: one list of what the selected row offers, read by the keys and the hints, and what gives way in the status bar, as data. Then two small additions: `c` in the room list copies a room's or server's link (`L` still does too until e3), and `/refresh` reads a room open to read again (`R` still does too until e3). | none of its own | done; brief `docs/briefs/M4.1e1.md`; closes no §12 item of its own | #744 |
-| **e2** the message menu | Right after e1. `Enter` on a message or a notice, or a second tap on it, opens a menu of what can be done with it, at the message, the likeliest action first, each with its letter if it has one, with a row for reading a room open to read again. What can never be done to the message is left out; what is refused only for now stays, and says why when chosen (the user, 2026-12-29). A tap on a row chooses it. The hints name `Enter`. Every old letter still works. The rows that are no message are e4's: the slice was split for its size before the build (the user, 2026-12-29). The same mockup | none of its own | done; brief `docs/briefs/M4.1e2.md`; closes no §12 item of its own | #746 |
-| **e4** the menu on the other rows | Right after e2, before e3. `Enter` on a gap or an older row opens the menu, `Load them` first, then `Mark read past them`; on a failed row, and on a `history unavailable` row or its notice, it tries again at once, but opens the menu where `R` would send as another account, that action first; on the other unsent rows, one that waits for the message above among them, and on a row just sent or a command's line, it opens the menu too (the user, 2026-12-29). A retry sends nothing when a reconnect has just signed you in as another account and the screen does not know yet (the user, 2026-12-29). The hints and the rows' own words name `Enter`. Every old letter still works. The same mockup | none of its own | done; brief `docs/briefs/M4.1e4.md`; closes no §12 item of its own | #751 |
-| **e3** the letters that go | Right after e4. `v` and the menu show a message's picture without `p` first, and the menu there also has `Read as plain text`, which downloads nothing (the user, 2026-12-29). Then `L`, `M`, `R`, `x`, `S`, and `m` on a message go (`L` and `S` in the room list too), since the menu, `Enter`, `d`, `F3`, `/log`, `/read`, `/refresh` and `c` do their work. The same mockup | none of its own | done; brief `docs/briefs/M4.1e3.md`; closes no §12 item of its own | #759 |
-| **b** keys | Move by a word, to the start and end of the line typed (`Ctrl+A`, `Ctrl+E`) and of the row on screen (`Home`, `End`); delete a word (`Ctrl+W`, `Alt+Backspace`) and the character after the cursor. `Alt` with one of these keys edits instead of acting as `Esc`, then the key. Takes the basics out of BACKLOG "Key profiles" | none of its own | done; brief `docs/briefs/M4.1b.md`; closes no §12 item of its own | #754 |
-| **c** rows | The input breaks lines between words, `Up` and `Down` move by the rows on screen, and a click or tap places the cursor. Holds BACKLOG "Wrap the input at word breaks" and "A tap in the input puts the cursor at the tapped column", with their tests | none of its own | done; brief `docs/briefs/M4.1c.md`; closes no §12 item of its own | #767 |
-| **d1** undo and the delete keys | Right after c. Undo and the editor were split in two before the build, for their size (the user, 2026-12-30): this slice and d2. `Ctrl+Z` takes back typing, a deletion or a paste (`Ctrl+/`, the same key as `Ctrl+_` in older terminals, is help). `Ctrl+K` deletes to the end of the line when text follows the cursor, and opens the switcher otherwise; `Ctrl+U` deletes to its start, and `Ctrl+Y` puts back what was deleted, so the mouse is `/mouse` alone from here, and the welcome screen, which has no commands, leaves the mouse to the terminal (the user, 2026-12-30). The last slice that moves keys | none of its own | done; brief `docs/briefs/M4.1d1.md`; closes no §12 item of its own | #772 |
-| **d2** the editor | Right after d1, before M4.2a5. `Ctrl+X` then `Ctrl+E` opens the input's text (a draft, a reply, an edit, a title, the command line) in `$VISUAL`, `$EDITOR` or `vi`, and saving puts it back without sending; `Ctrl+G` does it too, where it arrives (zellij, and Chrome on a Mac, take it). Closes BACKLOG "Review every key" | none of its own | done; brief `docs/briefs/M4.1d2.md`; closes no §12 item of its own | #776 |
-
-## Planned: M4.2, sending files
-
-| Slice | Scope | §12 criteria | Status | PR |
-|---|---|---|---|---|
-| **M4.2a1** the file and the write | `/upload`, split in three before the build (the user, 2026-12-29). What it needs below the screen, by tests alone: a file opened once and checked (an ordinary one, never one of apron-tui's own), its type, the server's size and type limits, the write URLs in a message's result, and the one `PUT`, to the server's own origin, whose errors hold no URL path or query. `/upload` still says that it comes with M4 | item 7 (the write), [S-M7] for the PUT | done; brief `docs/briefs/M4.2a1.md` | #757 |
-| **M4.2a2** the message with a file | Right after a1. `/upload` on top of a1 was split in three before the build, for its size (the user, 2026-12-29): this slice, a4 and a5. In the session, by tests alone: a message that carries an open file, sent through the outbox; the file kept open while the post is in the outbox; the server's `embed:upload` and limits looked at again before it goes; the write once its result gives the address, which goes on when the connection drops and stops when the session ends; how much is sent, and how it ended. `/upload` still says that it comes with M4 | item 6a (the message and its write, below the screen) | done; brief `docs/briefs/M4.2a2.md` | #763 |
-| **M4.2a4** `/upload` on screen | Right after a2. The command, the question, the waiting message's row, and `/quit` asking while an upload runs; a file over the server's limits is refused before the question. A failed upload is said in the status bar until a7; the upload's row (a6 and a7) was split from this slice before the build, for its size (the user, 2026-12-29). Corrects D§8.7 on dropped files | item 6a (the command and the question, but what a3, a6 and a7 have) | done; brief `docs/briefs/M4.2a4.md` | #766 |
-| **M4.2a6** the upload's row, while it is sent | Right after a4. The upload's row was split in two before the build, for its size (the user, 2026-12-30): this slice and a7. A row of its own under the message, at the room's bottom where the message is not loaded: how much is sent, shown after a second, then gone (the user, 2026-12-29). The selection passes it, scrolled up it moves nothing, and it is no news. A failed upload is still said in the status bar only | item 6a (the progress) | done; brief `docs/briefs/M4.2a6.md` | #770 |
-| **M4.2a7** the upload's row, after a failure | Right after a6, before a3. The row says the reason, in red, until `d` (the user, 2026-12-29); the status bar says it only when the red row is not on screen, and counts it in `1 failed` until `d` (the user, 2026-12-30) | item 6a (a failure's row, but what a3 has) | done; brief `docs/briefs/M4.2a7.md` | #778 |
-| **M4.2a5** `Tab` completes the path | After a4, in the other lane. `Tab` in `/upload`'s path lists the files and folders whose names start with what is typed, and fills in the only one; a chosen folder goes on inside, a chosen file gets a space for the caption, and nothing is sent. Listing a folder can hang, so it runs apart from the screen, within bounds | none of its own | done; brief `docs/briefs/M4.2a5.md`; closes no §12 item of its own | #782 |
-| **M4.2a3** cancelling an upload | Right after a7. What goes wrong was split in three before the build, for its size (the user, 2026-12-30): this slice, a8 and a9. The progress row can be selected, as the red one can; `d`, or `Cancel upload` in its menu, stops the write without asking, and the status bar says how that ended, with no red row. The message stays as the server leaves it until a8 | item 6a (the cancel) | done; brief `docs/briefs/M4.2a3.md` | #784 |
-| **M4.2a8** the server's word, and cleanup | Right after a3. A red row whose file came after all goes, and the bar says `shot.png was sent after all`; there is no row that waits for the server and none for an unknown outcome. A message left with no text and no file is deleted by itself, once the server has dropped the file or where the write never started, and stays where the server doesn't allow deleting; for one with a caption nothing is sent, as the server takes the file's card away (the user, 2026-12-30) | item 6a (the outcome and what is left) | done; brief `docs/briefs/M4.2a8.md` | #790 |
-| **M4.2a9** trying again | Right after a8, before M4.2b. `Try again` in the red row's menu opens the file again from the same path and asks as `/upload` does, or, after no answer, `shot.png may already be sent; send it again? y/N`; at the `y` the red row goes and the file is posted as a new message without the caption, only to the room it was sent to (the user, 2026-12-29 and 30) | the rest of item 6a | in review; brief `docs/briefs/M4.2a9.md`; closes the rest of item 6a | #792 |
-| **M4.2b** attach by drop or paste | A paste that is only paths of existing files attaches them to the draft, shown above the text: a picture at once, any other file after a question; `Enter` sends them with the text as the caption, in one message of at most 10 files, and asks first when more than three are attached, since not all of them show. First check what rex types for a dropped file | extends item 6a | planned | |
+| **a1** the file and the write | `/upload`, split in three before the build (the user, 2026-12-29). What it needs below the screen, by tests alone: a file opened once and checked (an ordinary one, never one of apron-tui's own), its type, the server's size and type limits, the write URLs in a message's result, and the one `PUT`, to the server's own origin, whose errors hold no URL path or query. `/upload` still says that it comes with M4 | item 7 (the write), [S-M7] for the PUT | done; brief `docs/briefs/M4.2a1.md` | #757 |
+| **a2** the message with a file | Right after a1. `/upload` on top of a1 was split in three before the build, for its size (the user, 2026-12-29): this slice, a4 and a5. In the session, by tests alone: a message that carries an open file, sent through the outbox; the file kept open while the post is in the outbox; the server's `embed:upload` and limits looked at again before it goes; the write once its result gives the address, which goes on when the connection drops and stops when the session ends; how much is sent, and how it ended. `/upload` still says that it comes with M4 | item 6a (the message and its write, below the screen) | done; brief `docs/briefs/M4.2a2.md` | #763 |
+| **a4** `/upload` on screen | Right after a2. The command, the question, the waiting message's row, and `/quit` asking while an upload runs; a file over the server's limits is refused before the question. A failed upload is said in the status bar until a7; the upload's row (a6 and a7) was split from this slice before the build, for its size (the user, 2026-12-29). Corrects D§8.7 on dropped files | item 6a (the command and the question, but what a3, a6 and a7 have) | done; brief `docs/briefs/M4.2a4.md` | #766 |
+| **a6** the upload's row, while it is sent | Right after a4. The upload's row was split in two before the build, for its size (the user, 2026-12-30): this slice and a7. A row of its own under the message, at the room's bottom where the message is not loaded: how much is sent, shown after a second, then gone (the user, 2026-12-29). The selection passes it, scrolled up it moves nothing, and it is no news. A failed upload is still said in the status bar only | item 6a (the progress) | done; brief `docs/briefs/M4.2a6.md` | #770 |
+| **a7** the upload's row, after a failure | Right after a6, before a3. The row says the reason, in red, until `d` (the user, 2026-12-29); the status bar says it only when the red row is not on screen, and counts it in `1 failed` until `d` (the user, 2026-12-30) | item 6a (a failure's row, but what a3 has) | done; brief `docs/briefs/M4.2a7.md` | #778 |
+| **a5** `Tab` completes the path | After a4, in the other lane. `Tab` in `/upload`'s path lists the files and folders whose names start with what is typed, and fills in the only one; a chosen folder goes on inside, a chosen file gets a space for the caption, and nothing is sent. Listing a folder can hang, so it runs apart from the screen, within bounds | none of its own | done; brief `docs/briefs/M4.2a5.md`; closes no §12 item of its own | #782 |
+| **a3** cancelling an upload | Right after a7. What goes wrong was split in three before the build, for its size (the user, 2026-12-30): this slice, a8 and a9. The progress row can be selected, as the red one can; `d`, or `Cancel upload` in its menu, stops the write without asking, and the status bar says how that ended, with no red row. The message stays as the server leaves it until a8 | item 6a (the cancel) | done; brief `docs/briefs/M4.2a3.md` | #784 |
+| **a8** the server's word, and cleanup | Right after a3. A red row whose file came after all goes, and the bar says `shot.png was sent after all`; there is no row that waits for the server and none for an unknown outcome. A message left with no text and no file is deleted by itself, once the server has dropped the file or where the write never started, and stays where the server doesn't allow deleting; for one with a caption nothing is sent, as the server takes the file's card away (the user, 2026-12-30) | item 6a (the outcome and what is left) | done; brief `docs/briefs/M4.2a8.md` | #790 |
+| **a9** trying again | Right after a8, before M4.2b. `Try again` in the red row's menu opens the file again from the same path and asks as `/upload` does, or, after no answer, `shot.png may already be sent; send it again? y/N`; at the `y` the red row goes and the file is posted as a new message without the caption, only to the room it was sent to (the user, 2026-12-29 and 30) | the rest of item 6a | done; brief `docs/briefs/M4.2a9.md`; closes the rest of item 6a | #792 |
+| **b** attach by drop or paste | A paste that is only paths of existing files attaches them to the draft, shown above the text: a picture at once, any other file after a question; `Enter` sends them with the text as the caption, in one message of at most 10 files, and asks first when more than three are attached, since not all of them show. First check what rex types for a dropped file | extends item 6a | planned | |
 
 ## Planned: M4.3, pictures without a key
 
@@ -983,14 +986,12 @@ What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
 
 ## Next
 
-- **M4.1** and **M4.2**, writing, come first in M4, now that M3 is done
-  (the user, 2026-12-28): the slices are in "Now" and "Planned"
-  above, their order in "Two lanes", which builds M4.3 beside the end of
-  M4.2. The card of an upload is M3.12a.
-- **The first release**, 0.1.0, comes once all of M4.1 is merged and the
-  binary has its name (the user, 2026-12-28): docs/BACKLOG.md, "Before the
-  first release". The lanes may finish M4.1 before M4.2, so it can come
-  without all of M4.2.
+- **M4.2**, sending files, is in "Now" above; M4.1 is done. The order of the
+  slices is in "Two lanes", which builds M4.3 beside the end of M4.2. The
+  card of an upload is M3.12a.
+- **The first release**, 0.1.0, comes once all of M4.1 is merged,
+  which it is, and the binary has its name (the user, 2026-12-28):
+  docs/BACKLOG.md, "Before the first release". It can come without all of M4.2.
 - **M4.3** Pictures without a key (the user, 2026-12-29). Today a picture is
   fetched only once you have opened it, with a key, a tap or the menu, as
   agreed on 2026-12-22 (`docs/mockups/m3.12-image-previews.html`). That stays
@@ -1319,8 +1320,8 @@ Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass
 
 ### M4
 
-All open: item 6a, the write of item 7 and [S-M7] for the PUT for M4.2, the
-rest for the M4.x PRs:
+Item 6a is done, and the PUT's part of item 7 and of [S-M7]. The rest is
+open, for the M4.x PRs:
 
 1. `terminal.json` with the pre-filter.
 2. Pre-filter bounds [S-H1, V-S-1].
@@ -1333,8 +1334,13 @@ rest for the M4.x PRs:
 6a. `/upload` (D§8.7) [D3]. The upload card is M3's item 21 (M3.12a).
     Where the server gives `ext.media.upload` (`ext:media`), a file over its
     `max_bytes`, or of a type it does not accept, is refused before the
-    message is sent (N106; added 2026-12-28).
-7. No fetch to an origin D§9.5 does not allow, or over `http`.
+    message is sent (N106; added 2026-12-28). (M4.2a2 the message and its
+    write, done, #763; M4.2a4 the command and the question, done, #766;
+    M4.2a6 the progress, done, #770; M4.2a7 a failure's row, done, #778;
+    M4.2a3 the cancel, done, #784; M4.2a8 the outcome and the cleanup, done,
+    #790; M4.2a9 trying again, done, #792; M4.2b extends it)
+7. No fetch to an origin D§9.5 does not allow, or over `http`. (M4.2a1 the
+   PUT of a file, done, #757)
 8. Bell and OSC 9/777 rules [S-L7, UX-22].
 9. `/members`; `Ctrl+U` only deletes [decision 9, changed in the key review,
    `docs/KEYS.md`].
@@ -1347,7 +1353,8 @@ rest for the M4.x PRs:
 
 Items 12–14 added 2026-12-11, from the same pass as M3's 13–19.
 
-Also from M1: an error from a failed GET or PUT holds no URL path or query [S-M7].
+Also from M1: an error from a failed GET or PUT holds no URL path or query
+[S-M7]. (M4.2a1 the PUT, done, #757)
 
 ### M5
 
