@@ -138,9 +138,9 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/796">#796</a></p><ul><li><b>Code review (first): 14 findings.</b> Fixed: a card lost its <code>large</code> reason when the session ended during your own fetch; the missing or weak tests (a body cut short, a room or account that goes, a second ask closed early); the guide&#39;s list…</li><li><b>Security review: no findings.</b> A fetch with no key goes only to the server&#39;s own address, without credentials, redirects or a proxy.</li><li><b>Spec review: no must-fix, 3 should-fix</b>, all in documents and fixed: the DESIGN 9.10 row on decoding, the N201 entry, and a checklist item the plan claimed too early.</li><li><b>Re-check of the fixes: 3 findings, fixed.</b> The <code>large</code> reason could be missing on screen when the message&#39;s first line was scrolled out; a DESIGN sentence; a test&#39;s name.</li><li><b>Second code review: 6 findings.</b> Fixed: a card still said <code>large</code> after the setting was turned off and on; two gaps in the guide&#39;s lists; the 200 MiB wording; the test&#39;s name again.</li><li><b>Last re-check, of the fixes after that: 1 finding, fixed:</b> that new row understated its worst case.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/798">#798</a></p><ul><li><b>Code review (medium):</b></li><li><b>Private-data pass:</b> none.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>14 runs: 11 passed, 3 running · median 4 min</dd>
-  <dt>CodeQL</dt><dd>14 runs: 12 passed, 2 running · median 2 min</dd>
-  <dt>Conformance</dt><dd>2 runs: 1 passed, 1 running · median 1 min</dd>
+  <dt>CI</dt><dd>14 runs: 12 passed, 2 running · median 4 min</dd>
+  <dt>CodeQL</dt><dd>14 runs: 14 passed · median 2 min</dd>
+  <dt>Conformance</dt><dd>2 runs: 2 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 4 h 28 min, longest 5 h 19 min (<a href="https://github.com/laraande/apron-tui/pull/793">#793</a>)</dd>
  </dl>
 </article>
