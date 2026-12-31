@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 806,
+  "head": "7e1e33390d2b028cc8bf352f62319389b8669bed",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "3482fd19482500774c9e8cfe1513f3ffbe32b698",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-31T12:28:57-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-waiting-rows-say-why.hc",
+      "sha256": "8456b76664d084a046730c7935c46ad434e5a8726ba96d3ce778530be2e7851c",
+      "checks": [
+        {
+          "label": "a reaction to an older message says it waits for the unsent one",
+          "result": "pass"
+        },
+        {
+          "label": "a new thread has a row right under it, naming what it waits for",
+          "result": "pass"
+        },
+        {
+          "label": "d on the thread's row takes it away, and says so",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=806",
+  "published_by": "laraande"
+}
