@@ -16,6 +16,7 @@ import (
 	"image/png"
 	"io"
 	"net"
+	"net/netip"
 	"time"
 
 	"golang.org/x/image/webp"
@@ -52,6 +53,9 @@ var (
 	ErrTooLarge    = safeget.ErrTooLarge
 	ErrCertificate = safeget.ErrCertificate
 	ErrNoAnswer    = safeget.ErrNoAnswer
+	// ErrOwnNetwork is FetchByItself's for an address on your own network,
+	// which a fetch you ask for contacts.
+	ErrOwnNetwork = safeget.ErrOwnNetwork
 	// ErrOverBytes is FetchByItself's for a body over its limit of bytes,
 	// which a fetch you ask for may take; it is an ErrTooLarge.
 	ErrOverBytes error = overBytes{}
@@ -93,6 +97,9 @@ var formats = []format{
 type Fetcher struct {
 	RootCAs     *x509.CertPool
 	DialContext func(ctx context.Context, network, address string) (net.Conn, error)
+	// Resolve and Interfaces are safeget.Options', for tests.
+	Resolve    func(ctx context.Context, host string) ([]netip.Addr, error)
+	Interfaces func() ([]net.Addr, error)
 
 	MaxBytes  int64
 	MaxPixels int64
@@ -110,7 +117,8 @@ type Fetcher struct {
 
 // FetchByItself is Fetch for a picture that nobody asked for (docs/DESIGN.md
 // §8.10; slice M4.3a, B10): at most AutoBytes, or MaxBytes where that is
-// less, and only from the server's own address.
+// less, and from no address on your own network but the server's own
+// (ErrOwnNetwork; slice M4.3a2).
 // received is the bytes of the body that came, also with an error.
 func (f *Fetcher) FetchByItself(ctx context.Context, server, url string, list Origins) (small image.Image, size image.Point, received int64, err error) {
 	g := *f
@@ -127,9 +135,6 @@ func (f *Fetcher) FetchByItself(ctx context.Context, server, url string, list Or
 // address server, which lists list, with no request: nil, ErrNoPreview or
 // ErrNotSecure.
 func Check(server, url string, list Origins) error { return safeget.Check(server, url, list) }
-
-// OwnAddress is safeget.OwnAddress.
-func OwnAddress(server, url string, list Origins) bool { return safeget.OwnAddress(server, url, list) }
 
 // Fetch fetches the picture at url, which the server at server, which lists
 // list, named, decodes it and makes it small (see shrink): a new *image.RGBA
@@ -158,7 +163,8 @@ func (f *Fetcher) Fetch(ctx context.Context, server, url string, list Origins) (
 	start := now()
 	data, err := safeget.Get(ctx, server, url, list, safeget.Options{
 		MaxBytes: max, Timeout: limit, RootCAs: f.RootCAs, DialContext: f.DialContext,
-		OwnAddressOnly: f.received != nil, Received: f.received,
+		OwnNetwork: f.received != nil, Received: f.received,
+		Resolve: f.Resolve, Interfaces: f.Interfaces,
 	})
 	if err != nil {
 		if f.received != nil && errors.Is(err, safeget.ErrTooLarge) {

@@ -75,14 +75,19 @@ idle_after = "15m"
   does not know terminal links should ignore them. `r` in the Preferences
   applies a change at once.
 - `auto_pictures`: `"off"`, the default: a picture is fetched only when you
-  ask. `"download"`: the pictures on screen in rooms you joined are fetched
-  by themselves, so that `p` shows them at once. For now only a picture at
-  the chat server's own address (scheme, host and port) loads by itself; one
-  anywhere else waits for `p`. Whoever runs a picture's address then sees
-  your IP address and about when you read, and anyone who can post in such a
-  room can make this computer fetch and decode a file. One picture that loads
-  by itself is at most 5 MiB, and none starts once 200 MiB have come for all
-  of them, until you quit; one you ask for may be 20 MiB, as with `"off"`.
+  ask. `"download"`: the pictures on screen in rooms you joined are fetched by
+  themselves, so that `p` shows them at once. Those at the other addresses the
+  server lists for its files load too, but for one on your own network (such as
+  a private or loopback address; the guide below has the whole list): that one
+  is not contacted by itself, its card says `your network`, and `p` fetches it.
+  To tell, apron-tui looks the other address's name up, unless it is written
+  as numbers or is a `localhost` name. The chat server's own address is never
+  held back for being on your own network.
+  Whoever runs a picture's address then sees your IP address and about when you
+  read, and anyone who can post in such a room can make this computer fetch and
+  decode a file. One picture that loads by itself is at most 5 MiB, and none
+  starts once 200 MiB have come for all of them, until you quit; one you ask
+  for may be 20 MiB, as with `"off"`.
   More:
   [Pictures that download by
   themselves](GUIDE.md#pictures-that-download-by-themselves).

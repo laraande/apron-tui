@@ -35,11 +35,12 @@ type Preview struct {
 var ErrNoPreview = preview.ErrNoPreview
 
 // The errors of a fetch that the caller tells apart (FetchByItself): a
-// picture too large, and one only too large to load by itself (also an
-// ErrTooLarge).
+// picture too large, one only too large to load by itself (also an
+// ErrTooLarge), and one on your own network, which nothing contacted.
 var (
-	ErrTooLarge  = preview.ErrTooLarge
-	ErrOverBytes = preview.ErrOverBytes
+	ErrTooLarge   = preview.ErrTooLarge
+	ErrOverBytes  = preview.ErrOverBytes
+	ErrOwnNetwork = preview.ErrOwnNetwork
 )
 
 // previewQueue is a session's asks for previews, in the order made.
@@ -119,16 +120,11 @@ func (s *Session) FetchPicture(ctx context.Context, url string) func() (Preview,
 	return s.fetchPicture(ctx, url, s.previews.whole)
 }
 
-// LoadsByItself says, with no request, whether the picture at url may be
-// fetched with nobody asking: from the server's own address only (slice
-// M4.3a).
-func (s *Session) LoadsByItself(url string) bool {
-	return preview.OwnAddress(s.cfg.Address, url, s.previews.listed())
-}
-
 // FetchByItself is FetchPreview for a picture that nobody asked for (slice
-// M4.3a): at most preview.AutoBytes, and only where LoadsByItself. It takes its turn in the same order. The number
-// is the bytes of the body that came, also with an error.
+// M4.3a): at most preview.AutoBytes, and from no address on your own network
+// but the server's own (ErrOwnNetwork; slice M4.3a2). It takes its turn in
+// the same order. The number is the bytes of the body that came, also with
+// an error.
 func (s *Session) FetchByItself(ctx context.Context, url string) func() (Preview, int64, error) {
 	var received int64
 	fetch := s.fetchPicture(ctx, url, func(ctx context.Context, server, url string, list preview.Origins) (image.Image, image.Point, error) {

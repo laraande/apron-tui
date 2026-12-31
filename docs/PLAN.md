@@ -986,7 +986,7 @@ What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
 | **M4.3a** `download` | `auto_pictures` with `off` and `download`, and its row in the Preferences; which pictures in view are downloaded by themselves, and in what order; the limits. `show` is not accepted yet. The mockup `docs/mockups/m4.3-pictures.html`, decisions 1 to 5. The rule for your own network is M4.3a2, by the brief's size stop; until it is built only a picture at the chat server's own address loads by itself | changes M3's item 21 (the preview on `p`): with the setting on, a picture is fetched before you ask | done; brief `docs/briefs/M4.3a.md`; closes item 21's change for the server's own address (its checklist, but for M4.3a2's items) | #796 |
-| **M4.3a2** your own network | Right after a and before b, a slice of its own, split off by a's brief's size stop (agreed, the user, 2026-12-30). Pictures at the other addresses that a server lists load by themselves too, but for those on your own network, which wait for `p` and say `your network` on the card: decision 8, and B13 to B15 of `docs/briefs/M4.3a.md`, with the `your network` parts of its B9 and B17. Its checklist items C13, C14, C28 and C31 (the public demo, whose pictures are at a listed address), and the own-network parts of C9, C15, C17, C32 and C33. It takes the sentence `For now only pictures at the chat server's own address.` out of the setting's text again (the user, 2026-12-30), and the guides then say the same | the rest of item 21's change under `download` | in progress (`m4/auto-pictures-own-network`) | |
+| **M4.3a2** your own network | Right after a and before b, a slice of its own, split off by a's brief's size stop (agreed, the user, 2026-12-30). Pictures at the other addresses that a server lists load by themselves too, but for those on your own network, which are not contacted, wait for `p` and say `your network` on the card: decision 8, and B1 to B11 of `docs/briefs/M4.3a2.md`. It takes the sentence `For now only pictures at the chat server's own address.` out of the setting's text again (the user, 2026-12-30), and the guides say what loads | the rest of item 21's change under `download` | in review; brief `docs/briefs/M4.3a2.md`; closes item 21's change for listed addresses | #799 |
 | **M4.3b** `show` | After a, never beside the part of M4.2b that puts several files on screen. Pictures that open by themselves, the ones you closed, and the rows kept free. The same mockup, decisions 6 and 7 | changes M3's item 21: a picture opens without `p` | planned | |
 
 ## Next
@@ -1025,16 +1025,16 @@ What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
   network; then **b** `show`, with pictures that open by themselves, the ones
   you closed, and the rows kept free. Until b, `show` is not accepted. The
   rule for your own network became a slice of its own, **a2**, by the size
-  stop of a's brief; until it is built, only pictures at the chat server's own
-  address load by themselves.
+  stop of a's brief.
 
   The setting says its cost: with no key pressed, whoever runs a picture's
   address sees your IP address and about when you read the message; your
-  computer contacts any address the server lists, one on your own network
-  among them; and anyone who can post in the room can make it fetch and
-  decode a file. Only the addresses of D§9.5 are contacted, as today, and the
-  memory limits hold (D§4.6). What says that nothing is fetched before a key
-  changes with it: D§8.10, D§9.5, D§12's criterion on it, and the guide.
+  computer contacts any address the server lists, but for one on your own
+  network, which waits for your key; and anyone who can post in the room can
+  make it fetch and decode a file. Only the addresses of D§9.5 are contacted,
+  as today, and the memory limits hold (D§4.6). What says that nothing is
+  fetched before a key changes with it: D§8.10, D§9.5, D§12's criterion on it,
+  and the guide.
 - **M4.x** Append embeds, with `actions` embeds; VT pre-filter and terminal
   embeds; notifications; member list and status, with room descriptions.
   The append embeds slice opens with a refactor: an item's rows made once

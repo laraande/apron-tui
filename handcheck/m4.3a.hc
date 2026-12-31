@@ -1,6 +1,8 @@
 # M4.3a (PR #796): auto_pictures = "download", against aprond, with
 # half-blocks (`▀`), which a report can show. You made #design; bob shares a
-# text file named as a picture, then a real picture.
+# text file named as a picture, then a real picture. M4.3a2 (PR #799), C15:
+# the same with the rule for your own network in, which leaves the chat
+# server's own pictures loading; aprond lists no other address.
 #
 # It counts on vi, apron-tui's default when $VISUAL and $EDITOR are unset
 # (the runner can't set them, as in editor-gets-terminal.hc), and on a

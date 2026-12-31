@@ -912,8 +912,6 @@ type Shell struct {
 	// hasPreview and fetchPreview stand in for the sessions in tests.
 	hasPreview   func(i int, url string) bool
 	fetchPreview func(i int, ctx context.Context, url string) func() (client.Preview, error)
-	// loadsByItself stands in for the sessions' LoadsByItself in tests.
-	loadsByItself func(i int, url string) bool
 	// fetchAuto is as fetchPreview, for a picture loading by itself.
 	fetchAuto func(i int, ctx context.Context, url string) func() (client.Preview, int64, error)
 	// fetchPicture is as fetchPreview, for the view's picture.

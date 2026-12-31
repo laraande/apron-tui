@@ -6,8 +6,6 @@
                                             
                                             
                                             
-                                            
-                                            
 ────────────────── Today ───────────────────
 Bob  09:01                                  
 ▏ one                                       
@@ -15,6 +13,8 @@ Bob  09:01
 ▏ ▤ ok.png  p: preview · o: link            
 ▏ two                                       
 ▏ ▤ broken.png  p: try again · o: link      
+▏ three                                     
+▏ ▤ lan.png  p: preview · your network      
 ────────────────────────────────────────────
 ›                                           
  WRITE  live · Example Chat     Esc messages

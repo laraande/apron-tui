@@ -20,12 +20,10 @@
      [2myou ask. "download": pictures on[m       
      [2mscreen in rooms you joined are fetched[m 
      [2mby themselves, so p shows them at[m      
-     [2monce. For now only pictures at the[m     
-     [2mchat server's own address. Whoever[m     
-     [2mruns a picture's address then sees[m     
-     [2myour IP address and about when you[m     
-     [2mread, and anyone who can post there[m    
-     [2mcan make this computer fetch and[m       
+     [2monce. Whoever runs a picture's address[m 
+     [2mthen sees your IP address and about[m    
+     [2mwhen you read, and anyone who can post[m 
+     [2mthere can make this computer fetch and[m 
      [2mdecode a file. At most 5 MiB each, and[m 
      [2mnone starts once 200 MiB have come,[m    
      [2muntil you quit.[m                        
@@ -36,6 +34,8 @@
  [1mExample Chat[m[2m · on the server[m               
    status         [33mInvisible[m                 
      [2mOthers see you as offline.[m             
+     [2mNotifications ring as usual.[m           
+   notifications  on                        
  [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m      
 [1;47;30m PREFS [m live[2m · [mExample Chat        [2mEsc close[m
 -- no cursor
