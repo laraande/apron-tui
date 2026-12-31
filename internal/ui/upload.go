@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -619,8 +620,9 @@ func (m *Shell) uploading() int {
 
 // uploadEvent takes the writes of server i's outbox event: those that run,
 // and those that ended, the failed ones to get a red row and to be said
-// (B18; M4.2a7), the cancelled ones to be said alone (M4.2a3, B7). The notes of entries that are gone, with no write, go, as
-// pruneReplies does.
+// (B18; M4.2a7), the cancelled ones to be said alone (M4.2a3, B7), and those
+// whose file came after all, whose rows go (M4.2a8, B2). The notes of entries
+// that are gone, with no write, go, as pruneReplies does.
 func (m *Shell) uploadEvent(i int, ev client.OutboxChanged) {
 	s := &m.servers[i]
 	var failed []*failedUpload
@@ -628,12 +630,21 @@ func (m *Shell) uploadEvent(i int, ev client.OutboxChanged) {
 		switch {
 		case u.Cancelled:
 			m.uploadCancelled(u)
-		case u.Err != nil:
+		case u.Err != nil && !u.Came: // M4.2a8, B4
 			failed = append(failed, m.uploadFailed(i, u))
 		}
 	}
+	var came []*failedUpload
+	for _, k := range ev.Came {
+		// M4.2a8, B4: a row discarded, or a cancel, which has none, is
+		// left as it is.
+		if j := slices.IndexFunc(m.failed, func(f *failedUpload) bool { return f.srv == i && f.key == k }); j >= 0 {
+			came = append(came, m.failed[j])
+			m.uploadCame(m.failed[j])
+		}
+	}
 	// M4.2a7, B7: one step, so that the pane is held once.
-	m.setUploads(i, keptWrites(s.uploads, ev.Uploads, m.clock()), failed...)
+	m.setUploads(i, keptWrites(s.uploads, ev.Uploads, m.clock()), came, failed...)
 	have := map[uint64]bool{}
 	var newest uint64
 	for _, e := range ev.Entries {
@@ -677,12 +688,20 @@ func (m *Shell) dropUploads(i int, old *client.Session) {
 func (m *Shell) uploadCancelled(u client.UploadEnd) {
 	f := uploadFailure{name: uploadName(u.Name), cancel: " cancelled"}
 	switch {
-	case u.Err == nil:
+	case u.Err == nil || u.Came: // M4.2a8, B4
 		f.cancel, f.cancelShort = " was sent before the cancel", " sent before the cancel"
 	case u.Taken && (errors.Is(u.Err, context.Canceled) || errors.Is(u.Err, safeget.ErrNoAnswer)):
 		f.cancel, f.cancelShort = " cancelled, but the server may have it already", " cancelled; may be sent"
 	}
 	m.unsaid = append(m.unsaid, f)
+}
+
+// uploadCame keeps the words of the failed write of row whose file came
+// after all until they are said, as a cancel's (M4.2a8, B2): what was not
+// said of the failure yet is dropped.
+func (m *Shell) uploadCame(row *failedUpload) {
+	m.unsaid = slices.DeleteFunc(m.unsaid, func(f uploadFailure) bool { return f.row == row })
+	m.unsaid = append(m.unsaid, uploadFailure{name: row.name, cancel: " was sent after all"})
 }
 
 // uploadFailed keeps the words of a write that failed until they are said,

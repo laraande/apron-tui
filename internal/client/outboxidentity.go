@@ -49,6 +49,7 @@ func (l *loop) outboxSignedIn(user string) {
 			ob.expire(e)
 		}
 	}
+	ob.dropCleanups()
 }
 
 // elapsed is the time since e was written, by the monotonic clock or the
@@ -87,6 +88,7 @@ func (l *loop) outboxIdentity(user string, same bool) {
 			ob.expire(e) // N4
 		}
 	}
+	ob.dropCleanups()
 }
 
 // expire applies the 60 s rule (N4) to an unconfirmed entry written too

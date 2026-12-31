@@ -1363,7 +1363,8 @@ inside a segment (N37).
 | Terminal embeds | D§9.4 | | (planned) | (planned) |
 | One image preview (D§8.10): bytes fetched, bytes of the answer's headers, pixels its header states, time of the fetch and the decode (the wait for a decode not counted), memory of one decode | 20 MiB; 64 KiB; 25 000 000; 30 s; 320 MiB (slice M3.12b, `docs/briefs/M3.12b.md`). The memory is the most the decode allocates, but for a PNG's garbage (below), worked out from the file before it, for the sender picks the bytes a pixel takes. So these are refused under 25 million pixels: a progressive JPEG over about 22.2 million (4:2:2), 17.6 million (4:4:4), 18.5 million (CMYK with two parts sampled at half) or 13.9 million (other CMYK); a 16-bit PNG over about 20.9 million, or 13.9 million interlaced, less with a large file (18.8 and 12.5 million at 20 MiB); an 8-bit PNG only when very wide: one row over about 13.9 million, two over 20.9 million, interlaced under a dozen rows over 11.9 (one row) to 24 million, and at 25 million pixels with a file of over 16 MiB also three rows, or interlaced and wider than about 26,000 pixels (`TestWidePNGs`); a lossless WebP over about 17.1 million, and a lossy one with alpha over about 12.5 million, less by the file's own size (14.0 and 10.2 million at 20 MiB), for either can hold 218 MB of Huffman tables whatever its size. A WebP counts as long as it says it is, for that much is taken before it is read. The other common kinds reach 25 million (`TestLargestPictures`). A PNG with another chunk before its header counts as 16-bit and interlaced, a WebP whose chunks can't be followed to its picture as one with alpha. For a PNG, twice what it uses is counted: its file can have small tables and buffers made again and again, and Go lets such garbage grow by about as much as is in use before it collects it. In use is what the whole program holds, not only the picture, and the rest of it is not counted: a PNG of 1 by 1 pixel and 19 MiB of empty chunks, counted as 34 MiB, grew the heap by 36 MiB in a program with nothing else, and by 233 MiB in one that held 200 MiB. The pictures kept (the row below) are in use too, so beside them that garbage can grow the heap by about as much again. Go may still hold the last picture's garbage beside it. A preview in the room is then kept at 800 by 480 pixels at most (the `v` view's picture at its own size: its row below), its shape unchanged, each side at least 1, never enlarged, as 4 bytes a pixel, each the mean, by alpha, of the pixels it stands for (`preview.MaxWidth`, `preview.MaxHeight`, `TestShrinkSizes`; slice M3.12c1, `docs/briefs/M3.12c1.md`). It is made small while the decode's turn is still held, so at most one decoder's picture is in memory, beside the `v` view's kept one; that, like the end of a decode, does not count towards the 30 s. | No picture: `preview`'s error says `too large`, or `no answer` when the time ends before the last byte or the answer's headers are over their limit; the UI says it in a line `no preview: …` under the card (M3.12c2). | `preview.MaxBytes`, `preview.MaxPixels`, `preview.Timeout`, `preview.MaxMemory`, `safeget.maxHeaderBytes` | `TestFailureWords`, `TestDecompressionBombs`, `TestReadsAreSmallAndStop`, `TestDecodeMemoryLimit`, `TestDecodeMemoryCounted`, `TestLargestPictures`, `TestWebPPart`, `TestHeaderLimit` |
 | The write of a file (D§8.7; slice M4.2a1, `docs/briefs/M4.2a1.md`): bytes of a refusal's reason, bytes of the answer's headers, bytes of the `write_url`, bytes the system holds that the other side has not got | 4 KiB; 64 KiB; 8 KiB; about 512 KiB (a send buffer: Linux may allow less, or up to twice that) | A longer reason is dropped, and the refusal gives its number alone; longer headers are `no answer`; a longer `write_url` is `the server gave no address to write to`, with nothing dialed; past the send buffer the write waits. The file itself has no limit of ours: it is read as it is sent. | `safeget.maxReason`, `safeget.maxHeaderBytes`, `safeget.maxWriteURL`, `safeget.sendBuffer` | `TestN206_PutAnswers`, `TestN23_WriteOnlyToTheServersOwnOrigin`, `TestPutSendBuffer` |
-| Failed uploads kept as rows (D§8.7; slice M4.2a7, `docs/briefs/M4.2a7.md`), with a name of at most 64 cells and a reason of at most 200 | no limit on their number: each takes a `y` to make, and `d` removes it | Kept until discarded, a sign-in as another user, one whose session cannot take the old outbox over (a failed `Adopt`), or the end of the program. | `ui.maxNameCells`, `ui.maxReasonCells` | `TestFailedUploadNames`, `TestFailedUploadWords` |
+| Failed uploads kept as rows (D§8.7; slice M4.2a7, `docs/briefs/M4.2a7.md`), with a name of at most 64 cells and a reason of at most 200 | no limit on their number: each takes a `y` to make, and `d` removes it | Kept until discarded, the server shows the file after all (slice M4.2a8), a sign-in as another user, one whose session cannot take the old outbox over (a failed `Adopt`), or the end of the program. | `ui.maxNameCells`, `ui.maxReasonCells` | `TestFailedUploadNames`, `TestFailedUploadWords` |
+| Writes followed after a failure or a cancel (D§8.7, step 7; slice M4.2a8, `docs/briefs/M4.2a8.md`): ids, the last `log_id` read, the room then and what its snapshot showed; no snapshot, no file and no name | no limit on their number: each takes a `y` to make | Kept until the file comes, the message is deleted (by the cleanup too), a sign-in as another user or a failed `Adopt` drops the outbox, or the end of the program. | `client.outbox.followed` | `TestUploadOutcomeReadsOnlyNewSnapshots` |
 | Entries looked at under the config and state directories, to tell that a file to send is none of apron-tui's own (D§8.7; slice M4.2a1, `docs/briefs/M4.2a1.md`) | 10 000, all the directories together | The listing stops, and the file is refused: `can't send any file: too many files in <folder> (limit 10,000)` (`docs/briefs/fix-upload-large-state-folder.md`). | `sendfile.maxEntries` | `TestOpenOwnFilesCannotBeTold`, `TestOpenSaysWhyItCantTell` |
 | Image previews kept, all servers (slice M3.12c1, `docs/briefs/M3.12c1.md`) | 64 MiB, counted by the pictures' pixels, 4 bytes each: 43 of the largest. A PNG's decode can grow the heap by about as much again as they take (the row above) | Those longest out of view are dropped first; one in view never is, also when that leaves the limit passed, which the screen's size bounds. A dropped one is fetched again when back in view while still open (M3.12c2). | `client.MaxPictureBytes` | `TestPicturesKept`, `TestPicturesLimit`, `TestPicturesProperty` |
 | The `v` view's picture, one for the whole program (D§8.10; slice M3.12e1, `docs/briefs/M3.12e1.md`), and its pieces while it is enlarged (slice M3.12e2, `docs/briefs/M3.12e2.md`) | At its own size, 4 bytes a pixel, never made small: at most 25 000 000 pixels, the most a preview may have, so at most 96 MiB. It is held beside the 64 MiB above and not counted there. The decode that makes it takes up to 320 MiB (the fetch row above), and while it is copied to 4 bytes a pixel the decoder's own picture and the copy are both held, and nothing more for a very wide one. While it is shown, Bubble Tea also keeps it fitted to its box (`picture.canvas`, `image_render.go` of `charm.land/bubbletea/v2`): 4 bytes a pixel, the box's cells (at most 297 by 297) times the pixels it draws in each (the cell's own; 1 by 2 with half-blocks). The box is wider and higher than the picture by less than a cell at most, so that canvas is at most about 96 MiB more. Enlarged (slice M3.12e2, `docs/briefs/M3.12e2.md`), no other copy of the picture is made: Bubble Tea keeps a canvas for each piece on screen, and for those seen last as many as have no more cells than one screen, about two screens of cells in all beside the pieces that stick out past its edges (on a full Retina screen about 60 MB in apron-tui, and as much in the terminal); with sixel and iTerm2 images one canvas of what is on screen. What is encoded from it for the terminal is held beside it while it is sent, and with Sixel and iTerm2 as long as the canvas | One past the pixel limit is `too large`. It is let go when the view closes, or goes to the text or to another file, before the next one is asked for. | `preview.MaxPixels` | `TestKeptAtItsOwnSize`, `TestViewHoldsOne`, `TestViewPiecesBound` |
@@ -1463,8 +1464,9 @@ connection that is not live (slice M2.4d, brief docs/briefs/M2.4d.md):
 Three additions to the state:
 
 - `no reply` in the warning color as soon as any written request has
-  waited more than 5 s: the outbox's count after the title (slice
-  M2.3b2), not a state text, so it shows beside `reconnected` too. A
+  waited more than 5 s, but for the deletion of a message that an upload
+  left empty (D§5.4; slice M4.2a8): the outbox's count after the title
+  (slice M2.3b2), not a state text, so it shows beside `reconnected` too. A
   half-open connection is not detected until the ping timeout, and
   `live` alone over a dead link would mislead (V-UX-12).
 - `guest (new identity)` next to the title while the account is a guest
@@ -1945,7 +1947,15 @@ Rules:
   current snapshot is what `e` opens.
 - **A failed upload** sends no save (the user, 2026-12-30): a message left
   with no text and no file is deleted (D§8.7, step 9; slice M4.2a8), and a
-  new try is a new message (step 8; slice M4.2a9).
+  new try is a new message (step 8; slice M4.2a9). That deletion is a save
+  like `d`'s, marked as a cleanup. Its entry never fails, and one that can't
+  go never holds its queue: an error, an answer of no known shape, a third
+  `retry_after`, `edit` gone, another user, the 60 s rule, and, at its turn, a
+  failed recovery, a room left or not known to be joined (N62), a message not
+  held or not known to be current, or one no longer empty, each remove it,
+  with nothing said. In flight, or waiting out a first or second
+  `retry_after`, it holds the queue as any save does. No count of the status
+  bar, no quit question and no sign-in notice includes it, nor does `no reply`.
 - **Identity** (§1.2: deduplication is per `user_id`). When `you.user_id`
   differs from an entry's `user_id`, the entry becomes `failed: signed in as
   another user` and is never sent on its own. `Enter` opens its menu,
@@ -5298,8 +5308,8 @@ each write, except one sent again with an unanswered `id` (D§5.4, "A post with
 a file"); the write, which goes on when the connection drops and stops when
 the session ends; and how much is sent and how it ended. Slice M4.2a3
 (`docs/briefs/M4.2a3.md`) built the cancel of step 6. Of step 4 the
-`write_origins` are M5's, and what becomes of the message after a failed write
-is slice M4.2a8's (step 9; the user, 2026-12-30). Slice M4.2a4
+`write_origins` are M5's; what becomes of the message after a failed write,
+steps 7 and 9, is slice M4.2a8 (`docs/briefs/M4.2a8.md`). Slice M4.2a4
 (`docs/briefs/M4.2a4.md`) built the screen's part: the command, the look at the
 file off the UI's loop, the question (steps 1 to 3), what a failed write says
 in the status bar (the progress row of step 6 is slice M4.2a6's, a failure's
@@ -5431,14 +5441,16 @@ other machine does not. A path that is not found says so, with the host name:
    taken and no answer came; `…; may be sent` in a bar too narrow for that), or
    `shot.png was sent before the cancel` where the 2xx came first
    (`shot.png sent before the cancel` in a bar too narrow for that). The
-   message stays as the server leaves it. A write that fails leaves the failure
+   message stays as the server leaves it where it has text; one left with no
+   text and no file is deleted (step 9). A write that fails leaves the failure
    row (slice M4.2a7, `docs/briefs/M4.2a7.md`, the user, 2026-12-29 and 30):
    `shot.png was not sent: <reason>`, or `may not have been sent: no answer
    from the server` when none came, red, where the progress row stood (under
    the message, else at the room's bottom; in the server's first room, naming
    the room, once the room is gone), in the UI's memory only, until `d`
-   discards it without a question, the user signs in as another, a new session
-   cannot take the old outbox over (a failed `Adopt`) or apron-tui ends. The
+   discards it without a question, the server shows the file after all (step
+   7), the user signs in as another, a new session cannot take the old outbox
+   over (a failed `Adopt`) or apron-tui ends. The
    selection takes it; `d`, `Enter` (the menu: `Copy text`, `Discard`), a
    second tap, `c` and `y` act on it, and no other key does. The status bar
    counts it in `1 failed` and says the failure only when the row's first line
@@ -5450,18 +5462,24 @@ other machine does not. A path that is not found says so, with the host name:
    M4.2a4).
    The connection can drop and come back meanwhile: the `PUT` is a separate
    HTTP request and goes on.
-7. **The server's word** (slice M4.2a8, not built yet). A write ends as its
-   `PUT` does: no row waits for the server after a failure or a cancel, and
-   there is none for an unknown outcome (the user, 2026-12-30). The store's
-   current snapshot of the message (the highest `log_id`, §2.3), followed by
-   its `message_id` (a message can move, §4.4) and by this embed's `embed_id`
-   (every server with `embed:upload` assigns one, §4.8.2), can still show
-   that the file came after all: where the embed has `url`, a failure row for
-   it goes, and the status bar says `shot.png was sent after all` (§4.8.3 does
-   not order the snapshot and the `PUT`'s answer). Where the embed is gone,
-   the server took the card away, as it does for a write that failed or did
-   not start in time (§4.8.3, N109). The server's plain-text reason is shown
-   sanitized and never the URL (D§9.6).
+7. **The server's word** (slice M4.2a8, `docs/briefs/M4.2a8.md`). A write
+   ends as its `PUT` does: no row waits for the server after a failure or a
+   cancel, and there is none for an unknown outcome (the user, 2026-12-30). The
+   session follows every write that ended with anything but a 2xx, cancelled or
+   not, in the store's current snapshot of the message (the highest `log_id`,
+   §2.3), by its `message_id` (a message can move, §4.4) and by the embed's
+   `embed_id` (§4.8.2; without one, the message's one `upload` embed, and of
+   several nothing is concluded). Where the embed has a `url`, the file came:
+   a failure row for it goes, and the status bar says `shot.png was sent after
+   all`, as a cancel's words are said (§4.8.3 does not order the snapshot and
+   the `PUT`'s answer). Where the snapshot shows it already as the end is
+   told, no row comes (after a cancel, `shot.png was sent before the cancel`).
+   Where the embed is gone, the server took the card away (§4.8.3, N109); the
+   row stays. A member that cannot be read never says that the embed is gone.
+   A snapshot is read once for each new `log_id`. Not followed: a write with a
+   2xx, one whose result gave no usable `message_id`, and a message already
+   deleted. The server's plain-text reason is shown sanitized and never the
+   URL (D§9.6).
 8. A retry of the `message` request after a dropped connection keeps its
    `id` (§1.2, D§5.4). An entry that became `failed` because its retry
    expired (D§5.4; not one with an error result, which was not run, nor
@@ -5477,14 +5495,32 @@ other machine does not. A path that is not found says so, with the host name:
    `shot.png may already be sent; send it again? y/N`; at the `y` the failure
    row goes and the file is posted as a new message without the caption, also
    where the caption stayed in the first one.
-9. **What is left behind** (slice M4.2a8, not built yet; the user,
-   2026-12-30). A message left with no text and no file is deleted by itself
-   (`message {message_id, room_id, reply_to?, deleted: true}` with the bare
-   `reply_to` of the latest snapshot, as `d` sends it, D§8.6; N106), once the
-   server has dropped the file or where the write never started; it stays
-   where the server doesn't allow deleting. For one with a caption nothing is
-   sent: the server takes the file's card away (§4.8.3). No save that removes
-   or adds an embed is sent.
+9. **What is left behind** (slice M4.2a8, `docs/briefs/M4.2a8.md`; the
+   user, 2026-12-30). A message with no text (white space is text) and
+   nothing in its embeds but this upload, without a `url`, is deleted by
+   itself (`message {message_id, room_id, reply_to?, deleted: true}` with the
+   bare `reply_to` of the latest snapshot, as `d` sends it, D§8.6; N106):
+   once its snapshot lacks the upload, or at once where the write never
+   started (no usable address, no connection, or an end before the request's
+   headers were out). For one with a caption nothing is sent: the server
+   takes the file's card away (§4.8.3). No save that removes or adds an embed
+   is sent. It is asked for once, while connected as the user who sent the
+   file, with the message's room joined (on a server without `rooms`, any),
+   that room's recovery not failed and the snapshot known to be current. In a
+   room that recovered on this connection it is where it lies in the newest
+   segment (D§4.4), so with no gap after it: one that came live and then lies
+   before a gap, as after a second recovery that stopped at its page cap, is
+   not. In a room that is not recovered, as on a server without `history`, it
+   is where it came live on this connection and no room record's
+   `latest_log_id` lies past it; a room record that only renames the room
+   holds the deletion back there too. What came live before a room stopped
+   being tracked, as every room does when the server's frame loses `history`,
+   counts no more: what the room had missed is then forgotten (D§6.3). Until
+   the snapshot is current it waits, and no room is joined for it. Where the
+   server's frame has no `edit` then, the message stays. While the message is
+   being edited it waits, and once an edit of it was saved in this run, or a
+   deletion of yours asked for, it is never deleted by itself. At its turn to
+   be written it is looked at again, and how its entry ends is D§5.4's.
 
 Images pasted from a clipboard cannot be sent: a terminal pastes text only.
 
@@ -8341,8 +8377,9 @@ Recovery is built and proven headless first, then the shell on top.
   it; a file that grows while read fails; `d` on the progress row cancels
   the write, and the status bar says how it ended, with no failure row
   (slice M4.2a3, N109); a snapshot with the file's `url` takes a failure row
-  away (slice M4.2a8); a message left with no text and no file is deleted,
-  keeping `reply_to`, and no save is sent for one with a caption; a result
+  away (slice M4.2a8); a message left with no text and no file is deleted
+  once, keeping `reply_to`, under which the failure row stays, and no save is
+  sent for one with a caption; a result
   without `write_url` gives a failure row, no save that adds an `upload`, and
   a retry that posts the file as a new message (slice M4.2a9; changed from
   one save that adds a new `upload` by the user's decision of 2026-12-29: N18,

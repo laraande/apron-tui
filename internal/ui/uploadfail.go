@@ -30,6 +30,8 @@ type failedUpload struct {
 	roomID string
 	msg    store.LogID // the message of the file; 0 for none
 	at     time.Time
+	// name is the file's, for the words that say it came after all (M4.2a8).
+	name sanitize.Safe
 	// here are the row's words in the pane of the room it was sent to, and
 	// elsewhere those of another pane, which name it (B2).
 	here, elsewhere sanitize.Safe
@@ -45,7 +47,7 @@ func (f *failedUpload) words(ref roomRef) sanitize.Safe {
 
 // newFailedRow is the row of write u of server i, which ended as f says.
 func (m *Shell) newFailedRow(i int, u client.UploadEnd, f uploadFailure) *failedUpload {
-	row := &failedUpload{srv: i, key: u.Key, roomID: u.RoomID, at: m.clock()}
+	row := &failedUpload{srv: i, key: u.Key, roomID: u.RoomID, at: m.clock(), name: f.name}
 	if id, err := proto.ParseLogID(u.MessageID); err == nil {
 		row.msg = id
 	}

@@ -297,6 +297,11 @@ func (l *loop) untrack(room string, apply bool) {
 		}
 		l.takeBuffer(r)
 	}
+	// What the room missed is known from its track alone (a recovery not
+	// done, minH, a buffer dropped before), so no live mark made until now
+	// counts any more (snapshotCurrent). Other rooms' marks go too: only one
+	// that is not tracked needs them.
+	l.st.liveEra++
 	if t.delay != nil {
 		t.delay.Stop()
 	}

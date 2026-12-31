@@ -92,6 +92,11 @@ type sessionState struct {
 	// wasLive: a connection reached Live once; the next one is a
 	// reconnect.
 	wasLive bool
+	// liveEra marks in the store the snapshots that come live (M4.2a8, B8).
+	// It grows with each connection, from 1, and each time a room stops
+	// being tracked (untrack): an older mark says nothing any more of what
+	// may have come after its snapshot.
+	liveEra uint64
 	// tracks holds the tracked rooms (docs/DESIGN.md §6.3); a room without
 	// one is direct.
 	tracks map[string]*track

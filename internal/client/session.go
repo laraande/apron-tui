@@ -330,6 +330,7 @@ func (s *Session) Run(ctx context.Context) error {
 	var bo backoff
 	for {
 		cctx, cancel := context.WithCancel(ctx)
+		st.liveEra++
 		l := &loop{s: s, st: st, ctx: cctx, store: st.store, msgs: make(chan any, 256), queued: newQueueBytes(), byReq: map[string]*recovery{}, heads: map[string]store.LogID{}}
 		err := l.run()
 		l.stopTimers()
@@ -342,7 +343,7 @@ func (s *Session) Run(ctx context.Context) error {
 		// Posts written and not answered are unconfirmed (docs/DESIGN.md
 		// §5.5).
 		s.outboxLost()
-		s.emitOutbox(func(e Event) { s.emit(ctx, e) })
+		s.emitOutbox(nil, func(e Event) { s.emit(ctx, e) })
 		// The mutes asked for and not answered (slice M2.2h3).
 		for _, r := range l.lostMutes() {
 			s.emit(ctx, r)
@@ -377,7 +378,7 @@ func (s *Session) Run(ctx context.Context) error {
 			// the session still counts as running (slice M4.2a2, B10), and
 			// before the rooms go: the wait shows no half signed-out screen.
 			s.stopUploads(ctx)
-			s.emitOutbox(func(e Event) { s.emit(ctx, e) })
+			s.emitOutbox(nil, func(e Event) { s.emit(ctx, e) })
 			// The rooms go with a sign-out, before the event says so.
 			s.clearPeople(st)
 			st.side.state(ee.State)
@@ -453,7 +454,7 @@ func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 			s.takeDraft(false) // M3.9b2 B6: never kept for the next connection
 		case <-s.obPoke:
 			// Between connections a post only waits (docs/DESIGN.md §5.4).
-			s.emitOutbox(func(e Event) { s.emit(ctx, e) })
+			s.emitOutbox(nil, func(e Event) { s.emit(ctx, e) })
 		case <-s.watchPoke:
 			// Between connections: the next listing tracks it.
 			s.dropStaleRead(nil)

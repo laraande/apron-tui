@@ -113,6 +113,8 @@
 //   - upload.go: the file of a post, and its write once the post's result
 //     gives the address: what runs, what ended, and how they stop. Each
 //     write runs on a goroutine of its own.
+//   - followed.go: the writes that ended badly, followed in their message's
+//     snapshots, and the deletion of a message they left empty.
 //   - previews.go: a server's image previews (HasPreview, FetchPreview,
 //     FetchPicture), fetched one at a time. A fetch runs on its caller's goroutine, not on
 //     the session loop, and the order of the asks has its own mutex.
@@ -225,7 +227,9 @@
 //     RemoveMember, EditMessage, MoveMessage and DeleteMessage. The outbox
 //     survives a reconnect, and Adopt moves it from a session that has
 //     ended to a new one. DropOutbox (upload.go) drops what no new session
-//     adopts, and closes the files its posts hold.
+//     adopts, and closes the files its posts hold. DeleteEmptied
+//     (followed.go) adds the one write the user does not ask for: the
+//     deletion of a message left empty, which OutboxChanged.Due offers.
 //   - A queue of functions the loop runs, 16 deep, for one-off asks.
 //     SetMute, SetStatus, Retry, ReadRoom, AskCommands, AskNotJoined,
 //     AskThreads and AskRoom answer false when it is full; LoadOlder, LoadNewer and LoadGap drop the ask

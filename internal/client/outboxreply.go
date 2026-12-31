@@ -53,6 +53,8 @@ func (l *loop) outboxReplyLocked(id string, res jsontext.Value, err error, after
 		ob.entries = slices.Delete(ob.entries, i, i+1)
 	} else if !l.replyError(i, e, prev, err) {
 		return true
+	} else {
+		ob.dropCleanups() // M4.2a8, B10
 	}
 	if e.ownJoin() && e.user == ob.user && !e.retryAt.IsZero() {
 		ob.join(e.queue()).until = e.retryAt // the join a write sends waits too

@@ -111,6 +111,9 @@ type Message struct {
 	// reply_to. Only a delivered message is a row of a pane (N25); a
 	// snapshot that arrived only embedded is what a reply quote shows.
 	Delivered bool
+	// Live is the era in which the winning snapshot last came as a message
+	// notification (MarkLive); 0 for none.
+	Live uint64
 	// Moved is true once the message was seen in two rooms, or a snapshot
 	// carried prev_room_id (§4.4 move). Trim remembers only moved messages.
 	Moved bool
@@ -308,6 +311,16 @@ func movedSize(t trimmed) int64 { return movedCost + int64(len(t.room)) }
 // a tombstone replaces a non-tombstone (§4.4 redaction).
 func wins(newLog LogID, newDel bool, oldLog LogID, oldDel bool) bool {
 	return newLog > oldLog || (newLog == oldLog && newDel && !oldDel)
+}
+
+// MarkLive notes that the snapshot lg of message id came as a message
+// notification in era, a number of the caller's that grows when what came
+// before no longer counts as live. It does nothing where the store holds
+// another snapshot, or none: an older or a newer one says nothing of this.
+func (s *Store) MarkLive(id, lg LogID, era uint64) {
+	if m := s.msgs[id]; m != nil && m.Log == lg {
+		m.Live = era
+	}
 }
 
 // Message returns the winning snapshot of a message.

@@ -53,6 +53,10 @@ type SaveInfo struct {
 	// From is the room whose queue it waits in: the room the message was
 	// in when the save was made (B2), which the UI routes its row by.
 	From string
+	// Cleanup marks the deletion of a message left empty by a file's write
+	// (DeleteEmptied; slice M4.2a8): the client's own, not asked for by the
+	// user. It never shows as failed, and is counted nowhere (B10).
+	Cleanup bool
 }
 
 // EditMessage adds an edit of base's text, and optionally its mentions
@@ -86,6 +90,7 @@ func (s *Session) editMessage(base store.Message, text string, mentions *[]strin
 		return 0, err
 	}
 	return s.addWith(&entry{reqID: proto.NewRequestID()}, func(ob *outbox, e *entry) {
+		ob.keep(w.id) // M4.2a8, B9
 		// An earlier edit of the message still in the outbox and not
 		// failed may make a newer snapshot: its text is no change for this
 		// one (found by the code review). A failed one makes none, and the
@@ -125,6 +130,9 @@ func (s *Session) deleteMessage(base store.Message, joins bool) (uint64, error) 
 	if err != nil {
 		return 0, err
 	}
+	s.ob.mu.Lock()
+	s.ob.keep(w.id) // M4.2a8, B9
+	s.ob.mu.Unlock()
 	if !joins {
 		return s.enqueueMeasured(w)
 	}
@@ -168,6 +176,9 @@ type saveWrite struct {
 	// baseMsg is the base snapshot, which only enqueueMeasured's build with
 	// a nil state reads, to measure the frame.
 	baseMsg store.Message
+	// cleanup marks a deletion of a message left empty (DeleteEmptied);
+	// nil for one the user asked for.
+	cleanup *cleanup
 }
 
 type saveParams struct {
@@ -182,8 +193,9 @@ func (saveWrite) method() string  { return proto.MethodMessage }
 func (w saveWrite) queue() string { return w.room }
 func (saveWrite) creates() bool   { return false }
 
-// joinsFirst: an edit and a deletion join first, a move does not (M3.10k2).
-func (w saveWrite) joinsFirst() bool { return w.kind != SaveMove }
+// joinsFirst: an edit and a deletion join first, a move does not (M3.10k2),
+// nor does a cleanup, which never joins (M4.2a8, B8).
+func (w saveWrite) joinsFirst() bool { return w.kind != SaveMove && w.cleanup == nil }
 
 func (w saveWrite) joinFailed(done *JoinFailed) joinEnd {
 	done.Edit = done.Edit || w.kind == SaveEdit
@@ -287,6 +299,10 @@ func (w saveWrite) check(st *sessionState) verdict {
 	if w.applied(m) {
 		return holds
 	}
+	// M4.2a8, B7: a cleanup leaves a message alone that is no longer empty.
+	if c := w.cleanup; c != nil && !readSight(m.Raw, c.embed).due(c.started) {
+		return holds
+	}
 	switch w.kind {
 	case SaveDelete:
 		return sendIt // never changed meanwhile: the newest action wins
@@ -378,7 +394,7 @@ func (e *entry) save() (saveWrite, bool) {
 
 // view fills the Save of an OutboxEntry for e's save.
 func (w saveWrite) view(v *OutboxEntry) {
-	v.Save = &SaveInfo{Kind: w.kind, Message: w.id, Text: w.text, Mentions: slices.Clone(w.mentions), Room: w.dest, From: w.room}
+	v.Save = &SaveInfo{Kind: w.kind, Message: w.id, Text: w.text, Mentions: slices.Clone(w.mentions), Room: w.dest, From: w.room, Cleanup: w.cleanup != nil}
 }
 
 // capability: B6, as N146's.

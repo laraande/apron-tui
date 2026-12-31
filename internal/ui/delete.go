@@ -368,7 +368,8 @@ func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow
 		o.words, o.st = "rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now), stWarn
 		o.offer(g.sep, discardKey)
 	case e.Stalled:
-		o.words, o.st, o.retry, o.attention = "no reply yet", stWarn, true, true
+		// M4.2a8, B10: the status bar says nothing of a cleanup.
+		o.words, o.st, o.retry, o.attention = "no reply yet", stWarn, true, !e.Save.Cleanup
 		o.offer(g.sep, retryKey, discardKey)
 	default:
 		o.words = "deleting" + g.ell

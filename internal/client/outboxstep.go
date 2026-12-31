@@ -74,7 +74,7 @@ func (l *loop) outboxStep() {
 		l.write(e)
 	}
 	l.armOutbox(now)
-	l.s.emitOutbox(l.emit)
+	l.s.emitOutbox(l, l.emit)
 }
 
 // An outcome is what step found for a queue's head; writable applies it.
@@ -138,7 +138,16 @@ func (l *loop) writable(now time.Time) []*entry {
 			continue
 		}
 		seen[q] = true
-		switch o := l.step(e, now); o.kind {
+		o := l.step(e, now)
+		if o.kind == outFail && e.cleanup() {
+			// M4.2a8, B10: a cleanup that can't go is removed, and never
+			// fails: nothing is said and nothing waits behind it.
+			o.kind = outDone
+			if e.state == Sending {
+				ob.forget = append(ob.forget, e.reqID)
+			}
+		}
+		switch o.kind {
 		case outSend:
 			todo = append(todo, e)
 		case outJoin:
@@ -197,7 +206,7 @@ func (l *loop) step(e *entry, now time.Time) outcome {
 // queuedSteps are the steps of a queued or unconfirmed head, in §5.4's
 // order.
 var queuedSteps = [...]func(*loop, *entry, time.Time) outcome{
-	(*loop).stepReady, (*loop).stepCapability, (*loop).stepJoin, (*loop).stepSetsState, (*loop).stepHold,
+	(*loop).stepReady, (*loop).stepCapability, (*loop).stepJoin, (*loop).stepCleanup, (*loop).stepSetsState, (*loop).stepHold,
 	(*loop).stepCheck, (*loop).stepExpire, (*loop).stepRebuild, (*loop).stepBuild,
 }
 

@@ -63,8 +63,11 @@ apps use for editing.
    other two.
 7. **Deleting a message asks first**, since it cannot be undone. Dropping an
    unsent one does not ask: nobody else has seen it. Nor does discarding a
-   failed upload's red row: its message stays. Nor does cancelling a running
-   upload: the file can be sent again.
+   failed upload's red row: that deletes no message. Nor does cancelling a
+   running upload: the file can be sent again. A message that a failed or
+   cancelled upload left with no text and no file is deleted without asking:
+   no text and no file is lost with it, only what others added to it, such as
+   reactions.
 
 ## Writing
 

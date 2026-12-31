@@ -277,15 +277,19 @@ func (m *Shell) dropOtherUsers(i int, srv Server, o SignInOutcome) string {
 		return ""
 	}
 	m.dropUploads(i, s.session) // M4.2a4, B20
-	n, was, maybe := len(s.outbox), s.youID, 0
+	n, was, maybe := 0, s.youID, 0
 	for _, e := range s.outbox {
+		if isCleanup(e) {
+			continue // M4.2a8, B10: not named
+		}
+		n++
 		if e.MayBePosted {
 			maybe++
 		}
 	}
 	// The commands' notes go with their entries: a name write left
 	// noted would keep nameWaits true (N142).
-	s.session, s.outbox, s.cmds, s.agreed = nil, nil, nil, nil
+	s.session, s.outbox, s.cmds, s.agreed, s.due = nil, nil, nil, nil, nil
 	s.saveBases, s.saveBodies, s.saveMoves, s.discarded, s.homes = nil, nil, nil, nil, nil // the new session's keys start again
 	// What the shell said of them goes too: the new session's keys start
 	// from 1 again.
@@ -374,7 +378,7 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	m.dropViewPicture(i) // M3.12e1, B15: the session is replaced
 	s.session, s.problem, s.askInsecure = srv.Session, srv.Problem, false
 	if srv.Session != nil {
-		m.setUploads(i, nil) // M4.2a6, B4: the old session's writes ended with it
+		m.setUploads(i, nil, nil) // M4.2a6, B4: the old session's writes ended with it
 	}
 	// What an adopted outbox holds, its first event shows; with none adopted
 	// the keys start again.

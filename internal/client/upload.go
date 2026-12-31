@@ -84,6 +84,10 @@ type UploadEnd struct {
 	// Taken says that the request was sent and the connection had taken the
 	// whole file (B7): without an answer the server may have it.
 	Taken bool
+	// Came says that the message's snapshot already showed the file as the
+	// write's end was told (M4.2a8, B4): there is nothing to report of a
+	// failure. False for a 2xx, whose write is not followed.
+	Came bool
 }
 
 // uploadStopWait is the longest the end of a session waits for its stopped
@@ -97,6 +101,8 @@ type upload struct {
 	cancel   context.CancelFunc // stops this write alone
 	// cancelled is set by CancelUpload, under the outbox's lock.
 	cancelled bool
+	// user is whose entry the post was as its result came (followed.user).
+	user string
 }
 
 // end is u as it ended with err. The outbox's lock is held.
@@ -108,9 +114,10 @@ func (u *upload) end(err error) UploadEnd {
 // CancelUpload stops the running write of the entry key, and reports whether
 // one runs (M4.2a3, B4, B10): false for a key that has none, or whose write
 // has ended. The write ends as any does, its UploadEnd saying that it was
-// cancelled. Nothing is sent for it (§4.8.3): the request ends, and the
-// message stays as the server leaves it (N109). It may be called from any
-// goroutine.
+// cancelled. The cancel itself sends nothing (§4.8.3, N109): the request
+// ends. The write is then followed as a failed one is (followed.go): the
+// deletion of a message it left empty may come in OutboxChanged.Due. It may
+// be called from any goroutine.
 func (s *Session) CancelUpload(key uint64) bool {
 	ob := &s.ob
 	ob.mu.Lock()
@@ -163,6 +170,7 @@ func (s *Session) DropOutbox() bool {
 		}
 	}
 	ob.entries, ob.dirty, ob.gone = nil, true, true
+	ob.followed, ob.kept, ob.due, ob.came = nil, nil, nil, nil // M4.2a8, B11
 	return true
 }
 
@@ -194,10 +202,10 @@ func (l *loop) startUpload(e *entry, messageID string, res jsontext.Value) {
 	if i := slices.IndexFunc(r.Embeds, func(w proto.WriteEmbed) bool { return w.Kind == "upload" }); i >= 0 {
 		w = r.Embeds[i]
 	}
-	u := &upload{Upload: Upload{Key: e.key, RoomID: e.post.RoomID, MessageID: messageID, EmbedID: w.ID, Name: title(meta.Name), Size: meta.Size}}
+	u := &upload{Upload: Upload{Key: e.key, RoomID: e.post.RoomID, MessageID: messageID, EmbedID: w.ID, Name: title(meta.Name), Size: meta.Size}, user: e.user}
 	ob := &s.ob
 	if w.WriteURL == "" {
-		ob.uploaded = append(ob.uploaded, u.end(safeget.ErrNoWriteURL))
+		ob.finish(u, safeget.ErrNoWriteURL)
 		closeApart(f)
 		return
 	}
@@ -222,7 +230,7 @@ func (s *Session) uploadEnded(u *upload, err error) {
 	i := slices.Index(ob.uploads, u)
 	if i >= 0 {
 		ob.uploads = slices.Delete(ob.uploads, i, i+1)
-		ob.uploaded = append(ob.uploaded, u.end(err))
+		ob.finish(u, err)
 		ob.dirty = true
 	}
 	ob.mu.Unlock()
@@ -260,7 +268,7 @@ func (s *Session) stopUploads(ctx context.Context) {
 			ob.mu.Lock()
 			defer ob.mu.Unlock()
 			for _, u := range ob.uploads {
-				ob.uploaded = append(ob.uploaded, u.end(context.Canceled))
+				ob.finish(u, context.Canceled)
 				ob.dirty = true
 			}
 			ob.uploads = nil
