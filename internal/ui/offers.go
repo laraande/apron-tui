@@ -163,14 +163,14 @@ func (m *Shell) retryOffer(l *offerList, it *item) {
 		i := m.cur.srv
 		if o.blocked {
 			// M4.1e4, B9: refused for now, for what its queue holds.
-			l.add(actRetry, "retry", m.retryRefusal(gaRetryPost), func() *refusal { return m.queueRefusal(i, o.e) })
+			l.add(actRetry, "retry", m.retryRefusal(gaRetryPost), func() *refusal { return m.queueRefusal(i, o) })
 			return
 		}
 		if !o.retry {
 			return
 		}
 		x := offer{act: actRetry, words: o.does("R", "retry"), refused: checks{
-			m.retryRefusal(gaRetryPost), func() *refusal { return m.headWaits(i, o.e) }}}
+			m.retryRefusal(gaRetryPost), func() *refusal { return m.headWaits(i, o) }}}
 		if strings.HasPrefix(x.words, "in ") {
 			// B2: `Enter retry in 5s` is shown while the press is waited out.
 			x.note = "waited out"
@@ -267,7 +267,7 @@ func (m *Shell) messageOffers(l *offerList, it *item) {
 		l.add(actReact, "react", m.reactChecks(it)...)
 	}
 	out := m.selOut()
-	if it.onServer() || it.out != nil && !it.out.sent && it.out.e.Save == nil && it.out.e.React == nil && !isCommandEntry(it.out.e) {
+	if it.onServer() || it.out != nil && !it.out.sent && it.out.e.Save == nil && it.out.e.React == nil && !isCommandEntry(it.out.e) && !isThreadEntry(it.out.e) {
 		l.add(actThreadFrom, "start a thread", m.threadChecks(it)...)
 	}
 	switch {
@@ -469,6 +469,8 @@ func linkRefusal(it *item) *refusal {
 		return goodRefusal("a failed upload has no link") // M4.2a7, B11; M4.2a3, B6
 	case it.echo != nil || it.out != nil && !it.out.sent && isCommandEntry(it.out.e):
 		return goodRefusal("a command has no link")
+	case it.out != nil && !it.out.sent && isThreadEntry(it.out.e):
+		return goodRefusal("a new thread has no link")
 	case it.out != nil && (it.out.sent || aboutID(it.out.e) != 0):
 		return nil
 	case it.out != nil:
@@ -500,7 +502,7 @@ func (m *Shell) placeOffers(l *offerList, it *item) {
 		})
 		l.add(actMarkRead, "mark read", func() *refusal { return m.peekRefused(gaMarkRead) })
 		return
-	case it.uploadGoes() || it.out != nil && !it.out.sent && (it.out.e.Save != nil || !isCommandEntry(it.out.e)):
+	case it.uploadGoes() || it.out != nil && !it.out.sent && (it.out.e.Save != nil || !isCommandEntry(it.out.e) && !isThreadEntry(it.out.e)):
 		// M4.2a7, B11: a failed upload's row as a failed edit's (M4.2a3, B6).
 		l.add(actMove, "move", func() *refusal { return nowRefusal("not sent" + m.glyphs().dash + "d discards it") })
 	case it.out != nil:

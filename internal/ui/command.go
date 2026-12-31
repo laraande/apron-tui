@@ -45,12 +45,16 @@ type cmdNote struct {
 	bar    *barNotice
 	open   bool // sent from a room open to read (slice M3.10i)
 	needed bool // it failed or stalled: it keeps its row (noteNeedy)
+	rowed  bool // a new thread that waited: it keeps its row (noteWaiting)
 	// room is how the log names its room, taken when the command was
 	// queued (M3.1b4, B1); answer is what the server said while it was
 	// written (B5, B6, B8).
 	room   sanitize.Safe
 	answer cmdAnswer
 	thread bool // a /thread's (M3.7a1)
+	// from is the room a new thread was typed in, whose pane has its row
+	// while the room it is made under is not joined or open (rowRoom).
+	from string
 	// link: the reply a thread made by `t` opens with (M3.7a4, B2).
 	link *replyDraft
 }

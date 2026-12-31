@@ -110,7 +110,8 @@ func (m *Shell) queueThread(i int, r *room, title, line string, link *replyDraft
 	}
 	parent, private := m.threadParent(i, r)
 	n := client.NewRoom{Parent: parent, Private: private, RoomFields: client.RoomFields{Title: &title}}
-	note := cmdNote{room: m.threadName(i, parent, title), create: true, private: private, thread: true, link: link}
+	note := cmdNote{room: m.threadName(i, parent, title), create: true, private: private, thread: true, link: link,
+		from: r.id, open: m.peeking(roomRef{i, r.id})}
 	return m.queueCreate(i, n, note, line)
 }
 

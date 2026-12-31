@@ -163,7 +163,11 @@ func skRows() []skRow {
 		})),
 		entry("queued", skPost(client.Queued, nil)),
 		entry("sending", skPost(client.Sending, nil)),
-		entry("held", skPost(client.Queued, func(e *client.OutboxEntry) { e.Held = true })),
+		{"held", func(_ *testing.T, m *Shell, room string) {
+			skView(m, room)
+			e := skPost(client.Queued, func(e *client.OutboxEntry) { e.Held = true })(room)
+			feed(m, outboxOf(withHolder(e)...))
+		}, func(it *item) bool { return it.out != nil && it.out.e.Key == 7 }},
 		entry("no reply", skPost(client.Sending, func(e *client.OutboxEntry) {
 			e.Written, e.NoReply, e.Stalled = paneNow.Add(-30*time.Second), true, true
 		})),

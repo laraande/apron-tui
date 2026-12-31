@@ -427,7 +427,7 @@ func TestReactPendingRows(t *testing.T) {
 		{"offline", reactEntry(1, client.Queued, []string{"👍"}, nil), "adding 👍… (offline)", "d discard", true},
 		{"maybe", maybe, "removing 👍… — it may have been removed already", "d discard", false},
 		{"stalled", stalled, "adding 👍: no reply yet", "R retry · d discard", false},
-		{"held", held, "waiting for the message above", "R retry the one above · d discard", false},
+		{"held", held, "adding 👍: waiting for your /leave", "R retry the one it waits for · d discard", false},
 		{"rate limited", rate, "rate limited — sending again", "d discard", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -437,7 +437,13 @@ func TestReactPendingRows(t *testing.T) {
 			} else {
 				m.servers[0].state = client.Backoff
 			}
-			feed(m, outboxOf(tc.e))
+			if tc.e.Held {
+				// Behind a /leave with no reply, which has no row.
+				leave := client.OutboxEntry{Method: proto.MethodRoomLeave, Room: "general", State: client.Sending}
+				feed(m, outboxOf(leave, tc.e))
+			} else {
+				feed(m, outboxOf(tc.e))
+			}
 			keys(m, "up")
 			rows := strings.Split(plainScreen(m), "\n")
 			found := false
@@ -594,10 +600,10 @@ func TestReactBottomRow(t *testing.T) {
 		words string
 	}{
 		{rate, "adding 👍 to a message no longer loaded — rate limited — sending again"},
-		{held, "adding 👍 to a message no longer loaded — waiting for the message above"},
+		{held, "adding 👍 to a message no longer loaded: waiting for the message above"},
 		{stalled, "adding 👍 to a message no longer loaded: no reply yet"},
 	} {
-		feed(m, outboxOf(tc.e))
+		feed(m, outboxOf(withHolder(tc.e)...))
 		if !strings.Contains(plainScreen(m), tc.words) {
 			t.Errorf("no %q:\n%s", tc.words, plainScreen(m))
 		}

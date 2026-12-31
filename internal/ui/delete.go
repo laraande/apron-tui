@@ -315,6 +315,17 @@ func (m *Shell) otherBlocks(i int, e client.OutboxEntry) bool {
 	return false
 }
 
+// doing is what the row of save e of server i says is being done.
+func (m *Shell) doing(i int, e client.OutboxEntry) string {
+	switch e.Save.Kind {
+	case client.SaveDelete:
+		return "deleting"
+	case client.SaveMove:
+		return "moving to " + m.moveName(i, e) // M3.5a4, B6
+	}
+	return "saving"
+}
+
 // deleteRowOf is the row of a delete, entry e of server i (B5-B7), as
 // saveRowOf gives an edit's: its words, style and the keys it offers. It
 // never offers `e`: a delete has no text to edit. A move's row (M3.5a4,
@@ -371,15 +382,15 @@ func (m *Shell) deleteRowOf(i int, e client.OutboxEntry, now time.Time, o outRow
 	case waiting:
 		o.words, o.st = "rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now), stWarn
 		o.offer(g.sep, discardKey)
+	case e.Held:
+		o.words = m.doing(i, e) + ": " + o.waits
+		o.offer(g.sep, discardKey)
 	case e.Stalled:
 		// M4.2a8, B10: the status bar says nothing of a cleanup.
-		o.words, o.st, o.retry, o.attention = "no reply yet", stWarn, true, !e.Save.Cleanup
+		o.words, o.st, o.retry, o.attention = m.doing(i, e)+": no reply yet", stWarn, true, !e.Save.Cleanup
 		o.offer(g.sep, retryKey, discardKey)
 	default:
-		o.words = "deleting" + g.ell
-		if e.Save.Kind == client.SaveMove {
-			o.words = "moving to " + m.moveName(i, e) + g.ell // M3.5a4, B6
-		}
+		o.words = m.doing(i, e) + g.ell
 		if e.State == client.Queued && s.state != client.Live && s.state != client.Listing {
 			o.words += " (offline)"
 		}

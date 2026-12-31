@@ -93,6 +93,18 @@ func behind(key uint64) client.OutboxEntry {
 	return e
 }
 
+// withHolder is e, a held one behind a post with no reply that holds it.
+func withHolder(e client.OutboxEntry) []client.OutboxEntry {
+	if !e.Held {
+		return []client.OutboxEntry{e}
+	}
+	head := stalledPost(0)
+	if room := entryRoom(e); room != "" {
+		head.Post.RoomID = room
+	}
+	return []client.OutboxEntry{head, e}
+}
+
 func stalledPost(key uint64) client.OutboxEntry {
 	e := post(key, "stalled", client.Sending)
 	e.Stalled, e.NoReply = true, true
@@ -435,7 +447,7 @@ func TestRowMenuRows(t *testing.T) {
 	var b strings.Builder
 	cases := rowCases()
 	for _, name := range slices.Sorted(maps.Keys(cases)) {
-		m, _ := queueShell(cases[name])
+		m, _ := queueShell(withHolder(cases[name])...)
 		selectKey(t, m, 5)
 		m.openMsgMenu(true)
 		fmt.Fprintf(&b, "%s: %s\n", name, strings.Join(menuWords(m), ", "))
@@ -535,10 +547,10 @@ func TestRowMenuRetryWords(t *testing.T) {
 		want string
 	}{
 		{"no reply", []client.OutboxEntry{stalledPost(1)}, "Try again"},
-		{"held", []client.OutboxEntry{behind(1)}, "Try the one above again"},
+		{"held", []client.OutboxEntry{stalledPost(0), behind(1)}, "Try the one above again"},
 		{"made as another", []client.OutboxEntry{theirsFailed(1)}, "Send as @lars"},
 		{"another in the queue", []client.OutboxEntry{mineFailed(1), theirsFailed(2)}, "Try all again as @lars"},
-		{"held behind another", []client.OutboxEntry{behind(1), theirsFailed(2)}, "Send the one above as @lars"},
+		{"held behind another", []client.OutboxEntry{stalledPost(0), behind(1), theirsFailed(2)}, "Send the one above as @lars"},
 	} {
 		m, _ := queueShell(tc.es...)
 		selectKey(t, m, 1)
@@ -547,14 +559,14 @@ func TestRowMenuRetryWords(t *testing.T) {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
 		}
 	}
-	m, _ := queueShell(behind(1), mineFailed(2))
+	m, _ := queueShell(stalledPost(0), behind(1), mineFailed(2))
 	selectKey(t, m, 1)
 	keys(m, "enter")
-	feed(m, outboxOf(behind(1), theirsFailed(2)))
+	feed(m, outboxOf(stalledPost(0), behind(1), theirsFailed(2)))
 	if got := menuWords(m)[0]; got != "Send the one above as @lars" {
 		t.Errorf("changed: %q", got)
 	}
-	feed(m, outboxOf(behind(1)))
+	feed(m, outboxOf(stalledPost(0), behind(1)))
 	if got := menuWords(m)[0]; got != "Try the one above again" {
 		t.Errorf("changed back: %q", got)
 	}
@@ -680,7 +692,7 @@ func TestRowMenuRefusals(t *testing.T) {
 
 	// Left out: what a retry never sends again.
 	for _, name := range []string{"edit, changed", "deletion, made as another", "reaction, made as another", "reaction, changed", "far reaction, failed", "edit, held"} {
-		m, _ := queueShell(rowCases()[name])
+		m, _ := queueShell(withHolder(rowCases()[name])...)
 		selectKey(t, m, 5)
 		keys(m, "enter")
 		if got := menuWords(m); slices.ContainsFunc(got, func(w string) bool { return menuRank(w) == 1 }) {

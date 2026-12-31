@@ -67,6 +67,7 @@ func TestCommandRowStates(t *testing.T) {
 	gone.Failure, gone.MayBePosted = &client.Failure{Cause: client.NoCommands}, true
 	stalled := written(command(5, "/kick @fay", client.Sending), now)
 	stalled.Stalled = true
+	feed(m, outboxOf(withHolder(held)...))
 	for _, tc := range []struct {
 		e      client.OutboxEntry
 		words  string

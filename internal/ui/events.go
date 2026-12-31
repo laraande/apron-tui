@@ -301,6 +301,7 @@ func (m *Shell) connState(i int, ev client.StateChanged) {
 		s.liveEnd = m.clock()
 	}
 	s.state = ev.State
+	s.noteNeedy(m.clock()) // a drop may give a waiting thread its row
 	s.signedOut = ev.State == client.SignedOut
 	if s.signedOut {
 		// B4 (the user, 2026-12-13, on the M2.4e3 code review): the

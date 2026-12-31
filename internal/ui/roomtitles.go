@@ -22,9 +22,10 @@ import (
 // textHasHash reports a text that may hold a `#room_id`: one with a `#`,
 // or in markdown one with an `&`, which a character reference turns into a
 // `#` as drawn (B15). A command's row, as its echo (echoLines), has no room
-// style and no title: it is no message's or notice's text (B11).
+// style and no title: it is no message's or notice's text (B11). Nor has a
+// waiting thread's: its title is drawn as it will be created.
 func textHasHash(it *item) bool {
-	if it.m.Body == nil || it.out != nil && isCommandEntry(it.out.e) {
+	if it.m.Body == nil || it.out != nil && (isCommandEntry(it.out.e) || isThreadEntry(it.out.e)) {
 		return false
 	}
 	t, md := bodyText(it.m.Body)

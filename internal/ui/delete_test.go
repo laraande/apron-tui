@@ -402,7 +402,7 @@ func TestDeleteWaitingRows(t *testing.T) {
 			e := delOf(1, client.Sending)
 			e.Stalled = true
 			return e
-		}, "no reply yet", "R retry · d discard"},
+		}, "deleting: no reply yet", "R retry · d discard"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _, _ := delShell(Options{}, 160, 30)
@@ -554,7 +554,7 @@ func TestDeleteWithoutMessage(t *testing.T) {
 	st.Stalled = true
 	feed(m, outboxOf(st))
 	keys(m, "up")
-	if o := m.selOut(); o == nil || o.keys != "d discard" || o.retry || o.edit || o.words != "no reply yet" {
+	if o := m.selOut(); o == nil || o.keys != "d discard" || o.retry || o.edit || o.words != "deleting: no reply yet" {
 		t.Errorf("stalled: selected %+v", o)
 	}
 }

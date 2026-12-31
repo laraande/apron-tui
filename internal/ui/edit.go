@@ -247,12 +247,12 @@ func (m *Shell) openEdit(it *item, saves []client.OutboxEntry) tea.Cmd {
 }
 
 // upEdit is Up in an empty input with up_edits_last (M3.5a3, B10): it acts
-// on your newest row of the loaded view, tombstones, saves and reactions
-// skipped: an unsent post is edited and resent as `e` on its row does, a message as
-// `e` does; a posted row the view lacks is one `e` offers nothing on. It
-// says whether it did: with no such row, one `e` would refuse, or a row
-// the input's `↑ retry or discard` hint points at, Up enters selection
-// mode as now, saying nothing.
+// on your newest row of the loaded view, tombstones, saves, reactions,
+// commands and new threads skipped: an unsent post is edited and resent as
+// `e` on its row does, a message as `e` does; a posted row the view lacks is
+// one `e` offers nothing on. It says whether it did: with no such row, one
+// `e` would refuse, or a row the input's `↑ retry or discard` hint points at,
+// Up enters selection mode as now, saying nothing.
 func (m *Shell) upEdit() (tea.Cmd, bool) {
 	if !m.opts.UpEditsLast || m.edit != nil || m.welcome || m.top() != modeInput {
 		return nil, false
@@ -270,7 +270,7 @@ func (m *Shell) upEdit() (tea.Cmd, bool) {
 			if o.sent {
 				return nil, false // posted, the view lacks it: `e` offers nothing
 			}
-			if o.e.Save != nil || o.e.React != nil || isCommandEntry(o.e) {
+			if o.e.Save != nil || o.e.React != nil || isCommandEntry(o.e) || isThreadEntry(o.e) {
 				continue
 			}
 			if !o.edit {
@@ -658,13 +658,16 @@ func (m *Shell) saveRowOf(i int, e client.OutboxEntry, now time.Time, o outRow) 
 	case waiting:
 		o.words, o.st = "rate limited"+g.dash+"sending again "+m.untilWords(e.RetryAt, now), stWarn
 		o.offer(g.sep, discardKey)
+	case e.Held:
+		o.words = m.doing(i, e) + ": " + o.waits
+		o.offer(g.sep, discardKey)
 	case e.Stalled:
-		o.words, o.st, o.retry, o.attention = "no reply yet", stWarn, true, true
+		o.words, o.st, o.retry, o.attention = m.doing(i, e)+": no reply yet", stWarn, true, true
 		o.offer(g.sep, retryKey, discardKey)
 	default:
-		// Queued, held behind an unsent post, written: the server's text
-		// stays until its snapshot (B10).
-		o.words = "saving" + g.ell
+		// Queued, written: the server's text stays until its snapshot
+		// (B10).
+		o.words = m.doing(i, e) + g.ell
 		if e.State == client.Queued && s.state != client.Live && s.state != client.Listing {
 			o.words += " (offline)"
 		}
