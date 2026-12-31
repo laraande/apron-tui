@@ -147,7 +147,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/789">#789</a></p><ul><li><b>Code review</b> (7 findings, all fixed): a golden file had an apostrophe in its name, which Go doesn&#39;t allow in a module, so <code>go install …@version</code> would have failed; the guide&#39;s advice was wrong for a symlink, for a closed folder above, …</li><li><b>Security review:</b> no findings.</li><li><b>Re-check of the fixes</b> (1 finding, fixed): the guide didn&#39;t cover the broken entry.</li><li><b>Second code review</b> (6 findings, all minor).</li><li><b>After the rebase onto main:</b> #782 had added a type with the same name as one here (<code>FolderError</code>), so the two did not build together.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>86 runs: 75 passed, <span class="bad">3 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52858615327">main</a>; test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52849955337">main</a>; hooktest, ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52813784566">fix/tools-state-folder</a>), 5 cancelled, 3 running · median 4 min</dd>
-  <dt>CodeQL</dt><dd>85 runs: 83 passed, 2 running · median 2 min</dd>
+  <dt>CodeQL</dt><dd>85 runs: 85 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>10 runs: 10 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 7 min, longest 8 h 17 min (<a href="https://github.com/laraande/apron-tui/pull/767">#767</a>)</dd>
  </dl>
@@ -608,7 +608,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/210">#210</a></p><ul><li><b>Code review</b>, important: (1) docs/HANDCHECK.md said the hand-check runner always comes from <code>main</code>; only publishing enforces that, and <code>RUNNER=pr</code> runs the PR&#39;s own.</li><li><b>Code review</b>, nits (C3–C11): the <code>/add-server</code> follow-ups held a spec bug filed as a chore (split into a Bugs entry, the maintainer&#39;s choice); the chain entry credited the ruleset to #190; CHAIN.md linked the chain entry by its old tit…</li><li><b>Code review</b>, description: nine unexplained terms above &#34;How it was tested&#34;; rewritten.</li><li><b>Security review</b>: no findings (no private data; review rules only made stricter; changed security claims checked against the code).</li><li><b>Re-check</b> of the fix commits: none.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>105 runs: 94 passed, <span class="bad">1 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/48928155041">chore/backlog-kind-field</a>), 10 cancelled · median 3 min</dd>
-  <dt>CodeQL</dt><dd>104 runs: 104 passed · median 2 min</dd>
+  <dt>CodeQL</dt><dd>105 runs: 105 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>4 runs: 3 passed, 1 cancelled · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 36 min, longest 16 h 51 min (<a href="https://github.com/laraande/apron-tui/pull/184">#184</a>)</dd>
  </dl>
