@@ -27,6 +27,17 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 			return nil
 		}
 	}
+	// M4.2b1, B22: a key meant for the question about a file that closed by
+	// itself does nothing.
+	if m.within(m.attachGone, settleTime) {
+		switch k {
+		case "y", "Y", "n", "N", "enter", "ctrl+j", "ctrl+c":
+			return nil
+		}
+	}
+	if k == "backspace" || k == "ctrl+h" {
+		m.backBefore, m.backAt = m.backAt, m.clock() // M4.2b1, B13
+	}
 	m.afterCR, m.justCR = m.justCR, false
 	// M4.1d2, B2: any key ends the wait after Ctrl+X.
 	waiting := !m.editorWait.IsZero() && m.within(m.editorWait, noticeFor)
@@ -372,6 +383,9 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	case actMouse:
 		return m.toggleMouse(), true // mouse.go, slice M2.4g B4
 	case actDeleteBack:
+		if cmd, ok := m.takeOff(); ok {
+			return cmd, true // M4.2b1, B13
+		}
 		m.deleteBack()
 		m.userEmptiedSlash()
 	case actHistory:

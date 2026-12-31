@@ -123,9 +123,10 @@ func (m *Shell) dropLink(ref roomRef) {
 // parkLink puts link, the link of a thread made by `t`, into the draft of
 // that thread, ref (M3.7a4, B2): the input when it is the thread's, else the
 // draft parked there. It never goes under something of yours (B7): text, a
-// reply, an edit or a title there, and the thread gets none.
+// reply, an edit, a title, or a file attached or looked at (M4.2b1, B11)
+// there, and the thread gets none.
 func (m *Shell) parkLink(ref roomRef, link *replyDraft) {
-	if link == nil {
+	if link == nil || m.attached[ref] != nil || m.attach != nil && m.attach.ref == ref {
 		return
 	}
 	if m.draftAt == ref {
@@ -230,8 +231,19 @@ func (m *Shell) replying() bool {
 	return m.reply != nil && !m.welcome && m.draftAt == m.cur && m.viewRoom(m.cur) != nil
 }
 
-// replyBarHeight is the rows the reply bar takes: one while replying.
+// replyBarHeight is the rows the reply bar takes: one while replying. Where
+// it and the attached file's row would leave the pane no row, the file's row
+// takes its place (M4.2b1, B10).
 func (m *Shell) replyBarHeight() int {
+	n := m.barRows()
+	if n > 0 && m.attachShown() && m.height-1-m.ruleRows()-m.inputHeight()-2-m.compHead() < 1 {
+		return 0
+	}
+	return n
+}
+
+// barRows is the rows of the bar above the input, were there room.
+func (m *Shell) barRows() int {
 	if m.slash != nil {
 		return 1 // the command line's bar (M4.1a2, B10)
 	}

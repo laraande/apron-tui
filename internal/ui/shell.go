@@ -436,8 +436,22 @@ type Shell struct {
 	// written, unsaid the writes that failed and are not said yet (upload.go,
 	// slice M4.2a4), and failed the red rows of failed writes, on all
 	// servers (uploadfail.go, slice M4.2a7).
-	look        *uploadLook
-	lookSeq     uint64
+	look    *uploadLook
+	lookSeq uint64
+	// attach is the pasted path being looked at, attachSeq counts them, and
+	// attached are the files of the rooms' drafts (attach.go, M4.2b1).
+	// attachGone: when its question closed by itself; attachTaken: the
+	// names of the files that another account's sign-in took off; backAt and
+	// backBefore: the last Backspace or Ctrl+H and the one before it
+	// (B13). statFile stands in for the open file's Stat in tests.
+	attach      *attachLook
+	attachSeq   uint64
+	attached    map[roomRef]*attachment
+	attachGone  time.Time
+	attachTaken []sanitize.Safe
+	backAt      time.Time
+	backBefore  time.Time
+	statFile    func(*os.File) (os.FileInfo, error)
 	uploadNotes map[replyCopyKey]*uploadNote
 	unsaid      []uploadFailure
 	failed      []*failedUpload
@@ -991,6 +1005,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.settleRooms()
 	cmd = tea.Batch(cmd, m.settleSlash(input)) // M4.1a2: before the drafts swap
 	cmd = tea.Batch(cmd, m.dropPaste())
+	cmd = tea.Batch(cmd, m.moveFile()) // M4.2b1, B11: before the drafts swap
 	if swapped, c := m.swapDraft(); swapped {
 		// The sidebar's window follows the new room's input height.
 		m.settleRooms()
@@ -1140,9 +1155,13 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 			// open one (slice M3.1c1, B1), also on a word it starts
 			// (slice M3.1c2, B1).
 			m.compPasted()
-			// A paste only inserts, bracketed or found by the burst rule
-			// (pasteTap), and more than 20 lines ask (paste.go; UX-9).
-			return m.paste(msg.Content)
+			// A paste, bracketed or found by the burst rule (pasteTap),
+			// inserts or attaches its file (attach.go, M4.2b1), and more
+			// than 20 lines ask (paste.go; UX-9).
+			return m.pasteInput(msg.Content)
+		}
+		if !m.welcome && !m.menuOpen() && (m.top() == modeSelection || m.top() == modeRooms) {
+			return m.sayAway(msg.Content) // M4.2b1, B21
 		}
 		if m.top() == modeConfirm {
 			// The question is open: this paste is left out, and the
@@ -1162,6 +1181,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		return m.pathRead(msg)
 	case uploadLookedMsg:
 		return m.uploadLooked(msg)
+	case attachLookedMsg:
+		m.attachLooked(msg)
 	case outTickMsg:
 		m.outTicking = false // Update asks for the next
 	case loadTickMsg:

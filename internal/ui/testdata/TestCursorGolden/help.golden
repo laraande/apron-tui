@@ -19,7 +19,7 @@
                     │   [1mEsc[m                           The text stays           │                    
                     │   [1mCtrl+R[m                        Input history            │                    
                     │   [1mTab[m                           Open the list, on a /, … │                    
-                    │   [1mBackspace[m[2m, [m[1mCtrl+H[m             Delete backward          │                    
+                    │   [1mBackspace[m[2m, [m[1mCtrl+H[m             Delete, or take file off │                    
                     │   [1m←[m                             Cursor left              │                    
                     │   [1m→[m                             Cursor right             │                    
                     │   [1mCtrl+A[m                        Start of the line        │                    

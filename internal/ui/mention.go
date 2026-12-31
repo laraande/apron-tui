@@ -228,23 +228,27 @@ func (m *Shell) mentionSpans(d []rune) []runSpan {
 }
 
 // commandWords are the first word of a draft d that starts with one `/`
-// (not `//`) and its first two words; "" and nil for any other draft.
+// (not `//`) and its first two words; "" and nil for any other draft. For a
+// line that looks like a path the first word is all of it (pathWordOf).
 func commandWords(d []rune) (name string, f2 []string) {
 	if len(d) == 0 || d[0] != '/' || len(d) > 1 && d[1] == '/' {
 		return "", nil
 	}
-	f := strings.Fields(string(d[:min(len(d), 4096)]))
-	if len(f) == 0 {
-		return "", nil
+	text := string(d[:min(len(d), 4096)])
+	f := strings.Fields(text)
+	name = f[0]
+	if looksLikePath(text) {
+		name = pathWordOf(text)
 	}
-	return f[0], f[:min(len(f), 2)]
+	return name, f[:min(len(f), 2)]
 }
 
 // lineSendsTokens reports whether a line whose command words are name and
 // f2 (commandWords; "" for a message) carries its mention tokens (B6): a
 // message, the caption of /upload (slice M4.2a4, B3), or a line sent to
-// the server as a command; no other line a local row runs in the client. mentionSpans and the `@` popup's personLine
-// (slice M3.3a2, B2) both ask it.
+// the server as a command; no other line a local row runs in the client, nor
+// one that looks like a path, which is not sent (M4.2b1, B23). mentionSpans
+// and the `@` popup's personLine (slice M3.3a2, B2) both ask it.
 func (m *Shell) lineSendsTokens(name string, f2 []string) bool {
-	return name == "" || name == "/upload" || !keptBack(name) && m.localRow(name, f2) == nil
+	return name == "" || name == "/upload" || !keptBack(name) && !looksLikePath(name) && m.localRow(name, f2) == nil
 }
