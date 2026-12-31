@@ -707,7 +707,7 @@ func TestAttachRowPlace(t *testing.T) {
 	pasteIn(t, m, d.dir+"/a-very-long-name-of-a-picture-from-a-phone.png")
 	rows := strings.Split(plainScreen(m), "\n")
 	n := len(rows)
-	if !strings.HasPrefix(rows[n-3], "▤ a-very-long") || !strings.Contains(rows[n-3], "(8 B)") || strings.Contains(rows[n-3], "Backspace") {
+	if !strings.HasPrefix(rows[n-3], "▤ a-very-long") || !strings.Contains(rows[n-3], "(8 B)") || strings.Contains(rows[n-3], "takes it off") {
 		t.Errorf("row %q", rows[n-3])
 	}
 	if m.bodyHeight() != before-1 {
@@ -893,16 +893,21 @@ func TestAttachBackspace(t *testing.T) {
 		m, _, d := attachShell(t, Options{}, 100, 30)
 		pasteIn(t, m, d.dir+"/shot.png")
 		keys(m, "a", "b")
-		keys(m, k, k, k, k)
+		// Held: a press every 90 ms.
+		for range 12 {
+			keys(m, k)
+			step(m, 90*time.Millisecond)
+		}
 		if string(m.draft) != "" || attachedName(m) == "" {
 			t.Fatalf("%s: held: draft %q, file %q", k, string(m.draft), attachedName(m))
 		}
-		step(m, 900*time.Millisecond)
+		// 299 ms after the last one.
+		step(m, 209*time.Millisecond)
 		keys(m, k)
 		if attachedName(m) == "" {
-			t.Fatalf("%s: the held key did not start the second again", k)
+			t.Fatalf("%s: the held key did not start the time again", k)
 		}
-		step(m, time.Second)
+		step(m, 300*time.Millisecond)
 		keys(m, k)
 		if attachedName(m) != "" || noteText(m) != "shot.png taken off" {
 			t.Errorf("%s: %q, bar %q", k, attachedName(m), noteText(m))
@@ -930,6 +935,82 @@ func TestAttachBackspace(t *testing.T) {
 		t.Errorf("look: bar %q", noteText(m))
 	}
 	d.closed(t, 0)
+}
+
+// C18 (B13): tapped every 400 ms from deleting text or spaces, Backspace
+// takes the file off, with no press lost (the user's try of M4.2b1).
+func TestAttachBackspaceTapped(t *testing.T) {
+	for _, k := range []string{"backspace", "ctrl+h"} {
+		for _, text := range []string{"ab", "  "} {
+			m, _, d := attachShell(t, Options{}, 100, 30)
+			pasteIn(t, m, d.dir+"/shot.png")
+			keys(m, typed(text)...)
+			for range len(text) {
+				keys(m, k)
+				step(m, 400*time.Millisecond)
+			}
+			if string(m.draft) != "" || attachedName(m) == "" {
+				t.Fatalf("%s, %q: draft %q, file %q", k, text, string(m.draft), attachedName(m))
+			}
+			keys(m, k)
+			if attachedName(m) != "" || noteText(m) != "shot.png taken off" {
+				t.Errorf("%s, %q: file %q, bar %q", k, text, attachedName(m), noteText(m))
+			}
+			d.closed(t, 0)
+		}
+	}
+}
+
+// C18 (B13): a press that a held key loses says so in the bar, in a narrow
+// one too, and other words during a look.
+func TestAttachBackspaceSays(t *testing.T) {
+	for _, tc := range []struct {
+		name                          string
+		o                             Options
+		file, look, fileShort, lookSh string
+	}{
+		{"unicode", Options{}, "press ⌫ again to take the file off", "press ⌫ again to stop attaching", "⌫ again takes it off", "⌫ again stops it"},
+		{"ascii", Options{ASCII: true, NoColor: true}, "press Backspace again to take the file off", "press Backspace again to stop attaching", "Backspace again takes it off", "Backspace again stops it"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			says := func(m *Shell, full, short string) {
+				t.Helper()
+				if noteText(m) != full {
+					t.Errorf("bar %q, want %q", noteText(m), full)
+				}
+				if got := barText(m, 100); !strings.Contains(got, full) {
+					t.Errorf("100 cells: %q", got)
+				}
+				if got := barText(m, 36); !strings.Contains(got, short) || strings.Contains(got, full) {
+					t.Errorf("36 cells: %q, want %q", got, short)
+				}
+			}
+			m, _, d := attachShell(t, tc.o, 100, 30)
+			pasteIn(t, m, d.dir+"/shot.png")
+			keys(m, "a", "backspace")
+			step(m, 90*time.Millisecond)
+			keys(m, "backspace")
+			if attachedName(m) == "" {
+				t.Fatal("the held key took the file off")
+			}
+			says(m, tc.file, tc.fileShort)
+
+			m, _, d = attachShell(t, tc.o, 100, 30)
+			msg := attachMsg(t, feed(m, tea.PasteMsg{Content: d.dir + "/shot.png"}))
+			keys(m, "a", "backspace")
+			step(m, 90*time.Millisecond)
+			keys(m, "backspace")
+			if m.attach == nil {
+				t.Fatal("the held key ended the look")
+			}
+			says(m, tc.look, tc.lookSh)
+			// The words go with the look.
+			m.Update(msg)
+			if attachedName(m) == "" || noteText(m) != "" {
+				t.Errorf("attached: file %q, bar %q", attachedName(m), noteText(m))
+			}
+		})
+	}
 }
 
 // C19, C25 (B14): Ctrl+Z right after the paste puts the path in its place.

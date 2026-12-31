@@ -32,8 +32,8 @@ const (
 	// path (B1).
 	maxPastedPath = 8 << 10
 	// backHeld: a Backspace this soon after another is a held key, which
-	// takes no file off (B13).
-	backHeld = time.Second
+	// takes no file off (B13). Taps come slower, a held key's repeats faster.
+	backHeld = 300 * time.Millisecond
 	// statWait is how long Enter waits for the size of the file (B18).
 	statWait = 100 * time.Millisecond
 )
@@ -44,7 +44,6 @@ const (
 	attachOneShort  = "one file a message"
 	attachAway      = "not attached: go back to the input first"
 	attachAwayShort = "not attached: input first"
-	attachHint      = "  Backspace takes it off"
 	attachHasFile   = "the input has a file already: send it or take it off first"
 	attachHasCmd    = "the input has a command: send it or clear it first"
 	attachTakenOff  = " taken off: you are signed in as another account now"
@@ -551,8 +550,8 @@ func (m *Shell) attachHeight() int { return b2i(m.attachShown()) }
 func (m *Shell) attachRow(w int) line {
 	f := m.attached[m.draftAt].file
 	row := sanitize.Line(m.fileMark() + sanitize.Line(f.Name).String() + " (" + fileSize(f.Size, false) + ")")
-	if row.Width()+sanitize.StringWidth(attachHint) <= w {
-		return line{sp(row, stPlain), glyph(attachHint, stFaint)}.fit(w)
+	if hint := "  " + m.glyphs().bksp + " takes it off"; row.Width()+sanitize.StringWidth(hint) <= w {
+		return line{sp(row, stPlain), glyph(hint, stFaint)}.fit(w)
 	}
 	return line{sp(m.fileRow(&client.PostFile{Name: f.Name, Size: f.Size}, w), stPlain)}.fit(w)
 }
@@ -568,7 +567,7 @@ func (m *Shell) takeOff() (tea.Cmd, bool) {
 	case a == nil && l == nil:
 		return nil, false
 	case m.within(m.backBefore, backHeld):
-		return nil, true // a held key stops here
+		return m.sayBackHeld(), true // a held key stops here
 	case a != nil:
 		delete(m.attached, m.draftAt)
 		closeFile(a.file)
@@ -578,6 +577,18 @@ func (m *Shell) takeOff() (tea.Cmd, bool) {
 	}
 	m.endAttach()
 	return m.sayNotAttached(l.name), true
+}
+
+// sayBackHeld says what one more press does, so that none is lost without a
+// word (B13). During a look the words go with it, as `looking at` does.
+func (m *Shell) sayBackHeld() tea.Cmd {
+	again := m.glyphs().bksp + " again "
+	if m.attached[m.draftAt] != nil {
+		return m.sayWords(barWords{"press " + again + "to take the file off", again + "takes it off", stPlain})
+	}
+	cmd := m.sayWords(barWords{"press " + again + "to stop attaching", again + "stops it", stPlain})
+	m.attach.note = m.notice
+	return cmd
 }
 
 // undoAttach is Ctrl+Z right after the paste (B14): the file goes and the

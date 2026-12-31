@@ -37,13 +37,15 @@ type glyphs struct {
 	// A text of more lines in the input history (slice M2.3e): "↵ +2
 	// lines"; in ASCII "+2 lines".
 	ret string
+	// The Backspace key in the words about an attached file (slice M4.2b1).
+	bksp string
 }
 
 var (
 	unicodeShell = glyphs{vrule: "│", hrule: "─", tee: "┴", prompt: "› ", sep: " · ", tl: "┌", tr: "┐", bl: "└", br: "┘",
-		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→", dot: "●", changed: "◦", applied: "✓ ", muted: "\U0001F515 ", chosen: "●", pend: "┆", fail: "✗", dash: " — ", ret: "↵"}
+		lock: "\U0001F512 ", thread: " ↳ ", sub: " › ", sel: "▶ ", ell: "…", mark: "▶ ", down: "↓ ", up: "↑ ", left: "←", right: "→", dot: "●", changed: "◦", applied: "✓ ", muted: "\U0001F515 ", chosen: "●", pend: "┆", fail: "✗", dash: " — ", ret: "↵", bksp: "⌫"}
 	asciiShell = glyphs{vrule: "|", hrule: "-", tee: "+", prompt: "> ", sep: " - ", tl: "+", tr: "+", bl: "+", br: "+",
-		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->", dot: "o", changed: "~", applied: "* ", muted: "[m] ", chosen: "*", pend: ".", fail: "!", dash: " - "}
+		lock: "[p] ", thread: " -> ", sub: " > ", sel: "> ", ell: "...", mark: "* ", down: "v ", up: "^ ", left: "<-", right: "->", dot: "o", changed: "~", applied: "* ", muted: "[m] ", chosen: "*", pend: ".", fail: "!", dash: " - ", bksp: "Backspace"}
 )
 
 func (m *Shell) glyphs() glyphs {

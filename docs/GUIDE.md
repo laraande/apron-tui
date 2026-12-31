@@ -2185,7 +2185,7 @@ message you are writing. A picture shows at once, on a row right above the
 input, under a reply's bar:
 
 ```text
-▤ shot.png (2.1 MB)  Backspace takes it off
+▤ shot.png (2.1 MB)  ⌫ takes it off
 › look at this
 ```
 
@@ -2222,9 +2222,11 @@ the input first`.
 There is one file a message: with one attached, another path goes in as text
 (`one file a message: the path is in the text`). The file belongs to the
 room's draft, as a reply does, and is there when you come back. `Backspace` or
-`Ctrl+H` at the start of the text takes it off (`shot.png taken off`; a held
-key stops before it, so press again after a second), and `Ctrl+Z` right after
-attaching [puts the path in its place](#deleting-and-undo). If you sign in as
+`Ctrl+H` at the start of the text takes it off (`shot.png taken off`). The row
+shows `Backspace` as `⌫`; on a Mac keyboard it is the `delete` key, above
+`return`. A key held down to delete the text stops before the file:
+`press ⌫ again to take the file off`. `Ctrl+Z` right after attaching
+[puts the path in its place](#deleting-and-undo). If you sign in as
 another account, it is taken off (`3 files taken off: …` where several rooms
 had one). A guest without a token is a new user on each connection, so there it
 goes when the connection is lost and comes back. Quitting does not ask about

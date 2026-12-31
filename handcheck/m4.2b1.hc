@@ -24,18 +24,18 @@ check "the files are made"
 
 check "a pasted picture's path shows the row, and Backspace takes it off"
   type  "\n/tmp/hc-m42b1.png"
-  see   "Backspace takes it off"
+  see   "⌫ takes it off"
   see   "hc-m42b1.png ("
   key   backspace
   see   "hc-m42b1.png taken off"
-  see-not "Backspace takes it off"
+  see-not "⌫ takes it off"
 
 check "Enter sends it with its text, and the card shows"
   type  "\n/tmp/hc-m42b1.png"
-  see   "Backspace takes it off"
+  see   "⌫ takes it off"
   type  "hc caption"
   key   enter
-  see-not "Backspace takes it off"
+  see-not "⌫ takes it off"
   see   "hc caption" above "hc-m42b1.png"
 
 check "a text file asks, and n leaves its path in the input"

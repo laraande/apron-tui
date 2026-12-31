@@ -5581,13 +5581,16 @@ of the send, its row, its write and its failures are `/upload`'s.
   editor's text is back). Leaving the room, or signing in as another user,
   ends the look: `shot.png was not attached`.
 - One row right above the input, under the reply's bar, shows
-  `▤ shot.png (2.1 MB)  Backspace takes it off`; the hint goes first, then
-  the name is cut. Where it and the bar would leave the pane no row, it takes
-  the bar's place. It belongs to the room's draft, as the reply does.
-  `Backspace` or `Ctrl+H` at the start of the text takes it off (not within a
-  second of the last one, so a held key stops there); `Ctrl+Z` before any
-  change of the text, in the same visit to the room, puts the path there
-  instead, but never in a command. Another user's sign-in closes it, and the
+  `▤ shot.png (2.1 MB)  ⌫ takes it off` (in ASCII `Backspace` stands for `⌫`,
+  here and in the bar); the hint goes first, then the name is cut. Where it
+  and the bar would leave the pane no row, it takes the bar's place. It
+  belongs to the room's draft, as the reply does.
+  `Backspace` or `Ctrl+H` at the start of the text takes it off, but not
+  within 300 ms of the last one, so that a held key stops there: the bar says
+  `press ⌫ again to take the file off` (during a look, which it ends in the same
+  way, `press ⌫ again to stop attaching`). `Ctrl+Z` before any change of the
+  text, in the same visit to the room, puts the path there instead, but never
+  in a command. Another user's sign-in closes it, and the
   bar says so, with the count where several drafts had one; so does each new
   connection of a guest without a token (D§5.7). A new `user_id` of the same
   account does not. The file of a pane with no room, on a server without
