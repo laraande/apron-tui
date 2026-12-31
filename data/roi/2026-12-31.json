@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-31",
+  "prs": {
+    "product": 2,
+    "tooling": 0,
+    "docs": 3
+  },
+  "tooling_fix_prs": 0,
+  "lines": {
+    "product_code": 1815,
+    "product_test": 4248,
+    "tooling": 114,
+    "docs": 1508
+  },
+  "cost": {
+    "product": 12954086,
+    "tooling": 0,
+    "docs": 7556309
+  },
+  "prompts": {
+    "product": 3,
+    "tooling": 0,
+    "docs": 17
+  },
+  "sessions": {
+    "product": 3,
+    "tooling": 0,
+    "docs": 2
+  },
+  "chain": {
+    "green": 0,
+    "decision": 0,
+    "chain": 0
+  }
+}
