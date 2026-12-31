@@ -31,7 +31,7 @@ type sending map[uint64]int64
 func rowShell(o Options, w, h int) (*Shell, sending) {
 	m, _ := outShell(o, w, h)
 	s := sending{}
-	m.uploadSent = func(_ int, key uint64) (int64, bool) {
+	m.uploadSent = func(_ int, key uint64, _ int) (int64, bool) {
 		n, ok := s[key]
 		return n, ok
 	}
@@ -461,7 +461,7 @@ func TestUploadRowRooms(t *testing.T) {
 // C8 (B6): a room that is open to read shows it, and closed shows it nowhere.
 func TestUploadRowOpenRoom(t *testing.T) {
 	m, _, _, _ := uploadReading(t)
-	m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+	m.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 	open := m.cur
 	u := write(5, "shot.png", 820, 0)
 	u.RoomID = open.id
@@ -719,7 +719,7 @@ func TestUploadRowTopGoes(t *testing.T) {
 		{"three, the first stays", 3, []uint64{5}, "", 3},
 	} {
 		m, _, recs := longShell(t, 16)
-		m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+		m.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 		var all, left []client.Upload
 		for k := range tc.n {
 			u := write(5+uint64(k), "shot.png", 2_100_000, recs[tc.under].id)
@@ -852,7 +852,7 @@ func TestUploadRowShortPane(t *testing.T) {
 				var seen [2][]string
 				for k := range 2 {
 					m, _, _ := reactShell(Options{}, 50, h, nil)
-					m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+					m.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 					var up []client.Upload
 					for k, id := range tc.ids {
 						up = append(up, write(5+uint64(k), "shot.png", 820, id))
@@ -968,7 +968,7 @@ func noWrites(t *testing.T, h, n int) (plain, m *Shell, recs []rec) {
 	t.Helper()
 	plain, _, _ = longShell(t, h)
 	m, _, recs = longShell(t, h)
-	m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+	m.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 	var up []client.Upload
 	for k := range n {
 		up = append(up, write(5+uint64(k), "shot.png", 820, 0))
@@ -1021,7 +1021,7 @@ func TestUploadRowOpenedAtDivider(t *testing.T) {
 				var scr [2]string
 				for k := range 2 {
 					m, recs := unreadShell(t, 50, h, 30, 0, &now)
-					m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+					m.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 					m.pv = paneView{ref: m.cur}
 					m.roomOf(m.cur).read = readState{}
 					a, b := write(5, "a.png", 820, 0), write(6, "b.png", 820, 0)
@@ -1236,7 +1236,7 @@ func TestUploadRowPreview(t *testing.T) {
 					}
 					pic := picRec(30, "x", pics("a")...)
 					m, _ := picShell(Options{}, 100, h, append(recs, pic)...)
-					m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+					m.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 					u := write(5, "shot.png", 820, 0)
 					u.RoomID = m.cur.id
 					if under {

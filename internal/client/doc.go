@@ -12,17 +12,22 @@
 // write holds up the loop. Two helpers may run beside it: the wait for the
 // credential lock that signIn starts (signin.go), which posts its grant to
 // the loop, and, when the server gives no ping interval, wsPing (wire.go),
-// which sends WebSocket pings. Two more kinds outlive a connection
+// which sends WebSocket pings. Three more kinds outlive a connection
 // (upload.go), and take nothing of the loop's state. Each write of a file has
 // one: it reads the file, notes its end in the outbox under the outbox's
-// mutex (uploadEnded), also between connections, pokes the loop, and closes
-// the file. It ends with the write, or when the session or the program ends:
-// a session that ends signed out or closed waits for it, 2 s at most, one
-// that the program ends does not. And each file closed without a write has
-// one (closeApart), which touches nothing but the file, ends with the close,
-// and is waited for by nobody. A close or a read that hangs can keep either
-// past the session's end. One session loop goroutine owns the server's
-// state: the store, the tracks and recoveries, pending requests, timers.
+// mutex and starts the write of the message's next file (uploadEnded), also
+// between connections, pokes the loop, and closes the file. It ends with the
+// write, or when the session or the program ends: a session that ends signed
+// out or closed waits for it, 2 s at most, one that the program ends does not.
+// Each file closed without a write has one (closeApart), which touches nothing
+// but the file, ends with the close, and is waited for by nobody. A close or a
+// read that hangs can keep either past the session's end. And where files of a
+// message still wait after its result, a timer runs startWaiting on one a
+// minute later: under the outbox's mutex it starts those that wait then, and
+// pokes the loop. Nothing stops the timer, so it can fire up to a minute after
+// the session ended, and then starts nothing. One session loop goroutine owns
+// the server's state: the store, the tracks and recoveries, pending requests,
+// timers.
 // The reader waits, and reads nothing more, while the frames queued for the
 // loop hold QueueBytesMax or no place is free (queue.go).
 // Every change to them runs on it, in frame arrival order (§1). The UI talks
@@ -112,9 +117,9 @@
 //   - typingsend.go: your own typing, as the server is told it.
 //   - unread.go, view.go, bell.go, identity.go, users.go, mute.go,
 //     status.go, readlog.go, classify.go: the topics they name.
-//   - upload.go: the file of a post, and its write once the post's result
-//     gives the address: what runs, what ended, and how they stop. Each
-//     write runs on a goroutine of its own.
+//   - upload.go: the files of a post, and their writes, one after another,
+//     once the post's result gives the addresses: what runs, what waits, what
+//     ended, and how they stop. Each write runs on a goroutine of its own.
 //   - followed.go: the writes that ended badly, followed in their message's
 //     snapshots, and the deletion of a message they left empty.
 //   - previews.go: a server's image previews (HasPreview, FetchPreview,
@@ -244,8 +249,9 @@
 //
 // CancelUpload (upload.go) takes none of the four shapes: from any goroutine
 // and without the loop, under the outbox's lock, it stops the running write of
-// one entry's file at once, and answers false when none runs. How the write
-// ended comes later, in an OutboxChanged's Uploaded.
+// one file of an entry, or ends a file that waits for its write, at once, and
+// answers false when that file neither runs nor waits. How it ended comes
+// later, in an OutboxChanged's Uploaded.
 //
 // UploadSent (upload.go) is no command but a read, under the outbox's lock:
 // how much of a file's running write is sent. It sends no event.

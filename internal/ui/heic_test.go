@@ -182,17 +182,17 @@ func TestUploadHEIC(t *testing.T) {
 		}
 		answerY(m)
 		p := s.posts[0]
-		if p.File.Name != "IMG_1.jpg" || p.File.Type != "image/jpeg" || p.File.Size != 2_400_000 {
-			t.Errorf("%+v", p.File)
+		if postFile(p).Name != "IMG_1.jpg" || postFile(p).Type != "image/jpeg" || postFile(p).Size != 2_400_000 {
+			t.Errorf("%+v", postFile(p))
 		}
 		// The progress and the red row.
-		m.uploadSent = func(int, uint64) (int64, bool) { return 1_000_000, true }
-		feed(m, uploadEnds([]client.Upload{{Key: 1, RoomID: p.RoomID, Name: p.File.Name, Size: p.File.Size}}))
+		m.uploadSent = func(int, uint64, int) (int64, bool) { return 1_000_000, true }
+		feed(m, uploadEnds([]client.Upload{{Key: 1, RoomID: p.RoomID, Name: postFile(p).Name, Size: postFile(p).Size}}))
 		pass(m, uploadRowAfter)
 		if got := uploadsShown(m); len(got) != 1 || !strings.Contains(got[0], "IMG_1.jpg") {
 			t.Errorf("%d: progress %q, want IMG_1.jpg's", w, got)
 		}
-		feed(m, uploadEnds(nil, client.UploadEnd{Upload: client.Upload{Key: 1, RoomID: p.RoomID, Name: p.File.Name}, Err: errors.New("boom")}))
+		feed(m, uploadEnds(nil, client.UploadEnd{Upload: client.Upload{Key: 1, RoomID: p.RoomID, Name: postFile(p).Name}, Err: errors.New("boom")}))
 		if len(m.failed) != 1 || m.failed[0].name.String() != "IMG_1.jpg" {
 			t.Errorf("failed %+v, asked %q", m.failed, d.asked)
 		}
@@ -749,7 +749,7 @@ func TestHEICAsItIs(t *testing.T) {
 	pasteIn(t, m, d.dir+"/IMG_1.HEIC")
 	answerY(m)
 	keys(m, "enter")
-	p := s.posts[0].File
+	p := postFile(s.posts[0])
 	b := make([]byte, 100)
 	n, _ := p.File.ReadAt(b, 0)
 	if p.Name != "IMG_1.HEIC" || p.Type != "image/heic" || string(b[:n]) != heicBytes {
@@ -773,7 +773,7 @@ func TestHEICAsItIs(t *testing.T) {
 	}
 	uploadEnter(t, m, "/upload IMG_1.HEIC")
 	answerY(m)
-	if len(s.posts) != 1 || s.posts[0].File.Name != "IMG_1.HEIC" || s.posts[0].File.Type != "image/heic" {
+	if len(s.posts) != 1 || postFile(s.posts[0]).Name != "IMG_1.HEIC" || postFile(s.posts[0]).Type != "image/heic" {
 		t.Errorf("y: %+v", s.posts)
 	}
 	// N105: a .heif goes with its own type.
@@ -782,7 +782,7 @@ func TestHEICAsItIs(t *testing.T) {
 	d.put(t, "b.heif", heicBytes)
 	uploadEnter(t, m, "/upload b.heif")
 	answerY(m)
-	if len(s.posts) != 1 || s.posts[0].File.Name != "b.heif" || s.posts[0].File.Type != "image/heif" {
+	if len(s.posts) != 1 || postFile(s.posts[0]).Name != "b.heif" || postFile(s.posts[0]).Type != "image/heif" {
 		t.Errorf("heif: %+v, bar %q", s.posts, noteText(m))
 	}
 	dk := newDisk(t)

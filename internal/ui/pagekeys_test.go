@@ -180,7 +180,7 @@ func TestPageKeysProperty(t *testing.T) {
 		if _, n := m.paneSize(); n < 4 {
 			continue
 		}
-		m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+		m.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 		var up []client.Upload
 		for k := range uploads {
 			// Under a message of the room, or at the room's end: of a
@@ -484,7 +484,7 @@ func TestPageViewStays(t *testing.T) {
 	})
 	t.Run("upload", func(t *testing.T) {
 		m, recs := start(t)
-		m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+		m.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 		before := pageTexts(m)
 		feed(m, writes(pageUpload(5, recs[2].id)))
 		pass(m, time.Second)
@@ -552,7 +552,7 @@ func TestPageViewStays(t *testing.T) {
 			t.Errorf("a reaction does not leave the message in view:\n%s", plainScreen(m))
 		}
 		feed(m, writes(pageUpload(5, 0)))
-		m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+		m.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 		pass(m, time.Second)
 		if len(uploadsShown(m)) != 1 {
 			t.Errorf("the pane does not follow:\n%s", plainScreen(m))
@@ -850,7 +850,7 @@ func TestPageStaysWhereNothingIsMarked(t *testing.T) {
 // message and more above it (F2).
 func TestPageUpLeavesTheBottom(t *testing.T) {
 	m, recs, texts := pagePane(t, 4, 2, 18, 6, 4, 4, 1)
-	m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+	m.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 	feed(m, writes(pageUpload(5, 0), pageUpload(6, recs[4].id), pageUpload(7, recs[4].id)))
 	pass(m, time.Second)
 	keys(m, "G")
@@ -932,7 +932,7 @@ func TestPageShowsTheRowUnderTheNewerRow(t *testing.T) {
 			// The view from g is rows 0 to 3; Space goes on by 2 rows, until
 			// what came is one row under it.
 			m, recs, _ := pagePane(t, n, 1, tc.h)
-			m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+			m.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 			feed(m, writes(pageUpload(5, 0), pageUpload(6, 0), pageUpload(7, 0)))
 			pass(m, time.Second)
 			for i, s := range tc.texts {
@@ -990,7 +990,7 @@ func TestPageSkipsBlankRowUnderTheNewerRow(t *testing.T) {
 	// The views are from rows 0, 2, 4, 6 and 8, whose last is row 11: blank,
 	// after the second message's line in row 10.
 	m, recs, _ := pagePane(t, n, 1, 6)
-	m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+	m.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 	feed(m, writes(pageUpload(5, 0)))
 	pass(m, time.Second)
 	feed(m, serverMsg{0, viewOf(append(recs, rec{id: at(0, 8, 2), from: "bob", text: "m2-1"})...)})

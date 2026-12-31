@@ -735,14 +735,14 @@ func (m *Shell) askUpload(l *uploadLook) {
 func (m *Shell) sendUpload(l *uploadLook) tea.Cmd {
 	ref, f := l.ref, l.file
 	i, room := ref.srv, m.postPlace(ref)
-	file := &client.PostFile{File: f.File, Name: f.Name, Size: f.Size, Type: sendfile.ContentType(f.Name)}
+	files := []client.PostFile{{File: f.File, Name: f.Name, Size: f.Size, Type: sendfile.ContentType(f.Name)}}
 	var post client.Post
 	reply := m.reply
 	if t := l.try; t != nil {
 		// N108: a try is a new message, never a save that adds an `upload`.
 		// M4.2a9, B15: no caption, no mentions, the first one's reply and
 		// never the one pending in the input. A join goes by the target.
-		post = client.Post{RoomID: t.roomID, Format: "markdown", Join: m.peeking(ref), File: file}
+		post = client.Post{RoomID: t.roomID, Format: "markdown", Join: m.peeking(ref), Files: files}
 		if reply = t.reply; reply != nil {
 			post.ReplyTo = reply.id.String() // N169: a target deleted meanwhile is sent as is
 		}
@@ -750,7 +750,7 @@ func (m *Shell) sendUpload(l *uploadLook) tea.Cmd {
 	} else {
 		text := sanitize.Outgoing(l.caption)
 		post = client.Post{RoomID: room, Text: text, Format: "markdown", Mentions: m.sentMentions(i, room, text, true),
-			ReplyTo: m.replyID(), Join: m.reading(), File: file}
+			ReplyTo: m.replyID(), Join: m.reading(), Files: files}
 	}
 	key, err := m.postWith(i, post, reply)
 	if err != nil {
@@ -788,7 +788,7 @@ func (m *Shell) sayFileNotSent(err error) tea.Cmd {
 	return m.sayNotSent(err)
 }
 
-// uploading counts the writes that run, on all servers (B19).
+// uploading counts the writes that run or wait, on all servers (B19).
 func (m *Shell) uploading() int {
 	n := 0
 	for i := range m.servers {
@@ -817,12 +817,12 @@ func (m *Shell) uploadEvent(i int, ev client.OutboxChanged) {
 	for _, k := range ev.Came {
 		// M4.2a8, B4: a row discarded, or a cancel, which has none, is
 		// left as it is.
-		if j := slices.IndexFunc(m.failed, func(f *failedUpload) bool { return f.srv == i && f.key == k }); j >= 0 {
+		if j := slices.IndexFunc(m.failed, func(f *failedUpload) bool { return f.srv == i && f.key == k.Key }); j >= 0 {
 			came = append(came, m.failed[j])
 			m.uploadCame(m.failed[j])
-		} else if name, ok := m.tried[replyCopyKey{i, k}]; ok {
+		} else if name, ok := m.tried[replyCopyKey{i, k.Key}]; ok {
 			// M4.2a9, B12: the first file of one tried again.
-			delete(m.tried, replyCopyKey{i, k})
+			delete(m.tried, replyCopyKey{i, k.Key})
 			if name.Width() == 0 {
 				name = sanitize.Line("file") // not `the first the file`
 			}

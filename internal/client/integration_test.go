@@ -212,7 +212,7 @@ func TestIntegrationUploadWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The session closes the file.
-	if _, err := s.Send(Post{RoomID: "general", File: &PostFile{File: f.File, Name: f.Name, Size: f.Size, Type: sendfile.ContentType(f.Name)}}); err != nil {
+	if _, err := s.Send(Post{RoomID: "general", Files: []PostFile{{File: f.File, Name: f.Name, Size: f.Size, Type: sendfile.ContentType(f.Name)}}}); err != nil {
 		t.Fatal(err)
 	}
 

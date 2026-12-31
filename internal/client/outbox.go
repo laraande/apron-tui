@@ -3,6 +3,7 @@ package client
 import (
 	"encoding/json/jsontext"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -65,9 +66,13 @@ type Post struct {
 	// Join: the room is not joined; join it before posting (slice
 	// M3.10k1).
 	Join bool
-	// File is the one file it carries; nil for none (slice M4.2a2).
-	File *PostFile
+	// Files are the files it carries, MaxFiles at most; nil for none (slice
+	// M4.2a2; several: M4.2b2, B1). A file's index in it is its place.
+	Files []PostFile
 }
+
+// MaxFiles is the most files one post carries (M4.2b2, B1).
+const MaxFiles = 10
 
 // Command is a command line to run on the server (§4.1: a message's params,
 // with the line as typed in body.text; docs/DESIGN.md §5.4, slice M3.1b2).
@@ -234,6 +239,9 @@ type Failure struct {
 	// Limit is the limits' error (FileRefused): proto.ErrUploadType, or a
 	// *proto.UploadTooLargeError.
 	Limit error
+	// Place is the place of the first file of the post that does not fit them
+	// (FileRefused; M4.2b2, B3).
+	Place int
 	// MadeAs and Now are user_ids (OtherUser).
 	MadeAs, Now string
 	// SameAccount: OtherUser after the account's user_id changed (§3.3.3
@@ -363,18 +371,20 @@ type OutboxChanged struct {
 	// JoinsFailed are the joins for a write that failed since the last
 	// event (slice M3.10k1).
 	JoinsFailed []JoinFailed
-	// Uploads are the writes of files that run, in the order started, and
-	// Uploaded those that ended since the last event, each once (slice
-	// M4.2a2). The write of a post's file is in one of them from the event
-	// that confirms the post. A RefusedError's Reason in Uploaded is server
-	// text and NOT SAFE TO DRAW (UploadEnd.Err).
+	// Uploads are the writes of files that run or wait (Upload.Waiting), in
+	// the order of their messages' results and then by place, and Uploaded
+	// those that ended since the last event, each once, in the order they
+	// ended (slice M4.2a2; M4.2b2, B6). The write of each of a post's files
+	// is in one of them from the event that confirms the post. A
+	// RefusedError's Reason in Uploaded is server text and NOT SAFE TO DRAW
+	// (UploadEnd.Err).
 	Uploads  []Upload
 	Uploaded []UploadEnd
-	// Came are the keys of the writes that had ended badly, or were
-	// cancelled, and whose file the message now shows, since the last event,
-	// each once (slice M4.2a8, B2). A write that ended with its file there
-	// already says so in Uploaded (UploadEnd.Came).
-	Came []uint64
+	// Came are the writes that had ended badly, or were cancelled, and whose
+	// file the message now shows, since the last event, each once (slice
+	// M4.2a8, B2). A write that ended with its file there already says so in
+	// Uploaded (UploadEnd.Came).
+	Came []UploadRef
 	// Ended are the moves, deletions and reactions that failed and left the
 	// outbox since the last event, as they were, each with its Failure and
 	// once (fix-refused-actions-end, F1).
@@ -422,7 +432,8 @@ type postBody struct {
 	Text     string   `json:"text"`
 	Format   string   `json:"format"`
 	Mentions []string `json:"mentions,omitzero"`
-	// Embeds is the upload of a post with a file (§4.8.3).
+	// Embeds are the uploads of a post with files, one for each, in their
+	// order (§4.8.3).
 	Embeds []uploadEmbed `json:"embeds,omitzero"`
 }
 
@@ -438,8 +449,8 @@ func paramsOf(p Post) postParams {
 	if p.ReplyTo != "" {
 		pp.ReplyTo = &msgRef{p.ReplyTo}
 	}
-	if p.File != nil {
-		pp.Body.Embeds = []uploadEmbed{{Kind: "upload", Title: title(p.File.Name)}}
+	for _, f := range p.Files {
+		pp.Body.Embeds = append(pp.Body.Embeds, uploadEmbed{Kind: "upload", Title: title(f.Name)})
 	}
 	return pp
 }
@@ -679,9 +690,10 @@ type entry struct {
 	// from (slice M3.5a1).
 	builtFrom proto.LogID
 	reqID     string
-	// file is the open file of a post that carries one, owned by the outbox
-	// until the write takes it; post.File holds the rest about it.
-	file File
+	// files are the open files of a post that carries some, by place, owned by
+	// the outbox until the writes take them; post.Files holds the rest about
+	// them.
+	files []File
 	// noAnswer are the ids of its writes that got no answer and may have
 	// run, one for each write; unlike unanswered it outlives a retry and the
 	// connection (slice M4.2a2, B5 and B6).
@@ -785,19 +797,22 @@ type outbox struct {
 	// (DropOutbox), so no post with a file is taken any more, until this
 	// session adopts an outbox itself.
 	gone bool
-	// uploads are the writes of files that run, in the order started, and
-	// uploaded those that ended since the last OutboxChanged (upload.go).
+	// uploads are the writes of files that run or wait, in the order of their
+	// messages' results and then by place, and uploaded those that ended
+	// since the last OutboxChanged (upload.go). stopping: the session ends,
+	// so none starts any more (M4.2b2, B9).
 	uploads  []*upload
 	uploaded []UploadEnd
-	// followed are the writes that ended badly and whose message is still
-	// looked at, kept the messages the user saved an edit of or asked to
+	stopping bool
+	// followed are the messages with a write that ended badly and that are
+	// still looked at, kept the messages the user saved an edit of or asked to
 	// delete in this run, due what the last look found to delete, came the
-	// keys whose file came since the last event, and reads the snapshots
-	// read for them, for a test (followed.go).
+	// files that came since the last event, and reads the snapshots read for
+	// them, for a test (followed.go).
 	followed []*followed
 	kept     map[proto.LogID]bool
 	due      []Due
-	came     []uint64
+	came     []UploadRef
 	reads    int
 	// refused are the actions that ended since the last OutboxChanged
 	// (end).
@@ -819,13 +834,17 @@ type outbox struct {
 // ErrEmptyPost: a post without text or embeds is invalid_params (§3.5.1).
 var ErrEmptyPost = errors.New("client: a post needs text")
 
+// ErrTooManyFiles: a post with more than MaxFiles files (M4.2b2, B1).
+var ErrTooManyFiles = fmt.Errorf("client: a post takes at most %d files", MaxFiles)
+
 // Send adds a post to the outbox and returns its key at once; the session
 // loop writes it when it can (docs/DESIGN.md §5.4). A post whose frame
 // would exceed proto.MaxFrameSize encoded is not queued: the error is a
 // *proto.TooLargeError with its size, and the text stays with the caller
-// (P-m8). The file of a post that is queued is the session's from then on,
-// which closes it; a post that is not queued leaves it open. One with a file
-// is refused with safeget.ErrNotSecure when the server is reached by ws://
+// (P-m8). The files of a post that is queued are the session's from then on,
+// which closes each once; a post that is not queued leaves all open. More
+// than MaxFiles are refused (ErrTooManyFiles), and a list with a file that is
+// not open (ErrNoFile). One with a file is refused with safeget.ErrNotSecure when the server is reached by ws://
 // from another machine: as the write is built now it could not go
 // (docs/DESIGN.md §9.5), so nothing is posted for it. Such a server takes no
 // file, also with an https origin listed in write_origins (§9.7, M5's; the
@@ -835,26 +854,32 @@ var ErrEmptyPost = errors.New("client: a post needs text")
 // session that has ended it stays in an outbox that nothing sends, unless a
 // later Adopt of that session takes it over.
 func (s *Session) Send(p Post) (uint64, error) {
-	var file File
+	var files []File
 	switch {
-	case p.File != nil:
-		if p.File.File == nil {
+	case len(p.Files) > MaxFiles:
+		return 0, ErrTooManyFiles
+	case len(p.Files) > 0:
+		if slices.ContainsFunc(p.Files, func(f PostFile) bool { return f.File == nil }) {
 			return 0, ErrNoFile
 		}
 		if addr.IsInsecure(s.cfg.Address) {
 			return 0, safeget.ErrNotSecure
 		}
-		meta := *p.File
-		file, meta.File = meta.File, nil
-		p.File = &meta
+		p.Files = slices.Clone(p.Files)
+		for i := range p.Files {
+			files = append(files, p.Files[i].File)
+			p.Files[i].File = nil
+		}
 	case p.Text == "":
 		return 0, ErrEmptyPost
+	default:
+		p.Files = nil
 	}
 	if p.Format == "" {
 		p.Format = "plain"
 	}
 	p.Mentions = slices.Clone(p.Mentions)
-	e := &entry{post: p, file: file, params: paramsOf(p), reqID: proto.NewRequestID(), joining: p.Join, joinDue: p.Join}
+	e := &entry{post: p, files: files, params: paramsOf(p), reqID: proto.NewRequestID(), joining: p.Join, joinDue: p.Join}
 	if _, err := proto.EncodeRequest(e.reqID, proto.MethodMessage, e.params); err != nil {
 		return 0, err
 	}
@@ -901,11 +926,11 @@ func (s *Session) enqueue(w write) (uint64, error) {
 func (s *Session) add(e *entry) uint64 { return s.addWith(e, nil) }
 
 // addWith is add, which runs prep (when not nil) on e first, with ob.mu
-// held. It returns 0, no key, for a post with a file once the outbox is gone.
+// held. It returns 0, no key, for a post with files once the outbox is gone.
 func (s *Session) addWith(e *entry, prep func(*outbox, *entry)) uint64 {
 	ob := &s.ob
 	ob.mu.Lock()
-	if ob.gone && e.file != nil {
+	if ob.gone && len(e.files) > 0 {
 		ob.mu.Unlock()
 		return 0
 	}
@@ -1195,9 +1220,7 @@ func (s *Session) DiscardSend(key uint64) (OutboxEntry, bool) {
 		// behind it (docs/DESIGN.md §5.4); its call goes.
 		ob.forget = append(ob.forget, e.reqID)
 	}
-	if f := ob.entries[i].file; f != nil {
-		closeApart(f)
-	}
+	closeApart(ob.entries[i].files...)
 	ob.entries = slices.Delete(ob.entries, i, i+1)
 	ob.dirty = true
 	s.pokeOutbox()
@@ -1237,10 +1260,7 @@ func (e *entry) view(held bool) OutboxEntry {
 		w.view(&v)
 	}
 	v.Post.Mentions = slices.Clone(e.post.Mentions)
-	if e.post.File != nil {
-		meta := *e.post.File
-		v.Post.File = &meta
-	}
+	v.Post.Files = slices.Clone(e.post.Files)
 	if e.fail != nil {
 		f := *e.fail
 		if w, ok := opt[failingWrite](e.w); ok {

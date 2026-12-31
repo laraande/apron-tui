@@ -189,8 +189,8 @@ func (m *Shell) copyText(it *item) string {
 		return e.Command.Text
 	case isThreadEntry(e):
 		return threadTitleOf(e)
-	case e.Post.File != nil:
-		return m.fileCopy(e.Post.Text, e.Post.File) // M4.2a4, B16
+	case postFile(e.Post) != nil:
+		return m.fileCopy(e.Post.Text, postFile(e.Post)) // M4.2a4, B16
 	}
 	return typedPost(e.Post.Text)
 }
