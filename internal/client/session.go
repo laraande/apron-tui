@@ -161,6 +161,8 @@ type Session struct {
 	uploadCtx  context.Context
 	uploadStop context.CancelFunc
 	uploadDone chan struct{}
+	// uploadWait is uploadStartAllAfter; a test sets another.
+	uploadWait time.Duration
 	// people is the people index as last built (people.go).
 	people atomic.Pointer[PeopleIndex]
 	// runCtx is Run's context, for the events of a command run between
@@ -250,7 +252,7 @@ func New(cfg Config) (*Session, error) {
 		// docs/DESIGN.md §7.4: ws:// and wss:// are different addresses.
 		return nil, errors.New("client: the credentials belong to another server address")
 	}
-	s := &Session{cfg: cfg, log: l, events: make(chan Event), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), askPoke: make(chan struct{}, 1), quotePoke: make(chan struct{}, 1), uploadDone: make(chan struct{}, 1), rand: rand.Float64}
+	s := &Session{cfg: cfg, log: l, events: make(chan Event), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), askPoke: make(chan struct{}, 1), quotePoke: make(chan struct{}, 1), uploadDone: make(chan struct{}, 1), uploadWait: uploadStartAllAfter, rand: rand.Float64}
 	fetcher := &preview.Fetcher{RootCAs: cfg.RootCAs, DialContext: cfg.DialContext}
 	s.previews.fetch, s.previews.byItself = fetcher.Fetch, fetcher.FetchByItself
 	// A side of the most pixels holds every picture a fetch takes, so none
@@ -313,6 +315,12 @@ func (s *Session) Run(ctx context.Context) error {
 	// A write of a file ends with the program too, and nothing waits for it.
 	s.uploadCtx, s.uploadStop = context.WithCancel(ctx)
 	defer s.uploadStop()
+	// The files that still wait are closed, and none starts (M4.2b2, B9).
+	defer func() {
+		s.ob.mu.Lock()
+		defer s.ob.mu.Unlock()
+		s.ob.endAllWaiting()
+	}()
 	st := &sessionState{tracks: map[string]*track{}, userID: s.adopted, rlog: s.cfg.ReadLog, savedState: savedState{saved: s.cfg.Saved, ctx: ctx}}
 	st.side.max, st.side.log = s.cfg.Limits.Rooms, s.log
 	st.side.held = func(room string) bool { t := st.tracks[room]; return t != nil && t.tooLarge }
@@ -386,7 +394,11 @@ func (s *Session) Run(ctx context.Context) error {
 			st.side.send(func(e Event) { s.emit(ctx, e) })
 			// Ended before it says so: the UI may Adopt this session as
 			// soon as it has the event (found by the M2.3d2 code
-			// review). Nothing below touches the outbox or st.
+			// review). Nothing below touches the outbox or st but Run's
+			// deferred calls: saveTaken saves the last Reads, cursorQuit logs
+			// what is unsent when the program has ended by then, and
+			// endAllWaiting takes the outbox's lock and finds no waiting
+			// file.
 			s.previews.stop()
 			s.ended.Store(true)
 			s.emit(ctx, StateChanged{State: ee.State, Reason: ee.Reason, Brief: ee.brief(), RetryAfter: ee.RetryAfter, Err: ee.Err})

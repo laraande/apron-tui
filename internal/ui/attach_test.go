@@ -372,7 +372,7 @@ func TestAttachOpensOnce(t *testing.T) {
 	keys(m, "h", "i")
 	m.Update(attachMsg(t, cmd))
 	keys(m, "enter")
-	if len(d.asked) != 1 || len(s.posts) != 1 || s.posts[0].File.File != d.opened[0] || s.posts[0].Text != "hi" {
+	if len(d.asked) != 1 || len(s.posts) != 1 || postFile(s.posts[0]).File != d.opened[0] || s.posts[0].Text != "hi" {
 		t.Errorf("asked %q, posts %+v, bar %q", d.asked, s.posts, noteText(m))
 	}
 	d.open(t, 0)
@@ -1078,7 +1078,7 @@ func TestAttachSends(t *testing.T) {
 			continue
 		}
 		p := s.posts[0]
-		if p.Text != tc.text || p.File == nil || p.File.Name != "shot.png" || p.File.Type != "image/png" || p.ReplyTo == "" ||
+		if p.Text != tc.text || postFile(p) == nil || postFile(p).Name != "shot.png" || postFile(p).Type != "image/png" || p.ReplyTo == "" ||
 			string(m.draft) != "" || m.reply != nil || len(m.attached) != 0 || m.confirm != nil {
 			t.Errorf("%q: post %+v, draft %q", tc.draft, p, string(m.draft))
 		}
@@ -1665,12 +1665,12 @@ func TestAttachOrders(t *testing.T) {
 			held[m.attach.file.File]++
 		}
 		for _, p := range s.posts {
-			if p.File == nil {
+			if postFile(p) == nil {
 				continue
 			}
-			held[p.File.File.(*os.File)]++
-			if pastedIn[p.File.Name] != p.RoomID {
-				t.Fatalf("seed %d %v: %s pasted in %q, sent to %q", seed, log, p.File.Name, pastedIn[p.File.Name], p.RoomID)
+			held[postFile(p).File.(*os.File)]++
+			if pastedIn[postFile(p).Name] != p.RoomID {
+				t.Fatalf("seed %d %v: %s pasted in %q, sent to %q", seed, log, postFile(p).Name, pastedIn[postFile(p).Name], p.RoomID)
 			}
 		}
 		for i, f := range d.opened {
@@ -1990,7 +1990,7 @@ func TestAttachSlashLinesStillGo(t *testing.T) {
 	keys(m, "ctrl+a", "/")
 	m.comp.closed = true
 	keys(m, "enter")
-	if len(s.cmds) != 0 || len(s.posts) != 1 || s.posts[0].Text != p || s.posts[0].File == nil {
+	if len(s.cmds) != 0 || len(s.posts) != 1 || s.posts[0].Text != p || postFile(s.posts[0]) == nil {
 		t.Errorf("//: commands %q, posts %+v", s.cmdTexts(), s.posts)
 	}
 	for _, line := range []string{"/photo.png", "/deploy a/b", "/deploy /tmp/a.png", "/deploy\n/tmp/a.png", `/deploy a\ b/c`, `/say\ x`, `/say\ x a/b`, "/My Files/a.png", "/deploy\ta/b", "/deploy\u2028a/b"} {
@@ -2061,7 +2061,7 @@ func TestAttachEditNoPathApart(t *testing.T) {
 	answerY(m)
 	m.replaceText([]rune("cap"))
 	keys(m, "enter")
-	if len(s.posts) != 1 || s.posts[0].File == nil {
+	if len(s.posts) != 1 || postFile(s.posts[0]) == nil {
 		t.Fatalf("posts %+v, bar %q", s.posts, noteText(m))
 	}
 	feed(m, outboxOf(client.OutboxEntry{Key: 1, Post: s.posts[0], State: client.Queued}))
@@ -2172,7 +2172,7 @@ func TestN169_AttachedReplyToDeletedStillSends(t *testing.T) {
 	gone.log, gone.extra = at(4, 14, 41), map[string]any{"deleted": true}
 	feed(m, replyView(m, adaRec, gone))
 	keys(m, "enter")
-	if len(s.posts) != 1 || s.posts[0].ReplyTo != proto.LogID(bobRec.id).String() || s.posts[0].File == nil {
+	if len(s.posts) != 1 || s.posts[0].ReplyTo != proto.LogID(bobRec.id).String() || postFile(s.posts[0]) == nil {
 		t.Errorf("posts %+v, bar %q", s.posts, noteText(m))
 	}
 }

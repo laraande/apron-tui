@@ -97,7 +97,7 @@ func (l *loop) postResult(e *entry, res jsontext.Value) {
 		done.Held = ok && m.Delivered
 	}
 	ob.confirmed = append(ob.confirmed, done)
-	if e.file != nil {
+	if len(e.files) > 0 {
 		l.startUpload(e, r.MessageID, res) // B7: also in any state, under any id
 	}
 }

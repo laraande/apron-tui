@@ -275,8 +275,8 @@ type server struct {
 	typingKept typingKept
 
 	// takesFiles: the latest server frame has embed:upload, and limits
-	// its limits on uploads; uploads are the writes that run, as the last
-	// OutboxChanged said (upload.go, slice M4.2a4).
+	// its limits on uploads; uploads are the writes that run or wait, as
+	// the last OutboxChanged said (upload.go, slice M4.2a4).
 	takesFiles bool
 	limits     proto.UploadLimits
 	uploads    []upWrite
@@ -609,9 +609,9 @@ type Shell struct {
 	retrySend  func(i int, key uint64, as client.RetryFor) bool
 	// uploadSent stands in for the sessions' UploadSent in tests
 	// (uploadrow.go).
-	uploadSent func(i int, key uint64) (int64, bool)
+	uploadSent func(i int, key uint64, place int) (int64, bool)
 	// uploadCancel stands in for the sessions' CancelUpload in tests.
-	uploadCancel func(i int, key uint64) bool
+	uploadCancel func(i int, key uint64, place int) bool
 	// outTicking: an outTickMsg is on its way (outbox.go).
 	outTicking bool
 	// loadPage asks for a page in place of the sessions, in tests;

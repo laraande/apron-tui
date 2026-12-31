@@ -129,8 +129,9 @@ func eventSize(e Event) int {
 // the own size of a value in an interface, always an error: one in a
 // StateChanged, and in an OutboxChanged one for each write of a file that
 // ended (UploadEnd.Err) and each entry whose file was refused
-// (Failure.Limit), both as many as the user's own posts. A time.Time counts for nothing: its Location is
-// the program's.
+// (Failure.Limit): at most one for each file of the user's own posts, and
+// one for each post. A time.Time counts for nothing: its Location is the
+// program's.
 func dataSize(v reflect.Value) int {
 	n := 0
 	switch v.Kind() {

@@ -1040,7 +1040,7 @@ func TestUploadSends(t *testing.T) {
 	if len(s.posts) != 1 {
 		t.Fatalf("posts %v, bar %q", s.posts, noteText(m))
 	}
-	f := s.posts[0].File
+	f := postFile(s.posts[0])
 	if f == nil || f.Name != "a.png" || f.Size != 2_100_000 || f.Type != "image/png" || f.File != client.File(d.opened[0]) || s.posts[0].RoomID != "general" {
 		t.Errorf("file %+v, room %q", f, s.posts[0].RoomID)
 	}
@@ -1069,7 +1069,7 @@ func TestUploadSends(t *testing.T) {
 // fileEntry is the outbox's entry of a message with a.png.
 func fileEntry(key uint64, caption string, st client.EntryState) client.OutboxEntry {
 	e := post(key, caption, st)
-	e.Post.File = &client.PostFile{Name: "a.png", Size: 2_100_000, Type: "image/png"}
+	e.Post.Files = []client.PostFile{{Name: "a.png", Size: 2_100_000, Type: "image/png"}}
 	return e
 }
 
@@ -1386,7 +1386,7 @@ func TestUploadHostile(t *testing.T) {
 		draw("PATH, 3 B) to #general? y/N")
 		keys(m, "ctrl+c")
 		e := fileEntry(1, "", client.Queued)
-		e.Post.File.Name = name
+		e.Post.Files[0].Name = name
 		feed(m, outboxOf(e))
 		draw("MARK.png (2.1 MB)")
 		feed(m, uploadEnds(nil, client.UploadEnd{Upload: client.Upload{Key: 2, Name: name, RoomID: "general"},

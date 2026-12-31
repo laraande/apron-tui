@@ -60,16 +60,16 @@ func TestN109_CancelAgainstAprond(t *testing.T) {
 	half := make(chan struct{})
 	defer close(half)
 	f := &halfFile{testFile: testFile{data: make([]byte, 4<<20)}, gate: half}
-	k, err := s.Send(Post{RoomID: room, Text: "the caption", File: &PostFile{File: f, Name: "big.bin", Size: 4 << 20}})
+	k, err := s.Send(Post{RoomID: room, Text: "the caption", Files: []PostFile{{File: f, Name: "big.bin", Size: 4 << 20}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	until("the card and some bytes", func() bool {
-		n, ok := s.UploadSent(k)
+		n, ok := s.UploadSent(k, 0)
 		return ok && n > 0 && embeds == 1
 	})
 	id := message
-	if !s.CancelUpload(k) {
+	if !s.CancelUpload(k, 0) {
 		t.Fatal("no write runs")
 	}
 	until("the card to go", func() bool { return embeds == 0 && len(ends) == 1 })

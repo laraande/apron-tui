@@ -801,7 +801,7 @@ func (m *Shell) postAttached(a *attachment, ref roomRef) tea.Cmd {
 	f := a.file
 	post := client.Post{RoomID: room, Text: text, Format: "markdown", Mentions: m.sentMentions(i, room, text, m.draftMarkdown()),
 		ReplyTo: m.replyID(), Join: m.peeking(ref), // N169: a target deleted meanwhile is sent as is
-		File: &client.PostFile{File: f.File, Name: f.Name, Size: f.Size, Type: sendfile.ContentType(f.Name)}}
+		Files: []client.PostFile{{File: f.File, Name: f.Name, Size: f.Size, Type: sendfile.ContentType(f.Name)}}}
 	reply := m.reply
 	key, err := m.postWith(i, post, reply)
 	if err != nil {
@@ -908,7 +908,7 @@ func (m *Shell) editOpensNone(o *outRow) string {
 	case o.e.Post.RoomID != "" && o.e.Post.RoomID != m.cur.id:
 		// The row of a room that is gone shows in another one: a file
 		// goes to no other room than it was attached for.
-		return sanitize.Line(o.e.Post.File.Name).String() + " was not attached"
+		return sanitize.Line(postFile(o.e.Post).Name).String() + " was not attached"
 	}
 	return ""
 }

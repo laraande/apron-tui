@@ -33,7 +33,7 @@ type cancels []uint64
 func cancelShell(o Options, w, h int) (*Shell, sending, *cancels) {
 	m, s := rowShell(o, w, h)
 	c := &cancels{}
-	m.uploadCancel = func(_ int, key uint64) bool {
+	m.uploadCancel = func(_ int, key uint64, _ int) bool {
 		if _, ok := s[key]; !ok {
 			return false
 		}
@@ -146,7 +146,7 @@ func TestUploadCancelLanding(t *testing.T) {
 		}
 	}
 	m, _, _ := delShell(Options{UpEditsLast: true}, 100, 30)
-	m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+	m.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 	feed(m, writes(write(5, "a.png", 820, 0)))
 	pass(m, time.Second)
 	if got := statusBar(m); strings.Contains(got, "retry or discard") || m.outAttention() {
@@ -157,7 +157,7 @@ func TestUploadCancelLanding(t *testing.T) {
 	}
 	var now time.Time
 	u, recs := unreadShell(t, 50, 16, 30, 0, &now)
-	u.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+	u.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 	u.roomOf(u.cur).read = readState{}
 	u.pv = paneView{ref: u.cur}
 	feed(u, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[20].id), Count: 9}})
@@ -183,7 +183,7 @@ func TestUploadCancelLateUnread(t *testing.T) {
 	for _, how := range []string{"esc", "menu", "tap", "j"} {
 		var now time.Time
 		m, recs := unreadShell(t, 50, 16, 30, 0, &now)
-		m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+		m.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 		m.pv = paneView{ref: m.cur}
 		m.roomOf(m.cur).read = readState{}
 		a := write(5, "a.png", 820, 0)
@@ -546,8 +546,8 @@ func TestUploadCancelKey(t *testing.T) {
 	// A room open to read.
 	r, _, _, _ := uploadReading(t)
 	var got cancels
-	r.uploadCancel = func(_ int, key uint64) bool { got = append(got, key); return true }
-	r.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+	r.uploadCancel = func(_ int, key uint64, _ int) bool { got = append(got, key); return true }
+	r.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 	x := write(5, "a.png", 820, 0)
 	x.RoomID = r.cur.id
 	feed(r, writes(x))
@@ -639,7 +639,7 @@ func TestUploadCancelMenu(t *testing.T) {
 		t.Errorf("copy while cancelling: %q", got)
 	}
 	r, _, _, _ := uploadReading(t)
-	r.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+	r.uploadSent = func(int, uint64, int) (int64, bool) { return 1, true }
 	x := write(5, "a.png", 820, 0)
 	x.RoomID = r.cur.id
 	feed(r, writes(x))
@@ -655,8 +655,8 @@ func TestUploadCancelMenu(t *testing.T) {
 func TestUploadCancelOtherKeys(t *testing.T) {
 	m, o := outShell(Options{}, 100, 30)
 	s, c := sending{}, &cancels{}
-	m.uploadSent = func(_ int, key uint64) (int64, bool) { n, ok := s[key]; return n, ok }
-	m.uploadCancel = func(_ int, key uint64) bool { *c = append(*c, key); return true }
+	m.uploadSent = func(_ int, key uint64, _ int) (int64, bool) { n, ok := s[key]; return n, ok }
+	m.uploadCancel = func(_ int, key uint64, _ int) bool { *c = append(*c, key); return true }
 	running(m, s, write(5, "a.png", 820, 0))
 	keys(m, "up")
 	if got := statusBar(m); !strings.Contains(got, "Enter actions · d cancel") {

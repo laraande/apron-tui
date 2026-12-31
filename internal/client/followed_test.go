@@ -104,7 +104,9 @@ func (u *uploadTest) came() []uint64 {
 	u.h.outbox()
 	var ks []uint64
 	for _, oc := range u.h.obs {
-		ks = append(ks, oc.Came...)
+		for _, c := range oc.Came {
+			ks = append(ks, c.Key)
+		}
 	}
 	return ks
 }
@@ -323,7 +325,7 @@ func TestUploadOutcomeThereAlready(t *testing.T) {
 					u.h.outbox()
 				}
 				if tc.cancel {
-					u.h.s.CancelUpload(k)
+					u.h.s.CancelUpload(k, 0)
 				} else {
 					p.refuse(413, "too big")
 				}
@@ -345,7 +347,7 @@ func TestUploadOutcomeThereAlready(t *testing.T) {
 			u := startClean(t, cleanFrame, nil)
 			k, _ := u.posted(t, "")
 			u.show(snap200("200", "general", embeds(eOurs)))
-			u.h.s.CancelUpload(k)
+			u.h.s.CancelUpload(k, 0)
 			synctest.Wait()
 			u.show(snap200("201", "general", embeds(eCame)))
 			if e := u.oneEnd(t); e.Came {
@@ -427,7 +429,7 @@ func TestN106_EmptiedMessageDeleted(t *testing.T) {
 		"a cancel in the middle": {run: func(t *testing.T, u *uploadTest) {
 			k, _ := u.posted(t, "")
 			u.show(snap200("200", "general", embeds(eOurs)))
-			u.h.s.CancelUpload(k)
+			u.h.s.CancelUpload(k, 0)
 		}},
 		"no write_url": {atOnce: true, run: func(t *testing.T, u *uploadTest) {
 			u.send(t, newFile("png").post("general", ""))
@@ -452,7 +454,7 @@ func TestN106_EmptiedMessageDeleted(t *testing.T) {
 			blockDial.Store(true)
 			u.result(f.ID, "w/a")
 			u.show(snap200("200", "general", embeds(eOurs)))
-			u.h.s.CancelUpload(k)
+			u.h.s.CancelUpload(k, 0)
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {

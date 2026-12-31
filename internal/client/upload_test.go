@@ -74,7 +74,7 @@ func (fileInfo) Sys() any           { return nil }
 func newFile(text string) *testFile { return &testFile{data: []byte(text)} }
 
 func (f *testFile) post(room, text string) Post {
-	return Post{RoomID: room, Text: text, File: &PostFile{File: f, Name: "/home/ada/shot.png", Size: int64(len(f.data)), Type: "image/png"}}
+	return Post{RoomID: room, Text: text, Files: []PostFile{{File: f, Name: "/home/ada/shot.png", Size: int64(len(f.data)), Type: "image/png"}}}
 }
 
 // closed checks how often f was closed, once the session is idle.
@@ -291,7 +291,7 @@ func TestUploadPostFrame(t *testing.T) {
 		if _, err := u.h.s.Send(Post{RoomID: "general"}); !errors.Is(err, ErrEmptyPost) {
 			t.Errorf("neither text nor file: %v", err)
 		}
-		if _, err := u.h.s.Send(Post{RoomID: "general", File: &PostFile{Name: "x"}}); !errors.Is(err, ErrNoFile) {
+		if _, err := u.h.s.Send(Post{RoomID: "general", Files: []PostFile{{Name: "x"}}}); !errors.Is(err, ErrNoFile) {
 			t.Errorf("a file not open: %v", err)
 		}
 		u.send(t, newFile("png").post("general", ""))
@@ -302,7 +302,7 @@ func TestUploadPostFrame(t *testing.T) {
 		}
 		u.c.Reply(f.ID, `{}`)
 		p := newFile("png").post("general", "Before the fix:")
-		p.Mentions, p.ReplyTo, p.File.Name = []string{"ada"}, "90", "before.png"
+		p.Mentions, p.ReplyTo, p.Files[0].Name = []string{"ada"}, "90", "before.png"
 		u.send(t, p)
 		f = u.take(t)
 		want = `{"room_id":"general","body":{"text":"Before the fix:","format":"plain","mentions":["ada"],"embeds":[{"kind":"upload","title":"before.png"}]},"reply_to":{"message_id":"90"}}`
@@ -324,7 +324,7 @@ func TestUploadTitle(t *testing.T) {
 		{"", ""},
 		{"bad\xff.txt", "bad\ufffd.txt"},
 	} {
-		pp := paramsOf(Post{File: &PostFile{Name: tc.name}})
+		pp := paramsOf(Post{Files: []PostFile{{Name: tc.name}}})
 		if got := pp.Body.Embeds[0].Title; got != tc.want {
 			t.Errorf("title of %q is %q, want %q", tc.name, got, tc.want)
 		}
@@ -713,7 +713,7 @@ func TestN146_UploadWithoutCapability(t *testing.T) {
 		k2 := send(t, u.h, "general", "behind")
 		noPost(t, u.c, "without embed:upload")
 		e := u.h.entryOf(k)
-		if e.State != Failed || e.Failure.Cause != NoUploads || e.MayBePosted || e.Post.Text != "caption" || e.Post.File.File != nil {
+		if e.State != Failed || e.Failure.Cause != NoUploads || e.MayBePosted || e.Post.Text != "caption" || e.Post.Files[0].File != nil {
 			t.Fatalf("never written: %+v %+v", e, e.Failure)
 		}
 		if !u.h.entryOf(k2).Held {
@@ -1167,7 +1167,7 @@ func TestUploadGoesOnAcrossConnections(t *testing.T) {
 		p := nextPut(t, u.puts)
 		send(t, u.h, "general", "behind")
 		u.c.Reply(takePost(t, u.c, "behind").ID, `{}`)
-		if _, ok := u.h.s.UploadSent(k); !ok {
+		if _, ok := u.h.s.UploadSent(k, 0); !ok {
 			t.Fatal("not running")
 		}
 		u.c.Close()
@@ -1195,7 +1195,7 @@ func TestUploadGoesOnAcrossConnections(t *testing.T) {
 		signInUser(t, u.c, uploadServer, "guest_1", generalList)
 		u.h.waitState(Live)
 		u.serveRooms(t)
-		if _, ok := u.h.s.UploadSent(k); !ok {
+		if _, ok := u.h.s.UploadSent(k, 0); !ok {
 			t.Fatal("stopped by the new sign-in")
 		}
 		if got := p.ok(t); got != "data" {
@@ -1210,7 +1210,7 @@ func TestUploadGoesOnAcrossConnections(t *testing.T) {
 		p = nextPut(t, u.puts)
 		u.c.Notify("user", `{"you":{"user_id":"ada2"},"old":{"user_id":"guest_1"}}`)
 		synctest.Wait()
-		if _, ok := u.h.s.UploadSent(k); !ok {
+		if _, ok := u.h.s.UploadSent(k, 0); !ok {
 			t.Fatal("stopped by a change of the user's ID")
 		}
 		p.ok(t)
@@ -1514,7 +1514,7 @@ func TestUploadOrders(t *testing.T) {
 					case 6:
 						if len(keys) > 0 {
 							k := keys[rnd.IntN(len(keys))]
-							cancelled[k] = u.h.s.CancelUpload(k) || cancelled[k]
+							cancelled[k] = u.h.s.CancelUpload(k, 0) || cancelled[k]
 						}
 					}
 					u.serveRooms(t)
@@ -1564,7 +1564,7 @@ func TestUploadOrders(t *testing.T) {
 func TestUploadSent(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		u := startUploads(t, nil)
-		if _, ok := u.h.s.UploadSent(1); ok {
+		if _, ok := u.h.s.UploadSent(1, 0); ok {
 			t.Error("a key with no write")
 		}
 		size := int64(4 << 20)
@@ -1593,7 +1593,7 @@ func TestUploadSent(t *testing.T) {
 		}
 		var last int64
 		for {
-			n, ok := u.h.s.UploadSent(k)
+			n, ok := u.h.s.UploadSent(k, 0)
 			if !ok || n < last || n > size {
 				t.Fatalf("sent %d after %d, %v", n, last, ok)
 			}
@@ -1606,7 +1606,7 @@ func TestUploadSent(t *testing.T) {
 			}
 			break
 		}
-		if n, _ := u.h.s.UploadSent(k); n != size {
+		if n, _ := u.h.s.UploadSent(k, 0); n != size {
 			t.Errorf("sent %d of %d", n, size)
 		}
 		u.h.outbox()
@@ -1615,7 +1615,7 @@ func TestUploadSent(t *testing.T) {
 		}
 		close(done)
 		synctest.Wait()
-		if _, ok := u.h.s.UploadSent(k); ok {
+		if _, ok := u.h.s.UploadSent(k, 0); ok {
 			t.Error("still running")
 		}
 		u.end(t)

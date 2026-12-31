@@ -112,6 +112,7 @@ type outcome struct {
 	maybe  bool
 	tooOld bool
 	limit  error // FileRefused's
+	place  int   // FileRefused's file
 }
 
 func failure(cause FailCause, maybe bool) outcome {
@@ -164,7 +165,7 @@ func (l *loop) writable(now time.Time) []*entry {
 			i-- // the queue's head is another now
 			seen[q] = false
 		case outFail:
-			e.state, e.fail = Failed, &Failure{Cause: o.cause, Limit: o.limit}
+			e.state, e.fail = Failed, &Failure{Cause: o.cause, Limit: o.limit, Place: o.place}
 			e.maybe = e.maybe || o.maybe
 			ob.dirty = true
 			switch {
@@ -261,7 +262,7 @@ func (l *loop) writePhase(room string) Phase {
 // capability (§4 names only the fallback: no commands; one default room,
 // which no join or leave names).
 func (l *loop) stepCapability(e *entry, _ time.Time) outcome {
-	if e.file != nil {
+	if len(e.files) > 0 {
 		return l.stepFile(e)
 	}
 	if !l.lacks(e) {
@@ -282,7 +283,7 @@ func (l *loop) stepCapability(e *entry, _ time.Time) outcome {
 	return outcome{kind: outEndUnwritten, tooOld: l.tooOld(e) && l.server.HasCapability(e.capability())}
 }
 
-// stepFile is what a post with a file is looked at for before each write of
+// stepFile is what a post with files is looked at for before each write of
 // it, ahead of the join of one that joins first, so that nobody joins a room
 // for a post that then fails (slice M4.2a2, B5 and B6). It fails as an entry
 // that stays, also when never written. The limits are not looked at for one
@@ -296,10 +297,13 @@ func (l *loop) stepFile(e *entry) outcome {
 	if slices.Contains(e.noAnswer, e.reqID) {
 		return outcome{}
 	}
-	if err := l.uploadLimits.Check(e.post.File.Type, e.post.File.Size); err != nil {
-		o := failure(FileRefused, ran) // N106
-		o.limit = err
-		return o
+	// M4.2b2, B3: every file, and the first that does not fit fails the post.
+	for i, f := range e.post.Files {
+		if err := l.uploadLimits.Check(f.Type, f.Size); err != nil {
+			o := failure(FileRefused, ran) // N106
+			o.limit, o.place = err, i
+			return o
+		}
 	}
 	return outcome{}
 }
@@ -451,7 +455,7 @@ func (e *entry) ran() bool { return e.writes > e.notRun }
 // edit for a save (B6), embed:upload for a post with a file; "" for any
 // other entry.
 func (e *entry) capability() string {
-	if e.file != nil {
+	if len(e.files) > 0 {
 		return "embed:upload"
 	}
 	if w, ok := opt[capableWrite](e.w); ok {

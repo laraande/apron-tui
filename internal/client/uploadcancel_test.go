@@ -23,7 +23,7 @@ import (
 func TestN109_CancelSendsNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		u := startUploads(t, nil)
-		if u.h.s.CancelUpload(1) {
+		if u.h.s.CancelUpload(1, 0) {
 			t.Error("a key with no write")
 		}
 		a, b := newFile("data"), newFile("more")
@@ -33,10 +33,10 @@ func TestN109_CancelSendsNothing(t *testing.T) {
 		kb := u.send(t, b.post("general", ""))
 		u.result(u.take(t).ID, "w/b")
 		putB := nextPut(t, u.puts)
-		if u.h.s.CancelUpload(99) {
+		if u.h.s.CancelUpload(99, 0) {
 			t.Error("an unknown key")
 		}
-		if !u.h.s.CancelUpload(ka) {
+		if !u.h.s.CancelUpload(ka, 0) {
 			t.Fatal("the running write is not cancelled")
 		}
 		synctest.Wait()
@@ -51,7 +51,7 @@ func TestN109_CancelSendsNothing(t *testing.T) {
 		}
 		a.closed(t, 1, "cancelled")
 		b.closed(t, 0, "the other")
-		if u.h.s.CancelUpload(ka) {
+		if u.h.s.CancelUpload(ka, 0) {
 			t.Error("an ended key")
 		}
 		if got := len(u.ended()); got != 1 {
@@ -147,7 +147,7 @@ func TestUploadCancelStages(t *testing.T) {
 				}
 				synctest.Wait()
 				at := time.Now()
-				if !u.h.s.CancelUpload(k) {
+				if !u.h.s.CancelUpload(k, 0) {
 					t.Fatal("no write runs")
 				}
 				for len(u.ended()) == 0 && time.Since(at) < 5*time.Second {
@@ -187,7 +187,7 @@ func TestUploadCancelAsTheSessionEnds(t *testing.T) {
 			u.result(u.take(t).ID, "w/a")
 			nextPut(t, u.puts)
 			refuse := u.signingOut(t)
-			if !u.h.s.CancelUpload(k) {
+			if !u.h.s.CancelUpload(k, 0) {
 				t.Fatal("no write runs")
 			}
 			refuse()
@@ -209,7 +209,7 @@ func TestUploadCancelAsTheSessionEnds(t *testing.T) {
 				done := make(chan struct{})
 				go func() { s.stopUploads(t.Context()); close(done) }()
 				synctest.Wait()
-				if !s.CancelUpload(7) || !cancelled {
+				if !s.CancelUpload(7, 0) || !cancelled {
 					t.Fatal("no write runs")
 				}
 				if !silent {
@@ -221,7 +221,7 @@ func TestUploadCancelAsTheSessionEnds(t *testing.T) {
 				if len(ev.Uploaded) != 1 || !ev.Uploaded[0].Cancelled || ev.Uploaded[0].Err == nil {
 					t.Errorf("%+v", ev.Uploaded)
 				}
-				if s.CancelUpload(7) {
+				if s.CancelUpload(7, 0) {
 					t.Error("an ended write")
 				}
 			})
