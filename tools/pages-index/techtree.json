@@ -383,6 +383,7 @@
    "benefit": "Watch a message grow while a bot or a build is still writing it.",
    "covers": ["M4.x"],
    "feature": "append embeds",
+   "stated": {"notifications": "PLAN.md \"Next\", M4.x: notifications come first"},
    "inferred": ["pane"]
   },
   {
@@ -403,7 +404,7 @@
    "benefit": "Get a notification on your phone or Mac when someone needs you.",
    "covers": ["M4.x"],
    "feature": "notifications",
-   "stated": {"preferences": "PLAN.md M2.2h: the setting side of M4's mutes", "commands": "PLAN.md M3.1b2: /notify kept back until M4"}
+   "stated": {"preferences": "PLAN.md M2.2h: the setting side of M4's mutes", "commands": "PLAN.md M3.1b2: /notify kept back until M4", "members": "PLAN.md \"Next\", M4.x: the member list comes first"}
   },
   {
    "id": "members",
@@ -469,8 +470,8 @@
    "lane": "platform",
    "icon": "wheel",
    "benefit": "Ready-made programs to download that you can check are genuine.",
-   "backlog": ["Release workflow and 0.1.0", "The release archives carry the third-party notices"],
-   "stated": {"editing": "BACKLOG.md \"Before the first release\": after all of M4.1"}
+   "backlog": ["Release workflow and the first candidate", "The release archives carry the third-party notices"],
+   "stated": {"notifications": "PLAN.md \"Next\": release candidates start once notifications and the member list are merged", "members": "PLAN.md \"Next\": release candidates start once notifications and the member list are merged"}
   },
   {
    "id": "release",
@@ -478,9 +479,9 @@
    "lane": "platform",
    "icon": "castle",
    "benefit": "The first release: install apron-tui with one command and use it every day.",
-   "backlog": ["Release workflow and 0.1.0", "Our glyphs with `RUNEWIDTH_EASTASIAN`", "Say when a newer version is out"],
+   "backlog": ["Release 0.1.0", "Our glyphs with `RUNEWIDTH_EASTASIAN`", "Say when a newer version is out"],
    "wonder": true,
-   "stated": {"mouse": "BACKLOG.md \"Before the first release\": a client used day to day (M2.4g was M2's last slice)", "editing": "BACKLOG.md \"Before the first release\": once its keys are reviewed and moved (all of M4.1)", "release-workflow": "BACKLOG.md \"Release workflow and 0.1.0\""}
+   "stated": {"mouse": "BACKLOG.md \"Before the first release\": a client used day to day (M2.4g was M2's last slice)", "editing": "BACKLOG.md \"Before the first release\": once all of M4 is done", "upload": "BACKLOG.md \"Before the first release\": once all of M4 is done", "auto-pictures": "BACKLOG.md \"Before the first release\": once all of M4 is done", "live-text": "BACKLOG.md \"Before the first release\": once all of M4 is done", "live-terminal": "BACKLOG.md \"Before the first release\": once all of M4 is done", "release-workflow": "PLAN.md \"Next\": candidates come before 0.1.0"}
   },
   {
    "id": "skills",
