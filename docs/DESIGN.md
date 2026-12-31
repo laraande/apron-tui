@@ -1364,8 +1364,9 @@ inside a segment (N37).
 | Terminal embeds | D§9.4 | | (planned) | (planned) |
 | One image preview (D§8.10): bytes fetched, bytes of the answer's headers, pixels its header states, time of the fetch and the decode (the wait for a decode not counted), memory of one decode | 20 MiB; 64 KiB; 25 000 000; 30 s; 320 MiB (slice M3.12b, `docs/briefs/M3.12b.md`). The memory is the most the decode allocates, but for a PNG's garbage (below), worked out from the file before it, for the sender picks the bytes a pixel takes. So these are refused under 25 million pixels: a progressive JPEG over about 22.2 million (4:2:2), 17.6 million (4:4:4), 18.5 million (CMYK with two parts sampled at half) or 13.9 million (other CMYK); a 16-bit PNG over about 20.9 million, or 13.9 million interlaced, less with a large file (18.8 and 12.5 million at 20 MiB); an 8-bit PNG only when very wide: one row over about 13.9 million, two over 20.9 million, interlaced under a dozen rows over 11.9 (one row) to 24 million, and at 25 million pixels with a file of over 16 MiB also three rows, or interlaced and wider than about 26,000 pixels (`TestWidePNGs`); a lossless WebP over about 17.1 million, and a lossy one with alpha over about 12.5 million, less by the file's own size (14.0 and 10.2 million at 20 MiB), for either can hold 218 MB of Huffman tables whatever its size. A WebP counts as long as it says it is, for that much is taken before it is read. The other common kinds reach 25 million (`TestLargestPictures`). A PNG with another chunk before its header counts as 16-bit and interlaced, a WebP whose chunks can't be followed to its picture as one with alpha. For a PNG, twice what it uses is counted: its file can have small tables and buffers made again and again, and Go lets such garbage grow by about as much as is in use before it collects it. In use is what the whole program holds, not only the picture, and the rest of it is not counted: a PNG of 1 by 1 pixel and 19 MiB of empty chunks, counted as 34 MiB, grew the heap by 36 MiB in a program with nothing else, and by 233 MiB in one that held 200 MiB. The pictures kept (the row below) are in use too, so beside them that garbage can grow the heap by about as much again. Go may still hold the last picture's garbage beside it. A preview in the room is then kept at 800 by 480 pixels at most (the `v` view's picture at its own size: its row below), its shape unchanged, each side at least 1, never enlarged, as 4 bytes a pixel, each the mean, by alpha, of the pixels it stands for (`preview.MaxWidth`, `preview.MaxHeight`, `TestShrinkSizes`; slice M3.12c1, `docs/briefs/M3.12c1.md`). It is made small while the decode's turn is still held, so at most one decoder's picture is in memory, beside the `v` view's kept one; that, like the end of a decode, does not count towards the 30 s. | No picture: `preview`'s error says `too large`, or `no answer` when the time ends before the last byte or the answer's headers are over their limit; the UI says it in a line `no preview: …` under the card (M3.12c2). | `preview.MaxBytes`, `preview.MaxPixels`, `preview.Timeout`, `preview.MaxMemory`, `safeget.maxHeaderBytes` | `TestFailureWords`, `TestDecompressionBombs`, `TestReadsAreSmallAndStop`, `TestDecodeMemoryLimit`, `TestDecodeMemoryCounted`, `TestLargestPictures`, `TestWebPPart`, `TestHeaderLimit` |
 | The write of a file (D§8.7; slice M4.2a1, `docs/briefs/M4.2a1.md`): bytes of a refusal's reason, bytes of the answer's headers, bytes of the `write_url`, bytes the system holds that the other side has not got | 4 KiB; 64 KiB; 8 KiB; about 512 KiB (a send buffer: Linux may allow less, or up to twice that) | A longer reason is dropped, and the refusal gives its number alone; longer headers are `no answer`; a longer `write_url` is `the server gave no address to write to`, with nothing dialed; past the send buffer the write waits. The file itself has no limit of ours: it is read as it is sent. | `safeget.maxReason`, `safeget.maxHeaderBytes`, `safeget.maxWriteURL`, `safeget.sendBuffer` | `TestN206_PutAnswers`, `TestN23_WriteOnlyToTheServersOwnOrigin`, `TestPutSendBuffer` |
-| Failed uploads kept as rows (D§8.7; slice M4.2a7, `docs/briefs/M4.2a7.md`), with a name of at most 64 cells and a reason of at most 200 | no limit on their number: each takes a `y` to make, and `d` removes it | Kept until discarded, the server shows the file after all (slice M4.2a8), a sign-in as another user, one whose session cannot take the old outbox over (a failed `Adopt`), or the end of the program. | `ui.maxNameCells`, `ui.maxReasonCells` | `TestFailedUploadNames`, `TestFailedUploadWords` |
-| Writes followed after a failure or a cancel (D§8.7, step 7; slice M4.2a8, `docs/briefs/M4.2a8.md`): ids, the last `log_id` read, the room then and what its snapshot showed; no snapshot, no file and no name | no limit on their number: each takes a `y` to make | Kept until the file comes, the message is deleted (by the cleanup too), a sign-in as another user or a failed `Adopt` drops the outbox, or the end of the program. | `client.outbox.followed` | `TestUploadOutcomeReadsOnlyNewSnapshots` |
+| Failed uploads kept as rows (D§8.7; slice M4.2a7, `docs/briefs/M4.2a7.md`), with a name of at most 64 cells and a reason of at most 200 | no limit on their number: each needs a file the user sent, at most 10 a message, and `d` removes it | Kept until discarded, the server shows the file after all (slice M4.2a8), a sign-in as another user, one whose session cannot take the old outbox over (a failed `Adopt`), or the end of the program. | `ui.maxNameCells`, `ui.maxReasonCells` | `TestFailedUploadNames`, `TestFailedUploadWords` |
+| The files of one message (D§8.7, "Several files in one message"; slice M4.2b2, `docs/briefs/M4.2b2.md`): their number; how long one waits for those before it | 10; 1 minute after the result | A post with more is refused, and every file stays the caller's; after the minute all that wait start, in order | `client.MaxFiles`, `client.uploadStartAllAfter` | `TestSeveralFilesRefused`, `TestN109_SeveralFilesStartWithinAMinute` |
+| Writes followed after a failure or a cancel (D§8.7, step 7; slice M4.2a8, `docs/briefs/M4.2a8.md`): ids, the last `log_id` read, the room then and what its snapshot showed; no snapshot, no file and no name | no limit on their number: each needs a file the user sent, at most 10 a message | Kept until the file comes, the message is deleted (by the cleanup too), a sign-in as another user or a failed `Adopt` drops the outbox, or the end of the program. | `client.outbox.followed` | `TestUploadOutcomeReadsOnlyNewSnapshots` |
 | Entries looked at under the config and state directories, to tell that a file to send is none of apron-tui's own (D§8.7; slice M4.2a1, `docs/briefs/M4.2a1.md`) | 10 000, all the directories together | The listing stops, and the file is refused: `can't send any file: too many files in <folder> (limit 10,000)` (`docs/briefs/fix-upload-large-state-folder.md`). | `sendfile.maxEntries` | `TestOpenOwnFilesCannotBeTold`, `TestOpenSaysWhyItCantTell` |
 | Image previews kept, all servers (slice M3.12c1, `docs/briefs/M3.12c1.md`) | 64 MiB, counted by the pictures' pixels, 4 bytes each: 43 of the largest. A PNG's decode can grow the heap by about as much again as they take (the row above) | Those longest out of view are dropped first; one in view never is, also when that leaves the limit passed, which the screen's size bounds. A dropped one is fetched again when back in view while still open (M3.12c2). | `client.MaxPictureBytes` | `TestPicturesKept`, `TestPicturesLimit`, `TestPicturesProperty` |
 | The `v` view's picture, one for the whole program (D§8.10; slice M3.12e1, `docs/briefs/M3.12e1.md`), and its pieces while it is enlarged (slice M3.12e2, `docs/briefs/M3.12e2.md`) | At its own size, 4 bytes a pixel, never made small: at most 25 000 000 pixels, the most a preview may have, so at most 96 MiB. It is held beside the 64 MiB above and not counted there. The decode that makes it takes up to 320 MiB (the fetch row above), and while it is copied to 4 bytes a pixel the decoder's own picture and the copy are both held, and nothing more for a very wide one. While it is shown, Bubble Tea also keeps it fitted to its box (`picture.canvas`, `image_render.go` of `charm.land/bubbletea/v2`): 4 bytes a pixel, the box's cells (at most 297 by 297) times the pixels it draws in each (the cell's own; 1 by 2 with half-blocks). The box is wider and higher than the picture by less than a cell at most, so that canvas is at most about 96 MiB more. Enlarged (slice M3.12e2, `docs/briefs/M3.12e2.md`), no other copy of the picture is made: Bubble Tea keeps a canvas for each piece on screen, and for those seen last as many as have no more cells than one screen, about two screens of cells in all beside the pieces that stick out past its edges (on a full Retina screen about 60 MB in apron-tui, and as much in the terminal); with sixel and iTerm2 images one canvas of what is on screen. What is encoded from it for the terminal is held beside it while it is sent, and with Sixel and iTerm2 as long as the canvas | One past the pixel limit is `too large`. It is let go when the view closes, or goes to the text or to another file, before the next one is asked for. | `preview.MaxPixels` | `TestKeptAtItsOwnSize`, `TestViewHoldsOne`, `TestViewPiecesBound` |
@@ -2306,21 +2307,27 @@ next one ask again. A retry of a row never asks.
 
 **A post with a file** (slice M4.2a2, `docs/briefs/M4.2a2.md`; D§8.7,
 "Sending a file"). It is a post like any other, with `upload` in
-`body.embeds`; its text may be empty. From the moment the outbox takes it,
-the session owns the open file, which stays open while the post waits, is
-sent again, fails and is retried, also in a new session that adopts the
-outbox. It is closed once: when its write ends, when its result gives no
-address to write to (that upload then ends as failed, nothing dialed, N18),
-when the post is discarded, or when the outbox of a session that ended or
-never ran is dropped (`DropOutbox`); never under the outbox's lock or on a
-caller's goroutine. A post the outbox refuses leaves the file open, the
-caller's: one too large, one for a server reached by `ws://` from another
-machine, or one for an outbox that was adopted or dropped. As the write is
-built now, it could not go from such a server (D§9.5), and such a server takes
-no file, also with an `https` origin listed in `write_origins` (D§9.7, M5's;
-the user, 2026-12-30). A cancel (slice M4.2a3) ends the write of one entry's
-key, and its file is closed as the write ends; the session tells the end as
-cancelled, and whether the whole file had been taken.
+`body.embeds`; its text may be empty. It carries at most 10 files, one
+`upload` each in their order (slice M4.2b2, `docs/briefs/M4.2b2.md`; D§8.7,
+"Several files in one message"); more, or a list with a file that is not
+open, is refused whole. What follows holds for each file. From the moment the
+outbox takes it, the session owns the open file, which stays open while the
+post waits, is sent again, fails and is retried, also in a new session that
+adopts the outbox. It is closed once: when its write ends, when its result
+gives no address to write to (that upload then ends as failed, nothing dialed,
+N18), when it still waits for its write and is cancelled, its message is
+deleted, or the session or the program ends (slice M4.2b2), when the post is
+discarded, or when the outbox of a session that ended or never ran is dropped
+(`DropOutbox`); never under the outbox's lock or on a caller's goroutine. A
+post the outbox refuses leaves the file open, the caller's: one too large, one
+for a server reached by `ws://` from another machine, or one for an outbox that
+was adopted or dropped. As the write is built now, it could not go from such a
+server (D§9.5), and such a server takes no file, also with an `https` origin
+listed in `write_origins` (D§9.7, M5's; the user, 2026-12-30). A cancel
+(slice M4.2a3) ends the write of one entry's key and the file's place in its
+message, and the file is closed as the write ends; a file that waits ends and
+is closed at once, and never starts. The session tells the end as cancelled,
+and whether the whole file had been taken.
 
 On screen (slice M4.2a4, `docs/briefs/M4.2a4.md`), its row, unsent or posted
 and not yet in the room, draws the caption and under it `▤ shot.png (2.1
@@ -2337,17 +2344,23 @@ closed.
   its own and stays, with its text (N146). Over the limits of the newest
   `server` frame it fails too, with the limits' error (N106), except where a
   write under its current `id` got no answer and may have run: it goes with
-  that `id`, so that the result it may have comes.
-- Its write starts with its result, whatever state the entry was in, also
-  under an `id` a retry replaced; the first result takes the file. The entry
-  goes with the result as any post's, so the next message goes.
+  that `id`, so that the result it may have comes. With several files each is
+  looked at, the failure says the place of the first that does not fit, and
+  nothing is sent.
+- The first file's write starts with the post's result, whatever state the
+  entry was in, also under an `id` a retry replaced, and the others follow in
+  turn (D§8.7, "Several files in one message"); the first result takes all the
+  files. The entry goes with the result as any post's, so the next message
+  goes.
 - The write is no part of the connection: a drop, a new sign-in and a change
   of the user's ID leave it running. The end of the session stops it and
   waits, 2 s at most in all, to tell how each ended before the last state;
   the end of the program stops it and waits for nothing.
-- `OutboxChanged` lists the writes that run and those that ended since the
-  last event; the bytes sent are asked for by key and send no event. An end
-  names the user whose entry the post was as its result came (slice M4.2a9).
+- `OutboxChanged` lists the writes that run or wait and those that ended
+  since the last event; the bytes sent are asked for by key and place and
+  send no event. An end names the user whose entry the post was as its result
+  came (slice M4.2a9). A waiting file starts also between connections; when
+  the session ends none starts any more.
 
 ### 5.5 Reconnect
 
@@ -5617,7 +5630,8 @@ other machine does not. A path that is not found says so, with the host name:
    told, no row comes (after a cancel, `shot.png was sent before the cancel`).
    Where the embed is gone, the server took the card away (§4.8.3, N109); the
    row stays. A member that cannot be read never says that the embed is gone.
-   A snapshot is read once for each new `log_id`. Not followed: a write with a
+   A snapshot is read once for each new `log_id`, and, with several files in
+   the message, again for a file that failed since. Not followed: a write with a
    2xx, one whose result gave no usable `message_id`, and a message already
    deleted. The server's plain-text reason is shown sanitized and never the
    URL (D§9.6).
@@ -5677,6 +5691,40 @@ other machine does not. A path that is not found says so, with the host name:
    being edited it waits, and once an edit of it was saved in this run, or a
    deletion of yours asked for, it is never deleted by itself. At its turn to
    be written it is looked at again, and how its entry ends is D§5.4's.
+
+**Several files in one message** (slice M4.2b2, `docs/briefs/M4.2b2.md`,
+which has the tables of its states). Built in the session, below the screen:
+`/upload`, `Try again` and an attached file still send one, and M4.2b3 puts
+several on screen. A message carries at most 10 files, and a file's place is
+its number in it, from 0.
+
+- **Addresses.** The result's `upload` embeds are the files', in order
+  (§4.8.3, "in request order"). Where there are not as many as files, or two
+  of them have the same `write_url`, every file fails with no address and
+  nothing is dialed, so that no file lands under another's name (N18); else
+  one without a `write_url` fails alone. Addresses are compared by path and
+  query: a server that maps two different paths to one file can't be told. A
+  message with one file takes the first address.
+- **Order.** The files are written one after another: the first at the
+  result, the next when the one before it has ended, however it ended. One
+  minute after the result all that still wait start, in order: aprond drops
+  a file whose write has not started 5 minutes after the post. Separate
+  messages' writes run side by side.
+- **Cancel.** It ends one file, a waiting one too, which then never starts.
+  The others go on. Once the session holds the message as deleted, its
+  waiting files end as cancelled ones do; a running one goes on.
+- **The server's word** (step 7) is per file, by its `embed_id`. Where that
+  is missing or is shared by two of the result's uploads, or where the count
+  of addresses differs or two are the same, nothing is concluded about the
+  file (N204).
+- **The cleanup** (step 9) is for the message as a whole: it is deleted once,
+  when it has no text and nothing in its embeds but these uploads, none with
+  a `url`, none of its files waits or is being written, and each is gone from
+  the snapshot or its write never started. One file that ended with a 2xx, or
+  that was shown to have come, keeps it for good. Only an embed known by its
+  `embed_id` counts as one of these uploads: any other keeps the message
+  while it is there. At its turn the deletion is looked at again by the same
+  rule.
 
 **Attaching a file** (slice M4.2b1, `docs/briefs/M4.2b1.md`, which has the
 rules of each case and the tables of its states). A bracketed paste, or a
@@ -8155,7 +8203,7 @@ listed cost worse updates its Worst case, and its review reports it.
 | A server's list of media addresses (`ext.media.origins`, slice M3.12d, `docs/briefs/M3.12d.md`, B1, B10) has no cap on its entries but the read limit (16 MiB, N13): each is parsed, and each well-formed one kept until the next `server` frame, `http` ones of other hosts, which never count, too. And each `server` frame of a server with `ext:media`, one that changes nothing too, makes the UI read again the files of the messages on screen. With `auto_pictures = "download"` (slice M4.3a) or `"show"` (slice M4.3b, `docs/briefs/M4.3b.md`) it reads again those of every message of the room in view with a picture that is known (loading, ready, held back, failed or put away), on screen or not. Since slice M4.3a2 (`docs/briefs/M4.3a2.md`, B10) the files of one message are read again too, with no `server` frame, each time the `v` view lets its picture go (`Tab` or `Shift+Tab` to another, `p`, `q`, `Esc`, `v`, or what it shows going) and each time a picture that loads by itself is cancelled for one you asked for. With `"show"` they are read again also, with no key, for each picture opened by itself that was dropped from memory and, back in view, can't be fetched again (the 200 MiB have come, or its address left the list): the pictures of one message one after another, each time with the pane laid out again. | `NewOrigins`, `internal/safeget`, on the session's loop, kept in `previewQueue.media`, `internal/client/previews.go`; `mediaFrame`, `internal/ui/previews.go`, and `sweepAuto`, `readFilesAgain` and `lookAtCards`, `internal/ui/autopictures.go`, on the UI goroutine | One frame of about 1 050 000 short entries: about 0.5 s of that session's loop and about 100 MiB held until its next frame, several times longer on the Pi; each such frame repeats the work. With a message of 10 000 files in view, about 25 ms of the UI for each small repeated frame, against 0.15 ms without `ext:media` (both on the Mac). With `auto_pictures = "download"` or `"show"`, each such frame reads the embeds of each message whose pictures you scrolled past in that room, thousands after a long scroll (not measured), so keys lag while the frames last. A key that lets a picture of the `v` view go, or cancels one that loads by itself, checks the address of every finished file of that picture's message once more: 10 000 for a message of 10 000 files (counted; about 25 ms on the Mac by the figure above, not timed), once per key, and twice for a `Tab` that does both in one message. With `"show"`, such a message whose ten pictures were all shown and dropped has them checked once for each of the ten, up to ten times in one update where all ten are in view: about 250 ms on the Mac by the same figure, not timed, and longer on the Pi. | Count only the first N entries (it changes B1, so the user decides) and keep none that can't count, with a test of the entries kept; read the files again, and look at the known pictures, only where the list changed; read a message's files once for all its dropped pictures in view. | M3.12d code and spec reviews, 2026-12-27; the known pictures: slice M4.3a's code review, 2026-12-30; the keys: the re-check of slice M4.3a2, 2026-12-31; the dropped pictures: slice M4.3b's second code review, 2026-12-31 |
 | The limits that a server sets on uploads (`ext.media.upload`, slices M4.2a1, M4.2a2 and M4.2a4, `docs/briefs/M4.2a2.md`, `docs/briefs/M4.2a4.md`) have no cap on their patterns but the read limit (16 MiB, N13), and are read at each `server` frame of a server with `ext:media`, also when no file is sent. | `Server.UploadLimits`, `internal/proto/upload.go`; `applyServer`, `internal/client/loop.go`, on the session's loop; again in `serverFrame`, `internal/ui/events.go`, on the UI goroutine (slice M4.2a4) | One frame of about 1 280 000 short patterns: about 0.5 s of that session's loop, about 470 MiB allocated on the way and about 70 MiB held until its next frame (measured on the Mac), several times longer on the Pi; each such frame repeats the work. Since slice M4.2a4 the UI reads the same frame a second time (by reading, not measured): the same allocations again, a second copy held for that server until its next frame, and keys and drawing stall for the time it takes. | Hand the limits the session has read to the UI with the frame (a change of `internal/client`), so that they are read and held once; count only the first N patterns (what a pattern past them means is the user's to decide), with a test of the patterns kept; or read the limits only when a file is sent. | M4.2a2 second code review, 2026-12-29; the UI: the spec review of slice M4.2a4, 2026-12-29 |
 | The pieces of an enlarged picture kept out of sight are bounded by their cells, one screen of them, not by their number (slice M3.12e2, `docs/briefs/M3.12e2.md`, B12), and Bubble Tea compares the images of each frame with those of the last pairwise. | `letPiecesGo`, `internal/ui/picturesize.go`; `layoutImages`, `image_render.go` of `charm.land/bubbletea/v2`, for each frame drawn | A picture one cell wide and very tall, such as 1 by 25 million pixels, which has to be made for it: about four pieces a column of the screen are kept, once about as many screens as it has columns were paged through. 400 pieces at 100 by 30 cells cost 0.8 ms a frame, 1 170 at 300 by 80 6.6 ms (measured on the Mac), several times longer on the Pi. It ends with a move to another size, `p` or closing the view. | Bound their number too, with a test of the images listed. | M3.12e2 reviews, 2026-12-28 |
-| The write of a file has no limit on its whole time, only 2 minutes without a byte taken (slice M4.2a1, `docs/briefs/M4.2a1.md`, B15), and nothing limits how many run at once (slice M4.2a2, `docs/briefs/M4.2a2.md`, B11): spec 4.8.3 gives the answer to the `PUT` no time. | `safeget.Put`, `internal/safeget/put.go`; `startUpload`, `internal/client/upload.go`; `Relay`, `internal/client/relay.go`; `outTick`, `internal/ui/outbox.go`; `readUploads` and `holdUploadRows`, `internal/ui/uploadrow.go` | A server that takes a few bytes within each 2 minutes holds, for each file the user sent, a few goroutines, one open file and one connection, until the sign-out or the quit. Each such write is also listed in every `OutboxChanged`, with the `embed_id` the server gave, which has no cap but the read limit (16 MiB, N13; a `message_id` over 16 digits is dropped): the string is held once, until the write has ended and its end is told, but counts in full in each event. While the UI takes no events (an editor run from the Preferences), about five waiting events with one such write each, or one with five, reach the 64 MiB after which `Relay` takes no more; the session then waits with its next event, and so stops reading its connection until the UI is back, as past 64 MiB of any events (by reading, not measured). Since slice M4.2a6 (`docs/briefs/M4.2a6.md`, B11) such a write also costs the UI work once a second while the room it was sent to is in view: a redraw, one lock of the session's outbox for each write, scrolled up a layout of the rows around the view, and, when its number changes, the pane's list of rows built again; no message is rendered again for a new number alone. It lasts until the sign-out, the quit or the room is left. The server cannot multiply it: each write needs an `/upload` of the user's. | A limit on the whole write, by the file's size (until then the user can end one: the cancel of slice M4.2a3). For the `embed_id`: a cap on its length, a longer one read as none. | M4.2a2 spec review and second code review, 2026-12-29 |
+| The write of a file has no limit on its whole time, only 2 minutes without a byte taken (slice M4.2a1, `docs/briefs/M4.2a1.md`, B15), and nothing limits how many run at once (slice M4.2a2, `docs/briefs/M4.2a2.md`, B11): spec 4.8.3 gives the answer to the `PUT` no time. | `safeget.Put`, `internal/safeget/put.go`; `startUpload`, `startWaiting` and `startWrite`, `internal/client/upload.go`; `Relay`, `internal/client/relay.go`; `outTick`, `internal/ui/outbox.go`; `readUploads` and `holdUploadRows`, `internal/ui/uploadrow.go` | A server that takes a few bytes within each 2 minutes holds, for each file the user sent, a few goroutines, one open file and one connection, until the sign-out or the quit. Each such write is also listed in every `OutboxChanged`, with the `embed_id` the server gave, which has no cap but the read limit (16 MiB, N13; a `message_id` over 16 digits is dropped): the string is held once, until the write has ended and its end is told, but counts in full in each event. While the UI takes no events (an editor run from the Preferences), about five waiting events with one such write each, or one with five, reach the 64 MiB after which `Relay` takes no more; the session then waits with its next event, and so stops reading its connection until the UI is back, as past 64 MiB of any events (by reading, not measured). Since slice M4.2a6 (`docs/briefs/M4.2a6.md`, B11) such a write also costs the UI work once a second while the room it was sent to is in view: a redraw, one lock of the session's outbox for each write, scrolled up a layout of the rows around the view, and, when its number changes, the pane's list of rows built again; no message is rendered again for a new number alone. It lasts until the sign-out, the quit or the room is left. The server cannot multiply it: each write needs a file that the user sent. Since slice M4.2b2 (`docs/briefs/M4.2b2.md`, B5, B6) one message can carry 10 files: from its result on it holds 10 open files and is listed as 10 writes, the waiting ones too, each with its `embed_id`, and a minute after the result such a server holds up to 10 connections for it. On screen a message still has one file until slice M4.2b3. | A limit on the whole write, by the file's size (until then the user can end one: the cancel of slice M4.2a3). For the `embed_id`: a cap on its length, a longer one read as none. | M4.2a2 spec review and second code review, 2026-12-29; M4.2b2 spec review, 2026-12-31 |
 
 ---
 

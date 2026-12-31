@@ -22,7 +22,11 @@ import (
 // fileCame is an OutboxChanged where nothing runs and the files of the
 // writes keys came.
 func fileCame(keys ...uint64) serverMsg {
-	return serverMsg{0, client.OutboxChanged{Came: keys}}
+	var came []client.UploadRef
+	for _, k := range keys {
+		came = append(came, client.UploadRef{Key: k})
+	}
+	return serverMsg{0, client.OutboxChanged{Came: came}}
 }
 
 // C3 (B2): the red row goes and the bar says the file was sent after all,
@@ -68,7 +72,7 @@ func TestUploadSentAfterAllSaid(t *testing.T) {
 	t.Run("a failure goes first", func(t *testing.T) {
 		m, _ := rowShell(Options{}, 100, 30)
 		feed(m, writeFailed(5, "general", "a.png", 0, errFull))
-		feed(m, serverMsg{0, client.OutboxChanged{Came: []uint64{5},
+		feed(m, serverMsg{0, client.OutboxChanged{Came: []client.UploadRef{{Key: 5}},
 			Uploaded: []client.UploadEnd{{Upload: up(6, "b.png"), Err: errFull}}}})
 		if got := noteText(m); !strings.HasPrefix(got, "b.png was not sent to #ops") || len(m.failed) != 1 {
 			t.Errorf("%q", got)
@@ -77,7 +81,7 @@ func TestUploadSentAfterAllSaid(t *testing.T) {
 	t.Run("with the other left to its row", func(t *testing.T) {
 		m, _ := rowShell(Options{}, 100, 30)
 		feed(m, writeFailed(5, "general", "a.png", 0, errFull))
-		feed(m, serverMsg{0, client.OutboxChanged{Came: []uint64{5},
+		feed(m, serverMsg{0, client.OutboxChanged{Came: []client.UploadRef{{Key: 5}},
 			Uploaded: []client.UploadEnd{{Upload: client.Upload{Key: 6, RoomID: "general", Name: "b.png"}, Err: errFull}}}})
 		if got := noteText(m); got != "a.png was sent after all" {
 			t.Errorf("%q", got)

@@ -130,7 +130,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitFailsWithOthersPending`, `TestN13_OneLimitPerRoom`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadAtMinFailsWithOthersPending`, `TestN13_HalvedLimitCapsCatchUp`, `TestN13_WatchedAtMinGoesFirst`, `TestN13_LoadHalvingReachesRecovery`, `TestN13_TimedOutRecoveryOversizedHalves`, `TestN13_TimedOutPageLoadOversizedHalves`, `TestN13_TimedOutRequestSmallReplyNotHalved`, `TestN13_TimedOutRecoveryAtMinFailsTooLarge`, `TestN13_TimedOutPageLoadAtMinFailsTooLarge`, `TestN13_TimedOutRequestsBounded`, `TestN13_ForgottenRequestNotSuspect`, `TestN13_CompletedRecoveryClearsTimedOutSuspect`, `TestN13_AppliedPageLoadClearsTimedOutSuspect`, `TestN13_OtherRowFailureKeepsReason`, `TestN13_HeldLoadTimedOutAtMinFails`, `TestN13_PendingAndTimedOutReportOnce`, `TestN13_TimedOutThenPendingHalvesOnce`, `TestN13_EvictedRequestNotSuspect`, `TestN13_OtherDropsClearSuspects`, `TestN13_OtherRowPageKeepsTimedOutLoadSuspect`, `TestN13_CompletionWithoutReplyKeepsSuspect`, `TestN13_HeldRoomTrackedAgainIsFailed`, `TestN13_FailedMarkBeforeTooLargeReport`, `TestReadRoomTooLarge`, `TestReadRoomTooLargeAskedOffline`, `TestReadRoomTooLargeOtherAccount` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the same server ended a page past about 4 MB (41 records of 100 KB), 2026-12-15; the friend's server (apron-go/11) and the demo not checked; open, interim; M3.10h: also for a room read without joining |
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice`, `TestN17_TailHeldNoticeShowsTimeHandled` | open, interim |
-| N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | `TestN18_UploadWithoutWriteURL` | open, interim; for `/upload`, no save that adds an `upload`: the file is tried again as a new message (the user, 2026-12-29; M4.2a9); built (M4.2a2): a result with no `write_url` ends the upload, nothing dialed; the message left empty is deleted (M4.2a8); the try is built (M4.2a9, `TestN108_TryAgainIsNewMessage`) |
+| N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | `TestN18_UploadWithoutWriteURL`, `TestN18_SeveralFilesAddresses`, `TestIntegrationSeveralFiles` | open, interim; for `/upload`, no save that adds an `upload`: the file is tried again as a new message (the user, 2026-12-29; M4.2a9); built (M4.2a2): a result with no `write_url` ends the upload, nothing dialed; the message left empty is deleted (M4.2a8); the try is built (M4.2a9, `TestN108_TryAgainIsNewMessage`); several files: the addresses are theirs in order, and another count of them, or one `write_url` for two of them, fails every one (M4.2b2; the user, 2026-12-31); observed: aprond (`b9ca7aa`) gives them in the request's order, 2026-12-31; observe the demo |
 | N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom`, `TestServerLogCapabilitiesChanged`, `TestN19_CapabilitiesNotComparedBeforeLive`, `TestN19_RoomlessReducedFrameLogsEachConnection`, `TestServerLogCapabilitiesComparedRaw`, `TestN19_ReducedFirstFrameCatchesUpAgain` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; the friend's server (apron-go/11) not checked yet; documented, not observed: aprond's SERVER.md (apron-server-go `3b08304`) says a server without guests (`--disable-guests`, or a sign-in allowlist) sends a reduced frame before sign-in and the whole one after it |
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
 | N21 | Who expands `@&role` into mentions | upstream | M3 | `TestN21_RoleSentAsText` | open, interim; the input shows `@&role` plain and sends it as text, with a member of that name too, M3.3a1, 2026-12-19 |
@@ -218,10 +218,10 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally`, `TestStatusMuteLimitLineAfterDrop` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) echoes the seconds asked and sends `mute: false` at the end, 2026-12-06; observe the demo; M3.11a: the window title counts the same (`TestTitleUnreadIsRecordSum`, `TestTitleUnreadMutes`) |
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom`, `TestN104_UnmuteLineUnmutesTheRoom` | open, interim; clarification needed |
 | N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | `TestN105_ContentType`, `TestN105_UploadLimitsUnknownType`, `TestN105_UploadRefusedByLimits`, `TestAttachSends`, `TestHEICHead`, `TestUploadHEIC`, `TestHEICAsItIs` | open, interim (M4.2a1: the types, and a file of no known type refused only by `*/*` or an empty `upload`); clarification needed; answered in part by `ext:media`, 2026-12-28; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11; an attached file goes with the same types (M4.2b1); `heif` added, and a converted HEIC goes as `image/jpeg` (M4.2b4) |
-| N106 | An upload limit learned only after the message is published | upstream | M4 | `TestN106_UploadLimits`, `TestN106_UploadLimitsMalformed`, `TestN106_LimitsBeforeTheWrite`, `TestN106_UploadWriteFails`, `TestN106_EmptiedMessageDeleted`, `TestN106_AttachedLimitsAtEnter` | open, interim (the limits are read, malformed ones set none, M4.2a1; looked at again before each write of a message with a file, except one sent again with an unanswered `id`, M4.2a2; a message left with no text and no file is deleted, M4.2a8; a try posts a new message, M4.2a9, `TestN108_TryAgainIsNewMessage`); clarification needed; answered in part by `ext:media` (`upload`), 2026-12-28; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo; an attached file is held to the limits when it is attached, at `Enter` and at the `y` of the join's question, M4.2b1, 2026-12-30 |
+| N106 | An upload limit learned only after the message is published | upstream | M4 | `TestN106_UploadLimits`, `TestN106_UploadLimitsMalformed`, `TestN106_LimitsBeforeTheWrite`, `TestN106_UploadWriteFails`, `TestN106_EmptiedMessageDeleted`, `TestN106_AttachedLimitsAtEnter`, `TestIntegrationSeveralFiles` | open, interim (the limits are read, malformed ones set none, M4.2a1; looked at again before each write of a message with a file, except one sent again with an unanswered `id`, M4.2a2; a message left with no text and no file is deleted, M4.2a8; a try posts a new message, M4.2a9, `TestN108_TryAgainIsNewMessage`); clarification needed; answered in part by `ext:media` (`upload`), 2026-12-28; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo; an attached file is held to the limits when it is attached, at `Enter` and at the `y` of the join's question, M4.2b1, 2026-12-30; asks also for a total per message among the announced limits: aprond (`b9ca7aa`, source) holds 20 MB a message and announces nothing, 2026-12-31 (M4.2b2) |
 | N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing`, `TestN107_EditorReturnSendsNoCursor`, `TestN107_EditorReturnAndIdle`, `TestN107_DraftEditorReadsNothing` | closed; decided by the user, 2026-12-22 (M3.8a2, B15; M3.9a, B5): the return reads nothing and sends no cursor; no new idle report while the terminal is handed over |
 | N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | `TestN108_TryAgainIsNewMessage`, `TestAttachTryAgain` | open, interim; no save that adds an `upload` is sent: a failed upload is tried again as a new message (the user, 2026-12-29; built, M4.2a9); observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11; the same for a message with an attached file, M4.2b1, 2026-12-30 |
-| N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | `TestN109_CancelSendsNothing`, `TestN109_LaterSnapshotTakesFailureBack`, `TestN109_CancelAgainstAprond` | open, interim; a cancel ends the request, and no row waits for the snapshot (M4.2a3); a later snapshot takes the row away or empties the message (M4.2a8); clarification needed; observed: aprond (`b9ca7aa`) publishes the message without the file at once after a `PUT` cancelled in the middle, 2026-12-30; observe the demo |
+| N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | `TestN109_CancelSendsNothing`, `TestN109_LaterSnapshotTakesFailureBack`, `TestN109_CancelAgainstAprond`, `TestN109_SeveralFilesStartWithinAMinute` | open, interim; a cancel ends the request, and no row waits for the snapshot (M4.2a3); a later snapshot takes the row away or empties the message (M4.2a8); clarification needed; observed: aprond (`b9ca7aa`) publishes the message without the file at once after a `PUT` cancelled in the middle, 2026-12-30; observe the demo; several files are written in turn, all that wait after a minute (M4.2b2) |
 | N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI), `TestN110_AnotherAccountReplyNotEchoed` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
 | N111 | Values in `server.status` beyond `dnd` and `invisible` | upstream | M2 | `TestN111_OnlyKnownOptionalValuesOffered` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`) lists `dnd` and `invisible`, and takes each of the four in `me` (the M2.2h5 hand check, 2026-12-06); benchchat, a benchmark server in the same repository, lists `online` and `away`, 2026-12-06; observe the demo |
 | N112 | A `you` without `status`, or with `null`, in `me`'s result | upstream | M2 | `TestN112_MeResultWithoutStatusKeeps`, `TestN112_SignInWithoutStatusNotKnown` | open, interim; clarification needed; observed: aprond (`3b08304`) carries `status` in each `me` result, 2026-12-06; observe the demo |
@@ -315,7 +315,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N201 | Which origin a client that is no web page may load `og` media from, and a relative `og.image.url` (§4.8.1, §5.5) | upstream | M3 | `TestN201_PreviewOnlyFromTheServersOwnOrigin`, `TestN201_PreviewFromAListedOrigin`, `TestOriginEntries`, `TestLoopbackEntries`, `TestServerMediaOrigins`, `TestMediaListOfASession`, `TestHasPreview`, `TestPreviewNoneTakesNoPlace`; with nobody asking: `TestN201_ListedAddressesLoadByThemselvesButYourOwnNetwork`, `TestOwnNetworkRanges`, `TestOwnNetworkJudgesWhatItDials`, `TestOwnNetworkNotTheServersOwn` | open, interim (M3.12b, B2; M3.12d): that of the server's WebSocket address, `https` for `wss` and `http` for `ws`, and with `ext:media` those of `ext.media.origins`, an entry with anything after the port (even `/`) ignored, a loopback entry counted only from a loopback server, an entry on `0.0.0.0`, `::`, or the IPv4-mapped form of those or of `127.0.0.0/8` never counted (confirmed by the user, 2026-12-27), and the last list kept through a reconnect; a relative one is not resolved; otherwise there is no preview, and no failure is said; a picture that nobody asked for (M4.3a2, `auto_pictures`) is loaded from these too, but a listed one on your own network waits for `p`; aprond (`b9ca7aa`) sends its base address and a path, so an absolute one (read from its code, not observed); observed: the demo (2026-12-27) sends absolute ones on `media.apron.chat`, which its `ext.media.origins` lists |
 | N202 | An `@id` that apron-tui draws inside a removed escape sequence: is it a mention (§3.5.5, A.3) | ours | M3 | `TestN202_HiddenMentionNotSent`, `TestN202_PickedHiddenMentionNotSent`, `TestN202_EditHiddenMentionNotSent`, `TestN202_PlainEditKeepsEveryMention`, `TestN202_EditFollowsFormatChange`, `TestN202_DeletedEditKeepsItsFormat`, `TestN202_SentTextDecidesMarkdown`, `TestN202_CommandKeepsEveryMention`, `TestN202_LinkTitleMentionSent` | open, interim: no, so it is not in `body.mentions` (the user, 2026-12-26) |
 | N203 | A name with no length limit (§3.3.1, §5.6) | upstream | M3 | `TestN203_KeptNameCut`, `TestN203_YourNameIsToldCut` | open, interim: a name is kept up to 4 096 bytes (the user, 2026-12-26: fix-kept-users-byte-cap's F2) |
-| N204 | Files in one message without an `embed_id`, or with the same one (§4.8.1, §4.8.2) | upstream | M3 | `TestN204_FilesWithoutTheirOwnID`, `TestN204_ViewPictureFollowsThePlace`, `TestN204_ClosedPictureWithoutItsOwnID` | open, interim (M3.12c2; the `v` view's picture, M3.12e1; a closed picture, M4.3b): told apart by their place among the message's files, a closed one by its address too; not observed |
+| N204 | Files in one message without an `embed_id`, or with the same one (§4.8.1, §4.8.2) | upstream | M3 | `TestN204_FilesWithoutTheirOwnID`, `TestN204_ViewPictureFollowsThePlace`, `TestN204_ClosedPictureWithoutItsOwnID`, `TestN204_SeveralFilesWithoutTheirOwnEmbedID` | open, interim (M3.12c2; the `v` view's picture, M3.12e1; a closed picture, M4.3b): told apart by their place among the message's files, a closed one by its address too; not observed; of a file you send with others, such an `embed_id` says nothing and keeps the message while its embed is there (M4.2b2) |
 | N205 | Whether a client that shows `og.image` also shows its `alt`, and uses its `width` and `height` (§4.8.1) | upstream | M3 | `TestN205_PreviewAltAndSizeNotUsed`, `TestN205_StatedSizeKeepsRows` | open, interim (M3.12c2, M4.3b): the `alt` is not read; the stated size, as whole numbers in any JSON form, keeps rows free with `show`; the picture that came decides the box; not observed on a server; aprond's code states the size as the file stores it |
 | N206 | What the answer to a write means: a 2xx before the whole file is sent, a reason with no `text/plain`, a 3xx or 101 (§4.8.3) | upstream | M4 | `TestN206_EarlySuccess`, `TestN206_PutAnswers`, `TestPutRedirectNotFollowed` | open, interim (M4.2a1): any 2xx is a success whenever it comes, a reason counts only as `text/plain`, a 3xx is an error and is not followed, a 101 is a refusal; not observed |
 | N207 | An emptied file from the draft's editor whose place is gone | ours | M4 | `TestN207_EmptiedTextNowhereToGo` | open, interim (M4.1d2): nothing is said, and `Ctrl+Y` keeps what it held |
@@ -949,7 +949,26 @@ embed expires.
   <reason>` in a red row, and in the status bar when Design §8.7, step 6,
   says so (slice M4.2a7), the reason the error's own words
   (`TestN106_UploadWriteFails`).
-- Tests: `TestN18_UploadWithoutWriteURL` (`internal/client`).
+- Built (slice M4.2b2, `docs/briefs/M4.2b2.md`): in a message with several
+  files the result's `upload` embeds are the files', in order (§4.8.3, "in
+  request order"). With another count of them every file ends as failed,
+  nothing dialed, so that none lands under another's name; with the right
+  count, one without a `write_url` ends so alone (the user, 2026-12-31). A
+  message with one file takes the first address.
+- Observed: aprond at `b9ca7aa` gives the addresses in the request's order:
+  each of three different files is served under its own title
+  (`TestIntegrationSeveralFiles`, `-tags integration`, 2026-12-31). To
+  observe: the demo.
+- One address for two files (slice M4.2b2): §4.8.3 does not say that the
+  `write_url`s of one result differ, and a file written to another's address
+  could show under that one's title. Interim (the user, 2026-12-31): in a
+  message with several files, two `upload` embeds with the same `write_url`
+  count as a wrong number of addresses, so every file ends as failed, nothing
+  dialed. Embeds without a `write_url` share none. Addresses are compared by
+  path and query, so a server that maps two different paths to one file can't
+  be told (`TestN18_SeveralFilesAddresses`, the cases `the same`).
+- Tests: `TestN18_UploadWithoutWriteURL`, `TestN18_SeveralFilesAddresses`
+  (`internal/client`), `TestIntegrationSeveralFiles` (`-tags integration`).
 
 ### N19. Can a later `server` frame add or remove capabilities? (§3.1, §3.2.2)
 
@@ -4069,6 +4088,14 @@ message sent with no caption is left with no text and no embed.
   most specific pattern that matches the type decides, alone. The look before
   each write came with M4.2a2 (below), the deletion of an
   emptied message with M4.2a8.
+- Asked of the server too: a total per message among the limits it
+  announces. aprond holds 20 MB of files for one message by default
+  (`--upload.max-message-mb`; pictures are not held to it at the end) and
+  announces nothing: it refuses a write over what is left of it before a
+  byte is sent, but one that fitted when it started only at its end (source
+  at `b9ca7aa`, 2026-12-31; `TestIntegrationSeveralFiles`). apron-tui sends
+  the files of a message one after another (M4.2b2) and ends each as its own
+  `PUT` does.
 - Malformed limits, on which `ext:media` says nothing (slice M4.2a1): a
   pattern that is no type, `type/*` or `*/*` is passed over, and where only
   such ones are given there are no limits. So `"upload": {}` takes no file,
@@ -4161,7 +4188,12 @@ exactly one time. It then publishes a snapshot". It does not say whether a
   `TestN106_EmptiedMessageDeleted`; where no snapshot comes, the row stays
   until `d` and the message as it is). `send` waits 30 s. aprond's source has
   a 5-minute start limit.
-- Code: `internal/client/upload.go` (`CancelUpload`),
+- Several files in one message (slice M4.2b2, `docs/briefs/M4.2b2.md`):
+  "in time" has no bound in the spec and aprond's is 5 minutes from the post,
+  so the files are written one after another and all that still wait start a
+  minute after the result (the user, 2026-12-31;
+  `TestN109_SeveralFilesStartWithinAMinute`).
+- Code: `internal/client/upload.go` (`CancelUpload`, `startNext`),
   `internal/client/followed.go`.
 - Observed: aprond at `b9ca7aa` publishes the message again, without the
   embed, once a `PUT` cancelled in the middle of its body ends
@@ -6940,6 +6972,14 @@ spec review, 2026-12-27.
   `internal/ui/autoshow.go`; `TestN204_FilesWithoutTheirOwnID`,
   `TestN204_ViewPictureFollowsThePlace`,
   `TestN204_ClosedPictureWithoutItsOwnID`.
+- The files of a message you send (M4.2b2, `docs/briefs/M4.2b2.md`): in one
+  with several files, an `embed_id` that is missing, or that two of the
+  result's uploads share, concludes nothing about its file, nor does any
+  where the result's count of uploads differs or two of them share a
+  `write_url` (N18): no snapshot says that the file came or is gone, and only
+  an embed known by its `embed_id` counts when the message is looked at for
+  deletion, so any other keeps it (`sights` in `internal/client/followed.go`;
+  `TestN204_SeveralFilesWithoutTheirOwnEmbedID`).
 
 ### N205. The `alt` and the size of `og.image` (§4.8.1)
 

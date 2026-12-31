@@ -25,7 +25,7 @@ import (
 // how old its numbers may get before they are read again (B11).
 const uploadRowAfter = time.Second
 
-// upWrite is a write that runs, as the shell keeps it.
+// upWrite is a write that runs or waits, as the shell keeps it.
 type upWrite struct {
 	client.Upload
 	since time.Time // when an outbox event first listed it
@@ -44,7 +44,7 @@ func keptWrites(old []upWrite, uploads []client.Upload, now time.Time) []upWrite
 	for _, u := range uploads {
 		w := upWrite{since: now}
 		for _, o := range old {
-			if o.Key == u.Key {
+			if o.Key == u.Key && o.Place == u.Place {
 				w = o
 			}
 		}
@@ -129,7 +129,7 @@ func (m *Shell) readUploads() {
 		}
 		// B10: one that has ended keeps its last numbers; one never read has
 		// none, and gets no row (found by the code review).
-		if n, ok := m.sentOf(m.cur.srv, w.Key); ok {
+		if n, ok := m.sentOf(m.cur.srv, w.Key, w.Place); ok {
 			due, sent = append(due, w), append(sent, n)
 		}
 	}
@@ -143,13 +143,14 @@ func (m *Shell) readUploads() {
 	})
 }
 
-// sentOf is how much of write key of server i is sent; false when none runs.
-func (m *Shell) sentOf(i int, key uint64) (int64, bool) {
+// sentOf is how much of the file at place of write key of server i is sent;
+// false when none runs, as for one that waits.
+func (m *Shell) sentOf(i int, key uint64, place int) (int64, bool) {
 	if m.uploadSent != nil {
-		return m.uploadSent(i, key)
+		return m.uploadSent(i, key, place)
 	}
 	if s := m.servers[i].session; s != nil {
-		return s.UploadSent(key)
+		return s.UploadSent(key, place)
 	}
 	return 0, false
 }
@@ -299,25 +300,26 @@ func (m *Shell) cancelKey(w *upWrite) tea.Cmd {
 	if w.cancelled || m.discardHeld() {
 		return nil
 	}
-	i, key := m.cur.srv, w.Key
-	if !m.cancelWrite(i, key) {
+	i, key, place := m.cur.srv, w.Key, w.Place
+	if !m.cancelWrite(i, key, place) {
 		return m.say("too late to cancel: the upload has ended", stWarn)
 	}
 	for k := range m.servers[i].uploads {
-		if u := &m.servers[i].uploads[k]; u.Key == key {
+		if u := &m.servers[i].uploads[k]; u.Key == key && u.Place == place {
 			u.cancelled = true
 		}
 	}
 	return nil
 }
 
-// cancelWrite stops write key of server i; false when none runs.
-func (m *Shell) cancelWrite(i int, key uint64) bool {
+// cancelWrite stops the file at place of write key of server i; false when
+// none runs or waits.
+func (m *Shell) cancelWrite(i int, key uint64, place int) bool {
 	if m.uploadCancel != nil {
-		return m.uploadCancel(i, key)
+		return m.uploadCancel(i, key, place)
 	}
 	if s := m.servers[i].session; s != nil {
-		return s.CancelUpload(key)
+		return s.CancelUpload(key, place)
 	}
 	return false
 }

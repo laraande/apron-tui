@@ -868,7 +868,7 @@ func TestUploadAgainFirstCame(t *testing.T) {
 	}
 	// In one event with the new write's cancel, alone.
 	m, _ := sent(t, 100)
-	feed(m, serverMsg{0, client.OutboxChanged{Came: []uint64{1}, Uploaded: []client.UploadEnd{{
+	feed(m, serverMsg{0, client.OutboxChanged{Came: []client.UploadRef{{Key: 1}}, Uploaded: []client.UploadEnd{{
 		Upload: client.Upload{Key: 2, Name: "a.png", RoomID: "general"}, Cancelled: true, Err: context.Canceled}}}})
 	if noteText(m) != said {
 		t.Errorf("one event: %q", noteText(m))
@@ -887,7 +887,7 @@ func TestUploadAgainFirstCame(t *testing.T) {
 		t.Errorf("after the question: %q", noteText(m))
 	}
 	m, _ = sent(t, 100)
-	feed(m, serverMsg{0, client.OutboxChanged{Came: []uint64{1}, Uploaded: []client.UploadEnd{{
+	feed(m, serverMsg{0, client.OutboxChanged{Came: []client.UploadRef{{Key: 1}}, Uploaded: []client.UploadEnd{{
 		Upload: client.Upload{Key: 9, Name: "c.png", RoomID: "ops"}, Err: errFull}}}})
 	if !strings.HasPrefix(noteText(m), "c.png was not sent") {
 		t.Errorf("failure: %q", noteText(m))
@@ -1086,7 +1086,7 @@ func TestN108_TryAgainIsNewMessage(t *testing.T) {
 		lookDone(t, m, chooseTry(m))
 		answerY(m)
 		p := s.posts[1]
-		if p.RoomID != room.id || p.Text != "" || len(p.Mentions) != 0 || p.File == nil || p.File.Name != "a.png" ||
+		if p.RoomID != room.id || p.Text != "" || len(p.Mentions) != 0 || postFile(p) == nil || postFile(p).Name != "a.png" ||
 			p.ReplyTo != proto.LogID(adaRec.id).String() || p.Join {
 			t.Errorf("%s: %+v", room.id, p)
 		}
@@ -1295,7 +1295,7 @@ func TestUploadAgainStates(t *testing.T) {
 	// The same row's file and another failure in one event.
 	m, _, _ = tryShell(t, 100)
 	tryAsk(t, m)
-	feed(m, serverMsg{0, client.OutboxChanged{Came: []uint64{1}, Uploaded: []client.UploadEnd{{
+	feed(m, serverMsg{0, client.OutboxChanged{Came: []client.UploadRef{{Key: 1}}, Uploaded: []client.UploadEnd{{
 		Upload: client.Upload{Key: 9, Name: "c.png", RoomID: "ops"}, Err: errFull}}}})
 	if m.confirm != nil || !strings.HasPrefix(noteText(m), "c.png was not sent") {
 		t.Errorf("asked %q, bar %q", askedText(m), noteText(m))
@@ -1365,7 +1365,7 @@ func TestUploadAgainOrders(t *testing.T) {
 		m.endLook()
 		handed := map[client.File]int{}
 		for _, p := range s.posts {
-			handed[p.File.File]++
+			handed[postFile(p).File]++
 		}
 		for i, f := range d.opened {
 			switch handed[f] {

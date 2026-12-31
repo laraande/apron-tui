@@ -95,6 +95,15 @@ type sentNote struct {
 	file *client.PostFile
 }
 
+// postFile is the file a post's row shows, nil for none. The UI puts one
+// file in a post (M4.2b2); more are M4.2b3's.
+func postFile(p client.Post) *client.PostFile {
+	if len(p.Files) == 0 {
+		return nil
+	}
+	return &p.Files[0]
+}
+
 // maxSent bounds the sent rows a room keeps.
 const maxSent = 50
 
@@ -158,7 +167,7 @@ func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 		m.seq++
 		// Keyed by its message_id: the row sorts where the message will.
 		p.sent = append(p.sent, sentNote{key: itemKey{id, m.seq, 0}, at: m.clock(), id: id, room: ref.id, text: c.Post.Text, form: c.Post.Format,
-			reply: m.entryReply(i, client.OutboxEntry{Key: c.Key, Post: c.Post}), file: c.Post.File})
+			reply: m.entryReply(i, client.OutboxEntry{Key: c.Key, Post: c.Post}), file: postFile(c.Post)})
 		if len(p.sent) > maxSent {
 			p.sent = p.sent[1:]
 		}
@@ -581,7 +590,7 @@ func (m *Shell) entryRow(i int, e client.OutboxEntry, now time.Time) outRow {
 	}
 	if !isCommandEntry(e) {
 		o.reply = m.entryReply(i, e) // B9: a post's row quotes its target, a command's none
-		o.file = e.Post.File         // M4.2a4, B16
+		o.file = postFile(e.Post)    // M4.2a4, B16
 	}
 	waiting := e.RetryAt.After(now)
 	switch {
@@ -1070,7 +1079,7 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 	if o.e.Save != nil {
 		return m.saveAgain(o.e, nil) // M3.5a2, B11, B12
 	}
-	if o.e.Post.File != nil && !isCommandEntry(o.e) {
+	if postFile(o.e.Post) != nil && !isCommandEntry(o.e) {
 		if n := m.uploadNotes[replyCopyKey{m.cur.srv, o.e.Key}]; n != nil && n.pasted != "" {
 			return m.editAttached(o, n) // M4.2b1, B20
 		}
@@ -1079,7 +1088,7 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 	var back []rune
 	if isCommandEntry(o.e) {
 		back = cleanDraftText(o.e.Command.Text) // as typed (B3)
-	} else if f := o.e.Post.File; f != nil {
+	} else if f := postFile(o.e.Post); f != nil {
 		// M4.2a4, B16: the typed /upload line.
 		line := "/upload " + f.Name
 		if n := m.uploadNotes[replyCopyKey{m.cur.srv, o.e.Key}]; n != nil {

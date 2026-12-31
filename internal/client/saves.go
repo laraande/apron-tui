@@ -312,7 +312,7 @@ func (w saveWrite) check(st *sessionState) verdict {
 		return holds
 	}
 	// M4.2a8, B7: a cleanup leaves a message alone that is no longer empty.
-	if c := w.cleanup; c != nil && !readSight(m.Raw, c.embed).due(c.started) {
+	if c := w.cleanup; c != nil && !c.of.dueAt(m.Raw) {
 		return holds
 	}
 	switch w.kind {
