@@ -10,9 +10,14 @@ import (
 // M4.3a C17 (B17): the first row by width with a reason: the type goes
 // first, then `o: link`, then the reason, and only then is the title cut.
 // The cells of the hint hold it with its reason, or alone once that went.
+// M4.3a2 C8 (B7): the same for `your network`.
 func TestCardPreviewReasonByWidth(t *testing.T) {
-	const name, typ, why = "photo-of-the-lab.png", "image/png", "large"
-	for _, ascii := range []bool{false, true} {
+	const name, typ = "photo-of-the-lab.png", "image/png"
+	for _, tc := range []struct {
+		ascii bool
+		why   string
+	}{{false, "large"}, {true, "large"}, {false, "your network"}, {true, "your network"}} {
+		ascii, why := tc.ascii, tc.why
 		o := Options{ASCII: ascii}
 		g := o.glyphs()
 		for _, hint := range []string{"p: preview", "p: try again"} {

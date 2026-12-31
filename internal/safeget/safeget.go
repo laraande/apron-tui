@@ -4,7 +4,8 @@
 //
 // The GET: the server's own origin and those it lists for its media
 // (ext:media) only, no credentials, no redirect, no proxy, nothing retried or
-// unpacked, within a size and a time. No error of it holds a URL (§9.6,
+// unpacked, within a size and a time; where nobody asked for it, a listed
+// origin on your own network is not contacted (network.go). No error of it holds a URL (§9.6,
 // S-M7); a failure's text is fixed words that hold nothing from the server
 // but the status number. The PUT goes to the server's own origin only, its
 // errors hold no path or query of the URL, and the server's reason for a
@@ -41,6 +42,9 @@ var (
 	ErrTooLarge    = errors.New("too large")
 	ErrCertificate = errors.New("the server's certificate is not valid")
 	ErrNoAnswer    = errors.New("no answer")
+	// ErrOwnNetwork: nothing was contacted, since the address is on your
+	// own network and Options.OwnNetwork holds it off.
+	ErrOwnNetwork = errors.New("your network")
 )
 
 // StatusError is an answer with a status that is no 200 and no redirect.
@@ -59,9 +63,15 @@ type Options struct {
 	RootCAs  *x509.CertPool
 	// DialContext replaces the dialer in tests.
 	DialContext func(ctx context.Context, network, address string) (net.Conn, error)
-	// OwnAddressOnly refuses, with ErrNoPreview and no request, any address
-	// but the server's own (OwnAddress).
-	OwnAddressOnly bool
+	// OwnNetwork holds off, with ErrOwnNetwork and no connection, any
+	// address on your own network but the server's own: for a GET that
+	// nobody asked for. The name is then looked up once, and only the
+	// addresses judged are dialed.
+	OwnNetwork bool
+	// Resolve and Interfaces replace, in tests, the lookup and the list of
+	// this computer's interfaces that OwnNetwork judges by.
+	Resolve    func(ctx context.Context, host string) ([]netip.Addr, error)
+	Interfaces func() ([]net.Addr, error)
 	// Received, when set, gets the bytes of the body that came, also with
 	// an error or a cancel.
 	Received *int64
@@ -165,7 +175,8 @@ func Check(server, rawURL string, list Origins) error {
 
 // target is the URL to request for rawURL: its host and port are the
 // server's own or a listed entry's, as normalized, so what is dialed is what
-// was checked; own says that they, and the scheme, are the server's own.
+// was checked; own says that they, and the scheme, are the server's own,
+// which no fetch holds off (M4.3a2, B4).
 // N201: og media is loaded from the origin of the server's WebSocket address
 // and from those of ext.media.origins (ext:media), and a relative URL is not
 // resolved (§4.8.1, §5.5).
@@ -220,14 +231,6 @@ func target(server, rawURL string, list Origins) (u *url.URL, own bool, err erro
 	return u, own, nil
 }
 
-// OwnAddress reports that rawURL may be fetched and has the server's own
-// scheme, host and port. It makes no request. N201: the only address a
-// picture nobody asked for is fetched from.
-func OwnAddress(server, rawURL string, list Origins) bool {
-	_, own, err := target(server, rawURL, list)
-	return err == nil && own
-}
-
 // port is u's port, or scheme's default; 0 for one that is no port.
 func port(u *url.URL, scheme string) int {
 	p := u.Port()
@@ -246,16 +249,14 @@ func port(u *url.URL, scheme string) int {
 
 // Get fetches rawURL, named by the server at server, which lists list, once.
 // It returns the body of a 200 whole, or nothing: one of the errors of Check,
-// a *StatusError, ErrRedirect, ErrTooLarge, ErrCertificate, ErrNoAnswer, or
+// a *StatusError, ErrRedirect, ErrTooLarge, ErrCertificate, ErrNoAnswer,
+// with Options.OwnNetwork ErrOwnNetwork, or
 // ctx's own error when ctx ends.
 func Get(ctx context.Context, server, rawURL string, list Origins, o Options) (body []byte, err error) {
 	defer func() { err = Redact(err) }()
 	u, own, err := target(server, rawURL, list)
 	if err != nil {
 		return nil, err
-	}
-	if o.OwnAddressOnly && !own {
-		return nil, ErrNoPreview
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -266,9 +267,27 @@ func Get(ctx context.Context, server, rawURL string, list Origins, o Options) (b
 	if err != nil {
 		return nil, err
 	}
+	// The lookup is within the fetch's time (M4.3a2, B5).
+	var judged []netip.Addr
+	if o.OwnNetwork && !own {
+		judged, err = judge(timed, u.Hostname(), o)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
 	// One round trip on a transport of its own: no cookie jar, no Referer,
 	// no redirect followed, no retry on a reused connection.
 	tr := transport(o)
+	if judged != nil {
+		dial := o.DialContext
+		if dial == nil {
+			dial = (&net.Dialer{}).DialContext
+		}
+		tr.DialContext = dialJudged(timed, dial, judged)
+	}
 	// The transport dials apart from the request: this ends a dial that the
 	// request has given up on.
 	defer tr.CloseIdleConnections()

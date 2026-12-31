@@ -75,8 +75,7 @@
 
 # "off": a picture is fetched only when you ask. "download":
 # pictures on screen in rooms you joined are fetched by
-# themselves, so p shows them at once. For now only pictures at
-# the chat server's own address. Whoever runs a picture's
+# themselves, so p shows them at once. Whoever runs a picture's
 # address then sees your IP address and about when you read, and
 # anyone who can post there can make this computer fetch and
 # decode a file. At most 5 MiB each, and none starts once 200

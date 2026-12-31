@@ -15,11 +15,11 @@ import (
 // Pictures downloaded by themselves (docs/DESIGN.md §8.10; slice M4.3a,
 // docs/briefs/M4.3a.md), with auto_pictures = "download": the counted
 // pictures of a joined room whose cards are in view are fetched with no
-// key, one at a time at a server, and yours go first. Only those at the chat
-// server's own address are: the rule for your own network (the brief's B13
-// to B15) is not built. What is known of a
-// picture that is not open is kept in Shell.auto; an open one is in
-// Shell.previews, never in both.
+// key, one at a time at a server, and yours go first. One on your own
+// network, at another address than the chat server's, is not contacted
+// (slice M4.3a2, docs/briefs/M4.3a2.md). What is known of a picture that is
+// not open is kept in Shell.auto; an open one is in Shell.previews, never in
+// both.
 
 const (
 	// autoTotal is the most bytes of all that loads by itself, on all
@@ -28,8 +28,9 @@ const (
 	// autoTotalWords are said once, when a picture would have loaded after
 	// it (B12).
 	autoTotalWords = "200 MiB of pictures loaded: p loads the next"
-	// The reason on a card whose picture was held back (B17).
-	heldLarge = "large"
+	// The reasons on a card whose picture was held back (B17).
+	heldLarge   = "large"
+	heldNetwork = "your network"
 )
 
 type autoState uint8
@@ -75,16 +76,6 @@ func (m *Shell) mayLoad(i int) bool {
 	return m.downloading() && m.inView() && m.servers[i].state == client.Live && !addr.IsInsecure(m.servers[i].addr)
 }
 
-// ownAddress reports that url is at server i's own address, the only one
-// a picture loads from by itself.
-func (m *Shell) ownAddress(i int, url string) bool {
-	if m.loadsByItself != nil {
-		return m.loadsByItself(i, url)
-	}
-	s := m.servers[i].session
-	return s != nil && s.LoadsByItself(url)
-}
-
 // lookAtCards brings what is known of the pictures whose cards are in view
 // to what the pane shows of them: a ready one that was dropped is held again,
 // or is not asked for (B17, B21).
@@ -113,8 +104,9 @@ func (m *Shell) loadByItself(cards []*fileRow) tea.Cmd {
 	for _, f := range cards {
 		k := f.key
 		srv := k.ref.srv
-		if m.previews[k] != nil || m.auto[k] != nil || m.previewAsks[srv] != nil || !m.mayLoad(srv) ||
-			!m.ownAddress(srv, f.url) {
+		// M4.3a2, B10: a marked card's file has a preview, so its URL is
+		// not looked at again here.
+		if m.previews[k] != nil || m.auto[k] != nil || m.previewAsks[srv] != nil || !m.mayLoad(srv) {
 			continue
 		}
 		if m.autoBytes >= autoTotal {
@@ -161,6 +153,9 @@ func (m *Shell) autoDone(k previewKey, msg previewMsg) {
 		e.state = autoAway // the session ended (B23)
 	case errors.Is(msg.err, client.ErrNoPreview):
 		delete(m.auto, k)
+		m.readFilesAgain(k) // M4.3a2, B10: else asked for again
+	case errors.Is(msg.err, client.ErrOwnNetwork):
+		e.state, e.why = autoHeld, heldNetwork // M4.3a2, B7
 	case errors.Is(msg.err, client.ErrTooLarge):
 		e.state, e.why = autoHeld, heldLarge // B25
 	case msg.err != nil:
@@ -173,8 +168,21 @@ func (m *Shell) autoDone(k previewKey, msg previewMsg) {
 	m.lay, m.quotesFrom = nil, nil
 }
 
+// readFilesAgain has the files of k's message or notice read again, by the
+// session's list as it is now, which may be newer than the last server frame
+// the UI handled (M4.3a2, B10). As after that frame (mediaFrame), its open
+// previews whose address left the list close first, holding the pane's place.
+func (m *Shell) readFilesAgain(k previewKey) {
+	m.closeHeld(m.unlisted(func(o previewKey) bool { return o.ref == k.ref && o.item == k.item }))
+	if p := m.panes[k.ref]; p != nil {
+		delete(p.files, k.item)
+		m.lay, m.quotesFrom = nil, nil
+	}
+}
+
 // cancelByItself stops server i's ask that nobody asked for: its picture is
-// then not asked for (B8, B9).
+// then not asked for (B8, B9), nor asked for again where its address left the
+// server's list meanwhile (M4.3a2, B10).
 func (m *Shell) cancelByItself(i int) {
 	a := m.previewAsks[i]
 	if a == nil || !a.byItself {
@@ -183,6 +191,7 @@ func (m *Shell) cancelByItself(i int) {
 	a.cancel()
 	delete(m.previewAsks, i)
 	delete(m.auto, a.key)
+	m.readFilesAgain(a.key)
 }
 
 // openCard makes the open preview of f: with what is known of its picture,

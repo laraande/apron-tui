@@ -10,29 +10,6 @@ import (
 	"testing"
 )
 
-// M4.3a C15 (B15): the chat server's own address, with its scheme, host and
-// port, on a private network and on loopback; no other port of it.
-func TestOwnAddress(t *testing.T) {
-	list := NewOrigins([]string{"https://10.0.0.1:8443", "https://media.example", "http://127.0.0.1:9000"})
-	for _, tc := range []struct {
-		server, url string
-		want        bool
-	}{
-		{"wss://10.0.0.1/ws", "https://10.0.0.1/a", true},
-		{"wss://10.0.0.1/ws", "https://10.0.0.1:443/a", true},
-		{"wss://10.0.0.1/ws", "https://10.0.0.1:8443/a", false},
-		{"wss://10.0.0.1/ws", "http://10.0.0.1/a", false},
-		{"wss://chat.example/ws", "https://media.example/a", false},
-		{"ws://127.0.0.1:8000/ws", "http://127.0.0.1:8000/a", true},
-		{"ws://127.0.0.1:8000/ws", "http://127.0.0.1:9000/a", false},
-		{"ws://10.0.0.1/ws", "http://10.0.0.1/a", false},
-	} {
-		if got := OwnAddress(tc.server, tc.url, list); got != tc.want {
-			t.Errorf("OwnAddress(%q, %q) = %v", tc.server, tc.url, got)
-		}
-	}
-}
-
 // M4.3a C11 (B11): the bytes of a body that is cancelled, or breaks off, on
 // its way are counted.
 func TestReceivedOfABodyCutShort(t *testing.T) {

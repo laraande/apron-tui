@@ -2,21 +2,21 @@
 [2mchat.example[m┌──────────────────────────────────────────────────────────────────────────┐            
 [7m1 [m[7m🔒 ada, bo[m│ [1mPreferences[m                                                      [2m↑ above[m │            
 [2m2 [m#design-re│                                                                          │            
-[2m3 [m#general  │     [2m(ASCII when it is not UTF-8).[m                                        │            
-[2m4 [m#ops      │   mouse          true                                            [2mdefault[m │            
-[2m5 [m[2m ↳ [mdeploy │     [2mtrue: taps and the wheel go to apron-tui. false: the terminal's own[m  │            
-[2m6 [m[2m ↳ [mpager r│     [2mtext selection works. /mouse changes it until apron-tui quits.[m       │            
-[2m7 [m#random   │   terminal_links true                                            [2mdefault[m │            
-            │     [2mtrue: a web address in a message or in the o view is a link the[m      │            
-[1mHome Lab[m    │     [2mterminal opens (Cmd-click or tap). false: it is text only.[m           │            
-[2m…me.example[m[2m [m│   auto_pictures  off                                             [2mdefault[m │            
-[2m8 [m#rm-1a07d4│     [2m"off": a picture is fetched only when you ask. "download": pictures[m  │            
-[2m9 [m#rm-4f2a91│     [2mon screen in rooms you joined are fetched by themselves, so p shows[m  │            
-[2m  [m#rm-8c11e0│     [2mthem at once. For now only pictures at the chat server's own[m         │            
-[2m  [m#rm-c07e3b│     [2maddress. Whoever runs a picture's address then sees your IP address[m  │            
-[2m  [m#rm-f3d2a6│     [2mand about when you read, and anyone who can post there can make this[m │            
-            │     [2mcomputer fetch and decode a file. At most 5 MiB each, and none[m       │            
-            │     [2mstarts once 200 MiB have come, until you quit.[m                       │            
+[2m3 [m#general  │     [2mtrue: ASCII glyphs; false: line glyphs. Unset: from the locale[m       │            
+[2m4 [m#ops      │     [2m(ASCII when it is not UTF-8).[m                                        │            
+[2m5 [m[2m ↳ [mdeploy │   mouse          true                                            [2mdefault[m │            
+[2m6 [m[2m ↳ [mpager r│     [2mtrue: taps and the wheel go to apron-tui. false: the terminal's own[m  │            
+[2m7 [m#random   │     [2mtext selection works. /mouse changes it until apron-tui quits.[m       │            
+            │   terminal_links true                                            [2mdefault[m │            
+[1mHome Lab[m    │     [2mtrue: a web address in a message or in the o view is a link the[m      │            
+[2m…me.example[m[2m [m│     [2mterminal opens (Cmd-click or tap). false: it is text only.[m           │            
+[2m8 [m#rm-1a07d4│   auto_pictures  off                                             [2mdefault[m │            
+[2m9 [m#rm-4f2a91│     [2m"off": a picture is fetched only when you ask. "download": pictures[m  │            
+[2m  [m#rm-8c11e0│     [2mon screen in rooms you joined are fetched by themselves, so p shows[m  │            
+[2m  [m#rm-c07e3b│     [2mthem at once. Whoever runs a picture's address then sees your IP[m     │            
+[2m  [m#rm-f3d2a6│     [2maddress and about when you read, and anyone who can post there can[m   │            
+            │     [2mmake this computer fetch and decode a file. At most 5 MiB each, and[m  │            
+            │     [2mnone starts once 200 MiB have come, until you quit.[m                  │            
             │   colour         on                                              [2mdefault[m │            
             │     [2mOff when NO_COLOR is set in the environment.[m                         │            
             │                                                                          │            

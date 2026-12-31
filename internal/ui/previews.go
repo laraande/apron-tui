@@ -58,7 +58,7 @@ type previewFile struct {
 }
 
 // itemFiles are an item's files with a preview, for one snapshot, until a
-// server frame or the closing of a drawn preview clears them.
+// server frame, the closing of a preview, or readFilesAgain clears them.
 type itemFiles struct {
 	snap snapshot
 	list []previewFile
@@ -93,7 +93,7 @@ type openPreview struct {
 	size   image.Point
 	failed string
 	// why it was held back, when it had been, before it was opened
-	// (M4.3a, B17).
+	// (M4.3a, B17), or while it was made yours (M4.3a2, B8).
 	why string
 }
 
@@ -157,8 +157,10 @@ func (m *Shell) serverHasPreview(i int, url string) bool {
 }
 
 // filesOf are item it's files that have a preview, in the embeds' order,
-// read once per snapshot, and again after a server frame (mediaFrame) and
-// after a drawn preview of it closed (closePreview).
+// read once per snapshot, and again after a server frame (mediaFrame), after
+// a preview of it closed (closePreview), and after an ask found no preview
+// or was cancelled for yours, or the view let its picture go
+// (readFilesAgain).
 func (m *Shell) filesOf(p *paneData, it *item) []previewFile {
 	if !it.hasFiles() {
 		return nil
@@ -574,7 +576,9 @@ func (m *Shell) closeOpen(k previewKey, free bool) {
 		return
 	}
 	// M3.12d, B8: a drawn one may be listed only for being open (filesOf).
-	if p := m.panes[k.ref]; o.got && p != nil {
+	// M4.3a2, B10: nor is one that closes before the UI has the list that
+	// dropped it asked for again by itself.
+	if p := m.panes[k.ref]; p != nil {
 		delete(p.files, k.item)
 	}
 	delete(m.previews, k)
@@ -644,23 +648,29 @@ func (m *Shell) mediaFrame(i int, srv proto.Server) {
 	if !had && !s.listsMedia {
 		return
 	}
-	var gone []previewKey
-	for k, o := range m.previews {
-		if k.ref.srv != i || m.serverHasPreview(i, o.url) {
-			continue
-		}
-		if a := m.previewAsks[i]; !o.got || a != nil && a.key == k {
-			gone = append(gone, k)
-		}
-	}
 	// Closed first: the place is held by the rows that still have them.
-	m.closeHeld(gone)
+	m.closeHeld(m.unlisted(func(k previewKey) bool { return k.ref.srv == i }))
 	for ref, p := range m.panes {
 		if ref.srv == i {
 			p.files = nil
 		}
 	}
 	m.lay, m.quotesFrom = nil, nil
+}
+
+// unlisted are the open previews, of those that of names, whose address has
+// no preview any more, but for a drawn one that is not being fetched again.
+func (m *Shell) unlisted(of func(previewKey) bool) []previewKey {
+	var gone []previewKey
+	for k, o := range m.previews {
+		if !of(k) || m.serverHasPreview(k.ref.srv, o.url) {
+			continue
+		}
+		if a := m.previewAsks[k.ref.srv]; !o.got || a != nil && a.key == k {
+			gone = append(gone, k)
+		}
+	}
+	return gone
 }
 
 // closeGonePreviews closes each preview whose file, message or room went, or
@@ -745,6 +755,9 @@ func (m *Shell) syncPreviews() tea.Cmd {
 			continue
 		}
 		m.cancelByItself(srv) // M4.3a, B8
+		if m.previews[k] == nil {
+			return m.syncPreviews() // its address left the list too: look again
+		}
 		cmds = append(cmds, m.askPreview(k, o.url))
 	}
 	cmds = append(cmds, m.loadByItself(cards))
@@ -791,6 +804,12 @@ func (m *Shell) previewDone(msg previewMsg) {
 	case o == nil:
 	case a.limited && errors.Is(msg.err, client.ErrOverBytes):
 		// M4.3a, B9: asked again as yours, with the loading line standing.
+	case a.limited && errors.Is(msg.err, client.ErrOwnNetwork):
+		// M4.3a2, B8: the same, and why is remembered, unless the setting
+		// was turned off meanwhile (M4.3a, B3).
+		if m.downloading() {
+			o.why = heldNetwork
+		}
 	case errors.Is(msg.err, context.Canceled):
 		m.closeHeld([]previewKey{a.key})
 		m.putAway(a.key, o.url, o.why) // M4.3a, B23

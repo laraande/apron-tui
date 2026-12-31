@@ -50,9 +50,8 @@ func (f *autoFetch) liveAuto(srv int) int {
 	return n
 }
 
-// autoHooks makes m's sessions fakes that load from picOrigin by themselves.
+// autoHooks makes m's sessions fakes that also load by themselves.
 func autoHooks(m *Shell, f *autoFetch) {
-	m.loadsByItself = func(_ int, url string) bool { return strings.HasPrefix(url, picOrigin) }
 	m.fetchAuto = func(i int, ctx context.Context, url string) func() (client.Preview, int64, error) {
 		f.auto = append(f.auto, picAsk{i, url, ctx})
 		return func() (client.Preview, int64, error) { return client.Preview{}, 0, nil }
@@ -804,8 +803,9 @@ func TestAutoPicturesStates(t *testing.T) {
 			m.chosen = false
 			m.pictures.Drop(picKey(m, "a"))
 		},
-		"held":   func(t *testing.T, m *Shell) { autoAnswer(t, m, 1, client.ErrTooLarge) },
-		"failed": func(t *testing.T, m *Shell) { autoAnswer(t, m, 1, errors.New("no answer")) },
+		"held":               func(t *testing.T, m *Shell) { autoAnswer(t, m, 1, client.ErrTooLarge) },
+		"held, your network": ownNet,
+		"failed":             func(t *testing.T, m *Shell) { autoAnswer(t, m, 1, errors.New("no answer")) },
 		"away": func(_ *testing.T, m *Shell) {
 			keys(m, "up", "p")
 			keys(m, "p")
@@ -870,7 +870,7 @@ func TestAutoPicturesStates(t *testing.T) {
 		}
 	}
 	// The session's end.
-	for state, want := range map[string]string{"loading": "away", "made yours": "away", "ready": "ready", "held": "held", "failed": "failed", "away": "away"} {
+	for state, want := range map[string]string{"loading": "away", "made yours": "away", "ready": "ready", "held": "held", "held, your network": "held", "failed": "failed", "away": "away"} {
 		t.Run(state+"/session ends", func(t *testing.T) {
 			m, f := chosenShell(Options{}, 100, 40, recs()...)
 			states[state](t, m)
@@ -887,7 +887,7 @@ func TestAutoPicturesStates(t *testing.T) {
 		})
 	}
 	// The same URL in a new snapshot keeps the state.
-	for state, want := range map[string]string{"loading": "loading", "ready": "ready", "held": "held", "failed": "failed", "away": "away"} {
+	for state, want := range map[string]string{"loading": "loading", "ready": "ready", "held": "held", "held, your network": "held", "failed": "failed", "away": "away"} {
 		t.Run(state+"/new snapshot", func(t *testing.T) {
 			m, _ := chosenShell(Options{}, 100, 40, recs()...)
 			states[state](t, m)
@@ -1154,7 +1154,7 @@ func TestAutoPicturesRandomRun(t *testing.T) {
 				keys(m, "q")
 			case 3, 4:
 				if m.previewAsks[0] != nil {
-					autoAnswer(t, m, 10, []error{nil, nil, errors.New("no"), client.ErrTooLarge, client.ErrOverBytes}[r.IntN(5)])
+					autoAnswer(t, m, 10, []error{nil, nil, errors.New("no"), client.ErrTooLarge, client.ErrOverBytes, client.ErrOwnNetwork}[r.IntN(6)])
 				}
 			case 5:
 				feed(m, tea.BlurMsg{})
@@ -1225,8 +1225,9 @@ func TestAutoPicturesKeys(t *testing.T) {
 			m.chosen = false
 			m.pictures.Drop(picKey(m, "a"))
 		},
-		"held":   func(t *testing.T, m *Shell) { autoAnswer(t, m, 1, client.ErrTooLarge) },
-		"failed": func(t *testing.T, m *Shell) { autoAnswer(t, m, 1, errors.New("no answer")) },
+		"held":               func(t *testing.T, m *Shell) { autoAnswer(t, m, 1, client.ErrTooLarge) },
+		"held, your network": ownNet,
+		"failed":             func(t *testing.T, m *Shell) { autoAnswer(t, m, 1, errors.New("no answer")) },
 		"away": func(_ *testing.T, m *Shell) {
 			keys(m, "up", "p")
 			keys(m, "p")
@@ -1276,14 +1277,16 @@ func TestAutoPicturesPrefs(t *testing.T) {
 	}
 }
 
-// C17 (B16, B17): the cards of a held and of a failed picture.
+// C17 (B16, B17): the cards of a held and of a failed picture; M4.3a2 C8:
+// of one on your own network.
 func TestAutoPicturesGolden(t *testing.T) {
 	for name, w := range map[string]int{"wide": 72, "phone": 44} {
 		t.Run(name, func(t *testing.T) {
-			m, _ := chosenShell(Options{}, w, 20, picRec(1, "one", pics("large.png", "ok.png")...), picRec(2, "two", pics("broken.png")...))
+			m, _ := chosenShell(Options{}, w, 20, picRec(1, "one", pics("large.png", "ok.png")...), picRec(2, "two", pics("broken.png")...), picRec(3, "three", pics("lan.png")...))
 			autoAnswer(t, m, 1, client.ErrTooLarge)
 			arrive(t, m)
 			autoAnswer(t, m, 1, errors.New("no answer"))
+			ownNet(t, m)
 			golden.RequireEqual(t, []byte(plainScreen(m)))
 		})
 	}
@@ -1318,7 +1321,7 @@ func TestAutoPicturesMoreOrders(t *testing.T) {
 	})
 	t.Run("the list drops the address before its turn", func(t *testing.T) {
 		m, f := chosenShell(Options{}, 100, 40, recs...)
-		m.loadsByItself = func(int, string) bool { return false }
+		m.hasPreview = func(int, string) bool { return false }
 		autoAnswer(t, m, 0, client.ErrNoPreview)
 		wantKnown(t, "forgotten", m, map[string]string{"a": "none"})
 		wantAsked(t, "no other", f, "a")
@@ -1380,7 +1383,6 @@ func TestAutoPicturesHostilePicture(t *testing.T) {
 		e := upl("pic.png", url, og(map[string]any{"image": map[string]any{"url": url}}))
 		m, _ := chosenShell(Options{}, 100, 30)
 		m.hasPreview = func(_ int, url string) bool { return sess.HasPreview(url) }
-		m.loadsByItself = func(_ int, url string) bool { return sess.LoadsByItself(url) }
 		var fetch func() (client.Preview, int64, error)
 		m.fetchAuto = func(_ int, ctx context.Context, url string) func() (client.Preview, int64, error) {
 			fetch = sess.FetchByItself(ctx, url)

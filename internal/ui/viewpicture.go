@@ -183,9 +183,13 @@ func (m *Shell) askImageSupport() tea.Cmd {
 }
 
 // viewText lets the view's picture go and cancels its ask: the view shows the
-// text (B10, B13).
+// text (B10, B13). The files are read again: its address may have left the
+// server's list, and the room would ask for it by itself (M4.3a2, B10).
 func (m *Shell) viewText() {
 	v := &m.viewer.pic
+	if v.on {
+		m.readFilesAgain(v.key)
+	}
 	if v.ask != nil {
 		v.ask.cancel()
 		v.ask = nil

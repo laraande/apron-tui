@@ -1244,9 +1244,10 @@ public demo does. Each of those must use `https`. A loopback address
 too, and may then use `http`. An address on your local network, even your
 computer's own, can be contacted over `https`. No sign-in or cookie is sent,
 and a redirect is not followed. Asking for a picture, by a key or a menu row,
-may therefore contact an address the server lists, and whoever runs it
-then sees your IP address; `Read as plain text` contacts nobody. A card whose
-picture is anywhere else has no `p: preview`; `o` opens the file in the browser.
+may therefore contact an address the server lists, one on your own network
+included, and whoever runs it then sees your IP address; `Read as plain text`
+contacts nobody. A card whose picture is anywhere else has no `p: preview`;
+`o` opens the file in the browser.
 
 From a server on another machine that you reach by `ws://`, without
 encryption, no picture is fetched at all: `p` is there on its cards, and says
@@ -1256,8 +1257,9 @@ The card's hint says what `p` does: `p: preview`, `p: close` while a picture
 of the message is drawn or loading, or `p: try again` when none is and one
 failed. The [message menu](#the-message-menu) has a row for `p`. In a
 narrow window the media type goes first, then `o: link`, then the reason
-`large` ([below](#pictures-that-download-by-themselves)), then the name is
-cut, and the hint goes where fewer than 4 cells would be left for the name.
+`large` or `your network`
+([below](#pictures-that-download-by-themselves)), then the name is cut, and
+the hint goes where fewer than 4 cells would be left for the name.
 
 While a picture is on its way, a dim `loading the preview…` stands in its
 place. When it can't be shown, a line says why, such as
@@ -1334,9 +1336,22 @@ cost: whoever runs a picture's address then sees your IP address and about
 when you read, and anyone who can post in a room you joined can make this
 computer fetch and decode a file.
 
-- For now, only the pictures at the chat server's own address (scheme, host
-  and port) load by themselves. One at any other address, another port of the
-  same machine or one the server lists for its files included, waits for `p`.
+- Pictures at the chat server's own address (scheme, host and port) load by
+  themselves, and so do those at the other addresses that the server lists
+  for its files, but for one on your own network, which is not contacted: its
+  card says `p: preview · your network`, and `p` or `v` fetches it, up to
+  20 MiB.
+- Your own network is: private addresses (`10.0.0.0/8`, `172.16.0.0/12`,
+  `192.168.0.0/16`, `fc00::/7`), link-local ones (`169.254.0.0/16`,
+  `fe80::/10`), `100.64.0.0/10`, this computer itself (loopback and
+  `localhost` names, `0.0.0.0`, `::`), multicast, and every address in a
+  subnet of one of this computer's network interfaces. An IPv4 address
+  written as an IPv6 one, `::ffff:192.168.1.1` or in `64:ff9b::/96`, counts
+  as the IPv4 one.
+- To tell, apron-tui looks the name up, so your DNS resolver learns it even
+  where nothing is then contacted. If any of the name's addresses is on your
+  own network, none is contacted; else only the addresses looked up are. A
+  `localhost` name and an address written as numbers are not looked up.
 - Only in a room you joined, the first ten files of a message that have a
   preview, those on screen, one at a time for each server, the topmost first.
   A card under a fold is not on screen.
@@ -1358,20 +1373,25 @@ computer fetch and decode a file.
   `p: preview · large` for one too large to load by itself (`p` then fetches
   it, up to 20 MiB, or says `no preview: too large`). One that fails by itself
   shows no line: the hint is `p: try again`, and `p` says why if it fails
-  again. It is not tried again by itself (but see below).
+  again. It is not tried again by itself (but see below). `p` on one that is
+  loading, and turns out to be on your own network, fetches it all the same,
+  and once closed without its picture its card says `your network`.
 - `p` on a picture that is loaded draws it with no request, and closing it
   keeps it. Closing one that has not come yet keeps it from loading again
   until you ask for it or quit (but see below).
-- What failed, was too large or was closed is forgotten, and may load by itself
-  again, after a sign-out, when another account signs in, when you leave the
-  room, when you turn the setting off and on, when its message leaves memory
-  and comes back, when the server gives the picture another address or stops
-  offering it for a while, and when pictures can't be shown for a while (ASCII
-  mode on, then off). A guest whom the server gave no token is another account
-  on each connection: there every reconnect forgets it, and a picture you
-  closed may be fetched with no key.
+- What failed, was too large, was on your own network or was closed is
+  forgotten, and may load by itself again (whether it is on your own network
+  is then checked again), after a sign-out, when another account signs in,
+  when you leave the room, when you turn the setting off and on, when its
+  message leaves memory and comes back, when the server gives the picture
+  another address or stops offering it for a while, and when pictures can't be
+  shown for a while (ASCII mode on, then off). A guest whom the server gave no
+  token is another account on each connection: there every reconnect forgets
+  it, and a picture you closed may be fetched with no key.
 - They share the 64 MiB of all pictures; one on screen is never dropped, and
-  a dropped one loads again when it is back on screen.
+  a dropped one may load again when it is back on screen. A closed one that
+  was held back as `large`, or found to be on your own network, does not: its
+  card says so again, and it waits for `p`.
 
 `r` in the Preferences turns it on or off at once. Turned off, the fetch that
 runs by itself is cancelled and what was loaded is freed; open pictures stay.
