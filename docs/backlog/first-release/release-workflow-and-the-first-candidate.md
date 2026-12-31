@@ -1,4 +1,4 @@
-# Release workflow and 0.1.0
+# Release workflow and the first candidate
 
 - **Kind:** chore
 - **What:** there are no tags and no release workflow. CI already
@@ -14,16 +14,12 @@
   be tried before the release that matters.
 - **Decided** (the user, 2026-12-31):
   - The name stays `apron-tui`.
-  - The tap is `laraande/homebrew-tap`, which exists. The workflow doesn't
-    write to it, so no token for it is stored: after a release, a pull
-    request there brings the formula with the new checksums, and the user
-    merges it.
-  - A trial tag, `v0.1.0-rc.1`, comes first, as a GitHub pre-release. The
-    user pushes the tags.
-  - On the Pi, the user checks only that it installs and starts; the other
-    Pi checks stay in M7 (docs/PLAN.md).
-- **When:** first of this section; the tag `v0.1.0` comes last (docs/PLAN.md,
-  "Next").
-- **Done when:** `v0.1.0` is tagged, the release has the four archives
-  and checksums, and the Pi and the Mac install it from the release and the
-  tap, with README saying how.
+  - The workflow doesn't write to the Homebrew tap, so no token for it is
+    stored ("Release 0.1.0" has how the formula gets there).
+  - Release candidates, `v0.1.0-rc.1` and on, come first, as GitHub
+    pre-releases. The user pushes the tags.
+- **When:** first of this section, once the member list and notifications are
+  merged (docs/PLAN.md, "Next").
+- **Done when:** `v0.1.0-rc.1` is tagged, its pre-release has the four
+  archives and their checksums, `gh attestation verify` passes on each, and
+  the one for the Mac starts there.

@@ -59,6 +59,8 @@ been accepted by the maintainer, but not every one can be worked now:
 
 - an entry titled "(the user decides)" waits for a decision of the
   maintainer;
+- entries under "Before the first release" wait until the member list and
+  notifications are merged (docs/PLAN.md, "Next");
 - entries under "After M5" wait until after M7 (docs/BACKLOG.md's
   intro), and those under "When the phone can reach the Pi" for that;
 - entries under "Servers without `rooms`" (bugs too) wait until such a

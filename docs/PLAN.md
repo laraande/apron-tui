@@ -78,9 +78,11 @@ merged. This order, not the tables', is the build order:
   M4.2b4, M4.2b2, M4.2b3.
 - **Input:** M4.1c, M4.1d1, M4.1d2, M4.2a5.
   Then, in the same lane, **Pictures:** M4.3a, M4.3a2, M4.3b.
-  Then, in the same lane, **First release** (the user, 2026-12-31): the
-  release workflow with the third-party notices, the line that says a newer
-  version is out, our glyphs with `RUNEWIDTH_EASTASIAN`, then 0.1.0 itself.
+  Then, in the same lane (the user, 2026-12-31), **Member list**, the lane's
+  next work, then **Notifications**, then **First release**: the release
+  workflow with the first release candidate, and on in the order that "Next"
+  gives at "The first release". The member list and notifications are parts of
+  M4.x: each is sliced, and its slices agreed, before it starts.
 
 M4.3a needs nothing from M4.2b and is built beside it. M4.3b is never in
 progress at the same time as the part of M4.2b that puts several files on
@@ -112,9 +114,10 @@ The checks and the build runs also got faster in those days, so the lanes
 are not the only cause.
 
 M4.3's rows stay under "Planned", with their Status kept there, until M4.2
-is done: the site's plan page shows one increment's slices, and its tech
-tree says that M4.2 is built first, since it doesn't know the lanes: this
-section holds.
+is done, and the agreed slices of the member list and of notifications go
+under a "Planned" heading too: the site's plan page shows one increment's
+slices, and its tech tree says that M4.2 is built first, since it doesn't
+know the lanes: this section holds.
 
 ## Increments
 
@@ -151,7 +154,7 @@ and adds something the user can run or check.
 | **M4.1** | Editing the input: word keys, `Home` and `End`; lines broken between words, `Up` and `Down` by the rows on screen; undo, and the text in your editor — sliced | Fix a word in the middle of a long message without retyping it | done |
 | **M4.2** | Sending files: `/upload`, then a picture dropped or pasted into the terminal — sliced | Drop a screenshot on the terminal, type a caption, press `Enter` | in progress |
 | **M4.3** | Pictures without a key: shared pictures downloaded, or shown in the room, by themselves; a setting, off by default — sliced | Turn it on, and a picture a friend shares shows in the room by itself | done |
-| **M4.x** | One PR each: append embeds, with `actions` embeds; VT pre-filter + terminal embeds; notifications; member list + status, with room descriptions — sliced | Each feature as it lands | next |
+| **M4.x** | In this order: member list + status, with room descriptions; notifications; append embeds, with `actions` embeds; VT pre-filter + terminal embeds — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `write_origins`, its first key, for `pipe`, `send` and `/upload` (the last moved from M4.2a3, the user, 2026-12-30; a server reached by `ws://` from another machine takes no file, also with an `https` origin listed) | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
 | **M7** | Pi performance and compatibility: M5's owed Pi checks moved here, and the time budgets measured on the Pi 5 in rex, driven by M6's load mode (see Next) — sliced | Run the load scenarios on the Pi; each budget's number is in its PR | next |
@@ -995,20 +998,26 @@ What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
 ## Next
 
 - **M4.2**, sending files, is in "Now" above; M4.1 is done. The order of the
-  slices is in "Two lanes", which builds M4.3 beside the end of M4.2. The
+  slices is in "Two lanes", which builds the member list beside the end of
+  M4.2. M4.3's slices are done. The
   card of an upload is M3.12a.
-- **The first release**, 0.1.0, is built now, beside M4.2 (docs/BACKLOG.md,
-  "Before the first release"). All of M4.1 is merged, and the name is decided:
-  it stays `apron-tui`, and the OAuth `client_id` stays
-  `io.github.laraande.apron-tui` (the user, 2026-12-31). It can come without
-  all of M4.2. The order (the user, 2026-12-31), one pull request each but
-  for the last, which has two (the formula's and the README's):
-  1. the release workflow, with the third-party notices, then a trial tag,
-     `v0.1.0-rc.1`: early, so that it is tried before the release that matters;
-  2. the line that says a newer version is out; it never announces a trial
-     tag's release;
-  3. our glyphs with `RUNEWIDTH_EASTASIAN`;
-  4. the tag `v0.1.0`, the Homebrew formula, an install on the Mac and the
+- **The first release**, 0.1.0, comes once all of M4 is done. Release
+  candidates, `v0.1.0-rc.1` and on, start before that: once the member list
+  and notifications are merged (the user, 2026-12-31). docs/BACKLOG.md, "Before
+  the first release", has the entries. The name is decided: it stays
+  `apron-tui`, and the OAuth `client_id` stays `io.github.laraande.apron-tui`
+  (the user, 2026-12-31). The order, where 2, 3 and 4 are a pull request each,
+  and 6 has two, the formula's and then the README's:
+  1. the member list and status, then notifications (M4.x);
+  2. the release workflow, with the third-party notices, then the tag
+     `v0.1.0-rc.1`, a GitHub pre-release. A later candidate is tagged when the
+     user wants one;
+  3. the line that says a newer version is out; it never announces a
+     candidate;
+  4. our glyphs with `RUNEWIDTH_EASTASIAN`;
+  5. the rest of M4: append embeds, then terminal embeds, and in the other
+     lane what is left of M4.2;
+  6. the tag `v0.1.0`, the Homebrew formula, an install on the Mac and the
      Pi, and the README, which says how to install it once that works. Before
      the tag, the user says whether the repository moves to an organization
      first (`docs/tooling/parked/other/a-merge-queue-in-an-organization.md`).
@@ -1050,8 +1059,12 @@ What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
   as today, and the memory limits hold (D§4.6). What says that nothing is
   fetched before a key changes with it: D§8.10, D§9.5, D§12's criterion on it,
   and the guide.
-- **M4.x** Append embeds, with `actions` embeds; VT pre-filter and terminal
-  embeds; notifications; member list and status, with room descriptions.
+- **M4.x** Member list and status, with room descriptions; notifications;
+  append embeds, with `actions` embeds; VT pre-filter and terminal embeds.
+  They are built in this order (the user, 2026-12-31; "The first release",
+  above). There is no mockup of the member list or of notifications yet. The
+  member list's slices take the split of `(*Store).applyDelivery`
+  (`docs/backlog/any-time/named-steps-in-four-long-functions.md`).
   The append embeds slice opens with a refactor: an item's rows made once
   (`docs/health/2026-12-28-m3.md`, #5).
 - **M5** `pipe`, `send` and `login --qr`.

@@ -11,7 +11,7 @@
   support for it.
 - **Proposal:** use the ASCII glyphs when the variable is set, as
   `--ascii` does.
-- **When:** before the first release.
+- **When:** after the newer-version line, before 0.1.0 (docs/PLAN.md, "Next").
 - **Done when:** with the variable set, no row of the UI and render golden
   cases is wider than its screen. The golden files drawn with the normal
   glyphs can't match then; those drawn with `--ascii` still do, or the pull

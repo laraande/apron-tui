@@ -18,9 +18,11 @@
 - **Decided** (the user, 2026-12-30): the check is on by default, with a
   setting that turns it off; the line shows at start; it is built before
   0.1.0.
-- **When:** after the release workflow, before the first release
-  (docs/PLAN.md, "Next"): a 0.1.0
-  without the check can never tell its users about 0.2.0.
+- **To decide in its brief:** what a release candidate does. Proposal: it
+  checks too, and `0.1.0-rc.2` is told that 0.1.0 is out; no build is ever
+  told of a candidate.
+- **When:** after the release workflow, before 0.1.0 (docs/PLAN.md, "Next"):
+  a 0.1.0 without the check can never tell its users about 0.2.0.
 - **Done when:** an older release build shows the line at start, once for
   each new version, and keeps it in the help; a current build, a source
   build, one with the setting off and one that is offline show nothing,
