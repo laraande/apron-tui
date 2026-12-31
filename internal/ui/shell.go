@@ -806,6 +806,12 @@ type Shell struct {
 	msgMenu   *msgMenu
 	menuGone  time.Time
 	menuEnter time.Time
+	// askGone: when `Try again`'s question closed by itself (M4.2a9, B10).
+	askGone time.Time
+	// tried are the names of the files tried again, by the key of the
+	// failed write, for the words that the first one came (B12); empty for
+	// a file whose name shows nothing.
+	tried map[replyCopyKey]sanitize.Safe
 	// The row Enter or a tap last tried again at once, and when (M4.1e4,
 	// B5): the next tap on it waits.
 	triedKey itemKey

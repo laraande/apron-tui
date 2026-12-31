@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -40,9 +41,10 @@ type Files struct {
 	Home   bool
 }
 
-// uploadLook is the one /upload under way, from Enter to the question's
-// answer: the file is looked at (file nil), held until the input can ask,
-// or asked about (asking).
+// uploadLook is the one look under way, of an /upload or a `Try again`
+// (M4.2a9), from Enter to the question's answer: the file is looked at (file
+// nil), held until the input, for a try the messages, can ask, or asked about
+// (asking).
 type uploadLook struct {
 	seq  uint64
 	ref  roomRef
@@ -58,6 +60,13 @@ type uploadLook struct {
 	file                  *sendfile.File
 	note                  *barNotice
 	asking, joinAsked     bool
+	// ask is the question while it is asked.
+	ask *confirmState
+	// try is the red row of a `Try again` (M4.2a9, uploadtry.go), nil for
+	// /upload; view is the room in view as it was chosen, which text and
+	// slash say for /upload.
+	try  *failedUpload
+	view roomRef
 }
 
 // uploadLookedMsg is the end of look seq.
@@ -69,11 +78,13 @@ type uploadLookedMsg struct {
 
 // uploadNote is what the shell keeps of a message with a file it put into
 // an outbox: the typed line, for `e`, and the room's name at the yes, ""
-// for a message without a room. seen: an OutboxChanged has shown the entry.
+// for a message without a room, and the reply it carries, nil for none.
+// seen: an OutboxChanged has shown the entry.
 type uploadNote struct {
-	line string
-	room sanitize.Safe
-	seen bool
+	line  string
+	room  sanitize.Safe
+	reply *replyDraft
+	seen  bool
 }
 
 // uploadFailure is a write that failed, to be said in the status bar.
@@ -84,8 +95,9 @@ type uploadFailure struct {
 	forced bool
 	// cancel holds what is said of a cancelled write after its name (M4.2a3,
 	// B7, B8), "" for a failure: it has no row. cancelShort is that in a bar
-	// too narrow for it, "" where it always fits.
-	cancel, cancelShort string
+	// too narrow for it, "" where it always fits. lead is said before the
+	// name (M4.2a9, B12).
+	cancel, cancelShort, lead string
 
 	ref      roomRef
 	name     sanitize.Safe
@@ -228,7 +240,7 @@ func savedLine(draft string) string {
 // question (B14).
 func (m *Shell) uploadLine(string, []string) tea.Cmd {
 	text := string(m.draft)
-	if l := m.look; l != nil && !m.lookMoved(l) { // B6: no second look
+	if l := m.look; l != nil && l.try == nil && !m.lookMoved(l) { // B6: no second look
 		m.comp.closed = true
 		if l.file != nil {
 			return nil // it was held under the list: settleUpload asks now
@@ -250,13 +262,19 @@ func (m *Shell) uploadLine(string, []string) tea.Cmd {
 	if m.opts.Files == nil || m.opts.Files.Open == nil {
 		return m.say("can't send a file here", stWarn)
 	}
+	return m.startLook(&uploadLook{ref: ref, text: text, slash: m.slash, saved: saved, typed: path, caption: caption,
+		writer: m.writerIn(ref), room: m.uploadRoom(ref)})
+}
+
+// startLook makes l the one look, ending the one before, and opens its file
+// apart from the UI's loop.
+func (m *Shell) startLook(l *uploadLook) tea.Cmd {
 	m.endLook()
 	m.comp.closed = true
 	m.lookSeq++
-	l := &uploadLook{seq: m.lookSeq, ref: ref, text: text, slash: m.slash, saved: saved, typed: path, caption: caption,
-		writer: m.writerIn(ref), room: m.uploadRoom(ref)}
+	l.seq = m.lookSeq
 	m.look = l
-	open, seq := m.opts.Files.Open, l.seq
+	open, path, seq := m.opts.Files.Open, l.typed, l.seq
 	return tea.Batch(m.sayLooking(l), func() tea.Msg {
 		f, err := open(path)
 		return uploadLookedMsg{seq, f, err}
@@ -383,8 +401,13 @@ func (m *Shell) endLook() {
 	}
 }
 
-// lookMoved reports that the line of l, or its room, changed (B6).
+// lookMoved reports that the line of l, or its room, changed (B6); for a
+// try, that the room in view was left or you are back in the input (M4.2a9,
+// B8).
 func (m *Shell) lookMoved(l *uploadLook) bool {
+	if l.try != nil {
+		return m.cur != l.view || !slices.Contains(m.stack, modeSelection)
+	}
 	return m.cur != l.ref || m.draftAt != l.ref || m.slash != l.slash || string(m.draft) != l.text
 }
 
@@ -418,17 +441,25 @@ func (m *Shell) uploadLooked(msg uploadLookedMsg) tea.Cmd {
 	return nil
 }
 
-// settleUpload ends a look whose line or room changed, asks for a held file
-// once the input is on top with nothing over it (B14), and says the writes
+// settleUpload ends a look whose line or room changed, and a try whose red
+// row is gone (M4.2a9, B10), asks for a held file once the input, for a try
+// the messages, is on top with nothing over it (B14), and says the writes
 // that failed, where their red rows are not on screen, once no question is
 // open (B22; M4.2a7, B12). Update calls it last, so that its words stand.
 func (m *Shell) settleUpload() tea.Cmd {
 	var cmd tea.Cmd
+	if l := m.look; l != nil && l.try != nil && !slices.Contains(m.failed, l.try) {
+		m.dropTry(l)
+	}
 	if l := m.look; l != nil && !l.asking {
+		at := modeInput
+		if l.try != nil {
+			at = modeSelection
+		}
 		switch {
 		case m.lookMoved(l):
 			m.endLook()
-		case l.file != nil && m.confirm == nil && m.top() == modeInput && !m.menuOpen() && !m.compShown() && !m.welcome:
+		case l.file != nil && m.confirm == nil && m.top() == at && !m.menuOpen() && !m.compShown() && !m.welcome:
 			if stop, no := m.uploadStops(l); no {
 				m.endLook()
 				cmd = stop
@@ -452,7 +483,11 @@ func (m *Shell) uploadStops(l *uploadLook) (cmd tea.Cmd, no bool) {
 	if !m.sameWriter(ref, l.writer) {
 		return m.say("nothing sent: you are signed in as another account now", stPlain), true
 	}
-	if m.cur != ref || ref.id != "" && m.viewRoom(ref) == nil || string(m.draft) != l.text {
+	moved := m.cur != ref || string(m.draft) != l.text
+	if l.try != nil {
+		moved = m.cur != l.view // M4.2a9, B7: the red row's room
+	}
+	if moved || ref.id != "" && m.viewRoom(ref) == nil {
 		return m.say("nothing sent: "+l.room.String()+" is no longer open", stPlain), true
 	}
 	if r := m.uploadRefusal(ref); r != nil {
@@ -477,14 +512,25 @@ func (m *Shell) uploadRoom(ref roomRef) sanitize.Safe {
 // uploadAsk is the parts of the question's words.
 type uploadAsk struct {
 	join             bool
+	again            bool   // the file may already be sent (M4.2a9, B6)
 	arrow            string // "" for no symlink
 	name, real, base sanitize.Safe
 	room             sanitize.Safe
 	size             string
 }
 
-// question is the whole question (B9, B10).
+// question is the whole question (B9, B10; M4.2a9, B6).
 func (q uploadAsk) question() string {
+	if q.again {
+		file := q.name.String()
+		if q.arrow != "" {
+			file += " (" + q.arrow + q.real.String() + ")"
+		}
+		if q.join {
+			return file + " may already be sent; join " + q.room.String() + " and send it again? y/N"
+		}
+		return file + " may already be sent; send it again? y/N"
+	}
 	in := q.size
 	if q.arrow != "" {
 		in = q.arrow + q.real.String() + ", " + q.size
@@ -498,7 +544,12 @@ func (q uploadAsk) question() string {
 
 // form is the short form with the file named file and the room room (B12).
 func (q uploadAsk) form(file, room string) string {
-	if q.join {
+	switch {
+	case q.again && q.join:
+		return q.arrow + file + " may be sent; join, send again? y/N"
+	case q.again:
+		return q.arrow + file + " may be sent; send again? y/N"
+	case q.join:
 		return "join and send " + q.arrow + file + " (" + q.size + ")? y/N"
 	}
 	return "send " + q.arrow + file + " (" + q.size + ") to " + room + "? y/N"
@@ -521,7 +572,7 @@ func (q uploadAsk) narrow(cells int) string {
 	const least = 4
 	avail := cells - sanitize.StringWidth(q.form("", ""))
 	file, room := q.file(), q.room
-	if q.join {
+	if q.join || q.again { // one name
 		if avail < least {
 			return q.short()
 		}
@@ -545,11 +596,12 @@ func (m *Shell) askUpload(l *uploadLook) {
 		}
 		q.real, q.base = sanitize.Line(f.RealPath), sanitize.Line(filepath.Base(f.RealPath))
 	}
+	q.again = l.try != nil && l.try.maybe
 	l.asking, l.joinAsked = true, q.join
 	if m.notice == l.note {
 		m.notice = nil
 	}
-	m.ask(&confirmState{
+	l.ask = &confirmState{
 		question: q.question(),
 		short:    q.short(),
 		narrow:   q.narrow,
@@ -575,7 +627,8 @@ func (m *Shell) askUpload(l *uploadLook) {
 			m.endLook()
 			return m.say(nothingSent, stPlain)
 		},
-	})
+	}
+	m.ask(l.ask)
 }
 
 // sendUpload puts the message with the file of l into the outbox (B3, B15),
@@ -583,11 +636,24 @@ func (m *Shell) askUpload(l *uploadLook) {
 func (m *Shell) sendUpload(l *uploadLook) tea.Cmd {
 	ref, f := l.ref, l.file
 	i, room := ref.srv, m.postPlace(ref)
-	text := sanitize.Outgoing(l.caption)
-	post := client.Post{RoomID: room, Text: text, Format: "markdown", Mentions: m.sentMentions(i, room, text, true),
-		ReplyTo: m.replyID(), Join: m.reading(),
-		File: &client.PostFile{File: f.File, Name: f.Name, Size: f.Size, Type: sendfile.ContentType(f.Name)}}
-	key, err := m.sendPost(i, post)
+	file := &client.PostFile{File: f.File, Name: f.Name, Size: f.Size, Type: sendfile.ContentType(f.Name)}
+	var post client.Post
+	reply := m.reply
+	if t := l.try; t != nil {
+		// N108: a try is a new message, never a save that adds an `upload`.
+		// M4.2a9, B15: no caption, no mentions, the first one's reply and
+		// never the one pending in the input. A join goes by the target.
+		post = client.Post{RoomID: t.roomID, Format: "markdown", Join: m.peeking(ref), File: file}
+		if reply = t.reply; reply != nil {
+			post.ReplyTo = reply.id.String() // N169: a target deleted meanwhile is sent as is
+		}
+		room = t.roomID
+	} else {
+		text := sanitize.Outgoing(l.caption)
+		post = client.Post{RoomID: room, Text: text, Format: "markdown", Mentions: m.sentMentions(i, room, text, true),
+			ReplyTo: m.replyID(), Join: m.reading(), File: file}
+	}
+	key, err := m.postWith(i, post, reply)
 	if err != nil {
 		m.endLook() // a post not taken leaves the file open
 		if errors.Is(err, client.ErrOutboxGone) {
@@ -597,6 +663,12 @@ func (m *Shell) sendUpload(l *uploadLook) tea.Cmd {
 	}
 	m.look = nil // the file is the session's
 	n := &uploadNote{line: l.saved}
+	if post.ReplyTo != "" {
+		n.reply = reply
+	}
+	if l.try != nil {
+		n.line = withoutCaption(l.saved) // M4.2a9, B16
+	}
 	if room != "" {
 		n.room = m.uploadRoom(ref)
 	}
@@ -604,6 +676,9 @@ func (m *Shell) sendUpload(l *uploadLook) tea.Cmd {
 		m.uploadNotes = map[replyCopyKey]*uploadNote{}
 	}
 	m.uploadNotes[replyCopyKey{i, key}] = n
+	if l.try != nil {
+		return m.triedAgain(l.try) // M4.2a9, B13, B14
+	}
 	m.accepted(l.saved)
 	m.reply = nil // the message carries its reply, a thread's link too
 	return nil
@@ -641,6 +716,13 @@ func (m *Shell) uploadEvent(i int, ev client.OutboxChanged) {
 		if j := slices.IndexFunc(m.failed, func(f *failedUpload) bool { return f.srv == i && f.key == k }); j >= 0 {
 			came = append(came, m.failed[j])
 			m.uploadCame(m.failed[j])
+		} else if name, ok := m.tried[replyCopyKey{i, k}]; ok {
+			// M4.2a9, B12: the first file of one tried again.
+			delete(m.tried, replyCopyKey{i, k})
+			if name.Width() == 0 {
+				name = sanitize.Line("file") // not `the first the file`
+			}
+			m.unsaid = append(m.unsaid, uploadFailure{name: name, lead: "the first ", cancel: " was sent after all"})
 		}
 	}
 	// M4.2a7, B7: one step, so that the pane is held once.
@@ -675,6 +757,7 @@ func (m *Shell) dropUploads(i int, old *client.Session) {
 		old.DropOutbox()
 	}
 	m.dropFailed(i)
+	maps.DeleteFunc(m.tried, func(k replyCopyKey, _ sanitize.Safe) bool { return k.srv == i })
 	for k := range m.uploadNotes {
 		if k.srv == i {
 			delete(m.uploadNotes, k)
@@ -708,7 +791,8 @@ func (m *Shell) uploadCame(row *failedUpload) {
 // and gives its red row (M4.2a7).
 func (m *Shell) uploadFailed(i int, u client.UploadEnd) *failedUpload {
 	f := uploadFailure{ref: roomRef{i, u.RoomID}, name: uploadName(u.Name), noAnswer: errors.Is(u.Err, safeget.ErrNoAnswer)}
-	if n := m.uploadNotes[replyCopyKey{i, u.Key}]; n != nil {
+	n := m.uploadNotes[replyCopyKey{i, u.Key}]
+	if n != nil {
 		f.room = n.room // as it was at the yes
 	} else if u.RoomID != "" {
 		f.room = m.uploadRoom(f.ref)
@@ -729,6 +813,9 @@ func (m *Shell) uploadFailed(i int, u client.UploadEnd) *failedUpload {
 		f.reason = sanitize.LineCells(u.Err.Error(), maxReasonCells).String()
 	}
 	f.row = m.newFailedRow(i, u, f)
+	if n != nil {
+		f.row.line, f.row.reply = n.line, n.reply // M4.2a9
+	}
 	m.unsaid = append(m.unsaid, f)
 	return f.row
 }
@@ -781,7 +868,15 @@ func (m *Shell) sayUploadsFailed() tea.Cmd {
 // words beside the least of the name, their short form is said: that the server
 // may have the file must show (M4.2a3, B9).
 func (m *Shell) sayCancelled(f uploadFailure) tea.Cmd {
-	cmd := m.sayFile(func(file, _ string) string { return file + f.cancel }, f.name, sanitize.Safe{})
+	cmd := m.sayFile(func(file, _ string) string { return f.lead + file + f.cancel }, f.name, sanitize.Safe{})
+	if f.lead != "" {
+		// M4.2a9, B12: the name gives way further, so that the words show
+		// at 40 columns.
+		m.notice.narrow = func(cells int) sanitize.Safe {
+			avail := cells - sanitize.StringWidth(f.lead+f.cancel)
+			return sanitize.Line(f.lead + cutName(f.name, max(avail, 2)) + f.cancel)
+		}
+	}
 	if f.cancelShort == "" {
 		return cmd
 	}

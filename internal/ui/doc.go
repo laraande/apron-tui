@@ -170,6 +170,8 @@
 //     cancelling the write from it.
 //   - uploadfail.go: the row of an upload that failed: its words, where it is
 //     kept, whether it is on screen, and discarding it.
+//   - uploadtry.go: `Try again` of a failed upload: the menu row's words,
+//     the refusals, the look and what ends it, and what follows the post.
 //   - uploadclean.go: asking for the deletion of a message that a write
 //     left empty, but for one being edited.
 //   - paste.go: a paste into the input, and the questions (confirmState).

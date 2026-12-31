@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -9,15 +11,17 @@ import (
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
+	"github.com/laraande/apron-tui/internal/safeget"
 	"github.com/laraande/apron-tui/internal/sanitize"
 	"github.com/laraande/apron-tui/internal/store"
 )
 
 // The failed upload's row (docs/DESIGN.md §8.7, "Sending a file", steps 6 and
 // 7; slice M4.2a7, docs/briefs/M4.2a7.md): a write of a file that fails
-// leaves a red row that says why until `d`, where its progress row was. The
-// rows live apart from server.uploads, which a new session empties (B15), and
-// have no limit: each one took a `y` (B16).
+// leaves a red row that says why until `d`, or the post of its `Try again`
+// (M4.2a9, uploadtry.go), where its progress row was. The rows live apart from
+// server.uploads, which a new session empties (B15), and have no limit: each
+// one took a `y` (B16).
 
 // maxNameCells is the most cells of a file's or a room's name in a row (B2).
 const maxNameCells = 64
@@ -31,7 +35,19 @@ type failedUpload struct {
 	msg    store.LogID // the message of the file; 0 for none
 	at     time.Time
 	// name is the file's, for the words that say it came after all (M4.2a8).
-	name sanitize.Safe
+	// nameless: name is uploadName's stand-in.
+	name     sanitize.Safe
+	nameless bool
+	// What `Try again` needs (M4.2a9, uploadtry.go): line is the typed
+	// /upload line, "" for a row without one, which has no try; reply the
+	// reply its message carries; user whom the file was sent as; room the
+	// name at the yes, "" without a room; maybe says that the server may
+	// have the file (B6).
+	line  string
+	reply *replyDraft
+	user  string
+	room  sanitize.Safe
+	maybe bool
 	// here are the row's words in the pane of the room it was sent to, and
 	// elsewhere those of another pane, which name it (B2).
 	here, elsewhere sanitize.Safe
@@ -47,7 +63,8 @@ func (f *failedUpload) words(ref roomRef) sanitize.Safe {
 
 // newFailedRow is the row of write u of server i, which ended as f says.
 func (m *Shell) newFailedRow(i int, u client.UploadEnd, f uploadFailure) *failedUpload {
-	row := &failedUpload{srv: i, key: u.Key, roomID: u.RoomID, at: m.clock(), name: f.name}
+	row := &failedUpload{srv: i, key: u.Key, roomID: u.RoomID, at: m.clock(), name: f.name, nameless: nameless(u.Name), user: u.User, room: f.room,
+		maybe: errors.Is(u.Err, safeget.ErrNoAnswer) || u.Taken && errors.Is(u.Err, context.Canceled)}
 	if id, err := proto.ParseLogID(u.MessageID); err == nil {
 		row.msg = id
 	}
@@ -138,10 +155,15 @@ func (m *Shell) failShown(f *failedUpload) bool {
 // discardFailed is `d` on row f (B9): the row alone goes, and the message
 // stays.
 func (m *Shell) discardFailed(f *failedUpload) tea.Cmd {
+	m.dropRow(f)
+	return m.say("discarded", stWarn)
+}
+
+// dropRow takes red row f, and keeps the pane's place.
+func (m *Shell) dropRow(f *failedUpload) {
 	m.holdUploadRows(func() {
 		m.failed = slices.DeleteFunc(m.failed, func(o *failedUpload) bool { return o == f })
 	})
-	return m.say("discarded", stWarn)
 }
 
 // dropFailed forgets the writes of server i, running and failed, and keeps

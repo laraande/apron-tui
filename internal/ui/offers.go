@@ -179,7 +179,9 @@ func (m *Shell) retryOffer(l *offerList, it *item) {
 		return
 	}
 	if it.uploadGoes() {
-		return // M4.2a7, B11: nothing to try again, in a room open to read too
+		// A running write has nothing to retry; a red row's retry is in the
+		// menu alone (M4.2a9, B1), in a room open to read too.
+		return
 	}
 	failure := m.selRetry()
 	x := offer{act: actRetry, words: "retry"}

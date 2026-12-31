@@ -74,6 +74,11 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	if m.menuJustGone() && meantForMenu(k) {
 		return nil
 	}
+	// M4.2a9, B10: nor does a Ctrl+C meant as the no to `Try again`'s
+	// question that closed by itself; the bar keeps its words.
+	if k == "ctrl+c" && m.within(m.askGone, settleTime) {
+		return nil
+	}
 	m.menuGone = time.Time{}
 	// M4.1a2, B8: a Return just after a command ran, or the line ended,
 	// does nothing where it would open, unfold, send or sign in.

@@ -312,9 +312,10 @@ cursor before the character you tapped (on either half of a wide one): one tap,
 from the messages or the room list too. A tap on the prompt, or left of a row's
 text, goes to the row's start, and one past the end of a row goes where `End`
 would. If the draft, the room or the rows shown changed while your finger was
-down, or a message's menu had just closed by itself, the tap only goes back to
-the input. If a list, a question or an overlay was open when you pressed or when
-you let go, the tap does nothing. There is no double tap or drag to select.
+down, or a message's menu or the question of [`Try again`](#trying-again) had
+just closed by itself, the tap only goes back to the input. If a list, a
+question or an overlay was open when you pressed or when you let go, the tap
+does nothing. There is no double tap or drag to select.
 
 A tap on a file card's `p: preview`, `p: close` or `p: try again` does what
 [`p`](#image-previews) does on that card's message, at the first tap, also
@@ -380,9 +381,11 @@ connection in a run that the server answers; later ones replace it in the log.
 `Ctrl+C` quits (except while your editor runs, from the Preferences or [from
 the input](#writing-in-your-editor): there it goes to the editor; and at a
 yes/no question that any key but `y` answers no, which are those of `y`, `d`,
-`/invite`, `/remove`, `/leave` and `/upload`, and the one before a message, a
-reaction, an edit, a deletion or a new thread joins a room: there it answers
-no), `Ctrl+T` reconnects at once instead of waiting, `Ctrl+L` redraws.
+`/invite`, `/remove`, `/leave`, `/upload` and a failed upload's [`Try
+again`](#trying-again), and the one before a message, a reaction, an edit, a
+deletion or a new thread joins a room: there it answers no; and for half a
+second after the question of `Try again` closed by itself, when it does
+nothing), `Ctrl+T` reconnects at once instead of waiting, `Ctrl+L` redraws.
 
 `/reconnect` in the input does what `Ctrl+T` does; when no server is waiting
 to reconnect it says so and keeps the line.
@@ -1063,8 +1066,8 @@ the first of them:
 
 A [running upload's](#cancelling-an-upload) progress row has a menu too, titled
 `your upload`, with `Copy text` (`c`) and `Cancel upload` (`d`), and so does a
-[failed upload's](#sending-a-file-upload) red row, with `Copy text` (`c`) and
-`Discard` (`d`).
+[failed upload's](#sending-a-file-upload) red row, with
+[`Try again`](#trying-again), `Copy text` (`c`) and `Discard` (`d`).
 
 A deleted message has only `Read as plain text`, `Copy link to message` and, in
 a room you have not joined, `Read the room again`. `Edit`, `Delete` and `Move
@@ -1112,7 +1115,7 @@ The other rows have a menu too:
 | A message just sent | `Copy text`, `Copy link to message` |
 | A command's line | `Copy text` |
 | A [running upload's](#cancelling-an-upload) progress row | `Copy text`, `Cancel upload` |
-| A [failed upload's](#sending-a-file-upload) red row | `Copy text`, `Discard` |
+| A [failed upload's](#sending-a-file-upload) red row | `Try again`, `Copy text`, `Discard` |
 
 In a room you have not joined there is no `Mark read past them` and no move,
 and every row but an unsent one and an upload's has `Read the room again`
@@ -2553,13 +2556,14 @@ It reads `shot.png may not have been sent: no answer from the server` when
 none came. It wraps to the pane, a name over 64 cells and a server's reason
 over 200 are cut, and it stands where the progress row stood: under the
 message, or, where the room has not loaded the message, at the bottom of the
-room, one row a failed upload. It stays until you discard it or the server
-[shows the file after all](#after-a-failed-or-cancelled-upload), over a dropped
-connection and signing in again as the same user; a sign-in as another user
-takes it, and quitting does, without asking. If the room it was sent to is
-gone, it is in the first room of that server, and names it: `shot.png was not
-sent to #ops: …`. With no room joined on that server, or signed out of it, it
-shows only while no other server's room is in view.
+room, one row a failed upload. It stays until you discard it, [try
+again](#trying-again) or the server [shows the file after
+all](#after-a-failed-or-cancelled-upload), over a dropped connection and
+signing in again as the same user; a sign-in as another user takes it, and
+quitting does, without asking. If the room it was sent to is gone, it is in the
+first room of that server, and names it: `shot.png was not sent to #ops: …`.
+With no room joined on that server, or signed out of it, it shows only while no
+other server's room is in view.
 
 The red row is selected like any other: with a tap, or with `Esc` or `↑` from
 the input, which land on it where it is the newest row. In a room opened at its
@@ -2570,9 +2574,10 @@ newest message instead, but not where that one can't be edited or the input says
 asking and says `discarded`, connected or not; it does nothing for a second
 after the selection came to the row by itself, as after another row's `d`, or
 after a question closed. `Alt+d` in the input selects it and discards nothing.
-`Enter`, or a second tap, opens its menu, titled `your upload`, with `Copy text`
-and `Discard`, and `c` or `y` copies its words. No other key acts on it: the
-message, if there is one, stays as it is. It counts in `1 failed` in the status
+`Enter`, or a second tap, opens its menu, titled `your upload`, with [`Try
+again`](#trying-again), `Copy text` and `Discard`, and `c` or `y` copies its
+words. No other key acts on it: the message, if there is one, stays as it is.
+It counts in `1 failed` in the status
 bar, on every server, for as long as it is there; it is not one of the [unsent
 messages](#unsent-messages), so `↑` never says `retry or discard` for it.
 
@@ -2581,15 +2586,63 @@ line (another room, scrolled away, or a menu, a list, the help or a completion
 over the messages), when signing out stopped the upload, or when the upload's
 end closed the quit question. Several that you cannot see are said together, as
 `2 uploads failed; the last: …`. A narrow bar cuts the file's name, and the
-room's, so that you see what happened. There is no retry yet: send the file
-again with a new `/upload`. What happens to the message is told
-[below][after].
+room's, so that you see what happened. To send the file again see [Trying
+again](#trying-again). What happens to the message is told [below][after].
 
 [after]: #after-a-failed-or-cancelled-upload
 
 Quitting while a file is being written asks `quit and stop 1 upload? y/N`, or
 `quit, drop 2 unsent and stop 1 upload? y/N` with unsent messages. It closes by
 itself when nothing is left to lose.
+
+#### Trying again
+
+`Try again` is the first row of a red row's menu, whatever the failure was. It
+opens the file anew from the path you typed, with the same checks as
+`/upload`, and takes the file as it is now, so you can make it smaller or
+write it again first. The bar says `looking at shot.png…` meanwhile. Where the
+user ID you have now is not the one the file was sent as, the row reads `Try
+again as @guest2`, and an `Enter` held from opening the menu does not choose
+it.
+
+Then it asks what `/upload` asks, or, after no answer, and after signing out
+stopped a write that had taken the whole file:
+
+```text
+shot.png may already be sent; send it again? y/N
+```
+
+A symlink's target is named after the file, and a room you have not joined
+reads `shot.png may already be sent; join #ops and send it again? y/N`. A
+narrow bar says `shot.png may be sent; send again? y/N`.
+
+At the `y` the red row goes and the file is posted as a new message, **without
+the caption**, with the reply of the first one if it had one. The bar says
+`sending shot.png again`. What you have typed, a pending reply and the input
+history stay as they are. `e` on the new message while it is unsent puts
+`/upload` and the path, without the caption, into the input. If it fails too,
+it gets a red row of its own with `Try again`. Any other key than `y` says
+`nothing sent` and keeps the red row. As for `/upload`, the connection, your
+user ID, the room and whether the server takes the file are looked at again at
+the `y`. If the file can't go then, the bar says why, nothing is sent and the
+red row stays.
+
+The file goes only to the room, or thread, the message was sent to: where that
+is gone, the bar says `#general is no longer open: nothing sent`. It is also
+refused, with `/upload`'s words, while you are not connected or signed out, or
+the server takes no files. Looking at the file ends, saying nothing, when you
+leave the room or go back to the input; the question waits for the help, a list
+or another question to close. There is one look at a time: an `/upload`, or a
+`Try again` on another row, ends the one before; one that is refused ends
+nothing, and one on the same row goes on with the look it has, unless your user
+ID has changed since.
+
+If the first file turns out to have arrived after all, before the `y`, the
+question closes by itself, nothing is sent, and the bar says `shot.png was
+sent after all`; for half a second after that the keys and taps a closed menu
+ignores do nothing, `Ctrl+C` too. After the `y` the bar says `the first
+shot.png was sent after all`, and nothing is cancelled or deleted: delete the
+one you don't want. A first message deleted meanwhile does not stop the try.
 
 #### Cancelling an upload
 

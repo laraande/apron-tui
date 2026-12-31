@@ -88,6 +88,11 @@ type UploadEnd struct {
 	// write's end was told (M4.2a8, B4): there is nothing to report of a
 	// failure. False for a 2xx, whose write is not followed.
 	Came bool
+	// User is the user_id whose entry the post was as its result came:
+	// the user the file was sent as, also where the post was retried as
+	// another one before (M4.2a9, B2). Server text: sanitize it before
+	// display.
+	User string
 }
 
 // uploadStopWait is the longest the end of a session waits for its stopped
@@ -107,7 +112,7 @@ type upload struct {
 
 // end is u as it ended with err. The outbox's lock is held.
 func (u *upload) end(err error) UploadEnd {
-	return UploadEnd{Upload: u.Upload, Err: err, Cancelled: u.cancelled,
+	return UploadEnd{Upload: u.Upload, Err: err, Cancelled: u.cancelled, User: u.user,
 		Taken: u.progress.Began() && u.progress.Sent() >= u.Size}
 }
 

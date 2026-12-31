@@ -130,7 +130,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitFailsWithOthersPending`, `TestN13_OneLimitPerRoom`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadAtMinFailsWithOthersPending`, `TestN13_HalvedLimitCapsCatchUp`, `TestN13_WatchedAtMinGoesFirst`, `TestN13_LoadHalvingReachesRecovery`, `TestN13_TimedOutRecoveryOversizedHalves`, `TestN13_TimedOutPageLoadOversizedHalves`, `TestN13_TimedOutRequestSmallReplyNotHalved`, `TestN13_TimedOutRecoveryAtMinFailsTooLarge`, `TestN13_TimedOutPageLoadAtMinFailsTooLarge`, `TestN13_TimedOutRequestsBounded`, `TestN13_ForgottenRequestNotSuspect`, `TestN13_CompletedRecoveryClearsTimedOutSuspect`, `TestN13_AppliedPageLoadClearsTimedOutSuspect`, `TestN13_OtherRowFailureKeepsReason`, `TestN13_HeldLoadTimedOutAtMinFails`, `TestN13_PendingAndTimedOutReportOnce`, `TestN13_TimedOutThenPendingHalvesOnce`, `TestN13_EvictedRequestNotSuspect`, `TestN13_OtherDropsClearSuspects`, `TestN13_OtherRowPageKeepsTimedOutLoadSuspect`, `TestN13_CompletionWithoutReplyKeepsSuspect`, `TestN13_HeldRoomTrackedAgainIsFailed`, `TestN13_FailedMarkBeforeTooLargeReport`, `TestReadRoomTooLarge`, `TestReadRoomTooLargeAskedOffline`, `TestReadRoomTooLargeOtherAccount` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the same server ended a page past about 4 MB (41 records of 100 KB), 2026-12-15; the friend's server (apron-go/11) and the demo not checked; open, interim; M3.10h: also for a room read without joining |
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice`, `TestN17_TailHeldNoticeShowsTimeHandled` | open, interim |
-| N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | `TestN18_UploadWithoutWriteURL` | open, interim; for `/upload`, no save that adds an `upload`: the file is tried again as a new message (the user, 2026-12-29; M4.2a9); built (M4.2a2): a result with no `write_url` ends the upload, nothing dialed; the message left empty is deleted (M4.2a8) |
+| N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | `TestN18_UploadWithoutWriteURL` | open, interim; for `/upload`, no save that adds an `upload`: the file is tried again as a new message (the user, 2026-12-29; M4.2a9); built (M4.2a2): a result with no `write_url` ends the upload, nothing dialed; the message left empty is deleted (M4.2a8); the try is built (M4.2a9, `TestN108_TryAgainIsNewMessage`) |
 | N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom`, `TestServerLogCapabilitiesChanged`, `TestN19_CapabilitiesNotComparedBeforeLive`, `TestN19_RoomlessReducedFrameLogsEachConnection`, `TestServerLogCapabilitiesComparedRaw`, `TestN19_ReducedFirstFrameCatchesUpAgain` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; the friend's server (apron-go/11) not checked yet; documented, not observed: aprond's SERVER.md (apron-server-go `3b08304`) says a server without guests (`--disable-guests`, or a sign-in allowlist) sends a reduced frame before sign-in and the whole one after it |
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
 | N21 | Who expands `@&role` into mentions | upstream | M3 | `TestN21_RoleSentAsText` | open, interim; the input shows `@&role` plain and sends it as text, with a member of that name too, M3.3a1, 2026-12-19 |
@@ -218,9 +218,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally`, `TestStatusMuteLimitLineAfterDrop` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) echoes the seconds asked and sends `mute: false` at the end, 2026-12-06; observe the demo; M3.11a: the window title counts the same (`TestTitleUnreadIsRecordSum`, `TestTitleUnreadMutes`) |
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom`, `TestN104_UnmuteLineUnmutesTheRoom` | open, interim; clarification needed |
 | N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | `TestN105_ContentType`, `TestN105_UploadLimitsUnknownType`, `TestN105_UploadRefusedByLimits` | open, interim (M4.2a1: the types, and a file of no known type refused only by `*/*` or an empty `upload`); clarification needed; answered in part by `ext:media`, 2026-12-28; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
-| N106 | An upload limit learned only after the message is published | upstream | M4 | `TestN106_UploadLimits`, `TestN106_UploadLimitsMalformed`, `TestN106_LimitsBeforeTheWrite`, `TestN106_UploadWriteFails`, `TestN106_EmptiedMessageDeleted` | open, interim (the limits are read, malformed ones set none, M4.2a1; looked at again before each write of a message with a file, except one sent again with an unanswered `id`, M4.2a2; a message left with no text and no file is deleted, M4.2a8); clarification needed; answered in part by `ext:media` (`upload`), 2026-12-28; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
+| N106 | An upload limit learned only after the message is published | upstream | M4 | `TestN106_UploadLimits`, `TestN106_UploadLimitsMalformed`, `TestN106_LimitsBeforeTheWrite`, `TestN106_UploadWriteFails`, `TestN106_EmptiedMessageDeleted` | open, interim (the limits are read, malformed ones set none, M4.2a1; looked at again before each write of a message with a file, except one sent again with an unanswered `id`, M4.2a2; a message left with no text and no file is deleted, M4.2a8; a try posts a new message, M4.2a9, `TestN108_TryAgainIsNewMessage`); clarification needed; answered in part by `ext:media` (`upload`), 2026-12-28; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
 | N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing`, `TestN107_EditorReturnSendsNoCursor`, `TestN107_EditorReturnAndIdle`, `TestN107_DraftEditorReadsNothing` | closed; decided by the user, 2026-12-22 (M3.8a2, B15; M3.9a, B5): the return reads nothing and sends no cursor; no new idle report while the terminal is handed over |
-| N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | — | open, interim; no longer needed once M4.2a9 is built: a failed upload is tried again as a new message (the user, 2026-12-29); observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
+| N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | `TestN108_TryAgainIsNewMessage` | open, interim; no save that adds an `upload` is sent: a failed upload is tried again as a new message (the user, 2026-12-29; built, M4.2a9); observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
 | N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | `TestN109_CancelSendsNothing`, `TestN109_LaterSnapshotTakesFailureBack`, `TestN109_CancelAgainstAprond` | open, interim; a cancel ends the request, and no row waits for the snapshot (M4.2a3); a later snapshot takes the row away or empties the message (M4.2a8); clarification needed; observed: aprond (`b9ca7aa`) publishes the message without the file at once after a `PUT` cancelled in the middle, 2026-12-30; observe the demo |
 | N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI), `TestN110_AnotherAccountReplyNotEchoed` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
 | N111 | Values in `server.status` beyond `dnd` and `invisible` | upstream | M2 | `TestN111_OnlyKnownOptionalValuesOffered` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`) lists `dnd` and `invisible`, and takes each of the four in `me` (the M2.2h5 hand check, 2026-12-06); benchchat, a benchmark server in the same repository, lists `online` and `away`, 2026-12-06; observe the demo |
@@ -280,7 +280,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N166 | Whether `@property` in a code span stays out of mentions for the code span or because no such user (§3.5.5) | upstream | M3 | `TestN166_CodeSpanTokenCounts` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: code spans count (the user's B5) |
 | N167 | How a composer fills a command's mentions for users outside the room or unknown to the client (§4.1) | upstream | M3 | `TestN167_CommandSendsEveryToken` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: a command carries every A.3 token, not `@&`, not in a URL; aprond's `/webhook remove @bot` acts on the caller without a mention |
 | N168 | A complete user object with no `name` field: the name cleared, or absent so the sender's `from` name shows (§3.3.1) | upstream | M3 | `TestN168_CompleteObjectWithoutNameFallsBack`, `TestN168_YourAbsentNameStaysCleared`, `TestN168_AbsentUserHasNoPeopleName`, `TestN168_AbsentCarriedByRenameAndOldIDs`, `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures`, `TestN168_TypingNameStandsIn`, `TestN168_QuotedAuthorAbsentName`, `TestN86_KeptNameBeforeRecorded` | open, interim; answered by the user, 2026-12-20 (M3.3a3, B10): follow §3.3.1 and `users.json`, for another user's message the pane shows the recorded name when the kept name is absent; you, the people index and room titles take none, but for a sender the index knows only by their messages (N86); a cleared name (`""`, a merge) does not; found by M3.3a3 when `users.json` first ran, 2026-12-19; `TestSessionFixtures` leaves out only `users.dana` (N150, N87) |
-| N169 | A reply whose target was deleted while it was written: sent as is, or refused (§3.5.4: `reply_to.message_id` MUST refer to an existing message; is a tombstone one?) | upstream | M3 | `TestN169_ReplyToDeletedStillSends` | open, interim; the user, 2026-12-20 (M3.4a1, B14): the reply is sent as is, a refusal fails the row with the server's message (DESIGN §5.4) and `e` brings it back with its reply; not yet seen on apron-go/11 or the demo |
+| N169 | A reply whose target was deleted while it was written: sent as is, or refused (§3.5.4: `reply_to.message_id` MUST refer to an existing message; is a tombstone one?) | upstream | M3 | `TestN169_ReplyToDeletedStillSends`, `TestN169_TryAgainReplyToDeletedStillSends` | open, interim; the user, 2026-12-20 (M3.4a1, B14): the reply is sent as is, a refusal fails the row with the server's message (DESIGN §5.4) and `e` brings it back with its reply; a failed upload's `Try again` sends the first message's reply the same way (M4.2a9); not yet seen on apron-go/11 or the demo |
 | N170 | A folded message hides its file cards, embed labels and `(edited)` past its tenth body line (§3.5.2; N7) | ours | M3 | `TestN170_FoldHidesLabelsAndEdited`, `TestN170_CardFolds` | open, interim; found in the M3.4a2 spec review, 2026-12-20; interim: hidden until unfolded or shown as text (`Read as plain text` in the menu, or `v` where the message has no picture to show; M4.1e3), the marker counts them; decided by the user, 2026-12-20: kept, the marker names nothing more |
 | N171 | An edit or a move of a message that is a tombstone: a save on one may bring it back (§4.13); the client refuses | ours | M3 | `TestN171_SaveOfDeletedFailsChanged`, `TestN171_ReactionOfDeletedFailsChanged`, `TestEditFailureRows`, `TestDeleteRefusals`, `TestDeleteRechecks`, `TestDeleteYes`, `TestDeleteBlocksEdit`, `TestMoveRefusals`, `TestMoveRechecks`, `TestMoveFailureRows` | open, interim; the user, 2026-12-20 (M3.5a1, B4): the save fails `changed meanwhile` and is not sent; a delete of a tombstone holds; M3.5a3: `d` on a tombstone, and `y` after one arrived, say `already deleted` and send nothing, and `e` waits out a pending delete (`still deleting this message`) and refuses after a failed one that may have been written (`may be deleted already — d on the row under it discards the delete`); M3.5a4: the menu's move on a tombstone, and Enter in the picker after one arrived, say `can't move a deleted message` and send nothing, and a move that failed `changed meanwhile` is `failed: deleted meanwhile` with `d discard` only; M3.6a1 (B5): a reaction to a tombstone fails `changed meanwhile`, not sent |
 | N172 | A top-level member of a snapshot that the client does not know, in a save: client field or not (§4.4, §4.13) | upstream | M3 | `TestN172_UnknownTopLevelKeyNotSent` | open, interim; the user, 2026-12-20 (M3.5a1, B8): not sent, as the wire README's exact save params require (PROTOCOL.md does not say); a save carries `message_id`, `room_id`, `body`, a bare `reply_to` and `deleted` only; not yet seen on apron-go/11 or the demo |
@@ -940,7 +940,8 @@ embed expires.
 - The user, 2026-12-29: trying a failed upload again always posts the file as
   a new message, so a retry does that here too, and the save that adds a
   new `upload` (N108), the interim until then, is not built (Design §8.7,
-  step 8; the retry is M4.2a9).
+  step 8; built in slice M4.2a9, `docs/briefs/M4.2a9.md`:
+  `TestN108_TryAgainIsNewMessage`).
 - Built (slice M4.2a2): a result with no `upload` embed, or one with no
   `write_url`, as a repeated one may be, ends the upload as failed
   (`safeget.ErrNoWriteURL`), with nothing dialed; the first result to come
@@ -4057,7 +4058,8 @@ message sent with no caption is left with no text and no embed.
   built, M4.2a8); for one with a caption nothing is sent, as the server takes
   the file's card away (the user, 2026-12-30). Without `edit` an empty message
   stays; the failure row says why the file was not sent. Trying again posts
-  the file as a new message (M4.2a9). Design §8.7, steps 7–9.
+  the file as a new message (built, M4.2a9;
+  `TestN108_TryAgainIsNewMessage`). Design §8.7, steps 7–9.
 - Built (slice M4.2a1): the limits of `ext:media` `upload` are read; the
   most specific pattern that matches the type decides, alone. The look before
   each write came with M4.2a2 (below), the deletion of an
@@ -4073,7 +4075,8 @@ message sent with no caption is left with no text and no embed.
   smaller limit counts.
 - The user, 2026-12-29: trying again always posts the file as a new message,
   so a retry adds no `upload` to the message by a save (Design §8.7, step 8;
-  M4.2a9).
+  built in M4.2a9, which looks at the limits as `/upload` does;
+  `TestUploadAgainOpens`).
 - Built (slice M4.2a2): the newest `server` frame's limits are looked at
   again before each write of a message with a file, and before the join of
   one that joins first. One that no longer fits fails with the limits' error
@@ -4117,12 +4120,15 @@ save is a `message` request. But §4.4's only example result of a save is
   carry its `write_url`?
 - Interim: no such save is sent. Trying a failed upload again, or one whose
   result had no `write_url` (N18), always posts a new message (the user,
-  2026-12-29; Design §8.7, step 8; built with M4.2a9). The earlier interim, a
-  save that adds the embed again, is dropped.
+  2026-12-29; Design §8.7, step 8; built in M4.2a9, `Try again` in the failed
+  upload's red row). The earlier interim, a save that adds the embed again, is
+  dropped.
 - Observed: aprond source at `3b08304` takes the same path for a new
   message and a save (`aprond/messages.go`), so yes. To observe: the demo
   and apron-go/11.
-- Tests: none, as no such save is built.
+- Tests: none for such a save, as none is built;
+  `TestN108_TryAgainIsNewMessage` (`internal/ui`) pins that a try posts a new
+  message.
 
 ### N109. When a write has failed, and when its last snapshot comes (§4.8.3)
 
@@ -7271,12 +7277,16 @@ be sent in good faith and refused.
   for the tombstone (§3.5.4: "clients show the replying message even when
   the target is missing or deleted"). A refusal fails the row with the
   server's message, as any refused post (DESIGN §5.4), and `e` brings the
-  text back as a reply to the same target.
+  text back as a reply to the same target. A failed upload's `Try again`
+  (M4.2a9) sends the first message's `reply_to` the same way, however long
+  after it.
 - Cost: a refused reply costs one failed row; the text is not lost.
 - What would settle it: §3.5.4 saying that a tombstone is a valid target, or
   the error a server answers with.
 - Code and tests: `internal/ui/input.go` (`sendDraft`, `serverCommand`),
-  `internal/ui/reply.go`; `TestN169_ReplyToDeletedStillSends`.
+  `internal/ui/reply.go`, `internal/ui/upload.go` (`sendUpload`);
+  `TestN169_ReplyToDeletedStillSends`,
+  `TestN169_TryAgainReplyToDeletedStillSends`.
 
 ### N170. A folded message hides its embed labels and "(edited)" (§3.5.2; N7)
 

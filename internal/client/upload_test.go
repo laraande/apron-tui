@@ -1621,3 +1621,34 @@ func TestUploadSent(t *testing.T) {
 		u.end(t)
 	})
 }
+
+// M4.2a9, B2: an end names the user whose entry the post was as its result
+// came, also where it had been retried as another one before.
+func TestUploadEndUser(t *testing.T) {
+	for name, want := range map[string]string{"as sent": "guest_1", "retried as another": "ada2"} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				u := startUploads(t, nil)
+				k := u.send(t, newFile("data").post("general", ""))
+				id := u.take(t).ID
+				if want == "ada2" {
+					time.Sleep(StalledAfter + time.Second)
+					u.c.Notify("user", `{"you":{"user_id":"ada2"},"old":{"user_id":"guest_1"}}`)
+					synctest.Wait()
+					u.h.s.RetrySend(k) // fails it: made as another user
+					u.h.outbox()
+					u.h.s.RetrySend(k) // and sends it as ada2
+					u.serveRooms(t)
+					id = u.take(t).ID
+				}
+				u.result(id, "w/a")
+				nextPut(t, u.puts).ok(t)
+				synctest.Wait()
+				if e := u.oneEnd(t); e.User != want {
+					t.Errorf("user %q, want %q", e.User, want)
+				}
+				u.end(t)
+			})
+		})
+	}
+}
