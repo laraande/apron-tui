@@ -1209,8 +1209,9 @@ goes before the name is cut.
 
 apron-tui fetches nothing for a card until you ask for its picture, with `p`,
 `v` or a row of the message menu ([image previews](#image-previews)), unless
-`auto_pictures` is `"download"`
-([Pictures that download by themselves](#pictures-that-download-by-themselves)).
+`auto_pictures` is `"download"` or `"show"`
+([Pictures that download by themselves](#pictures-that-download-by-themselves),
+[Pictures that open by themselves](#pictures-that-open-by-themselves)).
 What it fetches then is the picture that
 the server names as the preview, which may be the shared file itself; a file
 without a preview is never fetched. Other embeds are shown by their kind and
@@ -1255,11 +1256,14 @@ encryption, no picture is fetched at all: `p` is there on its cards, and says
 
 The card's hint says what `p` does: `p: preview`, `p: close` while a picture
 of the message is drawn or loading, or `p: try again` when none is and one
-failed. The [message menu](#the-message-menu) has a row for `p`. In a
-narrow window the media type goes first, then `o: link`, then the reason
-`large` or `your network`
-([below](#pictures-that-download-by-themselves)), then the name is cut, and
-the hint goes where fewer than 4 cells would be left for the name.
+failed. With `auto_pictures = "show"` it is `p: close` as soon as rows are kept
+free for a picture, also while they are blank, and it can be `p: preview` or
+`p: try again` beside an open picture
+([Pictures that open by themselves](#pictures-that-open-by-themselves)). The
+[message menu](#the-message-menu) has a row for `p`. In a narrow window the
+media type goes first, then `o: link`, then the reason `large` or
+`your network` ([below](#pictures-that-download-by-themselves)), then the name
+is cut, and the hint goes where fewer than 4 cells would be left for the name.
 
 While a picture is on its way, a dim `loading the preview…` stands in its
 place. When it can't be shown, a line says why, such as
@@ -1324,8 +1328,9 @@ Ghostty get kitty graphics, and any other terminal Sixel, if both it and tmux
 support that. The option lets every program in a tmux pane send to your terminal
 directly, as it could without tmux. apron-tui looks once, at the first `p` or
 `v`, or with `auto_pictures = "download"` when the first picture loads by
-itself, which may be before you press anything for it: start it again after a
-change, or after attaching tmux from another terminal.
+itself, or with `"show"` when the first rows are kept for one, which may be
+before you press anything for it: start it again after a change, or after
+attaching tmux from another terminal.
 
 ### Pictures that download by themselves
 
@@ -1394,9 +1399,56 @@ computer fetch and decode a file.
   card says so again, and it waits for `p`.
 
 `r` in the Preferences turns it on or off at once. Turned off, the fetch that
-runs by itself is cancelled and what was loaded is freed; open pictures stay.
+runs by itself is cancelled, what was loaded is freed and what you closed is
+forgotten; pictures you opened stay.
 Where pictures can't be shown (no colors, ASCII mode), or from a `ws://`
 server on another machine, nothing loads.
+
+### Pictures that open by themselves
+
+`auto_pictures = "show"` fetches the pictures that `"download"` does, under the
+same rules and limits and at the same cost, and draws them in the room with no
+key. What is above about `"download"` holds but where this says otherwise.
+
+- The first ten pictures of each message and server notice in a room you
+  joined open. Not one in a room open to read, one under a fold (a folded
+  message stays folded; its hidden pictures open when you unfold it), one
+  held back or failed, one you closed, or one whose download was cut off when
+  your session at the server ended: that one waits for `p`.
+- Where the server states a picture's width and height, its rows are there as
+  soon as its message is, so that scrolling to it moves nothing; with no size
+  stated, one row is kept until the picture comes. A picture of another size
+  than stated gets its own box, and the messages move once more. It is fetched
+  only once a row of its card or its box is on screen. `p` keeps the rows
+  free in the same way.
+- The first row says `loading the preview…` while the picture is on its way or
+  waits for its turn, and is blank while none may start (before your first
+  key, while the room does not count as read, or with the connection down).
+- A picture that opens by itself never moves your selection or the view to its
+  message.
+- One too large or on your own network gives its rows back, and its card says
+  `p: preview · large` or `· your network`. One that fails does so too, with
+  the hint `p: try again` and no line.
+- Once 200 MiB have come, the rows still kept free go, but for the picture
+  being fetched, and no more are kept. Pictures already shown stay, but one
+  dropped to save memory closes.
+- With a terminal of under 8 rows, `"show"` acts as `"download"`: the pictures
+  opened by themselves have no rows and `p` opens them; with 8 rows again they
+  are back. Pictures you opened stay.
+- `p` closes the pictures of a message. Where one is open and another was held
+  back or failed by itself, the first `p` opens the rest (the hint is
+  `p: preview`, or `p: try again`) and the next closes all. One you closed, or
+  whose download was cut off by the end of the session, does not count as the
+  rest.
+- A picture you closed, with `p`, a tap or the menu, stays closed until you
+  open it or quit, also when you leave the room and come back, reconnect, or
+  the server gives its file another address (a file without an id of its own
+  is told by its address, so it then opens). The last 1,000 are remembered, in
+  memory only. A sign-out, another account (a guest the server gave no token
+  is one at each reconnect) and `"off"` forget them.
+- `r` in the Preferences applies a change at once: to `"download"` the
+  pictures opened by themselves close and `p` draws those in memory at once; to
+  `"off"` they are closed and freed.
 
 ### The picture over the whole screen
 

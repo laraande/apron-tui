@@ -55,6 +55,9 @@ type previewFile struct {
 	key  previewKey
 	card int // its index among the message's cards
 	url  string
+	size image.Point // as the server states it, zero for none (N205)
+	// listed: the server had a preview at url when filesOf read the files.
+	listed bool
 }
 
 // itemFiles are an item's files with a preview, for one snapshot, until a
@@ -129,7 +132,13 @@ type picCells struct {
 type fileRow struct {
 	key             previewKey
 	row, cols, rows int
-	url             string // of a card's row (M4.3a)
+	// url and listed are the previewFile's, of a card's row (M4.3a) and of
+	// the box of a picture opened by itself (M4.3b).
+	url    string
+	listed bool
+	// auto: of a picture opened by itself; wait: of yours whose rows are
+	// kept while it waits (M4.3b, B7, B8).
+	auto, wait bool
 }
 
 // stayRow holds the selected message's header on its screen row (B16),
@@ -173,7 +182,9 @@ func (m *Shell) filesOf(p *paneData, it *item) []previewFile {
 		// M3.12d, B7: a drawn one stays when its address is no longer
 		// listed, for what is shown is not removed (§3.1).
 		o := m.previews[f.key]
-		if m.serverHasPreview(p.srv, f.url) || o != nil && o.got && o.url == f.url {
+		// M4.3b, B11: a shown one stays too.
+		f.listed = m.serverHasPreview(p.srv, f.url)
+		if f.listed || o != nil && o.got && o.url == f.url || m.shownDelisted(f.key, f.url) {
 			list = append(list, f)
 		}
 	})
@@ -203,7 +214,7 @@ func eachFile(p *paneData, it *item, do func(previewFile)) {
 			if e.id == "" || ids[e.id] > 1 {
 				k.id, k.place = "", card
 			}
-			do(previewFile{key: k, card: card, url: e.image})
+			do(previewFile{key: k, card: card, url: e.image, size: e.size})
 		}
 		card++
 	}
@@ -241,6 +252,8 @@ func (m *Shell) previewHint(files []previewFile) string {
 	hint := "p: preview"
 	for _, f := range files {
 		switch o := m.previews[f.key]; {
+		case o == nil && m.opened(f):
+			return "p: close" // M4.3b, B15
 		case o == nil:
 			if e := m.auto[f.key]; e != nil && e.state == autoFailed {
 				hint = "p: try again"
@@ -262,14 +275,30 @@ func cardShown(spans []render.CardSpan, i, shown int) bool {
 }
 
 // hintShown is the hint of files in a body that shows its first shown rows:
-// where the open ones' cards are all hidden, p closes nothing (B5). A failed
-// one counts as open here, as p closes its line too (B1).
+// where the open ones' cards are all hidden, p closes nothing (B5). One of
+// yours that failed counts as open here, as p closes its line too (B1).
 func (m *Shell) hintShown(files []previewFile, spans []render.CardSpan, shown int) string {
 	hint := m.previewHint(files)
-	if hint == "p: close" && !slices.ContainsFunc(files, func(f previewFile) bool {
-		return m.previews[f.key] != nil && cardShown(spans, f.card, shown)
+	if hint != "p: close" {
+		return hint
+	}
+	if !slices.ContainsFunc(files, func(f previewFile) bool {
+		return (m.previews[f.key] != nil || m.opened(f)) && cardShown(spans, f.card, shown)
 	}) {
-		return "p: preview"
+		hint = "p: preview"
+	}
+	// M4.3b, B15: beside an open one, also one under the fold, p first opens
+	// the held and failed.
+	for _, f := range files {
+		if !cardShown(spans, f.card, shown) || !m.showsIn(f.key.ref) {
+			continue
+		}
+		switch held, failed := m.rest(f); {
+		case failed:
+			return "p: try again"
+		case held:
+			hint = "p: preview"
+		}
 	}
 	return hint
 }
@@ -285,11 +314,25 @@ func (m *Shell) previewMark(p *paneData, it *item) string {
 	if m.unfolded[foldKey{m.cur, it.key}] {
 		b.WriteString(",unfolded") // the hint depends on the fold (hintShown)
 	}
+	if m.showActs() {
+		b.WriteString(",show") // M4.3b: the hint of a mixed message (B15)
+	}
 	for _, f := range files {
 		b.WriteString("," + strconv.Itoa(f.card))
 		if m.previews[f.key] != nil {
 			b.WriteString("o") // and on which are open
-		} else if e := m.auto[f.key]; e != nil && m.held(f.key, e) {
+			continue
+		}
+		if m.opened(f) {
+			b.WriteString("s")
+		}
+		if m.isClosed(f.key, f.url) {
+			b.WriteString("c")
+		}
+		if e := m.auto[f.key]; e != nil && e.state == autoFailed {
+			b.WriteString("f")
+		}
+		if e := m.auto[f.key]; e != nil && m.held(f.key, e) {
 			b.WriteString("h" + e.why) // M4.3a, B17
 		}
 	}
@@ -348,6 +391,7 @@ func (m *Shell) cardRows(p *paneData, it *item, w, shown int) (u underRows) {
 	for _, f := range files {
 		o := m.previews[f.key]
 		if o == nil && !marks || !cardShown(spans, f.card, shown) {
+			// Nothing of it in this body (B5).
 			continue
 		}
 		if u.cards == nil {
@@ -355,10 +399,12 @@ func (m *Shell) cardRows(p *paneData, it *item, w, shown int) (u underRows) {
 		}
 		s := spans[f.card]
 		for j := s.Start; j < s.End; j++ {
-			u.cards[j] = &fileRow{key: f.key, row: -1, url: f.url}
+			u.cards[j] = &fileRow{key: f.key, row: -1, url: f.url, listed: f.listed}
 		}
 		if o != nil {
-			u.under[s.End-1] = m.previewRows(f.key, o, w)
+			u.under[s.End-1] = m.previewRows(f, o, w)
+		} else if m.opened(f) {
+			u.under[s.End-1] = m.keptRows(f, w) // M4.3b, B5
 		}
 	}
 	return u
@@ -367,10 +413,21 @@ func (m *Shell) cardRows(p *paneData, it *item, w, shown int) (u underRows) {
 // previewRows are the rows of an open preview at width w (B13): the box of
 // its picture, blank, or one line. Until the terminal said how it draws
 // images the loading line stands, also with the picture there (B18).
-func (m *Shell) previewRows(key previewKey, o *openPreview, w int) []prow {
+func (m *Shell) previewRows(f previewFile, o *openPreview, w int) []prow {
+	key := f.key
 	switch {
 	case o.failed != "":
 		return []prow{{l: m.previewLine("no preview: "+o.failed, stWarn), file: &fileRow{key: key}}}
+	case (!o.got || m.cell == (image.Point{})) && m.showsIn(key.ref):
+		// M4.3b, B7: its rows are kept while it waits.
+		size := o.size
+		if size == (image.Point{}) {
+			size = f.size
+		}
+		if size != (image.Point{}) {
+			return m.boxRows(fileRow{key: key, wait: true}, size, w)
+		}
+		fallthrough
 	case !o.got || m.cell == (image.Point{}):
 		return []prow{{l: m.previewLine(m.loadingWords(), stFaint), file: &fileRow{key: key}}}
 	}
@@ -427,14 +484,17 @@ func boxIn(size, cell image.Point, maxC, maxR int) (cols, rows int) {
 func (m *Shell) drawRow(r prow) line {
 	f := r.file
 	if f == nil || f.cols == 0 {
+		if f != nil && f.auto && f.row == 0 {
+			return m.waitLine(f) // M4.3b, B8: no stated size, one row
+		}
 		return r.l
 	}
 	w, _ := m.paneSize()
-	if _, ok := m.pictures.Get(f.key); !ok {
+	if _, ok := m.pictures.Get(f.key); !ok || f.wait || m.cell == (image.Point{}) {
 		if f.row > 0 {
 			return r.l
 		}
-		return m.previewLine(m.loadingWords(), stFaint).fit(w)
+		return m.waitLine(f)
 	}
 	cells := glyph(strings.Repeat(" ", f.cols), stPlain)
 	cells.pic = &picCells{key: f.key, row: f.row, cols: f.cols, rows: f.rows}
@@ -445,7 +505,7 @@ func (m *Shell) drawRow(r prow) line {
 // images are the pictures of the finished screen rows: each is shown once
 // for every rectangle of its cells that nothing covers (B15).
 func (m *Shell) images(rows []line) []tea.Image {
-	if len(m.previews) == 0 {
+	if len(m.previews) == 0 && len(m.auto) == 0 {
 		return nil
 	}
 	x := previewIndent
@@ -510,10 +570,24 @@ func (m *Shell) previewKey() tea.Cmd {
 	}
 	hint, folded := m.itemHint(p, it, w, files)
 	closing := hint == "p: close"
+	// M4.3b, B16: told before any closes.
+	var byItself []previewFile
+	if closing {
+		spans, shown := p.bodies[it.key].cards, len(p.bodies[it.key].lines)
+		shown = m.foldShown(it, shown)
+		for _, f := range files {
+			if m.opened(f) && cardShown(spans, f.card, shown) {
+				byItself = append(byItself, f)
+			}
+		}
+	}
 	m.holdRows(true, func() {
 		if closing {
 			for _, f := range files {
 				m.closeByKey(f.key)
+			}
+			for _, f := range byItself {
+				m.closeByItself(f)
 			}
 			return
 		}
@@ -621,6 +695,7 @@ func (m *Shell) closeServerPreviews(i int) {
 			m.forgetAuto(k)
 		}
 	}
+	m.forgetClosed(i) // M4.3b, B14
 }
 
 // closeHeld closes gone, holding the pane's place.
@@ -648,14 +723,18 @@ func (m *Shell) mediaFrame(i int, srv proto.Server) {
 	if !had && !s.listsMedia {
 		return
 	}
-	// Closed first: the place is held by the rows that still have them.
-	m.closeHeld(m.unlisted(func(k previewKey) bool { return k.ref.srv == i }))
-	for ref, p := range m.panes {
-		if ref.srv == i {
-			p.files = nil
+	// M4.3b, B10: the rows of those opened by themselves go or come with
+	// their files.
+	m.holdRows(m.showSet() && m.cur.srv == i, func() {
+		// Closed first: the place is held by the rows that still have them.
+		m.closeHeld(m.unlisted(func(k previewKey) bool { return k.ref.srv == i }))
+		for ref, p := range m.panes {
+			if ref.srv == i {
+				p.files = nil
+			}
 		}
-	}
-	m.lay, m.quotesFrom = nil, nil
+		m.lay, m.quotesFrom = nil, nil
+	})
 }
 
 // unlisted are the open previews, of those that of names, whose address has
@@ -736,7 +815,11 @@ func (m *Shell) syncPreviews() tea.Cmd {
 		m.previewsInView = view
 		m.pictures.SetView(view)
 	}
-	m.lookAtCards(cards)
+	if m.lookAtCards(cards) {
+		// Look again at what is in view. It ends: each time a ready picture
+		// was forgotten or held.
+		return m.syncPreviews()
+	}
 	// M3.12e1, B12: while the view shows a picture or its lines, the room
 	// asks for no other.
 	if m.viewer.pic.on {
@@ -788,7 +871,13 @@ func (m *Shell) askPreview(k previewKey, url string) tea.Cmd {
 // dropped (B9). A cancel we did not ask for, the session having ended,
 // closes the preview with no words (B10).
 func (m *Shell) previewDone(msg previewMsg) {
-	m.autoBytes += msg.bytes // M4.3a, B11: also where the answer is dropped
+	// M4.3a, B11: also where the answer is dropped.
+	if m.autoBytes < autoTotal && m.autoBytes+msg.bytes >= autoTotal {
+		// M4.3b, B12: the rows still kept free go.
+		m.holdRows(m.showSet(), func() { m.autoBytes += msg.bytes })
+	} else {
+		m.autoBytes += msg.bytes
+	}
 	a := m.previewAsks[msg.srv]
 	if a == nil || a.n != msg.n {
 		return
@@ -811,8 +900,11 @@ func (m *Shell) previewDone(msg previewMsg) {
 			o.why = heldNetwork
 		}
 	case errors.Is(msg.err, context.Canceled):
-		m.closeHeld([]previewKey{a.key})
-		m.putAway(a.key, o.url, o.why) // M4.3a, B23
+		// In one, so that no rows are kept free between (M4.3b).
+		m.holdRows(a.key.ref == m.cur, func() {
+			m.closePreview(a.key)
+			m.putAway(a.key, o.url, o.why) // M4.3a, B23
+		})
 	case errors.Is(msg.err, client.ErrNoPreview):
 		m.closeHeld([]previewKey{a.key})
 	case msg.err != nil:
@@ -849,7 +941,7 @@ func (m *Shell) imageSupport(msg tea.ImageSupportMsg) {
 		// come (B18).
 		asked = asked || first && o.got && m.askedFor(k)
 	}
-	m.holdRows(here, func() { m.cell = cell })
+	m.holdRows(here || m.showSet(), func() { m.cell = cell })
 	if asked {
 		m.showSelected()
 	}
@@ -910,7 +1002,7 @@ func (m *Shell) holdRows(here bool, apply func()) {
 // The top row is told before: in the new view the preview has no rows any
 // more (found by the second code review).
 func (m *Shell) holdView(apply func()) {
-	here := false
+	here := m.showSet() // M4.3b, B6: a stated size may change
 	for k := range m.previews {
 		here = here || k.ref == m.cur
 	}
@@ -927,7 +1019,7 @@ func (m *Shell) holdView(apply func()) {
 	r := m.heldRowOf(c, top)
 	apply()
 	gone := m.gonePreviews()
-	if !slices.ContainsFunc(gone, func(k previewKey) bool { return k.ref == m.cur }) {
+	if !m.showSet() && !slices.ContainsFunc(gone, func(k previewKey) bool { return k.ref == m.cur }) {
 		return
 	}
 	for _, k := range gone {

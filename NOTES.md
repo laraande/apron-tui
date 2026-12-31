@@ -315,8 +315,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N201 | Which origin a client that is no web page may load `og` media from, and a relative `og.image.url` (§4.8.1, §5.5) | upstream | M3 | `TestN201_PreviewOnlyFromTheServersOwnOrigin`, `TestN201_PreviewFromAListedOrigin`, `TestOriginEntries`, `TestLoopbackEntries`, `TestServerMediaOrigins`, `TestMediaListOfASession`, `TestHasPreview`, `TestPreviewNoneTakesNoPlace`; with nobody asking: `TestN201_ListedAddressesLoadByThemselvesButYourOwnNetwork`, `TestOwnNetworkRanges`, `TestOwnNetworkJudgesWhatItDials`, `TestOwnNetworkNotTheServersOwn` | open, interim (M3.12b, B2; M3.12d): that of the server's WebSocket address, `https` for `wss` and `http` for `ws`, and with `ext:media` those of `ext.media.origins`, an entry with anything after the port (even `/`) ignored, a loopback entry counted only from a loopback server, an entry on `0.0.0.0`, `::`, or the IPv4-mapped form of those or of `127.0.0.0/8` never counted (confirmed by the user, 2026-12-27), and the last list kept through a reconnect; a relative one is not resolved; otherwise there is no preview, and no failure is said; a picture that nobody asked for (M4.3a2, `auto_pictures`) is loaded from these too, but a listed one on your own network waits for `p`; aprond (`b9ca7aa`) sends its base address and a path, so an absolute one (read from its code, not observed); observed: the demo (2026-12-27) sends absolute ones on `media.apron.chat`, which its `ext.media.origins` lists |
 | N202 | An `@id` that apron-tui draws inside a removed escape sequence: is it a mention (§3.5.5, A.3) | ours | M3 | `TestN202_HiddenMentionNotSent`, `TestN202_PickedHiddenMentionNotSent`, `TestN202_EditHiddenMentionNotSent`, `TestN202_PlainEditKeepsEveryMention`, `TestN202_EditFollowsFormatChange`, `TestN202_DeletedEditKeepsItsFormat`, `TestN202_SentTextDecidesMarkdown`, `TestN202_CommandKeepsEveryMention`, `TestN202_LinkTitleMentionSent` | open, interim: no, so it is not in `body.mentions` (the user, 2026-12-26) |
 | N203 | A name with no length limit (§3.3.1, §5.6) | upstream | M3 | `TestN203_KeptNameCut`, `TestN203_YourNameIsToldCut` | open, interim: a name is kept up to 4 096 bytes (the user, 2026-12-26: fix-kept-users-byte-cap's F2) |
-| N204 | Files in one message without an `embed_id`, or with the same one (§4.8.1, §4.8.2) | upstream | M3 | `TestN204_FilesWithoutTheirOwnID`, `TestN204_ViewPictureFollowsThePlace` | open, interim (M3.12c2; the `v` view's picture, M3.12e1): told apart by their place among the message's files; not observed |
-| N205 | Whether a client that shows `og.image` also shows its `alt`, and uses its `width` and `height` (§4.8.1) | upstream | M3 | `TestN205_PreviewAltAndSizeNotUsed` | open, interim (M3.12c2): only `url` is read; the box is worked out from the picture that came; not observed |
+| N204 | Files in one message without an `embed_id`, or with the same one (§4.8.1, §4.8.2) | upstream | M3 | `TestN204_FilesWithoutTheirOwnID`, `TestN204_ViewPictureFollowsThePlace`, `TestN204_ClosedPictureWithoutItsOwnID` | open, interim (M3.12c2; the `v` view's picture, M3.12e1; a closed picture, M4.3b): told apart by their place among the message's files, a closed one by its address too; not observed |
+| N205 | Whether a client that shows `og.image` also shows its `alt`, and uses its `width` and `height` (§4.8.1) | upstream | M3 | `TestN205_PreviewAltAndSizeNotUsed`, `TestN205_StatedSizeKeepsRows` | open, interim (M3.12c2, M4.3b): the `alt` is not read; the stated size, as whole numbers in any JSON form, keeps rows free with `show`; the picture that came decides the box; not observed on a server; aprond's code states the size as the file stores it |
 | N206 | What the answer to a write means: a 2xx before the whole file is sent, a reason with no `text/plain`, a 3xx or 101 (§4.8.3) | upstream | M4 | `TestN206_EarlySuccess`, `TestN206_PutAnswers`, `TestPutRedirectNotFollowed` | open, interim (M4.2a1): any 2xx is a success whenever it comes, a reason counts only as `text/plain`, a 3xx is an error and is not followed, a 101 is a refusal; not observed |
 | N207 | An emptied file from the draft's editor whose place is gone | ours | M4 | `TestN207_EmptiedTextNowhereToGo` | open, interim (M4.1d2): nothing is said, and `Ctrl+Y` keeps what it held |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
@@ -6893,14 +6893,20 @@ spec review, 2026-12-27.
 - Interim (M3.12c2, docs/briefs/M3.12c2.md, Code): an open preview belongs to
   the file with its `embed_id`. Where that is missing, no string, or shared
   with another embed of the message, it belongs to the file in that place
-  among the message's files.
+  among the message's files. A picture you closed with `auto_pictures` (M4.3b,
+  docs/briefs/M4.3b.md, B14) stays closed by its `embed_id`, whatever its
+  address becomes; without one of its own, only in the same place and with the
+  same address.
 - Cost: when an edit moves such a file, its open preview closes, since the
   file in its place has another address; the `v` view's picture of it goes to
   the text the same way (M3.12e1), and its size and place are forgotten
-  (M3.12e2).
+  (M3.12e2). With `"show"` such a file that you closed opens by itself again
+  once it has another place or address.
 - Code and tests: `eachFile` in `internal/ui/previews.go`, which `filesOf`
-  there and `findFile` in `internal/ui/viewpicture.go` use;
-  `TestN204_FilesWithoutTheirOwnID`, `TestN204_ViewPictureFollowsThePlace`.
+  there and `findFile` in `internal/ui/viewpicture.go` use; `closedMark` in
+  `internal/ui/autoshow.go`; `TestN204_FilesWithoutTheirOwnID`,
+  `TestN204_ViewPictureFollowsThePlace`,
+  `TestN204_ClosedPictureWithoutItsOwnID`.
 
 ### N205. The `alt` and the size of `og.image` (§4.8.1)
 
@@ -6910,14 +6916,24 @@ that shows the preview has to give its `alt`, or may trust its size. Found in
 the M3.12c2 spec review, 2026-12-27.
 
 - Question (upstream): must a client that shows `og.image` offer its `alt`,
-  and where a picture can't be shown, show it instead?
-- Interim (M3.12c2): only `url` is read. The `alt` is shown nowhere, not in
-  the loading or failure line either; the picture's box is worked out from
-  the picture that came, never from the size the server states.
+  and where a picture can't be shown, show it instead? Are `width` and
+  `height` those of the picture as stored or as shown upright, where a JPEG's
+  EXIF orientation turns it?
+- Interim (M3.12c2, M4.3b): the `alt` is shown nowhere, not in the loading or
+  failure line either. The stated `width` and `height`, both whole numbers
+  from 1 up, keep a picture's rows free with `auto_pictures = "show"`, and
+  nowhere else; the picture that came decides its box. A whole number counts in
+  any JSON form, `640.0` and `6.4e2` too (one with a point or an exponent up
+  to 2^53); any other value states no size.
+- Observed: nothing on a server. aprond's code (`uploads.Describe`, read
+  2026-12-31) states the size as the file stores it, so for a JPEG turned by
+  90 degrees the two are swapped.
 - Cost: a reader who can't see the picture has only the file's name and
-  description.
-- Code and test: `readEmbed` in `internal/ui/embeds.go`;
-  `TestN205_PreviewAltAndSizeNotUsed`.
+  description. For a turned picture the rows kept are of the wrong shape, and
+  the messages move when it comes.
+- Code and tests: `readEmbed` and `statedSize` in `internal/ui/embeds.go`,
+  `keptRows` in `internal/ui/autoshow.go`; `TestN205_PreviewAltAndSizeNotUsed`
+  (with `off`), `TestN205_StatedSizeKeepsRows`.
 
 ### N206. What the answer to a write means (§4.8.3)
 

@@ -1,0 +1,30 @@
+Example Chat  │                                                         
+chat.example  │                                                         
+1 #general    │                                                         
+2 #ops        │                                                         
+              │                                                         
+…example:8443 │                                                         
+signed out    │                                                         
+              │                                                         
+              │                                                         
+              │                                                         
+              │                                                         
+              │                                                         
+              │                                                         
+              │ ──────────────────────── Today ─────────────────────────
+              │ Bob  09:01                                              
+              │ ▶ one                                                   
+              │ ▶ ▤ shown.png  p: preview · o: link                     
+              │ ▶                                                       
+              │ ▶                                                       
+              │ ▶                                                       
+              │ ▶                                                       
+              │ ▶                                                       
+              │ ▶                                                       
+              │ ▶                                                       
+              │ ▶                                                       
+              │ ▶                                                       
+              │ ▶ ▤ large.png  p: preview · large · o: link             
+──────────────┴─────────────────────────────────────────────────────────
+›                                                                       
+ MESSAGES  live · Example Chat          Enter actions · i write · ? help
