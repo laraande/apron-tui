@@ -366,6 +366,14 @@ type OutboxChanged struct {
 	// text and NOT SAFE TO DRAW (UploadEnd.Err).
 	Uploads  []Upload
 	Uploaded []UploadEnd
+	// Came are the keys of the writes that had ended badly, or were
+	// cancelled, and whose file the message now shows, since the last event,
+	// each once (slice M4.2a8, B2). A write that ended with its file there
+	// already says so in Uploaded (UploadEnd.Came).
+	Came []uint64
+	// Due are the messages whose deletion is due as of this event, each
+	// left empty by a write (B6): DeleteEmptied asks for one.
+	Due []Due
 }
 
 // Confirmed is a post that got its result: it was posted.
@@ -773,6 +781,16 @@ type outbox struct {
 	// uploaded those that ended since the last OutboxChanged (upload.go).
 	uploads  []*upload
 	uploaded []UploadEnd
+	// followed are the writes that ended badly and whose message is still
+	// looked at, kept the messages the user saved an edit of or asked to
+	// delete in this run, due what the last look found to delete, came the
+	// keys whose file came since the last event, and reads the snapshots
+	// read for them, for a test (followed.go).
+	followed []*followed
+	kept     map[proto.LogID]bool
+	due      []Due
+	came     []uint64
+	reads    int
 	// confirmed are the results since the last OutboxChanged.
 	confirmed []Confirmed
 	// commands are the commands that ended since then.
@@ -968,6 +986,7 @@ func (s *Session) Adopt(old *Session) error {
 	ob.entries, ob.seq, ob.user = old.ob.entries, old.ob.seq, old.ob.user
 	ob.dirty, ob.gone = len(ob.entries) > 0, false // it may have been dropped before
 	old.ob.entries, old.ob.gone = nil, true
+	ob.adoptFollowed(&old.ob)
 	// The identity old signed in as, so that s's first sign-in reports
 	// it as Previous (docs/DESIGN.md §5.7, N84). old.st is set by Run,
 	// which has returned (ended).
@@ -1084,7 +1103,11 @@ func (s *Session) retry(key uint64, join bool, pressedFor []RetryFor) bool {
 	case e.state == Sending && e.stalled && e.user != ob.user:
 		// In flight across an identity change: written again it would be
 		// a new operation (§1.2). It fails, and a retry then sends it as one.
+		if e.cleanup() {
+			ob.forget = append(ob.forget, e.reqID) // it goes, its call too
+		}
 		ob.otherUser(e, e.sameAccount)
+		ob.dropCleanups()
 	case e.state == Sending && e.stalled:
 		e.rewrite = true
 	default:
@@ -1217,11 +1240,11 @@ func (ob *outbox) snapshot(now time.Time) (OutboxChanged, bool) {
 		return OutboxChanged{}, false
 	}
 	ob.dirty = false
-	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Last: ob.seq, Confirmed: ob.confirmed, Commands: ob.commands, Names: ob.names, Memberships: ob.memberships, RoomSets: ob.roomSets, Members: ob.members, JoinsFailed: ob.joinsFailed, Uploaded: ob.uploaded}
+	ev := OutboxChanged{Entries: make([]OutboxEntry, 0, len(ob.entries)), Last: ob.seq, Confirmed: ob.confirmed, Commands: ob.commands, Names: ob.names, Memberships: ob.memberships, RoomSets: ob.roomSets, Members: ob.members, JoinsFailed: ob.joinsFailed, Uploaded: ob.uploaded, Came: ob.came, Due: slices.Clone(ob.due)}
 	for _, u := range ob.uploads {
 		ev.Uploads = append(ev.Uploads, u.Upload)
 	}
-	ob.uploaded = nil
+	ob.uploaded, ob.came = nil, nil
 	ob.confirmed, ob.commands, ob.names, ob.memberships, ob.roomSets, ob.members, ob.joinsFailed = nil, nil, nil, nil, nil, nil, nil
 	heads := map[string]*entry{}
 	for _, e := range ob.entries {
@@ -1243,9 +1266,14 @@ func (ob *outbox) snapshot(now time.Time) (OutboxChanged, bool) {
 	return ev, true
 }
 
-// emitOutbox sends OutboxChanged when the outbox changed.
-func (s *Session) emitOutbox(emit func(Event)) {
+// emitOutbox sends OutboxChanged when the outbox changed. It first looks at
+// the messages of the writes that ended badly (M4.2a8), under the same
+// lock, so that no end is told before its message was looked at. l is the
+// loop of the connection, nil between connections. It runs on Run's
+// goroutine, which owns the store.
+func (s *Session) emitOutbox(l *loop, emit func(Event)) {
 	s.ob.mu.Lock()
+	s.ob.look(s.st, l)
 	ev, ok := s.ob.snapshot(time.Now())
 	s.ob.mu.Unlock()
 	if ok {

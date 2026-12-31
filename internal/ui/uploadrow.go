@@ -54,13 +54,14 @@ func keptWrites(old []upWrite, uploads []client.Upload, now time.Time) []upWrite
 	return out
 }
 
-// setUploads makes writes the ones that run on server i, and adds the red
-// rows of those that failed (M4.2a7). A row of the room in view that comes or
-// goes keeps the pane's place (B9).
-func (m *Shell) setUploads(i int, writes []upWrite, failed ...*failedUpload) {
+// setUploads makes writes the ones that run on server i, adds the red rows of
+// those that failed (M4.2a7) and takes the rows gone, whose file came
+// (M4.2a8, B3). A row of the room in view that comes or goes keeps the
+// pane's place (B9).
+func (m *Shell) setUploads(i int, writes []upWrite, gone []*failedUpload, failed ...*failedUpload) {
 	moves := slices.ContainsFunc(m.writeRows(m.cur), func(o upWrite) bool {
 		return m.cur.srv == i && !slices.ContainsFunc(writes, func(w upWrite) bool { return w.Key == o.Key })
-	}) || slices.ContainsFunc(failed, func(f *failedUpload) bool { return m.failIn(m.cur, f) })
+	}) || slices.ContainsFunc(slices.Concat(gone, failed), func(f *failedUpload) bool { return m.failIn(m.cur, f) })
 	// M4.2a3, B3: the red row takes the selected progress row's place under
 	// the same key, so it has come there by itself: d leaves it a while.
 	if it := m.selItem(); it != nil && it.write != nil && m.cur.srv == i &&
@@ -69,7 +70,7 @@ func (m *Shell) setUploads(i int, writes []upWrite, failed ...*failedUpload) {
 	}
 	apply := func() {
 		m.servers[i].uploads = writes
-		m.failed = append(m.failed, failed...)
+		m.failed = append(slices.DeleteFunc(m.failed, func(f *failedUpload) bool { return slices.Contains(gone, f) }), failed...)
 	}
 	if !moves {
 		apply()

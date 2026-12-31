@@ -170,6 +170,8 @@
 //     cancelling the write from it.
 //   - uploadfail.go: the row of an upload that failed: its words, where it is
 //     kept, whether it is on screen, and discarding it.
+//   - uploadclean.go: asking for the deletion of a message that a write
+//     left empty, but for one being edited.
 //   - paste.go: a paste into the input, and the questions (confirmState).
 //   - paste_tap.go, paste_tap_unix.go: finding a paste in a terminal without
 //     bracketed paste.

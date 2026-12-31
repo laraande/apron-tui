@@ -34,6 +34,7 @@ func (l *loop) messageFrame(raw jsontext.Value) {
 		return
 	}
 	l.liveMessage(&m, raw)
+	l.cameLive(&m)
 }
 
 // applied reports a message that changed what is shown, or a transient

@@ -100,7 +100,7 @@ const maxSent = 50
 func (m *Shell) outboxEvent(i int, ev client.OutboxChanged) tea.Cmd {
 	s := &m.servers[i]
 	prev := s.outbox
-	s.outbox = ev.Entries
+	s.outbox, s.due = ev.Entries, ev.Due
 	unsaid := len(m.unsaid)
 	m.uploadEvent(i, ev) // M4.2a4, B18, B19
 	s.agreedSeen(ev)
@@ -198,6 +198,9 @@ func (m *Shell) outTick() tea.Cmd {
 func (m *Shell) unsent() (n, failed, written int, noReply bool) {
 	for _, s := range m.servers {
 		for _, e := range s.outbox {
+			if isCleanup(e) {
+				continue // M4.2a8, B10
+			}
 			n++
 			switch e.State {
 			case client.Failed:

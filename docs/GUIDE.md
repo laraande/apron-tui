@@ -2553,7 +2553,8 @@ It reads `shot.png may not have been sent: no answer from the server` when
 none came. It wraps to the pane, a name over 64 cells and a server's reason
 over 200 are cut, and it stands where the progress row stood: under the
 message, or, where the room has not loaded the message, at the bottom of the
-room, one row a failed upload. It stays until you discard it, over a dropped
+room, one row a failed upload. It stays until you discard it or the server
+[shows the file after all](#after-a-failed-or-cancelled-upload), over a dropped
 connection and signing in again as the same user; a sign-in as another user
 takes it, and quitting does, without asking. If the room it was sent to is
 gone, it is in the first room of that server, and names it: `shot.png was not
@@ -2572,7 +2573,7 @@ after a question closed. `Alt+d` in the input selects it and discards nothing.
 `Enter`, or a second tap, opens its menu, titled `your upload`, with `Copy text`
 and `Discard`, and `c` or `y` copies its words. No other key acts on it: the
 message, if there is one, stays as it is. It counts in `1 failed` in the status
-bar, on every server, until you discard it; it is not one of the [unsent
+bar, on every server, for as long as it is there; it is not one of the [unsent
 messages](#unsent-messages), so `↑` never says `retry or discard` for it.
 
 The status bar says the failure only when you cannot see the red row's first
@@ -2581,7 +2582,10 @@ over the messages), when signing out stopped the upload, or when the upload's
 end closed the quit question. Several that you cannot see are said together, as
 `2 uploads failed; the last: …`. A narrow bar cuts the file's name, and the
 room's, so that you see what happened. There is no retry yet: send the file
-again with a new `/upload`.
+again with a new `/upload`. What happens to the message is told
+[below][after].
+
+[after]: #after-a-failed-or-cancelled-upload
 
 Quitting while a file is being written asks `quit and stop 1 upload? y/N`, or
 `quit, drop 2 unsent and stop 1 upload? y/N` with unsent messages. It closes by
@@ -2619,15 +2623,57 @@ the last is named, and where a failure is said at the same time, only that is.
 If another user signs in while the row still reads `cancelling…`, nothing is
 said of it; the words of an upload that had already ended are still said.
 
-The message stays, with its caption, and `d` on it deletes it. Where the write
-was really stopped, the server takes the file's card away: soon where the
-upload had begun, but where it had not yet reached the server only once that
-gives up waiting for the file, which can take some minutes. Until then the room
-sees the card still waiting for its file; deleting the message takes it away at
+A message with a caption stays, and `d` on it deletes it. Where the write was
+really stopped, the server takes the file's card away: soon where the upload
+had begun, but where it had not yet reached the server only once that gives up
+waiting for the file, which can take some minutes. Until then the room sees
+the card still waiting for its file; deleting the message takes it away at
 once. Otherwise the file stays in the message (`was sent before the cancel`),
 or may stay (`the server may have it already`), until the message is deleted.
+A message without a caption may be deleted by itself ([below][after]).
 Cancel is offered only on the progress row: not on the message, and not in the
 first second, before the row shows.
+
+#### After a failed or cancelled upload
+
+The server has the last word on a file. Where its message turns out to hold the
+file after all, the red row goes by itself and the status bar says `shot.png
+was sent after all`, in whatever room you are. While a question is open the
+words wait for its answer. Of several such files only the last is named, and
+where a failure is said at the same time, only that is. A row you have already
+discarded, and a cancelled upload, say nothing later: the file's card in the
+message shows it.
+
+A message without a caption is left with no text and no file, and apron-tui
+deletes it for you, without asking: once the server has taken the file's card
+away, or at once where the file was never on its way. Replies, reactions and a
+thread do not keep it. You see the same `deleting…` row as after `d`, and `d`
+on that row drops the deletion for good. The status bar doesn't count it as
+`unsent`, nor say `no reply` for it. The red row stays, under the deleted
+message.
+
+It is not deleted:
+
+- with a caption, or with text or another file or card added to it since;
+- where the server doesn't allow deleting;
+- once you have saved an edit of it, or asked to delete it yourself;
+- while you are editing it: it waits until you leave the edit with `Esc`;
+- if you quit, or sign in as another user, before the deletion is sent.
+
+It waits while you are disconnected, while the server gives you another user ID
+than the one you sent the file with, while the room is not joined or could not
+be loaded, and while changes made in the room after the message was emptied may
+be missing here. Where the server keeps no history, a message emptied before a
+dropped connection stays, unless the server shows it again; so does one emptied
+before the server stopped keeping history while you were connected.
+
+Once its `deleting…` row shows, the deletion still waits for a dropped
+connection to come back and for the room to load, but no longer for the rest:
+where the room can't be loaded, or another of those comes up before it is sent,
+or before it is sent again after a drop, the row goes and the message stays for
+good. So it does if the deletion itself fails, or was sent and the connection
+comes back only after 60 seconds without an answer. Nothing is said of any of
+these.
 
 ### A command with a draft in the input
 

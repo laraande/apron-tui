@@ -366,6 +366,8 @@ type server struct {
 	statusList   []string
 	askingStatus bool
 
+	// due are the deletions the session last offered (uploadclean.go).
+	due []client.Due
 	// outbox is its outbox as the session last sent it (outbox.go, slice
 	// M2.3b2): the posts that wait, in the order sent.
 	outbox []client.OutboxEntry
@@ -426,6 +428,9 @@ type Shell struct {
 	// deleteSave stands in for the session's DeleteMessage in tests
 	// (delete.go, M3.5a3).
 	deleteSave func(i int, base store.Message) (uint64, error)
+	// deleteEmptied stands in for the session's DeleteEmptied in tests
+	// (uploadclean.go, M4.2a8).
+	deleteEmptied func(i int, key uint64) (client.OutboxEntry, bool)
 	// look is the /upload under way, nil for none, lookSeq counts them,
 	// uploadNotes are the messages with a file in an outbox or being
 	// written, unsaid the writes that failed and are not said yet (upload.go,
@@ -999,6 +1004,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.watchCurrent()
 	cmd = tea.Batch(cmd, m.askPeek())
 	m.placePending()
+	m.askEmptied()        // M4.2a8, B9: after the drafts, which may hold an edit
 	m.closeGonePreviews() // M3.12c2, B10: before the pane settles
 	m.readUploads()       // M4.2a6, B11: the rows' numbers, before the pane settles
 	m.settle()
