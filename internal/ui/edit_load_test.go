@@ -236,7 +236,7 @@ func TestInputDrawAgreesWithLayout(t *testing.T) {
 // cluster with cells, and the cursor is on a row, within its drawn width
 // (F3); every character is in exactly one row (M4.1c, C4).
 func FuzzInputLayoutLoaded(f *testing.F) {
-	for _, s := range []string{"", "a\tb", "\t\u0301\tx", "\u0301x\n\u0301", "a\u200b\u0301\t中文\tx", "abcd\te\tf", "x\u0600\ty", "\U0001F468\u200d\U0001F469\t\u0301\u0302", "\thello\u0301x"} {
+	for _, s := range []string{"", "a\tb", "\t\u0301\tx", "\u0301x\n\u0301", "a\u200b\u0301\t中文\tx", "abcd\te\tf", "x\u0600\ty", "\U0001F468\u200d\U0001F469\t\u0301\u0302", "\thello\u0301x", "\t\u0d4e\ty", "a\u0d4e\tb"} {
 		f.Add(s, uint8(10), uint8(3))
 	}
 	f.Add("ab\u0301c", uint8(10), uint8(2)) // a faint paste or a mention's edge at a mark
@@ -263,8 +263,12 @@ func FuzzInputLayoutLoaded(f *testing.F) {
 			if p := dimRange(r, 0, 0, []runSpan{{0, pos}}).width(); p != drawn {
 				t.Fatalf("%q w %d: row %q mention to %d draws %d cells, plain %d", s, width, r.text, pos, p, drawn)
 			}
-			n := 0
+			n, at := 0, 0
 			sanitize.Clusters(r.drawn(), func(c string, w int) bool {
+				at += len(c)
+				if strings.HasPrefix(r.drawn()[at:], "\t") {
+					w = besideTabs(c, false, true) // U+0D4E joins the tab's space
+				}
 				if w > 0 || c == "\t" {
 					n++ // a cluster with cells: zero-width ones go with it
 				}

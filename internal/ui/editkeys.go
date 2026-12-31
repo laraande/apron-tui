@@ -86,8 +86,8 @@ func (d *draftText) nextBound() int {
 
 // rowSpan is where Home and End go: the start and end of the row on screen
 // that the cursor is drawn on (B2). Where the line goes on in the next row,
-// the end is before the row's last cluster, since the place after it is
-// drawn there.
+// the end is short of the row's text, since the place after it is drawn
+// there (rowEnds says where).
 func (m *Shell) rowSpan() (start, end int) {
 	rows, cr, _, _ := m.inputShape(m.width, m.height)
 	return rowEnds(rows, cr)

@@ -246,6 +246,25 @@ func cleanTrace(s string, m mode, maxWidth int, t *trace) string {
 	return out
 }
 
+// LineRune is what Line draws for the rune r, whatever is around it: a space
+// for a tab or a line break, and nothing (false) for a control, a bidi
+// control, U+FEFF or a prepended concatenation mark (steps 3 to 5). For a
+// layout that measures text Line will draw (TestLineRuneAsLine). It does not
+// know escape sequences: the caller's text holds none.
+func LineRune(r rune) (rune, bool) {
+	switch {
+	case r == '\n' || r == '\t' || r == '\u2028' || r == '\u2029':
+		return ' ', true
+	case isControl(r), isBidi(r), r == '\uFEFF', unicode.Is(unicode.Prepended_Concatenation_Mark, r):
+		return 0, false
+	}
+	return r, true
+}
+
+// LineTrim is s without what Line drops from its end (step 7): for the same
+// layout, after LineRune.
+func LineTrim(s string) string { return trimEnd(s, modeLine) }
+
 // trimLines applies trimEnd to each line of s: each line of Block's text,
 // the whole of Line's and Ident's. With t it tells t each character it
 // drops.
@@ -335,39 +354,54 @@ func limitMarks(s string, base bool, t *trace) string {
 	}
 	var b strings.Builder
 	b.Grow(len(s) + len(dottedBase))
-	prev := rune(-1) // the last rune written; -1 at the start
-	marks := 0       // marks on the current base
+	var run MarkRun
 	for i, r := range s {
 		t.move(i, b.Len())
-		if !attaches(r) {
-			marks = 0
-			b.WriteRune(r)
-			prev = r
+		dot, keep := run.Next(r)
+		if dot && base {
+			b.WriteString(dottedBase)
+		}
+		if !keep {
+			t.removed(b.Len(), r)
 			continue
 		}
-		if NeedsBase(prev, r) {
-			if base {
-				b.WriteString(dottedBase)
-			}
-			marks = 0
-		}
-		if unicode.Is(unicode.M, r) {
-			if marks++; marks > MaxMarks {
-				t.removed(b.Len(), r)
-				continue
-			}
-		}
 		b.WriteRune(r)
-		prev = r
 	}
 	t.move(len(s), b.Len())
 	return b.String()
 }
 
+// MarkRun is step 6 (limitMarks) rune by rune, from a string's start: for a
+// layout that measures, piece by piece, text Line will draw.
+type MarkRun struct {
+	prev  rune // the last rune kept, once begun
+	begun bool
+	marks int // on the current base
+}
+
+// Next takes the string's next rune: dot, U+25CC goes before it (NeedsBase);
+// keep, it is not past MaxMarks.
+func (m *MarkRun) Next(r rune) (dot, keep bool) {
+	prev := rune(-1)
+	if m.begun {
+		prev = m.prev
+	}
+	dot = NeedsBase(prev, r)
+	if dot || !attaches(r) {
+		m.marks = 0
+	}
+	if unicode.Is(unicode.M, r) {
+		if m.marks++; m.marks > MaxMarks {
+			return dot, false
+		}
+	}
+	m.prev, m.begun = r, true
+	return dot, true
+}
+
 // NeedsBase reports whether Line puts U+25CC before r when prev is the rune
 // before it in the same string (-1 at its start): r attaches and has no base
-// of its own (limitMarks). A layout that measures text Line will draw counts
-// that cell.
+// of its own (MarkRun).
 func NeedsBase(prev, r rune) bool {
 	return attaches(r) && (prev == -1 || prev == '\n' || prev == '\t' || prev == escMarkRune ||
 		(isIgnorable(prev) && !attaches(prev)))

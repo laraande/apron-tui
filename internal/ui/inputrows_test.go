@@ -58,10 +58,13 @@ func TestInputBreaksBetweenWords(t *testing.T) {
 	}
 }
 
-// C2 (B1): the rows start where the pane's lines do, for text without tabs
-// or marks that have no base.
+// C2 (B1): the rows start where the pane's lines do for the text they draw,
+// for text without tabs, marks that have no base, flags paired anew, a
+// character drawn as a space that is not the space bar's (U+2028, a mark on
+// a space), or one dropped at a line's end.
 func FuzzInputBreaksAsPane(f *testing.F) {
-	for _, s := range []string{"", "hello world", "a  b   c", "      x", "well-known thing, (see) $(1) 100% ok?", "中文 中文中文 abc", "abc !\nx - 1", "e\u0301e\u0301 \u200bx", "👨‍👩‍👧 👨‍👩‍👧"} {
+	for _, s := range []string{"", "hello world", "a  b   c", "      x", "well-known thing, (see) $(1) 100% ok?", "中文 中文中文 abc", "abc !\nx - 1", "e\u0301e\u0301 \u200bx", "👨‍👩‍👧 👨‍👩‍👧", "abcd  \uFEFF  ef"} {
+		f.Add(s, uint8(0))
 		f.Add(s, uint8(4))
 	}
 	f.Fuzz(func(t *testing.T, s string, w uint8) {
@@ -69,19 +72,38 @@ func FuzzInputBreaksAsPane(f *testing.F) {
 		s = strings.ReplaceAll(cleanTyped(s), "\t", " ")
 		bare := false
 		sanitize.Clusters(s, func(c string, _ int) bool {
-			prev := rune(-1)
-			bare = bare || c != "\n" && based(c, &prev) != c
+			var marks sanitize.MarkRun
+			bare = bare || c != "\n" && based(c, &marks) != c
 			return true
 		})
 		if bare {
 			t.Skip("a mark with no base")
 		}
+		var drawn []string
+		for l := range strings.SplitSeq(s, "\n") {
+			n := 0
+			sanitize.Clusters(l, func(string, int) bool { n++; return true })
+			units, from := inputUnits(l), 0
+			if len(units) != n {
+				t.Skip("clusters drawn as one")
+			}
+			for _, u := range units {
+				if !u.space && strings.HasPrefix(lineDrawn(l[from:u.end]), " ") {
+					t.Skip("drawn as a space")
+				}
+				from = u.end
+			}
+			if sanitize.LineTrim(lineDrawn(l)) != lineDrawn(l) {
+				t.Skip("dropped at the end")
+			}
+			drawn = append(drawn, lineDrawn(l))
+		}
 		var got []string
 		for _, r := range rowTexts(s, width) {
-			got = append(got, strings.TrimRight(r, " "))
+			got = append(got, strings.TrimRight(lineDrawn(r), " "))
 		}
 		var want []string
-		for _, l := range render.PlainLines(s, width) {
+		for _, l := range render.PlainLines(strings.Join(drawn, "\n"), width) {
 			want = append(want, strings.TrimRight(l, " "))
 		}
 		if !slices.Equal(got, want) {
