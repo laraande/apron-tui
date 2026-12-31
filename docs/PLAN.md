@@ -69,30 +69,48 @@ Status that starts otherwise, or that runs past 200 characters.
 
 ### Two lanes
 
-A trial, agreed 2026-12-29 (the user): slices are built in two lanes side
-by side, with at most one slice in progress in each. The next slice of a
-lane starts once the one before it there is merged. This order, not the
-tables', is the build order:
+Slices are built in two lanes side by side, with at most one slice in
+progress in each, and no third lane (the user, 2026-12-30, after the trial
+below). The next slice of a lane starts once the one before it there is
+merged. This order, not the tables', is the build order:
 
 - **Files:** M4.2a2, M4.2a4, M4.2a6, M4.2a7, M4.2a3, M4.2a8, M4.2a9, M4.2b.
 - **Input:** M4.1c, M4.1d1, M4.1d2, M4.2a5.
+  Then, in the same lane, **Pictures:** M4.3a, M4.3b.
 
-These are the lanes since M4.2a2 was split (the user, 2026-12-29): the first
-two, "Messages" (M4.1e4, M4.1e3) and "Input and files" (M4.1b, M4.2a1), are
-merged that far, and what was left was dealt out again so that two slices can
-run at once. M4.2a5 also waits for M4.2a4, whose command it completes. M4.1d1
-is the last slice that moves keys, and M4.1d2 closes the key review. A slice
-that is split puts its new part in its lane too, right after the first, unless
-the user deals it to the other one, as M4.2a5.
-A session works in one lane only, and bugs
-still come before the next slice of either (MAINTAINING.md, "Scheduling").
-Once M4.1e4, M4.1e3, M4.1b and M4.2a9 are merged, the user looks at the
-conflicts and the cost, and keeps the lanes or goes back to one slice at a
-time; until that is decided, the lanes go on.
+M4.3a needs nothing from M4.2b and is built beside it. M4.3b is never in
+progress at the same time as the part of M4.2b that puts several files on
+screen, or as M4.2b while it is one slice: both change the rows in the
+message pane. A slice that is split puts its new part in its lane too, right
+after the first, unless the user deals it to the other one. A session works
+in one lane only, and bugs still come before the next slice of either
+(MAINTAINING.md, "Scheduling").
+
+When a lane starts its last slice, its session asks the user what follows it
+there, so that the lane doesn't stand empty.
+
+The trial, 2026-12-29 to 30: 15 slices in 31.5 hours (those merged above, and
+M4.1e4, M4.1e3, M4.1b and M4.2a1 in the first two lanes), against the 14
+before them unless it says otherwise.
+
+- Slices merged per 10 hours with the user around: 6.1, against 3.6 for the
+  43 slices of 2026-12-18 to 24, a longer and steadier time than the days
+  just before (4.9, then 2.9).
+- Draft to merge, long breaks left out: a median of 132 minutes, against 174.
+- Tokens per slice: a median of 53 million, against 51.
+- Conflicts: 8 of 15 pull requests, against 4 of 14, all solved by hand. In 7
+  the other lane was a cause, always in this file, and once in code that is
+  not a test.
+- The second lane stood empty twice, for 9.4 hours in all by the evening of
+  2026-12-30: each time its last slice was merged and the next was not dealt.
+
+The checks and the build runs also got faster in those days, so the lanes
+are not the only cause.
 
 M4.2's rows stay under "Planned", with their Status kept there, until M4.1
 is done: the site's plan page shows one increment's slices, and its tech
-tree says that M4.1 is built first.
+tree says that M4.1 is built first. It says so for M4.3 too, of M4.1 and
+M4.2, since it doesn't know the lanes: this section holds.
 
 ## Increments
 
@@ -954,11 +972,21 @@ saves that add an `upload` to the same message are not built.
 | **M4.2a9** trying again | Right after a8, before M4.2b. `Try again` in the red row's menu opens the file again from the same path and asks as `/upload` does, or, after no answer, `shot.png may already be sent; send it again? y/N`; at the `y` the red row goes and the file is posted as a new message without the caption, only to the room it was sent to (the user, 2026-12-29 and 30) | the rest of item 6a | in review; brief `docs/briefs/M4.2a9.md`; closes the rest of item 6a | #792 |
 | **M4.2b** attach by drop or paste | A paste that is only paths of existing files attaches them to the draft, shown above the text: a picture at once, any other file after a question; `Enter` sends them with the text as the caption, in one message of at most 10 files, and asks first when more than three are attached, since not all of them show. First check what rex types for a dropped file | extends item 6a | planned | |
 
+## Planned: M4.3, pictures without a key
+
+What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M4.3a** `download` | `auto_pictures` with `off` and `download`, and its row in the Preferences; which pictures in view are downloaded by themselves, and in what order; the limits; an address on your own network waits for your key. `show` is not accepted yet. The mockup `docs/mockups/m4.3-pictures.html`, decisions 1 to 5 and 8 | changes M3's item 21 (the preview on `p`): with the setting on, a picture is fetched before you ask | planned | |
+| **M4.3b** `show` | After a, never beside the part of M4.2b that puts several files on screen. Pictures that open by themselves, the ones you closed, and the rows kept free. The same mockup, decisions 6 and 7 | changes M3's item 21: a picture opens without `p` | planned | |
+
 ## Next
 
 - **M4.1** and **M4.2**, writing, come first in M4, now that M3 is done
   (the user, 2026-12-28): the slices are in "Now" and "Planned"
-  above, their order in "Two lanes". The card of an upload is M3.12a.
+  above, their order in "Two lanes", which builds M4.3 beside the end of
+  M4.2. The card of an upload is M3.12a.
 - **The first release**, 0.1.0, comes once all of M4.1 is merged and the
   binary has its name (the user, 2026-12-28): docs/BACKLOG.md, "Before the
   first release". The lanes may finish M4.1 before M4.2, so it can come
@@ -968,10 +996,9 @@ saves that add an `upload` to the same message are not built.
   agreed on 2026-12-22 (`docs/mockups/m3.12-image-previews.html`). That stays
   the default. A setting, in `config.toml` and shown in the Preferences,
   lets pictures be downloaded by themselves, so that `p` shows them at once,
-  or shown in the room by themselves. It comes after both lanes, so after all
-  of M4.1 and M4.2; its order among the M4.x items is the user's to set, and
-  the table's is not it. Decided: only pictures in view are fetched, never a
-  whole history, and one at a time for a server, as today. The mockup,
+  or shown in the room by themselves. "Two lanes" says when it is
+  built (the user, 2026-12-30). Decided: only pictures in view are fetched,
+  never a whole history, and one at a time for a server, as today. The mockup,
   `docs/mockups/m4.3-pictures.html`, has eight more decisions, agreed
   2026-12-29 (the user), and the smaller rules that go with them:
   - one setting, `auto_pictures`: `off`, `download` or `show`;

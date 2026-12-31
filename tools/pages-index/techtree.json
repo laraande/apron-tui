@@ -372,7 +372,7 @@
    "icon": "picture",
    "benefit": "See the pictures friends share without pressing a key, once you turn it on.",
    "covers": ["M4.3"],
-   "stated": {"previews": "PLAN.md \"Next\", M4.3: a setting for the pictures of M3.12", "editing": "PLAN.md \"Next\", M4.3: after all of M4.1"},
+   "stated": {"previews": "PLAN.md \"Next\", M4.3: a setting for the pictures of M3.12"},
    "inferred": ["preferences"]
   },
   {
