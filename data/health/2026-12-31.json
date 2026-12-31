@@ -1,22 +1,22 @@
 {
  "date": "2026-12-31",
- "commit": "5183c48ca044fbf16ed9d56c5da41094332acc50",
+ "commit": "ce535688cd8b37858dfc7fe22aa571ed6ae39b8c",
  "lines": {
   "ci": 1620,
-  "docs": 81657,
+  "docs": 82095,
   "integration": 2171,
-  "production": 68714,
-  "testdata": 28214,
-  "testinfra": 3287,
-  "tests": 198382,
+  "production": 69444,
+  "testdata": 28338,
+  "testinfra": 3288,
+  "tests": 200570,
   "tooling": 22251,
   "website": 22983
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 33550,
-   "tests": 100108
+   "code": 33725,
+   "tests": 101164
   },
   {
    "path": "internal/client",
@@ -30,8 +30,8 @@
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3361,
-   "tests": 16479
+   "code": 3365,
+   "tests": 16538
   },
   {
    "path": "internal/signin",
@@ -47,6 +47,11 @@
    "path": "internal/sanitize",
    "code": 1327,
    "tests": 1649
+  },
+  {
+   "path": "internal/sendfile",
+   "code": 1162,
+   "tests": 1885
   },
   {
    "path": "internal/safeget",
@@ -74,18 +79,13 @@
    "tests": 1525
   },
   {
-   "path": "internal/sendfile",
-   "code": 613,
-   "tests": 843
-  },
-  {
    "path": "cmd/apron-conform-adapter",
    "code": 565,
    "tests": 1194
   },
   {
    "path": "internal/preview",
-   "code": 539,
+   "code": 506,
    "tests": 1980
   },
   {
@@ -112,6 +112,11 @@
    "path": "internal/notify",
    "code": 53,
    "tests": 87
+  },
+  {
+   "path": "internal/preview/exif",
+   "code": 35,
+   "tests": 31
   },
   {
    "path": "lint",
@@ -141,7 +146,7 @@
    "internal/ui/previews.go:781,787"
   ]
  ],
- "funcs": 4045,
+ "funcs": 4078,
  "avg_cyclo": 5.32,
  "hot": [
   {
@@ -238,7 +243,7 @@
    "score": 55,
    "pkg": "ui",
    "func": "(*Shell).update",
-   "at": "internal/ui/shell.go:1116"
+   "at": "internal/ui/shell.go:1117"
   },
   {
    "score": 51,
@@ -320,7 +325,7 @@
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1325
+   "lines": 1326
   },
   {
    "file": "internal/client/outbox.go",
