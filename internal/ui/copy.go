@@ -160,6 +160,8 @@ func (m *Shell) copyText(it *item) string {
 		return it.echo.text // the line as typed
 	case it.lost != nil:
 		return it.lost.words(m.cur).String() // M4.2a7, B10: on one line
+	case it.write != nil:
+		return m.uploadCopy(it.write) // M4.2a3, B5
 	case it.out == nil:
 		return m.copyDrawn(it)
 	case it.out.sent:

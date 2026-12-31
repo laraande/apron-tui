@@ -63,7 +63,8 @@ apps use for editing.
    other two.
 7. **Deleting a message asks first**, since it cannot be undone. Dropping an
    unsent one does not ask: nobody else has seen it. Nor does discarding a
-   failed upload's red row: its message stays.
+   failed upload's red row: its message stays. Nor does cancelling a running
+   upload: the file can be sent again.
 
 ## Writing
 
@@ -87,7 +88,7 @@ The status bar says `WRITE` here.
 | Undo | `Ctrl+Z` | now | `Cmd+Z` everywhere else |
 | Write in your editor | `Ctrl+X` then `Ctrl+E`; `Ctrl+G` | now | Both as in Claude Code, the first also in bash. zellij, and Chrome on a Mac, take `Ctrl+G` |
 | Search what you sent | `Ctrl+R` | now | Every shell |
-| Complete a name or command | `Tab` | now | Every shell |
+| Complete a name, command or path | `Tab` (a path: in `/upload`) | now | Every shell |
 | Commands | `/` in an empty input | now | Chat apps and Claude Code. Most commands that take no words run with one `Enter`; `/leave` and `/quit` need a second |
 
 ## On a message
@@ -97,7 +98,7 @@ directly or in the menu that `Enter` opens.
 
 | Action | Key | Built | Why |
 |---|---|---|---|
-| **Everything you can do** | `Enter` | now | One key instead of ten letters. The likeliest action comes first, so `Enter` twice does it. On a failed row it tries again at once; on a failed upload's red row it opens the menu |
+| **Everything you can do** | `Enter` | now | One key instead of ten letters. The likeliest action comes first, so `Enter` twice does it. On a failed row it tries again at once; on a failed upload's red row it opens the menu, as on a running upload's |
 | Older, newer | `↑`, `↓`; `k`, `j` | now | The arrows for everyone, the letters from vim |
 | Oldest, newest | `g`, `G` | now | From vim; the one capital, and harmless |
 | A page down, up | `Space`, `b`; `PgDn`, `PgUp` | now | As in `less`. `PgUp`, `PgDn`, `Shift+↑` and `Shift+↓` also scroll from the input |
@@ -107,7 +108,7 @@ directly or in the menu that `Enter` opens.
 | React | `+` | now | Discord |
 | Start a thread | `t` | now | Slack |
 | Edit yours | `e` | now | Slack and Discord |
-| Delete yours, or drop an unsent one or a failed upload's row | `d` | now | One key to get rid of a message. Deleting asks first |
+| Delete yours, drop an unsent one or a failed upload's row, or cancel an upload | `d` | now | One key to get rid of a message. Deleting asks first |
 | Copy the text | `c`; `y` | now | `c` for copy; `y` is vim's and stays |
 | Open a link | `o` | now | "Open"; also in the menu |
 | See the picture large | `v` | now | "View"; also in the menu. It downloads the picture |

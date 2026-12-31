@@ -157,11 +157,12 @@ rule above the input; at 4 to 7 rows (a phone in landscape with the keyboard
 up) a compact layout of the pane, a one-line input and the status bar, with
 the count of a long draft's rows out of view (`↑ 2 more`) at the status bar's
 right, where the key hint goes (a question, a notice, the away hint, a
-warning, a menu, the completion list of `/`, `#`, `@` and `:`, and the
-overlays keep their own keys there). Where the count and the server's name do
-not both fit, the count takes the name's place, never the place of the reason
-or `Ctrl+T now` shown while the server is not connected: the count shows
-beside those when it fits and gives way to them when it does not.
+warning, a menu, the completion list of `/`, `#`, `@` and `:` and of an
+`/upload` path, and the overlays keep their own keys there). Where the count
+and the server's name do not both fit, the count takes the name's place, never
+the place of the reason or `Ctrl+T now` shown while the server is not
+connected: the count shows beside those when it fits and gives way to them when
+it does not.
 
 In a short terminal the menus and the completion list are smaller. [A message's
 menu](#the-message-menu) covers the header and the input where it needs their
@@ -177,12 +178,12 @@ where the menu can be no wider. `1`–`9`, `j`/`k`, `Enter` and `Esc` work as
 ever, also for a choice out of view. At 4 rows (5 with the reply bar, or another
 bar in its place) the completion list is its top border and one row, and the
 border says which row and how to close it (`1 of 23 · Esc close`; where both do
-not fit, the position alone; with one match, only `Esc close`). At 4 rows with
-such a bar it does not open, and `Enter` does what the bar is for with the text
-as typed: it sends the reply (a `/` line still runs as a command), saves the
-edit or creates the thread (for these two a `/` line is text), or in the [line
-for one command](#a-command-with-a-draft-in-the-input) runs the command typed in
-full.
+not fit, the position alone; with one match, only `Esc close`, but `1 of 1+`
+too in a folder with names left unread). At 4 rows with such a bar it does not
+open, and `Enter` does what the bar is for with the text as typed: it sends the
+reply (a `/` line still runs as a command), saves the edit or creates the
+thread (for these two a `/` line is text), or in the [line for one
+command](#a-command-with-a-draft-in-the-input) runs the command typed in full.
 
 In that compact layout under 60 columns nothing names the room: the switcher
 (`←`) does. Below 30 columns or 4 rows, only `apron-tui: terminal too small`.
@@ -1060,8 +1061,10 @@ the first of them:
 | `Move to another room…` | | on a message, when there is another room |
 | `Read the room again` | | in a room you have not joined |
 
-A [failed upload's](#sending-a-file-upload) red row has a menu too, titled
-`your upload`, with `Copy text` (`c`) and `Discard` (`d`).
+A [running upload's](#cancelling-an-upload) progress row has a menu too, titled
+`your upload`, with `Copy text` (`c`) and `Cancel upload` (`d`), and so does a
+[failed upload's](#sending-a-file-upload) red row, with `Copy text` (`c`) and
+`Discard` (`d`).
 
 A deleted message has only `Read as plain text`, `Copy link to message` and, in
 a room you have not joined, `Read the room again`. `Edit`, `Delete` and `Move
@@ -1108,10 +1111,11 @@ The other rows have a menu too:
 | Another unsent row (an edit, a deletion, a reaction, a command) | those of the above that fit it |
 | A message just sent | `Copy text`, `Copy link to message` |
 | A command's line | `Copy text` |
+| A [running upload's](#cancelling-an-upload) progress row | `Copy text`, `Cancel upload` |
 | A [failed upload's](#sending-a-file-upload) red row | `Copy text`, `Discard` |
 
 In a room you have not joined there is no `Mark read past them` and no move,
-and every row but an unsent one and a failed upload's has `Read the room again`
+and every row but an unsent one and an upload's has `Read the room again`
 last. The retry row says what it will do: `Try again`, `Send as @you` for a
 message made as another user than you are now (`Try all again as @you` where
 another one waiting in the room is), and `Try the one above again` on a message
@@ -2077,8 +2081,8 @@ The text goes back only where it came from. If that is not in the input any
 more (you moved to another room, it was sent or cancelled, the room went), or
 a yes/no question is open, what is there stays, and `Ctrl+Y` puts your text
 in; the bar says so, after the question's answer, and after the words of an
-upload that failed. An emptied file then changes nothing, and `Ctrl+Y` keeps
-what it held.
+upload that failed or was cancelled. An emptied file then changes nothing, and
+`Ctrl+Y` keeps what it held.
 
 A text over the input's limit, or a file that can't be read, stays in its
 file, and apron-tui prints the path when you quit. It does the same with a
@@ -2422,6 +2426,32 @@ command](#a-command-with-a-draft-in-the-input) no reply goes with it. A path
 that rex pastes when you drop a file on the window works when rex has copied
 the file to this machine.
 
+`Tab` in the path lists the files and folders whose names start with what is
+typed (case ignored; names that start with `.` only when you typed the dot), in
+the same kind of list as the commands'. Nothing is listed before a `Tab`, and
+completing a path sends nothing to the server; the file you then send goes with
+its name, but not its folder. A `Tab` that finds one name puts it in at once: a
+folder with a `/`, and then what is in it is listed; a file with a space after
+it, ready for the caption. Otherwise `Tab`, `Shift+Tab`, `↑`/`↓` and
+`Ctrl+P`/`Ctrl+N` move the `▶`, `Enter` chooses, and `Esc` closes the list and
+keeps your text. `Enter` runs the line when the `▶` is on a file you typed in
+full, exactly as it is on the disk (its case too), with no quote open and the
+cursor at the path's end; otherwise it puts the name in. Typing narrows the
+list, and typing a `/`, or deleting one, lists that folder; moving the cursor
+closes it. `~` alone and `..` become `~/` and `../` at a `Tab`.
+
+The top edge names the folder, and a long name is cut in the middle so that its
+end shows. A chosen name is written so that the line reads it back: with `\`
+before a space or a quote, or inside the quote you opened, which stays open
+after a folder and is closed after a file. A name that holds characters the
+input can't keep, or shows nothing, is marked `[≈]` (`[~=]` with `--ascii`) and
+is not put in. A folder on a slow or dead disk shows `reading <folder>…`;
+`Enter` still runs the line and `Esc` ends the wait. Where there is nothing to
+list, the status bar says why, for example `no such folder: ~/Pics` or `nothing
+in ~/Pictures starts with "sh"`. At most 20,000 names of a folder are read, and
+200 listed. Where names were left unread the count in the list's edge ends in
+`+` (`1–3 of 3+`), and a single match is listed, not put in.
+
 The file is opened and checked first; the bar says `looking at shot.png…`
 meanwhile, and changing the line or the room ends that. Then the status bar
 asks, every time:
@@ -2457,12 +2487,29 @@ Nothing is sent, and the line stays, when:
   to <server> is not secure`);
 - the file can't be opened or is not a regular file (a directory, `/dev/null`),
   or is one of apron-tui's own config or state files;
+- apron-tui can't tell whether the file is one of its own, which stops every
+  file: `can't send any file: too many files in <folder> (limit 10,000)` or
+  `can't send any file: can't read <path>: <reason>`, the reason in the
+  system's words, such as `permission denied` (what to do is below);
 - the server doesn't take its type (`shot.png: the server doesn't take this
   type of file (image/png)`) or its size (`shot.png is too large for the
   server: at most 2.0 MB`);
 - the line can't be read: `/upload needs a file, for example /upload
   ~/shot.png`, `/upload: a quote is not closed` or `/upload: nothing follows
   the \`.
+
+For too many files: files and folders are counted over the config and state
+folders together. Look in both, as the one not named can hold more, and move
+out what isn't apron-tui's. A symlink there to a folder counts everything in
+that folder, so then remove the symlink, not what it points to.
+
+For `can't read`: a folder there can't be listed or entered, or something in it
+can't be looked at; a file that only can't be opened stops nothing. Make a
+folder both readable and enterable (`chmod u+rx <folder>`). If it already is,
+or `chmod` fails, the cause is a folder above it, or what a symlink points to,
+or the thing named is itself broken, as a mount whose server is gone: unmount
+it or move it out. A narrow bar says `too many in <folder>` or `can't read
+<path>`.
 
 At the `y` the connection, what the server takes and its limits are looked at
 again, and `nothing sent: …` says if the account or the room changed meanwhile.
@@ -2484,11 +2531,15 @@ under the message, after its card and reactions, or, where the room has not
 loaded the message, at the bottom of the room among your unsent messages. It
 is shown only in the room, or thread, the message was sent to; on a server
 without rooms, in its first room. A narrow pane cuts the name, not the numbers,
-and beside a long name the wait is shortened to `2.1 MB, waiting…`. The row is
-not a message: the selection passes it, no key acts on it, and scrolled up it
-moves nothing you are reading. It goes when the write ends; after a failure a
-red row takes its place (below). In ASCII mode it reads `^ shot.png  1.2 of
-2.1 MB`.
+and beside a long name the wait is shortened to `2.1 MB, waiting…`. In ASCII
+mode it reads `^ shot.png  1.2 of 2.1 MB`. It goes when the write ends; after a
+failure a red row takes its place (below).
+
+The progress row is selected like any other, and moves the pane as the red row
+below does: with a tap, or with `Esc` or `↑` from the input. It can be selected
+once it shows, and its numbers go on changing under the `▶`. When the selected
+row goes, or another takes its place, the selection stays nearby, a menu of the
+row closes, and a `d` that would act at once does nothing for a second.
 
 If writing the file fails, a red row takes the place of the progress row and
 says why:
@@ -2509,8 +2560,8 @@ gone, it is in the first room of that server, and names it: `shot.png was not
 sent to #ops: …`. With no room joined on that server, or signed out of it, it
 shows only while no other server's room is in view.
 
-The row is selected like any other: with a tap, or with `Esc` or `↑` from the
-input, which land on it where it is the newest row. In a room opened at its
+The red row is selected like any other: with a tap, or with `Esc` or `↑` from
+the input, which land on it where it is the newest row. In a room opened at its
 unread messages they go to the first of those instead, but not while an unsent
 message is at the bottom of the room. With `up_edits_last`, `↑` edits your
 newest message instead, but not where that one can't be edited or the input says
@@ -2529,12 +2580,54 @@ line (another room, scrolled away, or a menu, a list, the help or a completion
 over the messages), when signing out stopped the upload, or when the upload's
 end closed the quit question. Several that you cannot see are said together, as
 `2 uploads failed; the last: …`. A narrow bar cuts the file's name, and the
-room's, so that you see what happened. There is no cancel or retry yet: send
-the file again with a new `/upload`.
+room's, so that you see what happened. There is no retry yet: send the file
+again with a new `/upload`.
 
 Quitting while a file is being written asks `quit and stop 1 upload? y/N`, or
 `quit, drop 2 unsent and stop 1 upload? y/N` with unsent messages. It closes by
 itself when nothing is left to lose.
+
+#### Cancelling an upload
+
+`d` on the progress row cancels the upload at once, without asking, connected
+or not, and in a room you have not joined too. It does nothing for a second
+after the selection came to the row by itself, or after a question closed, and
+`Alt+d` in the input only selects it. The row then reads
+`↑ shot.png  cancelling…` until the write has ended, and a second `d` in that
+time does nothing. A first `d` on a write that has already ended says
+`too late to cancel: the upload has ended`. The status bar on the row says
+`Enter actions · d cancel`, or less of it in a narrow bar.
+
+`Enter`, or a second tap, opens its menu, titled `your upload`, with
+`Copy text` and `Cancel upload`, and `c` or `y` copies the row's words. Every
+other key does what it does on a red row, never anything to the message above.
+In the menu, `Cancel upload` says `not cancelled: choose it again` within that
+second, and `already cancelling` on a row that reads `cancelling…`.
+
+Then the row goes, with no red row and nothing in `failed`, and the status bar
+says how it went:
+
+- `shot.png cancelled`;
+- `shot.png cancelled, but the server may have it already`, where the whole
+  file was on its way and no answer had come;
+- `shot.png was sent before the cancel`.
+
+A bar too narrow for the last two says `shot.png cancelled; may be sent` and
+`shot.png sent before the cancel`, a long name cut first. While a question is
+open the words wait for its answer. Of several uploads cancelled together only
+the last is named, and where a failure is said at the same time, only that is.
+If another user signs in while the row still reads `cancelling…`, nothing is
+said of it; the words of an upload that had already ended are still said.
+
+The message stays, with its caption, and `d` on it deletes it. Where the write
+was really stopped, the server takes the file's card away: soon where the
+upload had begun, but where it had not yet reached the server only once that
+gives up waiting for the file, which can take some minutes. Until then the room
+sees the card still waiting for its file; deleting the message takes it away at
+once. Otherwise the file stays in the message (`was sent before the cancel`),
+or may stay (`the server may have it already`), until the message is deleted.
+Cancel is offered only on the progress row: not on the message, and not in the
+first second, before the row shows.
 
 ### A command with a draft in the input
 
@@ -2557,11 +2650,12 @@ one. It is sent without your reply: a command that answers a message is typed
 in the input after `r`, not here. The line never sends a message: `Enter` on
 text that is not one command says `a command starts with one /`.
 
-`Esc` ends the line (with a list of people, rooms or emoji open, the first
-`Esc` closes only that list), and so does deleting all its text (`Backspace`,
-`Ctrl+U`, `Ctrl+W`, `Ctrl+K`, `Alt+Backspace` or `Delete`; a `Ctrl+W`,
-`Alt+Backspace`, `Delete` or `Ctrl+K` held down then does nothing more). The
-other keys that edit the input edit the line too; `Ctrl+Z` never empties it.
+`Esc` ends the line (with a list of people, rooms, emoji or the files of an
+`/upload` path open, the first `Esc` closes only that list), and so does
+deleting all its text (`Backspace`, `Ctrl+U`, `Ctrl+W`, `Ctrl+K`,
+`Alt+Backspace` or `Delete`; a `Ctrl+W`, `Alt+Backspace`, `Delete` or `Ctrl+K`
+held down then does nothing more). The other keys that edit the input edit the
+line too; `Ctrl+Z` never empties it.
 When it ends you are back where you were, in the messages or the sidebar
 cursor. Three cases differ: after a `/join` of a room you are in already you
 are in the input, in that room; with the sidebar gone, or while a room that the
@@ -2622,8 +2716,9 @@ draft, followed by a space, and sends nothing; the list stays closed after the
 choice, so the next `Enter` sends what you chose. The bar says `Enter run` or
 `Enter choose` accordingly. With the whole name typed (`/quit`), `Enter` sends
 the line as it does with no list. Once closed with `Esc`, it stays closed while
-you go on typing that word; `Tab` opens it again on a word it completes, and
-does nothing elsewhere.
+you go on typing that word; `Tab` opens it again on a word it completes;
+elsewhere it does nothing, but in the path of an
+[`/upload`](#sending-a-file-upload).
 
 In any of these lists, a choice that doesn't fit in what is left of the input
 (it holds 256 Ki characters) is not put in: the list stays open, and the bar

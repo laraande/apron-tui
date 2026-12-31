@@ -384,7 +384,12 @@ func uiFiles(env uiEnv, dir string) *ui.Files {
 	}
 	e := sendfile.Env{Start: known(env.cwd), Home: known(env.home), Host: known(env.hostname),
 		Own: []string{dir, known(env.stateDir)}}
-	return &ui.Files{Open: func(path string) (*sendfile.File, error) { return sendfile.Open(path, e) }}
+	return &ui.Files{
+		Open:   func(path string) (*sendfile.File, error) { return sendfile.Open(path, e) },
+		List:   func(folder string) (sendfile.Listing, error) { return sendfile.List(folder, e) },
+		Folder: func(folder string) string { return sendfile.FolderName(folder, e) },
+		Home:   e.Home != "",
+	}
 }
 
 // displayFlags are the glyphs and color the UI draws with, and the sign-in
@@ -549,11 +554,8 @@ func editorCmd(editor, path string) *exec.Cmd {
 // config init show it.
 func tilde(home func() (string, error), dir string) string {
 	if home != nil {
-		if h, err := home(); err == nil && filepath.Clean(h) != "/" && h != "" {
-			h = filepath.Clean(h) // $HOME may end in a slash (the code review)
-			if rest, ok := strings.CutPrefix(dir, h+string(filepath.Separator)); ok {
-				return filepath.Join("~", rest)
-			}
+		if h, err := home(); err == nil {
+			return sendfile.Tilde(h, dir)
 		}
 	}
 	return dir

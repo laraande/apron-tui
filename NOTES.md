@@ -130,12 +130,12 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N13 | History pages vs. 256 KiB frame size | observe | M2 | `TestN13_OversizedPageHalvesLimit`, `TestN13_MinLimitFailsWithOthersPending`, `TestN13_OneLimitPerRoom`, `TestN13_ReportedAfterEarlierFailure`, `TestN13_RetryWaitsForListing`, `TestN13_PageLoadHalves`, `TestN13_PageLoadAtMinFailsWithOthersPending`, `TestN13_HalvedLimitCapsCatchUp`, `TestN13_WatchedAtMinGoesFirst`, `TestN13_LoadHalvingReachesRecovery`, `TestN13_TimedOutRecoveryOversizedHalves`, `TestN13_TimedOutPageLoadOversizedHalves`, `TestN13_TimedOutRequestSmallReplyNotHalved`, `TestN13_TimedOutRecoveryAtMinFailsTooLarge`, `TestN13_TimedOutPageLoadAtMinFailsTooLarge`, `TestN13_TimedOutRequestsBounded`, `TestN13_ForgottenRequestNotSuspect`, `TestN13_CompletedRecoveryClearsTimedOutSuspect`, `TestN13_AppliedPageLoadClearsTimedOutSuspect`, `TestN13_OtherRowFailureKeepsReason`, `TestN13_HeldLoadTimedOutAtMinFails`, `TestN13_PendingAndTimedOutReportOnce`, `TestN13_TimedOutThenPendingHalvesOnce`, `TestN13_EvictedRequestNotSuspect`, `TestN13_OtherDropsClearSuspects`, `TestN13_OtherRowPageKeepsTimedOutLoadSuspect`, `TestN13_CompletionWithoutReplyKeepsSuspect`, `TestN13_HeldRoomTrackedAgainIsFailed`, `TestN13_FailedMarkBeforeTooLargeReport`, `TestReadRoomTooLarge`, `TestReadRoomTooLargeAskedOffline`, `TestReadRoomTooLargeOtherAccount` | observed: a local apron-go/11 (apron-server-go `3b08304`) sends a 200-record page of 8 KB messages as one frame above 1 MiB, 2026-12-02; the same server ended a page past about 4 MB (41 records of 100 KB), 2026-12-15; the friend's server (apron-go/11) and the demo not checked; open, interim; M3.10h: also for a room read without joining |
 | N15 | Buffered records at or below H | upstream | M2 | `TestN15_BufferedAtOrBelowHNotRedelivered` (dropped at completion); `TestN15_BufferedBelowFloorDropped` (below the floor); `TestRecordAfterHIsBuffered`, `TestPB1_LiveBeforeListingIsBuffered` (above H, applied) | open, interim; changed in M2.1d2: records at or below H no longer apply |
 | N17 | Where a transient notice sits | ours | M2 | `TestN17_NoticePlacement`, `TestN17_NewerCountsMessageAboveNotice`, `TestN17_TailHeldNoticeShowsTimeHandled` | open, interim |
-| N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | `TestN18_UploadWithoutWriteURL` | open, interim; for `/upload`, no save that adds an `upload`: the file is tried again as a new message (the user, 2026-12-29; M4.2a3); built (M4.2a2): a result with no `write_url` ends the upload, nothing dialed |
+| N18 | Deduplicated result repeats `write_url`? (`pipe`, `/upload`, `send`) | observe | M4 | `TestN18_UploadWithoutWriteURL` | open, interim; for `/upload`, no save that adds an `upload`: the file is tried again as a new message (the user, 2026-12-29; M4.2a9); built (M4.2a2): a result with no `write_url` ends the upload, nothing dialed |
 | N19 | Later `server` frame changes capabilities? | observe | M1 | `TestN19_LaterServerFrameAddsRooms`, `TestPM3_LaterFrameAddsRoomsAndHistory`, `TestPM3_HistoryAppearsListsAgain`, `TestN73_HistoryAppearsDuringListing`, `TestRoomsAppearKeepTipped`, `TestTailerRoomsAfterNoRoomList`, `TestPM3_HistoryGoesStopsRequests`, `TestRoomsBackRecoversLiveRoom`, `TestServerLogCapabilitiesChanged`, `TestN19_CapabilitiesNotComparedBeforeLive`, `TestN19_RoomlessReducedFrameLogsEachConnection`, `TestServerLogCapabilitiesComparedRaw`, `TestN19_ReducedFirstFrameCatchesUpAgain` | observed: no second `server` frame after guest sign-in on the demo (`apron-cloudflare-demo/11`) or apron-go/11, 2026-12-01; the friend's server (apron-go/11) not checked yet; documented, not observed: aprond's SERVER.md (apron-server-go `3b08304`) says a server without guests (`--disable-guests`, or a sign-in allowlist) sends a reduced frame before sign-in and the whole one after it |
 | N20 | "Starts again from that bound" | upstream | M2 | `TestN20_FloorPastCheckpoint` | open, interim |
 | N21 | Who expands `@&role` into mentions | upstream | M3 | `TestN21_RoleSentAsText` | open, interim; the input shows `@&role` plain and sends it as text, with a member of that name too, M3.3a1, 2026-12-19 |
 | N22 | `~server` notice for an unjoined room | observe | M2 | `TestN22_UnlistedServerNoticeLogged` | open, interim |
-| N23 | Is `write_url` always same-origin? (`pipe`, `/upload`, `send`) | observe | M4 | `TestN23_WriteOnlyToTheServersOwnOrigin` | open, interim; the write of a file checks it (M4.2a1); `write_origins` with M4.2a3; observed: aprond (`b9ca7aa`, 2026-12-29) gives one on its own origin; observe on the demo and apron-go/11 |
+| N23 | Is `write_url` always same-origin? (`pipe`, `/upload`, `send`) | observe | M4 | `TestN23_WriteOnlyToTheServersOwnOrigin` | open, interim; the write of a file checks it (M4.2a1); `write_origins` with M5 (the user, 2026-12-30); observed: aprond (`b9ca7aa`, 2026-12-29) gives one on its own origin; observe on the demo and apron-go/11 |
 | N24 | When a backward history page is invalid | upstream | M0 | `TestN24_BackwardNewestPageWithMoreIsValid`, `TestN24_BackwardPagePastBeforeIsInvalid`, `TestN24_ForwardLastPagePastBeforeAccepted` | open, interim |
 | N25 | `reply_to` snapshot as a pane message? | ours | M0 | `TestN25_EmbeddedSnapshotIsNotDelivered`, `TestN25_EmbeddedSnapshotIsNotARow`, `TestN25_QuoteTapOnSnapshotSelectsReply`, `TestN25_QuoteTapOtherRoomSaysWhich`, `TestN25_HasRowAgreesWithView`, `TestN25_HasRow` | open, interim |
 | N26 | Bounding control-function counts | upstream | M4 | — | open, interim |
@@ -218,17 +218,17 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally`, `TestStatusMuteLimitLineAfterDrop` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) echoes the seconds asked and sends `mute: false` at the end, 2026-12-06; observe the demo; M3.11a: the window title counts the same (`TestTitleUnreadIsRecordSum`, `TestTitleUnreadMutes`) |
 | N104 | A mute on a thread, and what a muted room's threads show | upstream | M2 | `TestN104_ThreadsOfMutedRoomNotListed`, `TestN104_ThreadOwnMuteApartFromRoom`, `TestN104_UnmuteLineUnmutesTheRoom` | open, interim; clarification needed |
 | N105 | The `Content-Type` of an upload's `PUT` | upstream | M4 | `TestN105_ContentType`, `TestN105_UploadLimitsUnknownType`, `TestN105_UploadRefusedByLimits` | open, interim (M4.2a1: the types, and a file of no known type refused only by `*/*` or an empty `upload`); clarification needed; answered in part by `ext:media`, 2026-12-28; observed: aprond (`3b08304`, source) uses the header and sniffs without it, 2026-12-06; observe on the demo and apron-go/11 |
-| N106 | An upload limit learned only after the message is published | upstream | M4 | `TestN106_UploadLimits`, `TestN106_UploadLimitsMalformed`, `TestN106_LimitsBeforeTheWrite`, `TestN106_UploadWriteFails` | open, interim (the limits are read, malformed ones set none, M4.2a1; looked at again before each write of a message with a file, except one sent again with an unanswered `id`, M4.2a2); clarification needed; answered in part by `ext:media` (`upload`), 2026-12-28; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
+| N106 | An upload limit learned only after the message is published | upstream | M4 | `TestN106_UploadLimits`, `TestN106_UploadLimitsMalformed`, `TestN106_LimitsBeforeTheWrite`, `TestN106_UploadWriteFails` | open, interim (the limits are read, malformed ones set none, M4.2a1; looked at again before each write of a message with a file, except one sent again with an unanswered `id`, M4.2a2; deleting a message left with no text and no file is M4.2a8's); clarification needed; answered in part by `ext:media` (`upload`), 2026-12-28; observed: aprond (`3b08304`, source) answers 413 `This upload is limited to N bytes` and republishes an emptied message without tombstoning it, 2026-12-06; observe the demo |
 | N107 | Whether coming back from the editor counts as attention | ours | M2 | `TestN107_EditorReturnIsInputButReadsNothing`, `TestN107_EditorReturnSendsNoCursor`, `TestN107_EditorReturnAndIdle`, `TestN107_DraftEditorReadsNothing` | closed; decided by the user, 2026-12-22 (M3.8a2, B15; M3.9a, B5): the return reads nothing and sends no cursor; no new idle report while the terminal is handed over |
-| N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | — | open, interim; no longer needed once M4.2a3 is built: a failed upload is tried again as a new message (the user, 2026-12-29); observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
-| N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | — | open, interim; clarification needed |
+| N108 | Does a save that adds an `upload` get `write_url`? | observe | M4 | — | open, interim; no longer needed once M4.2a9 is built: a failed upload is tried again as a new message (the user, 2026-12-29); observed: aprond (`3b08304`, source) yes, 2026-12-06; observe on the demo and apron-go/11 |
+| N109 | When a write has failed, and when its last snapshot comes | upstream | M4 | `TestN109_CancelSendsNothing`, `TestN109_CancelAgainstAprond` | open, interim; a cancel ends the request, and no row waits for the snapshot (M4.2a3); clarification needed; observed: aprond (`b9ca7aa`) publishes the message without the file at once after a `PUT` cancelled in the middle, 2026-12-30; observe the demo |
 | N110 | A `status` request's `{}` without the `status` notification | upstream | M2 | `TestN110_ResultWithoutStatusChangesNothing` (client and UI), `TestN110_AnotherAccountReplyNotEchoed` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) sends the `status` before the `{}`, also for a request that repeats the mute, 2026-12-06; observe the demo |
 | N111 | Values in `server.status` beyond `dnd` and `invisible` | upstream | M2 | `TestN111_OnlyKnownOptionalValuesOffered` (client and UI) | open, interim; clarification needed; observed: aprond (`3b08304`) lists `dnd` and `invisible`, and takes each of the four in `me` (the M2.2h5 hand check, 2026-12-06); benchchat, a benchmark server in the same repository, lists `online` and `away`, 2026-12-06; observe the demo |
 | N112 | A `you` without `status`, or with `null`, in `me`'s result | upstream | M2 | `TestN112_MeResultWithoutStatusKeeps`, `TestN112_SignInWithoutStatusNotKnown` | open, interim; clarification needed; observed: aprond (`3b08304`) carries `status` in each `me` result, 2026-12-06; observe the demo |
 | N113 | `retry_after` in reply to a write: was it executed, is its `id` remembered, does the wait outlast the connection | upstream | M2 | `TestN113_RetryAfterWaitsAndResendsSameID`, `TestN113_RetryAfterClampedAndIdentity`, `TestN113_RateLimitedNotMaybeForOtherUser`, `TestN113_WaitHoldsAcrossIdentityChange`, `TestN113_RetryAsNewUserDropsLateWait`, `TestN113_ThirdRetryAfterLateFails`, `TestN113_LateRetryAfterThenHolds`, `TestN113_RateLimitedRow`, `TestN113_RetryAfterWithAnOpenWriteMayHaveRun`, `TestN113_RetryAfterUnderReplacedID`, `TestN113_MarkedByRetryAfterWords`, `TestN113_WriteJoinKeepsItsID`, `TestN113_WriteJoinNewIDAfterTheThirdWait`, `TestN141_IntentResentUnchangedAfterWait` | open, interim; the `room_join` a post or a reaction waits for keeps its `id` too (M3.10k1); one that comes while an earlier write of the entry has no answer marks it as one that may have run (fix-late-command-answer, 2026-12-23); which write an answer is for is taken as the newest (N198); a write that sets state goes again after the wait with the same `id` and params, checked first (N141); one that comes after a `user_id` change holds as one before it (fix-rename-lost-reply-words, 2026-12-23); clarification needed; found in the M2.3 slice review, 2026-12-08; the row's text decided in M2.3b1; observe: whether aprond answers a rejected post's `id` sent again (still open); M2.3b2: the row counts the wait down and holds its room's queue, and a post failed by its third `retry_after` stays, keeps the wait, and offers `R in 1m 20s` (M2.3a's note and its gap are gone); observed: aprond (`3b08304`, `--messages-per-minute 1`) answers a post over its limit with `retry_after`, and the row and the post held behind it show (`handcheck/m2.3b2.hc`), 2026-12-09 |
 | N114 | Deduplication across a `user_id` change of the same account | upstream | M2 | `TestN114_SameAccountRenameFailsEntries`, `TestN114_OtherUserMayBePosted`, `TestN114_RefusedThenQueuedNotMaybe`, `TestN114_OtherUserWrittenMayHaveBeenSent`, `TestLeaveQuestionKeepsItsAccount`, `TestN114_RefusedInFlightStaysFailedAcrossIdentityRoundTrip`, `TestN114_RefusedWriteInFlightEndsAcrossIdentityChange`, `TestN114_CommandErrorOtherUserFlag`, `TestRoomChangeFailed`, `TestCreateEndTexts`, `TestThreadEndTexts`, `TestInviteRemoveFailed`, `TestRetryForAnotherUserSendsNothing`, `TestN114_InvalidReplyInFlightIsAnotherUsers` | open, interim; found in the M2.3b1 spec review, 2026-12-08; a post refused after the change is taken as refused for the user it was written as, failed again with that refusal when that user is back (fix/failed-post-resent, 2026-12-20), but a `retry_after` then is a wait (N113); M2.3b2's row says `your account's user id changed`, and `may not have been sent` for a post written under the old `user_id`, with `R send as @<user>`; the `/leave` question's `y` under another `user_id` sends nothing: `nothing sent: you are signed in as another account now`, M3.1d2, 2026-12-18, the text agreed by the user, 2026-12-18; a `/create`, `/thread`, `/invite`, `/remove`, `/rename` or `/topic` written under the old `user_id` says `it may have <did> already` first, but not one whose writes were each answered `retry_after` (N113; fix-rename-lost-reply-words, 2026-12-23); a retry pressed while the screen did not show the new `user_id`, or any one of the failed entries as made under another, sends none of them where one was made under another than the one signed in, or shown as one: `not sent: you are signed in as another account now`; a write in flight whose answer can't be read fails as the other user's, M4.1e4, 2026-12-29 |
 | N115 | The result of a deduplicated `message` post, and a post that never shows | upstream | M2 | `TestN115_ConfirmedCarriesMessageID`, `TestN115_SentRowUntilMessage`, `TestPostJoinsFirst`, `TestChangeJoinsFirst`, `TestThreadJoinsFirst`, `TestLeftChangeGoesWithoutAJoin`, `TestJoinChangeLeftElsewhere` | open, interim; clarification needed; found in the M2.3b1 spec review, 2026-12-08; observed: aprond (`3b08304`) answers a deduplicated resend with the original `message_id` (`TestIntegrationOutbox`), 2026-12-08; whether it broadcasts again not observed; observe the demo; M2.3b2: a confirmed post whose message the store lacked (`Confirmed.Held`) stays as `sent · it shows here when the room reloads` until the message is in the room's view |
-| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`, `TestN116_RefreshIsLocal`, `TestN116_MouseIsLocal`, `TestCommandLineBreakRefused`, `TestN116_OtherSetGoesToServer`, `TestCommandHelpWithoutSessionOrFrame`, `TestStatusLinesWithoutStatus`, `TestN116_StartOfLocalNameCompletes`, `TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`, `TestN116_JoinIsLocal`, `TestN116_CreateIsLocal`, `TestN116_RenameTopicLocal`, `TestN116_InviteRemoveLocal`, `TestN116_InviteTypedInFull`, `TestN116_ThreadIsLocal`, `TestN116_LogIsLocal`, `TestN116_PrefsIsLocal`, `TestN116_StartOfNoWordsCommandRuns`, `TestN116_UploadIsLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, to `/reconnect` in M2.4d, 2026-12-12, and to `/mouse` in M2.4g, 2026-12-14; a local command with a line break inside refused, M3.1b1, 2026-12-16; `/keys`, `/quit` and, without `command` (or a session, or a `server` frame yet), `/help` local, every other `/set` line and every other first word sent as a `command`, `/upload` and `/notify` kept back until M4, M3.1b2, 2026-12-16; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); a link's `server=` asks before it adds a server (A.4), 2026-12-24, no link's is added yet; observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08; aprond answers `/kick @bob` without `body.mentions` with its usage, M3.1b2, 2026-12-16; `/nick`, and `/status`, `/mute`, `/unmute` unless the frame lacks `status` and the server has commands, run in the client as the requests they match (§4.1's own case, no departure), M3.1b3, 2026-12-16 (`TestStatusLinesWithoutStatus`); a line that is a strict start of a local command's name (`/set`, `/re`) completes on Enter and sends nothing, the server's command of that name reached by `Esc`, then Enter, or with more words, M3.1c1, 2026-12-17 (`TestN116_StartOfLocalNameCompletes`); the same for a strict start of a listed server command's name (`/emb` puts `/embed-terminal `; the name in full sends it), M3.1c4, 2026-12-17 (`TestN116_StartOfServerNameCompletes`); `/leave` local as `room_leave` where the frame has `rooms` or is not known yet (§4.1's own case), and `/leave` with words after it refused, never sent (a departure: a server's `/leave <words>` cannot be reached while the frame has `rooms`), M3.1d2, 2026-12-18 (`TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`); `/join <name>` local as `room_join` where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.1d3, 2026-12-18 (`TestN116_JoinIsLocal`); `/create <title>` and `/create-private <title>` local as `room_set` creating a room where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.2a2, 2026-12-18 (`TestN116_CreateIsLocal`); `/rename <title>` and `/topic [text]` local as `room_set` changing the room in view where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.2a3, 2026-12-19 (`TestN116_RenameTopicLocal`); `/invite @user` and `/remove @user` local as `room_join` and `room_leave` with a `user_id` where the frame has `rooms` or is not known yet (§4.1's own case, no departure), and `/invite` in full then Enter runs the local command where the server lists a longer name that starts with it (aprond's `/invite-device`), M3.2a4, 2026-12-19 (`TestN116_InviteRemoveLocal`, `TestN116_InviteTypedInFull`); observed: aprond's `/kick @carol` with `body.mentions` removes her, M3.3a1, 2026-12-19 (`handcheck/m3.3a1.hc`); `/read` sends `activity` since M3.8a2 and stays a local command (decided by the user, 2026-12-22, B15); `/prefs` local and never sent (a departure: a server's own `/prefs` cannot be reached; aprond (`3b08304`) has none), M4.1a1, 2026-12-28 (`TestN116_PrefsIsLocal`); Enter on a strict start whose chosen row is a command that takes no words (`/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/unmute`, `/read`, `/read all`) runs it at once instead of completing it, also where `/help` or `/unmute` is the server's own command (that `/unmute`: planner, 2026-12-29), M4.1a2, 2026-12-29 (`TestN116_StartOfNoWordsCommandRuns`); `/refresh` local and never sent (a departure: a server's own `/refresh` cannot be reached), and Enter on a start of its name (`/ref`) runs it at once, sending `history`, M4.1e1, 2026-12-29 (`TestN116_RefreshIsLocal`, `TestN116_StartOfNoWordsCommandRuns`); `/upload` local in every state and never sent (a departure: a server's own `/upload` cannot be reached, and `//upload` sends a message), since a local path must not reach the server, M4.2a4, 2026-12-29 (`TestN116_UploadIsLocal`) |
+| N116 | Client-side commands and the server's, in one `/` namespace | upstream | M2 | `TestN116_SetReturnAndAddServerAreLocal`, `TestN116_CompletedPathStaysLocal`, `TestN116_ReadIsLocal`, `TestN116_ReconnectIsLocal`, `TestN116_RefreshIsLocal`, `TestN116_MouseIsLocal`, `TestCommandLineBreakRefused`, `TestN116_OtherSetGoesToServer`, `TestCommandHelpWithoutSessionOrFrame`, `TestStatusLinesWithoutStatus`, `TestN116_StartOfLocalNameCompletes`, `TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`, `TestN116_JoinIsLocal`, `TestN116_CreateIsLocal`, `TestN116_RenameTopicLocal`, `TestN116_InviteRemoveLocal`, `TestN116_InviteTypedInFull`, `TestN116_ThreadIsLocal`, `TestN116_LogIsLocal`, `TestN116_PrefsIsLocal`, `TestN116_StartOfNoWordsCommandRuns`, `TestN116_UploadIsLocal` | open, interim; clarification needed; found in M2.3a, 2026-12-08; interim answer widened to `/add-server` in M2.3f, 2026-12-09, to `/read`, `/read all` in M2.4b, 2026-12-11, to `/reconnect` in M2.4d, 2026-12-12, and to `/mouse` in M2.4g, 2026-12-14; a local command with a line break inside refused, M3.1b1, 2026-12-16; `/keys`, `/quit` and, without `command` (or a session, or a `server` frame yet), `/help` local, every other `/set` line and every other first word sent as a `command`, `/upload` and `/notify` kept back until M4, M3.1b2, 2026-12-16; commands from an `actions` embed never run a client-side one (M2.3f, 2026-12-10); a link's `server=` asks before it adds a server (A.4), 2026-12-24, no link's is added yet; observed: aprond (`3b08304`) takes a `message` that starts with `/` as a message, and a line break as `\n` (`handcheck/m2.3a.hc`), 2026-12-08; aprond answers `/kick @bob` without `body.mentions` with its usage, M3.1b2, 2026-12-16; `/nick`, and `/status`, `/mute`, `/unmute` unless the frame lacks `status` and the server has commands, run in the client as the requests they match (§4.1's own case, no departure), M3.1b3, 2026-12-16 (`TestStatusLinesWithoutStatus`); a line that is a strict start of a local command's name (`/set`, `/re`) completes on Enter and sends nothing, the server's command of that name reached by `Esc`, then Enter, or with more words, M3.1c1, 2026-12-17 (`TestN116_StartOfLocalNameCompletes`); the same for a strict start of a listed server command's name (`/emb` puts `/embed-terminal `; the name in full sends it), M3.1c4, 2026-12-17 (`TestN116_StartOfServerNameCompletes`); `/leave` local as `room_leave` where the frame has `rooms` or is not known yet (§4.1's own case), and `/leave` with words after it refused, never sent (a departure: a server's `/leave <words>` cannot be reached while the frame has `rooms`), M3.1d2, 2026-12-18 (`TestN116_LeaveIsLocal`, `TestLeaveTakesNothing`); `/join <name>` local as `room_join` where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.1d3, 2026-12-18 (`TestN116_JoinIsLocal`); `/create <title>` and `/create-private <title>` local as `room_set` creating a room where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.2a2, 2026-12-18 (`TestN116_CreateIsLocal`); `/rename <title>` and `/topic [text]` local as `room_set` changing the room in view where the frame has `rooms` or is not known yet (§4.1's own case, no departure), M3.2a3, 2026-12-19 (`TestN116_RenameTopicLocal`); `/invite @user` and `/remove @user` local as `room_join` and `room_leave` with a `user_id` where the frame has `rooms` or is not known yet (§4.1's own case, no departure), and `/invite` in full then Enter runs the local command where the server lists a longer name that starts with it (aprond's `/invite-device`), M3.2a4, 2026-12-19 (`TestN116_InviteRemoveLocal`, `TestN116_InviteTypedInFull`); observed: aprond's `/kick @carol` with `body.mentions` removes her, M3.3a1, 2026-12-19 (`handcheck/m3.3a1.hc`); `/read` sends `activity` since M3.8a2 and stays a local command (decided by the user, 2026-12-22, B15); `/prefs` local and never sent (a departure: a server's own `/prefs` cannot be reached; aprond (`3b08304`) has none), M4.1a1, 2026-12-28 (`TestN116_PrefsIsLocal`); Enter on a strict start whose chosen row is a command that takes no words (`/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/unmute`, `/read`, `/read all`) runs it at once instead of completing it, also where `/help` or `/unmute` is the server's own command (that `/unmute`: planner, 2026-12-29), M4.1a2, 2026-12-29 (`TestN116_StartOfNoWordsCommandRuns`); `/refresh` local and never sent (a departure: a server's own `/refresh` cannot be reached), and Enter on a start of its name (`/ref`) runs it at once, sending `history`, M4.1e1, 2026-12-29 (`TestN116_RefreshIsLocal`, `TestN116_StartOfNoWordsCommandRuns`); `/upload` local in every state and never sent (a departure: a server's own `/upload` cannot be reached, and `//upload` sends a message), since a local path must not reach the server, M4.2a4, 2026-12-29 (`TestN116_UploadIsLocal`) |
 | N117 | A confirmed post to no room, or to a room gone since | upstream | M2 | `TestN117_NoSentRowWithoutRoom` | open, interim; clarification needed; found in the M2.3b2 spec review, 2026-12-09 |
 | N118 | A guest sign-in from the UI makes a second guest | upstream | M2 | `TestN118_UIGuestNotNamed`, `TestSignInOutcomeNotes`, `TestN118_UIGuestIsTheSessions`, `TestN118_AddServerGuestLineNotSaved` | open, interim; found in the M2.3d2 spec review, 2026-12-09 |
 | N119 | What a `retry_after` wait covers: the request, the method, or the user | upstream | M2 | `TestN119_WaitHoldsItsRoomOnly` | open, interim; clarification needed; found in the M2.4a2 spec review, 2026-12-10 |
@@ -931,13 +931,14 @@ embed expires.
   `write_url`: with capability `edit`, delete the message and post it again as
   a new operation; without, stop with an error. Design §8.12.
   `/upload` and `send` (2026-12-06) do not delete and post again, so that a
-  caption is not posted twice: such an upload has failed. With `edit`, a
-  cleanup save leaves the write-less embed out; `/upload` shows a failure
-  row and a retry. Design §8.7, step 8.
+  caption is not posted twice: such an upload has failed. No save leaves the
+  write-less embed out (the user, 2026-12-30): the server drops it in time,
+  and a message left with no text and no file is deleted (M4.2a8). `/upload`
+  shows a failure row. Design §8.7, steps 8 and 9.
 - The user, 2026-12-29: trying a failed upload again always posts the file as
   a new message, so a retry does that here too, and the save that adds a
   new `upload` (N108), the interim until then, is not built (Design §8.7,
-  the note before step 8; M4.2a3).
+  step 8; the retry is M4.2a9).
 - Built (slice M4.2a2): a result with no `upload` embed, or one with no
   `write_url`, as a repeated one may be, ends the upload as failed
   (`safeget.ErrNoWriteURL`), with nothing dialed; the first result to come
@@ -1081,7 +1082,8 @@ network.
   (Design §8.7, §8.12): they publish local files.
 - Built (slice M4.2a1): the write of a file refuses a `write_url` that is not
   on the server's origin, with nothing dialed, and follows no redirect.
-  `write_origins`, `--write-origin` and the deletion are M4.2a3's.
+  `write_origins` and `--write-origin` are M5's (the user, 2026-12-30), and
+  the deletion is M4.2a8's.
 - Observed: aprond at `b9ca7aa` gives a `write_url` on its own origin, and
   takes the write (`TestIntegrationUploadWrite`, 2026-12-29). To observe: the
   demo and apron-go/11.
@@ -4045,19 +4047,18 @@ message sent with no caption is left with no text and no embed.
   no `upload` there, the limits it has no field for (a total per message, the
   time a write may take), and a message left empty by an upload that fails for
   another reason.
-- Interim: the client acts on the server's snapshot of the embed after the
-  write (§4.8.3), not on the `PUT` alone. When a failed upload, or a
-  `write_url` refused by origin (N23), would leave the message with no text
-  and no embed, the message is deleted (`message {message_id, room_id,
-  deleted: true}`, with `edit`); a message with a caption or another upload
-  is kept, with the failed embed removed by a full save. Without `edit`,
-  the server drops the embed when its write does not start in time
-  (§4.8.3), and an empty message stays; the failure row says so. A retry sends
-  the file again. The save rules (full saves, one at a time, `invalid_params`)
-  and the retry are in Design §8.7, steps 7–9.
+- Interim: the client acts on the server's snapshot of the embed, not on the
+  `PUT` alone. When a failed upload, or a `write_url` refused by origin (N23),
+  would leave the message with no text and no embed, the message is deleted
+  (`message {message_id, room_id, deleted: true}`, with `edit`; M4.2a8); for
+  one with a caption nothing is sent, as the server takes the file's card away
+  (the user, 2026-12-30). Without `edit` an empty message stays; the failure
+  row says why the file was not sent. Trying again posts the file as a new
+  message (M4.2a9). Design §8.7, steps 7–9.
 - Built (slice M4.2a1): the limits of `ext:media` `upload` are read; the
   most specific pattern that matches the type decides, alone. The look before
-  each write came with M4.2a2 (below); the rest of the interim is M4.2a3.
+  each write came with M4.2a2 (below); the deletion of an
+  emptied message is M4.2a8's.
 - Malformed limits, on which `ext:media` says nothing (slice M4.2a1): a
   pattern that is no type, `type/*` or `*/*` is passed over, and where only
   such ones are given there are no limits. So `"upload": {}` takes no file,
@@ -4068,8 +4069,8 @@ message sent with no caption is left with no text and no embed.
   limit for their pattern; of two patterns that differ only in case, the
   smaller limit counts.
 - The user, 2026-12-29: trying again always posts the file as a new message,
-  so a retry adds no `upload` to the message by a save (Design §8.7, the
-  note before step 8; M4.2a3).
+  so a retry adds no `upload` to the message by a save (Design §8.7, step 8;
+  M4.2a9).
 - Built (slice M4.2a2): the newest `server` frame's limits are looked at
   again before each write of a message with a file, and before the join of
   one that joins first. One that no longer fits fails with the limits' error
@@ -4088,7 +4089,7 @@ message sent with no caption is left with no text and no embed.
 - Tests: `TestN106_UploadLimits`, `TestN106_UploadLimitsMalformed`
   (`internal/proto`), `TestN106_LimitsBeforeTheWrite` (`internal/client`),
   `TestN106_UploadWriteFails` (`internal/ui`); none yet for the message left
-  empty (M4.2a3).
+  empty (M4.2a8).
 - Observed (aprond source at `3b08304`): `413` with `This upload is
   limited to N bytes` (20 MiB by default, and a total per message); a
   message emptied by a failed write is published again with no embed and
@@ -4106,12 +4107,10 @@ save is a `message` request. But §4.4's only example result of a save is
 
 - Question (observe): does the result of a save that adds an `upload`
   carry its `write_url`?
-- Interim: a retry and the N18 path use such a save (Design §8.7, steps 8–9).
-  If its result has no `write_url`, the embed it added is removed again and the
-  retry falls back to a new message without the caption.
-- The user, 2026-12-29: trying a failed upload again always posts a new
-  message, so no save that adds an `upload` is built, and the interim falls
-  away with M4.2a3 (Design §8.7, the note before step 8).
+- Interim: no such save is sent. Trying a failed upload again, or one whose
+  result had no `write_url` (N18), always posts a new message (the user,
+  2026-12-29; Design §8.7, step 8; built with M4.2a9). The earlier interim, a
+  save that adds the embed again, is dropped.
 - Observed: aprond source at `3b08304` takes the same path for a new
   message and a save (`aprond/messages.go`), so yes. To observe: the demo
   and apron-go/11.
@@ -4128,11 +4127,21 @@ exactly one time. It then publishes a snapshot". It does not say whether a
 - Question (upstream, clarification needed): is an aborted `PUT` a failed
   write, published at once without the embed? Is there an upper bound for
   "in time"?
-- Interim: wait for the snapshot (Design §8.7, step 7): the row says
-  `waiting for the server…`; when the request headers were never written,
-  the client removes the embed itself with `edit`. `send` waits 30 s.
-  aprond's source has a 5-minute start limit.
-- Tests: none yet (M4).
+- Interim: no row waits for the snapshot: a write ends as its `PUT` does (the
+  user, 2026-12-30; Design §8.7, steps 6 and 7). A cancel ends the request
+  (the connection is closed with the body unfinished) and the client sends
+  nothing else (M4.2a3): the message and its caption stay, and the card goes
+  when the server's snapshot takes it away. A snapshot that shows the file
+  after all takes its failure row away, and a message left with no text and no
+  file is deleted (M4.2a8). `send` waits 30 s. aprond's source has a 5-minute
+  start limit.
+- Code: `internal/client/upload.go` (`CancelUpload`).
+- Observed: aprond at `b9ca7aa` publishes the message again, without the
+  embed, once a `PUT` cancelled in the middle of its body ends
+  (`TestN109_CancelAgainstAprond`, 2026-12-30). To observe: the demo, and a
+  cancel before the request headers are written.
+- Tests: `TestN109_CancelSendsNothing` (`internal/client`),
+  `TestN109_CancelAgainstAprond` (`-tags integration`).
 
 ### N110. A `status` request's `{}` without the `status` notification (§4.5.3)
 
@@ -4593,6 +4602,8 @@ return cr|lf` or `/add-server` can never be reached from this client.
   capabilities: never sent as a `command`, since a local path must not
   reach the server (`TestN116_UploadIsLocal`); a server's own `/upload`
   cannot be reached from the input, and `//upload` sends a message.
+  A path that `Tab` completes in it (M4.2a5) is read from this machine
+  alone, and nothing of it is sent (`TestN116_CompletedPathStaysLocal`).
   `/notify` is kept back until M4, never sent. A `\n` on a one-line command
   runs it as Enter does (design §8.3). This is for lines the
   user types: a command that comes from a server, as a button of an
@@ -4648,7 +4659,8 @@ return cr|lf` or `/add-server` can never be reached from this client.
   `internal/ui/serverpanel.go` (`logCommandLine`), `TestN116_LogIsLocal`;
   `internal/ui/prefs.go` (`prefsLine`), `TestN116_PrefsIsLocal`;
   `internal/ui/openread.go` (`refreshLine`), `TestN116_RefreshIsLocal`;
-  `internal/ui/upload.go` (`uploadLine`), `TestN116_UploadIsLocal`.
+  `internal/ui/upload.go` (`uploadLine`), `TestN116_UploadIsLocal`;
+  `internal/ui/completion_path.go`, `TestN116_CompletedPathStaysLocal`.
 
 ### N117. A confirmed post to no room, or to a room gone since (§3.5.1)
 

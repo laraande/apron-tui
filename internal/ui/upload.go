@@ -29,6 +29,14 @@ import (
 // in a command of its own.
 type Files struct {
 	Open func(path string) (*sendfile.File, error)
+	// List is sendfile.List with what it is told of the machine, for Tab in
+	// the path (slice M4.2a5); it may block, and runs in a command of its
+	// own. Folder names a folder as the list does (sendfile.FolderName),
+	// without touching the disk, and Home says that the home directory is
+	// known.
+	List   func(folder string) (sendfile.Listing, error)
+	Folder func(folder string) string
+	Home   bool
 }
 
 // uploadLook is the one /upload under way, from Enter to the question's
@@ -71,8 +79,13 @@ type uploadNote struct {
 type uploadFailure struct {
 	// row is its red row (uploadfail.go); forced: it is said also where the
 	// row is on screen (M4.2a7, B13).
-	row      *failedUpload
-	forced   bool
+	row    *failedUpload
+	forced bool
+	// cancel holds what is said of a cancelled write after its name (M4.2a3,
+	// B7, B8), "" for a failure: it has no row. cancelShort is that in a bar
+	// too narrow for it, "" where it always fits.
+	cancel, cancelShort string
+
 	ref      roomRef
 	name     sanitize.Safe
 	room     sanitize.Safe
@@ -116,40 +129,10 @@ func parseUpload(line []rune) (path, caption string, at int, why string) {
 		i++
 	}
 	var b strings.Builder
-	quote := rune(0)
-word:
-	for ; i < len(line); i++ {
-		r := line[i]
-		switch {
-		case quote == '\'':
-			if r == '\'' {
-				quote = 0
-				continue
-			}
-		case quote == '"':
-			if r == '"' {
-				quote = 0
-				continue
-			}
-			if r == '\\' && i+1 < len(line) && (line[i+1] == '"' || line[i+1] == '\\') {
-				i++
-				r = line[i]
-			}
-		case r == '\'' || r == '"':
-			quote = r
-			continue
-		case r == '\\':
-			if i+1 == len(line) {
-				return "", "", none, uploadOpenEsc
-			}
-			i++
-			r = line[i]
-		case r == ' ' || r == '\t' || strings.ContainsRune(pathBreaks, r):
-			break word
-		}
-		b.WriteRune(r)
-	}
+	i, quote, esc := readWord(line, i, func(r rune, _ int, _ bool) { b.WriteRune(r) }, func(int) {})
 	switch {
+	case esc:
+		return "", "", none, uploadOpenEsc
 	case quote != 0:
 		return "", "", none, uploadOpenQuote
 	case b.Len() == 0:
@@ -161,6 +144,49 @@ word:
 		caption = strings.TrimSpace(string(line[i:]))
 	}
 	return b.String(), caption, at, ""
+}
+
+// readWord reads the word of line from rune i as a shell reads it, for
+// parseUpload and for Tab in the path (pathWord): take gets each rune read,
+// where it is in line and whether a `\` took it, and quoted each place where
+// a quote opens or closes. end is where the word ends, quote the one still
+// open there, and esc reports a `\` with nothing after it, outside quotes.
+func readWord(line []rune, i int, take func(r rune, at int, escaped bool), quoted func(at int)) (end int, quote rune, esc bool) {
+	for ; i < len(line); i++ {
+		r, escaped := line[i], false
+		switch {
+		case quote == '\'':
+			if r == '\'' {
+				quote = 0
+				quoted(i)
+				continue
+			}
+		case quote == '"':
+			if r == '"' {
+				quote = 0
+				quoted(i)
+				continue
+			}
+			if r == '\\' && i+1 < len(line) && (line[i+1] == '"' || line[i+1] == '\\') {
+				i++
+				r, escaped = line[i], true
+			}
+		case r == '\'' || r == '"':
+			quote = r
+			quoted(i)
+			continue
+		case r == '\\':
+			if i+1 == len(line) {
+				return len(line), 0, true
+			}
+			i++
+			r, escaped = line[i], true
+		case r == ' ' || r == '\t' || strings.ContainsRune(pathBreaks, r):
+			return i, 0, false
+		}
+		take(r, i, escaped)
+	}
+	return i, quote, false
 }
 
 // captionAt is the rune of draft d, a /upload line, where its caption may
@@ -376,6 +402,10 @@ func (m *Shell) uploadLooked(msg uploadLookedMsg) tea.Cmd {
 		if errors.Is(msg.err, sendfile.ErrNotFound) {
 			m.notice.short = sanitize.Line("not found: " + l.typed) // B7
 		}
+		var folder *sendfile.OwnFolderError
+		if errors.As(msg.err, &folder) {
+			m.notice.short = sanitize.Line(folder.Short())
+		}
 		return cmd
 	}
 	if why := m.uploadLimits(l.ref.srv, msg.file); why != nil {
@@ -589,13 +619,16 @@ func (m *Shell) uploading() int {
 
 // uploadEvent takes the writes of server i's outbox event: those that run,
 // and those that ended, the failed ones to get a red row and to be said
-// (B18; M4.2a7). The notes of entries that are gone, with no write, go, as
+// (B18; M4.2a7), the cancelled ones to be said alone (M4.2a3, B7). The notes of entries that are gone, with no write, go, as
 // pruneReplies does.
 func (m *Shell) uploadEvent(i int, ev client.OutboxChanged) {
 	s := &m.servers[i]
 	var failed []*failedUpload
 	for _, u := range ev.Uploaded {
-		if u.Err != nil {
+		switch {
+		case u.Cancelled:
+			m.uploadCancelled(u)
+		case u.Err != nil:
 			failed = append(failed, m.uploadFailed(i, u))
 		}
 	}
@@ -638,13 +671,24 @@ func (m *Shell) dropUploads(i int, old *client.Session) {
 	}
 }
 
+// uploadCancelled keeps the words of the end of a write the user cancelled
+// until they are said (M4.2a3, B7, B8): cancelled, however it ended, but for
+// a 2xx.
+func (m *Shell) uploadCancelled(u client.UploadEnd) {
+	f := uploadFailure{name: uploadName(u.Name), cancel: " cancelled"}
+	switch {
+	case u.Err == nil:
+		f.cancel, f.cancelShort = " was sent before the cancel", " sent before the cancel"
+	case u.Taken && (errors.Is(u.Err, context.Canceled) || errors.Is(u.Err, safeget.ErrNoAnswer)):
+		f.cancel, f.cancelShort = " cancelled, but the server may have it already", " cancelled; may be sent"
+	}
+	m.unsaid = append(m.unsaid, f)
+}
+
 // uploadFailed keeps the words of a write that failed until they are said,
 // and gives its red row (M4.2a7).
 func (m *Shell) uploadFailed(i int, u client.UploadEnd) *failedUpload {
-	f := uploadFailure{ref: roomRef{i, u.RoomID}, name: sanitize.LineCells(u.Name, sanitize.MaxLineWidth), noAnswer: errors.Is(u.Err, safeget.ErrNoAnswer)}
-	if f.name.Width() == 0 {
-		f.name = sanitize.Line("the file")
-	}
+	f := uploadFailure{ref: roomRef{i, u.RoomID}, name: uploadName(u.Name), noAnswer: errors.Is(u.Err, safeget.ErrNoAnswer)}
 	if n := m.uploadNotes[replyCopyKey{i, u.Key}]; n != nil {
 		f.room = n.room // as it was at the yes
 	} else if u.RoomID != "" {
@@ -672,20 +716,30 @@ func (m *Shell) uploadFailed(i int, u client.UploadEnd) *failedUpload {
 
 // sayUploadsFailed says the writes that failed, the last one's words, once
 // no question is open (B18, B22). One whose red row is on screen then is
-// left to the row, and not counted (M4.2a7, B12).
+// left to the row, and not counted (M4.2a7, B12). With none to say, the last
+// cancelled write's end is said (M4.2a3, B9).
 func (m *Shell) sayUploadsFailed() tea.Cmd {
 	if len(m.unsaid) == 0 || m.confirm != nil {
 		return nil
 	}
 	var say []uploadFailure
+	var cancel uploadFailure
 	for _, f := range m.unsaid {
-		if f.forced || !m.failShown(f.row) {
+		switch {
+		case f.cancel != "":
+			cancel = f
+		case f.forced || !m.failShown(f.row):
 			say = append(say, f)
 		}
 	}
 	m.unsaid = nil
 	if len(say) == 0 {
-		return nil
+		if cancel.cancel == "" {
+			return nil
+		}
+		cmd := m.sayCancelled(cancel)
+		m.failSaid = m.notice // the editor's words wait for it too
+		return cmd
 	}
 	f := say[len(say)-1]
 	room, to := sanitize.Safe{}, ""
@@ -701,6 +755,25 @@ func (m *Shell) sayUploadsFailed() tea.Cmd {
 		return first + file + failed + to + room + ": " + reason
 	}, f.name, room)
 	m.failSaid = m.notice // the editor's words wait for it (M4.1d2, B19)
+	return cmd
+}
+
+// sayCancelled says the end of a cancelled write. In a bar too narrow for the
+// words beside the least of the name, their short form is said: that the server
+// may have the file must show (M4.2a3, B9).
+func (m *Shell) sayCancelled(f uploadFailure) tea.Cmd {
+	cmd := m.sayFile(func(file, _ string) string { return file + f.cancel }, f.name, sanitize.Safe{})
+	if f.cancelShort == "" {
+		return cmd
+	}
+	long := m.notice.narrow
+	m.notice.narrow = func(cells int) sanitize.Safe {
+		if s := long(cells); s.Width() <= cells {
+			return s
+		}
+		avail := cells - sanitize.StringWidth(f.cancelShort)
+		return sanitize.Line(cutName(f.name, max(avail, 4)) + f.cancelShort)
+	}
 	return cmd
 }
 

@@ -251,11 +251,24 @@ func TestOpenOwnFilesCannotBeTold(t *testing.T) {
 		}
 		return err
 	}
+	refused := func(name string, err error, want string) {
+		t.Helper()
+		if !errors.Is(err, ErrCantTell) || err.Error() != want {
+			t.Errorf("%s: %v, want %q", name, err, want)
+		}
+	}
+	// With no directory named there is no folder to name.
 	cantTell := func(name string, err error) {
 		t.Helper()
-		if !errors.Is(err, ErrCantTell) || err.Error() != "can't tell if "+file+" is one of apron-tui's own files" {
-			t.Errorf("%s: %v", name, err)
-		}
+		refused(name, err, "can't tell if "+file+" is one of apron-tui's own files")
+	}
+	cantRead := func(name string, err error, folder string) {
+		t.Helper()
+		refused(name, err, "can't send any file: can't read "+folder+": permission denied")
+	}
+	tooMany := func(name string, err error, folder string) {
+		t.Helper()
+		refused(name, err, "can't send any file: too many files in "+folder+" (limit 10,000)")
 	}
 	t.Run("unreadable", func(t *testing.T) {
 		if os.Geteuid() == 0 {
@@ -268,14 +281,14 @@ func TestOpenOwnFilesCannotBeTold(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer func() { _ = os.Chmod(d+"/closed/inner", 0o700) }()
-		cantTell("a directory", open(d+"/closed"))
+		cantRead("a directory", open(d+"/closed"), d+"/closed/inner")
 		// Readable, but what is in it can't be looked at.
 		write(t, d+"/listed/f", "x")
 		if err := os.Chmod(d+"/listed", 0o400); err != nil {
 			t.Fatal(err)
 		}
 		defer func() { _ = os.Chmod(d+"/listed", 0o700) }()
-		cantTell("an entry", open(d+"/listed"))
+		cantRead("an entry", open(d+"/listed"), d+"/listed")
 	})
 	t.Run("not named", func(t *testing.T) {
 		write(t, d+"/named/f", "")
@@ -294,9 +307,9 @@ func TestOpenOwnFilesCannotBeTold(t *testing.T) {
 		}
 		// Counted over all the directories: only the sum is past the limit.
 		write(t, d+"/one/f", "")
-		cantTell("too many in two", open(many, d+"/one"))
+		tooMany("too many in two", open(many, d+"/one"), many)
 		write(t, many+"/more", "")
-		cantTell("too many", open(many))
+		tooMany("too many", open(many), many)
 		// The listing stops at the first entry past the limit, however many
 		// come after it.
 		for i := range 300 {

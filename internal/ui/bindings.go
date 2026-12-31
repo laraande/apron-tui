@@ -399,7 +399,7 @@ var bindings = []row{
 	// d on an unsent message drops it (slice M4.1a1, B11); on your own it
 	// asks first, then deletes it (slice M3.5a3, B8), which the help lists
 	// only for a server that lists edit.
-	{act: actDelete, name: "Delete", keys: []binding{always("d", inSelection)}, works: true, help: "Discard unsent message or upload", cap: "edit", capHelp: "Delete your message"},
+	{act: actDelete, name: "Delete", keys: []binding{always("d", inSelection)}, works: true, help: "Discard unsent or cancel upload", cap: "edit", capHelp: "Delete your message"},
 	// e on an unsent message (slice M2.3b2): elsewhere it does nothing but
 	// on your own message, which it edits (slice M3.5a2).
 	{act: actEditPost, name: "Edit and resend", keys: []binding{always("e", inSelection)}, works: true, help: "Edit unsent message", cap: "edit", capHelp: "Edit your message"},
@@ -495,7 +495,7 @@ var bindings = []row{
 	{act: actHistory, name: "Input history", keys: []binding{always("ctrl+r", inInput)}, works: true},
 	// The completion popup (slice M3.1c1, B14): Tab opens it on a word it
 	// completes; its own keys are compKey's, before the table.
-	{act: actComplete, name: "Complete", keys: []binding{always("tab", inInput)}, works: true, help: "Open the list, on a /, #, @ or : word"},
+	{act: actComplete, name: "Complete", keys: []binding{always("tab", inInput)}, works: true, help: "Open the list, on a /, #, @ or : word or a path"},
 	{act: actCompleteMove, name: "Complete", keys: []binding{always("up", inComplete), always("down", inComplete), always("ctrl+p", inComplete), always("ctrl+n", inComplete), always("tab", inComplete), extra("shift+tab", inComplete)}, works: true, help: "Move in the list"},
 	{act: actCompleteChoose, name: "Complete", keys: []binding{always("enter", inComplete)}, works: true, help: "Choose; most commands without words run"},
 	{act: actCompleteClose, name: "Complete", keys: []binding{always("esc", inComplete)}, works: true, help: "Close the list, the text stays"},

@@ -199,7 +199,7 @@ func (m *Shell) escThenKey(msg tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	m.escape()
-	if it := m.selItem(); msg.String() == "alt+d" && (m.selOut() != nil || it != nil && it.lost != nil) {
+	if it := m.selItem(); msg.String() == "alt+d" && (m.selOut() != nil || it != nil && it.uploadGoes()) {
 		// A shell's "delete the word" must not cost an unsent message
 		// (M4.1a1, B21).
 		return nil
@@ -283,7 +283,7 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		// /create-private, /thread, /leave, /rename, /topic, /invite, /remove, /upload), run from the input
 		// (input.go).
 	case actComplete:
-		m.compTab()
+		return m.compTab(), true
 	case actCompleteMove, actCompleteChoose, actCompleteClose:
 		// The popup's keys (compKey); nothing elsewhere.
 	case actRedraw:

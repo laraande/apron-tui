@@ -1,11 +1,15 @@
 // Package sendfile is what /upload does with a file before it is sent
 // (docs/DESIGN.md §8.7, "Sending a file", step 1): the file is opened once
 // and checked, and its media type is named. It refuses a file that is not
-// regular, and one of apron-tui's own, which hold the account token. It
-// imports only internal/safeopen.
+// regular, and one of apron-tui's own, which hold the account token. It also
+// lists a folder for Tab in the path (List, §8.8). It imports only
+// internal/safeopen.
 //
 // The errors hold the path as it was typed: the caller sanitizes them, as
-// any text, before they are drawn (docs/briefs/M4.2a1.md, B6).
+// any text, before they are drawn (docs/briefs/M4.2a1.md, B6). An
+// OwnFolderError holds instead the path of a folder of apron-tui's own, or
+// of something in it, whose names come from the disk: it is sanitized the
+// same way.
 package sendfile
 
 import (
@@ -40,6 +44,55 @@ var (
 // maxEntries is the most entries looked at under apron-tui's own
 // directories: past it, whether a file is one of them is not told (B4).
 const maxEntries = 10000
+
+// errTooMany: the listing passed maxEntries.
+var errTooMany = &refusal{"too many files", ErrCantTell}
+
+// OwnFolderError is the refusal of a file, through no fault of its own, where
+// a folder of apron-tui's own stops the check of every file (B4). It matches
+// ErrCantTell.
+type OwnFolderError struct {
+	Folder string // as it is shown, not sanitized
+	Err    error  // why it can't be read; nil: it holds too many files
+}
+
+func (e *OwnFolderError) Error() string {
+	const none = "can't send any file: "
+	if e.Err == nil {
+		// The limit is maxEntries (TestTooManyWordsGiveTheLimit).
+		return none + "too many files in " + e.Folder + " (limit 10,000)"
+	}
+	var errno syscall.Errno
+	why := e.Err.Error()
+	if errors.As(e.Err, &errno) {
+		why = errno.Error()
+	}
+	return none + e.Short() + ": " + why
+}
+
+// Short is the words for where Error's don't fit whole.
+func (e *OwnFolderError) Short() string {
+	if e.Err == nil {
+		return "too many in " + e.Folder
+	}
+	return "can't read " + e.Folder
+}
+
+// Unwrap makes e match ErrCantTell.
+func (e *OwnFolderError) Unwrap() error { return ErrCantTell }
+
+// Tilde is path with the home directory at its start as ~, by whole path
+// parts; an unknown home ("") or "/" shortens nothing.
+func Tilde(home, path string) string {
+	if home == "" || filepath.Clean(home) == "/" {
+		return path
+	}
+	// The home may end in a slash, as $HOME can.
+	if rest, ok := strings.CutPrefix(path, filepath.Clean(home)+string(filepath.Separator)); ok {
+		return filepath.Join("~", rest)
+	}
+	return path
+}
 
 // Env is what Open is told of the machine and of apron-tui.
 type Env struct {
@@ -116,6 +169,11 @@ func open(typed string, env Env, h hooks) (*File, error) {
 		if errors.Is(err, ErrOwn) {
 			return nil, &refusal{typed + " is one of apron-tui's own files", ErrOwn}
 		}
+		var folder *OwnFolderError
+		if errors.As(err, &folder) {
+			folder.Folder = Tilde(env.Home, folder.Folder)
+			return nil, folder
+		}
 		return nil, &refusal{"can't tell if " + typed + " is one of apron-tui's own files", ErrCantTell}
 	}
 	if fi.Size() == 0 {
@@ -178,8 +236,9 @@ func openRefusal(typed, abs, host string, err error) error {
 }
 
 // ownFile says whether the opened file is one of apron-tui's own (B3): nil
-// it is not, ErrOwn it is, ErrCantTell that can't be told (B4). abs is the
-// typed path made absolute, real the descriptor's.
+// it is not, ErrOwn it is; that can't be told (B4): an *OwnFolderError, or
+// ErrCantTell where there is no folder to name. abs is the typed path made
+// absolute, real the descriptor's.
 func ownFile(fi fs.FileInfo, abs, real string, own []string) error {
 	if len(own) == 0 || slices.Contains(own, "") {
 		return ErrCantTell // the caller doesn't know them
@@ -202,8 +261,18 @@ func ownFile(fi fs.FileInfo, abs, real string, own []string) error {
 		}
 	}
 	w := walk{file: fi, seen: map[[2]uint64]bool{}}
+	// The one with the most entries counted is named for too many.
+	fullest, most := "", 0
 	for _, dir := range own {
-		if err := w.root(dir); err != nil {
+		before := w.entries
+		err := w.root(dir)
+		if n := w.entries - before; n > most {
+			fullest, most = dir, n
+		}
+		if errors.Is(err, errTooMany) {
+			return &OwnFolderError{Folder: fullest}
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -225,7 +294,7 @@ func (w *walk) root(dir string) error {
 	case gone(err):
 		return nil
 	case err != nil:
-		return ErrCantTell
+		return &OwnFolderError{dir, err}
 	}
 	if err := w.look(dir, fi); err != nil {
 		return err
@@ -266,14 +335,14 @@ func (w *walk) list(dir string) error {
 	case gone(err):
 		return nil
 	case err != nil:
-		return ErrCantTell
+		return &OwnFolderError{dir, err}
 	}
 	defer d.Close()
 	for {
 		entries, err := d.ReadDir(256)
 		for _, e := range entries {
 			if w.entries++; w.entries > maxEntries {
-				return ErrCantTell
+				return errTooMany
 			}
 			if err := w.entry(dir + "/" + e.Name()); err != nil {
 				return err
@@ -283,23 +352,30 @@ func (w *walk) list(dir string) error {
 		case errors.Is(err, io.EOF) || gone(err):
 			return nil
 		case err != nil:
-			return ErrCantTell
+			return &OwnFolderError{dir, err}
 		}
 	}
 }
 
 func (w *walk) entry(path string) error {
+	at := path // what an error names
 	fi, err := os.Lstat(path)
-	if err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+	switch {
+	case errors.Is(err, fs.ErrPermission):
+		// The folder can't be looked into. Any other error is the entry's
+		// own, as a dead mount's.
+		at = path[:max(strings.LastIndexByte(path, '/'), 0)]
+	case err == nil && fi.Mode()&fs.ModeSymlink != 0:
 		// A symlink counts as what it points to; one that leads nowhere,
-		// or around, is passed over.
+		// or around, is passed over. One whose target can't be looked at
+		// is named itself.
 		fi, err = os.Stat(path)
 	}
 	switch {
 	case gone(err):
 		return nil
 	case err != nil:
-		return ErrCantTell
+		return &OwnFolderError{at, err}
 	}
 	return w.look(path, fi)
 }

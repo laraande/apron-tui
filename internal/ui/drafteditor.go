@@ -85,7 +85,7 @@ func (m *Shell) sayLater(w barWords) { m.editorSay = &editorWords{barWords: w} }
 
 // sayEditor says the words of a return: once no question is open, in place
 // of the answer's own words (B8), and once those of an upload that failed
-// are gone (B19). Where apron-tui is ending they are not said, and the file
+// or was cancelled are gone (B19). Where apron-tui is ending they are not said, and the file
 // stays (B16). While another editor is asked for or runs they wait too: its
 // text may take this one's place in Ctrl+Y, and this one's file then stays.
 func (m *Shell) sayEditor() tea.Cmd {
@@ -165,6 +165,7 @@ func (m *Shell) openDraftEditor() tea.Cmd {
 	if p == nil || p.Draft == nil || m.draftJob != nil {
 		return nil
 	}
+	m.closePath() // M4.2a5, B4: drawn or not
 	if m.compShown() {
 		m.comp.closed = true // B4
 	}
