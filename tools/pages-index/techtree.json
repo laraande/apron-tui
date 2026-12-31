@@ -404,7 +404,7 @@
    "benefit": "Get a notification on your phone or Mac when someone needs you.",
    "covers": ["M4.x"],
    "feature": "notifications",
-   "stated": {"preferences": "PLAN.md M2.2h: the setting side of M4's mutes", "commands": "PLAN.md M3.1b2: /notify kept back until M4", "members": "PLAN.md \"Next\", M4.x: the member list comes first"}
+   "stated": {"preferences": "PLAN.md M2.2h: the setting side of M4's mutes", "commands": "PLAN.md M3.1b2: /notify kept back until M4", "members": "PLAN.md \"Two lanes\": the member list comes first"}
   },
   {
    "id": "members",
@@ -412,8 +412,7 @@
    "lane": "rooms",
    "icon": "people",
    "benefit": "See who is in a room, who is around, and what the room is for.",
-   "covers": ["M4.x"],
-   "feature": "member list",
+   "covers": ["M4.4"],
    "inferred": ["manage", "presence"]
   },
   {

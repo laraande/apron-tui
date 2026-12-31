@@ -13,6 +13,6 @@
 - **Why later:** much later than M4, and it holds up nothing there (the
   user, 2026-12-31). It gathers what other commands show, so those come
   first.
-- **When:** after the member list and `/topic`'s view (M4.x).
+- **When:** after the member list and `/topic`'s view (M4.4).
 - **Done when:** `/room` shows what its agreed mockup shows, at phone
   width too, with goldens, a hand-check scenario and a hostile-data test.

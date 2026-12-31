@@ -79,10 +79,10 @@ merged. This order, not the tables', is the build order:
 - **Input:** M4.1c, M4.1d1, M4.1d2, M4.2a5.
   Then, in the same lane, **Pictures:** M4.3a, M4.3a2, M4.3b.
   Then, in the same lane (the user, 2026-12-31), **Member list**, the lane's
-  next work, then **Notifications**, then **First release**: the release
-  workflow with the first release candidate, and on in the order that "Next"
-  gives at "The first release". The member list and notifications are parts of
-  M4.x: each is sliced, and its slices agreed, before it starts.
+  next work: M4.4a1, M4.4a2, M4.4b1, M4.4b2. Then **Notifications**, then
+  **First release**: the release workflow with the first release candidate, and
+  on in the order that "Next" gives at "The first release". Notifications are
+  part of M4.x: they are sliced, and the slices agreed, before they start.
 
 M4.3a needs nothing from M4.2b and is built beside it. M4.3b is never in
 progress at the same time as the part of M4.2b that puts several files on
@@ -114,8 +114,8 @@ The checks and the build runs also got faster in those days, so the lanes
 are not the only cause.
 
 M4.3's rows stay under "Planned", with their Status kept there, until M4.2
-is done, and the agreed slices of the member list and of notifications go
-under a "Planned" heading too: the site's plan page shows one increment's
+is done. M4.4's are under a "Planned" heading too, and so will be the agreed
+slices of notifications: the site's plan page shows one increment's
 slices, and its tech tree says that M4.2 is built first, since it doesn't
 know the lanes: this section holds.
 
@@ -154,7 +154,8 @@ and adds something the user can run or check.
 | **M4.1** | Editing the input: word keys, `Home` and `End`; lines broken between words, `Up` and `Down` by the rows on screen; undo, and the text in your editor — sliced | Fix a word in the middle of a long message without retyping it | done |
 | **M4.2** | Sending files: `/upload`, then a picture dropped or pasted into the terminal — sliced | Drop a screenshot on the terminal, type a caption, press `Enter` | in progress |
 | **M4.3** | Pictures without a key: shared pictures downloaded, or shown in the room, by themselves; a setting, off by default — sliced | Turn it on, and a picture a friend shares shows in the room by itself | done |
-| **M4.x** | In this order: member list + status, with room descriptions; notifications; append embeds, with `actions` embeds; VT pre-filter + terminal embeds — sliced | Each feature as it lands | next |
+| **M4.4** | The member list, with status and roles, and a room's topic: `/topic` shows it, and so does joining — sliced | `/members` shows who is in the room and who is around | next |
+| **M4.x** | In this order: notifications; append embeds, with `actions` embeds; VT pre-filter + terminal embeds — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `write_origins`, its first key, for `pipe`, `send` and `/upload` (the last moved from M4.2a3, the user, 2026-12-30; a server reached by `ws://` from another machine takes no file, also with an `https` origin listed) | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
 | **M7** | Pi performance and compatibility: M5's owed Pi checks moved here, and the time budgets measured on the Pi 5 in rex, driven by M6's load mode (see Next) — sliced | Run the load scenarios on the Pi; each budget's number is in its PR | next |
@@ -995,6 +996,18 @@ What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
 | **M4.3a2** your own network | Right after a and before b, a slice of its own, split off by a's brief's size stop (agreed, the user, 2026-12-30). Pictures at the other addresses that a server lists load by themselves too, but for those on your own network, which are not contacted, wait for `p` and say `your network` on the card: decision 8, and B1 to B11 of `docs/briefs/M4.3a2.md`. It takes the sentence `For now only pictures at the chat server's own address.` out of the setting's text again (the user, 2026-12-30), and the guides say what loads | the rest of item 21's change under `download` | done; brief `docs/briefs/M4.3a2.md`; closes item 21's change for listed addresses | #799 |
 | **M4.3b** `show` | After a, never beside the part of M4.2b that puts several files on screen. Pictures that open by themselves, the ones you closed, and the rows kept free. The same mockup, decisions 6 and 7 | changes M3's item 21: a picture opens without `p` | done; brief `docs/briefs/M4.3b.md`; closes item 21's change for pictures that open without `p` | #803 |
 
+## Planned: M4.4, the member list and the topic
+
+What was decided is under "Next", at M4.4. "Two lanes" says when each is built.
+The mockup for all four is `docs/mockups/m4.4-members.html`.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M4.4a1** the list | `/members` opens the people of the room in view: by status, then by name; one row for a person, with roles, status and when they were last seen; look-alike IDs marked; `200 of 3214` where the server cut the list; those who wrote in the room where it sends none; kept up to date while open. The client keeps the status, roles and `seen` of other people for it. Its first commit moves the members block of `(*Store).applyDelivery` to `applyMembers`, with no change in what it does. If the brief comes out over about 800 lines, what the client keeps becomes a slice before it. Decisions 1, 2 and 7 | item 9 (`/members`); item 14 (the session fixtures); M3's item 6 (the member list's look-alike mark) [V-S-3] | next | |
+| **M4.4a2** using the list | After a1. `/` finds a person; `Enter` or a second tap opens a menu: mention, copy the ID, remove from the room, which asks first; under 60 columns a tap on the room's name in the top line opens the list. Decisions 3, 4 and 5 | extends item 9 | planned | |
+| **M4.4b1** `/topic` | After a2. `/topic` alone shows the room's topic, all of it, in a view of its own; `/topic -delete` clears it, which `/topic` alone did until then (a breaking change); `/topic <text>` sets it, as before | item 12 (the room's description) | planned | |
+| **M4.4b2** the topic on joining | After b1. When you join from this apron-tui, a line under the messages says so, with the number of people and at most three rows of the topic. Decision 6 | extends item 12 | planned | |
+
 ## Next
 
 - **M4.2**, sending files, is in "Now" above; M4.1 is done. The order of the
@@ -1008,7 +1021,7 @@ What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
   `apron-tui`, and the OAuth `client_id` stays `io.github.laraande.apron-tui`
   (the user, 2026-12-31). The order, where 2, 3 and 4 are a pull request each,
   and 6 has two, the formula's and then the README's:
-  1. the member list and status, then notifications (M4.x);
+  1. the member list and the topic (M4.4), then notifications (M4.x);
   2. the release workflow, with the third-party notices, then the tag
      `v0.1.0-rc.1`, a GitHub pre-release. A later candidate is tagged when the
      user wants one;
@@ -1059,12 +1072,30 @@ What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
   as today, and the memory limits hold (D§4.6). What says that nothing is
   fetched before a key changes with it: D§8.10, D§9.5, D§12's criterion on it,
   and the guide.
-- **M4.x** Member list and status, with room descriptions; notifications;
-  append embeds, with `actions` embeds; VT pre-filter and terminal embeds.
-  They are built in this order (the user, 2026-12-31; "The first release",
-  above). There is no mockup of the member list or of notifications yet. The
-  member list's slices take the split of `(*Store).applyDelivery`
+- **M4.4** The member list and the topic. A part of M4.x until its slices were
+  agreed (the user, 2026-12-31), and built before the rest of it. The mockup,
+  `docs/mockups/m4.4-members.html`, has seven decisions, agreed the same day,
+  and the smaller rules that go with them:
+  - who is here first (online, idle, do not disturb), then those whose status
+    is not known, then who is offline; by name in each;
+  - one row for a person; under 60 columns the list takes the whole screen;
+  - `/` finds a person, and the letters stay keys;
+  - `Enter` on a person opens a menu: mention, copy the ID, remove;
+  - `/members` opens the list, and so does a tap on the room's name in the
+    top line, under 60 columns; no key does;
+  - the topic shows in the room when you join it, and only when you join from
+    this apron-tui: not when someone adds you or you join elsewhere;
+  - everyone the server sent is listed, also in a long list.
+
+  The list shows people only. A room's topic, its `description`, was to stand
+  above them; it gets its own command instead: `/topic` alone shows it, where
+  until then it clears it, and `/topic -delete` clears it, as in irssi. Four
+  slices, agreed the same day, all before notifications: **a1**, **a2**,
+  **b1** and **b2**, above. a1 takes the split of `(*Store).applyDelivery`
   (`docs/backlog/any-time/named-steps-in-four-long-functions.md`).
+- **M4.x** Notifications; append embeds, with `actions` embeds; VT pre-filter
+  and terminal embeds. They are built in this order (the user, 2026-12-31;
+  "The first release", above). There is no mockup of notifications yet.
   The append embeds slice opens with a refactor: an item's rows made once
   (`docs/health/2026-12-28-m3.md`, #5).
 - **M5** `pipe`, `send` and `login --qr`.
@@ -1384,7 +1415,8 @@ open, for the M4.x PRs:
    `docs/KEYS.md`].
 10. `tail` sends `status {idle: 0}` (D§8.9).
 11. Memory limits under load [S-M9, V-S-6].
-12. Room descriptions in the member list overlay (spec 4.2).
+12. Room descriptions (spec 4.2) in the view that `/topic` opens, no longer
+    in the member list (the user, 2026-12-31).
 13. `actions` embeds render as any unknown kind, `og` or the card; their `commands` are never sent (spec C.3, 3.5.2).
 14. The session fixtures D§6.8 holds until M4.
 15. By hand: bell, OSC 9, OSC 777 on the phone and the Mac.

@@ -2,15 +2,13 @@
 
 - **Kind:** feature
 - **What:** a room's `description` (its topic, set by `/topic` from
-  slice M3.2a3) shown where the room is read, not only in M4's member
-  list overlay (PLAN, Design coverage M4 item 12): such as a line at
-  the top of the pane, or the switcher's row. Until then `/topic`
-  sets a topic that nothing here shows but its own `cleared the topic
-  of #ops (was: …)`.
-- **Why later:** M3.2 shows it nowhere (the user, 2026-12-18, at the
-  increment's start); where it goes is a layout
-  choice of its own, and a description is CommonMark that needs
-  `internal/render`, as the server panel's does (M2.4e3).
+  slice M3.2a3) always shown where the room is read, such as a line at
+  the top of the pane, or in the switcher's row. M4 shows it only when
+  asked, by `/topic` alone (slice M4.4b1), and when you join (M4.4b2).
+- **Why later:** the member list's mockup tried a line that is always
+  there (`docs/mockups/m4.4-members.html`, decision 6), and showing the
+  topic on joining was chosen instead (the user, 2026-12-31): a line takes
+  a row of every room, on a phone too. Look again once that is in use.
 - **Done when:** the room in view shows its topic in the place the
   user picks, rendered with no raw HTML, with a golden, a hand-check
   scenario and a hostile-data test; an update clears or replaces it.
