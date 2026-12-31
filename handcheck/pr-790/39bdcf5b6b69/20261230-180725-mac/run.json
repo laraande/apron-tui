@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 790,
+  "head": "39bdcf5b6b690a66db3fbdea5e010f462d9c1098",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "05f8cec6374f5b2a8e706361bb7c2500defd5b25",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-30T18:07:25-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/m4.2a8.hc",
+      "sha256": "fee3f496822653fdc1784a9ae475e76cc8179ed791763a65288d8c80d28dcb20",
+      "checks": [
+        {
+          "label": "without a caption the message is deleted, the red row under it",
+          "result": "pass"
+        },
+        {
+          "label": "d takes the row, and the deleted message stays",
+          "result": "pass"
+        },
+        {
+          "label": "with a caption the caption stays",
+          "result": "pass"
+        }
+      ],
+      "passed": 3,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=790",
+  "published_by": "laraande"
+}
