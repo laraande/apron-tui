@@ -43,7 +43,7 @@ const (
 	autoAway // put away: not loaded again by itself (B20)
 )
 
-// autoPic is what is known of a picture that is not open. why is the reason
+// autoPic is what is known of a picture that is not open by p. why is the reason
 // it was once held back, kept while it is ready, for when it is dropped.
 type autoPic struct {
 	url   string
@@ -78,8 +78,9 @@ func (m *Shell) mayLoad(i int) bool {
 
 // lookAtCards brings what is known of the pictures whose cards are in view
 // to what the pane shows of them: a ready one that was dropped is held again,
-// or is not asked for (B17, B21).
-func (m *Shell) lookAtCards(cards []*fileRow) {
+// or is not asked for (B17, B21). It reports whether rows of one opened by
+// itself went, so that others may have come into view (M4.3b, B5).
+func (m *Shell) lookAtCards(cards []*fileRow) (gone bool) {
 	for _, f := range cards {
 		m.autoLooked++
 		e := m.auto[f.key]
@@ -90,12 +91,28 @@ func (m *Shell) lookAtCards(cards []*fileRow) {
 			continue
 		}
 		if e.why == "" {
-			delete(m.auto, f.key)
+			// M4.3b: one still opened by itself keeps its rows, and is
+			// fetched again (B8); else its rows go (B11, B12).
+			if m.opened(previewFile{key: f.key, url: f.url, listed: f.listed}) {
+				continue
+			}
+			m.holdAuto(f.key.ref, func() {
+				delete(m.auto, f.key)
+				if p := m.panes[f.key.ref]; p != nil && m.showSet() {
+					delete(p.files, f.key.item)
+					m.lay, m.quotesFrom = nil, nil
+				}
+			})
+			gone = m.showActs()
 			continue
 		}
-		e.state = autoHeld
-		m.lay, m.quotesFrom = nil, nil
+		m.holdAuto(f.key.ref, func() {
+			e.state = autoHeld
+			m.lay, m.quotesFrom = nil, nil
+		})
+		gone = m.showActs()
 	}
+	return gone
 }
 
 // loadByItself asks for the topmost picture in view that is not known,
@@ -104,9 +121,15 @@ func (m *Shell) loadByItself(cards []*fileRow) tea.Cmd {
 	for _, f := range cards {
 		k := f.key
 		srv := k.ref.srv
-		// M4.3a2, B10: a marked card's file has a preview, so its URL is
-		// not looked at again here.
-		if m.previews[k] != nil || m.auto[k] != nil || m.previewAsks[srv] != nil || !m.mayLoad(srv) {
+		// M4.3a2, B10: whether its URL has a preview was judged when the
+		// files were read (previewFile.listed). One that has none is there
+		// only for being shown, and is not fetched again (M4.3b, B11).
+		if !f.listed || m.previews[k] != nil || m.previewAsks[srv] != nil || !m.mayLoad(srv) {
+			continue
+		}
+		// M4.3b: a shown one that was dropped is fetched again, and a
+		// closed one is not while "show" acts (B14).
+		if m.auto[k] != nil && !m.droppedShown(f) || m.showActs() && m.isClosed(k, f.url) {
 			continue
 		}
 		if m.autoBytes >= autoTotal {
@@ -128,7 +151,11 @@ func (m *Shell) askByItself(k previewKey, url string) tea.Cmd {
 	m.askCount++
 	n := m.askCount
 	m.previewAsks[srv] = &previewAsk{key: k, n: n, cancel: cancel, byItself: true, limited: true}
-	m.auto[k] = &autoPic{url: url, state: autoLoading}
+	e := &autoPic{url: url, state: autoLoading}
+	if o := m.auto[k]; o != nil && o.url == url {
+		e.size = o.size // M4.3b: its rows stay as they were
+	}
+	m.auto[k] = e
 	var fetch func() (client.Preview, int64, error)
 	if m.fetchAuto != nil {
 		fetch = m.fetchAuto(srv, ctx, url)
@@ -141,9 +168,42 @@ func (m *Shell) askByItself(k previewKey, url string) tea.Cmd {
 	}
 }
 
-// autoDone applies the answer to an ask by itself. None of them changes a
-// row: only a card's hint (B16, B17, B18).
+// droppedShown reports that the picture of f, a card's row, is opened by
+// itself and was dropped from memory.
+func (m *Shell) droppedShown(f *fileRow) bool {
+	k := f.key
+	e := m.auto[k]
+	if e == nil || e.state != autoReady || !m.showActs() {
+		return false
+	}
+	_, kept := m.pictures.Get(k)
+	return !kept && m.opened(previewFile{key: k, url: e.url, listed: f.listed && f.url == e.url})
+}
+
+// shownDelisted reports that k's picture, from url, is one opened by itself
+// that is in memory: it stays though its address left the list (M4.3b, B11).
+func (m *Shell) shownDelisted(k previewKey, url string) bool {
+	e := m.auto[k]
+	if e == nil || e.url != url || e.state != autoReady || !m.showSet() || m.isClosed(k, url) {
+		return false
+	}
+	_, kept := m.pictures.Get(k)
+	return kept
+}
+
+// autoDone applies the answer to an ask by itself. With "download" none of
+// them changes a row: only a card's hint (B16, B17, B18). With "show" its
+// rows go, come or change (M4.3b, B10, B11).
 func (m *Shell) autoDone(k previewKey, msg previewMsg) {
+	m.holdAuto(k.ref, func() {
+		m.applyAuto(k, msg)
+		if m.showSet() {
+			m.lay, m.quotesFrom = nil, nil
+		}
+	})
+}
+
+func (m *Shell) applyAuto(k previewKey, msg previewMsg) {
 	e := m.auto[k]
 	if e == nil {
 		return
@@ -190,20 +250,27 @@ func (m *Shell) cancelByItself(i int) {
 	}
 	a.cancel()
 	delete(m.previewAsks, i)
-	delete(m.auto, a.key)
-	m.readFilesAgain(a.key)
+	m.holdAuto(a.key.ref, func() {
+		if e := m.auto[a.key]; e != nil && e.size != (image.Point{}) {
+			e.state = autoReady // M4.3b: a dropped one, with its rows
+		} else {
+			delete(m.auto, a.key)
+		}
+		m.readFilesAgain(a.key)
+	})
 }
 
 // openCard makes the open preview of f: with what is known of its picture,
 // a ready one is drawn with no request (B22), and the ask that loads it by
 // itself becomes yours (B9).
 func (m *Shell) openCard(f previewFile) {
+	m.unmarkClosed(f.key, f.url) // M4.3b, B14
 	n := &openPreview{url: f.url}
 	if o := m.previews[f.key]; o != nil {
 		n.why = o.why
 	}
 	if e := m.auto[f.key]; e != nil && e.url == f.url {
-		n.why = e.why
+		n.why, n.size = e.why, e.size
 		if _, kept := m.pictures.Get(f.key); kept && e.state == autoReady {
 			n.got, n.size = true, e.size
 		}
@@ -225,6 +292,9 @@ func (m *Shell) closeByKey(k previewKey) {
 	o := m.previews[k]
 	if o == nil {
 		return
+	}
+	if m.downloading() {
+		m.markClosed(k, o.url) // M4.3b, B14: also in a room open to read
 	}
 	// A drawn one whose address left the server's list is freed.
 	if !m.downloading() || m.roomOf(k.ref) == nil || !m.serverHasPreview(k.ref.srv, o.url) {
@@ -255,6 +325,9 @@ func (m *Shell) putAway(k previewKey, url, why string) {
 		m.lay, m.quotesFrom = nil, nil // closing it may have laid it out
 	}
 	m.auto[k] = e
+	if m.showSet() {
+		m.lay, m.quotesFrom = nil, nil
+	}
 }
 
 // forgetAuto lets go of what is known of k, a picture that is not open: its
@@ -272,14 +345,19 @@ func (m *Shell) forgetAuto(k previewKey) {
 	if m.previews[k] == nil {
 		m.pictures.Drop(k)
 	}
-	if e.state == autoFailed || e.state == autoHeld || e.why != "" {
+	if e.state == autoFailed || e.state == autoHeld || e.why != "" || m.showSet() {
+		m.lay, m.quotesFrom = nil, nil
+	}
+	if p := m.panes[k.ref]; p != nil && !m.serverHasPreview(k.ref.srv, e.url) {
+		// M4.3b, B11: its file was listed only for being shown (filesOf).
+		delete(p.files, k.item)
 		m.lay, m.quotesFrom = nil, nil
 	}
 }
 
 // autoChanged applies a change of the setting (B3): off cancels what loads
 // by itself, frees what is ready and forgets the rest, also why an open
-// picture was once held back.
+// picture was once held back, and what you closed (M4.3b, B3).
 func (m *Shell) autoChanged(on bool) {
 	m.lay, m.quotesFrom = nil, nil
 	m.autoStale = true
@@ -292,6 +370,7 @@ func (m *Shell) autoChanged(on bool) {
 	for _, o := range m.previews {
 		o.why = ""
 	}
+	m.closedPics, m.closedOrder = nil, nil
 }
 
 // sweepAuto forgets what is known of pictures that went (B23): all of them
@@ -313,7 +392,8 @@ func (m *Shell) sweepAuto(prev roomRef) {
 		m.autoLooked++
 		p := m.panes[k.ref]
 		switch {
-		case !m.canShow() || p == nil || m.roomOf(k.ref) == nil || !m.serverHasPreview(k.ref.srv, e.url):
+		case !m.canShow() || p == nil || m.roomOf(k.ref) == nil ||
+			!m.serverHasPreview(k.ref.srv, e.url) && !m.shownDelisted(k, e.url):
 		case k.item.n > 0: // a server's notice, kept in the ring
 			if slices.ContainsFunc(p.notices, func(n notice) bool { return n.key == k.item }) {
 				continue

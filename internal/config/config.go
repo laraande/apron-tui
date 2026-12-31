@@ -105,7 +105,8 @@ type Config struct {
 	// set it.
 	ReturnKey string
 	// AutoPictures is config.toml's `auto_pictures` (docs/DESIGN.md §8.10;
-	// slice M4.3a, B1): "off" or "download", "" when not set, which is off.
+	// slice M4.3a, B1): "off", "download" or "show" (slice M4.3b), "" when
+	// not set, which is off.
 	AutoPictures string
 	// InputHistoryMiB is config.toml's `input_history_mib` (docs/DESIGN.md
 	// §8.3, slice M2.3e): the input history's limit in MiB across all
@@ -297,8 +298,8 @@ func LoadSettings(dir string) (Config, error) {
 	}
 	if v, ok := settings["auto_pictures"]; ok {
 		k, isText := v.(string)
-		if !isText || k != "off" && k != "download" {
-			return c, fmt.Errorf(`%s: auto_pictures must be "off" or "download"`, filepath.Join(dir, ConfigFile))
+		if !isText || k != "off" && k != "download" && k != "show" {
+			return c, fmt.Errorf(`%s: auto_pictures must be "off", "download" or "show"`, filepath.Join(dir, ConfigFile))
 		}
 		c.AutoPictures = k
 	}

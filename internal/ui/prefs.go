@@ -465,7 +465,10 @@ func (m *Shell) prefsRows(w int) []line {
 			setting(s.Key, plain(fmt.Sprint(!m.opts.LinksOff)), src(p.TerminalLinks != nil, "default"), s.Does)
 		case "auto_pictures":
 			value := "off"
-			if m.opts.AutoDownload {
+			switch {
+			case m.opts.AutoShow:
+				value = "show"
+			case m.opts.AutoDownload:
 				value = "download"
 			}
 			setting(s.Key, plain(value), src(p.AutoPictures != "", "default"), s.Does)

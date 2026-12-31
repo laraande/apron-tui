@@ -112,9 +112,12 @@ type Options struct {
 	// UpEditsLast is config.toml's up_edits_last (docs/DESIGN.md §8.14,
 	// slice M3.5a3, B9): Up in an empty input edits your newest message.
 	UpEditsLast bool
-	// AutoDownload is config.toml's auto_pictures = "download" (slice
-	// M4.3a): the pictures in view are fetched with no key.
+	// AutoDownload is config.toml's auto_pictures = "download" or "show"
+	// (slice M4.3a): the pictures in view are fetched with no key.
 	AutoDownload bool
+	// AutoShow is auto_pictures = "show" (slice M4.3b), set with
+	// AutoDownload: they are drawn in the room with no key too.
+	AutoShow bool
 	// LinksOff is config.toml's terminal_links = false: no address is
 	// written as a terminal link (termlinks.go, slice M3.10l, B9).
 	LinksOff bool
@@ -893,6 +896,11 @@ type Shell struct {
 	autoBytes           int64
 	autoStale, autoSaid bool
 	autoLooked          int
+	// The marks of the pictures you closed, oldest first in closedOrder (autoshow.go, M4.3b, B14); keptFree: rows were kept for
+	// one, so the terminal is asked how it draws them (B9).
+	closedPics  map[closedPic]bool
+	closedOrder []closedPic
+	keptFree    bool
 	// cell is a cell's size in pixels, zero until the terminal said how it
 	// draws images, which it is asked at the first p that opens (B18), or
 	// when the first picture loads by itself (M4.3a, B19);
@@ -1057,6 +1065,9 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.scrolled()
 	m.checkViewPicture()                   // M3.12e1, B15, B16
 	cmd = tea.Batch(cmd, m.syncPreviews()) // M3.12c2, B6: what is in view
+	if m.keptFree {
+		cmd = tea.Batch(cmd, m.askImageSupport()) // M4.3b, B9: once a run
+	}
 	m.readCurrent()
 	m.saveActive()
 	m.settleInput()
@@ -1105,7 +1116,15 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		if msg.Width != m.width {
 			m.aim = rowAim{} // M4.1c, B6
 		}
-		m.width, m.height = msg.Width, msg.Height
+		m.width = msg.Width
+		// M4.3b, B13: under 8 rows the rows kept for pictures go.
+		crossed := (msg.Height < fullHeight) != m.compact()
+		m.holdRows(crossed && m.showSet(), func() {
+			m.height = msg.Height
+			if crossed && m.showSet() {
+				m.lay, m.quotesFrom = nil, nil
+			}
+		})
 	case tea.BackgroundColorMsg:
 		m.bg = msg.Color
 	case tea.KeyboardEnhancementsMsg:

@@ -252,7 +252,15 @@ func (m *Shell) editAgain() string {
 // new notify_about.
 func (m *Shell) applyOptions(n Options) tea.Cmd {
 	was := m.opts
-	m.opts.ASCII, m.opts.AwayAfter, m.opts.IdleAfter = n.ASCII, n.AwayAfter, n.IdleAfter
+	// M4.3a, B3, M4.3b, B3, B10: at once, holding the pane's place, which the
+	// rows of pictures opened by themselves change in ASCII mode too.
+	m.holdRows(was.AutoShow || n.AutoShow, func() {
+		m.opts.ASCII, m.opts.AutoDownload, m.opts.AutoShow = n.ASCII, n.AutoDownload, n.AutoShow
+		if n.AutoDownload != was.AutoDownload || n.AutoShow != was.AutoShow {
+			m.autoChanged(n.AutoDownload)
+		}
+	})
+	m.opts.AwayAfter, m.opts.IdleAfter = n.AwayAfter, n.IdleAfter
 	m.opts.Bell, m.opts.Status, m.opts.NotifyAbout = n.Bell, n.Status, n.NotifyAbout
 	m.opts.Note, m.opts.Prefs = n.Note, n.Prefs
 	m.opts.TitleUnread = n.TitleUnread // M3.11a, B8: at once
@@ -263,16 +271,12 @@ func (m *Shell) applyOptions(n Options) tea.Cmd {
 	}
 	m.opts.UpEditsLast = n.UpEditsLast // M3.5a3, B9: applies without a restart
 	m.opts.LinksOff = n.LinksOff       // M3.10l, B9: the next frame has it
-	m.opts.AutoDownload = n.AutoDownload
 	if n.ASCII != was.ASCII {
 		// The ellipsis a long room title is cut with changed (M3.10g, B3).
 		for i := range m.servers {
 			m.servers[i].learned.changed = true
 			m.noteTitles(i)
 		}
-	}
-	if n.AutoDownload != was.AutoDownload {
-		m.autoChanged(n.AutoDownload) // M4.3a, B3: at once
 	}
 	if n.InputHistory != was.InputHistory {
 		// A lower limit drops the oldest entries at once (history.go, B4).
