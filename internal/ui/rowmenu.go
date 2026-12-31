@@ -171,6 +171,8 @@ func rowKind(it *item) int {
 		return 4
 	case it.lost != nil:
 		return 5
+	case it.write != nil:
+		return 6 // M4.2a3, B3: it turns red under the same key
 	}
 	return 0
 }
@@ -261,6 +263,8 @@ func (m *Shell) rowRows(it *item) []msgRow {
 		add(actMove, "Move to another room"+m.glyphs().ell, "")
 	}
 	switch {
+	case it.write != nil:
+		add(actDelete, "Cancel upload", "d") // M4.2a3, B5
 	case o != nil || it.lost != nil:
 		add(actDelete, "Discard", "d")
 	case reading:
@@ -288,6 +292,15 @@ func (m *Shell) chooseRow(row msgRow, it *item) tea.Cmd {
 			return m.say(tryingText, stWarn)
 		}
 		return gone()
+	}
+	if w := it.write; row.act == actDelete && w != nil {
+		// M4.2a3, B5: as d, which says nothing.
+		switch {
+		case w.cancelled:
+			return m.say("already cancelling", stWarn)
+		case m.discardHeld():
+			return m.say("not cancelled: choose it again", stWarn)
+		}
 	}
 	if row.act == actDelete && (o != nil || it.lost != nil) && m.discardHeld() {
 		// B10: as d, which says nothing.
@@ -325,8 +338,8 @@ func (m *Shell) rowTitle(it *item) string {
 		return "these messages"
 	case it.echo != nil:
 		return "your command"
-	case it.lost != nil:
-		return "your upload" // M4.2a7, B10
+	case it.uploadGoes():
+		return "your upload" // M4.2a7, B10; M4.2a3, B5
 	case it.out == nil || it.out.sent:
 		return "your message"
 	}

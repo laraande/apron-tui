@@ -19,8 +19,9 @@ import (
 // the outbox as any post does, with the file kept open. Its result gives the
 // address, and the file is written there apart from the connection: a drop,
 // a new sign-in and a change of the user's ID leave the write running, and
-// the outbox does not wait for it. Only the end of the session or of the
-// program stops it.
+// the outbox does not wait for it. The user's cancel (CancelUpload; slice
+// M4.2a3, docs/briefs/M4.2a3.md), the end of the session and that of the
+// program stop it.
 
 // File is the open file that a post carries: what the write reads, and a
 // Close. An *os.File is one.
@@ -76,6 +77,13 @@ type UploadEnd struct {
 	// server's own text and is NOT SAFE TO DRAW: sanitize it before
 	// display. Error does not hold it.
 	Err error
+	// Cancelled says that CancelUpload reached the write while it ran,
+	// however it ended (M4.2a3, B7, B8): Err is nil where the 2xx came
+	// first.
+	Cancelled bool
+	// Taken says that the request was sent and the connection had taken the
+	// whole file (B7): without an answer the server may have it.
+	Taken bool
 }
 
 // uploadStopWait is the longest the end of a session waits for its stopped
@@ -86,6 +94,35 @@ const uploadStopWait = 2 * time.Second
 type upload struct {
 	Upload
 	progress safeget.Progress
+	cancel   context.CancelFunc // stops this write alone
+	// cancelled is set by CancelUpload, under the outbox's lock.
+	cancelled bool
+}
+
+// end is u as it ended with err. The outbox's lock is held.
+func (u *upload) end(err error) UploadEnd {
+	return UploadEnd{Upload: u.Upload, Err: err, Cancelled: u.cancelled,
+		Taken: u.progress.Began() && u.progress.Sent() >= u.Size}
+}
+
+// CancelUpload stops the running write of the entry key, and reports whether
+// one runs (M4.2a3, B4, B10): false for a key that has none, or whose write
+// has ended. The write ends as any does, its UploadEnd saying that it was
+// cancelled. Nothing is sent for it (§4.8.3): the request ends, and the
+// message stays as the server leaves it (N109). It may be called from any
+// goroutine.
+func (s *Session) CancelUpload(key uint64) bool {
+	ob := &s.ob
+	ob.mu.Lock()
+	defer ob.mu.Unlock()
+	for _, u := range ob.uploads {
+		if u.Key == key {
+			u.cancelled = true
+			u.cancel()
+			return true
+		}
+	}
+	return false
 }
 
 // UploadSent is how many bytes of the file of the running write of the entry
@@ -160,14 +197,17 @@ func (l *loop) startUpload(e *entry, messageID string, res jsontext.Value) {
 	u := &upload{Upload: Upload{Key: e.key, RoomID: e.post.RoomID, MessageID: messageID, EmbedID: w.ID, Name: title(meta.Name), Size: meta.Size}}
 	ob := &s.ob
 	if w.WriteURL == "" {
-		ob.uploaded = append(ob.uploaded, UploadEnd{u.Upload, safeget.ErrNoWriteURL})
+		ob.uploaded = append(ob.uploaded, u.end(safeget.ErrNoWriteURL))
 		closeApart(f)
 		return
 	}
+	ctx, cancel := context.WithCancel(s.uploadCtx)
+	u.cancel = cancel
 	ob.uploads = append(ob.uploads, u)
-	ctx, address := s.uploadCtx, s.cfg.Address
+	address := s.cfg.Address
 	opts := safeget.PutOptions{ContentType: meta.Type, RootCAs: s.cfg.RootCAs, DialContext: s.cfg.DialContext}
 	go func() {
+		defer cancel()
 		err := safeget.Put(ctx, address, w.WriteURL, f, meta.Size, opts, &u.progress)
 		s.uploadEnded(u, err)
 		_ = f.Close()
@@ -182,7 +222,7 @@ func (s *Session) uploadEnded(u *upload, err error) {
 	i := slices.Index(ob.uploads, u)
 	if i >= 0 {
 		ob.uploads = slices.Delete(ob.uploads, i, i+1)
-		ob.uploaded = append(ob.uploaded, UploadEnd{u.Upload, err})
+		ob.uploaded = append(ob.uploaded, u.end(err))
 		ob.dirty = true
 	}
 	ob.mu.Unlock()
@@ -220,7 +260,7 @@ func (s *Session) stopUploads(ctx context.Context) {
 			ob.mu.Lock()
 			defer ob.mu.Unlock()
 			for _, u := range ob.uploads {
-				ob.uploaded = append(ob.uploaded, UploadEnd{u.Upload, context.Canceled})
+				ob.uploaded = append(ob.uploaded, u.end(context.Canceled))
 				ob.dirty = true
 			}
 			ob.uploads = nil

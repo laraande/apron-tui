@@ -111,8 +111,9 @@ func TestPageUpPassesTallMessage(t *testing.T) {
 	}
 }
 
-// b in a pane of 4 rows gets past a message's upload rows with a day
-// separator after them: no nearer view than one row past the page has a ▶.
+// b in a pane of 4 rows gets past the row of a message's failed upload, whose
+// reason takes several lines, with a day separator after it: no nearer view
+// than one row past the page has a ▶, as only the row's first line can.
 func TestPageUpPassesUploads(t *testing.T) {
 	recs, texts := pageRoom([]int{9, 1, 7}) // two messages a day
 	var m *Shell
@@ -122,13 +123,18 @@ func TestPageUpPassesUploads(t *testing.T) {
 			break
 		}
 	}
-	m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
-	feed(m, writes(pageUpload(5, recs[1].id), pageUpload(6, recs[1].id)))
-	pass(m, time.Second)
+	feed(m, uploadEnds(nil, client.UploadEnd{
+		Upload: pageUpload(5, recs[1].id),
+		Err:    &safeget.RefusedError{Code: 413, Reason: strings.Repeat("too big for me ", 6)},
+	}))
+	past(m) // the status bar says it no more
+	if len(failRows(m)) != 1 {
+		t.Fatalf("the failed upload has no row:\n%s", plainScreen(m))
+	}
 	keys(m, "esc")
 	for i := range len(texts) + 20 {
-		if first, _ := pageShown(t, m, texts); first == 0 {
-			return
+		if slices.Contains(pageTexts(m), texts[0]) {
+			return // a view on the way may hold the upload's row alone
 		}
 		keys(m, "b")
 		pageSel(t, m, fmt.Sprintf("b %d", i))
@@ -181,7 +187,7 @@ func TestPageKeysProperty(t *testing.T) {
 			// message it does not have.
 			id := recs[r.IntN(len(recs))].id
 			if r.IntN(3) == 0 || k > 1 {
-				id = 0 // more than two under one message leave no ▶ (F4)
+				id = 0
 			}
 			up = append(up, pageUpload(5+uint64(k), id))
 			up[k].Name = fmt.Sprintf("shot%d.png", k) // a view of these alone
@@ -241,7 +247,7 @@ func TestPageKeysProperty(t *testing.T) {
 		// shown is pageShown, or line at twice where only the rows of running
 		// uploads are in view, which are no message's lines.
 		shown := func(at int) (first, last int) {
-			if len(pageTexts(m)) == 0 && fails > 0 && len(uploadsShown(m)) > 0 {
+			if len(pageTexts(m)) == 0 && len(uploadsShown(m)) > 0 {
 				return at, at
 			}
 			return pageShown(t, m, texts)
@@ -291,8 +297,7 @@ func TestPageKeysProperty(t *testing.T) {
 }
 
 // pageSelOr is pageSel, but where no row in view can have a ▶: only later lines
-// of failed uploads' rows, running uploads' rows, and the rows that are no
-// message's or a header (F4).
+// of failed uploads' rows, and the rows that are no message's or a header (F4).
 func pageSelOr(t *testing.T, m *Shell, name string) {
 	t.Helper()
 	w, n := m.paneSize()
@@ -300,7 +305,7 @@ func pageSelOr(t *testing.T, m *Shell, name string) {
 	c, top, _, newer := m.paneWindow(w, n)
 	for r := top; r < min(top+n-b2i(newer > 0), len(c.rows)); r++ {
 		switch rw := c.rows[r]; {
-		case rw.item < 0, rw.part == partHeader, rw.part == partUpload:
+		case rw.item < 0, rw.part == partHeader:
 		case items[rw.item].lost != nil && r > c.first[rw.item]:
 		default:
 			pageSel(t, m, name)
@@ -841,9 +846,8 @@ func TestPageStaysWhereNothingIsMarked(t *testing.T) {
 	}
 }
 
-// b from the bottom of a short pane, with uploads' rows after the newest
-// message and more above it: no view that shows the newest row is an answer,
-// as the pane would follow back to where it was (F2).
+// b leaves the bottom of a short pane, with uploads' rows after the newest
+// message and more above it (F2).
 func TestPageUpLeavesTheBottom(t *testing.T) {
 	m, recs, texts := pagePane(t, 4, 2, 18, 6, 4, 4, 1)
 	m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
@@ -909,7 +913,8 @@ func TestPageThenPreviewShowsPicture(t *testing.T) {
 // and the second right under it, and uploads' rows after them: Space shows
 // the first before the pane goes to its bottom, where the uploads fill it
 // (F1). So it does the first of two lines of the newest message, and the
-// header of one.
+// header of one. The uploads' rows are rows like any other: the selection
+// stops on them (M4.2a3, B1), and Space goes on to them.
 func TestPageShowsTheRowUnderTheNewerRow(t *testing.T) {
 	const n = 4
 	for _, tc := range []struct {
@@ -918,12 +923,10 @@ func TestPageShowsTheRowUnderTheNewerRow(t *testing.T) {
 		author int // of the ones that came: that one's (1), or another
 		texts  []string
 		first  string // on the row under the newer row
-		came   bool   // a message comes then, no Space
 	}{
-		{"two messages", 6, 1, []string{"m2-1", "m3-1"}, "m2-1", false},
-		{"two messages, then one more", 6, 1, []string{"m2-1", "m3-1"}, "m2-1", true},
-		{"two lines", 5, 1, []string{"m2-1", "m3-1\nm3-2"}, "m3-1", false},
-		{"a header", 5, 0, []string{"m2-1"}, "bob", false},
+		{"two messages", 6, 1, []string{"m2-1", "m3-1"}, "m2-1"},
+		{"two lines", 5, 1, []string{"m2-1", "m3-1\nm3-2"}, "m3-1"},
+		{"a header", 5, 0, []string{"m2-1"}, "bob"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// The view from g is rows 0 to 3; Space goes on by 2 rows, until
@@ -937,23 +940,20 @@ func TestPageShowsTheRowUnderTheNewerRow(t *testing.T) {
 			}
 			feed(m, serverMsg{0, viewOf(recs...)})
 			covered := false
-			for i := 0; !m.pv.bottom && i < 20; i++ {
+			for i := 0; !covered && i < 20; i++ {
 				w, _ := m.paneSize()
 				c := m.viewLayout(w, n)
 				top := m.paneTop(c, n)
-				covered = m.newerIn(c, top, n) > 0 && ownRowsEnd(c, m.items()) == top+n
+				covered = m.newerIn(c, top, n) > 0 && c.last[len(recs)-1] == top+n
 				keys(m, "space")
 			}
-			if !covered || !m.pv.bottom {
-				t.Fatalf("the bottom was not one row under a view with a newer row: %v\n%s", covered, plainScreen(m))
+			if !covered {
+				t.Fatalf("the newest message was never one row under a view with a newer row:\n%s", plainScreen(m))
 			}
 			if rows := strings.Join(shownRows(m), "\n"); !strings.Contains(rows, tc.first) {
 				t.Errorf("Space skips the row with %s:\n%s", tc.first, plainScreen(m))
 			}
 			pageSel(t, m, "Space")
-			if !m.onNewest() {
-				t.Errorf("the newest message is not selected:\n%s", plainScreen(m))
-			}
 			before := shownRows(m)
 			pageReactions(m)
 			keys(m, "+")
@@ -970,26 +970,21 @@ func TestPageShowsTheRowUnderTheNewerRow(t *testing.T) {
 			if got := shownRows(m); !slices.Equal(got, before) {
 				t.Errorf("an upload's row that came moved the view:\n%s", plainScreen(m))
 			}
-			// The next Space goes on to the uploads' rows, as many as fit
-			// under the newest line; so does a message that comes, to it.
-			if tc.came {
-				pageCame(m, recs)
-				if rows := strings.Join(shownRows(m), "\n"); !strings.Contains(rows, "one more") {
-					t.Errorf("the pane does not follow:\n%s", plainScreen(m))
-				}
-				return
+			// Space goes on to the pane's bottom, the last upload selected.
+			for i := 0; !m.pv.bottom && i < 5; i++ {
+				keys(m, "space")
+				pageSel(t, m, "Space")
 			}
-			keys(m, "space")
-			if rows := shownRows(m); !strings.Contains(rows[0], pageTexts(m)[0]) || len(uploadsShown(m)) == 0 || !m.pv.bottom {
-				t.Errorf("not at the pane's bottom:\n%s", plainScreen(m))
+			if !m.pv.bottom || !m.onNewest() || len(uploadsShown(m)) == 0 {
+				t.Errorf("not at the pane's bottom, on its last row:\n%s", plainScreen(m))
 			}
 		})
 	}
 }
 
-// A blank row under the newer row is no row to read: Space goes on to the
-// pane's bottom, the upload's row in view, and does not stop at the header
-// after the blank row.
+// A blank row under the newer row is no row to read: Space goes on past it to
+// the newest message's text, and does not stop at the header after the blank
+// row. The next one goes to the pane's bottom, on the upload's row.
 func TestPageSkipsBlankRowUnderTheNewerRow(t *testing.T) {
 	const n = 4
 	// The views are from rows 0, 2, 4, 6 and 8, whose last is row 11: blank,
@@ -1005,6 +1000,11 @@ func TestPageSkipsBlankRowUnderTheNewerRow(t *testing.T) {
 	if r := m.paneTop(c, n) + n - 1; c.rows[r].part != partNone || c.first[2] != r+1 || m.newerIn(c, r-n+1, n) == 0 {
 		t.Fatalf("no blank row under the newer row, right above the newest message:\n%s", plainScreen(m))
 	}
+	keys(m, "space")
+	if got := pageTexts(m); !slices.Contains(got, "m2-1") {
+		t.Errorf("Space stops at the header:\n%s", plainScreen(m))
+	}
+	pageSel(t, m, "Space")
 	keys(m, "space")
 	if got := pageTexts(m); !m.pv.bottom || !slices.Equal(got, []string{"m2-1"}) || len(uploadsShown(m)) != 1 {
 		t.Errorf("not at the pane's bottom:\n%s", plainScreen(m))

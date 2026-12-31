@@ -1061,8 +1061,10 @@ the first of them:
 | `Move to another room…` | | on a message, when there is another room |
 | `Read the room again` | | in a room you have not joined |
 
-A [failed upload's](#sending-a-file-upload) red row has a menu too, titled
-`your upload`, with `Copy text` (`c`) and `Discard` (`d`).
+A [running upload's](#cancelling-an-upload) progress row has a menu too, titled
+`your upload`, with `Copy text` (`c`) and `Cancel upload` (`d`), and so does a
+[failed upload's](#sending-a-file-upload) red row, with `Copy text` (`c`) and
+`Discard` (`d`).
 
 A deleted message has only `Read as plain text`, `Copy link to message` and, in
 a room you have not joined, `Read the room again`. `Edit`, `Delete` and `Move
@@ -1109,10 +1111,11 @@ The other rows have a menu too:
 | Another unsent row (an edit, a deletion, a reaction, a command) | those of the above that fit it |
 | A message just sent | `Copy text`, `Copy link to message` |
 | A command's line | `Copy text` |
+| A [running upload's](#cancelling-an-upload) progress row | `Copy text`, `Cancel upload` |
 | A [failed upload's](#sending-a-file-upload) red row | `Copy text`, `Discard` |
 
 In a room you have not joined there is no `Mark read past them` and no move,
-and every row but an unsent one and a failed upload's has `Read the room again`
+and every row but an unsent one and an upload's has `Read the room again`
 last. The retry row says what it will do: `Try again`, `Send as @you` for a
 message made as another user than you are now (`Try all again as @you` where
 another one waiting in the room is), and `Try the one above again` on a message
@@ -2078,8 +2081,8 @@ The text goes back only where it came from. If that is not in the input any
 more (you moved to another room, it was sent or cancelled, the room went), or
 a yes/no question is open, what is there stays, and `Ctrl+Y` puts your text
 in; the bar says so, after the question's answer, and after the words of an
-upload that failed. An emptied file then changes nothing, and `Ctrl+Y` keeps
-what it held.
+upload that failed or was cancelled. An emptied file then changes nothing, and
+`Ctrl+Y` keeps what it held.
 
 A text over the input's limit, or a file that can't be read, stays in its
 file, and apron-tui prints the path when you quit. It does the same with a
@@ -2528,11 +2531,15 @@ under the message, after its card and reactions, or, where the room has not
 loaded the message, at the bottom of the room among your unsent messages. It
 is shown only in the room, or thread, the message was sent to; on a server
 without rooms, in its first room. A narrow pane cuts the name, not the numbers,
-and beside a long name the wait is shortened to `2.1 MB, waiting…`. The row is
-not a message: the selection passes it, no key acts on it, and scrolled up it
-moves nothing you are reading. It goes when the write ends; after a failure a
-red row takes its place (below). In ASCII mode it reads `^ shot.png  1.2 of
-2.1 MB`.
+and beside a long name the wait is shortened to `2.1 MB, waiting…`. In ASCII
+mode it reads `^ shot.png  1.2 of 2.1 MB`. It goes when the write ends; after a
+failure a red row takes its place (below).
+
+The progress row is selected like any other, and moves the pane as the red row
+below does: with a tap, or with `Esc` or `↑` from the input. It can be selected
+once it shows, and its numbers go on changing under the `▶`. When the selected
+row goes, or another takes its place, the selection stays nearby, a menu of the
+row closes, and a `d` that would act at once does nothing for a second.
 
 If writing the file fails, a red row takes the place of the progress row and
 says why:
@@ -2553,8 +2560,8 @@ gone, it is in the first room of that server, and names it: `shot.png was not
 sent to #ops: …`. With no room joined on that server, or signed out of it, it
 shows only while no other server's room is in view.
 
-The row is selected like any other: with a tap, or with `Esc` or `↑` from the
-input, which land on it where it is the newest row. In a room opened at its
+The red row is selected like any other: with a tap, or with `Esc` or `↑` from
+the input, which land on it where it is the newest row. In a room opened at its
 unread messages they go to the first of those instead, but not while an unsent
 message is at the bottom of the room. With `up_edits_last`, `↑` edits your
 newest message instead, but not where that one can't be edited or the input says
@@ -2573,12 +2580,54 @@ line (another room, scrolled away, or a menu, a list, the help or a completion
 over the messages), when signing out stopped the upload, or when the upload's
 end closed the quit question. Several that you cannot see are said together, as
 `2 uploads failed; the last: …`. A narrow bar cuts the file's name, and the
-room's, so that you see what happened. There is no cancel or retry yet: send
-the file again with a new `/upload`.
+room's, so that you see what happened. There is no retry yet: send the file
+again with a new `/upload`.
 
 Quitting while a file is being written asks `quit and stop 1 upload? y/N`, or
 `quit, drop 2 unsent and stop 1 upload? y/N` with unsent messages. It closes by
 itself when nothing is left to lose.
+
+#### Cancelling an upload
+
+`d` on the progress row cancels the upload at once, without asking, connected
+or not, and in a room you have not joined too. It does nothing for a second
+after the selection came to the row by itself, or after a question closed, and
+`Alt+d` in the input only selects it. The row then reads
+`↑ shot.png  cancelling…` until the write has ended, and a second `d` in that
+time does nothing. A first `d` on a write that has already ended says
+`too late to cancel: the upload has ended`. The status bar on the row says
+`Enter actions · d cancel`, or less of it in a narrow bar.
+
+`Enter`, or a second tap, opens its menu, titled `your upload`, with
+`Copy text` and `Cancel upload`, and `c` or `y` copies the row's words. Every
+other key does what it does on a red row, never anything to the message above.
+In the menu, `Cancel upload` says `not cancelled: choose it again` within that
+second, and `already cancelling` on a row that reads `cancelling…`.
+
+Then the row goes, with no red row and nothing in `failed`, and the status bar
+says how it went:
+
+- `shot.png cancelled`;
+- `shot.png cancelled, but the server may have it already`, where the whole
+  file was on its way and no answer had come;
+- `shot.png was sent before the cancel`.
+
+A bar too narrow for the last two says `shot.png cancelled; may be sent` and
+`shot.png sent before the cancel`, a long name cut first. While a question is
+open the words wait for its answer. Of several uploads cancelled together only
+the last is named, and where a failure is said at the same time, only that is.
+If another user signs in while the row still reads `cancelling…`, nothing is
+said of it; the words of an upload that had already ended are still said.
+
+The message stays, with its caption, and `d` on it deletes it. Where the write
+was really stopped, the server takes the file's card away: soon where the
+upload had begun, but where it had not yet reached the server only once that
+gives up waiting for the file, which can take some minutes. Until then the room
+sees the card still waiting for its file; deleting the message takes it away at
+once. Otherwise the file stays in the message (`was sent before the cancel`),
+or may stay (`the server may have it already`), until the message is deleted.
+Cancel is offered only on the progress row: not on the message, and not in the
+first second, before the row shows.
 
 ### A command with a draft in the input
 

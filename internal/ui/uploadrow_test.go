@@ -200,7 +200,8 @@ func TestUploadRowLineProperty(t *testing.T) {
 			b.WriteRune(alphabet[r.IntN(len(alphabet))])
 		}
 		size := r.Int64N(3_000_000)
-		w := &upWrite{Upload: client.Upload{Name: b.String(), Size: size}, sent: r.Int64N(size + 1)}
+		w := &upWrite{Upload: client.Upload{Name: b.String(), Size: size}, sent: r.Int64N(size + 1),
+			cancelled: r.IntN(4) == 0} // M4.2a3, B4: `cancelling…`
 		width := 1 + r.IntN(100)
 		m := &Shell{}
 		l := m.uploadRowLine(w, width)
@@ -527,45 +528,72 @@ func TestUploadRowCountsNothing(t *testing.T) {
 	}
 }
 
-// C10 (B8): the selection passes the row, and nothing acts on it.
-func TestUploadRowNotSelected(t *testing.T) {
+// M4.2a3, B1: the selection stops on the row, under its message and at the
+// bottom (M4.2a6's B8 passed it); it has the mark, and a tap selects it.
+func TestUploadRowSelected(t *testing.T) {
 	m, s := rowShell(Options{}, 100, 30)
 	s[5], s[6] = 1, 2
 	feed(m, writes(write(5, "a.png", 820, adaMsg), write(6, "b.png", 820, 0)))
 	pass(m, time.Second)
 	keys(m, "up")
-	if m.pv.sel.id != store.LogID(bobMsg) {
-		t.Fatalf("entering: %+v", m.pv.sel)
-	}
-	for _, step := range []struct {
-		key  string
-		want int64
-	}{{"k", adaMsg}, {"j", bobMsg}, {"j", bobMsg}, {"g", adaMsg}, {"j", bobMsg}, {"G", bobMsg}} {
-		keys(m, step.key)
-		if m.pv.sel.id != store.LogID(step.want) {
-			t.Errorf("after %s: %+v", step.key, m.pv.sel)
+	for _, step := range []struct{ key, want string }{
+		{"", "b.png"}, {"k", "bob"}, {"k", "a.png"}, {"k", "ada"}, {"k", "ada"},
+		{"j", "a.png"}, {"j", "bob"}, {"j", "b.png"}, {"j", "b.png"}, {"g", "ada"}, {"G", "b.png"},
+	} {
+		if step.key != "" {
+			keys(m, step.key)
+		}
+		if got := selName(m); got != step.want {
+			t.Fatalf("after %q: %s, want %s:\n%s", step.key, got, step.want, plainScreen(m))
 		}
 	}
-	for k, l := range strings.Split(plainScreen(m), "\n") {
-		if strings.Contains(l, "↑ ") && strings.Contains(l, "▶") {
-			t.Errorf("row %d is marked: %q", k, l)
-		}
+	if got := markedRows(m); !slices.Equal(got, []string{"▶ ↑ b.png  2 of 820 B"}) {
+		t.Errorf("marked %q:\n%s", got, plainScreen(m))
 	}
-	// A tap on the row does nothing.
+	keys(m, "g")
 	w, n := m.paneSize()
 	c, top, pad, _ := m.paneWindow(w, n)
-	for r := top; r < len(c.rows); r++ {
-		if c.rows[r].part == partUpload {
-			if tg := m.paneTarget(10, r-top+pad); tg.region != "" {
-				t.Errorf("tap on row %d: %+v", r, tg)
-			}
+	feed(m, tapAt(40, pad+rowOfWrite(m, c, top))...)
+	if got := selName(m); got != "a.png" || m.msgMenu != nil {
+		t.Errorf("a tap selected %s:\n%s", got, plainScreen(m))
+	}
+}
+
+// selName names the selected item: a write's file, else its sender.
+func selName(m *Shell) string {
+	it := m.selItem()
+	switch {
+	case it == nil:
+		return ""
+	case it.write != nil:
+		return it.write.Name
+	case it.lost != nil:
+		return "red"
+	case it.out != nil:
+		return "out"
+	}
+	return it.userID
+}
+
+// markedRows are the screen's rows with the selection mark, from the mark.
+func markedRows(m *Shell) []string {
+	var out []string
+	for _, l := range strings.Split(plainScreen(m), "\n") {
+		if i := strings.Index(l, "▶ "); i >= 0 {
+			out = append(out, strings.TrimRight(l[i:], " "))
 		}
 	}
-	before := plainScreen(m)
-	pressAt(m, 40, pad+rowOfPart(c, top, partUpload))
-	if got := plainScreen(m); got != before {
-		t.Errorf("a tap changed the screen:\n%s", got)
+	return out
+}
+
+// redShell makes m hold a red row where each of ups would have its progress
+// row: M4.2a3's B2 moves the pane by the red row's rules.
+func redShell(m *Shell, ups ...client.Upload) {
+	var ends []client.UploadEnd
+	for _, u := range ups {
+		ends = append(ends, client.UploadEnd{Upload: u, Err: errors.New("x")}) // one line
 	}
+	feed(m, uploadEnds(nil, ends...))
 }
 
 // rowOfPart is the first row of part pt at or after top, from top.
@@ -578,8 +606,19 @@ func rowOfPart(c *paneLayout, top int, pt part) int {
 	return -1
 }
 
-// C11 (B8): a room that holds nothing but the row draws it, with no mark, and
-// no key, copy or menu acts on it.
+// rowOfWrite is the first row of a running write at or after top, from top.
+func rowOfWrite(m *Shell, c *paneLayout, top int) int {
+	items := m.items()
+	for r := top; r < len(c.rows); r++ {
+		if k := c.rows[r].item; k >= 0 && items[k].write != nil {
+			return r - top
+		}
+	}
+	return -1
+}
+
+// C11 (B8), M4.2a3's B2: a room that holds nothing but the row draws it,
+// entering selects it, and no key but d and its menu's acts on it.
 func TestUploadRowAlone(t *testing.T) {
 	m, s := rowShell(Options{}, 100, 30)
 	m.goTo(roomRef{0, "ops"})
@@ -592,11 +631,10 @@ func TestUploadRowAlone(t *testing.T) {
 		t.Fatalf("%q\n%s", got, plainScreen(m))
 	}
 	keys(m, "up")
-	before := plainScreen(m)
-	if !m.selecting() || m.selItem() != nil || strings.Contains(before, "▶ ") {
-		t.Fatalf("mode %v:\n%s", m.top(), before)
+	if !m.selecting() || selName(m) != "shot.png" || len(markedRows(m)) != 1 {
+		t.Fatalf("mode %v:\n%s", m.top(), plainScreen(m))
 	}
-	for _, k := range []string{"k", "j", "g", "G", "d", "enter", "y", "c", "e", "r", "o", "v", "t", "+", "m", "R"} {
+	for _, k := range []string{"k", "j", "g", "G", "e", "r", "o", "v", "t", "+", "m", "R"} {
 		keys(m, k)
 		if m.confirm != nil || m.msgMenu != nil || !m.selecting() || m.editing() || m.reply != nil || len(uploadsShown(m)) != 1 {
 			t.Fatalf("%s acted:\n%s", k, plainScreen(m))
@@ -695,7 +733,7 @@ func TestUploadRowTopGoes(t *testing.T) {
 		keys(m, "up", "g")
 		w, n := m.paneSize()
 		c := m.viewLayout(w, n)
-		m.setTop(c, rowOfPart(c, 0, partUpload)+tc.n-1)
+		m.setTop(c, rowOfWrite(m, c, 0)+tc.n-1)
 		m.pv.sel = itemKey{store.LogID(recs[5].id), 0, 0}
 		feed(m, nil)
 		rows := shownRows(m)
@@ -801,9 +839,9 @@ func TestUploadRowEndShowsFromAnywhere(t *testing.T) {
 	}
 }
 
-// C12 (B9): however few rows the pane has, the writes' rows leave the
-// selected message's last row in view, and a message that comes is followed
-// (found by the code review: the reaction picker hid the message).
+// C12 (B9), M4.2a3's B2: however few rows the pane has, the writes' rows move
+// it as red rows do, the selected message staying in view (found by the code
+// review: the reaction picker hid the message).
 func TestUploadRowShortPane(t *testing.T) {
 	for h := 4; h <= 16; h++ {
 		for _, tc := range []struct {
@@ -811,62 +849,56 @@ func TestUploadRowShortPane(t *testing.T) {
 			ids  []int64
 		}{{"under", []int64{bobRec.id}}, {"bottom", []int64{0}}, {"two at the bottom", []int64{0, 0}}, {"both", []int64{bobRec.id, 0}}} {
 			for _, picker := range []bool{false, true} {
-				m, _, _ := reactShell(Options{}, 50, h, nil)
-				m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
-				var up []client.Upload
-				for k, id := range tc.ids {
-					up = append(up, write(5+uint64(k), "shot.png", 820, id))
-				}
-				feed(m, writes(up...))
-				pass(m, time.Second)
-				keys(m, "up")
-				if picker {
-					keys(m, "+") // a pane of fewer than 4 rows keeps them all
-				}
-				if picker != slices.Contains(m.stack, modeReact) {
-					t.Fatalf("height %d: the picker: %v", h, m.stack)
-				}
-				name := fmt.Sprintf("height %d, %s, picker %v", h, tc.name, picker)
-				if m.pv.sel.id != store.LogID(bobRec.id) {
-					t.Fatalf("%s: selected %+v", name, m.pv.sel)
-				}
-				marked := func(when string) {
-					t.Helper()
-					if !strings.Contains(plainScreen(m), "▶") {
-						t.Errorf("%s, %s: the selected message is out of view:\n%s", name, when, plainScreen(m))
+				var seen [2][]string
+				for k := range 2 {
+					m, _, _ := reactShell(Options{}, 50, h, nil)
+					m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
+					var up []client.Upload
+					for k, id := range tc.ids {
+						up = append(up, write(5+uint64(k), "shot.png", 820, id))
 					}
-				}
-				marked("at once")
-				pass(m, time.Second)
-				marked("a second later")
-				if !m.pv.bottom {
-					t.Errorf("%s: not at the bottom", name)
-				}
-				if picker {
-					keys(m, "esc")
-				}
-				// A message that comes is followed where it is without a write,
-				// but where the row under the selected message leaves no room
-				// for both messages' last rows.
-				next := func(m *Shell) {
+					if k == 0 {
+						redShell(m, up...)
+					} else {
+						feed(m, writes(up...))
+						pass(m, time.Second)
+					}
+					keys(m, "up")
+					for range len(up) {
+						if m.pv.sel.id != store.LogID(bobRec.id) || m.selItem() != nil && m.selItem().uploadGoes() {
+							keys(m, "k")
+						}
+					}
+					if picker {
+						keys(m, "+") // a pane of fewer than 4 rows keeps them all
+					}
+					if picker != slices.Contains(m.stack, modeReact) {
+						t.Fatalf("height %d: the picker: %v", h, m.stack)
+					}
+					note := func(when string) {
+						seen[k] = append(seen[k], fmt.Sprintf("%s: marked %v, bottom %v", when, strings.Contains(plainScreen(m), "▶"), m.pv.bottom))
+					}
+					note("at once")
+					pass(m, time.Second)
+					note("a second later")
+					if picker {
+						keys(m, "esc")
+					}
 					v := viewOf(adaRec, bobRec, rec{id: bobRec.id + 1000, from: "ada", name: "Ada", text: "and more"})
 					v.RoomID = "general"
 					feed(m, serverMsg{0, v})
+					note("a message came")
 				}
-				plain, _, _ := reactShell(Options{}, 50, h, nil)
-				keys(plain, "up")
-				next(plain)
-				next(m)
-				_, n := m.paneSize()
-				room := tc.ids[0] == 0 || n >= 5 // msg, its row, blank, header, msg
-				if want := plain.pv.bottom && room; m.pv.bottom != want || want && !strings.Contains(plainScreen(m), "and more") {
-					t.Errorf("%s: a message came: bottom %v, want %v:\n%s", name, m.pv.bottom, want, plainScreen(m))
+				name := fmt.Sprintf("height %d, %s, picker %v", h, tc.name, picker)
+				if !slices.Equal(seen[0], seen[1]) {
+					t.Errorf("%s: %q, with red rows %q", name, seen[1], seen[0])
 				}
-				marked("a message came")
-				feed(m, writes())
-				marked("after the end")
-				if m.pv.bottom != plain.pv.bottom {
-					t.Errorf("%s: after the end: bottom %v", name, m.pv.bottom)
+				for _, got := range seen[1][:2] {
+					// Under the picker a pane of one row may show the
+					// message's header alone, which has no mark.
+					if !picker && !strings.Contains(got, "marked true") {
+						t.Errorf("%s: the selected message is out of view: %s", name, got)
+					}
 				}
 			}
 		}
@@ -893,9 +925,9 @@ func TestUploadRowNoticeStillNewer(t *testing.T) {
 	}
 }
 
-// C13 (B12): where the newest message and its row don't fit the pane together,
-// G and j show the row at once; a message taller than the pane shows its
-// start, and Space reads on to the row and the pane's bottom.
+// M4.2a3, B2: G and j land on the row after the newest message, under it or
+// at the bottom, also where the message is taller than the pane: the pane is at
+// its bottom and the row shows.
 func TestUploadRowTallMessage(t *testing.T) {
 	for _, tc := range []struct {
 		lines int
@@ -917,31 +949,21 @@ func TestUploadRowTallMessage(t *testing.T) {
 			if keys(m, "up", "g"); tc.how == "G" {
 				keys(m, "G")
 			} else {
-				for range 40 {
+				for range 80 {
 					keys(m, "j")
 				}
 			}
 			_, n := m.paneSize()
 			name := fmt.Sprint(tc.how, " under=", under, " lines=", lines, " pane=", n)
-			if lines > n {
-				if len(uploadsShown(m)) != 0 || m.pv.bottom || !strings.Contains(shownRows(m)[0], "Bob") {
-					t.Errorf("%s: not at the message's start, bottom %v:\n%s", name, m.pv.bottom, plainScreen(m))
-				}
-				for range 5 {
-					if len(uploadsShown(m)) == 0 {
-						keys(m, "space")
-					}
-				}
-			}
-			if len(uploadsShown(m)) != 1 || !m.pv.bottom || m.pv.sel.id != store.LogID(tall.id) {
-				t.Errorf("%s: bottom %v:\n%s", name, m.pv.bottom, plainScreen(m))
+			if len(uploadsShown(m)) != 1 || !m.pv.bottom || selName(m) != "shot.png" {
+				t.Errorf("%s: bottom %v, selected %s:\n%s", name, m.pv.bottom, selName(m), plainScreen(m))
 			}
 		}
 	}
 }
 
-// noWrites is longShell's room at height h, without and with n writes at its
-// bottom.
+// noWrites is longShell's room at height h, with n red rows at its bottom and
+// with n writes there.
 func noWrites(t *testing.T, h, n int) (plain, m *Shell, recs []rec) {
 	t.Helper()
 	plain, _, _ = longShell(t, h)
@@ -953,11 +975,12 @@ func noWrites(t *testing.T, h, n int) (plain, m *Shell, recs []rec) {
 	}
 	feed(m, writes(up...))
 	pass(m, time.Second)
+	redShell(plain, up...)
 	return plain, m, recs
 }
 
-// C13 (B12): after Space, b, k and j at the bottom, and Space down to it, the
-// pane follows a message that comes exactly where it does without writes,
+// M4.2a3, B2: after Space, b, k and j at the bottom, and Space down to it, the
+// pane moves and follows a message that comes exactly as with red rows,
 // however short it is (found by the re-check: Space ended the following).
 func TestUploadRowFollows(t *testing.T) {
 	for h := 6; h <= 16; h++ {
@@ -970,7 +993,7 @@ func TestUploadRowFollows(t *testing.T) {
 				keys(plain, ks...)
 				keys(m, ks...)
 				name := fmt.Sprintf("height %d, %d writes, %q", h, n, ks)
-				if m.pv.bottom != plain.pv.bottom || m.pv.sel != plain.pv.sel && ks[len(ks)-1] != "b" {
+				if m.pv.bottom != plain.pv.bottom || m.pv.sel != plain.pv.sel {
 					t.Errorf("%s: bottom %v, without %v; selected %v, without %v:\n%s", name, m.pv.bottom, plain.pv.bottom, m.pv.sel, plain.pv.sel, plainScreen(m))
 					continue
 				}
@@ -978,7 +1001,7 @@ func TestUploadRowFollows(t *testing.T) {
 				v.RoomID = "general"
 				feed(plain, serverMsg{0, v})
 				feed(m, serverMsg{0, v})
-				if m.pv.sel == plain.pv.sel && (m.pv.bottom != plain.pv.bottom || strings.Contains(plainScreen(m), "and more") != strings.Contains(plainScreen(plain), "and more")) {
+				if m.pv.sel != plain.pv.sel || (m.pv.bottom != plain.pv.bottom || strings.Contains(plainScreen(m), "and more") != strings.Contains(plainScreen(plain), "and more")) {
 					t.Errorf("%s, a message: bottom %v, without %v:\n%s", name, m.pv.bottom, plain.pv.bottom, plainScreen(m))
 				}
 			}
@@ -986,25 +1009,26 @@ func TestUploadRowFollows(t *testing.T) {
 	}
 }
 
-// B12: a room opened with unread messages while a file is written shows the
-// divider and follows what comes as it does without the write, in the input
-// and in selection mode, however short the pane is.
+// M4.2a3, B2: a room opened with unread messages while a file is written shows
+// the divider and follows what comes as it does with red rows there, in the
+// input and in selection mode, however short the pane is.
 func TestUploadRowOpenedAtDivider(t *testing.T) {
 	var now time.Time
 	for h := 6; h <= 24; h++ {
 		for unread := 1; unread <= 12; unread++ {
 			for _, sel := range []bool{false, true} {
-				var div, follows [2]bool
-				var scr string
-				var n int // the pane's rows
+				var got [2]string
+				var scr [2]string
 				for k := range 2 {
 					m, recs := unreadShell(t, 50, h, 30, 0, &now)
 					m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
 					m.pv = paneView{ref: m.cur}
 					m.roomOf(m.cur).read = readState{}
-					if k == 1 {
-						a, b := write(5, "a.png", 820, 0), write(6, "b.png", 820, 0)
-						a.RoomID, b.RoomID = m.cur.id, m.cur.id
+					a, b := write(5, "a.png", 820, 0), write(6, "b.png", 820, 0)
+					a.RoomID, b.RoomID = m.cur.id, m.cur.id
+					if k == 0 {
+						redShell(m, a, b)
+					} else {
 						feed(m, writes(a, b))
 						now = now.Add(time.Second)
 						feed(m, outTickMsg{})
@@ -1017,30 +1041,22 @@ func TestUploadRowOpenedAtDivider(t *testing.T) {
 						m.pv.moved = false
 					}
 					feed(m, tea.BlurMsg{}, serverMsg{0, client.Unread{RoomID: "g", R: store.LogID(recs[29-unread].id), Count: unread}})
-					div[k], scr = strings.Contains(plainScreen(m), "new messages"), plainScreen(m)
-					if k == 1 && !sel && !m.pv.held && len(uploadsShown(m)) == 0 {
-						t.Errorf("height %d, %d unread: at the bottom without the rows:\n%s", h, unread, scr)
-					}
-					if _, n = m.paneSize(); k == 1 && !sel && n >= 12 && follows[0] && len(uploadsShown(m)) != 2 {
-						t.Errorf("height %d, %d unread: room for the rows, not drawn:\n%s", h, unread, scr)
-					}
+					got[k] = fmt.Sprintf("divider %v, selected %+v", strings.Contains(plainScreen(m), "new messages"), m.pv.sel)
+					scr[k] = plainScreen(m)
 					more := append(slices.Clone(recs), rec{id: at(0, 9, 0), from: "bob", text: "and more"})
 					feed(m, serverMsg{0, viewOf(more...)})
-					follows[k] = m.pv.bottom
+					got[k] += fmt.Sprintf(", follows %v", m.pv.bottom)
 				}
-				if sel && unread == 1 && n <= 6 {
-					div[1] = div[0] // the newest message's start gives way for the rows
-				}
-				if div[0] != div[1] || follows[0] != follows[1] {
-					t.Errorf("height %d, %d unread, selecting %v: divider %v, follows %v, without %v, %v:\n%s",
-						h, unread, sel, div[1], follows[1], div[0], follows[0], scr)
+				if got[0] != got[1] {
+					t.Errorf("height %d, %d unread, selecting %v: %s, with red rows %s:\n%s\n%s",
+						h, unread, sel, got[1], got[0], scr[1], scr[0])
 				}
 			}
 		}
 	}
 }
 
-// B12: Space from the top reads every message on its way to the bottom, and
+// M4.2a6, B12: Space from the top reads every message on its way to the bottom, and
 // b leaves the bottom, whatever rows the writes take in a short pane.
 func TestUploadRowSpaceSkipsNothing(t *testing.T) {
 	for h := 6; h <= 16; h++ {
@@ -1221,12 +1237,14 @@ func TestUploadRowPreview(t *testing.T) {
 					pic := picRec(30, "x", pics("a")...)
 					m, _ := picShell(Options{}, 100, h, append(recs, pic)...)
 					m.uploadSent = func(int, uint64) (int64, bool) { return 1, true }
-					if k == 1 {
-						u := write(5, "shot.png", 820, 0)
-						u.RoomID = m.cur.id
-						if under {
-							u.MessageID = strconv.FormatInt(pic.id, 10)
-						}
+					u := write(5, "shot.png", 820, 0)
+					u.RoomID = m.cur.id
+					if under {
+						u.MessageID = strconv.FormatInt(pic.id, 10)
+					}
+					if k == 0 {
+						redShell(m, u)
+					} else {
 						feed(m, writes(u))
 						pass(m, time.Second)
 						if len(uploadsShown(m)) != 1 {
@@ -1236,6 +1254,7 @@ func TestUploadRowPreview(t *testing.T) {
 					if keys(m, "up"); up {
 						keys(m, "g", "G")
 					}
+					keys(m, "k") // from the row to the message
 					keys(m, "p")
 					picAnswer(t, m, pictureSize)
 					if len(m.previews) != 1 {
@@ -1247,7 +1266,7 @@ func TestUploadRowPreview(t *testing.T) {
 					newer[k] = strings.Contains(plainScreen(m), "newer")
 				}
 				if bottoms[0] != bottoms[1] || newer[0] != newer[1] {
-					t.Errorf("height %d, scrolled %v, under %v: bottom %v, a message counted as newer %v, without the write %v, %v",
+					t.Errorf("height %d, scrolled %v, under %v: bottom %v, a message counted as newer %v, with a red row %v, %v",
 						h, up, under, bottoms[1], newer[1], bottoms[0], newer[0])
 				}
 			}
@@ -1404,10 +1423,11 @@ func TestUploadRowRendersNothing(t *testing.T) {
 	s[5] = 1
 	feed(m, writes(write(5, "shot.png", 2_100_000, recs[4999].id)))
 	pass(m, time.Second)
+	keys(m, "esc") // the row selected (M4.2a3)
 	builds, parses := m.messageBuilds, m.panes[m.cur].parses
 	s[5] = 500_000
 	pass(m, time.Second)
-	if got := uploadsShown(m); len(got) != 1 || m.messageBuilds != builds || m.panes[m.cur].parses != parses {
+	if got := uploadsShown(m); len(got) != 1 || selName(m) != "shot.png" || m.messageBuilds != builds || m.panes[m.cur].parses != parses {
 		t.Errorf("rows %q, %d bodies built, %d parsed", got, m.messageBuilds-builds, m.panes[m.cur].parses-parses)
 	}
 }

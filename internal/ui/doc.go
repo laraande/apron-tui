@@ -166,7 +166,8 @@
 //   - upload.go: /upload: the line, the look at the file, the question, the
 //     message with it, and what is said of a write that failed.
 //   - uploadrow.go: the row of a file while it is written: what it says,
-//     where it stands, and how the pane keeps its place as it comes and goes.
+//     where it stands, how the pane keeps its place as it comes and goes, and
+//     cancelling the write from it.
 //   - uploadfail.go: the row of an upload that failed: its words, where it is
 //     kept, whether it is on screen, and discarding it.
 //   - paste.go: a paste into the input, and the questions (confirmState).

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/proto"
 	"github.com/laraande/apron-tui/internal/sanitize"
@@ -16,7 +18,8 @@ import (
 // M4.2a6, docs/briefs/M4.2a6.md): while a file is written, one faint line
 // says how much of it is sent, under its message where the room in view
 // holds it, else at the room's bottom. The numbers are read by Update
-// (readUploads) and kept, never read while drawing.
+// (readUploads) and kept, never read while drawing. Selected, `d` cancels
+// the write (slice M4.2a3, docs/briefs/M4.2a3.md).
 
 // uploadRowAfter is how long a write runs before it has a row (B4), and
 // how old its numbers may get before they are read again (B11).
@@ -29,6 +32,9 @@ type upWrite struct {
 	shown bool      // it has run a second, and has a row
 	sent  int64     // the bytes last read
 	read  time.Time // when sent was read; zero before it is shown
+	// cancelled: `d` asked the session to stop it, and its end is not told
+	// yet (M4.2a3, B4).
+	cancelled bool
 }
 
 // keptWrites is uploads as the shell keeps them, with what old held of each
@@ -55,6 +61,12 @@ func (m *Shell) setUploads(i int, writes []upWrite, failed ...*failedUpload) {
 	moves := slices.ContainsFunc(m.writeRows(m.cur), func(o upWrite) bool {
 		return m.cur.srv == i && !slices.ContainsFunc(writes, func(w upWrite) bool { return w.Key == o.Key })
 	}) || slices.ContainsFunc(failed, func(f *failedUpload) bool { return m.failIn(m.cur, f) })
+	// M4.2a3, B3: the red row takes the selected progress row's place under
+	// the same key, so it has come there by itself: d leaves it a while.
+	if it := m.selItem(); it != nil && it.write != nil && m.cur.srv == i &&
+		slices.ContainsFunc(failed, func(f *failedUpload) bool { return f.key == it.write.Key }) {
+		m.cameSel, m.cameAt = m.pv.sel, m.clock()
+	}
 	apply := func() {
 		m.servers[i].uploads = writes
 		m.failed = append(m.failed, failed...)
@@ -212,6 +224,9 @@ func sentWords(sent int64, total string) string {
 // uploadWords is what a write's row says after its name (B1, B2); short is
 // B2's words in a narrow pane.
 func (m *Shell) uploadWords(w *upWrite, short bool) string {
+	if w.cancelled {
+		return "cancelling" + m.glyphs().ell // M4.2a3, B4
+	}
 	total := fileSize(w.Size, false)
 	if w.sent < w.Size {
 		return sentWords(w.sent, total) + " of " + total
@@ -225,19 +240,9 @@ func (m *Shell) uploadWords(w *upWrite, short bool) string {
 // uploadRowLine is a write's row at width width (B3): the name is cut at
 // its end, never the numbers, while 4 cells are left for it.
 func (m *Shell) uploadRowLine(w *upWrite, width int) line {
-	name := sanitize.Line(w.Name)
-	if name.Width() == 0 {
-		name = sanitize.Line("the file")
-	}
 	mark := m.glyphs().up
-	room := func(words string) int {
-		return width - 2 - sanitize.StringWidth(mark) - 2 - sanitize.StringWidth(words)
-	}
-	words := m.uploadWords(w, false)
-	if name.Width() > room(words) && room(words) < 8 && w.sent >= w.Size {
-		words = m.uploadWords(w, true)
-	}
-	if left := room(words); left >= 4 && name.Width() > left {
+	name, words := m.uploadParts(w, width)
+	if left := uploadRoom(mark, words, width); left >= 4 && name.Width() > left {
 		name = sanitize.Line(m.cutCells(name, left))
 	}
 	text := sanitize.Line(mark + name.String() + "  " + words)
@@ -245,6 +250,71 @@ func (m *Shell) uploadRowLine(w *upWrite, width int) line {
 		text = sanitize.Line(m.cutCells(text, width-2))
 	}
 	return line{glyph("  ", stPlain), sp(text, stFaint)}
+}
+
+// uploadParts are the name, whole, and the words of a write's row at width
+// width.
+func (m *Shell) uploadParts(w *upWrite, width int) (name sanitize.Safe, words string) {
+	name = uploadName(w.Name)
+	words = m.uploadWords(w, false)
+	if left := uploadRoom(m.glyphs().up, words, width); name.Width() > left && left < 8 && w.sent >= w.Size {
+		words = m.uploadWords(w, true)
+	}
+	return name, words
+}
+
+// uploadRoom is how many cells a row of width width leaves for the name
+// before words.
+func uploadRoom(mark, words string, width int) int {
+	return width - 2 - sanitize.StringWidth(mark) - 2 - sanitize.StringWidth(words)
+}
+
+// uploadName is a file's name as it is drawn, `the file` where nothing
+// visible is in it.
+func uploadName(s string) sanitize.Safe {
+	name := sanitize.LineCells(s, sanitize.MaxLineWidth)
+	if name.Width() == 0 {
+		return sanitize.Line("the file")
+	}
+	return name
+}
+
+// uploadCopy is what a copy of a write's row takes: the row's words as drawn,
+// without the mark and with the whole name (M4.2a3, B5).
+func (m *Shell) uploadCopy(w *upWrite) string {
+	width, _ := m.paneSize()
+	name, words := m.uploadParts(w, width)
+	return name.String() + "  " + words
+}
+
+// cancelKey is `d` on the row of write w (M4.2a3, B4): it cancels at once,
+// without asking, but not for discardWait after the selection came there by
+// itself or a question closed. A second d does nothing.
+func (m *Shell) cancelKey(w *upWrite) tea.Cmd {
+	if w.cancelled || m.discardHeld() {
+		return nil
+	}
+	i, key := m.cur.srv, w.Key
+	if !m.cancelWrite(i, key) {
+		return m.say("too late to cancel: the upload has ended", stWarn)
+	}
+	for k := range m.servers[i].uploads {
+		if u := &m.servers[i].uploads[k]; u.Key == key {
+			u.cancelled = true
+		}
+	}
+	return nil
+}
+
+// cancelWrite stops write key of server i; false when none runs.
+func (m *Shell) cancelWrite(i int, key uint64) bool {
+	if m.uploadCancel != nil {
+		return m.uploadCancel(i, key)
+	}
+	if s := m.servers[i].session; s != nil {
+		return s.CancelUpload(key)
+	}
+	return false
 }
 
 // cutCells is s cut at its end to at most n cells, in ASCII with ... for
@@ -279,11 +349,11 @@ type heldPlace struct {
 // is counted from its item's last row, so that the header the item gets or
 // loses does not move its text (found by the code review).
 func (m *Shell) holdUploadRows(apply func()) {
-	_, _, was := m.selHeader()
+	_, was := m.selHeader()
 	defer func() {
-		// Rows of writes never give or take a header of the message's own: a
-		// red one came where there was none, or a progress row's.
-		if _, _, red := m.selHeader(); red && !was {
+		// Rows of writes never give or take a header of the message's own:
+		// this one came where there was none.
+		if _, byRow := m.selHeader(); byRow && !was {
 			m.pv.lent = m.pv.sel
 		}
 	}()
@@ -346,18 +416,4 @@ func (m *Shell) holdUploadRows(apply func()) {
 		// The row was the first item: the next one, from its start.
 		m.pv.delta = min(m.pv.delta, 0)
 	}
-}
-
-// lastWriteRow is the last row of the writes' rows after item k, where k is
-// the newest the selection stops on (B12); -1 for none.
-func lastWriteRow(c *paneLayout, items []item, k int) int {
-	if k != stopAt(items, len(items)-1) {
-		return -1
-	}
-	for j := len(items) - 1; j > k; j-- {
-		if items[j].write != nil {
-			return c.last[j]
-		}
-	}
-	return -1
 }
