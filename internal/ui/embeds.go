@@ -2,6 +2,9 @@ package ui
 
 import (
 	"encoding/json/jsontext"
+	"image"
+	"math"
+	"strconv"
 	"strings"
 
 	"github.com/laraande/apron-tui/internal/proto"
@@ -21,8 +24,11 @@ type embed struct {
 	// of og.video, else og.audio, or that word where it names none (B3).
 	ogTitle, desc, media string
 	// image is og.image.url, the server's preview, and id embed_id
-	// (M3.12c2). N205: the image's alt, type, width and height are not read.
+	// (M3.12c2). N205: the image's alt and type are not read.
 	image, id string
+	// size is og.image's width and height, zero unless both are whole
+	// numbers from 1 up: it keeps a picture's rows free (M4.3b, B6).
+	size image.Point
 }
 
 // readEmbed reads raw, best effort: what is not an object is an embed with
@@ -37,20 +43,46 @@ func readEmbed(raw jsontext.Value) embed {
 		Image jsontext.Value `json:"image"`
 	}
 	_ = proto.Unmarshal(p.OG, &og) // absent or no object: nothing in it
-	var image struct {
-		URL jsontext.Value `json:"url"`
+	var img struct {
+		URL    jsontext.Value `json:"url"`
+		Width  jsontext.Value `json:"width"`
+		Height jsontext.Value `json:"height"`
 	}
-	_ = proto.Unmarshal(og.Image, &image)
+	_ = proto.Unmarshal(og.Image, &img)
 	var own struct {
 		ID jsontext.Value `json:"embed_id"`
 	}
 	_ = proto.Unmarshal(raw, &own)
 	return embed{
-		image: proto.StringOf(image.URL), id: proto.StringOf(own.ID),
+		image: proto.StringOf(img.URL), id: proto.StringOf(own.ID),
+		size: statedSize(img.Width, img.Height),
 		kind: p.Kind, title: p.Title, url: p.URL,
 		ogTitle: proto.StringOf(og.Title), desc: proto.StringOf(og.Desc),
 		media: mediaType(og.Video, og.Audio),
 	}
+}
+
+// statedSize is the size w and h state, zero unless both are whole numbers
+// from 1 up that fit an int (N205); one written with a point or an exponent
+// counts up to 2^53, where a float64 tells the whole numbers apart.
+func statedSize(w, h jsontext.Value) image.Point {
+	whole := func(v jsontext.Value) int {
+		if v.Kind() != '0' {
+			return 0
+		}
+		if n, err := strconv.Atoi(string(v)); err == nil {
+			return max(n, 0)
+		}
+		f, err := strconv.ParseFloat(string(v), 64)
+		if err != nil || f < 1 || f > 1<<53 || f != math.Trunc(f) {
+			return 0
+		}
+		return int(f)
+	}
+	if size := image.Pt(whole(w), whole(h)); size.X > 0 && size.Y > 0 {
+		return size
+	}
+	return image.Point{}
 }
 
 // mediaType is the type of video, else of audio, the first that is an

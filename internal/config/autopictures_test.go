@@ -6,10 +6,10 @@ import (
 	"testing"
 )
 
-// M4.3a C1 (B1): auto_pictures is off or download; anything else is an
-// error of the file.
+// M4.3a C1 (B1), M4.3b C1: auto_pictures is off, download or show; anything
+// else is an error of the file.
 func TestLoadAutoPictures(t *testing.T) {
-	const words = `auto_pictures must be "off" or "download"`
+	const words = `auto_pictures must be "off", "download" or "show"`
 	for _, tc := range []struct {
 		file, want string
 		bad        bool
@@ -17,7 +17,8 @@ func TestLoadAutoPictures(t *testing.T) {
 		{"", "", false},
 		{"auto_pictures = \"off\"\n", "off", false},
 		{"auto_pictures = \"download\"\n", "download", false},
-		{"auto_pictures = \"show\"\n", "", true},
+		{"auto_pictures = \"show\"\n", "show", false},
+		{"auto_pictures = \"shown\"\n", "", true},
 		{"auto_pictures = \"Download\"\n", "", true},
 		{"auto_pictures = 1\n", "", true},
 		{"auto_pictures = true\n", "", true},

@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json/jsontext"
 	"fmt"
+	"image"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -561,17 +562,32 @@ func TestCardFetchesNothing(t *testing.T) {
 // Any embed, as sent: a card's rows stay within the width, and where there
 // is room the hint is drawn exactly when `o` lists the address (B4, B14).
 func FuzzReadEmbed(f *testing.F) {
+	sized := func(w, h string) string {
+		return `{"kind":"upload","og":{"image":{"url":"https://f.example/a","width":` + w + `,"height":` + h + `}}}`
+	}
 	for _, s := range []string{
 		`{"kind":"upload","title":"a","url":"https://f.example/a","og":{"title":"t","description":"d","video":{"type":"video/mp4"}}}`,
 		`{"kind":"upload","og":{"audio":{},"video":3},"title":7,"url":" "}`,
 		`{"kind":"upload","og":[1],"url":"\u001b[m"}`, `{"kind":"image","title":null}`, `[1]`, `"x"`, `null`, `{`,
 		`{"kind":"upload","title":"` + hostile.JSON(hostile.All) + `","url":"u","url":""}`,
+		sized(`320`, `180`), sized(`1`, `9223372036854775807`), sized(`1.5`, `2`), sized(`3.2e2`, `180.0`),
+		sized(`1e400`, `1`), sized(`99999999999999999999`, `9007199254740993.0`), sized(`0`, `-0`), sized(`-3`, `4`),
+		sized(`"320"`, `180`), sized(`true`, `[1]`), sized(`{}`, `null`), sized(`1e-9`, `1`),
 	} {
 		f.Add([]byte(s), 40)
 	}
 	f.Fuzz(func(t *testing.T, raw []byte, width int) {
 		e := readEmbed(raw)
 		e.label()
+		// M4.3b, B6: a stated size counts whole or not at all.
+		if e.size != (image.Point{}) {
+			if e.size.X < 1 || e.size.Y < 1 {
+				t.Fatalf("size %v", e.size)
+			}
+			if cols, rows := previewBox(e.size, defaultCell, width%200); cols < 1 || cols > maxPreviewCols || rows < 1 || rows > maxPreviewRows {
+				t.Fatalf("size %v: a box of %d by %d", e.size, cols, rows)
+			}
+		}
 		c := e.card()
 		o := render.Options{Width: width % 200}
 		lines := render.Body(render.Message{Cards: []render.Card{c}}, o)
