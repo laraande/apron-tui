@@ -131,10 +131,10 @@ and not from a fork, has its id at the end of its title (or the id of a part
 of it that has no row), and a row still `in review` whose pull requests are
 all merged is done.
 
-M4.3's rows stay under "Planned", with their Status kept there, until M4.2
-is done. M4.4's and M4.5's are under "Planned" headings too: the site's plan
-page shows one increment's slices, and its tech tree says that M4.2 is built
-first, since neither knows the lanes: this section holds.
+M4.4's rows are under a "Planned" heading, with their Status kept there, while
+M4.5's are under "Now": the site's plan page shows one increment's slices, and
+its tech tree says that M4.5 is built first, since neither knows the lanes:
+this section holds.
 
 ## Increments
 
@@ -169,10 +169,10 @@ and adds something the user can run or check.
 | **M3.11** | The window title's unread count — sliced | `apron-tui (3)` in the tab | done |
 | **M3.12** | File cards and image previews: `p` draws the server's preview under the card — sliced; built after M3.10, but for M3.12a and b, which come before M3.10l, and c1 to c3, built beside M3.10l and before M3.10m (the user, 2026-12-26) | See a shared picture in the message pane | done |
 | **M4.1** | Editing the input: word keys, `Home` and `End`; lines broken between words, `Up` and `Down` by the rows on screen; undo, and the text in your editor — sliced | Fix a word in the middle of a long message without retyping it | done |
-| **M4.2** | Sending files: `/upload`, then a picture dropped or pasted into the terminal — sliced | Drop a screenshot on the terminal, type a caption, press `Enter` | in progress |
+| **M4.2** | Sending files: `/upload`, then a picture dropped or pasted into the terminal — sliced | Drop a screenshot on the terminal, type a caption, press `Enter` | done |
 | **M4.3** | Pictures without a key: shared pictures downloaded, or shown in the room, by themselves; a setting, off by default — sliced | Turn it on, and a picture a friend shares shows in the room by itself | done |
-| **M4.4** | The member list, with status and roles, and a room's topic: `/topic` shows it, and so does joining — sliced | `/members` shows who is in the room and who is around | next |
-| **M4.5** | Notifications on the desktop: a banner that says who wrote, where and why, while you are away from apron-tui; a setting, off by default — sliced | Turn it on, go to another app, and a mention shows as a banner | next |
+| **M4.4** | The member list, with status and roles, and a room's topic: `/topic` shows it, and so does joining — sliced | `/members` shows who is in the room and who is around | in progress |
+| **M4.5** | Notifications on the desktop: a banner that says who wrote, where and why, while you are away from apron-tui; a setting, off by default — sliced | Turn it on, go to another app, and a mention shows as a banner | in progress |
 | **M4.x** | In this order: append embeds, with `actions` embeds; VT pre-filter + terminal embeds — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `write_origins`, its first key, for `pipe`, `send` and `/upload` (the last moved from M4.2a3, the user, 2026-12-30; a server reached by `ws://` from another machine takes no file, also with an `https` origin listed) | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
@@ -941,38 +941,7 @@ screen:
 | **d1** undo and the delete keys | Right after c. Undo and the editor were split in two before the build, for their size (the user, 2026-12-30): this slice and d2. `Ctrl+Z` takes back typing, a deletion or a paste (`Ctrl+/`, the same key as `Ctrl+_` in older terminals, is help). `Ctrl+K` deletes to the end of the line when text follows the cursor, and opens the switcher otherwise; `Ctrl+U` deletes to its start, and `Ctrl+Y` puts back what was deleted, so the mouse is `/mouse` alone from here, and the welcome screen, which has no commands, leaves the mouse to the terminal (the user, 2026-12-30). The last slice that moves keys | none of its own | done; brief `docs/briefs/M4.1d1.md`; closes no §12 item of its own | #772 |
 | **d2** the editor | Right after d1, before M4.2a5. `Ctrl+X` then `Ctrl+E` opens the input's text (a draft, a reply, an edit, a title, the command line) in `$VISUAL`, `$EDITOR` or `vi`, and saving puts it back without sending; `Ctrl+G` does it too, where it arrives (zellij, and Chrome on a Mac, take it). Closes BACKLOG "Review every key" | none of its own | done; brief `docs/briefs/M4.1d2.md`; closes no §12 item of its own | #776 |
 
-### Other work
-
-| PR | What landed |
-|---|---|
-| #1 | DESIGN revision 3 and the PR-based workflow |
-| #2 | NOTES.md Tracker |
-| #3 | CI (Linux, macOS), staticcheck, govulncheck, CodeQL, Go 1.27.4 |
-| #4 | Increment plan, testing standard, Pi 5 target |
-| #9 | CLAUDE.md: UI work in small slices |
-| #16 | `docs/BACKLOG.md` |
-| #17 | `README.md` user guide |
-| #26 | Conventional Commits |
-| #27 | An older build refuses newer files instead of deleting them (DESIGN §7.7) |
-| #30 | Connection state readable in the debug log |
-| #32 | One debug log per server, with a run id |
-| #36 | CLAUDE.md: commit layout, hand check, re-checks, worktrees, PR summary |
-| #37 | `docs/PLAN.md`: done history, design coverage, the M2.2 slices |
-| #38 | CI: pull requests tested on Linux amd64 and arm64, macOS after merge |
-| #39 | CI: a newer run on `main` cancels the older one |
-| #41 | Mockup previews on GitHub Pages; actionlint in CI |
-| #42 | The Pages site's index of the plan; `tools/` standard library only |
-| #43 | The project journal on the Pages site |
-| #44 | CI: macOS tests nightly instead of on each push to `main` |
-| #45 | The Pages site's list of every mockup, at `/mockups/` |
-| #46 | A link to the repository on the Pages site's journal, plan and mockups list |
-| #48 | Pages: a description edit no longer drops a waiting preview build |
-| #49 | The mockups open pull requests propose, on the Pages site's `/mockups/` |
-| #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
-| #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
-| #361 | The M2 review, agreed 2026-12-05, done 2026-12-16: the 2026-12-15 repo health review, the design review (`docs/reviews/design-m2.md`), the refactors #324, #325, #328, #331 and #332, the code review's fixes (#340 to #357), and design decision 1 (#361); its chore "The outbox takes every write" merged as #365 |
-
-## Now: M4.2, sending files
+### M4.2: sending files
 
 Agreed with M4.1 on 2026-12-28 (the user), on the same mockup,
 `docs/mockups/m4.1-input.html`.
@@ -1005,15 +974,57 @@ saves that add an `upload` to the same message are not built.
 | **b3** a row for each file | After b2. Putting several files on screen was split in two before the build, for its size (the user, 2026-12-31): this slice and b5. A message with several files shows each on a row of its own: while it is written, while it waits its turn, so that `d` can cancel it too (the user, 2026-12-31), and in red after a failure, with its own `Try again`; its unsent message lists them all, and names the first one the server's limits refuse. By tests alone, since nothing sends several yet | extends item 6a | done; brief `docs/briefs/M4.2b3.md` | #811 |
 | **b5** attach several files | Right after b3. A paste of several paths attaches them all, and a second paste adds to them, at most 10 in one message. Where one can't be sent nothing attaches and the paste goes in as text. Files that are no pictures are asked about in one question that names them (as many as fit, then a count: the user, 2027-01-01), HEIC photos that can't be converted in one of their own. With more than three the last three show, under a line with the number of the others and the size of all, and `Enter` asks first. No warning that a server may not take them all, and nothing is remembered of what one refused. `e` on such an unsent message attaches the files that are still there and puts the path of a missing one in the text (the user, 2026-12-30 and 31). A line that looks like a path no longer keeps the next file from attaching (the user, 2027-01-01) | extends item 6a | done; brief `docs/briefs/M4.2b5.md` | #816 |
 
-## Planned: M4.3, pictures without a key
+### M4.3: pictures without a key
 
 What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M4.3a** `download` | `auto_pictures` with `off` and `download`, and its row in the Preferences; which pictures in view are downloaded by themselves, and in what order; the limits. `show` is not accepted yet. The mockup `docs/mockups/m4.3-pictures.html`, decisions 1 to 5. The rule for your own network is M4.3a2, by the brief's size stop; until it is built only a picture at the chat server's own address loads by itself | changes M3's item 21 (the preview on `p`): with the setting on, a picture is fetched before you ask | done; brief `docs/briefs/M4.3a.md`; closes item 21's change for the server's own address (its checklist, but for M4.3a2's items) | #796 |
-| **M4.3a2** your own network | Right after a and before b, a slice of its own, split off by a's brief's size stop (agreed, the user, 2026-12-30). Pictures at the other addresses that a server lists load by themselves too, but for those on your own network, which are not contacted, wait for `p` and say `your network` on the card: decision 8, and B1 to B11 of `docs/briefs/M4.3a2.md`. It takes the sentence `For now only pictures at the chat server's own address.` out of the setting's text again (the user, 2026-12-30), and the guides say what loads | the rest of item 21's change under `download` | done; brief `docs/briefs/M4.3a2.md`; closes item 21's change for listed addresses | #799 |
-| **M4.3b** `show` | After a, never beside the part of M4.2b that puts several files on screen. Pictures that open by themselves, the ones you closed, and the rows kept free. The same mockup, decisions 6 and 7 | changes M3's item 21: a picture opens without `p` | done; brief `docs/briefs/M4.3b.md`; closes item 21's change for pictures that open without `p` | #803 |
+| **a** `download` | `auto_pictures` with `off` and `download`, and its row in the Preferences; which pictures in view are downloaded by themselves, and in what order; the limits. `show` is not accepted yet. The mockup `docs/mockups/m4.3-pictures.html`, decisions 1 to 5. The rule for your own network is M4.3a2, by the brief's size stop; until it is built only a picture at the chat server's own address loads by itself | changes M3's item 21 (the preview on `p`): with the setting on, a picture is fetched before you ask | done; brief `docs/briefs/M4.3a.md`; closes item 21's change for the server's own address (its checklist, but for M4.3a2's items) | #796 |
+| **a2** your own network | Right after a and before b, a slice of its own, split off by a's brief's size stop (agreed, the user, 2026-12-30). Pictures at the other addresses that a server lists load by themselves too, but for those on your own network, which are not contacted, wait for `p` and say `your network` on the card: decision 8, and B1 to B11 of `docs/briefs/M4.3a2.md`. It takes the sentence `For now only pictures at the chat server's own address.` out of the setting's text again (the user, 2026-12-30), and the guides say what loads | the rest of item 21's change under `download` | done; brief `docs/briefs/M4.3a2.md`; closes item 21's change for listed addresses | #799 |
+| **b** `show` | After a, never beside the part of M4.2b that puts several files on screen. Pictures that open by themselves, the ones you closed, and the rows kept free. The same mockup, decisions 6 and 7 | changes M3's item 21: a picture opens without `p` | done; brief `docs/briefs/M4.3b.md`; closes item 21's change for pictures that open without `p` | #803 |
+
+### Other work
+
+| PR | What landed |
+|---|---|
+| #1 | DESIGN revision 3 and the PR-based workflow |
+| #2 | NOTES.md Tracker |
+| #3 | CI (Linux, macOS), staticcheck, govulncheck, CodeQL, Go 1.27.4 |
+| #4 | Increment plan, testing standard, Pi 5 target |
+| #9 | CLAUDE.md: UI work in small slices |
+| #16 | `docs/BACKLOG.md` |
+| #17 | `README.md` user guide |
+| #26 | Conventional Commits |
+| #27 | An older build refuses newer files instead of deleting them (DESIGN §7.7) |
+| #30 | Connection state readable in the debug log |
+| #32 | One debug log per server, with a run id |
+| #36 | CLAUDE.md: commit layout, hand check, re-checks, worktrees, PR summary |
+| #37 | `docs/PLAN.md`: done history, design coverage, the M2.2 slices |
+| #38 | CI: pull requests tested on Linux amd64 and arm64, macOS after merge |
+| #39 | CI: a newer run on `main` cancels the older one |
+| #41 | Mockup previews on GitHub Pages; actionlint in CI |
+| #42 | The Pages site's index of the plan; `tools/` standard library only |
+| #43 | The project journal on the Pages site |
+| #44 | CI: macOS tests nightly instead of on each push to `main` |
+| #45 | The Pages site's list of every mockup, at `/mockups/` |
+| #46 | A link to the repository on the Pages site's journal, plan and mockups list |
+| #48 | Pages: a description edit no longer drops a waiting preview build |
+| #49 | The mockups open pull requests propose, on the Pages site's `/mockups/` |
+| #50 | Open previews on the Pages site link the pull request, its mockups and its preview |
+| #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
+| #361 | The M2 review, agreed 2026-12-05, done 2026-12-16: the 2026-12-15 repo health review, the design review (`docs/reviews/design-m2.md`), the refactors #324, #325, #328, #331 and #332, the code review's fixes (#340 to #357), and design decision 1 (#361); its chore "The outbox takes every write" merged as #365 |
+
+## Now: M4.5, notifications
+
+What was decided is under "Next", at M4.5. "Two lanes" says when each is built.
+The mockup for all of them is `docs/mockups/m4.5-notifications.html`.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a** the banner | `"desktop"` in `notify`, off by default, and its row in the Preferences: the sequence that the terminal takes (`"osc9"` and `"osc777"` force one), what the banner says, and only while the terminal is not attended. A pause, `dnd` and mutes silence it. At most one for a room in 10 s and one a second in all, as the bell but with a limit of its own; what comes in between, also from another room in the same second, is dropped until c. The event of the session gets the sender, which it lacks today. By hand: Rex on the Mac, also connected to Rex on another machine, and with another tab in front. Decisions 1 to 4 | item 8, but for the sums, the test and tmux [S-L7]; item 14's `status.json/mute`; item 15 on the Mac | in progress (m4/notification-banner) | |
+| **b** the test, tmux and the phone | After a. `/notify test` sends one of everything that is on after 5 s, and says what it sent; in tmux the sequence is wrapped without a setting; the guide says how a phone is told, by the server's push through the web client, tried once by hand. Decisions 6 and 7 | item 8's test and tmux [UX-22]; item 15 on the phone | planned | |
+| **c** many at once | After b. The first at once, then one sum for the room after 10 s; past three rooms in 10 s one banner for the others; Its limits take the place of one a second. What a recovery brought is counted, for which the event gets counts. 1 000 mentions in a minute under test, for the banner and, in the UI, for the bell. Decision 5 | the rest of item 8 [S-L7] | planned | |
 
 ## Planned: M4.4, the member list and the topic
 
@@ -1024,29 +1035,17 @@ The mockup for all of them is `docs/mockups/m4.4-members.html`.
 |---|---|---|---|---|
 | **M4.4a1** what the list is made of | In the session and the store, nothing new shows, except that the `+N more` of a room named after its people now follows joins, leaves and removals: the client keeps the status, roles and `seen` of other people, and both numbers of a list that the server cut follow later joins and leaves. Its first commit moves the members block of `(*Store).applyDelivery` to `applyMembers`, with no change in what it does. The list was split in two before the build, for its size (the user, 2026-12-31): this slice and a3; the brief's size limit then moved the list itself and its request to a4 | item 14, its status, `seen` and roles | done; brief `docs/briefs/M4.4a1.md`; closes item 14's status, `seen` and roles | #813 |
 | **M4.4a4** the list, below the screen | After a1, before a5. The list of one room is made for the screen, in order, marked and kept up to date, nothing new shown: the people of a joined room, and elsewhere those who wrote. Split in two before the build, for its size (the user, 2027-01-01): this slice and a5. From a1's brief, `docs/briefs/M4.4a1.md`, it has B11 to B14 and B18; of B19 what is not about an ask; the telling half of B5 (statuses are told only while the frame lists `status`); and C12 to C15, C20, and C22 to C24 and C26 without the ask | none of its own; builds the list of item 9 | done; brief `docs/briefs/M4.4a4.md`; closes no criterion | #818 |
-| **M4.4a5** the people of a room not joined | After a4, before a3. The people of a room you have not joined are asked for, once, and told as a list that stays as it came, but for a removed account and a new `user_id`, which the entry takes, and its two marks, which stay current (the user, 2027-01-01); a failed ask is told as its reason with those who wrote, and nothing is asked again by itself; nothing new shown. From a1's brief it has B15 to B17, the rest of B19, the rows of its tables about the ask, C16 to C19, C21, the rest of C22 to C24 and C26, and the limit on the people of an answer in DESIGN 4.6 (C27). Its code is in commit 0721f360d, on the local branch `m4/member-list-list`, which stays until this slice has merged | item 9, asking for the people of a room not joined | in review; brief `docs/briefs/M4.4a5.md`; closes item 9's asking | #824 |
+| **M4.4a5** the people of a room not joined | After a4, before a3. The people of a room you have not joined are asked for, once, and told as a list that stays as it came, but for a removed account and a new `user_id`, which the entry takes, and its two marks, which stay current (the user, 2027-01-01); a failed ask is told as its reason with those who wrote, and nothing is asked again by itself; nothing new shown. From a1's brief it has B15 to B17, the rest of B19, the rows of its tables about the ask, C16 to C19, C21, the rest of C22 to C24 and C26, and the limit on the people of an answer in DESIGN 4.6 (C27). Its code is in commit 0721f360d, on the local branch `m4/member-list-list`, which stays until this slice has merged | item 9, asking for the people of a room not joined | done; brief `docs/briefs/M4.4a5.md`; closes item 9's asking | #824 |
 | **M4.4a3** the list on screen | Right after a5. `/members` opens the people of the room in view: by status, then by name; one row for a person, with roles, status and when they were last seen; look-alike IDs marked; `200 of 3214` where the server cut the list; those who wrote in the room where it sends none, and, under the reason, where asking for the people of a room you have not joined failed (the user, 2026-12-31). Decisions 1, 2 and 7 | item 9 (`/members`); M3's item 6 (the member list's look-alike mark) [V-S-3] | planned | |
 | **M4.4a2** using the list | After a3. `/` finds a person; `Enter` or a second tap opens a menu: mention, copy the ID, remove from the room, which asks first; where the top line is drawn (under 60 columns, from 8 rows) a tap on the room's name in it opens the list. Decisions 3, 4 and 5 | extends item 9 | planned | |
 | **M4.4b1** `/topic` | After a2. `/topic` alone shows the room's topic, all of it, in a view of its own; `/topic -delete` clears it, which `/topic` alone did until then (a breaking change); `/topic <text>` sets it, as before | item 12 (the room's description) | planned | |
 | **M4.4b2** the topic on joining | After b1. When you join from this apron-tui, a line under the messages says so, with the number of people and at most three rows of the topic. Decision 6 | extends item 12 | planned | |
 
-## Planned: M4.5, notifications
-
-What was decided is under "Next", at M4.5. "Two lanes" says when each is built.
-The mockup for all of them is `docs/mockups/m4.5-notifications.html`.
-
-| Slice | Scope | §12 criteria | Status | PR |
-|---|---|---|---|---|
-| **M4.5a** the banner | `"desktop"` in `notify`, off by default, and its row in the Preferences: the sequence that the terminal takes (`"osc9"` and `"osc777"` force one), what the banner says, and only while the terminal is not attended. A pause, `dnd` and mutes silence it. At most one for a room in 10 s and one a second in all, as the bell but with a limit of its own; what comes in between, also from another room in the same second, is dropped until c. The event of the session gets the sender, which it lacks today. By hand: Rex on the Mac, also connected to Rex on another machine, and with another tab in front. Decisions 1 to 4 | item 8, but for the sums, the test and tmux [S-L7]; item 14's `status.json/mute`; item 15 on the Mac | planned | |
-| **M4.5b** the test, tmux and the phone | After a. `/notify test` sends one of everything that is on after 5 s, and says what it sent; in tmux the sequence is wrapped without a setting; the guide says how a phone is told, by the server's push through the web client, tried once by hand. Decisions 6 and 7 | item 8's test and tmux [UX-22]; item 15 on the phone | planned | |
-| **M4.5c** many at once | After b. The first at once, then one sum for the room after 10 s; past three rooms in 10 s one banner for the others; Its limits take the place of one a second. What a recovery brought is counted, for which the event gets counts. 1 000 mentions in a minute under test, for the banner and, in the UI, for the bell. Decision 5 | the rest of item 8 [S-L7] | planned | |
-
 ## Next
 
-- **M4.2**, sending files, is in "Now" above; M4.1 is done. The order of the
-  slices is in "Two lanes", which builds the member list beside the end of
-  M4.2. M4.3's slices are done. The
-  card of an upload is M3.12a.
+- **M4.5**, notifications, is in "Now" above; M4.1, M4.2 and M4.3 are done. The
+  order of the slices is in "Two lanes", which builds the member list beside
+  M4.5. The card of an upload is M3.12a.
 - **The first release**, 0.1.0, comes once all of M4 is done. Release
   candidates, `v0.1.0-rc.1` and on, start before that: once the member list
   and notifications are merged (the user, 2026-12-31). docs/BACKLOG.md, "Before
@@ -1478,8 +1477,8 @@ open, for the M4.4, M4.5 and M4.x PRs:
     in the member list (the user, 2026-12-31). (M4.4b1, b2)
 13. `actions` embeds render as any unknown kind, `og` or the card; their `commands` are never sent (spec C.3, 3.5.2).
 14. The session fixtures D§6.8 holds until M4. (Status, `seen` and roles:
-    M4.4a1; `status.json/mute`: with notifications, M4.5a; `avatar` stays out
-    until something draws one.)
+    M4.4a1, done, #813; `status.json/mute`: with notifications, M4.5a;
+    `avatar` stays out until something draws one.)
 15. By hand: bell, OSC 9, OSC 777 on the Mac; on the phone, where Rex shows
     none, the server's push. (M4.5a, M4.5b)
 
