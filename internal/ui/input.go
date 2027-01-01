@@ -188,9 +188,9 @@ func (m *Shell) sendDraft() tea.Cmd {
 	}
 	text := strings.TrimRight(string(m.draft), "\n")
 	blank, command := draftKind(m.draft)
-	var file *attachment
+	var files []*attachment
 	if m.draftAt == m.cur {
-		file = m.attached[m.cur] // M4.2b1
+		files = m.attached[m.cur] // M4.2b1
 	}
 	if blank {
 		if i := m.signInTarget(); i >= 0 && len(m.draft) == 0 {
@@ -198,7 +198,7 @@ func (m *Shell) sendDraft() tea.Cmd {
 			// Enter signs in (signin.go).
 			return m.signIn(i, m.servers[i].addr)
 		}
-		if file == nil && m.attach == nil {
+		if len(files) == 0 && m.attach == nil {
 			return nil
 		}
 	}
@@ -217,8 +217,8 @@ func (m *Shell) sendDraft() tea.Cmd {
 		m.comp.closed = true        // also through a list on a word typed in full
 		return m.sayAttachLooking() // M4.2b1, B16
 	}
-	if file != nil {
-		return m.sendAttached(file) // M4.2b1, B15
+	if len(files) > 0 {
+		return m.sendAttached(files) // M4.2b1, B15
 	}
 	// M3.10k1, B1, B6: in a room open to read the post joins it first; not
 	// live, it is refused and the draft stays. M3.10k3, B1: it asks first.

@@ -93,8 +93,10 @@ type uploadNote struct {
 	room  sanitize.Safe
 	reply *replyDraft
 	seen  bool
-	// pasted is the paste a message's attached file came from, "" for one
-	// that /upload or a try made (M4.2b1, B20).
+	// paths are the paths that opened a message's attached files, by place,
+	// none for one that /upload or a try made; pasted is what `e` puts back
+	// for a message of one of them (M4.2b1, B20; M4.2b5, B17).
+	paths  []string
 	pasted string
 }
 
@@ -491,7 +493,7 @@ func (m *Shell) settleUpload() tea.Cmd {
 	}
 	// M4.2b1, B5: after /upload's question, which is asked first, and before
 	// the failures are said, which wait for every question.
-	cmd = tea.Batch(cmd, m.settleAttach())
+	cmd = tea.Batch(cmd, m.settleAttaches())
 	if len(m.draft) != n || m.attachHeight() != held {
 		m.settle()
 		m.settleInput()

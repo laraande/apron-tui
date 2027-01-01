@@ -86,12 +86,13 @@ func pasteIn(t *testing.T, m *Shell, s string) {
 	}
 }
 
-// attachedName is the name of the file of the room in view, "" for none.
+// attachedName is the names of the files of the room in view, "" for none.
 func attachedName(m *Shell) string {
-	if a := m.attached[m.draftAt]; a != nil {
-		return a.file.Name
+	var names []string
+	for _, a := range m.attached[m.draftAt] {
+		names = append(names, a.file.Name)
 	}
-	return ""
+	return strings.Join(names, " ")
 }
 
 // C1 (B1): rex's recorded forms, quoted forms and an unquoted path with
@@ -127,7 +128,7 @@ func TestAttachPathForms(t *testing.T) {
 func TestAttachNotAPath(t *testing.T) {
 	for _, s := range []string{
 		"/read", "/read all", "/thread x", "hello", "shot.png", "./shot.png", "~shot.png",
-		"DIR/shot.png\nDIR/shot.png", "DIR/shot.png DIR/shot.png", "DIR/none.png", "DIR/" + strings.Repeat("a", maxPastedPath),
+		"DIR/shot.png\nDIR/shot.png", "DIR/none.png", "DIR/" + strings.Repeat("a", maxPastedPath),
 		strings.Repeat("\n", 30) + "DIR/shot.png",
 	} {
 		m, _, d := attachShell(t, Options{}, 100, 30)
@@ -146,13 +147,17 @@ func TestAttachNotAPath(t *testing.T) {
 // C3 (B1, B6): the reading of a paste takes any bytes, and what it does not
 // attach goes in as without files.
 func FuzzAttachPaste(f *testing.F) {
-	for _, s := range []string{"/a/b", "~/a b", `"/a/b c"`, "/a/b\\", "'/a/", "/a//", "/read", "x\n/a/b", "/a/\x00b", "/a/\u202eb", " /a/b \n"} {
+	for _, s := range []string{"/a/b /c/d", strings.Repeat("~/a ", 11), "/a/b", "~/a b", `"/a/b c"`, "/a/b\\", "'/a/", "/a//", "/read", "x\n/a/b", "/a/\x00b", "/a/\u202eb", " /a/b \n"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
 		paths := attachPaths(s)
 		if len(paths) > 2 {
 			t.Fatalf("%q: %d paths", s, len(paths))
+		}
+		// M4.2b5, C2: never more than a message takes.
+		if r := readPaste(s); len(r.paths) > client.MaxFiles || r.n > 1 && len(r.paths) != r.n && r.n <= client.MaxFiles {
+			t.Fatalf("%q: %d paths of %d", s, len(r.paths), r.n)
 		}
 		for _, p := range paths {
 			if !pathStarts(p) || strings.ContainsAny(p, "\r\n") && !strings.Contains(s, `\`) {
@@ -343,21 +348,27 @@ func TestAttachNotConnected(t *testing.T) {
 	}
 }
 
-// C8 (B4): a second path goes in as text.
+// M4.2b5, B1, B5: a second path is added, also while the first is looked at.
 func TestAttachOneFile(t *testing.T) {
 	m, _, d := attachShell(t, Options{}, 100, 30)
 	d.put(t, "two.png", pngHead)
 	pasteIn(t, m, d.dir+"/shot.png")
-	feed(m, tea.PasteMsg{Content: d.dir + "/two.png"})
-	if string(m.draft) != d.dir+"/two.png" || noteText(m) != attachOne || m.notice.short.String() != attachOneShort || len(d.asked) != 1 {
+	pasteIn(t, m, d.dir+"/two.png")
+	if string(m.draft) != "" || attachedName(m) != "shot.png two.png" || len(d.asked) != 2 {
 		t.Errorf("draft %q, bar %q, asked %q", string(m.draft), noteText(m), d.asked)
 	}
 	// And one being looked at.
 	m, _, d = attachShell(t, Options{}, 100, 30)
-	feed(m, tea.PasteMsg{Content: d.dir + "/shot.png"})
-	feed(m, tea.PasteMsg{Content: d.dir + "/shot.png"})
-	if noteText(m) != attachOne || m.attachSeq != 1 {
-		t.Errorf("looking: bar %q, looks %d", noteText(m), m.attachSeq)
+	d.put(t, "two.png", pngHead)
+	msg := attachMsg(t, feed(m, tea.PasteMsg{Content: d.dir + "/shot.png"}))
+	feed(m, tea.PasteMsg{Content: d.dir + "/two.png"})
+	if m.attachSeq != 1 || len(m.queued) != 1 {
+		t.Errorf("looking: looks %d, waiting %d", m.attachSeq, len(m.queued))
+	}
+	_, cmd := m.Update(msg)
+	m.Update(attachMsg(t, cmd))
+	if attachedName(m) != "shot.png two.png" {
+		t.Errorf("attached %q, bar %q", attachedName(m), noteText(m))
 	}
 }
 
@@ -820,13 +831,13 @@ func TestAttachFromNoRoom(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		m.attached = map[roomRef]*attachment{{0, ""}: {file: f}}
+		m.attached = map[roomRef][]*attachment{{0, ""}: {{file: f}}}
 		if tc.has {
 			g, err := sendfile.Open(d.put(t, "other.png", pngHead), d.env)
 			if err != nil {
 				t.Fatal(err)
 			}
-			m.attached[to] = &attachment{file: g}
+			m.attached[to] = []*attachment{{file: g}}
 		}
 		m.cur, m.draftAt = to, roomRef{0, ""}
 		m.moveFile()
@@ -1356,7 +1367,7 @@ func TestAttachAsideKeys(t *testing.T) {
 			set(m)
 			step(m, time.Minute)
 			keys(m, k)
-			if m.attached[m.cur] != a || len(s.posts) != 0 || strings.Contains(string(m.draft), d.dir) {
+			if !slices.Equal(m.attached[m.cur], a) || len(s.posts) != 0 || strings.Contains(string(m.draft), d.dir) {
 				t.Errorf("%s, %s: file %v, posts %d, draft %q", name, k, m.attached[m.cur], len(s.posts), string(m.draft))
 			}
 			d.open(t, 0)
@@ -1411,10 +1422,13 @@ func TestAttachOtherCells(t *testing.T) {
 		t.Errorf("held, Ctrl+Z: draft %q, list %v", string(m.draft), m.compShown())
 	}
 	d.closed(t, 0)
-	// The paste closes the list, so that the first file then attaches.
+	// The paste closes the list, so that the first file then attaches, and
+	// the second waits its turn behind it.
 	m, d = held()
-	feed(m, tea.PasteMsg{Content: d.dir + "/a.png"})
-	if string(m.draft) != "a :smi"+d.dir+"/a.png" || len(d.asked) != 1 || noteText(m) != attachOne || attachedName(m) != "shot.png" {
+	d.put(t, "a.png", pngHead)
+	_, cmd := m.Update(tea.PasteMsg{Content: d.dir + "/a.png"})
+	m.Update(attachMsg(t, cmd))
+	if string(m.draft) != "a :smi" || len(d.asked) != 2 || attachedName(m) != "shot.png a.png" {
 		t.Errorf("held, second path: draft %q, bar %q, file %q", string(m.draft), noteText(m), attachedName(m))
 	}
 	// Under a list the room is left, or another user signs in.
@@ -1525,8 +1539,9 @@ func TestAttachHostile(t *testing.T) {
 		draw("PATH, 3 B)? y/N")
 		answerY(m)
 		draw("MARK.pdf (3 B)")
-		feed(m, tea.PasteMsg{Content: "/x/y"})
-		draw("one file a message")
+		feed(m, tea.PasteMsg{Content: "/x/y" + strings.Repeat(" /x/y", 10)})
+		draw("at most 10 files in a message")
+		m.clearText()
 		keys(m, "ctrl+a")
 		step(m, 2*time.Second)
 		keys(m, "backspace")
@@ -1588,7 +1603,7 @@ func TestAttachHostile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		m.attached = map[roomRef]*attachment{m.cur: {file: &sendfile.File{File: f, Size: 2_100_000, Name: name, RealPath: "/real/" + bad + "PATH", Link: true}}}
+		m.attached = map[roomRef][]*attachment{m.cur: {{file: &sendfile.File{File: f, Size: 2_100_000, Name: name, RealPath: "/real/" + bad + "PATH", Link: true}}}}
 		keys(m, "enter")
 		draw("PATH, 2.1 MB)? y/N")
 		return out
@@ -1658,19 +1673,24 @@ func TestAttachOrders(t *testing.T) {
 			m.Update(msg)
 		}
 		held := map[*os.File]int{}
-		for _, a := range m.attached {
-			held[a.file.File]++
+		for _, files := range m.attached {
+			for _, a := range files {
+				held[a.file.File]++
+			}
 		}
-		if m.attach != nil && m.attach.file != nil {
-			held[m.attach.file.File]++
+		for _, l := range m.looks() {
+			for _, g := range l.got {
+				if g.file != nil {
+					held[g.file.File]++
+				}
+			}
 		}
 		for _, p := range s.posts {
-			if postFile(p) == nil {
-				continue
-			}
-			held[postFile(p).File.(*os.File)]++
-			if pastedIn[postFile(p).Name] != p.RoomID {
-				t.Fatalf("seed %d %v: %s pasted in %q, sent to %q", seed, log, postFile(p).Name, pastedIn[postFile(p).Name], p.RoomID)
+			for _, f := range p.Files {
+				held[f.File.(*os.File)]++
+				if pastedIn[f.Name] != p.RoomID {
+					t.Fatalf("seed %d %v: %s pasted in %q, sent to %q", seed, log, f.Name, pastedIn[f.Name], p.RoomID)
+				}
 			}
 		}
 		for i, f := range d.opened {
@@ -1755,13 +1775,13 @@ func TestAttachRoomlessServerKeeps(t *testing.T) {
 	pasteIn(t, m, d.dir+"/shot.png")
 	a := m.attached[m.cur]
 	none := roomRef{0, ""}
-	m.attached = map[roomRef]*attachment{none: a}
+	m.attached = map[roomRef][]*attachment{none: a}
 	m.cur, m.draftAt = m.order[len(m.order)-1].ref, none
 	if m.cur.srv != 1 || m.viewRoom(m.cur) == nil {
 		t.Fatalf("in %v", m.cur)
 	}
 	m.moveFile()
-	if m.attached[none] != a || len(m.attached) != 1 || noteText(m) != "" {
+	if !slices.Equal(m.attached[none], a) || len(m.attached) != 1 || noteText(m) != "" {
 		t.Errorf("files %v, bar %q", m.attached, noteText(m))
 	}
 	d.open(t, 0)
@@ -1933,13 +1953,118 @@ func TestN116_PathIsNotACommand(t *testing.T) {
 	}
 }
 
+// N116 (M4.2b5, B6): a path that goes into a line that looks like a path leaves
+// it one, by every way it can go in, wherever the cursor is in the first word:
+// Enter runs and sends nothing. Nor does it make a command of a message that
+// starts with //: at 1 in one the path goes to the end, a lone paste's too, also
+// one that starts with a space.
+func TestN116_PathLineStaysOneWithCursorInside(t *testing.T) {
+	// Each does set, which puts the line there and the cursor in it, and gives
+	// the path that went in.
+	for _, lead := range []string{"", " "} {
+		for how, do := range map[string]func(t *testing.T, m *Shell, s *outbox, d *disk, set func()) string{
+			"no": func(t *testing.T, m *Shell, _ *outbox, d *disk, set func()) string {
+				set()
+				pasteIn(t, m, lead+d.dir+"/notes.txt")
+				step(m, settleTime)
+				keys(m, "n")
+				return d.dir + "/notes.txt"
+			},
+			"not found": func(t *testing.T, m *Shell, _ *outbox, d *disk, set func()) string {
+				set()
+				pasteIn(t, m, lead+d.dir+"/gone.txt")
+				return d.dir + "/gone.txt"
+			},
+			"refused": func(t *testing.T, m *Shell, _ *outbox, d *disk, set func()) string {
+				set()
+				d.put(t, "state/tokens", "x") // one of apron-tui's own
+				pasteIn(t, m, lead+d.dir+"/state/tokens")
+				return d.dir + "/state/tokens"
+			},
+			"ctrl+z": func(t *testing.T, m *Shell, _ *outbox, d *disk, set func()) string {
+				set()
+				pasteIn(t, m, lead+d.dir+"/shot.png")
+				keys(m, "ctrl+z")
+				return d.dir + "/shot.png"
+			},
+			"ctrl+z in the look": func(_ *testing.T, m *Shell, _ *outbox, d *disk, set func()) string {
+				set()
+				feed(m, tea.PasteMsg{Content: lead + d.dir + "/shot.png"})
+				keys(m, "ctrl+z")
+				return d.dir + "/shot.png"
+			},
+			"over 10": func(_ *testing.T, m *Shell, _ *outbox, d *disk, set func()) string {
+				set()
+				p := strings.TrimSpace(strings.Repeat(d.dir+"/shot.png ", 11))
+				feed(m, tea.PasteMsg{Content: lead + p})
+				return p
+			},
+			"no files taken": func(_ *testing.T, m *Shell, _ *outbox, d *disk, set func()) string {
+				set()
+				srvFrame(m, 0, "Example Chat", "rooms", "command")
+				feed(m, tea.PasteMsg{Content: lead + d.dir + "/shot.png"})
+				return d.dir + "/shot.png"
+			},
+			"no files at its turn": func(t *testing.T, m *Shell, _ *outbox, d *disk, set func()) string {
+				set()
+				msg := attachMsg(t, feed(m, tea.PasteMsg{Content: lead + d.dir + "/shot.png"}))
+				feed(m, tea.PasteMsg{Content: lead + d.dir + "/notes.txt"})
+				srvFrame(m, 0, "Example Chat", "rooms", "command")
+				m.Update(msg)
+				return d.dir + "/notes.txt"
+			},
+			"e": func(t *testing.T, m *Shell, s *outbox, d *disk, set func()) string {
+				pasteIn(t, m, lead+d.dir+"/shot.png")
+				keys(m, "enter")
+				feed(m, outboxOf(client.OutboxEntry{Key: 1, Post: s.posts[0], State: client.Queued}))
+				set()
+				if err := os.Remove(d.dir + "/shot.png"); err != nil {
+					t.Fatal(err)
+				}
+				msg := attachMsg(t, keys(m, "esc", "e"))
+				set() // the cursor goes there while the file is looked at
+				m.Update(msg)
+				return d.dir + "/shot.png"
+			},
+		} {
+			for _, line := range []string{"/tmp/x.png", `/My\ Files/x.png look`, "/tmp/x.png\nsecond line", "//tmp/x.png", "//hello"} {
+				for at := range strings.IndexAny(line+"\n", "\n") + 1 {
+					m, s, d := attachShell(t, Options{}, 100, 30)
+					p := do(t, m, s, d, func() {
+						m.replaceText([]rune(line))
+						m.comp.closed = true
+						m.setPos(at)
+					})
+					got := string(m.draft)
+					if strings.Count(got, p) != 1 || looksLikePath(line) && !looksLikePath(got) || isCommand(got) && !looksLikePath(got) {
+						t.Errorf("%s, lead %q, %q at %d: draft %q, bar %q", how, lead, line, at, got, noteText(m))
+						continue
+					}
+					if want := line + " " + lead + p; at == 1 && strings.HasPrefix(line, "//") && got != want {
+						t.Errorf("%s, lead %q, %q at 1: draft %q, want %q", how, lead, line, got, want)
+					}
+					posts := len(s.posts)
+					m.comp.closed = true
+					keys(m, "enter")
+					if len(s.cmds) != 0 || looksLikePath(line) && (len(s.posts) != posts || string(m.draft) != got) {
+						t.Errorf("%s, lead %q, %q at %d: Enter on %q: commands %q, posts %d", how, lead, line, at, got, s.cmdTexts(), len(s.posts))
+					}
+				}
+			}
+		}
+	}
+}
+
 // C34 (B23): however the line got there: left by a paste, recalled, put back by
 // `e` on a command's row, chosen in the server's list or typed in full under
 // it.
 func TestN116_PathIsNotACommandByAnyRoute(t *testing.T) {
 	for name, set := range map[string]func(t *testing.T, m *Shell){
+		// A second paste attaches now (M4.2b5); one that can't goes in as
+		// text.
 		"a second paste": func(t *testing.T, m *Shell) {
-			pasteIn(t, m, m.attached[m.cur].pasted)
+			m.servers[0].takesFiles = false
+			pasteIn(t, m, m.attached[m.cur][0].paste.text)
 			m.comp.closed = true
 		},
 		"recalled": func(_ *testing.T, m *Shell) {
@@ -1986,7 +2111,7 @@ func TestAttachSlashLinesStillGo(t *testing.T) {
 	m, s, d := attachShell(t, Options{}, 100, 30)
 	p := d.dir + "/shot.png"
 	pasteIn(t, m, p)
-	feed(m, tea.PasteMsg{Content: p})
+	m.replaceText([]rune(p))
 	keys(m, "ctrl+a", "/")
 	m.comp.closed = true
 	keys(m, "enter")
@@ -2139,13 +2264,13 @@ func TestAttachTakenCounted(t *testing.T) {
 			continue
 		}
 		m, _, d := attachShell(t, Options{}, 100, 30)
-		m.attached = map[roomRef]*attachment{}
+		m.attached = map[roomRef][]*attachment{}
 		for _, room := range []string{"general", "ops", "x"}[:n] {
 			f, err := m.opts.Files.Open(d.dir + "/shot.png")
 			if err != nil {
 				t.Fatal(err)
 			}
-			m.attached[roomRef{0, room}] = &attachment{file: f, user: m.servers[0].youID}
+			m.attached[roomRef{0, room}] = []*attachment{{file: f, user: m.servers[0].youID}}
 		}
 		feed(m, serverMsg{0, client.SignedIn{You: proto.User{UserID: "eve"}}})
 		for i := range n {

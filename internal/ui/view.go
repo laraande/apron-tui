@@ -191,7 +191,7 @@ func (m *Shell) shellLines(w, h int) ([]line, *tea.Cursor) {
 		}
 	}
 	if m.attachShown() {
-		out = append(out, m.attachRow(w)) // M4.2b1, B10
+		out = append(out, m.attachRows(w)...) // M4.2b1, B10; M4.2b5, B11
 	}
 	out = append(out, in...)
 	out = append(out, m.status(w))
