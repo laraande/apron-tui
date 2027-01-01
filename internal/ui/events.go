@@ -45,9 +45,10 @@ import (
 // waits for it. RoomsNamed adds to and renames the learned rooms
 // (roomtitles.go). RoomAsked is the outcome of Enter's ask about a room not
 // known (apronask.go), which settleAsk applies after the update.
-// An event without a case (CheckpointMoved, UserRemoved, RoomRestarted)
-// changes nothing on screen: a restarted room's saved cursor is its
-// session's to forget (D-M1), and its view and Unread follow.
+// An event without a case (CheckpointMoved, UserRemoved, RoomRestarted,
+// MemberList) changes nothing on screen: a restarted room's saved cursor is
+// its session's to forget (D-M1), and its view and Unread follow. Nothing
+// draws the member list yet, nor names its room (slice M4.4a4).
 //
 // The sidebar's rooms are the session's RoomList, whole (roomsList), with
 // the marks of each RoomMarks since (roomsMarks): each comes just before

@@ -83,10 +83,10 @@ merged. This order, not the tables', is the build order:
 - **Input:** M4.1c, M4.1d1, M4.1d2, M4.2a5.
   Then, in the same lane, **Pictures:** M4.3a, M4.3a2, M4.3b.
   Then, in the same lane (the user, 2026-12-31), **Member list**, the lane's
-  next work: M4.4a1, M4.4a4, M4.4a3, M4.4a2, M4.4b1, M4.4b2. Then **First
-  release**: the release workflow with the first release candidate, and on in
-  the order that "Next" gives at "The first release". The candidate waits for
-  notifications too, in the other lane.
+  next work: M4.4a1, M4.4a4, M4.4a5, M4.4a3, M4.4a2, M4.4b1, M4.4b2. Then
+  **First release**: the release workflow with the first release candidate,
+  and on in the order that "Next" gives at "The first release". The candidate
+  waits for notifications too, in the other lane.
 
 Notifications and append embeds are parts of M4.x: each is sliced, and its
 slices agreed, before it starts.
@@ -1022,9 +1022,10 @@ The mockup for all of them is `docs/mockups/m4.4-members.html`.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M4.4a1** what the list is made of | In the session and the store, nothing new shows, except that the `+N more` of a room named after its people now follows joins, leaves and removals: the client keeps the status, roles and `seen` of other people, and both numbers of a list that the server cut follow later joins and leaves. Its first commit moves the members block of `(*Store).applyDelivery` to `applyMembers`, with no change in what it does. The list was split in two before the build, for its size (the user, 2026-12-31): this slice and a3; the brief's size limit then moved the list itself and its request to a4 | item 14, its status, `seen` and roles | in review; brief `docs/briefs/M4.4a1.md`; closes item 14's status, `seen` and roles | #813 |
-| **M4.4a4** the list, below the screen | After a1, before a3. The people of a room you have not joined are asked for, once; and the list of one room is made for the screen, in order, marked and kept up to date, nothing new shown. From a1's brief, `docs/briefs/M4.4a1.md`, it has: B11 to B19; the telling half of B5 (statuses are told only while the frame lists `status`; C5); the rows of the status table about the ask and the telling (C3); C12 to C24 and C26; and the limit on the people of an answer in DESIGN 4.6 (C27). The local aprond, when a connection was closed, told another member of no `offline` within 60 s, cause not found, so the aprond test uses `invisible` | item 9, asking for the people of a room not joined | next; brief `docs/briefs/M4.4a1.md` | |
-| **M4.4a3** the list on screen | Right after a4. `/members` opens the people of the room in view: by status, then by name; one row for a person, with roles, status and when they were last seen; look-alike IDs marked; `200 of 3214` where the server cut the list; those who wrote in the room where it sends none, and, under the reason, where asking for the people of a room you have not joined failed (the user, 2026-12-31). Decisions 1, 2 and 7 | item 9 (`/members`); M3's item 6 (the member list's look-alike mark) [V-S-3] | planned | |
+| **M4.4a1** what the list is made of | In the session and the store, nothing new shows, except that the `+N more` of a room named after its people now follows joins, leaves and removals: the client keeps the status, roles and `seen` of other people, and both numbers of a list that the server cut follow later joins and leaves. Its first commit moves the members block of `(*Store).applyDelivery` to `applyMembers`, with no change in what it does. The list was split in two before the build, for its size (the user, 2026-12-31): this slice and a3; the brief's size limit then moved the list itself and its request to a4 | item 14, its status, `seen` and roles | done; brief `docs/briefs/M4.4a1.md`; closes item 14's status, `seen` and roles | #813 |
+| **M4.4a4** the list, below the screen | After a1, before a5. The list of one room is made for the screen, in order, marked and kept up to date, nothing new shown: the people of a joined room, and elsewhere those who wrote. Split in two before the build, for its size (the user, 2027-01-01): this slice and a5. From a1's brief, `docs/briefs/M4.4a1.md`, it has B11 to B14 and B18; of B19 what is not about an ask; the telling half of B5 (statuses are told only while the frame lists `status`); and C12 to C15, C20, and C22 to C24 and C26 without the ask | none of its own; builds the list of item 9 | in review; brief `docs/briefs/M4.4a4.md`; closes no criterion | #818 |
+| **M4.4a5** the people of a room not joined | After a4, before a3. The people of a room you have not joined are asked for, once, and told as a list that stays as it came, but for a removed account and a new `user_id`, which the entry takes (the user, 2027-01-01); nothing new shown. From a1's brief it has B15 to B17, the rest of B19, the rows of its tables about the ask, C16 to C19, C21, the rest of C22 to C24 and C26, and the limit on the people of an answer in DESIGN 4.6 (C27). Its code is in commit 0721f360d, on the local branch `m4/member-list-list`, which stays until this slice has merged | item 9, asking for the people of a room not joined | planned | |
+| **M4.4a3** the list on screen | Right after a5. `/members` opens the people of the room in view: by status, then by name; one row for a person, with roles, status and when they were last seen; look-alike IDs marked; `200 of 3214` where the server cut the list; those who wrote in the room where it sends none, and, under the reason, where asking for the people of a room you have not joined failed (the user, 2026-12-31). Decisions 1, 2 and 7 | item 9 (`/members`); M3's item 6 (the member list's look-alike mark) [V-S-3] | planned | |
 | **M4.4a2** using the list | After a3. `/` finds a person; `Enter` or a second tap opens a menu: mention, copy the ID, remove from the room, which asks first; where the top line is drawn (under 60 columns, from 8 rows) a tap on the room's name in it opens the list. Decisions 3, 4 and 5 | extends item 9 | planned | |
 | **M4.4b1** `/topic` | After a2. `/topic` alone shows the room's topic, all of it, in a view of its own; `/topic -delete` clears it, which `/topic` alone did until then (a breaking change); `/topic <text>` sets it, as before | item 12 (the room's description) | planned | |
 | **M4.4b2** the topic on joining | After b1. When you join from this apron-tui, a line under the messages says so, with the number of people and at most three rows of the topic. Decision 6 | extends item 12 | planned | |
@@ -1117,8 +1118,9 @@ The mockup for all of them is `docs/mockups/m4.4-members.html`.
   (`docs/backlog/any-time/named-steps-in-four-long-functions.md`). Its brief
   came out at about 1 100 lines, so what shows went to **a3** (the user,
   2026-12-31), and the brief's own size limit then moved the list and its
-  request, which a3 draws, to **a4**. They are built in the order a1, a4, a3,
-  a2, b1, b2.
+  request, which a3 draws, to **a4**. a4 was split before its build, for its
+  size: it keeps the list, and the request went on to **a5** (the user,
+  2027-01-01). They are built in the order a1, a4, a5, a3, a2, b1, b2.
 - **M4.x** Notifications; append embeds, with `actions` embeds; VT pre-filter
   and terminal embeds. They are built in this order (the user, 2026-12-31;
   "The first release", above), dealt to the lanes as "Two lanes" says.
@@ -1440,7 +1442,7 @@ open, for the M4.4 and M4.x PRs:
    PUT of a file, done, #757)
 8. Bell and OSC 9/777 rules [S-L7, UX-22].
 9. `/members`; `Ctrl+U` only deletes [decision 9, changed in the key review,
-   `docs/KEYS.md`]. (`/members`: M4.4a4, a3, a2)
+   `docs/KEYS.md`]. (`/members`: M4.4a4, a5, a3, a2)
 10. `tail` sends `status {idle: 0}` (D§8.9).
 11. Memory limits under load [S-M9, V-S-6].
 12. Room descriptions (spec 4.2) in the view that `/topic` opens, no longer

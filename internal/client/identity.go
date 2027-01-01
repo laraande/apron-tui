@@ -32,6 +32,7 @@ func (l *loop) serverChanged(prev, srv *proto.Server) error {
 	}
 	l.st.noRooms = !srv.HasCapability("rooms") // N127: in step with the frame
 	l.st.noHistory = !srv.HasCapability("history")
+	l.st.statusOn = srv.HasCapability("status")
 	hadH, hasH := prev.HasCapability("history"), srv.HasCapability("history")
 	hadR, hasR := prev.HasCapability("rooms"), srv.HasCapability("rooms")
 	if hadH && !hasH {
@@ -93,6 +94,10 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 	seq := l.st.users.seq
 	for _, x := range []*proto.User{u.New, u.You} {
 		if x != nil && !removed {
+			if l.store.RemovedMember(x.UserID) {
+				// M4.4a4 B2: it may be among those who wrote again.
+				l.st.members.changes++
+			}
 			l.store.Unremove(x.UserID) // N94: an account that exists
 			// N94: no longer an earlier ID; renamed links old to it below.
 			if x.Name.Set {
@@ -173,6 +178,11 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 		clear(l.asks.sent)
 		l.st.typing.drop() // the previous account's view of who types
 		l.told.room = ""   // M3.9b2 B7: and what it was told of yours
+		// M4.4a4 B8: its list is told once its listing is done; without
+		// rooms nothing is listed (B9).
+		if l.server.HasCapability("rooms") {
+			l.st.members.live = false
+		}
 	}
 	l.sendRooms()
 	l.emit(IdentityChanged{You: keptYou(you), Previous: prev, SameAccount: same})
