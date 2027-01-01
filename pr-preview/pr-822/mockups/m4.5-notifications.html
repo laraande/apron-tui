@@ -88,12 +88,12 @@ th{font-weight:500}
 .tw{overflow-x:auto}
 </style>
 </head>
-<body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #822 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">m4.5-notifications</span></nav><!--/pages-index:crumbs-->
+<body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #822 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M4.5</span></nav><!--/pages-index:crumbs-->
 <div class="band"><div class="wrap">
 <h1>Told while you are elsewhere</h1>
 <p class="lede">Today apron-tui marks its tab in Rex when something is for you, and can ring the bell. Neither says who wrote or where. This page adds the notification of your desktop, a <b>banner</b>, which the terminal shows when a program asks it to.</p>
 <p class="lede"><b>Settled already:</b> banners follow what you chose in <code>notify_about</code> (by default mentions, replies to you and private messages). A pause and Do not disturb silence them; a muted room lets only mentions through. The mark on the tab and the bell stay as they are.</p>
-<p class="lede"><b>To decide:</b> the seven questions <a href="#decide">below</a>, and the <a href="#slices">three slices</a>. An orange frame marks what I recommend. The switches try the alternatives.</p>
+<p class="lede"><b>Agreed on 2027-01-01:</b> the seven decisions <a href="#decide">below</a> and the <a href="#slices">three slices</a>. An orange frame marks the choice, and the others stay to compare: the switches try them.</p>
 
 <div class="bar" role="group" aria-label="Switches">
   <div class="ctl"><span>Terminal</span><div class="seg" data-s="term"><button type="button" data-v="rex">Rex, Mac</button><button type="button" data-v="phone">Rex, iPhone</button><button type="button" data-v="iterm">iTerm2</button><button type="button" data-v="apple">Terminal.app</button></div></div>
@@ -140,20 +140,21 @@ th{font-weight:500}
 <p class="lede"><b>Not tried:</b> a Mac connected to Rex on another machine, Rex in front with another tab open, and iTerm2. Users report that Rex shows no banner for the pane you are looking at. These are checks by hand in the slices.</p>
 
 <h2 id="decide">Seven decisions</h2>
+<p class="lede">All seven are agreed (2027-01-01); an orange frame marks the choice.</p>
 
 <section class="dec"><h3>1. How you ask for it</h3><p>Today <code>notify</code> accepts <code>"osc9"</code> and <code>"osc777"</code>, which do nothing yet. Those are the names of two sequences, and which one works depends on the terminal.</p><div class="opts">
-<div class="pane agreed"><header><h4>A · one word, <code>"desktop"</code></h4><span class="tag">recommended</span></header><p>apron-tui picks the sequence: OSC 777 in Rex, Ghostty, WezTerm and foot, OSC 9 in iTerm2, OSC 99 in Kitty. In a terminal it doesn't know it sends nothing. <code>"osc9"</code> and <code>"osc777"</code> stay, for forcing one.</p><pre>notify = ["status", "desktop"]</pre></div>
+<div class="pane agreed"><header><h4>A · one word, <code>"desktop"</code></h4><span class="tag">agreed</span></header><p>apron-tui picks the sequence: OSC 777 in Rex, Ghostty, WezTerm and foot, OSC 9 in iTerm2, OSC 99 in Kitty. In a terminal it doesn't know it sends nothing. <code>"osc9"</code> and <code>"osc777"</code> stay, for forcing one.</p><pre>notify = ["status", "desktop"]</pre></div>
 <div class="pane"><header><h4>B · only the two names</h4><span class="tag">alternative</span></header><p>As the design has it. Less to build, but you have to know what your terminal takes, and the same config.toml fails in another one.</p><pre>notify = ["status", "osc777"]</pre></div>
 <div class="pane"><header><h4>C · let the mark on the tab do it</h4><span class="tag">alternative</span></header><p>Make ours the main status, and Rex shows the banner. Almost nothing to build. Only in Rex, only with counts, and no longer yours to switch off apart from the mark.</p></div>
 </div></section>
 
 <section class="dec"><h3>2. On by default?</h3><p>The bell was made opt-in, because one that rings by default annoys.</p><div class="opts">
-<div class="pane agreed"><header><h4>A · off until you turn it on</h4><span class="tag">recommended</span></header><p>A banner shows names over whatever else is on your screen, also while you share it. The Preferences (<kbd>F2</kbd>) show the setting and its values. The catch: a new user may not find it.</p></div>
+<div class="pane agreed"><header><h4>A · off until you turn it on</h4><span class="tag">agreed</span></header><p>A banner shows names over whatever else is on your screen, also while you share it. The Preferences (<kbd>F2</kbd>) show the setting and its values. The catch: a new user may not find it.</p></div>
 <div class="pane"><header><h4>B · on, where the terminal can</h4><span class="tag">alternative</span></header><p>Nobody misses a mention because of a setting they never saw. It can become the default later; taking it back would be harder.</p></div>
 </div></section>
 
 <section class="dec"><h3>3. What it says</h3><p>Switch 3 tries all three.</p><div class="opts">
-<div class="pane agreed"><header><h4>A · who, where and why</h4><span class="tag">recommended</span></header><p>Enough to decide whether to look. The message itself stays in apron-tui: a banner may show on a locked screen, and is kept in the Notification Center. The title starts with <code>apron-tui</code>, so that someone's name can't pose as another program.</p><pre>apron-tui · #ops
+<div class="pane agreed"><header><h4>A · who, where and why</h4><span class="tag">agreed</span></header><p>Enough to decide whether to look. The message itself stays in apron-tui: a banner may show on a locked screen, and is kept in the Notification Center. The title starts with <code>apron-tui</code>, so that someone's name can't pose as another program.</p><pre>apron-tui · #ops
 Ada mentioned you</pre></div>
 <div class="pane"><header><h4>B · the start of the message too</h4><span class="tag">alternative</span></header><p>As most chat apps do. Handy, and the text of private messages is then on your screen for anyone beside you. It could be a setting later.</p><pre>apron-tui · #ops
 Ada: can you look at the build?</pre></div>
@@ -162,24 +163,24 @@ Ada: can you look at the build?</pre></div>
 </div></section>
 
 <section class="dec"><h3>4. When</h3><p>Never for the room you are reading. The question is the other rooms, while you use apron-tui. Switch 4 tries both.</p><div class="opts">
-<div class="pane agreed"><header><h4>A · only while you are away</h4><span class="tag">recommended</span></header><p>Away is when apron-tui is not in front, or no key was pressed for 5 minutes (<code>idle_after</code>). While you use it, the sidebar and the bottom line already tell you. The catch: a terminal that doesn't say when it loses focus, such as tmux by default, counts as in use for those 5 minutes.</p></div>
+<div class="pane agreed"><header><h4>A · only while you are away</h4><span class="tag">agreed</span></header><p>Away is when apron-tui is not in front, or no key was pressed for 5 minutes (<code>idle_after</code>). While you use it, the sidebar and the bottom line already tell you. The catch: a terminal that doesn't say when it loses focus, such as tmux by default, counts as in use for those 5 minutes.</p></div>
 <div class="pane"><header><h4>B · whenever that room is not open</h4><span class="tag">alternative</span></header><p>The bell's rule. In Rex it may look the same, since Rex is said to show no banner for the pane in front; other terminals may show one over the app you are typing in.</p></div>
 </div></section>
 
 <section class="dec"><h3>5. Many at once</h3><p>The design allows one for a room in 10 seconds. Switch 5 tries what happens to the rest.</p><div class="opts">
-<div class="pane agreed"><header><h4>A · the first at once, then a sum</h4><span class="tag">recommended</span></header><p>Ten seconds after the first, one banner counts what came since, if anything did. When more than three rooms call within 10 seconds, the others share one banner. So a flood stays at four banners in 10 seconds or fewer.</p><pre>apron-tui · #ops
+<div class="pane agreed"><header><h4>A · the first at once, then a sum</h4><span class="tag">agreed</span></header><p>Ten seconds after the first, one banner counts what came since, if anything did. After three banners within 10 seconds, the other rooms share the next one. So a flood stays at three banners in any 10 seconds or fewer.</p><pre>apron-tui · #ops
 4 mentions, 6 replies</pre></div>
 <div class="pane"><header><h4>B · counted into the next one</h4><span class="tag">alternative</span></header><p>As the design's words can be read. Fewer banners, but if nobody writes again you never hear of the other nine.</p></div>
 <div class="pane"><header><h4>C · every message</h4><span class="tag">alternative</span></header><p>Shown to compare. A busy room, or a hostile server, would bury your screen.</p></div>
 </div></section>
 
 <section class="dec"><h3>6. The phone</h3><p>Rex on the iPhone shows no notifications, so this is about who else can.</p><div class="opts">
-<div class="pane agreed"><header><h4>A · the server, through the web client</h4><span class="tag">recommended</span></header><p>A server can push to a phone where you signed in to the web client and allowed notifications; on an iPhone the web client has to be on the Home Screen first. apron-tui already does its part: it tells the server when you are idle, so that the server may push. We write that down in the guide and try it once. When Rex gets notifications, ours may arrive there too.</p></div>
+<div class="pane agreed"><header><h4>A · the server, through the web client</h4><span class="tag">agreed</span></header><p>A server can push to a phone where you signed in to the web client and allowed notifications; on an iPhone the web client has to be on the Home Screen first. apron-tui already does its part: it tells the server when you are idle, so that the server may push. It says so after 5 minutes without a key (<code>idle_after</code>), so a phone may hear of a mention that much later. We write that down in the guide and try it once. When Rex gets notifications, ours may arrive there too.</p></div>
 <div class="pane"><header><h4>B · apron-tui registers a push of its own</h4><span class="tag">alternative</span></header><p>The protocol lets a client give the server a web address to call. That needs a service of ours that turns the call into a notification, and a server may allow it for bots only. A project by itself, for after the first release.</p></div>
 </div></section>
 
 <section class="dec"><h3>7. Trying it, and tmux</h3><p><code>/notify test</code> sends one of everything you turned on. Switch 7 tries both.</p><div class="opts">
-<div class="pane agreed"><header><h4>A · after 5 seconds, and tmux by itself</h4><span class="tag">recommended</span></header><p>A terminal may show nothing for the pane in front, so the test gives you time to switch away. The line at the bottom says what was sent, or that this terminal is not known. In tmux the sequence is wrapped without a setting: the planned <code>notify_passthrough</code> goes. tmux itself still needs <code>set -g allow-passthrough on</code>, which the guide names; and where tmux hides which terminal is around it, you name the sequence yourself.</p></div>
+<div class="pane agreed"><header><h4>A · after 5 seconds, and tmux by itself</h4><span class="tag">agreed</span></header><p>A terminal may show nothing for the pane in front, so the test gives you time to switch away. The line at the bottom says what was sent, or that this terminal is not known. It tests the banner and the bell; the mark on the tab has no test. In tmux the sequence is wrapped without a setting: the planned <code>notify_passthrough</code> goes. tmux itself still needs <code>set -g allow-passthrough on</code>, which the guide names; and where tmux hides which terminal is around it, you name the sequence yourself.</p></div>
 <div class="pane"><header><h4>B · at once, and a setting for tmux</h4><span class="tag">alternative</span></header><p>As the design has it. A test that shows nothing would look like a fault, though all is well.</p><pre>notify_passthrough = "tmux"</pre></div>
 </div></section>
 
@@ -188,22 +189,24 @@ Ada: can you look at the build?</pre></div>
 <li>The words: <code>Ada mentioned you</code>, <code>Ada replied to you</code>, <code>Private message from Ada</code>, and <code>New message from Ada</code> for a joined room, when you asked for those. A message that is two of these counts as the first.</li>
 <li>With more than one server the title names it: <code>apron-tui · #ops · Example Chat</code>.</li>
 <li>Names and titles are cleaned as on the screen and cut when long, without <code>;</code>, <code>&lt;</code> and <code>&amp;</code>. A name that only looks like another keeps its mark.</li>
-<li>What arrived while you were disconnected comes as one count for each room, never one by one, and the limit for many rooms holds there too. At the start nothing is sent.</li>
+<li>What arrived while you were disconnected comes as one count for each room, never one by one, and the limit for many rooms holds there too. As with the bell, a reply to you that came then does not count unless the room is private or you asked for joined rooms. At the start nothing is sent.</li>
+<li>A sum names what it counts: <code>1 mention, 2 replies, 1 private message, 5 messages</code>, the last for joined rooms.</li>
 <li>An edit that adds a mention of you notifies, as it rings today.</li>
-<li>When you come back before the sum is due, it is not sent.</li>
+<li>When you come back, or pause, before the sum is due, what was counted is forgotten, and the 10 seconds of the room go on. In a room muted meanwhile only the mentions are left.</li>
+<li>While your editor or a sign-in runs inside apron-tui, no banner can be sent, and none follows for what came then.</li>
 <li>apron-tui can't take a banner back. Rex clears its banners when you look at the pane.</li>
 <li>The bell keeps its own rule and rate. With both on, a message may do both.</li>
 <li>A change of <code>notify</code> applies with <kbd>r</kbd> in the Preferences, as today.</li>
 </ul>
 <h2>What this page leaves out</h2>
 <ul class="plain">
-<li>A tap on a banner that opens the room. Rex opens the tab at best; of the terminals above only Kitty tells the program.</li>
+<li>A tap on a banner that opens the room. Rex opens the tab at best, and few terminals tell the program about the tap.</li>
 <li>Sounds of our own. Rex and macOS have their settings.</li>
 <li>Different rules for each room, beyond muting.</li>
 <li>Making tmux a tested terminal. That stays in the backlog.</li>
 </ul>
-<h2 id="slices">How it would be built</h2>
-<p class="lede">As M4.5, in three slices, one after another.</p>
+<h2 id="slices">How it is built</h2>
+<p class="lede">As M4.5, in three slices, one after another, also agreed.</p>
 <ul class="plain">
 <li><b>a, the banner:</b> <code>"desktop"</code>, the choice of sequence, what it says, and only while you are away (decisions 1 to 4). One for a room in 10 seconds; what comes in between is not counted yet.</li>
 <li><b>b, the test:</b> <code>/notify test</code>, tmux, and the guide's part about the phone (decisions 6 and 7).</li>
@@ -231,14 +234,20 @@ const log=(t,sent)=>{st.log.unshift({t:clock(),x:t,sent});st.log.length=Math.min
 const plural=(n,k)=>n+" "+KIND[k][n===1?0:1];
 const sum=c=>Object.keys(KIND).filter(k=>c[k]).map(k=>plural(c[k],k)).join(", ");
 const total=c=>Object.values(c).reduce((a,b)=>a+b,0);
+// add counts c for a room into the shared banner o.
+const add=(o,r,c)=>{const q=o.rooms[r]=o.rooms[r]||{};for(const k in c)q[k]=(q[k]||0)+c[k]};
+// left is what still counts when a sum is due: in a muted room only mentions.
+const left=(r,c)=>st.muted&&r==="ops"?(c.mention?{mention:c.mention}:{}):c;
+// drop forgets what was counted; the 10 seconds of each room go on.
+const drop=()=>{for(const w of Object.values(st.win))w.c={};st.over=null};
 
 // send writes one banner to the terminal, and shows it where that terminal would.
-function send(head,body){
+function send(head,body,test){
   if(S.says==="count")head="apron-tui";
   head=clean(head);body=clean(body);
-  if(S.term==="apple")return log("nothing sent: Terminal.app is not known to show banners",false);
+  if(S.term==="apple"){log("nothing sent: Terminal.app is not known to show banners",false);if(test)st.note="nothing sent: terminal not known";return}
   const seq=S.term==="iterm"?`ESC ]9;${head}: ${body} ESC \\`:`ESC ]777;notify;${head};${body} ESC \\`;
-  log("sent "+seq,true);
+  log("sent "+seq,true);if(test)st.note=`test sent: desktop (${S.term==="iterm"?"OSC 9":"OSC 777"})`;
   if(S.term==="phone")return log("Rex on the iPhone shows nothing",false);
   if(S.where!=="other"&&S.term==="rex")return log("Rex: no banner for the pane in front (as users report)",false);
   st.bans.unshift(S.term==="iterm"?{h:head+": "+body,b:"",at:st.now}:{h:head,b:body,at:st.now});st.bans.length=Math.min(st.bans.length,5)}
@@ -259,12 +268,12 @@ function event(room,who,why,text){
     return send(roomHead(room),n?sum(c):one())}
   st.singles=st.singles.filter(t=>st.now-t<GAP);
   if(st.singles.length>=MOST){
-    st.over=st.over||{end:st.singles[0]+GAP,c:{},rooms:new Set()};
-    st.over.c[why]=(st.over.c[why]||0)+1;st.over.rooms.add(room);
+    st.over=st.over||{end:st.singles[0]+GAP,rooms:{}};
+    add(st.over,room,{[why]:1});
     return log(`${title(room)}: ${who}: counted, more than ${MOST} rooms call`,false)}
   st.singles.push(st.now);st.win[room]={end:st.now+GAP,c:{}};send(roomHead(room),one())}
 function due(){
-  if(st.test&&st.now>=st.test){st.test=0;send("apron-tui","This is a test");st.note="test sent"}
+  if(st.test&&st.now>=st.test){st.test=0;send("apron-tui","This is a test",true)}
   st.bans=st.bans.filter(b=>st.now-b.at<BAN);
   if(S.many!=="sum")return;
   const off=quiet()||st.paused;
@@ -272,18 +281,22 @@ function due(){
   const o=st.over&&st.now>=st.over.end?st.over:null;
   if(o)st.over=null;
   for(const r of Object.keys(st.win)){const w=st.win[r];if(st.now<w.end)continue;
+    w.c=left(r,w.c);
     if(!total(w.c)||off){delete st.win[r];continue}
-    if(o){for(const k in w.c)o.c[k]=(o.c[k]||0)+w.c[k];o.rooms.add(r);delete st.win[r];continue}
+    if(o){add(o,r,w.c);delete st.win[r];continue}
     st.singles=st.singles.filter(t=>st.now-t<GAP);
     if(st.singles.length>=MOST){w.end=st.singles[0]+GAP;continue}
     send(roomHead(r),sum(w.c));st.singles.push(st.now);st.win[r]={end:st.now+GAP,c:{}}}
-  if(o&&!off){const n=o.rooms.size;st.singles.push(st.now);send("apron-tui",`${sum(o.c)} in ${n} ${n===1?"room":"rooms"}`)}}
+  if(!o||off)return;
+  const all={rooms:{}};let n=0;
+  for(const r in o.rooms){const c=left(r,o.rooms[r]);if(!total(c))continue;n++;add(all,"",c);st.win[r]={end:st.now+GAP,c:{}}}
+  if(n){st.singles.push(st.now);send("apron-tui",`${sum(all.rooms[""])} in ${n} ${n===1?"room":"rooms"}`)}}
 const tick=()=>{st.now++;due()};
 function look(){ // you came to apron-tui: what is on the screen is read, and the sums are dropped
   if(S.where==="other")return;
   delete st.unread[S.where];
   if(S.term==="rex")st.bans=[];
-  if(S.when==="away"){st.win={};st.over=null}else delete st.win[S.where]}
+  if(S.when==="away")drop();else if(st.win[S.where])st.win[S.where].c={}}
 
 function screen(){
   const cur=S.where==="other"?"general":S.where,L=[],put=(t,c)=>L.push(`<span class="ln${c?" "+c:""}">${esc(fit(t,W))}</span>`);
@@ -324,8 +337,8 @@ function act(a){
   else if(a==="skip")for(let i=0;i<10;i++)tick();
   else if(a==="read"){S.where="ops";look()}
   else if(a==="mute")st.muted=!st.muted;
-  else if(a==="pause"){st.paused=!st.paused;st.win={};st.over=null}
-  else if(a==="test"){if(S.test==="wait")st.test=st.now+5;else{send("apron-tui","This is a test");st.note="test sent"}}
+  else if(a==="pause"){st.paused=!st.paused;drop()}
+  else if(a==="test"){if(S.test==="wait")st.test=st.now+5;else send("apron-tui","This is a test",true)}
   else st=fresh();
   render()}
 $("acts").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b)act(b.dataset.a)});
