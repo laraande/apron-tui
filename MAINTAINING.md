@@ -20,7 +20,8 @@ how many are parked; stale branches and draft PRs; this machine's
 worktrees whose PR has merged with nothing left in them, which `make
 worktree-prune` would offer, and those locked by a session that is gone;
 the `docs/PLAN.md` rows left `in review` whose pull requests have
-merged; and, in rex, the hand-check windows whose pull requests merged
+merged, with the finished increments and the coverage lines not brought
+up to date there; and, in rex, the hand-check windows whose pull requests merged
 or closed, which `make worktree-prune` offers to close too. It acts on
 nothing.
 

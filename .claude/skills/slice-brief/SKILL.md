@@ -558,11 +558,22 @@ Rules for the parts:
   the tech tree's data: a new increment or slice row that no node
   there covers turns `go test ./tools/pages-index` red, so its node
   goes in the same commit); and every
-  merged slice's row still `in review` set to `done`. Find those with
-  `git fetch origin` and
+  merged slice's row still `in review` set to `done`; each increment
+  whose slices are then all done moved to "Done"; and the "Design
+  coverage" line of each item a merged slice closed naming its PR. Find
+  those with `git fetch origin` and
   `python3 -I -B .claude/scripts/maintain.py plan --rev HEAD` (it reads
   the commit's PLAN, so run it again after the commit: it prints
-  `none` and exits 0 when no merged row is left `in review`).
+  `none` and exits 0 when nothing is left to do).
+  Moving an increment: its section goes to the end of the increments
+  under "Done", before "Other work", as `### <increment>: ...`, with
+  its table's cells as they were (but the ids under a "Planned" heading
+  lose the increment: `**M4.3a**` becomes `**a**`), and its row in the
+  "Increments" table says `done`. When it was the one under "Now", the
+  increment this slice belongs to, if its table is under "Planned",
+  becomes `## Now: ...`, its ids shortened the same way and its row in
+  "Increments" `in progress`. Then correct what "Two lanes" and "Next" say of
+  either, and run `go test ./tools/pages-index`.
   The PLAN edit names no path its own commit lacks, since each commit
   is tested alone. This slice's brief is one, as the next commit adds
   it: leave its path out of the row, and the builder writes it with

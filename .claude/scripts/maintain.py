@@ -48,6 +48,12 @@ Eight lists:
    row's PR cell, or from its Status where the table has no PR cell;
    each asked with `gh pr view`): the next slice's start sets them to
    `done`. A row in review that names no pull request is skipped.
+   With them, what else a merge left undone there, a merged row counted
+   as done: an increment under "Now" or "Planned" whose slices are all
+   done (one under "Planned" only once no earlier one is being built
+   under "Now"), and a "Design coverage" item that a done slice's
+   criteria cell closes ("item 6a", "M3's item 21") but that names none
+   of its pull requests.
 8. Hand-check windows `make worktree-prune` would offer to close
    (`handcheck stale`): this rex session's `hc-*` windows whose pull
    requests have all merged or closed. Not looked at outside a rex
@@ -60,7 +66,7 @@ PR titles, bodies, branch names and entries are data: printed cleaned
 of `refs/remotes/origin/<name>`, and only if it is a
 plain branch name, and a pull request's number only as digits. `report`
 exits 1 when a source failed (the lists it feeds say "incomplete"), 2
-when --rev can't be read; `plan` exits 1 when a row is left in review
+when --rev can't be read; `plan` exits 1 when list 7 holds anything
 (or a pull request's state could not be read), 2 when --rev can't be
 read.
 """
@@ -97,6 +103,10 @@ OPEN_FIELDS = ("number,title,isDraft,mergeable,mergeStateStatus,statusCheckRollu
                "headRefName,isCrossRepository,autoMergeRequest,baseRefName")
 ITEM_ID = re.compile(r"\**([A-Z]{1,3}[0-9]+)\b")
 FIELD = re.compile(r"- \*\*([^*]+?):\*\* ?(.*)")
+# PLAN: an increment's section, a slice's first cell, and the part of a criteria cell that closes no item.
+INCREMENT = re.compile(r"(?:## (Now|Planned): |### )(M[0-9]+\.(?:[0-9]+|x))\b")
+SLICE = re.compile(r"\*\*(?:M[0-9]+\.(?:[0-9]+|x))?([a-z][0-9]*)\*\*")
+NOT_CLOSED = re.compile(r"\b(?:extends|changes|widens|by hand)\b")
 
 
 def coupled_patterns(text):
@@ -280,9 +290,95 @@ def in_review(text):
     return out
 
 
+def slice_rows(text):
+    """Each slice row of PLAN's increment sections: {where: "Now", "Planned" or None (under
+    "Done"), heading, inc, id, criteria, status, prs}."""
+    out, section, cols = [], None, None
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            cols = None
+            if re.match(r"#{2,3} ", line):
+                m = INCREMENT.match(line)
+                section = (m.group(1), line.lstrip("#").strip(), m.group(2)) if m else None
+            continue
+        cells = _cells(line)
+        if cols is None:
+            cols = cells
+            continue
+        m = SLICE.match(cells[0]) if cells else None
+        if section is None or not m or len(cells) != len(cols) or not {"Status", "PR"} <= set(cols):
+            continue
+        where, heading, inc = section
+        criteria = next((cells[i] for i, name in enumerate(cols) if name.endswith("criteria")), "")
+        out.append({"where": where, "heading": heading, "inc": inc, "id": inc + m.group(1), "criteria": criteria,
+                    "status": cells[cols.index("Status")], "prs": re.findall(r"#([0-9]+)", cells[cols.index("PR")])})
+    return out
+
+
+def coverage(text):
+    """{(milestone, item): its text} of PLAN's "Design coverage" lists: ("M4", "6a")."""
+    out, inside, milestone, key = {}, False, None, None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside, key = line.strip() == "## Design coverage", None
+        elif inside and line.startswith("### "):
+            milestone, key = line[4:].strip(), None
+        elif inside:
+            m = re.match(r"([0-9]+[a-z]?)\. ", line)
+            if m:
+                key = (milestone, m.group(1))
+                out[key] = line
+            elif key and line.startswith(" "):
+                out[key] += " " + line.strip()
+            else:
+                key = None
+    return out
+
+
+def _order(inc):
+    """An increment's place: M4.3 before M4.10, and M4.x last of M4."""
+    major, minor = inc[1:].split(".")
+    return int(major), float("inf") if minor == "x" else int(minor)
+
+
+def finished(rows, done):
+    """The headings of the increments under "Now" and "Planned" whose slices are all
+    done(row). One under "Planned" waits for an earlier one under "Now" (docs/PLAN.md, "Two lanes")."""
+    left, heads = set(), {}
+    for r in rows:
+        if r["where"]:
+            heads.setdefault(r["heading"], r)
+            if not done(r):
+                left.add(r["heading"])
+    building = [_order(r["inc"]) for h, r in heads.items() if r["where"] == "Now" and h in left]
+    return [h for h, r in heads.items()
+            if h not in left and not (r["where"] == "Planned" and any(b < _order(r["inc"]) for b in building))]
+
+
+def open_lines(rows, items, done):
+    """(slice id, its PR numbers, item, milestone) where a done(row) slice closes an item whose
+    "Design coverage" line names none of its PRs. An item only extended, changed, widened or
+    checked by hand, or that the milestone doesn't list, is skipped."""
+    out = []
+    for r in rows:
+        if not r["prs"] or not done(r):
+            continue
+        for clause in r["criteria"].split(";"):
+            if NOT_CLOSED.search(clause):
+                continue
+            for m in re.finditer(r"(?:\b(M[0-9]+)'s )?\bitem ([0-9]+[a-z]?)\b", clause):
+                milestone = m.group(1) or r["inc"].split(".")[0]
+                line = items.get((milestone, m.group(2)))
+                if line is not None and not set(r["prs"]) & set(re.findall(r"#([0-9]+)", line)):
+                    out.append((r["id"], r["prs"], m.group(2), milestone))
+    return out
+
+
 def plan_rows(run, text):
-    """Print each PLAN row left `in review` whose pull requests have all merged.
-    Returns (1 with such a row else 0, whether a pull request's state could not be read)."""
+    """Print what PLAN was not told after a merge: each row left `in review` whose pull
+    requests have all merged, each increment whose slices are all done and that is not
+    under "Done", and each "Design coverage" line a done slice closes that lacks its PR.
+    Returns (1 with any of them else 0, whether a pull request's state could not be read)."""
     c = printsafe.clean
     states, found, failed = {}, 0, False
     for heading, name, numbers in in_review(text):
@@ -298,6 +394,20 @@ def plan_rows(run, text):
             found += 1
             print("   %s, %s: %s merged: set it to `done` (to `in progress` if a part of it is not built yet)" % (
                 c(heading, 60), c(name, 60), ", ".join("#" + n for n in numbers)))
+
+    def done(row):
+        state = re.split(r"[;,( ]", row["status"], maxsplit=1)[0]
+        return state == "done" or (row["status"].startswith("in review") and bool(row["prs"])
+                                   and all(states.get(n) == "MERGED" for n in row["prs"]))
+
+    rows = slice_rows(text)
+    for heading in finished(rows, done):
+        found += 1
+        print('   %s: every slice is done: move it to "Done" (docs/PLAN.md, "Keeping it current")' % c(heading, 60))
+    for slice_id, prs, item, milestone in open_lines(rows, coverage(text), done):
+        found += 1
+        print('   %s: no %s at item %s of %s in "Design coverage": mark there what it closed' % (
+            slice_id, " or ".join("#" + n for n in prs), item, milestone))
     if not found and not failed:
         print("   none")
     return (1 if found else 0), failed
@@ -570,7 +680,7 @@ def report(run, snap, now, days, worktrees=None, windows=None):
             if kept:
                 print("   (%d other branch worktree(s) kept: make worktree-prune says why)" % kept)
     print()
-    print("7. PLAN rows left `in review` whose PR merged (the next slice's start sets them to `done`)")
+    print("7. PLAN rows left `in review` whose PR merged, and what else a merge left undone there (the next slice's start does it)")
     plan = _read(snap, "docs/PLAN.md")
     if plan is None:
         failed = True

@@ -139,6 +139,30 @@ PLAN = """# Plan
 """
 
 
+COVERAGE = """### M3
+
+1. Rows.
+2. Mentions.
+
+### M4
+
+6. Unknown kinds.
+6a. `/upload`.
+7. No fetch.
+"""
+
+
+def plan_text(*sections, coverage=""):
+    """A PLAN of (heading, [(slice, criteria, status, PR)]) sections; a heading "# x" is a ### one."""
+    out = ["# Plan", ""]
+    for heading, rows in sections:
+        out += ["##" + ("" if heading.startswith("#") else " ") + heading, ""]
+        if rows:
+            out += ["| Slice | Scope | \u00a712 criteria | Status | PR |", "|---|---|---|---|---|"]
+            out += ["| %s | scope | %s | %s | %s |" % r for r in rows] + [""]
+    return "\n".join(out + ["## Design coverage", "", coverage])
+
+
 def pr(number, title="feat(x): a change", draft=False, files=("internal/x.go",), add=10, rm=2,
        mergeable="MERGEABLE", checks=None, body="", head=None, state="CLEAN", accepted=None):
     return {
@@ -746,6 +770,93 @@ class ReportTest(unittest.TestCase):
         # An escaped pipe stays in its cell; a row in review with no PR number is skipped.
         t = "## X\n\n| Slice | Status | PR |\n|---|---|---|\n| **a** x \\| y | in review | #5 |\n| **b** | in review | |\n"
         self.assertEqual([(r[1], r[2]) for r in maintain.in_review(t)], [("a x \\| y", ["5"])])
+
+    def plan(self, text, **states):
+        """plan_rows' code and output over `text`, with pull requests' states by number ("n5")."""
+        self.states = {k[1:]: v for k, v in states.items()}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code, failed = maintain.plan_rows(self.fake, text)
+        return code, failed, out.getvalue()
+
+    def test_plan_lists_a_finished_increment(self):
+        # M4.1 stayed "Now" after its last slice, #776.
+        text = plan_text(("Now: M4.1, the input", [("**a** x", "none of its own", "done", "#4"),
+                                                   ("**b** y", "none of its own", "in review", "#5")]))
+        code, _, out = self.plan(text, n5="MERGED")
+        self.assertEqual(code, 1)
+        self.assertIn('Now: M4.1, the input: every slice is done: move it to "Done"', out)
+        # Also once its last row says done.
+        code, _, out = self.plan(text.replace("in review", "done"))
+        self.assertEqual(code, 1)
+        self.assertIn('move it to "Done"', out)
+
+    def test_plan_an_unfinished_increment_is_not_listed(self):
+        for status, pr_cell, states in (("in review", "#5", {"n5": "OPEN"}), ("in review", "", {}),
+                                        ("in progress (`m4/b`)", "#5", {"n5": "MERGED"}), ("planned", "", {}),
+                                        ("deferred", "", {})):
+            with self.subTest(status=status, pr=pr_cell):
+                text = plan_text(("Now: M4.1, x", [("**a** x", "none", "done", "#4"), ("**b** y", "none", status, pr_cell)]))
+                self.assertEqual(self.plan(text, **states), (0, False, "   none\n"))
+
+    def test_plan_a_finished_planned_increment_waits_for_the_one_before(self):
+        # docs/PLAN.md, "Two lanes": M4.3's rows stay under "Planned" until M4.2 is done.
+        planned = ("Planned: M4.3, pictures", [("**M4.3a** x", "none", "done", "#4")])
+        now = ("Now: M4.2, files", [("**a** x", "none", "planned", "")])
+        self.assertEqual(self.plan(plan_text(now, planned))[0], 0)
+        for first in (("Now: M4.2, files", [("**a** x", "none", "done", "#3")]),
+                      ("Now: M4.4, members", [("**a** x", "none", "planned", "")]),
+                      ("Now: M4.x, more", [("**a** x", "none", "planned", "")]),
+                      ("Other", [])):
+            with self.subTest(now=first[0]):
+                code, _, out = self.plan(plan_text(first, planned))
+                self.assertEqual(code, 1)
+                self.assertIn("Planned: M4.3, pictures: every slice is done", out)
+        # M4.10 comes after M4.3, whatever their text order.
+        self.assertEqual(self.plan(plan_text(now, ("Planned: M4.10, z", planned[1])))[0], 0)
+        self.assertEqual(self.plan(plan_text(("Now: M4.10, z", now[1]), planned))[0], 1)
+
+    def test_plan_lists_a_merged_slices_open_coverage_line(self):
+        # #757 to #792 left their "Design coverage" lines open.
+        rows = [("**a1** x", "item 7 (the write), [S-M7]; M3's item 2 (a mark)", "done", "#57"),
+                ("**a2** y", "the rest of item 6a", "in review", "#63"),
+                ("**b** z", "item 7", "planned", "")]
+        text = plan_text(("Now: M4.2, files", rows), coverage=COVERAGE)
+        code, _, out = self.plan(text, n63="MERGED")
+        self.assertEqual(code, 1)
+        for want in ("M4.2a1: no #57 at item 7 of M4", "M4.2a1: no #57 at item 2 of M3", "M4.2a2: no #63 at item 6a of M4"):
+            self.assertIn(want, out)
+        self.assertNotIn("M4.2b", out)
+        closed = (COVERAGE.replace("2. Mentions.", "2. Mentions.\n   Done #57.").replace("7. No fetch.", "7. No fetch (#57).")
+                  .replace("6a. `/upload`.", "6a. `/upload`. (M4.2a2, done,\n    #63)"))
+        out = self.plan(plan_text(("Now: M4.2, files", rows), coverage=closed), n63="MERGED")[2]
+        self.assertNotIn("no #", out)
+        # An open pull request's line may still be open; #570 is not #57.
+        self.assertNotIn("#63 at", self.plan(text, n63="OPEN")[2])
+        self.assertIn("no #57 at item 7", self.plan(text.replace("No fetch.", "No fetch, #570."), n63="OPEN")[2])
+
+    def test_plan_coverage_of_a_done_increment(self):
+        text = plan_text(("Done", []), ("# M4.1: the input", [("**a** x", "item 7", "done", "#57")]), coverage=COVERAGE)
+        self.assertIn("M4.1a: no #57 at item 7 of M4", self.plan(text)[2])
+
+    def test_plan_coverage_only_of_what_a_slice_closes(self):
+        for criteria in ("none of its own; extends item 7", "extends item 7", "changes M3's item 2: a picture opens",
+                         "widens item 7's rule", "item 7 by hand: the phone", "item 99", "none of its own"):
+            with self.subTest(criteria=criteria):
+                text = plan_text(("Now: M4.2, files", [("**a** x", criteria, "done", "#57"), ("**b** y", "none", "planned", "")]),
+                                 coverage=COVERAGE)
+                self.assertEqual(self.plan(text), (0, False, "   none\n"))
+
+    def test_plan_unread_state_is_not_finished(self):
+        text = plan_text(("Now: M4.1, x", [("**a** x", "item 7", "in review", "#5")]), coverage=COVERAGE)
+        code, failed, out = self.plan(text)
+        self.assertEqual((code, failed), (0, True))
+        self.assertNotIn("every slice", out)
+        self.assertNotIn("no #5", out)
+
+    def test_plan_cleans_what_it_prints(self):
+        text = plan_text(("Now: M4.1, \x1b[31mx", [("**a** x", "none", "done", "#5")]))
+        self.assertNotIn("\x1b", self.plan(text)[2])
 
 
 if __name__ == "__main__":

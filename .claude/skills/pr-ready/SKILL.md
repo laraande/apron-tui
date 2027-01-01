@@ -81,6 +81,13 @@ output to agents and take back only result lines and findings.
   PR's title: the last commit is the Tracker's or the PLAN row's),
   which pushes every commit, so the number and the review fixes are
   plain commits from then on (step 3).
+- A slice PR: check too that the "Design coverage" line in
+  docs/PLAN.md of each item its row's criteria cell closes names the
+  slice and this PR, as the lines around it do (e.g. `M4.2a2 the
+  message and its write, done, #763`), and that an intro there such as
+  "All open" still holds. If not, fix it now, in the same way as the
+  row's number. `maintain.py plan` lists a line left open only once the
+  PR has merged.
 
 ## Review table
 

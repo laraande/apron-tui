@@ -35,8 +35,10 @@ Show the output as it is, lists 1 to 8: it is short
 lines, readable on a phone. Don't re-sort or drop lines. List 4 is the
 tooling backlog (`docs/TOOLING.md`): each Now entry with its size and
 hit count, and the number of Parked entries. List 7 is the PLAN rows
-left `in review` whose pull requests merged: the next slice's start
-sets them to `done` (slice-brief, step 4), so it is nothing to decide.
+left `in review` whose pull requests merged, the increments whose
+slices are all done but that are not under "Done", and the "Design
+coverage" lines a merged slice left open: the next slice's start puts
+them right (slice-brief, step 4), so it is nothing to decide.
 List 8 is the hand-check windows (`hc-*`) whose pull requests merged
 or closed, in this rex session; outside rex it says "not looked at".
 
