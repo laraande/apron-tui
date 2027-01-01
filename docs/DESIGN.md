@@ -2363,8 +2363,9 @@ and not yet in the room, draws the caption and under it `▤ shot.png (2.1
 MB)`, a line for each file in their order (slice M4.2b3,
 `docs/briefs/M4.2b3.md`), the lines alone without a caption (under its reply's
 quote, where it has one, slice M4.2a9); `e` puts the typed `/upload` line and
-the reply back, or, for a message with an attached file, its text and reply,
-and looks at the file again (slice M4.2b1, D§8.7 "Attaching a file"), and a
+the reply back, or, for a message with attached files, its text and reply,
+and looks at the files again (slices M4.2b1 and M4.2b5, D§8.7 "Attaching a
+file"), and a
 copy takes the caption and the files' lines, without the quote. The UI drops
 the outbox of a session that no new one adopts, after that session's last
 state, so that its files are closed.
@@ -4159,10 +4160,10 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   (the question says it once), the pause and `dnd`, and the reason. On
   the right, the question's keys, or in their place a notice, or else
   the away hint.
-- **Attached file** (slice M4.2b1, `docs/briefs/M4.2b1.md`): one row right
-  above the input, under the reply bar, at every height. In the compact
-  layout too; where it and the bar would leave the pane no row, it takes the
-  bar's place (D§8.7, "Attaching a file").
+- **Attached files** (slices M4.2b1 and M4.2b5, `docs/briefs/M4.2b5.md`): one
+  to four rows right above the input, under the reply bar, at every height. In
+  the compact layout too; where they and the bar would leave the pane no row,
+  they take the bar's place (D§8.7, "Attaching a file").
 - **Lines:** a `│` between the sidebar and the pane and a `─` above the
   input, joined by `┴` (ASCII `|`, `-`, `+`). They cost one column and one
   row, and work without color (M2.2b mockup). The compact layout (4–7
@@ -4339,7 +4340,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Selection | `MESSAGES` | `Esc` or `Up` in an empty input (unless `up_edits_last`, D§8.3) | `Esc`, `i`; `Down` on the last row it stops on, or in a room with no row to select (slice M4.1a1) | The selected row has a `▶` marker. `j`, `Shift+Down`, `Space`, `PgDn`, `G` and the wheel stay on the last row; with the mouse capture off, a terminal that sends the wheel as arrow keys leaves by it as by `Down` |
 | Sidebar cursor | `ROOMS` | `Left` or `h` in selection, with a sidebar | `Enter`, `1`–`9` (switch, then selection mode in the new room); `Right`, `l` (back to selection); `Esc`, `i` (the input) | D§8.4. Over selection mode; the selected message's `▶` is dim meanwhile. A switch keeps the mode it came from, and the cursor counts as selection (slice M2.4h, `docs/briefs/M2.4h.md`) |
 | Completion popup | (as below it) | typing `/`, `@`, `#`, `:`; `Tab` on such a word, or in the path of `/upload` | `Esc`, a choice | A list right above the input, at the word's column, that completes the text from its trigger to the cursor; not a mode on the stack: the badge stays `WRITE` (`COMMANDS` in the command line, below) and its keys come before the binding table. Built: `/` with the commands that run in apron-tui (slice M3.1c1, `docs/briefs/M3.1c1.md`), `#` with the current server's rooms (slice M3.1c2, `docs/briefs/M3.1c2.md`) and `:` with the emoji names (slice M3.1c3, `docs/briefs/M3.1c3.md`); the server's commands are c4's, `@` f's; the path of `/upload` is M4.2a5's (D§8.8), opened by `Tab` alone |
-| Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4) or with a file being written, `/upload` (D§8.7; slice M4.2a4, `docs/briefs/M4.2a4.md`), a failed upload's `Try again` (D§8.7; slice M4.2a9, `docs/briefs/M4.2a9.md`; its question is as `/upload`'s in all that follows), a pasted path of a file that is no picture (D§8.7, "Attaching a file"; slice M4.2b1, `docs/briefs/M4.2b1.md`; also as `/upload`'s, but that its no puts the path in the text), large paste, multi-line copy, a message or a reaction (slice M3.10k3, `docs/briefs/M3.10k3.md`), an edit, a deletion or a new thread (slice M3.10k2, `docs/briefs/M3.10k2.md`) that joins a room open to read first (D§5.4), `/leave` in a private room or a thread of one (D§8.7), `/invite` and `/remove` of a person found by a name that is not their `user_id` (D§8.15) | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is shortened first, where it has a shorter form (a notice's: slice M3.10c), is kept over the question's long part, and goes where even the short question leaves no room. A short question still too wide is cut at its end, but the `/invite` and `/remove` one cuts its ID instead (D§8.15). Other keys do nothing while it asks; `Ctrl+C` still quits (the `/leave` question of a private room is the exception: any key but `y` answers no, `Esc` and `Ctrl+C` too, but a `\n` that is not Return does nothing; slice M3.1d2, B4; so do the delete's, the join's (slice M3.10k3, `docs/briefs/M3.10k3.md`), the copy's (slice M3.10a1), the `/upload` and the `/invite` and `/remove` question; the join's, the copy's, the `/upload` and the `/invite` and `/remove` one also drop keys for their first 500 ms, `Ctrl+C` aside, as the insecure-connection question does). The join question cuts the room's name so that `y/N` shows, and the `/upload` one the file's and the room's |
+| Confirm | (as below it) | `d`, quit with unsent (`quit and drop 2 unsent? y/N`, D§5.4) or with a file being written, `/upload` (D§8.7; slice M4.2a4, `docs/briefs/M4.2a4.md`), a failed upload's `Try again` (D§8.7; slice M4.2a9, `docs/briefs/M4.2a9.md`; its question is as `/upload`'s in all that follows), a pasted path of a file that is no picture (D§8.7, "Attaching a file"; slice M4.2b1, `docs/briefs/M4.2b1.md`; also as `/upload`'s, but that its no puts the path in the text), several attached files that don't all have a row (D§8.7, "Several files attached"; slice M4.2b5, `docs/briefs/M4.2b5.md`; also as `/upload`'s), large paste, multi-line copy, a message or a reaction (slice M3.10k3, `docs/briefs/M3.10k3.md`), an edit, a deletion or a new thread (slice M3.10k2, `docs/briefs/M3.10k2.md`) that joins a room open to read first (D§5.4), `/leave` in a private room or a thread of one (D§8.7), `/invite` and `/remove` of a person found by a name that is not their `user_id` (D§8.15) | `y` (or `Y`); `n`, `N`, `Esc`, Enter (= no) | In the status bar (option A, agreed 2026-12-09, in place of the M2.3c mockup's row over the input): after the badge, the question in place of the rest of its left part, bold in yellow, any count worked in (said once); on the right, `y yes · n no`. A notice that comes meanwhile (a paste left out), or else the away hint (D§8.1), takes the keys' place. No row is added and an overlay below stays drawn, so nothing else moves; a paste that waits stays in the input under `Ctrl+C`'s question. When it does not fit, first the keys go (the question ends with `y/N`), then the question's long part (`, 1 may still post`, `21 lines`), then the badge; a notice or the away hint is shortened first, where it has a shorter form (a notice's: slice M3.10c), is kept over the question's long part, and goes where even the short question leaves no room. A short question still too wide is cut at its end, but the `/invite` and `/remove` one cuts its ID instead (D§8.15). Other keys do nothing while it asks; `Ctrl+C` still quits (the `/leave` question of a private room is the exception: any key but `y` answers no, `Esc` and `Ctrl+C` too, but a `\n` that is not Return does nothing; slice M3.1d2, B4; so do the delete's, the join's (slice M3.10k3, `docs/briefs/M3.10k3.md`), the copy's (slice M3.10a1), the `/upload` and the `/invite` and `/remove` question; the join's, the copy's, the `/upload` and the `/invite` and `/remove` one also drop keys for their first 500 ms, `Ctrl+C` aside, as the insecure-connection question does). The join question cuts the room's name so that `y/N` shows, and the `/upload` one the file's and the room's |
 | Reaction picker | `REACT` | `+` | `Esc`, a choice | D§8.6 |
 | Switcher | `SWITCH` | `Ctrl+O`; `Ctrl+K` with no text after the cursor, or outside the input | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
 | Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft), `Ctrl+O` or `Ctrl+K` (the draft stays; the switcher opens in its place) | The switcher's box, D§8.3 |
@@ -4475,7 +4476,7 @@ menu alone. `Delete` counts as a key that every terminal sends.
 | Mark read past unloaded messages | `/read`, `/read all` (D§4.5; slice M2.4b); on a selected gap, failure or older row also `Mark read past them` in the menu (the key `m` went in slice M4.1e3) | - |
 | Input history | `Ctrl+R` (a search popup, as in a shell) | - |
 | Complete | `Tab` opens the popup on a word it completes (slice M3.1c1), or in the path of `/upload` (slice M4.2a5, D§8.8); while it is open, `Up`/`Down`, `Ctrl+P`/`Ctrl+N`, `Tab` move, `Enter` chooses (puts the name and a space in the draft, sends nothing; sends when the text is the name; on most commands that take no words, data in the binding table (`/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`, `/unmute`, `/read`, `/read all`), it runs it at once with nothing after the cursor, after which `Enter` does nothing for 500 ms, slice M4.1a2, `docs/briefs/M4.1a2.md`; the hint says `Enter run` then; a choice past the draft's limit is not put in and the popup stays open, D§4.6), `Esc` closes it and keeps the text | `Shift+Tab` moves up |
-| Delete backward (in the input) | `Backspace`, `Ctrl+H` (some terminals send `^H` for Backspace); at the start of the text it takes an attached file off (D§8.7, slice M4.2b1) | - |
+| Delete backward (in the input) | `Backspace`, `Ctrl+H` (some terminals send `^H` for Backspace); at the start of the text it takes the last attached file off (D§8.7, slices M4.2b1 and M4.2b5) | - |
 | Edit the input | `Left`, `Right`; `Up`, `Down` by the rows on screen in a draft that holds text (slice M4.1c, `docs/briefs/M4.1c.md`); `Ctrl+K`, `Ctrl+U`, `Ctrl+Y`, `Ctrl+Z` ("Deleting and undo", D§8.3; slice M4.1d1, `docs/briefs/M4.1d1.md`) | - |
 | Start, end of the line | `Ctrl+A`, `Ctrl+E` (slice M4.1b, `docs/briefs/M4.1b.md`) | - |
 | Start, end of the row on screen | - | `Home`, `End` (slice M4.1b) |
@@ -4629,7 +4630,7 @@ menu alone. `Delete` counts as a key that every terminal sends.
   M3.1b2, brief docs/briefs/M3.1b2.md), but for a line with another `/` in its
   first word (`\ ` does not end it), which looks like a path and stays (N116,
   slice M4.2b1, D§8.7); `//` sends the line without its first `/`. A paste
-  never sends: it inserts, or attaches a file (Paste, below). Rooms with a
+  never sends: it inserts, or attaches files (Paste, below). Rooms with a
   draft have no mark in the sidebar (7A).
 - **`Up` in an empty input** (decision 1) enters selection mode on the newest
   message, or on the unsent row that needs you where the newest row is a
@@ -4874,7 +4875,7 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
 **Paste** (UX-9). A paste of several lines never sends.
 
 - A bracketed-paste event only inserts text, whatever it ends with, or
-  attaches the file whose path is all of it (D§8.7, "Attaching a file").
+  attaches the files whose paths are all of it (D§8.7, "Attaching a file").
 - The code-block question of a long paste belongs to the room it was
   pasted in. When that room goes (left, removed by the server, or gone
   with its server's rooms at a sign-out) the question closes at once,
@@ -5746,10 +5747,10 @@ other machine does not. A path that is not found says so, with the host name:
 
 **Several files in one message** (slice M4.2b2, `docs/briefs/M4.2b2.md`,
 which has the tables of its states). Built in the session, below the screen,
-and on screen by slice M4.2b3 (`docs/briefs/M4.2b3.md`, below): `/upload`,
-`Try again` and an attached file still send one, and nothing in the UI puts
-several in a message yet (M4.2b5). A message carries at most 10 files, and a
-file's place is its number in it, from 0.
+and on screen by slice M4.2b3 (`docs/briefs/M4.2b3.md`, below): `/upload` and
+`Try again` send one, and attached files go together (slice M4.2b5, below). A
+message carries at most 10 files, and a file's place is its number in it, from
+0.
 
 - **Addresses.** The result's `upload` embeds are the files', in order
   (§4.8.3, "in request order"). Where there are not as many as files, or two
@@ -5814,12 +5815,12 @@ of the send, its row, its write and its failures are `/upload`'s.
   file is not found, the line is tried once more as it stands, since Finder
   copies a path without quoting its spaces.
 - It goes in as text at once, with nothing opened, in an edit, a thread's
-  title, the command line or a draft that starts with one `/`, where there is
-  no room to send to, on a server that takes no files, is reached by an
-  insecure address or has not said what it takes, and with a file attached or
-  being looked at (`one file a message: the path is in the text`). In
-  `MESSAGES` and `ROOMS` the bar says `not attached: go back to the input
-  first`.
+  title, the command line or a draft that is a command, where there is no room
+  to send to, on a server that takes no files, is reached by an insecure
+  address or has not said what it takes. In `MESSAGES` and `ROOMS` the bar says
+  `not attached: go back to the input first`. A command, here and in the rules
+  below, is a draft that starts with one `/` and does not look like a path (the
+  last rule): such a line is ordinary text for attaching since slice M4.2b5.
 - The file is opened once, off the UI's loop, with step 1's checks, and that
   open file is the one sent; of a converted HEIC photo it is the JPEG made of
   it ("A HEIC photo", below). What is no file to send goes in as text, with
@@ -5854,7 +5855,7 @@ of the send, its row, its write and its failures are `/upload`'s.
   puts its path after that text, a word of its own, and the bar keeps the words
   that the message may have been posted. Where nothing can be opened (no files
   taken, an insecure address, the message's room gone), the message has no text
-  and the draft starts with one `/`, `e` is refused and the message stays.
+  and the draft is a command, `e` is refused and the message stays.
 - A line that starts with one `/` and has another `/` in its first word (a
   space after a `\` does not end it, as in `/My\ Files/shot.png`) is never run
   or sent as a `command`, however it got there (N116; the user, 2026-12-30). It
@@ -5864,6 +5865,61 @@ of the send, its row, its write and its failures are `/upload`'s.
   `/My Files/a.png` (a plain space) are still commands. The line is
   looked at in one place, before anything else about the command
   (`looksLikePath`).
+
+**Several files attached** (slice M4.2b5, `docs/briefs/M4.2b5.md`, which has
+the rules of each case and the tables of its states). What is said above of one
+file holds for each.
+
+- A paste of one line whose words, read as `/upload` reads a path, are two or
+  more and each start as one path does names several files; where any is not
+  found, the line is tried once more as one path. Their opening is one look,
+  one file after another, off the UI's loop; a paste made meanwhile waits
+  behind it and is opened at its turn, unless the server takes no files by
+  then. A message takes 10 files: a paste that would pass that, counting those
+  attached, looked at and waiting, goes in as text with nothing opened. Where
+  one of a paste's files can't be sent, none attaches.
+- The files that are no pictures have one question, which names them; the HEIC
+  photos that can't be converted have another, after it. Nothing attaches until
+  both have a `y`.
+- The last three files have a row each, under a line with the number of the
+  others and the size of all. The rows and that line take at most 4 rows from a
+  height of 16, 3 from 12, 2 from 8 and 1 under that, and fewer while the pane
+  would have under 3, never under 1. One row for several files reads `▤ c.png
+  (2.1 MB) and 2 more, 6.3 MB in all`.
+- `Enter` posts one message with the files in order. Where a file has no row it
+  asks first, and in a room open to read its join question is that one
+  question. All sizes are asked for side by side in the one wait of 100 ms; one
+  file over the limits or changed stops the message.
+- `Backspace` takes off the last file, and `Ctrl+Z` those of the last paste;
+  while a paste is looked at or waits, either ends the newest one.
+- `e` opens each file again from its own path. Those that can be sent attach;
+  the paths of the others, and of those a question's no left, go in the text.
+  Where the input was filled meanwhile and has no room for them, the bar says
+  that instead.
+- A line that looks like a path (N116, above) is ordinary text for attaching: a
+  paste attaches over it, and a path that goes into the text stands apart, at
+  the end of the text where the cursor is at the line's start or inside its
+  first word, which it would part into a command. Between the two `/` that
+  start a message it goes to the end too. A path stands apart as well where its
+  paste waited, where another's text went in during its look, and where the
+  paste would pass 10 with files attached, looked at or waiting; with the
+  cursor at the start of the text it then goes to the end.
+- Attached files and looks that one change of account ends are said in one
+  notice with their count together, and so are those of a draft that moves to a
+  room which has files.
+- In a window too narrow for their words the question about files that are no
+  pictures and the one before a send drop some, and keep the count, the size
+  and `y/N` in view (the user, 2027-01-01). Where `and 9 more` leaves the first
+  name under 4 cells (under about 34 cells in all), the first says the count as
+  `+9`, and where that does not fit either it goes without `attach`:
+  `notes-0.txt +9 (40 B)? y/N`. Where 4 cells of the room's name do not fit,
+  the question before a send goes without it: `send 10 files (12.3 MB)? y/N`,
+  and with a join `join and send 10 files (12.3 MB)? y/N`, then `join, send 10
+  files …`, `join+send 10 files …` and last `join+send 10 (12.3 MB)? y/N`.
+
+The mockup (`docs/mockups/m4.1-input.html`, decision 7) was changed by the user
+on 2026-12-31: the last three files show, not the first three, and one question
+names the files that are no pictures.
 
 **A HEIC photo** (slice M4.2b4, `docs/briefs/M4.2b4.md`, which has the rules
 of each case and the table of its states). A photo attached by a paste, or sent

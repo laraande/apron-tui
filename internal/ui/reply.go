@@ -126,7 +126,7 @@ func (m *Shell) dropLink(ref roomRef) {
 // reply, an edit, a title, or a file attached or looked at (M4.2b1, B11)
 // there, and the thread gets none.
 func (m *Shell) parkLink(ref roomRef, link *replyDraft) {
-	if link == nil || m.attached[ref] != nil || m.attach != nil && m.attach.ref == ref {
+	if link == nil || len(m.attached[ref]) > 0 || m.attach != nil && m.attach.ref == ref {
 		return
 	}
 	if m.draftAt == ref {
@@ -232,14 +232,11 @@ func (m *Shell) replying() bool {
 }
 
 // replyBarHeight is the rows the reply bar takes: one while replying. Where
-// it and the attached file's row would leave the pane no row, the file's row
-// takes its place (M4.2b1, B10).
+// it and the attached files' rows would leave the pane no row, the files'
+// rows take its place (M4.2b1, B10; attachLayout).
 func (m *Shell) replyBarHeight() int {
-	n := m.barRows()
-	if n > 0 && m.attachShown() && m.height-1-m.ruleRows()-m.inputHeight()-2-m.compHead() < 1 {
-		return 0
-	}
-	return n
+	_, bar := m.attachLayout()
+	return bar
 }
 
 // barRows is the rows of the bar above the input, were there room.

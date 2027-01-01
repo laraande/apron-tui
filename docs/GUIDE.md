@@ -176,8 +176,8 @@ the bottom border stay where there are rows left. When not all choices fit (a
 which show (`1–2 of 4`). The box widens for a long title, which is cut only
 where the menu can be no wider. `1`–`9`, `j`/`k`, `Enter` and `Esc` work as
 ever, also for a choice out of view. At 4 rows (5 with the reply bar, another
-bar in its place, or the row of an [attached
-file](#attaching-a-file-drop-or-paste); 6 with a bar and that row) the
+bar in its place, or the row of [attached
+files](#attaching-a-file-drop-or-paste); 6 with a bar and that row) the
 completion list is its top border and one row, and the border says which row
 and how to close it (`1 of 23 · Esc close`; where both do not fit, the position
 alone; with one match, only `Esc close`, but `1 of 1+` too in a folder with
@@ -393,10 +393,11 @@ the input](#writing-in-your-editor): there it goes to the editor; and at a
 yes/no question that any key but `y` answers no, which are those of `y`, `d`,
 `/invite`, `/remove`, `/leave`, `/upload`, a failed upload's [`Try
 again`](#trying-again) and an [attached file](#attaching-a-file-drop-or-paste),
-and the one before a message, a reaction, an edit, a deletion or a new thread
-joins a room: there it answers no; and for half a second after the question of
-`Try again` or of an attached file closed by itself, when it does nothing),
-`Ctrl+T` reconnects at once instead of waiting, `Ctrl+L` redraws.
+the one before several attached files are sent, and the one before a message, a
+reaction, an edit, a deletion or a new thread joins a room: there it answers
+no; and for half a second after the question of `Try again` or of an attached
+file closed by itself, when it does nothing), `Ctrl+T` reconnects at once
+instead of waiting, `Ctrl+L` redraws.
 
 `/reconnect` in the input does what `Ctrl+T` does; when no server is waiting
 to reconnect it says so and keeps the line.
@@ -2144,7 +2145,7 @@ where the key hint goes ([Layouts by width](#layouts-by-width) says what keeps
 its place there). `←`/`→` move in the text, `↑`/`↓` move between the rows on
 screen, and `Backspace` (or `Ctrl+H`) deletes ([Deleting and
 undo](#deleting-and-undo) has the other deletions); at the start of the text it
-takes off an [attached file](#attaching-a-file-drop-or-paste).
+takes off the last [attached file](#attaching-a-file-drop-or-paste).
 
 A long line breaks between words, where the same text would break in a message
 (after a hyphen too), except around tabs and a few rare characters, most of
@@ -2222,12 +2223,14 @@ opens the room switcher, as `Ctrl+O` does. `Alt` with one of these four
 keys, where `Alt` is `Esc` and then the key and the `Esc` stays in the input,
 does nothing.
 
-Right after you [attach a file](#attaching-a-file-drop-or-paste), while the
-text is as it was, `Ctrl+Z` takes the file off and puts its path in the text;
-the next `Ctrl+Z` takes that back. After any change of the text, once you have
-been in another room, and in a command, it leaves the file alone.
+Right after you [attach files](#attaching-a-file-drop-or-paste), while the
+text is as it was, `Ctrl+Z` takes off those of the last paste and puts the
+paste in the text; the next `Ctrl+Z` takes that back. While a paste is still
+looked at or waits, it ends the newest one instead. After any change of the
+text, once you have been in another room, after `Backspace` took a file off,
+and in a command, it leaves the files alone.
 
-Each room keeps its own draft, with its attached file, while apron-tui runs.
+Each room keeps its own draft, with its attached files, while apron-tui runs.
 
 ### Writing in your editor
 
@@ -2317,11 +2320,15 @@ discards it, and `e` puts its text back into the input to change and send
 again. The status bar says what `Enter` does there (`y`
 [copies its text](#copying-a-message-y) too).
 
-For a message with an [attached file](#attaching-a-file-drop-or-paste), `e`
-puts the text back and attaches the file again, opening it anew from its path
-as you pasted it (a file that is no picture asks again, as when you pasted it);
-a path that is no longer found is said. It is refused while the input has a
-file already (`the input has a file already: send it or take it off first`).
+For a message with [attached files](#attaching-a-file-drop-or-paste), `e`
+puts the text back and attaches the files again, opening each anew from its
+path (one that is no picture asks again, as when you pasted it); a path that is
+no longer found is said. With several files, those that can be sent attach and
+the path of each other one goes in the text, after your text (`b.png: not
+found, its path is in the text`, or `b.png and 2 more: …`), and a no to a
+question puts only the paths of the files it names there. It is refused while
+the input has a file already (`the input has a file already: send it or take it
+off first`), and where the text with every path would not fit the input.
 Where the server takes no files now, its address is not secure, or the
 message's room is gone, the path goes in as text, after the message's own, and
 the bar says why. But when the message has no text and the input holds a
@@ -2344,8 +2351,8 @@ too while a file is being written ([Sending a file](#sending-a-file-upload)).
 ### Pasting
 
 A paste goes into the input and is never sent by itself: look it over and
-press `Enter` (a paste that is only the path of a file
-[attaches the file](#attaching-a-file-drop-or-paste)). A paste of more than 20
+press `Enter` (a paste that is only the paths of files
+[attaches the files](#attaching-a-file-drop-or-paste)). A paste of more than 20
 lines asks (except in a thread's title: see
 [A thread from a message](#a-thread-from-a-message-t)) in the status bar `paste
 21 lines as a code block? y/N`: `y` puts it in between two ` ``` ` lines, so it
@@ -2392,30 +2399,61 @@ The path must be the whole paste: one line of at most 8 KiB starting with `~/`,
 or with `/` and with another `/` before its first space, quoted, escaped or as
 it is. So `/photo.png` and `/My\ Files/shot.png` stay text, as `/read` does. It
 is read on the machine apron-tui runs on; rex copies a dropped file there.
-Several paths, a relative path or a path with other text go in as text, and so
-does the path of a file that isn't found or is a folder. A file that may not be
-sent (one of apron-tui's own, one over the server's limits) goes in as text
-too, and the status bar says why.
+Paths on lines of their own, a relative path and a path with other text go in
+as text, and so does the path of a file that isn't found or is a folder. A file
+that may not be sent (one of apron-tui's own, one over the server's limits)
+goes in as text too, and the status bar says why.
 
 A paste is plain text, with nothing opened, while you edit a message, write a
 thread's title or a command (a draft that starts with `/`, so that `/upload `
-takes a dropped path), where there is no room to send to, and on a server that
-takes no files, has not said yet that it does, or is reached by an address that
-is not secure. In `MESSAGES` and `ROOMS` the bar says `not attached: go back to
-the input first`.
+takes a dropped path; a line that looks like a path, as below, is ordinary text
+here, and a path added to it stands apart from it, at the end of the text where
+the cursor is at the line's start or inside its first word), where there is no
+room to send to, and on a server that takes no files, has not said yet that it
+does, or is reached by an address that is not secure. In `MESSAGES` and `ROOMS`
+the bar says `not attached: go back to the input first`.
 
-There is one file a message: with one attached, another path goes in as text
-(`one file a message: the path is in the text`). The file belongs to the
-room's draft, as a reply does, and is there when you come back. `Backspace` or
-`Ctrl+H` at the start of the text takes it off (`shot.png taken off`). The row
-shows `Backspace` as `⌫`; on a Mac keyboard it is the `delete` key, above
-`return`. A key held down to delete the text stops before the file:
-`press ⌫ again to take the file off`. `Ctrl+Z` right after attaching
-[puts the path in its place](#deleting-and-undo). If you sign in as
-another account, it is taken off (`3 files taken off: …` where several rooms
-had one). A guest without a token is a new user on each connection, so there it
-goes when the connection is lost and comes back. Quitting does not ask about
-it.
+A message takes up to 10 files: paste several paths on one line, as rex types
+them when you drop several files, or paste again to add more. They are opened
+one after another (`looking at 3 files…`, `converting 3 files…` with a HEIC
+photo among them), and a paste made meanwhile waits its turn. Each path must
+start as one path does. Where one does not, or one of the files is not found, a
+line that itself starts as a path, without a quote, is tried as one path, as it
+stands, spaces and all; any other such line is text (`see /tmp/a.png
+/tmp/b.png`). A paste that would pass 10 goes in as text, with nothing opened
+(`at most 10 files in a message: the paths are in the text`); with files
+already attached, looked at or waiting it stands apart from your text, at its
+end where the cursor is at the start. Where one file of a paste can't be sent,
+none of them attaches and the paste goes in as text; the bar names the first
+(`b.png: not found, nothing attached`), but says nothing where every path is
+not found or a folder. The files of a paste that are no pictures are asked
+about in one question, `attach report.pdf, notes.txt (2.3 MB)? y/N`, with their
+size together, and as many names as fit (`attach id_ed25519, notes.txt and 3
+more (2.3 MB)? y/N`). HEIC photos that can't be converted have a question of
+their own after it (`can't convert IMG_1.HEIC, IMG_2.HEIC: heif-convert is not
+installed; attach them as they are? y/N`). Nothing attaches until every
+question has a `y`; a no puts the whole paste in the text.
+
+Up to the last three files have a row each, with the hint on the last one. With
+more, a line over them counts the rest: `▤ 7 more files, 21.4 MB in all`. A
+short window has fewer rows, down to one: `▤ c.png (2.1 MB) and 2 more, 6.3 MB
+in all`. `Enter` sends the text with all the files in one message, in order.
+Where every file has a row it does not ask; where some don't, it asks `send 5
+files (12.3 MB) to #general? y/N` (in a room you have not joined, `join #ops
+and send 3 files (6.3 MB)? y/N`, for several files in any case). One file over
+the server's limits, or changed in size, stops the message, and all stays.
+
+The files belong to the room's draft, as a reply does, and are there when you
+come back. `Backspace` or `Ctrl+H` at the start of the text takes the last one
+off (`shot.png taken off`); while a paste is looked at or waits it ends the
+newest one. The row shows `Backspace` as `⌫`; on a Mac keyboard it is the
+`delete` key, above `return`. A key held down to delete the text stops before
+the files: `press ⌫ again to take the file off`. `Ctrl+Z` right after attaching
+[puts the paste in their place](#deleting-and-undo). If you sign in as
+another account, they are taken off (`3 files taken off: …`, which counts those
+of a paste still looked at or waiting too). A guest without a token is a new
+user on each connection, so there they go when the connection is lost and comes
+back. Quitting does not ask about them.
 
 A path left in the text is not sent as a command: a line whose first word
 starts with `/` and has another `/` in it (`\ ` does not end the word) stays in
@@ -2428,8 +2466,9 @@ Delete it, or type a `/` before it to send it as a message. `/photo.png` and
 
 While the file is opened the bar says `looking at shot.png…` (for a [HEIC
 photo](#heic-photos) `converting IMG_1.HEIC…`). You can type on,
-but `Enter` sends nothing until the file is attached: press it again then.
-Leaving the room while it is being opened ends it: `shot.png was not attached`.
+but `Enter` sends nothing until the files are attached: press it again then.
+Leaving the room while they are being opened ends it: `shot.png was not
+attached`, or `3 files were not attached`.
 A file whose size has changed since is not sent (`shot.png changed since it
 was attached: nothing sent`): take it off and drop it again. A HEIC photo that
 was made a JPEG goes as it was when you attached it, and a later change of the

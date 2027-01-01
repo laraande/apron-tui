@@ -80,7 +80,7 @@ func (m *Shell) keepConverting() {
 		m.notice.kept = true
 		return
 	}
-	if l := m.attach; l != nil && !l.done && m.converts(l.name.String()) {
+	if l := m.attach; l != nil && !l.done && m.lookConverts(l) {
 		_ = m.sayAttachLooking()
 		m.notice.kept = true
 	}

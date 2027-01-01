@@ -95,8 +95,8 @@ type sentNote struct {
 	files []client.PostFile
 }
 
-// postFile is the first file of a post, nil for none: the one `e` puts back.
-// The UI puts one file in a post until M4.2b5, which gives `e` them all.
+// postFile is the first file of a post, nil for none. A post may hold several
+// (M4.2b5); `e` opens each again from uploadNote.paths (editAttached).
 func postFile(p client.Post) *client.PostFile {
 	if len(p.Files) == 0 {
 		return nil
@@ -1087,7 +1087,7 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 		return m.saveAgain(o.e, nil) // M3.5a2, B11, B12
 	}
 	if postFile(o.e.Post) != nil && !isCommandEntry(o.e) {
-		if n := m.uploadNotes[replyCopyKey{m.cur.srv, o.e.Key}]; n != nil && n.pasted != "" {
+		if n := m.uploadNotes[replyCopyKey{m.cur.srv, o.e.Key}]; n != nil && len(n.paths) > 0 {
 			return m.editAttached(o, n) // M4.2b1, B20
 		}
 	}
