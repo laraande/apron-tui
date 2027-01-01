@@ -1300,10 +1300,10 @@ func TestReconnectHistoryOurOrder(t *testing.T) {
 // V-P-10: sign-in is skipped for docs/DESIGN.md §6.8 row 1. The rest of it
 // runs here in our frame order: what a sign-in causes comes after the auth
 // result (§3.2.2) and is taken, and the mutes kept are dropped at the next
-// sign-in (§4.5.4). Left out are the expect before the auth result (we list
-// only after it), the rooms, members and users before the listing result
-// (we list only after it), and the fields of fixtureIgnoredFields: a user's
-// avatar comes with the screen that shows it.
+// sign-in (§4.5.4). Left out are the expect before the auth result, and the
+// rooms and members before the listing result (we list only after each), and
+// the fields of fixtureIgnoredFields: a user's avatar comes with the screen
+// that shows it.
 func TestSignInOurOrder(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "protocol", "tests", "fixtures", "wire", "session", "sign-in.json"))
 	if err != nil {

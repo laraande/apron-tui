@@ -1,6 +1,9 @@
 package client
 
 import (
+	"fmt"
+	"strconv"
+	"strings"
 	"testing"
 	"testing/synctest"
 
@@ -142,4 +145,117 @@ func TestN37_CutListMoreInRoomName(t *testing.T) {
 			}
 		}
 	})
+}
+
+// listRec is a joined room's record with a list; latest "" for none.
+func listRec(room, latest string, count int, ids ...string) string {
+	m := make([]string, len(ids))
+	for i, id := range ids {
+		m[i] = `{"user_id":"` + id + `"}`
+	}
+	s := `{"room_id":"` + room + `","log_id":"1","title":"` + room + `","members":[` + strings.Join(m, ",") + `]`
+	if latest != "" {
+		s += `,"latest_log_id":"` + latest + `"`
+	}
+	if count > 0 {
+		s += `,"member_count":` + strconv.Itoa(count)
+	}
+	return s + `}`
+}
+
+func joinedUpdate(recs ...string) string { return `{"joined":[` + strings.Join(recs, ",") + `]}` }
+
+func membershipUpdate(room string, log int, joined bool, ids ...string) string {
+	m := make([]string, len(ids))
+	for i, id := range ids {
+		m[i] = fmt.Sprintf(`{"user":{"user_id":%q},"joined":%v}`, id, joined)
+	}
+	return fmt.Sprintf(`{"memberships":[{"log_id":"%d","room_id":%q,"members":[%s]}]}`, log, room, strings.Join(m, ","))
+}
+
+// C9 (B9, B10): each row of the brief's count table, for a list of a, b and
+// c at position 100 with 3214.
+func TestN35_TotalFollowsMemberships(t *testing.T) {
+	join := func(log int, ids ...string) [2]string {
+		return [2]string{"room_update", membershipUpdate("big", log, true, ids...)}
+	}
+	leave := func(log int, id string) [2]string {
+		return [2]string{"room_update", membershipUpdate("big", log, false, id)}
+	}
+	rename := func(old, nu string) [2]string {
+		return [2]string{"user", `{"new":{"user_id":"` + nu + `"},"old":{"user_id":"` + old + `"}}`}
+	}
+	remove := func(id string) [2]string {
+		return [2]string{"user", `{"new":{},"old":{"user_id":"` + id + `"}}`}
+	}
+	record := func(rec string) [2]string { return [2]string{"room_update", joinedUpdate(rec)} }
+	type f = [][2]string
+	for _, tc := range []struct {
+		name        string
+		frames      f
+		held, total int
+	}{
+		{"as listed", nil, 3, 3214},
+		{"a new person joins", f{join(110, "x")}, 4, 3215},
+		{"joins and leaves", f{join(110, "x"), leave(120, "x")}, 3, 3214},
+		{"the leave arrives first", f{leave(120, "x"), join(110, "x")}, 3, 3214},
+		{"someone not listed leaves", f{leave(110, "x")}, 3, 3213},
+		{"they leave and join", f{leave(110, "x"), join(120, "x")}, 4, 3214},
+		{"the join arrives first", f{join(120, "x"), leave(110, "x")}, 4, 3214},
+		{"someone listed leaves", f{leave(110, "a")}, 2, 3213},
+		{"someone listed leaves and joins", f{leave(110, "a"), join(120, "a")}, 3, 3214},
+		{"the same record twice", f{join(110, "x"), join(110, "x")}, 4, 3215},
+		{"a record at the list's position", f{join(100, "x")}, 3, 3214},
+		{"several, one not listed", f{join(110, "a", "b", "x")}, 4, 3214},
+		{"then their own join from history", f{join(110, "a", "b", "x"), join(105, "x")}, 4, 3215},
+		{"in a record of several, leaves", f{join(110, "a", "x"), leave(120, "x")}, 3, 3213},
+		{"a listed account is removed", f{remove("a")}, 2, 3213},
+		{"an unknown account is removed", f{remove("x")}, 3, 3214},
+		{"leaves, then removed", f{leave(110, "x"), remove("x")}, 3, 3213},
+		{"leaves and joins, then removed", f{leave(110, "x"), join(120, "x"), remove("x")}, 3, 3213},
+		{"a listed guest gets a new user_id", f{rename("a", "n")}, 3, 3214},
+		{"then leaves under the new one", f{rename("a", "n"), leave(110, "n")}, 2, 3213},
+		{"the new ID is listed too", f{rename("a", "b")}, 2, 3213},
+		{"both listed, then leaves", f{rename("a", "b"), leave(110, "b")}, 1, 3212},
+		{"the new ID leaves and joins", f{rename("a", "n"), leave(110, "n"), join(120, "n")}, 3, 3214},
+		{"the new ID joins and leaves", f{rename("a", "n"), join(110, "n"), leave(120, "n")}, 2, 3213},
+		{"the new ID joins, is linked, then leaves", f{join(110, "n"), rename("a", "n"), leave(120, "n")}, 2, 3213},
+		{"someone not listed leaves, and joins under a new ID", f{leave(110, "x"), rename("x", "y"), join(120, "y")}, 4, 3214},
+		{"a new person joins, then leaves under a new ID", f{join(110, "x"), rename("x", "y"), leave(120, "y")}, 3, 3214},
+		{"renamed, then removed", f{rename("a", "n"), remove("n")}, 2, 3213},
+		{"renamed, leaves, then removed", f{rename("a", "n"), leave(110, "n"), remove("n")}, 2, 3213},
+		{"both listed, then removed", f{rename("a", "b"), remove("b")}, 1, 3212},
+		{"joins, renamed, then removed", f{join(110, "x"), rename("x", "y"), remove("y")}, 3, 3214},
+		{"renamed and removed, then a late join of the old ID", f{rename("a", "n"), remove("n"), join(110, "a")}, 2, 3213},
+		{"renamed and removed, then a late leave of the old ID", f{rename("a", "n"), remove("n"), leave(110, "a")}, 2, 3213},
+		{"joins, renamed, removed, then the same join", f{join(110, "x"), rename("x", "n"), remove("n"), join(110, "x")}, 3, 3214},
+		{"renamed and removed, then the old ID named as another account's", f{rename("a", "n"), remove("n"), {"user", `{"new":{"user_id":"a"}}`}, join(110, "a")}, 3, 3214},
+		{"renamed, leaves, then a count without a list", f{rename("a", "n"), leave(110, "n"), record(`{"room_id":"big","log_id":"1","latest_log_id":"120","member_count":3000}`)}, 2, 3000},
+		{"a count below what is held", f{record(listRec("big", "200", 1, "a", "b"))}, 2, 2},
+		{"a new list with its count", f{join(110, "x"), record(listRec("big", "200", 50, "a"))}, 1, 50},
+		{"a new list with no count", f{record(listRec("big", "200", 0, "a", "b"))}, 2, 2},
+		{"a count without a list, then leaves", f{join(110, "x"), record(`{"room_id":"big","log_id":"1","latest_log_id":"120","member_count":3000}`), leave(130, "x")}, 3, 2999},
+		{"a list without a position", f{join(110, "x"), record(listRec("big", "", 40, "a")), leave(120, "a")}, 1, 39},
+		{"a later listing without members", f{join(110, "x"), record(`{"room_id":"big","log_id":"1","latest_log_id":"150"}`)}, 4, 3215},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				_, h, c := liveAt100(t, nil)
+				c.Notify("room_update", joinedUpdate(listRec("big", "100", 3214, "a", "b", "c")))
+				for _, fr := range tc.frames {
+					c.Notify(fr[0], fr[1])
+				}
+				synctest.Wait()
+				var held, total int
+				onLoop(h, func(l *loop) {
+					people, n := l.store.Accounts("big", l.st.users.newest)
+					held, total = len(people), n
+				})
+				collect(h)
+				if held != tc.held || total != tc.total {
+					t.Errorf("held %d total %d, want %d %d", held, total, tc.held, tc.total)
+				}
+			})
+		})
+	}
 }
