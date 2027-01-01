@@ -25,7 +25,8 @@ const trySetup = "try.hc"
 // client running in the window try-pr<N> for a person to use, its pane
 // filling the window when it is the only one. Nothing is judged for a
 // report or published. The setup is the one named, else the try-*.hc the
-// pull request adds or changes, else the checkout's try.hc; the commands
+// pull request adds or changes, else its try.hc if it changes that, else
+// the checkout's try.hc; the commands
 // and paths come from the checkout's handcheck.conf, as in a -pr run,
 // wherever the setup is. Another try of the same pull request replaces
 // the window's panes; `handcheck close -window try-pr<N>` (make try-close
@@ -81,13 +82,24 @@ func tryCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 	if fs.NArg() == 1 {
 		script = fs.Arg(0)
 	} else {
-		setups := slices.DeleteFunc(changed, func(p string) bool { return !strings.HasPrefix(filepath.Base(p), "try-") })
+		var setups, def []string
+		for _, p := range changed {
+			switch name := filepath.Base(p); {
+			case strings.HasPrefix(name, "try-"):
+				setups = append(setups, p)
+			case name == trySetup:
+				def = append(def, p)
+			}
+		}
+		if len(setups) == 0 {
+			setups = def // the default, as the pull request's interface needs it
+		}
 		if len(setups) > 1 {
 			var names []string
 			for _, p := range setups {
-				names = append(names, filepath.Base(p))
+				names = append(names, screenSafe(filepath.Base(p)))
 			}
-			return fmt.Errorf("pull request %s has %d setups (%s): name one of a checkout's (make try PR=%[1]s HC=<file>)", *pr, len(names), strings.Join(names, ", "))
+			return fmt.Errorf("pull request %s has %d setups (%s): name one, from a checkout that has it, such as the pull request's worktree (make try PR=%[1]s HC=<file>)", *pr, len(names), strings.Join(names, ", "))
 		}
 		if len(setups) == 1 {
 			script, scenarios = setups[0], filepath.Join(dir, folder)
@@ -107,7 +119,13 @@ func tryCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 	window := tryLabel(*pr)
 	r := newRunner(options{ref: head, timeout: *timeout, cols: 100, rows: 30, session: *session, window: window}, c, stdin, stdout)
 	defer r.closeActors()
+	failed := func() {
+		fmt.Fprintf(stdout, "\nThe setup failed: the %s window is left as it was then.\nClose it with make try-close PR=%s.\n", window, *pr)
+	}
 	if err := r.prepare(checkout, steps); err != nil {
+		if r.serverBlock != "" {
+			failed()
+		}
 		return err
 	}
 	files, err := sampleFiles(r.dir)
@@ -116,7 +134,16 @@ func tryCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	for _, res := range r.play(steps) {
 		if res.err != nil {
-			fmt.Fprintf(stdout, "\nThe setup failed: the %s window is left as it was then.\nClose it with make try-close PR=%s.\n", window, *pr)
+			failed()
+			return errFailed
+		}
+	}
+	for name, b := range r.panes {
+		if done, how, err := r.rex.exited(b); err != nil {
+			return err
+		} else if done {
+			fmt.Fprintf(stdout, "\nThe app in pane %s has ended (%s).\n", name, orOK(how))
+			failed()
 			return errFailed
 		}
 	}

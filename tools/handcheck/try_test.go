@@ -141,6 +141,48 @@ func TestTryPicksTheSetup(t *testing.T) {
 	}
 }
 
+// A pull request that changes try.hc itself is set up with its copy: the
+// checkout's may look for what the pull request changed.
+func TestTryChangedDefault(t *testing.T) {
+	tryRepo(t, map[string]string{"handcheck/try.hc": "start\nsee \"the pull request's\"\n"})
+	if out, err := runTry("-pr", "7"); err != nil || !strings.Contains(out, `see "the pull request's"`) {
+		t.Errorf("%v\n%s", err, out)
+	}
+}
+
+// An app that has ended by the end of the setup is not ready to try.
+func TestTryAppEnded(t *testing.T) {
+	f := tryRepo(t, map[string]string{"handcheck/try-x.hc": "start\n"})
+	f.exited, f.exitCode = true, 2
+	out, err := runTry("-pr", "7")
+	if !errors.Is(err, errFailed) || strings.Contains(out, "Ready to try") ||
+		!strings.Contains(out, "has ended") || !strings.Contains(out, "make try-close PR=7") {
+		t.Errorf("%v\n%s", err, out)
+	}
+}
+
+// The people of the default setup have accounts: aprond takes a guest out
+// of every room when its connection closes, as the runner's do at the end.
+func TestTryDefaultHasNoGuests(t *testing.T) {
+	dir := filepath.Join("..", "..", "handcheck")
+	steps, _, err := parseScenario(filepath.Join(dir, trySetup), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	users := 0
+	for _, s := range steps {
+		if s.cmd == "user" {
+			users++
+			if s.args[1] != "email" {
+				t.Errorf("%s: a guest is gone once the app is ready to try", s)
+			}
+		}
+	}
+	if users == 0 {
+		t.Error("no other people")
+	}
+}
+
 // Two panes of the app stay side by side: neither is zoomed.
 func TestTryTwoPanesNotZoomed(t *testing.T) {
 	f := tryRepo(t, map[string]string{"handcheck/try-x.hc": "start\nstart on 2\n"})

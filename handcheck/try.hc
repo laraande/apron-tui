@@ -1,10 +1,12 @@
 # The state `make try PR=<n>` starts from when the pull request brings no
 # setup of its own (handcheck/README.md, "Trying a pull request yourself"):
-# two rooms with other people in them, one open and one unread.
+# two rooms beside #General, with other people in them, one open and one
+# unread.
 
 me    email me@hc.test
-user  sam guest Sam
-user  ada guest Ada
+# Accounts, not guests: a guest leaves its rooms when the setup ends.
+user  sam email sam@hc.test id sam
+user  ada email ada@hc.test id ada
 room  lounge by sam with me ada say "welcome to lounge"
 
 check "the app runs with a room open, and another unread"

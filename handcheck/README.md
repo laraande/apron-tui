@@ -201,12 +201,15 @@ window is yours. It is the first of:
 2. the `handcheck/try-*.hc` that the pull request adds or changes, for a
    change that needs more than a room with messages (with more than one,
    name it);
-3. `handcheck/try.hc` of this checkout: two rooms, one open, one unread.
+3. `handcheck/try.hc`, the pull request's if it changes it, else this
+   checkout's: two rooms beside `#General`, one open, one unread.
 
-A setup needs a `start`. It is a scenario like any other, so `make
-handcheck` plays it too when the pull request adds it. The commands and
-paths come from this checkout's `handcheck.conf`, wherever the setup is.
-If a step fails, the window stays as it was then.
+A setup needs a `start`. Give its other people accounts (`user sam email
+sam@hc.test id sam`): a guest leaves every room once the setup has
+played. It is a scenario like any other, so `make handcheck` plays it
+too when the pull request adds it. The commands and paths come from this
+checkout's `handcheck.conf`, wherever the setup is. If a step fails, the
+window stays as it was then.
 
 It also makes a folder with a text file and a picture to send, and prints
 where. `make try-close PR=73` closes the window, stops its server and
@@ -248,18 +251,17 @@ port of 127.0.0.1, and empty config and state folders for apron-tui in
 its window's run folder in the user cache directory
 (`~/Library/Caches/handcheck/runs/<window>` on macOS), replaced by the
 next run in that window and removed by `make handcheck-close`,
-`stale -close` or a passing run whose report is published and its
-comment posted (above), and by nothing else: a window closed another way (`rex
-window close`, the rex app) leaves its folder. Each window label has
-its own, so runs of parallel sessions in windows of their own leave
-each other's files alone; two runs in windows of one label (or of
-labels that differ only in case, on macOS) share one. Before anything
-runs apron-tui (`login` too), the runner checks that `client-env`
-places both its config and its state there, and that every variable of
-it points into that folder, so apron-tui never reads your own config,
-accounts or servers. aprond makes a
-`#General` room of its own, and keeps shared files in the run folder
-(`state/aprond-uploads`).
+`make try-close`, `stale -close` or a passing run whose report is
+published and its comment posted (above), and by nothing else: a window
+closed another way (`rex window close`, the rex app) leaves its folder.
+Each window label has its own, so runs of parallel sessions in windows
+of their own leave each other's files alone; two runs in windows of one
+label (or of labels that differ only in case, on macOS) share one.
+Before anything runs apron-tui (`login` too), the runner checks that
+`client-env` places both its config and its state there, and that every
+variable of it points into that folder, so apron-tui never reads your
+own config, accounts or servers. aprond makes a `#General` room of its
+own, and keeps shared files in the run folder (`state/aprond-uploads`).
 
 The window is the branch's: `hc-<slug>`, the slug being the checked-out
 branch's name after its last `/`, lower-cased, with each run of
@@ -286,7 +288,7 @@ its window that way itself.
 
 A session that ends before that leaves its window open.
 `go run ./tools/handcheck stale` lists this rex session's `hc-*`
-windows whose pull requests have all merged or closed: those whose
+and `try-pr*` windows whose pull requests have all merged or closed: those whose
 branch names the window (`hc-<slug>`) or whose number does
 (`hc-pr<N>` and `try-pr<N>`, a fork's pull request too), among the newest 300. A
 window is kept when an open pull request names it, when none does, or
