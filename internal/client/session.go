@@ -375,7 +375,7 @@ func (s *Session) Run(ctx context.Context) error {
 		s.sendTyping(st, func(e Event) { s.emit(ctx, e) }, false)
 		// M4.4a4 B6: not at a sign-out or the session's end.
 		if again {
-			s.connMembers(st, func(e Event) { s.emit(ctx, e) })
+			s.connMembers(l, func(e Event) { s.emit(ctx, e) })
 		}
 		if ctx.Err() == nil {
 			s.sendCursors(st, nil) // logs what waits

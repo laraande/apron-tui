@@ -155,7 +155,14 @@ func (r *memberRig) frames(frames ...[2]string) {
 // describe is a list as one line.
 func describe(l MemberList) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s %d/%d:", []string{"list", "wrote"}[l.Source], l.Held, l.Total)
+	fmt.Fprintf(&b, "%s %d/%d", []string{"list", "wrote", "asked"}[l.Source], l.Held, l.Total)
+	if l.Asking {
+		b.WriteString(" asking")
+	}
+	if l.Failed != MembersOK {
+		fmt.Fprintf(&b, " failed %d", l.Failed)
+	}
+	b.WriteString(":")
 	for _, p := range l.People {
 		fmt.Fprintf(&b, " %s", p.UserID)
 		if p.Name != "" {
@@ -186,6 +193,10 @@ func wantList(t *testing.T, step string, l MemberList, want string) {
 		t.Errorf("%s:\n got %q\nwant %q", step, got, want)
 	}
 }
+
+// bare is the record of a joined room with no list, whose people are those
+// who wrote.
+func bare(room string) string { return `{"room_id":"` + room + `","log_id":"1"}` }
 
 func messageFrame(room string, id int, from, name string) [2]string {
 	n := ""
@@ -228,7 +239,11 @@ func TestMemberSources(t *testing.T) {
 		r.frames(messageFrame("r", 5, "amy", "Amy"), messageFrame("r", 6, "~system", ""), messageFrame("far", 7, "bo", "Bo"))
 		wantList(t, "no list", r.show("r"), "wrote 1/1: amy(Amy)")
 		noAsk(t, r)
-		wantList(t, "not joined", r.show("far"), "wrote 1/1: bo(Bo)")
+		// M4.4a5 B1: a room not joined is asked for; a refusal leaves those
+		// who wrote.
+		wantList(t, "not joined", r.show("far"), "asked 0/0 asking:")
+		r.c.ReplyError(r.c.Take("room_list", `{"room_id":"far","members":true}`).ID, -32001, "no")
+		wantList(t, "refused", r.last(), fmt.Sprintf("wrote 1/1 failed %d: bo(Bo)", MembersRefused))
 		noAsk(t, r)
 		r.show("r")
 		r.frames([2]string{"room_update", joinedUpdate(listRec("r", "10", 0, "bob", "cy"))})
@@ -236,9 +251,11 @@ func TestMemberSources(t *testing.T) {
 		r.frames([2]string{"room_update", joinedUpdate(`{"room_id":"r","log_id":"1","latest_log_id":"11"}`)})
 		r.none("a later frame without members")
 		r.frames([2]string{"room_update", `{"left":[{"room_id":"r"}]}`})
+		// Not joined now, so asked for (M4.4a5 B9).
+		wantList(t, "left", r.last(), "asked 0/0 asking:")
 		// The room's messages went with it.
-		wantList(t, "left", r.last(), "wrote 0/0:")
-		noAsk(t, r)
+		r.c.ReplyError(r.c.Take("room_list", `{"room_id":"r","members":true}`).ID, -32001, "no")
+		wantList(t, "left, refused", r.last(), fmt.Sprintf("wrote 0/0 failed %d:", MembersRefused))
 		r.frames([2]string{"room_update", joinedUpdate(listRec("r", "20", 0, "cy"))})
 		wantList(t, "joined again", r.last(), "list 1/1: cy")
 		r.frames(messageFrame("r", 30, "amy", "Amy"))
@@ -355,8 +372,8 @@ func TestMemberListIDChanges(t *testing.T) {
 			for _, named := range []string{"before", "after"} {
 				t.Run(tc.name+"/"+source+"/"+named, func(t *testing.T) {
 					synctest.Test(t, func(t *testing.T) {
-						listing := `{"joined":[` + listRec("big", "", 50, "a", "b", "guest_1") + `],"users":[{"user_id":"a","name":"Ann","status":"idle","roles":["mod"]},{"user_id":"b","name":"Bob","status":"online"}]}`
-						r := rig(t, memberServer, listing, nil)
+						listing := `{"joined":[` + listRec("big", "", 50, "a", "b", "guest_1") + `,` + bare("w") + `],"users":[{"user_id":"a","name":"Ann","status":"idle","roles":["mod"]},{"user_id":"b","name":"Bob","status":"online"}]}`
+						r := rig(t, memberPlain, listing, nil)
 						room := "big"
 						if source == "wrote" {
 							room = "w"
@@ -415,7 +432,7 @@ func TestMemberListAnyOrder(t *testing.T) {
 		source := []string{"big", "w"}[seed%2]
 		synctest.Test(t, func(t *testing.T) {
 			rng := rand.New(rand.NewPCG(seed, 7))
-			r := rig(t, memberServer, `{"joined":[`+listRec("big", "100", 9, "a", "b", "c", "guest_1")+`]}`, nil)
+			r := rig(t, memberPlain, `{"joined":[`+listRec("big", "100", 9, "a", "b", "c", "guest_1")+`,`+bare("w")+`]}`, nil)
 			r.show(source)
 			pick := func() string { return ids[rng.IntN(len(ids))] }
 			var done []string
@@ -516,6 +533,9 @@ func TestMemberListWrote(t *testing.T) {
 				t.Errorf("%+v", p)
 			}
 		}
+	})
+	synctest.Test(t, func(t *testing.T) {
+		r := rig(t, memberPlain, `{"joined":[`+bare("far")+`]}`, nil)
 		// Memberships alone name members, and no ~.
 		r.frames(joinFrame("far", 95, "bo", "~sys"), messageFrame("far", 96, "~x", ""))
 		wantList(t, "memberships", r.show("far"), "wrote 1/1: bo")
@@ -555,7 +575,7 @@ func TestN74_RemovedNotAmongWrote(t *testing.T) {
 // the recorded name, as in the people index; you do not.
 func TestN168_MemberListRecordedName(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		r := rig(t, memberServer, `{"joined":[],"users":[{"user_id":"carol"},{"user_id":"guest_1"},{"user_id":"dan","name":"Carol"}]}`, nil)
+		r := rig(t, memberPlain, `{"joined":[`+bare("w")+`,`+bare("v")+`],"users":[{"user_id":"carol"},{"user_id":"guest_1"},{"user_id":"dan","name":"Carol"}]}`, nil)
 		r.frames(messageFrame("w", 5, "carol", "Carol"), messageFrame("w", 6, "dan", "Dan"), messageFrame("w", 7, "guest_1", "Old"))
 		const want = "wrote 3/3: carol(Carol)+shared dan(Carol)+shared guest_1+you"
 		wantList(t, "named after", r.show("w"), want)
@@ -570,7 +590,7 @@ func TestN168_MemberListRecordedName(t *testing.T) {
 // newest, in both sources.
 func TestN87_MemberListOneEntry(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		r := rig(t, memberServer, `{"joined":[`+listRec("r", "10", 0, "old", "new")+`]}`, nil)
+		r := rig(t, memberPlain, `{"joined":[`+listRec("r", "10", 0, "old", "new")+`,`+bare("w")+`]}`, nil)
 		r.frames(messageFrame("w", 5, "old", "Ann"), messageFrame("w", 6, "new", "Ann"))
 		wantList(t, "two", r.show("r"), "list 2/2: new old")
 		r.frames(renameFrame("old", "new"))
@@ -685,7 +705,7 @@ func TestMemberListPace(t *testing.T) {
 	})
 	synctest.Test(t, func(t *testing.T) {
 		// A sender's recorded name comes with a later index only.
-		r := rig(t, memberServer, noRooms, nil)
+		r := rig(t, memberPlain, `{"joined":[`+bare("r")+`]}`, nil)
 		r.show("r")
 		r.frames(messageFrame("r", 5, "amy", "Amy"))
 		wantList(t, "first", r.last(), "wrote 1/1: amy(Amy)")
@@ -877,7 +897,7 @@ func TestMemberListRepeatedCount(t *testing.T) {
 func TestMemberListInvisibleID(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		id := "bo" + string(rune(0x200b)) + "b"
-		r := rig(t, memberServer, `{"joined":[`+listRec("r", "10", 0, id, "cy")+`]}`, nil)
+		r := rig(t, memberPlain, `{"joined":[`+listRec("r", "10", 0, id, "cy")+`,`+bare("w")+`]}`, nil)
 		wantList(t, "members", r.show("r"), "list 2/2: "+id+"+alike cy")
 		r.frames(messageFrame("w", 20, id, ""))
 		wantList(t, "who wrote", r.show("w"), "wrote 1/1: "+id+"+alike")
@@ -987,7 +1007,7 @@ func TestMemberListHeld(t *testing.T) {
 // C12 (B1, B6-B9): the cells of the brief's table that the other tests do not
 // set, and the lines under it.
 func TestMemberListStates(t *testing.T) {
-	listing := `{"joined":[` + listRec("r", "", 0, "bob") + `],"users":[{"user_id":"bob","status":"dnd"}]}`
+	listing := `{"joined":[` + listRec("r", "", 0, "bob") + `,` + bare("two") + `],"users":[{"user_id":"bob","status":"dnd"}]}`
 	// No connection live yet: none named tells nothing.
 	synctest.Test(t, func(t *testing.T) {
 		srv := fakeserver.StartMem(t)
@@ -1030,7 +1050,8 @@ func TestMemberListStates(t *testing.T) {
 		r.none("live again, the same")
 		r.next()
 		r.signIn(memberPlain, `{"joined":[]}`)
-		wantList(t, "the source changed", r.last(), "wrote 0/0:")
+		// Not joined now, so asked for (M4.4a5 B1).
+		wantList(t, "the source changed", r.last(), "asked 0/0 asking:")
 	})
 	// A live connection: rooms gone and come, the room list refused, left,
 	// another account, a sign-out.
@@ -1240,6 +1261,33 @@ func TestMemberListWork(t *testing.T) {
 			}
 		})
 	})
+	// M4.4a5 B6: a build of an answer of 10,000 people after one new people
+	// index visits each once and cleans no name.
+	synctest.Test(t, func(t *testing.T) {
+		ids := make([]string, MaxAskedPeople)
+		for i := range ids {
+			ids[i] = "u" + strconv.Itoa(i)
+		}
+		r := rig(t, memberPlain, noRooms, nil)
+		r.c.Reply(r.open("far"), answerFar(0, ids...))
+		if l := r.last(); l.Held != len(ids) {
+			t.Fatalf("held %d", l.Held)
+		}
+		work := func() (visits, cleans, builds int) {
+			onLoop(r.h, func(l *loop) {
+				visits, cleans, builds = l.st.members.visits, l.st.members.cleans, l.st.people.builds
+			})
+			return
+		}
+		v, c, b := work()
+		r.frames([2]string{"room_update", joinedUpdate(listRec("o", "", 0, "stranger"))})
+		time.Sleep(time.Minute)
+		r.lists()
+		v2, c2, b2 := work()
+		if b2-b != 1 || v2-v != len(ids) || c2 != c {
+			t.Errorf("%d index builds, %d visits, %d cleaned", b2-b, v2-v, c2-c)
+		}
+	})
 }
 
 // C14 (B3): hostile text in names, roles, statuses and IDs does no harm, is
@@ -1260,7 +1308,7 @@ func TestMemberListHostile(t *testing.T) {
 	badID := string(quotedID)
 	var log bytes.Buffer
 	synctest.Test(t, func(t *testing.T) {
-		r := rig(t, memberServer, `{"joined":[{"room_id":"r","log_id":"1","members":[{"user_id":`+bad+`},{"user_id":`+badID+`},{"user_id":""},7,{"user_id":"b"}],"member_count":-5}],"users":[{"user_id":"b","name":`+bad+`,"status":`+bad+`,"roles":[`+bad+`],"seen":`+bad+`}]}`,
+		r := rig(t, memberPlain, `{"joined":[`+bare("w")+`,{"room_id":"r","log_id":"1","members":[{"user_id":`+bad+`},{"user_id":`+badID+`},{"user_id":""},7,{"user_id":"b"}],"member_count":-5}],"users":[{"user_id":"b","name":`+bad+`,"status":`+bad+`,"roles":[`+bad+`],"seen":`+bad+`}]}`,
 			func(c *Config) {
 				c.Log = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 			})
