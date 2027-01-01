@@ -165,6 +165,10 @@ type Session struct {
 	uploadWait time.Duration
 	// people is the people index as last built (people.go).
 	people atomic.Pointer[PeopleIndex]
+	// members is the room whose people the screen wants, and a poke when it
+	// says one (members.go).
+	members     memberCalls
+	membersPoke chan struct{}
 	// runCtx is Run's context, for the events of a command run between
 	// connections (SetMute).
 	runCtx context.Context
@@ -252,7 +256,7 @@ func New(cfg Config) (*Session, error) {
 		// docs/DESIGN.md §7.4: ws:// and wss:// are different addresses.
 		return nil, errors.New("client: the credentials belong to another server address")
 	}
-	s := &Session{cfg: cfg, log: l, events: make(chan Event), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), askPoke: make(chan struct{}, 1), quotePoke: make(chan struct{}, 1), uploadDone: make(chan struct{}, 1), uploadWait: uploadStartAllAfter, rand: rand.Float64}
+	s := &Session{cfg: cfg, log: l, events: make(chan Event), now: make(chan struct{}, 1), cmds: make(chan func(*loop), 16), watchPoke: make(chan struct{}, 1), obPoke: make(chan struct{}, 1), idlePoke: make(chan struct{}, 1), typingPoke: make(chan struct{}, 1), askPoke: make(chan struct{}, 1), quotePoke: make(chan struct{}, 1), membersPoke: make(chan struct{}, 1), uploadDone: make(chan struct{}, 1), uploadWait: uploadStartAllAfter, rand: rand.Float64}
 	fetcher := &preview.Fetcher{RootCAs: cfg.RootCAs, DialContext: cfg.DialContext}
 	s.previews.fetch, s.previews.byItself = fetcher.Fetch, fetcher.FetchByItself
 	// A side of the most pixels holds every picture a fetch takes, so none
@@ -343,7 +347,8 @@ func (s *Session) Run(ctx context.Context) error {
 		l := &loop{s: s, st: st, ctx: cctx, store: st.store, msgs: make(chan any, 256), queued: newQueueBytes(), byReq: map[string]*recovery{}, heads: map[string]store.LogID{}}
 		err := l.run()
 		l.stopTimers()
-		if retries(ctx, err, st) {
+		again := retries(ctx, err, st)
+		if again {
 			l.flushPeople() // a rebuild that waited (people.go)
 		}
 		l.endConnection()
@@ -368,6 +373,10 @@ func (s *Session) Run(ctx context.Context) error {
 		// Nobody types to a connection that ended (M3.9b1 B6).
 		st.typing.drop()
 		s.sendTyping(st, func(e Event) { s.emit(ctx, e) }, false)
+		// M4.4a4 B6: not at a sign-out or the session's end.
+		if again {
+			s.connMembers(st, func(e Event) { s.emit(ctx, e) })
+		}
 		if ctx.Err() == nil {
 			s.sendCursors(st, nil) // logs what waits
 		}
@@ -458,6 +467,8 @@ func (s *Session) wait(ctx context.Context, d time.Duration) bool {
 			// A page load held meanwhile shows (B3).
 			s.sendView(s.st, func(e Event) { s.emit(ctx, e) }, false)
 			quotes()
+		case <-s.membersPoke:
+			s.membersTurn(s.st, nil, func(e Event) { s.emit(ctx, e) })
 		case <-s.quotePoke:
 			quotes()
 		case <-quoteDue:

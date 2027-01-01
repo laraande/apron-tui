@@ -148,6 +148,8 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		l.forgetRequests(true)
 	}
 	l.st.userID, l.st.signedIn = ar.You.UserID, true
+	// M4.4a4 B8: what is held counts once this connection is live.
+	l.st.members.live, l.st.members.yours = false, nil
 	// §4.5.4: the kept statuses and seen go, before what comes after the
 	// sign-in applies (M4.4a1 B5).
 	l.st.users.dropStatuses()
@@ -172,6 +174,7 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 	l.st.unlisted = l.st.unlisted || l.newIdentity && l.server.HasCapability("rooms")
 	l.st.noRooms = !l.server.HasCapability("rooms")
 	l.st.noHistory = !l.server.HasCapability("history")
+	l.st.statusOn = l.server.HasCapability("status")
 	issued := ar.Token != "" && offers(l.server, "token")
 	l.st.noSave = scheme == "guest" && !issued // as tail (N68)
 	l.st.loadSaved(prev, false)
@@ -216,6 +219,7 @@ func (l *loop) goLive() {
 		}
 	}
 	l.s.liveGen.Add(1) // M3.9b2 B6: a change made before is dropped
+	l.st.members.live = true
 	l.setState(Live, "")
 	if !l.listed {
 		l.runRead(false) // M3.10h: not available
