@@ -58,7 +58,7 @@
  {{- if not .Waiting}}<li><span>Next</span><span class="st">nothing dealt yet</span></li>{{end}}</ul>
  {{- end}}
  {{- with .Plan.NoLane}}
- <p>In no lane: {{range $i, $id := .}}{{if $i}}, {{end}}{{$id.ID}}{{end}}</p>
+ <p>In no lane: {{range $i, $id := .}}{{if $i}}, {{end}}{{$id.ID}}{{if eq (class .Status) "now"}} ({{.Status}}{{with .Open}}, <a href="{{prurl .}}">#{{.}}</a>{{end}}){{end}}{{end}}</p>
  {{- end}}
  {{- else}}{{with $now}}
  <h2>Now: {{.ID}} <small>{{inline .Short}}</small></h2>

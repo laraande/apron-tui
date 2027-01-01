@@ -119,13 +119,15 @@ The checks and the build runs also got faster in those days, so the lanes
 are not the only cause.
 
 The site's front page draws the lanes from the lists above; a test reads
-them. A lane's list starts `- **<name>:**`, and its further lines are
-indented. It names each slice by its full id, once, and work that is not
+them. A lane's list starts `- **<name>:**` and ends at a blank line or the
+next list item. It names each slice by its full id, once, and work that is not
 sliced yet in bold; once sliced, the ids follow the bold name. An id
 mentioned for any other reason goes in parentheses, which the page leaves
-out. A slice's state is its row's, but GitHub's pull requests go first: one
-that is open and has the slice's id at the end of its title is being built,
-and a row still `in review` whose pull requests are all merged is done.
+out. A slice whose row is `done` is done. For any other, GitHub's pull
+requests go before its row: a slice is being built while one that is open,
+and not from a fork, has its id at the end of its title (or the id of a part
+of it that has no row), and a row still `in review` whose pull requests are
+all merged is done.
 
 M4.3's rows stay under "Planned", with their Status kept there, until M4.2
 is done. M4.4's are under a "Planned" heading too, and so will be the agreed

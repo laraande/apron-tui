@@ -118,7 +118,7 @@ trap cleanup EXIT
 
 if [ -n "${PAGES_PRS_REPO:-}" ]; then
 	if ! gh api --paginate "repos/$PAGES_PRS_REPO/pulls?state=all&per_page=100" \
-		--jq '.[] | {number, title, state, draft, created_at, merged_at, body: (.body // "")}' > "$work/prs.lines" ||
+		--jq '.[] | {number, title, state, draft, fork: (.head.repo.full_name != .base.repo.full_name), created_at, merged_at, body: (.body // "")}' > "$work/prs.lines" ||
 		! jq -s . "$work/prs.lines" > "$work/prs.json"; then
 		echo "::warning::could not list the pull requests; the journal leaves them out"
 		echo '[]' > "$work/prs.json"

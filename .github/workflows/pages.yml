@@ -57,8 +57,10 @@ on:
   # the mockups. The job looks at the files itself. Not pull_request_target:
   # a pull request from a fork gets a read-only token, and the job skips it.
   pull_request:
-    # edited: a new title shows in the site's list of previews.
-    # ready_for_review, converted_to_draft: the site marks drafts.
+    # edited: a new title shows in the site's list of previews, and a
+    # slice's id at its end in the front page's lanes.
+    # ready_for_review, converted_to_draft: the site marks drafts, and the
+    # lanes show a slice as in review or in progress.
     types: [opened, synchronize, reopened, edited, closed, ready_for_review, converted_to_draft]
 
 permissions:

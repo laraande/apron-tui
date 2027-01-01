@@ -14,7 +14,7 @@ func lanePlan(list string) string {
 		"## Increments\n| **M1.1** | x | y | done |\n| **M2.1** | x | y | in progress |\n| **M2.2** | x | y | next |\n" +
 		"## Done\n### M1.1: x\n| **a** first | s | c | done | #1 |\n" +
 		"## Now: M2.1, x\n| **a1** `one` | s | c | done | #2 |\n| **a2** two | s | c | in progress (m2/two) | |\n" +
-		"| **b** three | s | c | planned | |\n| **c** later | s | c | deferred | |\n" +
+		"| **b** three | s | c | next | |\n| **c** later | s | c | deferred | |\n" +
 		"## Planned: M2.2, x\n| **M2.2a** <i>four</i> | s | c | in review | #3 |\n| **M2.2b** five | s | c | planned | |\n"
 }
 
@@ -26,8 +26,15 @@ func laneHTML(t *testing.T, src string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return laneText(t, p)
+}
+
+// laneText is laneHTML for a plan that is read already.
+func laneText(t *testing.T, p *Plan) string {
+	t.Helper()
 	page := front(t, Page{Plan: p, Journal: &Journal{Now: current(p)}})
 	_, s, _ := strings.Cut(page, "<aside>")
+	s, _, _ = strings.Cut(s, "</section>")
 	s, _, _ = strings.Cut(s, `<div class="next">`)
 	var b strings.Builder
 	in := false
@@ -64,6 +71,10 @@ func TestLanes(t *testing.T) {
 			"- **Files:** M2.1a2, M2.1c\n- **Input:** M2.1b, M2.2a, M2.2b\n- **Third:** **Notifications**",
 			"Now Files 0 of 2 slices done M2.1a2 two in progress M2.1c later deferred Next nothing dealt yet " +
 				"Input 0 of 3 slices done M2.1b three next M2.2a &lt;i&gt;four&lt;/i&gt; in review M2.2b five planned Third Notifications next"},
+		{"a line that is not indented, a note in a note, and the row's next after the lane's",
+			"- **Files:** M2.1a2,\nM2.2b, M2.1b.\n- **Input:** M2.2a (**Polish** waits (see M2.2b)).",
+			"Now Files 0 of 3 slices done M2.1a2 two in progress M2.2b five next M2.1b three planned " +
+				"Input 0 of 1 slices done M2.2a &lt;i&gt;four&lt;/i&gt; in review Next nothing dealt yet"},
 		{"in no lane",
 			"- **Files:** M2.1a2\n- **Input:** M2.2a",
 			"Now Files 0 of 1 slices done M2.1a2 two in progress Next nothing dealt yet " +
@@ -92,6 +103,7 @@ func TestLaneWarnings(t *testing.T) {
 		{"unknown", "- **Files:** M2.1a2, M2.1z9, M2.1b", `lane Files: the plan has no slice M2.1z9`, "0 of 2 slices done"},
 		{"twice in a lane", "- **Files:** M2.1a2, M2.1b, M2.1a2", `lane Files: M2.1a2 is dealt twice`, "0 of 2 slices done"},
 		{"in two lanes", "- **Files:** M2.1a2\n- **Input:** M2.1b, M2.1a2", `lane Input: M2.1a2 is dealt twice`, "Input 0 of 1 slices done"},
+		{"not in full", "- **Files:** M2.1a2, b1, M2.1b", `lane Files: write the full id of b1`, "0 of 2 slices done"},
 		{"no lane", "Files: M2.1a2", `"### Two lanes" has no lane`, "Now: M2.1"},
 	} {
 		src := lanePlan(c.list)
@@ -127,6 +139,7 @@ func TestLanesFromPullRequests(t *testing.T) {
 		{Number: 5, Title: "feat(x): five (M2.2b)", State: "open", Draft: true},
 		{Number: 6, Title: "docs(x): M2.1a2 (M2.1)", State: "open"},
 		{Number: 7, Title: "feat(x): five (M2.2b)", State: "closed"},
+		{Number: 8, Title: "feat(x): a stranger's (M2.2b)", State: "open", Fork: true},
 	})
 	page := front(t, Page{Plan: p})
 	for _, want := range []string{
@@ -153,6 +166,52 @@ func TestLanesFromPullRequests(t *testing.T) {
 	p.track([]ghPR{{Number: 3, State: "closed", MergedAt: &merged}})
 	if page := front(t, Page{Plan: p}); !strings.Contains(page, "<p>In no lane: M2.2b</p>") {
 		t.Error("the slices in no lane are not M2.2b alone")
+	}
+}
+
+// What an open pull request says of its slice: a row that is done stays
+// done, a part without a row counts for the slice, and of two pull requests
+// the ready one counts, then the newer one.
+func TestLanesOpenPullRequests(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		prs  []ghPR
+		want string
+	}{
+		{"a follow-up of a done slice", []ghPR{{Number: 9, Title: "fix(x): one (M2.1a1)", State: "open"}}, "Files 1 of 2 slices done M2.1b three next"},
+		{"a part", []ghPR{{Number: 9, Title: "feat(x): three (M2.1b2)", State: "open"}}, "M2.1b three #9 in review"},
+		{"ready before a draft", []ghPR{
+			{Number: 9, Title: "a (M2.1b)", State: "open", Draft: true}, {Number: 8, Title: "b (M2.1b)", State: "open"},
+			{Number: 7, Title: "c (M2.1b)", State: "open", Draft: true},
+		}, "M2.1b three #8 in review"},
+		{"the newer one", []ghPR{{Number: 9, Title: "a (M2.1b)", State: "open"}, {Number: 8, Title: "b (M2.1b)", State: "open"}}, "M2.1b three #9 in review"},
+		{"in no lane", []ghPR{{Number: 9, Title: "a (M2.2b)", State: "open", Draft: true}}, "In no lane: M2.1a2 (in progress), M2.2a (in review), M2.2b (in progress, #9 )"},
+	} {
+		p, err := ParsePlan(lanePlan("- **Files:** M2.1a1, M2.1b"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.track(c.prs)
+		if got := laneText(t, p); !strings.Contains(got, c.want) {
+			t.Errorf("%s: no %q in %s", c.name, c.want, got)
+		}
+	}
+}
+
+// An increment with a slice that the lanes show as started is not in the
+// list of what is next, though its own Status says so.
+func TestUpcomingWithLanes(t *testing.T) {
+	p, err := ParsePlan(lanePlan("- **Files:** M2.1b, M2.2b"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.NoLane = nil // M2.2a, in review
+	if got := p.Upcoming(); len(got) != 1 || got[0].ID != "M2.2" {
+		t.Errorf("before: %v, want M2.2", got)
+	}
+	p.track([]ghPR{{Number: 9, Title: "five (M2.2b)", State: "open", Draft: true}})
+	if got := p.Upcoming(); len(got) != 0 {
+		t.Errorf("with M2.2b being built: %v, want none", got)
 	}
 }
 

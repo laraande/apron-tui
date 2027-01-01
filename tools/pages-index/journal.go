@@ -24,6 +24,7 @@ type ghPR struct {
 	MergedAt  *time.Time `json:"merged_at"`
 	Body      string     `json:"body"`
 	Draft     bool       `json:"draft"`
+	Fork      bool       `json:"fork"` // its branch is in another repository
 }
 
 // ghRun is a workflow run of actions/runs. PR is the run's pull request,

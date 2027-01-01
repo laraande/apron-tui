@@ -1,6 +1,7 @@
 // Command pages-index writes the front pages of the GitHub Pages site
 // (published by .github/workflows/pages.yml): index.html, links to
-// the site's reports and then the project journal, today first and then the
+// the site's reports, what each lane of docs/PLAN.md builds now and next
+// (from its "Two lanes" and the open pull requests), and the project journal, today first and then the
 // days before it, a line each that opens, built from GitHub's
 // pull requests and workflow runs and the notes in docs/journal, with a
 // page per month in journal/ that has each of its days in full; and
@@ -34,7 +35,7 @@
 // -ref (default main) is the branch that the plan page's brief links and
 // the backlog page's links point at.
 // The JSON files are GitHub's, cut down by .github/scripts/pages-publish.sh:
-// -prs the pull requests ([{"number":1,"title":"…","state":"open","draft":false,"created_at":"…","merged_at":null,"body":"…"}]),
+// -prs the pull requests ([{"number":1,"title":"…","state":"open","draft":false,"fork":false,"created_at":"…","merged_at":null,"body":"…"}]),
 // -runs the workflow runs, -jobs the jobs of failed runs by run id.
 package main
 
