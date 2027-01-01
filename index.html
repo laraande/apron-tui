@@ -210,7 +210,7 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <section>
  <h2>Now: M4.2 <small>Sending files</small></h2>
  <ul class="steps"><li><span><b>b3</b> a row for each file</span><span class="st now">in review</span></li><li><span><b>b5</b> attach several files</span><span class="st later">planned</span></li><li><span class="st">12 of 14 slices done</span></li></ul>
- <ul class="open"><li><a href="https://github.com/laraande/apron-tui/pull/817">#817</a> <span class="tag">draft</span> feat(pages): show the two lanes on the front page
+ <ul class="open"><li><a href="https://github.com/laraande/apron-tui/pull/817">#817</a> feat(pages): show the two lanes on the front page
  <span class="links"><a href="pr-preview/pr-817/">preview</a></span></li><li><a href="https://github.com/laraande/apron-tui/pull/816">#816</a> <span class="tag">draft</span> feat(ui): attach several files (M4.2b5)
  <span class="links"><a href="pr-preview/pr-816/">preview</a></span></li><li><a href="https://github.com/laraande/apron-tui/pull/813">#813</a> feat(client): keep who is around, and a cut member list counted right (M4.4a1)
  <span class="links"><a href="pr-preview/pr-813/">preview</a></span></li></ul>
@@ -229,9 +229,9 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
  <details class="g"><summary><span>What reviews found</span><span class="n">2 PRs</span></summary><div>
   <p><a href="https://github.com/laraande/apron-tui/pull/811">#811</a></p><ul><li><b>Code review</b> (5 findings, all minor): the design document&#39;s list of known gaps still said that a message has one file on screen (fixed); the plan named the wrong pull request for pasting several paths (fixed); comments that spoke only of…</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b> (1 finding, not a must-fix): the same entry in the list of known gaps, which now gives the cost of up to 10 rows a message (fixed).</li><li><b>Checklist pass</b>: two items lacked part of their tests: the selected row when its message comes into the view, several failed rows after the room is gone, a retry that ends another&#39;s open question, and files that go on after a dropped con…</li></ul>
   <p><a href="https://github.com/laraande/apron-tui/pull/812">#812</a></p><ul><li><b>Code review:</b> 11 findings, all fixed: among them a long run of flags on one cut-off row, a letter that joins a loaded tab, a space after a mark starting a row, more marks than are drawn on one letter, a mention&#39;s style after a mark, and …</li><li><b>Security review:</b> no findings.</li><li><b>Spec review:</b> nothing against the spec.</li><li><b>Re-check of those fixes:</b> 2 findings, both fixed: the flag code measured the same text again and again (a crafted paste could freeze the input), and a test helper accepted a hidden U+2028.</li><li><b>Second code review:</b> 8 findings.</li><li><b>Last re-check, of those fixes:</b> no bug that they added; 6 findings.</li></ul></div></details>
- <details class="g"><summary><span>Checks</span><span class="n"><span class="bad">1 failed</span></span></summary><div>
-  <p><strong>CI</strong> 13 runs: 10 passed, <span class="bad">1 failed</span> (test (macos-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/53180857532">main</a>), 1 cancelled, 1 running · median 4 min</p>
-  <p><strong>CodeQL</strong> 12 runs: 12 passed · median 2 min</p>
+ <details class="g"><summary><span>Checks</span><span class="n"><span class="bad">2 failed</span></span></summary><div>
+  <p><strong>CI</strong> 14 runs: 10 passed, <span class="bad">2 failed</span> (test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/53185939904">main</a>; test (macos-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/53180857532">main</a>), 1 cancelled, 1 running · median 4 min</p>
+  <p><strong>CodeQL</strong> 13 runs: 12 passed, 1 running · median 2 min</p>
   <p><strong>Conformance</strong> 2 runs: 2 passed · median 1 min</p></div></details>
  <p class="more">Open to merge: median 12 h 36 min, longest 19 h 38 min (<a href="https://github.com/laraande/apron-tui/pull/811">#811</a>)</p>
  <p class="more"><a href="journal/2027-01.html#2027-01-01">This day in the archive</a></p>
