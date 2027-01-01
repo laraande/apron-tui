@@ -97,7 +97,7 @@ type item struct {
 	// echo is a command that ended, shown as its echo (command.go); nil
 	// for anything else.
 	echo *echoNote
-	// write is the row of a file's running write (uploadrow.go), writeUnder
+	// write is the row of a file that is written or waits (uploadrow.go), writeUnder
 	// one drawn under its message; nil for anything else. It is no outRow:
 	// `d` cancels it (M4.2a3). lost is the row of a write that failed
 	// (uploadfail.go), and writeUnder one of either drawn under its message.

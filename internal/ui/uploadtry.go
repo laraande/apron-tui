@@ -78,18 +78,25 @@ func (m *Shell) dropTry(l *uploadLook) {
 	m.nextAsk()
 }
 
+// triedFile names the file of a red row that was tried again (M4.2b3, B7).
+type triedFile struct {
+	srv   int
+	key   uint64
+	place int
+}
+
 // triedAgain follows a post the outbox took for red row f: the row goes as
 // at its `d` (B13), its name is kept for B12, and the bar says what is sent
 // (B14). The draft, its reply and the history are not touched.
 func (m *Shell) triedAgain(f *failedUpload) tea.Cmd {
 	if m.tried == nil {
-		m.tried = map[replyCopyKey]sanitize.Safe{}
+		m.tried = map[triedFile]sanitize.Safe{}
 	}
 	name := f.name
 	if f.nameless {
 		name = sanitize.Safe{}
 	}
-	m.tried[replyCopyKey{f.srv, f.key}] = name
+	m.tried[triedFile{f.srv, f.key, f.place}] = name
 	if slices.Contains(m.failed, f) {
 		m.dropRow(f)
 	}
