@@ -115,6 +115,9 @@
 //   - idle.go: the idle report.
 //   - typing.go: the others who type, per room, and the Typing event.
 //   - typingsend.go: your own typing, as the server is told it.
+//   - members.go: the people of the one room the screen names (ShowMembers,
+//     MemberList): their sources, the order, the marks, and how often a
+//     change is told.
 //   - userstate.go: the status, roles and seen kept of users beside their
 //     names (users.go).
 //   - unread.go, view.go, bell.go, identity.go, users.go, mute.go,
@@ -204,6 +207,10 @@
 // the names in their texts, and the compSync after every event reads the new
 // index.
 //
+// MemberList (members.go) is the people of the one room that ShowMembers
+// named, told whole when they change. It has no UI case yet: no screen names
+// a room before slice M4.4a3.
+//
 // RoomReading (readroom.go) tells how reading a room not joined goes; its
 // UI case, roomReading (internal/ui/openread.go), keeps that for the room
 // open to read, and says when a read failed or found nothing new.
@@ -219,7 +226,8 @@
 //   - A mailbox: the method sets a field under a mutex and pokes the loop,
 //     which takes the field when it next runs. Watch and Scrolled
 //     (view.go), SetIdle (idle.go), AskRooms (askrooms.go), NameQuotes and
-//     NameQuoteAuthors (quotes.go) keep the latest call; Read (unread.go)
+//     NameQuoteAuthors (quotes.go) and ShowMembers (members.go) keep the
+//     latest call; Read (unread.go)
 //     the highest id per room and epoch (a newer epoch's replaces an older
 //     one's). ReadEdited keeps up to 64 ids per room and
 //     drops later ones without a word, as the session does, at its turn,

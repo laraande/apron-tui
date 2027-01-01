@@ -14,7 +14,7 @@ import (
 // The status, roles and seen kept of users (slice M4.4a1,
 // docs/briefs/M4.4a1.md, B1-B7; docs/DESIGN.md §4.3), beside their names
 // (users.go) and under the newest user_id of their account only, for the
-// member list, which comes with slice M4.4a4. Your own status is never read from them: it
+// member list (members.go, slice M4.4a4). Your own status is never read from them: it
 // comes from you alone (§4.5.2, status.go).
 
 // MaxRoles is how many roles are kept for a user, and MaxFieldBytes how
@@ -70,6 +70,7 @@ func (k *keptUsers) setMore(uid string, m userMore) {
 			return
 		}
 		k.bytes -= len(uid) + old.size()
+		k.touch(uid)
 		delete(k.more, uid)
 		if !named {
 			k.lone--
@@ -86,6 +87,7 @@ func (k *keptUsers) setMore(uid string, m userMore) {
 			k.more = map[string]userMore{}
 		}
 		k.tick++
+		k.touch(uid)
 		m.at = k.tick
 		k.more[uid] = m
 		k.bytes += len(uid) + m.size()

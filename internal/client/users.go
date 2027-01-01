@@ -66,8 +66,12 @@ type keptUsers struct {
 	more map[string]userMore
 	lone int
 	// tick counts the changes of names, links and more, for the least
-	// recently changed (B5) and for the member list.
+	// recently changed (B5).
 	tick uint64
+	// watched are the IDs of the member list shown, and touched counts the
+	// changes of their names, links and more (members.go).
+	watched map[string]bool
+	touched uint64
 	// olds are the earlier user_ids of an account, by its newest one: a
 	// user notification's old stands for its new (§3.3.3, docs/DESIGN.md
 	// §4.3), and logged records keep the old user_id, so each takes every
@@ -136,6 +140,21 @@ type keptUser struct {
 	// field (N168); name is "". A cleared name has absent false.
 	absent bool
 	at     uint64 // tick of its last change
+}
+
+// watch sets the IDs whose changes touched counts.
+func (k *keptUsers) watch(ids []string) {
+	k.watched = make(map[string]bool, len(ids))
+	for _, id := range ids {
+		k.watched[id] = true
+	}
+}
+
+// touch counts a change of uid's when the list shown has them.
+func (k *keptUsers) touch(uid string) {
+	if k.watched[uid] {
+		k.touched++
+	}
 }
 
 // keep holds u for uid, and remove drops it.
@@ -260,6 +279,7 @@ func (k *keptUsers) put(uid, name string, absent bool) bool {
 	}
 	k.seq++
 	k.tick++
+	k.touch(uid)
 	k.keep(uid, keptUser{name: name, absent: absent, at: k.tick})
 	return true
 }
@@ -306,6 +326,7 @@ func (k *keptUsers) forget(uid string) {
 func (k *keptUsers) drop(uid string) {
 	k.seq++ // the name goes: the people index follows (people.go)
 	k.tick++
+	k.touch(uid)
 	k.remove(uid)
 	k.setMore(uid, userMore{})
 	delete(k.pend, uid)
@@ -325,6 +346,7 @@ func (k *keptUsers) unlink(id string) {
 	}
 	k.seq++ // id's newest user_id changes: the people index follows
 	k.tick++
+	k.touch(id)
 	k.disown(id)
 	k.olds[nu] = slices.DeleteFunc(k.olds[nu], func(o string) bool { return o == id })
 	if len(k.olds[nu]) == 0 {
@@ -405,6 +427,7 @@ func (k *keptUsers) link(id, nu string) bool {
 	k.own(id, nu)
 	k.seq++ // the account's newest id changed: the people index follows (people.go)
 	k.tick++
+	k.touch(id)
 	k.moveMore(id, nu)
 	return true
 }

@@ -611,7 +611,10 @@ func (PeopleIndexed) event() {}
 type peopleDueMsg struct{}
 
 // markPeople notes that a held room's members changed.
-func (l *loop) markPeople() { l.st.people.marked = true }
+func (l *loop) markPeople() {
+	l.st.people.marked = true
+	l.st.members.changes++ // the member list is of the same members
+}
 
 // peopleStep runs after each message and command of the loop: it rebuilds
 // the index when something changed and PeopleEvery has passed, or arms the

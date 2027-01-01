@@ -363,6 +363,11 @@ func (l *loop) liveRoomUpdate(u proto.RoomUpdate) {
 	ended := l.endReused(u.Memberships)
 	if l.store.ApplyRoomUpdate(u) {
 		l.markPeople()
+	} else if len(u.Joined)+len(u.Updated)+len(u.Memberships) > 0 {
+		// The store compares the count of one ID; the total of the member
+		// list is over all IDs of an account, and a count or a list given
+		// again as it was moves its base (N35, M4.4a4 B6).
+		l.st.members.changes++
 	}
 	// N136: the joined rooms' members merge before the frame's users.
 	name, was := l.yourName()
