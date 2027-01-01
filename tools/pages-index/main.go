@@ -146,6 +146,7 @@ func run(args []string) error {
 	if data.Notes, err = loadNotes(*notesDir, loc); err != nil {
 		return err
 	}
+	plan.track(data.PRs)
 	pg := Page{Repo: *repo, Preview: *preview, Ref: *ref, Plan: plan, Journal: buildJournal(now, loc, plan, data), Zone: loc.String()}
 	dir := *site
 	if *preview > 0 {

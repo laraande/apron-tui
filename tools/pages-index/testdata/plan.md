@@ -1,5 +1,11 @@
 # test plan
 
+### Two lanes
+
+- **Screen:** M2.1a, M2.1d, M2.2a, M2.2b.
+  Then, in the same lane, **Commands**.
+- **Rooms:** M2.2c.
+
 ## Increments
 
 | Inc | Scope | Try | Status |
