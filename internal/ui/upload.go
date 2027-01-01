@@ -84,11 +84,12 @@ type uploadLookedMsg struct {
 }
 
 // uploadNote is what the shell keeps of a message with a file it put into
-// an outbox: the typed line, for `e`, and the room's name at the yes, ""
+// an outbox: the typed line of each file, by its place, for `e` and for that
+// file's `Try again` (M4.2b3, B7), and the room's name at the yes, ""
 // for a message without a room, and the reply it carries, nil for none.
 // seen: an OutboxChanged has shown the entry.
 type uploadNote struct {
-	line  string
+	lines []string
 	room  sanitize.Safe
 	reply *replyDraft
 	seen  bool
@@ -758,12 +759,12 @@ func (m *Shell) sendUpload(l *uploadLook) tea.Cmd {
 		return m.sayFileNotSent(err)
 	}
 	m.look = nil // the file is the session's
-	n := &uploadNote{line: l.saved}
+	n := &uploadNote{lines: []string{l.saved}}
 	if post.ReplyTo != "" {
 		n.reply = reply
 	}
 	if l.try != nil {
-		n.line = withoutCaption(l.saved) // M4.2a9, B16
+		n.lines[0] = withoutCaption(l.saved) // M4.2a9, B16
 	}
 	if room != "" {
 		n.room = m.uploadRoom(ref)
@@ -817,12 +818,12 @@ func (m *Shell) uploadEvent(i int, ev client.OutboxChanged) {
 	for _, k := range ev.Came {
 		// M4.2a8, B4: a row discarded, or a cancel, which has none, is
 		// left as it is.
-		if j := slices.IndexFunc(m.failed, func(f *failedUpload) bool { return f.srv == i && f.key == k.Key }); j >= 0 {
+		if j := slices.IndexFunc(m.failed, func(f *failedUpload) bool { return f.srv == i && f.key == k.Key && f.place == k.Place }); j >= 0 {
 			came = append(came, m.failed[j])
 			m.uploadCame(m.failed[j])
-		} else if name, ok := m.tried[replyCopyKey{i, k.Key}]; ok {
+		} else if name, ok := m.tried[triedFile{i, k.Key, k.Place}]; ok {
 			// M4.2a9, B12: the first file of one tried again.
-			delete(m.tried, replyCopyKey{i, k.Key})
+			delete(m.tried, triedFile{i, k.Key, k.Place})
 			if name.Width() == 0 {
 				name = sanitize.Line("file") // not `the first the file`
 			}
@@ -861,7 +862,7 @@ func (m *Shell) dropUploads(i int, old *client.Session) {
 		old.DropOutbox()
 	}
 	m.dropFailed(i)
-	maps.DeleteFunc(m.tried, func(k replyCopyKey, _ sanitize.Safe) bool { return k.srv == i })
+	maps.DeleteFunc(m.tried, func(k triedFile, _ sanitize.Safe) bool { return k.srv == i })
 	for k := range m.uploadNotes {
 		if k.srv == i {
 			delete(m.uploadNotes, k)
@@ -918,7 +919,10 @@ func (m *Shell) uploadFailed(i int, u client.UploadEnd) *failedUpload {
 	}
 	f.row = m.newFailedRow(i, u, f)
 	if n != nil {
-		f.row.line, f.row.reply = n.line, n.reply // M4.2a9
+		f.row.reply = n.reply // M4.2a9
+		if u.Place < len(n.lines) {
+			f.row.line = n.lines[u.Place]
+		}
 	}
 	m.unsaid = append(m.unsaid, f)
 	return f.row
@@ -1014,14 +1018,17 @@ func (m *Shell) fileRow(f *client.PostFile, w int) sanitize.Safe {
 	return sanitize.Fit(sanitize.Line(mark+name.String()+size), max(w, 1))
 }
 
-// fileCopy is what a copy of a waiting message with a file takes: its
-// caption and the file's line, whole.
-func (m *Shell) fileCopy(caption string, f *client.PostFile) string {
-	line := m.fileMark() + sanitize.Line(f.Name).String() + " (" + fileSize(f.Size, false) + ")"
-	if caption == "" {
-		return line
+// fileCopy is what a copy of a waiting message with files takes: its
+// caption and each file's line, whole (M4.2b3, B8).
+func (m *Shell) fileCopy(caption string, files []client.PostFile) string {
+	var lines []string
+	if caption != "" {
+		lines = append(lines, caption)
 	}
-	return caption + "\n" + line
+	for _, f := range files {
+		lines = append(lines, m.fileMark()+sanitize.Line(f.Name).String()+" ("+fileSize(f.Size, false)+")")
+	}
+	return strings.Join(lines, "\n")
 }
 
 // fileSize is n bytes as `820 B`, `14 KB`, `2.1 MB`, `1.2 GB` or `1.2 TB`,

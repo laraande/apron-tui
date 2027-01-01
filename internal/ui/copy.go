@@ -166,7 +166,7 @@ func (m *Shell) copyText(it *item) string {
 		return m.copyDrawn(it)
 	case it.out.sent:
 		text, _ := bodyText(it.m.Body)
-		if f := it.out.file; f != nil {
+		if f := it.out.files; len(f) > 0 {
 			return m.fileCopy(text, f) // M4.2a4, B16
 		}
 		return typedPost(text)
@@ -189,8 +189,8 @@ func (m *Shell) copyText(it *item) string {
 		return e.Command.Text
 	case isThreadEntry(e):
 		return threadTitleOf(e)
-	case postFile(e.Post) != nil:
-		return m.fileCopy(e.Post.Text, postFile(e.Post)) // M4.2a4, B16
+	case len(e.Post.Files) > 0:
+		return m.fileCopy(e.Post.Text, e.Post.Files) // M4.2a4, B16
 	}
 	return typedPost(e.Post.Text)
 }

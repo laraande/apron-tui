@@ -165,7 +165,7 @@ know, or surprised that nobody told them. If neither, leave it out.
 This file is public, like the repository: no server addresses, host
 names, session links or claude.ai links.
 
-Caught up through: a192514f (2026-12-31)
+Caught up through: 70025898 (2026-12-31)
 -->
 
 ## Week of 2026-12-28
@@ -178,10 +178,11 @@ Caught up through: a192514f (2026-12-31)
 - **New feature:** Drop a file on the terminal, or paste its path, to attach it to the message you are writing: `Enter` sends both together, and `Backspace` at the start of the text takes the file off. A line that is a path is no longer sent to the server as a command. ([#793](https://github.com/laraande/apron-tui/pull/793))
 - **New feature:** A slip while writing can be taken back: `Ctrl-Z` undoes the last change, and `Ctrl-Y` puts back what `Ctrl-K` (to the end of the line), `Ctrl-U` (to its start) or `Ctrl-W` deleted. ([#772](https://github.com/laraande/apron-tui/pull/772))
 - **New feature:** Write a longer message in your own editor: `Ctrl-X` then `Ctrl-E` (or `Ctrl-G`) opens what is in the input in `$VISUAL`, `$EDITOR` or `vi`, and what you save comes back into the input, not sent. ([#776](https://github.com/laraande/apron-tui/pull/776))
-- **New feature:** Pictures can be downloaded before you ask, so that `p` shows them at once: set `auto_pictures = "download"` in `config.toml`. It is off by default, since the server then sees when you read, and for now it covers only pictures at the chat server's own address. ([#796](https://github.com/laraande/apron-tui/pull/796))
+- **New feature:** Pictures can load before you ask: with `auto_pictures = "download"` in `config.toml`, `p` shows them at once, including those at the other addresses a server lists for its files; one on your own network waits for `p`. With `"show"`, pictures in the rooms you joined open by themselves and `p` closes them. It is off by default, since the server then sees when you read. ([#796](https://github.com/laraande/apron-tui/pull/796), [#799](https://github.com/laraande/apron-tui/pull/799), [#803](https://github.com/laraande/apron-tui/pull/803))
 - **New feature:** `Alt-A`, or `n` on a message, jumps to the next unread room on any server, passing over muted rooms unless someone mentioned you there. ([#738](https://github.com/laraande/apron-tui/pull/738))
 - **New feature:** `apron-tui servers` lists the servers set up on this machine, with the account stored for each and the folders of its files, without connecting; it also works when a mistake in `config.toml` keeps the UI from starting. ([#717](https://github.com/laraande/apron-tui/pull/717))
 - **New feature:** `c` in the room list copies a link to the selected room or server, so one key copies everywhere; in a room you have not joined, where new messages do not arrive by themselves, `/refresh` now also works while you type or are in the room list. ([#744](https://github.com/laraande/apron-tui/pull/744))
+- **New feature:** HEIC photos, as iPhones take them, are sent as JPEGs, the right way up and without their location and date. It uses `sips` on a Mac, and `heif-dec` or `heif-convert` on Linux and in WSL if you have one; when a photo can't be converted, apron-tui says why and asks before sending it as it is. ([#801](https://github.com/laraande/apron-tui/pull/801))
 - **Changed:** `Alt-Up` and `Alt-Down` now go to the previous and next room, as in most chat apps; to find something you sent, press `Ctrl-R`. `Ctrl-O` opens the room switcher (`Ctrl-K` still does), `d` drops an unsent message, `Ctrl-/` shows all the keys, and the status bar says `WRITE` and `MESSAGES` where it said `INSERT` and `SELECT`. ([#738](https://github.com/laraande/apron-tui/pull/738))
 - **Changed:** Rare actions on a message no longer have letters of their own: `L`, `M`, `R`, `x`, `S` and `m` on a message do nothing now. Press `Enter` or tap twice for the menu; `d` discards and `F3` opens the server panel. ([#759](https://github.com/laraande/apron-tui/pull/759))
 - **Changed:** `Ctrl-Y` no longer turns the mouse off; it puts back text you deleted, and `/mouse` turns the mouse off. ([#772](https://github.com/laraande/apron-tui/pull/772))
@@ -190,6 +191,8 @@ Caught up through: a192514f (2026-12-31)
 - **Fixed:** Errors about a broken `servers.toml`, a wrong argument or a sign-in link listed as a server no longer show the password or token in it. ([#721](https://github.com/laraande/apron-tui/pull/721))
 - **Fixed:** Image previews in rex no longer risk coming out blank or garbled with only 16 colors: they are drawn coarse instead. ([#720](https://github.com/laraande/apron-tui/pull/720))
 - **Fixed:** In a terminal of 4 to 9 rows, the mute, pause and status menus always show the choice you are on, and at 4 rows the completion list for `/`, `#`, `@` and `:` opens with one row instead of staying closed. ([#714](https://github.com/laraande/apron-tui/pull/714))
+- **Fixed:** A move, deletion or reaction the server refuses no longer holds back what you do next in that room. A box above the input says what was refused and why, until you close it with `Enter`, `Esc` or a tap; a refused edit keeps your text. ([#804](https://github.com/laraande/apron-tui/pull/804))
+- **Fixed:** A message, move, edit, deletion or reaction that waits behind another one now says what it waits for, instead of looking as if it were under way; `d` on a waiting new thread discards it. ([#806](https://github.com/laraande/apron-tui/pull/806))
 - **Improved:** A tap or click on `p: preview` on a shared picture's card opens the picture, and one on `p: close` closes it. ([#725](https://github.com/laraande/apron-tui/pull/725))
 - **Improved:** You can see which version you run: the help (`F1`) ends with it, and when you build in a git checkout, it and `apron-tui --version` name the commit. ([#741](https://github.com/laraande/apron-tui/pull/741))
 - **Improved:** `v` shows a message's picture at once, without `p` first, and downloads it; `Read as plain text` in the message's menu shows the text without downloading anything. ([#759](https://github.com/laraande/apron-tui/pull/759))

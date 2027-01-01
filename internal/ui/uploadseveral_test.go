@@ -2,15 +2,14 @@ package ui
 
 import (
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/laraande/apron-tui/internal/client"
 )
 
-// The quit question counts the files that wait as it does the running ones,
-// and a waiting one has no row (slice M4.2b2, B13).
+// C17: the quit question counts the files that wait as it does the running
+// ones (slice M4.2b2, B13), also with their rows (M4.2b3, B1).
 func TestQuitCountsAWaitingFile(t *testing.T) {
 	m, s := rowShell(Options{}, 80, 24)
 	view := viewOf(rec{id: adaMsg, from: "ada", name: "Ada"})
@@ -33,8 +32,12 @@ func TestQuitCountsAWaitingFile(t *testing.T) {
 		t.Errorf("asks %q", q)
 	}
 	pass(m, 2*time.Second)
-	if rows := strings.Join(shownRows(m), "\n"); !strings.Contains(rows, "a.png") || strings.Contains(rows, "b.png") {
-		t.Errorf("not one row, the running one's:\n%s", rows)
+	want := []string{"  ↑ a.png  5 of 820 B", "  ↑ b.png  waiting its turn"}
+	if got := uploadsShown(m); !slices.Equal(got, want) {
+		t.Errorf("rows %q, want %q", got, want)
+	}
+	if q, _ := m.quitQuestion(); q != "quit and stop 2 uploads? y/N" {
+		t.Errorf("with rows, asks %q", q)
 	}
 }
 

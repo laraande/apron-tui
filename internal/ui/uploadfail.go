@@ -29,8 +29,10 @@ const maxNameCells = 64
 // failedUpload is a write that failed, as its row shows it. It does not
 // change once made.
 type failedUpload struct {
-	srv    int
-	key    uint64
+	srv int
+	key uint64
+	// place is the file's in its message (M4.2b3, B6).
+	place  int
 	roomID string
 	msg    store.LogID // the message of the file; 0 for none
 	at     time.Time
@@ -63,7 +65,7 @@ func (f *failedUpload) words(ref roomRef) sanitize.Safe {
 
 // newFailedRow is the row of write u of server i, which ended as f says.
 func (m *Shell) newFailedRow(i int, u client.UploadEnd, f uploadFailure) *failedUpload {
-	row := &failedUpload{srv: i, key: u.Key, roomID: u.RoomID, at: m.clock(), name: f.name, nameless: nameless(u.Name), user: u.User, room: f.room,
+	row := &failedUpload{srv: i, key: u.Key, place: u.Place, roomID: u.RoomID, at: m.clock(), name: f.name, nameless: nameless(u.Name), user: u.User, room: f.room,
 		maybe: errors.Is(u.Err, safeget.ErrNoAnswer) || u.Taken && errors.Is(u.Err, context.Canceled)}
 	if id, err := proto.ParseLogID(u.MessageID); err == nil {
 		row.msg = id
