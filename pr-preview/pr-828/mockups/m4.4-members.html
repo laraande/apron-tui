@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui: who is in the room (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* The same system as docs/mockups/m4.3-pictures.html: aluminium ground, black ink, an orange frame for the agreed option */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:46px 0 6px;font-weight:700}
+.lede{max-width:75ch;margin:0 0 8px;color:var(--mut)}
+.lede b{color:var(--ink);font-weight:500}
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;margin:22px 0 0;padding:10px 0;border-bottom:1px solid var(--line)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ctl>span{font-size:14px;color:var(--mut)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.livegrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start;margin-top:22px}
+@media(max-width:1100px){.livegrid{grid-template-columns:minmax(0,1fr)}}
+.side{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.box h3{font-size:15px;font-weight:500;margin:0 0 6px}
+.box ul{margin:0;padding:0;list-style:none}
+.try li{border-bottom:1px solid var(--line);padding:8px 0;font-size:15px}
+.try li:last-child{border:0}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.keys button{font:14px Geist,system-ui,sans-serif;min-height:40px;min-width:44px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+#keys button{font-family:"JetBrains Mono",ui-monospace,monospace}
+.keys button:active{background:var(--acc);color:#fff}
+.hint{font-size:14px;color:var(--mut);margin:8px 0 0}
+.term{--tbg:#16181b;--tfg:#d7dade;--yel:#e5c07b;--blu:#61afef;--mag:#c678dd;--grn:#98c379;--cyn:#56b6c2;background:var(--tbg);color:var(--tfg);overflow-x:auto;padding:12px 0 14px;border-radius:10px;border:2px solid transparent;outline:none}
+.term:focus{border-color:var(--acc)}
+.term pre{margin:0;padding:0 8px;font:14px/1.4 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;width:max-content}
+@media(max-width:600px){.term pre{font-size:12px}}
+.ln{display:block;height:1.4em;overflow:hidden}
+[data-k],[data-i],[data-t]{cursor:pointer}
+.b{font-weight:700}.f{opacity:.55}
+.bi{background:var(--blu);color:var(--tbg);font-weight:700}
+.bs{background:var(--mag);color:var(--tbg);font-weight:700}
+.sl{background:#323336}.wa{color:var(--yel)}
+.a1{color:var(--blu);font-weight:700}.a2{color:var(--mag);font-weight:700}.a3{color:var(--yel);font-weight:700}.a4{color:var(--grn);font-weight:700}
+.on{color:var(--grn)}.ro{color:var(--mag)}.li{color:var(--blu);text-decoration:underline}.it{font-style:italic}.cu{background:var(--tfg);color:var(--tbg)}
+.dec{border-top:2px solid var(--ink);padding-top:14px;margin-top:34px}
+.dec h3{font-size:20px;margin:0 0 4px;font-weight:700}
+.dec>p{margin:0 0 14px;color:var(--mut);max-width:80ch}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;align-items:start}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pane header{display:flex;align-items:baseline;gap:10px;padding:12px 14px 2px;flex-wrap:wrap}
+.pane h4{font-size:16px;font-weight:500;margin:0}
+.tag{font-size:13px;border-radius:99px;padding:1px 9px;border:1px solid var(--line);color:var(--mut)}
+.pane>p{font-size:15px;color:var(--mut);margin:0;padding:2px 14px 12px}
+.pane pre{margin:0;padding:10px 14px 12px;font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;overflow-x:auto;background:color-mix(in srgb,var(--ink) 4%,transparent);border-top:1px solid var(--line)}
+.agreed{border:2px solid var(--acc)}
+.agreed .tag{background:var(--acc);border-color:var(--acc);color:#fff}
+ul.plain{padding-left:20px;max-width:85ch}
+ul.plain li{margin:5px 0}
+.foot{font-size:14px;color:var(--mut);margin-top:30px}
+code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+</style>
+</head>
+<body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #828 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M4.4</span></nav><!--/pages-index:crumbs-->
+<div class="band"><div class="wrap">
+<h1>Who is in the room</h1>
+<p class="lede">Today apron-tui does not show who is in a room, who of them is around, or what the room is for. This page answers with two commands, <code>/members</code> for the people and <code>/topic</code> for the topic, and shows the topic in the room when you join it.</p>
+<p class="lede"><b>Settled already:</b> <code>/members</code> opens the list, <kbd>Esc</kbd> or <kbd>q</kbd> closes it. When a server sends only part of a long list, the list says how many people there are in all. On a server that sends no list, it shows those who wrote in the room.</p>
+<p class="lede"><b>Agreed on 2026-12-31:</b> the list shows people only. <code>/topic</code> alone shows the topic, where today it clears it for everyone; <code>/topic -delete</code> clears it, and <code>/topic</code> with a text sets it, as now. irssi does the same.</p>
+<p class="lede"><b>Agreed the same day:</b> the seven decisions <a href="#decide">below</a>. An orange frame marks the choice, and the others stay to compare.</p>
+
+<div class="bar" role="group" aria-label="Switches">
+  <div class="ctl"><span>Size</span><div class="seg" data-s="size"><button type="button" data-v="44">Phone 44×26</button><button type="button" data-v="44s">44×6</button><button type="button" data-v="72">72×24</button><button type="button" data-v="100">100×28</button></div></div>
+  <div class="ctl"><span>The room</span><div class="seg" data-s="room"><button type="button" data-v="team">a team</button><button type="button" data-v="cut">3214 people, 200 sent</button><button type="button" data-v="none">no list from the server</button></div></div>
+  <div class="ctl"><span>1 Order</span><div class="seg" data-s="order"><button type="button" data-v="status">by status</button><button type="button" data-v="name">by name</button><button type="button" data-v="role">roles first</button></div></div>
+  <div class="ctl"><span>2 A person</span><div class="seg" data-s="rows"><button type="button" data-v="one">one row</button><button type="button" data-v="two">two rows</button></div></div>
+  <div class="ctl"><span>3 Search</span><div class="seg" data-s="find"><button type="button" data-v="slash">after /</button><button type="button" data-v="type">as you type</button></div></div>
+  <div class="ctl"><span>4 <kbd>Enter</kbd></span><div class="seg" data-s="enter"><button type="button" data-v="menu">a menu</button><button type="button" data-v="mention">mentions</button></div></div>
+  <div class="ctl"><span>6 The topic in the room</span><div class="seg" data-s="topic"><button type="button" data-v="join">when you join</button><button type="button" data-v="bar">always one row</button><button type="button" data-v="none">only /topic</button></div></div>
+  <div class="ctl"><span>7 Offline</span><div class="seg" data-s="off"><button type="button" data-v="all">listed</button><button type="button" data-v="fold">folded over 20</button></div></div>
+</div>
+
+<div class="livegrid">
+  <div>
+    <div class="term" id="term" tabindex="0" role="application" aria-label="apron-tui, the list of people in a room"><pre id="scr"></pre></div>
+    <p class="hint">Tap a person to select them, tap again for <kbd>Enter</kbd>. The wheel or the buttons scroll. A click on the terminal gives it your keyboard.</p>
+    <div class="keys" id="keys"></div>
+    <div class="keys" id="acts"></div>
+  </div>
+  <div class="side">
+    <div class="box"><h3>Try these</h3><ul class="try">
+      <li>Press <kbd>Enter</kbd> twice on Bo: their ID is in your message.</li>
+      <li>Close the list. On the phone size, tap <b>#ops</b> in the top line. At any size, type <code>/members</code>.</li>
+      <li>Press "Join the room" with each way of switch 6, also at 44×6 and at 100×28.</li>
+      <li>Press "Type /topic", then <kbd>Enter</kbd>. Then "Set a new topic" and "Clear the topic". With a keyboard, type <code>/topic a new one</code> and <code>/topic -delete</code> yourself.</li>
+      <li>Select Eli, then let Eli go offline: the cursor goes with them.</li>
+      <li>Two people are called Eli, and one ID only looks like <code>@alice</code>. Find both pairs.</li>
+      <li>In the room of 3214, look at the end of the list, and press "Find “zoe”", who is not there.</li>
+      <li>Compare the orders of switch 1 in that room.</li>
+    </ul></div>
+  </div>
+</div>
+
+<h2 id="decide">Seven decisions</h2>
+<p class="lede">All seven are agreed (2026-12-31); an orange frame marks the choice.</p>
+
+<section class="dec"><h3>1. The order</h3><p>The question is mostly "who is around?". Switch 1 tries all three.</p><div class="opts">
+<div class="pane agreed"><header><h4>A · by status, then by name</h4><span class="tag">agreed</span></header><p>Who is here comes first: online, idle and do not disturb. Then those with no status, or one we don't know, then who is offline. The catch: a person moves when their status does. Your cursor goes with them.</p><pre>Here now · 6
+Other · 3
+Offline · 3</pre></div>
+<div class="pane"><header><h4>B · by name</h4><span class="tag">alternative</span></header><p>Nobody moves, and a name is found by eye. Who is around is spread over the whole list.</p></div>
+<div class="pane"><header><h4>C · roles first, then by name</h4><span class="tag">alternative</span></header><p>As Discord does with its groups. Good for finding an admin, but roles are free words on each server, and most servers have few.</p></div>
+</div></section>
+
+<section class="dec"><h3>2. On a phone</h3><p>Under 60 columns the list takes the whole screen, as the server panel does; from 60 on it is a box. Switch 2 tries both rows.</p><div class="opts">
+<div class="pane agreed"><header><h4>A · one row for a person</h4><span class="tag">agreed</span></header><p>Twice as many people on the screen. The ID shows where it fits, and always where two people share a name or an ID looks like another. There a long name is cut before the ID is; elsewhere the ID goes first.</p><pre>● Ada (@ada)       admin · online
+○ Eli (@eli-h)         seen 14:20</pre></div>
+<div class="pane"><header><h4>B · two rows</h4><span class="tag">alternative</span></header><p>Every ID and role in full, and more room for a thumb. About ten people fill the phone.</p><pre>● Ada
+  @ada · admin · online</pre></div>
+</div></section>
+
+<section class="dec"><h3>3. Finding a person</h3><p>By name or ID, in any case. Switch 3 tries both.</p><div class="opts">
+<div class="pane agreed"><header><h4>A · <kbd>/</kbd>, then type</h4><span class="tag">agreed</span></header><p>As in the help. The letters stay keys: <kbd>j</kbd>, <kbd>k</kbd>, <kbd>c</kbd>, <kbd>q</kbd>. <kbd>Esc</kbd> first clears the search, then closes the list.</p></div>
+<div class="pane"><header><h4>B · just type</h4><span class="tag">alternative</span></header><p>As in the room switcher, one key less. Then <kbd>q</kbd> does not close the list, though that is settled, and no letter can be a key here.</p></div>
+<div class="pane"><header><h4>C · no search</h4><span class="tag">alternative</span></header><p>Less to build. Fine for ten people, poor for two hundred.</p></div>
+</div></section>
+
+<section class="dec"><h3>4. <kbd>Enter</kbd>, or a second tap, on a person</h3><p>Switch 4 tries both.</p><div class="opts">
+<div class="pane agreed"><header><h4>A · a menu, as on a message</h4><span class="tag">agreed</span></header><p>The likeliest first, so <kbd>Enter</kbd> twice mentions them. Removing someone asks first. On yourself the menu only copies your ID.</p><pre>▶ Mention in your message
+  Copy @bo                 c
+  Remove from #ops</pre></div>
+<div class="pane"><header><h4>B · mentions them at once</h4><span class="tag">alternative</span></header><p>One key less for one action. Removing stays <code>/remove</code>, where you type the ID.</p></div>
+</div></section>
+
+<section class="dec"><h3>5. What opens it</h3><p>Both can be tried above, once the list is closed.</p><div class="opts">
+<div class="pane agreed"><header><h4>A · <code>/members</code>, and a tap on the room's name</h4><span class="tag">agreed</span></header><p>The name in the top line, which is there under 60 columns, from 8 rows on; a tap on it does nothing today. It saves typing on the phone. The agreed inbox takes the left end of that line later, and the two fit side by side.</p></div>
+<div class="pane"><header><h4>B · also a key, <kbd>w</kbd> for "who"</h4><span class="tag">alternative</span></header><p>On a message and in the room list. <kbd>m</kbd> is taken by mute. One more letter to learn for something done now and then.</p></div>
+<div class="pane"><header><h4>C · only <code>/members</code></h4><span class="tag">alternative</span></header><p>The least to explain.</p></div>
+</div></section>
+
+<section class="dec"><h3>6. The topic in the room</h3><p>So that you learn what a room is for without asking. Switch 6 tries all three; "Join the room" shows the first.</p><div class="opts">
+<div class="pane agreed"><header><h4>A · when you join</h4><span class="tag">agreed</span></header><p>Under the messages, where you are looking: how many people are here, and the topic, at most three rows. Only you see it, and new messages push it up. It costs no row afterwards. As irssi and WeeChat do. The catch: in a room you joined long ago, only <code>/topic</code> shows it.</p><pre>─── You joined #ops · 12 people ───
+Topic: Ops chatter: deploys, …</pre></div>
+<div class="pane"><header><h4>B · always, one row at the top</h4><span class="tag">alternative</span></header><p>As gomuks does. Always there, also after a change. It takes a row of every room that has a topic, on a phone too, and a long topic is cut.</p></div>
+<div class="pane"><header><h4>C · only <code>/topic</code></h4><span class="tag">alternative</span></header><p>Nothing is added to the room, and few people will find the topic.</p></div>
+</div></section>
+
+<section class="dec"><h3>7. A long list</h3><p>apron-tui keeps at most 10 000 people of a room. Switch 7 tries both, in the room of 3214.</p><div class="opts">
+<div class="pane agreed"><header><h4>A · everyone we were sent</h4><span class="tag">agreed</span></header><p>Who is here is at the top, so the length does no harm, and nothing is hidden. The title says <code>200 of 3214</code>, and the last row says how many are missing.</p></div>
+<div class="pane"><header><h4>B · offline folded when over 20</h4><span class="tag">alternative</span></header><p>The end of the list is near. One more thing to open, and it only works with order 1A.</p></div>
+</div></section>
+
+<h2>What the page also settles</h2>
+<ul class="plain">
+<li>The status is a mark, a color and a word, so it can be read without color: <code>online</code>, <code>idle</code>, <code>dnd</code>, and <code>seen 14:20</code> for someone offline, or <code>offline</code> where the server gives no time.</li>
+<li>A status we don't know shows as the server wrote it: <code>unknown: away</code>. An empty one shows <code>no status</code>: the person chose to have none, or the server set it so. Someone the server says nothing about has no word. If you are invisible, your own row says <code>invisible</code>, among those here now.</li>
+<li>Roles stand on the right, before the status, and never beside the name: a person could write "admin" into their own name.</li>
+<li>Joins, leaves and status change in the open list at once. The person under your cursor stays on the same row of the screen where there is room.</li>
+<li>On a screen of 4 to 7 rows (a phone on its side with the keyboard up) the topic takes one row when you join and none after, and the list has no blank rows.</li>
+<li><code>/topic</code> shows the whole topic, however long: it scrolls. A tap on the topic in the room opens the same view. In a room without one, the status bar says so.</li>
+<li><code>/topic</code> with a single word that starts with <code>-</code>, other than <code>-delete</code>, sends nothing and says how the command works, so that a slip like <code>-del</code> does not become everyone's topic.</li>
+<li>The lines from joining stay as they were, also when someone joins later or the topic changes.</li>
+<li>In a room you have not joined, the server is asked for its people when the list opens. That list does not follow later changes, and its menu has no "Remove".</li>
+<li>The question before removing someone always shows the whole mark of an ID that looks like another. Where the line is too narrow for the names, it asks with the ID alone.</li>
+<li>In a room without a topic, joining shows only the line that says you joined.</li>
+<li>The topic shows when you join from this apron-tui: with <code>/join</code>, or by writing something in a room that was only open to read, be it a message or a reaction. The room switcher only opens a room to read, so it shows nothing. When someone adds you, or you join from another device, nothing is added to the room. Nor is it after a restart or a reconnect.</li>
+<li>In a thread, the list is that of the thread's own people.</li>
+<li>Searching a list that was cut says so: a person it does not find may still be in the room.</li>
+<li>On a server without a list, those who wrote in the room are shown without a status, and the menu has no "Remove".</li>
+<li><code>× close</code> can be tapped, since a phone may have no <kbd>Esc</kbd>.</li>
+</ul>
+
+<h2>What this page leaves out</h2>
+<ul class="plain">
+<li>Starting a private room with a person from the menu. Nothing in apron-tui does that in one step today.</li>
+<li>Adding someone from here: <code>/invite</code> stays the way.</li>
+<li>Opening a link in the topic by a key. The link is drawn as in messages.</li>
+<li>A row in the room when the topic changes. The server does not say who changed it.</li>
+<li>A person's own text about themselves: it is in the backlog.</li>
+</ul>
+<h2>How it is built</h2>
+<p class="lede">In four slices, also agreed, all before notifications.</p>
+<ul class="plain">
+<li><b>a1, the list:</b> who is in the room, with status and roles (decisions 1, 2 and 7).</li>
+<li><b>a2, using it:</b> the search, the menu, and the tap on the room's name (decisions 3, 4 and 5).</li>
+<li><b>b1, <code>/topic</code>:</b> alone it shows the topic, and <code>-delete</code> clears it.</li>
+<li><b>b2, on joining:</b> the topic in the room (decision 6).</li>
+</ul>
+<p class="foot">A hand-written mockup, for increment M4.4, <code>docs/mockups/m4.4-members.html</code>. The plan is in <a href="https://github.com/laraande/apron-tui/blob/main/docs/PLAN.md" target="_blank" rel="noopener">docs/PLAN.md</a>. The screens are drawn by a script in this page. Names, rooms, addresses and times are made up, and nothing you type is sent.</p>
+</div></div>
+<script>
+"use strict";
+(()=>{
+const $=id=>document.getElementById(id);
+const S={size:"44",room:"team",order:"status",rows:"one",find:"slash",enter:"menu",topic:"join",off:"all"};
+const DIM={"44":[44,26],"44s":[44,6],"72":[72,24],"100":[100,28]};
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const len=s=>[...s].length,cut=(s,w)=>len(s)<=w?s:w<1?"":[...s].slice(0,w-1).join("")+"…";
+const wid=l=>l.reduce((n,[t])=>n+len(t),0);
+// A line is a list of [text, class, tap]; fit makes it w wide.
+function fit(l,w){const o=[];let left=w;for(const[t,c,a]of l){if(left<=0)break;const p=cut(t,left);o.push([p,c,a]);left-=len(p)}if(left>0)o.push([" ".repeat(left)]);return o}
+function part(l,a,b){const o=[];let x=0;for(const[t,c,tap]of l){const g=[...t],s=Math.max(a-x,0),e=Math.min(b-x,g.length);if(e>s)o.push([g.slice(s,e).join(""),c,tap]);x+=g.length}return o}
+const over=(base,x,l)=>[...part(base,0,x),...l,...part(base,x+wid(l),1e4)];
+function ends(l,r,w){const room=w-wid(r);return[...fit(l,Math.max(0,room)),...fit(r,Math.min(w,wid(r)))]}
+
+// ---- made-up people ----
+const P=(id,name,status,x)=>({id,name,status,roles:[],...x});
+const TEAM=()=>[
+  P("ada","Ada","online",{roles:["admin"]}),P("alice","alice","online",{like:true}),P("aIice","alice","offline",{like:true,seen:"Dec 28"}),
+  P("bo","Bo","online"),P("dee","Dee","dnd",{you:true}),P("deploy-bot","Deploys","online",{roles:["bot"]}),
+  P("eli","Eli","idle",{roles:["moderator","on-call"]}),P("eli-h","Eli","offline",{seen:"14:20"}),
+  P("fay","Fay of the very long display name","offline",{seen:"09:12"}),P("gus","Gus","away"),P("hana","Hana",""),P("u_5512","",undefined)];
+const A1=["Ana","Ben","Cleo","Dov","Emi","Finn","Gia","Hal","Ines","Jo","Kai","Lea","Mo","Nia","Oz","Pia","Quin","Rae","Sol","Tam"],A2=["Berg","Cho","Diaz","Egan","Fox","Gray","Hill","Ito","Jain","Kerr"];
+const CUT=()=>[P("dee","Dee","online",{you:true}),...Array.from({length:199},(_,i)=>{const n=A1[i%20]+" "+A2[Math.floor(i/20)];
+  return P(n.toLowerCase().replace(" ","."),n,i%53===7?undefined:i%5===0?(i%15===0?"idle":"online"):"offline",i%5?{seen:"Dec "+(10+i%20)}:i===0?{roles:["admin"]}:{})})];
+const NONE=()=>["Ada","Bo","Dee","Eli"].map(n=>P(n.toLowerCase(),n,undefined,n==="Dee"?{you:true}:{}));
+const TOPICS=[
+  [["Ops chatter: deploys, alerts, "],["incidents","it"],[". "],["Pager this week: Eli.","b"],[" Before you deploy, look at the board "],["https://board.example/ops","li"],[" and say so here. After an incident, write what happened in the thread of the alert, also when it was nothing. The runbooks are in the wiki; ask Bo if you can't get in."]],
+  [["Pager this week: "],["Bo","b"],["."]],null];
+const topic=()=>st.own!==undefined?st.own:TOPICS[st.topic];
+const ROOM={team:["#ops","Example Chat"],cut:["#announce","Example Chat"],none:["Old Server","old.example"]};
+
+// ---- state ----
+let st;
+function reset(){
+  st={people:{team:TEAM,cut:CUT,none:NONE}[S.room](),total:S.room==="cut"?3214:0,topic:S.room==="none"?2:S.room==="cut"?1:0,
+    open:true,tv:false,tt:0,joined:false,sel:null,top:0,f:"",typing:false,offOpen:false,menu:-1,ask:false,draft:"",note:"",n:0}}
+const geo=()=>{const[W,H]=DIM[S.size],small=H<8,sb=W>=60?15:0,full=W<60,body=H-2-(small?0:1);
+  const bw=full?W:Math.min(W-6,66),bh=full?H-1:body-2,x=full?0:Math.floor((W-bw)/2),y=full?0:1;
+  return{W,H,small,sb,full,body,bw,bh,x,y,w:full?W:bw-4,h:full?bh-1:bh-3}};
+const room=()=>ROOM[S.room][0];
+const show=p=>p.name||p.id;
+const kind=p=>["online","idle","dnd"].includes(p.status)?0:p.status==="offline"?2:1;
+const byName=(a,b)=>{const x=show(a).toLowerCase(),y=show(b).toLowerCase();return x<y?-1:x>y?1:a.id<b.id?-1:1};
+const twin=p=>p.like||st.people.some(q=>q!==p&&show(q).toLowerCase()===show(p).toLowerCase());
+const word=p=>S.room==="none"?"":p.status==="offline"?p.seen?"seen "+p.seen:"offline":p.status===""?"no status":p.status===undefined?"":kind(p)===0?p.status:"unknown: "+p.status;
+const mark=p=>S.room==="none"?[" "]:{online:["●","on"],idle:["◐","wa"],dnd:["■","ro"],offline:["○","f"]}[p.status]||["·","f"];
+const hits=()=>{const f=st.f.toLowerCase();return st.people.filter(p=>!f||p.name.toLowerCase().includes(f)||p.id.toLowerCase().includes(f.replace(/^@/,"")))};
+
+// ---- the rows ----
+function person(p,w){
+  const on=st.sel===p.id,lead=[[on?"▶ ":"  ","b"],mark(p),[" "]],dim=p.status==="offline"?"f":"",W=w-4;
+  const id=`@${p.id}${p.like?" [≈]":""}`,wd=word(p),tag=[...(p.you?["you"]:[]),...p.roles];
+  const right=(t,sep)=>{const o=[];t.forEach((x,i)=>{o.push([(i?" · ":"")+x,"ro"])});if(wd)o.push([(t.length?" · ":"")+wd,"f"]);return o};
+  if(S.rows==="two")return[[...lead,[show(p),"b"]],[["    "],[id,"f"],...(tag.length||wd?[[" · ","f"]]:[]),...right(tag)]];
+  const must=p.name&&twin(p),idt=p.name?` (${id})`:"";
+  let r=right(tag),nm=show(p),i=idt;
+  const need=()=>len(nm)+len(i)+(r.length?2+wid(r):0);
+  if(need()>W&&!must)i="";
+  if(need()>W&&tag.length>1)r=right([tag[0]+" +"+(tag.length-1)]);
+  if(need()>W&&must&&tag.length)r=right([]);
+  if(need()>W)nm=cut(nm,Math.max(6,len(nm)-(need()-W)));
+  return[ends([...lead,[nm,dim],[i,"f"]],r,w)]}
+function wrap(tokens,w){
+  const words=[];for(const[t,c]of tokens)for(const x of t.split(/(?<= )/))if(x)words.push([x,c]);
+  const out=[[]];let n=0;
+  for(const[x,c]of words){const bare=x.trimEnd();if(n&&n+len(bare)>w){out.push([]);n=0}
+    let rest=x;while(len(rest.trimEnd())>w){out[out.length-1].push([[...rest].slice(0,w).join(""),c]);rest=[...rest].slice(w).join("");out.push([]);n=0}
+    out[out.length-1].push([rest,c]);n+=len(rest)}
+  out.forEach(l=>{if(l.length)l[l.length-1][0]=l[l.length-1][0].trimEnd()});
+  return out}
+function rows(){
+  const{w,small}=geo(),R=[],gap=()=>{if(!small&&R.length&&R[R.length-1].l.length)R.push({l:[]})};
+  const list=hits().sort(byName),add=p=>person(p,w).forEach(l=>R.push({k:p.id,l}));
+  const group=(name,ps,fold)=>{if(!ps.length)return;
+    gap();
+    const shut=fold&&S.off==="fold"&&ps.length>20&&!st.offOpen&&!st.f;
+    if(shut)R.push({k:"fold",l:[[st.sel==="fold"?"▶ ":"  ","b"],[`${name} · ${ps.length} · Enter shows them`,"f"]]});
+    else{R.push({l:[["  "+name+" · "+ps.length,"b f"]]});ps.forEach(add)}};
+  if(S.room==="none"){R.push({l:[["  People who wrote here: this server sends","f"]]},{l:[["  no list.","f"]]});gap();list.forEach(add)}
+  else if(S.order==="name")list.forEach(add);
+  else if(S.order==="role"){
+    const names=[...new Set(list.flatMap(p=>p.roles.slice(0,1)))].sort();
+    names.forEach(n=>group(n,list.filter(p=>p.roles[0]===n)));group("No role",list.filter(p=>!p.roles.length))}
+  else["Here now","Other","Offline"].forEach((n,i)=>group(n,list.filter(p=>kind(p)===i),i===2));
+  const rest=st.total?st.total-st.people.length:0;
+  if(!list.length)R.push({l:[["  no one listed has that name or ID","wa"]]});
+  if(rest)gap(),R.push({l:[["  "+rest+" more are not in this list","f"]]});
+  return R}
+const keysOf=R=>[...new Set(R.filter(r=>r.k).map(r=>r.k))];
+const first=(R,k)=>R.findIndex(r=>r.k===k);
+const clamp=R=>{st.top=Math.max(0,Math.min(st.top,R.length-geo().h))};
+function reveal(){
+  const R=rows(),{h}=geo(),a=first(R,st.sel),ks=keysOf(R);if(a<0)return clamp(R);
+  let e=a;while(e+1<R.length&&R[e+1].k===st.sel)e++;
+  if(st.sel===ks[0])st.top=0;else if(st.sel===ks[ks.length-1])st.top=R.length;
+  else{if(e>=st.top+h)st.top=e-h+1;if(a<st.top)st.top=a>0&&!R[a-1].k&&h>4?a-1:a}
+  clamp(R);if(a<st.top||a>=st.top+h)st.top=a}
+// The cursor is on someone in the list; the first person when it was nowhere.
+function settle(){const ks=keysOf(rows());if(!ks.includes(st.sel))st.sel=ks[0]||null}
+// Run fn, which changes the people, and keep the one under the cursor where they are on the screen.
+function steady(fn){
+  const a=rows(),at=first(a,st.sel)-st.top,i=keysOf(a).indexOf(st.sel);fn();
+  const b=rows(),ks=keysOf(b);
+  if(!ks.includes(st.sel)){st.menu=-1;st.ask=false;st.sel=ks[Math.min(Math.max(i,0),ks.length-1)]||null}
+  if(st.top>0||first(b,st.sel)-st.top!==at)st.top=first(b,st.sel)-at;
+  clamp(rows());const f=first(b,st.sel);if(f<st.top||f>=st.top+geo().h)reveal()}
+
+// ---- actions ----
+const who=()=>st.people.find(p=>p.id===st.sel);
+const full=p=>p.name?twin(p)?`${p.name} (@${p.id}${p.like?" [≈]":""})`:p.name:"@"+p.id;
+function items(p){const o=[];if(!p.you)o.push(["Mention in your message","","mention"]);o.push(["Copy @"+p.id,"c","copy"]);if(!p.you&&S.room!=="none")o.push(["Remove from "+room(),"","remove"]);return o}
+function openList(){Object.assign(st,{open:true,tv:false,sel:null,top:0,f:"",typing:false,offOpen:false,menu:-1,ask:false});settle();reveal()}
+function showTopic(){if(S.room==="none")st.note=ROOM.none[0]+" has no rooms";else if(!topic())st.note=room()+" has no topic";else{closeList();st.tv=true;st.tt=0}}
+function command(){
+  const d=st.draft.trim(),m=d.match(/^\/topic(?:\s+(.*))?$/);
+  if(d==="/members"){st.draft="";return openList()}
+  if(!m){if(d)st.note="nothing is sent from this page";return}
+  st.draft="";
+  if(!m[1]||S.room==="none")return showTopic();
+  if(/^-\S*$/.test(m[1])&&m[1]!=="-delete"){st.note="usage: /topic [text | -delete]";return}
+  if(m[1]==="-delete"){st.note=topic()?"cleared the topic of "+room():room()+" has no topic";st.own=null}
+  else{st.own=[[m[1]]];st.note="set the topic of "+room()}}
+const topicRows=()=>wrap(topic(),geo().w-2);
+function closeList(){st.open=false;st.typing=false;st.menu=-1;st.ask=false}
+function run(what){
+  const p=who();st.menu=-1;if(!p)return;
+  if(what==="mention"){if(p.you){st.note="that is you";return}closeList();st.draft+=(st.draft&&!st.draft.endsWith(" ")?" ":"")+"@"+p.id+" "}
+  else if(what==="copy")st.note="copied @"+p.id;
+  else st.ask=true}
+function enter(){
+  if(st.sel==="fold"){st.offOpen=true;settle();st.sel=(hits().filter(p=>kind(p)===2).sort(byName)[0]||{}).id;return reveal()}
+  if(!who())return;
+  if(S.enter==="mention")run("mention");else st.menu=0}
+function move(d){const ks=keysOf(rows()),i=ks.indexOf(st.sel);st.sel=ks[Math.max(0,Math.min(ks.length-1,i+d))]||null;reveal()}
+function page(d){const{h}=geo(),R=rows(),want=first(R,st.sel)+d*Math.max(1,h-1);
+  const r=d>0?R.findIndex((x,i)=>i>=want&&x.k):R.findLastIndex((x,i)=>i<=want&&x.k);
+  if(r<0)move(d*1e5);else{st.top+=d*Math.max(1,h-1);clamp(R);st.sel=R[r].k;reveal()}}
+function setFind(f){st.f=f;st.top=0;st.sel=null;settle();reveal()}
+function key(k){
+  st.note="";
+  if(st.tv){const most=Math.max(0,topicRows().length-geo().h),d={j:1,Down:1,k:-1,Up:-1,PgDn:geo().h-1," ":geo().h-1,PgUp:1-geo().h,b:1-geo().h,g:-1e5,G:1e5}[k];
+    if(k==="Esc"||k==="q")st.tv=false;else if(d)st.tt=Math.max(0,Math.min(most,st.tt+d));
+    return render()}
+  if(!st.open){
+    if(k==="Enter")command();
+    else if(k==="Backspace")st.draft=[...st.draft].slice(0,-1).join("");
+    else if(k==="Esc")st.note="the messages are not part of this page";
+    else if(len(k)===1&&len(st.draft)<200)st.draft+=k;
+    return render()}
+  if(st.ask){const p=who();st.ask=false;
+    if(k==="y"){steady(()=>{st.people=st.people.filter(q=>q!==p);if(st.total)st.total--});st.note="removed "+full(p)+" from "+room()}else st.note="nothing sent";
+    return render()}
+  if(st.menu>=0){const it=items(who());
+    if(k==="Esc"||k==="q")st.menu=-1;else if(k==="j"||k==="Down")st.menu=Math.min(it.length-1,st.menu+1);else if(k==="k"||k==="Up")st.menu=Math.max(0,st.menu-1);
+    else if(k==="Enter")run(it[st.menu][2]);else if(k==="c")run("copy");else if(+k>=1&&+k<=it.length)run(it[k-1][2]);
+    return render()}
+  const typing=st.typing||S.find==="type";
+  if(k==="Down")move(1);else if(k==="Up")move(-1);else if(k==="PgDn")page(1);else if(k==="PgUp")page(-1);
+  else if(k==="Esc"){if(st.f||st.typing){st.typing=false;setFind("");reveal()}else closeList()}
+  else if(k==="Enter"){if(st.typing)st.typing=false;else enter()}
+  else if(typing){if(k==="Backspace")setFind([...st.f].slice(0,-1).join(""));else if(len(k)===1&&len(st.f)<40)setFind(st.f+k)}
+  else if(k==="j")move(1);else if(k==="k")move(-1);else if(k===" ")page(1);else if(k==="b")page(-1);
+  else if(k==="g")move(-1e5);else if(k==="G")move(1e5);else if(k==="/")st.typing=true;
+  else if(k==="c"){if(who())run("copy")}else if(k==="q")closeList();
+  render()}
+
+// ---- drawing ----
+function screen(){
+  const g=geo(),{W,H,small,sb,body}=g,L=[],[rn,sv]=ROOM[S.room];
+  const talk=[["Ada","a1","09:51"],["  the 4pm deploy is off"],[],["Eli","a3","09:58"],["  why?"],[],["Ada","a1","10:02"],["  the certificate on the build runner"],["  expired, I am on it"],[],["Bo","a2","10:15"],["  tell me when I can try again"]];
+  const top=!sb&&!small?1:0;
+  if(top)L.push([...fit([[rn,"b","open"],[" · "+(S.room==="none"?sv:"Example Chat · Ctrl+O rooms"),"f"]],W)]);
+  const side=S.room==="none"?[["Old Server","b"],["old.example","f"]]:[["Example Chat","b"],["chat.example","f"],["1 #general"],["2 #ops",rn==="#ops"?"sl":""],["3 #announce",rn==="#ops"?"":"sl"]];
+  const pw=sb?W-sb-2:W,t=S.room==="none"?null:topic(),flat=t?t.map(x=>x[0]).join(""):"",B=[];
+  const link=l=>l.map(([x,c])=>[x,c,"topic"]);
+  talk.forEach(x=>B.push(x.length===3?[[x[0],x[1]],["  "+x[2],"f"]]:x.length?[["▏","f"],[x[0].slice(1)]]:[]));
+  if(st.joined){
+    const h=cut(` You joined ${rn} · ${st.joined.n} people `,pw-4),side=Math.floor((pw-len(h))/2);
+    if(!small)B.push([]);
+    B.push([["─".repeat(side)+h+"─".repeat(pw-side-len(h)),"f"]]);
+    if(st.joined.t&&S.topic==="join"){const all=wrap([["Topic: ","f"],...st.joined.t],pw),most=small?1:3;
+      if(all.length<=most)all.forEach(l=>B.push(link(l)));
+      else{const m=" … /topic for all";all.slice(0,most-1).forEach(l=>B.push(link(l)));const last=all[most-1],room=pw-len(m);B.push(link([...part(last,0,room),[m,"f"]]))}}}
+  const bar=S.topic==="bar"&&t&&!small?1:0,n=body-top-bar,all=B.slice(-n),pad=n-all.length;
+  const names=i=>fit([side[i]||[""]],sb);
+  if(bar){const l=fit(link([[cut(flat,pw),"f"]]),pw);L.push(sb?[...names(0),["│ ","f"],...l]:l)}
+  for(let i=0;i<n;i++){const l=fit(all[i-pad]||[],pw);L.push(sb?[...names(i+bar),["│ ","f"],...l]:l)}
+  if(!small)L.push([[sb?"─".repeat(sb)+"┴"+"─".repeat(W-sb-1):"─".repeat(W),"f"]]);
+  const dr=[...st.draft].slice(-(W-4)).join("");
+  L.push(fit([["› ","f"],[dr],[st.open||st.tv?"":" ",st.open||st.tv?"":"cu"],...(st.draft||st.open||st.tv?[]:[["/members · /topic","f"]])],W));
+  const p=who();
+  if(st.tv){
+    const T=topicRows();st.tt=Math.max(0,Math.min(st.tt,T.length-g.h));const h=g.full?g.h:Math.min(g.h,T.length);
+    const box=[ends([[g.full?" ":"","b"],[rn,"b"],[" · topic","f"]],[[T.length>st.tt+h?"↓ more  ":"","f"],["× close","f","close"]],g.w)];
+    for(let i=0;i<h;i++)box.push(fit(T[st.tt+i]?[["  "],...T[st.tt+i]]:[],g.w));
+    if(g.full)box.forEach((b,i)=>{L[i]=b});
+    else{const put=(y,l)=>{L[y]=over(L[y],g.x,l)};put(g.y,[["┌"+"─".repeat(g.bw-2)+"┐","f"]]);box.forEach((b,i)=>put(g.y+1+i,[["│ ","f"],...b,[" │","f"]]));put(g.y+1+box.length,[["└"+"─".repeat(g.bw-2)+"┘","f"]])}}
+  if(st.open){
+    const box=[],find=st.typing||st.f||S.find==="type"&&S.room;
+    const R=rows();clamp(R);
+    const more=R.length>st.top+g.h?"↓ more  ":"",cl=[[more,"f"],["× close","f","close"]];
+    const count=st.total?`${st.people.length} of ${st.total}`:`${st.people.length} people`;
+    const ttl=st.typing||st.f?[["/ ","wa"],[st.f],[st.typing||S.find==="type"?" ":"",st.typing||S.find==="type"?"cu":""],["  "+hits().length+" found","f"]]
+      :[[g.full?" ":"","b"],[rn,"b"],[" · "+count,"f"],...(find&&S.find==="type"?[["  type a name","f"]]:[])];
+    box.push({l:ends(ttl,cl,g.w)});
+    for(let i=0;i<g.h;i++){const r=R[st.top+i];box.push({l:fit(r?r.l:[],g.w),k:r&&r.k})}
+    const put=(y,x,l)=>{L[y]=over(L[y],x,l)};
+    const tapped=b=>b.k?b.l.map(([t,c])=>[t,(b.k===st.sel?"sl ":"")+(c||""),"row:"+b.k]):b.l;
+    if(g.full)box.forEach((b,i)=>{L[i]=tapped(b)});
+    else{put(g.y,g.x,[["┌"+"─".repeat(g.bw-2)+"┐","f"]]);box.forEach((b,i)=>put(g.y+1+i,g.x,[["│ ","f"],...tapped(b),[" │","f"]]));put(g.y+g.bh-1,g.x,[["└"+"─".repeat(g.bw-2)+"┘","f"]])}
+    if(st.menu>=0&&p){
+      const it=items(p),mw=Math.min(g.w-2,Math.max(30,...it.map(x=>len(x[0])+8),len(full(p))+6)),ry=(g.full?1:g.y+2)+first(R,p.id)-st.top+(S.rows==="two"?1:0),low=g.full?H-1:g.y+g.bh,mh=it.length+2;
+      const y=ry+1+mh<=low?ry+1:Math.max(0,ry-mh-(S.rows==="two"?1:0)),x=(g.full?0:g.x+2)+2,name=cut(full(p),mw-6);
+      put(y,x,[["┌─ "],[name,"b"],[" "+"─".repeat(mw-len(name)-5)+"┐"]]);
+      it.forEach(([t,k],i)=>put(y+1+i,x,[["│"],...ends([[i===st.menu?" ▶ ":"   ","b"],[t]],[[k+" ","f"]],mw-2).map(([q,c])=>[q,(i===st.menu?"sl ":"")+(c||""),"item:"+i]),["│"]]));
+      put(y+mh-1,x,[["└"+"─".repeat(mw-2)+"┘"]])}}
+  const badge=st.tv?[" TOPIC ","bs"]:!st.open?[" WRITE ","bi"]:st.menu>=0?[" MENU ","bs"]:[" MEMBERS ","bs"];
+  const wide=W>=60,left=wide?"  live · "+sv:"";
+  const right=st.ask&&p?null:st.note||(st.tv?"Esc close":!st.open?"Enter send":st.menu>=0?"↑↓ move · Enter · Esc":st.typing?"Enter done · Esc clear":S.find==="type"?"type to find · Enter · Esc close":(wide?"Enter menu · / find · c copy ID · Esc close":"Enter menu · / find · Esc close").replace("menu",S.enter==="menu"?"menu":"mention"));
+  const ask=()=>{const q=` remove ${full(p)} from ${room()}? `,most=W-len(badge[0])-3;if(len(q)<=most)return q;const mk=p.like?" [≈]":"";return` remove ${cut("@"+p.id,most-10-len(mk))}${mk}? `};
+  L.push(right===null?fit([badge,[ask(),"wa"],["y/N","wa b"]],W)
+    :ends([badge,[left,"f"]],[[" "+cut(right,W-len(badge[0])-1),st.note?"wa":"f"]],W));
+  return L.slice(0,H)}
+const cell=([t,c,a])=>c||a?`<span${c?` class="${c}"`:""}${a?` data-t="${esc(a)}"`:""}>${esc(t)}</span>`:esc(t);
+function render(){
+  $("scr").innerHTML=screen().map(l=>`<span class="ln">${l.map(cell).join("")||" "}</span>`).join("");
+  document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",String(S[b.parentNode.dataset.s]===b.dataset.v)))}
+
+const KEYS=[["Esc","Esc"],["Up","↑"],["Down","↓"],["Enter","Enter"],["/","/"],["c","c"],["y","y"],["PgUp","PgUp"],["PgDn","PgDn"],["G","G"],["g","g"]];
+$("keys").innerHTML=KEYS.map(([k,t])=>`<button type="button" data-k="${k}">${t}</button>`).join("");
+const ACTS=[["members","Type /members"],["settopic","Set a new topic"],["cleartopic","Clear the topic"],["find","Find “eli”"],["findnone","Find “zoe”"],["status","Eli goes offline, or comes back"],["join","Someone joins"],["leave","Bo leaves"],["showtopic","Type /topic"],["joinroom","Join the room"],["again","Start again"]];
+$("acts").innerHTML=ACTS.map(([k,t])=>`<button type="button" data-a="${k}">${t}</button>`).join("");
+function act(a){
+  st.note="";
+  if(a==="again"){reset();settle();reveal()}
+  else if(a==="members"||a==="showtopic"){closeList();st.tv=false;st.draft=a==="members"?"/members":"/topic"}
+  else if(a==="joinroom"){closeList();st.tv=false;st.draft="";if(S.room==="none")st.note="this server has no rooms to join";else st.joined={n:st.total||st.people.length,t:topic()}}
+  else if(a==="settopic"||a==="cleartopic"){closeList();st.tv=false;st.draft=a==="settopic"?"/topic Deploys are frozen until Friday":"/topic -delete";command()}
+  else if(a==="find"||a==="findnone"){st.tv=false;if(!st.open)openList();st.menu=-1;st.ask=false;st.typing=S.find==="slash";setFind(a==="find"?"eli":"zoe")}
+  else if(a==="join"){const n=["Ivo","Jun","Kit","Lou","Max"][st.n%5]+(st.n>4?" "+(1+Math.floor(st.n/5)):"");st.n++;
+    steady(()=>{st.people.push(P(n.toLowerCase().replace(" ","-"),n,S.room==="none"?undefined:"online"));if(st.total)st.total++})}
+  else if(a==="leave"){const p=st.people.find(x=>x.id==="bo");if(!p)st.note="Bo is not in this list";else steady(()=>{st.people=st.people.filter(x=>x!==p)})}
+  else{const p=st.people.find(x=>x.id==="eli");if(!p||S.room==="none")st.note="no status for Eli here";else steady(()=>{if(p.status==="offline"){p.status="online"}else{p.status="offline";p.seen="16:40"}})}
+  render()}
+$("keys").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b)key(b.dataset.k)});
+$("acts").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b)act(b.dataset.a)});
+document.querySelector(".bar").addEventListener("click",ev=>{const b=ev.target.closest("button");if(!b)return;const k=b.parentNode.dataset.s;S[k]=b.dataset.v;
+  if(k==="room"){reset();settle();reveal()}else{st.menu=-1;st.ask=false;if(k==="off")st.offOpen=false;if(k==="find"){st.typing=false;st.f=""}settle();reveal()}render()});
+$("term").addEventListener("click",ev=>{const r=ev.target.closest("[data-t]");
+  if(st.ask){key("n");return}
+  if(!r){if(st.menu>=0){st.menu=-1;render()}return}
+  const[t,...q]=r.dataset.t.split(":"),k=q.join(":");st.note="";
+  if(t==="item"){run(items(who())[+k][2]);return render()}
+  if(st.menu>=0){st.menu=-1;return render()}
+  if(t==="open")openList();else if(t==="close"){closeList();st.tv=false}
+  else if(t==="topic"){if(!st.open&&!st.tv)showTopic()}
+  else{st.typing=false;if(st.sel===k)enter();else{st.sel=k;reveal()}}
+  render()});
+$("term").addEventListener("wheel",ev=>{if(st.tv){ev.preventDefault();return key(ev.deltaY>0?"j":"k")}if(!st.open||Math.abs(ev.deltaX)>Math.abs(ev.deltaY)||!ev.deltaY)return;ev.preventDefault();if(st.menu>=0||st.ask)return;
+  const R=rows(),{h}=geo();st.top+=ev.deltaY>0?2:-2;clamp(R);
+  const f=first(R,st.sel);if(f<st.top||f>=st.top+h){const v=R.slice(st.top,st.top+h).filter(r=>r.k);if(v.length)st.sel=(f<st.top?v[0]:v[v.length-1]).k}
+  render()},{passive:false});
+$("term").addEventListener("keydown",ev=>{if(ev.ctrlKey||ev.metaKey||ev.altKey)return;
+  const k={Escape:"Esc",ArrowUp:"Up",ArrowDown:"Down",PageUp:"PgUp",PageDown:"PgDn",Enter:"Enter",Backspace:"Backspace"}[ev.key]||(len(ev.key)===1?ev.key:"");if(k){ev.preventDefault();key(k)}});
+reset();settle();render();
+})();
+</script>
+</body>
+</html>
