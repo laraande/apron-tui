@@ -48,7 +48,10 @@ newerrow_test.go:52: j: no ▶ in view:
 - **F1** After a key that moves the selection, the newer row covers no row of
   the selected message where the message and the newer row fit in the pane
   together: the view goes one row further down, at once, as it does today
-  after the next update (planner, 2027-01-01).
+  after the next update (planner, 2027-01-01). The rows above the room's first
+  message (the day, and the "new messages" divider) do not count: where they
+  and the message do not fit but the message does, they scroll off, as many
+  rows as it takes (planner, 2027-01-01).
 - **F2** The next update, with nothing changed, moves nothing.
 - **F3** Unchanged: a message as tall as the pane or taller, whose last row the
   newer row may cover; a view at the room's end, which has no newer row; the row
@@ -91,6 +94,8 @@ newerrow_test.go:52: j: no ▶ in view:
 | C5 | `TestSelectionBigRoomBounded` passes unchanged, and in such a room, with newer messages, a `j` that lays the window out again stays within its bound | F4 | test |
 | C6 | A new scenario: in a screen of 6 rows, with newer messages below, `j` onto a one-line message after a long one shows it with `▶` above the newer row | F1 | hc fix-newer-row-hides-selection.hc |
 | C7 | The entry is gone, and the other entry has the decision | F1 | design |
+| C8 | The room's first message under the "new messages" divider, with newer messages below: all of it stands above the newer row, and in a pane of 4 rows its mark is in view | F1 | test |
+| C9 | The room's first message, held after an unfold, with the separator above it just filling the pane: its header keeps its screen row when newer messages come | F3 | test |
 
 ## Out of scope
 
@@ -101,5 +106,6 @@ newerrow_test.go:52: j: no ▶ in view:
 ## Stop and ask
 
 - A case where the mark can be kept in view only by moving the view more than
-  one row, or by changing what is selected.
+  one row (but for the rows above the first message, F1), or by changing what
+  is selected.
 - More than about 60 lines of product code, comments included.
