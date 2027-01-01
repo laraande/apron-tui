@@ -226,7 +226,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/738">#738</a></p><ul><li><b>Code review</b> (11 findings): ten fixed at once, one in a later round.</li><li><b>Security review</b> (1 finding): the same dropped message, fixed.</li><li><b>Spec review</b> (1 finding): the NOTES entry on <code>/prefs</code> did not say that it departs from the spec&#39;s rule on commands.</li><li><b>Re-check of those fixes</b> (1 finding): a comment in a hand-check scenario promised a step it did not have.</li><li><b>Second code review</b> (2 findings): a held <code>d</code> dropped one unsent message after another, and the text after a failed deletion led to deleting the message.</li><li><b>Last re-check</b> (3 findings): a held <code>d</code> still dropped a second message on a keyboard that waits longer than half a second before it repeats; the wait is now a second.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/741">#741</a></p><ul><li><b>Code review</b>, 8 findings, all fixed:</li><li><b>Security review</b>: no findings.</li><li><b>Re-check of the fixes</b>: no findings.</li><li><b>Second code review</b>, 5 findings, all fixed:</li><li><b>Last re-check</b>, 1 finding, fixed: a third test failed with that flag.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>121 runs: 107 passed, <span class="bad">2 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52431186767">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/52372444291">fix/forced-kitty-graphics</a>), 12 cancelled · median 3 min</dd>
+  <dt>CI</dt><dd>120 runs: 106 passed, <span class="bad">2 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52431186767">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/52372444291">fix/forced-kitty-graphics</a>), 12 cancelled · median 3 min</dd>
   <dt>CodeQL</dt><dd>120 runs: 120 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>24 runs: 24 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 48 min, longest 10 h 59 min (<a href="https://github.com/laraande/apron-tui/pull/705">#705</a>)</dd>
@@ -357,7 +357,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/624">#624</a></p><ul><li><b>Code review</b> (6 findings).</li><li><b>Security review</b>: no findings.</li><li><b>Re-check of those fixes</b> (3 low findings).</li><li><b>Second code review</b> (9 findings).</li><li><b>Last re-check</b>, of the fixes to those two: no findings.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>91 runs: 81 passed, <span class="bad">2 failed</span> (test (ubuntu-24.04-arm), test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51538640589">m3/link-labels-build</a>; ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51395635176">main</a>), 8 cancelled · median 6 min</dd>
-  <dt>CodeQL</dt><dd>90 runs: 90 passed · median 2 min</dd>
+  <dt>CodeQL</dt><dd>91 runs: 91 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>19 runs: 19 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 23 min, longest 8 h 6 min (<a href="https://github.com/laraande/apron-tui/pull/591">#591</a>)</dd>
  </dl>
@@ -385,7 +385,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/589">#589</a></p><ul><li><b>Code review</b>, ten findings.</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix; its one finding is the repeated ID above.</li><li><b>Re-check of those fixes</b>: one nit, on a backlog entry this PR no longer has.</li><li><b>Second code review</b>, nine findings:</li><li><b>Last re-check</b>, five findings; the maintainer chose what to fix:</li><li><b>After the reviews</b>: the fixes of that last re-check changed code in <code>internal/sanitize</code> and <code>internal/ui</code> and got no review of their own, only tests and the full checks.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/590">#590</a></p><ul><li><b>Code review (medium):</b> 14 findings, all fixed.</li><li><b>Private-data pass:</b> none.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>75 runs: 66 passed, <span class="bad">3 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51185249128">fix/debug-longer-member-name</a>; test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51151674003">main</a>; ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51125820413">main</a>), 6 cancelled · median 5 min</dd>
+  <dt>CI</dt><dd>76 runs: 67 passed, <span class="bad">3 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51185249128">fix/debug-longer-member-name</a>; test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51151674003">main</a>; ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51125820413">main</a>), 6 cancelled · median 5 min</dd>
   <dt>CodeQL</dt><dd>74 runs: 74 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>16 runs: 16 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 0 min, longest 17 h 25 min (<a href="https://github.com/laraande/apron-tui/pull/567">#567</a>)</dd>
@@ -468,8 +468,8 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/476">#476</a></p><ul><li><b>Code review (high)</b>, 7 findings:</li><li><b>Security review</b>: no findings.</li><li><b>Re-check of the fixes</b>, 1 finding: the help, the Preferences and the</li><li><b>Second code review (high)</b>, 7 findings:</li><li><b>Re-check of the last fixes</b>: no bugs.</li><li><b>Added after the reviews, at the maintainer&#39;s request</b> (the keys some</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/477">#477</a></p><ul><li><b>Security review:</b> no findings.</li><li><b>Code review:</b></li><li><b>Re-check of the fixes:</b> no bugs; one nit (a lone <code>·</code> after a line</li><li><b>Second code review:</b></li><li><b>Re-checks after the second review:</b> the first found text whose words</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>119 runs: 106 passed, <span class="bad">1 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50567159199">chore/handcheck-user-id</a>), 12 cancelled · median 4 min</dd>
-  <dt>CodeQL</dt><dd>118 runs: 118 passed · median 2 min</dd>
+  <dt>CI</dt><dd>118 runs: 105 passed, <span class="bad">1 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/50567159199">chore/handcheck-user-id</a>), 12 cancelled · median 4 min</dd>
+  <dt>CodeQL</dt><dd>117 runs: 117 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>25 runs: 25 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 40 min, longest 9 h 23 min (<a href="https://github.com/laraande/apron-tui/pull/433">#433</a>)</dd>
  </dl>
