@@ -2147,12 +2147,13 @@ undo](#deleting-and-undo) has the other deletions); at the start of the text it
 takes off an [attached file](#attaching-a-file-drop-or-paste).
 
 A long line breaks between words, where the same text would break in a message
-(after a hyphen too); a word wider than a row is split. Spaces at a break stay
-at the end of their row, and those that do not fit are not shown. `↑` and `↓`
-keep the column over shorter rows while you press only them; any other key, a
-paste, a click or the wheel, or a new terminal width starts from the cursor's
-column again. In a draft that holds text, `↑` stays on the first row, and `↓` on
-the last. In an empty input `↓` does nothing, and `↑` goes to the messages, or
+(after a hyphen too), except around tabs and a few rare characters, most of
+them invisible; a word wider than a row is split. Spaces at a break stay at the
+end of their row, and those that do not fit are not shown. `↑` and `↓` keep the
+column over shorter rows while you press only them; any other key, a paste, a
+click or the wheel, or a new terminal width starts from the cursor's column
+again. In a draft that holds text, `↑` stays on the first row, and `↓` on the
+last. In an empty input `↓` does nothing, and `↑` goes to the messages, or
 edits your newest one with `up_edits_last` in
 [Settings](CONFIGURATION.md#settings).
 
@@ -2161,7 +2162,7 @@ Further moves and deletions, for the input only:
 | Key | What it does |
 |---|---|
 | `Ctrl+A`, `Ctrl+E` | Start, end of the line you typed, however many rows it takes |
-| `Home`, `End` | Start, end of the row on screen. Where the line goes on in the next row, `End` stops before the row's last character |
+| `Home`, `End` | Start, end of the row on screen. Where the line goes on in the next row, `End` stops at the last character shown on the row, not after it (after it, if the row has room and an invisible character ends it) |
 | `Alt+←`, `Ctrl+←`, `Alt+B` | A word left |
 | `Alt+→`, `Ctrl+→`, `Alt+F` | A word right |
 | `Ctrl+W` | Deletes the spaces and line breaks before the cursor, then back to the next one. At the start of a line it joins the line above and takes its last word |

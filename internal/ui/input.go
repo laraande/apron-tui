@@ -698,86 +698,277 @@ func (m *Shell) nameTitleRoom() {
 // inputRow is one row of the input: the text of a line of the draft, or
 // of the part of a line that wraps, whether it starts the draft, and the
 // rune of the draft it starts at. The last hidden bytes of text are spaces
-// that do not fit on the row and are not drawn (M4.1c, B2).
+// (and characters among them that Line drops) that do not fit on the row
+// and are not drawn (M4.1c, B2). w is the cells a row has.
 type inputRow struct {
 	text   string
 	first  bool
 	off    int
 	hidden int
+	w      int
 }
 
 // drawn is the part of the row's text that the input draws.
 func (r inputRow) drawn() string { return r.text[:len(r.text)-r.hidden] }
 
-// cellRun measures the clusters of one row, left to right: a tab takes its
-// spaces from the row's start, and a mark with no base the ◌ Line draws it
-// on (dimRange).
+// cellRun measures the pieces of one row (inputUnits), left to right, each
+// as the row draws it: a tab takes its spaces from the row's start, and a
+// mark with no base the ◌ Line draws it on (dimRange).
 type cellRun struct {
-	w        int  // the cells so far
-	prev     rune // the rune drawn before the next cluster; -1 at the start
+	w        int // the cells so far
+	marks    sanitize.MarkRun
 	afterTab bool
 }
 
-func newCellRun() cellRun { return cellRun{prev: -1} }
-
-// cells is the cells cluster c, of width own, takes next.
-func (r cellRun) cells(c string, own int) int {
+// cells is the cells piece u, the draft's text c, takes next.
+func (r cellRun) cells(c string, u inputCluster) int {
 	if c == "\t" {
 		// A loaded tab (F3): spaces to the next stop.
 		return tabWidth(r.w)
 	}
-	if r.afterTab {
-		// Drawn after the tab's last space, which a mark joins.
-		own = sanitize.StringWidth(" "+c) - 1
+	if u.trimmed {
+		return 0
 	}
-	return drawnWidth(r.prev, c, own)
+	d := lineDrawn(based(c, &r.marks))
+	if d == c && !r.afterTab && !u.beforeTab {
+		return u.width
+	}
+	return besideTabs(d, r.afterTab, u.beforeTab)
+}
+
+// besideTabs is the cells of s drawn after a tab's last space, which a mark
+// joins, or before a tab's first, which a letter such as U+0D4E joins.
+func besideTabs(s string, after, before bool) int {
+	n := 0
+	if after {
+		s, n = " "+s, 1
+	}
+	if before {
+		s, n = s+" ", n+1
+	}
+	return sanitize.StringWidth(s) - n
 }
 
 // add puts cluster c, of cw cells, on the row.
 func (r *cellRun) add(c string, cw int) {
-	based(c, &r.prev)
+	based(c, &r.marks)
 	r.afterTab = c == "\t"
 	r.w += cw
 }
 
-// inputCluster is a cluster of a line of the draft: the byte and the rune
-// it ends before, its own width, and whether the line may break after it.
+// inputCluster is a piece of a line of the draft that the input draws as
+// one (inputUnits): the byte and the rune it ends before, its own width, and
+// whether the line may break after it.
 type inputCluster struct {
 	end, runes, width int
 	brk, space        bool
+	stays             bool // no space, but drawn as one: it starts a row
+	trimmed           bool // Line drops it at the line's end
+	undrawn           bool // none of it is drawn in l
+	beforeTab         bool // a tab is drawn right after it
+	last              bool // the row ends after it (rowUnits)
+	// Of a piece that joins several of the draft's clusters: its text as
+	// drawn, and where the clusters end.
+	drawn string
+	stops []inputStop
+}
+
+// inputStop is where a cluster of the draft ends in a piece that joins
+// several, counted from the piece's start: the byte and the rune, the byte
+// in the piece as drawn, and the cell where the drawn cluster around that
+// starts, new if no place before it shows that one.
+type inputStop struct {
+	end, runes, at, cell int
+	new                  bool
+}
+
+// lineDrawn is s as Line draws it inside a row (sanitize.LineRune), a tab
+// kept: the row draws tabs itself (expandTabs).
+func lineDrawn(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\t' {
+			return r
+		}
+		if d, ok := sanitize.LineRune(r); ok {
+			return d
+		}
+		return -1
+	}, s)
+}
+
+// inputUnits splits l, a line of the draft or a row's text, into the pieces
+// the input draws: its clusters, those that are drawn as one joined (two
+// flag letters with a U+FEFF between them). A character that is not drawn
+// stays in the draft's cluster, or is a piece of no cells.
+func inputUnits(l string) []inputCluster {
+	var cl []inputCluster
+	end, runes := 0, 0
+	sanitize.Clusters(l, func(c string, own int) bool {
+		end += len(c)
+		runes += utf8.RuneCountInString(c)
+		cl = append(cl, inputCluster{end: end, runes: runes, width: own, space: c == " "})
+		return true
+	})
+	if lineDrawn(based(l, &sanitize.MarkRun{})) == l && sanitize.LineTrim(l) == l {
+		brk := render.LineBreaks(l)
+		for i := range cl {
+			cl[i].brk = brk[cl[i].end]
+			cl[i].beforeTab = strings.HasPrefix(l[cl[i].end:], "\t")
+		}
+		return cl
+	}
+	// drawn is the line as drawn, plain the same without the ◌s, by which
+	// it breaks. at[i] is where cluster i ends in each.
+	var drawn, plain strings.Builder
+	at := make([][2]int, len(cl))
+	var marks sanitize.MarkRun
+	from := 0
+	for i, c := range cl {
+		drawn.WriteString(lineDrawn(based(l[from:c.end], &marks)))
+		plain.WriteString(lineDrawn(l[from:c.end]))
+		at[i], from = [2]int{drawn.Len(), plain.Len()}, c.end
+	}
+	d := drawn.String()
+	kept := len(sanitize.LineTrim(d))
+	// cells[i] is the cells of d[:i] where a drawn cluster ends at byte i,
+	// else -1; what Line drops is apart, of no cells.
+	cells := make([]int, len(d)+1)
+	n, w := 0, 0
+	sanitize.Clusters(d[:kept], func(c string, cw int) bool {
+		for i := 1; i < len(c); i++ {
+			cells[n+i] = -1
+		}
+		n, w = n+len(c), w+cw
+		cells[n] = w
+		return true
+	})
+	for i := kept; i < len(cells); i++ {
+		cells[i] = w
+	}
+	brk := render.LineBreaks(plain.String())
+	units := cl[:0]
+	from, runes = 0, 0
+	// In d: the piece's first byte, the last drawn cluster's, and how far
+	// cells is read.
+	start, cover, seen := 0, 0, 0
+	var stops []inputStop
+	for i, c := range cl {
+		to, was := at[i][0], cover
+		for ; seen < to; seen++ {
+			if cells[seen+1] >= 0 {
+				cover = seen + 1
+			}
+		}
+		stop := inputStop{end: c.end - from, runes: c.runes - runes, at: to - start, cell: cells[cover] - cells[start], new: cover > was}
+		if cover < to && i+1 < len(cl) {
+			stops = append(stops, stop)
+			continue
+		}
+		src, seg := l[from:c.end], d[start:to]
+		c.width = sanitize.StringWidth(src)
+		c.space = seg == " " && strings.HasSuffix(src, " ") // a mark may be before it
+		c.brk = brk[at[i][1]]
+		c.stays = !c.space && strings.HasPrefix(seg, " ") && !strings.HasPrefix(src, " ") && src[0] != '\t'
+		c.trimmed = start >= kept && to > start
+		c.undrawn = seg == "" || c.trimmed
+		c.beforeTab = strings.HasPrefix(d[to:], "\t")
+		if stops != nil {
+			c.width = cells[to] - cells[start]
+			c.drawn, c.stops, stops = seg, append(stops, stop), nil
+		}
+		units = append(units, c)
+		from, runes, start = c.end, c.runes, to
+	}
+	return units
+}
+
+// rowUnits is inputUnits of l, a line of the draft, for rows of w cells,
+// and how many characters it measured again for that. A joined piece wider
+// than a row (a run of flags paired anew) is cut between the draft's
+// clusters into parts that fit, each the last of its row: drawn apart, they
+// pair anew.
+func rowUnits(l string, w int) (out []inputCluster, measured int) {
+	from, runes := 0, 0
+	for _, u := range inputUnits(l) {
+		if u.stops == nil || u.width <= w {
+			out = append(out, u)
+			from, runes = u.end, u.runes
+			continue
+		}
+		var part inputStop // where the last part ends
+		for i := 0; i < len(u.stops); {
+			// The part takes the drawn clusters that fit, one at least, and
+			// so each is measured here for two parts or three.
+			fit, cells := part.at, 0
+			sanitize.Clusters(u.drawn[part.at:], func(c string, cw int) bool {
+				measured += utf8.RuneCountInString(c)
+				cells += cw
+				if cells > w && fit > part.at {
+					return false
+				}
+				fit += len(c)
+				return cells <= w
+			})
+			start := part
+			for part, i = u.stops[i], i+1; i < len(u.stops) && u.stops[i].at <= fit; i++ {
+				part = u.stops[i]
+			}
+			src := l[from+start.end : from+part.end]
+			measured += utf8.RuneCountInString(src)
+			for _, p := range inputUnits(src) {
+				p.end, p.runes = p.end+from+start.end, p.runes+runes+start.runes
+				out = append(out, p)
+			}
+			out[len(out)-1].last = true
+		}
+		// What follows stays with the last part, but for a flag letter,
+		// which would pair with it.
+		next := strings.TrimLeftFunc(l[u.end:], notDrawn)
+		r, _ := utf8.DecodeRuneInString(next)
+		t := &out[len(out)-1]
+		t.brk, t.beforeTab, t.last = u.brk, u.beforeTab, unicode.Is(unicode.Regional_Indicator, r)
+		from, runes = u.end, u.runes
+	}
+	return out, measured
+}
+
+// notDrawn reports that Line drops r wherever it is.
+func notDrawn(r rune) bool {
+	_, ok := sanitize.LineRune(r)
+	return !ok
 }
 
 // inputLayout wraps the draft into rows of at most w cells, and gives the
 // cursor's row and column. A line break starts a row. A line breaks where
-// the message pane would break it (render.LineBreaks; M4.1c, B1): a word
+// the message pane would break the text drawn here (render.LineBreaks;
+// M4.1c, B1; docs/DESIGN.md §8.2, "The rows", has the exceptions): a word
 // that does not fit moves whole to the next row, and one wider than a row
 // is split. The spaces at a break stay on the row before it, and those
-// that do not fit there are not drawn (B2); a cursor before one of them is
+// that do not fit there are not drawn (B2), a character that Line drops
+// staying with them; a cursor before one of them is
 // on the row's last cell, and one at the end of a full row at the start of
 // the next (B3). A cluster wider than w, or a tab (4 cells at a row's
 // start) when w is under 4, is alone on its row, past w; the shell's least
-// width keeps both out of reach.
+// width keeps both out of reach. A longer piece is cut (rowUnits). Cells,
+// rows and the cursor's place are of the text as drawn (inputUnits), in
+// which U+2028 and U+2029 are a space that takes a cell like any character.
 func inputLayout(draft []rune, pos, w int) (rows []inputRow, cr, cc int) {
 	rows, cr, cc, _ = measuredLayout(draft, pos, w)
 	return rows, cr, cc
 }
 
-// measuredLayout is inputLayout, and how many times it measured a cluster
-// on a row: a few times each, whatever the text (TestInputLayoutWork).
+// measuredLayout is inputLayout, and how many characters it measured to make
+// the rows: each a few times, whatever the text (TestInputLayoutWork).
 func measuredLayout(draft []rune, pos, w int) (rows []inputRow, cr, cc, measured int) {
 	w = max(w, 1)
 	off := 0 // the rune the line starts at
-	var cl []inputCluster
 	for l := range strings.SplitSeq(string(draft), "\n") {
-		cl = cl[:0]
-		brk := render.LineBreaks(l)
-		end, runes := 0, 0
-		sanitize.Clusters(l, func(c string, own int) bool {
-			end += len(c)
-			runes += utf8.RuneCountInString(c)
-			cl = append(cl, inputCluster{end: end, runes: runes, width: own, brk: brk[end], space: c == " "})
-			return true
-		})
+		cl, again := rowUnits(l, w)
+		measured += again
+		runes := 0
+		if len(cl) > 0 {
+			runes = cl[len(cl)-1].runes
+		}
 		// startOf is the byte and the rune cluster i starts at.
 		startOf := func(i int) (int, int) {
 			if i == 0 {
@@ -786,51 +977,58 @@ func measuredLayout(draft []rune, pos, w int) (rows []inputRow, cr, cc, measured
 			return cl[i-1].end, cl[i-1].runes
 		}
 		for start := 0; ; {
-			run := newCellRun()
+			var run cellRun
 			cut, last := len(cl), -1   // last: the last cluster to break after
-			hidden, lastHidden := 0, 0 // spaces that do not fit, and up to last
-			curAt, curCell := -1, 0    // the cluster the cursor is in, and its cell
+			hidden, lastHidden := 0, 0 // bytes of spaces that do not fit, and up to last
 			for i := start; i < len(cl); i++ {
 				c := cl[i]
-				byteAt, runeAt := startOf(i)
+				byteAt, _ := startOf(i)
 				text := l[byteAt:c.end]
-				cw := run.cells(text, c.width)
-				measured++
+				cw := run.cells(text, c)
+				measured += utf8.RuneCountInString(text)
 				if run.w+cw > w && run.w > 0 {
-					if !c.space {
+					// Past the row only spaces that do not fit are before a
+					// piece not drawn: it stays with them.
+					if !c.space && lineDrawn(text) != "" {
 						cut = i
 						// A tab that does not fit starts the next row, and
 						// the text after it follows there. No line breaks
 						// before a tab (LB21), but the word before it
 						// fitted and stays (M4.1c, B2).
-						if last >= start && text != "\t" {
+						// A U+2028 that does not fit does as a tab.
+						if last >= start && text != "\t" && !c.stays {
 							cut, hidden = last+1, lastHidden
 						}
 						break
 					}
-					hidden++
-				}
-				// In a cluster, the cursor shows where it starts: an insert
-				// can join clusters, such as a ZWJ before an emoji.
-				if off+runeAt <= pos && pos < off+c.runes {
-					curAt, curCell = i, run.w
+					hidden += len(text)
 				}
 				run.add(text, cw)
 				if c.brk {
 					last, lastHidden = i, hidden
 				}
+				if c.last {
+					cut = i + 1
+					break
+				}
 			}
 			from, runeAt := startOf(start)
-			to, _ := startOf(cut)
-			rows = append(rows, inputRow{text: l[from:to], first: len(rows) == 0, off: off + runeAt, hidden: hidden})
-			if curAt >= 0 && curAt < cut {
-				cr, cc = len(rows)-1, min(curCell, w-1)
+			to, runeTo := startOf(cut)
+			rows = append(rows, inputRow{text: l[from:to], first: len(rows) == 0, off: off + runeAt, hidden: hidden, w: w})
+			if off+runeAt <= pos && pos < off+runeTo {
+				cr, cc = len(rows)-1, 0
+				places, _ := rows[cr].places()
+				for _, p := range places {
+					if p.rune <= pos {
+						cc = min(p.cell, w-1)
+					}
+				}
 			}
 			if cut == len(cl) {
 				if pos == off+runes {
 					cr, cc = len(rows)-1, run.w
 					if run.w >= w {
-						rows = append(rows, inputRow{off: off + runes})
+						rows = append(rows, inputRow{off: off + runes, w: w})
 						cr, cc = len(rows)-1, 0
 					}
 				}
@@ -843,77 +1041,97 @@ func measuredLayout(draft []rune, pos, w int) (rows []inputRow, cr, cc, measured
 	return rows, cr, cc, measured
 }
 
+// inputPlace is a place on a row between two of the draft's clusters: the
+// rune of the draft, and the cell where the cursor shows there. That is
+// where the drawn cluster around the place starts: an insert can join
+// clusters, such as a ZWJ before an emoji. It is new if no place before it
+// shows at that cluster.
+type inputPlace struct {
+	rune, cell int
+	new        bool
+}
+
+// places are the places of row r, but for its end, and the row's cells: the
+// one source of where the cursor, a tap, Home and End go.
+func (r inputRow) places() (out []inputPlace, cells int) {
+	run, from := cellRun{}, 0
+	at := inputPlace{r.off, 0, true}
+	for _, u := range inputUnits(r.text) {
+		out = append(out, at)
+		for _, s := range u.stops[:max(len(u.stops)-1, 0)] {
+			out = append(out, inputPlace{at.rune + s.runes, at.cell + s.cell, s.new})
+		}
+		c := r.text[from:u.end]
+		run.add(c, run.cells(c, u))
+		from, at = u.end, inputPlace{r.off + u.runes, run.w, !u.undrawn}
+	}
+	return out, run.w
+}
+
 // rowEnds are the runes of the draft where row k starts and ends: where
 // Home and End go there (M4.1b, B2). Where the line goes on in the next
-// row, the end is before the row's last cluster, since the place after it
-// is drawn there.
+// row, the place after the row's text is drawn there: the end is the last
+// place a tap gives, before the last character drawn or a space after it
+// that does not fit. On a row with room left that ends in characters of no
+// cells, dropped by Line (U+FEFF) or kept (U+200B), it is after the last
+// that takes a cell, and before the last of those.
 func rowEnds(rows []inputRow, k int) (start, end int) {
-	start = rows[k].off
-	end = start + utf8.RuneCountInString(rows[k].text)
+	r := rows[k]
+	end = r.off + utf8.RuneCountInString(r.text)
 	if k+1 < len(rows) && rows[k+1].off == end { // else a \n is between
-		last := 0
-		sanitize.Clusters(rows[k].text, func(c string, _ int) bool {
-			last = utf8.RuneCountInString(c)
-			return true
-		})
-		end -= last
+		places, cells := r.places()
+		for _, p := range places {
+			if p.new && p.cell < max(cells, r.w) {
+				end = p.rune
+			}
+		}
 	}
-	return start, end
+	return r.off, end
 }
 
 // rowPlace is the rune of the draft that cell col of row k stands for: the
-// start of the cluster that covers it, and past the row's text where End
-// goes there (M4.1c, B6, B7). A col before the text is the row's start.
+// first place that shows at the character drawn there (where the cursor can
+// stand at none that does, the nearest one before it), and past the row's
+// text where End goes there (M4.1c, B6, B7). A col before the text is the
+// row's start.
 func rowPlace(rows []inputRow, k, col int) int {
-	if col < 0 {
-		return rows[k].off
+	places, cells := rows[k].places()
+	if col >= cells {
+		_, end := rowEnds(rows, k)
+		return end
 	}
-	run, at, found := newCellRun(), rows[k].off, false
-	sanitize.Clusters(rows[k].text, func(c string, own int) bool {
-		cw := run.cells(c, own)
-		if col < run.w+cw {
-			found = true
-			return false
+	at := rows[k].off
+	for _, p := range places {
+		if p.new && p.cell <= col {
+			at = p.rune
 		}
-		run.add(c, cw)
-		at += utf8.RuneCountInString(c)
-		return true
-	})
-	if found {
-		return at
 	}
-	_, end := rowEnds(rows, k)
-	return end
+	return at
 }
 
-// drawnWidth is the cells cluster c, of width own, takes on the input's
-// row after the rune prev (-1 at the row's start): with the ◌ the row draws
-// a mark with no base on (dimRange; a load adds none to the draft, N177).
-func drawnWidth(prev rune, c string, own int) int {
-	if b := based(c, &prev); len(b) != len(c) {
-		return sanitize.StringWidth(b)
-	}
-	return own
-}
-
-// based is s with U+25CC before each code point that has no base by
-// sanitize.NeedsBase, *prev being the rune drawn before s (-1 at a row's
-// start); *prev moves to s's last rune, a tab counting as the spaces it is
-// drawn as. The input draws its rows so, rather than leave the ◌ to Line,
+// based is s with U+25CC before each code point that has no base and
+// without the marks past sanitize.MaxMarks, m being what the row draws
+// before s; m moves past s, a tab counting as the spaces it is drawn as.
+// The input draws its rows so, rather than leave the ◌ to Line,
 // for Line puts it only by the rune before it in one string, and drops a
 // ZWJ at a string's end, before it would put it.
-func based(s string, prev *rune) string {
+func based(s string, m *sanitize.MarkRun) string {
 	var b strings.Builder
-	last := 0 // s[:last] is in b
+	last := 0 // s[:last] is in b, but for the marks dropped
 	for i, r := range s {
-		if sanitize.NeedsBase(*prev, r) {
+		if r == '\t' {
+			r = ' '
+		}
+		dot, keep := m.Next(r)
+		if dot || !keep {
 			b.WriteString(s[last:i])
-			b.WriteRune('\u25CC')
 			last = i
 		}
-		*prev = r
-		if r == '\t' {
-			*prev = ' '
+		if dot {
+			b.WriteRune('\u25CC')
+		}
+		if !keep {
+			last += utf8.RuneLen(r)
 		}
 	}
 	if last == 0 && b.Len() == 0 {
@@ -929,26 +1147,19 @@ func tabWidth(col int) int { return render.TabStop - col%render.TabStop }
 
 // expandTabs is seg with each tab as spaces to the next stop, the row's
 // column being *col where seg starts; *col moves to where it ends. The
-// tab is never written to the terminal.
-func expandTabs(seg string, col *int) string {
-	if !strings.Contains(seg, "\t") {
-		*col += sanitize.StringWidth(seg)
-		return seg
-	}
+// tab is never written to the terminal. seg is as lineDrawn leaves it, and
+// before says that the row has a tab right after it.
+func expandTabs(seg string, col *int, before bool) string {
 	var b strings.Builder
-	for i, part := range strings.Split(seg, "\t") {
+	parts := strings.Split(seg, "\t")
+	for i, part := range parts {
 		if i > 0 {
 			n := tabWidth(*col)
 			b.WriteString(strings.Repeat(" ", n))
 			*col += n
 		}
 		b.WriteString(part)
-		if i > 0 {
-			// After the spaces: a mark at part's start joins the last.
-			*col += sanitize.StringWidth(" "+part) - 1
-		} else {
-			*col += sanitize.StringWidth(part)
-		}
+		*col += besideTabs(part, i > 0, i+1 < len(parts) || before)
 	}
 	return b.String()
 }
@@ -1069,29 +1280,31 @@ func (m *Shell) inputLines(w, h int) ([]line, int, int) {
 // are 0 and the row is plain. The runes of spans, sorted, are drawn in the
 // mention style (slice M3.3a1, B7), unless they are faint. A style
 // starts or ends only before a rune that doesn't attach (a mark takes its
-// base's style), and never inside a cluster.
+// base's style), and never inside a piece drawn as one (inputUnits).
 func dimRange(r inputRow, from, to int, spans []runSpan) line {
 	text := r.drawn() // the spaces past the row cost nothing (M4.1c, B2)
 	rs := []rune(text)
 	var l line
-	start, cur, col, prev := 0, stPlain, 0, rune(-1)
+	start, cur, col := 0, stPlain, 0
+	var marks sanitize.MarkRun
 	flush := func(end int) {
 		if end > start {
 			// As inputLayout measures it: the ◌s, then the tabs.
-			seg := expandTabs(based(string(rs[start:end]), &prev), &col)
+			next := end
+			for next < len(rs) && notDrawn(rs[next]) {
+				next++
+			}
+			tab := next < len(rs) && rs[next] == '\t'
+			seg := expandTabs(lineDrawn(based(string(rs[start:end]), &marks)), &col, tab)
 			l = append(l, sp(sanitize.Line(seg), cur))
 		}
 		start = end
 	}
-	starts := make([]bool, len(rs)) // starts[i]: a cluster starts at rune i
-	n := 0
-	sanitize.Clusters(text, func(c string, _ int) bool {
-		if n < len(starts) {
-			starts[n] = true
-		}
-		n += utf8.RuneCountInString(c)
-		return true
-	})
+	starts := make([]bool, len(rs)+1) // starts[i]: a piece starts at rune i
+	starts[0] = true
+	for _, u := range inputUnits(text) {
+		starts[u.runes] = true
+	}
 	// k is the first span that may reach the row.
 	k := sort.Search(len(spans), func(i int) bool { return spans[i].to > r.off })
 	for i := range rs {
@@ -1108,11 +1321,15 @@ func dimRange(r inputRow, from, to int, spans []runSpan) line {
 				st = stPing
 			}
 		}
-		// A style changes only where a cluster starts with a rune that
+		// A style changes only where a piece starts with a rune that
 		// doesn't attach: drawn apart, the halves of a cluster can take
 		// more cells than it, and Line would put a ◌ before a mark at a
 		// segment's start, a cell inputLayout doesn't count where based()
-		// needs none (a mark after a tab).
+		// needs none (a mark after a tab). What a piece starts with and
+		// Line drops may be apart from the rest (a mark before an @).
+		if starts[i] && notDrawn(rs[i]) {
+			starts[i+1] = true
+		}
 		if st != cur && (i == 0 || starts[i] && !sanitize.NeedsBase(-1, rs[i])) {
 			flush(i)
 			cur = st

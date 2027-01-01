@@ -4523,16 +4523,19 @@ menu alone. `Delete` counts as a key that every terminal sends.
   since, or before its return is taken, does nothing: it was the editor's.
 
   **The rows** (slice M4.1c, `docs/briefs/M4.1c.md`). A line breaks where the
-  message pane would break the same text at the same width (`render`'s rule, UAX
-  #14, shared: also after a hyphen; a text with tabs or with marks that have no
-  base is measured the input's own way), and a word wider than a row is split at
-  the last cell that fits. The spaces at a break stay on the row before it, and
-  those that do not fit there are not drawn, with no `…`, nor do they start a
-  row. Only the plain space does this: a tab that does not fit goes to the next
-  row without the word before it, the text after it follows on that row, and a
-  line may break after it. A cursor before a space that is not drawn shows on
-  the row's last cell; at the end of a line whose row is full, its spaces
-  counted, it shows at the start of the next, empty row.
+  message pane would break the same text at the same width (`render`'s rule,
+  UAX #14, shared: also after a hyphen) where both draw the text alike. A text
+  with tabs, marks that have no base, a U+2028 or U+2029 (a line break in a
+  message), characters drawn as one across one not drawn (two flag letters), or
+  a character dropped at a line's end is measured the input's own way. A word
+  wider than a row is split at the last cell that fits. The spaces at a break
+  stay on the row before it, and those that do not fit there are not drawn,
+  with no `…`, nor do they start a row; a character that is not drawn (U+FEFF)
+  stays with them. Only the plain space does this: a tab that does not fit goes
+  to the next row without the word before it, the text after it follows on that
+  row, and a line may break after it. A cursor before a space that is not drawn
+  shows on the row's last cell; at the end of a line whose row is full, its
+  spaces counted, it shows at the start of the next, empty row.
 
   `Up` and `Down` in a draft that holds text move to the row above or below,
   of the same line or another; on the first row `Up` stays, and on the last
@@ -4554,9 +4557,12 @@ menu alone. `Delete` counts as a key that every terminal sends.
   `Ctrl+E` go to the start and end of the line typed (screen's prefix is
   `Ctrl+A`: there it is `Ctrl+A` then `a`, or `Home`), `Home` and `End`
   to those of the row on screen the cursor is drawn on (on a row the line
-  goes on from, `End` stops before its last character). A word left or
-  right goes to the start or end of a run of letters and digits, across
-  line breaks; `Alt+Backspace` deletes back to where a word left goes, `Ctrl+W`
+  goes on from, `End` stops before the last character drawn, or the last
+  space that does not fit; where the row has room left and ends in characters
+  that take no cell, such as U+FEFF or U+200B, it stops after the last that
+  takes one, and not after all of those). A word left or right goes to the
+  start or end of a run of letters and digits, across line breaks;
+  `Alt+Backspace` deletes back to where a word left goes, `Ctrl+W`
   the spaces and line breaks before the cursor and then back to the next one,
   and `Delete` the cluster after the cursor, a line break too. A move never
   stops inside a cluster. These edit also where there is nothing to do, so
@@ -4567,7 +4573,20 @@ menu alone. `Delete` counts as a key that every terminal sends.
   text keeps `\n` and drops other control characters and the bidirectional
   controls; a tab is a space (S-M11, §9.1), but a tab that an edit loads (`e`)
   stays a tab, drawn as spaces to the next stop of 4 columns counted from the
-  start of its row, the cursor stepping over it as one character (N177). Enter
+  start of its row, the cursor stepping over it as one character (N177). The
+  prepended concatenation marks (U+0600 and its kind), U+FEFF, U+2028 and
+  U+2029 stay in a typed or pasted draft and are sent as typed; the text an
+  edit loads (`e`) has none of them (`sanitize.Load`, N177). The input draws
+  them as `sanitize.Line` does, the marks and U+FEFF not at all and the other
+  two as a space, except that a combining mark after a mark or U+FEFF stands on
+  a ◌, not on the letter before. It places the cursor, a tap and the rows'
+  breaks by what is drawn: the cursor shows where the drawn character around
+  its place starts, and a tap gives the first place that shows there, or,
+  where the cursor can stand at none that does, the nearest one before it.
+  Characters drawn as one across one not drawn (two flag letters) stay on one
+  row, a run of flags so paired anew that is longer than a row being cut into
+  rows between the draft's characters, and a U+2028 or U+2029 that does not fit
+  at a row's end starts the next row. Enter
   sends the draft through the outbox (§5.4) with `format: "markdown"` and,
   until M3's completion, no `mentions`; line breaks at its end are dropped,
   and a draft of spaces and line breaks sends nothing. A line that starts with

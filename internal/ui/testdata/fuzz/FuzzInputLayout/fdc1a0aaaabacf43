@@ -1,0 +1,4 @@
+go test fuzz v1
+string("0\u2028\u200d")
+byte('p')
+byte('\x1a')

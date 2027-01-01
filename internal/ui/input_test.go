@@ -470,14 +470,21 @@ func TestInputGolden(t *testing.T) {
 
 // FuzzInputLayout: whatever is typed or pasted, and whatever a failed
 // post brings back (S-M11), the draft holds no control character but \n
-// and no bidirectional control, every row fits its width, and the cursor
-// is on a row, within it.
+// and no bidirectional control, every row fits its width as drawn, and the
+// cursor is on a row, within it, where the drawn character it is in or
+// before starts; a tap there agrees, and End (placesAsDrawn).
 func FuzzInputLayout(f *testing.F) {
 	for _, s := range []string{"", "hello", "a\r\nb\rc\n", "\x1b[2J\u202e\u009b\t", "\U0001F468\u200d\U0001F469\u200d\U0001F467中文", strings.Repeat("中", 50) + "\n\n", "\u0301\u0301e\u0301"} {
 		f.Add(s, uint8(10), uint8(3))
 	}
 	f.Add("abcd efgh    ij", uint8(2), uint8(4))
 	f.Add("\U0001F3FC0 00", uint8(1), uint8(0)) // a skin tone alone
+	// Marks that are not drawn, U+2028 and U+FEFF (fix-arabic-sign-cursor-cell).
+	for _, s := range []string{"ab\u06dd12 \u060034", "ab\u2028cd\u2028ef", "\U0001F1FA\uFEFF\U0001F1F8 a\uFEFF\u0301", "\U0001F468\u200d\u06dd\U0001F469\u2029\u0301 \u0d4e",
+		"\U0001F1FA\uFEFF" + strings.Repeat("\U0001F1FA", 12), "abcd  \uFEFF  ef", "abcd\u2028ef"} {
+		f.Add(s, uint8(2), uint8(3))
+		f.Add(s, uint8(30), uint8(5))
+	}
 	f.Fuzz(func(t *testing.T, s string, w, at uint8) {
 		width := int(w)%80 + 2
 		m := NewShell(oneServer(), Options{})
@@ -497,22 +504,109 @@ func FuzzInputLayout(f *testing.F) {
 			t.Fatalf("%q w %d: %s", s, width, err)
 		}
 		for _, r := range rows {
-			// Over the width both as text and as drawn: a skin tone with no
-			// base draws fewer cells than its text (it is on a ◌), and some
-			// typed characters draw more than the layout counts
-			// (docs/backlog/bugs/, "An Arabic number sign in the draft").
-			n := min(sanitize.StringWidth(r.drawn()), dimRange(r, 0, 0, nil).width())
-			if n > width && utf8.RuneCountInString(r.drawn()) > 1 {
+			if n := dimRange(r, 0, 0, nil).width(); n > width && drawnClusters(r) > 1 {
 				t.Fatalf("%q w %d: row %q draws %d cells", s, width, r.text, n)
 			}
+		}
+		rows, _, _ = inputLayout(m.draft, -1, width)
+		if err := placesAsDrawn(m.draft, b, rows, min(cr, len(rows)-1), width); err != "" {
+			t.Fatalf("%q w %d: %s", s, width, err)
+		}
+		if len(b) > 200 {
+			return
+		}
+		// Through the draft, the cursor never goes back.
+		lr, lc := 0, 0
+		for _, p := range b {
+			_, cr, cc := inputLayout(m.draft, p, width)
+			if cr < lr || cr == lr && cc < lc {
+				t.Fatalf("%q w %d: cursor at %d,%d for rune %d, after %d,%d", s, width, cr, cc, p, lr, lc)
+			}
+			lr, lc = cr, cc
 		}
 	})
 }
 
+// placesAsDrawn says what is wrong with the places of row k, "" for nothing
+// (F3). The cursor before each of bounds shows where the drawn cluster that
+// covers the place starts, by the drawn row alone; a tap on a cluster gives
+// the first place that shows there, or where none does the one before; End
+// is the last of those places. The draft holds no tab.
+func placesAsDrawn(draft []rune, bounds []int, rows []inputRow, k, width int) string {
+	r := rows[k]
+	text := []rune(r.text)
+	if len(text) > 300 {
+		return "" // a row of spaces not drawn
+	}
+	whole := drawnText(inputRow{text: r.text})
+	starts, cells := []int{0}, []int{0} // of the drawn clusters, and the end
+	sanitize.Clusters(whole, func(c string, w int) bool {
+		starts = append(starts, starts[len(starts)-1]+len(c))
+		cells = append(cells, cells[len(cells)-1]+w)
+		return true
+	})
+	first := map[int]int{} // the first place in each cluster
+	far := 0               // the last cluster End may be at
+	for _, p := range bounds {
+		if p < r.off || p >= r.off+len(text) {
+			continue
+		}
+		// The x keeps what is dropped only at a row's end.
+		before := strings.TrimSuffix(drawnText(inputRow{text: string(text[:p-r.off]) + "x"}), "x")
+		i := len(starts) - 1
+		for starts[i] > len(before) {
+			i--
+		}
+		if _, ok := first[i]; !ok {
+			first[i] = p
+		}
+		want := min(cells[i], width-1)
+		if _, cr, cc := inputLayout(draft, p, width); cr != k || cc != want {
+			return fmt.Sprintf("rune %d shows at %d,%d, not %d,%d", p, cr, cc, k, want)
+		}
+		if cells[i] < max(cells[len(cells)-1], width) { // else the row is full, and nothing is drawn after it
+			far = i
+		}
+	}
+	for x := range min(cells[len(cells)-1], width) {
+		i := len(cells) - 1
+		for cells[i] > x {
+			i--
+		}
+		for {
+			if _, ok := first[i]; ok {
+				break
+			}
+			i--
+		}
+		if got := rowPlace(rows, k, x); got != first[i] {
+			return fmt.Sprintf("a tap on %d,%d gives rune %d, not %d", k, x, got, first[i])
+		}
+	}
+	if _, end := rowEnds(rows, k); k+1 < len(rows) && rows[k+1].off == r.off+len(text) && end != first[far] {
+		return fmt.Sprintf("End of row %d at rune %d, not %d", k, end, first[far])
+	}
+	return ""
+}
+
+// drawnClusters is how many grapheme clusters with cells row r draws: one
+// alone may be wider than the row.
+func drawnClusters(r inputRow) int {
+	n := 0
+	sanitize.Clusters(drawnText(r), func(_ string, w int) bool {
+		if w > 0 {
+			n++
+		}
+		return true
+	})
+	return n
+}
+
 // wholeRows says what is wrong with rows as draft's, "" for nothing: every
 // character is in exactly one row, each row starting where the one before
-// it ends or after a line break, and what a row leaves out is spaces
-// (M4.1c, B2).
+// it ends or after a line break, and what a row leaves out is the space
+// bar's spaces, and characters not drawn (M4.1c, B2; F4 of
+// fix-arabic-sign-cursor-cell).
 func wholeRows(rows []inputRow, draft []rune) string {
 	var all strings.Builder
 	next := 0
@@ -526,7 +620,7 @@ func wholeRows(rows []inputRow, draft []rune) string {
 		}
 		all.WriteString(r.text)
 		next += utf8.RuneCountInString(r.text)
-		if rest := r.text[len(r.drawn()):]; strings.Trim(rest, " ") != "" {
+		if rest := r.text[len(r.drawn()):]; strings.Trim(lineDrawn(rest), " ") != "" || strings.ContainsAny(rest, "\u2028\u2029") {
 			return fmt.Sprintf("row %q leaves out %q", r.text, rest)
 		}
 	}
