@@ -6,9 +6,15 @@ import (
 	"slices"
 )
 
-// maxRemoved bounds the removed accounts the store remembers: past it the
-// oldest is forgotten, and a stale page could bring its records back.
+// maxRemoved bounds the removed accounts the store remembers, and as many of
+// their earlier user_ids: past it one is forgotten, and a stale page could
+// bring its records back.
 const maxRemoved = 1024
+
+// maxRemovedBytes bounds the bytes of all those user_ids together: past it
+// the earlier ones are forgotten first, and one that is longer alone is not
+// remembered.
+const maxRemovedBytes = 1 << 20
 
 // ForgetUser forgets an account the server removed, and its records: §3.3.3
 // "Clients forget the user and the user's records" (N74). The messages whose
@@ -17,21 +23,19 @@ const maxRemoved = 1024
 // in member lists. Where a room showed messages of theirs, one RowRemoved
 // per run of them takes their place, counting them (N74, the M2.2e mockup:
 // without the name). Records from the user that arrive later are ignored.
+// olds are the account's earlier user_ids: their memberships and places in
+// member lists go too, those that arrive later are ignored, and the account
+// counts once as gone (N35); their messages and reactions stay, and later
+// ones apply (N74).
 // It returns the rooms whose messages or members changed, sorted.
-func (s *Store) ForgetUser(uid string) []string {
+func (s *Store) ForgetUser(uid string, olds ...string) []string {
 	if uid == "" {
 		return nil
 	}
-	if s.removed == nil {
-		s.removed = map[string]bool{}
+	s.noteRemoved(uid, false)
+	for _, x := range olds {
+		s.noteRemoved(x, true)
 	}
-	if !s.removed[uid] && len(s.removed) >= maxRemoved {
-		for k := range s.removed {
-			delete(s.removed, k) // any one: the bound matters, not which
-			break
-		}
-	}
-	s.removed[uid] = true
 	changed := map[string]bool{}
 	for room, hm := range s.homed {
 		if s.forgetIn(room, hm, uid) {
@@ -58,18 +62,30 @@ func (s *Store) ForgetUser(uid string) []string {
 			s.bytes -= st.size()
 		}
 	}
+	ids := append([]string{uid}, olds...)
 	for id, r := range s.rooms {
-		if ms, ok := r.mships[uid]; ok {
-			delete(r.mships, uid)
-			s.bytes -= ms.size
+		// N35: a removed account counts as one that left.
+		var a account
+		for _, x := range ids {
+			r.tally(&a, x, x == uid)
+		}
+		if n := a.counted(); n > 0 {
+			r.gone += n
 			changed[id] = true
 		}
-		if u, ok := r.list[uid]; ok {
-			delete(r.list, uid)
-			size := 2 * int64(len(u))
-			r.listBytes -= size
-			s.bytes -= size
-			changed[id] = true
+		for _, x := range ids {
+			if ms, ok := r.mships[x]; ok {
+				delete(r.mships, x)
+				s.bytes -= ms.size
+				changed[id] = true
+			}
+			if u, ok := r.list[x]; ok {
+				delete(r.list, x)
+				size := 2 * int64(len(u))
+				r.listBytes -= size
+				s.bytes -= size
+				changed[id] = true
+			}
 		}
 	}
 	out := make([]string, 0, len(changed))
@@ -80,18 +96,72 @@ func (s *Store) ForgetUser(uid string) []string {
 	return out
 }
 
+// noteRemoved adds uid to removed, or with old to removedOlds, within
+// maxRemoved and maxRemovedBytes. An old uid pushes no newest one out.
+func (s *Store) noteRemoved(uid string, old bool) {
+	set := &s.removed
+	if old {
+		set = &s.removedOlds
+	}
+	if (*set)[uid] || len(uid) > maxRemovedBytes {
+		return
+	}
+	// Any one goes: the bounds matter, not which.
+	for k := range *set {
+		if len(*set) < maxRemoved {
+			break
+		}
+		s.dropRemoved(*set, k)
+	}
+	for _, from := range []map[string]bool{s.removedOlds, s.removed} {
+		for k := range from {
+			if s.removedBytes+len(uid) <= maxRemovedBytes {
+				break
+			}
+			s.dropRemoved(from, k)
+		}
+		if old {
+			break
+		}
+	}
+	if s.removedBytes+len(uid) > maxRemovedBytes {
+		return
+	}
+	if *set == nil {
+		*set = map[string]bool{}
+	}
+	(*set)[uid] = true
+	s.removedBytes += len(uid)
+}
+
+func (s *Store) dropRemoved(set map[string]bool, uid string) {
+	if set[uid] {
+		delete(set, uid)
+		s.removedBytes -= len(uid)
+	}
+}
+
 // Removed reports whether uid is an account the server removed and has not
 // named as one that exists since (N74, N94).
 func (s *Store) Removed(uid string) bool { return s.removed[uid] }
 
+// RemovedMember is Removed for what tells who is in a room or there now (a
+// member list, a membership, typing): an earlier user_id of a removed account
+// counts too. Messages and reactions under one stay, so they ask Removed
+// (N74).
+func (s *Store) RemovedMember(uid string) bool { return s.removed[uid] || s.removedOlds[uid] }
+
 // NewConnection forgets which accounts were removed: only frames sent
 // before a removal carry its records, and a new connection's carry none
 // (N74, N94). A user_id given to a new account later is not ignored.
-func (s *Store) NewConnection() { s.removed = nil }
+func (s *Store) NewConnection() { s.removed, s.removedOlds, s.removedBytes = nil, nil, 0 }
 
 // Unremove lets records of uid apply again: a user notification named it
 // as an account that exists (N94).
-func (s *Store) Unremove(uid string) { delete(s.removed, uid) }
+func (s *Store) Unremove(uid string) {
+	s.dropRemoved(s.removed, uid)
+	s.dropRemoved(s.removedOlds, uid)
+}
 
 // forgetIn drops uid's messages homed in room, and puts a RowRemoved at
 // each run of them that the room's view shows: any other row, a gap's

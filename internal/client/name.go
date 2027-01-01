@@ -110,7 +110,7 @@ func (l *loop) nameResult(e *entry, name string, res jsontext.Value) (NameDone, 
 	you.UserID = l.st.userID
 	return d, func() {
 		// §3.3.1: you in a result is complete (slice M2.4f1 B2).
-		l.st.users.replace(you)
+		l.st.users.replace(l.notYourStatus(you))
 		l.capUsers()
 		l.youStatus(you)
 		l.emit(YouUpdated{You: you})

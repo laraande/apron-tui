@@ -705,6 +705,11 @@ func (l *loop) notification(f proto.Frame) error {
 	case proto.MethodUser:
 		u, err := proto.DecodeParams[proto.UserNotice](f)
 		if err != nil {
+			// M4.4a1 B2: a field of a wrong type is as if left out, and
+			// drops nothing else.
+			u, err = proto.DecodeParams[proto.UserNotice](proto.Frame{Params: cleanNotice(f.Params)})
+		}
+		if err != nil {
 			l.s.log.Debug("dropped invalid user notification", "reason", err.Error())
 			return nil
 		}

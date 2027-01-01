@@ -79,9 +79,9 @@ func (r *room) name() sanitize.Safe {
 // peopleName is the name of a room named after its people (N85), the web
 // client's rule: the names of the members other than you, sorted and
 // joined with ", "; "You" when no one else is left; "Private room" while
-// the members are not known; "+N" for the members a truncated list left
-// out. A name with nothing visible shows the user_id (sanitize.Name). A
-// name that owners holds for another user_id too, as that user's name or ID
+// the members are not known; "+N" for how many more the room has than the
+// members held, you among them (People.More, N35). A name with nothing visible
+// shows the user_id (sanitize.Name). A name that owners holds for another user_id too, as that user's name or ID
 // (§3.3.1 MUST: another member, one of another such room, or you; N86), or
 // that starts as an id or a room would (@, #, ~, also their look-alikes),
 // shows "Name (@user_id)" (found by the reviews). A member shown by their

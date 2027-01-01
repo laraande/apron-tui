@@ -65,8 +65,14 @@ type Store struct {
 	seed       maphash.Seed
 	// removed holds the user_ids of accounts the server removed
 	// (ForgetUser): their records are ignored from then on. At most
-	// maxRemoved; not counted in bytes.
+	// maxRemoved; not counted in bytes, but in removedBytes.
 	removed map[string]bool
+	// removedOlds holds their earlier user_ids, whose memberships and
+	// places in member lists alone are ignored (N74). At most maxRemoved.
+	removedOlds map[string]bool
+	// removedBytes is the bytes of the user_ids in both, at most
+	// maxRemovedBytes.
+	removedBytes int
 	// changed holds, per room, the messages that changed since
 	// TakeChanged (unread.go); unreadWork counts what the unread counts
 	// looked at.
