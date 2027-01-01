@@ -160,7 +160,7 @@ func TestAttachHEICGolden(t *testing.T) {
 		28:  "▤ IMG_1.jpg (2.4 MB)",
 		18:  "▤ IMG_1.… (2.4 MB)",
 	} {
-		if got := strings.TrimRight(ansi.Strip(m.attachRow(w).styled(true, false)), " "); got != want {
+		if got := strings.TrimRight(ansi.Strip(m.attachRows(w)[0].styled(true, false)), " "); got != want {
 			t.Errorf("%d: %q, want %q", w, got, want)
 		}
 	}
@@ -1043,7 +1043,7 @@ func TestHEICEndsInOpen(t *testing.T) {
 }
 
 // C22 (the table): while a photo is converted, typing goes on beside a
-// paste, another paste is text, and a held result opens /upload's question
+// paste, another paste waits (M4.2b5, B5), and a held result opens /upload's question
 // at Enter but not a paste's.
 func TestHEICCells(t *testing.T) {
 	m, s, d, c := heicShell(t, Options{}, 100, 30)
@@ -1051,9 +1051,10 @@ func TestHEICCells(t *testing.T) {
 	feed(m, tea.PasteMsg{Content: d.dir + "/IMG_1.HEIC"})
 	keys(m, "h", "i")
 	feed(m, tea.PasteMsg{Content: d.dir + "/shot.png"})
-	if string(m.draft) != "hi"+d.dir+"/shot.png" || m.attach == nil || len(s.posts) != 0 {
-		t.Errorf("draft %q", string(m.draft))
+	if string(m.draft) != "hi" || m.attach == nil || len(m.queued) != 1 || len(s.posts) != 0 {
+		t.Errorf("draft %q, waiting %d", string(m.draft), len(m.queued))
 	}
+	m.queued = nil
 	m.endAttach()
 	// Held under an open list, Enter still says converting.
 	m, s, d, _ = heicShell(t, Options{}, 100, 30)

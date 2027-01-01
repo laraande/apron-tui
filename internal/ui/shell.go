@@ -446,15 +446,19 @@ type Shell struct {
 	// servers (uploadfail.go, slice M4.2a7).
 	look    *uploadLook
 	lookSeq uint64
-	// attach is the pasted path being looked at, attachSeq counts them, and
-	// attached are the files of the rooms' drafts (attach.go, M4.2b1).
+	// attach is the paste being looked at, queued those that wait behind it,
+	// attachSeq counts the looks, and attached are the files of the rooms'
+	// drafts (attach.go, M4.2b1, M4.2b5). attachSaid is the last refusal or
+	// warning of a look, which the next one's words leave standing.
 	// attachGone: when its question closed by itself; attachTaken: the
 	// names of the files that another account's sign-in took off; backAt and
 	// backBefore: the last Backspace or Ctrl+H and the one before it
 	// (B13). statFile stands in for the open file's Stat in tests.
 	attach      *attachLook
 	attachSeq   uint64
-	attached    map[roomRef]*attachment
+	attached    map[roomRef][]*attachment
+	queued      []*attachLook
+	attachSaid  *barNotice
 	attachGone  time.Time
 	attachTaken []sanitize.Safe
 	backAt      time.Time
