@@ -85,7 +85,18 @@ pagedrow_test.go: a message came: the view moves:
   which follows; a view that no page left (after `j`, `k` or a tap), which keeps
   the selected row in place; a selected message, gap or older row; the view
   under the reaction picker; and a resize.
-- **F7** DESIGN 8.6 says F1 and F2 in a sentence or two.
+- **F7** DESIGN 8.6 says F1, F2, F8 and F9 in a few sentences.
+- **F8** While the menu of the selected row is open, the row keeps its place on
+  the screen and its selection, and the menu stays open, as today: a menu does
+  not close under the user's finger (planner, 2027-01-01).
+- **F9** Where the pane's top row is of an item that goes with the new view: a
+  sent post's row gives its place to its message, the same line of text on top,
+  whether or not the selected row moves under that message too. For any other
+  (a message that left the room), the selected row keeps its place, as today
+  (planner, 2027-01-01).
+- **F10** All of it also holds under an overlay (the help) that hides a
+  refusal's box: once it closes, the top row is the one from before (planner,
+  2027-01-01).
 
 No path here waits, asks or reads keys anew: the fix places the view when a
 room's view arrives, so there are no state tables.
@@ -118,18 +129,23 @@ room's view arrives, so there are no state tables.
 | C7 | In a room of 3000 messages, a message that comes to a page's view on an upload's row lays out windows, never the room (`TestSelectionBigRoomBounded`'s bound) | F1 | test |
 | C8 | `Space` and `b` past tall messages are as before | F6 | hc handcheck/fix-space-skips-tall-lines.hc |
 | C9 | A failed upload's row, its menu and `d` are as before | F6 | hc handcheck/m4.2a7.hc |
-| C10 | DESIGN 8.6 says F1 and F2; the Bugs entry's file is gone | F7 | design |
+| C10 | DESIGN 8.6 says F1, F2, F8 and F9; the Bugs entry's file is gone | F7 | design |
+| C11 | A message comes while the menu of an upload's or unsent row is open: the menu, the selection and the row's place stay | F8 | test |
+| C12 | A sent post's row is the top item and its message comes: the text stays, once with uploads of other messages and once with the selected row the post's own upload | F9 | test |
+| C13 | The top item is a message that leaves the room: the selected row keeps its place | F9 | test |
+| C14 | A message comes under the help, over a pane with a refusal's box: after the help closes, the top row is as before | F10 | test |
+| C15 | `Space` stops on an unsent post's row held by the rate limit, a message from another user comes, and the text above stays | F1 | hc handcheck/fix-message-moves-paged-view.hc |
 
 ## Out of scope
 
 - Rows that grow or shrink in a page's view for another reason (a picture
   shown, a failed upload's words), and what the newer row counts.
-- An unsent post that is sent, whose row goes.
-- A scenario that shows the fault: aprond loads an upload's message at once, so
+- An unsent post that is sent while its own row is the selected one.
+- A scenario with an upload's row: aprond loads an upload's message at once, so
   its row is not at the bottom there. The tests draw the screen instead.
 
 ## Stop and ask
 
 - Any change to an existing test or golden.
 - A selected message (not a row of F1) that would lose the selection.
-- More than about 60 lines of product code, comments included.
+- More than about 90 lines of product code, comments included.
