@@ -1,14 +1,14 @@
 {
  "date": "2027-01-01",
- "commit": "ea006444c669070076db715c499de1b024531f81",
+ "commit": "d13263fb1776f152405aaa05b3b51144ff53f633",
  "lines": {
   "ci": 1622,
-  "docs": 84027,
-  "integration": 2293,
-  "production": 71326,
+  "docs": 84278,
+  "integration": 2388,
+  "production": 71828,
   "testdata": 28722,
   "testinfra": 3288,
-  "tests": 207723,
+  "tests": 208874,
   "tooling": 22662,
   "website": 23464
  },
@@ -20,8 +20,8 @@
   },
   {
    "path": "internal/client",
-   "code": 15503,
-   "tests": 54637
+   "code": 15997,
+   "tests": 55788
   },
   {
    "path": "internal/render",
@@ -35,7 +35,7 @@
   },
   {
    "path": "internal/store",
-   "code": 2470,
+   "code": 2478,
    "tests": 4617
   },
   {
@@ -146,7 +146,7 @@
    "internal/ui/previews.go:781,787"
   ]
  ],
- "funcs": 4192,
+ "funcs": 4215,
  "avg_cyclo": 5.34,
  "hot": [
   {
@@ -234,7 +234,7 @@
    "at": "internal/client/unread.go:849"
   },
   {
-   "score": 56,
+   "score": 57,
    "pkg": "client",
    "func": "(*loop).liveRoomUpdate",
    "at": "internal/client/live.go:362"
@@ -271,6 +271,12 @@
   },
   {
    "score": 46,
+   "pkg": "client",
+   "func": "(*loop).changeIdentity",
+   "at": "internal/client/identity.go:164"
+  },
+  {
+   "score": 46,
    "pkg": "render",
    "func": "scanEscapes",
    "at": "internal/render/escapes.go:322"
@@ -298,12 +304,6 @@
    "pkg": "ui",
    "func": "(*Shell).begin",
    "at": "internal/ui/attach.go:385"
-  },
-  {
-   "score": 44,
-   "pkg": "client",
-   "func": "(*loop).changeIdentity",
-   "at": "internal/client/identity.go:159"
   },
   {
    "score": 44,
