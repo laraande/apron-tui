@@ -128,7 +128,7 @@ internal/safeget/    the one HTTPS PUT of a file to a server's write_url (slice 
 internal/preview/    an og.image through safeget: header check, decode (PNG, JPEG, WebP, a GIF's first frame), limits, one decode at a time (M3.12b), then made small (M3.12c1), or for the `v` view copied at its own size (M3.12e1); `client` calls it when the UI asks: on `p` (M3.12c2), and for the view's picture (M3.12e1)
 internal/livetext/   HTTPS GET of live text, append edits, PUT writer (for pipe), URL-free errors
 internal/vtembed/    VT emulator wrapper: pre-filter, bytes in, compact cell grid out
-internal/notify/     everything the client itself writes out of band: bell, OSC 9, OSC 777, OSC 52 copy, passthrough wrapping
+internal/notify/     everything the client itself writes out of band: bell, OSC 9, OSC 777, OSC 99, OSC 52 copy, passthrough wrapping
 internal/ui/         Bubble Tea models only; to read it, start with the map in its package comment (doc.go)
 internal/testutil/fakeserver/   scripted in-process Apron server (tests only)
 internal/testutil/hostile/      hostile server text (escapes, controls, bidi) and Check, for tests that draw server text
@@ -167,7 +167,7 @@ client                     ──> livetext
 ui                         ──> vtembed
 livetext                   ──> safeget
 vtembed                    ──> sanitize
-notify                     ──> sanitize (M4: the text of OSC 9 and OSC 777)
+notify                     ──> sanitize (M4.5a: the text of OSC 9, 777 and 99)
 ```
 
 `client` imports no `persist`: `cmd` hands it what it saves through. `ui` uses
@@ -5481,7 +5481,7 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/refresh` | Local: reads the room in view again where it is open to read, also from the room list (D§6.4; slice M4.1e1, brief docs/briefs/M4.1e1.md) | - | **Never sent as a `command`** (N116), in any room or state: so a server's own `/refresh` cannot be reached from the input; `//refresh` sends a message. When a read is asked or already runs, the line is saved to the input history and cleared, a reply open in the input staying; where the read is refused (the server asked to wait, can't show the room, too many asks wait, not signed in) it stays. In a joined room, on a server's own row and with no room it says `only in a room not joined`; with anything after it, `/refresh takes nothing after it`. |
 | `/read`, `/read all` | Local: mark the current room read, or every room of its server (D§4.5; slice M2.4b) | - | **Never sent as a `command`**, now or after M3: so a server's own `/read` cannot be reached from the input, as for `/add-server`; `//read` sends a message. Any other line whose first word is `/read` says `/read or /read all`, the draft kept. |
 | `/add-server <address>` | Local: the sign-in to a server, from inside the UI (D§7.1; slice M2.3f) | - | **Never sent as a `command`**, now or after M3: so a server's own `/add-server` cannot be reached from the input, as for `/upload`; `//add-server` sends a message. |
-| `/notify test` | Local: sends one test notification through every configured output (D§8.11) | - | - |
+| `/notify test` | Local: sends one test notification with the banner and the bell, where they are on, after 5 s (D§8.11; slice M4.5b). Saved to the input history, the draft cleared. `/notify` alone or with any other words says `/notify test`, the draft kept. | - | **Never sent as a `command`** (N116); `//notify` sends a message. |
 | `/prefs` | Local: opens the Preferences, as `F2` does (D§8.14; slice M4.1a1, brief docs/briefs/M4.1a1.md, B14). Saved to the input history, the draft cleared; `Esc` goes back to the input. With anything after it, `/prefs takes nothing after it`, the draft kept. Works in a room open to read; in an edit or a thread's title the line is text. | - | **Never sent as a `command`** (N116); `//prefs` sends a message. |
 | `/upload <path> [caption]` | `message` with `embeds: [{kind: "upload", title}]`, then a `PUT` of the file to `write_url` (§4.8.3, §4.8.4). Below. | `embed:upload` | Local notice `this server doesn't take files`. **Never sent as a `command`**: that would send a local path to the server. So a server's own `/upload` cannot be reached from the input (§4.1: which commands exist is server policy); `//upload` sends a message. |
 | `/help` | With `command`: sent to the server, which knows its commands; under the server's answer, or its error, the client adds one local line, `apron-tui keys: /keys (or Esc, then ?)` (slice M3.1b2, B10). With words after it (`/help kick`) it goes as typed, without the line. Without `command`, or when the current server has no session (signed out, or closed) or its capabilities are not known yet (no `server` frame in this run): the local help overlay, saved and the draft cleared, nothing queued (agreed by the user, 2026-12-16). With words after it, `/help` goes the way of any command (signed out or closed: `<server> is not signed in: nothing sent`; before the `server` frame: queued, B8), and only without `command` says `/help takes nothing after it`, the draft kept. | - | - |
@@ -5515,7 +5515,7 @@ nothing after it` and keeps the draft, and `//log` sends a message
 `/create` and `/create-private` from slice M3.2a2, `/rename` and
 `/topic` from slice M3.2a3, `/invite` and `/remove` from slice
 M3.2a4, `/thread` from slice M3.7a1, `/upload` from slice M4.2a4).
-`/notify` is kept back until M4: a line
+`/notify` is kept back until slice M4.5b: a line
 whose first word is it says `/notify comes with M4` as a warning, is never
 sent, and the draft is
 kept and not saved, a line break inside or not (B13). The help lists the
@@ -6391,10 +6391,16 @@ Mentions (§3.5.5, A.3; decision 8):
 |---|---|
 | Trigger | A **live** creation snapshot (`log_id == message_id`), not from me, in a room that is not in view (while the terminal is not attended, no room is in view; D§4.5), that matches a chosen trigger of §4.9.2: it mentions me (`body.mentions`), replies to a message of mine (held, or embedded in the reply), is in a `private` room or a thread of one, or is in a room I joined (not for a joined room with no row, on a server with `rooms`, past the room limit — the overflow case of §4.6, held by the store as joined or noted as dropped, or, with the flag, one this connection's listing could have named: it rings only for a mention or a reply, and no missed-while-away ring comes for it; a room learned without a listing is no such room). `notify_about` in config.toml chooses them, as the web client's "Notify me about" (`notify-scopes.ts`); the default is mentions, replies, and private. Also a live edit that adds me to `mentions` (§4.4): it rings in the room in view too while that message is not drawn; when it is at or below `R`, it counts as an unread mention until it is drawn, and the room opens at it (N99). Records from recovery, and live records buffered during one, never ring one by one: a recovery after the first rings once for what it brought (mentions, and new messages, private or not), and so does the first load of a room joined while running; the first load at start rings nothing (N96, N100). The default room (no `room_id`) never rings: no pane shows it. |
 | Suppressed by | My chosen status `dnd` (from `you`, §4.5.1); a global mute; a room mute, except for mentions (the suggested convention of §4.5.3, as the web client). M2.2f2 honors the ones the server sends; M2.2h3 sets them from the terminal: `p` in the Preferences, `m` in the sidebar cursor (D§8.14). |
-| Rate | At most one per room in 10 s; further ones are counted into the next (`3 mentions in #ops`). At most one bell per second overall (S-L7). |
-| Output | `notify` in config.toml: `"status"`, the default (M2.2f4); `"bell"`, the terminal's bell (M2.2f2); `notify = []` for neither. OSC 9 and OSC 777 by config (`notify = ["status", "osc9", "osc777"]`), from M4; until then the UI says once that they do not work yet. Their text is fixed words plus a sanitized, truncated room title and sender name, with `;`, `<`, and `&` removed. |
-| Status record | With `"status"`, while something that would ring under `notify_about` is unread (in a muted room only mentions; nothing while `dnd` or a global mute is on), the UI keeps one Program Status Protocol (OSC 7501, Rex's, revision 0.4) record in the terminal, so the terminal can show it on the tab and in its panels while another tab is in front (the M2.2f4 mockup's agreed options). **Only if the terminal answers:** the UI asks once at start (`OSC 7501 ; ?`), followed by a primary device attributes query (`CSI c`), which every terminal answers; that answer first, or none within 2 s, means no record in that run (tmux does not answer: passthrough waits for `notify_passthrough`, M4). Bubble Tea reads the reply and writes the record (`tea.View.ProgramStatus`); any reply means yes, whatever states it lists (a terminal that does not take `done` ignores the report). **The record:** `state=done`, `id=unread` (a clear of it leaves other programs' records), `app=apron-tui`, and a message of counts in fixed words, each message counted once (a mention, else a reply to me, else a message of a private room, else one of a joined room when `joined` is chosen): `2 mentions · 1 reply · 1 private message`. No room title or other server text. Whether a message is a reply is decided when it is counted, from what the store holds then (N100). A read message that an edit made mention me counts as a mention only (N99). From a sign-in until the connection is Live, the dnd and mutes last told to the UI stay, as the server's mutes come after the `auth` result with no end marker (N102); a new session, after a sign-in from the UI, starts with nothing silenced. It stays while the UI is in front, and goes when nothing counts. **When:** only when the message changes, at most once a second, the last always; fewer at once. A clear of `id=unread` right after the terminal answers (what a killed run left), and on every exit (a quit, a signal, an error): a `done` record outlives the program. |
-| In a multiplexer | tmux swallows OSC 9 and 777 unless they are wrapped. `notify_passthrough = "tmux"` wraps them; docs/GUIDE.md is to name the tmux setting. Whether rex passes them is a hand check in M4. `/notify test` shows what arrives. |
+| Rate | At most one per room in 10 s; for the bell further ones are dropped, for the banner summed (below). At most one bell per second overall (S-L7). |
+| Output | `notify` in config.toml: `"status"`, the default (M2.2f4); `"bell"`, the terminal's bell (M2.2f2); `"desktop"`, a banner of the desktop, off by default (slice M4.5a; the rows below); `notify = []` for none. |
+| Banner: the sequence *(slice M4.5a; mockup `docs/mockups/m4.5-notifications.html`, decision 1)* | `"desktop"` picks it from the terminal: OSC 777 in Rex, Ghostty, WezTerm and foot, OSC 9 in iTerm2, OSC 99 in Kitty, nothing in a terminal that is not known. `"osc9"` and `"osc777"` send that one in any terminal. However many of the three are listed, a banner is sent once; a forced one goes before `"desktop"`, and `"osc777"` before `"osc9"`. The terminal is known by its environment first (`TERM_PROGRAM=rex` in Rex, seen on a Mac; where its server runs on another machine, a hand check of M4.5a; the variables that Bubble Tea 2.4.1 reads for the others), and else, as over SSH, by its answer to XTVERSION (Rex: `rex 1.0.1`), asked once, when `"desktop"` is on. Until M4.5a the UI says once that `"osc9"` and `"osc777"` do not work yet. Bubble Tea's own `Notify` (2.4.1) does not know Rex and would send nothing there. |
+| Banner: the text *(M4.5a, decision 3)* | A title and a body: `apron-tui · #ops`, with ` · <server>` after it when there is more than one server; then `Ada mentioned you`, `Ada replied to you`, `Private message from Ada` or `New message from Ada`, by the first of these that matches and that `notify_about` has chosen. OSC 9 takes one text: title, `: `, body. Never the text of a message. What a recovery brought has no sender: until M4.5c its body is `New messages while disconnected`, once for its room, then a count (the next row but one); as for the bell, a missed reply alone sends nothing (N100). The words are fixed; the room's title, the server's name and the sender's name are sanitized (D§9.1), a look-alike keeps its mark, each is cut, and `;`, `<` and `&` are removed. |
+| Banner: when *(M4.5a, decision 4)* | What rings the bell under "Trigger" and is not under "Suppressed by", but only while the terminal is not attended (D§4.5): while you use apron-tui no banner is sent, also for a room that is not in view. A terminal that reports no focus counts as attended for `idle_after` after the last input. A known limit: while the editor or a sign-in holds the terminal, Bubble Tea's loop waits, so nothing is sent then, and nothing afterwards, since its end counts as input (N107). |
+| Banner: rate *(slice M4.5c, decision 5)* | The banner has a limiter of its own, apart from the bell's. Until M4.5c it is as "Rate": what is held back, also from another room in the same second, is dropped. From M4.5c on, in place of one a second: the first of a room goes at once. 10 s after it, one banner counts what came since (`4 mentions, 6 replies`; in the order mentions, replies, private messages, messages, the last for `joined`, each message once), if anything did, and the room's 10 s start again. At most three banners go in any 10 s, shared ones and sums included. What a fourth room has then is counted, and when the oldest of the three is 10 s old, one shared banner goes for all such rooms and for the sums due at that moment (`8 mentions, 6 replies in 4 rooms`), and the 10 s of each of these rooms start again; a sum that is due when three have gone, with no shared banner waiting, goes at that same moment. What a recovery brought comes as one count for its room, within the same limits. What was counted is forgotten when the terminal becomes attended, and with a pause or `dnd`, while the 10 s go on; of a room that is muted when its sum is due only the mentions count. |
+| Status record | With `"status"`, while something that would ring under `notify_about` is unread (in a muted room only mentions; nothing while `dnd` or a global mute is on), the UI keeps one Program Status Protocol (OSC 7501, Rex's, revision 0.4) record in the terminal, so the terminal can show it on the tab and in its panels while another tab is in front (the M2.2f4 mockup's agreed options). **Only if the terminal answers:** the UI asks once at start (`OSC 7501 ; ?`), followed by a primary device attributes query (`CSI c`), which every terminal answers; that answer first, or none within 2 s, means no record in that run (tmux does not answer: the record is not wrapped for it). Bubble Tea reads the reply and writes the record (`tea.View.ProgramStatus`); any reply means yes, whatever states it lists (a terminal that does not take `done` ignores the report). **The record:** `state=done`, `id=unread` (a clear of it leaves other programs' records), `app=apron-tui`, and a message of counts in fixed words, each message counted once (a mention, else a reply to me, else a message of a private room, else one of a joined room when `joined` is chosen): `2 mentions · 1 reply · 1 private message`. No room title or other server text. Whether a message is a reply is decided when it is counted, from what the store holds then (N100). A read message that an edit made mention me counts as a mention only (N99). From a sign-in until the connection is Live, the dnd and mutes last told to the UI stay, as the server's mutes come after the `auth` result with no end marker (N102); a new session, after a sign-in from the UI, starts with nothing silenced. It stays while the UI is in front, and goes when nothing counts. **When:** only when the message changes, at most once a second, the last always; fewer at once. A clear of `id=unread` right after the terminal answers (what a killed run left), and on every exit (a quit, a signal, an error): a `done` record outlives the program. |
+| In a multiplexer *(slice M4.5b, decision 7)* | tmux swallows OSC 9, 777 and 99 unless they are wrapped. Where `$TMUX` is set they are wrapped, with no setting (`notify_passthrough`, planned until 2027-01-01, goes); tmux itself needs `set -g allow-passthrough on`, which docs/GUIDE.md is to name. Where tmux hides the terminal around it, `"desktop"` knows none and sends nothing: `"osc777"` or `"osc9"` names it. Rex 1.0.1 on the Mac shows a banner for OSC 9 and OSC 777 while another app is in front (tried 2027-01-01); it shows none for the status record, whose `id` is not the root's, nor for the bell. |
+| `/notify test` *(slice M4.5b, decision 7)* | Sends one banner, however many of its three words `notify` lists, and rings the bell if it is listed, 5 s after `Enter`, so that you can switch away: a terminal may show nothing for the pane in front. It is sent attended or not, and whatever is paused or muted. The status bar counts down, then says what was sent, or that this terminal is not known. The status record has no test: with neither a banner nor the bell in `notify` the bar says at once `nothing to test: notify in config.toml has neither desktop nor bell`. |
+| The phone *(slice M4.5b, decision 6)* | Rex on the iPhone has no notifications (looked up 2027-01-01), so nothing written to the terminal reaches one. The server's push does (spec 4.9), to a phone signed in to the web client: apron-tui reports `idle` (D§8.9), from which a server may push; it does so only after `idle_after` (5 minutes), never for the loss of focus alone, so a phone may hear that much later. apron-tui registers no push of its own. docs/GUIDE.md is to say so. |
 | Status bar | D§8.1 |
 
 ### 8.12 `tail`, `pipe`, and `send`
@@ -6881,7 +6887,10 @@ it (D§7.1).
   it takes below, dim. A value set to its default in the file still says
   `config.toml`. The status record row says `on`, `asking the terminal`,
   or `off` and why (the terminal did not answer, or `notify` leaves it
-  out).
+  out). So does a row for the banner *(slice M4.5a)*: `on` with the
+  sequence (`on, OSC 777`), `asking the terminal`, or `off` and why
+  (`notify` leaves it out, or `this terminal is not known: "osc777" or
+  "osc9" in notify forces one`).
 - **When config.toml has changed** (decision 5A): each opening reads the
   file again, off the update loop, and compares it with what was read
   last. Changed: `! Changed at 14:31. r applies it.`, in the warning
@@ -7420,7 +7429,7 @@ Where it is applied:
 | `append` live text | Decoded, edited (U+0008, U+000C), then treated as message text above |
 | Window title | D§8.1. Never server data. |
 | Everything a CLI command prints (`login`, `logout`, `tail`, `pipe`, `check`, `servers`) | `out`, which takes `Safe` and `render.Line` (D§2; besides, the echo of what is typed, printable ASCII only): a line's SGR is `render`'s own (the sign-in's welcome, D§7.2). The sign-in URL is printed as `sanitize.URL` gives it. A raw-mode prompt echoes printable ASCII only. |
-| Notification text (OSC 9/777) | D§8.11 |
+| Notification text (OSC 9/777/99) | D§8.11 |
 
 **The input widgets are outside the `Safe` type** (S-M11). Bubbles' textarea
 takes a `string` and removes only control characters, not format characters.
@@ -8941,10 +8950,11 @@ Recovery is built and proven headless first, then the shell on top.
   `docs/briefs/M4.2b4.md`).
 - No fetch goes to an origin that D§9.5 does not allow, or over `http` (test
   with a recording transport).
-- Bell and OSC 9/777 follow `dnd` and mutes. 1 000 mentions in a minute ring
-  at most six times per room; notification text holds no `<`, `&`, or `;`
-  [S-L7]. `notify_passthrough = "tmux"` wraps the sequences; `/notify test`
-  [UX-22].
+- Bell and banner (OSC 9/777/99) follow `dnd` and mutes. 1 000 mentions in a
+  minute ring at most six times per room, and send at most six banners for it,
+  at most three in any 10 s whatever the number of rooms; a banner's text holds
+  no `<`, `&`, or `;` [S-L7]. In tmux the sequences are wrapped without a
+  setting; `/notify test` [UX-22].
 - `/members` shows members with status; `Ctrl+U` only deletes, to the start of
   the line (M4.1d1, `docs/briefs/M4.1d1.md`) [decision 9].
 - `tail` (and later `pipe`) sends `status {idle: 0}` after sign-in, when the
@@ -8961,8 +8971,8 @@ Recovery is built and proven headless first, then the shell on top.
   kind does (spec 3.5.2): its `og` if it has one, else the labeled card.
   Its `commands` are never sent (N116).
 - The session fixtures that D§6.8 skips until M4 run unskipped.
-- **By hand in rex:** which of bell, OSC 9, and OSC 777 reach the phone and
-  the macOS app.
+- **By hand in rex:** which of bell, OSC 9, and OSC 777 reach the macOS app;
+  the server's push to a phone with the web client.
 
 ### M5: `pipe`
 

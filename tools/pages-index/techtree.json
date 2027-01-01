@@ -383,7 +383,7 @@
    "benefit": "Watch a message grow while a bot or a build is still writing it.",
    "covers": ["M4.x"],
    "feature": "append embeds",
-   "stated": {"notifications": "PLAN.md \"Next\", M4.x: notifications come first"},
+   "stated": {"notifications": "PLAN.md \"Two lanes\": notifications come first"},
    "inferred": ["pane"]
   },
   {
@@ -401,10 +401,9 @@
    "name": "Desktop notifications",
    "lane": "platform",
    "icon": "horn",
-   "benefit": "Get a notification on your phone or Mac when someone needs you.",
-   "covers": ["M4.x"],
-   "feature": "notifications",
-   "stated": {"preferences": "PLAN.md M2.2h: the setting side of M4's mutes", "commands": "PLAN.md M3.1b2: /notify kept back until M4", "members": "PLAN.md \"Two lanes\": the member list comes first"}
+   "benefit": "Get a notification on your desktop when someone needs you.",
+   "covers": ["M4.5"],
+   "stated": {"preferences": "PLAN.md M2.2h: the setting side of M4's mutes", "commands": "PLAN.md M3.1b2: /notify kept back until M4"}
   },
   {
    "id": "members",
