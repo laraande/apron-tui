@@ -1022,7 +1022,7 @@ The mockup for all of them is `docs/mockups/m4.5-notifications.html`.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a** the banner | `"desktop"` in `notify`, off by default, and its row in the Preferences: the sequence that the terminal takes (`"osc9"` and `"osc777"` force one), what the banner says, and only while the terminal is not attended. A pause, `dnd` and mutes silence it. At most one for a room in 10 s and one a second in all, as the bell but with a limit of its own; what comes in between, also from another room in the same second, is dropped until c. The event of the session gets the sender, which it lacks today. By hand: Rex on the Mac, also connected to Rex on another machine, and with another tab in front. Decisions 1 to 4 | item 8, but for the sums, the test and tmux [S-L7]; item 14's `status.json/mute`; item 15 on the Mac | in progress (m4/notification-banner) | |
+| **a** the banner | `"desktop"` in `notify`, off by default, and its row in the Preferences: the sequence that the terminal takes (`"osc9"` and `"osc777"` force one), what the banner says, and only while the terminal is not attended. A pause, `dnd` and mutes silence it. At most one for a room in 10 s and one a second in all, as the bell but with a limit of its own; what comes in between, also from another room in the same second, is dropped until c. The event of the session gets the sender, and whether it is a join's first load. By hand, owed: Rex on the Mac, also connected to Rex on another machine, and with another tab in front. Decisions 1 to 4 | item 8, but for the sums, the test and tmux [S-L7]; item 14's `status.json/mute`; item 15 on the Mac (by hand) | in review; brief `docs/briefs/M4.5a.md` | #826 |
 | **b** the test, tmux and the phone | After a. `/notify test` sends one of everything that is on after 5 s, and says what it sent; in tmux the sequence is wrapped without a setting; the guide says how a phone is told, by the server's push through the web client, tried once by hand. Decisions 6 and 7 | item 8's test and tmux [UX-22]; item 15 on the phone | planned | |
 | **c** many at once | After b. The first at once, then one sum for the room after 10 s; past three rooms in 10 s one banner for the others; Its limits take the place of one a second. What a recovery brought is counted, for which the event gets counts. 1 000 mentions in a minute under test, for the banner and, in the UI, for the bell. Decision 5 | the rest of item 8 [S-L7] | planned | |
 
@@ -1468,7 +1468,8 @@ open, for the M4.4, M4.5 and M4.x PRs:
     written (M4.2b1, added 2026-12-30).
 7. No fetch to an origin D§9.5 does not allow, or over `http`. (M4.2a1 the
    PUT of a file, done, #757)
-8. Bell and OSC 9/777 rules [S-L7, UX-22]. (M4.5a, b, c)
+8. Bell and OSC 9/777 rules [S-L7, UX-22]. (M4.5a, #826: the banner and
+   its rules; M4.5b: the test and tmux; M4.5c: the sums and counts)
 9. `/members`; `Ctrl+U` only deletes [decision 9, changed in the key review,
    `docs/KEYS.md`]. (`/members`: M4.4a4, a5, a3, a2)
 10. `tail` sends `status {idle: 0}` (D§8.9).
@@ -1477,10 +1478,11 @@ open, for the M4.4, M4.5 and M4.x PRs:
     in the member list (the user, 2026-12-31). (M4.4b1, b2)
 13. `actions` embeds render as any unknown kind, `og` or the card; their `commands` are never sent (spec C.3, 3.5.2).
 14. The session fixtures D§6.8 holds until M4. (Status, `seen` and roles:
-    M4.4a1, done, #813; `status.json/mute`: with notifications, M4.5a;
-    `avatar` stays out until something draws one.)
+    M4.4a1, done, #813; `status.json/mute`: M4.5a, #826; `avatar` stays out
+    until something draws one.)
 15. By hand: bell, OSC 9, OSC 777 on the Mac; on the phone, where Rex shows
-    none, the server's push. (M4.5a, M4.5b)
+    none, the server's push. (M4.5a, #826: the Mac, by hand; M4.5b: the
+    phone)
 
 Items 12–14 added 2026-12-11, from the same pass as M3's 13–19.
 

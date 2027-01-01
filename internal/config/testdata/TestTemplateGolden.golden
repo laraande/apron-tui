@@ -14,8 +14,9 @@
 # --- Notifications ---
 
 # How you are told: "status", a mark on the terminal's tab
-# (where the terminal keeps one, such as Rex); "bell". [] for
-# none.
+# (where the terminal keeps one, such as Rex); "bell";
+# "desktop", a banner that names who wrote and where, while you
+# are away. [] for none.
 # notify = ["status"]
 
 # What for, one or more of: "mentions", "replies" (to you),

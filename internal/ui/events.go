@@ -208,6 +208,7 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		s.status, s.statusKnown = ev.Value, ev.Known
 	case client.Notify:
 		m.bellEvent(i, ev)
+		m.bannerEvent(i, ev)
 	case client.RoomScope:
 		s.noteScope(ev)
 	case client.Quiet:

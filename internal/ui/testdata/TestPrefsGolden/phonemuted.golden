@@ -9,8 +9,10 @@
    notify         ["status"]        [2mdefault[m 
      [2mHow you are told: "status", a mark on[m  
      [2mthe terminal's tab (where the terminal[m 
-     [2mkeeps one, such as Rex); "bell". [][m    
-     [2mfor none.[m                              
+     [2mkeeps one, such as Rex); "bell";[m       
+     [2m"desktop", a banner that names who[m     
+     [2mwrote and where, while you are away.[m   
+     [2m[] for none.[m                           
    notify_about   mentions, private         
      [2mconfig.toml · What for, one or more[m    
      [2mof: "mentions", "replies" (to you),[m    
@@ -19,6 +21,8 @@
    status record  [33moff[m                       
      [2mThe terminal did not answer; the[m       
      [2msidebar still shows what is unread.[m    
+   banner         [33moff[m                       
+     [2mnotify leaves out "desktop".[m           
    title_unread   false             [2mdefault[m 
      [2mtrue: the terminal's title counts what[m 
      [2mis unread for you, such as apron-tui[m   
@@ -52,10 +56,6 @@
    up_edits_last  false             [2mdefault[m 
      [2mtrue: Up in an empty input edits your[m  
      [2mnewest message in the room, or your[m    
-     [2mnewest unsent one; where e would[m       
-     [2mrefuse, or while the status bar says[m   
-     [2mretry or discard, it selects as[m        
-     [2mbefore. false: Up selects as before[m    
  [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m      
 [1;47;30m PREFS [m live[2m · [m[33mpaused until 18:00[m           
 -- no cursor

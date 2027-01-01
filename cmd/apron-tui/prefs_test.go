@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/laraande/apron-tui/internal/config"
+	"github.com/laraande/apron-tui/internal/notify"
 	"github.com/laraande/apron-tui/internal/ui"
 )
 
@@ -64,7 +65,7 @@ func TestUIPrefsReload(t *testing.T) {
 	write("idle_after = \"15m\"\nnotify = [\"status\", \"bell\", \"osc9\"]\nascii = true\nnotfy = []\n", 0o600)
 	got := p.Reload()
 	o := got.Opts
-	if got.Err != "" || got.Same || !o.Bell || !o.Status || !o.ASCII || o.Note == "" || o.Prefs == nil ||
+	if got.Err != "" || got.Same || !o.Bell || !o.Status || !o.ASCII || o.Banner.Forced != notify.OSC9 || o.Prefs == nil ||
 		!slices.Equal(o.Prefs.Unknown, []string{"notfy"}) || o.Prefs.Reload == nil || o.Prefs.Edit == nil || o.Prefs.IgnoreInterrupt == nil {
 		t.Errorf("changed: %+v", got)
 	}

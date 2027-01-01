@@ -114,14 +114,42 @@ func nameAfterID(name, id string) bool {
 // of name, shown for id, among those p tells apart (ownNames). p may be nil:
 // no pane, no authors.
 func (p *paneData) nameOwned(name, id string) bool {
-	if p == nil {
-		return false
-	}
+	return p != nil && p.ownedIn(p.owners, name, id)
+}
+
+// ownedIn is nameOwned among owners, which holds accounts of p by key.
+func (p *paneData) ownedIn(owners map[string]map[string]bool, name, id string) bool {
 	own := p.account(id)
-	for other := range p.owners[sanitize.NameKey(name, id)] {
+	for other := range owners[sanitize.NameKey(name, id)] {
 		if other != own {
 			return true
 		}
 	}
 	return false
+}
+
+// bannerOwners are p's owners whose name or user_id holds a character of
+// sanitize.BannerReserved, by its key as a banner shows it (slice M4.5a,
+// B15); the others are in p.owners. It walks all of them, so a caller with
+// many names takes it once. Only the keys of the names are kept, so one that
+// a run of those characters cut short is missed here; the people index counts
+// it whole, but for an author it does not hold. p may be nil.
+func (p *paneData) bannerOwners() map[string]map[string]bool {
+	if p == nil {
+		return nil
+	}
+	shown := map[string]map[string]bool{}
+	for key, owners := range p.owners {
+		if !strings.ContainsAny(key, sanitize.BannerReserved) {
+			continue
+		}
+		k := sanitize.Key(sanitize.IdentBanner(key).String())
+		if shown[k] == nil {
+			shown[k] = make(map[string]bool, len(owners))
+		}
+		for o := range owners {
+			shown[k][o] = true
+		}
+	}
+	return shown
 }

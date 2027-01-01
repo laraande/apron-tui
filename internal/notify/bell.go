@@ -2,8 +2,8 @@ package notify
 
 import "time"
 
-// The bell (docs/DESIGN.md §8.11): the terminal's BEL, the default output
-// of `notify`. OSC 9 and OSC 777 come with M4.
+// The bell (docs/DESIGN.md §8.11): the terminal's BEL, "bell" in `notify`.
+// The banner is banner.go.
 
 // Bell is the sequence that rings the terminal's bell.
 const Bell = "\a"

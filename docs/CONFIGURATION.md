@@ -15,11 +15,14 @@ notify = ["status", "bell"]
 idle_after = "15m"
 ```
 
-- `notify`: how you are told about what is for you. `"status"` is the
-  record in a terminal that keeps them (Rex), `"bell"` the
-  terminal's bell. The default is `["status"]`; `["status", "bell"]` gives
-  both, and `[]` neither. `"osc9"` and `"osc777"` (desktop notifications)
-  are accepted but do not work yet: the UI says so once.
+- `notify`: how you are told about what is for you, any of five words.
+  `"status"` is the record in a terminal that keeps them (Rex), `"bell"` the
+  terminal's bell, `"desktop"` a [banner](GUIDE.md#banners) of the desktop
+  while you are away. `"osc777"` and `"osc9"` send the banner with that
+  sequence in any terminal; without them `"desktop"` picks the terminal's
+  own. A banner is sent once, however many of the three are listed, and
+  `"osc777"` goes before `"osc9"`. The default is `["status"]`;
+  `["status", "bell"]` gives both, and `[]` none.
 - `notify_about`: what counts and rings, as the web client's "Notify me
   about": one or more of `"mentions"`, `"replies"` (to you), `"private"`
   (every message in private rooms), and `"joined"` (every message in rooms

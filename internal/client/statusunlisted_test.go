@@ -17,7 +17,7 @@ import (
 func rings(t *testing.T, h *harness, send func()) {
 	t.Helper()
 	send()
-	want := []Notify{{RoomID: "a", Why: WhyMention | WhyJoined}}
+	want := []Notify{{RoomID: "a", Why: WhyMention | WhyJoined, UserID: "bob"}}
 	if got := bellEvents2(h); !slices.Equal(got, want) {
 		t.Errorf("a mention rings %+v, want %+v", got, want)
 	}
