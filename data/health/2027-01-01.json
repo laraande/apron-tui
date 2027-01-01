@@ -1,14 +1,14 @@
 {
  "date": "2027-01-01",
- "commit": "b0c76e541073e1f08ba4904fb76b23f2f3d99d3a",
+ "commit": "b7ac9d64f3c7d1050e0b1bda126010c5416889ef",
  "lines": {
   "ci": 1622,
-  "docs": 84480,
-  "integration": 2388,
-  "production": 71851,
+  "docs": 84866,
+  "integration": 2461,
+  "production": 72188,
   "testdata": 28722,
   "testinfra": 3288,
-  "tests": 209273,
+  "tests": 210800,
   "tooling": 23039,
   "website": 23817
  },
@@ -20,8 +20,8 @@
   },
   {
    "path": "internal/client",
-   "code": 15997,
-   "tests": 55788
+   "code": 16334,
+   "tests": 57315
   },
   {
    "path": "internal/render",
@@ -146,7 +146,7 @@
    "internal/ui/previews.go:781,787"
   ]
  ],
- "funcs": 4216,
+ "funcs": 4235,
  "avg_cyclo": 5.35,
  "hot": [
   {
@@ -273,7 +273,7 @@
    "score": 46,
    "pkg": "client",
    "func": "(*loop).changeIdentity",
-   "at": "internal/client/identity.go:164"
+   "at": "internal/client/identity.go:165"
   },
   {
    "score": 46,
