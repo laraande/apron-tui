@@ -215,36 +215,37 @@ func (l *Lane) Done() int {
 	return n
 }
 
-// Waiting says whether something in the lane is still to be started: if
-// not, the lane stands empty once what is being built is merged.
-func (l *Lane) Waiting() bool {
-	for _, it := range l.Items {
-		if statusClass(it.Status) == "later" && !deferred(it.Status) {
-			return true
-		}
-	}
-	return false
+// LaneView is what the front page shows of a lane that is not done: Now,
+// the slices being built; Next, the first that waits to be started, nil
+// without one: the lane then stands empty once Now is merged; and More, the
+// others.
+type LaneView struct {
+	Now  []LaneItem
+	Next *LaneItem
+	More []LaneItem
 }
 
-// Open is what the lane has that is not done, with "next" as the state of
-// the first that waits to be started, and of no other: the lane's order
-// counts, not the rows'.
-func (l *Lane) Open() []LaneItem {
-	var out []LaneItem
-	next := false
+// View sorts the lane's items, each part in the lane's order. Only Next has
+// "next" as its state: the lane's order counts, not the rows'.
+func (l *Lane) View() LaneView {
+	var v LaneView
 	for _, it := range l.Items {
 		class := statusClass(it.Status)
-		if class == "done" {
-			continue
+		switch {
+		case class == "done":
+		case class == "now":
+			v.Now = append(v.Now, it)
+		case v.Next == nil && !deferred(it.Status):
+			it.Status = "next"
+			v.Next = &it
+		default:
+			if strings.EqualFold(it.Status, "next") {
+				it.Status = "planned"
+			}
+			v.More = append(v.More, it)
 		}
-		if class == "later" && !deferred(it.Status) && !next {
-			it.Status, next = "next", true
-		} else if strings.EqualFold(it.Status, "next") {
-			it.Status = "planned"
-		}
-		out = append(out, it)
 	}
-	return out
+	return v
 }
 
 // started are the increments with a slice, in a lane or in none, that is

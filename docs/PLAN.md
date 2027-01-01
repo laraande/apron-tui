@@ -80,7 +80,7 @@ merged. This order, not the tables', is the build order:
   M4.2b4, M4.2b2, M4.2b3, M4.2b5.
   Then, in the same lane (the user, 2026-12-31), **Notifications**:
   M4.5a, M4.5b, M4.5c. Then **Append embeds**.
-- **Input:** M4.1c, M4.1d1, M4.1d2, M4.2a5.
+- **Members and release:** M4.1c, M4.1d1, M4.1d2, M4.2a5.
   Then, in the same lane, **Pictures:** M4.3a, M4.3a2, M4.3b.
   Then, in the same lane (the user, 2026-12-31), **Member list**, the lane's
   next work: M4.4a1, M4.4a4, M4.4a5, M4.4a3, M4.4a2, M4.4b1, M4.4b2. Then

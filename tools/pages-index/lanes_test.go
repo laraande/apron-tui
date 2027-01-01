@@ -18,8 +18,8 @@ func lanePlan(list string) string {
 		"## Planned: M2.2, x\n| **M2.2a** <i>four</i> | s | c | in review | #3 |\n| **M2.2b** five | s | c | planned | |\n"
 }
 
-// laneHTML is what the front page shows between "Now" and the list of what
-// is next, in plain words: each tag is a space.
+// laneHTML is what the front page shows of the lanes, in plain words: each
+// tag is a space. Without lanes it is the start of the side column.
 func laneHTML(t *testing.T, src string) string {
 	t.Helper()
 	p, err := ParsePlan(src)
@@ -33,7 +33,10 @@ func laneHTML(t *testing.T, src string) string {
 func laneText(t *testing.T, p *Plan) string {
 	t.Helper()
 	page := front(t, Page{Plan: p, Journal: &Journal{Now: current(p)}})
-	_, s, _ := strings.Cut(page, "<aside>")
+	_, s, ok := strings.Cut(page, `<section class="dev">`)
+	if !ok {
+		_, s, _ = strings.Cut(page, "<aside>")
+	}
 	s, _, _ = strings.Cut(s, "</section>")
 	s, _, _ = strings.Cut(s, `<div class="next">`)
 	var b strings.Builder
@@ -53,36 +56,37 @@ func laneText(t *testing.T, p *Plan) string {
 }
 
 // The front page shows each lane of "Two lanes": how many of its slices are
-// done, those being built, the next one, the rest, and where nothing
-// follows, that nothing is dealt yet. A slice in no lane is named too, but
-// not a done or a deferred one.
+// done, those being built, the next one, and, folded, the rest. It says so
+// where nothing is being built, and where nothing follows. A slice in no
+// lane is named too, but not a done or a deferred one.
 func TestLanes(t *testing.T) {
 	for _, c := range []struct{ name, list, want string }{
 		{"each state",
 			"- **Files:** M1.1a, M2.1a1, M2.1a2,\n  M2.1b.\n  Then (the user, after M2.1c), **Append `embeds`**.\n" +
 				"- **Input:** M2.2a.\n  Then **List**, the lane's next work: M2.2b. Then **Release**: a tag, in M4.x. Then **More**.",
-			"Now Files 2 of 4 slices done M2.1a2 two in progress M2.1b three next Append embeds not sliced yet " +
-				"Input 0 of 2 slices done M2.2a &lt;i&gt;four&lt;/i&gt; in review M2.2b five next Release not sliced yet More not sliced yet"},
-		{"nothing follows",
+			"In development Lane 1 of 2 Files 2 of 4 slices done M2.1a2 two in progress M2.1b three next 1 more Append embeds not sliced yet " +
+				"Lane 2 of 2 Input 0 of 2 slices done M2.2a &lt;i&gt;four&lt;/i&gt; in review M2.2b five next 2 more Release not sliced yet More not sliced yet"},
+		{"nothing follows, and one is being built after the next",
 			"- **Files:** M1.1a, M2.1a1.\n- **Input:** M2.1a2, M2.1b, M2.2a, M2.2b",
-			"Now Files 2 of 2 slices done Next nothing dealt yet " +
-				"Input 0 of 4 slices done M2.1a2 two in progress M2.1b three next M2.2a &lt;i&gt;four&lt;/i&gt; in review M2.2b five planned"},
+			"In development Lane 1 of 2 Files 2 of 2 slices done Nothing in progress Next nothing dealt yet " +
+				"Lane 2 of 2 Input 0 of 4 slices done M2.1a2 two in progress M2.2a &lt;i&gt;four&lt;/i&gt; in review M2.1b three next 1 more M2.2b five planned"},
 		{"the last one is being built, a deferred one is not next, and work not sliced is next",
 			"- **Files:** M2.1a2, M2.1c\n- **Input:** M2.1b, M2.2a, M2.2b\n- **Third:** **Notifications**",
-			"Now Files 0 of 2 slices done M2.1a2 two in progress M2.1c later deferred Next nothing dealt yet " +
-				"Input 0 of 3 slices done M2.1b three next M2.2a &lt;i&gt;four&lt;/i&gt; in review M2.2b five planned Third Notifications next"},
+			"In development Lane 1 of 3 Files 0 of 2 slices done M2.1a2 two in progress Next nothing dealt yet 1 more M2.1c later deferred " +
+				"Lane 2 of 3 Input 0 of 3 slices done M2.2a &lt;i&gt;four&lt;/i&gt; in review M2.1b three next 1 more M2.2b five planned " +
+				"Lane 3 of 3 Third Nothing in progress Notifications next"},
 		{"a line that is not indented, a note in a note, and the row's next after the lane's",
 			"- **Files:** M2.1a2,\nM2.2b, M2.1b.\n- **Input:** M2.2a (**Polish** waits (see M2.2b)).",
-			"Now Files 0 of 3 slices done M2.1a2 two in progress M2.2b five next M2.1b three planned " +
-				"Input 0 of 1 slices done M2.2a &lt;i&gt;four&lt;/i&gt; in review Next nothing dealt yet"},
+			"In development Lane 1 of 2 Files 0 of 3 slices done M2.1a2 two in progress M2.2b five next 1 more M2.1b three planned " +
+				"Lane 2 of 2 Input 0 of 1 slices done M2.2a &lt;i&gt;four&lt;/i&gt; in review Next nothing dealt yet"},
 		{"in no lane",
 			"- **Files:** M2.1a2\n- **Input:** M2.2a",
-			"Now Files 0 of 1 slices done M2.1a2 two in progress Next nothing dealt yet " +
-				"Input 0 of 1 slices done M2.2a &lt;i&gt;four&lt;/i&gt; in review Next nothing dealt yet In no lane: M2.1b, M2.2b"},
+			"In development Lane 1 of 2 Files 0 of 1 slices done M2.1a2 two in progress Next nothing dealt yet " +
+				"Lane 2 of 2 Input 0 of 1 slices done M2.2a &lt;i&gt;four&lt;/i&gt; in review Next nothing dealt yet In no lane: M2.1b, M2.2b"},
 		{"an empty lane",
 			"- **Files:** M2.1a2, M2.1b, M2.2a, M2.2b\n- **Input:**",
-			"Now Files 0 of 4 slices done M2.1a2 two in progress M2.1b three next M2.2a &lt;i&gt;four&lt;/i&gt; in review M2.2b five planned " +
-				"Input Next nothing dealt yet"},
+			"In development Lane 1 of 2 Files 0 of 4 slices done M2.1a2 two in progress M2.2a &lt;i&gt;four&lt;/i&gt; in review M2.1b three next 1 more M2.2b five planned " +
+				"Lane 2 of 2 Input Nothing in progress Next nothing dealt yet"},
 	} {
 		if got := laneHTML(t, lanePlan(c.list)); got != c.want {
 			t.Errorf("%s:\n got %s\nwant %s", c.name, got, c.want)
@@ -169,6 +173,37 @@ func TestLanesFromPullRequests(t *testing.T) {
 	}
 }
 
+// The lanes are a band of their own over today and the side column, which
+// then starts with the previews; a side column with only what is next, which
+// a phone leaves out, is left out there whole.
+func TestLanesBand(t *testing.T) {
+	p, err := ParsePlan(lanePlan("- **Files:** M2.1a2\n- **Input:** M2.1b"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.NoLane = nil // so that M2.2 is next
+	for _, c := range []struct {
+		name     string
+		previews []Preview
+		want     string
+	}{
+		{"previews", []Preview{{Num: 7, Path: "x/"}}, "<aside>\n<section>\n <h2>Previews</h2>"},
+		{"none", nil, "<aside>\n<section class=\"next\">\n <div class=\"next\"><h2>Next</h2>"},
+	} {
+		page := front(t, Page{Plan: p, Journal: &Journal{Now: current(p)}, Previews: c.previews})
+		band, cols := strings.Index(page, `<section class="dev">`), strings.Index(page, `<div class="cols">`)
+		if band < 0 || band > cols {
+			t.Errorf("%s: the band is at %d, the columns at %d", c.name, band, cols)
+		}
+		if !strings.Contains(page, c.want) {
+			t.Errorf("%s: no %q", c.name, c.want)
+		}
+		if strings.Contains(page, "<h2>Now") {
+			t.Errorf("%s: the side column still has Now", c.name)
+		}
+	}
+}
+
 // What an open pull request says of its slice: a row that is done stays
 // done, a part without a row counts for the slice, and of two pull requests
 // the ready one counts, then the newer one.
@@ -178,7 +213,7 @@ func TestLanesOpenPullRequests(t *testing.T) {
 		prs  []ghPR
 		want string
 	}{
-		{"a follow-up of a done slice", []ghPR{{Number: 9, Title: "fix(x): one (M2.1a1)", State: "open"}}, "Files 1 of 2 slices done M2.1b three next"},
+		{"a follow-up of a done slice", []ghPR{{Number: 9, Title: "fix(x): one (M2.1a1)", State: "open"}}, "Files 1 of 2 slices done Nothing in progress M2.1b three next"},
 		{"a part", []ghPR{{Number: 9, Title: "feat(x): three (M2.1b2)", State: "open"}}, "M2.1b three #9 in review"},
 		{"ready before a draft", []ghPR{
 			{Number: 9, Title: "a (M2.1b)", State: "open", Draft: true}, {Number: 8, Title: "b (M2.1b)", State: "open"},
