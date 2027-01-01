@@ -12,6 +12,19 @@ import "github.com/laraande/apron-tui/internal/proto"
 // kept again by a listing reads as first listed. Every function here
 // runs on the loop goroutine.
 
+// knownJoined reports whether room is joined as far as is known for certain:
+// it has a row, the store holds it as joined, or the sidebar noted it as a
+// joined room it let go. An ask's answer and the member list's ask share it.
+func (st *sessionState) knownJoined(room string) bool {
+	return st.side.rows[room] != nil || st.heldJoined(room)
+}
+
+// heldJoined is knownJoined without the row, which a room learned from a
+// message has too where the server has no list (sidebar.learns).
+func (st *sessionState) heldJoined(room string) bool {
+	return st.side.dropped[room] || st.store != nil && st.store.Joined(room)
+}
+
 // joinedNoRow is the one answer to "joined, with no row": the room
 // has no row and the store holds it as joined, or it is one the store
 // dropped (sidebar.dropped), or more rooms were dropped than are noted

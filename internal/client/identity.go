@@ -154,6 +154,7 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 		// N87, slice M2.4f1 B8: your earlier user_id stands for the new
 		// one, as another user's does (otherUser).
 		l.st.users.renamed(me, you.UserID)
+		l.renameAsked(me, you.UserID, true) // M4.4a5 B7
 	}
 	return l.changeIdentity(you, oldIsMe)
 }
@@ -172,6 +173,7 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 	}
 	if !same {
 		l.st.side.newAccount()
+		l.membersAccount() // M4.4a5 B13
 		// M3.10e B4, B8: the asks that wait were the previous account's,
 		// and its IDs may be asked about again; the count goes on.
 		l.dropAsks()
@@ -332,6 +334,7 @@ func (l *loop) userRemoved(uid string) {
 	// N35: the lists may hold the account under an earlier user_id (N87).
 	rooms := l.store.ForgetUser(uid, l.st.users.olds[uid]...)
 	l.markPeople()
+	l.forgetAsked(uid)     // M4.4a5 B8: before the links go
 	l.st.users.forget(uid) // slice M2.4f1 B8
 	l.resendPeople(rooms)
 	l.emit(UserRemoved{UserID: uid, Rooms: rooms})
