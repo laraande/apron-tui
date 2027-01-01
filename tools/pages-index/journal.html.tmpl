@@ -51,7 +51,7 @@
 <div class="lanes">
 {{- $of := len .}}
 {{- range $i, $lane := .}}
-<div class="lane">
+<div class="lane{{if not .View.Now}} idle{{end}}">
  <p class="nth">Lane {{inc $i}} of {{$of}}</p>
  <h3>{{.Name}}{{with .Slices}} <small>{{$lane.Done}} of {{.}} slices done</small>{{end}}</h3>
  {{- with .View}}
@@ -72,7 +72,8 @@
 <div class="cols">
 <aside>
 {{- $now := .Current}}
-{{- if or (and $now (not $lanes)) .Previews .Plan}}
+{{- $next := false}}{{with .Plan}}{{if .Upcoming}}{{$next = true}}{{end}}{{end}}
+{{- if or .Previews $next (and (not $lanes) (or $now .Plan))}}
 <section{{if and $lanes (not .Previews)}} class="next"{{end}}>
  {{- if $lanes}}{{if .Previews}}
  <h2>Previews</h2>

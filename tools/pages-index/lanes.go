@@ -215,8 +215,8 @@ func (l *Lane) Done() int {
 	return n
 }
 
-// LaneView is what the front page shows of a lane that is not done: Now,
-// the slices being built; Next, the first that waits to be started, nil
+// LaneView is what the front page shows of a lane's items that are not done:
+// Now, the slices being built; Next, the first that waits to be started, nil
 // without one: the lane then stands empty once Now is merged; and More, the
 // others.
 type LaneView struct {

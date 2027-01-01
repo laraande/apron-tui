@@ -175,21 +175,29 @@ func TestLanesFromPullRequests(t *testing.T) {
 
 // The lanes are a band of their own over today and the side column, which
 // then starts with the previews; a side column with only what is next, which
-// a phone leaves out, is left out there whole.
+// a phone leaves out, is left out there whole, and one with neither is not
+// drawn at all. Only a lane where something is being built has the orange
+// edge.
 func TestLanesBand(t *testing.T) {
 	p, err := ParsePlan(lanePlan("- **Files:** M2.1a2\n- **Input:** M2.1b"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.NoLane = nil // so that M2.2 is next
+	noLane := p.NoLane // M2.2a is started, so M2.2 is not next
 	for _, c := range []struct {
 		name     string
 		previews []Preview
+		noLane   []LaneItem
 		want     string
 	}{
-		{"previews", []Preview{{Num: 7, Path: "x/"}}, "<aside>\n<section>\n <h2>Previews</h2>"},
-		{"none", nil, "<aside>\n<section class=\"next\">\n <div class=\"next\"><h2>Next</h2>"},
+		{"previews", []Preview{{Num: 7, Path: "x/"}}, nil, "<aside>\n<section>\n <h2>Previews</h2>"},
+		{"only next", nil, nil, "<aside>\n<section class=\"next\">\n <div class=\"next\"><h2>Next</h2>"},
+		{"previews, nothing next", []Preview{{Num: 7, Path: "x/"}}, noLane, "<aside>\n<section>\n <h2>Previews</h2>"},
+		{"neither", nil, noLane, "<aside>\n</aside>"},
+		{"one lane idle", nil, nil, "<div class=\"lane\">\n <p class=\"nth\">Lane 1 of 2</p>"},
+		{"the other idle", nil, nil, "<div class=\"lane idle\">\n <p class=\"nth\">Lane 2 of 2</p>"},
 	} {
+		p.NoLane = c.noLane
 		page := front(t, Page{Plan: p, Journal: &Journal{Now: current(p)}, Previews: c.previews})
 		band, cols := strings.Index(page, `<section class="dev">`), strings.Index(page, `<div class="cols">`)
 		if band < 0 || band > cols {

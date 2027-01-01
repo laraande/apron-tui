@@ -28,10 +28,11 @@ aside .open{padding:0;margin-top:10px}
 .dev>p{margin:10px 0 0;color:var(--mut);font-size:14px}
 .lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;align-items:start}
 .lane{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--acc);border-radius:10px;padding:12px 16px}
+.lane.idle{border-top-color:var(--line)}
 .lane h3{font-size:17px;margin:0 0 6px}
 .lane h3 small{font-size:14px;font-weight:400;color:var(--mut);margin-left:6px}
 .lane .steps{margin:0}
-.lane summary{min-height:32px;display:list-item;padding:4px 0}
+.lane summary{display:list-item;line-height:44px}
 .nth{display:none;margin:0;font-size:14px;color:var(--mut)}
 .next h2{margin-top:16px}
 section>.next:first-child h2{margin-top:0}
