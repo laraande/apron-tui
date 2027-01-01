@@ -258,6 +258,7 @@ func (l *loop) otherUser(nu, old *proto.User, seq uint64) {
 	// Before the link: an ID past maxOldIDs ends its old one all the same.
 	uids := l.st.users.withOlds(oldID(old))
 	uids = append(uids, l.st.users.renamed(oldID(old), nu.UserID)...)
+	l.renameAsked(oldID(old), nu.UserID, false) // M4.4a5 B7
 	if l.st.users.seq == seq {
 		return
 	}
