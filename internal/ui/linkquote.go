@@ -590,9 +590,10 @@ func (m *Shell) dropQuotes(i int) {
 }
 
 // holdQuotes applies apply, which brings or takes quote rows, and holds the
-// pane's place as a new view does (B15; keepSel, settle): at the newest
-// rows the pane follows them; scrolled back, the selected message keeps its
-// screen row in selection mode, and the top row stays in the input.
+// pane's place (B15; settle): at the newest rows the pane follows them;
+// scrolled back, the selected row keeps its screen row in selection mode,
+// also where a new view would keep the top row (keepBottomRow), and the top
+// row stays in the input.
 func (m *Shell) holdQuotes(apply func()) {
 	done := func() {
 		apply()
