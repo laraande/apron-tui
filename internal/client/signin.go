@@ -142,7 +142,8 @@ func (l *loop) authResult(res jsontext.Value, err error) error {
 		// Another account: the read cursors were the previous one's
 		// (found by the code review: only changeIdentity forgot them).
 		l.st.resetReads()
-		l.forgetPeeks() // M3.10h
+		l.membersAccount() // M4.4a5 B13
+		l.forgetPeeks()    // M3.10h
 		// B3, N13: so were the page loads asked and the recoveries'
 		// requests that timed out.
 		l.forgetRequests(true)

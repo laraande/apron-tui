@@ -32,8 +32,9 @@ const (
 	MaxAskID = 256
 )
 
-// MaxRoomAskID is the longest ID the UI's Enter asks about, in bytes: a
-// longer one can't become known (M3.10j2, B5).
+// MaxRoomAskID is the longest ID, in bytes, that the UI's Enter asks about (a
+// longer one can't become known: M3.10j2, B5) and that the member list's ask
+// takes (members.go; M4.4a5, B1).
 const MaxRoomAskID = 4096
 
 // userAskTimer is the key of the timeout of the Enter ask numbered n among
@@ -172,7 +173,7 @@ func (s *Session) AskRoom(room string, n uint64) bool {
 
 // askRoomCmd runs AskRoom on the loop; l is nil between connections.
 func (s *Session) askRoomCmd(l *loop, room string, n uint64) {
-	if !proto.ValidOpaqueID(room) || len(room) > MaxRoomAskID {
+	if !askable(room) {
 		return
 	}
 	if l == nil {
@@ -405,7 +406,7 @@ func (l *loop) askAnswer(room string, res jsontext.Value) AskOutcome {
 	// without a row (B5). Only what is known for certain counts: past what
 	// the sidebar notes, joinedNoRow guesses, and the answer knows better.
 	switch {
-	case joined != nil || l.st.side.rows[room] != nil || l.store.Joined(room) || l.st.side.dropped[room]:
+	case joined != nil || l.st.knownJoined(room):
 		return AskJoined
 	case notJoined == nil:
 		return AskNotListed
