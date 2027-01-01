@@ -90,7 +90,7 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 		return l.accountRemoved()
 	}
 	taken := u.New != nil && l.st.users.otherHas(oldID(u.Old), u.New.UserID)
-	changed := false
+	seq := l.st.users.seq
 	for _, x := range []*proto.User{u.New, u.You} {
 		if x != nil && !removed {
 			l.store.Unremove(x.UserID) // N94: an account that exists
@@ -98,10 +98,11 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 			if x.Name.Set {
 				l.st.users.existsAs(x.UserID, oldID(u.Old))
 			} else {
-				changed = l.st.users.reused(x.UserID, oldID(u.Old)) || changed
+				l.st.users.reused(x.UserID, oldID(u.Old))
 			}
 			// Slice M2.4f1 B2: a current object merges into the kept one.
-			changed = l.st.users.merge(*x) || changed
+			// The status of a new user_id of yours goes in changeIdentity.
+			l.st.users.merge(l.notYourStatus(*x))
 		}
 	}
 	if removed {
@@ -115,7 +116,7 @@ func (l *loop) userNotice(u proto.UserNotice, removed bool) error {
 		if taken {
 			l.st.users.taken.add(oldID(u.Old))
 		}
-		l.otherUser(u.New, u.Old, changed)
+		l.otherUser(u.New, u.Old, seq)
 		return nil
 	}
 	if u.You != nil {
@@ -178,8 +179,14 @@ func (l *loop) changeIdentity(you proto.User, same bool) error {
 	l.st.userID = you.UserID
 	l.st.loadSaved(prev, same)
 	l.newIdentity = true
+	if same {
+		// What was kept of this user_id as another user's, or came with the
+		// notification (M4.4a1 B4).
+		l.st.users.dropStatus(you.UserID)
+	}
 	if !same {
-		l.st.dropMutes() // the previous account's
+		l.st.users.dropStatuses() // as the previous account saw them
+		l.st.dropMutes()          // the previous account's
 		// A request with mute still waiting was echoed into the mutes
 		// just dropped: its reply changed nothing the screen now shows
 		// (found by the code review; N110).

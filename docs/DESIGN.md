@@ -496,11 +496,11 @@ client does not know. `ext` is the exception: a save never sends it (D§1).
 ### 4.3 Users and names
 
 One kept object per `user_id` (§3.3.1), of every user, separate from the
-record store. Until something draws its other fields, it holds the
-`user_id` and the name only (slice M2.4f1, `docs/briefs/M2.4f1.md`):
-status, avatar, roles and `ext` are kept with the screen that shows them
-(M3's member list for status). A name cleared (`""` or null, by a merge)
-shows as the `user_id`, not the recorded name; a complete object with no
+record store. It holds the `user_id` and the name (slice M2.4f1,
+`docs/briefs/M2.4f1.md`), and for the member list the status, the roles and
+`seen` (slice M4.4a1, `docs/briefs/M4.4a1.md`; below). The avatar and `ext`
+are kept with the screen that shows them. A name cleared (`""` or null, by a
+merge) shows as the `user_id`, not the recorded name; a complete object with no
 `name` field keeps none, and the name of a message's `from` shows in the
 pane (N168), for other users: yours stays cleared, as your outbox rows
 have no `from`, and the people index and room titles take no name, but for
@@ -532,6 +532,30 @@ a sender the index knows only by their messages (below, N86).
   user and remove their messages, reaction sets, and memberships.
 - A change of **my own** `user_id` is an identity change, with its own
   procedure (D§5.7).
+
+The status, roles and `seen` (slice M4.4a1, `docs/briefs/M4.4a1.md`) follow
+the name's rules: a complete object replaces all three, and one it leaves
+out is unknown; another current object changes what it carries, and `""`,
+`[]` and null clear; a recorded object changes nothing, nor does a joiner's.
+Each field is read on its own: one of the wrong type is as if left out.
+
+- `""` as a status is a value (no status), told from none known.
+- `seen` is taken only from an object that carries `offline`, and goes when
+  the status becomes another. A complete object that says `offline` without a
+  valid `seen` leaves none (§3.3.1); another current object that does so
+  keeps the one held only if the status was `offline` already.
+- Your own status comes only from `you`: what is kept of you gives your
+  roles alone.
+- At each sign-in every kept status and `seen` goes (§4.5.4); roles stay.
+  While the server's frame lists no `status`, statuses are kept and not
+  told.
+- They are kept under the newest `user_id` of an account only. A new
+  `user_id` takes what its object leaves out from the old one; an ID that
+  another account took over keeps none of the first account's; a removed
+  account's go with it. An object under an ID that stands for a newer one
+  changes none of them.
+- Keeping them changes no name shown, and a change of them builds no people
+  index and sends no room again.
 
 How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
 
@@ -1286,13 +1310,15 @@ The store accounts for each record as the length of its raw JSON times two
 (the decoded fields roughly double it), and for each sender's name it keeps
 per room (§4.3) as its length times two. The session counts a server's kept
 users as the bytes of each kept `user_id` and name, and of both IDs of each
-link to an earlier `user_id` (D§4.3, N87), a string held twice counted twice.
+link to an earlier `user_id` (D§4.3, N87), a string held twice counted twice,
+and the `user_id`, status and roles of each user whose status or roles are
+kept (slice M4.4a1), also one with no name kept, who counts among the users.
 Each keeps a running total per server.
 
 | Byte budget | Limit | Past it, in this order | Constant | Test |
 |---|---|---|---|---|
 | Records of one server (messages, reaction sets, memberships, room records, senders' names) | 128 MiB | 1. `Trim` the old end of rooms that are not in view, least recently viewed first, each down to its newest 200 messages. 2. Drop room records that are not joined. 3. `Trim` the old end of the room in view down to what the viewport and one page around it need; loading older then stops, and the room's older row reads `··· earlier messages · memory limit reached ···` in a tracked room (an untracked or failed one's reads `not available`; slice M2.4c). Last, still over after the other steps (below), the room in view scrolled back: on a server with `history`, in covered mode, its middle goes as for the count limit, with its newest 200 kept; otherwise it is trimmed as at the bottom (N92). | `store.Limits.RecordBytes`, `store.Limits.EvictKeep` | `TestEvictOrder` |
-| Kept user objects of one server | 32 MiB | Trimmed to nine tenths of it: first the links that wait for a name, and when that brings the total under the limit no user goes; then users who are in no kept room's member list and wrote no kept message, then the least recently changed. Your current `user_id` is never dropped. An earlier one of yours (N87) can be, and your messages under it then no longer count as yours by the link; so can a renamed member's newest ID while the member list still holds the old one. When more of a user object is kept (M4), its `ext` is dropped first, largest first. | `client.MaxUserBytes`, `client.keepUserBytes` | `TestKeptUsersByteCap` |
+| Kept user objects of one server | 32 MiB | Trimmed to nine tenths of it: first the links that wait for a name, and when that brings the total under the limit no user goes; then users who are in no kept room's member list and wrote no kept message, then the least recently changed. Your current `user_id` is never dropped. An earlier one of yours (N87) can be, and your messages under it then no longer count as yours by the link; a renamed member's newest ID counts as one in the member list while the list holds an old one. When more of a user object is kept (M4), its `ext` is dropped first, largest first. | `client.MaxUserBytes`, `client.keepUserBytes` | `TestKeptUsersByteCap` |
 | One kept name | 4 096 bytes | Cut at a character's start. The `user_id` is not cut: its bytes count in the row above. | `client.MaxNameBytes` | `TestKeptNameCut` |
 | One record | the 16 MiB read limit | A larger frame closes the connection (D§9.9). | `client.ReadLimit` | `TestReadLimit` |
 | Recovery buffers of one session, together (raw record bytes) | 64 MiB | The buffer that holds the most overflows, whichever room the record was for (D§6.3). | `client.BufferBytesMax` | `TestRecoveryBufferBytesRestart` |
@@ -1382,6 +1408,8 @@ inside a segment (N37).
 | `#` popup matches | 200 | The popup keeps the first 200 rows, and its edge reads `1–8 of 200+`; working out the rows visits each room at most once. | `ui.compRooms` | `TestCompletionRoomsCap` |
 | `@` popup matches | 200 | The popup keeps the first 200 rows, and its edge reads `1–8 of 200+`. | `ui.compPeople` | `TestCompletionPeopleCap` |
 | Server commands kept for the `/` popup | 200 | The first 200 the server lists are kept, after the local rows; the rest are left out, and the edge reads `of 200+` while one left out matches the word. | `ui.compServerMax` | `TestCompletionServerCapEdge` |
+| Roles kept for one user (D§4.3) | 16 | The first 16 that are not `""`, in the server's order (slice M4.4a1). | `client.MaxRoles` | `TestKeptStatusBounds` |
+| Length of a kept role, and of a kept status (D§4.3) | 256 bytes each | Cut at a character's start (slice M4.4a1). | `client.MaxFieldBytes` | `TestKeptStatusBounds` |
 | Earlier `user_id`s linked to one kept user (N87) | 64 | A further one is not linked: it keeps the name it has, without the account's later renames. | `client.maxOldIDs` | `TestKeptUsersOldIDPastBoundLeavesEarlierAccount` |
 | A token read by `--token-stdin` | 16 KiB | Refused: `the token is too long`. | `apron-tui.maxToken` | `TestReadTokenAtLimit`, `TestTailTokenFlagErrors` |
 | The draft | 256 Ki runes (so up to 1 MiB of UTF-8) | Typed or pasted text past it is cut, and the status bar says `the input holds at most 256 KiB: the rest was left out`. A completion that would pass it inserts nothing, keeps the popup open and says `the input is full; not inserted`. Loading a message to edit is refused (`too long to edit here`), and so is putting a failed post or a saved edit back (`no room in the input for it: d discards it`). A recalled history entry is cut, with no message (D§8.7). | `ui.maxDraft` | `TestPasteCutSaysSo`, `TestCompletionPastLimitSaysSo` |
@@ -3260,9 +3288,10 @@ after a reconnect with a full listing (P-M4, P-M5): its identity, listing, and
 checkpoint assertions run as a fakeserver scenario in M2, with our frame
 order. `request-errors` runs its sends and its edit as
 `TestRequestErrorsSends`. `sign-in` runs in our order as `TestSignInOurOrder`,
-without the `status`, `avatar` and `roles` of a user: M4, which keeps them for
-the member list, adds them to that test (dropped at each sign-in, §4.5.4; a
-complete `you` replaces them, §3.3).
+which checks the `status` and `roles` of a user (slice M4.4a1,
+`docs/briefs/M4.4a1.md`: statuses are dropped at each sign-in, §4.5.4, and a
+complete `you` replaces the roles, §3.3); `avatar` stays out until something
+keeps it.
 
 ---
 

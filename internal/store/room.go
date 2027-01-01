@@ -631,6 +631,24 @@ func (s *Store) Members(roomID string) ([]Member, bool) {
 	return out, true
 }
 
+// HoldsMember reports whether the room's list or a membership, a leave too,
+// has one of uids: what Accounts counts.
+func (s *Store) HoldsMember(roomID string, uids map[string]bool) bool {
+	r := s.rooms[roomID]
+	if r == nil {
+		return false
+	}
+	for uid := range uids {
+		if _, ok := r.list[uid]; ok {
+			return true
+		}
+		if _, ok := r.mships[uid]; ok {
+			return true
+		}
+	}
+	return false
+}
+
 // members is the room's members by user_id, each with the object the
 // list or the winning membership gave: the complete list as of its
 // position, the memberships above it on top (§4.2.2).

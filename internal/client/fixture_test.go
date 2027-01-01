@@ -66,8 +66,7 @@ var fixtureSkips = map[string]string{
 	"history-recovery-failure.json": "docs/DESIGN.md §6.8 row 4: after a failure, resume from the unchanged C",
 	"core-session.json":             "notices state; without rooms, the visible set from messages; TestCoreSessionTyping runs its typing steps",
 	"request-errors.json":           "docs/DESIGN.md §6.8 row 6: a failed entry holds its queue, and its command goes to a server without command (N146); TestRequestErrorsSends runs the rest, the edit included",
-	"sign-in.json":                  "docs/DESIGN.md §6.8 row 1: the listing goes after the auth result, and the fixture expects it behind auth; TestSignInOurOrder runs the rest, but for what M4 keeps of a user",
-	"status-seen.json":              "status, seen, and users state: M4",
+	"sign-in.json":                  "docs/DESIGN.md §6.8 row 1: the listing goes after the auth result, and the fixture expects it behind auth; TestSignInOurOrder runs the rest, but for a user's avatar",
 	"status.json/mute":              "mute operations: M4",
 }
 
@@ -132,7 +131,7 @@ type fixtureVariant struct {
 // check in this increment.
 var (
 	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true, "joinRoom": true, "leaveRoom": true, "listRooms": true, "createRoom": true, "updateRoom": true, "editMessage": true, "moveMessage": true, "deleteMessage": true, "react": true, "loadRoom": true, "loadOlder": true, "idle": true}
-	supportedState = map[string]bool{"mutes": true, "you": true, "capabilities": true, "rooms": true, "operations": true, "notices": true, "members": true, "directory": true, "users": true, "senders": true}
+	supportedState = map[string]bool{"mutes": true, "you": true, "capabilities": true, "rooms": true, "operations": true, "notices": true, "members": true, "directory": true, "users": true, "senders": true, "seen": true}
 )
 
 func TestSessionFixtures(t *testing.T) {
@@ -1016,19 +1015,18 @@ func inspectUsers(h *harness, fn func(*store.Store, *keptUsers)) {
 
 // fixtureUserFields are the fields of a user object that the `users` and
 // `senders` state is compared on (slice M3.3a3, B10): the client keeps the
-// user_id and the name (docs/DESIGN.md §4.3, users.go). Any other field a
-// fixture's expectation holds must be listed in fixtureIgnoredFields with its
-// reason, or the test fails, so that a field the client starts to keep is not
-// dropped from the comparison unseen.
-var fixtureUserFields = map[string]bool{"user_id": true, "name": true}
+// user_id, the name, the status and the roles (docs/DESIGN.md §4.3,
+// users.go, userstate.go); seen is compared as a state of its own. Any other
+// field a fixture's expectation holds must be listed in fixtureIgnoredFields
+// with its reason, or the test fails, so that a field the client starts to
+// keep is not dropped from the comparison unseen.
+var fixtureUserFields = map[string]bool{"user_id": true, "name": true, "status": true, "roles": true}
 
 // fixtureIgnoredFields are the user fields the comparison leaves out, and
 // why. Each is a part of the runner that is left undone, not a supported
 // state.
 var fixtureIgnoredFields = map[string]string{
 	"avatar": "not kept: kept with the screen that shows it (M4; docs/DESIGN.md §4.3)",
-	"status": "not kept for another user: kept with the member list (M4; docs/DESIGN.md §6.8); yours at a sign-in is TestYourStatusAtSignIn's",
-	"roles":  "not kept: kept with the screen that shows it (M4; docs/DESIGN.md §4.3)",
 	"ext":    "not kept: the client keeps no user's ext (spec 4.13: clients do not have to parse ext)",
 }
 
@@ -1095,10 +1093,42 @@ func (r *fxRun) state() map[string]any {
 		}
 	})
 	st["rooms"], st["members"] = rooms, members
-	users, senders := map[string]any{}, map[string]any{}
+	users, senders, seen := map[string]any{}, map[string]any{}, map[string]any{}
 	inspectUsers(r.h, func(s *store.Store, k *keptUsers) {
 		for uid, u := range k.m {
 			users[uid] = userObject(uid, u.name)
+		}
+		for uid, m := range k.more {
+			o, ok := users[uid].(map[string]any)
+			if !ok {
+				o = userObject(uid, "")
+				users[uid] = o
+			}
+			if m.hasStatus {
+				o["status"] = m.status
+			}
+			if len(m.roles) > 0 {
+				o["roles"] = m.roles
+			}
+			if m.seen != 0 && uid != r.h.s.st.userID {
+				seen[uid] = strconv.FormatInt(int64(m.seen), 10)
+			}
+		}
+		// §4.5.2: your own status is the chosen one, from you alone.
+		if o, ok := users[r.h.s.st.userID].(map[string]any); ok && r.h.s.st.statusKnown {
+			o["status"] = r.h.s.st.status
+		}
+		// SignedIn.You is as of the sign-in: its status and roles are the
+		// ones kept since.
+		if you, ok := r.you.(map[string]any); ok {
+			if r.h.s.st.statusKnown {
+				you["status"] = r.h.s.st.status
+			}
+			if m := k.more[r.h.s.st.userID]; len(m.roles) > 0 {
+				you["roles"] = m.roles
+			} else if m.hasRoles {
+				delete(you, "roles")
+			}
 		}
 		if !r.listed {
 			return
@@ -1114,15 +1144,25 @@ func (r *fxRun) state() map[string]any {
 				// The kept object of the identity that stands for the
 				// from's user_id, else the from itself (wire README).
 				uid := k.newest(from.From.UserID)
+				var o map[string]any
 				if name, ok := k.name(uid); ok && !k.absent(uid) {
-					senders[strconv.FormatUint(uint64(m.ID), 10)] = userObject(uid, name)
+					o = userObject(uid, name)
 				} else {
-					senders[strconv.FormatUint(uint64(m.ID), 10)] = userObject(from.From.UserID, from.From.Name.V)
+					uid = from.From.UserID
+					o = userObject(uid, from.From.Name.V)
 				}
+				if kept, ok := users[uid].(map[string]any); ok {
+					for _, f := range []string{"status", "roles"} {
+						if v, has := kept[f]; has {
+							o[f] = v
+						}
+					}
+				}
+				senders[strconv.FormatUint(uint64(m.ID), 10)] = o
 			}
 		}
 	})
-	st["users"], st["senders"] = users, senders
+	st["users"], st["senders"], st["seen"] = users, senders, seen
 	muted := map[string]any{}
 	done := make(chan struct{})
 	r.h.s.cmds <- func(l *loop) {
@@ -1262,9 +1302,8 @@ func TestReconnectHistoryOurOrder(t *testing.T) {
 // result (§3.2.2) and is taken, and the mutes kept are dropped at the next
 // sign-in (§4.5.4). Left out are the expect before the auth result (we list
 // only after it), the rooms, members and users before the listing result
-// (a user known by a status alone is not kept), and the fields of
-// fixtureIgnoredFields: a user's status, avatar and roles come with the
-// screen that shows them (M4).
+// (we list only after it), and the fields of fixtureIgnoredFields: a user's
+// avatar comes with the screen that shows it.
 func TestSignInOurOrder(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("..", "..", "protocol", "tests", "fixtures", "wire", "session", "sign-in.json"))
 	if err != nil {
@@ -1292,7 +1331,6 @@ func TestSignInOurOrder(t *testing.T) {
 				unlisted++
 				delete(m, "rooms")
 				delete(m, "members")
-				delete(m, "users")
 			}
 			e, _ = json.Marshal(m)
 			st = map[string]jsontext.Value{"expect": e}
