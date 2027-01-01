@@ -1,22 +1,22 @@
 {
  "date": "2027-01-01",
- "commit": "d13263fb1776f152405aaa05b3b51144ff53f633",
+ "commit": "2eeac2f0c1b66c9e4ef6f7e62254eb0d3c78e99f",
  "lines": {
   "ci": 1622,
-  "docs": 84278,
+  "docs": 84377,
   "integration": 2388,
-  "production": 71828,
+  "production": 71851,
   "testdata": 28722,
   "testinfra": 3288,
-  "tests": 208874,
+  "tests": 209273,
   "tooling": 22662,
   "website": 23464
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 34859,
-   "tests": 105592
+   "code": 34882,
+   "tests": 105991
   },
   {
    "path": "internal/client",
@@ -146,8 +146,8 @@
    "internal/ui/previews.go:781,787"
   ]
  ],
- "funcs": 4215,
- "avg_cyclo": 5.34,
+ "funcs": 4216,
+ "avg_cyclo": 5.35,
  "hot": [
   {
    "score": 109,
@@ -156,10 +156,10 @@
    "at": "internal/ui/prefs.go:264"
   },
   {
-   "score": 71,
+   "score": 86,
    "pkg": "ui",
    "func": "(*Shell).settle",
-   "at": "internal/ui/select.go:330"
+   "at": "internal/ui/select.go:334"
   },
   {
    "score": 69,
