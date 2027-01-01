@@ -1,0 +1,347 @@
+{
+ "date": "2027-01-01",
+ "commit": "c4a70479d009fd9ccfdda73051658acdb474acac",
+ "lines": {
+  "ci": 1620,
+  "docs": 83076,
+  "integration": 2293,
+  "production": 69895,
+  "testdata": 28615,
+  "testinfra": 3288,
+  "tests": 204340,
+  "tooling": 22251,
+  "website": 23451
+ },
+ "packages": [
+  {
+   "path": "internal/ui",
+   "code": 33946,
+   "tests": 103245
+  },
+  {
+   "path": "internal/client",
+   "code": 15238,
+   "tests": 53898
+  },
+  {
+   "path": "internal/render",
+   "code": 3476,
+   "tests": 5692
+  },
+  {
+   "path": "cmd/apron-tui",
+   "code": 3365,
+   "tests": 16538
+  },
+  {
+   "path": "internal/signin",
+   "code": 2335,
+   "tests": 1656
+  },
+  {
+   "path": "internal/store",
+   "code": 2237,
+   "tests": 4346
+  },
+  {
+   "path": "internal/sanitize",
+   "code": 1327,
+   "tests": 1649
+  },
+  {
+   "path": "internal/sendfile",
+   "code": 1162,
+   "tests": 1885
+  },
+  {
+   "path": "internal/safeget",
+   "code": 1160,
+   "tests": 2800
+  },
+  {
+   "path": "internal/proto",
+   "code": 1119,
+   "tests": 2055
+  },
+  {
+   "path": "internal/auth",
+   "code": 1005,
+   "tests": 2511
+  },
+  {
+   "path": "internal/persist",
+   "code": 721,
+   "tests": 1652
+  },
+  {
+   "path": "internal/config",
+   "code": 617,
+   "tests": 1525
+  },
+  {
+   "path": "cmd/apron-conform-adapter",
+   "code": 565,
+   "tests": 1194
+  },
+  {
+   "path": "internal/preview",
+   "code": 506,
+   "tests": 1980
+  },
+  {
+   "path": "internal/debuglog",
+   "code": 478,
+   "tests": 915
+  },
+  {
+   "path": "internal/addr",
+   "code": 248,
+   "tests": 237
+  },
+  {
+   "path": "internal/out",
+   "code": 156,
+   "tests": 230
+  },
+  {
+   "path": "internal/safeopen",
+   "code": 144,
+   "tests": 214
+  },
+  {
+   "path": "internal/notify",
+   "code": 53,
+   "tests": 87
+  },
+  {
+   "path": "internal/preview/exif",
+   "code": 35,
+   "tests": 31
+  },
+  {
+   "path": "lint",
+   "code": 2,
+   "tests": 0
+  }
+ ],
+ "clones": [
+  [
+   "cmd/apron-tui/signals.go:70,82",
+   "cmd/apron-tui/signals.go:89,101"
+  ],
+  [
+   "internal/ui/create.go:98,107",
+   "internal/ui/delete.go:211,220"
+  ],
+  [
+   "cmd/apron-tui/logout.go:53,59",
+   "cmd/apron-tui/tail.go:82,89"
+  ],
+  [
+   "cmd/apron-tui/state.go:152,161",
+   "cmd/apron-tui/state.go:165,174"
+  ],
+  [
+   "internal/ui/autopictures.go:403,409",
+   "internal/ui/previews.go:781,787"
+  ]
+ ],
+ "funcs": 4111,
+ "avg_cyclo": 5.33,
+ "hot": [
+  {
+   "score": 109,
+   "pkg": "ui",
+   "func": "(*Shell).prefsRows",
+   "at": "internal/ui/prefs.go:264"
+  },
+  {
+   "score": 71,
+   "pkg": "ui",
+   "func": "(*Shell).settle",
+   "at": "internal/ui/select.go:330"
+  },
+  {
+   "score": 69,
+   "pkg": "client",
+   "func": "(*Session).sendCursors",
+   "at": "internal/client/cursorsend.go:384"
+  },
+  {
+   "score": 69,
+   "pkg": "ui",
+   "func": "(*Shell).key",
+   "at": "internal/ui/keymap.go:18"
+  },
+  {
+   "score": 67,
+   "pkg": "ui",
+   "func": "(*Shell).switchList",
+   "at": "internal/ui/switcher.go:303"
+  },
+  {
+   "score": 66,
+   "pkg": "ui",
+   "func": "(*Shell).layoutItems",
+   "at": "internal/ui/pane.go:774"
+  },
+  {
+   "score": 64,
+   "pkg": "client",
+   "func": "buildPeopleIn",
+   "at": "internal/client/people.go:405"
+  },
+  {
+   "score": 60,
+   "pkg": "main",
+   "func": "tailWith",
+   "at": "cmd/apron-tui/tail.go:91"
+  },
+  {
+   "score": 60,
+   "pkg": "render",
+   "func": "(*mentionCtx).scan",
+   "at": "internal/render/mention.go:359"
+  },
+  {
+   "score": 60,
+   "pkg": "ui",
+   "func": "(*Shell).helpRows",
+   "at": "internal/ui/help.go:284"
+  },
+  {
+   "score": 59,
+   "pkg": "client",
+   "func": "(*sidebar).capListing",
+   "at": "internal/client/roomlist.go:240"
+  },
+  {
+   "score": 59,
+   "pkg": "persist",
+   "func": "scanVersion",
+   "at": "internal/persist/positions.go:505"
+  },
+  {
+   "score": 58,
+   "pkg": "client",
+   "func": "(*Session).syncUnread",
+   "at": "internal/client/unread.go:849"
+  },
+  {
+   "score": 56,
+   "pkg": "client",
+   "func": "(*loop).liveRoomUpdate",
+   "at": "internal/client/live.go:362"
+  },
+  {
+   "score": 55,
+   "pkg": "store",
+   "func": "(*Store).applyDelivery",
+   "at": "internal/store/room.go:187"
+  },
+  {
+   "score": 55,
+   "pkg": "ui",
+   "func": "(*Shell).update",
+   "at": "internal/ui/shell.go:1117"
+  },
+  {
+   "score": 51,
+   "pkg": "ui",
+   "func": "measuredLayout",
+   "at": "internal/ui/input.go:767"
+  },
+  {
+   "score": 49,
+   "pkg": "preview",
+   "func": "(*Fetcher).shrink",
+   "at": "internal/preview/shrink.go:34"
+  },
+  {
+   "score": 48,
+   "pkg": "render",
+   "func": "trimEnd",
+   "at": "internal/render/links.go:670"
+  },
+  {
+   "score": 48,
+   "pkg": "ui",
+   "func": "(*Shell).panelRows",
+   "at": "internal/ui/serverpanel.go:310"
+  },
+  {
+   "score": 46,
+   "pkg": "render",
+   "func": "scanEscapes",
+   "at": "internal/render/escapes.go:322"
+  },
+  {
+   "score": 46,
+   "pkg": "ui",
+   "func": "(*Shell).addDone",
+   "at": "internal/ui/signin.go:582"
+  },
+  {
+   "score": 45,
+   "pkg": "signin",
+   "func": "(*pageSignIn).attempt",
+   "at": "internal/signin/signin.go:732"
+  },
+  {
+   "score": 45,
+   "pkg": "store",
+   "func": "(*Store).evictSteps",
+   "at": "internal/store/limits.go:385"
+  },
+  {
+   "score": 44,
+   "pkg": "render",
+   "func": "(*mdRenderer).inline",
+   "at": "internal/render/markdown.go:667"
+  },
+  {
+   "score": 44,
+   "pkg": "ui",
+   "func": "(*Shell).compKey",
+   "at": "internal/ui/completion.go:650"
+  },
+  {
+   "score": 43,
+   "pkg": "client",
+   "func": "(*loop).changeIdentity",
+   "at": "internal/client/identity.go:158"
+  },
+  {
+   "score": 42,
+   "pkg": "ui",
+   "func": "(*Shell).commandsFailed",
+   "at": "internal/ui/command.go:224"
+  }
+ ],
+ "biggest": [
+  {
+   "file": "internal/ui/pane.go",
+   "lines": 1433
+  },
+  {
+   "file": "internal/ui/outbox.go",
+   "lines": 1334
+  },
+  {
+   "file": "internal/client/outbox.go",
+   "lines": 1326
+  },
+  {
+   "file": "internal/ui/shell.go",
+   "lines": 1326
+  },
+  {
+   "file": "internal/ui/previews.go",
+   "lines": 1149
+  },
+  {
+   "file": "internal/ui/input.go",
+   "lines": 1144
+  }
+ ]
+}
