@@ -357,11 +357,11 @@ def finished(rows, done):
 
 def open_lines(rows, items, done):
     """(slice id, its PR numbers, item, milestone) where a done(row) slice closes an item whose
-    "Design coverage" line names none of its PRs. An item only extended, changed, widened or
-    checked by hand, or that the milestone doesn't list, is skipped."""
+    "Design coverage" line names none of its PRs. Skipped: a cell that says "none of its own", and an
+    item only extended, changed, widened or checked by hand, or that the milestone doesn't list."""
     out = []
     for r in rows:
-        if not r["prs"] or not done(r):
+        if not r["prs"] or not done(r) or r["criteria"].startswith("none of its own"):
             continue
         for clause in r["criteria"].split(";"):
             if NOT_CLOSED.search(clause):

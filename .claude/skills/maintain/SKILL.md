@@ -1,6 +1,6 @@
 ---
 name: maintain
-description: Show the maintainer, in one view, what waits on them (MAINTAINING.md) — pull requests ready to merge in a suggested order, with conflicts and Deferred items; backlog PRs to accept; "(the user decides)" entries; the tooling backlog's Now entries and how many are parked (docs/TOOLING.md); stale branches and draft PRs; worktrees that make worktree-prune would remove, and those locked by a session that is gone; PLAN rows left `in review` whose PR merged; hand-check windows of merged or closed PRs. Read-only: acts on nothing. Use when the user types /maintain or asks what is waiting on them. Not for doing any of it (merging, deciding, deleting branches).
+description: Show the maintainer, in one view, what waits on them (MAINTAINING.md) — pull requests ready to merge in a suggested order, with conflicts and Deferred items; backlog PRs to accept; "(the user decides)" entries; the tooling backlog's Now entries and how many are parked (docs/TOOLING.md); stale branches and draft PRs; worktrees that make worktree-prune would remove, and those locked by a session that is gone; PLAN rows left `in review` whose PR merged, and finished increments and coverage lines not brought up to date there; hand-check windows of merged or closed PRs. Read-only: acts on nothing. Use when the user types /maintain or asks what is waiting on them. Not for doing any of it (merging, deciding, deleting branches).
 ---
 
 # maintain: what waits on the maintainer

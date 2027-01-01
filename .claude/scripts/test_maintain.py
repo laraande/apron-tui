@@ -840,8 +840,8 @@ class ReportTest(unittest.TestCase):
         self.assertIn("M4.1a: no #57 at item 7 of M4", self.plan(text)[2])
 
     def test_plan_coverage_only_of_what_a_slice_closes(self):
-        for criteria in ("none of its own; extends item 7", "extends item 7", "changes M3's item 2: a picture opens",
-                         "widens item 7's rule", "item 7 by hand: the phone", "item 99", "none of its own"):
+        for criteria in ("none of its own; extends item 7", "none of its own; builds the list of item 7",
+                         "extends item 7", "changes M3's item 2: a picture opens", "widens item 7's rule", "item 7 by hand: the phone", "item 99", "none of its own"):
             with self.subTest(criteria=criteria):
                 text = plan_text(("Now: M4.2, files", [("**a** x", criteria, "done", "#57"), ("**b** y", "none", "planned", "")]),
                                  coverage=COVERAGE)
