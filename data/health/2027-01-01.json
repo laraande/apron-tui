@@ -1,14 +1,14 @@
 {
  "date": "2027-01-01",
- "commit": "f9359037ea8427a6836415b387bb47c57f8a850f",
+ "commit": "711801b3587406b69d1e22dae8cf7b64566acf83",
  "lines": {
   "ci": 1620,
-  "docs": 83194,
+  "docs": 83589,
   "integration": 2293,
-  "production": 70080,
+  "production": 70578,
   "testdata": 28650,
   "testinfra": 3288,
-  "tests": 204890,
+  "tests": 205900,
   "tooling": 22251,
   "website": 23451
  },
@@ -20,8 +20,8 @@
   },
   {
    "path": "internal/client",
-   "code": 15238,
-   "tests": 53898
+   "code": 15503,
+   "tests": 54637
   },
   {
    "path": "internal/render",
@@ -34,14 +34,14 @@
    "tests": 16538
   },
   {
+   "path": "internal/store",
+   "code": 2470,
+   "tests": 4617
+  },
+  {
    "path": "internal/signin",
    "code": 2335,
    "tests": 1656
-  },
-  {
-   "path": "internal/store",
-   "code": 2237,
-   "tests": 4346
   },
   {
    "path": "internal/sanitize",
@@ -146,7 +146,7 @@
    "internal/ui/previews.go:781,787"
   ]
  ],
- "funcs": 4118,
+ "funcs": 4145,
  "avg_cyclo": 5.34,
  "hot": [
   {
@@ -241,12 +241,6 @@
   },
   {
    "score": 55,
-   "pkg": "store",
-   "func": "(*Store).applyDelivery",
-   "at": "internal/store/room.go:187"
-  },
-  {
-   "score": 55,
    "pkg": "ui",
    "func": "(*Shell).update",
    "at": "internal/ui/shell.go:1117"
@@ -262,6 +256,12 @@
    "pkg": "render",
    "func": "trimEnd",
    "at": "internal/render/links.go:670"
+  },
+  {
+   "score": 48,
+   "pkg": "store",
+   "func": "(*Store).applyMembers",
+   "at": "internal/store/room.go:269"
   },
   {
    "score": 48,
@@ -295,6 +295,12 @@
   },
   {
    "score": 44,
+   "pkg": "client",
+   "func": "(*loop).changeIdentity",
+   "at": "internal/client/identity.go:159"
+  },
+  {
+   "score": 44,
    "pkg": "render",
    "func": "(*mdRenderer).inline",
    "at": "internal/render/markdown.go:667"
@@ -304,12 +310,6 @@
    "pkg": "ui",
    "func": "(*Shell).compKey",
    "at": "internal/ui/completion.go:650"
-  },
-  {
-   "score": 43,
-   "pkg": "client",
-   "func": "(*loop).changeIdentity",
-   "at": "internal/client/identity.go:158"
   },
   {
    "score": 42,
