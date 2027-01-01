@@ -31,7 +31,9 @@ the user before starting another. For an entry that is an M2.5 row,
 set its `docs/PLAN.md` row as the work goes, each in a commit of its
 own: `in progress` with the branch (the same commit sets every merged
 row still `in review` to `done`:
-`python3 -I -B .claude/scripts/maintain.py plan` lists them), then
+`python3 -I -B .claude/scripts/maintain.py plan` lists them; the
+finished increments and coverage lines it lists too wait for the next
+slice's start), then
 `in review` with the draft PR's number. A Parked
 entry is not worked from here: the maintainer moves it to Now first.
 Product bugs and chores (what someone using apron-tui would notice,

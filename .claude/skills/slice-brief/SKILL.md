@@ -331,7 +331,7 @@ DESIGN references, so the builder doesn't need to re-derive it.
 | C1 | `Ctrl+R` in input mode opens the popup over the sent messages | UX-12; B1 | test TestHistorySearch; golden TestHistoryGolden/open |
 | C2 | The popup is in the help overlay | row | test TestHelpListsWorkingBindings |
 | C3 | ... | DESIGN §8.3 | hc m2.3e.hc |
-| C4 | The PLAN row is `in review`, with the brief's path, the draft PR's number, the criteria closed, and its scope matches the Decisions | row | plan |
+| C4 | The PLAN row is `in review`, with the brief's path, the draft PR's number, the criteria closed, and its scope matches the Decisions; the "Design coverage" line of each item it closes names the slice and the PR | row | plan |
 
 ## Stop and ask
 
@@ -414,7 +414,9 @@ Rules for the parts:
     the row's text (a part moved to another slice goes into that row
     too, as docs/PLAN.md, "Keeping it current" says); its PR cell holding
     the draft PR's number (the claim, step 4), which the builder writes
-    from the number the planner gives it (step 5); the row becomes
+    from the number the planner gives it (step 5); the "Design coverage"
+    line of each item it closes naming the slice and that PR, as the
+    lines around it do; the row becomes
     done after the merge,
     in a later PR; the Status starts with its state, then `; ` and any
     detail, so a slice in parts writes `in review; a1: …; a2: …`, never
@@ -558,11 +560,25 @@ Rules for the parts:
   the tech tree's data: a new increment or slice row that no node
   there covers turns `go test ./tools/pages-index` red, so its node
   goes in the same commit); and every
-  merged slice's row still `in review` set to `done`. Find those with
-  `git fetch origin` and
+  merged slice's row still `in review` set to `done`; each increment
+  whose slices are then all done moved to "Done"; and the "Design
+  coverage" line of each item a merged slice closed naming its PR, with
+  an intro there such as "All open" still true. Find
+  those with `git fetch origin` and
   `python3 -I -B .claude/scripts/maintain.py plan --rev HEAD` (it reads
   the commit's PLAN, so run it again after the commit: it prints
-  `none` and exits 0 when no merged row is left `in review`).
+  `none` and exits 0 when it finds nothing left to do). It reads only
+  criteria written as `item N`, in rows with a PR: check finding IDs,
+  "items 7 and 8" and the intros yourself.
+  Moving an increment: its section goes to the end of the increments
+  under "Done", before "Other work", as `### <increment>: ...`, with
+  its table's cells as they were (but the ids under a "Planned" heading
+  lose the increment: `**M4.3a**` becomes `**a**`), and its row in the
+  "Increments" table says `done`. When it was the one under "Now", the
+  increment this slice belongs to, if its table is under "Planned",
+  becomes `## Now: ...`, its ids shortened the same way and its row in
+  "Increments" `in progress`. Then correct what "Two lanes" and "Next" say of
+  either, and run `go test ./tools/pages-index`.
   The PLAN edit names no path its own commit lacks, since each commit
   is tested alone. This slice's brief is one, as the next commit adds
   it: leave its path out of the row, and the builder writes it with

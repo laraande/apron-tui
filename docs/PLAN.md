@@ -14,12 +14,14 @@ its agreed slice list goes into "Now". Each slice PR updates its own row and
 the "Design coverage" lines of the criteria it closes. When the last slice
 merges, the increment moves to "Done", its slice table under a
 `### <increment>: ...` heading there with its cells as they were, and the
-next one is sliced. A session
+next one is sliced; no merged PR can do that for itself, so the next slice's
+start does (slice-brief, step 4). A session
 that starts a slice sets its status to `in progress (<branch>)` first, so
 other sessions and agents can see that it is taken; the same commit sets
 every merged slice's row still `in review` to `done` (a merged PR cannot
 set its own row; `python3 -I -B .claude/scripts/maintain.py plan` lists
-such rows, and `/maintain` shows them). A criterion
+such rows, finished increments not moved yet, and coverage lines a merged
+slice left open, and `/maintain` shows them). A criterion
 that moves to another slice is moved, never dropped, and "Changes" records it.
 
 Criterion tags: `(M2.2c)` = planned for that slice; `#31` = closed by that PR;
@@ -1407,8 +1409,9 @@ open part goes to is in brackets (the slice lists of "Done"):
     from `T` [P-m5]. (M3.1a) Done #362.
 14. Rooms not joined, with commands: listed in the switcher and joined on Enter,
     with `rooms` (spec 4.2.1). (M3.1d2 `/leave`; M3.1d3 `/join`; M3.1d4
-    open once joined; M3.1d5 switcher; M3.7a3 a room's threads) Done #394,
-    #399, #407, #412; a room's threads #568.
+    open once joined; M3.1d5 switcher; M3.7a3 a room's threads; M3.10i
+    opened to read on Enter) Done #394, #399, #407, #412; a room's threads
+    #568; opened to read #640.
 15. Room management, with commands: create, rename, describe, add and remove
     people, move a message, with the private-room check (spec 4.2.2, 4.2.4, 4.4;
     open: N124, N126). (M3.2a2 create; a3 rename, describe; a4 add, remove;
