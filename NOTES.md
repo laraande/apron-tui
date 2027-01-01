@@ -4753,8 +4753,8 @@ return cr|lf` or `/add-server` can never be reached from this client.
   though the `/` popup lists it. A second `/` before the line sends it as a
   message, and `/photo.png` and `/My Files/a.png` (a plain space) are still
   sent as a `command`.
-  `/notify` is kept back until slice M4.5b, never sent. A `\n` on a one-line
-  command runs it as Enter does (design §8.3). This is for lines the
+  `/notify` is kept back until slice M4.5b, and never sent, then too. A `\n` on
+  a one-line command runs it as Enter does (design §8.3). This is for lines the
   user types: a command that comes from a server, as a button of an
   `actions` embed (C.3), never runs a client-side command (`/add-server`,
   `/set return`, `/read`, `/reconnect`, `/refresh`, `/mouse`, `/upload`). It

@@ -1035,9 +1035,9 @@ The mockup for all of them is `docs/mockups/m4.5-notifications.html`.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **M4.5a** the banner | `"desktop"` in `notify`, off by default, and its row in the Preferences: the sequence that the terminal takes (`"osc9"` and `"osc777"` force one), what the banner says, and only while the terminal is not attended. A pause, `dnd` and mutes silence it. At most one for a room in 10 s and one a second in all, as the bell; what comes in between is not counted yet. By hand: Rex on the Mac, also connected to Rex on another machine, and with another tab in front. Decisions 1 to 4 | item 8, but for the sums, the test and tmux [S-L7]; item 14's `status.json/mute`; item 15 on the Mac | planned | |
+| **M4.5a** the banner | `"desktop"` in `notify`, off by default, and its row in the Preferences: the sequence that the terminal takes (`"osc9"` and `"osc777"` force one), what the banner says, and only while the terminal is not attended. A pause, `dnd` and mutes silence it. At most one for a room in 10 s and one a second in all, as the bell but with a limit of its own; what comes in between, also from another room in the same second, is dropped until c. The event of the session gets the sender, which it lacks today. By hand: Rex on the Mac, also connected to Rex on another machine, and with another tab in front. Decisions 1 to 4 | item 8, but for the sums, the test and tmux [S-L7]; item 14's `status.json/mute`; item 15 on the Mac | planned | |
 | **M4.5b** the test, tmux and the phone | After a. `/notify test` sends one of everything that is on after 5 s, and says what it sent; in tmux the sequence is wrapped without a setting; the guide says how a phone is told, by the server's push through the web client, tried once by hand. Decisions 6 and 7 | item 8's test and tmux [UX-22]; item 15 on the phone | planned | |
-| **M4.5c** many at once | After b. The first at once, then one sum for the room after 10 s; past three rooms in 10 s one banner for the others; 1 000 mentions in a minute under test. Decision 5 | the rest of item 8 [S-L7] | planned | |
+| **M4.5c** many at once | After b. The first at once, then one sum for the room after 10 s; past three rooms in 10 s one banner for the others; Its limits take the place of one a second. What a recovery brought is counted, for which the event gets counts. 1 000 mentions in a minute under test, for the banner and, in the UI, for the bell. Decision 5 | the rest of item 8 [S-L7] | planned | |
 
 ## Next
 
@@ -1140,8 +1140,8 @@ The mockup for all of them is `docs/mockups/m4.5-notifications.html`.
   - off until you turn it on;
   - it says who, where and why, never the text of the message;
   - only while you are away from apron-tui, also for a room that is not open;
-  - the first at once, then a sum after 10 s; past three rooms in 10 s the
-    others share one;
+  - the first at once, then a sum after 10 s; after three banners in 10 s the
+    other rooms share the next;
   - the phone is left to the server's push through the web client: Rex on the
     iPhone has no notifications (looked up 2027-01-01);
   - `/notify test` sends after 5 s, so that you can switch away, and tmux
@@ -1444,7 +1444,7 @@ Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass
 ### M4
 
 Item 6a is done, and the PUT's part of item 7 and of [S-M7]. The rest is
-open, for the M4.4 and M4.x PRs:
+open, for the M4.4, M4.5 and M4.x PRs:
 
 1. `terminal.json` with the pre-filter.
 2. Pre-filter bounds [S-H1, V-S-1].
