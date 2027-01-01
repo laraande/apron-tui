@@ -1,22 +1,22 @@
 {
  "date": "2027-01-01",
- "commit": "3d56934fd609f57cf0195faa04a61ea92e571a08",
+ "commit": "d1886dd9a5986c42a37bb3a2abca999595e61e00",
  "lines": {
   "ci": 1622,
-  "docs": 83594,
+  "docs": 84013,
   "integration": 2293,
-  "production": 70578,
-  "testdata": 28670,
+  "production": 71326,
+  "testdata": 28722,
   "testinfra": 3288,
-  "tests": 205900,
+  "tests": 207723,
   "tooling": 22662,
   "website": 23464
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 34111,
-   "tests": 103769
+   "code": 34859,
+   "tests": 105592
   },
   {
    "path": "internal/client",
@@ -146,7 +146,7 @@
    "internal/ui/previews.go:781,787"
   ]
  ],
- "funcs": 4145,
+ "funcs": 4192,
  "avg_cyclo": 5.34,
  "hot": [
   {
@@ -243,7 +243,7 @@
    "score": 55,
    "pkg": "ui",
    "func": "(*Shell).update",
-   "at": "internal/ui/shell.go:1117"
+   "at": "internal/ui/shell.go:1121"
   },
   {
    "score": 49,
@@ -294,6 +294,12 @@
    "at": "internal/store/limits.go:385"
   },
   {
+   "score": 45,
+   "pkg": "ui",
+   "func": "(*Shell).begin",
+   "at": "internal/ui/attach.go:385"
+  },
+  {
    "score": 44,
    "pkg": "client",
    "func": "(*loop).changeIdentity",
@@ -320,6 +326,10 @@
  ],
  "biggest": [
   {
+   "file": "internal/ui/attach.go",
+   "lines": 1693
+  },
+  {
    "file": "internal/ui/pane.go",
    "lines": 1433
   },
@@ -332,16 +342,12 @@
    "lines": 1334
   },
   {
+   "file": "internal/ui/shell.go",
+   "lines": 1330
+  },
+  {
    "file": "internal/client/outbox.go",
    "lines": 1326
-  },
-  {
-   "file": "internal/ui/shell.go",
-   "lines": 1326
-  },
-  {
-   "file": "internal/ui/previews.go",
-   "lines": 1149
   }
  ]
 }
