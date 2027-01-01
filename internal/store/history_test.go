@@ -450,6 +450,24 @@ func TestN35_MemberCount(t *testing.T) {
 	}
 }
 
+// N35: a list whose member_count is no number clears the count, as one
+// without it does; a count that is no number without a list changes nothing.
+func TestN35_BadMemberCount(t *testing.T) {
+	for _, bad := range []string{`null`, `"7"`, `-1`, `1.5`, `{}`} {
+		s := New(Config{})
+		s.ApplyRoom(jsontext.Value(`{"room_id":"r","latest_log_id":"10","members":[{"user_id":"a"}],"member_count":3214}`), FromFrame)
+		s.ApplyRoom(jsontext.Value(`{"room_id":"r","latest_log_id":"20","member_count":`+bad+`}`), FromFrame)
+		if info, _ := s.Room("r"); info.MemberCount != 3214 {
+			t.Errorf("%s without a list: count = %d, want 3214", bad, info.MemberCount)
+		}
+		s.ApplyRoom(jsontext.Value(`{"room_id":"r","latest_log_id":"30","members":[{"user_id":"a"},{"user_id":"b"}],"member_count":`+bad+`}`), FromFrame)
+		info, _ := s.Room("r")
+		if held, total := s.Accounts("r", own); info.MemberCount != -1 || len(held) != 2 || total != 2 {
+			t.Errorf("%s with a list: count = %d, held %d, total %d, want none, 2 and 2", bad, info.MemberCount, len(held), total)
+		}
+	}
+}
+
 // N94: a membership is newer than what the store holds for the user in the
 // room when it is past both the complete list's position and the kept
 // membership.

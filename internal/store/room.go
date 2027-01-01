@@ -234,12 +234,13 @@ func (s *Store) applyDelivery(id string, r *room, m map[string]jsontext.Value) (
 	counted := false
 	if v, ok := m["member_count"]; ok {
 		var n int
-		if proto.Unmarshal(v, &n) == nil && n >= 0 {
+		// null is no count, though it decodes as 0.
+		if v.Kind() == '0' && proto.Unmarshal(v, &n) == nil && n >= 0 {
 			changed = changed || r.memberCount != n
 			r.memberCount, counted = n, true
 		}
 	}
-	listed, members := s.applyMembers(r, m, latest)
+	listed, members := s.applyMembers(r, m, latest, counted)
 	if counted || listed {
 		r.recount(latest)
 	}
@@ -263,9 +264,9 @@ func (r *room) recount(pos LogID) {
 }
 
 // applyMembers applies the members list of a room record frame; latest is
-// the frame's latest_log_id, 0 when it had none. listed reports that the
-// frame had a list.
-func (s *Store) applyMembers(r *room, m map[string]jsontext.Value, latest LogID) (listed, changed bool) {
+// the frame's latest_log_id, 0 when it had none, and counted says that it gave
+// a valid member_count. listed reports that the frame had a list.
+func (s *Store) applyMembers(r *room, m map[string]jsontext.Value, latest LogID, counted bool) (listed, changed bool) {
 	if v, ok := m["members"]; ok && v.Kind() == '[' {
 		var users []jsontext.Value
 		if proto.Unmarshal(v, &users) == nil {
@@ -291,10 +292,10 @@ func (s *Store) applyMembers(r *room, m map[string]jsontext.Value, latest LogID)
 				list[uid] = u
 			}
 			// N35: member_count is the size of a truncated members list
-			// (§4.2.1). A list that comes without one is not truncated, so
+			// (§4.2.1). A list without a valid one is not truncated, so
 			// a count from an earlier frame no longer applies. N37: a list
 			// that we cut counts the distinct users it had.
-			if _, ok := m["member_count"]; !ok {
+			if !counted {
 				n := -1
 				if cut != nil {
 					n = len(list) + len(cut)
