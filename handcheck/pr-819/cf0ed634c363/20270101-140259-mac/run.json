@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 819,
+  "head": "cf0ed634c36323388cc1cdbfa0974f42f35d0b43",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "d1886dd9a5986c42a37bb3a2abca999595e61e00",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2027-01-01T14:02:59-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-newer-row-hides-selection.hc",
+      "sha256": "785cccfd8b3300c0729a92ab964c28e47e89732990f0ad811fbb8d58fd8b8063",
+      "checks": [
+        {
+          "label": "g shows the long message, and the newer message is counted",
+          "result": "pass"
+        },
+        {
+          "label": "j shows the one-line message with its ▶ above the newer row",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 3,
+    "paths": 1
+  },
+  "again": "make handcheck PR=819",
+  "published_by": "laraande"
+}
