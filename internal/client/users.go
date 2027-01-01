@@ -3,6 +3,7 @@ package client
 import (
 	"cmp"
 	"encoding/json/jsontext"
+	"maps"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -12,9 +13,9 @@ import (
 )
 
 // The kept user objects (§3.3.1, docs/DESIGN.md §4.3): one per user_id, of
-// every user, separate from the record store. Slice M2.4f1 keeps the
-// user_id and the name only (B1); the other fields are kept once something
-// draws them.
+// every user, separate from the record store. The name is kept since slice
+// M2.4f1; the status, roles and seen since slice M4.4a1 (userstate.go), for
+// the member list. The avatar and ext are kept once something draws them.
 
 // MaxUsers is how many kept user objects a session holds (docs/DESIGN.md
 // §4.6, slice M2.4f1 B5).
@@ -26,8 +27,8 @@ const MaxUsers = 50_000
 const keepUsers = MaxUsers - MaxUsers/10
 
 // MaxUserBytes is how many bytes the kept users of one server hold at most
-// (docs/DESIGN.md §4.6): each kept user_id and name, and both ids of each
-// link to an earlier user_id. Counts alone do not bound memory (§5.6).
+// (docs/DESIGN.md §4.6): each kept user_id and name, both ids of each link
+// to an earlier user_id, and each user's status and roles (userstate.go). Counts alone do not bound memory (§5.6).
 const MaxUserBytes = 32 << 20
 
 // keepUserBytes is what capUsers leaves when it trims for bytes: nine
@@ -57,8 +58,16 @@ const maxOldIDs = 64
 // messages (N86); you, its other people and room titles take no name.
 type keptUsers struct {
 	m map[string]keptUser
-	// seq counts the changes, for the least recently changed (B5).
+	// seq counts the changes of names and links, which the people index
+	// follows.
 	seq uint64
+	// more are the status, roles and seen of users, by the newest user_id
+	// of their account (userstate.go). lone counts those with no entry in m.
+	more map[string]userMore
+	lone int
+	// tick counts the changes of names, links and more, for the least
+	// recently changed (B5) and for the member list.
+	tick uint64
 	// olds are the earlier user_ids of an account, by its newest one: a
 	// user notification's old stands for its new (§3.3.3, docs/DESIGN.md
 	// §4.3), and logged records keep the old user_id, so each takes every
@@ -73,9 +82,10 @@ type keptUsers struct {
 	// newest's first name. At most MaxUsers: at the bound, and first when
 	// the kept users pass MaxUserBytes, they are let go (B5).
 	pend map[string]bool
-	// bytes is what m and owner hold: the user_id and name of each kept
-	// user and both ids of each link, a string held twice counted twice.
-	// Every change of m and owner goes through keep, remove, own and disown.
+	// bytes is what m, owner and more hold: the user_id and name of each
+	// kept user, both ids of each link, and each entry of more, a string held
+	// twice counted twice. Every change of them goes through keep, remove,
+	// own, disown and setMore.
 	bytes int
 	// taken are the ids another account took over (existsAs, otherHas; N94),
 	// kept or not: messages under one may be the first account's, so the
@@ -125,7 +135,7 @@ type keptUser struct {
 	// absent: the complete object that replaced the kept one had no name
 	// field (N168); name is "". A cleared name has absent false.
 	absent bool
-	at     uint64 // seq of its last change
+	at     uint64 // tick of its last change
 }
 
 // keep holds u for uid, and remove drops it.
@@ -136,12 +146,18 @@ func (k *keptUsers) keep(uid string, u keptUser) {
 	}
 	k.m[uid] = u
 	k.bytes += len(uid) + len(u.name)
+	if _, ok := k.more[uid]; ok {
+		k.lone--
+	}
 }
 
 func (k *keptUsers) remove(uid string) {
 	if u, ok := k.m[uid]; ok {
 		k.bytes -= len(uid) + len(u.name)
 		delete(k.m, uid)
+		if _, more := k.more[uid]; more {
+			k.lone++
+		}
 	}
 }
 
@@ -243,14 +259,17 @@ func (k *keptUsers) put(uid, name string, absent bool) bool {
 		return false
 	}
 	k.seq++
-	k.keep(uid, keptUser{name: name, absent: absent, at: k.seq})
+	k.tick++
+	k.keep(uid, keptUser{name: name, absent: absent, at: k.tick})
 	return true
 }
 
 // replace applies a complete object (B2): its name, or none: with no name
 // field the kept object has no name (absent, N168), where a null name is a
-// name cleared (N85).
+// name cleared (N85). Its status, roles and seen replace too
+// (noteState). It reports whether the name changed.
 func (k *keptUsers) replace(u proto.User) bool {
+	k.noteState(u, true)
 	return k.setAs(u.UserID, u.Name.V, !u.Name.Set)
 }
 
@@ -263,8 +282,10 @@ func (k *keptUsers) absent(uid string) bool {
 
 // merge applies another current object (B2): a present name replaces, ""
 // (or null) clears, an absent one leaves the kept name, and keeps nothing
-// for a user not kept.
+// for a user not kept. Its status, roles and seen merge too (noteState).
+// It reports whether the name changed.
 func (k *keptUsers) merge(u proto.User) bool {
+	k.noteState(u, false)
 	if !u.Name.Set {
 		return false
 	}
@@ -275,6 +296,7 @@ func (k *keptUsers) merge(u proto.User) bool {
 func (k *keptUsers) forget(uid string) {
 	for _, o := range k.olds[uid] {
 		k.remove(o)
+		k.setMore(o, userMore{})
 	}
 	k.drop(uid)
 }
@@ -283,7 +305,9 @@ func (k *keptUsers) forget(uid string) {
 // earlier user_ids, which no longer wait for a name.
 func (k *keptUsers) drop(uid string) {
 	k.seq++ // the name goes: the people index follows (people.go)
+	k.tick++
 	k.remove(uid)
+	k.setMore(uid, userMore{})
 	delete(k.pend, uid)
 	k.unlink(uid)
 	for _, o := range k.olds[uid] {
@@ -300,6 +324,7 @@ func (k *keptUsers) unlink(id string) {
 		return
 	}
 	k.seq++ // id's newest user_id changes: the people index follows
+	k.tick++
 	k.disown(id)
 	k.olds[nu] = slices.DeleteFunc(k.olds[nu], func(o string) bool { return o == id })
 	if len(k.olds[nu]) == 0 {
@@ -329,6 +354,7 @@ func (k *keptUsers) existsAs(id, old string) {
 	k.unlink(id)
 	if !back {
 		k.taken.add(id)
+		k.setMore(id, userMore{}) // none of the first account's (M4.4a1 B6)
 	}
 }
 
@@ -343,21 +369,20 @@ func (k *keptUsers) otherHas(id, nu string) bool {
 }
 
 // reused is existsAs for an id that a user notification names as the new
-// user_id of old's account, with no name: it reports whether id's kept name
-// changed. The name left out did not change (§3.3.3), so when id stood for
-// another account's newer user_id, it takes old's kept name, a cleared or
-// absent one too, as an id not kept does (renamed). With old not kept, it
-// is kept with no name (absent, N168) until one comes: the name it had is
-// the first account's (N94). An account that takes back an earlier id of
-// its own keeps its name.
-func (k *keptUsers) reused(id, old string) bool {
+// user_id of old's account, with no name. The name left out did not change
+// (§3.3.3), so when id stood for another account's newer user_id, it takes
+// old's kept name, a cleared or absent one too, as an id not kept does
+// (renamed). With old not kept, it is kept with no name (absent, N168) until
+// one comes: the name it had is the first account's (N94). An account that
+// takes back an earlier id of its own keeps its name.
+func (k *keptUsers) reused(id, old string) {
 	nu, linked := k.owner[id]
 	k.existsAs(id, old)
 	if !linked || old == "" || old == id || k.newest(old) == nu {
-		return false
+		return
 	}
 	was, kept := k.m[old]
-	return k.put(id, was.name, was.absent || !kept)
+	k.put(id, was.name, was.absent || !kept)
 }
 
 // link adds id to nu's olds, unless nu holds maxOldIDs already; it moves
@@ -379,6 +404,8 @@ func (k *keptUsers) link(id, nu string) bool {
 	k.olds[nu] = append(k.olds[nu], id)
 	k.own(id, nu)
 	k.seq++ // the account's newest id changed: the people index follows (people.go)
+	k.tick++
+	k.moveMore(id, nu)
 	return true
 }
 
@@ -410,6 +437,9 @@ func (k *keptUsers) renamed(old, nu string) []string {
 		return nil
 	}
 	k.existsAs(nu, old)
+	// M4.4a1 B6: nu takes the status, roles and seen it lacks, also past
+	// maxOldIDs.
+	k.moveMore(old, nu)
 	var changed []string
 	cur, ok := k.m[nu]
 	if !ok {
@@ -445,22 +475,53 @@ func (k *keptUsers) renamed(old, nu string) []string {
 	return changed
 }
 
+// userObj is a user object of a frame as read: badName, its name has a
+// wrong type, so nothing of the name is applied.
+type userObj struct {
+	proto.User
+	badName bool
+}
+
 // decodeUsers is the user objects of a frame's users or members, those
-// that decode with a user_id, read for their user_id and name only (B1):
-// another field of the wrong type does not drop the object's name, as it
-// did not before slice M2.4f1 (found by the code review).
-func decodeUsers(list []jsontext.Value) []proto.User {
-	var out []proto.User
+// that decode with a user_id, read for their user_id, name, status, roles
+// and seen (M4.4a1 B1, B2). Each field is read on its own: one of the wrong
+// type is as if left out, and never drops another.
+func decodeUsers(list []jsontext.Value) []userObj {
+	var out []userObj
 	for _, raw := range list {
 		var u struct {
-			UserID string            `json:"user_id"`
-			Name   proto.Opt[string] `json:"name,omitzero"`
+			UserID string         `json:"user_id"`
+			Name   jsontext.Value `json:"name,omitzero"`
+			Status jsontext.Value `json:"status,omitzero"`
+			Roles  jsontext.Value `json:"roles,omitzero"`
+			Seen   jsontext.Value `json:"seen,omitzero"`
 		}
-		if raw.Kind() == '{' && proto.Unmarshal(raw, &u) == nil && u.UserID != "" {
-			out = append(out, proto.User{UserID: u.UserID, Name: u.Name})
+		if raw.Kind() != '{' || proto.Unmarshal(raw, &u) != nil || u.UserID == "" {
+			continue
 		}
+		o := userObj{User: proto.User{UserID: u.UserID}}
+		var ok bool
+		if o.Name, ok = optField[string](u.Name); !ok {
+			o.badName = true
+		}
+		o.Status, _ = optField[string](u.Status)
+		o.Roles, _ = optField[[]string](u.Roles)
+		o.Seen, _ = optField[string](u.Seen)
+		out = append(out, o)
 	}
 	return out
+}
+
+// optField reads one member of an object, nil when it is absent; ok is
+// false when it has a wrong type, and the Opt is then unset.
+func optField[T any](v jsontext.Value) (o proto.Opt[T], ok bool) {
+	if v == nil {
+		return o, true
+	}
+	if proto.Unmarshal(v, &o) != nil {
+		return proto.Opt[T]{}, false
+	}
+	return o, true
 }
 
 // capUsers trims the kept users once they are past MaxUsers, to keepUsers,
@@ -475,7 +536,7 @@ func decodeUsers(list []jsontext.Value) []proto.User {
 // the auth and me results), once their users were applied.
 func (l *loop) capUsers() {
 	k := &l.st.users
-	if len(k.m) <= MaxUsers && k.bytes <= MaxUserBytes {
+	if k.count() <= MaxUsers && k.bytes <= MaxUserBytes {
 		return
 	}
 	if k.bytes > MaxUserBytes {
@@ -483,22 +544,32 @@ func (l *loop) capUsers() {
 	}
 	// Each limit trims below itself only when it is the one passed.
 	users, size := MaxUsers, MaxUserBytes
-	if len(k.m) > MaxUsers {
+	if k.count() > MaxUsers {
 		users = keepUsers
 	}
 	if k.bytes > MaxUserBytes {
 		size = keepUserBytes
 	}
-	if len(k.m) <= users && k.bytes <= size {
+	if k.count() <= users && k.bytes <= size {
 		return
 	}
 	var held map[string]bool
 	if l.store != nil {
 		held = l.store.UsersHeld()
+		// The lists and messages may have an earlier user_id, and the
+		// state is kept under the newest (M4.4a1 B6).
+		for _, uid := range slices.Collect(maps.Keys(held)) {
+			held[k.newest(uid)] = true
+		}
 	}
-	ids := make([]string, 0, len(k.m))
+	ids := make([]string, 0, k.count())
 	for uid := range k.m {
 		if uid != l.st.userID {
+			ids = append(ids, uid)
+		}
+	}
+	for uid := range k.more {
+		if _, named := k.m[uid]; !named && uid != l.st.userID {
 			ids = append(ids, uid)
 		}
 	}
@@ -510,10 +581,10 @@ func (l *loop) capUsers() {
 			}
 			return -1
 		}
-		return cmp.Compare(k.m[a].at, k.m[b].at)
+		return cmp.Compare(k.changedAt(a), k.changedAt(b))
 	})
 	for _, uid := range ids {
-		if len(k.m) <= users && k.bytes <= size {
+		if k.count() <= users && k.bytes <= size {
 			break
 		}
 		k.drop(uid)

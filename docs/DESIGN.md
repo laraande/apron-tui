@@ -496,11 +496,11 @@ client does not know. `ext` is the exception: a save never sends it (D§1).
 ### 4.3 Users and names
 
 One kept object per `user_id` (§3.3.1), of every user, separate from the
-record store. Until something draws its other fields, it holds the
-`user_id` and the name only (slice M2.4f1, `docs/briefs/M2.4f1.md`):
-status, avatar, roles and `ext` are kept with the screen that shows them
-(M3's member list for status). A name cleared (`""` or null, by a merge)
-shows as the `user_id`, not the recorded name; a complete object with no
+record store. It holds the `user_id` and the name (slice M2.4f1,
+`docs/briefs/M2.4f1.md`), and for the member list the status, the roles and
+`seen` (slice M4.4a1, `docs/briefs/M4.4a1.md`; below). The avatar and `ext`
+are kept with the screen that shows them. A name cleared (`""` or null, by a
+merge) shows as the `user_id`, not the recorded name; a complete object with no
 `name` field keeps none, and the name of a message's `from` shows in the
 pane (N168), for other users: yours stays cleared, as your outbox rows
 have no `from`, and the people index and room titles take no name, but for
@@ -532,6 +532,30 @@ a sender the index knows only by their messages (below, N86).
   user and remove their messages, reaction sets, and memberships.
 - A change of **my own** `user_id` is an identity change, with its own
   procedure (D§5.7).
+
+The status, roles and `seen` (slice M4.4a1, `docs/briefs/M4.4a1.md`) follow
+the name's rules: a complete object replaces all three, and one it leaves
+out is unknown; another current object changes what it carries, and `""`,
+`[]` and null clear; a recorded object changes nothing, nor does a joiner's.
+Each field is read on its own: one of the wrong type is as if left out.
+
+- `""` as a status is a value (no status), told from none known.
+- `seen` is taken only from an object that carries `offline`, and goes when
+  the status becomes another. A complete object that says `offline` without a
+  valid `seen` leaves none (§3.3.1); another current object that does so
+  keeps the one held only if the status was `offline` already.
+- Your own status comes only from `you`: what is kept of you gives your
+  roles alone.
+- At each sign-in, and when a live connection becomes another account's
+  (D§5.7), every kept status and `seen` goes (§4.5.4); roles stay. While the
+  server's frame lists no `status`, statuses are kept and not told.
+- They are kept under the newest `user_id` of an account only. A new
+  `user_id` takes what its object leaves out from the old one; an ID that
+  another account took over keeps none of the first account's; a removed
+  account's go with it. An object under an ID that stands for a newer one
+  changes none of them.
+- Keeping them changes no name shown, and a change of them builds no people
+  index and sends no room again.
 
 How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
 
@@ -1286,13 +1310,15 @@ The store accounts for each record as the length of its raw JSON times two
 (the decoded fields roughly double it), and for each sender's name it keeps
 per room (§4.3) as its length times two. The session counts a server's kept
 users as the bytes of each kept `user_id` and name, and of both IDs of each
-link to an earlier `user_id` (D§4.3, N87), a string held twice counted twice.
+link to an earlier `user_id` (D§4.3, N87), a string held twice counted twice,
+and the `user_id`, status and roles of each user whose status or roles are
+kept (slice M4.4a1), also one with no name kept, who counts among the users.
 Each keeps a running total per server.
 
 | Byte budget | Limit | Past it, in this order | Constant | Test |
 |---|---|---|---|---|
 | Records of one server (messages, reaction sets, memberships, room records, senders' names) | 128 MiB | 1. `Trim` the old end of rooms that are not in view, least recently viewed first, each down to its newest 200 messages. 2. Drop room records that are not joined. 3. `Trim` the old end of the room in view down to what the viewport and one page around it need; loading older then stops, and the room's older row reads `··· earlier messages · memory limit reached ···` in a tracked room (an untracked or failed one's reads `not available`; slice M2.4c). Last, still over after the other steps (below), the room in view scrolled back: on a server with `history`, in covered mode, its middle goes as for the count limit, with its newest 200 kept; otherwise it is trimmed as at the bottom (N92). | `store.Limits.RecordBytes`, `store.Limits.EvictKeep` | `TestEvictOrder` |
-| Kept user objects of one server | 32 MiB | Trimmed to nine tenths of it: first the links that wait for a name, and when that brings the total under the limit no user goes; then users who are in no kept room's member list and wrote no kept message, then the least recently changed. Your current `user_id` is never dropped. An earlier one of yours (N87) can be, and your messages under it then no longer count as yours by the link; so can a renamed member's newest ID while the member list still holds the old one. When more of a user object is kept (M4), its `ext` is dropped first, largest first. | `client.MaxUserBytes`, `client.keepUserBytes` | `TestKeptUsersByteCap` |
+| Kept user objects of one server | 32 MiB | Trimmed to nine tenths of it: first the links that wait for a name, and when that brings the total under the limit no user goes; then users who are in no kept room's member list and wrote no kept message, then the least recently changed. Your current `user_id` is never dropped. An earlier one of yours (N87) can be, and your messages under it then no longer count as yours by the link; a renamed member's newest ID counts as one in the member list while the list holds an old one. When more of a user object is kept (M4), its `ext` is dropped first, largest first. | `client.MaxUserBytes`, `client.keepUserBytes` | `TestKeptUsersByteCap` |
 | One kept name | 4 096 bytes | Cut at a character's start. The `user_id` is not cut: its bytes count in the row above. | `client.MaxNameBytes` | `TestKeptNameCut` |
 | One record | the 16 MiB read limit | A larger frame closes the connection (D§9.9). | `client.ReadLimit` | `TestReadLimit` |
 | Recovery buffers of one session, together (raw record bytes) | 64 MiB | The buffer that holds the most overflows, whichever room the record was for (D§6.3). | `client.BufferBytesMax` | `TestRecoveryBufferBytesRestart` |
@@ -1352,6 +1378,7 @@ inside a segment (N37).
 | Members kept for one room | 10 000 | The list is cut; `member_count` is shown. | `store.Limits.Members` | `TestN37_MemberListCut` |
 | Kept user objects | 50 000 | Past it, trimmed to 45 000: users who are in no kept room's member list and wrote no kept message go first, then the least recently changed; your current `user_id` is never dropped, an earlier one can be, as in the byte row above (slice M2.4f1). | `client.MaxUsers`, `client.keepUsers` | `TestKeptUsersCap` |
 | IDs marked as taken over by another account (D§4.3, N94) | 4 096, and 1 MiB of IDs | The oldest marks go. The name that messages under such an ID record may then count in the people index, though it may be the first account's. A mark stays when the kept users are trimmed and when the account is removed. | `client.maxTakenIDs`, `client.maxTakenBytes` | `TestN94_TakenOverMarksBound` |
+| IDs remembered of accounts the server removed on this connection (N74) | 1 024 newest and 1 024 earlier ones, and 1 MiB of IDs in all | Any one is forgotten; for the bytes, the earlier ones first, and an ID longer than that alone is not remembered. A record of a forgotten one that arrives late applies again. | `store.maxRemoved`, `store.maxRemovedBytes` | `TestN74_EarlierIDsBounded`, `TestN74_RemovedIDsBytesBounded` |
 | People in the people index (D§4.3) | 50 000 | The index holds the first 50 000 (members visited in room-id order, then user_id order in a room); the others are not found by name (a valid ID is still sent as typed). One rebuild takes at most 200 000 members from the store's member lists (each room's whole list is still built and sorted before the cut, and each name is cleaned whole: D§9.10), and runs at most once a second after a frame that changes a held room's record or a kept name, or the store's eviction drops a room (a trim of messages marks nothing): the first change at once, later ones together at the second's end, so the index may be 1 s behind; a change that waits when the connection ends and the client reconnects is built then, within the second if need be; a stop or a sign-out builds none (slice M3.2a5). A room with no complete member list also counts its senders (slice M3.3a1): the store keeps each room's distinct senders as messages apply and drop, so the senders pass of a rebuild reads at most the members' remaining visits of them, by user_id, and a user it skips (one whose newest membership seen is a leave) is read too; a message from a sender the index does not count yet, in a room whose set the visit bound did not cut, marks a rebuild, and so does one from a sender whose newest membership seen is a leave (bounded by the once-a-second rebuild), and one that is its sender's newest and records another name than the index has for them, for a sender whose recorded name counts (N86, D§4.3; the snapshot in a `reply_to` too, for a sender the index counts); a system identity, any other message of a sender already counted and a sender that a cut room's set lacks mark none. For the `@` popup (slice M3.3a2) a rebuild also keeps the names of the users a room's set counts that the index holds no person for (its senders, by the kept name, else the recorded one, and members past the 50 000), the newest recorded name of each sender with no kept one, and, for each collision key of the `user_id`s of the people and those users, the first two `user_id`s in byte order (the look-alike of D§4.3; one alone is kept for a typist the index does not hold, slice M3.9b1), and counts the people and those users, each once, by that key too (a name that is another's `user_id`) and by the collision key of their shown name (a name two of them have, D§4.3); a member past the 50 000 is listed by the popup with its name and counts for look-alikes and shared names. | `client.MaxPeople`, `client.MaxPeopleVisits` | `TestPeopleIndexBounds` |
 | Notice ring per room; server notice log | 200; 500 | Oldest dropped. | `ui.maxNotices`, `ui.logMax` | `TestPaneNotices`, `TestServerLogRing` |
 | Typing entries per room; per connection | 50; 1 000 | Further ones ignored until another goes; a refresh of one kept is taken. A name a notification sent is kept as `sanitize.Ident` shows it, and only its first 2 048 bytes are read. One whose `user_id` is over 256 bytes is ignored (slice M3.9b1). | `client.MaxTypingRoom`, `client.MaxTyping`, `client.MaxTypistIDBytes` | `TestTypingLimits`, `TestTypingBytesLimited` |
@@ -1381,6 +1408,8 @@ inside a segment (N37).
 | `#` popup matches | 200 | The popup keeps the first 200 rows, and its edge reads `1–8 of 200+`; working out the rows visits each room at most once. | `ui.compRooms` | `TestCompletionRoomsCap` |
 | `@` popup matches | 200 | The popup keeps the first 200 rows, and its edge reads `1–8 of 200+`. | `ui.compPeople` | `TestCompletionPeopleCap` |
 | Server commands kept for the `/` popup | 200 | The first 200 the server lists are kept, after the local rows; the rest are left out, and the edge reads `of 200+` while one left out matches the word. | `ui.compServerMax` | `TestCompletionServerCapEdge` |
+| Roles kept for one user (D§4.3) | 16 | The first 16 that are not `""`, in the server's order (slice M4.4a1). | `client.MaxRoles` | `TestN203_KeptRolesAndStatusCut` |
+| Length of a kept role, and of a kept status (D§4.3) | 256 bytes each | Cut at a character's start (slice M4.4a1). | `client.MaxFieldBytes` | `TestN203_KeptRolesAndStatusCut` |
 | Earlier `user_id`s linked to one kept user (N87) | 64 | A further one is not linked: it keeps the name it has, without the account's later renames. | `client.maxOldIDs` | `TestKeptUsersOldIDPastBoundLeavesEarlierAccount` |
 | A token read by `--token-stdin` | 16 KiB | Refused: `the token is too long`. | `apron-tui.maxToken` | `TestReadTokenAtLimit`, `TestTailTokenFlagErrors` |
 | The draft | 256 Ki runes (so up to 1 MiB of UTF-8) | Typed or pasted text past it is cut, and the status bar says `the input holds at most 256 KiB: the rest was left out`. A completion that would pass it inserts nothing, keeps the popup open and says `the input is full; not inserted`. Loading a message to edit is refused (`too long to edit here`), and so is putting a failed post or a saved edit back (`no room in the input for it: d discards it`). A recalled history entry is cut, with no message (D§8.7). | `ui.maxDraft` | `TestPasteCutSaysSo`, `TestCompletionPastLimitSaysSo` |
@@ -3245,9 +3274,9 @@ state; `reconnect-history`'s post runs in `TestReconnectHistoryOurOrder`, and
 `TestCoreSessionTyping`, slice M3.9b1); the saves, `react`, room operations,
 `command`, `loadRoom` and `loadOlder` (slice M3.7a1, docs/briefs/M3.7a1.md),
 and the `users` and `members` state (M3); `status` (its idle cases run since
-slice M3.9a, docs/briefs/M3.9a.md), `mute`, and `seen` (M4). A fixture that
-needs nothing missing but is skipped, or one that is skipped without a reason,
-fails the test.
+slice M3.9a, docs/briefs/M3.9a.md) and `mute` (M4). `seen` is compared since
+slice M4.4a1, which runs `status-seen`. A fixture that needs nothing missing
+but is skipped, or one that is skipped without a reason, fails the test.
 
 Seven of the 21 session fixtures are skipped for a deviation in the table
 above (`auth-barrier`, `reconnect-history`, `room-list-delta`,
@@ -3259,9 +3288,10 @@ after a reconnect with a full listing (P-M4, P-M5): its identity, listing, and
 checkpoint assertions run as a fakeserver scenario in M2, with our frame
 order. `request-errors` runs its sends and its edit as
 `TestRequestErrorsSends`. `sign-in` runs in our order as `TestSignInOurOrder`,
-without the `status`, `avatar` and `roles` of a user: M4, which keeps them for
-the member list, adds them to that test (dropped at each sign-in, §4.5.4; a
-complete `you` replaces them, §3.3).
+which checks the `status` and `roles` of a user (slice M4.4a1,
+`docs/briefs/M4.4a1.md`: statuses are dropped at each sign-in, §4.5.4, and a
+complete `you` replaces the roles, §3.3); `avatar` stays out until something
+keeps it.
 
 ---
 
@@ -5977,7 +6007,7 @@ Mentions (§3.5.5, A.3; decision 8):
 | Show typing | Built in slice M3.9b1 (docs/briefs/M3.9b1.md). Incoming `activity` with `typing > 0`, **not from me** (another connection of mine echoes it): kept for that many seconds, at most 30 (D§9.8), or until a new message from that user arrives there; `0` stops (§4.6). Only for the room or thread in view, last on the left of the status bar: `Ada is typing…`, `Ada and Bob are typing…`, `4 people are typing…`, a name cut to 16 cells, the ID in place of a shared, empty or `~`, `@`, `#` name. Shared: another user of the people index (a person, or one it knows only as a sender or a member past its cap) or another typist has its collision key, as their name or their `user_id` (`NameTaken`), or one of the pane's authors, as their name or their `user_id` (`nameOwned`, as for a mention). The ID is marked `[≈]` where a mention's is, and also where the typist is not in the index and the ID looks like that of a user it holds or of the other typist (D§4.3). Where it does not fit beside the hint: `Ada typing…`, `2 typing…`, `typing…`, then nothing. The hint may be short or gone already; where any other part is shortened, cut or dropped, nothing. A shared name as the ID alone: N187. | `activity` | Not shown |
 | Read cursor | D§4.5 | `activity`, and not `read_cursors: false` | Local only |
 | Idle | Built in slice M3.9a (docs/briefs/M3.9a.md). After `idle_after` (5 minutes) without input: `status {idle: <seconds since last input>}`; on the next input: `status {idle: false}` (§4.5.3). The same timer ends "attended" (D§4.5); losing focus alone is not reported. A new connection starts attended: one that signs in while nobody attends (focus out, or idle) is told right after the sign-in, before the listing. One request at a time per server, the latest state; refused with `retry_after` it is sent after the wait (five refusals in a row stop it until the state changes), and another error or no answer in 30 s is not asked again. An editor or a sign-in that holds the terminal sends no new idle report, and its return is input. `tail` (M4) and `pipe` (M5) send `status {idle: 0}` after sign-in: nobody attends them. | `status` | Nothing sent |
-| Member list *(planned: slices M4.4a1 and M4.4a2; the mockup `docs/mockups/m4.4-members.html`, agreed 2026-12-31)* | People only, in groups by status, then by name: here now (`online`, `idle`, `dnd`), other, `offline`. Other holds an unknown value (`unknown: away`), an empty one (`no status`) and a user without a status (no word). Your own row shows your chosen status, also `invisible`, among those here now. One row for a person: name, `(@user_id)` where it fits and always for a shared name or a look-alike, then at the right the roles and the status. `/` filters by name and ID; `Enter`, or a tap on the selected person, opens a menu: mention, copy the ID, remove (asks first, and the question never cuts the `[≈]`; not in a room you have not joined, nor where the server has no `rooms`). In a room open to read, not joined, the people are asked for as the list opens (`room_list {room_id, members: true}`), and later changes are not followed. Members from `members` plus memberships (§4.2.2); status from kept user objects: `seen` only while `offline` (§4.5.2); roles as badges (§3.3.4). When the list is cut, by the server (`member_count`) or by the client's own limit (D§4.6), the title says `200 of 3214` and the last row how many are missing; each later join or leave moves both numbers | `rooms`; status needs `status` | Senders seen in the room; no status |
+| Member list *(planned: the session's list, slice M4.4a4, the screen, M4.4a3, then the search and the menu, M4.4a2; built below it, slice M4.4a1, `docs/briefs/M4.4a1.md`: the status, roles and `seen` of others are kept (D§4.3), and both numbers of a cut list follow later joins and leaves (N35); the mockup `docs/mockups/m4.4-members.html`, agreed 2026-12-31)* | People only, in groups by status, then by name: here now (`online`, `idle`, `dnd`), other, `offline`. Other holds an unknown value (`unknown: away`), an empty one (`no status`) and a user without a status (no word). Your own row shows your chosen status, also `invisible`, among those here now. One row for a person: name, `(@user_id)` where it fits and always for a shared name or a look-alike, then at the right the roles and the status. `/` filters by name and ID; `Enter`, or a tap on the selected person, opens a menu: mention, copy the ID, remove (asks first, and the question never cuts the `[≈]`; not in a room you have not joined, nor where the server has no `rooms`). In a room open to read, not joined, the people are asked for as the list opens (`room_list {room_id, members: true}`), and later changes are not followed. Members from `members` plus memberships (§4.2.2); status from kept user objects: `seen` only while `offline` (§4.5.2); roles as badges (§3.3.4). When the list is cut, by the server (`member_count`) or by the client's own limit (D§4.6), the title says `200 of 3214` and the last row how many are missing; each later join or leave moves both numbers, but a leave of someone the list did not name lowers the total alone, and a membership dropped past the limit (N37) moves neither | `rooms`; status needs `status` | Senders seen in the room; no status |
 | Topic *(planned: slices M4.4b1 and M4.4b2; the same mockup)* | The room's `description` (spec 4.2) in a view of its own, opened by `/topic` with no text, which until then clears it; `/topic -delete` clears it (D§8.15). On a join that this client makes (`/join`, or a write in a room open to read), a local line under the messages says `You joined #ops · 12 people`, with at most three rows of the description under it, one in the compact layout; it does not change later | `rooms` | As the `/topic` row says: sent as a `command` if the server has `command`, else `<server> has no rooms` |
 
 ### 8.10 Embeds

@@ -334,10 +334,10 @@ func TestKeptUsersDroppedOldStaysDropped(t *testing.T) {
 	}
 }
 
-// Slice M2.4f1 B2 (C1, C3, C13): a users or members[] object is read for
-// its user_id and name only, so a field of another type elsewhere in it
-// (roles as a string, seen as a number) does not keep its name from
-// replacing or merging, as before the slice (found by the code review).
+// Slice M2.4f1 B2 (C1, C3, C13): each field of a users or members[] object is
+// read on its own, so one of another type elsewhere in it (roles as a string,
+// seen as a number) does not keep its name from replacing or merging (found by
+// the code review).
 func TestKeptUsersOtherFieldsDontBlockName(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, h, c := liveAt100(t, nil)

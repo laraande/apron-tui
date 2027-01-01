@@ -15,7 +15,8 @@ import (
 // a frame without it until the listing.
 func (l *loop) roomOf(id string, raw jsontext.Value) Room {
 	r := Room{ID: id, Tracked: l.tracked(id) != nil && l.server != nil && l.server.HasCapability("history")}
-	if ri, ok := l.store.Room(id); ok && ri.Record != nil {
+	ri, ok := l.store.Room(id)
+	if ok && ri.Record != nil {
 		raw = ri.Record
 	}
 	if raw == nil {
@@ -46,8 +47,14 @@ func (l *loop) roomOf(id string, raw jsontext.Value) Room {
 				p.Others = append(p.Others, Person{UserID: m.UserID, Name: l.nameOf(m)})
 			}
 		}
-		if ri, ok := l.store.Room(id); ok && ri.MemberCount > len(ms) {
-			p.More = ri.MemberCount - len(ms)
+		// N35: the total less the members held, you among them: the names,
+		// you and the number together are the total. The members are the
+		// listed IDs, so two IDs of one account are two of them. Without a
+		// count, the server's or that of a list we cut (N37), the total is
+		// what is held.
+		if ok && ri.MemberCount >= 0 {
+			_, total := l.store.Accounts(id, l.st.users.newest)
+			p.More = max(total-len(ms), 0)
 		}
 		r.People = p
 	}
@@ -77,8 +84,9 @@ func (l *loop) nameOf(m store.Member) string {
 	return ""
 }
 
-// peopleRooms is the rooms named after their people (N85) that have one of
-// uids as a member: those to send again when their names changed.
+// peopleRooms is the rooms named after their people (N85) that hold one of
+// uids, also one who left: those to send again when their names or links
+// changed (a leave counts in the total too, N35).
 func (l *loop) peopleRooms(uids []string) []string {
 	if len(uids) == 0 {
 		return nil
@@ -90,8 +98,7 @@ func (l *loop) peopleRooms(uids []string) []string {
 	var out []string
 	for _, id := range l.store.RoomIDs(true) {
 		if namedByPeople(l.roomOf(id, nil)) {
-			ms, _ := l.store.Members(id)
-			if slices.ContainsFunc(ms, func(m store.Member) bool { return want[m.UserID] }) {
+			if l.store.HoldsMember(id, want) {
 				out = append(out, id)
 			}
 		}
@@ -125,7 +132,10 @@ func (l *loop) noteYou(before string, was bool) {
 func (l *loop) noteNames(users []jsontext.Value) (changed []string) {
 	var uids []string
 	for _, u := range decodeUsers(users) {
-		if l.st.users.replace(u) {
+		u.User = l.notYourStatus(u.User)
+		if u.badName {
+			l.st.users.noteState(u.User, true)
+		} else if l.st.users.replace(u.User) {
 			uids = append(uids, l.st.users.withOlds(u.UserID)...)
 		}
 	}
@@ -146,7 +156,10 @@ func (l *loop) noteMembers(rooms ...[]jsontext.Value) (changed []string) {
 		}
 		if raw.Kind() == '{' && proto.Unmarshal(raw, &r) == nil {
 			for _, u := range decodeUsers(r.Members) {
-				if l.st.users.merge(u) {
+				u.User = l.notYourStatus(u.User)
+				if u.badName {
+					l.st.users.noteState(u.User, false)
+				} else if l.st.users.merge(u.User) {
 					uids = append(uids, l.st.users.withOlds(u.UserID)...)
 				}
 			}
@@ -162,8 +175,10 @@ func (l *loop) noteMembers(rooms ...[]jsontext.Value) (changed []string) {
 // So it runs before the store applies the frame. A record of several
 // members is no join: a live one carries one entry (§4.2.2), and before a
 // server discards history it lists every current member in one record
-// (§4.3.3), perhaps still under the first account's earlier user_id.
-func (l *loop) endReused(memberships []jsontext.Value) {
+// (§4.3.3), perhaps still under the first account's earlier user_id. It
+// returns the user_ids whose link ended: a room that holds one counts an
+// account more (N35).
+func (l *loop) endReused(memberships []jsontext.Value) (ended []string) {
 	for _, raw := range memberships {
 		var ms struct {
 			LogID   string `json:"log_id"`
@@ -183,9 +198,13 @@ func (l *loop) endReused(memberships []jsontext.Value) {
 			continue
 		}
 		if m := ms.Members[0]; m.Joined && l.store.MembershipNewer(ms.RoomID, m.User.UserID, lg) {
+			if l.st.users.newest(m.User.UserID) != m.User.UserID {
+				ended = append(ended, m.User.UserID)
+			}
 			l.st.users.exists(m.User.UserID)
 		}
 	}
+	return ended
 }
 
 // noteJoiners takes the names that live memberships give for joining
@@ -200,17 +219,26 @@ func (l *loop) noteJoiners(memberships []jsontext.Value) (changed []string) {
 	var uids []string
 	for _, raw := range memberships {
 		var ms struct {
+			// Raw, as the store reads them: a wrong type in one entry
+			// drops no other (M4.4a1 B2).
 			Members []struct {
-				User   proto.User `json:"user"`
-				Joined bool       `json:"joined"`
+				User   jsontext.Value `json:"user"`
+				Joined jsontext.Value `json:"joined"`
 			} `json:"members"`
 		}
 		if proto.Unmarshal(raw, &ms) != nil {
 			continue
 		}
+		var joiners []jsontext.Value
 		for _, m := range ms.Members {
-			if m.Joined && l.st.users.merge(m.User) {
-				uids = append(uids, l.st.users.withOlds(m.User.UserID)...)
+			if m.Joined.Kind() == 't' {
+				joiners = append(joiners, m.User)
+			}
+		}
+		for _, u := range decodeUsers(joiners) {
+			// The name alone: a joiner's object is a recorded one.
+			if l.st.users.merge(proto.User{UserID: u.UserID, Name: u.Name}) {
+				uids = append(uids, l.st.users.withOlds(u.UserID)...)
 			}
 		}
 	}
@@ -218,17 +246,22 @@ func (l *loop) noteJoiners(memberships []jsontext.Value) (changed []string) {
 }
 
 // otherUser takes a user notification about someone else (§3.3.3), whose
-// new the caller merged (changed: its name changed): a new user_id with
-// old makes old stand for it, so old keeps its name now and after each
-// later rename (N87, slice M2.4f1 B8), as logged records keep the old
-// user_id, and a member listed under it takes the new name too. The rooms
-// named after them are sent again (N85; found by the code review).
-func (l *loop) otherUser(nu, old *proto.User, changed bool) {
-	var uids []string
-	if changed {
-		uids = l.st.users.withOlds(nu.UserID)
-	}
+// new the caller merged: a new user_id with old makes old stand for it, so
+// old keeps its name now and after each later rename (N87, slice M2.4f1 B8),
+// as logged records keep the old user_id, and a member listed under it takes
+// the new name too. seq is the one of the kept users before the notification:
+// when a name or a link of theirs changed since, the rooms named after them
+// are sent again (N85; found by the code review), as a link that is made or
+// ends changes how many accounts a room has, also with the name the same
+// (N35).
+func (l *loop) otherUser(nu, old *proto.User, seq uint64) {
+	// Before the link: an ID past maxOldIDs ends its old one all the same.
+	uids := l.st.users.withOlds(oldID(old))
 	uids = append(uids, l.st.users.renamed(oldID(old), nu.UserID)...)
+	if l.st.users.seq == seq {
+		return
+	}
+	uids = append(uids, l.st.users.withOlds(nu.UserID)...)
 	l.resendPeople(l.peopleRooms(uids))
 }
 

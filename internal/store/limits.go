@@ -686,6 +686,7 @@ func (s *Store) dropRecord(id string) {
 	s.bytes -= 2 * int64(len(r.rec))
 	s.dropMembers(r)
 	r.rec, r.latest, r.memberCount = nil, 0, -1
+	r.countPos, r.gone = 0, 0
 	if len(s.homed[id]) == 0 && len(r.cov) == 0 && !r.mode.tracked && !r.mode.failed && len(r.mode.marks) == 0 && !s.inView(id) {
 		delete(s.rooms, id)
 		delete(s.homed, id)

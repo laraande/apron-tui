@@ -203,7 +203,7 @@ func (l *loop) statusReply(id string, res jsontext.Value, err error) bool {
 			you := keptYou(*mr.You)
 			you.UserID = l.st.userID
 			was, _ := l.st.users.name(you.UserID)
-			l.st.users.replace(you)
+			l.st.users.replace(l.notYourStatus(you))
 			l.capUsers()
 			if n, _ := you.Name.Get(); n != was {
 				// The name kept for you changed (another device's, with

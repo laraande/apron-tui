@@ -120,7 +120,7 @@ func (l *loop) takeTyping(a *proto.Activity) {
 	if len(from) > MaxTypistIDBytes || len(uid) > MaxTypistIDBytes {
 		return
 	}
-	if l.st.readsAs(from) || l.st.readsAs(uid) || l.store.Removed(from) || l.store.Removed(uid) || !l.takesActivity(a.RoomID) {
+	if l.st.readsAs(from) || l.st.readsAs(uid) || l.store.RemovedMember(from) || l.store.RemovedMember(uid) || !l.takesActivity(a.RoomID) {
 		return
 	}
 	ty := &l.st.typing
@@ -210,7 +210,7 @@ func (l *loop) keptTypists(list []*typist, now time.Time) []*typist {
 	kept := list[:0]
 	for _, t := range list {
 		t.uid = l.st.users.newest(t.uid)
-		if !t.until.After(now) || len(t.uid) > MaxTypistIDBytes || l.st.readsAs(t.uid) || l.store.Removed(t.uid) {
+		if !t.until.After(now) || len(t.uid) > MaxTypistIDBytes || l.st.readsAs(t.uid) || l.store.RemovedMember(t.uid) {
 			continue
 		}
 		// At most MaxTypingRoom are looked at: a map for each room, each

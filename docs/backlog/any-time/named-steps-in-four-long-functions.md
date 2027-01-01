@@ -17,10 +17,9 @@
     (`RoomsListed`, `SignedIn`, `StateChanged`) a method each; since
     `(*Shell).event` became one switch (2026-12-15), they are its
     `rooms…` steps in rooms.go and `roomEvent` is gone.
-  - `(*Store).applyDelivery` (room.go, 56): the members block moved to
-    `applyMembers`; with M4's member list.
-- **Why later:** `prefsRows` and `applyDelivery` are due with the
-  change that reshapes them, so the refactor is reviewed with a reason
-  to read the code.
+  - `(*Store).applyDelivery` (room.go, 56): done 2026-12-31 with M4.4a1:
+    the members block is `applyMembers`.
+- **Why later:** `prefsRows` is due with the change that reshapes it,
+  so the refactor is reviewed with a reason to read the code.
 - **Done when:** each of the four is split, its goldens or property
   tests unchanged; the item goes when the last one is.

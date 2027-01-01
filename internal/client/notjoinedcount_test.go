@@ -21,6 +21,7 @@ func TestN35_NotJoinedCountsUsers(t *testing.T) {
 		{"no valid user_id", `[{"user_id":"a"},{},5,null,{"user_id":7},{"user_id":""},{"user_id":"bad id"}]`, "", 1},
 		{"no user at all", `[{},5]`, "", 0},
 		{"a removed account", `[{"user_id":"a"},{"user_id":"erin"}]`, "", 1},
+		{"a removed account's earlier ID", `[{"user_id":"a"},{"user_id":"gina"}]`, "", 1},
 		{"member_count larger", `[{"user_id":"a"},{"user_id":"a"}]`, "5", 5},
 		{"member_count smaller", `[{"user_id":"a"},{"user_id":"b"},{"user_id":"b"}]`, "1", 2},
 	} {
@@ -31,6 +32,8 @@ func TestN35_NotJoinedCountsUsers(t *testing.T) {
 				c := srv.Accept()
 				namedLive(h, c, "u1", "Ada")
 				c.Notify("user", `{"new":{},"old":{"user_id":"erin"}}`)
+				c.Notify("user", `{"new":{"user_id":"gina2"},"old":{"user_id":"gina"}}`)
+				c.Notify("user", `{"new":{},"old":{"user_id":"gina2"}}`)
 				njTake(h)
 				rec := `{"room_id":"ops","title":"Ops","members":` + tc.members
 				if tc.count != "" {

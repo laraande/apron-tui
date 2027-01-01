@@ -147,9 +147,9 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N32 | A snapshot with `log_id` below its `message_id` | ours | M0 | `TestN32_SnapshotBelowMessageIDDropped` | open, interim |
 | N33 | Reaction order "as first appeared" vs compaction | upstream | M0 | `TestReactionOrderByLeastLogID` | open, interim |
 | N34 | Floor and embedded `reply_to` snapshots | upstream | M0 | `TestN34_EmbeddedSnapshotBelowFloorInstalls` | open, interim |
-| N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount`, `TestN35_NotJoinedCount`, `TestN35_NotJoinedCountsUsers`, `TestN35_NotJoinedThreadCountsUsers`, `TestSwitchNJRowCount` | open, interim; the rooms and threads not joined: the distinct valid `user_id`s of `members` without removed accounts (N74), or `member_count` when larger; the switcher's count draws it (M3.1d5) |
+| N35 | `member_count` without a truncated list; `members: null` | upstream | M0 | `TestN35_MemberCount`, `TestN35_NotJoinedCount`, `TestN35_NotJoinedCountsUsers`, `TestN35_NotJoinedThreadCountsUsers`, `TestSwitchNJRowCount`, `TestN35_TotalAnyOrder`, `TestN35_PeopleRoomMoreFollows`, `TestN35_TotalFollowsMemberships`, `TestN35_BadMemberCount`, `TestN35_PeopleRoomMoreYourNewID`, `TestN35_PeopleRoomMorePastOldIDs` | open, interim; the rooms and threads not joined: the distinct valid `user_id`s of `members` without removed accounts (N74), or `member_count` when larger; the switcher's count draws it (M3.1d5) |
 | N36 | Where a moved or late-edited message sits in the pane | ours | M0 | `TestN36_MovedMessageSortsByMessageID` | open, interim |
-| N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept`, `TestN37_ReactionEmojisPastLimitDropped`, `TestN37_ReactionEmojisCutOnlyPastCap`, `TestN37_ReactionEmojiDedupeLinear`, `TestN37_ReactionEmojiKeySetLookupOneStep`, `TestN37_ReactionEmojisCutSetReplaces`, `TestN37_UserSet`, `TestN37_UserSetForgotten`, `TestN37_OlderRecordAfterNewer`, `TestN37_ReactionCutSetFails` | open, interim; M3.6a1 (B4): the store marks a set cut or counted as it applies the record, and a reaction on it fails `SetCut`; a set a trim or an eviction drops later reads as held (a known gap, DESIGN §9.10), and a reaction on it is refused where history can be loaded and the set may be behind (N179) |
+| N37 | Memory caps that drop records inside a segment | ours | M0 | `TestN37_ReactionSetsPastLimitCountedNotKept`, `TestN37_ReactionCountedThenKept`, `TestN37_MemberListCut`, `TestN37_ForgottenMoveCanGhost`, `TestN37_ViewCountsNotKept`, `TestN37_ReactionEmojisPastLimitDropped`, `TestN37_ReactionEmojisCutOnlyPastCap`, `TestN37_ReactionEmojiDedupeLinear`, `TestN37_ReactionEmojiKeySetLookupOneStep`, `TestN37_ReactionEmojisCutSetReplaces`, `TestN37_UserSet`, `TestN37_UserSetForgotten`, `TestN37_OlderRecordAfterNewer`, `TestN37_ReactionCutSetFails`, `TestN37_DroppedMembershipMovesNoCount`, `TestN37_CutListMoreInRoomName` | open, interim; M3.6a1 (B4): the store marks a set cut or counted as it applies the record, and a reaction on it fails `SetCut`; a set a trim or an eviction drops later reads as held (a known gap, DESIGN §9.10), and a reaction on it is refused where history can be loaded and the set may be behind (N179) |
 | N38 | The byte budget is not a hard bound | ours | M2 | `TestN38_OverBudgetReported`, `TestEvictKeepsForwardFillOfRetry`, `TestEvictAfterFrames` | open, interim |
 | N39 | A room in both `joined` and `left` of one result | upstream | M2 | `TestN39_JoinedWinsOverLeftInRoomList`, `TestN39_LeftWinsInRoomUpdate`, `TestN39_LeftWinsInRoomUpdateRoomList` | open, interim |
 | N40 | What "compared after normalization" covers | upstream | M1 | `TestN40_OneKeyPerServer` | open, interim |
@@ -186,7 +186,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N71 | The removal of the user's own account | ours | M2 | `TestN71_AccountRemovedSignsOut`, `TestN71_OnlyEmptyNewRemoves`, `TestN71_TailAccountRemoved`, `TestTailerAccountRemovedHint` | open, interim |
 | N72 | Does the bound of a `history` page without `room_id` bound each room? | upstream | M2 | `TestN6_ProbeFindsRooms` | open, interim |
 | N73 | A reply in flight across a `server` frame or an identity change | upstream | M2 | `TestN73_HistoryAppearsDuringListing`, `TestN73_IdentityChangeDuringListing`, `TestRelistUnsupportedUntracks` | open, interim |
-| N74 | Does removing an account erase what it wrote? | upstream | M2 | `TestN74_ForgetUserLeavesARowPerRun`, `TestN74_ForgetUserMembers`, `TestN74_LaterRecordsOfEveryKindIgnored`, `TestN74_RunsAsShown`, `TestN74_ManyRunsKeepOtherRows`, `TestN74_OtherAccountRemoved`, `TestN74_RemovedAccountRows` | open, interim |
+| N74 | Does removing an account erase what it wrote? | upstream | M2 | `TestN74_ForgetUserLeavesARowPerRun`, `TestN74_ForgetUserMembers`, `TestN74_LaterRecordsOfEveryKindIgnored`, `TestN74_RunsAsShown`, `TestN74_ManyRunsKeepOtherRows`, `TestN74_EarlierIDsNoMembersLater`, `TestN74_EarlierIDsBounded`, `TestN74_RemovedIDsBytesBounded`, `TestN74_OtherAccountRemoved`, `TestN74_RemovedAccountRows` | open, interim |
 | N75 | Markdown shown as written when it is long | ours | M2 | `TestN75_LongMarkdownShownAsWritten`, `TestN75_HugeTableShownAsWritten` | open, interim |
 | N76 | A `body.format` other than `plain` or `markdown` | upstream | M2 | `TestN76_PaneFormatMapping` | open, interim |
 | N77 | IDs that CommonMark emphasis consumes | upstream | M3 | `TestN77_IDsFollowCommonMark`, `TestN77_EmphasizedMentionNotStyled` | open, interim |
@@ -314,7 +314,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N200 | What a file card shows of an `upload` that has `og`: which title, whose media type, and whether it is still pending (§4.8.1, §4.8.4) | upstream | M3 | `TestN200_CardTitle`, `TestN200_CardType`, `TestN200_CardPending` | open, interim; the brief's decisions, 2026-12-26 (M3.12a, B2 to B4): `title` before `og.title`; the type of `og.video`, else `og.audio`, as the file's; pending until `url`, also with `og`; not observed on aprond or the demo |
 | N201 | Which origin a client that is no web page may load `og` media from, and a relative `og.image.url` (§4.8.1, §5.5) | upstream | M3 | `TestN201_PreviewOnlyFromTheServersOwnOrigin`, `TestN201_PreviewFromAListedOrigin`, `TestOriginEntries`, `TestLoopbackEntries`, `TestServerMediaOrigins`, `TestMediaListOfASession`, `TestHasPreview`, `TestPreviewNoneTakesNoPlace`; with nobody asking: `TestN201_ListedAddressesLoadByThemselvesButYourOwnNetwork`, `TestOwnNetworkRanges`, `TestOwnNetworkJudgesWhatItDials`, `TestOwnNetworkNotTheServersOwn` | open, interim (M3.12b, B2; M3.12d): that of the server's WebSocket address, `https` for `wss` and `http` for `ws`, and with `ext:media` those of `ext.media.origins`, an entry with anything after the port (even `/`) ignored, a loopback entry counted only from a loopback server, an entry on `0.0.0.0`, `::`, or the IPv4-mapped form of those or of `127.0.0.0/8` never counted (confirmed by the user, 2026-12-27), and the last list kept through a reconnect; a relative one is not resolved; otherwise there is no preview, and no failure is said; a picture that nobody asked for (M4.3a2, `auto_pictures`) is loaded from these too, but a listed one on your own network waits for `p`; aprond (`b9ca7aa`) sends its base address and a path, so an absolute one (read from its code, not observed); observed: the demo (2026-12-27) sends absolute ones on `media.apron.chat`, which its `ext.media.origins` lists |
 | N202 | An `@id` that apron-tui draws inside a removed escape sequence: is it a mention (§3.5.5, A.3) | ours | M3 | `TestN202_HiddenMentionNotSent`, `TestN202_PickedHiddenMentionNotSent`, `TestN202_EditHiddenMentionNotSent`, `TestN202_PlainEditKeepsEveryMention`, `TestN202_EditFollowsFormatChange`, `TestN202_DeletedEditKeepsItsFormat`, `TestN202_SentTextDecidesMarkdown`, `TestN202_CommandKeepsEveryMention`, `TestN202_LinkTitleMentionSent` | open, interim: no, so it is not in `body.mentions` (the user, 2026-12-26) |
-| N203 | A name with no length limit (§3.3.1, §5.6) | upstream | M3 | `TestN203_KeptNameCut`, `TestN203_YourNameIsToldCut` | open, interim: a name is kept up to 4 096 bytes (the user, 2026-12-26: fix-kept-users-byte-cap's F2) |
+| N203 | A name, a role and a status with no length limit, roles with no number (§3.3.1, §5.6) | upstream | M3 | `TestN203_KeptNameCut`, `TestN203_YourNameIsToldCut`, `TestN203_KeptRolesAndStatusCut` | open, interim: a name is kept up to 4 096 bytes (the user, 2026-12-26: fix-kept-users-byte-cap's F2); a role and a status up to 256 bytes, and 16 roles of a user (M4.4a1, B7) |
 | N204 | Files in one message without an `embed_id`, or with the same one (§4.8.1, §4.8.2) | upstream | M3 | `TestN204_FilesWithoutTheirOwnID`, `TestN204_ViewPictureFollowsThePlace`, `TestN204_ClosedPictureWithoutItsOwnID`, `TestN204_SeveralFilesWithoutTheirOwnEmbedID` | open, interim (M3.12c2; the `v` view's picture, M3.12e1; a closed picture, M4.3b): told apart by their place among the message's files, a closed one by its address too; not observed; of a file you send with others, such an `embed_id` says nothing and keeps the message while its embed is there (M4.2b2) |
 | N205 | Whether a client that shows `og.image` also shows its `alt`, and uses its `width` and `height` (§4.8.1) | upstream | M3 | `TestN205_PreviewAltAndSizeNotUsed`, `TestN205_StatedSizeKeepsRows` | open, interim (M3.12c2, M4.3b): the `alt` is not read; the stated size, as whole numbers in any JSON form, keeps rows free with `show`; the picture that came decides the box; not observed on a server; aprond's code states the size as the file stores it |
 | N206 | What the answer to a write means: a 2xx before the whole file is sent, a reason with no `text/plain`, a 3xx or 101 (§4.8.3) | upstream | M4 | `TestN206_EarlySuccess`, `TestN206_PutAnswers`, `TestPutRedirectNotFollowed` | open, interim (M4.2a1): any 2xx is a success whenever it comes, a reason counts only as `text/plain`, a 3xx is an error and is not followed, a 101 is a refusal; not observed |
@@ -1336,19 +1336,49 @@ stale count under the first reading. The spec also does not say what
 `members: null` means, nor how memberships at or below a truncated list's
 position apply to users cut from it.
 
-- Interim: a `members` list without `member_count` clears the count (the
-  count describes the list it came with). `members: null` changes nothing.
-  A truncated list is still stored as complete as of its position (matters
-  in M4, the member list).
+- Interim: a `members` list without `member_count`, or with one that is no
+  valid number, clears the count (the count describes the list it came with).
+  `members: null` changes nothing.
+  A truncated list is still stored as complete as of its position.
+- The total of a joined room (slice M4.4a1, `docs/briefs/M4.4a1.md`, B9,
+  B10) is the count that came with the list, moved by the memberships above
+  the list's position: a join adds one, a leave takes one. Whether someone
+  was in the room before them is told by the oldest record held of theirs:
+  they were when the list names them, when that record is a leave, or when
+  it has several entries, for such a record lists who is in the room
+  (§4.3.3). A count that comes with no list, or a list with no position,
+  already holds the memberships at or below the frame's `latest_log_id`, or
+  all of them where it has none. The total is never less than what is held,
+  and is what is held where no count is. A removed account counts as one
+  that left, under its earlier `user_id`s too, and two IDs of one account
+  count once. A private room named after its people says `+N more` by this
+  total less the members held, you among them: the names, you and the number
+  together are the total.
+- Where the above may be wrong: a record with several entries may also be a
+  fold of a history page's memberships (§4.2.2, §4.3.4: "the last membership
+  of each user" of the slice), and a join in it may be later than the count.
+  Nothing tells it from the record of §4.3.3 when every entry has `joined:
+  true`. The total is then too low by one for each such person, until the
+  next list. aprond keeps one record for each `log_id`, so it sends no fold.
+- Question (upstream): can the record of §4.3.3, which lists every current
+  member, be told from a folded one (§4.3.4)?
+- A limit of the above: the client keeps only the oldest and the newest
+  record of a user above a list's position, so a list that comes after
+  several such records, and one below it, may count that user by the newest
+  alone. A server sends a list before what is newer than it.
 - The rooms and threads not joined: the count is the number of distinct
   valid `user_id`s in `members`, leaving out an account the server removed
-  on this connection (N74), as for a joined room, or `member_count` when
-  larger (the size of a truncated list); a record without a `members`
-  array has none. An account the server names again after its removal
-  counts again (N94). The count is worked out when the listing's answer is
-  read, so an account removed later stays in it until the next answer.
+  on this connection (N74), under its earlier `user_id`s too, as for a
+  joined room, or `member_count` when larger (the size of a truncated
+  list); a record without a `members` array has none. An account the server
+  names again after its removal counts again (N94). The count is worked out
+  when the listing's answer is read, so an account removed later stays in it
+  until the next answer.
 - Tests: `TestN35_MemberCount`, `TestN35_NotJoinedCount`,
-  `TestN35_NotJoinedCountsUsers`, `TestN35_NotJoinedThreadCountsUsers`.
+  `TestN35_NotJoinedCountsUsers`, `TestN35_NotJoinedThreadCountsUsers`,
+  `TestN35_TotalAnyOrder`, `TestN35_PeopleRoomMoreFollows`,
+  `TestN35_TotalFollowsMemberships`, `TestN35_BadMemberCount`,
+  `TestN35_PeopleRoomMoreYourNewID`, `TestN35_PeopleRoomMorePastOldIDs`.
 
 ### N36. Where a message sits in a room's pane (§2.2, §3.5.3, §4.4)
 
@@ -1385,10 +1415,11 @@ segment.
   sent (N35 otherwise clears it). Memberships of further users are not kept,
   so a leave of a user in the cut list is lost and they show as a member
   until the next `members` list. Memberships at or below a list's position
-  are dropped (the list holds them), so they do not fill the cap. Should a
-  later list come with a lower position or none, those memberships are not
-  restored; frames are ordered and `latest_log_id` does not decrease, so this
-  is not expected.
+  are dropped (the list holds them), so they do not fill the cap. A
+  membership dropped past the cap moves neither the held count nor the total
+  (N35, slice M4.4a1). Should a later list come with a lower position or
+  none, those memberships are not restored; frames are ordered and
+  `latest_log_id` does not decrease, so this is not expected.
 - Moved messages remembered by `Trim` past 10 000: the oldest are forgotten.
   A stale page of the room a forgotten message left can then install it there
   in its old state (also when it was later deleted), with no row to warn,
@@ -1440,7 +1471,9 @@ segment.
   `TestN37_ReactionEmojiKeySetLookupOneStep`,
   `TestN37_ReactionEmojisCutSetReplaces`, `TestN37_UserSet`,
   `TestN37_UserSetForgotten`, `TestN37_OlderRecordAfterNewer`,
-  `TestN37_ReactionCutSetFails`.
+  `TestN37_ReactionCutSetFails`,
+  `TestN37_DroppedMembershipMovesNoCount`,
+  `TestN37_CutListMoreInRoomName`.
 
 ### N38. The byte budget is not a hard bound (docs/DESIGN.md §4.6, S-M9, V-S-6)
 
@@ -2559,14 +2592,22 @@ spec offers no such choice.
   later on the same connection (a page sent before the removal) are
   ignored, whatever their kind: messages, reaction sets, memberships,
   member lists; their positions still count. For how long: N94. After a
-  user_id change (N70) only records under the removed `old.user_id` go:
-  the client keeps no map of earlier ids.
+  user_id change (N70) only messages and reactions under the removed
+  `old.user_id` go; memberships and places in member lists go under the
+  earlier ids linked to it too (N87; slice M4.4a1, N35). The same holds for
+  what arrives later: under an earlier id, messages and reactions apply, and
+  memberships, member lists and typing are ignored, until a user notification
+  names that id as an account that exists, or a new connection (N94). A live
+  join does not end it. The ids remembered are bounded by count and by bytes
+  (docs/DESIGN.md §4.6): past that some are forgotten.
 - Code: `internal/store/forget.go` (`ForgetUser`), `internal/client`
   (`userRemoved`, event `UserRemoved`), `internal/ui` (`RowRemoved`).
 - Tests: `TestN74_ForgetUserLeavesARowPerRun`, `TestN74_ForgetUserMembers`,
   `TestN74_LaterRecordsOfEveryKindIgnored`, `TestN74_RunsAsShown`,
-  `TestN74_ManyRunsKeepOtherRows` (store), `TestN74_OtherAccountRemoved`
-  (client), `TestN74_RemovedAccountRows` (pane); `FuzzForgetUser`.
+  `TestN74_ManyRunsKeepOtherRows`, `TestN74_EarlierIDsNoMembersLater`,
+  `TestN74_EarlierIDsBounded`, `TestN74_RemovedIDsBytesBounded` (store),
+  `TestN74_OtherAccountRemoved` (client), `TestN74_RemovedAccountRows` (pane);
+  `FuzzForgetUser`.
 
 ### N75. Markdown shown as written when it is long (§3.5.2, A.3)
 
@@ -3147,7 +3188,7 @@ membership records, or whether a client rewrites its member lists.
 - Interim: a rename, or a new `user_id` with `old`, of a member of a room named
   after its people (N85) gives the member its new name, kept under both ids; the
   member list stays as the server last gave it, under the old `user_id`, until
-  the next listing. A removed account stays in the list until then. Since M2.4f1
+  the next listing. A removed account leaves it at once (N74). Since M2.4f1
   (brief `docs/briefs/M2.4f1.md`) the name is kept under both ids for every
   user, yours too (`you` or `new` with `old`, N70): the old id stands for the
   new one from then on (design §4.3), so each later rename reaches it, and a
@@ -6933,23 +6974,29 @@ not an upstream question.
   `TestN202_LinkTitleMentionSent`, `TestN202_HiddenScanLinear`,
   `TestN202_RuneRangesLinear`, `FuzzMentionHidden`.
 
-### N203. A user's name has no length limit (§3.3.1, §5.6)
+### N203. A user's name, roles and status have no length limit (§3.3.1, §5.6)
 
 §3.3.1 gives `name` no length, and says of a current object that "Each field
 that it carries replaces the kept value". A client that keeps every name whole
 lets a server grow it without bound. N139 asks the same of IDs. Found in the
 fix-kept-users-byte-cap spec review, 2026-12-26.
 
-- Question (upstream): should §3.3.1 bound the length of a name?
+- Question (upstream): should §3.3.1 bound the length of a name, of a role and
+  of a status, and the number of roles?
 - Interim (F2 of `docs/briefs/fix-kept-users-byte-cap.md`, the user,
   2026-12-26): a name is kept up to 4 096 bytes, cut at a character's start, and
   your own is told to the UI so. The screen shows at most 64 cells and 2 048
   bytes of a name.
+- A role and a status (B7 of `docs/briefs/M4.4a1.md`): each is kept up to 256
+  bytes, cut at a character's start, and the first 16 roles of a user that are
+  not empty. So an unknown one longer than that does not show whole, as §3.3.4
+  and §4.5.2 ask.
 - Cost: two names that differ only after that are taken as one, and `/nick` with
   a name over 4 092 bytes is always sent (N142).
-- Code: `internal/client/users.go` (`keptName`, `keptYou`). Tests:
+- Code: `internal/client/users.go` (`keptName`, `keptYou`),
+  `internal/client/userstate.go` (`cutBytes`, `keptRoles`). Tests:
   `TestN203_KeptNameCut`, `TestN203_YourNameIsToldCut`, `TestKeptNameCut`,
-  `FuzzKeptNameCut`.
+  `FuzzKeptNameCut`, `TestN203_KeptRolesAndStatusCut`.
 
 ### N204. Files without an `embed_id` of their own (§4.8.1, §4.8.2)
 
@@ -7359,8 +7406,8 @@ does not. `users.json` has carol listed without a name and a message whose
   now means a name cleared by `""` or null. `users.json` runs with one entry
   left out, `users.dana` (a live joiner's name is kept, N150, and an old
   user_id takes the new one's names, N87, where the fixture keeps the old
-  object unchanged). Its other fields (`avatar`, `roles`) are not kept
-  (`fixtureIgnoredFields`).
+  object unchanged). Its `avatar` is not kept (`fixtureIgnoredFields`);
+  its `roles` are, and are compared (slice M4.4a1).
 - Cost: your own name listed without one stays cleared everywhere (your
   `YouUpdated`, the pane's names for your messages, under any of your
   IDs after a rename, N87): your outbox rows have

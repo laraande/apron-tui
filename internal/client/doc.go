@@ -115,6 +115,8 @@
 //   - idle.go: the idle report.
 //   - typing.go: the others who type, per room, and the Typing event.
 //   - typingsend.go: your own typing, as the server is told it.
+//   - userstate.go: the status, roles and seen kept of users beside their
+//     names (users.go).
 //   - unread.go, view.go, bell.go, identity.go, users.go, mute.go,
 //     status.go, readlog.go, classify.go: the topics they name.
 //   - upload.go: the files of a post, and their writes, one after another,
