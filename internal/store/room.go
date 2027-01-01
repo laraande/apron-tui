@@ -671,6 +671,18 @@ func (r *room) members() map[string]jsontext.Value {
 	return cur
 }
 
+// Membership is what the newest membership held of uid in the room says,
+// and whether one is held (§4.2.2): those at or below the position of a
+// complete list are in the list, and not held.
+func (s *Store) Membership(roomID, uid string) (joined, held bool) {
+	r := s.rooms[roomID]
+	if r == nil {
+		return false, false
+	}
+	ms, ok := r.mships[uid]
+	return ok && ms.joined, ok
+}
+
 // Senders returns the distinct user_ids that wrote the messages homed in
 // the room (the snapshots' from), by user_id, skipping those whose newest
 // membership seen is a leave, and reading at most maxVisits of them: it

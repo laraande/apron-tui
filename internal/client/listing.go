@@ -30,6 +30,8 @@ func (l *loop) applyList(res jsontext.Value) error {
 	before := l.store.RoomIDs(!l.newIdentity)
 	if l.store.ApplyRoomList(rl) {
 		l.markPeople()
+	} else {
+		l.st.members.changes++ // as liveRoomUpdate (N35, M4.4a4 B6)
 	}
 	name, was := l.yourName()
 	l.noteMembers(rl.Joined, rl.NotJoined)

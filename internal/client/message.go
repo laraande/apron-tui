@@ -83,6 +83,7 @@ func (l *loop) applyDecoded(m *proto.Message, raw jsontext.Value) *candidate {
 	if m.ReplyTo != nil && m.ReplyTo.LogID != "" && proto.Unmarshal(raw, &rt) == nil {
 		inner = l.before(*m.ReplyTo, rt.ReplyTo)
 	}
+	was, innerWas := l.writerBefore(outer), l.writerBefore(inner)
 	if !l.store.ApplyMessage(raw) {
 		return outer
 	}
@@ -94,6 +95,8 @@ func (l *loop) applyDecoded(m *proto.Message, raw jsontext.Value) *candidate {
 	if rt := m.ReplyTo; rt != nil && rt.From != nil && l.s.People().Holds(l.st.users.newest(rt.From.UserID)) {
 		l.noteSenderName(rt.RoomID, rt.From.UserID)
 	}
+	l.noteWriter(outer, was)
+	l.noteWriter(inner, innerWas)
 	if outer != nil {
 		// M3.3a1, B2: a room with no complete member list counts its
 		// senders. Only a sender the index does not count yet marks a
