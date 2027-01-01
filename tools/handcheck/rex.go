@@ -163,6 +163,12 @@ func (d *rexDriver) startClient(anchor, dir string, ratio int, pane string, argv
 	return id, d.label(id, hcPrefix+"client "+pane)
 }
 
+// zoom makes the block fill its window, in every rex app that shows it.
+func (d *rexDriver) zoom(block string) error {
+	_, err := d.r.run("block", "zoom", "-s", d.session, "-b", block, "--on")
+	return err
+}
+
 func firstBlock(out []byte) (string, error) {
 	var r struct {
 		BlockIDs []string `json:"block_ids"`

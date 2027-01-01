@@ -61,7 +61,7 @@ Eight lists:
    milestone doesn't list; criteria not written as "item N" (a finding
    id, "items 7 and 8") are not read.
 8. Hand-check windows `make worktree-prune` would offer to close
-   (`handcheck stale`): this rex session's `hc-*` windows whose pull
+   (`handcheck stale`): this rex session's `hc-*` and `try-pr*` windows whose pull
    requests have all merged or closed. Not looked at outside a rex
    terminal (no REX_BLOCK), which is no failure.
 

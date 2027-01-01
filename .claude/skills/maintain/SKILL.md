@@ -39,7 +39,7 @@ left `in review` whose pull requests merged, the increments whose
 slices are all done but that are not under "Done", and the "Design
 coverage" lines a merged slice left open: the next slice's start puts
 them right (slice-brief, step 4), so it is nothing to decide.
-List 8 is the hand-check windows (`hc-*`) whose pull requests merged
+List 8 is the hand-check windows (`hc-*`, `try-pr*`) whose pull requests merged
 or closed, in this rex session; outside rex it says "not looked at".
 
 At a milestone boundary (a milestone's last increment merged, as

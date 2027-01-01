@@ -14,7 +14,8 @@ make handcheck           # this checkout as it is, with the scenarios it adds or
 make handcheck PR=73 HC=handcheck/m2.2f3.hc    # a scenario of this checkout instead
 make handcheck HCFLAGS=-step                   # stop before each step, until Enter
 make handcheck-close     # when done: close the run's window, stop its server (PR=73 too)
-go run ./tools/handcheck stale   # the hc-* windows whose pull requests merged or closed
+make try PR=73           # pull request 73, set up and running, to use yourself (below)
+go run ./tools/handcheck stale   # the hc-* and try-pr* windows whose pull requests merged or closed
 ```
 
 `PR=` builds and runs the pull request's code as you, at once: use it
@@ -183,6 +184,36 @@ terminal, which sets `REX_BLOCK` (the runner uses that terminal's
 session; `-session` picks another). `go run ./tools/handcheck -help` lists the
 flags (`-timeout`, `-size`, `-window`, `-client`, `-ref`, ...).
 
+## Trying a pull request yourself
+
+`make try PR=73`, in a rex terminal, builds pull request 73 at its head
+and leaves it running in a window of its own, `try-pr73`, for you to use:
+an empty local server with people, rooms and messages set up, and
+apron-tui filling the window (with a second pane of it, both stay in
+view). It doesn't take the rex app's focus. It writes no report and
+publishes nothing. Like `make handcheck PR=73`, it runs the pull
+request's code as you.
+
+What it starts from is a scenario, its setup, whose steps play before the
+window is yours. It is the first of:
+
+1. the one you name, `HC=<file>`, which may be anywhere on disk;
+2. the `handcheck/try-*.hc` that the pull request adds or changes, for a
+   change that needs more than a room with messages (with more than one,
+   name it);
+3. `handcheck/try.hc` of this checkout: two rooms, one open, one unread.
+
+A setup needs a `start`. It is a scenario like any other, so `make
+handcheck` plays it too when the pull request adds it. The commands and
+paths come from this checkout's `handcheck.conf`, wherever the setup is.
+If a step fails, the window stays as it was then.
+
+It also makes a folder with a text file and a picture to send, and prints
+where. `make try-close PR=73` closes the window, stops its server and
+removes its files. `make try` again starts over. Once the pull request
+has merged or closed, `handcheck stale` lists its window too, and `make
+worktree-prune` offers to close it.
+
 ## Judging a run: the report, not the panes
 
 Don't open the run's window while a run is going: a rex app that
@@ -257,7 +288,7 @@ A session that ends before that leaves its window open.
 `go run ./tools/handcheck stale` lists this rex session's `hc-*`
 windows whose pull requests have all merged or closed: those whose
 branch names the window (`hc-<slug>`) or whose number does
-(`hc-pr<N>`, a fork's pull request too), among the newest 300. A
+(`hc-pr<N>` and `try-pr<N>`, a fork's pull request too), among the newest 300. A
 window is kept when an open pull request names it, when none does, or
 when a local branch names it that no merged or closed pull request
 came from (`chore/reused`, after `fix/reused` merged).

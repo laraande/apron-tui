@@ -143,6 +143,9 @@ below says what ran and what it found. The maintainer checks:
    case (a failed check, a no, no comment, a run that can't be
    published, a failed push or comment), `make handcheck-close PR=<n>`
    does, when you are done reading.
+   To use the change yourself, `make try PR=<n>` leaves it running in a
+   rex window, set up (handcheck/README.md, "Trying a pull request
+   yourself"); `make try-close PR=<n>` ends it.
 5. **CI is green**: `ci-ok` and `codeql-ok` are required. A docs-only PR
    runs archtest alone, and a planning-file PR archtest and the tests
    that read its files (CONTRIBUTING.md, "Pull requests and CI"); that

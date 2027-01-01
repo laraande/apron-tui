@@ -32,7 +32,8 @@ are not part of apron-tui.
 - `handcheck`: plays a hand-check scenario (`handcheck/README.md`): it
   builds the client and a pinned server, starts the server empty, sets up
   accounts, rooms and messages, runs the client in rex panes, and checks
-  what they show. The project file `handcheck/handcheck.conf` holds what
+  what they show; `try` leaves the client running, set up, for a person
+  to use. The project file `handcheck/handcheck.conf` holds what
   is specific to apron-tui and aprond.
 
 - `roi`: measures, day by day, what the work cost and delivered (merged

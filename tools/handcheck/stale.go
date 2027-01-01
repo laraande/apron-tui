@@ -43,7 +43,8 @@ const prLimit = 300
 // hand-check windows whose pull requests have all merged or closed. A
 // window's pull requests are those of this repository whose branch names
 // it (hc-<slug>, windowLabel) and those, a fork's too, whose number does
-// (hc-pr<N>, a run on main or a detached HEAD). A window is kept when an
+// (hc-pr<N>, a run on main or a detached HEAD, and try-pr<N>, a try). A
+// window is kept when an
 // open pull request names it, when none does (a branch with no pull
 // request yet, a -window of someone's own), or when a local branch
 // (branches) names it that is no merged or closed pull request's branch:
@@ -57,11 +58,12 @@ func staleWindows(labels []string, prs []prState, branches []string) []staleWind
 		}
 		pl := windowLabel("", strconv.Itoa(p.Number))
 		named[pl] = append(named[pl], p)
+		named[tryLabel(strconv.Itoa(p.Number))] = append(named[tryLabel(strconv.Itoa(p.Number))], p)
 	}
 	var got []staleWindow
 	for _, l := range labels {
 		ps := named[l]
-		if !strings.HasPrefix(l, "hc-") || len(ps) == 0 {
+		if len(ps) == 0 {
 			continue
 		}
 		open := false
