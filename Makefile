@@ -15,7 +15,7 @@ SIGNIN_PATHS := cmd internal/addr internal/auth internal/client internal/proto i
 # lists the targets.
 .DEFAULT_GOAL := build
 
-.PHONY: build help check lint hooktest conform handcheck handcheck-close worktree worktree-done worktree-prune docs roi pi
+.PHONY: build help check lint hooktest conform handcheck handcheck-close try try-close worktree worktree-done worktree-prune docs roi pi
 
 build:
 	go build -o apron-tui ./cmd/apron-tui
@@ -33,6 +33,9 @@ help:
 	@echo "    COMMENT=yes|no        post the report on the pull request without asking (default: ask)"
 	@echo "    PUBLISH=yes|no        publish a publishable report to Pages, with the comment, without asking (default: ask)"
 	@echo "make handcheck-close      close the hand-check window a run here used (hc-<slug>), stop its server and remove its run folder; PR=73 or WINDOW=<label> as for the run"
+	@echo "make try PR=73            pull request 73 running in a rex tab of its own (try-pr73), set up to try by hand"
+	@echo "    HC=<file>             with this setup scenario instead of the pull request's handcheck/try-*.hc, or handcheck/try.hc"
+	@echo "make try-close PR=73      close that tab, stop its server and remove its run folder"
 	@echo "make worktree BRANCH=fix/x  a new branch from origin/main in ../apron-tui-x, protocol/ from the local copy"
 	@echo "    DIR=<dir>             another directory for it"
 	@echo "make worktree-done BRANCH=fix/x  in the main checkout: remove fix/x's worktree and branch once its PR has merged and nothing is left in it"
@@ -91,6 +94,16 @@ handcheck:
 # and its run folder is removed.
 handcheck-close:
 	go run ./tools/handcheck close $(if $(PR),-pr $(PR)) $(if $(WINDOW),-window $(WINDOW))
+
+# A pull request running in a rex window of its own, for a person to use
+# (handcheck/README.md, "Trying a pull request yourself").
+try:
+	$(if $(PR),,$(error usage: make try PR=<n> [HC=<setup.hc>]))
+	go run ./tools/handcheck try -pr $(PR) $(HCFLAGS) $(HC)
+
+try-close:
+	$(if $(PR),,$(error usage: make try-close PR=<n>))
+	go run ./tools/handcheck close -window try-pr$(PR)
 
 # A new branch's worktree from origin/main, protocol/ from the local copy
 # (.claude/scripts/worktree.py). DIR defaults to ../apron-tui-<last part of BRANCH>.

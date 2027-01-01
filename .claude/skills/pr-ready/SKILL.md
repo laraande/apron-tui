@@ -897,7 +897,16 @@ they are what they are, and other guides point here:
   commit, `gh run rerun <run id>` and watch again. Never dismiss a CodeQL
   alert without asking: dismissing is visible on GitHub. `CONFLICTING`,
   `MERGED` or `CLOSED`: as for the merge watch, below.
-- When CI is green, tell the user the PR is ready: they accept it by
+- When CI is green and the PR changes what the UI shows, open a tab for
+  the user to try it in, unasked, when this session runs in rex:
+  `make try PR=<n>` in the worktree (handcheck/README.md, "Trying a pull
+  request yourself"). When neither the PR's `handcheck/try-*.hc` nor
+  `handcheck/try.hc` leaves the app where the change shows, write a setup
+  in the scratchpad and pass it as `HC=<file>`. If it fails, say so and go on:
+  it never holds the PR up.
+- When CI is green, tell the user the PR is ready (with a try tab: its
+  name, and at most 5 short steps, what to press and what to see): they
+  accept it by
   turning on auto-merge, or merge it. Then watch for the merge in the
   background (also when the CI watch ended on a conflict). Only the PR
   that merges next is brought up to date with main (CONTRIBUTING.md,
@@ -934,6 +943,8 @@ they are what they are, and other guides point here:
 
   What the last line says:
   - `MERGED`: run the `handoff` skill. `CLOSED`: stop and tell the user.
+    In both, first close the try tab, if there is one: `make try-close
+    PR=<n>`.
   - `fix`: this PR conflicts and it is its turn. `git pull --ff-only`,
     `git fetch origin`, then merge `origin/main` in, without asking when
     git merges it cleanly. Resolve a plain conflict; ask the user when

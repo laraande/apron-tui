@@ -6,6 +6,7 @@
 // each check was judged on.
 //
 //	handcheck [-pr N | -ref BRANCH] [-client DIR] [-step] [-timeout 5s] [-size 100x30] [-window hc-<branch>] <scenario.hc>
+//	handcheck try -pr N [-client DIR] [-timeout 5s] [setup.hc]
 //	handcheck close [-client DIR] [-pr N] [-window LABEL]
 //
 // The scenario language and the project file are described in
@@ -54,6 +55,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 	if len(args) > 0 && args[0] == "stale" {
 		return staleCmd(args[1:], stdin, stdout)
+	}
+	if len(args) > 0 && args[0] == "try" {
+		return tryCmd(args[1:], stdin, stdout)
 	}
 	if len(args) > 0 && args[0] == "with-pr-runner" {
 		return withPRRunner(args[1:], stdin, stdout)
@@ -280,6 +284,17 @@ type options struct {
 	scenarios       string     // the scenarios folder on disk, the root of includes ("": the scenario's own folder)
 }
 
+// newRunner is a runner with nothing set up yet.
+func newRunner(o options, c *conf, stdin io.Reader, stdout io.Writer) *runner {
+	return &runner{
+		c: c, rex: &rexDriver{r: newRexer(), session: o.session, window: o.window},
+		out: stdout, in: bufio.NewReader(stdin), stepMode: o.stepMode, ref: o.ref,
+		timeout: o.timeout, cols: o.cols, rows: o.rows, inputWait: inputWait,
+		panes: map[string]string{}, actors: map[string]*actor{},
+		rooms: map[string]string{}, members: map[string]map[string]bool{},
+	}
+}
+
 // runOne plays one scenario and writes its report.
 func runOne(o options, script string, stdin io.Reader, stdout io.Writer) error {
 	steps, data, err := parseScenario(script, o.scenarios)
@@ -300,13 +315,7 @@ func runOne(o options, script string, stdin io.Reader, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	r := &runner{
-		c: c, rex: &rexDriver{r: rexCLI{}, session: o.session, window: o.window},
-		out: stdout, in: bufio.NewReader(stdin), stepMode: o.stepMode, ref: o.ref,
-		timeout: o.timeout, cols: o.cols, rows: o.rows, inputWait: inputWait,
-		panes: map[string]string{}, actors: map[string]*actor{},
-		rooms: map[string]string{}, members: map[string]map[string]bool{},
-	}
+	r := newRunner(o, c, stdin, stdout)
 	defer r.closeActors()
 	if err := r.prepare(o.checkout, steps); err != nil {
 		return err

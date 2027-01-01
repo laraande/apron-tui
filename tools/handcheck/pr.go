@@ -205,31 +205,37 @@ func prScenarios(checkout, head, baseRef, folder, dir string) ([]string, error) 
 	if len(names) == 0 {
 		return nil, nil
 	}
-	os.RemoveAll(dir)
-	cmd := exec.Command("git", "-C", checkout, "archive", "--format=tar", head, "--", folder)
-	cmd.Env = cleanGitEnv(os.Environ())
-	tarball, err := cmd.StdoutPipe()
-	if err != nil {
+	if err := extractFolder(checkout, head, folder, dir); err != nil {
 		return nil, err
-	}
-	if err := cmd.Start(); err != nil {
-		return nil, err
-	}
-	uerr := untar(tarball, dir)
-	// Read what untar left (all of it, when it refused an entry): git
-	// blocks on a full pipe, and Wait would wait for it forever.
-	_, _ = io.Copy(io.Discard, tarball) // only drains the pipe; untar's error is reported
-	if err := cmd.Wait(); err != nil && uerr == nil {
-		return nil, fmt.Errorf("git archive %s: %w", head, err)
-	}
-	if uerr != nil {
-		return nil, uerr
 	}
 	var out []string
 	for _, n := range names {
 		out = append(out, filepath.Join(dir, filepath.FromSlash(n)))
 	}
 	return out, nil
+}
+
+// extractFolder writes the folder as commit head has it into dir, which
+// it empties first.
+func extractFolder(checkout, head, folder, dir string) error {
+	os.RemoveAll(dir)
+	cmd := exec.Command("git", "-C", checkout, "archive", "--format=tar", head, "--", folder)
+	cmd.Env = cleanGitEnv(os.Environ())
+	tarball, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	uerr := untar(tarball, dir)
+	// Read what untar left (all of it, when it refused an entry): git
+	// blocks on a full pipe, and Wait would wait for it forever.
+	_, _ = io.Copy(io.Discard, tarball) // only drains the pipe; untar's error is reported
+	if err := cmd.Wait(); err != nil && uerr == nil {
+		return fmt.Errorf("git archive %s: %w", head, err)
+	}
+	return uerr
 }
 
 // localScenarios is the scenarios the checkout adds or changes against

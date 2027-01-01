@@ -233,7 +233,7 @@ says why.
    it: it lists them first. `make worktree-prune` offers, one at a
    time, every worktree that passes the same checks, naming its
    ignored files, for a session that ended before its PR merged; then,
-   in a rex terminal, each hand-check window (`hc-*`) whose pull
+   in a rex terminal, each hand-check window (`hc-*`, `try-pr*`) whose pull
    requests merged or closed, to close.
 
    Branch names: `fix/<topic>` for a bug, `chore/<topic>` for tooling,
