@@ -53,7 +53,13 @@ Eight lists:
    done (one under "Planned" only once no earlier one is being built
    under "Now"), and a "Design coverage" item that a done slice's
    criteria cell closes ("item 6a", "M3's item 21") but that names none
-   of its pull requests.
+   of its pull requests. Any row not done, a `deferred` one or one that
+   can't be read too, keeps its increment open. No coverage line is
+   asked for by a row with no pull request, by a cell that says "none of
+   its own", for an item that a clause (between `;`) only extends,
+   changes or widens or has checked by hand, or for one that the
+   milestone doesn't list; criteria not written as "item N" (a finding
+   id, "items 7 and 8") are not read.
 8. Hand-check windows `make worktree-prune` would offer to close
    (`handcheck stale`): this rex session's `hc-*` windows whose pull
    requests have all merged or closed. Not looked at outside a rex
@@ -104,8 +110,9 @@ OPEN_FIELDS = ("number,title,isDraft,mergeable,mergeStateStatus,statusCheckRollu
 ITEM_ID = re.compile(r"\**([A-Z]{1,3}[0-9]+)\b")
 FIELD = re.compile(r"- \*\*([^*]+?):\*\* ?(.*)")
 # PLAN: an increment's section, a slice's first cell, and the part of a criteria cell that closes no item.
-INCREMENT = re.compile(r"(?:## (Now|Planned): |### )(M[0-9]+\.(?:[0-9]+|x))\b")
-SLICE = re.compile(r"\*\*(?:M[0-9]+\.(?:[0-9]+|x))?([a-z][0-9]*)\*\*")
+INCREMENT = re.compile(r"(?:## (Now|Planned): |### )(M[0-9]+(?:\.(?:[0-9]+|x))?)\b")
+SLICE = re.compile(r"\*\*(?:M[0-9]+(?:\.(?:[0-9]+|x))?)?([a-z][0-9]*)\*\*")
+SEPARATOR = re.compile(r":?-+:?")
 NOT_CLOSED = re.compile(r"\b(?:extends|changes|widens|by hand)\b")
 
 
@@ -291,8 +298,9 @@ def in_review(text):
 
 
 def slice_rows(text):
-    """Each slice row of PLAN's increment sections: {where: "Now", "Planned" or None (under
-    "Done"), heading, inc, id, criteria, status, prs}."""
+    """Each row of the slice tables in PLAN's increment sections: {where: "Now", "Planned" or
+    None (under "Done"), heading, inc, id, criteria, status, prs}. A row that is no slice
+    ("**(fix)**") has no criteria, and one whose cells don't fit the header no status either."""
     out, section, cols = [], None, None
     for line in text.splitlines():
         if not line.startswith("|"):
@@ -305,10 +313,16 @@ def slice_rows(text):
         if cols is None:
             cols = cells
             continue
-        m = SLICE.match(cells[0]) if cells else None
-        if section is None or not m or len(cells) != len(cols) or not {"Status", "PR"} <= set(cols):
+        if section is None or not {"Status", "PR"} <= set(cols) or all(SEPARATOR.fullmatch(x) for x in cells):
             continue
         where, heading, inc = section
+        m = SLICE.match(cells[0]) if len(cells) == len(cols) else None
+        if not m:
+            fits = len(cells) == len(cols)
+            out.append({"where": where, "heading": heading, "inc": inc, "id": "", "criteria": "",
+                        "status": cells[cols.index("Status")] if fits else "",
+                        "prs": re.findall(r"#([0-9]+)", cells[cols.index("PR")]) if fits else []})
+            continue
         criteria = next((cells[i] for i, name in enumerate(cols) if name.endswith("criteria")), "")
         out.append({"where": where, "heading": heading, "inc": inc, "id": inc + m.group(1), "criteria": criteria,
                     "status": cells[cols.index("Status")], "prs": re.findall(r"#([0-9]+)", cells[cols.index("PR")])})
@@ -336,9 +350,9 @@ def coverage(text):
 
 
 def _order(inc):
-    """An increment's place: M4.3 before M4.10, and M4.x last of M4."""
-    major, minor = inc[1:].split(".")
-    return int(major), float("inf") if minor == "x" else int(minor)
+    """An increment's place: M4.3 before M4.10, M4.x last of M4, then M5."""
+    major, _, minor = inc[1:].partition(".")
+    return int(major), float("inf") if minor == "x" else int(minor or 0)
 
 
 def finished(rows, done):
@@ -357,7 +371,7 @@ def finished(rows, done):
 
 def open_lines(rows, items, done):
     """(slice id, its PR numbers, item, milestone) where a done(row) slice closes an item whose
-    "Design coverage" line names none of its PRs. Skipped: a cell that says "none of its own", and an
+    "Design coverage" line names none of its PRs. Skipped: a row with no PR, a cell that says "none of its own", and an
     item only extended, changed, widened or checked by hand, or that the milestone doesn't list."""
     out = []
     for r in rows:
@@ -377,7 +391,7 @@ def open_lines(rows, items, done):
 def plan_rows(run, text):
     """Print what PLAN was not told after a merge: each row left `in review` whose pull
     requests have all merged, each increment whose slices are all done and that is not
-    under "Done", and each "Design coverage" line a done slice closes that lacks its PR.
+    under "Done", and each "Design coverage" line that open_lines finds.
     Returns (1 with any of them else 0, whether a pull request's state could not be read)."""
     c = printsafe.clean
     states, found, failed = {}, 0, False
@@ -403,7 +417,9 @@ def plan_rows(run, text):
     rows = slice_rows(text)
     for heading in finished(rows, done):
         found += 1
-        print('   %s: every slice is done: move it to "Done" (docs/PLAN.md, "Keeping it current")' % c(heading, 60))
+        waits = any(r["heading"] == heading and r["status"].startswith("in review") for r in rows)
+        print('   %s: every slice is done%s move it to "Done" (docs/PLAN.md, "Keeping it current")' % (
+            c(heading, 60), " once the rows above are: then" if waits else ":"))
     for slice_id, prs, item, milestone in open_lines(rows, coverage(text), done):
         found += 1
         print('   %s: no %s at item %s of %s in "Design coverage": mark there what it closed' % (

@@ -785,11 +785,33 @@ class ReportTest(unittest.TestCase):
                                                    ("**b** y", "none of its own", "in review", "#5")]))
         code, _, out = self.plan(text, n5="MERGED")
         self.assertEqual(code, 1)
-        self.assertIn('Now: M4.1, the input: every slice is done: move it to "Done"', out)
+        # The row above may say that a part is not built yet, so the move waits for it.
+        self.assertIn('Now: M4.1, the input: every slice is done once the rows above are: then move it to "Done"', out)
         # Also once its last row says done.
         code, _, out = self.plan(text.replace("in review", "done"))
         self.assertEqual(code, 1)
-        self.assertIn('move it to "Done"', out)
+        self.assertIn('Now: M4.1, the input: every slice is done: move it to "Done"', out)
+
+    def test_plan_reads_a_milestone_without_increments(self):
+        # M5 to M7 have no minor number.
+        for now, slice_cell in (("Now: M5, pipe", "**a** x"), ("Planned: M5, pipe", "**M5a** x")):
+            with self.subTest(heading=now):
+                text = plan_text((now, [(slice_cell, "item 1", "done", "#5")]), coverage="### M5\n\n1. Pipes.\n")
+                code, _, out = self.plan(text)
+                self.assertEqual(code, 1)
+                self.assertIn(now + ": every slice is done", out)
+                self.assertIn("M5a: no #5 at item 1 of M5", out)
+        self.assertEqual(self.plan(plan_text(("Now: M4.4, y", [("**a** x", "none", "planned", "")]),
+                                             ("Planned: M5, z", [("**M5a** x", "none", "done", "#5")])))[0], 0)
+
+    def test_plan_a_row_that_is_no_slice_keeps_its_increment_open(self):
+        done = ("**a** x", "none", "done", "#4")
+        for row in (("**(fix)** w", "none", "in progress", ""), ("**b** `x | y`", "none", "done", "#5")):
+            with self.subTest(row=row[0]):
+                self.assertEqual(self.plan(plan_text(("Now: M4.1, x", [done, row]))), (0, False, "   none\n"))
+        out = self.plan(plan_text(("Now: M4.1, x", [done, ("**(fix)** w", "item 7", "done", "#5")]), coverage=COVERAGE))[2]
+        self.assertIn("every slice is done", out)
+        self.assertNotIn("no #5", out)
 
     def test_plan_an_unfinished_increment_is_not_listed(self):
         for status, pr_cell, states in (("in review", "#5", {"n5": "OPEN"}), ("in review", "", {}),
