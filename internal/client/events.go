@@ -163,8 +163,9 @@ type People struct {
 	// room is "Private room".
 	Known  bool
 	Others []Person // sorted by user_id
-	// More counts the members a truncated list left out (member_count,
-	// §4.2.1).
+	// More is how many the room has in all (N35) less the members held, you
+	// among them: those that a truncated list left out (§4.2.1), moved by
+	// later joins and leaves.
 	More int
 }
 

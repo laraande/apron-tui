@@ -558,6 +558,24 @@ func TestTypingForgotten(t *testing.T) {
 		time.Sleep(19 * time.Second)
 		wantTypists(t, x, "a", "bob2")
 	})
+	newID("the account removed, then the old ID", func(t *testing.T, x *actSession) {
+		typ(x, "bob", "a", "8")
+		x.c.Notify("user", rename)
+		x.c.Notify("user", `{"new":{},"old":{"user_id":"bob2"}}`)
+		typ(x, "bob", "a", "8")
+		wantTypists(t, x, "a", "")
+		// Not taken at all: typingStep, which comes after it, would drop it.
+		onLoop(x.h, func(l *loop) {
+			a, err := proto.DecodeParams[proto.Activity](proto.Frame{Params: jsontext.Value(typingParams("bob", "a", "8"))})
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if l.takeTyping(&a); l.st.typing.n != 0 {
+				t.Error("the typing was taken")
+			}
+		})
+	})
 	newID("old ID removed after", func(t *testing.T, x *actSession) {
 		typ(x, "bob", "a", "8")
 		x.c.Notify("user", rename)

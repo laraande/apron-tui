@@ -19,6 +19,11 @@ type room struct {
 	head        LogID // greatest latest_log_id or record log_id seen (docs/DESIGN.md §6.1)
 	floor       LogID // F, the effective lower bound; never decreases (§4.3.3); 0: none seen
 	memberCount int   // delivery member_count; -1: absent
+	// countPos is the latest_log_id of the frame the count came with, 0 when
+	// it had none; gone counts the removed accounts that were in the count
+	// (N35: Accounts).
+	countPos LogID
+	gone     int
 
 	list      map[string]jsontext.Value // complete members list (§4.2.1), user_id -> user
 	listSet   bool
@@ -43,8 +48,35 @@ type room struct {
 type membership struct {
 	log    LogID
 	joined bool
-	user   jsontext.Value // the recorded user object (§3.3.1), as given
-	size   int64          // accounted bytes
+	// several: the winning record had more than one entry.
+	several bool
+	user    jsontext.Value // the recorded user object (§3.3.1), as given
+	size    int64          // accounted bytes
+	// older is the oldest record held below the winning one and above the
+	// list's position; its log is 0 with none (N35).
+	older step
+	// at is the log_id of the user's newest record at or below the count's
+	// position, and in whether it says they were in the room; 0 with none
+	// (N35).
+	at LogID
+	in bool
+}
+
+// step is what the count reads (Accounts) of a membership record.
+type step struct {
+	log             LogID
+	joined, several bool
+}
+
+// note keeps what the count reads of x, a record of the user's; pos is the
+// count's position.
+func (ms *membership) note(x step, pos LogID) {
+	if x.log < ms.log && (ms.older.log == 0 || x.log < ms.older.log) {
+		ms.older = x
+	}
+	if x.log <= pos && x.log > ms.at {
+		ms.at, ms.in = x.log, x.joined
+	}
 }
 
 func (s *Store) room(id string) *room {
@@ -199,19 +231,41 @@ func (s *Store) applyDelivery(id string, r *room, m map[string]jsontext.Value) (
 			changed = s.raiseFloor(id, r, b) || changed
 		}
 	}
+	counted := false
 	if v, ok := m["member_count"]; ok {
 		var n int
 		if proto.Unmarshal(v, &n) == nil && n >= 0 {
 			changed = changed || r.memberCount != n
-			r.memberCount = n
+			r.memberCount, counted = n, true
 		}
 	}
-	return s.applyMembers(r, m, latest) || changed
+	listed, members := s.applyMembers(r, m, latest)
+	if counted || listed {
+		r.recount(latest)
+	}
+	return members || changed
+}
+
+// recount takes the count, or the list, of a frame whose latest_log_id is
+// pos (0: none) as the base of Accounts' total: the memberships at or below
+// pos, or all of them with none, are in it as they stand (N35).
+func (r *room) recount(pos LogID) {
+	r.countPos, r.gone = pos, 0
+	for uid, ms := range r.mships {
+		ms.at, ms.in = 0, false
+		if pos == 0 || ms.log <= pos {
+			ms.at, ms.in = ms.log, ms.joined
+		} else if o := ms.older; o.log != 0 && o.log <= pos {
+			ms.at, ms.in = o.log, o.joined
+		}
+		r.mships[uid] = ms
+	}
 }
 
 // applyMembers applies the members list of a room record frame; latest is
-// the frame's latest_log_id, 0 when it had none.
-func (s *Store) applyMembers(r *room, m map[string]jsontext.Value, latest LogID) (changed bool) {
+// the frame's latest_log_id, 0 when it had none. listed reports that the
+// frame had a list.
+func (s *Store) applyMembers(r *room, m map[string]jsontext.Value, latest LogID) (listed, changed bool) {
 	if v, ok := m["members"]; ok && v.Kind() == '[' {
 		var users []jsontext.Value
 		if proto.Unmarshal(v, &users) == nil {
@@ -222,7 +276,7 @@ func (s *Store) applyMembers(r *room, m map[string]jsontext.Value, latest LogID)
 			var size int64
 			var cut map[string]bool
 			for _, u := range users {
-				uid, ok := MemberID(u, s.Removed)
+				uid, ok := MemberID(u, s.RemovedMember)
 				if !ok {
 					continue
 				}
@@ -251,6 +305,7 @@ func (s *Store) applyMembers(r *room, m map[string]jsontext.Value, latest LogID)
 			changed = changed || !r.listSet || r.listPos != latest || !sameUsers(r.list, list)
 			s.bytes += size - r.listBytes
 			r.list, r.listSet, r.listPos, r.listBytes = list, true, latest, size
+			listed = true
 			// Memberships at or below the list's position are in it, and an
 			// older one arriving later is ignored anyway: drop them, so they
 			// do not hold places under the cap (N37).
@@ -259,12 +314,17 @@ func (s *Store) applyMembers(r *room, m map[string]jsontext.Value, latest LogID)
 					if ms.log <= latest {
 						s.bytes -= ms.size
 						delete(r.mships, uid)
+						continue
+					}
+					if ms.older.log <= latest && ms.older.log != 0 {
+						ms.older = step{}
+						r.mships[uid] = ms
 					}
 				}
 			}
 		}
 	}
-	return changed
+	return listed, changed
 }
 
 // bound is the effective lower bound of §4.3.3: history_log_id, or
@@ -359,18 +419,29 @@ func (s *Store) ApplyMembership(raw jsontext.Value) (changed bool) {
 			s.drop("membership", "invalid member")
 			continue
 		}
-		if s.removed[uid] {
+		if s.RemovedMember(uid) {
 			continue // N74
 		}
 		old, ok := r.mships[uid]
+		x := step{lg, isTrue(e.Joined), len(rec.Members) > 1}
 		if ok && lg <= old.log {
+			// Not the winning record, but the count may read it (N35).
+			was := r.countedUser(uid)
+			old.note(x, r.countPos)
+			r.mships[uid] = old
+			changed = changed || r.countedUser(uid) != was
 			continue
 		}
 		if !ok && len(r.mships) >= s.lim.Members {
 			full = true // N37
 			continue
 		}
-		ms := membership{log: lg, joined: isTrue(e.Joined), user: e.User, size: 2 * int64(len(e.User)+32)}
+		ms := membership{log: lg, joined: x.joined, several: x.several, user: e.User, size: 2 * int64(len(e.User)+32),
+			older: old.older, at: old.at, in: old.in}
+		if ok {
+			ms.note(step{old.log, old.joined, old.several}, r.countPos)
+		}
+		ms.note(x, r.countPos)
 		s.bytes += ms.size - old.size
 		r.mships[uid] = ms
 		changed = true
@@ -379,6 +450,149 @@ func (s *Store) ApplyMembership(raw jsontext.Value) (changed bool) {
 		s.drop("membership", "room member limit")
 	}
 	return changed
+}
+
+// account is what the memberships and the member list of one room hold of
+// one account, over all of its user_ids (tally).
+type account struct {
+	// sure is how many of its IDs are in the count for certain: those the
+	// list names, and those whose newest record at or below the count's
+	// position is a join.
+	sure int
+	// first is the oldest record held of its other IDs; log 0: none.
+	first step
+	// held: an ID is a member of the room as Members has it.
+	held bool
+	// newest is what the newest record held of the newest ID says; log 0:
+	// none. out: as of the count's position, that ID had left.
+	newest step
+	out    bool
+}
+
+// tally adds the user_id uid to a; newest: it is the account's newest one.
+func (r *room) tally(a *account, uid string, newest bool) {
+	_, listed := r.list[uid]
+	ms, ok := r.mships[uid]
+	if !ok {
+		if listed {
+			a.sure++
+			a.held = true
+		}
+		return
+	}
+	a.held = a.held || ms.joined
+	if newest {
+		a.newest = step{ms.log, ms.joined, ms.several}
+		a.out = ms.at != 0 && !ms.in
+	}
+	switch {
+	case ms.at != 0:
+		if ms.in {
+			a.sure++
+		}
+	case listed:
+		a.sure++
+	default:
+		first := ms.older
+		if first.log == 0 {
+			first = step{ms.log, ms.joined, ms.several}
+		}
+		if a.first.log == 0 || first.log < a.first.log {
+			a.first = first
+		}
+	}
+}
+
+// counted is how many members the room's count has for the account (N35):
+// one for each ID it holds for certain. With none of those, the account was
+// in the room when its oldest record held is a leave, or one of several
+// entries, which lists who is in the room (§4.3.3). That is an interim
+// reading: a server may also fold the memberships of a page into one record
+// (§4.3.4), whose joins may be later than the count, and the total is then
+// too low by each such person.
+func (a *account) counted() int {
+	switch {
+	case a.out:
+		return 0
+	case a.sure > 0:
+		return a.sure
+	case a.first.log != 0 && (!a.first.joined || a.first.several):
+		return 1
+	}
+	return 0
+}
+
+// in reports whether the account is a member: as the newest membership of
+// its newest ID says, else under any ID.
+func (a *account) in() bool {
+	if a.newest.log != 0 {
+		return a.newest.joined
+	}
+	return a.held
+}
+
+// countedUser is counted for the user_id uid alone.
+func (r *room) countedUser(uid string) int {
+	var a account
+	r.tally(&a, uid, true)
+	return a.counted()
+}
+
+// Accounts is the members of a room as accounts, by the newest user_id,
+// which newest gives for each ID (§3.3.3): each account once, without one
+// whose newest ID has left. total is how many the room has (N35): the count
+// it holds, moved by the memberships above the count's position and by the
+// accounts removed since, and never less than what is held; what is held
+// where the room has no count.
+func (s *Store) Accounts(roomID string, newest func(uid string) string) (held []Member, total int) {
+	r := s.rooms[roomID]
+	if r == nil {
+		return nil, 0
+	}
+	ms, _ := s.Members(roomID)
+	accounts := make(map[string]*account, len(ms))
+	add := func(uid string) {
+		nu := newest(uid)
+		a := accounts[nu]
+		if a == nil {
+			a = &account{}
+			accounts[nu] = a
+		}
+		r.tally(a, uid, uid == nu)
+	}
+	for uid := range r.list {
+		add(uid)
+	}
+	for uid := range r.mships {
+		if _, listed := r.list[uid]; !listed {
+			add(uid)
+		}
+	}
+	at := make(map[string]int, len(ms))
+	held = make([]Member, 0, len(ms))
+	for _, m := range ms {
+		nu := newest(m.UserID)
+		if !accounts[nu].in() {
+			continue
+		}
+		if i, ok := at[nu]; !ok {
+			at[nu] = len(held)
+			held = append(held, Member{UserID: nu, User: m.User})
+		} else if m.UserID == nu {
+			held[i].User = m.User
+		}
+	}
+	if r.memberCount < 0 {
+		return held, len(held)
+	}
+	total = r.memberCount - r.gone
+	for _, a := range accounts {
+		total -= a.counted()
+		if a.in() {
+			total++
+		}
+	}
+	return held, max(total, len(held))
 }
 
 // MembershipNewer reports whether a membership of uid in the room at l is

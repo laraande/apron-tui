@@ -312,7 +312,8 @@ func (l *loop) listAgain() error {
 // the store drops them and marks where its messages were; a room named
 // after its people is named again without it.
 func (l *loop) userRemoved(uid string) {
-	rooms := l.store.ForgetUser(uid)
+	// N35: the lists may hold the account under an earlier user_id (N87).
+	rooms := l.store.ForgetUser(uid, l.st.users.olds[uid]...)
 	l.markPeople()
 	l.st.users.forget(uid) // slice M2.4f1 B8
 	l.resendPeople(rooms)

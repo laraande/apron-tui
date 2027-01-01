@@ -15,7 +15,8 @@ import (
 // a frame without it until the listing.
 func (l *loop) roomOf(id string, raw jsontext.Value) Room {
 	r := Room{ID: id, Tracked: l.tracked(id) != nil && l.server != nil && l.server.HasCapability("history")}
-	if ri, ok := l.store.Room(id); ok && ri.Record != nil {
+	ri, ok := l.store.Room(id)
+	if ok && ri.Record != nil {
 		raw = ri.Record
 	}
 	if raw == nil {
@@ -46,8 +47,14 @@ func (l *loop) roomOf(id string, raw jsontext.Value) Room {
 				p.Others = append(p.Others, Person{UserID: m.UserID, Name: l.nameOf(m)})
 			}
 		}
-		if ri, ok := l.store.Room(id); ok && ri.MemberCount > len(ms) {
-			p.More = ri.MemberCount - len(ms)
+		// N35: the total less the members held, you among them: the names,
+		// you and the number together are the total. The members are the
+		// listed IDs, so two IDs of one account are two of them. Without a
+		// count, the server's or that of a list we cut (N37), the total is
+		// what is held.
+		if ok && ri.MemberCount >= 0 {
+			_, total := l.store.Accounts(id, l.st.users.newest)
+			p.More = max(total-len(ms), 0)
 		}
 		r.People = p
 	}

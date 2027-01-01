@@ -360,7 +360,7 @@ func (l *loop) notJoinedReply(id string, res jsontext.Value, err error) bool {
 		// The connection went: the wait ends with no error (B5), Lost.
 		nj.lost = LostConnection
 	default:
-		rooms, more, users, ok := nj.parseUnder(res, parent, l.store.Removed)
+		rooms, more, users, ok := nj.parseUnder(res, parent, l.store.RemovedMember)
 		if ok {
 			nj.rooms, nj.more = rooms, more
 			if parent != "" {
