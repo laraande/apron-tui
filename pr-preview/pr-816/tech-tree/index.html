@@ -205,15 +205,15 @@ header{display:block}h1{margin:10px 0 8px}
 <dl class="facts">
 <div><dt>Current age</dt><dd><a href="#age-4" id="now">Age of Heralds (M4)</a></dd></div>
 <div><dt>Researched</dt><dd>38 of 55 techs</dd></div>
-<div><dt>Researching now</dt><dd>Send files</dd></div>
+<div><dt>Researching now</dt><dd>Send files, Member list</dd></div>
 </dl>
 </header>
 <div class="tools">
 <input type="search" id="q" placeholder="Search techs" aria-label="Search techs" autocomplete="off">
 <div class="grp" role="group" aria-label="Show only one state">
 <button type="button" data-state="researched" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researched"/></svg>Researched 38</button>
-<button type="button" data-state="researching" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researching"/></svg>Researching 1</button>
-<button type="button" data-state="available" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-available"/></svg>Available 2</button>
+<button type="button" data-state="researching" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researching"/></svg>Researching 2</button>
+<button type="button" data-state="available" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-available"/></svg>Available 1</button>
 <button type="button" data-state="locked" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-locked"/></svg>Locked 13</button>
 <button type="button" data-state="deferred" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-deferred"/></svg>Deferred 1</button>
 </div>
@@ -521,9 +521,9 @@ header{display:block}h1{margin:10px 0 8px}
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-horn"/></svg></span>
 <span><b>Desktop notifications</b><span class="ln">Terminal and platform</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
 </button>
-<button type="button" class="card available" id="n-members" style="left:3372px;top:982px" tabindex="-1" aria-haspopup="dialog" data-id="members" data-state="available" data-needs="manage presence" data-unlocks="notifications release-workflow" data-find="member list see who is in a room, who is around, and what the room is for. rooms and people age of heralds m4.4a1 the list m4.4a2 using the list m4.4b1 /topic m4.4b2 the topic on joining">
+<button type="button" class="card researching" id="n-members" style="left:3372px;top:982px" tabindex="-1" aria-haspopup="dialog" data-id="members" data-state="researching" data-needs="manage presence" data-unlocks="notifications release-workflow" data-find="member list see who is in a room, who is around, and what the room is for. rooms and people age of heralds m4.4a1 what the list is made of m4.4a4 the list, below the screen m4.4a3 the list on screen m4.4a2 using the list m4.4b1 /topic m4.4b2 the topic on joining">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-people"/></svg></span>
-<span><b>Member list</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-available"/></svg>Available</span></span>
+<span><b>Member list</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researching"/></svg>Researching 0 of 6</span></span><span class="pb" aria-hidden="true"><span style="width:0%"></span></span>
 </button>
 </div>
 </section>
@@ -874,7 +874,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="join">Join and leave rooms</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="threads">Threads</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="members">Member list</button> <span class="s">(available)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="threads">Threads</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="members">Member list</button> <span class="s">(researching)</span></li></ul>
 </template>
 <template id="t-mentions">
 <h2 id="ptitle">Mentions</h2>
@@ -951,7 +951,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="preferences">Preferences</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="members">Member list</button> <span class="s">(available)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="members">Member list</button> <span class="s">(researching)</span></li></ul>
 </template>
 <template id="t-links">
 <h2 id="ptitle">Copy and links</h2>
@@ -1062,17 +1062,16 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M4.x</b> notifications <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="preferences">Preferences</button> <span class="s">(researched)</span><small>PLAN.md M2.2h: the setting side of M4&#39;s mutes</small></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>PLAN.md M3.1b2: /notify kept back until M4</small></li><li><button type="button" class="go" data-go="members">Member list</button> <span class="s">(available)</span><small>PLAN.md &#34;Two lanes&#34;: the member list comes first</small></li></ul>
+<ul><li><button type="button" class="go" data-go="preferences">Preferences</button> <span class="s">(researched)</span><small>PLAN.md M2.2h: the setting side of M4&#39;s mutes</small></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>PLAN.md M3.1b2: /notify kept back until M4</small></li><li><button type="button" class="go" data-go="members">Member list</button> <span class="s">(researching)</span><small>PLAN.md &#34;Two lanes&#34;: the member list comes first</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="live-text">Live text</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="release-workflow">Release workflow</button> <span class="s">(locked)</span></li></ul>
 </template>
 <template id="t-members">
 <h2 id="ptitle">Member list</h2>
-<p class="where"><b>Available</b>, 0 of 4 parts done · Age of Heralds (M4) · Rooms and people</p>
+<p class="where"><b>Researching</b>, 0 of 6 parts done · Age of Heralds (M4) · Rooms and people</p>
 <p class="say">See who is in a room, who is around, and what the room is for.</p>
-<p>The plan builds M4.2 first.</p>
 <h3>Parts</h3>
-<ul><li><b>M4.4a1</b> the list <span class="s">(next)</span></li><li><b>M4.4a2</b> using the list <span class="s">(planned)</span></li><li><b>M4.4b1</b> <code>/topic</code> <span class="s">(planned)</span></li><li><b>M4.4b2</b> the topic on joining <span class="s">(planned)</span></li></ul>
+<ul><li><b>M4.4a1</b> what the list is made of <span class="s">(in review)</span> <a href="https://github.com/laraande/apron-tui/pull/813">#813</a></li><li><b>M4.4a4</b> the list, below the screen <span class="s">(next)</span></li><li><b>M4.4a3</b> the list on screen <span class="s">(planned)</span></li><li><b>M4.4a2</b> using the list <span class="s">(planned)</span></li><li><b>M4.4b1</b> <code>/topic</code> <span class="s">(planned)</span></li><li><b>M4.4b2</b> the topic on joining <span class="s">(planned)</span></li></ul>
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
@@ -1145,7 +1144,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li>Release workflow and the first candidate <span class="s">(in the backlog)</span></li><li>The release archives carry the third-party notices <span class="s">(in the backlog)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(locked)</span><small>PLAN.md &#34;Next&#34;: release candidates start once notifications and the member list are merged</small></li><li><button type="button" class="go" data-go="members">Member list</button> <span class="s">(available)</span><small>PLAN.md &#34;Next&#34;: release candidates start once notifications and the member list are merged</small></li></ul>
+<ul><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(locked)</span><small>PLAN.md &#34;Next&#34;: release candidates start once notifications and the member list are merged</small></li><li><button type="button" class="go" data-go="members">Member list</button> <span class="s">(researching)</span><small>PLAN.md &#34;Next&#34;: release candidates start once notifications and the member list are merged</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span></li></ul>
 </template>
