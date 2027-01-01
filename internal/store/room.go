@@ -206,6 +206,12 @@ func (s *Store) applyDelivery(id string, r *room, m map[string]jsontext.Value) (
 			r.memberCount = n
 		}
 	}
+	return s.applyMembers(r, m, latest) || changed
+}
+
+// applyMembers applies the members list of a room record frame; latest is
+// the frame's latest_log_id, 0 when it had none.
+func (s *Store) applyMembers(r *room, m map[string]jsontext.Value, latest LogID) (changed bool) {
 	if v, ok := m["members"]; ok && v.Kind() == '[' {
 		var users []jsontext.Value
 		if proto.Unmarshal(v, &users) == nil {
