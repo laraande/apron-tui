@@ -203,17 +203,17 @@ header{display:block}h1{margin:10px 0 8px}
 <h1>Tech tree</h1>
 <dl class="facts">
 <div><dt>Current age</dt><dd><a href="#age-4" id="now">Age of Heralds (M4)</a></dd></div>
-<div><dt>Researched</dt><dd>38 of 55 techs</dd></div>
-<div><dt>Researching now</dt><dd>Send files, Member list</dd></div>
+<div><dt>Researched</dt><dd>39 of 55 techs</dd></div>
+<div><dt>Researching now</dt><dd>Member list</dd></div>
 </dl>
 </header>
 <div class="tools">
 <input type="search" id="q" placeholder="Search techs" aria-label="Search techs" autocomplete="off">
 <div class="grp" role="group" aria-label="Show only one state">
-<button type="button" data-state="researched" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researched"/></svg>Researched 38</button>
-<button type="button" data-state="researching" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researching"/></svg>Researching 2</button>
-<button type="button" data-state="available" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-available"/></svg>Available 2</button>
-<button type="button" data-state="locked" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-locked"/></svg>Locked 12</button>
+<button type="button" data-state="researched" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researched"/></svg>Researched 39</button>
+<button type="button" data-state="researching" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researching"/></svg>Researching 1</button>
+<button type="button" data-state="available" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-available"/></svg>Available 3</button>
+<button type="button" data-state="locked" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-locked"/></svg>Locked 11</button>
 <button type="button" data-state="deferred" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-deferred"/></svg>Deferred 1</button>
 </div>
 <span id="found" role="status"></span>
@@ -237,15 +237,12 @@ header{display:block}h1{margin:10px 0 8px}
 <path d="M1826 427H1842V369H3599V409H3644" data-from="pane" data-to="live-text"/>
 <path d="M1826 427H1842V369H4833V404H4864" data-from="pane" data-to="versions"/>
 <path d="M1826 1192H1863V1084H3342V1209H3379" data-from="preferences" data-to="notifications"/>
-<path d="M2091 661H2115V719H3349V770H3379" data-from="send" data-to="upload"/>
 <path d="M2091 1192H2108V1098H5099V1214H5136" data-from="mouse" data-to="release"/>
-<path d="M2579 661H2610V712H3356V800H3379" data-from="commands" data-to="upload"/>
 <path d="M2579 661H2610V1105H3356V1174H3379" data-from="commands" data-to="notifications"/>
 <path d="M3081 1019H3098V947H3349V1001H3379" data-from="manage" data-to="members"/>
 <path d="M2579 881H2603V478H4833V435H4864" data-from="edit" data-to="versions"/>
 <path d="M3325 1019H3349V1243H4833V1277H4864" data-from="threads" data-to="rex-blocks"/>
 <path d="M2579 1019H2617V968H3363V1036H3379" data-from="presence" data-to="members"/>
-<path d="M2837 427H2854V726H3363V755H3379" data-from="file-card" data-to="upload"/>
 <path d="M3583 661H3613V1084H5085V1184H5136" data-from="editing" data-to="release"/>
 <path d="M3583 778H3620V1471H4115V1514H4132" data-from="upload" data-to="pipe"/>
 <path d="M3583 778H3620V1574H4115V1624H4132" data-from="upload" data-to="post"/>
@@ -312,11 +309,13 @@ header{display:block}h1{margin:10px 0 8px}
 <path d="M2091 661H2115V954H2352V1001H2375" data-from="send" data-to="presence" class="gold"/>
 <path d="M2091 661H2115V478H2352V409H2375" data-from="send" data-to="links" class="gold"/>
 <path d="M2091 661H2115V609H3349V653H3379" data-from="send" data-to="editing" class="gold"/>
+<path d="M2091 661H2115V719H3349V770H3379" data-from="send" data-to="upload" class="gold"/>
 <path d="M1826 1295H1870V712H2359V678H2375" data-from="server-panel" data-to="commands" class="gold"/>
 <path d="M1826 1295H1870V492H2359V444H2375" data-from="server-panel" data-to="links" class="gold"/>
 <path d="M2579 661H2610V661H2633" data-from="commands" data-to="completion" class="gold"/>
 <path d="M2579 661H2610V1001H2633" data-from="commands" data-to="join" class="gold"/>
 <path d="M2579 661H2610V954H2854V1001H2877" data-from="commands" data-to="manage" class="gold"/>
+<path d="M2579 661H2610V712H3356V800H3379" data-from="commands" data-to="upload" class="gold"/>
 <path d="M2837 661H2861V661H2877" data-from="completion" data-to="mentions" class="gold"/>
 <path d="M2837 661H2861V863H2877" data-from="completion" data-to="reactions" class="gold"/>
 <path d="M2837 1019H2854V1019H2877" data-from="join" data-to="manage" class="gold"/>
@@ -326,6 +325,7 @@ header{display:block}h1{margin:10px 0 8px}
 <path d="M2579 427H2596V1209H2633" data-from="links" data-to="title" class="gold"/>
 <path d="M2579 427H2596V427H2633" data-from="links" data-to="file-card" class="gold"/>
 <path d="M2837 427H2854V427H2877" data-from="file-card" data-to="previews" class="gold"/>
+<path d="M2837 427H2854V726H3363V755H3379" data-from="file-card" data-to="upload" class="gold"/>
 <path d="M3081 427H3098V376H3342V409H3379" data-from="previews" data-to="auto-pictures" class="gold"/>
 </svg>
 <section class="age t0" id="age-0" aria-labelledby="h-0" data-left="145">
@@ -493,15 +493,15 @@ header{display:block}h1{margin:10px 0 8px}
 </div>
 </section>
 <section class="age t4 cur" id="age-4" aria-labelledby="h-4" data-left="3352">
-<h2 id="h-4" style="left:3352px;width:757px"><span><i><span class="crest" aria-hidden="true">M4</span><span>Age of Heralds<small>Now, 2 of 7 done</small></span></i></span></h2>
+<h2 id="h-4" style="left:3352px;width:757px"><span><i><span class="crest" aria-hidden="true">M4</span><span>Age of Heralds<small>Now, 3 of 7 done</small></span></i></span></h2>
 <div class="list">
 <button type="button" class="card researched" id="n-editing" style="left:3379px;top:624px" tabindex="-1" aria-haspopup="dialog" data-id="editing" data-state="researched" data-needs="send" data-unlocks="release" data-find="easy editing move by words, undo a slip, or finish a long message in your own editor. writing age of heralds m4.1a1 the keys m4.1a2 the / list m4.1e1 what a row offers m4.1e2 the message menu m4.1e4 the menu on the other rows m4.1e3 the letters that go m4.1b keys m4.1c rows m4.1d1 undo and the delete keys m4.1d2 the editor">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-inkwell"/></svg></span>
 <span><b>Easy editing</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card researching" id="n-upload" style="left:3379px;top:741px" tabindex="-1" aria-haspopup="dialog" data-id="upload" data-state="researching" data-needs="send commands file-card" data-unlocks="pipe post release" data-find="send files drop a picture on the terminal, or name a file, and send it to the room. writing age of heralds m4.2a1 the file and the write m4.2a2 the message with a file m4.2a4 /upload on screen m4.2a6 the upload&#39;s row, while it is sent m4.2a7 the upload&#39;s row, after a failure m4.2a5 tab completes the path m4.2a3 cancelling an upload m4.2a8 the server&#39;s word, and cleanup m4.2a9 trying again m4.2b1 attach one file by drop or paste m4.2b4 heic photos as jpeg m4.2b2 a message with several files m4.2b3 a row for each file m4.2b5 attach several files">
+<button type="button" class="card researched" id="n-upload" style="left:3379px;top:741px" tabindex="-1" aria-haspopup="dialog" data-id="upload" data-state="researched" data-needs="send commands file-card" data-unlocks="pipe post release" data-find="send files drop a picture on the terminal, or name a file, and send it to the room. writing age of heralds m4.2a1 the file and the write m4.2a2 the message with a file m4.2a4 /upload on screen m4.2a6 the upload&#39;s row, while it is sent m4.2a7 the upload&#39;s row, after a failure m4.2a5 tab completes the path m4.2a3 cancelling an upload m4.2a8 the server&#39;s word, and cleanup m4.2a9 trying again m4.2b1 attach one file by drop or paste m4.2b4 heic photos as jpeg m4.2b2 a message with several files m4.2b3 a row for each file m4.2b5 attach several files">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-cart"/></svg></span>
-<span><b>Send files</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researching"/></svg>Researching 13 of 14</span></span><span class="pb" aria-hidden="true"><span style="width:92%"></span></span>
+<span><b>Send files</b><span class="ln">Writing</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
 <button type="button" class="card researched" id="n-auto-pictures" style="left:3379px;top:390px" tabindex="-1" aria-haspopup="dialog" data-id="auto-pictures" data-state="researched" data-needs="preferences previews" data-unlocks="release" data-find="pictures by themselves see the pictures friends share without pressing a key, once you turn it on. reading age of heralds m4.3a download m4.3a2 your own network m4.3b show">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-picture"/></svg></span>
@@ -521,7 +521,7 @@ header{display:block}h1{margin:10px 0 8px}
 </button>
 <button type="button" class="card researching" id="n-members" style="left:3379px;top:982px" tabindex="-1" aria-haspopup="dialog" data-id="members" data-state="researching" data-needs="manage presence" data-unlocks="release-workflow" data-find="member list see who is in a room, who is around, and what the room is for. rooms and people age of heralds m4.4a1 what the list is made of m4.4a4 the list, below the screen m4.4a5 the people of a room not joined m4.4a3 the list on screen m4.4a2 using the list m4.4b1 /topic m4.4b2 the topic on joining">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-people"/></svg></span>
-<span><b>Member list</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researching"/></svg>Researching 1 of 7</span></span><span class="pb" aria-hidden="true"><span style="width:14%"></span></span>
+<span><b>Member list</b><span class="ln">Rooms and people</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researching"/></svg>Researching 2 of 7</span></span><span class="pb" aria-hidden="true"><span style="width:28%"></span></span>
 </button>
 </div>
 </section>
@@ -532,9 +532,9 @@ header{display:block}h1{margin:10px 0 8px}
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-pipe"/></svg></span>
 <span><b>Stream a command</b><span class="ln">Scripting</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
 </button>
-<button type="button" class="card locked" id="n-post" style="left:4132px;top:1595px" tabindex="-1" aria-haspopup="dialog" data-id="post" data-state="locked" data-needs="upload" data-unlocks="siege skills" data-find="post from a script send a message or a file from a script, with one command. scripting age of engines m5 send">
+<button type="button" class="card available" id="n-post" style="left:4132px;top:1595px" tabindex="-1" aria-haspopup="dialog" data-id="post" data-state="available" data-needs="upload" data-unlocks="siege skills" data-find="post from a script send a message or a file from a script, with one command. scripting age of engines m5 send">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span>
-<span><b>Post from a script</b><span class="ln">Scripting</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-locked"/></svg>Locked</span></span>
+<span><b>Post from a script</b><span class="ln">Scripting</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-available"/></svg>Available</span></span>
 </button>
 <button type="button" class="card available" id="n-qr" style="left:4132px;top:266px" tabindex="-1" aria-haspopup="dialog" data-id="qr" data-state="available" data-needs="passkey" data-unlocks="siege" data-find="qr sign-in scan a code with your phone instead of copying a long sign-in link. sign-in and security age of engines m5 login --qr">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-qr"/></svg></span>
@@ -773,7 +773,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="reconnect">Reconnect and catch up</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="paste">Paste and history</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="replies">Replies</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="edit">Edit, delete, move</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="editing">Easy editing</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researching)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="paste">Paste and history</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="replies">Replies</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="edit">Edit, delete, move</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="editing">Easy editing</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researched)</span></li></ul>
 </template>
 <template id="t-paste">
 <h2 id="ptitle">Paste and history</h2>
@@ -839,7 +839,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>PLAN.md M3.1b2: after &#34;The outbox takes every write&#34;</small></li><li><button type="button" class="go" data-go="server-panel">Server panel</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="completion">Autocomplete</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="join">Join and leave rooms</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researching)</span></li><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(available)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="completion">Autocomplete</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="join">Join and leave rooms</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(available)</span></li></ul>
 </template>
 <template id="t-completion">
 <h2 id="ptitle">Autocomplete</h2>
@@ -982,7 +982,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researched)</span><small>PLAN.md M3.12: its hint names the o view of M3.10a2</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="previews">Image previews</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researching)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="previews">Image previews</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researched)</span></li></ul>
 </template>
 <template id="t-previews">
 <h2 id="ptitle">Image previews</h2>
@@ -1008,14 +1008,14 @@ header{display:block}h1{margin:10px 0 8px}
 </template>
 <template id="t-upload">
 <h2 id="ptitle">Send files</h2>
-<p class="where"><b>Researching</b>, 13 of 14 parts done · Age of Heralds (M4) · Writing</p>
+<p class="where"><b>Researched</b>, 14 of 14 parts done · Age of Heralds (M4) · Writing</p>
 <p class="say">Drop a picture on the terminal, or name a file, and send it to the room.</p>
 <h3>Parts</h3>
-<ul><li><b>M4.2a1</b> the file and the write <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/757">#757</a></li><li><b>M4.2a2</b> the message with a file <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/763">#763</a></li><li><b>M4.2a4</b> <code>/upload</code> on screen <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/766">#766</a></li><li><b>M4.2a6</b> the upload&#39;s row, while it is sent <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/770">#770</a></li><li><b>M4.2a7</b> the upload&#39;s row, after a failure <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/778">#778</a></li><li><b>M4.2a5</b> <code>Tab</code> completes the path <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/782">#782</a></li><li><b>M4.2a3</b> cancelling an upload <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/784">#784</a></li><li><b>M4.2a8</b> the server&#39;s word, and cleanup <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/790">#790</a></li><li><b>M4.2a9</b> trying again <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/792">#792</a></li><li><b>M4.2b1</b> attach one file by drop or paste <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/793">#793</a></li><li><b>M4.2b4</b> HEIC photos as JPEG <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/801">#801</a></li><li><b>M4.2b2</b> a message with several files <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/807">#807</a></li><li><b>M4.2b3</b> a row for each file <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/811">#811</a></li><li><b>M4.2b5</b> attach several files <span class="s">(in review)</span> <a href="https://github.com/laraande/apron-tui/pull/816">#816</a></li></ul>
+<ul><li><b>M4.2a1</b> the file and the write <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/757">#757</a></li><li><b>M4.2a2</b> the message with a file <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/763">#763</a></li><li><b>M4.2a4</b> <code>/upload</code> on screen <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/766">#766</a></li><li><b>M4.2a6</b> the upload&#39;s row, while it is sent <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/770">#770</a></li><li><b>M4.2a7</b> the upload&#39;s row, after a failure <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/778">#778</a></li><li><b>M4.2a5</b> <code>Tab</code> completes the path <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/782">#782</a></li><li><b>M4.2a3</b> cancelling an upload <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/784">#784</a></li><li><b>M4.2a8</b> the server&#39;s word, and cleanup <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/790">#790</a></li><li><b>M4.2a9</b> trying again <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/792">#792</a></li><li><b>M4.2b1</b> attach one file by drop or paste <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/793">#793</a></li><li><b>M4.2b4</b> HEIC photos as JPEG <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/801">#801</a></li><li><b>M4.2b2</b> a message with several files <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/807">#807</a></li><li><b>M4.2b3</b> a row for each file <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/811">#811</a></li><li><b>M4.2b5</b> attach several files <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/816">#816</a></li></ul>
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="commands">Slash commands</button> <span class="s">(researched)</span><small>PLAN.md M3.1b2: /upload kept back until M4</small></li><li><button type="button" class="go" data-go="file-card">File cards</button> <span class="s">(researched)</span><small>PLAN.md &#34;Next&#34;: the card of an upload is M3.12a</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="post">Post from a script</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="post">Post from a script</button> <span class="s">(available)</span></li><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span></li></ul>
 </template>
 <template id="t-auto-pictures">
 <h2 id="ptitle">Pictures by themselves</h2>
@@ -1066,10 +1066,10 @@ header{display:block}h1{margin:10px 0 8px}
 </template>
 <template id="t-members">
 <h2 id="ptitle">Member list</h2>
-<p class="where"><b>Researching</b>, 1 of 7 parts done · Age of Heralds (M4) · Rooms and people</p>
+<p class="where"><b>Researching</b>, 2 of 7 parts done · Age of Heralds (M4) · Rooms and people</p>
 <p class="say">See who is in a room, who is around, and what the room is for.</p>
 <h3>Parts</h3>
-<ul><li><b>M4.4a1</b> what the list is made of <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/813">#813</a></li><li><b>M4.4a4</b> the list, below the screen <span class="s">(in review)</span> <a href="https://github.com/laraande/apron-tui/pull/818">#818</a></li><li><b>M4.4a5</b> the people of a room not joined <span class="s">(planned)</span></li><li><b>M4.4a3</b> the list on screen <span class="s">(planned)</span></li><li><b>M4.4a2</b> using the list <span class="s">(planned)</span></li><li><b>M4.4b1</b> <code>/topic</code> <span class="s">(planned)</span></li><li><b>M4.4b2</b> the topic on joining <span class="s">(planned)</span></li></ul>
+<ul><li><b>M4.4a1</b> what the list is made of <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/813">#813</a></li><li><b>M4.4a4</b> the list, below the screen <span class="s">(done)</span> <a href="https://github.com/laraande/apron-tui/pull/818">#818</a></li><li><b>M4.4a5</b> the people of a room not joined <span class="s">(in review)</span> <a href="https://github.com/laraande/apron-tui/pull/824">#824</a></li><li><b>M4.4a3</b> the list on screen <span class="s">(planned)</span></li><li><b>M4.4a2</b> using the list <span class="s">(planned)</span></li><li><b>M4.4b1</b> <code>/topic</code> <span class="s">(planned)</span></li><li><b>M4.4b2</b> the topic on joining <span class="s">(planned)</span></li></ul>
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="manage">Manage rooms</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="presence">Idle and typing</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
@@ -1083,19 +1083,19 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M5</b> <code>pipe</code> <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="tail">Watch with tail</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researching)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="live-terminal">Live terminals</button> <span class="s">(locked)</span><small>Inferred: our reading of the plan</small></li></ul>
+<ul><li><button type="button" class="go" data-go="tail">Watch with tail</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="live-terminal">Live terminals</button> <span class="s">(locked)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="siege">Hostile server defenses</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="skills">Agent skills</button> <span class="s">(locked)</span></li></ul>
 </template>
 <template id="t-post">
 <h2 id="ptitle">Post from a script</h2>
-<p class="where"><b>Locked</b>, 0 of 1 part done · Age of Engines (M5) · Scripting</p>
+<p class="where"><b>Available</b>, 0 of 1 part done · Age of Engines (M5) · Scripting</p>
 <p class="say">Send a message or a file from a script, with one command.</p>
 <p>The plan builds M4.2, M4.4, M4.5 and M4.x first.</p>
 <h3>Parts</h3>
 <ul><li><b>M5</b> <code>send</code> <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researching)</span><small>Inferred: our reading of the plan</small></li></ul>
+<ul><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="siege">Hostile server defenses</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="skills">Agent skills</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -1119,7 +1119,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M6</b> Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) <span class="s">(next)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span><small>PLAN.md &#34;Next&#34;: M6 comes first after M5</small></li><li><button type="button" class="go" data-go="post">Post from a script</button> <span class="s">(locked)</span><small>PLAN.md &#34;Next&#34;: M6 comes first after M5</small></li><li><button type="button" class="go" data-go="qr">QR sign-in</button> <span class="s">(available)</span><small>PLAN.md &#34;Next&#34;: M6 comes first after M5</small></li></ul>
+<ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span><small>PLAN.md &#34;Next&#34;: M6 comes first after M5</small></li><li><button type="button" class="go" data-go="post">Post from a script</button> <span class="s">(available)</span><small>PLAN.md &#34;Next&#34;: M6 comes first after M5</small></li><li><button type="button" class="go" data-go="qr">QR sign-in</button> <span class="s">(available)</span><small>PLAN.md &#34;Next&#34;: M6 comes first after M5</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="pi">Fast on the Pi</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -1153,7 +1153,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li>Release 0.1.0 <span class="s">(in the backlog)</span></li><li>Our glyphs with <code>RUNEWIDTH_EASTASIAN</code> <span class="s">(in the backlog)</span></li><li>Say when a newer version is out <span class="s">(in the backlog)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="mouse">Mouse and touch</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Before the first release&#34;: a client used day to day (M2.4g was M2&#39;s last slice)</small></li><li><button type="button" class="go" data-go="editing">Easy editing</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Before the first release&#34;: once all of M4 is done</small></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researching)</span><small>BACKLOG.md &#34;Before the first release&#34;: once all of M4 is done</small></li><li><button type="button" class="go" data-go="auto-pictures">Pictures by themselves</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Before the first release&#34;: once all of M4 is done</small></li><li><button type="button" class="go" data-go="live-text">Live text</button> <span class="s">(locked)</span><small>BACKLOG.md &#34;Before the first release&#34;: once all of M4 is done</small></li><li><button type="button" class="go" data-go="live-terminal">Live terminals</button> <span class="s">(locked)</span><small>BACKLOG.md &#34;Before the first release&#34;: once all of M4 is done</small></li><li><button type="button" class="go" data-go="release-workflow">Release workflow</button> <span class="s">(locked)</span><small>PLAN.md &#34;Next&#34;: candidates come before 0.1.0</small></li></ul>
+<ul><li><button type="button" class="go" data-go="mouse">Mouse and touch</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Before the first release&#34;: a client used day to day (M2.4g was M2&#39;s last slice)</small></li><li><button type="button" class="go" data-go="editing">Easy editing</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Before the first release&#34;: once all of M4 is done</small></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Before the first release&#34;: once all of M4 is done</small></li><li><button type="button" class="go" data-go="auto-pictures">Pictures by themselves</button> <span class="s">(researched)</span><small>BACKLOG.md &#34;Before the first release&#34;: once all of M4 is done</small></li><li><button type="button" class="go" data-go="live-text">Live text</button> <span class="s">(locked)</span><small>BACKLOG.md &#34;Before the first release&#34;: once all of M4 is done</small></li><li><button type="button" class="go" data-go="live-terminal">Live terminals</button> <span class="s">(locked)</span><small>BACKLOG.md &#34;Before the first release&#34;: once all of M4 is done</small></li><li><button type="button" class="go" data-go="release-workflow">Release workflow</button> <span class="s">(locked)</span><small>PLAN.md &#34;Next&#34;: candidates come before 0.1.0</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="distribution">Homebrew and apt</button> <span class="s">(locked)</span></li></ul>
 </template>
@@ -1164,7 +1164,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li>Agent skills for the CLI <span class="s">(in the backlog)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span><small>BACKLOG.md &#34;Agent skills for the CLI&#34;: posting needs M5</small></li><li><button type="button" class="go" data-go="post">Post from a script</button> <span class="s">(locked)</span><small>BACKLOG.md &#34;Agent skills for the CLI&#34;: posting needs M5</small></li><li><button type="button" class="go" data-go="pi">Fast on the Pi</button> <span class="s">(locked)</span><small>BACKLOG.md intro: &#34;After M5&#34; items come after M7</small></li></ul>
+<ul><li><button type="button" class="go" data-go="pipe">Stream a command</button> <span class="s">(locked)</span><small>BACKLOG.md &#34;Agent skills for the CLI&#34;: posting needs M5</small></li><li><button type="button" class="go" data-go="post">Post from a script</button> <span class="s">(available)</span><small>BACKLOG.md &#34;Agent skills for the CLI&#34;: posting needs M5</small></li><li><button type="button" class="go" data-go="pi">Fast on the Pi</button> <span class="s">(locked)</span><small>BACKLOG.md intro: &#34;After M5&#34; items come after M7</small></li></ul>
 <h3>Unlocks</h3>
 <p>Nothing yet.</p>
 </template>
