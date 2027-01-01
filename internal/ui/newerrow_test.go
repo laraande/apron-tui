@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/laraande/apron-tui/internal/client"
 )
 
 // newerCame brings n messages of one line after those of recs.
@@ -15,6 +17,11 @@ func newerCame(m *Shell, recs []rec, n int) {
 		all = append(all, rec{id: all[len(all)-1].id + 60_000, from: "carol", text: "one more"})
 	}
 	feed(m, serverMsg{0, viewOf(all...)})
+}
+
+// firstUnread puts the "new messages" divider above the first of recs.
+func firstUnread(m *Shell, recs []rec) {
+	feed(m, serverMsg{0, client.Unread{RoomID: "g", R: 0, Count: len(recs)}})
 }
 
 // selAbove fails unless the selected row has its mark in view while the newer
@@ -33,9 +40,7 @@ func selAbove(t *testing.T, m *Shell, name string) {
 // message it selects.
 func selClear(t *testing.T, m *Shell, name string) {
 	t.Helper()
-	_, b, top, n := selRows(t, m)
-	w, _ := m.paneSize()
-	a, _ := m.selRows(m.viewLayout(w, n), m.items(), index(m.items(), m.pv.sel), top, false)
+	a, b, top, n := selRows(t, m)
 	if pg := m.pv.paged; pg.ok && pg.sel == m.pv.sel {
 		return
 	}
@@ -83,10 +88,13 @@ func TestNewerRowLeavesTheSelectedRow(t *testing.T) {
 	}
 }
 
-// Whatever the room, the pane and the keys, a selected row is in view while
-// newer messages are counted, and the next update moves nothing; also where
-// more come between the keys, and so reach a page's view (settle's branch for
-// one meets no window's end: see the comment there).
+// In 400 random rooms, half with a "new messages" divider above the first
+// message, and panes of 4 rows or more, after each of 30 keys (j, k, g, Space,
+// b) a selected row is in view while newer messages are counted (but in a
+// page's view that no message has a row in, markless), and the next update
+// moves nothing; also where more come between the keys, and so reach a page's
+// view (settle's branch for one meets no window's end: see the comment there).
+// No room has an upload's row.
 func TestNewerRowLeavesTheSelectedRowProperty(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -97,6 +105,16 @@ func TestNewerRowLeavesTheSelectedRowProperty(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) { newerRowWalk(t, tc.between) })
 	}
+}
+
+// markless reports a page's view, which settle leaves in place, with no row of
+// a message above the newer row: in a pane of 4 rows, what stands above the
+// room's first message fills it.
+func markless(m *Shell) bool {
+	w, n := m.paneSize()
+	c := m.viewLayout(w, n)
+	pg := m.pv.paged
+	return pg.ok && pg.sel == m.pv.sel && m.pageSel(c, m.items(), m.paneTop(c, n), n) < 0
 }
 
 func newerRowWalk(t *testing.T, between bool) {
@@ -113,6 +131,9 @@ func newerRowWalk(t *testing.T, between bool) {
 		if _, n := m.paneSize(); n < 4 {
 			continue
 		}
+		if i%2 == 1 {
+			firstUnread(m, recs)
+		}
 		keys(m, "esc", "g")
 		came := 1 + r.IntN(4)
 		newerCame(m, recs, came)
@@ -123,7 +144,7 @@ func newerRowWalk(t *testing.T, between bool) {
 				newerCame(m, recs, came)
 				pressed = append(pressed, "a message")
 			} else {
-				key := []string{"j", "j", "j", "j", "k", "space", "b"}[r.IntN(7)]
+				key := []string{"j", "j", "j", "j", "k", "space", "b", "g"}[r.IntN(8)]
 				pressed = append(pressed, key)
 				keys(m, key)
 			}
@@ -132,7 +153,7 @@ func newerRowWalk(t *testing.T, between bool) {
 				continue
 			}
 			checked++
-			if !strings.Contains(s, "▶") {
+			if !strings.Contains(s, "▶") && !markless(m) {
 				t.Fatalf("room %d, height %d, messages of %v lines, %v: no ▶ in view:\n%s", i, h, heights, pressed, s)
 			}
 			if selClear(t, m, "walk"); t.Failed() {
@@ -146,6 +167,98 @@ func newerRowWalk(t *testing.T, between bool) {
 	}
 	if checked < 1000 {
 		t.Errorf("only %d views with a newer row", checked)
+	}
+}
+
+// The room's oldest message has the day's separator above it. Where the two
+// fill the pane, the view leaves the separator, so that the newer row does not
+// cover the message's last line, and stays there.
+func TestNewerRowLeavesTheOldestMessage(t *testing.T) {
+	m, recs, _ := pagePane(t, 6, 4, 2, 2)
+	newerCame(m, recs, 3)
+	selAbove(t, m, "arrival")
+	want := []string{"m0-1", "m0-2", "m0-3", "m0-4"}
+	if got := pageTexts(m); !slices.Equal(got, want) {
+		t.Errorf("the pane shows %v, want %v:\n%s", got, want, plainScreen(m))
+	}
+	before := plainScreen(m)
+	m.settle()
+	if got := plainScreen(m); got != before {
+		t.Errorf("the next update moves the view:\n%s\nthen\n%s", before, got)
+	}
+}
+
+// What stands above the room's first message (the day, a blank row and the "new
+// messages" divider) scrolls off, as many rows as it takes, where the message
+// then fits above the newer row, or has no mark in view otherwise; not where a
+// message that does not fit has one, nor before newer messages come.
+func TestNewerRowLeavesTheFirstUnread(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		rows, lines int // of the pane, and of the message under its header
+		sep         int // the rows above the message in view, before and
+		after       int // after the newer messages come
+	}{
+		{"all of it", 7, 5, 3, 0},
+		{"one row above it stays", 7, 4, 3, 1},
+		{"a pane of 4 rows", 4, 1, 2, 1},
+		{"fills the pane with the rows above it", 7, 3, 3, 2},
+		{"as tall as a pane of 4 rows", 4, 3, 2, 1},
+		{"as tall as the pane", 7, 6, 3, 3},
+		{"taller", 7, 9, 3, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, recs, _ := pagePane(t, tc.rows, tc.lines, 2, 2, 2)
+			keys(m, "i")
+			firstUnread(m, recs)
+			keys(m, "esc", "g")
+			above := func() int {
+				a, _, top, _ := selRows(t, m)
+				return a - top
+			}
+			if got := above(); got != tc.sep || !strings.Contains(plainScreen(m), "new messages") {
+				t.Fatalf("%d rows above the message, want %d with the divider:\n%s", got, tc.sep, plainScreen(m))
+			}
+			newerCame(m, recs, 2)
+			for _, key := range []string{"arrival", "j", "k", "g"} {
+				if key != "arrival" {
+					keys(m, key)
+				}
+				if key == "j" {
+					continue
+				}
+				selAbove(t, m, key)
+				if got := above(); (key == "arrival" || tc.lines+2 <= tc.rows) && got != tc.after {
+					t.Errorf("%s: %d rows above the message, want %d:\n%s", key, got, tc.after, plainScreen(m))
+				}
+				before := plainScreen(m)
+				m.settle()
+				if got := plainScreen(m); got != before {
+					t.Errorf("%s: the next update moves the view:\n%s\nthen\n%s", key, before, got)
+				}
+			}
+		})
+	}
+}
+
+// The same where the message is the room's only one, and the pane followed the
+// newest rows until the newer messages came.
+func TestNewerRowLeavesTheOnlyUnread(t *testing.T) {
+	for lines := 1; lines <= 5; lines++ {
+		m, recs, _ := pagePane(t, 7, lines)
+		keys(m, "i")
+		firstUnread(m, recs)
+		keys(m, "esc")
+		newerCame(m, recs, 7)
+		selAbove(t, m, "arrival")
+		if a, b, top, n := selRows(t, m); a != 3 || top != max(b-n+2, 0) {
+			t.Errorf("%d lines: the message on rows %d–%d, the view from %d:\n%s", lines, a, b, top, plainScreen(m))
+		}
+		before := plainScreen(m)
+		m.settle()
+		if got := plainScreen(m); got != before {
+			t.Errorf("%d lines: the next update moves the view:\n%s\nthen\n%s", lines, before, got)
+		}
 	}
 }
 
@@ -208,6 +321,108 @@ func TestNewerRowLeavesAHeldUnfold(t *testing.T) {
 	m.settle()
 	if got := plainScreen(m); got != before || paneRow(m, "Alice") != row || !m.foldBack.ok {
 		t.Errorf("the held header moved from row %d:\n%s\nthen\n%s", row, before, got)
+	}
+}
+
+// The room's first message, held after an unfold, keeps its header's row where
+// it and the day's separator just fill the pane: the separator counts there
+// (settle), whether the newer messages come after the unfold or before it.
+func TestNewerRowLeavesAHeldFirstMessage(t *testing.T) {
+	recs := []rec{{id: at(0, 8, 0), from: "alice", name: "Alice", text: strings.TrimSuffix(strings.Repeat("line\n", 40), "\n")}}
+	for i := range 40 {
+		recs = append(recs, rec{id: at(0, 9, i), from: "bob", text: "later"})
+	}
+	for _, before := range []bool{false, true} {
+		t.Run(map[bool]string{false: "messages after the unfold", true: "messages before it"}[before], func(t *testing.T) {
+			m := paneShell(Options{}, 72, 45, recs...)
+			keys(m, "esc", "g")
+			if before {
+				newerCame(m, recs, 3)
+			}
+			row := paneRow(m, "Alice")
+			keys(m, "enter", "1")
+			if !before {
+				newerCame(m, recs, 3)
+			}
+			screen := plainScreen(m)
+			a, b, top, n := selRows(t, m)
+			if !m.foldBack.ok || b-a+1 != n-1 || !strings.Contains(screen, "newer message") {
+				t.Fatalf("not held, one row short of the pane, with a newer row (rows %d–%d of %d):\n%s", a, b, n, screen)
+			}
+			if got := paneRow(m, "Alice"); got != row || top != a-1 {
+				t.Errorf("the held header moved from row %d to %d:\n%s", row, got, screen)
+			}
+			m.settle()
+			if got := plainScreen(m); got != screen {
+				t.Errorf("the next update moves the view:\n%s\nthen\n%s", screen, got)
+			}
+		})
+	}
+}
+
+// The room's first message, moved up by the newer row, stays there when another
+// message's preview answers, which holds the selected one's header in place.
+func TestNewerRowFirstMessageHeldByAPreview(t *testing.T) {
+	recs := []rec{picRec(0, "m0-1\nm0-2\nm0-3\nm0-4\nm0-5"), picRec(1, "second", pics("a")...)}
+	for i := range 10 {
+		recs = append(recs, picRec(2+i, "later"))
+	}
+	for _, divider := range []bool{false, true} {
+		t.Run(map[bool]string{false: "under the day", true: "under the divider"}[divider], func(t *testing.T) {
+			m, _ := picShell(Options{}, 100, 10, recs...)
+			if _, n := m.paneSize(); n != 7 {
+				t.Fatalf("a pane of %d rows, want 7", n)
+			}
+			if divider {
+				firstUnread(m, recs)
+			}
+			keys(m, "esc", "g", "j", "p", "g")
+			newerCame(m, recs, 3)
+			selAbove(t, m, "arrival")
+			before := plainScreen(m)
+			if a, _, top, _ := selRows(t, m); a != top || a != 1+2*b2i(divider) {
+				t.Fatalf("the header is on row %d, the view from %d:\n%s", a, top, before)
+			}
+			picFail(t, m, "no answer")
+			if !m.pv.stay.ok {
+				t.Fatal("the header is not held")
+			}
+			if got := plainScreen(m); got != before {
+				t.Errorf("the answer moves the view:\n%s\nthen\n%s", before, got)
+			}
+			m.settle()
+			if got := plainScreen(m); got != before {
+				t.Errorf("the next update moves the view:\n%s\nthen\n%s", before, got)
+			}
+		})
+	}
+}
+
+// A message held with its header in place (holdRows) whose only marked row in
+// view is the pane's last, and that runs on below it, goes one row up for the
+// newer row, which would leave no ▶ in view.
+func TestNewerRowLeavesAHeldMark(t *testing.T) {
+	m, recs, _ := pagePane(t, 6, 9, 1, 2, 2)
+	keys(m, "j")
+	_, b, top, n := selRows(t, m)
+	if b != top+n-1 {
+		t.Fatalf("the message does not end on the pane's last row:\n%s", plainScreen(m))
+	}
+	m.holdRows(true, func() {}) // as a preview's answer does
+	if !m.pv.stay.ok {
+		t.Fatal("the header is not held")
+	}
+	recs[1].text += strings.Repeat("\nmore", 9)
+	recs[1].log = at(1, 0, 0) // a new snapshot
+	newerCame(m, recs, 3)
+	selAbove(t, m, "arrival")
+	if a, b, top, _ := selRows(t, m); a-top != n-3 || b < top+n {
+		t.Errorf("rows %d–%d, the view from %d, want the header on row %d, one up:\n%s", a, b, top, n-3, plainScreen(m))
+	}
+	before := plainScreen(m)
+	m.settle()
+	if got := plainScreen(m); got != before {
+		t.Errorf("the next update moves the view:\n%s\nthen\n%s", before, got)
 	}
 }
 

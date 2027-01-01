@@ -452,6 +452,7 @@ func (m *Shell) settle() {
 		m.pv.paged.sel = m.pv.sel
 	}
 	a, b := m.selRows(c, items, k, top, follow)
+	size := b - a + 1
 	if follow {
 		top = maxTop
 		if !picker { // the reaction picker gives the page's view back
@@ -473,7 +474,11 @@ func (m *Shell) settle() {
 			top++
 		}
 	} else {
-		if !held || a < top || a >= top+n {
+		head := a
+		if k == 0 {
+			head = c.first[k] // selRows counts what stands above it
+		}
+		if !held || head < top || head >= top+n {
 			// B6: right after an unfold the header stays on its screen row,
 			// and the rest runs down past the pane's bottom, until the view
 			// moves (foldBack is cleared then).
@@ -487,12 +492,28 @@ func (m *Shell) settle() {
 			m.setTop(c, top)
 			c = m.layoutAtAnchor(w, n, items)
 			maxTop, top = max(len(c.rows)-n, 0), m.paneTop(c, n)
-			a, b = m.selRows(c, items, k, top, follow)
+			b = c.last[k]
 		}
-		// The newer row covers the last row: a selection there moves up
-		// one (found by the code review: the row hid it).
-		if top < maxTop && b == top+n-1 && b-a+1 < n && m.newerIn(c, top, n) > 0 {
-			top++
+		// What stands above the room's first message (selRows) scrolls off
+		// where the message alone fits above the newer row, but not under a
+		// held header.
+		if k == 0 && !held {
+			size = b - c.first[k] + 1
+		}
+		if top < maxTop && b >= top+n-1 && m.newerIn(c, top, n) > 0 {
+			switch {
+			case size < n && (b == top+n-1 || !held):
+				// The newer row covers the last row: a selection there moves
+				// up, by one but for the rows above the first message (found
+				// by the code review: the row hid it).
+				top = b - n + 2
+			case k == 0 || held && m.hasMark(c, k, top, n, false):
+				// A mark stays in view, whatever is above the first message
+				// and where the newer row covers a held one's only mark.
+				for top < maxTop && top <= c.first[k] && !m.marksIn(c, items, k, top, n) {
+					top++
+				}
+			}
 		}
 	}
 	top = min(max(top, 0), maxTop)
