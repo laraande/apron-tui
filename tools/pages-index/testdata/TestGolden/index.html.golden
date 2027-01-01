@@ -139,6 +139,8 @@ aside .steps{padding:0}
 .steps .st.now{color:light-dark(#b23c00,#ff7a3d);font-weight:600}
 .open{list-style:none;padding:0;font-size:15px}
 aside .open{padding:0;margin-top:10px}
+aside h3{font-size:15px;margin:12px 0 4px}
+aside h3 small{font-size:14px;font-weight:400;color:var(--mut);margin-left:6px}
 .next h2{margin-top:16px}
 .next .steps>li{justify-content:flex-start}
 .next .id{min-width:3em;flex:none}
@@ -205,8 +207,11 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 <div class="cols">
 <aside>
 <section>
- <h2>Now: M2.2 <small>Read-only UI</small></h2>
- <ul class="steps"><li><span><b>b</b> welcome + shell</span><span class="st now">in review</span></li><li><span><b>c</b> sidebar</span><span class="st later">planned</span></li><li><span class="st">1 of 3 slices done</span></li></ul>
+ <h2>Now</h2>
+ <h3>Screen <small>3 of 4 slices done</small></h3>
+ <ul class="steps"><li><span><b>M2.2b</b> welcome + shell <a href="https://github.com/laraande/apron-tui/pull/44">#44</a></span><span class="st now">in progress</span></li><li><span>Commands</span><span class="st later">next</span></li></ul>
+ <h3>Rooms <small>0 of 1 slices done</small></h3>
+ <ul class="steps"><li><span><b>M2.2c</b> sidebar</span><span class="st later">next</span></li></ul>
  <ul class="open"><li><a href="https://github.com/laraande/apron-tui/pull/44">#44</a> <span class="tag">draft</span> feat(ui): shell &lt;b&gt;bold?&lt;/b&gt; (M2.2b)
  <span class="links"><a class="mock" href="pr-preview/pr-44/mockups/m2.2-overview.html">m2.2-overview</a> <span class="tag warn">edits</span> · <a class="mock" href="pr-preview/pr-44/mockups/m2.2b-shell.html">m2.2b-shell</a> · <a href="pr-preview/pr-44/">preview</a></span></li></ul>
  <div class="next"><h2>Next</h2><ul class="steps"><li><span class="id">M3.x</span> <span>Commands &lt;script&gt;alert(1)&lt;/script&gt;</span></li></ul></div>

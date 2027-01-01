@@ -100,9 +100,11 @@ const shortMax = 60
 // upcomingMax is how many increments the front page lists as next.
 const upcomingMax = 4
 
-// Upcoming is the plan's first increments not started yet.
+// Upcoming is the plan's first increments not started yet: one with a slice
+// that the lanes show as started is left out, whatever its own Status.
 func (p *Plan) Upcoming() []*Increment {
-	out := p.In("later")
+	started := p.started()
+	out := slices.DeleteFunc(slices.Clone(p.In("later")), func(i *Increment) bool { return started[i.ID] })
 	return out[:min(len(out), upcomingMax)]
 }
 

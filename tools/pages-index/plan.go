@@ -14,10 +14,15 @@ import (
 type Plan struct {
 	Increments []*Increment
 	Other      []PR
+	// Lanes are the lists of "### Two lanes", in its order (lanes.go);
+	// empty without that section. NoLane are the slices still to be
+	// built that no lane has.
+	Lanes  []*Lane
+	NoLane []LaneItem
 	// Warnings are the slice Status cells that start with no state or
-	// run past statusMax runes: the page still builds (with the cell's
-	// start as the state, for the first), and the test on the real plan
-	// fails on them.
+	// run past statusMax runes, and what cannot be read in "### Two
+	// lanes": the page still builds (with the cell's start as the state,
+	// for the first), and the test on the real plan fails on them.
 	Warnings []string
 	// PlannedErrs are the rows under "## Planned:" that cannot be read:
 	// only the tech tree fails for them; the journal leaves them out.
@@ -81,6 +86,7 @@ func ParsePlan(src string) (*Plan, error) {
 	var section, sub string
 	var now, last *Increment // last: the increment of the Done row above
 	var done *Increment      // the increment a Done subsection's heading names
+	var lanes []string       // the lines of "### Two lanes"
 	for n, line := range strings.Split(src, "\n") {
 		n++
 		switch {
@@ -97,6 +103,9 @@ func ParsePlan(src string) (*Plan, error) {
 			if m := doneHead.FindStringSubmatch(line); m != nil {
 				done = byID[m[1]]
 			}
+			continue
+		case sub == laneHead:
+			lanes = append(lanes, line)
 			continue
 		case !strings.HasPrefix(line, "|"):
 			continue
@@ -190,6 +199,7 @@ func ParsePlan(src string) (*Plan, error) {
 	if len(p.Increments) == 0 {
 		return nil, fmt.Errorf("no increments: is there a table under \"## Increments\"?")
 	}
+	p.deal(lanes)
 	return p, nil
 }
 
