@@ -76,8 +76,8 @@ merged. This order, not the tables', is the build order:
 
 - **Files:** M4.2a2, M4.2a4, M4.2a6, M4.2a7, M4.2a3, M4.2a8, M4.2a9, M4.2b1,
   M4.2b4, M4.2b2, M4.2b3, M4.2b5.
-  Then, in the same lane (the user, 2026-12-31), **Notifications**, then
-  **Append embeds**.
+  Then, in the same lane (the user, 2026-12-31), **Notifications**:
+  M4.5a, M4.5b, M4.5c. Then **Append embeds**.
 - **Input:** M4.1c, M4.1d1, M4.1d2, M4.2a5.
   Then, in the same lane, **Pictures:** M4.3a, M4.3a2, M4.3b.
   Then, in the same lane (the user, 2026-12-31), **Member list**, the lane's
@@ -86,8 +86,8 @@ merged. This order, not the tables', is the build order:
   and on in the order that "Next" gives at "The first release". The candidate
   waits for notifications too, in the other lane.
 
-Notifications and append embeds are parts of M4.x: each is sliced, and its
-slices agreed, before it starts.
+Append embeds are a part of M4.x: they are sliced, and the slices agreed,
+before they start.
 
 M4.3a needs nothing from M4.2b and is built beside it. M4.3b is never in
 progress at the same time as the part of M4.2b that puts several files on
@@ -130,10 +130,9 @@ of it that has no row), and a row still `in review` whose pull requests are
 all merged is done.
 
 M4.3's rows stay under "Planned", with their Status kept there, until M4.2
-is done. M4.4's are under a "Planned" heading too, and so will be the agreed
-slices of notifications: the site's plan page shows one increment's
-slices, and its tech tree says that M4.2 is built first, since neither
-knows the lanes: this section holds.
+is done. M4.4's and M4.5's are under "Planned" headings too: the site's plan
+page shows one increment's slices, and its tech tree says that M4.2 is built
+first, since neither knows the lanes: this section holds.
 
 ## Increments
 
@@ -171,7 +170,8 @@ and adds something the user can run or check.
 | **M4.2** | Sending files: `/upload`, then a picture dropped or pasted into the terminal — sliced | Drop a screenshot on the terminal, type a caption, press `Enter` | in progress |
 | **M4.3** | Pictures without a key: shared pictures downloaded, or shown in the room, by themselves; a setting, off by default — sliced | Turn it on, and a picture a friend shares shows in the room by itself | done |
 | **M4.4** | The member list, with status and roles, and a room's topic: `/topic` shows it, and so does joining — sliced | `/members` shows who is in the room and who is around | next |
-| **M4.x** | In this order: notifications; append embeds, with `actions` embeds; VT pre-filter + terminal embeds — sliced | Each feature as it lands | next |
+| **M4.5** | Notifications on the desktop: a banner that says who wrote, where and why, while you are away from apron-tui; a setting, off by default — sliced | Turn it on, go to another app, and a mention shows as a banner | next |
+| **M4.x** | In this order: append embeds, with `actions` embeds; VT pre-filter + terminal embeds — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `write_origins`, its first key, for `pipe`, `send` and `/upload` (the last moved from M4.2a3, the user, 2026-12-30; a server reached by `ws://` from another machine takes no file, also with an `https` origin listed) | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
 | **M7** | Pi performance and compatibility: M5's owed Pi checks moved here, and the time budgets measured on the Pi 5 in rex, driven by M6's load mode (see Next) — sliced | Run the load scenarios on the Pi; each budget's number is in its PR | next |
@@ -1028,6 +1028,17 @@ The mockup for all of them is `docs/mockups/m4.4-members.html`.
 | **M4.4b1** `/topic` | After a2. `/topic` alone shows the room's topic, all of it, in a view of its own; `/topic -delete` clears it, which `/topic` alone did until then (a breaking change); `/topic <text>` sets it, as before | item 12 (the room's description) | planned | |
 | **M4.4b2** the topic on joining | After b1. When you join from this apron-tui, a line under the messages says so, with the number of people and at most three rows of the topic. Decision 6 | extends item 12 | planned | |
 
+## Planned: M4.5, notifications
+
+What was decided is under "Next", at M4.5. "Two lanes" says when each is built.
+The mockup for all of them is `docs/mockups/m4.5-notifications.html`.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **M4.5a** the banner | `"desktop"` in `notify`, off by default, and its row in the Preferences: the sequence that the terminal takes (`"osc9"` and `"osc777"` force one), what the banner says, and only while the terminal is not attended. A pause, `dnd` and mutes silence it. At most one for a room in 10 s and one a second in all, as the bell; what comes in between is not counted yet. By hand: Rex on the Mac, also connected to Rex on another machine, and with another tab in front. Decisions 1 to 4 | item 8, but for the sums, the test and tmux [S-L7]; item 14's `status.json/mute`; item 15 on the Mac | planned | |
+| **M4.5b** the test, tmux and the phone | After a. `/notify test` sends one of everything that is on after 5 s, and says what it sent; in tmux the sequence is wrapped without a setting; the guide says how a phone is told, by the server's push through the web client, tried once by hand. Decisions 6 and 7 | item 8's test and tmux [UX-22]; item 15 on the phone | planned | |
+| **M4.5c** many at once | After b. The first at once, then one sum for the room after 10 s; past three rooms in 10 s one banner for the others; 1 000 mentions in a minute under test. Decision 5 | the rest of item 8 [S-L7] | planned | |
+
 ## Next
 
 - **M4.2**, sending files, is in "Now" above; M4.1 is done. The order of the
@@ -1042,7 +1053,7 @@ The mockup for all of them is `docs/mockups/m4.4-members.html`.
   (the user, 2026-12-31). The order, where 2, 3 and 4 are a pull request each,
   and 6 has two, the formula's and then the README's:
   1. the member list and the topic (M4.4), and notifications in the other
-     lane (M4.x);
+     lane (M4.5);
   2. the release workflow, with the third-party notices, then the tag
      `v0.1.0-rc.1`, a GitHub pre-release. A later candidate is tagged when the
      user wants one;
@@ -1119,10 +1130,28 @@ The mockup for all of them is `docs/mockups/m4.4-members.html`.
   request, which a3 draws, to **a4**. a4 was split before its build, for its
   size: it keeps the list, and the request went on to **a5** (the user,
   2027-01-01). They are built in the order a1, a4, a5, a3, a2, b1, b2.
-- **M4.x** Notifications; append embeds, with `actions` embeds; VT pre-filter
-  and terminal embeds. They are built in this order (the user, 2026-12-31;
+- **M4.5** Notifications on the desktop. A part of M4.x until its slices were
+  agreed (the user, 2027-01-01). The mockup,
+  `docs/mockups/m4.5-notifications.html`, has seven decisions, agreed the same
+  day, and the smaller rules that go with them:
+  - one word in `notify`, `"desktop"`: apron-tui picks the sequence for the
+    terminal, and sends nothing to one it doesn't know; `"osc9"` and
+    `"osc777"` stay, to force one;
+  - off until you turn it on;
+  - it says who, where and why, never the text of the message;
+  - only while you are away from apron-tui, also for a room that is not open;
+  - the first at once, then a sum after 10 s; past three rooms in 10 s the
+    others share one;
+  - the phone is left to the server's push through the web client: Rex on the
+    iPhone has no notifications (looked up 2027-01-01);
+  - `/notify test` sends after 5 s, so that you can switch away, and tmux
+    needs no setting of ours: `notify_passthrough` goes.
+
+  Three slices, agreed the same day, built in the order **a**, **b**, **c**,
+  above.
+- **M4.x** Append embeds, with `actions` embeds; VT pre-filter and terminal
+  embeds. They are built in this order (the user, 2026-12-31;
   "The first release", above), dealt to the lanes as "Two lanes" says.
-  There is no mockup of notifications yet.
   The append embeds slice opens with a refactor: an item's rows made once
   (`docs/health/2026-12-28-m3.md`, #5).
 - **M5** `pipe`, `send` and `login --qr`.
@@ -1437,7 +1466,7 @@ open, for the M4.4 and M4.x PRs:
     written (M4.2b1, added 2026-12-30).
 7. No fetch to an origin D§9.5 does not allow, or over `http`. (M4.2a1 the
    PUT of a file, done, #757)
-8. Bell and OSC 9/777 rules [S-L7, UX-22].
+8. Bell and OSC 9/777 rules [S-L7, UX-22]. (M4.5a, b, c)
 9. `/members`; `Ctrl+U` only deletes [decision 9, changed in the key review,
    `docs/KEYS.md`]. (`/members`: M4.4a4, a5, a3, a2)
 10. `tail` sends `status {idle: 0}` (D§8.9).
@@ -1446,9 +1475,10 @@ open, for the M4.4 and M4.x PRs:
     in the member list (the user, 2026-12-31). (M4.4b1, b2)
 13. `actions` embeds render as any unknown kind, `og` or the card; their `commands` are never sent (spec C.3, 3.5.2).
 14. The session fixtures D§6.8 holds until M4. (Status, `seen` and roles:
-    M4.4a1; `status.json/mute`: with notifications, M4.x; `avatar` stays out
+    M4.4a1; `status.json/mute`: with notifications, M4.5a; `avatar` stays out
     until something draws one.)
-15. By hand: bell, OSC 9, OSC 777 on the phone and the Mac.
+15. By hand: bell, OSC 9, OSC 777 on the Mac; on the phone, where Rex shows
+    none, the server's push. (M4.5a, M4.5b)
 
 Items 12–14 added 2026-12-11, from the same pass as M3's 13–19.
 
