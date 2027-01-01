@@ -1,22 +1,22 @@
 {
  "date": "2027-01-01",
- "commit": "c4a70479d009fd9ccfdda73051658acdb474acac",
+ "commit": "dc3db74348b1882001a13333224a8e07139338ec",
  "lines": {
   "ci": 1620,
-  "docs": 83076,
+  "docs": 83187,
   "integration": 2293,
-  "production": 69895,
-  "testdata": 28615,
+  "production": 70080,
+  "testdata": 28650,
   "testinfra": 3288,
-  "tests": 204340,
+  "tests": 204890,
   "tooling": 22251,
   "website": 23451
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 33946,
-   "tests": 103245
+   "code": 34111,
+   "tests": 103769
   },
   {
    "path": "internal/client",
@@ -45,8 +45,8 @@
   },
   {
    "path": "internal/sanitize",
-   "code": 1327,
-   "tests": 1649
+   "code": 1347,
+   "tests": 1675
   },
   {
    "path": "internal/sendfile",
@@ -146,8 +146,8 @@
    "internal/ui/previews.go:781,787"
   ]
  ],
- "funcs": 4111,
- "avg_cyclo": 5.33,
+ "funcs": 4118,
+ "avg_cyclo": 5.34,
  "hot": [
   {
    "score": 109,
@@ -190,6 +190,12 @@
    "pkg": "client",
    "func": "buildPeopleIn",
    "at": "internal/client/people.go:405"
+  },
+  {
+   "score": 62,
+   "pkg": "ui",
+   "func": "measuredLayout",
+   "at": "internal/ui/input.go:962"
   },
   {
    "score": 60,
@@ -244,12 +250,6 @@
    "pkg": "ui",
    "func": "(*Shell).update",
    "at": "internal/ui/shell.go:1117"
-  },
-  {
-   "score": 51,
-   "pkg": "ui",
-   "func": "measuredLayout",
-   "at": "internal/ui/input.go:767"
   },
   {
    "score": 49,
@@ -324,6 +324,10 @@
    "lines": 1433
   },
   {
+   "file": "internal/ui/input.go",
+   "lines": 1361
+  },
+  {
    "file": "internal/ui/outbox.go",
    "lines": 1334
   },
@@ -338,10 +342,6 @@
   {
    "file": "internal/ui/previews.go",
    "lines": 1149
-  },
-  {
-   "file": "internal/ui/input.go",
-   "lines": 1144
   }
  ]
 }
