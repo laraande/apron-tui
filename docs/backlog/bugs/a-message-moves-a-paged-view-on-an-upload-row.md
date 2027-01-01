@@ -15,4 +15,8 @@
   that ends right there; nothing is lost, and `b` shows what moved.
 - **Fix:** in `keepSel` (`internal/ui/paging.go`), while a page's view is held
   (`paneView.paged`), anchor on the view's top row, not on the selected one,
-  as `holdUploadRows` does. Route: `fix-brief`.
+  as `holdUploadRows` does. That alone would not do: `settle`
+  (`internal/ui/select.go`) would scroll back to the upload's row, so it needs
+  the change too. Decided by the user, 2027-01-01: where the new message
+  pushes the upload's row out of view, the selection goes to a message in
+  view, as `settle` does for a row that went (`carried`). Route: `fix-brief`.

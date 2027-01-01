@@ -198,11 +198,7 @@ func (m *Shell) viewLayout(w, n int) *paneLayout {
 	if c := m.lay; m.fresh(c, p, w) && m.covers(c, n) {
 		return c
 	}
-	// The top row is delta rows from the anchor's first: the window counts
-	// from there (found by the code review: a top deep in a tall message
-	// left the view's bottom out).
-	d := m.pv.delta
-	c := m.layoutAround(w, index(items, m.pv.anchor), 2*n+max(-d, 0), 3*n+max(d, 0))
+	c := m.layoutAtAnchor(w, n, items)
 	if k := index(items, m.pv.sel); m.pv.hasSel && c.first[k] < 0 {
 		// The view moves to the selection: an older one at the top, a
 		// newer one at the bottom (its start, if it is taller than the
@@ -215,6 +211,15 @@ func (m *Shell) viewLayout(w, n int) *paneLayout {
 		}
 	}
 	return c
+}
+
+// layoutAtAnchor lays out a window around the view's anchor. The top row
+// is delta rows from the anchor's first: the window counts from there
+// (found by the code review: a top deep in a tall message left the view's
+// bottom out).
+func (m *Shell) layoutAtAnchor(w, n int, items []item) *paneLayout {
+	d := m.pv.delta
+	return m.layoutAround(w, index(items, m.pv.anchor), 2*n+max(-d, 0), 3*n+max(d, 0))
 }
 
 // covers reports whether c holds what viewLayout needs: the anchor and
@@ -253,8 +258,7 @@ func (m *Shell) storeView() (keep, hi store.LogID, atBottom bool) {
 	if c.end < len(items) && len(c.rows) <= limit && m.pv.anchored {
 		// The cached window may hold one page below the view (covers): lay
 		// out two, as viewLayout does from the anchor.
-		d := m.pv.delta
-		c = m.layoutAround(w, index(items, m.pv.anchor), 2*n+max(-d, 0), 3*n+max(d, 0))
+		c = m.layoutAtAnchor(w, n, items)
 		top = m.paneTop(c, n)
 		limit = top + 3*n - 1
 	}
@@ -462,7 +466,9 @@ func (m *Shell) settle() {
 	pg, marked := m.pv.paged, m.hasMark(c, k, top, n, false)
 	if pg.ok && pg.sel == m.pv.sel && !picker && !follow && (marked || m.pageSel(c, items, top, n) < 0) {
 		// The newer row that came would cover the only marked row: one
-		// row down.
+		// row down. Nothing here moved top, and viewLayout's window holds
+		// a page below such a view or ends where the room does (covers):
+		// top < maxTop wherever the room goes on.
 		if marked && top < maxTop && !m.marksIn(c, items, k, top, n) {
 			top++
 		}
@@ -472,6 +478,16 @@ func (m *Shell) settle() {
 			// and the rest runs down past the pane's bottom, until the view
 			// moves (foldBack is cleared then).
 			top = showRows(top, a, b, n)
+		}
+		// The move may end the view where the window does (viewLayout's
+		// holds a page below the old view only), and maxTop is then not the
+		// room's: lay out again around the top row, so that the move for
+		// the newer row below is taken at once.
+		if c.end < len(items) && top >= maxTop {
+			m.setTop(c, top)
+			c = m.layoutAtAnchor(w, n, items)
+			maxTop, top = max(len(c.rows)-n, 0), m.paneTop(c, n)
+			a, b = m.selRows(c, items, k, top, follow)
 		}
 		// The newer row covers the last row: a selection there moves up
 		// one (found by the code review: the row hid it).
