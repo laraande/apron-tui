@@ -222,6 +222,11 @@ type sessionState struct {
 	side sidebar
 	// people is what rebuilds the people index (people.go).
 	people peopleState
+	// members is the member list shown (members.go), and statusOn whether
+	// the latest server frame of a connection that signed in lists status:
+	// one that did not changes no list (M4.4a4 B8).
+	members  memberState
+	statusOn bool
 	// typing are the others who type, of this connection (typing.go).
 	typing typingState
 }
@@ -324,6 +329,9 @@ type loop struct {
 	// peopleTimer is the wait before the next rebuild of the people index;
 	// nil when none runs (people.go).
 	peopleTimer *time.Timer
+	// membersTimer is the wait before the member list is built again;
+	// nil when none runs (members.go).
+	membersTimer *time.Timer
 	// typingDue fires at typingAt, when the next typist's time is up; nil
 	// when none waits (typing.go).
 	typingDue *time.Timer
@@ -569,6 +577,7 @@ func (l *loop) run() error {
 			l.relistPump()
 			l.askStep()
 			l.peopleStep()
+			l.memberStep()
 			l.idleStep()
 			l.typingSendStep()
 		case f := <-l.s.cmds:
@@ -584,10 +593,13 @@ func (l *loop) run() error {
 			l.relistPump()
 			l.askStep()
 			l.peopleStep()
+			l.memberStep()
 			l.idleStep()
 			l.typingSendStep()
 		case <-l.s.quotePoke:
 			l.quotesChanged()
+		case <-l.s.membersPoke:
+			l.memberStep()
 		case <-l.s.askPoke:
 			l.outboxStep() // a post that is ready goes first (M3.10e B9)
 			l.askStep()
@@ -609,6 +621,7 @@ func (l *loop) run() error {
 				// (found by the code review: it waited for a frame).
 				l.s.syncUnread(l.st, l.emit)
 				l.cursorStep()
+				l.memberStep()
 				break
 			}
 			// Only the scroll position changed: the store learns it, and
@@ -624,6 +637,7 @@ func (l *loop) run() error {
 			l.typingStep() // a dropped room takes its typists
 			l.cursorStep()
 			l.peopleStep() // a dropped room takes its members (B8)
+			l.memberStep()
 			l.typingSendStep()
 		}
 	}
@@ -664,6 +678,8 @@ func (l *loop) handle(m any) error {
 	case cursorDueMsg: // cursorStep follows
 	case idleDueMsg: // idleStep follows
 	case typingDueMsg: // typingStep follows
+	case membersDueMsg:
+		l.membersTimer = nil // memberStep follows
 	case peopleDueMsg:
 		l.peopleTimer = nil
 	case viewDueMsg:
@@ -784,6 +800,10 @@ func (l *loop) applyServer(srv proto.Server) error {
 		l.noMutes()
 		l.idleNoStatus()
 		if l.st.statusKnown {
+			if !l.signedIn() {
+				// M4.4a4 B8: the member list keeps yours as last known.
+				l.st.members.yours = &YourStatus{Value: l.st.status, Known: true}
+			}
 			l.st.setStatus("", false, l.emit)
 		}
 	} else {
@@ -878,6 +898,10 @@ func (l *loop) stopTimers() {
 		l.idleDue.Stop()
 	}
 	l.stopRelists()
+	if l.membersTimer != nil {
+		l.membersTimer.Stop()
+		l.membersTimer = nil
+	}
 	if l.peopleTimer != nil {
 		l.peopleTimer.Stop()
 	}

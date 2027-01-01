@@ -32,7 +32,7 @@ var sizeOf = eventSize
 // replaces the one held for its room and goes last, so at most one view
 // per room is held, and a busy room fills neither the queue nor memory. So
 // does a Quotes, which tells every named message and author anew: one is
-// held.
+// held. A MemberList is whole too: one is held.
 // It returns once in is closed and every event is sent, or when ctx ends,
 // dropping what it holds. A Session holds no events itself, so its user
 // reads it through Relay.
@@ -97,6 +97,9 @@ func replaces(ev, old Event) bool {
 		return ok && v.RoomID == ev.RoomID
 	case Quotes:
 		_, ok := old.(Quotes)
+		return ok
+	case MemberList:
+		_, ok := old.(MemberList)
 		return ok
 	}
 	return false
