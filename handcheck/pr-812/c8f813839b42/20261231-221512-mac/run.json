@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "repository": "https://github.com/laraande/apron-tui",
+  "pull_request": 812,
+  "head": "c8f813839b4277e34e7096a0d26fd17b0b8a5166",
+  "runner": {
+    "name": "mac",
+    "isolation": "none",
+    "commit": "700258986081e7e591cd2981a8b0af88c7dc85dc",
+    "on_main": true
+  },
+  "server": {
+    "repository": "https://github.com/apron-chat/apron-server-go",
+    "commit": "3b08304ddbd5398cb27a89bebe601fde817473b6"
+  },
+  "started": "2026-12-31T22:15:12-08:00",
+  "scenarios": [
+    {
+      "path": "handcheck/fix-arabic-sign-cursor-cell.hc",
+      "sha256": "5349da9d3d2c9f2e9c69ad37b51afea6ecbaac8c4f890787e210b456e3c9aa89",
+      "checks": [
+        {
+          "label": "digits after U+06DD wrap with every digit on the screen",
+          "result": "pass"
+        },
+        {
+          "label": "the message is sent, and the input is empty again",
+          "result": "pass"
+        }
+      ],
+      "passed": 2,
+      "failed": 0,
+      "not_run": 0
+    }
+  ],
+  "redacted": {
+    "secrets": 1,
+    "paths": 1
+  },
+  "again": "make handcheck PR=812",
+  "published_by": "laraande"
+}
