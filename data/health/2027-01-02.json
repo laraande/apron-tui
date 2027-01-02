@@ -1,22 +1,22 @@
 {
  "date": "2027-01-02",
- "commit": "df79111701eff1d0498415de2b9c3a004e81ed3f",
+ "commit": "5b872e9f1ab1bba0dc18492bdd22dba863726748",
  "lines": {
   "ci": 1639,
-  "docs": 87348,
+  "docs": 87783,
   "integration": 2461,
-  "production": 74151,
-  "testdata": 29294,
+  "production": 74596,
+  "testdata": 29506,
   "testinfra": 3288,
-  "tests": 217300,
+  "tests": 218901,
   "tooling": 23246,
   "website": 24134
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 36512,
-   "tests": 111777
+   "code": 36957,
+   "tests": 113378
   },
   {
    "path": "internal/client",
@@ -146,8 +146,8 @@
    "internal/ui/previews.go:781,787"
   ]
  ],
- "funcs": 4352,
- "avg_cyclo": 5.36,
+ "funcs": 4379,
+ "avg_cyclo": 5.35,
  "hot": [
   {
    "score": 109,
@@ -162,7 +162,7 @@
    "at": "internal/ui/select.go:334"
   },
   {
-   "score": 71,
+   "score": 77,
    "pkg": "ui",
    "func": "(*Shell).key",
    "at": "internal/ui/keymap.go:18"
@@ -189,7 +189,7 @@
    "score": 64,
    "pkg": "ui",
    "func": "(*Shell).update",
-   "at": "internal/ui/shell.go:1154"
+   "at": "internal/ui/shell.go:1161"
   },
   {
    "score": 62,
@@ -314,12 +314,6 @@
   {
    "score": 44,
    "pkg": "ui",
-   "func": "(*Shell).rosterLine",
-   "at": "internal/ui/members.go:921"
-  },
-  {
-   "score": 44,
-   "pkg": "ui",
    "func": "(*Shell).itemRows",
    "at": "internal/ui/pane.go:824"
   },
@@ -334,6 +328,12 @@
    "pkg": "ui",
    "func": "(*Shell).commandsFailed",
    "at": "internal/ui/command.go:224"
+  },
+  {
+   "score": 42,
+   "pkg": "ui",
+   "func": "(*Shell).rosterLine",
+   "at": "internal/ui/members.go:946"
   }
  ],
  "biggest": [
@@ -347,7 +347,7 @@
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1379
+   "lines": 1387
   },
   {
    "file": "internal/ui/input.go",
@@ -355,7 +355,7 @@
   },
   {
    "file": "internal/ui/outbox.go",
-   "lines": 1334
+   "lines": 1336
   },
   {
    "file": "internal/client/outbox.go",
