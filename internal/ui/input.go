@@ -352,8 +352,8 @@ func (m *Shell) accepted(typed string) bool {
 // N144). /add-server is never sent (slice M2.3f, B9), nor /read and /read
 // all (slice M2.4b, B7), /reconnect (slice M2.4d, B10), /refresh (slice
 // M4.1e1, B11), /mouse (slice M2.4g, B4), /keys and /quit (slice M3.1b2, B11), /upload (slice M4.2a4, B1:
-// a local path must not reach the server); /notify is kept back until M4
-// (B13).
+// a local path must not reach the server), nor /notify (slice M4.5b, B2:
+// N116).
 func (m *Shell) command(text string) tea.Cmd {
 	if looksLikePath(text) {
 		return m.sayPathLine()
@@ -379,16 +379,8 @@ func (m *Shell) command(text string) tea.Cmd {
 		}
 		return r.run(m, line, f)
 	}
-	if keptBack(name) {
-		// B13.
-		return m.say(name+" comes with M4", stWarn)
-	}
 	return m.serverCommand(strings.TrimRightFunc(text, unicode.IsSpace))
 }
-
-// keptBack reports a command kept back until M4, never sent (B13); the
-// `/` popup does not list it either (slice M3.1c4, B1).
-func keptBack(name string) bool { return name == "/notify" }
 
 // localRow is the row whose run takes the line that starts with name, or
 // nil when the line goes to the server, by the command's fallback in the

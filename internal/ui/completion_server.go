@@ -167,16 +167,13 @@ func (s *server) commandListFailed(ev client.CommandList) string {
 }
 
 // hiddenCommand reports whether a server command of this name is not
-// listed (B1): it starts with `set return`, its first word is kept back
-// until M4 (keptBack), or it is one apron-tui always runs itself: a
-// binding's command (commandRow) that localRow never sends on.
+// listed (B1): it starts with `set return`, or it is one apron-tui always
+// runs itself: a binding's command (commandRow) that localRow never sends on.
 func hiddenCommand(name string) bool {
 	first, _, _ := strings.Cut(name, " ")
 	switch first = "/" + first; {
 	case first == "/set":
 		return name == "set return" || strings.HasPrefix(name, "set return ")
-	case keptBack(first):
-		return true
 	case maySend(first):
 		return false
 	}

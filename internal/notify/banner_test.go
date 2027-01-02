@@ -191,3 +191,21 @@ func FuzzBanner(f *testing.F) {
 		}
 	})
 }
+
+// Slice M4.5b, C12 (B9): the sequence for tmux to hand on, each ESC of it
+// doubled; nothing for nothing.
+func TestTmuxPassthrough(t *testing.T) {
+	for _, tc := range []struct {
+		p    Protocol
+		want string
+	}{
+		{OSC9, "\x1bPtmux;\x1b\x1b]9;T: B\a\x1b\\"},
+		{OSC777, "\x1bPtmux;\x1b\x1b]777;notify;T;B\a\x1b\\"},
+		{OSC99, "\x1bPtmux;\x1b\x1b]99;i=x:e=1:d=0;VA==\a\x1b\x1b]99;i=x:e=1:p=body;Qg==\a\x1b\\"},
+		{NoProtocol, ""},
+	} {
+		if got := TmuxPassthrough(Banner(tc.p, "T", "B", "x")); got != tc.want {
+			t.Errorf("%v: %q, want %q", tc.p, got, tc.want)
+		}
+	}
+}

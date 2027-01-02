@@ -28,6 +28,11 @@ func TestHelpListsWorkingBindings(t *testing.T) {
 	if !slices.Contains(listed["enter"], "All you can do with it; retry a failed one") {
 		t.Errorf("enter is listed as %q", listed["enter"])
 	}
+	// M4.5b, B3: /notify test, in the help and the `/` list.
+	if !slices.Contains(listed["/notify test"], "Send a test notification after 5 s") ||
+		!slices.ContainsFunc(compCommands(), func(r compRow) bool { return r.name == "/notify test" && r.atOnce }) {
+		t.Errorf("/notify test is listed as %q", listed["/notify test"])
+	}
 	// M4.2b1, B13: Backspace at the start takes the file off.
 	if !slices.Contains(listed["backspace"], "Delete, or take file off") {
 		t.Errorf("backspace is listed as %q", listed["backspace"])
@@ -171,7 +176,7 @@ func TestHelpFilter(t *testing.T) {
 			"Newest message", "Page down", "Page up", "Rooms in the sidebar", "Discard unsent or cancel upload", "Delete your message", "Edit unsent message", "Edit your message", "Start a thread from the message", "React to the message", "This help",
 			"Preferences", "Reply to the message", "Copy the text", "View the picture, or the text", "List the links", "Show or close image previews", "All you can do with it; retry a failed one", "Next unread room", "Room by number", "Back to the input", "Commands, keeping your draft", "Row above", "Row below", "First server's heading", "Last room", "Go there, or sign in to it",
 			"Back to the messages", "This help", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Copy a link", "Edit config.toml, then apply it",
-			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "This help", "This help, or server's", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Server panel", "Set your name: /nick <name>", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Start a thread in this room: /thread <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)", "Send a file: /upload <path> [caption]", "Reconnect now", "Read a room you have not joined again", "Mouse capture on/off", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
+			"Read config.toml again, apply it", "Pause notifications, or resume", "Next or previous server", "This help", "This help, or server's", "Preferences", "Mute or unmute this room", "Your status, on a server's heading", "Send a test notification after 5 s", "Server panel", "Set your name: /nick <name>", "Join a room by its name: /join <name>", "Make a room: /create <title>", "Make a private room: /create-private <title>", "Start a thread in this room: /thread <title>", "Leave this room or thread: /leave", "Rename this room or thread: /rename <title>", "Set or clear this room's topic: /topic [text]", "Add someone to this room: /invite @user", "Remove someone from this room: /remove @user (a server's own /kick may do the same)", "Send a file: /upload <path> [caption]", "Reconnect now", "Read a room you have not joined again", "Mouse capture on/off", "Mark read past unloaded messages", "What Return does: cr, or lf where it sends \\n",
 			"Sign in to the server at <address>", "Quit"}},
 		{"add-server", []string{"Sign in to the server at <address>"}},
 		{"return", []string{"What Return does: cr, or lf where it sends \\n"}},
@@ -193,6 +198,8 @@ func TestHelpFilter(t *testing.T) {
 		{"/unmute", []string{"Mute or unmute this room"}},
 		{"/status", []string{"Your status, on a server's heading"}},
 		{"/nick", []string{"Set your name: /nick <name>"}},
+		// /notify test (slice M4.5b, B3).
+		{"/notify", []string{"Send a test notification after 5 s"}},
 		// /log (slice M3.10b, B8).
 		{"/log", []string{"Server panel"}},
 		{"pgup", []string{"Page up"}},

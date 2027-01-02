@@ -19,6 +19,7 @@ func TestCommandTableRuns(t *testing.T) {
 		{"/keys", actHelp}, {"/help", actHelp}, {"/quit", actQuit},
 		{"/nick", actNick}, {"/status", actStatus}, {"/mute", actMute}, {"/unmute", actMute},
 		{"/join", actJoin}, {"/leave", actLeave}, {"/thread", actThread},
+		{"/notify", actNotifyTest},
 	} {
 		r := commandRow(c.word)
 		if r == nil || r.act != c.act || r.run == nil {
@@ -133,7 +134,7 @@ func TestCommandFallbackWalk(t *testing.T) {
 	want := map[string]fallback{
 		"/add-server": fallNone, "/keys": fallNone, "/mouse": fallNone, "/nick": fallNone,
 		"/quit": fallNone, "/read": fallNone, "/reconnect": fallNone, "/refresh": fallNone,
-		"/log": fallNone, "/prefs": fallNone, "/upload": fallNone,
+		"/log": fallNone, "/prefs": fallNone, "/upload": fallNone, "/notify": fallNone,
 		"/create": fallRooms, "/create-private": fallRooms, "/invite": fallRooms, "/thread": fallRooms,
 		"/join": fallRooms, "/leave": fallRooms, "/remove": fallRooms,
 		"/rename": fallRooms, "/topic": fallRooms,

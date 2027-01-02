@@ -250,5 +250,5 @@ func commandWords(d []rune) (name string, f2 []string) {
 // one that looks like a path, which is not sent (M4.2b1, B23). mentionSpans
 // and the `@` popup's personLine (slice M3.3a2, B2) both ask it.
 func (m *Shell) lineSendsTokens(name string, f2 []string) bool {
-	return name == "" || name == "/upload" || !keptBack(name) && !looksLikePath(name) && m.localRow(name, f2) == nil
+	return name == "" || name == "/upload" || !looksLikePath(name) && m.localRow(name, f2) == nil
 }

@@ -86,7 +86,10 @@ func (m *Shell) attend(msg tea.Msg) bool {
 	case tea.FocusMsg:
 		// Coming back to the window. A FocusIn without a FocusOut before
 		// it is a terminal saying where focus is as reporting starts: no
-		// one chose anything (decision 4B; found by the code review).
+		// one chose anything (decision 4B; found by the code review). It may
+		// also be a return to the window whose FocusOut came while an editor
+		// or a sign-in had the terminal (M4.5b, B6).
+		m.focusBackAt = m.clock()
 		if !m.focusOut {
 			return false
 		}
@@ -94,6 +97,9 @@ func (m *Shell) attend(msg tea.Msg) bool {
 		return true
 	case tea.KeyPressMsg, tea.PasteMsg, tea.MouseMsg:
 		k, isKey := msg.(tea.KeyPressMsg)
+		if m.focusOut {
+			m.focusBackAt = m.clock() // M4.5b, B6: it brought focus back
+		}
 		m.lastInput, m.focusOut = m.clock(), false
 		// M4.1d2, B17: a Return meant for the editor reads nothing.
 		m.chosen = m.chosen || !isKey || !m.strayReturn(k.String())
@@ -191,7 +197,11 @@ func (m *Shell) handOver() {
 // nothing is handed over until then.
 func (m *Shell) resumed() {
 	m.handovers = max(m.handovers-1, 0) // tests feed a return with no start
+	// M4.5b, B6: no FocusOut is reported while the terminal is taken, so
+	// focusOut does not say whether focus was away.
+	m.focusBackAt = m.clock()
 	m.lastInput, m.focusOut = m.clock(), false
+	m.testReturned()
 }
 
 // attendTimer is the tick for the next change of attended or away, or for

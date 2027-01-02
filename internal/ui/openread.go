@@ -762,7 +762,7 @@ func (m *Shell) peekCommand(text, name string, f []string, r *row) (cmd tea.Cmd,
 	case "/thread", "/rename", "/topic", "/invite", "/remove", "/leave":
 		return m.peekRefusal(gaCommand), true
 	}
-	if r == nil && !keptBack(name) {
+	if r == nil {
 		return m.peekRefusal(gaCommand), true // a server command
 	}
 	return nil, false

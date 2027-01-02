@@ -40,11 +40,8 @@ func (p Protocol) String() string {
 // when it names none that is known. TERM_PROGRAM comes first: the terminal
 // nearest to the program sets it (Rex started from Kitty is Rex).
 func EnvProtocol(getenv func(string) string) Protocol {
-	switch program := getenv("TERM_PROGRAM"); {
-	case strings.EqualFold(program, "rex"), strings.EqualFold(program, "ghostty"), strings.EqualFold(program, "wezterm"):
-		return OSC777
-	case strings.EqualFold(program, "iterm.app"):
-		return OSC9
+	if p := programProtocol(getenv); p != NoProtocol {
+		return p
 	}
 	switch term := getenv("TERM"); {
 	case strings.Contains(term, "kitty"):
@@ -61,6 +58,29 @@ func EnvProtocol(getenv func(string) string) Protocol {
 		return OSC9
 	}
 	return NoProtocol
+}
+
+// programProtocol is the sequence of the terminal TERM_PROGRAM names;
+// NoProtocol when it names none that is known by it.
+func programProtocol(getenv func(string) string) Protocol {
+	switch strings.ToLower(getenv("TERM_PROGRAM")) {
+	case "rex", "ghostty", "wezterm":
+		return OSC777
+	case "iterm.app":
+		return OSC9
+	}
+	return NoProtocol
+}
+
+// InTmux reports whether tmux stands between the program and its terminal,
+// so that a banner is wrapped (TmuxPassthrough): $TMUX is set, and the
+// terminal is not one known by TERM_PROGRAM with a TERM that is neither
+// tmux's nor screen's, which was started from a shell in tmux and only
+// inherited $TMUX (docs/DESIGN.md §8.11; slice M4.5b, B9).
+func InTmux(getenv func(string) string) bool {
+	term := getenv("TERM")
+	return getenv("TMUX") != "" && (programProtocol(getenv) == NoProtocol ||
+		strings.HasPrefix(term, "tmux") || strings.HasPrefix(term, "screen"))
 }
 
 // MayAsk reports whether a terminal that the environment does not name may
@@ -129,4 +149,14 @@ func Banner(p Protocol, title, body, id string) string {
 			"\x1b]99;i=" + id + ":e=1:p=body;" + base64.StdEncoding.EncodeToString([]byte(body)) + Bell
 	}
 	return ""
+}
+
+// TmuxPassthrough wraps seq so that tmux hands it on to the terminal around
+// it (ESC P tmux; seq with each ESC doubled, ESC \\), which needs tmux's
+// allow-passthrough; "" for "" (docs/DESIGN.md §8.11; slice M4.5b).
+func TmuxPassthrough(seq string) string {
+	if seq == "" {
+		return ""
+	}
+	return "\x1bPtmux;" + strings.ReplaceAll(seq, "\x1b", "\x1b\x1b") + "\x1b\\"
 }

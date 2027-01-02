@@ -23,7 +23,9 @@ idle_after = "15m"
   while you are away. `"osc777"` and `"osc9"` send the banner with that
   sequence in any terminal; without them `"desktop"` picks the terminal's
   own. A banner is sent once, however many of the three are listed, and
-  `"osc777"` goes before `"osc9"`. The default is `["status"]`;
+  `"osc777"` goes before `"osc9"`.
+  [`/notify test`](GUIDE.md#trying-it-notify-test) sends the banner and the
+  bell to try them. The default is `["status"]`;
   `["status", "bell"]` gives both, and `[]` none.
 - `notify_about`: what counts and rings, as the web client's "Notify me
   about": one or more of `"mentions"`, `"replies"` (to you), `"private"`

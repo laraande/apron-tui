@@ -162,6 +162,12 @@ func (m *Shell) statusLeft(w int, top mode) statusParts {
 		// mockup); the reason waits.
 		left.items, left.reason, left.tail, left.stateWhy, left.itemSt, left.cut = []sanitize.Safe{n.text}, sanitize.Safe{}, sanitize.Safe{}, sanitize.Safe{}, n.st, true
 		left.short, left.narrow = n.short, n.narrow
+	} else if m.test.state != testNone {
+		// M4.5b, B4, B6: the test's countdown or result, where a notice
+		// would stand, under one.
+		text, short, st := m.testLine()
+		left.items, left.reason, left.tail, left.stateWhy, left.itemSt, left.cut = []sanitize.Safe{text}, sanitize.Safe{}, sanitize.Safe{}, sanitize.Safe{}, st, true
+		left.short = short
 	} else if m.roomAsk != nil {
 		// M3.10j2, B4: where a notice would stand, for as long as the ask.
 		left.items, left.reason, left.tail, left.stateWhy, left.itemSt, left.cut = []sanitize.Safe{m.askText()}, sanitize.Safe{}, sanitize.Safe{}, sanitize.Safe{}, stPlain, true
@@ -321,7 +327,7 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 		// M4.1a1, B16: a bar too narrow for both keeps the first.
 		full := "Esc messages" + g.sep + "Ctrl+O rooms"
 		hints := []string{full, "Esc messages"}
-		if len(m.draft) == 0 && m.notice == nil && !note && len(m.typingForms()) == 0 {
+		if len(m.draft) == 0 && m.notice == nil && m.test.state == testNone && !note && len(m.typingForms()) == 0 {
 			// M4.1a2, B19: `/` only types otherwise; beside a notice, and
 			// while someone in the room in view is typing, whose name it
 			// could shorten or push out, the hints are as without it.
