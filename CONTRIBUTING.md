@@ -232,7 +232,8 @@ says why.
    left in the tree or its submodules. Ignored files are deleted with
    it: it lists them first. `make worktree-prune` offers, one at a
    time, every worktree that passes the same checks, naming its
-   ignored files, for a session that ended before its PR merged; then,
+   ignored files, for a session that ended before its PR merged; a
+   lock left by a session that is gone doesn't stop it, and is named; then,
    in a rex terminal, each hand-check window (`hc-*`, `try-pr*`) whose pull
    requests merged or closed, to close.
 

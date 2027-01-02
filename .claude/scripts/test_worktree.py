@@ -719,6 +719,15 @@ class Claims(unittest.TestCase):
         run(self.r.top, "git", "worktree", "lock", self.wt)
         self.assertIn("not known", line())
 
+    def test_done_refuses_a_gone_sessions_lock_since_it_never_asks(self):
+        tip = run(self.wt, "git", "rev-parse", "HEAD").strip()
+        with unittest.mock.patch.object(worktree, "gh", gh_says({"chore/x": [(7, "MERGED", tip)]})):
+            code, _, err = self.main("done", "chore/x")
+        self.assertEqual(code, 1)
+        self.assertIn("git worktree unlock '%s'" % self.wt, err)
+        self.assertIn("session maker", self.reason())
+
+    @unittest.mock.patch.object(worktree, "gh", gh_says())
     def test_prune_and_survey_name_a_lock_whose_session_is_gone(self):
         code, out, err = self.main("prune", "--list")
         self.assertEqual(code, 0, err)
@@ -755,6 +764,8 @@ class Prune(unittest.TestCase):
 
         def ask(q):
             asked.append(q)
+            if isinstance(answers, str):  # the one worktree to say yes to
+                return "y" if answers in q else "n"
             return answers.pop(0) if answers else None
         with unittest.mock.patch.object(worktree, "gh", self.gh), unittest.mock.patch.object(worktree, "ask", ask):
             code, out, err = self.r.main("prune", *args)
@@ -852,6 +863,123 @@ class Prune(unittest.TestCase):
         self.assertEqual(got[self.merged]["pr"], 1)
         self.assertTrue(got[self.open]["reasons"])
         self.assertTrue(got[self.locked]["reasons"])
+
+    @contextlib.contextmanager
+    def sessions(self, lock="maker", running=("me",)):
+        """chore/locked locked by session `lock` (a reason of its own when it
+        has a space), this session "me", and `running` in Claude Code's
+        records; yields a function that adds a running one."""
+        run(self.r.top, "git", "worktree", "unlock", self.locked)
+        run(self.r.top, "git", "worktree", "lock", "--reason",
+            lock if " " in lock else worktree.lock_reason("add", lock), self.locked)
+        conf = os.path.join(self.r.d, "conf")
+        os.makedirs(os.path.join(conf, "sessions"), exist_ok=True)
+
+        def start(sid):
+            with open(os.path.join(conf, "sessions", sid + ".json"), "w") as f:
+                json.dump({"sessionId": sid, "pid": os.getpid(), "name": "tools-x"}, f)
+        for sid in running:
+            start(sid)
+        with unittest.mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": conf, "CLAUDE_CODE_SESSION_ID": "me"}):
+            yield start
+
+    def lock_of(self, wt):
+        return next(e["locked"] for e in worktree.worktrees(self.r.top) if e["path"] == wt)
+
+    def test_a_merged_worktree_locked_by_a_gone_session_is_offered_and_removed(self):
+        with self.sessions():
+            _, out, _, asked = self.prune([], "--list")
+            self.assertEqual(asked, [])
+            self.assertIn("would offer %s" % self.locked, out)
+            self.assertIn("session maker, which is gone", out)
+            code, out, err, asked = self.prune("nothing")
+            self.assertEqual(code, 0, err)
+            self.assertIn("session maker", self.lock_of(self.locked))
+            code, out, err, asked = self.prune(self.locked)
+        self.assertEqual(code, 0, err)
+        question = next(q for q in asked if self.locked in q)
+        self.assertIn("#3 merged", question)
+        self.assertIn("session maker, which is gone", question)
+        self.assertNotIn("gone", next(q for q in asked if self.merged in q))
+        self.assertFalse(os.path.exists(self.locked))
+        self.assertEqual(run(self.r.top, "git", "branch", "--list", "chore/locked"), "")
+        self.assertTrue(os.path.isdir(self.merged))
+
+    def test_a_gone_sessions_worktree_gets_the_same_checks(self):
+        def change():
+            with open(os.path.join(self.locked, "left over"), "w") as f:
+                f.write("x\n")
+        opened = gh_says({"chore/locked": [(3, "OPEN", self.ltip)]})
+        for setup, gh, why in ((lambda: None, opened, "#3 is open"), (change, self.gh, "left over")):
+            setup()
+            with self.sessions(), unittest.mock.patch.object(self, "gh", gh):
+                _, out, _, asked = self.prune(self.locked)
+            self.assertFalse([q for q in asked if self.locked in q])
+            line = next(ln for ln in out.splitlines() if ln.startswith("kept %s " % self.locked))
+            self.assertIn(why, line)
+            self.assertIn("session maker, which is gone", line)
+            self.assertIn("git worktree unlock", line)
+            self.assertTrue(os.path.isdir(self.locked))
+
+    def test_any_other_lock_is_neither_offered_nor_probed(self):
+        for lock, running in (("me", ("me",)), ("other", ("me", "other")), ("on a USB disk", ("me",))):
+            with self.sessions(lock, running):
+                _, out, _, asked = self.prune(self.locked)
+            self.assertFalse([q for q in asked if self.locked in q], lock)
+            self.assertIn("kept %s" % self.locked, out)
+        shutil.rmtree(os.path.join(self.r.d, "conf"))
+        with self.sessions("maker", ()):  # no records: whether it still runs is not known
+            self.assertFalse([q for q in self.prune(self.locked)[3] if self.locked in q])
+        self.assertFalse([a for a in self.gh.calls if "--head=chore/locked" in a])
+
+    def test_a_lock_that_changed_while_asking_keeps_the_worktree(self):
+        def claimed(start):
+            start("other")
+            run(self.r.top, "git", "worktree", "unlock", self.locked)
+            run(self.r.top, "git", "worktree", "lock", "--reason", worktree.lock_reason("claim", "other"), self.locked)
+
+        def claimed_and_gone(start):
+            run(self.r.top, "git", "worktree", "unlock", self.locked)
+            run(self.r.top, "git", "worktree", "lock", "--reason", worktree.lock_reason("claim", "late"), self.locked)
+        for change in (claimed, lambda start: start("maker"), claimed_and_gone):  # the second: resumed
+            shutil.rmtree(os.path.join(self.r.d, "conf"), ignore_errors=True)
+            asked = []
+            with self.sessions() as start:
+                def ask(q):
+                    if self.locked not in q:
+                        return "n"
+                    asked.append(q)
+                    change(start)
+                    return "y"
+                with unittest.mock.patch.object(worktree, "gh", self.gh), unittest.mock.patch.object(worktree, "ask", ask):
+                    code, out, err = self.r.main("prune")
+            self.assertEqual(code, 0, err)
+            self.assertEqual(len(asked), 1)
+            self.assertIn("kept %s" % self.locked, out)
+            self.assertTrue(os.path.isdir(self.locked))
+
+    def test_no_claim_comes_between_the_last_check_and_the_remove(self):
+        free = []
+        check, remove = worktree.check, worktree.remove
+
+        def try_claim_lock():
+            with open(os.path.join(self.r.top, ".git", "worktree-claim.lock"), "w") as f:
+                try:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    return True
+                except BlockingIOError:
+                    return False
+
+        def spy(real):
+            def fn(*a, **kw):
+                free.append((real.__name__, try_claim_lock()))
+                return real(*a, **kw)
+            return fn
+        with self.sessions(), unittest.mock.patch.object(worktree, "check", spy(check)), \
+                unittest.mock.patch.object(worktree, "remove", spy(remove)):
+            self.prune(self.locked)
+        self.assertEqual(free[-2:], [("check", False), ("remove", False)])
+        self.assertFalse(os.path.exists(self.locked))
 
     def test_prune_from_a_linked_worktree_is_refused(self):
         with unittest.mock.patch.object(worktree, "gh", self.gh):

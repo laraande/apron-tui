@@ -641,12 +641,14 @@ python3 -I -B .claude/scripts/worktree.py release <worktree>  # let it go
 
 `claim` and `release` refuse a worktree that another running session
 holds, and one whose holder they can't judge. A session that ended
-without `handoff` leaves its lock: `claim` takes it over, and `locks`
-names it, as do `make worktree-prune` and `/maintain` for a worktree on
-a branch, with the command that clears it or where to find it. Only
-sessions on this machine, under the same Claude Code config folder, are
-seen: any other reads as gone, so its lock can be taken over. The
-script's docstring says how it tells whether one still runs.
+without `handoff` leaves its lock: `claim` takes it over, `locks` names
+it with the command that clears it, and `/maintain` lists the worktree
+if it is on a branch. Once its PR has merged, `make worktree-prune`
+offers such a worktree like an unlocked one, after the same checks, and
+its question names the session that is gone. Only sessions on this
+machine, under the same Claude Code config folder, are seen: any other
+reads as gone, so its lock can be taken over, and its worktree offered.
+The script's docstring says how it tells whether one still runs.
 
 ## Safety
 

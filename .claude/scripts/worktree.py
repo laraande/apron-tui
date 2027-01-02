@@ -10,7 +10,7 @@ Usage:
   worktree.py release <dir>            unlock it, when this session ends
   worktree.py locks                    each linked worktree, and who holds it
   worktree.py done <branch>            remove the branch's worktree and the branch
-  worktree.py prune [--list]           offer each branch worktree done would remove
+  worktree.py prune [--list]           offer each branch worktree done would remove, a gone session's lock aside
 
 Run it from any checkout of the repository (the main one or a worktree);
 a relative <dir> is taken from the current directory. Fetch first
@@ -35,9 +35,9 @@ takes the lock with `claim`, so that `locks`, which the session skills
 read, shows the worktree as taken. `claim` and `release` leave a lock
 alone, and exit 1, when another running session holds it, or when they
 can't tell. A session that ends without handoff leaves its lock: `claim`
-takes it over and `release` clears it once that session is gone, and
-`locks` names it, and so do `prune` and maintain.py for a worktree on a
-branch.
+takes it over and `release` clears it once that session is gone,
+`locks` names it, and `prune` offers the worktree for removal when it
+passes every other check (maintain.py lists it).
 
 Whether a session is gone is read from Claude Code's own records,
 sessions/<pid>.json in its config folder (CLAUDE_CONFIG_DIR, or
@@ -69,7 +69,9 @@ removed only when every check passes (`check`):
   - the tree and each submodule have no changes, untracked files counted
     (and a submodule at a commit other than the one recorded);
   - the worktree is not locked (a locked one is not probed at all: no
-    gh, no `git status`).
+    gh, no `git status`). `prune`, which asks first, lets a lock pass
+    whose session is gone, and its question names that session; `done`
+    doesn't ask, so it refuses that lock too.
 Every `git status` runs with --no-optional-locks, so it never takes the
 index lock of a tree another session works in. Ignored files are listed
 before the remove: `--force`, which the submodule makes git need,
@@ -83,7 +85,8 @@ detached scratch checkout, nor the main checkout), offers each that
 passes for removal, asking on the terminal (the question names the
 ignored files it deletes; no terminal: nothing is removed), checks it
 again after a yes (keeping it if anything changed, its ignored files
-included), and lists the others with why it kept them; `--list` only
+and its lock included; no `claim` comes between that check and the
+remove), and lists the others with why it kept them; `--list` only
 lists (`maintain.py` shows the same, from `survey`). gh runs without
 GH_TOKEN, on the keyring's sign-in, wherever it is called from.
 
@@ -294,8 +297,8 @@ def unlock_line(path):
 
 @contextlib.contextmanager
 def one_at_a_time(here):
-    """Holds off another claim or release, which would change a lock between
-    this one's look at it and its unlock."""
+    """Holds off another claim, release or prune's remove, which would change
+    a lock between this one's look at it and its unlock or remove."""
     common = git(here, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.rstrip("\n")
     with open(os.path.join(common, "worktree-claim.lock"), "w") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
@@ -444,15 +447,17 @@ def pushed(here, tip, head):
         return False
 
 
-def check(here, entry):
+def check(here, entry, gone_passes=False):
     """Why `entry` (from worktrees) can't be removed, as a list of reasons
-    (empty: it can), its ignored files, and the merged PR's number."""
+    (empty: it can), its ignored files, and the merged PR's number. With
+    `gone_passes` the lock of a session that is gone is no reason by
+    itself; it is named after the others when there are any."""
     reasons, ignored, pr = [], [], None
     branch = entry["branch"]
-    if entry["locked"]:
+    lock, words = lock_state(entry)
+    if entry["locked"] and not (gone_passes and lock == "gone"):
         # its session may be working there: the lock decides, nothing is probed
-        state, words = lock_state(entry)
-        more = " (%s: %s)" % (words, unlock_line(entry["path"])) if state == "gone" else ""
+        more = " (%s: %s)" % (words, unlock_line(entry["path"])) if lock == "gone" else ""
         return ["locked: %s%s" % (printsafe.clean(entry["locked"]), more)], [], None
     try:
         changed, ignored = changes(entry["path"])
@@ -481,20 +486,24 @@ def check(here, entry):
         reasons.append(str(e))
     except ValueError as e:
         reasons.append("gh pr list: not JSON (%s)" % e)
+    if reasons and lock == "gone":
+        reasons.append("also %s (to clear that lock: %s)" % (words, unlock_line(entry["path"])))
     return reasons, ignored, pr
 
 
 def survey(here):
     """Each worktree with a branch but the main checkout, with check's
-    verdict: dicts of path, branch, reasons, ignored, pr, and lock (lock_state's
-    state). Reads only."""
+    verdict, where the lock of a session that is gone passes: dicts of path,
+    branch, reasons, ignored, pr, locked (the lock's text or None), and lock
+    and holder (lock_state's state and words). Reads only."""
     got = []
     for e in worktrees(here):
         if e["main"] or e["bare"] or not e["branch"]:
             continue
-        reasons, ignored, pr = check(here, e)
+        reasons, ignored, pr = check(here, e, gone_passes=True)
+        state, words = lock_state(e)
         got.append({"path": e["path"], "branch": e["branch"], "reasons": reasons, "ignored": ignored, "pr": pr,
-                    "lock": lock_state(e)[0]})
+                    "locked": e["locked"], "lock": state, "holder": words})
     return got
 
 
@@ -505,11 +514,13 @@ def need_main_checkout(here):
 
 
 def remove(here, item):
-    """Remove a checked worktree and its branch; return the problems after
-    the remove (empty: all done). Refused when the remove itself fails."""
+    """Remove a checked worktree and its branch, with its lock if it has one
+    (prune: of a session that is gone); return the problems after the remove
+    (empty: all done). Refused when the remove itself fails."""
     if item["ignored"]:
         print("ignored files in %s, deleted with it: %s" % (item["path"], _some(item["ignored"])))
-    git(here, "worktree", "remove", "--force", item["path"])
+    force = ["--force"] * (2 if item.get("locked") else 1)  # git removes a locked one only with two
+    git(here, "worktree", "remove", *force, item["path"])
     r = git(here, "branch", "-D", item["branch"], check=False)
     if r.returncode != 0:
         return ["removed %s, but branch %s is left (git branch -D: %s); delete it by hand"
@@ -551,6 +562,31 @@ def done(here, branch):
     return 0
 
 
+def remove_again_checked(here, item):
+    """Remove a worktree the user said yes to, checked again: its tree or
+    its lock may have changed while the question waited. Returns whether a
+    step failed."""
+    entry = next((e for e in worktrees(here) if e["path"] == item["path"] and e["branch"] == item["branch"]), None)
+    if entry is None:
+        again = (["no longer a worktree"], [], None)
+    elif entry["locked"] != item["locked"]:
+        again = (["its lock changed since the question: %s" % lock_state(entry)[1]], [], None)
+    else:
+        again = check(here, entry, gone_passes=True)
+    if not again[0] and set(again[1]) != set(item["ignored"]):
+        again = (["ignored files changed since the question: %s" % _some(again[1])],) + again[1:]
+    if again[0]:
+        print("kept %s (%s): %s" % (item["path"], item["branch"], "; ".join(again[0])))
+        return False
+    try:
+        left = remove(here, dict(item, ignored=again[1], pr=again[2]))
+    except Refused as e:
+        left = ["could not remove %s: %s" % (item["path"], e)]
+    for p in left:
+        print("worktree.py: %s" % p, file=sys.stderr)
+    return bool(left)
+
+
 def prune(here, list_only):
     need_main_checkout(here)
     failed = False
@@ -559,6 +595,8 @@ def prune(here, list_only):
             print("kept %s (%s): %s" % (item["path"], item["branch"], "; ".join(item["reasons"])))
             continue
         what = "%s (%s, #%d merged)" % (item["path"], item["branch"], item["pr"])
+        if item["locked"]:
+            what += "; " + item["holder"]
         if list_only:
             print("would offer %s" % what)
             continue
@@ -568,23 +606,8 @@ def prune(here, list_only):
         if answer is None:
             print("no terminal to ask on: kept %s" % item["path"])
         elif answer.strip().lower() in ("y", "yes"):
-            # checked again: the tree may have changed while the question waited
-            entry = next((e for e in worktrees(here) if e["path"] == item["path"]
-                          and e["branch"] == item["branch"]), None)
-            again = check(here, entry) if entry else (["no longer a worktree"], [], None)
-            if not again[0] and set(again[1]) != set(item["ignored"]):
-                again = (["ignored files changed since the question: %s" % _some(again[1])],) + again[1:]
-            if again[0]:
-                print("kept %s (%s): %s" % (item["path"], item["branch"], "; ".join(again[0])))
-                continue
-            item = dict(item, ignored=again[1], pr=again[2])
-            try:
-                left = remove(here, item)
-            except Refused as e:
-                left = ["could not remove %s: %s" % (item["path"], e)]
-            for p in left:
-                print("worktree.py: %s" % p, file=sys.stderr)
-                failed = True
+            with one_at_a_time(here):  # no claim may take the lock between the check and the remove
+                failed = remove_again_checked(here, item) or failed
         else:
             print("kept %s: you said no" % item["path"])
     return 1 if failed else 0
