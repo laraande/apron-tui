@@ -1,22 +1,22 @@
 {
  "date": "2027-01-01",
- "commit": "5cdb9daa5b2c99ac7d8a69ddc2007926b6c4e760",
+ "commit": "e80cf2214b29853eb81ae7dc7d76d34559c0026a",
  "lines": {
   "ci": 1639,
-  "docs": 86709,
+  "docs": 87017,
   "integration": 2461,
-  "production": 73677,
-  "testdata": 29207,
+  "production": 74000,
+  "testdata": 29222,
   "testinfra": 3288,
-  "tests": 215103,
-  "tooling": 23077,
+  "tests": 216339,
+  "tooling": 23246,
   "website": 24134
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 36153,
-   "tests": 109809
+   "code": 36476,
+   "tests": 111045
   },
   {
    "path": "internal/client",
@@ -146,8 +146,8 @@
    "internal/ui/previews.go:781,787"
   ]
  ],
- "funcs": 4325,
- "avg_cyclo": 5.35,
+ "funcs": 4342,
+ "avg_cyclo": 5.36,
  "hot": [
   {
    "score": 109,
@@ -195,7 +195,7 @@
    "score": 64,
    "pkg": "ui",
    "func": "(*Shell).update",
-   "at": "internal/ui/shell.go:1150"
+   "at": "internal/ui/shell.go:1152"
   },
   {
    "score": 62,
@@ -321,7 +321,7 @@
    "score": 44,
    "pkg": "ui",
    "func": "(*Shell).rosterLine",
-   "at": "internal/ui/members.go:529"
+   "at": "internal/ui/members.go:921"
   },
   {
    "score": 43,
@@ -347,7 +347,7 @@
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1375
+   "lines": 1377
   },
   {
    "file": "internal/ui/input.go",
