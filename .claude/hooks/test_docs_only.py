@@ -350,6 +350,11 @@ class JobTimeLimitTest(unittest.TestCase):
         jobs = workflow_jobs("ci.yml")
         go = int(re.search(r"^        run: go test .*-timeout=(\d+)m ", jobs["test"], re.M).group(1))
         self.assertGreaterEqual(min(self.limits(jobs["test"]), default=0), go + 10)
+        # With -race, racetest.py runs two or more go test commands at a time
+        # and a Linux job has at most three: the last may start after the first
+        # was stopped at its limit.
+        race = int(re.search(r'"-timeout=(\d+)m"', read(os.path.join(REPO, ".claude", "scripts", "racetest.py"))).group(1))
+        self.assertGreaterEqual(max(self.limits(jobs["test"]), default=0), 2 * race + 10)
         self.assertGreaterEqual(min(self.limits(jobs["docs"]), default=0), 10 + 5)
 
     def test_reading_a_limit(self):

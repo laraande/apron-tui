@@ -109,7 +109,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         calls = self.calls()
         for c in calls:
-            self.assertEqual(c["args"][:3], ["test", "-race", "-timeout=11m"])
+            self.assertEqual(c["args"][:3], ["test", "-race", "-timeout=20m"])
             self.assertEqual(c["tz"], "UTC")
         rest = sorted(c["args"][3:] for c in calls)
         self.assertEqual(rest, sorted([["m/cmd/a", "m/internal/uix"]] + [f + ["m/internal/ui"] for f in racetest.ui_flags()]))
@@ -156,11 +156,37 @@ class RunTest(unittest.TestCase):
         self.assertIn("race tests: cannot run go", out)
         self.assertNotIn("Traceback", out)
 
-    def test_arguments_are_refused(self):
-        code, out = self.run_it("./internal/ui")
-        self.assertEqual(code, 2, out)
-        self.assertIn("usage:", out)
+    def test_named_parts_run_alone(self):
+        flags = racetest.ui_flags()
+        for args, want in ((["0"], [["m/cmd/a", "m/internal/uix"]]),
+                           (["1", "3"], [flags[0] + ["m/internal/ui"], flags[2] + ["m/internal/ui"]])):
+            with self.subTest(args):
+                for path in glob.glob(os.path.join(self.calls_dir, "*.json")):
+                    os.remove(path)
+                code, out = self.run_it(*args)
+                self.assertEqual(code, 0, out)
+                self.assertEqual(sorted(c["args"][3:] for c in self.calls()), sorted(want))
+
+    def test_a_failed_named_part_fails_the_run(self):
+        code, out = self.run_it("1", "2", FAIL="-skip")
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^--- FAIL: TestBroken")
+
+    def test_part_0_without_other_packages_is_an_error(self):
+        # A part with nothing to run must not pass.
+        code, out = self.run_it("0", PACKAGES="m/internal/ui")
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"(?m)^FAIL: race tests: no package but internal/ui")
         self.assertEqual(self.calls(), [])
+
+    def test_other_arguments_are_refused(self):
+        last = len(racetest.UI_PARTS) + 1
+        for args in (["./internal/ui"], ["-1"], [str(last + 1)], ["1", "1"], ["1 2"], [""], ["\u0661"]):
+            with self.subTest(args):
+                code, out = self.run_it(*args)
+                self.assertEqual(code, 2, out)
+                self.assertIn("usage:", out)
+                self.assertEqual(self.calls(), [])
 
     def start_hanging(self, *argv):
         """A run whose go tests wait, once at least one has started."""
@@ -211,6 +237,30 @@ class RunTest(unittest.TestCase):
         p.stdout.close()
         self.assertNotEqual(p.wait(timeout=30), 0)
         self.assertAllGone()
+
+
+class WorkflowTest(unittest.TestCase):
+    """ci.yml's test job names the parts each of its jobs runs."""
+
+    def setUp(self):
+        with open(os.path.join(REPO, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
+            text = f.read()
+        self.job = text[text.index("\n  test:\n"):text.index("\n  lint:\n")]
+        self.every = [str(n) for n in range(len(racetest.UI_PARTS) + 2)]
+
+    def test_the_linux_jobs_run_each_part_once(self):
+        m = re.search(r"^        parts: \$\{\{ github\.event_name == 'pull_request' && fromJSON\('\[\"\"\]'\) "
+                      r"\|\| fromJSON\('(\[.*\])'\) \}\}$", self.job, re.M)
+        self.assertIsNotNone(m)
+        self.assertEqual(sorted(" ".join(json.loads(m.group(1))).split()), self.every)
+
+    def test_the_macos_job_runs_every_part(self):
+        m = re.search(r"^        include: .*fromJSON\('(\[\{.*\}\])'\)", self.job, re.M)
+        self.assertIsNotNone(m)
+        self.assertEqual([(j["os"], j["parts"].split()) for j in json.loads(m.group(1))], [("macos-latest", self.every)])
+
+    def test_the_parts_reach_the_script(self):
+        self.assertIn("run: python3 -I -B .claude/scripts/racetest.py ${{ matrix.parts }}\n", self.job)
 
 
 class JobsTest(unittest.TestCase):
