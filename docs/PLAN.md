@@ -1023,8 +1023,8 @@ The mockup for all of them is `docs/mockups/m4.5-notifications.html`.
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
 | **a** the banner | `"desktop"` in `notify`, off by default, and its row in the Preferences: the sequence that the terminal takes (`"osc9"` and `"osc777"` force one), what the banner says, and only while the terminal is not attended. A pause, `dnd` and mutes silence it. At most one for a room in 10 s and one a second in all, as the bell but with a limit of its own; what comes in between, also from another room in the same second, is dropped until c. The event of the session gets the sender, and whether it is a join's first load. By hand, owed: Rex on the Mac, also connected to Rex on another machine, and with another tab in front. Decisions 1 to 4 | item 8, but for the sums, the test and tmux [S-L7]; item 14's `status.json/mute`; item 15 on the Mac (by hand) | done; brief `docs/briefs/M4.5a.md`; two checks by hand went to b | #826 |
-| **b** the test, tmux and the phone | After a. `/notify test` sends what `notify` has on, a banner and the bell, 5 s after `Enter`, counts down, and says what it sent, until the first key, paste, click or wheel that sees it; with nothing to send it says so at once. In tmux the banner is wrapped without a setting (`allow-passthrough all`); the guide says how a phone is told, by the server's push through the web client. By hand, owed before the first release where not done (none holds up the merge): (1) C19: `"osc9"`, `"osc777"` and the bell alone in Rex on the Mac, by `/notify test`; (2) C20: `"desktop"` with the Mac connected to Rex on another machine, once the user has one; (3) C21: the server's push on the phone; also C22, tmux in Rex on the Mac. Decisions 6 and 7 | item 8's test and tmux [UX-22]; item 15 on the phone, and what a left of it on the Mac (by hand) | in review; brief `docs/briefs/M4.5b.md` | #835 |
-| **c** many at once | After b. The first at once, then one sum for the room after 10 s; past three rooms in 10 s one banner for the others; Its limits take the place of one a second. What a recovery brought is counted, for which the event gets counts. 1 000 mentions in a minute under test, for the banner and, in the UI, for the bell. Decision 5 | the rest of item 8 [S-L7] | planned | |
+| **b** the test, tmux and the phone | After a. `/notify test` sends what `notify` has on, a banner and the bell, 5 s after `Enter`, counts down, and says what it sent, until the first key, paste, click or wheel that sees it; with nothing to send it says so at once. In tmux the banner is wrapped without a setting (`allow-passthrough all`); the guide says how a phone is told, by the server's push through the web client. By hand, owed before the first release: (1) C19: `"osc9"`, `"osc777"` and the bell alone in Rex on the Mac, by `/notify test`; (2) C20: `"desktop"` with the Mac connected to Rex on another machine, once the user has one; (3) C22: tmux in Rex on the Mac. The check on the phone (C21) is dropped (the user, 2027-01-01). Decisions 6 and 7 | item 8's test and tmux [UX-22]; item 15 on the phone, and what a left of it on the Mac (by hand) | done; brief `docs/briefs/M4.5b.md`; three checks by hand owed | #835 |
+| **c** many at once | After b. While you are away each message sends a banner of its own, and grouping them is left to the system, as most chat clients do: no sums and no shared banner (the user, 2027-01-01, in place of decision 5). For a flood, at most five banners in any 10 s over all rooms; what comes past that is dropped. They take the place of one for a room in 10 s and one a second. What a recovery brought is one banner for its room, with counts, for which the event gets them. 1 000 mentions in a minute under test, for the banner and, in the UI, for the bell | the rest of item 8 [S-L7] | in review; brief `docs/briefs/M4.5c.md`; closes the rest of item 8 [S-L7] | #837 |
 
 ## Planned: M4.4, the member list and the topic
 
@@ -1144,8 +1144,9 @@ The mockup for all of them is `docs/mockups/m4.4-members.html`.
   - off until you turn it on;
   - it says who, where and why, never the text of the message;
   - only while you are away from apron-tui, also for a room that is not open;
-  - the first at once, then a sum after 10 s; after three banners in 10 s the
-    other rooms share the next;
+  - the first at once, then a sum after 10 s, and a shared banner past three
+    in 10 s: replaced the same day, before it was built, by a banner for each
+    message and at most five in any 10 s (the user, 2027-01-01);
   - the phone is left to the server's push through the web client: Rex on the
     iPhone has no notifications (looked up 2027-01-01);
   - `/notify test` sends after 5 s, so that you can switch away, and tmux
@@ -1472,8 +1473,8 @@ open, for the M4.4, M4.5 and M4.x PRs:
 7. No fetch to an origin D§9.5 does not allow, or over `http`. (M4.2a1 the
    PUT of a file, done, #757)
 8. Bell and OSC 9/777 rules [S-L7, UX-22]. (M4.5a, done, #826: the banner
-   and its rules; M4.5b: the test and tmux, #835; M4.5c: the sums and
-   counts)
+   and its rules; M4.5b, done, #835: the test and tmux; M4.5c, #837: the
+   limit for a flood, and counts, which closes the item)
 9. `/members`; `Ctrl+U` only deletes [decision 9, changed in the key review,
    `docs/KEYS.md`]. (`/members`: M4.4a4 the list, done, #818; M4.4a5 asking
    for the people of a room not joined, done, #824; M4.4a3 the list on
@@ -1486,10 +1487,11 @@ open, for the M4.4, M4.5 and M4.x PRs:
 14. The session fixtures D§6.8 holds until M4. (Status, `seen` and roles:
     M4.4a1, done, #813; `status.json/mute`: M4.5a, done, #826; `avatar` stays
     out until something draws one.)
-15. By hand: bell, OSC 9, OSC 777 on the Mac; on the phone, where Rex shows
-    none, the server's push. (M4.5a, done, #826: the Mac, by hand, in
-    part; M4.5b, #835: `/notify test` to try them, and the guide's phone
-    section; the rest by hand, and the phone, owed before the first release;
+15. By hand: bell, OSC 9, OSC 777 on the Mac. On the phone, where Rex shows
+    none, the server's push is in the guide; trying it there is dropped (the
+    user, 2027-01-01). (M4.5a, done, #826: the Mac, by hand, in part;
+    M4.5b, done, #835: `/notify test` to try them, and the guide's phone
+    section; the rest by hand on the Mac is owed before the first release;
     M4.5c: nothing of this item)
 
 Items 12–14 added 2026-12-11, from the same pass as M3's 13–19.

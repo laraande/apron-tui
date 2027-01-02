@@ -57,10 +57,10 @@ type bannerState struct {
 	asked, waiting, heard bool
 	// answered is the sequence of the name the terminal answered.
 	answered notify.Protocol
-	// limiter is the banner's own, with the bell's numbers (B10).
-	limiter notify.Limiter
+	// limit is the stop for a flood (M4.5c, B2).
+	limit notify.BannerLimit
 	// owed are the sequences this update writes; sent counts all (for
-	// tests).
+	// the id of OSC 99, and tests).
 	owed string
 	sent int
 }
@@ -129,9 +129,10 @@ func (m *Shell) bannerEvent(i int, ev client.Notify) {
 		return
 	}
 	why := ev.Why & m.triggers(ev.Muted)
-	now := m.clock()
-	// B10: only a banner that is written counts in the limiter.
-	if why == 0 || !m.banners.limiter.Allow(strconv.Itoa(i)+"\x00"+ev.RoomID, now) {
+	// M4.5c, B1, B2: one for each message; only a banner that is written
+	// counts in the limit, and what it stops is dropped, before any name
+	// is read.
+	if why == 0 || !m.banners.limit.Allow(m.clock()) {
 		return
 	}
 	m.writeBanner(p, m.bannerTitle(i, ev.RoomID), m.bannerBody(i, ev, why))
@@ -141,8 +142,9 @@ func (m *Shell) bannerEvent(i int, ev client.Notify) {
 // for tmux where it is there (slice M4.5b). Every banner goes through here,
 // a message's and the test's.
 func (m *Shell) writeBanner(p notify.Protocol, title, body string) {
-	// The id tells OSC 99 banners apart, over runs too.
-	id := "apron-tui-" + strconv.FormatInt(m.clock().UnixNano(), 36)
+	// The id tells OSC 99 banners apart, over runs too, and by the count
+	// those of one reading of the clock.
+	id := "apron-tui-" + strconv.FormatInt(m.clock().UnixNano(), 36) + "-" + strconv.Itoa(m.banners.sent)
 	s := notify.Banner(p, title, body, id)
 	if m.opts.Banner.Tmux {
 		s = notify.TmuxPassthrough(s)
@@ -383,14 +385,15 @@ func (m *Shell) bannerServer(i int) string {
 	return without(name, notify.Reserved)
 }
 
-// bannerBody says why (B12, B13): the first of why that matches, or for
-// what a recovery or a join brought, one text for the room.
+// bannerBody says why (B12): the first of why that matches, or for what a
+// recovery or a join brought, how many of each for the room (M4.5c, B3).
 func (m *Shell) bannerBody(i int, ev client.Notify, why client.NotifyWhy) string {
-	switch {
-	case ev.FirstLoad:
-		return "New messages"
-	case ev.Missed:
-		return "New messages while disconnected"
+	if ev.Missed {
+		body := missedCounts(ev, m.triggers(ev.Muted)).words(", ")
+		if !ev.FirstLoad {
+			body += " while disconnected"
+		}
+		return body
 	}
 	// N208: of an edit, the message's author; who saved it is not told.
 	sender := m.bannerSender(i, ev)
@@ -403,6 +406,28 @@ func (m *Shell) bannerBody(i int, ev client.Notify, why client.NotifyWhy) string
 		return "Private message from " + sender
 	}
 	return "New message from " + sender
+}
+
+// missedCounts are what a recovery or a join brought, each message once,
+// by chosen, the triggers that send a banner (M4.5c, B4): a mention, else a
+// message of a private room, else one of a joined room. With mentions not
+// chosen, a mention counts as the kind its room gives. A missed reply is no
+// kind of its own (N100). The kinds are not ev.Why's: that one is of the
+// room's net counts, and lacks a kind where as many unread messages were
+// deleted meanwhile as came (found by the code review).
+func missedCounts(ev client.Notify, chosen client.NotifyWhy) statusCounts {
+	var c statusCounts
+	rest := ev.Messages
+	if chosen&client.WhyMention != 0 {
+		c.mentions, rest = ev.Mentions, ev.Others
+	}
+	switch {
+	case ev.Private && chosen&client.WhyPrivate != 0:
+		c.private = rest
+	case chosen&client.WhyJoined != 0:
+		c.other = rest
+	}
+	return c
 }
 
 // bannerSender is who wrote, named as the message pane names an author

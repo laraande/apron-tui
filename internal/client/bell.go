@@ -58,6 +58,20 @@ type Notify struct {
 	// joined while running, also one that someone added you to while the
 	// connection was down (M4.5a, B13).
 	FirstLoad bool
+	// Messages, Mentions and Others, set only where Missed, count what is
+	// unread and was not when the recovery started (N100; slice M4.5c,
+	// B4): the new messages, the mentions, and the new messages that do
+	// not mention you. An unread message that an edit made mention you
+	// meanwhile is in Mentions alone, so Mentions can be more than
+	// Messages. One that stopped counting and counts again is in them only
+	// where the room's count had fallen below its start. They say what
+	// came, and Why whether it rings: a kind can have a count and not be in Why, where unread messages
+	// were deleted meanwhile. A live message's event has none of them.
+	Messages, Mentions, Others int
+	// Private, set only where Missed: the room is private, or a thread of
+	// one. Why says so only where the room has more unread messages than
+	// before.
+	Private bool
 }
 
 func (Notify) event() {}

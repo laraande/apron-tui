@@ -212,7 +212,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N97 | When the room in view counts as read: some of its newest message's own text on screen, more than its author line and the line it quotes | ours | M2 | `TestN97_ReadOnlyWhenNewestDrawn`, `TestN97_AuthorLineAloneNotRead`, `TestN97_OneRowPaneAuthorLineCounts` | open, interim; as the web client, but its author line and a reply's quoted line alone do not count, except in a pane of one row (user, 2026-12-30, fix-space-skips-tall-lines); revisit after feedback; M2.4b: held back at rows not loaded (N120), and marked read on purpose by `/read` and the menu's `Mark read past them` |
 | N98 | What a room shows when its count is a lower bound and nothing held is unread | ours | M2 | `TestN98_LowerWithNothingUnreadHasNoMark` | open, interim; revisit with the failed mark (M2.4) |
 | N99 | A mention added by an edit to a message at or below `R` | upstream | M2 | `TestN99_MentionAddedBelowRNotCounted`, `TestN99_EditMentionBelowRRingsAndIsUnread`, `TestN99_EditedMentionOpensAndReads`, `TestN99_EditedMentionClearsOnlyWhenDrawn`, `TestN99_EditedMentionsGoWithUserID`, `TestN99_EditedMentionCountsAsMentionOnly`, `TestN99_SwitchInSelectionSelectsEditedMention`, `TestN99_SwitchLateSelectsEditedMention`, `TestN99_LateSelectionEndsWithOnlyEditedMention`, `TestN99_SwitchInInputPlacesEditedMention`, `TestN99_ReadKeepsEditedMentionCount`, `TestN99_EditedMentionInDirectRoomSurvivesOpening`, `TestN99_EditedMentionAboveSavedCursorCountsOnce`, `TestN99_EditedMentionOfMessageNotHeldInDirectRoom`, `TestN99_EditedMentionAsFirstChangeOfDirectRoom`, `TestN99_EditedMentionSurvivesSettleJoined`, `TestN99_EditMentionStartsDirectRoomOnlyWhenLive`, `TestServerCursorEditedMention`, `TestN99_EditedReadOfOldLogDropped`, `TestN99_EditedReadOfOldAccountDropped`, `TestN99_EditedMentionWaitsForTheViewOfTheUnreadsEpoch`, `TestN99_EditedMentionDrawnIsReadByTheSession`, `TestN99_EditedMentionAuthorLineAloneNotRead`, `TestN208_EditBannerNamesTheAuthor` | open, interim; clarification needed; rings and counts as unread until drawn (user, M2.2f2); a mention only in the status record (M2.2f4); a room opened in selection mode selects it (M2.4h), and one opened from the input places it in view once a view brings it (fix-ctrl-k-reads-at-once); M2.4b: `/read` and `Mark read past them` clear edited mentions without drawing (`TestMarkReadRoom`); M3.8a1: the server's cursor leaves edited mentions until drawn; M3.11a: the window title counts it the same (`TestTitleUnreadIsRecordSum`); M4.5a: such an edit sends a banner while you are away |
-| N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`, `TestN100_MissedReplyCounted`, `TestN100_JoinedWhileDisconnectedIsAFirstLoad` | open, interim; the user's decision (M2.2f2); the status record counts recovered replies (M2.2f4); a banner says `New messages while disconnected`, and `New messages` for a join's first load (M4.5a, B13) |
+| N100 | What a history load rings for | ours | M2 | `TestN100_MissedRingsOnce`, `TestN100_MissedCountsEachMessage`, `TestN100_MissedPrivateRings`, `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`, `TestN100_MissedReplyCounted`, `TestN100_JoinedWhileDisconnectedIsAFirstLoad` | open, interim; the user's decision (M2.2f2); the status record counts recovered replies (M2.2f4); a banner has counts, as `2 mentions, 5 private messages while disconnected`, without the end for a join's first load (M4.5c, B3, B4) |
 | N101 | What the saved read cursor is keyed by, and how long it lives | ours | M2 | `TestN101_RestartForgetsSavedRead`, `TestN101_SavedReadAboveRNotLowered`, `TestSavedReadsKeptAcrossReconnect`, `TestSessionSavesMarkedRooms`, `TestSessionSavesNothingForNewGuest`, `TestStateSecondProcessKeepsReadsInMemory`, `TestN101_NoWriteKeepsThisRunsReads`, `TestSessionReadOfAnotherAccountNotSaved` | open, interim; the session saves it since D-M1, 2026-12-16; looked at again with M3 built, 2026-12-28: kept |
 | N102 | When the mutes sent after a sign-in are all in | upstream | M2 | `TestN102_MutesKeptOverSignIn`, `TestPrefsServerKnown`, `TestN102_StatusDroppedBeforeLive`, `TestN102_StatusFrameAgainBeforeLive`, `TestStatusMuteLimitAtSignIn`, `TestN102_QuietToldAtNewSignIn`, `TestQuietForgottenAtNewSignIn`, `TestStatusForgottenAtNewSignIn`, `TestRecordCountsAfterNewSignIn`, `TestPrefsNotKnownAfterNewSignIn`, `TestQuietKeptWithoutNewSession` | open, interim; clarification needed; Preferences say "not known" until Live (M2.2h1); a new session after a sign-in from the UI starts with nothing silenced and the status not known; M3.11a: the window title counts the same, so a number may show for a moment at a start or sign-in (`TestTitleUnreadIsRecordSum`) |
 | N103 | Whether a timed mute ends by the client's clock | upstream | M2 | `TestN103_TimedMuteEndsLocally`, `TestStatusMuteLimitLineAfterDrop` | open, interim; clarification needed; observed: aprond (`3b08304`, apron-go/11) echoes the seconds asked and sends `mute: false` at the end, 2026-12-06; observe the demo; M3.11a: the window title counts the same (`TestTitleUnreadIsRecordSum`, `TestTitleUnreadMutes`) |
@@ -3955,13 +3955,26 @@ that was away for a while rings for when it comes back.
   reply itself changes or the room is read (found by the spec and code
   reviews).
 - Tests: `TestN100_MissedRingsOnce`, `TestN100_MissedPrivateRings`,
+  `TestN100_MissedCountsEachMessage`,
   `TestN100_JoinedRoomRingsOnce`, `TestN100_MissedNotStaleAfterUntrack`,
   `TestN100_MissedReplyCounted`,
   `TestN100_JoinedWhileDisconnectedIsAFirstLoad`.
-- M4.5a (B13): the banner of a recovery says `New messages while
-  disconnected`, and that of a joined room's first load `New messages`
+- M4.5c (B3, B4; it replaces the words of M4.5a's B13): the banner of a
+  recovery is counts, as `2 mentions, 5 private messages while disconnected`,
+  and that of a joined room's first load the same without the end
   (`Notify.FirstLoad`), also for a room that someone added you to while the
   connection was down, which the next listing shows. Neither names anyone.
+  `Notify.Messages`, `Notify.Mentions` and `Notify.Others` (the messages that
+  are no mentions) count, message by message, what is unread and was not when
+  the recovery started, so a deletion takes nothing off them, and an unread
+  message that an edit made mention you is a mention alone. A join's first
+  load counts all that is unread in the room then. One that stopped
+  counting and counts again is in them only where the room's count had fallen
+  below its start. The
+  banner counts each message once, with only what `notify_about` has; its
+  kinds come from these counts and `Notify.Private`, not from the ring's
+  triggers, which are of the room's net counts and still decide whether a
+  banner goes.
 
 ### N101. What the saved read cursor is keyed by, and how long it lives (design §6.2)
 

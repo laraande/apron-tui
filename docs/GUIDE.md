@@ -3588,9 +3588,17 @@ name as `RD`. A `[≈]` (`[~=]` with `--ascii`) after a person's or a room's ID
 says that the ID is not quite what it seems: it looks like another person's, or
 it holds characters that are not shown.
 
-What arrived while you were disconnected says `New messages while
-disconnected`, with no name. The first messages of a room that you join or are
-added to say `New messages`, also when you were added while disconnected.
+What arrived while you were disconnected is one banner for each room, which
+says how many instead of who, such as `2 mentions, 5 private messages while
+disconnected`. The first messages of a room that you join or are added to say
+the same without the end, `3 private messages`, also when you were added while
+disconnected. Only what `notify_about` has is counted, each message once: as a
+mention, else, with `private`, as a private message in a private room or a
+thread of one, else, with `joined`, as a message. With mentions left out of
+`notify_about`, a mention counts as the kind its room gives; in a muted room
+only mentions count. A reply to you has no count of its own here: it counts as
+any other message of its room, so in a room that is not private only with
+`joined`.
 
 It comes for what [rings the bell](#the-bell), by `notify_about`, pauses,
 `dnd` and mutes, whether or not `notify` has `"bell"`, and only while you are
@@ -3599,9 +3607,14 @@ away: the terminal lost focus, or you have not used a key or the mouse for
 is not on screen. A terminal that reports no focus counts as in use until
 `idle_after` has passed. None is sent while your editor or a sign-in has the
 terminal, and none for those messages afterwards, unless the terminal then
-loses focus again before apron-tui handles them. At most one goes for a room
-in 10 seconds, and one a second overall; what these limits hold back is
-dropped.
+loses focus again before apron-tui handles them.
+
+Each message that counts sends a banner of its own, also right after another
+in the same room. Your system's notification settings can group or silence
+them. Against a flood, at most five banners go in any 10 seconds, over all
+rooms and servers together; what comes past that is dropped, and no banner
+follows for it. The sidebar still counts it, and so does the mark on the tab
+in a terminal that shows one, if `notify` has `"status"`.
 
 `"desktop"` works in Rex, Ghostty, WezTerm and foot (OSC 777), iTerm2
 (OSC 9) and Kitty (OSC 99). apron-tui knows the terminal by its environment
@@ -3619,10 +3632,10 @@ seconds after `Enter`, so that you can switch to another app or tab first. The
 status bar counts down (`test in 5 s: switch to another app`), and no key stops
 it; another `/notify test` starts the 5 seconds again. The banner says
 `apron-tui` and `This is a test`. It is sent while you use apron-tui too, and
-whatever is paused, muted or on `dnd`, and it takes nothing from the limits
-above. While the `/` list is open on its row, `Enter` starts it after `/notify`
-alone too; with the list closed, `/notify` alone or with other words only says
-`/notify test`.
+whatever is paused, muted or on `dnd`, and it takes nothing from the limits of
+the bell and the banners above. While the `/` list is open on its row, `Enter`
+starts it after `/notify` alone too; with the list closed, `/notify` alone or
+with other words only says `/notify test`.
 
 The bar then says what was sent, such as `test sent: banner (OSC 777) and
 bell`, or why nothing was, for example that your editor or a sign-in had the

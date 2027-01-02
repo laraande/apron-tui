@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"strings"
 	"testing"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -206,6 +207,34 @@ func TestTmuxPassthrough(t *testing.T) {
 	} {
 		if got := TmuxPassthrough(Banner(tc.p, "T", "B", "x")); got != tc.want {
 			t.Errorf("%v: %q, want %q", tc.p, got, tc.want)
+		}
+	}
+}
+
+// M4.5c B2 (S-L7): at most five in any 10 s; one held back is not noted.
+func TestBannerLimit(t *testing.T) {
+	var l BannerLimit
+	t0 := time.Unix(1000, 0)
+	steps := []struct {
+		at   time.Duration
+		want bool
+	}{
+		{0, true},
+		{0, true},
+		{time.Second, true},
+		{2 * time.Second, true},
+		{3 * time.Second, true},
+		{4 * time.Second, false},
+		{10*time.Second - time.Millisecond, false},
+		{10 * time.Second, true}, // 10 s after the first
+		{10 * time.Second, true}, // and the second
+		{10 * time.Second, false},
+		{11 * time.Second, true},
+		{11 * time.Second, false},
+	}
+	for i, s := range steps {
+		if got := l.Allow(t0.Add(s.at)); got != s.want {
+			t.Errorf("step %d (at %v): %v, want %v", i, s.at, got, s.want)
 		}
 	}
 }

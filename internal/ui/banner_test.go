@@ -284,7 +284,7 @@ func TestBannerNameStates(t *testing.T) {
 
 // C8 (B8): a banner goes for what rings, only while you are away.
 func TestBannerWhen(t *testing.T) {
-	missed := serverMsg{0, client.Notify{RoomID: "o", Why: client.WhyMention, Missed: true}}
+	recovery := serverMsg{0, client.Notify{RoomID: "o", Why: client.WhyMention, Missed: true, Messages: 1, Mentions: 1}}
 	states := []struct {
 		name string
 		to   func(m *Shell, now *time.Time)
@@ -299,7 +299,7 @@ func TestBannerWhen(t *testing.T) {
 		{"back by the mouse", func(m *Shell, _ *time.Time) { feed(m, tea.BlurMsg{}, tea.MouseClickMsg{X: 1, Y: 1}) }, 0},
 	}
 	for _, s := range states {
-		for room, msg := range map[string]serverMsg{"the room on screen": mention("g"), "another room": mention("o"), "a recovery": missed} {
+		for room, msg := range map[string]serverMsg{"the room on screen": mention("g"), "another room": mention("o"), "a recovery": recovery} {
 			for _, bell := range []bool{false, true} {
 				var now time.Time
 				o := rex()
@@ -403,48 +403,141 @@ func TestBannerHandover(t *testing.T) {
 	}
 }
 
-// C10 (B10, S-L7): one for a room in 10 s and one a second in all, with
-// a limiter of its own.
+// M4.5c C1-C3 (B1, B2, S-L7): one banner for each message, at most five in
+// any 10 s over all rooms and servers; what comes past that is dropped.
 func TestBannerRate(t *testing.T) {
 	var now time.Time
 	m := bannerShell(t, rex(), &now)
-	m.opts.Bell = true
 	// A message in front is not counted.
-	if banners(m, mention("o")) != 0 {
-		t.Fatal("in front")
-	}
-	if m.rang != 1 {
-		t.Errorf("the bell: %d rings", m.rang)
+	for range 10 {
+		if banners(m, mention("o")) != 0 {
+			t.Fatal("in front")
+		}
 	}
 	feed(m, tea.BlurMsg{})
-	n := 0
-	for range 100 {
-		n += banners(m, mention("o"))
+	// Five in one room within a second, each with its own sender.
+	for i, name := range []string{"Bob", "Carol", "Dee", "Eve", "Fay"} {
+		_, body := bannerOf(t, m, wrote("o", client.WhyMention, "u_"+name, name))
+		if body != name+" mentioned you" {
+			t.Errorf("message %d: %q", i, body)
+		}
 		now = now.Add(100 * time.Millisecond)
 	}
-	if n != 1 {
-		t.Errorf("100 mentions in 10 s: %d banners", n)
-	}
-	// Two rooms within a second send one.
+	// So do five rooms at once.
 	now = now.Add(time.Minute)
-	if got := banners(m, mention("o")) + banners(m, mention("g")); got != 1 {
-		t.Errorf("two rooms at once: %d banners", got)
+	first := now
+	n := 0
+	for _, room := range []string{"o", "g", "d", "e", "r_new"} {
+		n += banners(m, mention(room))
 	}
-	// One stopped for want of a sequence does not hold back the next.
+	if n != 5 {
+		t.Errorf("five rooms at once: %d banners", n)
+	}
+	// A sixth sends none, of any room or server, and nothing follows it.
+	other := mention("o")
+	other.i = 1
+	for _, msg := range []serverMsg{mention("o"), mention("r_other"), other} {
+		if banners(m, msg) != 0 {
+			t.Errorf("a sixth: %+v", msg)
+		}
+	}
+	now = first.Add(10*time.Second - time.Millisecond)
+	if banners(m, mention("o")) != 0 {
+		t.Error("sent before 10 s were over")
+	}
+	now = first.Add(10 * time.Second)
+	if out := rawOf(feed(m, tea.BlurMsg{})); strings.Contains(out, "\x1b]777;") {
+		t.Errorf("sent later: %q", out)
+	}
+	if banners(m, mention("o")) != 1 {
+		t.Error("none 10 s after the first")
+	}
+
+	// Neither one with no sequence nor one while an editor has the
+	// terminal counts.
 	now = now.Add(time.Minute)
 	m.opts.Banner = BannerOptions{Desktop: true}
-	banners(m, mention("o"))
-	m.opts.Banner = rex().Banner
-	if banners(m, mention("o")) != 1 {
-		t.Error("a message with no sequence was counted")
+	for range 10 {
+		banners(m, mention("o"))
 	}
-	// Coming back, r and a pause leave the limiter as it is.
-	now = now.Add(2 * time.Second)
+	m.opts.Banner = rex().Banner
+	m.handOver()
+	for range 10 {
+		banners(m, mention("o"))
+	}
+	m.resumed()
+	feed(m, tea.BlurMsg{})
+	n = 0
+	for range 4 {
+		n += banners(m, mention("o"))
+	}
+	if n != 4 {
+		t.Errorf("after ten with no sequence and ten with an editor: %d", n)
+	}
+	// Coming back, r and a pause leave the limit as it is.
 	keys(m, "y")
 	m.applyOptions(m.opts)
 	feed(m, serverMsg{0, client.Quiet{On: true, Paused: true}}, serverMsg{0, client.Quiet{}}, tea.BlurMsg{})
-	if banners(m, mention("o")) != 0 {
-		t.Error("the room's 10 s did not go on")
+	n = banners(m, mention("o")) + banners(m, mention("o"))
+	if n != 1 {
+		t.Errorf("after a return, r and a pause: %d, want the fifth only", n)
+	}
+}
+
+// M4.5c C4, C5 (S-L7): 1 000 mentions in a minute, in one room and over 50:
+// never more than five banners in any 10 s, and no title made for one that
+// is dropped; the bell rings at most six times for a room, and once a
+// second in all.
+func TestBannerFlood(t *testing.T) {
+	for _, rooms := range []int{1, 50} {
+		var now time.Time
+		o := rex()
+		o.Bell = true
+		m := bannerShell(t, o, &now)
+		feed(m, tea.BlurMsg{})
+		var sent, rang []time.Time
+		byRoom := map[string]int{}
+		for i := range 1000 {
+			room := "r" + strconv.Itoa(i%rooms)
+			before := m.rang
+			if banners(m, mention(room)) != 0 {
+				sent = append(sent, now)
+			}
+			if m.rang != before {
+				rang = append(rang, now)
+				byRoom[room]++
+			}
+			now = now.Add(time.Minute / 1000)
+		}
+		// Five in each of the six windows of the minute.
+		if len(sent) != 30 {
+			t.Errorf("%d rooms: %d banners in a minute", rooms, len(sent))
+		}
+		for i := 5; i < len(sent); i++ {
+			if d := sent[i].Sub(sent[i-5]); d < 10*time.Second {
+				t.Errorf("%d rooms: six banners in %v", rooms, d)
+			}
+		}
+		for room, n := range byRoom {
+			if n > 6 {
+				t.Errorf("%d rooms: %s rang %d times", rooms, room, n)
+			}
+		}
+		for i := 1; i < len(rang); i++ {
+			if d := rang[i].Sub(rang[i-1]); d < time.Second {
+				t.Errorf("%d rooms: two rings in %v", rooms, d)
+			}
+		}
+		if len(rang) == 0 {
+			t.Errorf("%d rooms: the bell never rang", rooms)
+		}
+		// The limit holds five times and nothing of a room, and a dropped
+		// one makes nothing: no name, no title.
+		now = sent[len(sent)-1]
+		ev, _ := mention("o").ev.(client.Notify)
+		if n := testing.AllocsPerRun(100, func() { m.bannerEvent(0, ev) }); n != 0 {
+			t.Errorf("%d rooms: %v allocations for a dropped banner", rooms, n)
+		}
 	}
 }
 
@@ -506,7 +599,7 @@ func TestBannerBody(t *testing.T) {
 		why   client.NotifyWhy
 		about client.NotifyWhy
 		muted bool
-		ev    client.Notify // Missed, FirstLoad, Edited
+		ev    client.Notify // Missed, FirstLoad, Edited; Private where why doesn't say it
 		want  string
 	}{
 		{"a mention", client.WhyMention, all, false, client.Notify{}, "Bob mentioned you"},
@@ -522,10 +615,31 @@ func TestBannerBody(t *testing.T) {
 		{"muted, no mention", client.WhyReply | client.WhyJoined, all, true, client.Notify{}, ""},
 		{"muted, mentions left out", client.WhyMention, all &^ client.WhyMention, true, client.Notify{}, ""},
 		{"an edit", client.WhyMention, all, false, client.Notify{Edited: 12345}, "Bob mentioned you"},
-		{"a recovery", client.WhyMention | client.WhyJoined, all, false, client.Notify{Missed: true}, "New messages while disconnected"},
-		{"a join", client.WhyMention | client.WhyJoined, all, false, client.Notify{Missed: true, FirstLoad: true}, "New messages"},
-		{"a muted recovery", client.WhyJoined, all, true, client.Notify{Missed: true}, ""},
-		{"a muted recovery with a mention", client.WhyMention, all, true, client.Notify{Missed: true}, "New messages while disconnected"},
+		// M4.5c B3, B4: what a recovery or a join brought, in counts.
+		{"one mention", client.WhyMention | client.WhyJoined, all, false, missed(1, 1), "1 mention while disconnected"},
+		{"mentions", client.WhyMention, all, false, missed(2, 2), "2 mentions while disconnected"},
+		{"one message", client.WhyJoined, all, false, missed(1, 0), "1 message while disconnected"},
+		{"messages", client.WhyJoined, all, false, missed(5, 0), "5 messages while disconnected"},
+		{"one private", client.WhyPrivate | client.WhyJoined, all, false, missed(1, 0), "1 private message while disconnected"},
+		{"mentions and private", client.WhyMention | client.WhyPrivate | client.WhyJoined, all, false, missed(7, 2), "2 mentions, 5 private messages while disconnected"},
+		{"mentions and messages", client.WhyMention | client.WhyJoined, all, false, missed(4, 1), "1 mention, 3 messages while disconnected"},
+		{"mentions only chosen of a joined room", client.WhyMention | client.WhyJoined, DefaultNotifyAbout, false, missed(4, 1), "1 mention while disconnected"},
+		{"a private room, private left out", client.WhyPrivate | client.WhyJoined, all &^ client.WhyPrivate, false, missed(3, 0), "3 messages while disconnected"},
+		{"mentions left out, private", client.WhyMention | client.WhyPrivate | client.WhyJoined, all &^ client.WhyMention, false, missed(3, 1), "3 private messages while disconnected"},
+		{"mentions left out, joined", client.WhyMention | client.WhyJoined, all &^ client.WhyMention, false, missed(3, 1), "3 messages while disconnected"},
+		{"an edit made an unread one a mention", client.WhyMention | client.WhyPrivate | client.WhyJoined, all, false, client.Notify{Missed: true, Messages: 2, Mentions: 1, Others: 2}, "1 mention, 2 private messages while disconnected"},
+		{"the same, mentions left out", client.WhyMention | client.WhyPrivate | client.WhyJoined, all &^ client.WhyMention, false, client.Notify{Missed: true, Messages: 2, Mentions: 1, Others: 2}, "2 private messages while disconnected"},
+		// The kinds are of the counts, not of why, which is of the room's net
+		// counts (found by the code review).
+		{"a new mention where one was deleted", client.WhyPrivate | client.WhyJoined, DefaultNotifyAbout, false, missed(3, 1), "1 mention, 2 private messages while disconnected"},
+		{"new private ones where as many were deleted", client.WhyMention, DefaultNotifyAbout, false, client.Notify{Missed: true, Private: true, Messages: 2, Mentions: 1, Others: 1}, "1 mention, 1 private message while disconnected"},
+		{"the same, muted", client.WhyMention, DefaultNotifyAbout, true, client.Notify{Missed: true, Private: true, Messages: 2, Mentions: 1, Others: 1}, "1 mention while disconnected"},
+		{"the same, not private", client.WhyMention, all, false, missed(2, 1), "1 mention, 1 message while disconnected"},
+		{"a join", client.WhyPrivate | client.WhyJoined, all, false, client.Notify{Missed: true, FirstLoad: true, Messages: 3, Others: 3}, "3 private messages"},
+		{"a join with a mention", client.WhyMention | client.WhyJoined, all, false, client.Notify{Missed: true, FirstLoad: true, Messages: 2, Mentions: 1, Others: 1}, "1 mention, 1 message"},
+		{"a muted recovery", client.WhyJoined, all, true, missed(3, 0), ""},
+		{"a muted recovery with a mention", client.WhyMention | client.WhyPrivate | client.WhyJoined, all, true, missed(3, 1), "1 mention while disconnected"},
+		{"no + for a lower bound", client.WhyJoined, all, false, missed(100000, 0), "100000 messages while disconnected"},
 	} {
 		var now time.Time
 		m := bannerShell(t, rex(), &now)
@@ -535,10 +649,92 @@ func TestBannerBody(t *testing.T) {
 		ev.RoomID, ev.Why, ev.Muted = "o", tc.why, tc.muted
 		if !ev.Missed {
 			ev.UserID, ev.Name = "bob", "Bob"
+		} else if tc.why&client.WhyPrivate != 0 {
+			ev.Private = true
 		}
 		if _, got := bannerOf(t, m, serverMsg{0, ev}); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
 		}
+	}
+}
+
+// M4.5c B4: what a recovery rings for always has a count to say: over each
+// notify_about, each Why, and the counts ringMissed can give with it (no kind
+// in Why has a count of 0, and Others is at least Messages less Mentions).
+func TestBannerMissedNeverEmpty(t *testing.T) {
+	n := 0
+	for about := client.NotifyWhy(1); about <= client.WhyMention|client.WhyReply|client.WhyPrivate|client.WhyJoined; about++ {
+		for bits := range 16 { // mentions and messages in Why, private, muted
+			for counts := range 27 {
+				ev := client.Notify{Missed: true, Private: bits&4 != 0, Muted: bits&8 != 0,
+					Messages: counts % 3, Mentions: counts / 3 % 3, Others: counts / 9}
+				if bits&1 != 0 {
+					ev.Why |= client.WhyMention
+				}
+				if bits&2 != 0 {
+					ev.Why |= client.WhyJoined
+					if ev.Private {
+						ev.Why |= client.WhyPrivate
+					}
+				}
+				if bits&1 != 0 && ev.Mentions == 0 || bits&2 != 0 && ev.Messages == 0 ||
+					ev.Others > ev.Messages || ev.Others < ev.Messages-ev.Mentions {
+					continue // not an event of ringMissed
+				}
+				m := &Shell{opts: Options{NotifyAbout: about}}
+				chosen := m.triggers(ev.Muted)
+				if ev.Why&chosen == 0 {
+					continue // no banner
+				}
+				n++
+				if missedCounts(ev, chosen).sum() == 0 {
+					t.Errorf("notify_about %v, %+v: no count", about, ev)
+				}
+			}
+		}
+	}
+	if n == 0 {
+		t.Error("no event tried")
+	}
+}
+
+// missed is the event of a recovery that brought messages, mentions of
+// them.
+func missed(messages, mentions int) client.Notify {
+	return client.Notify{Missed: true, Messages: messages, Mentions: mentions, Others: messages - mentions}
+}
+
+// Banners at one reading of the clock have ids of their own in OSC 99, so
+// that none replaces another (M4.5c, B1).
+func TestBannerIDs(t *testing.T) {
+	var now time.Time
+	m := bannerShell(t, Options{Banner: BannerOptions{Forced: notify.OSC99}}, &now)
+	feed(m, tea.BlurMsg{})
+	ids := map[string]bool{}
+	for range 5 {
+		out := rawOf(feed(m, mention("o")))
+		_, id, _ := strings.Cut(out, "\x1b]99;i=")
+		id, _, _ = strings.Cut(id, ":")
+		ids[id] = true
+	}
+	if len(ids) != 5 || ids[""] {
+		t.Errorf("ids: %v", ids)
+	}
+}
+
+// M4.5c C8 (B2): six rooms recovered at once send five banners.
+func TestBannerRecoveredRooms(t *testing.T) {
+	var now time.Time
+	m := bannerShell(t, rex(), &now)
+	feed(m, tea.BlurMsg{})
+	n := 0
+	for _, room := range []string{"o", "g", "d", "e", "r_one", "r_two"} {
+		ev := missed(1, 1)
+		ev.RoomID, ev.Why = room, client.WhyMention
+		n += banners(m, serverMsg{0, ev})
+	}
+	if n != 5 {
+		t.Errorf("six rooms recovered: %d banners", n)
 	}
 }
 

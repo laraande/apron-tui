@@ -117,7 +117,11 @@ func (m *Shell) windowTitle() string {
 // statusCounts are what the record says.
 type statusCounts struct{ mentions, replies, private, other int }
 
-func (c statusCounts) String() string {
+func (c statusCounts) String() string { return c.words(" · ") }
+
+// words are c's counts in fixed words with sep between, "" for none: the
+// record's, and those of the banner of a recovery (slice M4.5c).
+func (c statusCounts) words(sep string) string {
 	var p []string
 	add := func(n int, one, many string) {
 		switch {
@@ -131,7 +135,7 @@ func (c statusCounts) String() string {
 	add(c.replies, "reply", "replies")
 	add(c.private, "private message", "private messages")
 	add(c.other, "message", "messages")
-	return strings.Join(p, " · ")
+	return strings.Join(p, sep)
 }
 
 // sum is every message c counts.

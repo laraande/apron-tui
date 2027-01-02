@@ -333,14 +333,20 @@ func TestNotifyTestOutsideTheLimits(t *testing.T) {
 	var now time.Time
 	m := testShellOf(t, rexBell(), &now)
 	feed(m, tea.BlurMsg{})
-	if banners(m, mention("o")) != 1 || m.rang != 1 {
-		t.Fatal("no banner and ring to start with")
+	// The five of the flood limit (M4.5c, B2), and a ring.
+	for range 5 {
+		if banners(m, mention("o")) != 1 {
+			t.Fatal("no banner to start with")
+		}
+	}
+	if m.rang != 1 || banners(m, mention("o")) != 0 {
+		t.Fatal("not at the limits to start with")
 	}
 	feed(m, tea.FocusMsg{})
 	runTest(m, "/notify test")
 	m.test.due = now // due at once: within the limits' windows
 	if out := comeDue(m, &now); !strings.Contains(out, osc777) || !strings.HasSuffix(strings.ReplaceAll(out, osc777, ""), notify.Bell) {
-		t.Errorf("right after a banner and a ring: %q", out)
+		t.Errorf("right after five banners and a ring: %q", out)
 	}
 	// The other way round.
 	now = now.Add(time.Minute)
@@ -348,9 +354,12 @@ func TestNotifyTestOutsideTheLimits(t *testing.T) {
 	runTest(m, "/notify test")
 	comeDue(m, &now)
 	feed(m, tea.BlurMsg{})
-	rang := m.rang
-	if banners(m, mention("o")) != 1 || m.rang != rang+1 {
-		t.Errorf("held back by the test: rang %d", m.rang-rang)
+	rang, n := m.rang, 0
+	for range 5 {
+		n += banners(m, mention("o"))
+	}
+	if n != 5 || m.rang != rang+1 {
+		t.Errorf("held back by the test: %d banners, rang %d", n, m.rang-rang)
 	}
 }
 

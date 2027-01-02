@@ -3,6 +3,7 @@ package notify
 import (
 	"encoding/base64"
 	"strings"
+	"time"
 
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
@@ -159,4 +160,30 @@ func TmuxPassthrough(seq string) string {
 		return ""
 	}
 	return "\x1bPtmux;" + strings.ReplaceAll(seq, "\x1b", "\x1b\x1b") + "\x1b\\"
+}
+
+// The banner's stop for a flood (docs/DESIGN.md §8.11; slice M4.5c) [S-L7]:
+// at most bannerBurst banners in any bannerWindow, over all rooms and
+// servers together.
+const (
+	bannerBurst  = 5
+	bannerWindow = 10 * time.Second
+)
+
+// BannerLimit holds the times of the last banners, and no room. The zero
+// value is ready.
+type BannerLimit struct {
+	sent [bannerBurst]time.Time
+	next int // the oldest of sent
+}
+
+// Allow reports whether a banner may go at now, and notes it when it may.
+// One held back is not sent later, and is not noted.
+func (l *BannerLimit) Allow(now time.Time) bool {
+	if t := l.sent[l.next]; !t.IsZero() && now.Sub(t) < bannerWindow {
+		return false
+	}
+	l.sent[l.next] = now
+	l.next = (l.next + 1) % len(l.sent)
+	return true
 }
