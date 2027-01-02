@@ -1,22 +1,22 @@
 {
  "date": "2027-01-01",
- "commit": "83e0573197c0c439414197930f4c01575238f28c",
+ "commit": "8724fe5d5171be826e56ece5ca6e9a82b3bbbe92",
  "lines": {
   "ci": 1622,
-  "docs": 86041,
+  "docs": 86437,
   "integration": 2461,
-  "production": 73002,
-  "testdata": 29012,
+  "production": 73625,
+  "testdata": 29207,
   "testinfra": 3288,
-  "tests": 213621,
+  "tests": 214811,
   "tooling": 23077,
   "website": 23847
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 35515,
-   "tests": 108442
+   "code": 36138,
+   "tests": 109632
   },
   {
    "path": "internal/client",
@@ -146,8 +146,8 @@
    "internal/ui/previews.go:781,787"
   ]
  ],
- "funcs": 4294,
- "avg_cyclo": 5.34,
+ "funcs": 4322,
+ "avg_cyclo": 5.35,
  "hot": [
   {
    "score": 109,
@@ -192,16 +192,16 @@
    "at": "internal/ui/pane.go:774"
   },
   {
-   "score": 62,
+   "score": 64,
    "pkg": "ui",
-   "func": "measuredLayout",
-   "at": "internal/ui/input.go:954"
+   "func": "(*Shell).update",
+   "at": "internal/ui/shell.go:1150"
   },
   {
    "score": 62,
    "pkg": "ui",
-   "func": "(*Shell).update",
-   "at": "internal/ui/shell.go:1134"
+   "func": "measuredLayout",
+   "at": "internal/ui/input.go:954"
   },
   {
    "score": 60,
@@ -219,7 +219,7 @@
    "score": 60,
    "pkg": "ui",
    "func": "(*Shell).helpRows",
-   "at": "internal/ui/help.go:284"
+   "at": "internal/ui/help.go:285"
   },
   {
    "score": 59,
@@ -285,7 +285,7 @@
    "score": 46,
    "pkg": "ui",
    "func": "(*Shell).addDone",
-   "at": "internal/ui/signin.go:582"
+   "at": "internal/ui/signin.go:583"
   },
   {
    "score": 45,
@@ -318,6 +318,12 @@
    "at": "internal/ui/completion.go:649"
   },
   {
+   "score": 44,
+   "pkg": "ui",
+   "func": "(*Shell).rosterLine",
+   "at": "internal/ui/members.go:529"
+  },
+  {
    "score": 43,
    "pkg": "ui",
    "func": "(*Shell).holdUploadRows",
@@ -337,11 +343,11 @@
   },
   {
    "file": "internal/ui/pane.go",
-   "lines": 1433
+   "lines": 1470
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1355
+   "lines": 1375
   },
   {
    "file": "internal/ui/input.go",
