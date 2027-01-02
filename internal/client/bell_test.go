@@ -102,7 +102,8 @@ func TestNotifyPrivateRoom(t *testing.T) {
 
 // docs/DESIGN.md §8.11: records from a recovery never ring one by one; a
 // recovery after the first that brought mentions rings once. What a
-// buffer held during it counts with it.
+// buffer held during it counts with it, and in its counts (M4.5c, B4); a
+// live message's event has none.
 func TestN100_MissedRingsOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv, h, c := liveAt100(t, nil)
@@ -115,11 +116,16 @@ func TestN100_MissedRingsOnce(t *testing.T) {
 		c.Notify("message", from("140", "a", "bob", "ada"))
 		c.Reply(hr.ID, page("110", "130", false, "130", "1", from("110", "a", "bob", "ada"), from("120", "a", "bob", "ada"), from("130", "a", "bob")))
 		rings, reads := bellEvents(h)
-		if !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyMention | WhyJoined, Missed: true}}) {
+		if !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyMention | WhyJoined, Missed: true, Messages: 4, Mentions: 3, Others: 1}}) {
 			t.Errorf("rings: %+v", rings)
 		}
 		if u := reads["a"]; u.Mentions != 3 {
 			t.Errorf("unread: %+v", u)
+		}
+		// A live message's event has no counts.
+		c.Notify("message", from("145", "a", "bob", "ada"))
+		if rings, _ := bellEvents(h); !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyMention | WhyJoined, UserID: "bob"}}) {
+			t.Errorf("live: %+v", rings)
 		}
 		// Without mentions, a reconnect rings for the joined room only.
 		c.Close()
@@ -128,8 +134,21 @@ func TestN100_MissedRingsOnce(t *testing.T) {
 		connect(t, c, listing(roomRec("a", "150", "1")), nil)
 		hr = c.Take("history", `{"room_id":"a"}`)
 		c.Reply(hr.ID, page("150", "150", false, "150", "1", from("150", "a", "bob")))
-		if rings, _ := bellEvents(h); !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyJoined, Missed: true}}) {
+		if rings, _ := bellEvents(h); !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyJoined, Missed: true, Messages: 1, Others: 1}}) {
 			t.Errorf("no mentions: %+v", rings)
+		}
+		// An unread message deleted during the recovery is not taken off
+		// the new ones.
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "170", "1")), nil)
+		hr = c.Take("history", `{"room_id":"a"}`)
+		c.Reply(hr.ID, page("160", "170", false, "170", "1",
+			`{"message_id":"150","log_id":"160","room_id":"a","from":{"user_id":"bob"},"deleted":true}`,
+			from("170", "a", "bob", "ada")))
+		if rings, _ := bellEvents(h); !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyMention, Missed: true, Messages: 1, Mentions: 1}}) {
+			t.Errorf("one deleted meanwhile: %+v", rings)
 		}
 	})
 }
@@ -202,6 +221,86 @@ func TestNotifyReplyToEmbeddedYours(t *testing.T) {
 	})
 }
 
+// M4.5c B3, B4 (found by the code review): a recovery's counts are of the
+// messages themselves, not of how the room's counts moved, which still decide
+// Why. An unread message that an edit made mention you is a mention and no new
+// message. Where a ring goes, the unread ones deleted meanwhile take nothing
+// off the counts. One that stopped counting between two pages and counts again
+// is in the counts only where the room's count had fallen below its start.
+func TestN100_MissedCountsEachMessage(t *testing.T) {
+	edited := edit("150", "160", "p", "bob", "ada")
+	deleted := `{"message_id":"150","log_id":"160","room_id":"p","from":{"user_id":"bob"},"deleted":true}`
+	alsoDeleted := `{"message_id":"155","log_id":"165","room_id":"p","from":{"user_id":"bob"},"deleted":true}`
+	moved := func(lg, room, prev, body string) string {
+		return `{"message_id":"150","log_id":"` + lg + `","room_id":"` + room + `","prev_room_id":"` + prev + `","from":{"user_id":"bob"},"body":{"text":"x"` + body + `}}`
+	}
+	away, back := moved("160", "q", "p", ""), moved("170", "p", "q", "")
+	plain, mention := []string{from("150", "p", "bob")}, []string{from("150", "p", "bob", "ada")}
+	for _, tc := range []struct {
+		name   string
+		unread []string // when the connection drops
+		page   []string
+		page2  []string // a second page, if any
+		want   Notify
+	}{
+		{"an edit alone", plain, []string{edited}, nil,
+			Notify{Why: WhyMention, Mentions: 1}},
+		{"an edit and a new message", plain, []string{edited, from("170", "p", "bob")}, nil,
+			Notify{Why: WhyMention | WhyPrivate | WhyJoined, Messages: 1, Mentions: 1, Others: 1}},
+		{"an edit, a new message and a new mention", plain, []string{edited, from("170", "p", "bob"), from("180", "p", "bob", "ada")}, nil,
+			Notify{Why: WhyMention | WhyPrivate | WhyJoined, Messages: 2, Mentions: 2, Others: 1}},
+		{"one deleted and two new", plain, []string{deleted, from("170", "p", "bob"), from("180", "p", "bob")}, nil,
+			Notify{Why: WhyPrivate | WhyJoined, Messages: 2, Others: 2}},
+		{"a mention deleted, a new one and two new", mention, []string{deleted, from("170", "p", "bob", "ada"), from("175", "p", "bob"), from("180", "p", "bob")}, nil,
+			Notify{Why: WhyPrivate | WhyJoined, Messages: 3, Mentions: 1, Others: 2}},
+		{"two deleted, a new mention and a new message", append(slices.Clone(plain), from("155", "p", "bob")),
+			[]string{deleted, alsoDeleted, from("170", "p", "bob", "ada"), from("180", "p", "bob")}, nil,
+			Notify{Why: WhyMention, Messages: 2, Mentions: 1, Others: 1}},
+		{"one that counts again", plain, []string{away}, []string{back},
+			Notify{Why: WhyPrivate | WhyJoined, Messages: 1, Others: 1}},
+		{"one that counts again and a new mention", plain, []string{away}, []string{back, from("180", "p", "bob", "ada")},
+			Notify{Why: WhyMention | WhyPrivate | WhyJoined, Messages: 2, Mentions: 1, Others: 1}},
+		{"a mention that counts again", mention, []string{away}, []string{moved("170", "p", "q", `,"mentions":["ada"]`)},
+			Notify{Why: WhyMention | WhyPrivate | WhyJoined, Messages: 1, Mentions: 1}},
+		{"one that mentions you again", mention, []string{edit("150", "160", "p", "bob")}, []string{edit("150", "170", "p", "bob", "ada")},
+			Notify{Why: WhyMention, Mentions: 1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				p := func(latest string) string {
+					return `{"room_id":"p","log_id":"1","private":true,"latest_log_id":"` + latest + `","history_log_id":"1"}`
+				}
+				srv := fakeserver.StartMem(t)
+				h := start(t, srv, nil)
+				c := srv.Accept()
+				connect(t, c, listing(p("100")), nil)
+				hr := c.Take("history", `{"room_id":"p"}`)
+				c.Reply(hr.ID, page("100", "100", false, "100", "1", from("100", "p", "bob")))
+				for _, raw := range tc.unread {
+					c.Notify("message", raw)
+				}
+				bellEvents(h)
+				c.Close()
+				h.nextBackoff()
+				c = srv.Accept()
+				connect(t, c, listing(p("180")), nil)
+				hr = c.Take("history", `{"room_id":"p"}`)
+				if tc.page2 == nil {
+					c.Reply(hr.ID, page("160", "180", false, "180", "1", tc.page...))
+				} else {
+					c.Reply(hr.ID, page("160", "165", true, "180", "1", tc.page...))
+					hr = c.Take("history", `{"room_id":"p","after":"166"}`)
+					c.Reply(hr.ID, page("166", "180", false, "180", "1", tc.page2...))
+				}
+				tc.want.RoomID, tc.want.Missed, tc.want.Private = "p", true, true
+				if got, _ := bellEvents(h); !slices.Equal(got, []Notify{tc.want}) {
+					t.Errorf("got %+v, want %+v", got, tc.want)
+				}
+			})
+		})
+	}
+}
+
 // The user's decision (M2.2f2 review): a room joined while running rings
 // once when its first load ends, if it is private or mentions you.
 func TestN100_JoinedRoomRingsOnce(t *testing.T) {
@@ -212,19 +311,19 @@ func TestN100_JoinedRoomRingsOnce(t *testing.T) {
 		hr := c.Take("history", `{"room_id":"p"}`)
 		c.Notify("message", from("220", "p", "bob"))
 		c.Reply(hr.ID, page("210", "210", false, "210", "200", from("210", "p", "bob")))
-		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "p", Why: WhyPrivate | WhyJoined, Missed: true, FirstLoad: true}}) {
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "p", Why: WhyPrivate | WhyJoined, Missed: true, Private: true, FirstLoad: true, Messages: 2, Others: 2}}) {
 			t.Errorf("a private room joined: %+v", got)
 		}
 		c.Notify("room_update", `{"joined":[`+roomRec("q", "310", "300")+`]}`)
 		hr = c.Take("history", `{"room_id":"q"}`)
 		c.Reply(hr.ID, page("310", "310", false, "310", "300", from("310", "q", "bob")))
-		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "q", Why: WhyJoined, Missed: true, FirstLoad: true}}) {
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "q", Why: WhyJoined, Missed: true, FirstLoad: true, Messages: 1, Others: 1}}) {
 			t.Errorf("a public room joined, no mention: %+v", got)
 		}
 		c.Notify("room_update", `{"joined":[`+roomRec("r", "410", "400")+`]}`)
 		hr = c.Take("history", `{"room_id":"r"}`)
 		c.Reply(hr.ID, page("410", "410", false, "410", "400", from("410", "r", "bob", "ada")))
-		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "r", Why: WhyMention | WhyJoined, Missed: true, FirstLoad: true}}) {
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "r", Why: WhyMention | WhyJoined, Missed: true, FirstLoad: true, Messages: 1, Mentions: 1}}) {
 			t.Errorf("a public room joined, mentioning you: %+v", got)
 		}
 	})
@@ -250,7 +349,7 @@ func TestN100_MissedPrivateRings(t *testing.T) {
 		connect(t, c, listing(p("110")), nil)
 		hr = c.Take("history", `{"room_id":"p"}`)
 		c.Reply(hr.ID, page("110", "110", false, "110", "1", from("110", "p", "bob")))
-		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "p", Why: WhyPrivate | WhyJoined, Missed: true}}) {
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "p", Why: WhyPrivate | WhyJoined, Missed: true, Private: true, Messages: 1, Others: 1}}) {
 			t.Errorf("a private room after a reconnect: %+v", got)
 		}
 	})
@@ -654,7 +753,7 @@ func TestN100_MissedReplyCounted(t *testing.T) {
 		c.Reply(hr.ID, page("110", "110", false, "110", "1",
 			`{"message_id":"110","log_id":"110","room_id":"a","from":{"user_id":"bob"},"reply_to":{"message_id":"105"},"body":{"text":"x"}}`))
 		rings, reads := bellEvents(h)
-		if !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyJoined, Missed: true}}) {
+		if !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyJoined, Missed: true, Messages: 1, Others: 1}}) {
 			t.Errorf("rings: %+v, want no reply ring", rings)
 		}
 		if u := reads["a"]; u.Replies != 1 || u.Count != 1 {

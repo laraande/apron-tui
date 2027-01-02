@@ -91,6 +91,9 @@ type readState struct {
 	// started; more at its end ring once (missed).
 	recovering            bool
 	recMentions, recCount int
+	// recHad are the messages counted when that recovery started, which
+	// the event of its end does not count as new (ringMissed).
+	recHad map[store.LogID]forYou
 	// joinRing: the room was joined while running and its first load just
 	// ended: it rings once for what it holds (the user's decision in the
 	// M2.2f2 review).
@@ -981,7 +984,7 @@ func (st *sessionState) missed(emit func(Event)) {
 			// no row, no missed ring. Its recovery ends here, as one
 			// that lost its track: a stale start would ring later, once
 			// it has a row, for what rang live meanwhile.
-			rs.recovering, rs.joinRing = false, false
+			rs.recovering, rs.joinRing, rs.recHad = false, false, nil
 			continue
 		}
 		t := st.tracks[room]
@@ -999,9 +1002,11 @@ func (st *sessionState) missed(emit func(Event)) {
 				} else {
 					st.ringMissed(room, rs, rs.recMentions, rs.recCount, false, emit)
 				}
+				rs.recHad = nil
 			}
 		case !rs.recovering:
 			rs.recovering, rs.recMentions, rs.recCount = true, rs.mentions, rs.count
+			rs.recHad = maps.Clone(rs.counted)
 		default:
 			rs.recMentions, rs.recCount = min(rs.recMentions, rs.mentions), min(rs.recCount, rs.count)
 		}
@@ -1010,15 +1015,38 @@ func (st *sessionState) missed(emit func(Event)) {
 
 // ringMissed rings once for what came in the room beyond mentions and
 // count: mentions, and new messages, in a private room or not. firstLoad:
-// it is the first load of a room joined while running.
+// it is the first load of a room joined while running. The Notify says how
+// many of each (slice M4.5c), counted by message against recHad: the
+// differences of the room's counts would take an edit's mention, or a
+// deletion, off the new messages (found by the code review). They stay the
+// least, so that no kind in Why has a count of 0: a message that stopped
+// counting during the recovery and counts again is in recHad. Why is of the
+// room's counts alone, so it can lack a kind that has a count, where unread
+// messages were deleted meanwhile: it decides the ring, and the counts what
+// a banner says.
 func (st *sessionState) ringMissed(room string, rs *readState, mentions, count int, firstLoad bool, emit func(Event)) {
-	n := Notify{RoomID: room, Missed: true, FirstLoad: firstLoad}
+	n := Notify{RoomID: room, Missed: true, FirstLoad: firstLoad, Private: st.private(room)}
+	for id, f := range rs.counted {
+		was, had := rs.recHad[id]
+		if !had {
+			n.Messages++
+			if f != forMention {
+				n.Others++
+			}
+		}
+		if f == forMention && (!had || was != forMention) {
+			n.Mentions++
+		}
+	}
+	n.Messages = max(n.Messages, rs.count-count)
+	n.Mentions = max(n.Mentions, rs.mentions-mentions)
+	n.Others = max(n.Others, n.Messages-n.Mentions)
 	if rs.mentions > mentions {
 		n.Why |= WhyMention
 	}
 	if rs.count > count {
 		n.Why |= WhyJoined
-		if st.private(room) {
+		if n.Private {
 			n.Why |= WhyPrivate
 		}
 	}
