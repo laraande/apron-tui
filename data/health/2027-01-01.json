@@ -1,22 +1,22 @@
 {
  "date": "2027-01-01",
- "commit": "9523a3fdcbef2839987459b3038440ac32f51819",
+ "commit": "667dabd4f9f3119bcc501def05980b6dbefbe56c",
  "lines": {
   "ci": 1622,
-  "docs": 84927,
+  "docs": 85092,
   "integration": 2461,
-  "production": 72188,
+  "production": 72258,
   "testdata": 28787,
   "testinfra": 3288,
-  "tests": 210800,
+  "tests": 211499,
   "tooling": 23077,
   "website": 23847
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 34882,
-   "tests": 105991
+   "code": 34952,
+   "tests": 106690
   },
   {
    "path": "internal/client",
@@ -146,7 +146,7 @@
    "internal/ui/previews.go:781,787"
   ]
  ],
- "funcs": 4235,
+ "funcs": 4238,
  "avg_cyclo": 5.35,
  "hot": [
   {
@@ -243,7 +243,7 @@
    "score": 55,
    "pkg": "ui",
    "func": "(*Shell).update",
-   "at": "internal/ui/shell.go:1121"
+   "at": "internal/ui/shell.go:1122"
   },
   {
    "score": 49,
@@ -318,6 +318,12 @@
    "at": "internal/ui/completion.go:650"
   },
   {
+   "score": 43,
+   "pkg": "ui",
+   "func": "(*Shell).holdUploadRows",
+   "at": "internal/ui/uploadrow.go:410"
+  },
+  {
    "score": 42,
    "pkg": "ui",
    "func": "(*Shell).commandsFailed",
@@ -343,7 +349,7 @@
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1330
+   "lines": 1331
   },
   {
    "file": "internal/client/outbox.go",
