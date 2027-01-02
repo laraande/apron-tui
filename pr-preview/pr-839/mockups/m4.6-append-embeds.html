@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>apron-tui: text that grows, and cards (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* The same system as docs/mockups/m4.5-notifications.html: aluminium ground, black ink, an orange frame for the agreed option */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111214,#e6e7e9);--mut:light-dark(#4f5258,#9da1a9);--line:light-dark(#c9cbcf,#2b2e33);--acc:#ff4f00;--card:light-dark(#f6f6f7,#1b1d20)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration-color:var(--acc);text-underline-offset:3px}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h2{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:46px 0 6px;font-weight:700}
+.lede{max-width:75ch;margin:0 0 8px;color:var(--mut)}
+.lede b{color:var(--ink);font-weight:500}
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;margin:22px 0 0;padding:10px 0;border-bottom:1px solid var(--line)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ctl>span{font-size:14px;color:var(--mut)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.livegrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start;margin-top:22px}
+@media(max-width:1100px){.livegrid{grid-template-columns:minmax(0,1fr)}}
+.side{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.box h3{font-size:15px;font-weight:500;margin:0 0 6px}
+.box ul{margin:0;padding:0;list-style:none}
+.try li{border-bottom:1px solid var(--line);padding:8px 0;font-size:15px}
+.try li:last-child{border:0}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.keys button{font:14px Geist,system-ui,sans-serif;min-height:40px;min-width:44px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+#keys button{font-family:"JetBrains Mono",ui-monospace,monospace}
+.keys button:active{background:var(--acc);color:#fff}
+.hint{font-size:14px;color:var(--mut);margin:8px 0 0}
+.term{--tbg:#16181b;--tfg:#d7dade;--yel:#e5c07b;--blu:#61afef;--mag:#c678dd;--grn:#98c379;--cyn:#56b6c2;background:var(--tbg);color:var(--tfg);overflow-x:auto;padding:12px 0 14px;border-radius:10px;border:2px solid transparent;outline:none}
+.term:focus{border-color:var(--acc)}
+.term pre{margin:0;padding:0 8px;font:14px/1.4 "JetBrains Mono",ui-monospace,Menlo,monospace;white-space:pre;width:max-content}
+@media(max-width:600px){.term pre{font-size:10.5px}}
+.ln{display:block;height:1.4em;overflow:hidden}
+[data-k],[data-i],[data-t]{cursor:pointer}
+.b{font-weight:700}.f{opacity:.55}
+.bi{background:var(--blu);color:var(--tbg);font-weight:700}
+.bs{background:var(--mag);color:var(--tbg);font-weight:700}
+.sl{background:#323336}.wa{color:var(--yel)}
+.a1{color:var(--blu);font-weight:700}.a2{color:var(--mag);font-weight:700}.a3{color:var(--yel);font-weight:700}.a4{color:var(--grn);font-weight:700}
+.on{color:var(--grn)}.ro{color:var(--mag)}.li{color:var(--blu);text-decoration:underline}.it{font-style:italic}.cu{background:var(--tfg);color:var(--tbg)}
+.dec{border-top:2px solid var(--ink);padding-top:14px;margin-top:34px}
+.dec h3{font-size:20px;margin:0 0 4px;font-weight:700}
+.dec>p{margin:0 0 14px;color:var(--mut);max-width:80ch}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;align-items:start}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pane header{display:flex;align-items:baseline;gap:10px;padding:12px 14px 2px;flex-wrap:wrap}
+.pane h4{font-size:16px;font-weight:500;margin:0}
+.tag{font-size:13px;border-radius:99px;padding:1px 9px;border:1px solid var(--line);color:var(--mut)}
+.pane>p{font-size:15px;color:var(--mut);margin:0;padding:2px 14px 12px}
+.pane pre{margin:0;padding:10px 14px 12px;font:12.5px/1.5 "JetBrains Mono",ui-monospace,monospace;overflow-x:auto;background:color-mix(in srgb,var(--ink) 4%,transparent);border-top:1px solid var(--line)}
+.agreed{border:2px solid var(--acc)}
+.agreed .tag{background:var(--acc);border-color:var(--acc);color:#fff}
+ul.plain{padding-left:20px;max-width:85ch}
+ul.plain li{margin:5px 0}
+.foot{font-size:14px;color:var(--mut);margin-top:30px}
+code,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em;overflow-wrap:anywhere}
+table{border-collapse:collapse;font-size:15px;margin-top:10px}
+th,td{text-align:left;vertical-align:top;padding:7px 14px 7px 0;border-bottom:1px solid var(--line)}
+th{font-weight:500}
+.tw{overflow-x:auto}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,600px),1fr));gap:18px;margin-top:14px}
+.two h3{font-size:15px;font-weight:500;margin:0 0 6px}
+</style>
+</head>
+<body><!--pages-index:crumbs--><style>#pages-index-crumbs a:focus-visible{outline:2px solid #ff4f00!important;outline-offset:2px!important}</style><nav id="pages-index-crumbs" aria-label="Breadcrumb" style="all:initial;display:block;box-sizing:border-box;padding:7px 16px;background:#141517;border-bottom:2px solid #ff4f00;color:#e6e7e9;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere"><a href="../../../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">apron-tui</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="../" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">PR #839 preview</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><a href="./" style="all:initial;color:#e6e7e9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ff4f00;text-underline-offset:3px">Mockups</a><span aria-hidden="true" style="all:initial;color:#9da1a9;font:inherit;margin:0 8px">›</span><span aria-current="page" style="all:initial;color:#e6e7e9;font:inherit;font-weight:600">M4.6</span></nav><!--/pages-index:crumbs-->
+<div class="band"><div class="wrap">
+<h1>Text that grows while it is written</h1>
+<p class="lede">A bot can post a message first and write its text afterwards, piece by piece. Today apron-tui shows <code>[append]</code> until the text is finished. This page shows the text as it comes, and gives a <b>card</b> to everything else a message can carry that is not a file.</p>
+<p class="lede"><b>Agreed on 2027-01-01:</b> the decisions <a href="#decide">below</a> and the <a href="#slices">four slices</a>. An orange frame marks the choice, and the others stay to compare: the switches try them.</p>
+
+<div class="bar" role="group" aria-label="Switches">
+  <div class="ctl"><span>Width</span><div class="seg" data-s="w"><button type="button" data-v="44">phone, 44</button><button type="button" data-v="72">Mac, 72</button></div></div>
+  <div class="ctl"><span>5 Long text</span><div class="seg" data-s="fold"><button type="button" data-v="open">never folds here</button><button type="button" data-v="fold">folds to 10 lines</button></div></div>
+  <div class="ctl"><span>7 When finished</span><div class="seg" data-s="mark"><button type="button" data-v="none">no mark</button><button type="button" data-v="edited">(edited)</button></div></div>
+</div>
+
+<div class="livegrid">
+  <div>
+    <div class="term" id="term" tabindex="0" role="region" aria-label="The terminal"><pre id="scr"></pre></div>
+    <div class="keys" id="acts" role="group" aria-label="What happens">
+      <button type="button" data-a="wait">The bot posts</button>
+      <button type="button" data-a="write">It writes</button>
+      <button type="button" data-a="lost">The connection breaks</button>
+      <button type="button" data-a="end">It finishes</button>
+      <button type="button" data-a="deny">An address we refuse</button>
+    </div>
+    <div class="keys" id="keys" role="group" aria-label="Keys">
+      <button type="button" data-k="k">k up</button><button type="button" data-k="j">j down</button><button type="button" data-k="G">G newest</button>
+    </div>
+    <p class="hint" id="note" aria-live="polite"></p>
+  </div>
+  <div class="side">
+    <div class="box try"><h3>Try</h3><ul>
+      <li>Press <b>It writes</b> and watch: at the bottom, the view follows the text.</li>
+      <li>Press <b>k</b> a few times while it writes: nothing moves under you. <b>G</b> goes back to the newest.</li>
+      <li>Set <b>5</b> to <b>folds</b> while it writes: you would see the start, never what is new.</li>
+      <li>Press <b>The connection breaks</b>, then <b>It writes</b>: what was shown stays, and goes on.</li>
+      <li>Press <b>It finishes</b>, then set <b>7</b> to <b>(edited)</b>: every answer of a bot would say it.</li>
+    </ul></div>
+  </div>
+</div>
+
+<h2>Cards for the rest</h2>
+<p class="lede">What is not a file and not growing text gets the card a file has: the title, then what it is, then a second, dim row with the description. <kbd>o</kbd> lists its address, when it has one. Nothing is fetched for a card.</p>
+<div class="two">
+  <div><h3>Mac, 72 columns</h3><div class="term"><pre id="c72"></pre></div></div>
+  <div><h3>Phone, 44 columns</h3><div class="term"><pre id="c44"></pre></div></div>
+</div>
+<ul class="plain">
+<li><b>A web page</b> shows the host from its address itself, never from what the server calls it. Where there is little room the title is cut, not the host.</li>
+<li><b>Choices a server offers</b> (<code>actions</code>, still a draft in the protocol) show no buttons, and apron-tui never sends one of their commands. The description can say what to type.</li>
+<li><b>A program's output</b> is a card only until apron-tui can draw it, which comes after this.</li>
+<li><b>A kind we don't know</b> shows its name when the server describes it no further, and the host of its address. Without a title, the name of the kind is the title.</li>
+</ul>
+
+<h2 id="decide">The decisions</h2>
+<p class="lede">All agreed on 2027-01-01.</p>
+
+<div class="dec"><h3>1. A mockup first</h3><p>This page, with the list of slices.</p></div>
+
+<div class="dec"><h3>2. What a card shows</h3><div class="opts">
+<div class="pane agreed"><header><h4>The same card as a file's</h4><span class="tag">agreed</span></header><p>Title, what it is, and the description below it. One form to learn.</p></div>
+<div class="pane"><header><h4>Only the label, as today</h4></header><p>Takes one row, but says little: <code>[iframe: Deploys, last 24 h]</code>.</p></div>
+</div></div>
+
+<div class="dec"><h3>3. Fetching the text</h3><div class="opts">
+<div class="pane agreed"><header><h4>By itself, with no setting</h4><span class="tag">agreed</span></header><p>It is the text of a message. It is fetched only from the server you are already connected to, for messages on your screen, at most four at a time.</p></div>
+<div class="pane"><header><h4>On a key, or by a setting</h4></header><p>As pictures are. Those can come from other addresses; this text can't.</p></div>
+</div></div>
+
+<div class="dec"><h3>4. The row under the text</h3><p>One dim row, which goes when the text is finished.</p>
+<div class="tw"><table>
+<tr><th>When</th><th>The row says</th></tr>
+<tr><td>Nothing is written yet</td><td><code>waiting for text…</code></td></tr>
+<tr><td>It grows</td><td><code>still writing…</code></td></tr>
+<tr><td>The stream breaks</td><td><code>connection lost, trying again…</code></td></tr>
+<tr><td>The address is one we don't fetch from</td><td><code>the text shows here when it is finished</code></td></tr>
+</table></div></div>
+
+<div class="dec"><h3>5. A long text</h3><p>A message of more than 30 lines normally folds to its first 10.</p><div class="opts">
+<div class="pane agreed"><header><h4>It doesn't fold while it grows</h4><span class="tag">agreed</span></header><p>And it stays open afterwards if you watched it, so that nothing jumps when it ends. <kbd>Enter</kbd> folds it then.</p></div>
+<div class="pane"><header><h4>It folds as any message</h4></header><p>The end, which is what is new, is hidden.</p></div>
+</div></div>
+
+<div class="dec"><h3>6. Where the view stays</h3><div class="opts">
+<div class="pane agreed"><header><h4>It follows only at the bottom</h4><span class="tag">agreed</span></header><p>Scrolled back, or with a message selected, nothing moves under you.</p></div>
+<div class="pane"><header><h4>It always follows</h4></header><p>You lose your place each time a bot writes.</p></div>
+</div></div>
+
+<div class="dec"><h3>7. When it is finished</h3><div class="opts">
+<div class="pane agreed"><header><h4>No mark, if you saw it being written</h4><span class="tag">agreed</span></header><p>Loaded later from the history, it still says <code>(edited)</code>: the protocol does not tell a finished text from an edit.</p></div>
+<div class="pane"><header><h4>(edited), as today</h4></header><p>Every answer of a bot would say so.</p></div>
+</div></div>
+
+<div class="dec"><h3>8. Where there is one line only</h3><div class="opts">
+<div class="pane agreed"><header><h4>[still writing]</h4><span class="tag">agreed</span></header><p>In a reply's quote, a link's quote, the status bar, the server log and a command's answer. <code>apron-tui tail</code> keeps its labels, which scripts may read.</p></div>
+<div class="pane"><header><h4>[append], as today</h4></header><p>The protocol's word, which says nothing to a reader.</p></div>
+</div></div>
+
+<h2>Smaller rules</h2>
+<ul class="plain">
+<li>At most 256 KiB of a text is shown. What comes past that is cut, and the end says <code>[truncated]</code>. The server keeps the first part too, so the finished message has the same start.</li>
+<li>Markdown is drawn up to 8 KiB, as in any message. A longer answer turns into plain text when it passes that, as its finished message would be.</li>
+<li>The screen is drawn at most four times a second for this, and less often when drawing is slow.</li>
+<li>When the stream ends or breaks, what is shown stays until the finished message comes. A broken one is asked for again, at most every 30 seconds after a while.</li>
+<li>Of more than four growing texts on the screen, the four lowest grow; another waits its turn.</li>
+<li>You can't edit a message of yours while it is being written, as today.</li>
+</ul>
+
+<h2 id="slices">The slices</h2>
+<div class="tw"><table>
+<tr><th>Slice</th><th>What you can try</th></tr>
+<tr><td>M4.6a</td><td>Cards for what is not a file</td></tr>
+<tr><td>M4.6b</td><td>Nothing on screen yet: fetching the text, with its limits and rules</td></tr>
+<tr><td>M4.6c</td><td>Watch a bot's answer grow (3, 4, 5, 6)</td></tr>
+<tr><td>M4.6d</td><td>View, copy and open links of a text not finished yet; no false <code>(edited)</code> (7, 8)</td></tr>
+</table></div>
+<p class="foot">A hand-written mockup, for increment M4.6, <code>docs/mockups/m4.6-append-embeds.html</code>. The plan is in <a href="https://github.com/laraande/apron-tui/blob/main/docs/PLAN.md" target="_blank" rel="noopener">docs/PLAN.md</a>. The screens are drawn by a script in this page; names, rooms and addresses are made up.</p>
+</div></div>
+
+<script>
+"use strict";
+(()=>{
+const $=id=>document.getElementById(id);
+const S={w:matchMedia("(max-width:600px)").matches?"44":"72",fold:"open",mark:"none"};
+const H=24,OVER=30,KEEP=10;
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const wid=s=>[...s].length; // every character here is one cell
+const cut=(s,w)=>wid(s)<=w?s:[...s].slice(0,Math.max(0,w-1)).join("")+"…";
+// fit cuts or fills a line of [text, class] pairs to w cells.
+function fit(l,w,pad=""){const o=[];let room=w;for(const[t,c]of l){if(room<=0)break;const p=cut(t,room);o.push([p,c]);room-=wid(p)}if(room>0)o.push([" ".repeat(room),pad]);return o}
+const html=L=>L.map(l=>'<span class="ln">'+(l.map(([t,c])=>c?'<span class="'+c+'">'+esc(t)+"</span>":esc(t)).join("")||" ")+"</span>").join("");
+function wrap(s,w,hang=""){const out=[];let l="";for(const x of s.split(" ")){if(l&&wid(l)+1+wid(x)>w){out.push(l);l=hang+x}else l=l?l+" "+x:x}out.push(l);return out}
+
+const OPEN="Here is the plan to roll back:";
+const STEP=["Tell #ops that the rollback starts","Stop the deploy queue","Note the version that runs now","Take a copy of the settings","Put the old version on one machine","Watch its errors for five minutes","Compare the response times with yesterday","Put the old version on the other machines","Check the sign-in page by hand","Check that messages arrive","Renew the certificate while the queue is stopped","Start the queue again","Write down what went wrong","Ask who was on call at 14:20","Close the incident"];
+const TEXT=STEP.map((s,i)=>"## Step "+(i+1)+"\n"+s+".").join("\n")+"\nThat is all. Ask me for the details of any step.";
+
+// how: wait, write, lost, end, deny. n: how much of TEXT came. top: the
+// view's first row once scrolled back, null while it follows.
+const st={how:"write",n:0,top:null};
+function body(w){
+  const text=st.how==="end"?TEXT:TEXT.slice(0,st.n),L=[];
+  for(const l of wrap(OPEN,w))L.push([[l,""]]);
+  if(text)L.push([]);
+  if(text)for(const s of text.split("\n")){
+    const h=s.startsWith("#");
+    for(const l of wrap(s.replace(/^#+ ?/,""),w))L.push([[l,h?"b":""]])}
+  if(st.how==="end"&&S.mark==="edited")L[L.length-1].push(["  (edited)","f"]);
+  const long=L.length>OVER&&S.fold==="fold",more=L.length-KEEP;
+  if(long){L.length=KEEP;L.push([["… "+more+" more lines · Enter","f"]])}
+  const row={wait:"waiting for text…",write:"still writing…",lost:"connection lost, trying again…",deny:"the text shows here when it is finished"}[st.how];
+  if(row)L.push([[row,st.how==="lost"?"wa":"f it"]]);
+  return L}
+function rows(W){
+  const P=[],msg=(who,c,at,lines)=>{if(P.length)P.push([]);P.push([[who,c],["  "+at,"f"]]);for(const l of lines)P.push([["▏ ","f"],...l])};
+  msg("Dave","a1","14:20",[[["the new version drops connections",""]]]);
+  msg("Ada","a4","14:20",[[["planner, how do we roll back?",""]]]);
+  msg("planner","a2","14:21",body(W-2));
+  return P}
+let view=0;
+function draw(){
+  const W=+S.w,n=H-4,P=rows(W),last=Math.max(0,P.length-n);
+  if(st.top!==null&&st.top>=last)st.top=null;
+  view=st.top===null?last:st.top;
+  const R=P.slice(view,view+n);while(R.length<n)R.unshift([]);
+  const L=[fit([["#ops","b"],[" · Example Chat","f"]],W),...R.map(l=>fit(l,W)),fit([["─".repeat(W),"f"]],W),fit([["› ","f"]],W)];
+  const back=st.top!==null,bar=[[back?" SELECT ":" INSERT ",back?"bs":"bi"],[" live",""]],h=back?"G newest · i back":"Enter send";
+  bar.push([" ".repeat(Math.max(1,W-13-wid(h))),""],[h,"f"]);L.push(fit(bar,W));
+  $("scr").innerHTML=html(L);
+  $("note").textContent=back&&st.how==="write"?"Scrolled back: the text grows below, and your view stays.":st.how==="write"?"The view follows the text.":st.how==="lost"?"What was shown stays. The new answer starts from the beginning and takes its place.":st.how==="end"?"The finished message took the place of the growing one.":st.how==="deny"?"The text is on another server, so apron-tui does not ask for it.":"The message is there; its text is not.";
+  document.querySelectorAll(".seg").forEach(g=>g.querySelectorAll("button").forEach(b=>{const on=S[g.dataset.s]===b.dataset.v;b.setAttribute("aria-pressed",String(on));b.style.cssText=on?"background:var(--ink);color:var(--bg)":""}))}
+function act(a){
+  if(a==="wait"||a==="deny"){st.n=0;st.top=null}
+  if(a==="write"&&(st.how==="end"||st.n>=TEXT.length)){st.n=0;st.top=null}
+  st.how=a;draw()}
+function key(k){
+  if(k==="k")st.top=Math.max(0,view-1);
+  else if(k==="j"){if(st.top!==null)st.top++}
+  else if(k==="G"||k==="i")st.top=null;
+  else return false;
+  draw();return true}
+setInterval(()=>{if(st.how!=="write")return;st.n+=10;if(st.n>=TEXT.length){st.n=TEXT.length;st.how="end"}draw()},250);
+
+const CARDS=[
+ {who:"Dave",c:"a1",at:"14:02",t:"Deploys, last 24 h",k:"",h:"status.chat.example",d:"Twelve deploys, one rolled back",o:1},
+ {who:"Example Chat",c:"b",at:"14:05",text:"Ada invited you to a room titled “Hi”.",t:"actions",k:"",d:"Type /join #1724803950000 to accept."},
+ {who:"ci",c:"a3",at:"14:09",t:"make test",k:"terminal",d:"Terminal output. Open it to watch.",o:1},
+ {who:"Ada",c:"a4",at:"14:12",t:"Lunch on Friday?",k:"poll",h:"vote.example",d:"",o:1}];
+function cards(W){
+  const L=[];
+  for(const m of CARDS){
+    if(L.length)L.push([]);
+    L.push([[m.who,m.c],["  "+m.at,"f"]]);
+    const g=["▏ ","f"];
+    if(m.text)for(const l of wrap(m.text,W-2))L.push([g,[l,""]]);
+    const hint=m.o?"  o: link":"",room=W-4-wid(hint);
+    const host=m.h?"  "+m.h:"",name=m.k?"  "+m.k:""; // the kind goes first, then the title is cut; a host stays
+    const kind=(wid(m.t+name+host)<=room?name:"")+host;
+    L.push([g,["▤ ","f"],[cut(m.t,room-wid(kind)),"b"],[kind+hint,"f"]]);
+    if(m.d)L.push([g,["  "+cut(m.d,W-4),"f"]])}
+  return html(L.map(l=>fit(l,W)))}
+$("c72").innerHTML=cards(72);$("c44").innerHTML=cards(44);
+
+document.querySelectorAll(".seg").forEach(g=>g.addEventListener("click",ev=>{const b=ev.target.closest("button");if(b){S[g.dataset.s]=b.dataset.v;draw()}}));
+$("acts").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b)act(b.dataset.a)});
+$("keys").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b)key(b.dataset.k)});
+$("term").addEventListener("keydown",ev=>{if(!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&key(ev.key))ev.preventDefault()});
+draw();
+})();
+</script>
+</body>
+</html>
