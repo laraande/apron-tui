@@ -1,27 +1,27 @@
 {
  "date": "2027-01-01",
- "commit": "8724fe5d5171be826e56ece5ca6e9a82b3bbbe92",
+ "commit": "1c0751aca0622c3a3312e682223020a2d37b2cb5",
  "lines": {
   "ci": 1622,
-  "docs": 86437,
+  "docs": 86590,
   "integration": 2461,
-  "production": 73625,
+  "production": 73677,
   "testdata": 29207,
   "testinfra": 3288,
-  "tests": 214811,
+  "tests": 215103,
   "tooling": 23077,
   "website": 23847
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 36138,
-   "tests": 109632
+   "code": 36153,
+   "tests": 109809
   },
   {
    "path": "internal/client",
-   "code": 16387,
-   "tests": 57457
+   "code": 16407,
+   "tests": 57545
   },
   {
    "path": "internal/render",
@@ -100,8 +100,8 @@
   },
   {
    "path": "internal/notify",
-   "code": 164,
-   "tests": 271
+   "code": 181,
+   "tests": 298
   },
   {
    "path": "internal/out",
@@ -146,7 +146,7 @@
    "internal/ui/previews.go:781,787"
   ]
  ],
- "funcs": 4322,
+ "funcs": 4325,
  "avg_cyclo": 5.35,
  "hot": [
   {
@@ -237,7 +237,7 @@
    "score": 58,
    "pkg": "client",
    "func": "(*Session).syncUnread",
-   "at": "internal/client/unread.go:849"
+   "at": "internal/client/unread.go:852"
   },
   {
    "score": 57,
