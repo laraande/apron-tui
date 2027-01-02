@@ -690,6 +690,15 @@ they are what they are, and other guides point here:
   it: correct the title in the brief, or take the bug out of the brief
   and drop its commit (docs/PROCESS.md, "Rebasing a branch", has how a
   brief changes); ask the user when it isn't plain.
+- A PR that changes what the UI shows: settle what `make try PR=<n>` starts
+  from (handcheck/README.md, "Trying a pull request yourself"), since its
+  description gives that command (step 5). From the end of `handcheck/try.hc`,
+  the change must show within the try block's five rows. When it doesn't,
+  write a setup that gets there, `handcheck/try-<slug>.hc`, run it with `make
+  handcheck HC=handcheck/try-<slug>.hc`, and commit it, so that the command
+  works for anyone who reads the PR. When no setup can show it (it needs
+  someone else to act while you watch), step 5 says what the description has
+  instead.
 - On the result, with a clean tree, run `.claude/hooks/mark-ready.sh`
   in the worktree. It runs `make check` and, on a Mac, `GOOS=linux go
   vet ./...` (on a docs-only branch, the docs fast path instead), on
@@ -774,7 +783,8 @@ they are what they are, and other guides point here:
     pass"), then the detail: each conform mode's result line
     (`13 pass, 0 fail, …`), the coverage lines as the agent returned
     them, the hand check;
-  - what to try by hand: for a PR that changes what the UI shows, its
+  - what to try by hand: for a PR that changes what the UI shows, first
+    the try block ("The try block", below), then its
     `handcheck/<increment>.hc` scenario, with one `check` per thing to
     verify, run with `make handcheck PR=<n>`, and what to look at in the
     report; `- [ ]` boxes for what still needs eyes (a layout on the
@@ -809,6 +819,37 @@ they are what they are, and other guides point here:
   What this PR does, with a blank line between them. `/maintain` reads
   `## Deferred`, and the user reads `## Decided for you` before the
   merge.
+- **The try block**, the same in the description and in the message that
+  says the PR is ready, has four parts and nothing else:
+
+  ````markdown
+  You can send several files in one message.
+
+  ```sh
+  make try PR=816
+  ```
+
+  | Press | You should see |
+  |---|---|
+  | Drop both files of the folder `make try` printed on the tab | `attach notes.txt (32 B)? y/N` at the bottom |
+  | **`y`** | **a row each for `picture.png` and `notes.txt`, above the input** |
+  | `look at these`, `Enter` | one message with your text and both files |
+
+  To close it: `make try-close PR=816`
+  ````
+
+  - The first line says what changed, as the user sees it.
+  - The table has at most 5 rows, one thing to do in each (a key, a typed
+    line, a drop), starting from the screen `make try` leaves. The row
+    that shows the change is in bold.
+  - `You should see` names the exact text on the screen, copied from a
+    run's screen (the hand-check report's, or the try tab's), never from
+    memory or the code.
+  - Build, commit and server details, caveats and what the tab can't show
+    stay out: they go below the block.
+  - When no setup can show the change (step 4), the first line says that
+    too, and `make handcheck PR=<n>`, with what to look at in its report,
+    takes the table's place: never steps that prove nothing.
 - No session URLs, no claude.ai artifact links, no § in prose.
 - Write the description to a file in the scratchpad, never in the
   worktree.
@@ -900,23 +941,22 @@ they are what they are, and other guides point here:
 - When CI is green and the PR changes what the UI shows, open a tab for
   the user to try it in, unasked, when this session runs in rex:
   `make try PR=<n>` in the worktree (handcheck/README.md, "Trying a pull
-  request yourself"). When neither the PR's `handcheck/try-*.hc` nor
-  `handcheck/try.hc` leaves the app where the change shows, write a setup
-  in the scratchpad and pass it as `HC=<file>`. If it fails, say so and go on:
-  it never holds the PR up.
-- When CI is green, tell the user the PR is ready (with a try tab: its
-  name, and at most 5 short steps, what to press and what to see): they
-  accept it by
-  turning on auto-merge, or merge it. Then watch for the merge in the
-  background (also when the CI watch ended on a conflict). Only the PR
-  that merges next is brought up to date with main (CONTRIBUTING.md,
-  "Pull requests and CI", has the rule); `next_pr.py` says which that is
-  and what this session does (its docstring lists the words). The loop
-  updates the next PR when it is behind, whichever session's it is, and
-  listens to it while it waits, so that its merge wakes the loop.
-  Nothing tells the loop that the user accepted a PR, so it reads again
-  every 2 minutes. The script runs from the main checkout, which this
-  skill is read from too:
+  request yourself"). Check that the try block's first row can start from its
+  screen, and correct the block in the description if not. After pressing
+  keys in it, run `make try PR=<n>` again, so that the user gets it as the
+  block expects. If it fails, say so and go on: it never holds the PR up.
+- When CI is green, tell the user the PR is ready (one that changes what the
+  UI shows: with the try block of its description, and the tab's name when one
+  is open): they accept it by turning on auto-merge, or merge it. Then watch
+  for the merge in the background (also when the CI watch ended on a
+  conflict). Only the PR that merges next is brought up to date with main
+  (CONTRIBUTING.md, "Pull requests and CI", has the rule); `next_pr.py` says
+  which that is and what this session does (its docstring lists the words).
+  The loop updates the next PR when it is behind, whichever session's it is,
+  and listens to it while it waits, so that its merge wakes the loop. Nothing
+  tells the loop that the user accepted a PR, so it reads again every 2
+  minutes. The script runs from the main checkout, which this skill is read
+  from too:
 
   ```sh
   n=<n>; skip=; ev=com.github.pull_request; bad=0

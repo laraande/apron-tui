@@ -145,7 +145,8 @@ below says what ran and what it found. The maintainer checks:
    does, when you are done reading.
    To use the change yourself, `make try PR=<n>` leaves it running in a
    rex window, set up (handcheck/README.md, "Trying a pull request
-   yourself"); `make try-close PR=<n>` ends it.
+   yourself"), and a UI change's description has a short table of what
+   to press and what you should see; `make try-close PR=<n>` ends it.
 5. **CI is green**: `ci-ok` and `codeql-ok` are required. A docs-only PR
    runs archtest alone, and a planning-file PR archtest and the tests
    that read its files (CONTRIBUTING.md, "Pull requests and CI"); that
