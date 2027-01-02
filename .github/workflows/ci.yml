@@ -36,8 +36,8 @@ jobs:
   # docs-coupled.txt gives the commands of the tests that read it) runs the
   # docs job alone; everything else runs test, lint, hooktest, vulncheck and
   # build. The ruleset requires ci-ok, which passes when every job of the
-  # chosen path passed: a matrix job skipped by its `if` reports its
-  # unexpanded name (`test (${{ matrix.os }})`), so the named jobs cannot be
+  # chosen path passed: a matrix job skipped by its `if` reports its name
+  # unexpanded, with `${{ matrix.os }}` in it, so the named jobs cannot be
   # required.
   changes:
     runs-on: ubuntu-latest
@@ -185,9 +185,11 @@ jobs:
         parts: ${{ github.event_name == 'pull_request' && fromJSON('[""]') || fromJSON('["0", "1 2", "3 4 5"]') }}
         include: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && fromJSON('[{"os":"macos-latest","parts":"0 1 2 3 4 5"}]') || fromJSON('[]') }}
     runs-on: ${{ matrix.os }}
-    # Above go test's -timeout below, which starts with each package's tests,
-    # so that Go normally stops a hung test first and prints where it hung.
-    # On a pull request the job takes under 4 minutes.
+    # Above go test's -timeout (below; with -race, in racetest.py), which
+    # starts with each package's tests, so that Go normally stops a hung test
+    # first and prints where it hung. Not always on macOS: its one job runs six
+    # go test commands two at a time, so hung tests in several of them can
+    # reach this limit. On a pull request the job takes under 4 minutes.
     timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 60 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -224,10 +226,10 @@ jobs:
         if: matrix.parts == ''
         run: go test -timeout=20m ./...
       - name: go test -race, the job's parts
-        # racetest.py gives each go test 20 minutes, where Go's default is 10:
-        # internal/client takes 6 to 9.5 on most runners and was stopped at 10
-        # on a slow one (#683). internal/ui in one go passed 20 on 2027-01-01,
-        # so its parts run on two runners.
+        # racetest.py gives each package's tests 20 minutes, where Go's default
+        # is 10: internal/client takes 6 to 9.5 on most runners and was stopped
+        # at 10 on a slow one (#683). internal/ui in one go passed 20 on
+        # 2027-01-01, so on Linux its parts run on two runners.
         if: matrix.parts != ''
         run: python3 -I -B .claude/scripts/racetest.py ${{ matrix.parts }}
 

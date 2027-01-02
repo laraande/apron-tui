@@ -5,8 +5,8 @@ side (make check), or only the parts named (CI).
 Usage: racetest.py [<part> ...]
 Part 0 is every package but internal/ui; 1 and up are internal/ui's parts, in
 the order of ui_flags. With none named, all run. CI's test job (ci.yml) spreads
-them over several runners: in one go, internal/ui's tests passed 20 minutes
-there (2027-01-01).
+them over several runners for each Linux system (on macOS one runs them all): in
+one go, internal/ui's tests passed 20 minutes there (2027-01-01).
 
 internal/ui's tests run one after another, and with -race they took about 400 s
 where no other package took 180 (2026-12-30). So go test runs once for the other
@@ -41,8 +41,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import hooktest
 
-# For each go test command, so for each part: CI's runners take several times as
-# long as a Mac, and ci.yml's test job has a limit above it.
+# The limit is for each package's tests, so for each of internal/ui's parts: CI's
+# runners take several times as long as a Mac, and ci.yml's test job has a limit
+# above it.
 GO_TEST = ["go", "test", "-race", "-timeout=20m"]
 UI = "/internal/ui"
 # Endings of test names, balanced by time: measured 2026-12-30 with -race,

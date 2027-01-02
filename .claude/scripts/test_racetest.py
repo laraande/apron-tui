@@ -259,6 +259,15 @@ class WorkflowTest(unittest.TestCase):
         self.assertIsNotNone(m)
         self.assertEqual([(j["os"], j["parts"].split()) for j in json.loads(m.group(1))], [("macos-latest", self.every)])
 
+    def test_one_job_for_each_system_runs_gofmt_tidy_and_vet(self):
+        # Those steps run where the parts start with 0.
+        steps = re.findall(r"^        if: (matrix\.parts == ''.*)$", self.job, re.M)
+        self.assertEqual(steps, ["matrix.parts == '' || startsWith(matrix.parts, '0')"] * 3 + ["matrix.parts == ''"])
+        linux = re.search(r"^        parts: .* \|\| fromJSON\('(\[.*\])'\) \}\}$", self.job, re.M)
+        macos = re.search(r"^        include: .*fromJSON\('(\[\{.*\}\])'\)", self.job, re.M)
+        self.assertEqual(sum(p.startswith("0") for p in json.loads(linux.group(1))), 1)
+        self.assertTrue(all(j["parts"].startswith("0") for j in json.loads(macos.group(1))))
+
     def test_the_parts_reach_the_script(self):
         self.assertIn("run: python3 -I -B .claude/scripts/racetest.py ${{ matrix.parts }}\n", self.job)
 
