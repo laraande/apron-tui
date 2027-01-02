@@ -502,8 +502,10 @@ type Shell struct {
 	// termLinks is the ids of the terminal links drawn (termlinks.go).
 	termLinks termLinks
 	// messageBuilds counts renderMessage's runs, each of which cleans the
-	// message's file cards whole (tests bound the work).
+	// message's cards whole (tests bound the work).
 	messageBuilds int
+	// rowBuilds counts the items whose rows were made (itemRows).
+	rowBuilds int
 	// filesWalked counts the files with a preview looked at past a
 	// message's first ten (tests bound the work).
 	filesWalked int

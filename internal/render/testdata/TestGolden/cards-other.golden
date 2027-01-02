@@ -1,0 +1,72 @@
+── color, width 44 ─────────────────────────
+[2m▏ [mcards for the rest
+[2m▏ [m[2m▤ [m[1mDeploys, …[m[2m  status.chat.example[m[2m  o: link[m
+[2m▏ [m  [2mTwelve deploys, one rolled back[m
+[2m▏ [m[2m▤ [m[1mactions[m
+[2m▏ [m  [2mType /join #1724803950000 to accept.[m
+[2m▏ [m[2m▤ [m[1mmake test[m[2m  terminal[m[2m  o: link[m
+[2m▏ [m  [2mTerminal output. Open it to watch.[m
+[2m▏ [m[2m▤ [m[1mLunch on Friday?[m[2m  vote.example[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mBuild 12[m[2m  iframe[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mBuild 12[m[2m  ci.example[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mBuild 12[m
+── NO_COLOR, width 44 ──────────────────────
+[2m▏ [mcards for the rest
+[2m▏ [m[2m▤ [m[1mDeploys, …[m[2m  status.chat.example[m[2m  o: link[m
+[2m▏ [m  [2mTwelve deploys, one rolled back[m
+[2m▏ [m[2m▤ [m[1mactions[m
+[2m▏ [m  [2mType /join #1724803950000 to accept.[m
+[2m▏ [m[2m▤ [m[1mmake test[m[2m  terminal[m[2m  o: link[m
+[2m▏ [m  [2mTerminal output. Open it to watch.[m
+[2m▏ [m[2m▤ [m[1mLunch on Friday?[m[2m  vote.example[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mBuild 12[m[2m  iframe[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mBuild 12[m[2m  ci.example[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mBuild 12[m
+── ascii, NO_COLOR, width 44 ───────────────
+[2m: [mcards for the rest
+[2m: [m[2m[card] [m[1mDe...[m[2m  status.chat.example[m[2m  o: link[m
+[2m: [m  [2mTwelve deploys, one rolled back[m
+[2m: [m[2m[card] [m[1mactions[m
+[2m: [m  [2mType /join #1724803950000 to accept.[m
+[2m: [m[2m[card] [m[1mmake test[m[2m  terminal[m[2m  o: link[m
+[2m: [m  [2mTerminal output. Open it to watch.[m
+[2m: [m[2m[card] [m[1mLunch on ...[m[2m  vote.example[m[2m  o: link[m
+[2m: [m[2m[card] [m[1mBuild 12[m[2m  iframe[m[2m  o: link[m
+[2m: [m[2m[card] [m[1mBuild 12[m[2m  ci.example[m[2m  o: link[m
+[2m: [m[2m[card] [m[1mBuild 12[m
+── color, width 72 ─────────────────────────────────────────────────────
+[2m▏ [mcards for the rest
+[2m▏ [m[2m▤ [m[1mDeploys, last 24 h[m[2m  status.chat.example[m[2m  o: link[m
+[2m▏ [m  [2mTwelve deploys, one rolled back[m
+[2m▏ [m[2m▤ [m[1mactions[m
+[2m▏ [m  [2mType /join #1724803950000 to accept.[m
+[2m▏ [m[2m▤ [m[1mmake test[m[2m  terminal[m[2m  o: link[m
+[2m▏ [m  [2mTerminal output. Open it to watch.[m
+[2m▏ [m[2m▤ [m[1mLunch on Friday?[m[2m  poll[m[2m  vote.example[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mBuild 12[m[2m  iframe[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mBuild 12[m[2m  ci.example[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mBuild 12[m
+── NO_COLOR, width 72 ──────────────────────────────────────────────────
+[2m▏ [mcards for the rest
+[2m▏ [m[2m▤ [m[1mDeploys, last 24 h[m[2m  status.chat.example[m[2m  o: link[m
+[2m▏ [m  [2mTwelve deploys, one rolled back[m
+[2m▏ [m[2m▤ [m[1mactions[m
+[2m▏ [m  [2mType /join #1724803950000 to accept.[m
+[2m▏ [m[2m▤ [m[1mmake test[m[2m  terminal[m[2m  o: link[m
+[2m▏ [m  [2mTerminal output. Open it to watch.[m
+[2m▏ [m[2m▤ [m[1mLunch on Friday?[m[2m  poll[m[2m  vote.example[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mBuild 12[m[2m  iframe[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mBuild 12[m[2m  ci.example[m[2m  o: link[m
+[2m▏ [m[2m▤ [m[1mBuild 12[m
+── ascii, NO_COLOR, width 72 ───────────────────────────────────────────
+[2m: [mcards for the rest
+[2m: [m[2m[card] [m[1mDeploys, last 24 h[m[2m  status.chat.example[m[2m  o: link[m
+[2m: [m  [2mTwelve deploys, one rolled back[m
+[2m: [m[2m[card] [m[1mactions[m
+[2m: [m  [2mType /join #1724803950000 to accept.[m
+[2m: [m[2m[card] [m[1mmake test[m[2m  terminal[m[2m  o: link[m
+[2m: [m  [2mTerminal output. Open it to watch.[m
+[2m: [m[2m[card] [m[1mLunch on Friday?[m[2m  poll[m[2m  vote.example[m[2m  o: link[m
+[2m: [m[2m[card] [m[1mBuild 12[m[2m  iframe[m[2m  o: link[m
+[2m: [m[2m[card] [m[1mBuild 12[m[2m  ci.example[m[2m  o: link[m
+[2m: [m[2m[card] [m[1mBuild 12[m

@@ -18,9 +18,9 @@
   the phone; decide it with the mockup. The user chose this over a
   different gutter mark on each message's first line, or its time at
   the end of that line (2026-12-09). The change is in the pane's layout:
-  `layoutItems` adds the row and `itemRows` counts it, since
-  `layoutStart` and `layoutAround` (selection mode's scrolling) size
-  their windows from `itemRows`.
+  `itemRows` makes the row, with the other rows of its item;
+  `layoutStart` and `layoutAround` (selection mode's scrolling) count
+  the rows it made, and `layoutItems` draws the same ones.
 - **Why later:** a UX improvement found in use, after the M2.2d mockup
   chose no gap; the M2.3 slices it waited for are done (#149), so it
   waits for the user to pick when. Mockup first, as a new file
@@ -28,9 +28,8 @@
 - **Done when:** the messages of a group are a blank row apart, without
   the gutter, in the pane and selection goldens (phone width included),
   with one golden holding a two-paragraph message beside two messages of
-  one group; a test checks that `itemRows` matches the rows `layoutItems`
-  adds for each item, inside a group too (and with the compact setting
-  on and off, if chosen); DESIGN §8.1 says so; and the setting, if
-  chosen, is in `config.toml`, docs/CONFIGURATION.md, the
-  Preferences overlay and the
-  starter `config.toml` (DESIGN §8.14).
+  one group; `TestLayoutCountsWhatItDraws` has a group of several
+  messages (and the compact setting on and off, if chosen); DESIGN §8.1
+  says so; and the setting, if chosen, is in `config.toml`,
+  docs/CONFIGURATION.md, the Preferences overlay and the starter
+  `config.toml` (DESIGN §8.14).

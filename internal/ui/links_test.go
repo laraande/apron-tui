@@ -101,7 +101,9 @@ func TestLinksUploads(t *testing.T) {
 		map[string]any{"kind": "mystery", "url": "https://no.example/3"},
 		file("in.png", "https://f.example/in-text"),
 		file("", "https://f.example/untitled")))
-	want := []string{"https://a.example/", "https://f.example/in-text (in.png)", "https://f.example/notes (notes.txt)", "https://f.example/untitled"}
+	// M4.6a, B12: every embed but an `append` has its address listed.
+	want := []string{"https://a.example/", "https://f.example/in-text (in.png)", "https://f.example/notes (notes.txt)",
+		"https://no.example/1", "https://no.example/3", "https://f.example/untitled"}
 	if got := listed(m); !slices.Equal(got, want) {
 		t.Errorf("got %q", got)
 	}

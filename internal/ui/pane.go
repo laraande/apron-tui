@@ -229,7 +229,8 @@ type paneBody struct {
 	// quotes are the linked messages the text draws with a label, the
 	// first three (M3.10m, B5).
 	quotes []quoteRef
-	// cards are the file cards' rows in lines (M3.12c2).
+	// cards are the rows in lines of every card, a file's or another embed's
+	// (M3.12c2; M4.6a, B15).
 	cards []render.CardSpan
 }
 
@@ -243,6 +244,7 @@ type bodyKey struct {
 	width    int
 	ascii    bool
 	noColor  bool
+	grapheme bool        // Shell.grapheme: cards' titles (standInTitle)
 	reply    store.LogID // the target's log_id; 0 for none held
 	replyDel bool
 	// replyAuthor is the quote's author as shown: a rename, or a name
@@ -652,7 +654,7 @@ const (
 	partDay                   // a day separator: a tap does nothing
 	partHeader                // the author and time
 	partQuote                 // a reply's ↪ quote line
-	partBody                  // the text, file cards, labels, "(edited)", link quotes
+	partBody                  // the text, cards, labels, "(edited)", link quotes
 	partReactions             // the reactions row
 	partNewer                 // "↓ N newer messages · G": acts as G
 	partLocal                 // a state row (states.go)
@@ -686,7 +688,10 @@ type paneLayout struct {
 	width int
 	day   string // today's date: the day separators name it
 	opts  Options
-	need  int // the rows it was asked for; -1 for a window (layoutAround)
+	// grapheme is Shell.grapheme, which the titles of cards depend on
+	// (standInTitle).
+	grapheme bool
+	need     int // the rows it was asked for; -1 for a window (layoutAround)
 	// start and end are the window: the items from start up to end.
 	start, end int
 	rows       []prow
@@ -700,7 +705,7 @@ type paneLayout struct {
 // latest items.
 func (m *Shell) fresh(c *paneLayout, p *paneData, w int) bool {
 	return c != nil && c.ref == m.cur && c.p == p && c.rev == p.rev && c.width == w &&
-		c.day == m.clock().In(m.zone()).Format(time.DateOnly) && c.opts == m.opts
+		c.day == m.clock().In(m.zone()).Format(time.DateOnly) && c.opts == m.opts && c.grapheme == m.grapheme
 }
 
 // layoutPane is the current room's pane, built from its latest view; nil
@@ -739,8 +744,10 @@ func (m *Shell) layout(w, need int) *paneLayout {
 	if c := m.lay; m.fresh(c, p, w) && c.end == len(p.items) && c.need >= need {
 		return c
 	}
+	now := m.clock() // before any row is made (layoutItems)
 	newDay, head := m.groups(p)
-	c := m.layoutItems(p, w, m.layoutStart(p, w, need, newDay, head), len(p.items), newDay, head)
+	made := make([][]prow, len(p.items))
+	c := m.layoutItems(p, w, m.layoutStart(p, w, need, newDay, head, made), len(p.items), newDay, head, made, now)
 	c.need = need
 	return c
 }
@@ -755,122 +762,154 @@ func (m *Shell) layoutAround(w, k, above, below int) *paneLayout {
 	if p == nil || k < 0 || k >= len(p.items) {
 		return &paneLayout{}
 	}
+	now := m.clock() // before any row is made (layoutItems)
 	newDay, head := m.groups(p)
 	start, rows := k, 0
+	made := make([][]prow, len(p.items))
 	for start > 0 && rows < above {
 		start--
-		rows += m.itemRows(p, w, start, newDay, head)
+		made[start] = m.itemRows(p, w, start, newDay, head)
+		rows += len(made[start])
 	}
 	end := k
 	for rows = 0; end < len(p.items) && rows < below; end++ {
-		rows += m.itemRows(p, w, end, newDay, head)
+		made[end] = m.itemRows(p, w, end, newDay, head)
+		rows += len(made[end])
 	}
-	c := m.layoutItems(p, w, start, end, newDay, head)
+	c := m.layoutItems(p, w, start, end, newDay, head, made, now)
 	c.need = -1
 	return c
 }
 
-// layoutItems lays out items start up to end, and caches the layout.
-func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool) *paneLayout {
-	now := m.clock()
-	c := &paneLayout{ref: m.cur, p: p, rev: p.rev, width: w, day: now.In(m.zone()).Format(time.DateOnly), opts: m.opts, start: start, end: end}
+// layoutItems lays out items start up to end, and caches the layout. made
+// holds the rows of the items whose rows were made already, to count them
+// (M4.6a, B1), indexed as p.items; nil for none. now is the clock as read
+// before the first of them was made: a layout that runs across midnight then
+// counts as the old day's, and is made again (fresh).
+func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool, made [][]prow, now time.Time) *paneLayout {
+	c := &paneLayout{ref: m.cur, p: p, rev: p.rev, width: w, day: now.In(m.zone()).Format(time.DateOnly), opts: m.opts, grapheme: m.grapheme, start: start, end: end}
 	m.lay = c
 	c.first, c.last = make([]int, len(p.items)), make([]int, len(p.items))
 	for k := range p.items {
 		c.first[k], c.last[k] = -1, -1
 	}
-	add := func(l line, k int, pt part) { c.rows = append(c.rows, prow{l: l.fit(w), item: k, part: pt}) }
 	for k := start; k < end; k++ {
-		it := &p.items[k]
-		if it.block() {
-			// A state row (states.go), an outbox row (outbox.go) or a
-			// write's (uploadrow.go, uploadfail.go): a blank row above, then the row; one
-			// under its message has none (M3.5a2, B10).
-			if k > 0 && !it.under() {
-				add(nil, -1, partNone)
-			}
-			c.first[k] = len(c.rows)
-			if it.write != nil {
-				add(m.uploadRowLine(it.write, w), k, partLocal) // M4.2a3, B1
-			} else if it.lost != nil {
-				for _, l := range m.failLines(p, it.lost, w) {
-					add(l, k, partLocal) // M4.2a7, B3: marked as a state row
-				}
-			} else if it.out != nil {
-				for _, l := range m.outLines(p, it, w) {
-					add(l, k, partOut)
-				}
-			} else if it.echo != nil {
-				for _, l := range m.echoLines(it, w) {
-					add(l, k, partLocal)
-				}
-			} else {
-				for _, l := range m.localLines(it, w) {
-					add(l, k, partLocal)
-				}
-			}
-			c.last[k] = len(c.rows) - 1
-			continue
+		var rows []prow
+		if made != nil {
+			rows = made[k]
 		}
-		at := it.at.In(m.zone())
-		if newDay[k] {
-			if k > 0 {
-				add(nil, -1, partNone)
-			}
-			add(m.daySep(at, now, w), -1, partDay)
+		if rows == nil {
+			rows = m.itemRows(p, w, k, newDay, head)
 		}
-		switch {
-		case k == p.divK:
-			// The divider: a blank row, then the rule; a header follows.
-			add(nil, -1, partNone)
-			add(m.divider(w), -1, partDivider)
-		case head[k] && !newDay[k]:
-			add(nil, -1, partNone)
+		lead := slices.IndexFunc(rows, func(r prow) bool { return !r.above() })
+		if lead < 0 {
+			lead = len(rows)
 		}
-		c.first[k] = len(c.rows)
-		if head[k] {
-			l := m.itemHeader(p, it, at)
-			if !it.sys && l.width() > w {
-				l[0].text = p.authorIn(it.m.From, w, l[1:].width(), m.glyphs().ell)
-			}
-			add(l, k, partHeader)
-		}
-		lines, hidden := m.foldBody(p, it, w)
-		addrs := p.bodies[it.key].addrs // foldBody rendered the body
-		under := m.cardRows(p, it, w, len(lines))
-		cards := p.bodies[it.key].cards // by Start, as drawn
-		for j, rl := range lines {
-			pt := partBody
-			if j < it.quoteRows() {
-				pt = partQuote
-			}
-			add(fromRender(rl, m.opts.NoColor, addrs), k, pt)
-			c.rows[len(c.rows)-1].file = under.card(j)
-			if len(cards) > 0 && cards[0].Start == j {
-				c.rows[len(c.rows)-1].hint, cards = cards[0], cards[1:]
-			}
-			// M3.12c2, B13: a preview stands under its whole card.
-			for _, r := range under.after(j) {
-				add(r.l, k, partBody)
-				c.rows[len(c.rows)-1].file = r.file
-			}
-		}
-		if hidden > 0 {
-			add(m.foldRow(hidden), k, partBody) // B2: a body row for taps
-		}
-		// M3.10m, B3: body rows for taps too.
-		for _, r := range m.linkQuotes(p, it, w) {
-			add(r.l, k, partBody)
-			c.rows[len(c.rows)-1].quote = r.quote
-		}
-		if !it.notice && !it.row.Msg.Deleted {
-			for _, rl := range render.Reactions(reactions(it, p.you()), it.row.NotKept, m.renderOpts(w)) {
-				add(fromRender(rl, m.opts.NoColor, nil), k, partReactions)
-			}
-		}
+		c.first[k] = len(c.rows) + lead
+		c.rows = append(c.rows, rows...)
 		c.last[k] = len(c.rows) - 1
 	}
 	return c
+}
+
+// above reports a row that stands above its item's first row: a blank row,
+// the day or the divider.
+func (r prow) above() bool { return r.item < 0 || r.part == partDay || r.part == partDivider }
+
+// itemRows are the rows of item k at width w: its blank row, day and
+// divider, then its header, body, link quotes and reactions, or the rows of
+// a state, outbox or write's row. It is the one place they are made, so
+// what is counted is what is drawn (M4.6a, B1). They don't depend on the
+// window of the layout. Never nil.
+func (m *Shell) itemRows(p *paneData, w, k int, newDay, head []bool) []prow {
+	m.rowBuilds++
+	rows := []prow{}
+	add := func(l line, k int, pt part) { rows = append(rows, prow{l: l.fit(w), item: k, part: pt}) }
+	it := &p.items[k]
+	if it.block() {
+		// A state row (states.go), an outbox row (outbox.go) or a
+		// write's (uploadrow.go, uploadfail.go): a blank row above, then the row; one
+		// under its message has none (M3.5a2, B10).
+		if k > 0 && !it.under() {
+			add(nil, -1, partNone)
+		}
+		if it.write != nil {
+			add(m.uploadRowLine(it.write, w), k, partLocal) // M4.2a3, B1
+		} else if it.lost != nil {
+			for _, l := range m.failLines(p, it.lost, w) {
+				add(l, k, partLocal) // M4.2a7, B3: marked as a state row
+			}
+		} else if it.out != nil {
+			for _, l := range m.outLines(p, it, w) {
+				add(l, k, partOut)
+			}
+		} else if it.echo != nil {
+			for _, l := range m.echoLines(it, w) {
+				add(l, k, partLocal)
+			}
+		} else {
+			for _, l := range m.localLines(it, w) {
+				add(l, k, partLocal)
+			}
+		}
+		return rows
+	}
+	at := it.at.In(m.zone())
+	if newDay[k] {
+		if k > 0 {
+			add(nil, -1, partNone)
+		}
+		add(m.daySep(at, m.clock(), w), -1, partDay)
+	}
+	switch {
+	case k == p.divK:
+		// The divider: a blank row, then the rule; a header follows.
+		add(nil, -1, partNone)
+		add(m.divider(w), -1, partDivider)
+	case head[k] && !newDay[k]:
+		add(nil, -1, partNone)
+	}
+	if head[k] {
+		l := m.itemHeader(p, it, at)
+		if !it.sys && l.width() > w {
+			l[0].text = p.authorIn(it.m.From, w, l[1:].width(), m.glyphs().ell)
+		}
+		add(l, k, partHeader)
+	}
+	lines, hidden := m.foldBody(p, it, w)
+	addrs := p.bodies[it.key].addrs // foldBody rendered the body
+	under := m.cardRows(p, it, w, len(lines))
+	cards := p.bodies[it.key].cards // by Start, as drawn
+	for j, rl := range lines {
+		pt := partBody
+		if j < it.quoteRows() {
+			pt = partQuote
+		}
+		add(fromRender(rl, m.opts.NoColor, addrs), k, pt)
+		rows[len(rows)-1].file = under.card(j)
+		if len(cards) > 0 && cards[0].Start == j {
+			rows[len(rows)-1].hint, cards = cards[0], cards[1:]
+		}
+		// M3.12c2, B13: a preview stands under its whole card.
+		for _, r := range under.after(j) {
+			add(r.l, k, partBody)
+			rows[len(rows)-1].file = r.file
+		}
+	}
+	if hidden > 0 {
+		add(m.foldRow(hidden), k, partBody) // B2: a body row for taps
+	}
+	// M3.10m, B3: body rows for taps too.
+	for _, r := range m.linkQuotes(p, it, w) {
+		add(r.l, k, partBody)
+		rows[len(rows)-1].quote = r.quote
+	}
+	if !it.notice && !it.row.Msg.Deleted {
+		for _, rl := range render.Reactions(reactions(it, p.you()), it.row.NotKept, m.renderOpts(w)) {
+			add(fromRender(rl, m.opts.NoColor, nil), k, partReactions)
+		}
+	}
+	return rows
 }
 
 // groups says which items start a day (a separator before them) and
@@ -911,57 +950,13 @@ func (m *Shell) groups(p *paneData) (newDay, head []bool) {
 	return newDay, head
 }
 
-// itemRows is how many rows layoutItems adds for item k: its separator or
-// blank row, header, body, and reactions (found by the re-check of the
-// M2.2d2 fixes: an estimate stopped short).
-func (m *Shell) itemRows(p *paneData, w, k int, newDay, head []bool) int {
-	it := &p.items[k]
-	if it.block() {
-		var rows int
-		if it.write != nil {
-			rows = 1
-		} else if it.lost != nil {
-			rows = len(m.failLines(p, it.lost, w))
-		} else if it.out != nil {
-			rows = len(m.outLines(p, it, w))
-		} else if it.echo != nil {
-			rows = len(m.echoLines(it, w))
-		} else {
-			rows = len(m.localLines(it, w))
-		}
-		if k > 0 && !it.under() {
-			rows++ // the blank row above
-		}
-		return rows
-	}
-	lines, hidden := m.foldBody(p, it, w)
-	rows := len(lines) + b2i(hidden > 0) // the marker row
-	rows += m.linkQuoteRows(p, it, w)
-	rows += m.cardRows(p, it, w, len(lines)).count()
-	if !it.notice && !it.row.Msg.Deleted {
-		rows += len(render.Reactions(reactions(it, p.you()), it.row.NotKept, m.renderOpts(w)))
-	}
-	if head[k] {
-		rows++ // the header
-	}
-	if newDay[k] {
-		rows += 1 + b2i(k > 0) // the separator, after a blank row
-	}
-	switch {
-	case k == p.divK:
-		rows += 2 // a blank row and the divider
-	case head[k] && !newDay[k]:
-		rows++ // a blank row
-	}
-	return rows
-}
-
 // layoutStart is the oldest item the layout needs for need rows of items,
-// counted back from the newest.
-func (m *Shell) layoutStart(p *paneData, w, need int, newDay, head []bool) int {
+// counted back from the newest. It puts the rows it made into made.
+func (m *Shell) layoutStart(p *paneData, w, need int, newDay, head []bool, made [][]prow) int {
 	rows := 0
 	for k := len(p.items) - 1; k >= 0; k-- {
-		rows += m.itemRows(p, w, k, newDay, head)
+		made[k] = m.itemRows(p, w, k, newDay, head)
+		rows += len(made[k])
 		if rows >= need {
 			return k
 		}
@@ -1030,7 +1025,7 @@ func (m *Shell) body(p *paneData, it *item, w int) []render.Line {
 
 // bodyKey is what an item's body at width w depends on.
 func (m *Shell) bodyKey(p *paneData, it *item, w int) bodyKey {
-	key := bodyKey{log: it.log, deleted: it.row.Msg.Deleted, width: w, ascii: m.opts.ASCII, noColor: m.opts.NoColor}
+	key := bodyKey{log: it.log, deleted: it.row.Msg.Deleted, width: w, ascii: m.opts.ASCII, noColor: m.opts.NoColor, grapheme: m.grapheme}
 	if r := it.row.Reply; r != nil {
 		key.reply, key.replyDel = r.Log, r.Deleted
 		if it.target != nil {
@@ -1056,13 +1051,20 @@ func (m *Shell) bodyKey(p *paneData, it *item, w int) bodyKey {
 
 // renderMessage is what render needs of an item: the text and its format
 // (N76: markdown only for "markdown"), the reply target, "(edited)" (N7),
-// a tombstone, the notice style, and the embeds' labels and file cards.
+// a tombstone, the notice style, and the embeds' labels and cards.
 func (m *Shell) renderMessage(p *paneData, it *item) render.Message {
 	m.messageBuilds++
 	rm := render.Message{Notice: it.sys, Deleted: it.row.Msg.Deleted}
 	if it.notice || !rm.Deleted {
 		rm.Text, rm.Markdown = bodyText(it.m.Body)
 		rm.Labels, rm.Cards = embedRows(it.m.Body)
+		if !m.grapheme {
+			for i := range rm.Cards {
+				if c := &rm.Cards[i]; c.Other {
+					c.Title = standInTitle(c.Title)
+				}
+			}
+		}
 		rm.Mentions = m.textMentions(p, it)
 		rm.Edited = !it.notice && client.Edited(it.m)
 	}

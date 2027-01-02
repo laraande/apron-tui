@@ -1467,7 +1467,7 @@ func TestUploadRowHeights(t *testing.T) {
 		c := m.layout(pw, 1000)
 		rows := 0
 		for k := range p.items {
-			rows += m.itemRows(p, pw, k, newDay, head)
+			rows += len(m.itemRows(p, pw, k, newDay, head))
 		}
 		if rows != len(c.rows) {
 			t.Errorf("%d: %d rows counted, %d drawn", w, rows, len(c.rows))

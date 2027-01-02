@@ -533,7 +533,7 @@ func TestFoldWorkBound(t *testing.T) {
 	if len(a) < 5000 || &a[0] != &b[0] {
 		t.Errorf("the body was rendered again (%d lines)", len(a))
 	}
-	if it := m.itemRows(p, w, k, make([]bool, len(p.items)), make([]bool, len(p.items))); it != 13 {
+	if it := len(m.itemRows(p, w, k, make([]bool, len(p.items)), make([]bool, len(p.items)))); it != 13 {
 		t.Errorf("itemRows says %d, want 13 (no header, in no group)", it)
 	}
 }
@@ -545,10 +545,10 @@ func TestFoldItemRowsAgree(t *testing.T) {
 		p := m.panes[m.cur]
 		w, _ := m.paneSize()
 		newDay, head := m.groups(p)
-		c := m.layoutItems(p, w, 0, len(p.items), newDay, head)
+		c := m.layoutItems(p, w, 0, len(p.items), newDay, head, nil, m.clock())
 		total := 0
 		for k := range p.items {
-			total += m.itemRows(p, w, k, newDay, head)
+			total += len(m.itemRows(p, w, k, newDay, head))
 		}
 		if total != len(c.rows) {
 			t.Errorf("itemRows sum %d, layout %d rows", total, len(c.rows))

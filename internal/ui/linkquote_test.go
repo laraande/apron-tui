@@ -749,18 +749,11 @@ func TestLinkQuoteHeadWork(t *testing.T) {
 	})
 	tell(m, 0, daveMsg, depMsg)
 	screen(m)
-	p := m.layoutPane()
 	w, n := m.paneSize()
-	newDay, head := m.groups(p)
 	before := m.quoteHeads
-	for k := range p.items {
-		m.itemRows(p, w, k, newDay, head)
-	}
-	if m.quoteHeads != before {
-		t.Errorf("counting rows drew %d first rows", m.quoteHeads-before)
-	}
 	m.lay = nil
 	m.viewLayout(w, n)
+	// M4.6a, B1: the rows the count makes are the ones drawn.
 	if got := m.quoteHeads - before; got != 3 {
 		t.Errorf("a layout of three quotes drew %d first rows", got)
 	}
@@ -1325,10 +1318,10 @@ func TestLinkQuoteItemRows(t *testing.T) {
 	p := m.layoutPane()
 	w, _ := m.paneSize()
 	newDay, head := m.groups(p)
-	c := m.layoutItems(p, w, 0, len(p.items), newDay, head)
+	c := m.layoutItems(p, w, 0, len(p.items), newDay, head, nil, m.clock())
 	total := 0
 	for k := range p.items {
-		total += m.itemRows(p, w, k, newDay, head)
+		total += len(m.itemRows(p, w, k, newDay, head))
 	}
 	if total != len(c.rows) {
 		t.Errorf("itemRows %d, layout %d", total, len(c.rows))

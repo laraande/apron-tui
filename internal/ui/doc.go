@@ -102,9 +102,11 @@
 //  3. The pane's rows come from its layout, which is kept until something in
 //     it changes. build (pane.go) makes the items from the RoomView, the
 //     notices, the client's own notes, the ends of commands and the outbox
-//     rows; layoutItems renders those near the view, with internal/render
-//     for a message's text; paneWindow (select.go) says which rows are in
-//     view. A tap reads the same window (mouse.go).
+//     rows; itemRows is the one place that makes an item's rows, with
+//     internal/render for a message's text, called for the items near the
+//     view (layoutStart, layoutAround), and layoutItems puts them together;
+//     paneWindow (select.go) says which rows are in view. A tap reads the
+//     same window (mouse.go).
 //  4. lines draws over that the overlay of the mode on top, or of the one
 //     below a question (overlay…), then the completion popup, then a menu.
 //  5. View makes the addresses terminal links (linkFrame), places the
