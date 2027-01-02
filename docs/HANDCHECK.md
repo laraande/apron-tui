@@ -303,8 +303,9 @@ you have read.
 Pages is public, like the repository. Before a report leaves the machine:
 
 - **Exact values first**: the runner knows every sign-in code and token
-  it handled (the one in a shared file's write address too), and
-  replaces each with `…` everywhere: log, screens, error text (a failed
+  it handled (the one in the write address of a shared file or a
+  terminal embed too), and replaces each with `…` everywhere: log,
+  screens, error text (a failed
   login's error includes the client's output) and `run.json`. aprond's
   log also writes a sign-in link that carries a token, and the uploads
   folder with the home path.
