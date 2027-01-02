@@ -59,7 +59,7 @@ func (m *Shell) lookLimits(i int, f *sendfile.File) fileWords {
 // keepConverting says again that a photo is converted, where no other notice
 // stands and no question is open (B10): a key, or 10 s, would leave the bar
 // silent. A server's own notice stands too, and so does an ask about a room,
-// and, while the server that the bar shows is not live, its state.
+// /notify test's countdown or result (M4.5b, B4, B6), and, while the server that the bar shows is not live, its state.
 // The words go with the look: they have no timer, and each update says them
 // anew or drops them. Update calls it last.
 func (m *Shell) keepConverting() {
@@ -72,7 +72,7 @@ func (m *Shell) keepConverting() {
 	if s := m.barServer(); s == nil || stateText(*s) != client.Live.String() {
 		return // the connection's state shows
 	}
-	if m.confirm != nil || m.roomAsk != nil || m.barNote(m.top()) != nil {
+	if m.confirm != nil || m.roomAsk != nil || m.test.state != testNone || m.barNote(m.top()) != nil {
 		return
 	}
 	if l := m.look; l != nil && l.file == nil && m.converts(filepath.Base(l.typed)) {

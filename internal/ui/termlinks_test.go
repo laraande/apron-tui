@@ -877,7 +877,7 @@ func TestPrefsReloadTerminalLinks(t *testing.T) {
 		o.LinksOff, o.Prefs = !*val, p
 		return PrefsReload{Opts: o}
 	}
-	m := prefsShell(reloadable(next), 100, 60)
+	m := prefsShell(reloadable(next), 100, 64)
 	keys(m, "f2")
 	s := text(m)
 	mouse, links := strings.Index(s, " mouse "), strings.Index(s, "terminal_links")

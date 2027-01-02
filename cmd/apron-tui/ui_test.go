@@ -16,6 +16,7 @@ import (
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/debuglog"
+	"github.com/laraande/apron-tui/internal/notify"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/sendfile"
@@ -381,15 +382,35 @@ func TestUIOptions(t *testing.T) {
 		// The attended times (docs/DESIGN.md §4.5).
 		{"away_after = \"3s\"\nidle_after = \"2m\"\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{AwayAfter: 3 * time.Second, IdleAfter: 2 * time.Minute, Status: true}},
 		// docs/DESIGN.md §8.11: the record by default (M2.2f4), the bell
-		// when named; notify = [] turns both off; OSC 9 and 777 come with
-		// M4, and a note says so.
+		// when named; notify = [] turns both off. The banner (M4.5a):
+		// "desktop" takes the terminal's sequence, "osc777" and "osc9"
+		// force one, and neither says anything at the start (B18).
 		{"notify = [\"status\", \"bell\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Status: true, Bell: true}},
 		{"notify = [\"bell\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Bell: true}},
 		{"notify = []\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{}},
-		{"notify = [\"osc9\", \"osc777\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Note: "notify in config.toml: osc9 and osc777 not supported yet, coming in a later version; only status and bell work now"}},
+		{"notify = [\"osc9\", \"osc777\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Banner: ui.BannerOptions{Forced: notify.OSC777}}},
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "rex"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777}}},
+		{"notify = [\"desktop\", \"osc9\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "Apple_Terminal"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Forced: notify.OSC9, NoAsk: true}}},
+		// M4.5b, C12: $TMUX set wraps the banners; empty, as unset, not.
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "tmux", "TERM": "tmux-256color", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Tmux: true}}},
+		{"notify = [\"osc777\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM": "screen", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Forced: notify.OSC777, Tmux: true}}},
+		// B9: a terminal known by TERM_PROGRAM that was started from tmux only
+		// inherited $TMUX, unless TERM is tmux's or screen's.
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "rex", "TERM": "xterm-256color", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777}}},
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "ghostty", "TERM": "xterm-ghostty", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777}}},
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "WezTerm", "TERM": "xterm-256color", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777}}},
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "iTerm.app", "TERM": "xterm-256color", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC9}}},
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "rex", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777}}},
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "rex", "TERM": "tmux-256color", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777, Tmux: true}}},
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "rex", "TERM": "screen-256color", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777, Tmux: true}}},
+		// Kitty and foot set no TERM_PROGRAM; Apple's is not one known by it.
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM": "xterm-kitty", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC99, Tmux: true}}},
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM": "foot", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777, Tmux: true}}},
+		{"notify = [\"osc9\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "Apple_Terminal", "TERM": "xterm-256color", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Forced: notify.OSC9, NoAsk: true, Tmux: true}}},
+		{"notify = [\"osc9\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TMUX": ""}, ui.Options{Banner: ui.BannerOptions{Forced: notify.OSC9}}},
 		// notify_about (as the web client's "Notify me about").
 		{"notify_about = [\"joined\", \"mentions\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Status: true, NotifyAbout: client.WhyJoined | client.WhyMention}},
-		{"notify = [\"bell\", \"osc9\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Bell: true, Note: "notify in config.toml: osc9 not supported yet, coming in a later version; only status and bell work now"}},
+		{"notify = [\"bell\", \"osc9\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Bell: true, Banner: ui.BannerOptions{Forced: notify.OSC9}}},
 	} {
 		var r uiRun
 		env := uiTestEnv(t, "", tc.settings, "", tc.env, &r, nil)

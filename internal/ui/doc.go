@@ -54,7 +54,7 @@
 // blank draft is not posted; an empty one signs in where the pane says so
 // (signInTarget). A command runs here when the table's row has a run and
 // localRow does not leave it to the server; any other goes to the server
-// (serverCommand), but for the names kept back (keptBack). In a room open to
+// (serverCommand). In a room open to
 // read, peekCommand (openread.go) comes first: it refuses the commands that
 // act on that room, and most that would go to the server.
 //
@@ -279,6 +279,9 @@
 //   - unread.go: whether you attend, what is read, the unread divider.
 //   - markread.go: marking a room or a server read (the menu, /read).
 //   - bell.go: when the bell rings.
+//   - banner.go: when a banner of the desktop goes, what it says, and the
+//     terminal's name for it.
+//   - notifytest.go: /notify test, its countdown and its result.
 //   - record.go: the count of what is unread, for the terminal's program
 //     status and the window title.
 //   - notices.go: the notices of no room, on the status bar.

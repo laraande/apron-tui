@@ -74,6 +74,10 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Unread in Rex's panels](#unread-in-rexs-panels)
   - [Unread in the window title](#unread-in-the-window-title)
   - [The bell](#the-bell)
+  - [Banners](#banners)
+  - [Trying it: `/notify test`](#trying-it-notify-test)
+  - [Banners in tmux](#banners-in-tmux)
+  - [On a phone](#on-a-phone)
   - [Pausing and muting](#pausing-and-muting)
   - [Your status: `/status`](#your-status-status)
 - [Panels](#panels)
@@ -208,11 +212,15 @@ reason, `server error: <message>`, until the next connection starts.
 
 Other words can take the place of the state and the name: what came of
 something you did, for 10 seconds or until the next key, a question until you
-answer it, and `asking about #ops…` until that ask ends. While the server is
+answer it, `asking about #ops…` until that ask ends, and the countdown, then
+the result, of [`/notify test`](#trying-it-notify-test). While the server is
 live, so can the hint that unread messages above are not loaded, and
 `converting IMG_1.HEIC…` for as long as a [HEIC photo](#heic-photos) is being
 converted. If the connection is lost meanwhile, its state shows again, at most
-10 seconds after the conversion began or you pressed `Enter`.
+10 seconds after the conversion began or you pressed `Enter`. The countdown
+and the result of `/notify test` go before `asking about…`, the hint and the
+state, and before `converting…` once its first words, which are a notice, are
+gone.
 
 While others type in the room or thread you have open, the last part of the
 left side says who: `Ada is typing…`, `Ada and Bob are typing…`, or `4 people
@@ -1438,14 +1446,15 @@ Which terminals show what:
 
 In screen, pictures are always half-blocks. In tmux on the computer where
 apron-tui runs, they are too, unless `~/.tmux.conf` has `set -g
-allow-passthrough on` (tmux before 3.3 needs no line). With it, rex, kitty and
-Ghostty get kitty graphics, and any other terminal Sixel, if both it and tmux
-support that. The option lets every program in a tmux pane send to your terminal
-directly, as it could without tmux. apron-tui looks once, at the first `p` or
-`v`, or with `auto_pictures = "download"` when the first picture loads by
-itself, or with `"show"` when the first rows are kept for one, which may be
-before you press anything for it: start it again after a change, or after
-attaching tmux from another terminal.
+allow-passthrough on` (tmux before 3.3 needs no line), or `all`, which
+[banners](#banners-in-tmux) need and which serves pictures too. With it, rex,
+kitty and Ghostty get kitty graphics, and any other terminal Sixel, if both it
+and tmux support that. The option lets every program in a tmux pane send to
+your terminal directly, as it could without tmux. apron-tui looks once, at the
+first `p` or `v`, or with `auto_pictures = "download"` when the first picture
+loads by itself, or with `"show"` when the first rows are kept for one, which
+may be before you press anything for it: start it again after a change, or
+after attaching tmux from another terminal.
 
 ### Pictures that download by themselves
 
@@ -1513,9 +1522,9 @@ computer fetch and decode a file.
   was held back as `large`, or found to be on your own network, does not: its
   card says so again, and it waits for `p`.
 
-`r` in the Preferences turns it on or off at once. Turned off, the fetch that
-runs by itself is cancelled, what was loaded is freed and what you closed is
-forgotten; pictures you opened stay.
+`e` or `r` in the Preferences turns it on or off at once. Turned off, the
+fetch that runs by itself is cancelled, what was loaded is freed and what you
+closed is forgotten; pictures you opened stay.
 Where pictures can't be shown (no colors, ASCII mode), or from a `ws://`
 server on another machine, nothing loads.
 
@@ -1561,7 +1570,7 @@ key. What is above about `"download"` holds but where this says otherwise.
   is told by its address, so it then opens). The last 1,000 are remembered, in
   memory only. A sign-out, another account (a guest the server gave no token
   is one at each reconnect) and `"off"` forget them.
-- `r` in the Preferences applies a change at once: to `"download"` the
+- `e` or `r` in the Preferences applies a change at once: to `"download"` the
   pictures opened by themselves close and `p` draws those in memory at once; to
   `"off"` they are closed and freed.
 
@@ -2832,7 +2841,8 @@ keys](#other-keys)), `/refresh` (reads a room you have not joined again:
 (the [Preferences](#preferences-f2), as `F2`), `/keys` (the help, as `?` or
 `F1`), `/log` (opens the [server panel](#server-panel-f3), as `F3`), `/quit`
 (as `Ctrl+C`, with its question when messages are unsent or a file is being
-written), `/nick` ([Your name](#your-name-nick)), `/status`, `/mute` and
+written), `/notify test` ([Trying it](#trying-it-notify-test)), `/nick` ([Your
+name](#your-name-nick)), `/status`, `/mute` and
 `/unmute` ([Notifications and status](#notifications-and-status); on a server
 whose server frame lists no `status` but that takes commands, these three go to
 the server as commands instead, and a mute or status it sends back is not shown
@@ -2920,7 +2930,7 @@ Start a line with `//` to send a message that starts with `/`.
 After a sign-out or a closed session, a message, a command and `/nick` send
 nothing and keep the line: the bar says `<server> is not signed in: nothing
 sent` (`/read` says `not connected`), and a bare `/help` opens the local help.
-`/notify` comes in a later version.
+[`/notify test`](#trying-it-notify-test) runs there too.
 
 ### Sending a file: `/upload`
 
@@ -3339,16 +3349,16 @@ ends (`Ctrl+N` and `Ctrl+P` switch no room while the list is open), and
 ends the line).
 
 `Enter` runs these commands, which take no words, at once: `/keys`, `/help`,
-`/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`, `/unmute`, `/read`,
-`/read all` and `/members`. For half a second after that, `Enter` does
-nothing, so that a second press does no harm. With text after the cursor
-nothing is run. On any other command, `/leave` and `/quit` too, `Enter` puts
-the chosen name in the draft, followed by a space, and sends nothing; the list
-stays closed after the choice, so the next `Enter` sends what you chose. The
-bar says `Enter run` or `Enter choose` accordingly. With the whole name typed
-(`/quit`), `Enter` sends the line as it does with no list. Once closed with
-`Esc`, it stays closed while you go on typing that word; `Tab` opens it again
-on a word it completes; elsewhere it does nothing, but in the path of an
+`/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`, `/unmute`, `/read`, `/read
+all`, `/members` and `/notify test`. For half a second after that, `Enter` does
+nothing, so that a second press does no harm. With text after the cursor nothing
+is run. On any other command, `/leave` and `/quit` too, `Enter` puts the chosen
+name in the draft, followed by a space, and sends nothing; the list stays closed
+after the choice, so the next `Enter` sends what you chose. The bar says `Enter
+run` or `Enter choose` accordingly. With the whole name typed (`/quit`), `Enter`
+sends the line as it does with no list. Once closed with `Esc`, it stays closed
+while you go on typing that word; `Tab` opens it again on a word it completes;
+elsewhere it does nothing, but in the path of an
 [`/upload`](#sending-a-file-upload).
 
 In any of these lists, a choice that doesn't fit in what is left of the input
@@ -3394,14 +3404,13 @@ line as typed). In a short terminal, a list with room for one row leaves the
 `asking` row out while a command matches.
 
 A server command whose first word is one apron-tui always runs itself (`/keys`,
-`/log`, `/quit`, `/mouse`, `/reconnect`, `/refresh`, `/read`, `/add-server`,
-`/nick`, `/members`, `/upload`),
-`/notify` or `/set return` is not listed; `/help`, `/status`,
-`/mute`, `/unmute`, `/join`, `/create`, `/create-private`, `/thread`, `/leave`,
-`/rename`, `/topic`, `/invite` and `/remove` show once, as apron-tui's; other
-forms, such as `/set` and `/help topics`, are listed. A name with characters
-that cannot be typed safely is marked `[≈]` (`[~=]` with `--ascii`) and `Enter`
-on it inserts nothing.
+`/prefs`, `/log`, `/quit`, `/mouse`, `/reconnect`, `/refresh`, `/read`,
+`/add-server`, `/nick`, `/members`, `/upload`, `/notify`) or `/set return` is
+not listed; `/help`, `/status`, `/mute`, `/unmute`, `/join`, `/create`,
+`/create-private`, `/thread`, `/leave`, `/rename`, `/topic`, `/invite` and
+`/remove` show once, as apron-tui's; other forms, such as `/set` and
+`/help topics`, are listed. A name with characters that cannot be typed safely
+is marked `[≈]` (`[~=]` with `--ascii`) and `Enter` on it inserts nothing.
 
 `Enter` on the start of a listed name (`/emb`) puts the whole name in the
 draft and sends nothing; the name in full sends it, unless it also starts one
@@ -3556,6 +3565,120 @@ added to, ring once. It rings at most once a room in 10 seconds, and once a
 second overall. Pausing notifications, `dnd`, and mutes silence it as they do
 the record.
 
+### Banners
+
+A banner is your desktop's notification: it says who wrote, where and why,
+while you are away from apron-tui. It is off by default. Turn it on in
+`config.toml` (`e` in the Preferences, or any editor):
+
+```toml
+notify = ["status", "desktop"]
+```
+
+A banner has a title, `apron-tui · #ops`, with ` · <server>` after it when
+apron-tui lists more than one server, and one line: `Ada mentioned you`,
+`Ada replied to you`, `Private message from Ada` or `New message from Ada`.
+It never holds the text of a message. Someone is named as in the message pane:
+by their name, or as `Ada (@mallory)` when another user has the same name, or
+when it starts with `~`, `@` or `#` or could pass for something of apron-tui's.
+Someone whose name shows nothing is `@user_id`, the server itself is `~server`
+or `~room`, and a message that names no sender is from `someone`. `;`, `<` and
+`&` are left out of all names, so `R&D` shows as `RD`, and counts as the same
+name as `RD`. A `[≈]` (`[~=]` with `--ascii`) after a person's or a room's ID
+says that the ID is not quite what it seems: it looks like another person's, or
+it holds characters that are not shown.
+
+What arrived while you were disconnected says `New messages while
+disconnected`, with no name. The first messages of a room that you join or are
+added to say `New messages`, also when you were added while disconnected.
+
+It comes for what [rings the bell](#the-bell), by `notify_about`, pauses,
+`dnd` and mutes, whether or not `notify` has `"bell"`, and only while you are
+away: the terminal lost focus, or you have not used a key or the mouse for
+`idle_after`. While you use apron-tui there is none, also not for a room that
+is not on screen. A terminal that reports no focus counts as in use until
+`idle_after` has passed. None is sent while your editor or a sign-in has the
+terminal, and none for those messages afterwards, unless the terminal then
+loses focus again before apron-tui handles them. At most one goes for a room
+in 10 seconds, and one a second overall; what these limits hold back is
+dropped.
+
+`"desktop"` works in Rex, Ghostty, WezTerm and foot (OSC 777), iTerm2
+(OSC 9) and Kitty (OSC 99). apron-tui knows the terminal by its environment
+(`TERM_PROGRAM` and the like), and else, as over SSH, asks it for its name
+once. For a terminal it does not know, `"osc777"` or `"osc9"` in `notify`
+sends that sequence anyway. The Preferences' `banner` row says what is in
+use, or why it is off. A terminal may show no banner for the pane in front,
+and your system's notification settings decide whether you see one at all. In
+tmux a banner needs [settings of tmux](#banners-in-tmux).
+
+### Trying it: `/notify test`
+
+`/notify test` sends what `notify` has turned on, a banner and the bell, 5
+seconds after `Enter`, so that you can switch to another app or tab first. The
+status bar counts down (`test in 5 s: switch to another app`), and no key stops
+it; another `/notify test` starts the 5 seconds again. The banner says
+`apron-tui` and `This is a test`. It is sent while you use apron-tui too, and
+whatever is paused, muted or on `dnd`, and it takes nothing from the limits
+above. While the `/` list is open on its row, `Enter` starts it after `/notify`
+alone too; with the list closed, `/notify` alone or with other words only says
+`/notify test`.
+
+The bar then says what was sent, such as `test sent: banner (OSC 777) and
+bell`, or why nothing was, for example that your editor or a sign-in had the
+terminal when the test was due. It stays until your first key, paste, click or
+turn of the wheel that the bar shows it to, so you can come back to it later.
+Closing a refusal's box, by `Enter`, `Esc` or a tap on it, leaves it, and so
+does a click or the wheel that brings you back to the window, or comes within a
+second of that.
+
+The bar says at once, with no countdown, that there is nothing to test where
+`notify` has neither a banner nor the bell, or has `"desktop"` without the bell
+in a terminal that apron-tui does not know. The record of what is unread has no
+test. `sent` means that apron-tui wrote it to the terminal: whether the
+terminal, your system and any tmux between show it, only you can see.
+
+### Banners in tmux
+
+In tmux apron-tui wraps the banner so that tmux hands it to the terminal
+around it. The wrapping needs no setting in apron-tui, but where apron-tui does
+not know the terminal around tmux, `notify` has to name the sequence (below).
+tmux itself needs, in `~/.tmux.conf`:
+
+```
+set -g allow-passthrough all
+set -g focus-events on
+```
+
+- `allow-passthrough all` is tmux 3.4 or newer, and serves
+  [pictures](#image-previews) too. With `on`, tmux passes a banner only while
+  apron-tui's tmux window is the one that shows. tmux 3.3 has only `on`, and
+  before 3.3 nothing needs setting: with either, count on a banner only while
+  that window shows. `all` also lets programs in panes that don't show write
+  to your terminal.
+- `focus-events on` lets apron-tui see that the terminal lost focus. Without
+  it, you count as away only after `idle_after`.
+
+tmux hides the terminal around it, so `"desktop"` may not know it: apron-tui
+then has only the variables that were set where tmux was started, which in a
+tmux attached from another terminal may name the wrong one. `"osc777"` or
+`"osc9"` in `notify` names the sequence. The bell is not wrapped.
+
+Rex, Ghostty, WezTerm or iTerm2 started from a shell in tmux is not taken for
+tmux. Another terminal started that way, such as Kitty or foot, is, and shows
+no banner unless you start apron-tui there with `env -u TMUX apron-tui`.
+
+### On a phone
+
+Nothing that apron-tui writes to a terminal reaches a phone through Rex, which
+shows no notifications there. A phone is told by the server instead: sign in to
+the server's web client on the phone and allow notifications (on an iPhone,
+after adding it to the Home Screen). The server must offer push. It may push
+once every client that is connected is idle, which apron-tui says of you after
+`idle_after` without a key or the mouse, not when the terminal loses focus, so
+a phone can hear of a message that much later. `/notify test` does not reach a
+phone.
+
 ### Pausing and muting
 
 These are the server's settings, not `config.toml`'s, so they follow you to
@@ -3568,8 +3691,8 @@ that connects later is not paused. While a pause is on, the status bar says
 In the sidebar cursor (`Left` in selection mode, 60 columns or wider), `m`
 mutes the room under the cursor for 1, 2 or 8 hours or until you unmute it, or
 unmutes it; a muted room shows `🔕` (ASCII `[m]`) and is dim, and only mentions
-ring there. Muting a room mutes its threads; `m` on such a thread offers to
-unmute the room.
+ring or send a banner there. Muting a room mutes its threads; `m` on such a
+thread offers to unmute the room.
 
 Nothing changes on the screen until the server confirms it, and if it refuses
 (too many requests, too many muted rooms) the status bar says so and that
@@ -3617,8 +3740,8 @@ shown or applied either), and otherwise it says `<server> has no status.`
 `config.toml` with the value in effect, where it comes from (`config.toml`,
 `default`, the locale, `NO_COLOR`, or `/set` or `/mouse` until
 quit), what it does and the values it takes; whether the record in Rex's
-panels is on; and, for each server, what it holds: your status, notifications
-paused, muted rooms.
+panels is on, and which banner is sent; and, for each server, what it holds:
+your status, notifications paused, muted rooms.
 
 In it, `e` opens `config.toml` in your editor (`$VISUAL`, else `$EDITOR`, else
 `vi`) and applies it when the editor exits (a `Ctrl+C` there goes to the
@@ -3628,7 +3751,9 @@ init`](COMMANDS.md#apron-tui-config) does); a `config.toml` that is not a
 regular file (a named pipe, a device, a socket, a directory, or a link to one)
 starts no editor, and the notice says why; `r` reads the file again and
 applies it, after you edit it somewhere else. The settings that changed are
-marked with ✓.
+marked with ✓. While the marks show, `r` on the same file keeps them and says
+when it was applied, such as `Already applied at 16:13: auto_pictures.`
+Opening the Preferences again, or another `e`, clears them.
 
 A file that does not load changes nothing, and it says why. An editor that
 exits with an error (`:cq` in vim) applies nothing.
@@ -3707,7 +3832,9 @@ quickly cancels the reply and deletes no text. `Esc` then `↑` can arrive as
 [`y`](#copying-a-message-y), [`o`](#the-links-of-a-message-o) and the sign-in
 link to reach your clipboard,
 tmux needs `set -g set-clipboard on`. For sharp pictures it needs
-`set -g allow-passthrough on`: see [Image previews](#image-previews).
+`set -g allow-passthrough on`: see [Image previews](#image-previews). For
+banners it needs `allow-passthrough all`, which serves pictures too, and
+`focus-events on`: see [Banners in tmux](#banners-in-tmux).
 
 ### zellij
 

@@ -152,6 +152,9 @@ func FuzzIdent(f *testing.F) {
 			t.Fatalf("IdentCells: %q -> %q, past 16 cells or their bytes", s, few)
 		}
 		// IdentWhole is the same with no cut.
+		if b := IdentBanner(s); strings.ContainsAny(b.String(), BannerReserved) || b.Width() > MaxIdentWidth || Ident(b.String()) != b {
+			t.Fatalf("IdentBanner(%q) = %q", s, b)
+		}
 		whole := IdentWhole(s).String()
 		checkText(t, "IdentWhole", s, whole, modeIdent)
 		if again := IdentWhole(whole).String(); again != whole {

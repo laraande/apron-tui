@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -172,6 +171,9 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 	r := msg.r
 	created := m.prefsCreated
 	m.prefsCreated = false
+	// The marks of an apply, kept only when the file is as it was (an
+	// editor's exit has cleared them already).
+	applied := m.prefsApplied
 	m.prefsApplied = nil
 	m.prefsChange = PrefsChange{}
 	// A recheck still in flight compares with the file as it was: its
@@ -195,10 +197,11 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 	m.prefsMade = false
 	was := m.opts.Prefs
 	cmd := m.applyOptions(r.Opts)
-	now := m.when(m.clock())
+	read := m.clock()
 	if p := m.opts.Prefs; p != nil && !p.ReadAt.IsZero() {
-		now = m.when(p.ReadAt)
+		read = p.ReadAt
 	}
+	now := m.when(read)
 	changed := prefsDiff(was, m.opts.Prefs)
 	quick := func() prefsNotice {
 		return prefsNotice{kind: noticeWarn, text: m.editorName() + ` returned at once. If it opens a window, set $VISUAL to a command that waits for it, such as "code -w".`}
@@ -211,8 +214,13 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 			m.prefsNotices = append(m.prefsNotices, quick())
 		}
 	case created:
-		m.prefsApplied = changed
+		m.prefsApplied, m.prefsAt = changed, read
 		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Created at " + now + " and applied: " + strings.Join(changed, ", ") + "."}}
+	case r.Same && len(applied) > 0:
+		// The edit is in effect: "nothing has changed" would read as if
+		// it were lost.
+		m.prefsApplied = applied
+		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Already applied at " + m.when(m.prefsAt) + ": " + strings.Join(applied, ", ") + "."}}
 	case r.Same && msg.quick:
 		m.prefsNotices = []prefsNotice{
 			{kind: noticeOK, text: "Read again at " + now + ": nothing has changed."},
@@ -223,12 +231,8 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 	case len(changed) == 0:
 		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Read again at " + now + ": no setting changed."}}
 	default:
-		m.prefsApplied = changed
+		m.prefsApplied, m.prefsAt = changed, read
 		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Applied at " + now + ": " + strings.Join(changed, ", ") + "."}}
-	}
-	if n := m.opts.Note; n != "" && m.opts.Prefs != nil && (was == nil || !slices.Equal(was.Notify, m.opts.Prefs.Notify)) {
-		// What notify asks for that this build cannot do yet (osc9, osc777).
-		m.prefsNotices = append(m.prefsNotices, prefsNotice{kind: noticeWarn, text: n})
 	}
 	return cmd
 }
@@ -246,7 +250,8 @@ func (m *Shell) editAgain() string {
 // attended times, the outputs and what rings, title_unread, return_key, mouse, and the
 // input history's limit; the environment's
 // (NO_COLOR) stays. The status record goes when notify leaves "status"
-// out, and the terminal is asked again when it is put back. The timers
+// out, and the terminal is asked again when it is put back; its name, for
+// the banner, is asked once in a run (bannerQuery). The timers
 // and the counts follow on their own: the update that ends here sets the
 // attended tick from the new times, and the record counts again under the
 // new notify_about.
@@ -262,7 +267,7 @@ func (m *Shell) applyOptions(n Options) tea.Cmd {
 	})
 	m.opts.AwayAfter, m.opts.IdleAfter = n.AwayAfter, n.IdleAfter
 	m.opts.Bell, m.opts.Status, m.opts.NotifyAbout = n.Bell, n.Status, n.NotifyAbout
-	m.opts.Note, m.opts.Prefs = n.Note, n.Prefs
+	m.opts.Banner, m.opts.Prefs = n.Banner, n.Prefs
 	m.opts.TitleUnread = n.TitleUnread // M3.11a, B8: at once
 	if n.TitleUnread != was.TitleUnread {
 		// On: the count that ends this update shows at once. Off: the plain
@@ -301,9 +306,9 @@ func (m *Shell) applyOptions(n Options) tea.Cmd {
 		}
 		st.answer, st.shownCounts = statusNo, statusCounts{}
 	case !was.Status && n.Status:
-		return m.statusQuery()
+		return tea.Batch(m.statusQuery(), m.bannerQuery())
 	}
-	return nil
+	return m.bannerQuery()
 }
 
 // prefsDiff names the settings of config.toml that differ between a and

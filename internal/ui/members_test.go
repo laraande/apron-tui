@@ -61,7 +61,7 @@ func listOf(m *Shell, people ...client.ListedMember) client.MemberList {
 
 func tellList(m *Shell, l client.MemberList) { feed(m, serverMsg{m.members.ref.srv, l}) }
 
-func wrote(m *Shell, failed client.MemberFailure, people ...client.ListedMember) client.MemberList {
+func wroteHere(m *Shell, failed client.MemberFailure, people ...client.ListedMember) client.MemberList {
 	l := listOf(m, people...)
 	l.Source, l.Failed = client.MembersWrote, failed
 	return l
@@ -791,7 +791,7 @@ func TestMembersBar(t *testing.T) {
 		if s := bar(); !strings.HasSuffix(s, "j/k scroll · Esc close") {
 			t.Errorf("%d: %q", w, s)
 		}
-		tellList(m, wrote(m, client.MembersNoAnswer))
+		tellList(m, wroteHere(m, client.MembersNoAnswer))
 		if s := bar(); !strings.HasSuffix(s, "r try again · Esc close") {
 			t.Errorf("%d: %q", w, s)
 		}
@@ -947,21 +947,21 @@ func TestMembersWrote(t *testing.T) {
 	m, _, _ := memberShell(Options{}, 100, 30)
 	openList(m)
 	a := client.ListedMember{UserID: "ada", Name: "Ada", Group: client.MembersOther}
-	tellList(m, wrote(m, client.MembersOK, a))
+	tellList(m, wroteHere(m, client.MembersOK, a))
 	wantText(t, m, "#general", "  This server sent no list of people.", "", "  Wrote here · 1", "    Ada (@ada)")
-	tellList(m, wrote(m, client.MembersOK))
+	tellList(m, wroteHere(m, client.MembersOK))
 	wantText(t, m, "#general", "  This server sent no list of people.", "", "  Wrote here · 0")
 	c := m.membersLayout(100, 30)
 	if c.head[0][1].st != stFaint {
 		t.Errorf("style %v", c.head[0][1].st)
 	}
-	tellList(m, wrote(m, client.MembersNoAnswer, a))
+	tellList(m, wroteHere(m, client.MembersNoAnswer, a))
 	if st := m.membersLayout(100, 30).head[0][1].st; st != stWarn {
 		t.Errorf("style %v", st)
 	}
 	m, _, _ = memberShell(Options{}, 100, 7)
 	openList(m)
-	tellList(m, wrote(m, client.MembersOK, a))
+	tellList(m, wroteHere(m, client.MembersOK, a))
 	wantText(t, m, "#general", "  This server sent no list of people.", "  Wrote here · 1", "    Ada (@ada)")
 }
 
@@ -986,7 +986,7 @@ func TestMembersFailures(t *testing.T) {
 		{client.MembersNotSent, "#general No list: the server left out the people · r tries again"},
 		{client.MembersLost, "#general No list: the connection was lost twice · r tries again"},
 	} {
-		l := wrote(m, tc.l)
+		l := wroteHere(m, tc.l)
 		l.Err = &proto.Error{Code: 403, Message: "you may not see this."}
 		tellList(m, l)
 		if got := why(); got != tc.want {
@@ -994,7 +994,7 @@ func TestMembersFailures(t *testing.T) {
 		}
 		checkGrid(t, m, 44, 20)
 	}
-	l := wrote(m, client.MembersWait)
+	l := wroteHere(m, client.MembersWait)
 	l.Err, l.RetryAt = &proto.Error{Code: proto.CodeRetryAfter}, now.Add(45*time.Second)
 	if m.members.due != (time.Time{}) {
 		t.Fatal("a tick before the wait")
@@ -1073,11 +1073,11 @@ func TestMembersRetry(t *testing.T) {
 	quiet("asking")
 	tellList(m, listOf(m, person("a", "A", "online")))
 	quiet("people")
-	tellList(m, wrote(m, client.MembersOK))
+	tellList(m, wroteHere(m, client.MembersOK))
 	quiet("wrote")
 	for _, f := range []client.MemberFailure{client.MembersRefused, client.MembersNoAnswer, client.MembersUnreadable,
 		client.MembersNotNamed, client.MembersNotSent, client.MembersLost} {
-		l := wrote(m, f)
+		l := wroteHere(m, f)
 		l.Err = &proto.Error{Message: "no"}
 		tellList(m, l)
 		keys(m, "r")
@@ -1088,7 +1088,7 @@ func TestMembersRetry(t *testing.T) {
 		keys(m, "r")
 		wantHanded(t, "twice", named(), "0:general")
 	}
-	l = wrote(m, client.MembersWait)
+	l = wroteHere(m, client.MembersWait)
 	l.RetryAt = now.Add(30 * time.Second)
 	tellList(m, l)
 	quiet("waiting")
@@ -1181,7 +1181,7 @@ func TestMembersHostileText(t *testing.T) {
 		}
 	}
 	check("ROOM", "NAME", "ID", "STAT", "ROLE")
-	l = wrote(m, client.MembersRefused)
+	l = wroteHere(m, client.MembersRefused)
 	l.Err = &proto.Error{Message: bad("ERR")}
 	tellList(m, l)
 	check("ROOM", "ERR")
@@ -1234,9 +1234,9 @@ func TestMembersGolden(t *testing.T) {
 		}},
 		{"nobody", Options{}, 44, 10, func(m *Shell) client.MemberList { return listOf(m) }},
 		{"wrote", Options{}, 44, 14, func(m *Shell) client.MemberList {
-			return wrote(m, client.MembersOK, client.ListedMember{UserID: "ada", Name: "Ada", Group: client.MembersOther})
+			return wroteHere(m, client.MembersOK, client.ListedMember{UserID: "ada", Name: "Ada", Group: client.MembersOther})
 		}},
-		{"failed", Options{}, 44, 14, func(m *Shell) client.MemberList { return wrote(m, client.MembersNotSent) }},
+		{"failed", Options{}, 44, 14, func(m *Shell) client.MemberList { return wroteHere(m, client.MembersNotSent) }},
 		{"you", Options{}, 44, 10, youAndRoles},
 		{"younocolor", Options{NoColor: true}, 44, 10, youAndRoles},
 		{"short", Options{}, 44, 4, func(m *Shell) client.MemberList { return listOf(m, team()...) }},

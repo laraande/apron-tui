@@ -557,7 +557,7 @@ func TestStatusDroppedClearsMutes(t *testing.T) {
 					t.Errorf("a's scope %+v (sent %v), want sent again, not muted", a, ok)
 				}
 				c.Notify("message", from("110", "a", "bob", "ada"))
-				want := []Notify{{RoomID: "a", Why: WhyMention | WhyJoined}}
+				want := []Notify{{RoomID: "a", Why: WhyMention | WhyJoined, UserID: "bob"}}
 				if got := bellEvents2(h); !slices.Equal(got, want) {
 					t.Errorf("after the drop: %+v, want %+v", got, want)
 				}

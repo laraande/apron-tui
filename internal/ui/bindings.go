@@ -150,6 +150,8 @@ const (
 	actUpload
 	// The input's text in your editor (slice M4.1d2).
 	actDraftEditor
+	// /notify test (slice M4.5b).
+	actNotifyTest
 )
 
 // scope is where a key has its binding.
@@ -324,6 +326,7 @@ func init() {
 		actRemove:        (*Shell).removeLine,
 		actMute:          (*Shell).muteLine,
 		actStatus:        (*Shell).statusLine,
+		actNotifyTest:    (*Shell).notifyLine,
 	} {
 		rowOf(act).run = run
 	}
@@ -426,6 +429,9 @@ var bindings = []row{
 	// Your status, on the server's heading (§4.5.1; slice M2.2h5, the
 	// mockup's decision 2A). /status runs the same request (slice M3.1b3).
 	{act: actStatus, name: "Your status", keys: []binding{always("s", inRooms)}, commands: []string{"/status"}, works: true, help: "Your status, on a server's heading", fallback: falls(fallStatus, "/status")},
+	// The test of what notify has turned on (slice M4.5b, B3; DESIGN §8.11);
+	// a server's own /notify is not listed or sent (N116).
+	{act: actNotifyTest, name: "Test a notification", commands: []string{"/notify test"}, atOnce: []string{"/notify test"}, works: true, help: "Send a test notification after 5 s", fallback: falls(fallNone, "/notify")},
 	// The server panel (slice M2.4e1, B1, B2; M4.1e3, B10): F3 anywhere as
 	// F2 opens the Preferences; Tab and Shift+Tab in it. /log opens it too,
 	// never sent (slice M3.10b, B8, B10); there is no local /server (DESIGN

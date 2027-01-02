@@ -125,6 +125,11 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 	if !m.boxInBar() {
 		m.notice = nil // else it waits under the refusal's title
 	}
+	// M4.5b, B6: the first key that the bar showed the test's result to
+	// takes it, but for one that is the refusal box's.
+	if m.resultSeen && !m.boxTakes(k) {
+		m.endTest()
+	}
 	if m.welcome && m.top() != modeConfirm {
 		// No help here: the welcome screen's few keys are on it
 		// (docs/DESIGN.md §8.3). Its question (N79) has the keys first.
@@ -323,7 +328,7 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		m.deleteKeyed(a, k)
 	case actCommandLine:
 		return m.openSlash(), true
-	case actSetReturn, actAddServer, actNick, actJoin, actRefresh, actCreate, actCreatePrivate, actThread, actLeave, actRename, actTopic, actInvite, actRemove, actUpload, actMembers:
+	case actSetReturn, actAddServer, actNick, actJoin, actRefresh, actCreate, actCreatePrivate, actThread, actLeave, actRename, actTopic, actInvite, actRemove, actUpload, actNotifyTest, actMembers:
 		// A command (/set return, /add-server, /nick, /join, /refresh, /create,
 		// /create-private, /thread, /leave, /rename, /topic, /invite, /remove, /upload,
 		// /members), run from the input

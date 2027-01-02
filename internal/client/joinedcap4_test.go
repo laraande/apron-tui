@@ -451,7 +451,7 @@ func TestRoomListRowlessRoomEndsItsRecoveryCounts(t *testing.T) {
 		bellEvents(h)
 		c.Notify("message", from("150", "b", "bob", "ada"))
 		rings, _ := bellEvents(h)
-		if !slices.Equal(rings, []Notify{{RoomID: "b", Why: WhyMention}}) {
+		if !slices.Equal(rings, []Notify{{RoomID: "b", Why: WhyMention, UserID: "bob"}}) {
 			t.Fatalf("live mention in a room with no row: %+v", rings)
 		}
 		// A row freed, then a listing that keeps b: its recovery from C

@@ -10,16 +10,16 @@
             │ [1mNotifications[m                                                            │            
             │   notify         ["status"]                                      [2mdefault[m │            
             │     [2mHow you are told: "status", a mark on the terminal's tab (where the[m  │            
-            │     [2mterminal keeps one, such as Rex); "bell". [] for none.[m               │            
+            │     [2mterminal keeps one, such as Rex); "bell"; "desktop", a banner that[m   │            
+            │     [2mnames who wrote and where, while you are away. [] for none.[m          │            
             │   notify_about   mentions, private                           [1mconfig.toml[m │            
             │     [2mWhat for, one or more of: "mentions", "replies" (to you), "private"[m  │            
             │     [2m(rooms), "joined" (every room you joined).[m                           │            
             │   status record  [33moff[m                                                     │            
             │     [2mThe terminal did not answer; the sidebar still shows what is unread.[m │            
+            │   banner         [33moff[m                                                     │            
+            │     [2mnotify leaves out "desktop".[m                                         │            
             │   title_unread   false                                           [2mdefault[m │            
-            │     [2mtrue: the terminal's title counts what is unread for you, such as[m    │            
-            │     [2mapron-tui (3). false: it is always apron-tui.[m                        │            
-            │                                                                          │            
             │ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                                    │            
 [2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
 [2m› [m                                                                                                  

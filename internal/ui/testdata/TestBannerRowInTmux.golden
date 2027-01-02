@@ -1,0 +1,8 @@
+on, OSC 777 | Sent while you are away from apron-tui.
+on, OSC 777 | Sent while you are away. tmux needs allow-passthrough all.
+on, OSC 9 | notify forces it, in any terminal.
+on, OSC 9 | notify forces it, in any terminal. tmux needs allow-passthrough all.
+off | notify leaves out "desktop".
+off | notify leaves out "desktop".
+off | This terminal is not known: "osc777" or "osc9" in notify forces one.
+off | This terminal is not known: "osc777" or "osc9" in notify forces one.

@@ -19,6 +19,7 @@ import (
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
 	"github.com/laraande/apron-tui/internal/debuglog"
+	"github.com/laraande/apron-tui/internal/notify"
 	"github.com/laraande/apron-tui/internal/out"
 	"github.com/laraande/apron-tui/internal/persist"
 	"github.com/laraande/apron-tui/internal/sanitize"
@@ -422,8 +423,8 @@ func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
 		AutoDownload: cfg.AutoPictures == "download" || cfg.AutoPictures == "show", // slice M4.3a
 		AutoShow:     cfg.AutoPictures == "show"}                                   // slice M4.3b
 	// docs/DESIGN.md §8.11: the record in the terminal unless notify
-	// leaves it out, the bell when notify names it; OSC 9 and 777 come
-	// with M4, and say so once.
+	// leaves it out, the bell and the banner when notify names them.
+	opts.Banner = bannerOptions(env.getenv, cfg.Notify)
 	opts.Status = cfg.Notify == nil || slices.Contains(cfg.Notify, "status")
 	opts.Bell = slices.Contains(cfg.Notify, "bell")
 	for _, s := range cfg.NotifyAbout {
@@ -431,15 +432,6 @@ func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
 			"replies": client.WhyReply, "private": client.WhyPrivate, "joined": client.WhyJoined}[s]
 	}
 	opts.TitleUnread = cfg.TitleUnread != nil && *cfg.TitleUnread // slice M3.11a
-	var later []string
-	for _, o := range cfg.Notify {
-		if o != "bell" && o != "status" {
-			later = append(later, o)
-		}
-	}
-	if len(later) > 0 {
-		opts.Note = "notify in config.toml: " + strings.Join(later, " and ") + " not supported yet, coming in a later version; only status and bell work now"
-	}
 	// input_history_mib (slice M2.3e): unset is the UI's default, 0 off.
 	if n := cfg.InputHistoryMiB; n != nil {
 		opts.InputHistory = *n << 20
@@ -449,6 +441,22 @@ func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
 	}
 	opts.Prefs = uiPrefs(env, dir, cfg)
 	return opts
+}
+
+// bannerOptions is what notify's words and the environment say of the
+// banner (slice M4.5a): "desktop" takes the terminal's sequence, "osc777"
+// and "osc9" force one, the first of them before the other.
+func bannerOptions(getenv func(string) string, outputs []string) ui.BannerOptions {
+	b := ui.BannerOptions{Desktop: slices.Contains(outputs, "desktop"),
+		Env: notify.EnvProtocol(getenv), NoAsk: !notify.MayAsk(getenv),
+		Tmux: notify.InTmux(getenv)}
+	switch {
+	case slices.Contains(outputs, "osc777"):
+		b.Forced = notify.OSC777
+	case slices.Contains(outputs, "osc9"):
+		b.Forced = notify.OSC9
+	}
+	return b
 }
 
 // uiPrefs is what the Preferences overlay shows of config.toml (slice

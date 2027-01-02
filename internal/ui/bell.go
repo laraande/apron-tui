@@ -27,16 +27,7 @@ func (m *Shell) bellEvent(i int, ev client.Notify) {
 	if !m.opts.Bell {
 		return
 	}
-	about := m.opts.NotifyAbout
-	if about == 0 {
-		about = DefaultNotifyAbout
-	}
-	if ev.Muted {
-		// A muted room lets mentions through (§4.5.3's suggested
-		// convention; the web client's inMutedRoom).
-		about &= client.WhyMention
-	}
-	if ev.Why&about == 0 {
+	if ev.Why&m.triggers(ev.Muted) == 0 {
 		return
 	}
 	ref := roomRef{i, ev.RoomID}
@@ -50,6 +41,20 @@ func (m *Shell) bellEvent(i int, ev client.Notify) {
 	if m.bells.Allow(strconv.Itoa(i)+"\x00"+ev.RoomID, m.clock()) {
 		m.ring = true
 	}
+}
+
+// triggers is what rings, and sends a banner: the triggers of notify_about,
+// in a muted room only mentions (§4.5.3's suggested convention; the web
+// client's inMutedRoom).
+func (m *Shell) triggers(muted bool) client.NotifyWhy {
+	about := m.opts.NotifyAbout
+	if about == 0 {
+		about = DefaultNotifyAbout
+	}
+	if muted {
+		about &= client.WhyMention
+	}
+	return about
 }
 
 // bell is the ring this update owes, if any.

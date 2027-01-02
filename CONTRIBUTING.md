@@ -234,7 +234,11 @@ says why.
    time, every worktree that passes the same checks, naming its
    ignored files, for a session that ended before its PR merged; then,
    in a rex terminal, each hand-check window (`hc-*`, `try-pr*`) whose pull
-   requests merged or closed, to close.
+   requests merged or closed, to close. A lock left by a Claude Code
+   session that is gone doesn't stop it, and the question names that
+   session; it can tell only while some Claude Code session runs on the
+   machine. Any other lock (one that `make worktree` made in a plain
+   terminal, say) keeps the worktree until you unlock it as above.
 
    Branch names: `fix/<topic>` for a bug, `chore/<topic>` for tooling,
    `docs/<topic>` for docs only, `m2/<slice>` for a UI slice (the full list is in

@@ -524,22 +524,6 @@ func TestCommandKeysAndQuit(t *testing.T) {
 	}
 }
 
-// C16 (B13): /notify is kept back until M4: never sent, the draft kept and
-// not saved, a line break inside does not change that. (/upload runs here
-// since slice M4.2a4: upload_test.go.)
-func TestCommandKeptBackUntilM4(t *testing.T) {
-	for _, line := range []string{"/notify on", "/notify", "/notify\nx", "/notify\n"} {
-		m, s := outShell(Options{}, 100, 30)
-		m.draft = []rune(line)
-		keys(m, "enter")
-		w := strings.Fields(line)[0]
-		if m.notice == nil || m.notice.text.String() != w+" comes with M4" || m.notice.st != stWarn || string(m.draft) != line ||
-			len(s.cmds) != 0 || len(s.posts) != 0 || len(m.historyHere()) != 0 {
-			t.Errorf("%q: notice %+v, draft %q, commands %q", line, m.notice, string(m.draft), s.cmdTexts())
-		}
-	}
-}
-
 // C17 (B14): the names that become local in later slices go as a command
 // (/leave became local in slice M3.1d2: leave_test.go; /join in slice
 // M3.1d3: join_test.go).

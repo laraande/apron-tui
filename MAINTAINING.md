@@ -18,7 +18,8 @@ order, with their conflicts and Deferred items; backlog PRs to accept;
 "(the user decides)" entries; the tooling backlog's Now entries and
 how many are parked; stale branches and draft PRs; this machine's
 worktrees whose PR has merged with nothing left in them, which `make
-worktree-prune` would offer, and those locked by a session that is gone;
+worktree-prune` would offer, and those it would keep that are locked by
+a session that is gone;
 the `docs/PLAN.md` rows left `in review` whose pull requests have
 merged, with the finished increments and the coverage lines not brought
 up to date there; and, in rex, the hand-check windows whose pull requests merged
@@ -145,7 +146,10 @@ below says what ran and what it found. The maintainer checks:
    does, when you are done reading.
    To use the change yourself, `make try PR=<n>` leaves it running in a
    rex window, set up (handcheck/README.md, "Trying a pull request
-   yourself"); `make try-close PR=<n>` ends it.
+   yourself"), and `make try-close PR=<n>` ends it. A UI change's
+   description has a short table of what to press and what you should
+   see, or says that a try can't show the change and gives
+   `make handcheck PR=<n>` instead.
 5. **CI is green**: `ci-ok` and `codeql-ok` are required. A docs-only PR
    runs archtest alone, and a planning-file PR archtest and the tests
    that read its files (CONTRIBUTING.md, "Pull requests and CI"); that

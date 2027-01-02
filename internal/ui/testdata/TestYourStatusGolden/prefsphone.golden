@@ -1,5 +1,9 @@
  [1mPreferences[m                        [2m↑↓ more[m 
                                             
+     [2m(the newest row, or the first unread[m   
+     [2mmessage in a room opened at its unread[m 
+     [2mline), and e edits a message of yours.[m 
+                                            
  [1mDisplay[m                                    
    ascii          false              [2mlocale[m 
      [2mtrue: ASCII glyphs; false: line[m        
@@ -32,10 +36,6 @@
    colour         on                [2mdefault[m 
      [2mOff when NO_COLOR is set in the[m        
      [2menvironment.[m                           
-                                            
- [1mExample Chat[m[2m · on the server[m               
-   status         [33mInvisible[m                 
-     [2mOthers see you as offline.[m             
  [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m      
 [1;47;30m PREFS [m live[2m · [mExample Chat        [2mEsc close[m
 -- no cursor

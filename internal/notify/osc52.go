@@ -3,7 +3,8 @@
 // (docs/DESIGN.md §7.3 step 6), of what `y` copies in the UI (§8.6, slice
 // M3.10a1), of an address in the `o` view (slice M3.10a2) and of a link that
 // `c` or the message menu copies (slices M3.10b, M4.1e3), and the bell
-// (bell.go, §8.11). OSC 9 and 777, and passthrough wrapping, arrive with M4.
+// (bell.go, §8.11), and the banner (banner.go), whose sequences are wrapped
+// for tmux (TmuxPassthrough); copying is not wrapped.
 package notify
 
 import (

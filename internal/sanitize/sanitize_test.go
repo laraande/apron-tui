@@ -136,6 +136,28 @@ func TestN1_AllBidiControlsRemoved(t *testing.T) {
 	}
 }
 
+// A banner's name loses its reserved characters before the cut, so that no
+// run of them hides the rest, and is as Ident has it otherwise.
+func TestIdentBanner(t *testing.T) {
+	for in, want := range map[string]string{
+		"R&D":                                    "RD",
+		"Q & A":                                  "Q A",
+		"Ada":                                    "Ada",
+		";<&":                                    "",
+		strings.Repeat(";", 70) + "Ada":          "Ada",
+		strings.Repeat("a", MaxIdentWidth) + "&": strings.Repeat("a", MaxIdentWidth),
+		"\u202e;\x1b[31mA\u200b;da":              "Ada",
+	} {
+		if got := IdentBanner(in).String(); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+	long := ";" + strings.Repeat("a", 100)
+	if got, want := IdentBanner(long), Ident(long[1:]); got != want {
+		t.Errorf("cut: %q, want %q", got, want)
+	}
+}
+
 func TestMarks(t *testing.T) {
 	five := "\u0301\u0302\u0303\u0304\u0305"
 	cases := []struct {
