@@ -263,10 +263,12 @@ What the run returned says where to start:
      HC=handcheck/<file>`) once its item is built, here or after an
      answer (item 8); while the item stays undone, name the scenario
      under Deferred with the item's question.
-  6. Step 4 from "Fold and rebase": `rebase.py`, a fix's `fix_lane.py
-     move`, `mark-ready.sh`, then the agent for `make conform` and the
-     coverage. The run's checks are not the record: `mark-ready.sh` is.
-     The push `rebase.py --pushed-brief yes` prints for a slice's claim
+  6. Step 4 from the setup of `make try` (UI changes; the main thread
+     writes and commits it, since it is no fix), then "Fold and rebase":
+     `rebase.py`, a fix's `fix_lane.py move`, `mark-ready.sh`, then the
+     agent for `make conform` and the coverage. The run's
+     checks are not the record: `mark-ready.sh` is. The push
+     `rebase.py --pushed-brief yes` prints for a slice's claim
      runs without asking only when docs/PROCESS.md ("Rebasing a branch")
      calls the rebase clean, as step 4 says.
   7. Step 5. Reviews is written from the run's `reviews` and `fixes`
@@ -643,6 +645,22 @@ they are what they are, and other guides point here:
   same feature: the job joins them. When nothing goes in, the line is
   `HISTORY.md: no entry` and why (tests only, a bug that never reached
   main).
+- A PR that changes what the UI shows: settle the setup that `make try
+  PR=<n>` starts from (handcheck/README.md, "Trying a pull request
+  yourself"), and play the rows of the description's try block (step 5)
+  from there. `make handcheck HC=handcheck/try.hc` leaves the app at the
+  setup's end, in the branch's `hc-<slug>` window: press each row's keys
+  there (`rex send`, `send-key` and `capture` with `-b <the app's block>`:
+  without it they act on your own pane), copy what the screen shows into
+  the table, then `make handcheck-close`. (A row that uses the files
+  `make try` makes is played in the try tab, step 5.)
+  When the change doesn't show within five rows,
+  write a setup that gets there, `handcheck/try-<slug>.hc`, play the rows
+  from it in the same way, and commit it as a fixup of the UI change's
+  commit (a plain commit when that one is pushed), so that the command
+  works for anyone who reads the open PR. When no setup can show it (it
+  needs someone else to act while you watch), step 5 says what the
+  description has instead.
 - Fold and rebase with `.claude/scripts/rebase.py` (docs/PROCESS.md,
   "Rebasing a branch"): it folds the fixups, rebases onto `origin/main`,
   checks each file's changes and runs `go test` on every commit (only
@@ -690,15 +708,6 @@ they are what they are, and other guides point here:
   it: correct the title in the brief, or take the bug out of the brief
   and drop its commit (docs/PROCESS.md, "Rebasing a branch", has how a
   brief changes); ask the user when it isn't plain.
-- A PR that changes what the UI shows: settle what `make try PR=<n>` starts
-  from (handcheck/README.md, "Trying a pull request yourself"), since its
-  description gives that command (step 5). From the end of `handcheck/try.hc`,
-  the change must show within the try block's five rows. When it doesn't,
-  write a setup that gets there, `handcheck/try-<slug>.hc`, run it with `make
-  handcheck HC=handcheck/try-<slug>.hc`, and commit it, so that the command
-  works for anyone who reads the PR. When no setup can show it (it needs
-  someone else to act while you watch), step 5 says what the description has
-  instead.
 - On the result, with a clean tree, run `.claude/hooks/mark-ready.sh`
   in the worktree. It runs `make check` and, on a Mac, `GOOS=linux go
   vet ./...` (on a docs-only branch, the docs fast path instead), on
@@ -785,7 +794,7 @@ they are what they are, and other guides point here:
     them, the hand check;
   - what to try by hand: for a PR that changes what the UI shows, first
     the try block ("The try block", below), then its
-    `handcheck/<increment>.hc` scenario, with one `check` per thing to
+    `handcheck/*.hc` scenario, with one `check` per thing to
     verify, run with `make handcheck PR=<n>`, and what to look at in the
     report; `- [ ]` boxes for what still needs eyes (a layout on the
     phone) and for what a scenario can't drive (`tail`, `login`);
@@ -820,7 +829,8 @@ they are what they are, and other guides point here:
   `## Deferred`, and the user reads `## Decided for you` before the
   merge.
 - **The try block**, the same in the description and in the message that
-  says the PR is ready, has four parts and nothing else:
+  says the PR is ready, has four parts and nothing else
+  (except when no setup can show the change: the last point below):
 
   ````markdown
   You can send several files in one message.
@@ -839,17 +849,27 @@ they are what they are, and other guides point here:
   ````
 
   - The first line says what changed, as the user sees it.
-  - The table has at most 5 rows, one thing to do in each (a key, a typed
-    line, a drop), starting from the screen `make try` leaves. The row
-    that shows the change is in bold.
-  - `You should see` names the exact text on the screen, copied from a
-    run's screen (the hand-check report's, or the try tab's), never from
-    memory or the code.
+  - The table has at most 5 rows, one step in each (a key, a typed line
+    with its `Enter`, a drop), starting from the screen `make try` leaves.
+    The row that shows the change is in bold.
+  - `You should see` says what to look for, with any text in it exactly as
+    on the screen, copied from a run's screen (step 4's, or the try
+    tab's), never from memory or the code.
+  - `make try` refuses a PR that adds or changes more than one
+    `handcheck/try-*.hc`: then both the command and a line below the block
+    name the one to use (`make try PR=<n> HC=handcheck/try-<slug>.hc`,
+    run in the PR's worktree).
   - Build, commit and server details, caveats and what the tab can't show
-    stay out: they go below the block.
-  - When no setup can show the change (step 4), the first line says that
-    too, and `make handcheck PR=<n>`, with what to look at in its report,
-    takes the table's place: never steps that prove nothing.
+    stay out: they go below the block. So do two lines some blocks need:
+    for a PR with a setup of its own, that after the merge the command is
+    `make try PR=<n> HC=handcheck/try-<slug>.hc`, run in an up-to-date
+    `main` (without `HC=` it would start from `try.hc`); and, in the ready
+    message, when a row uses the files, the `Files to send:` path that
+    `make try` printed.
+  - When no setup can show the change (step 4), the block is the first
+    line, which says that too, then `make handcheck PR=<n>` and what to
+    look at in its report. It has no `make try`, table or close line, and
+    no tab is opened: never steps that prove nothing.
 - No session URLs, no claude.ai artifact links, no § in prose.
 - Write the description to a file in the scratchpad, never in the
   worktree.
@@ -939,12 +959,15 @@ they are what they are, and other guides point here:
   alert without asking: dismissing is visible on GitHub. `CONFLICTING`,
   `MERGED` or `CLOSED`: as for the merge watch, below.
 - When CI is green and the PR changes what the UI shows, open a tab for
-  the user to try it in, unasked, when this session runs in rex:
-  `make try PR=<n>` in the worktree (handcheck/README.md, "Trying a pull
-  request yourself"). Check that the try block's first row can start from its
-  screen, and correct the block in the description if not. After pressing
-  keys in it, run `make try PR=<n>` again, so that the user gets it as the
-  block expects. If it fails, say so and go on: it never holds the PR up.
+  the user to try it in, unasked, when this session runs in rex and the
+  try block has a `make try`: `make try PR=<n>` in the worktree
+  (handcheck/README.md, "Trying a pull request yourself"). Play the
+  block's rows in it, and correct the block in the description where the
+  screen differs. Then run `make try PR=<n>` again, so that the user gets
+  the tab as the block expects. When the rows can't start from its screen
+  (a PR pushed without step 4's setup), add that setup now, as a change
+  made after the reviews (step 4), and watch CI again. If `make try`
+  itself fails, say so and go on: it never holds the PR up.
 - When CI is green, tell the user the PR is ready (one that changes what the
   UI shows: with the try block of its description, and the tab's name when one
   is open): they accept it by turning on auto-merge, or merge it. Then watch
