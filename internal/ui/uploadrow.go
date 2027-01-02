@@ -387,14 +387,27 @@ type heldPlace struct {
 	// used, no row counts (found by the code review: a row was skipped).
 	off   int
 	write bool // the item is a write's row: gone, the one before is used
+	// sent is a sent post's message_id, or 0: its message takes the row's place.
+	// The top row counts from its first line of text (textStart).
+	sent store.LogID
+}
+
+// textStart is the first row of item k of c behind a gutter: below its header.
+func textStart(c *paneLayout, k int) int {
+	r := c.first[k]
+	for r < c.last[k] && !slices.ContainsFunc(c.rows[r].l, func(s seg) bool { return s.gutter }) {
+		r++
+	}
+	return r
 }
 
 // holdUploadRows applies apply, which makes writes' rows come or go, and where the
 // pane is scrolled up keeps its top row (B9): what is below the row in view
 // makes room, and a top row that goes gives its place to the next. A top row
 // is counted from its item's last row, so that the header the item gets or
-// loses does not move its text (found by the code review).
-func (m *Shell) holdUploadRows(apply func()) {
+// loses does not move its text (found by the code review). It reports that the
+// top row's item is still there.
+func (m *Shell) holdUploadRows(apply func()) (kept bool) {
 	_, was := m.selHeader()
 	defer func() {
 		// Rows of writes never give or take a header of the message's own:
@@ -403,7 +416,7 @@ func (m *Shell) holdUploadRows(apply func()) {
 			m.pv.lent = m.pv.sel
 		}
 	}()
-	w, n := m.paneSize()
+	w, n := m.paneSettled()
 	if w <= 0 || n <= 0 || m.pv.ref != m.cur || !m.hasPane() || len(m.items()) == 0 || !m.pv.anchored || m.pv.bottom {
 		apply()
 		return
@@ -426,8 +439,13 @@ func (m *Shell) holdUploadRows(apply func()) {
 	var places []heldPlace
 	for k := c.rows[r].item; k >= 0 && c.first[k] >= 0; k-- {
 		p := heldPlace{key: items[k].key, off: top - c.last[k], write: items[k].uploadGoes()}
+		if o := items[k].out; o != nil && o.sent {
+			p.sent = o.id
+		}
 		if p.write && len(places) == 0 {
 			p.off = top - c.first[k]
+		} else if p.sent != 0 && len(places) == 0 {
+			p.off = top - textStart(c, k)
 		} else if len(places) > 1 {
 			p.off = places[1].off
 		} else if len(places) == 1 && places[0].write {
@@ -448,18 +466,30 @@ func (m *Shell) holdUploadRows(apply func()) {
 		}
 		k := index(items, p.key)
 		if items[k].key != p.key {
+			k = messageAt(items, p.sent)
+		}
+		if k < 0 {
 			continue
 		}
 		c = m.layoutAround(w, k, n, 3*n)
 		row := c.last[k] + p.off
 		if i == 0 && p.write {
 			row = c.first[k] + p.off
+		} else if i == 0 && p.sent != 0 {
+			// The message may be folded: its fold's row then, above the rows
+			// of its link quotes and reactions.
+			end := c.last[k]
+			for end > c.first[k] && (c.rows[end].part == partReactions || c.rows[end].quote > 0) {
+				end--
+			}
+			row = min(textStart(c, k)+p.off, end)
 		}
-		m.pv.anchor, m.pv.delta, m.pv.anchored = p.key, row-c.first[k], true
-		return
+		m.pv.anchor, m.pv.delta, m.pv.anchored = items[k].key, row-c.first[k], true
+		return i == 0
 	}
 	if len(places) > 0 && places[0].write {
 		// The row was the first item: the next one, from its start.
 		m.pv.delta = min(m.pv.delta, 0)
 	}
+	return false
 }
