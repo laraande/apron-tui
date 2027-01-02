@@ -1033,9 +1033,9 @@ The mockup for all of them is `docs/mockups/m4.6-append-embeds.html`.
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
 | **a** cards for other embeds | Its first commit makes an item's rows once (`docs/health/2026-12-28-m3.md`, #5), with a test that bounds the items laid out in a room with 5 000 messages. Then every embed that is neither a file nor an `append` gets a card in place of its label: web pages, `actions`, unknown kinds, and terminals until they are built. `o` lists its address. Nothing is fetched and no command of a server is sent. Decision 2 | item 6, item 13 | next | |
-| **b** fetching live text | After a. `internal/livetext` *(planned)*, and nothing new shows: one streaming GET, from the server's own origin only, over `https` (or loopback), without credentials or redirects; decoded as the spec says, backspace and form feed applied, at most 256 KiB kept; errors that hold no address. Fuzz tests, and a test against a local aprond | item 7 (the GET of live text), M1's item 16 (a failed GET) [S-M7] | planned | |
-| **c** the text grows | After b. The text in the message pane as it comes: the row under it, the view that follows only at the bottom, no fold while it grows, the cut, a stream that breaks, and the finished message in its place. At most four streams, for messages in view only. Decisions 3 to 6 | item 5, its `append` half [UX-17, S-M9]; item 11, the limit on live text | planned | |
-| **d** the rest of the message | After c. `v`, `y` and `o` use the text shown so far; no `(edited)` on a text that this run saw being written (N7); `[still writing]` in the one-line places. Decisions 7 and 8 | extends item 5 | planned | |
+| **b** fetching live text | After a. `internal/livetext` *(planned)*, and nothing new shows: one streaming GET, from the server's own origin only, over `https` (or loopback), without credentials or redirects; decoded as the spec says, backspace and form feed applied, at most 256 KiB kept of 16 MiB read; errors that hold no address. Fuzz tests, and a test against a local aprond | item 7 (the GET of live text), M1's item 16 (a failed GET) [S-M7]; item 11, the limits of one live text | planned | |
+| **c** the text grows | After b. The text in the message pane as it comes: the row under it, the view that follows only at the bottom, no fold while it grows, the cut, a stream that breaks, and the finished message in its place. At most four streams, for messages in view only. Decisions 3 to 6 | item 5, its `append` half [UX-17, S-M9]; item 5a; item 11, the limit on all live text | planned | |
+| **d** the rest of the message | After c. `v`, `y` and `o` use the text shown so far; no `(edited)` on a text that this run saw being written (N7); `[still writing]` in the one-line places. Decisions 7 and 8 | item 5b | planned | |
 
 ## Planned: M4.4, the member list and the topic
 
@@ -1483,15 +1483,18 @@ Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass
 
 ### M4
 
-Item 6a is done, and the PUT's part of item 7 and of [S-M7]. The rest is
-open, for the M4.4, M4.6 and M4.x PRs:
+Items 6a and 8 are done, and the PUT's part of item 7 and of [S-M7]. The rest
+is open, for the M4.4, M4.6 and M4.x PRs; item 15 is owed by hand from M4.5:
 
 1. `terminal.json` with the pre-filter.
 2. Pre-filter bounds [S-H1, V-S-1].
 3. Out-of-view renders cancelled [V-S-2].
 4. OSC 0–2, 52, 10–12 change nothing [S-L11].
-5. Live terminal and `append` embeds [UX-17, S-M9]. (`append`: M4.6c, d; the
+5. Live terminal and `append` embeds [UX-17, S-M9]. (`append`: M4.6c; the
    terminal: M4.x)
+5a. The row under a growing text, the view and the fold (D§8.10). (M4.6c)
+5b. `v`, `y`, `o`, no false `(edited)` and `[still writing]` for a growing text
+    (D§8.10). (M4.6d)
 6. Unknown kinds show `og` or the card. A web link's card shows the host
    from the address itself, since the title is only what the server says
    (the user, 2026-12-26). (M4.6a)
@@ -1508,15 +1511,15 @@ open, for the M4.4, M4.6 and M4.x PRs:
 7. No fetch to an origin D§9.5 does not allow, or over `http`. (M4.2a1 the
    PUT of a file, done, #757; M4.6b the GET of live text)
 8. Bell and OSC 9/777 rules [S-L7, UX-22]. (M4.5a, done, #826: the banner
-   and its rules; M4.5b, done, #835: the test and tmux; M4.5c, #837: the
-   limit for a flood, and counts, which closes the item)
+   and its rules; M4.5b, done, #835: the test and tmux; M4.5c, done, #837:
+   the limit for a flood, and counts, which closes the item)
 9. `/members`; `Ctrl+U` only deletes [decision 9, changed in the key review,
    `docs/KEYS.md`]. (`/members`: M4.4a4 the list, done, #818; M4.4a5 asking
    for the people of a room not joined, done, #824; M4.4a3 the list on
    screen, #830; M4.4a6, a2)
 10. `tail` sends `status {idle: 0}` (D§8.9).
-11. Memory limits under load [S-M9, V-S-6]. (M4.6c, the limit on live text; the
-    rest: M4.x)
+11. Memory limits under load [S-M9, V-S-6]. (M4.6b, the limits of one live
+    text; M4.6c, of all together; the rest: M4.x)
 12. Room descriptions (spec 4.2) in the view that `/topic` opens, no longer
     in the member list (the user, 2026-12-31). (M4.4b1, b2)
 13. `actions` embeds render as any unknown kind, `og` or the card; their
