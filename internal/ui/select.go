@@ -745,10 +745,7 @@ func (m *Shell) page(d int) bool {
 		// upload's row (its first line only has one), or a pane of a few
 		// rows. The view moves the page all the same, with the item at its
 		// top selected.
-		k = coverOf(c, top)
-		for i := top; k < 0 && i < len(c.rows); i++ {
-			k = c.rows[i].item
-		}
+		k = itemFrom(c, top)
 	}
 	if top != was {
 		// M2.4h B7: Space and b inside a message taller than the pane
@@ -801,6 +798,16 @@ func coverOf(c *paneLayout, r int) int {
 		return -1
 	}
 	return c.rows[r].item
+}
+
+// itemFrom is the item of row top of c, or of the first row below it that
+// has one; -1 for none.
+func itemFrom(c *paneLayout, top int) int {
+	k := coverOf(c, top)
+	for i := top; k < 0 && i < len(c.rows); i++ {
+		k = c.rows[i].item
+	}
+	return k
 }
 
 // paneLines draws the pane in w×n cells: its rows bottom-aligned, the
