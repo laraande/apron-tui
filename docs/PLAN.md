@@ -1033,8 +1033,8 @@ The mockup for all of them is `docs/mockups/m4.6-append-embeds.html`.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a** cards for other embeds | Its first commit makes an item's rows once (`docs/health/2026-12-28-m3.md`, #5), with a test that bounds the items laid out in a room with 5 000 messages. Then every embed that is neither a file nor an `append` gets a card in place of its label: web pages, `actions`, unknown kinds, and terminals until they are built. `o` lists its address. Nothing is fetched and no command of a server is sent. Decision 2. As built: a card has the title, then the kind's name, the host and `o: link`, and a dim description; `terminal` and `actions` show no host | item 6, item 13 | in review; brief `docs/briefs/M4.6a.md`; closes item 6, item 13 | #842 |
-| **b** fetching live text | After a. `internal/livetext` *(planned)*, and nothing new shows: one streaming GET, from the server's own origin only, over `https` (or loopback), without credentials or redirects; decoded as the spec says, backspace and form feed applied, at most 256 KiB kept of 16 MiB read; errors that hold no address. Fuzz tests, and a test against a local aprond | item 7 (the GET of live text), M1's item 16 (a failed GET) [S-M7]; item 11, the limits of one live text | planned | |
+| **a** cards for other embeds | Its first commit makes an item's rows once (`docs/health/2026-12-28-m3.md`, #5), with a test that bounds the items laid out in a room with 5 000 messages. Then every embed that is neither a file nor an `append` gets a card in place of its label: web pages, `actions`, unknown kinds, and terminals until they are built. `o` lists its address. Nothing is fetched and no command of a server is sent. Decision 2. As built: a card has the title, then the kind's name, the host and `o: link`, and a dim description; `terminal` and `actions` show no host | item 6, item 13 | done; brief `docs/briefs/M4.6a.md`; closes item 6, item 13 | #842 |
+| **b** fetching live text | After a. `internal/livetext` *(planned)*, and nothing new shows: one streaming GET, from the server's own origin only, over `https` (or loopback), without credentials or redirects; decoded as the spec says, backspace and form feed applied, at most 256 KiB kept of 16 MiB read; errors that hold no address. Fuzz tests, and a test against a local aprond | item 7 (the GET of live text), M1's item 16 (a failed GET) [S-M7]; item 11, the limits of one live text | in progress (m4/live-text-fetch) | |
 | **c** the text grows | After b. The text in the message pane as it comes: the row under it, the view that follows only at the bottom, no fold while it grows, the cut, a stream that breaks, and the finished message in its place. At most four streams, for messages in view only. Decisions 3 to 6 | item 5, its `append` half [UX-17, S-M9]; item 5a; item 11, the limit on all live text | planned | |
 | **d** the rest of the message | After c. `v`, `y` and `o` use the text shown so far; no `(edited)` on a text that this run saw being written (N7); `[still writing]` in the one-line places. Decisions 7 and 8 | item 5b | planned | |
 
@@ -1486,8 +1486,9 @@ Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass
 
 ### M4
 
-Items 6a and 8 are done, and the PUT's part of item 7 and of [S-M7]. The rest
-is open, for the M4.4, M4.6 and M4.x PRs; item 15 is owed by hand from M4.5:
+Items 6, 6a, 8 and 13 are done, and the PUT's part of item 7 and of [S-M7].
+The rest is open, for the M4.4, M4.6 and M4.x PRs; item 15 is owed by hand
+from M4.5:
 
 1. `terminal.json` with the pre-filter.
 2. Pre-filter bounds [S-H1, V-S-1].
@@ -1500,7 +1501,7 @@ is open, for the M4.4, M4.6 and M4.x PRs; item 15 is owed by hand from M4.5:
     (D§8.10). (M4.6d)
 6. Unknown kinds show `og` or the card. A web link's card shows the host
    from the address itself, since the title is only what the server says
-   (the user, 2026-12-26). (M4.6a, #842)
+   (the user, 2026-12-26). (M4.6a, done, #842)
 6a. `/upload` (D§8.7) [D3]. The upload card is M3's item 21 (M3.12a).
     Where the server gives `ext.media.upload` (`ext:media`), a file over its
     `max_bytes`, or of a type it does not accept, is refused before the
@@ -1526,7 +1527,7 @@ is open, for the M4.4, M4.6 and M4.x PRs; item 15 is owed by hand from M4.5:
 12. Room descriptions (spec 4.2) in the view that `/topic` opens, no longer
     in the member list (the user, 2026-12-31). (M4.4b1, b2)
 13. `actions` embeds render as any unknown kind, `og` or the card; their
-    `commands` are never sent (spec C.3, 3.5.2). (M4.6a, #842)
+    `commands` are never sent (spec C.3, 3.5.2). (M4.6a, done, #842)
 14. The session fixtures D§6.8 holds until M4. (Status, `seen` and roles:
     M4.4a1, done, #813; `status.json/mute`: M4.5a, done, #826; `avatar` stays
     out until something draws one.)
