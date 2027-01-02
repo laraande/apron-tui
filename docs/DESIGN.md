@@ -6027,9 +6027,10 @@ or `heis`.
 - The conversion is a stage of the look at the file, off the UI's loop, and
   what ends the look stops it, as does the end of apron-tui. The bar says
   `converting IMG_1.HEIC…` until the look has its result, but not beside an
-  open question; the words said as the look starts, or at `Enter`, stand as
-  any notice does, and come back after it, or after another, only while the
-  server shown is live, so that a lost connection's state shows.
+  open question, nor, once the first words are gone, over the countdown or the
+  result of `/notify test` (D§8.11); the words said as the look starts, or at
+  `Enter`, stand as any notice does, and come back after it, or after another,
+  only while the server shown is live, so that a lost connection's state shows.
 - macOS runs `/usr/bin/sips`; Linux, WSL too, `heif-dec`, else
   `heif-convert`, from an absolute folder of `PATH`. It runs without a shell
   on a copy of the open file, in a folder of mode 0700 that is its working

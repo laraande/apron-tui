@@ -211,13 +211,15 @@ reason, `server error: <message>`, until the next connection starts.
 
 Other words can take the place of the state and the name: what came of
 something you did, for 10 seconds or until the next key, a question until you
-answer it, `asking about #ops…` until that ask ends, and the countdown of
-[`/notify test`](#trying-it-notify-test), then its result, which has no time
-limit and stays until a key, paste, click or turn of the wheel. While the
-server is live, so can the hint that unread messages above are not loaded, and
+answer it, `asking about #ops…` until that ask ends, and the countdown, then
+the result, of [`/notify test`](#trying-it-notify-test). While the server is
+live, so can the hint that unread messages above are not loaded, and
 `converting IMG_1.HEIC…` for as long as a [HEIC photo](#heic-photos) is being
 converted. If the connection is lost meanwhile, its state shows again, at most
-10 seconds after the conversion began or you pressed `Enter`.
+10 seconds after the conversion began or you pressed `Enter`. The countdown
+and the result of `/notify test` go before `asking about…`, the hint and the
+state, and before `converting…` once its first words, which are a notice, are
+gone.
 
 While others type in the room or thread you have open, the last part of the
 left side says who: `Ada is typing…`, `Ada and Bob are typing…`, or `4 people

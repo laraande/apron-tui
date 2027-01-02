@@ -361,6 +361,69 @@ func TestHEICConvertingGivesWay(t *testing.T) {
 	}
 }
 
+// The words that come back give way to /notify test's countdown and result too
+// (slice M4.5b, B4, B6), whichever began first, and are back once the result
+// is gone.
+func TestHEICConvertingGivesWayToTest(t *testing.T) {
+	const words = "converting IMG_1.HEIC…"
+	for _, kind := range []string{"paste", "upload"} {
+		for _, testFirst := range []bool{false, true} {
+			if kind == "upload" && !testFirst {
+				continue // another line in the input ends the look of /upload
+			}
+			o := rex()
+			o.Bell = true
+			m, _, d, c := heicShell(t, o, 100, 30)
+			c.hold = make(chan struct{})
+			test := func() {
+				m.draft = []rune("/notify test")
+				m.setPos(len(m.draft))
+				m.comp.closed = true
+				keys(m, "enter")
+			}
+			says := func(when, want string) {
+				t.Helper()
+				got := heicBarRow(m)
+				if !strings.Contains(got, want) || want != words && strings.Contains(got, "converting") {
+					t.Errorf("%s, the test first %v, %s: bar %q, want %q", kind, testFirst, when, got, want)
+				}
+			}
+			if testFirst {
+				test()
+			}
+			var cmd tea.Cmd
+			if kind == "paste" {
+				cmd = feed(m, tea.PasteMsg{Content: d.dir + "/IMG_1.HEIC"})
+			} else {
+				m.draft = []rune("/upload IMG_1.HEIC")
+				m.setPos(len(m.draft))
+				m.comp.closed = true
+				cmd = keys(m, "enter")
+			}
+			says("at the start", words) // a notice as any other
+			feed(m, noticeTick{m.notice.at})
+			if !testFirst {
+				says("before the test", words)
+				test()
+			}
+			says("counting", "test in 5 s")
+			step(m, testWait)
+			feed(m, notifyTickMsg{m.test.n})
+			says("the result", "test sent: banner")
+			keys(m, "down")
+			says("after the result", words)
+			close(c.hold)
+			if kind == "paste" {
+				m.Update(attachMsg(t, cmd))
+			} else {
+				lookDone(t, m, cmd)
+			}
+			m.endAttach()
+			m.endLook()
+		}
+	}
+}
+
 // C16 (B10): while the server shown is not live the words that came back give
 // way to its state, and are back once it is live, over the unread hint; the
 // words of the look's start and of Enter stand, as any notice.
