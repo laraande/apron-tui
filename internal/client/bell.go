@@ -48,6 +48,16 @@ type Notify struct {
 	// Edited is the message an edit made mention you (N99); 0 otherwise.
 	// It rings in the room in view too while that message is not drawn.
 	Edited store.LogID
+	// UserID and Name are the sender of a live message, or the author of
+	// the edited one: the newest user_id of the account (N87), and the
+	// name the room shows for them, the kept one before the recorded one.
+	// Both are "" where Missed, and for a message that names no sender.
+	// Server text: sanitize it (slice M4.5a, the banner).
+	UserID, Name string
+	// FirstLoad: Missed, and what brought it is the first load of a room
+	// joined while running, also one that someone added you to while the
+	// connection was down (M4.5a, B13).
+	FirstLoad bool
 }
 
 func (Notify) event() {}
@@ -81,7 +91,24 @@ func (l *loop) liveApply(m *proto.Message, raw jsontext.Value) {
 	} else {
 		n.Why = l.st.why(m.RoomID, cur, you)
 	}
+	if cur.From != "" {
+		n.UserID = l.st.users.newest(cur.From)
+		n.Name = l.senderName(m, cur.From)
+	}
 	l.st.ring(n, l.emit)
+}
+
+// senderName is the name the room shows for uid, the sender of m: the kept
+// one (shownName, N168), else the one m records.
+func (l *loop) senderName(m *proto.Message, uid string) string {
+	if n, ok := l.st.users.shownName(uid, l.st.userID); ok {
+		return n
+	}
+	if m.From == nil {
+		return ""
+	}
+	name, _ := m.From.Name.Get()
+	return keptName(name)
 }
 
 // why is the triggers a new message of the room matches.

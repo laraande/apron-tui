@@ -1,6 +1,6 @@
 ---
 name: maintain
-description: Show the maintainer, in one view, what waits on them (MAINTAINING.md) — pull requests ready to merge in a suggested order, with conflicts and Deferred items; backlog PRs to accept; "(the user decides)" entries; the tooling backlog's Now entries and how many are parked (docs/TOOLING.md); stale branches and draft PRs; worktrees that make worktree-prune would remove, and those locked by a session that is gone; PLAN rows left `in review` whose PR merged, and finished increments and coverage lines not brought up to date there; hand-check windows of merged or closed PRs. Read-only: acts on nothing. Use when the user types /maintain or asks what is waiting on them. Not for doing any of it (merging, deciding, deleting branches).
+description: Show the maintainer, in one view, what waits on them (MAINTAINING.md) — pull requests ready to merge in a suggested order, with conflicts and Deferred items; backlog PRs to accept; "(the user decides)" entries; the tooling backlog's Now entries and how many are parked (docs/TOOLING.md); stale branches and draft PRs; worktrees that make worktree-prune would offer, and those it would keep that are locked by a session that is gone; PLAN rows left `in review` whose PR merged, and finished increments and coverage lines not brought up to date there; hand-check windows of merged or closed PRs. Read-only: acts on nothing. Use when the user types /maintain or asks what is waiting on them. Not for doing any of it (merging, deciding, deleting branches).
 ---
 
 # maintain: what waits on the maintainer
@@ -64,11 +64,12 @@ what stands out, for example:
   entry may use other words) before saying it has none;
 - a stale branch with a closed or merged PR: it can be deleted, by the
   user.
-- a worktree in list 6: its PR merged and nothing is left in it;
-  `make worktree-prune` in the main checkout removes it, asking first;
-- a worktree in list 6 locked by a session that is gone: `python3 -I -B
-  .claude/scripts/worktree.py locks` prints the command that unlocks it,
-  for the user to run once they agree nobody works there;
+- a worktree in list 6 with "merged": its PR merged and nothing is left
+  in it; `make worktree-prune` in the main checkout removes it, asking
+  first, also when a session that is gone left it locked;
+- a worktree in list 6 with "kept": a session that is gone left it locked,
+  and something else keeps it too (an open PR, work not pushed): `python3
+  -I -B .claude/scripts/worktree.py prune --list` says what;
 - a window in list 8: `make worktree-prune` offers to close it too.
 
 ## 3. Stop

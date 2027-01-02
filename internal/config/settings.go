@@ -29,7 +29,7 @@ type Setting struct {
 // starter file show them.
 var Settings = []Setting{
 	{"notify", "Notifications", `["status"]`,
-		`How you are told: "status", a mark on the terminal's tab (where the terminal keeps one, such as Rex); "bell". [] for none.`},
+		`How you are told: "status", a mark on the terminal's tab (where the terminal keeps one, such as Rex); "bell"; "desktop", a banner that names who wrote and where, while you are away. [] for none.`},
 	{"notify_about", "Notifications", `["mentions", "replies", "private"]`,
 		`What for, one or more of: "mentions", "replies" (to you), "private" (rooms), "joined" (every room you joined).`},
 	// Slice M3.11a, B7.

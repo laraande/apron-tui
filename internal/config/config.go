@@ -114,8 +114,8 @@ type Config struct {
 	// does not set it, which is DefaultInputHistoryMiB.
 	InputHistoryMiB *int
 	// Notify is config.toml's `notify` (docs/DESIGN.md §8.11): the
-	// outputs of what is for you, of "status", "bell", "osc9", and
-	// "osc777"; nil when the file does not set it, which is ["status"].
+	// outputs of what is for you, of "status", "bell", "desktop", "osc9",
+	// and "osc777"; nil when the file does not set it, which is ["status"].
 	// `notify = []` turns them off.
 	Notify []string
 	// NotifyAbout is config.toml's `notify_about`: what rings, of
@@ -149,8 +149,9 @@ func (c Config) Same(d Config) bool {
 var NotifyScopes = []string{"mentions", "replies", "private", "joined"}
 
 // NotifyOutputs are the values of `notify`: the record in the terminal
-// (OSC 7501) and the bell; OSC 9 and 777 work from M4.
-var NotifyOutputs = []string{"status", "bell", "osc9", "osc777"}
+// (OSC 7501), the bell, the desktop's banner in the sequence that the
+// terminal takes, and the banner as OSC 9 or 777 whatever the terminal.
+var NotifyOutputs = []string{"status", "bell", "desktop", "osc9", "osc777"}
 
 // MaxAttendTime bounds away_after and idle_after: a day. A longer time
 // would mark rooms read for a terminal nobody has looked at in days.
@@ -718,7 +719,7 @@ func outputs(v any) ([]string, error) {
 	}
 	n, err := oneOf(v, NotifyOutputs, "notify")
 	if err != nil {
-		return nil, errors.New(`notify holds "status", "bell", "osc9", or "osc777"`)
+		return nil, errors.New(`notify holds "status", "bell", "desktop", "osc777", or "osc9"`)
 	}
 	return n, nil
 }

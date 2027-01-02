@@ -104,6 +104,26 @@ func IdentCells(s string, cells int) Safe { return Safe{clean(s, modeIdent, max(
 // caller bounds s.
 func IdentWhole(s string) Safe { return Safe{clean(s, modeIdent, 0)} }
 
+// BannerReserved are the characters that the desktop's banner leaves out of
+// every text (docs/DESIGN.md §8.11): they separate the parts of its
+// sequences, or are markup to a desktop.
+const BannerReserved = ";<&"
+
+// IdentBanner is Ident for a banner: without BannerReserved, which go before
+// the cut, so that no run of them pushes out the rest of the name. The
+// caller bounds s, as for IdentWhole.
+func IdentBanner(s string) Safe {
+	if !strings.ContainsAny(s, BannerReserved) {
+		return Ident(s)
+	}
+	return Ident(strings.Map(func(r rune) rune {
+		if strings.ContainsRune(BannerReserved, r) {
+			return -1
+		}
+		return r
+	}, IdentWhole(s).s))
+}
+
 // Block makes multi-line server text safe: message text, descriptions,
 // welcome, code. It keeps \n and \t, turns U+2028 and U+2029 into \n, and
 // leaves one ␛ where it removed an escape sequence, so that a reader can tell

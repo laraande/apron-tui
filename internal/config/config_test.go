@@ -198,8 +198,8 @@ func TestLoadAttendTimes(t *testing.T) {
 
 // config.toml's notify (docs/DESIGN.md §8.11; M2.2f2, M2.2f4): unset is
 // nil, the record in the terminal; [] is none; a value other than status,
-// bell, osc9, and osc777, or not a list, is an error that names the file
-// and the key.
+// bell, desktop, osc9, and osc777, or not a list, is an error that names
+// the file and the key.
 func TestLoadNotify(t *testing.T) {
 	for _, tc := range []struct {
 		body string
@@ -211,6 +211,7 @@ func TestLoadNotify(t *testing.T) {
 		{"notify = [\"bell\"]\n", []string{"bell"}, false},
 		{"notify = [\"status\", \"bell\"]\n", []string{"status", "bell"}, false},
 		{"notify = [\"bell\", \"osc9\", \"bell\", \"osc777\"]\n", []string{"bell", "osc9", "osc777"}, false},
+		{"notify = [\"status\", \"desktop\"]\n", []string{"status", "desktop"}, false}, // M4.5a, B1
 		{"notify = \"bell\"\n", nil, true},
 		{"notify = [\"beep\"]\n", nil, true},
 		{"notify = [1]\n", nil, true},
@@ -218,6 +219,10 @@ func TestLoadNotify(t *testing.T) {
 		d := cfgDir(t)
 		write(t, filepath.Join(d, ConfigFile), tc.body, 0o600)
 		c, err := Load(d)
+		if tc.body == "notify = [\"beep\"]\n" && (err == nil ||
+			!strings.Contains(err.Error(), `notify holds "status", "bell", "desktop", "osc777", or "osc9"`)) {
+			t.Errorf("%q: the error does not name the five words: %v", tc.body, err)
+		}
 		if tc.err {
 			if err == nil || !strings.Contains(err.Error(), ConfigFile) || !strings.Contains(err.Error(), "notify") {
 				t.Errorf("%q: err %v, want one naming %s and notify", tc.body, err, ConfigFile)

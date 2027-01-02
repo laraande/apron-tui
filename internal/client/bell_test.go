@@ -3,6 +3,7 @@ package client
 import (
 	"encoding/json/jsontext"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -61,13 +62,13 @@ func TestNotifyLive(t *testing.T) {
 			name, raw string
 			want      []Notify
 		}{
-			{"plain", from("110", "a", "bob"), []Notify{{RoomID: "a", Why: WhyJoined}}},
-			{"a mention", from("120", "a", "bob", "ada"), []Notify{{RoomID: "a", Why: WhyMention | WhyJoined}}},
+			{"plain", from("110", "a", "bob"), []Notify{{RoomID: "a", Why: WhyJoined, UserID: "bob"}}},
+			{"a mention", from("120", "a", "bob", "ada"), []Notify{{RoomID: "a", Why: WhyMention | WhyJoined, UserID: "bob"}}},
 			{"your own, mentioning you", from("130", "a", "ada", "ada"), nil},
 			{"your message", from("140", "a", "ada"), nil},
-			{"a reply to yours", `{"message_id":"150","log_id":"150","room_id":"a","from":{"user_id":"bob"},"reply_to":{"message_id":"140"},"body":{"text":"x"}}`, []Notify{{RoomID: "a", Why: WhyReply | WhyJoined}}},
-			{"a reply to bob's", `{"message_id":"160","log_id":"160","room_id":"a","from":{"user_id":"carol"},"reply_to":{"message_id":"110"},"body":{"text":"x"}}`, []Notify{{RoomID: "a", Why: WhyJoined}}},
-			{"a reply to one not held", `{"message_id":"170","log_id":"170","room_id":"a","from":{"user_id":"bob"},"reply_to":{"message_id":"5"},"body":{"text":"x"}}`, []Notify{{RoomID: "a", Why: WhyJoined}}},
+			{"a reply to yours", `{"message_id":"150","log_id":"150","room_id":"a","from":{"user_id":"bob"},"reply_to":{"message_id":"140"},"body":{"text":"x"}}`, []Notify{{RoomID: "a", Why: WhyReply | WhyJoined, UserID: "bob"}}},
+			{"a reply to bob's", `{"message_id":"160","log_id":"160","room_id":"a","from":{"user_id":"carol"},"reply_to":{"message_id":"110"},"body":{"text":"x"}}`, []Notify{{RoomID: "a", Why: WhyJoined, UserID: "carol"}}},
+			{"a reply to one not held", `{"message_id":"170","log_id":"170","room_id":"a","from":{"user_id":"bob"},"reply_to":{"message_id":"5"},"body":{"text":"x"}}`, []Notify{{RoomID: "a", Why: WhyJoined, UserID: "bob"}}},
 			{"the mention again", from("120", "a", "bob", "ada"), nil},
 			{"an edit that keeps the mention", edit("120", "180", "a", "bob", "ada"), nil},
 			{"a tombstone", `{"message_id":"190","log_id":"190","room_id":"a","from":{"user_id":"bob"},"deleted":true,"body":{"mentions":["ada"]}}`, nil},
@@ -93,7 +94,7 @@ func TestNotifyPrivateRoom(t *testing.T) {
 			t.Errorf("the first recovery rang: %+v", got)
 		}
 		c.Notify("message", from("110", "p", "bob"))
-		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "p", Why: WhyPrivate | WhyJoined}}) {
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "p", Why: WhyPrivate | WhyJoined, UserID: "bob"}}) {
 			t.Errorf("private room: %+v", got)
 		}
 	})
@@ -145,7 +146,7 @@ func TestN99_EditMentionBelowRRingsAndIsUnread(t *testing.T) {
 		h.read("ada", "a", 120)
 		c.Notify("message", edit("110", "130", "a", "bob", "ada"))
 		rings, reads := bellEvents(h)
-		if !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyMention, Edited: 110}}) {
+		if !slices.Equal(rings, []Notify{{RoomID: "a", Why: WhyMention, Edited: 110, UserID: "bob"}}) {
 			t.Errorf("rings: %+v", rings)
 		}
 		if u := reads["a"]; u != (Unread{RoomID: "a", R: 120, Count: 1, Mentions: 1, Edited: 110, EditedMentions: 1}) {
@@ -167,7 +168,7 @@ func TestN99_EditMentionBelowRRingsAndIsUnread(t *testing.T) {
 		c.Notify("message", from("160", "a", "bob"))
 		c.Notify("message", edit("160", "170", "a", "bob", "ada"))
 		rings, reads = bellEvents(h)
-		want := []Notify{{RoomID: "a", Why: WhyJoined}, {RoomID: "a", Why: WhyMention, Edited: 160}}
+		want := []Notify{{RoomID: "a", Why: WhyJoined, UserID: "bob"}, {RoomID: "a", Why: WhyMention, Edited: 160, UserID: "bob"}}
 		if !slices.Equal(rings, want) || reads["a"] != (Unread{RoomID: "a", R: 120, Count: 1, Mentions: 1}) {
 			t.Errorf("after R: %+v %+v", rings, reads["a"])
 		}
@@ -195,7 +196,7 @@ func TestNotifyReplyToEmbeddedYours(t *testing.T) {
 		_, h, c := liveAt100(t, nil)
 		bellEvents(h)
 		c.Notify("message", `{"message_id":"110","log_id":"110","room_id":"a","from":{"user_id":"bob"},"reply_to":{"message_id":"50","log_id":"50","room_id":"a","from":{"user_id":"ada"},"body":{"text":"old"}},"body":{"text":"x"}}`)
-		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyReply | WhyJoined}}) {
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyReply | WhyJoined, UserID: "bob"}}) {
 			t.Errorf("reply to an embedded message of yours: %+v", got)
 		}
 	})
@@ -211,19 +212,19 @@ func TestN100_JoinedRoomRingsOnce(t *testing.T) {
 		hr := c.Take("history", `{"room_id":"p"}`)
 		c.Notify("message", from("220", "p", "bob"))
 		c.Reply(hr.ID, page("210", "210", false, "210", "200", from("210", "p", "bob")))
-		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "p", Why: WhyPrivate | WhyJoined, Missed: true}}) {
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "p", Why: WhyPrivate | WhyJoined, Missed: true, FirstLoad: true}}) {
 			t.Errorf("a private room joined: %+v", got)
 		}
 		c.Notify("room_update", `{"joined":[`+roomRec("q", "310", "300")+`]}`)
 		hr = c.Take("history", `{"room_id":"q"}`)
 		c.Reply(hr.ID, page("310", "310", false, "310", "300", from("310", "q", "bob")))
-		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "q", Why: WhyJoined, Missed: true}}) {
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "q", Why: WhyJoined, Missed: true, FirstLoad: true}}) {
 			t.Errorf("a public room joined, no mention: %+v", got)
 		}
 		c.Notify("room_update", `{"joined":[`+roomRec("r", "410", "400")+`]}`)
 		hr = c.Take("history", `{"room_id":"r"}`)
 		c.Reply(hr.ID, page("410", "410", false, "410", "400", from("410", "r", "bob", "ada")))
-		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "r", Why: WhyMention | WhyJoined, Missed: true}}) {
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "r", Why: WhyMention | WhyJoined, Missed: true, FirstLoad: true}}) {
 			t.Errorf("a public room joined, mentioning you: %+v", got)
 		}
 	})
@@ -278,7 +279,7 @@ func TestN100_MissedNotStaleAfterUntrack(t *testing.T) {
 		rl := c.Expect("room_list")
 		c.Reply(rl.ID, listing(roomRec("a", "100", "1")))
 		c.Notify("message", from("110", "a", "bob", "ada"))
-		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyMention | WhyJoined}}) {
+		if got, _ := bellEvents(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyMention | WhyJoined, UserID: "bob"}}) {
 			t.Errorf("live, no history: %+v", got)
 		}
 		c.Close()
@@ -373,12 +374,12 @@ func TestNotifyMutes(t *testing.T) {
 		c.Notify("message", from("130", "a", "bob"))
 		c.Notify("status", `{"mute":false}`)
 		c.Notify("message", from("140", "a", "bob"))
-		if got := bellEvents2(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyJoined}}) {
+		if got := bellEvents2(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyJoined, UserID: "bob"}}) {
 			t.Errorf("paused, then resumed: %+v", got)
 		}
 		c.Notify("status", `{"room_id":"a","mute":true}`)
 		c.Notify("message", from("150", "a", "bob"))
-		if got := bellEvents2(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyJoined, Muted: true}}) {
+		if got := bellEvents2(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyJoined, Muted: true, UserID: "bob"}}) {
 			t.Errorf("room muted: %+v", got)
 		}
 		c.Notify("status", `{"mute":true}`)
@@ -389,7 +390,7 @@ func TestNotifyMutes(t *testing.T) {
 		connectOn(t, c, statusServer, listing(roomRec("a", "150", "1")), nil)
 		bellEvents(h)
 		c.Notify("message", from("160", "a", "bob"))
-		if got := bellEvents2(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyJoined}}) {
+		if got := bellEvents2(h); !slices.Equal(got, []Notify{{RoomID: "a", Why: WhyJoined, UserID: "bob"}}) {
 			t.Errorf("after a sign-in: %+v", got)
 		}
 	})
@@ -714,4 +715,107 @@ func TestThreadWithMalformedPrivate(t *testing.T) {
 			t.Errorf("isThread(%q) = %v", tt.room, got)
 		}
 	}
+}
+
+// Slice M4.5a, C13 (B13, B14): the event of a live message and of an edit
+// names the sender, by the newest user_id and the name the room shows: the
+// kept one before the recorded one. A recovery's and a join's have no
+// sender (TestN100_JoinedRoomRingsOnce checks which is which).
+func TestNotifySender(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		bellEvents(h)
+		named := func(id, lg, user, name string) string {
+			return `{"message_id":"` + id + `","log_id":"` + lg + `","room_id":"a","from":{"user_id":"` + user + `","name":"` + name + `"},"body":{"text":"x","mentions":["ada"]}}`
+		}
+		sender := func(step, uid, name string) {
+			t.Helper()
+			got, _ := bellEvents(h)
+			if len(got) != 1 || got[0].UserID != uid || got[0].Name != name || got[0].Missed || got[0].FirstLoad {
+				t.Errorf("%s: %+v, want %q %q", step, got, uid, name)
+			}
+		}
+		c.Notify("message", named("110", "110", "bob", "Bob"))
+		sender("recorded", "bob", "Bob")
+		c.Notify("user", `{"new":{"user_id":"bob","name":"Robert"}}`)
+		c.Notify("message", named("120", "120", "bob", "Bob"))
+		sender("kept", "bob", "Robert")
+		c.Notify("message", named("130", "130", "cleo", "Cleo"))
+		sender("another", "cleo", "Cleo")
+		// An edit that adds you: the message's author.
+		c.Notify("message", `{"message_id":"140","log_id":"140","room_id":"a","from":{"user_id":"dee","name":"Dee"},"body":{"text":"x"}}`)
+		bellEvents(h)
+		c.Notify("message", named("140", "150", "dee", "Dee"))
+		sender("an edit", "dee", "Dee")
+	})
+}
+
+// N87: the event names the sender by the account's newest user_id, and by
+// its kept name, for a message and an edit recorded under the earlier one.
+func TestN87_NotifySenderNewestID(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("message", `{"message_id":"110","log_id":"110","room_id":"a","from":{"user_id":"ken","name":"Ken"},"body":{"text":"x"}}`)
+		c.Notify("user", `{"new":{"user_id":"kenji","name":"Kenji"},"old":{"user_id":"ken"}}`)
+		bellEvents(h)
+		for _, m := range []struct{ id, log string }{{"120", "120"}, {"110", "130"}} {
+			c.Notify("message", `{"message_id":"`+m.id+`","log_id":"`+m.log+`","room_id":"a","from":{"user_id":"ken","name":"Ken"},"body":{"text":"x","mentions":["ada"]}}`)
+			if got, _ := bellEvents(h); len(got) != 1 || got[0].UserID != "kenji" || got[0].Name != "Kenji" {
+				t.Errorf("message %s at %s: %+v, want kenji, Kenji", m.id, m.log, got)
+			}
+		}
+	})
+}
+
+// N168: a sender whose complete object has no name is named by the name
+// the message records; one whose name was cleared is not.
+func TestN168_NotifySenderAbsentName(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, h, c := liveAt100(t, nil)
+		c.Notify("room_update", `{"users":[{"user_id":"carol"}]}`)
+		bellEvents(h)
+		say := func(id, want string) {
+			t.Helper()
+			c.Notify("message", `{"message_id":"`+id+`","log_id":"`+id+`","room_id":"a","from":{"user_id":"carol","name":"Carol"},"body":{"text":"x","mentions":["ada"]}}`)
+			if got, _ := bellEvents(h); len(got) != 1 || got[0].UserID != "carol" || got[0].Name != want {
+				t.Errorf("message %s: %+v, want the name %q", id, got, want)
+			}
+		}
+		say("110", "Carol")
+		c.Notify("user", `{"new":{"user_id":"carol","name":""}}`)
+		say("120", "")
+	})
+}
+
+// N100, M4.5a B13: a room you were added to while the connection was down
+// is a join too: its first load is a FirstLoad, beside a room that was
+// joined before, whose recovery is not.
+func TestN100_JoinedWhileDisconnectedIsAFirstLoad(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv, h, c := liveAt100(t, nil)
+		bellEvents(h)
+		c.Close()
+		h.nextBackoff()
+		c = srv.Accept()
+		connect(t, c, listing(roomRec("a", "110", "1"), roomRec("n", "210", "200")), nil)
+		for range 2 {
+			hr := c.Expect("history")
+			if strings.Contains(string(hr.Params), `"n"`) {
+				c.Reply(hr.ID, page("210", "210", false, "210", "200", from("210", "n", "bob", "ada")))
+			} else {
+				c.Reply(hr.ID, page("110", "110", false, "110", "1", from("110", "a", "bob", "ada")))
+			}
+		}
+		got, _ := bellEvents(h)
+		first := map[string]bool{}
+		for _, n := range got {
+			if !n.Missed {
+				t.Errorf("a live ring: %+v", n)
+			}
+			first[n.RoomID] = n.FirstLoad
+		}
+		if len(got) != 2 || first["a"] || !first["n"] {
+			t.Errorf("rings: %+v, want a as missed and n as a first load", got)
+		}
+	})
 }

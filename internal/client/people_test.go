@@ -633,3 +633,32 @@ func TestPeopleEmptyIsOneValue(t *testing.T) {
 		t.Errorf("People before a build: %p and %p (%d people), want one empty index", a, b, a.Len())
 	}
 }
+
+// M4.5a, B15: a name counts as another user's in a banner when it is that
+// user's name or user_id as a banner shows it, a person's or that of one past the cap; a
+// user's own never does.
+func TestNameTakenInBanner(t *testing.T) {
+	names := map[string]string{"a": "R&D", "b": "Ada", "c": "Q;A", "d": "Solo", "r&d": "Rod", "z;z": "", "k;k": "kk"}
+	var ms []store.Member
+	for _, uid := range []string{"a", "b", "c", "d", "k;k", "r&d", "z;z"} {
+		ms = append(ms, store.Member{UserID: uid})
+	}
+	for _, people := range []int{7, 1} { // 1: the others are kept beside it
+		x := buildPeople([]string{"r"}, func(string) []store.Member { return ms }, func(m store.Member) string { return names[m.UserID] }, people, 100)
+		for _, tc := range []struct {
+			name, uid string
+			want      bool
+		}{
+			{"RD", "a", true}, {"Rod", "r&d", false}, {"zz", "evil", true}, {"zz", "z;z", false}, {"kk", "k;k", false}, {"kk", "evil", true}, {"RD", "evil", true}, {"RD", "b", true},
+			{"QA", "c", false}, {"QA", "evil", true}, {"Ada", "evil", true}, {"Ada", "b", false},
+			{"Solo", "d", false}, {"RDX", "evil", false},
+		} {
+			if got := x.NameTakenInBanner(tc.name, tc.uid); got != tc.want {
+				t.Errorf("%d people: %q for %s: %v, want %v", people, tc.name, tc.uid, got, tc.want)
+			}
+		}
+	}
+	if (*PeopleIndex)(nil).NameTakenInBanner("RD", "a") {
+		t.Error("no index: taken")
+	}
+}

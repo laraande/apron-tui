@@ -96,9 +96,9 @@ type Options struct {
 	// TitleUnread is config.toml's title_unread (slice M3.11a): the window
 	// title counts what the record counts (record.go).
 	TitleUnread bool
-	// Note is a notice about the configuration, shown once in the first
-	// room; "" for none. (A string keeps Options comparable: pane.go.)
-	Note string
+	// Banner is the banner of the desktop (docs/DESIGN.md §8.11;
+	// banner.go, slice M4.5a). (Its fields keep Options comparable.)
+	Banner BannerOptions
 	// Version is this build's version, which the help shows; "": left out
 	// (help.go).
 	Version string
@@ -815,6 +815,9 @@ type Shell struct {
 	ring  bool
 	rang  int
 
+	// The banner (banner.go).
+	banners bannerState
+
 	// The record in the terminal (record.go).
 	record statusState
 	// The window title's count (record.go, slice M3.11a).
@@ -980,9 +983,6 @@ func NewShell(servers []Server, o Options) *Shell {
 		m.addServer(s)
 	}
 	m.notConnected()
-	if o.Note != "" {
-		m.pend(pendNote{anyRoom: true, text: o.Note})
-	}
 	return m
 }
 
@@ -994,7 +994,7 @@ func (m *Shell) Init() tea.Cmd {
 	m.nextAsk() // N79: the first listed server to ask about
 	m.attend(nil)
 	m.reportIdle()
-	return tea.Batch(tea.RequestBackgroundColor, m.statusQuery(), m.attendTimer())
+	return tea.Batch(tea.RequestBackgroundColor, m.statusQuery(), m.bannerQuery(), m.attendTimer())
 }
 
 func (m *Shell) top() mode { return m.stack[len(m.stack)-1] }
@@ -1012,7 +1012,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.openedNow = false
 	input := m.attend(msg)
 	var cmd tea.Cmd
-	if !m.statusAnswerMsg(msg) && !m.statusTickMsg(msg) {
+	if !m.statusAnswerMsg(msg) && !m.statusTickMsg(msg) && !m.bannerMsg(msg) {
 		was, jf := m.draft, m.jf
 		cmd = m.update(msg)
 		if input && m.pv.sel != sel {
@@ -1091,6 +1091,9 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = tea.Batch(cmd, t)
 	}
 	if b := m.bell(); b != nil {
+		cmd = tea.Batch(cmd, b)
+	}
+	if b := m.banner(); b != nil {
 		cmd = tea.Batch(cmd, b)
 	}
 	if t := m.outTick(); t != nil {

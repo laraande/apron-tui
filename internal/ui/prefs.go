@@ -11,6 +11,7 @@ import (
 
 	"github.com/laraande/apron-tui/internal/client"
 	"github.com/laraande/apron-tui/internal/config"
+	"github.com/laraande/apron-tui/internal/notify"
 	"github.com/laraande/apron-tui/internal/sanitize"
 )
 
@@ -439,6 +440,8 @@ func (m *Shell) prefsRows(w int) []line {
 			setting(s.Key, plain(about), src(p.NotifyAbout != nil, "default"), s.Does)
 			record, does := m.recordState()
 			setting("status record", record, "", does)
+			banner, does := m.bannerRow()
+			setting("banner", banner, "", does)
 		case "title_unread":
 			setting(s.Key, plain(fmt.Sprint(m.opts.TitleUnread)), src(p.TitleUnread != nil, "default"), s.Does)
 		case "away_after":
@@ -592,6 +595,25 @@ func (m *Shell) recordState() (line, string) {
 		return line{glyph("asking the terminal", stFaint)}, ""
 	}
 	return line{glyph("off", stWarn)}, "The terminal did not answer; the sidebar still shows what is unread."
+}
+
+// bannerRow is the banner's row (slice M4.5a, B16): the sequence in use,
+// asking, or off and why.
+func (m *Shell) bannerRow() (line, string) {
+	o, p := m.opts.Banner, m.bannerInUse()
+	switch {
+	case p != notify.NoProtocol:
+		does := "Sent while you are away from apron-tui."
+		if o.Forced != notify.NoProtocol {
+			does = "notify forces it, in any terminal."
+		}
+		return line{glyph("on, "+p.String(), stPlain)}, does
+	case !o.Desktop:
+		return line{glyph("off", stWarn)}, `notify leaves out "desktop".`
+	case m.banners.waiting:
+		return line{glyph("asking the terminal", stFaint)}, ""
+	}
+	return line{glyph("off", stWarn)}, `This terminal is not known: "osc777" or "osc9" in notify forces one.`
 }
 
 // mutedRooms are server i's muted rooms at now, in sidebar order, each

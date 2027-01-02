@@ -1,0 +1,21 @@
+none of the words: off (22)
+  notify leaves out "desktop".
+osc777: on, OSC 777 (0)
+  notify forces it, in any terminal.
+osc9: on, OSC 9 (0)
+  notify forces it, in any terminal.
+name known, 777: on, OSC 777 (0)
+  Sent while you are away from apron-tui.
+name known, 9: on, OSC 9 (0)
+  Sent while you are away from apron-tui.
+name known, 99: on, OSC 99 (0)
+  Sent while you are away from apron-tui.
+asked: asking the terminal (2)
+  
+not known: off (22)
+  This terminal is not known: "osc777" or "osc9" in notify forces one.
+status record  off                                                    
+    notify leaves out "status".                                         
+  banner         on, OSC 777                                            
+    Sent while you are away from apron-tui.                             
+  

@@ -67,7 +67,6 @@ var fixtureSkips = map[string]string{
 	"core-session.json":             "notices state; without rooms, the visible set from messages; TestCoreSessionTyping runs its typing steps",
 	"request-errors.json":           "docs/DESIGN.md §6.8 row 6: a failed entry holds its queue, and its command goes to a server without command (N146); TestRequestErrorsSends runs the rest, the edit included",
 	"sign-in.json":                  "docs/DESIGN.md §6.8 row 1: the listing goes after the auth result, and the fixture expects it behind auth; TestSignInOurOrder runs the rest, but for a user's avatar",
-	"status.json/mute":              "mute operations: M4",
 }
 
 // fixtureIgnored are the state keys a fixture's expectations leave out here,
@@ -130,7 +129,7 @@ type fixtureVariant struct {
 // supportedSteps and supportedState are what the runner can drive and
 // check in this increment.
 var (
-	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true, "joinRoom": true, "leaveRoom": true, "listRooms": true, "createRoom": true, "updateRoom": true, "editMessage": true, "moveMessage": true, "deleteMessage": true, "react": true, "loadRoom": true, "loadOlder": true, "idle": true}
+	supportedSteps = map[string]bool{"receive": true, "request": true, "reply": true, "disconnect": true, "expect": true, "send": true, "command": true, "joinRoom": true, "leaveRoom": true, "listRooms": true, "createRoom": true, "updateRoom": true, "editMessage": true, "moveMessage": true, "deleteMessage": true, "react": true, "mute": true, "loadRoom": true, "loadOlder": true, "idle": true}
 	supportedState = map[string]bool{"mutes": true, "you": true, "capabilities": true, "rooms": true, "operations": true, "notices": true, "members": true, "directory": true, "users": true, "senders": true, "seen": true}
 )
 
@@ -259,6 +258,8 @@ type fxRun struct {
 	// indexChecks counts the checks of the people index against the
 	// expected members (checkIndex).
 	indexChecks int
+	// muting is the label of the mute operation that waits.
+	muting string
 	// idleAt is when the latest idle step ran, and idleSecs its seconds.
 	idleAt   time.Time
 	idleSecs int
@@ -372,6 +373,8 @@ func (r *fxRun) step(i int) {
 			r.save(op, arg)
 		case "react":
 			r.react(arg)
+		case "mute":
+			r.mute(arg)
 		case "loadRoom":
 			r.loadRoom(arg)
 		case "loadOlder":
@@ -459,6 +462,32 @@ func (r *fxRun) command(arg jsontext.Value) {
 		r.t.Fatalf("command %s: %v", p.As, err)
 	}
 	r.ops[p.As], r.opKeys[k] = "pending", p.As
+}
+
+// mute runs a mute operation: a pause of everything, or its end, pending
+// until its MuteResult (wire README, operations).
+func (r *fxRun) mute(arg jsontext.Value) {
+	r.t.Helper()
+	var p struct {
+		As   string         `json:"as"`
+		Mute jsontext.Value `json:"mute"`
+	}
+	// A field this doesn't drive, as a room's, would run another operation.
+	if err := json.Unmarshal(arg, &p, json.RejectUnknownMembers(true)); err != nil {
+		r.t.Fatalf("mute %s: %v", arg, err)
+	}
+	m := Mute{On: string(p.Mute) != "false"}
+	if p.Mute.Kind() == '0' {
+		var secs int
+		unmarshalT(r.t, p.Mute, &secs)
+		m.For = time.Duration(secs) * time.Second
+	}
+	synctest.Wait() // the frames received so far are applied
+	r.drain()
+	if !r.h.s.SetMute("", m) {
+		r.t.Fatalf("mute %s: not queued", p.As)
+	}
+	r.ops[p.As], r.muting = "pending", p.As
 }
 
 // membership runs a joinRoom or leaveRoom operation: it goes to the outbox
@@ -887,6 +916,11 @@ func (r *fxRun) drain() {
 				r.you, r.signIn = you, &e
 			case RoomsListed:
 				r.listed = true
+			case MuteResult:
+				r.ops[r.muting] = "fulfilled"
+				if e.NotSent != Sent || e.Lost || e.NoAnswer || e.Err != nil {
+					r.ops[r.muting] = "rejected"
+				}
 			case OutboxChanged:
 				r.outbox(e)
 			case NotJoined:

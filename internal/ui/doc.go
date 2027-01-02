@@ -277,6 +277,8 @@
 //   - unread.go: whether you attend, what is read, the unread divider.
 //   - markread.go: marking a room or a server read (the menu, /read).
 //   - bell.go: when the bell rings.
+//   - banner.go: when a banner of the desktop goes, what it says, and the
+//     terminal's name for it.
 //   - record.go: the count of what is unread, for the terminal's program
 //     status and the window title.
 //   - notices.go: the notices of no room, on the status bar.

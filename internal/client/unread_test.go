@@ -897,7 +897,7 @@ func TestN99_EditedMentionInDirectRoomSurvivesOpening(t *testing.T) {
 		bellEvents(h)
 		c.Notify("message", edit("50", "130", "t1", "bob", "ada"))
 		rings, reads := bellEvents(h)
-		if !slices.Equal(rings, []Notify{{RoomID: "t1", Why: WhyMention, Edited: 50}}) {
+		if !slices.Equal(rings, []Notify{{RoomID: "t1", Why: WhyMention, Edited: 50, UserID: "bob"}}) {
 			t.Errorf("rings: %+v", rings)
 		}
 		want := Unread{RoomID: "t1", R: 120, Count: 1, Mentions: 1, Edited: 50, EditedMentions: 1}
@@ -972,7 +972,7 @@ func TestN99_EditedMentionAsFirstChangeOfDirectRoom(t *testing.T) {
 		bellEvents(h)
 		c.Notify("message", edit("110", "131", "t1", "bob", "ada"))
 		rings, reads := bellEvents(h)
-		if !slices.Equal(rings, []Notify{{RoomID: "t1", Why: WhyMention, Edited: 110}}) {
+		if !slices.Equal(rings, []Notify{{RoomID: "t1", Why: WhyMention, Edited: 110, UserID: "bob"}}) {
 			t.Errorf("rings: %+v", rings)
 		}
 		if u := reads["t1"]; u != (Unread{RoomID: "t1", R: 120, Count: 1, Mentions: 1, Edited: 110, EditedMentions: 1}) {

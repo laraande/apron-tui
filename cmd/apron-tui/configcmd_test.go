@@ -198,7 +198,7 @@ func TestSettingsNotifyDefault(t *testing.T) {
 	}
 	env := uiEnv{getenv: func(string) string { return "" }}
 	a, b := uiOptions(env, dir, config.Config{}), uiOptions(env, dir, set)
-	if a.Status != b.Status || a.Bell != b.Bell || a.Note != b.Note {
+	if a.Status != b.Status || a.Bell != b.Bell || a.Banner != b.Banner {
 		t.Errorf("unset: %+v\nnotify = %s: %+v", a, value, b)
 	}
 }
