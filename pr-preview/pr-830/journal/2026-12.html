@@ -200,7 +200,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/763">#763</a></p><ul><li><b>Checklist against the brief:</b> four items lacked a test case (a discard after the limits changed; a result for a message whose fate is unknown; a write that runs across a drop and ends after the next sign-in; a session closed for good).</li><li><b>Code review</b>, 10 findings:</li><li><b>Security review:</b> no findings.</li><li><b>Spec review</b>, 2 findings: a write has no limit on its whole time (a known gap, below); two fields did not say that a file&#39;s name is not safe to draw (fixed).</li><li><b>Re-check of those fixes</b>, 1 finding: the unchanged case, a message without a file sent to a session whose outbox is gone, had no test.</li><li><b>Second code review</b>, 11 findings:</li><li><b>Last re-check</b>, of the fixes to those, 2 findings, both wording: two texts said &#34;never&#34; and &#34;lost&#34; where a later slice or a rare order of calls could differ.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>83 runs: 78 passed, <span class="bad">2 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52658415209">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/52601418709">main</a>), 3 cancelled · median 3 min</dd>
-  <dt>CodeQL</dt><dd>82 runs: 82 passed · median 2 min</dd>
+  <dt>CodeQL</dt><dd>83 runs: 83 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>5 runs: 5 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 12 min, longest 8 h 33 min (<a href="https://github.com/laraande/apron-tui/pull/742">#742</a>)</dd>
  </dl>
@@ -251,8 +251,8 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/706">#706</a></p><ul><li><b>Code review</b> (7 findings, all minor), all fixed: the scenario&#39;s header claimed more than it proves; a test did not follow the order of a real reconnect; the case of a server never signed in to had no test; NOTES.md did not list the tests…</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b> (1 finding), fixed: the same missing tests and code reference in NOTES.md.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>64 runs: 61 passed, 3 cancelled · median 3 min</dd>
-  <dt>CodeQL</dt><dd>65 runs: 65 passed · median 2 min</dd>
-  <dt>Conformance</dt><dd>15 runs: 14 passed, 1 cancelled · median 1 min</dd>
+  <dt>CodeQL</dt><dd>63 runs: 63 passed · median 2 min</dd>
+  <dt>Conformance</dt><dd>14 runs: 13 passed, 1 cancelled · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 23 min, longest 9 h 46 min (<a href="https://github.com/laraande/apron-tui/pull/687">#687</a>)</dd>
  </dl>
 </article>
@@ -386,8 +386,8 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/589">#589</a></p><ul><li><b>Code review</b>, ten findings.</li><li><b>Security review</b>: no findings.</li><li><b>Spec review</b>: no must-fix; its one finding is the repeated ID above.</li><li><b>Re-check of those fixes</b>: one nit, on a backlog entry this PR no longer has.</li><li><b>Second code review</b>, nine findings:</li><li><b>Last re-check</b>, five findings; the maintainer chose what to fix:</li><li><b>After the reviews</b>: the fixes of that last re-check changed code in <code>internal/sanitize</code> and <code>internal/ui</code> and got no review of their own, only tests and the full checks.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/590">#590</a></p><ul><li><b>Code review (medium):</b> 14 findings, all fixed.</li><li><b>Private-data pass:</b> none.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>76 runs: 67 passed, <span class="bad">3 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51185249128">fix/debug-longer-member-name</a>; test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51151674003">main</a>; ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51125820413">main</a>), 6 cancelled · median 5 min</dd>
-  <dt>CodeQL</dt><dd>75 runs: 75 passed · median 2 min</dd>
+  <dt>CI</dt><dd>75 runs: 66 passed, <span class="bad">3 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51185249128">fix/debug-longer-member-name</a>; test (ubuntu-24.04-arm), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51151674003">main</a>; ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51125820413">main</a>), 6 cancelled · median 5 min</dd>
+  <dt>CodeQL</dt><dd>74 runs: 74 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>16 runs: 16 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 0 min, longest 17 h 25 min (<a href="https://github.com/laraande/apron-tui/pull/567">#567</a>)</dd>
  </dl>
@@ -542,7 +542,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/370">#370</a></p><ul><li><b>Code review:</b></li><li><b>Security review:</b> no findings.</li><li><b>Spec review:</b> no must-fix.</li><li><b>Re-check of the fixes:</b> a name note left behind when the outbox</li><li><b>Second code review:</b></li><li><b>Re-check of the second review&#39;s fixes:</b> no bugs; two cases the</li></ul>
   </details></dd>
   <dt>CI</dt><dd>54 runs: 47 passed, 7 cancelled · median 3 min</dd>
-  <dt>CodeQL</dt><dd>54 runs: 54 passed · median 2 min</dd>
+  <dt>CodeQL</dt><dd>53 runs: 53 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>16 runs: 16 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 42 min, longest 8 h 8 min (<a href="https://github.com/laraande/apron-tui/pull/349">#349</a>)</dd>
  </dl>
@@ -611,7 +611,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/221">#221</a></p><ul><li><b>Code review</b>, two real gaps, both fixed with a failing test first:</li><li><b>Code review</b>, guide wording the branch left out of step, all fixed:</li><li><b>Code review</b>, nits: the backlog field check matched names by prefix (now whole); a backticked path before a quoted name is now read; unquoted new section names quoted; the wrap prompt line names the rule&#39;s inputs; a &#34;the rule above&#34; poin…</li><li><b>Security review</b>: no findings; nothing private in the diff or the description.</li><li><b>Re-check of the fixes</b>: no bugs.</li><li><b>After the reviews</b>: the ledger status commit (ten rows <code>open</code> → <code>applied #221</code>); <code>proposals.py check</code> passes and <code>make check</code> passed again.</li><li><b>The outsider read</b> of this description asked for plainer words; rewritten.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>103 runs: 92 passed, <span class="bad">1 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/49005510736">main</a>), 10 cancelled · median 3 min</dd>
-  <dt>CodeQL</dt><dd>103 runs: 103 passed · median 2 min</dd>
+  <dt>CodeQL</dt><dd>102 runs: 102 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>9 runs: 9 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 28 min, longest 6 h 39 min (<a href="https://github.com/laraande/apron-tui/pull/218">#218</a>)</dd>
  </dl>
