@@ -1,0 +1,35 @@
+{
+  "date": "2027-01-02",
+  "prs": {
+    "product": 2,
+    "tooling": 0,
+    "docs": 1
+  },
+  "tooling_fix_prs": 0,
+  "lines": {
+    "product_code": 1502,
+    "product_test": 3258,
+    "tooling": 96,
+    "docs": 1020
+  },
+  "cost": {
+    "product": 8154037,
+    "tooling": 0,
+    "docs": 0
+  },
+  "prompts": {
+    "product": 4,
+    "tooling": 0,
+    "docs": 0
+  },
+  "sessions": {
+    "product": 4,
+    "tooling": 0,
+    "docs": 0
+  },
+  "chain": {
+    "green": 0,
+    "decision": 0,
+    "chain": 0
+  }
+}
