@@ -489,6 +489,7 @@ func funcs(repo, ref string) template.FuncMap {
 	}
 	return template.FuncMap{
 		"inline":      inline,
+		"inc":         func(i int) int { return i + 1 },
 		"detail":      func(s string) []template.HTML { return detailLines(blobBase(repo, ref), s) },
 		"thousands":   thousands,
 		"reviewLabel": reviewLabel,
