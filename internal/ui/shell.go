@@ -938,7 +938,8 @@ type Shell struct {
 	// enlarged picture is one cut-out (M3.12e2, B13).
 	imagesOver bool
 	// wheelHeld: the room drops wheel events, the last one at wheelAt, after
-	// an enlarged picture closed (M3.12e2, B15).
+	// an enlarged picture (M3.12e2, B15) or the member list (M4.4a6, B16)
+	// closed.
 	wheelHeld bool
 	wheelAt   time.Time
 	// hasPreview and fetchPreview stand in for the sessions in tests.
@@ -1103,6 +1104,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd = tea.Batch(cmd, m.settleUpload()) // M4.2a4: after the popup, which holds it
 	m.handRooms()                          // the unknown `#room_id`s now on screen (M3.10e)
 	m.handQuotes()                         // the linked messages of what is laid out (M3.10m)
+	m.placeMembers()                       // M4.4a6, B7
 	m.handMembers()                        // M4.4a3, B16
 	m.reportIdle()
 	m.reportTyping()

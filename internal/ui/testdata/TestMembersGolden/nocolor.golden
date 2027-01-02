@@ -1,8 +1,8 @@
 [1mExample Chat[m            [2m│[m                                                                           
 [2mchat.example[m     ┌────────────────────────────────────────────────────────────────┐                 
-[2m1 [m🔒 ada, bob    │ [1m#general[m[2m · 9 people[m                                            │                 
+[2m1 [m🔒 ada, bob    │ [1m#general[m[2m · 9 people[m                                    [2m× close[m │                 
 [2m2 [m#design-reviews│   [1mHere now · 4[m                                                 │                 
-[7m3 [m[7m#general[m[7m       [m│   ● Ada[2m ([m[2m@ada[m[2m)[m                                  admin[2m · [m[2monline[m │                 
+[7m3 [m[7m#general[m[7m       [m│ [7m▶ [m[7m●[m[7m [m[7mAda[m[7m ([m[7m@ada[m[7m)[m[7m                                  [m[7madmin[m[7m · [m[7monline[m │                 
 [2m4 [m#ops           │   ● alice[2m ([m[2m@alice[m[2m [≈])[m                                  [2monline[m │                 
 [2m5 [m[2m ↳ [mdeploy frida│   ■ Dee[2m ([m[2m@dee[m[2m)[m                                       [1myou[m[2m · [m[2mdnd[m │                 
 [2m6 [m[2m ↳ [mpager rota  │   ◐ Eli[2m ([m[2m@eli[m[2m)[m                      moderator · on-call[2m · [m[2midle[m │                 
@@ -27,5 +27,5 @@
                  │                                                                │                 
 [2m─────────────────[m└────────────────────────────────────────────────────────────────┘[2m─────────────────[m
 [2m› [m                                                                                                  
-[1;7m MEMBERS [m live[2m · [mExample Chat                                                              [2mEsc close[m
+[1;7m MEMBERS [m live[2m · [mExample Chat                                                   [2mj/k move · Esc close[m
 -- no cursor

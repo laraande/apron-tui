@@ -156,9 +156,9 @@ directly or in the menu that `Enter` opens.
 | Text view | `Space`, `b`, `g`, `G` scroll, `p` the picture, `q` or `v` closes | now |
 | Picture view | the arrows move over it, `Tab` the next file, `Shift+Tab` the one before, `Enter` the next size, `p` the text, `q` or `v` closes | now |
 | Preferences | `e` edits the file, `r` reloads it, `p` pauses notifications, `q` closes | now |
-| Member list | `r` asks again after a failed ask, `q` closes; `Enter` does nothing yet | now |
+| Member list | `j` `k` (`Shift+↑` `Shift+↓`), `Space` `b` (`PgDn` `PgUp`), `g` `G` move the cursor; `r` asks again after a failed ask, `q` closes; `Enter` does nothing yet | now |
 | Server panel | `Tab` the next server, `Shift+Tab` the one before, `q` closes | now |
-| Long lists and views | also `j`, `k`, `Space`, `b`, `g`, `G`, `PgUp`, `PgDn`, where there is something to scroll | now |
+| Long lists and views | also `j`, `k`, `Space`, `b`, `g`, `G`, `PgUp`, `PgDn`, where there is something to scroll (the member list: above) | now |
 | A yes or no question | `y` yes, `n` or `Esc` no | now |
 | The box of a refusal | `Enter` or `Esc` closes it, and does nothing else | now |
 
