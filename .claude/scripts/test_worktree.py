@@ -737,7 +737,28 @@ class Claims(unittest.TestCase):
             self.assertEqual([w["lock"] for w in worktree.survey(self.r.top)], ["gone"])
             self.record("maker", os.getpid())
             self.assertEqual([w["lock"] for w in worktree.survey(self.r.top)], ["live"])
-        self.assertNotIn("gone:", self.main("prune", "--list")[1])
+        self.assertNotIn("gone", self.main("prune", "--list")[1].replace("once it is gone", ""))
+
+    @unittest.mock.patch.object(worktree, "gh", gh_says())
+    def test_prune_says_how_to_clear_a_folder_that_is_gone(self):
+        unlock = "git worktree unlock '%s'" % self.wt
+        shutil.rmtree(self.wt)
+        self.assertIn("folder is gone; to clear the entry: %s and then git worktree prune" % unlock,
+                      self.main("prune", "--list")[1])
+        self.unlock()
+        self.assertIn("folder is gone; to clear the entry: git worktree prune", self.main("prune", "--list")[1])
+
+    def test_prune_says_how_to_clear_a_lock_it_cannot_judge(self):
+        unlock = "git worktree unlock '%s'" % self.wt
+        shutil.rmtree(os.path.join(self.conf, "sessions"))
+        out = self.main("prune", "--list", sid="")[1]  # a plain terminal, no session running
+        self.assertIn("takes a running Claude Code session to tell", out)
+        self.assertIn(unlock, out)
+        self.unlock()
+        run(self.r.top, "git", "worktree", "lock", "--reason", "on a USB disk", self.wt)
+        out = self.main("prune", "--list")[1]
+        self.assertNotIn("running Claude Code session", out)
+        self.assertIn(unlock, out)
 
 
 class Prune(unittest.TestCase):
@@ -958,9 +979,67 @@ class Prune(unittest.TestCase):
             self.assertIn("kept %s" % self.locked, out)
             self.assertTrue(os.path.isdir(self.locked))
 
-    def test_no_claim_comes_between_the_last_check_and_the_remove(self):
+    def test_what_happens_while_github_answers_after_a_yes_keeps_the_worktree(self):
+        common = run(self.r.top, "git", "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+        with open(os.path.join(common, "info", "exclude"), "a") as f:
+            f.write("*.log\n")
+
+        def write(name):
+            with open(os.path.join(self.locked, name), "w") as f:
+                f.write("x\n")
+
+        def commit():
+            run(self.locked, "git", *C, "commit", "-q", "--allow-empty", "-m", "late")
+        for change, why in ((lambda start: start("maker"), "held by a running session"),
+                            (lambda start: write("late.log"), "late.log"),
+                            (lambda start: write("new work"), "new work"),
+                            (lambda start: commit(), "its commit changed")):
+            shutil.rmtree(os.path.join(self.r.d, "conf"), ignore_errors=True)
+            for name in ("late.log", "new work"):  # of the case before
+                with contextlib.suppress(FileNotFoundError):
+                    os.remove(os.path.join(self.locked, name))
+            said_yes, gh = [], self.gh
+            with self.sessions() as start:
+                def ask(q):
+                    if self.locked in q:
+                        said_yes.append(q)
+                        return "y"
+                    return "n"
+
+                def slow(here, *args):
+                    if said_yes:
+                        change(start)
+                    return gh(here, *args)
+                with unittest.mock.patch.object(worktree, "gh", slow), unittest.mock.patch.object(worktree, "ask", ask):
+                    code, out, err = self.r.main("prune")
+            self.assertEqual(code, 0, err)
+            self.assertEqual(len(said_yes), 1)
+            line = next(ln for ln in out.splitlines() if ln.startswith("kept %s " % self.locked))
+            self.assertIn(why, line)
+            self.assertTrue(os.path.isdir(self.locked))
+
+    def test_names_are_printed_clean(self):
+        common = run(self.r.top, "git", "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+        with open(os.path.join(common, "info", "exclude"), "a") as f:
+            f.write("*.log\n")
+        with open(os.path.join(self.merged, "a\x1b[2K\rb.log"), "w") as f:
+            f.write("x\n")
+        bad = os.path.join(self.r.d, "wt\u202eb")
+        run(self.r.top, "git", "worktree", "add", "-q", "-b", "x\u202ey", bad)
+        said = []
+        for answer in ("n", "y"):
+            _, out, err, asked = self.prune([answer])
+            said += [out, err] + asked
+        said = "".join(said)
+        self.assertFalse(os.path.exists(self.merged))
+        for want in ("a?[2K?b.log", "wt?b", "x?y"):
+            self.assertIn(want, said)
+        for raw in ("\x1b", "\r", "\u202e"):
+            self.assertNotIn(raw, said)
+
+    def test_no_claim_comes_between_the_last_look_and_the_remove(self):
         free = []
-        check, remove = worktree.check, worktree.remove
+        check, differs, remove = worktree.check, worktree.differs, worktree.remove
 
         def try_claim_lock():
             with open(os.path.join(self.r.top, ".git", "worktree-claim.lock"), "w") as f:
@@ -976,9 +1055,11 @@ class Prune(unittest.TestCase):
                 return real(*a, **kw)
             return fn
         with self.sessions(), unittest.mock.patch.object(worktree, "check", spy(check)), \
+                unittest.mock.patch.object(worktree, "differs", spy(differs)), \
                 unittest.mock.patch.object(worktree, "remove", spy(remove)):
             self.prune(self.locked)
-        self.assertEqual(free[-2:], [("check", False), ("remove", False)])
+        # GitHub's answer, in check, holds no other session's claim up
+        self.assertEqual(free[-3:], [("check", True), ("differs", False), ("remove", False)])
         self.assertFalse(os.path.exists(self.locked))
 
     def test_prune_from_a_linked_worktree_is_refused(self):

@@ -648,7 +648,9 @@ offers such a worktree like an unlocked one, after the same checks, and
 its question names the session that is gone. Only sessions on this
 machine, under the same Claude Code config folder, are seen: any other
 reads as gone, so its lock can be taken over, and its worktree offered.
-The script's docstring says how it tells whether one still runs.
+While no session runs at all, nothing can be told, and every such lock
+keeps its worktree; the line `worktree-prune` prints then says so. The
+script's docstring says how it tells whether one still runs.
 
 ## Safety
 
