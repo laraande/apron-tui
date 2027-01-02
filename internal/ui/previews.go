@@ -367,14 +367,6 @@ type underRows struct {
 func (u underRows) card(j int) *fileRow { return u.cards[j] }
 func (u underRows) after(j int) []prow  { return u.under[j] }
 
-func (u underRows) count() int {
-	n := 0
-	for _, r := range u.under {
-		n += len(r)
-	}
-	return n
-}
-
 // cardRows is underRows for item it at width w, whose body shows its first
 // shown rows: a card past the fold is hidden with its preview (B5).
 func (m *Shell) cardRows(p *paneData, it *item, w, shown int) (u underRows) {
