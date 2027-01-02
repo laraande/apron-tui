@@ -956,18 +956,31 @@ cut, then the ID. A row whose ID is not needed loses the ID first, then shows
 the first role and how many more (`admin +2`), then cuts the name, then loses
 the roles (and `you`), and last the status word.
 
+A cursor is on one person while the list holds any: `▶` (`>` with `--ascii`)
+and the row in reverse video. It starts on the first, and until you move it,
+it stays on whoever is first, with the list at its top. Once moved, it stays
+with its person when the list changes, on the same row of the screen where
+there is room: when others join, leave or change status, and when you resize.
+If that person is gone it goes to the one now in their place in the list, or,
+where the list was asked for again or had no one in between, back to the first.
+Someone whose account got a new user ID counts as gone (yourself excepted).
+
 | Key | Does |
 |---|---|
-| `j`/`k`, `↓`/`↑`, `Shift+↓`/`Shift+↑` | scroll by a row |
-| `Space`/`b`, `PgDn`/`PgUp` | scroll by a page |
-| `g`/`G` | the first rows, the last |
+| `j`/`k`, `↓`/`↑`, `Shift+↓`/`Shift+↑` | the next person, the one before; past the last or first, scroll by a row |
+| `Space`/`b`, `PgDn`/`PgUp` | a page on, or back; past the last or first person, as `G` and `g` |
+| `g`/`G` | the first person and the top of the list, the last and its end |
 | `r` | ask again, after a failed ask |
 | `Esc`, `q` | close |
 
+Where the rows above the first person (such as a long reason) or below the
+last are more than fit, the cursor can be out of view. A key that goes its way
+then scrolls toward it. With no one in the list the keys scroll it.
+
 `Ctrl+O` and `Ctrl+K` open the room switcher in its place, `Ctrl+C`, `Ctrl+L`
 and `Ctrl+T` do what they do elsewhere, and every other key does nothing. The
-list has no cursor yet and takes no mouse: while it is open the mouse is the
-terminal's. It closes by itself when another room comes into view or none is,
+list takes no mouse yet: while it is open the mouse is the terminal's. It
+closes by itself when another room comes into view or none is,
 when the server is signed out, and when its session ends. Opening it marks
 nothing read and sends no typing notice.
 

@@ -303,7 +303,7 @@ func TestMembersTitle(t *testing.T) {
 	if got := title(); !strings.Contains(got, "… · 200 of 3214") || !strings.HasSuffix(got, "↓ more") || sanitize.StringWidth(got) != 42 {
 		t.Errorf("long name: %q", got)
 	}
-	keys(m, "j")
+	keys(m, "space", "space")
 	if got := title(); !strings.HasSuffix(got, "↑↓ more") || !strings.Contains(got, "200 of 3214") {
 		t.Errorf("middle: %q", got)
 	}
@@ -320,7 +320,7 @@ func TestMembersGroups(t *testing.T) {
 	a, b, c := person("a", "A", "online"), person("b", "B", "away"), person("c", "C", "offline")
 	tellList(m, listOf(m, a, b, c))
 	wantText(t, m, "#general · 3 people",
-		"  Here now · 1", "  ● A (@a)                          online", "",
+		"  Here now · 1", "▶ ● A (@a)                          online", "",
 		"  Other · 1", "  · B (@b)                   unknown: away", "",
 		"  Offline · 1", "  ○ C (@c)                         offline")
 	tellList(m, listOf(m, a, c))
@@ -329,12 +329,12 @@ func TestMembersGroups(t *testing.T) {
 	}
 	unknown := client.ListedMember{UserID: "z", Name: "Z", Group: client.MembersOther}
 	tellList(m, listOf(m, unknown))
-	wantText(t, m, "#general · 1 person", "  · Z (@z)")
+	wantText(t, m, "#general · 1 person", "▶ · Z (@z)")
 
 	l := listOf(m, a)
 	l.Total = 3015
 	tellList(m, l)
-	wantText(t, m, "#general · 1 of 3015", "  Here now · 1", "  ● A (@a)                          online", "",
+	wantText(t, m, "#general · 1 of 3015", "  Here now · 1", "▶ ● A (@a)                          online", "",
 		"  3014 more are not in this list")
 	l.Total = 2
 	tellList(m, l)
@@ -647,6 +647,16 @@ func TestMembersYouIsBold(t *testing.T) {
 				if got := rosterText(m, tc.p, tc.w); !strings.HasSuffix(got, tc.has) {
 					t.Errorf("%d: %q, want %q", tc.w, got, tc.has)
 				}
+				// Under the cursor the same words stay the bold ones.
+				var under []string
+				for _, s := range m.cursorLine(m.rosterLine(&tc.p, false, tc.w)) {
+					if strings.HasPrefix(styleOf(s.st, noColor).Styled("x"), "\x1b[1") {
+						under = append(under, s.text.String())
+					}
+				}
+				if got := strings.Join(under, "|"); got != tc.want {
+					t.Errorf("no color %v, %s at %d under the cursor: bold %q, want %q", noColor, tc.p.Name, tc.w, got, tc.want)
+				}
 				if got := bold(tc.p, tc.w); got != tc.want {
 					t.Errorf("no color %v, %s at %d: bold %q, want %q", noColor, tc.p.Name, tc.w, got, tc.want)
 				}
@@ -669,33 +679,68 @@ func manyList(m *Shell, n int) client.MemberList {
 	return listOf(m, people...)
 }
 
-// C13, B10.
+// C5, B4 of M4.4a6; C13, B10 of M4.4a3.
 func TestMembersKeys(t *testing.T) {
 	m, _, named := memberShell(Options{}, 44, 12)
 	openList(m)
-	tellList(m, manyList(m, 40))
+	// Two groups: the heading and the blank row between are passed.
+	people := append(numbered(20), person("o1", "O1", "offline"), person("o2", "O2", "offline"))
+	l := listOf(m, people...)
+	l.Total = 30
+	tellList(m, l)
 	named()
-	page := m.membersLayout(44, 12)
-	n, max := page.page(), page.maxTop()
+	c := m.membersLayout(44, 12)
+	page, max := c.page(), c.maxTop()
+	// at is the person a page of rows on from i, or the nearest past it.
+	at := func(i, rows int) int {
+		want := c.rowOf(i) + rows
+		for ; i >= 0 && i < len(people); i += rows / page {
+			if (c.rowOf(i)-want)*(rows/page) >= 0 {
+				return i
+			}
+		}
+		t.Fatalf("no person %d rows from %d", rows, i)
+		return 0
+	}
+	on := 0
 	for _, tc := range []struct {
 		key  string
-		want int
+		want func() int
 	}{
-		{"j", 1}, {"down", 2}, {"k", 1}, {"up", 0}, {"up", 0},
-		{"space", n}, {"b", 0}, {"pgdown", n}, {"pgup", 0},
-		{"shift+down", 1}, {"shift+up", 0}, {"G", max}, {"j", max}, {"g", 0},
+		{"j", func() int { return 1 }}, {"down", func() int { return 2 }}, {"k", func() int { return 1 }},
+		{"up", func() int { return 0 }}, {"up", func() int { return 0 }},
+		{"space", func() int { return at(on, page) }}, {"b", func() int { return 0 }},
+		{"pgdown", func() int { return at(on, page) }}, {"pgup", func() int { return 0 }},
+		{"shift+down", func() int { return 1 }}, {"shift+up", func() int { return 0 }},
+		{"G", func() int { return 21 }}, {"j", func() int { return 21 }},
+		{"k", func() int { return 20 }}, {"k", func() int { return 19 }}, {"j", func() int { return 20 }},
+		{"space", func() int { return 21 }}, {"space", func() int { return 21 }},
+		{"g", func() int { return 0 }}, {"b", func() int { return 0 }},
 	} {
+		on = tc.want()
 		keys(m, tc.key)
-		if m.members.top != tc.want {
-			t.Errorf("%s: top %d, want %d", tc.key, m.members.top, tc.want)
+		if m.members.cur != on {
+			t.Errorf("%s: on %d, want %d", tc.key, m.members.cur, on)
 		}
+		if r, _ := onCursor(t, m); r < 0 && tc.key != "G" && tc.key != "j" {
+			t.Errorf("%s: out of view:\n%s", tc.key, listText(m))
+		}
+	}
+	// The ends: the top, and the rows after the last person.
+	keys(m, "G")
+	if got := m.membersTop(c); got != max {
+		t.Errorf("G: top %d, want %d", got, max)
+	}
+	keys(m, "g")
+	if got := m.membersTop(c); got != 0 {
+		t.Errorf("g: top %d", got)
 	}
 	keys(m, "j")
 	cur, stack := m.cur, badges(m)
 	for _, k := range []string{"f1", "f2", "f3", "ctrl+n", "ctrl+p", "alt+down", "alt+up", "alt+a", "alt+1", "x", "1", "/", "?", ",", "n", "enter", "tab", "i"} {
 		keys(m, k)
-		if m.cur != cur || badges(m) != stack || m.members.top != 1 || len(m.draft) != 0 {
-			t.Fatalf("%s: room %v, stack %s, top %d", k, m.cur, badges(m), m.members.top)
+		if m.cur != cur || badges(m) != stack || m.members.cur != 1 || len(m.draft) != 0 {
+			t.Fatalf("%s: room %v, stack %s, on %d", k, m.cur, badges(m), m.members.cur)
 		}
 	}
 	feed(m, tea.PasteMsg{Content: "pasted"})
@@ -706,15 +751,8 @@ func TestMembersKeys(t *testing.T) {
 	// A shorter list still fills the page.
 	keys(m, "G")
 	tellList(m, manyList(m, 12))
-	if c := m.membersLayout(44, 12); m.members.top != c.maxTop() {
-		t.Errorf("top %d, want %d", m.members.top, c.maxTop())
-	}
-	// The first row stays by its number.
-	tellList(m, manyList(m, 40))
-	top := m.members.top
-	tellList(m, manyList(m, 41))
-	if m.members.top != top {
-		t.Errorf("top %d, want %d", m.members.top, top)
+	if c := m.membersLayout(44, 12); m.membersTop(c) != c.maxTop() {
+		t.Errorf("top %d, want %d", m.membersTop(c), c.maxTop())
 	}
 	for _, k := range []string{"q", "esc"} {
 		if !m.membersOpen() {
@@ -788,8 +826,28 @@ func TestMembersBar(t *testing.T) {
 			t.Errorf("%d: %q", w, s)
 		}
 		tellList(m, manyList(m, 40))
-		if s := bar(); !strings.HasSuffix(s, "j/k scroll · Esc close") {
+		if s := bar(); !strings.HasSuffix(s, "j/k move · Esc close") {
 			t.Errorf("%d: %q", w, s)
+		}
+		tellList(m, manyList(m, 2))
+		if s := bar(); !strings.HasSuffix(s, "j/k move · Esc close") {
+			t.Errorf("%d, two: %q", w, s)
+		}
+		// Fewer than two, and it scrolls.
+		l := wroteHere(m, client.MembersRefused, numberedWrote(1)...)
+		l.Err = tooLong()
+		tellList(m, l)
+		resize(m, w, 8)
+		l = listOf(m, numbered(1)...)
+		l.Total = 5
+		tellList(m, l)
+		resize(m, w, 4)
+		if s := bar(); !strings.HasSuffix(s, "j/k scroll · Esc close") {
+			t.Errorf("%d, one that scrolls: %q", w, s)
+		}
+		resize(m, w, 20)
+		if s := bar(); !strings.HasSuffix(s, "Esc close") || strings.Contains(s, "j/k") {
+			t.Errorf("%d, one: %q", w, s)
 		}
 		tellList(m, wroteHere(m, client.MembersNoAnswer))
 		if s := bar(); !strings.HasSuffix(s, "r try again · Esc close") {
@@ -804,7 +862,7 @@ func TestMembersBarIdleKeepsTheName(t *testing.T) {
 	m, _, _ := memberShell(Options{}, 44, 20)
 	openList(m)
 	tellList(m, manyList(m, 40))
-	if s := statusBar(m); strings.Contains(s, "Example Chat") || !strings.Contains(s, "j/k scroll") {
+	if s := statusBar(m); strings.Contains(s, "Example Chat") || !strings.Contains(s, "j/k move") {
 		t.Errorf("attended: %q", s)
 	}
 	now := m.clock().Add(time.Hour)
@@ -948,7 +1006,7 @@ func TestMembersWrote(t *testing.T) {
 	openList(m)
 	a := client.ListedMember{UserID: "ada", Name: "Ada", Group: client.MembersOther}
 	tellList(m, wroteHere(m, client.MembersOK, a))
-	wantText(t, m, "#general", "  This server sent no list of people.", "", "  Wrote here · 1", "    Ada (@ada)")
+	wantText(t, m, "#general", "  This server sent no list of people.", "", "  Wrote here · 1", "▶   Ada (@ada)")
 	tellList(m, wroteHere(m, client.MembersOK))
 	wantText(t, m, "#general", "  This server sent no list of people.", "", "  Wrote here · 0")
 	c := m.membersLayout(100, 30)
@@ -962,7 +1020,7 @@ func TestMembersWrote(t *testing.T) {
 	m, _, _ = memberShell(Options{}, 100, 7)
 	openList(m)
 	tellList(m, wroteHere(m, client.MembersOK, a))
-	wantText(t, m, "#general", "  This server sent no list of people.", "  Wrote here · 1", "    Ada (@ada)")
+	wantText(t, m, "#general", "  This server sent no list of people.", "  Wrote here · 1", "▶   Ada (@ada)")
 }
 
 // C21, B14.
@@ -1180,14 +1238,14 @@ func TestMembersHostileText(t *testing.T) {
 			}
 		}
 	}
-	check("ROOM", "NAME", "ID", "STAT", "ROLE")
+	check(m.glyphs().sel, "ROOM", "NAME", "ID", "STAT", "ROLE")
 	l = wroteHere(m, client.MembersRefused)
 	l.Err = &proto.Error{Message: bad("ERR")}
 	tellList(m, l)
 	check("ROOM", "ERR")
 }
 
-// C26: a draw cleans no more people than it has rows, and scrolling none
+// C26 of M4.4a3 and of M4.4a6: a draw cleans no more people than it has rows, and scrolling none
 // that it does not show.
 func TestMembersWorkBound(t *testing.T) {
 	m, _, _ := memberShell(Options{}, 100, 30)
@@ -1204,6 +1262,19 @@ func TestMembersWorkBound(t *testing.T) {
 	m.View()
 	if n := m.members.cleaned; n > 2*page {
 		t.Errorf("to the end: %d", n)
+	}
+	// The pass that looks for the cursor's person runs once for a list told,
+	// and never for a key or a draw (M4.4a6).
+	m.members.cleaned, m.members.sought = 0, 0
+	keys(m, "k", "b", "space", "j")
+	m.View()
+	if n := m.members.cleaned; n > 5*page || m.members.sought != 0 {
+		t.Errorf("keys: cleaned %d, sought %d", n, m.members.sought)
+	}
+	m.members.cleaned = 0
+	tellList(m, manyList(m, 10_000))
+	if n := m.members.cleaned; n > page || m.members.sought != 1 {
+		t.Errorf("told: cleaned %d, sought %d", n, m.members.sought)
 	}
 }
 
@@ -1240,6 +1311,12 @@ func TestMembersGolden(t *testing.T) {
 		{"you", Options{}, 44, 10, youAndRoles},
 		{"younocolor", Options{NoColor: true}, 44, 10, youAndRoles},
 		{"short", Options{}, 44, 4, func(m *Shell) client.MemberList { return listOf(m, team()...) }},
+		// The cursor moved to Eli, and others told before them.
+		{"moved", Options{}, 44, 14, func(m *Shell) client.MemberList {
+			tellList(m, listOf(m, team()...))
+			keys(m, "j", "j", "j")
+			return listOf(m, append([]client.ListedMember{person("abe", "Abe", "online")}, team()...)...)
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, _, _ := memberShell(tc.o, tc.w, tc.h)
