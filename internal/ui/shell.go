@@ -433,8 +433,9 @@ type Shell struct {
 	edit *editDraft
 	// slash is the command line open over the draft, nil for none, and
 	// ranAt when a command ran or the line ended other than by your Esc,
-	// Backspace, Ctrl+U or Ctrl+K: Enter waits settleTime after it
-	// (commandline.go, M4.1a2 B8).
+	// Backspace, Ctrl+U or Ctrl+K, or the member list closed by itself
+	// (listGone): Enter waits settleTime after it (commandline.go, M4.1a2
+	// B8; M4.4a2, B11).
 	slash    *slashLine
 	ranAt    time.Time
 	editSave func(i int, base store.Message, text string, mentions *[]string) (uint64, error)
@@ -804,6 +805,8 @@ type Shell struct {
 	// yankLeft and yankAt are the text and cursor the deletion left, and
 	// killedAt when Ctrl+K last deleted (undo.go; slice M4.1d1, B9, B11).
 	yank       []rune
+	yankPicks  []string // those picked into the text it is from, in yankRef
+	yankRef    roomRef
 	yankLeft   []rune
 	yankAt     int
 	killedAt   time.Time
@@ -850,6 +853,9 @@ type Shell struct {
 	msgMenu   *msgMenu
 	menuGone  time.Time
 	menuEnter time.Time
+	// memberGone is when a person's menu closed by itself: the keys meant
+	// for it and the taps then do nothing for settleTime (M4.4a2, B10).
+	memberGone time.Time
 	// askGone: when `Try again`'s question closed by itself (M4.2a9, B10).
 	askGone time.Time
 	// tried are the names of the files tried again, by the failed write and
@@ -1088,6 +1094,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.cameSel, m.cameAt = m.pv.sel, m.clock()
 	}
 	m.checkMsgMenu()                         // M4.1e2, B4: not in settle, which an empty pane leaves early
+	m.checkMemberMenu()                      // M4.4a2, B10
 	cmd = tea.Batch(cmd, m.lookForMessage()) // the message an Apron link names
 	m.ahead()                                // the load ahead, where the pane settled (M2.4a3)
 	m.scrolled()
@@ -1198,10 +1205,11 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 				}
 				m.inputAfterLink("") // M3.10a3, B11
 			}
-			m.goEnter = time.Time{}    // M3.10a3, B12
-			m.menuEnter = time.Time{}  // M4.1e2, B10: as another key
-			m.killedAt = time.Time{}   // M4.1d1, B9
-			m.editorWait = time.Time{} // M4.1d2, B2
+			m.goEnter = time.Time{}      // M3.10a3, B12
+			m.members.held = time.Time{} // M4.4a2, B3
+			m.menuEnter = time.Time{}    // M4.1e2, B10: as another key
+			m.killedAt = time.Time{}     // M4.1d1, B9
+			m.editorWait = time.Time{}   // M4.1d2, B2
 		}
 		return m.mouse(msg.(tea.MouseMsg)) // mouse.go, slice M2.4g
 	case signInDone:

@@ -608,29 +608,29 @@ func (m *Shell) addDone(a *addLine, i int, o SignInOutcome) {
 		if l := m.slash; m.draftAt == r && l != nil {
 			// M4.1a2, B13: the command line first, then the draft set aside.
 			if d, ok := strip(m.draft); ok {
-				m.replaceText(d)
+				m.restoreDraft(m.with(d))
 				m.inTop = 0
 				break
 			}
 			if t, ok := strip(l.aside.text.draft); ok {
-				l.aside = draftState{text: textOf(t), reply: keptByCommand(l.aside.reply)}
+				l.aside = draftState{text: l.aside.text.with(t), reply: keptByCommand(l.aside.reply)}
 				break
 			}
 		} else if e := m.edit; m.draftAt == r && e != nil {
 			if t, ok := strip(e.aside.text.draft); ok {
-				e.aside = draftState{text: textOf(t), reply: keptByCommand(e.aside.reply)}
+				e.aside = draftState{text: e.aside.text.with(t), reply: keptByCommand(e.aside.reply)}
 				break
 			}
 		} else if d, ok := m.drafts[r]; m.draftAt != r && ok && d.edit != nil {
 			if t, ok := strip(d.edit.aside.text.draft); ok {
-				d.edit.aside = draftState{text: textOf(t), reply: keptByCommand(d.edit.aside.reply)}
+				d.edit.aside = draftState{text: d.edit.aside.text.with(t), reply: keptByCommand(d.edit.aside.reply)}
 				break
 			}
 		} else if m.draftAt == r {
 			if d, ok := strip(m.draft); ok {
 				// The line ran: it ends the reply (M3.4a1, B4), but not a
 				// thread's link (M3.7a4, B4).
-				m.replaceText(d)
+				m.restoreDraft(m.with(d))
 				m.inTop, m.reply = 0, keptByCommand(m.reply)
 				break
 			}
@@ -640,7 +640,7 @@ func (m *Shell) addDone(a *addLine, i int, o SignInOutcome) {
 					m.clearParked(r)
 				} else {
 					// The line ran: no reply (M3.4a1, B4) but a thread's link.
-					m.drafts[r] = draftState{text: textOf(t), reply: keptByCommand(d.reply)}
+					m.drafts[r] = draftState{text: d.text.with(t), reply: keptByCommand(d.reply)}
 				}
 				break
 			}

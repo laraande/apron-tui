@@ -1631,7 +1631,7 @@ func (m *Shell) editAttached(o *outRow, n *uploadNote) tea.Cmd {
 	m.logEnded(i, e, m.glyphs().dash+end)
 	m.holdLink(i, e)
 	m.dropOut(i, e.Key)
-	m.replaceText(join)
+	m.restoreDraft(m.with(join))
 	m.inTop = 0
 	m.setPos(len(back))
 	m.replyFromEntry(o.e)

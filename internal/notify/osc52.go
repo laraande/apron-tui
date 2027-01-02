@@ -24,7 +24,7 @@ var ErrTooLarge = errors.New("too large to copy")
 // caller that writes it itself (the UI, with tea.Raw). The payload is
 // base64, so no byte of text can end the sequence. It is written only on a
 // user's action (docs/DESIGN.md §8.6): a sign-in, `y`, `c`, a row of the
-// message menu, or Enter or `y` in the `o` view.
+// message menu or of a person's menu, or Enter or `y` in the `o` view.
 func Sequence(text string) (string, error) {
 	if len(text) > MaxCopy {
 		return "", ErrTooLarge

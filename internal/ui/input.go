@@ -628,7 +628,7 @@ func (m *Shell) swapDraft() (bool, tea.Cmd) {
 		}
 		if len(d.text.draft) > 0 {
 			under := m.draft
-			m.replaceText(d.text.draft)
+			m.restoreDraft(d.text.with(d.text.draft))
 			m.reply = d.reply
 			cmd = tea.Batch(cmd, m.insert("\n"+string(under)))
 			m.setPos(len(m.draft))

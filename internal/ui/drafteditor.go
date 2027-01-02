@@ -44,6 +44,7 @@ type draftJob struct {
 	ref      roomRef
 	roomless bool
 	out      []rune // the text that went out
+	picks    []string
 	edit     *editDraft
 	slash    *slashLine
 	// keepTabs and title say how what comes back is cleaned (B7).
@@ -96,11 +97,18 @@ func (m *Shell) sayEditor() tea.Cmd {
 	m.editorSay = nil
 	if w.job != nil {
 		// Again: the key that ended the wait may have been a Ctrl+K.
-		m.yank, m.yankLeft = w.text, nil // a Ctrl+K joins nothing to it
+		m.yankFrom(w.job, w.text)
 		m.draftFiles = slices.DeleteFunc(m.draftFiles, func(j *draftJob) bool { return j == w.job })
 		w.job.remove()
 	}
 	return m.sayWords(w.barWords)
+}
+
+// yankFrom has Ctrl+Y put in text, which came back from j's editor; a Ctrl+K
+// joins nothing to it.
+func (m *Shell) yankFrom(j *draftJob, text []rune) {
+	m.yank, m.yankLeft = text, nil
+	m.yankPicks, m.yankRef = j.picks, j.ref
 }
 
 // ending reports that apron-tui was told to end, by the user or from
@@ -169,7 +177,7 @@ func (m *Shell) openDraftEditor() tea.Cmd {
 	if m.compShown() {
 		m.comp.closed = true // B4
 	}
-	j := &draftJob{ref: m.draftAt, roomless: m.viewRoom(m.cur) == nil, out: m.draft, edit: m.edit, slash: m.slash,
+	j := &draftJob{ref: m.draftAt, roomless: m.viewRoom(m.cur) == nil, out: m.draft, picks: m.picks, edit: m.edit, slash: m.slash,
 		keepTabs: m.editing(), title: m.titling(), written: []byte(string(m.draft) + "\n")}
 	if err := j.makeFile(); err != nil {
 		return m.sayWords(barWords{"! can't open the editor: " + err.Error(), "! can't open the editor", stWarn})
@@ -325,7 +333,7 @@ func (m *Shell) editorReturned(msg editorReturnMsg) {
 			j.remove()
 			return // N207: nothing to put in: Ctrl+Y keeps what it held
 		}
-		m.yank, m.yankLeft = text, nil
+		m.yankFrom(j, text)
 		m.draftFiles = append(m.draftFiles, j) // until the words are said (B16)
 		m.editorSay = &editorWords{barWords{"your text did not go back in" + m.glyphs().sep + "Ctrl+Y puts it here", "Ctrl+Y puts your text in", stPlain}, j, text}
 		return

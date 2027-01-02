@@ -59,6 +59,9 @@ type confirmState struct {
 	// that a key typed before it showed does not answer it (B8, N79).
 	settle bool
 	opened time.Time
+	// fromList: asked from the member list, or while it was open (M4.4a2,
+	// B3).
+	fromList bool
 }
 
 // settleTime is how long a settling question ignores keys (B8, N79).
@@ -150,6 +153,7 @@ func (m *Shell) closePaste(why string) tea.Cmd {
 // ask opens confirm mode with question c.
 func (m *Shell) ask(c *confirmState) {
 	c.opened = m.clock()
+	c.fromList = c.fromList || m.membersOpen()
 	m.confirm = c
 	m.push(modeConfirm)
 }
@@ -166,6 +170,11 @@ func (m *Shell) confirmKey(msg tea.KeyPressMsg, k string) tea.Cmd {
 		return nil // B8: too early to be an answer to it; Ctrl+C is none
 	}
 	lfReturn := !m.enhanced && m.returnLF()
+	// M4.4a2, B3: an Enter that answers a question asked from the member
+	// list, or with it open, holds off the next one, wherever it lands.
+	if c := m.confirm; c != nil && (k == "enter" || k == "ctrl+j" && lfReturn) && (c.fromList || m.membersOpen()) {
+		m.menuEnter = m.clock()
+	}
 	if c := m.confirm; c != nil && c.anyNo && k != "y" && k != "Y" {
 		if k == "ctrl+j" && !lfReturn {
 			// The \n of a \r\n that came after crlfWindow (key): the

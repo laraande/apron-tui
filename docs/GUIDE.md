@@ -263,7 +263,8 @@ to turn it off.
 ### Modes
 
 `WRITE` (typing in the input), `MESSAGES` (selection mode, for moving through
-messages once they are there), `MENU` ([a message's menu](#the-message-menu)),
+messages once they are there), `MENU` ([a message's
+menu](#the-message-menu), or [a person's](#a-persons-menu)),
 `ROOMS` (the sidebar cursor), `COMMANDS` (the line for one command: see [A
 command with a draft in the input](#a-command-with-a-draft-in-the-input)),
 `SWITCH` (the room switcher), and the overlays `HELP`, `PREFS`, `SERVER` (the
@@ -306,7 +307,8 @@ help: use `--version`.
 The wheel, or a swipe on the phone, scrolls the messages: each step up or down
 is `k` or `j` in selection mode, wherever the pointer is on the main screen
 (with [a message's menu](#the-message-menu) open, it moves the choice there;
-in [the member list](#who-is-in-a-room-members) it scrolls the list); from the
+in [the member list](#who-is-in-a-room-members) it scrolls the list, or, with
+[a person's menu](#a-persons-menu) open, moves the choice there); from the
 input the first step selects the newest message, as `Shift+Up` does. Just
 after the member list closes, or you close the view from a picture that moves,
 the steps left of a swipe are dropped ([The picture over the whole
@@ -972,17 +974,23 @@ Someone whose account got a new user ID counts as gone (yourself excepted).
 | `j`/`k`, `↓`/`↑`, `Shift+↓`/`Shift+↑` | the next person, the one before; past the last or first, scroll by a row |
 | `Space`/`b`, `PgDn`/`PgUp` | a page on, or back; past the last or first person, as `G` and `g` |
 | `g`/`G` | the first person and the top of the list, the last and its end |
+| `Enter` | [a menu](#a-persons-menu) on the cursor's person |
+| `c` | copy their ID, as `@alice` |
 | `r` | ask again, after a failed ask |
 | `Esc`, `q` | close |
 
 Where the rows above the first person (such as a long reason) or below the
 last are more than fit, the cursor can be out of view. A key that goes its way
-then scrolls toward it. With no one in the list the keys scroll it.
+then scrolls toward it, and the first `Enter` or `c` only brings its person
+into view: press it again to copy, or, for `Enter`, to open the menu, a second
+later: an `Enter` within a second of the last one does nothing and starts that
+second again. `c` has no such wait. With no one in the list the keys scroll it.
 
 apron-tui keeps the [mouse](#mouse) while the list is open:
 
 - a tap on a person's row moves the cursor to them, and the list does not
-  scroll;
+  scroll; a tap on the person the cursor is on opens [their
+  menu](#a-persons-menu);
 - the wheel, or a swipe, scrolls the list two rows at a time; the cursor stays
   on its person while they are in view, else goes to the nearest one in view,
   or, with none in view, to the first person (above them) or the last (below);
@@ -1018,6 +1026,56 @@ when). Nothing is asked again by itself.
 `/members` with a word after it says `/members takes nothing after it`; with
 no room in view, `no room here`; and on a server that is not signed in, that
 nothing was sent. The line stays in each case.
+
+#### A person's menu
+
+`Enter` on a person, or a tap on the one the cursor is on, opens a menu by
+their row, titled with their name (and the ID where it is needed). The bar's
+badge says `MENU`.
+
+| Row | Letter | What it does |
+|---|---|---|
+| `Mention in your message` | | closes the list and writes `@<id> ` into the input, where the cursor is |
+| `Copy @<id>` | `c` (`y`) | copies the ID to your clipboard, as [`y`](#copying-a-message-y) does a message's text; says `copied @<id>`; the list stays open |
+
+`j`/`k`, the arrows or `Ctrl+N`/`Ctrl+P` move the choice, `Enter` takes the
+chosen row, `1` and `2` take a row by its number, and `Esc` or `q` closes the
+menu and leaves the list. The wheel moves the choice, a tap on a row takes it,
+and a tap outside the menu or on `× close` closes the menu alone. Other keys do
+nothing, but `Ctrl+O`, `Ctrl+K`, `Ctrl+C`, `Ctrl+L` and `Ctrl+T`, as in the
+list.
+
+The mention is there for someone who can be mentioned from the room in view:
+not for yourself and not for a system identity (an ID that starts with `~`),
+and, where the list is not the room's own (a room you have not joined, or those
+who `Wrote here`), only for someone apron-tui knows is in the room. The text
+goes in with a space before and after it as needed, one `Ctrl+Z` takes it out,
+and a reply you are writing stays.
+
+Someone you pick here is mentioned by the message, also when apron-tui's own
+record of the room does not have them yet, and their `@<id>` is drawn as a
+mention in the input. That holds for as long as it is in that text, through an
+edit, your editor, a change of room or `Ctrl+Z`; the text of an unsent message
+that `e` brings back, or a line from the input history, mentions those
+apron-tui knows to be in the room, as an `@<id>` you type does.
+
+Where the mention is in the menu it can still be refused, and the bar says
+why: for an ID that can't be typed safely (which is not copied either), for one
+that can't be written as a mention, such as one with a space in it, and where
+the text would be too long. An ID over 100 KiB is not copied.
+
+The menu closes, and nothing is said, when its person leaves the list, the
+list is asked for again or closes by itself, or you become another user; keys
+and taps meant for it do nothing for half a second after that. Where the list
+closes by itself with no menu open, `Enter` does nothing in the room for half a
+second, so that it sends no draft.
+
+Two presses of `Enter` open the menu and write the mention. An `Enter` that is
+held down or repeated does nothing, until it rests for a second or you press
+another key, after the one that ran `/members`, that only brought a person into
+view, that took a row of the menu, or that answered a question over the list.
+
+To remove someone from the room, type [`/remove`](#people-invite-remove).
 
 ### Leaving a room: `/leave`
 
@@ -3380,15 +3438,16 @@ ends the line).
 `Enter` runs these commands, which take no words, at once: `/keys`, `/help`,
 `/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`, `/unmute`, `/read`, `/read
 all`, `/members` and `/notify test`. For half a second after that, `Enter` does
-nothing, so that a second press does no harm. With text after the cursor nothing
-is run. On any other command, `/leave` and `/quit` too, `Enter` puts the chosen
-name in the draft, followed by a space, and sends nothing; the list stays closed
-after the choice, so the next `Enter` sends what you chose. The bar says `Enter
-run` or `Enter choose` accordingly. With the whole name typed (`/quit`), `Enter`
-sends the line as it does with no list. Once closed with `Esc`, it stays closed
-while you go on typing that word; `Tab` opens it again on a word it completes;
-elsewhere it does nothing, but in the path of an
-[`/upload`](#sending-a-file-upload).
+nothing, so that a second press does no harm; after `/members`, for a full
+second in its list, and each `Enter` in that time starts it again. With text
+after the cursor nothing is run. On any other command, `/leave` and `/quit`
+too, `Enter` puts the chosen name in the draft, followed by a space, and sends
+nothing; the list stays closed after the choice, so the next `Enter` sends what
+you chose. The bar says `Enter run` or `Enter choose` accordingly. With the
+whole name typed (`/quit`), `Enter` sends the line as it does with no list.
+Once closed with `Esc`, it stays closed while you go on typing that word; `Tab`
+opens it again on a word it completes; elsewhere it does nothing, but in the
+path of an [`/upload`](#sending-a-file-upload).
 
 In any of these lists, a choice that doesn't fit in what is left of the input
 (it holds 256 Ki characters) is not put in: the list stays open, and the bar

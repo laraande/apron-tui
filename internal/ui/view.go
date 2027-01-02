@@ -127,6 +127,7 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 		m.overlayMsgMenu(out, w, h)
 		cur = nil
 	}
+	m.overlayMemberMenu(out, w, h) // under a question, as the list
 	if m.asking() {
 		cur = nil
 	}

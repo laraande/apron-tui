@@ -147,7 +147,7 @@ directly or in the menu that `Enter` opens.
 
 | Where | Keys | Built |
 |---|---|---|
-| Anywhere with a list | `↑` `↓` move, `Enter` chooses (not in the member list), `Esc` closes | now |
+| Anywhere with a list | `↑` `↓` move, `Enter` chooses (in the member list it opens a menu), `Esc` closes | now |
 | Switcher, sent messages, completion | also `Ctrl+P`, `Ctrl+N` to move, and type to filter | now |
 | Help | `/` filters, `q` closes | now |
 | Menus | also `1`–`9` | now |
@@ -156,7 +156,8 @@ directly or in the menu that `Enter` opens.
 | Text view | `Space`, `b`, `g`, `G` scroll, `p` the picture, `q` or `v` closes | now |
 | Picture view | the arrows move over it, `Tab` the next file, `Shift+Tab` the one before, `Enter` the next size, `p` the text, `q` or `v` closes | now |
 | Preferences | `e` edits the file, `r` reloads it, `p` pauses notifications, `q` closes | now |
-| Member list | `j` `k` (`Shift+↑` `Shift+↓`), `Space` `b` (`PgDn` `PgUp`), `g` `G` move the cursor; `r` asks again after a failed ask, `q` closes; `Enter` does nothing yet | now |
+| Member list | `j` `k` (`Shift+↑` `Shift+↓`), `Space` `b` (`PgDn` `PgUp`), `g` `G` move the cursor; `r` asks again after a failed ask, `q` closes; `Enter` opens a menu on the person, `c` copies their ID | now |
+| A person's menu, in the member list | `j` `k`, `Ctrl+N` `Ctrl+P` also move; `c` or `y` copies the ID; `q` closes | now |
 | Server panel | `Tab` the next server, `Shift+Tab` the one before, `q` closes | now |
 | Long lists and views | also `j`, `k`, `Space`, `b`, `g`, `G`, `PgUp`, `PgDn`, where there is something to scroll (the member list: above) | now |
 | A yes or no question | `y` yes, `n` or `Esc` no | now |

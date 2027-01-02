@@ -25,6 +25,9 @@ type draftText struct {
 	// past is what Ctrl+Z takes back (undo.go). It goes with the text, and
 	// a text put in place of it starts with none (M4.1d1, B4, B5).
 	past undoLog
+	// picks are the user_ids of those you picked in the member list to
+	// mention in this text (§3.5.5; M4.4a2, B23). A change makes a new array.
+	picks []string
 	// walks counts the walks over the text's clusters (M4.1b: a key makes a
 	// fixed number).
 	walks int
@@ -35,6 +38,26 @@ func textOf(text []rune) draftText { return draftText{draft: text} }
 
 // replaceText puts text in place of the draft, the cursor at its end.
 func (d *draftText) replaceText(text []rune) { *d = textOf(text) }
+
+// with is text, which holds d's own or is the part of it that stays, as a
+// draft of its own, the cursor at its end: those picked into d stay picked
+// (M4.4a2, B23). Where no text stays, they go with it.
+func (d *draftText) with(text []rune) draftText {
+	if len(text) == 0 {
+		return draftText{}
+	}
+	return draftText{draft: text, picks: d.picks}
+}
+
+// pick adds ids to those picked into the text, after the change that put them
+// there, which Ctrl+Z takes back with them (M4.4a2, B23).
+func (d *draftText) pick(ids ...string) {
+	for _, id := range ids {
+		if !slices.Contains(d.picks, id) {
+			d.picks = append(slices.Clip(d.picks), id)
+		}
+	}
+}
 
 // clearText empties the draft.
 func (d *draftText) clearText() { *d = draftText{} }
@@ -60,6 +83,7 @@ func (d *draftText) change(k undoKind, a, b int, add []rune) {
 	// space or line break.
 	newWord := a > 0 && len(add) > 0 && unicode.IsSpace(d.draft[a-1]) && !unicode.IsSpace(add[0])
 	d.past.record(k, a, cut, len(add), d.pos(), newWord)
+	d.past.steps[len(d.past.steps)-1].picks = d.picks
 	d.draft = slices.Concat(d.draft[:a], add, d.draft[b:])
 	d.setPos(a + len(add))
 }
@@ -73,6 +97,7 @@ func (d *draftText) takeBack() bool {
 	}
 	d.draft = slices.Concat(d.draft[:s.at], s.removed(), d.draft[s.at+s.ins:])
 	d.setPos(s.pos)
+	d.picks = s.picks
 	return true
 }
 

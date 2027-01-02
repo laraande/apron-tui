@@ -39,8 +39,8 @@ func (m *Shell) status(w int) line {
 	if top == modeInput && m.slash != nil {
 		badgeText = "COMMANDS" // M4.1a2, B17
 	}
-	if m.msgMenu != nil {
-		badgeText = "MENU" // M4.1e2, B14
+	if m.msgMenu != nil || m.members.menu != nil {
+		badgeText = "MENU" // M4.1e2, B14; M4.4a2, B7
 	}
 	badge := glyph(" "+badgeText+" ", badgeStyle(top))
 	if m.asking() {
@@ -222,8 +222,8 @@ func (m *Shell) statusHints(top mode, note bool) ([]string, style) {
 	if m.menu != nil {
 		hints = []string{"Esc back"}
 	}
-	if m.msgMenu != nil {
-		// M4.1e2, B14.
+	if m.msgMenu != nil || m.members.menu != nil {
+		// M4.1e2, B14; M4.4a2, B7.
 		arrows := g.up[:len(g.up)-1] + g.down[:len(g.down)-1]
 		hints = []string{arrows + " move" + g.sep + "Enter" + g.sep + "Esc", "Esc"}
 	}

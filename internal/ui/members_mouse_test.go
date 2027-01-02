@@ -179,12 +179,16 @@ func TestMembersTap(t *testing.T) {
 			if m.members.who != "eli" || !m.members.moved {
 				t.Errorf("%d, cell %d: on %q", w, x, m.members.who)
 			}
+			if m.members.menu != nil {
+				t.Errorf("%d, cell %d: a menu on someone the cursor was not on", w, x)
+			}
 		}
 		top := m.members.top
 		tapCell(m, first, y)
-		if m.members.who != "eli" || m.members.top != top || !m.membersOpen() {
-			t.Errorf("%d: a second tap: on %q, top %d", w, m.members.who, m.members.top)
+		if m.members.who != "eli" || m.members.top != top || !m.membersOpen() || m.members.menu == nil {
+			t.Errorf("%d: a second tap: on %q, top %d, menu %v", w, m.members.who, m.members.top, m.members.menu)
 		}
+		keys(m, "esc")
 		hy, _, _ := listCell(t, m, "Here now")
 		oy, _, _ := listCell(t, m, "Other")
 		g := m.membersLayout(w, 30).g
