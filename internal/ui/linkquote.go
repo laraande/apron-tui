@@ -156,16 +156,6 @@ func (m *Shell) linkQuotes(p *paneData, it *item, w int) []prow {
 	return out
 }
 
-// linkQuoteRows is how many rows linkQuotes gives.
-func (m *Shell) linkQuoteRows(p *paneData, it *item, w int) int {
-	rows := 0
-	m.eachQuote(p, it, func(_ int, ref quoteRef, q *quoted) {
-		_, second := m.quoteText(p, ref, q, w)
-		rows += 1 + b2i(second)
-	})
-	return rows
-}
-
 // quoteText is the second row of q in pane p: the quoted message's first
 // line, its links named as of its own server and worded for p's (B11).
 func (m *Shell) quoteText(p *paneData, ref quoteRef, q *quoted, w int) (render.Line, bool) {

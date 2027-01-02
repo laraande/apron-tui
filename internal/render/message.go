@@ -41,10 +41,11 @@ type Message struct {
 	// text; nil for no labels. Only Body asks it (M3.10f).
 	Link LinkLabel
 	// Labels name the embeds that are not drawn, one line each, as
-	// `[image: cat.png]` (§3.5.2: a labelled fallback).
+	// `[append]` (§3.5.2: a labelled fallback).
 	Labels []sanitize.Safe
-	// Cards are the shared files (§4.8.4), in the embeds' order, drawn
-	// after the text among the Labels (M3.12a, B7).
+	// Cards are the other embeds, shared files (§4.8.4) among them, in the
+	// embeds' order, drawn after the text among the Labels (M3.12a, B7;
+	// M4.6a, B2).
 	Cards []Card
 }
 
@@ -66,7 +67,7 @@ type Reply struct {
 }
 
 // Body renders the body of a message: the reply quote, if any, then the
-// text, the embeds' labels and file cards, and "(edited)", each line behind
+// text, the embeds' labels and cards, and "(edited)", each line behind
 // the gutter (design §8.5, §9.2). The header row with author and time is the
 // pane's, and so are the reactions (Reactions), which change more often than
 // the text.
@@ -102,7 +103,7 @@ const noWrap = 1 << 30
 
 // CopyText is the text of m as `y` copies it (docs/DESIGN.md §9.3; slice
 // M3.10a1, brief docs/briefs/M3.10a1.md, B1 to B5): the text as Body draws
-// it, without the gutter, the reply quote, the labels, the file cards and
+// it, without the gutter, the reply quote, the labels, the cards and
 // "(edited)", only the text's own line breaks, and without the fence lines
 // of a code block or the backticks of a code span. A mention is `@<user_id>` alone,
 // whatever m.Mentions holds. Spaces at a line's end and blank lines before

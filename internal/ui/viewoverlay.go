@@ -95,7 +95,7 @@ func (m *Shell) openView(who, text bool) tea.Cmd {
 // (§3.3.1 MUST: a name that is another account's shown name, or its ID, is
 // told apart; N86, N87): the header's author, the reply quote's author and the
 // reactors. It runs at every draw and scroll key, so it builds the message,
-// which cleans its file cards whole, only when bkey changed (§9.10).
+// which cleans its cards whole, only when bkey changed (§9.10).
 func (m *Shell) snapView(p *paneData, it *item) {
 	v := &m.viewer
 	owners := p.owners

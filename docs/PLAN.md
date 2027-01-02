@@ -172,7 +172,7 @@ and adds something the user can run or check.
 | **M4.3** | Pictures without a key: shared pictures downloaded, or shown in the room, by themselves; a setting, off by default — sliced | Turn it on, and a picture a friend shares shows in the room by itself | done |
 | **M4.4** | The member list, with status and roles, and a room's topic: `/topic` shows it, and so does joining — sliced | `/members` shows who is in the room and who is around | in progress |
 | **M4.5** | Notifications on the desktop: a banner that says who wrote, where and why, while you are away from apron-tui; a setting, off by default — sliced | Turn it on, go to another app, and a mention shows as a banner | done |
-| **M4.6** | Text that grows while it is written, such as a bot's answer (append embeds), and a card for every other embed that is not a file, `actions` among them — sliced | A bot's answer grows in the room as it is written | next |
+| **M4.6** | Text that grows while it is written, such as a bot's answer (append embeds), and a card for every other embed that is not a file, `actions` among them — sliced | A bot's answer grows in the room as it is written | in progress |
 | **M4.x** | VT pre-filter + terminal embeds — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `write_origins`, its first key, for `pipe`, `send` and `/upload` (the last moved from M4.2a3, the user, 2026-12-30; a server reached by `ws://` from another machine takes no file, also with an `https` origin listed) | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
@@ -1033,7 +1033,7 @@ The mockup for all of them is `docs/mockups/m4.6-append-embeds.html`.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a** cards for other embeds | Its first commit makes an item's rows once (`docs/health/2026-12-28-m3.md`, #5), with a test that bounds the items laid out in a room with 5 000 messages. Then every embed that is neither a file nor an `append` gets a card in place of its label: web pages, `actions`, unknown kinds, and terminals until they are built. `o` lists its address. Nothing is fetched and no command of a server is sent. Decision 2 | item 6, item 13 | next | |
+| **a** cards for other embeds | Its first commit makes an item's rows once (`docs/health/2026-12-28-m3.md`, #5), with a test that bounds the items laid out in a room with 5 000 messages. Then every embed that is neither a file nor an `append` gets a card in place of its label: web pages, `actions`, unknown kinds, and terminals until they are built. `o` lists its address. Nothing is fetched and no command of a server is sent. Decision 2. As built: a card has the title, then the kind's name, the host and `o: link`, and a dim description; `terminal` and `actions` show no host | item 6, item 13 | in review; brief `docs/briefs/M4.6a.md`; closes item 6, item 13 | #842 |
 | **b** fetching live text | After a. `internal/livetext` *(planned)*, and nothing new shows: one streaming GET, from the server's own origin only, over `https` (or loopback), without credentials or redirects; decoded as the spec says, backspace and form feed applied, at most 256 KiB kept of 16 MiB read; errors that hold no address. Fuzz tests, and a test against a local aprond | item 7 (the GET of live text), M1's item 16 (a failed GET) [S-M7]; item 11, the limits of one live text | planned | |
 | **c** the text grows | After b. The text in the message pane as it comes: the row under it, the view that follows only at the bottom, no fold while it grows, the cut, a stream that breaks, and the finished message in its place. At most four streams, for messages in view only. Decisions 3 to 6 | item 5, its `append` half [UX-17, S-M9]; item 5a; item 11, the limit on all live text | planned | |
 | **d** the rest of the message | After c. `v`, `y` and `o` use the text shown so far; no `(edited)` on a text that this run saw being written (N7); `[still writing]` in the one-line places. Decisions 7 and 8 | item 5b | planned | |
@@ -1500,7 +1500,7 @@ is open, for the M4.4, M4.6 and M4.x PRs; item 15 is owed by hand from M4.5:
     (D§8.10). (M4.6d)
 6. Unknown kinds show `og` or the card. A web link's card shows the host
    from the address itself, since the title is only what the server says
-   (the user, 2026-12-26). (M4.6a)
+   (the user, 2026-12-26). (M4.6a, #842)
 6a. `/upload` (D§8.7) [D3]. The upload card is M3's item 21 (M3.12a).
     Where the server gives `ext.media.upload` (`ext:media`), a file over its
     `max_bytes`, or of a type it does not accept, is refused before the
@@ -1526,7 +1526,7 @@ is open, for the M4.4, M4.6 and M4.x PRs; item 15 is owed by hand from M4.5:
 12. Room descriptions (spec 4.2) in the view that `/topic` opens, no longer
     in the member list (the user, 2026-12-31). (M4.4b1, b2)
 13. `actions` embeds render as any unknown kind, `og` or the card; their
-    `commands` are never sent (spec C.3, 3.5.2). (M4.6a)
+    `commands` are never sent (spec C.3, 3.5.2). (M4.6a, #842)
 14. The session fixtures D§6.8 holds until M4. (Status, `seen` and roles:
     M4.4a1, done, #813; `status.json/mute`: M4.5a, done, #826; `avatar` stays
     out until something draws one.)

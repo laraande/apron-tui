@@ -80,7 +80,7 @@ func rowsOf(m *Shell, name string) int {
 	newDay, head := m.groups(p)
 	lay := m.lay
 	n := 0
-	for _, r := range m.layoutItems(p, w, 0, len(p.items), newDay, head).rows {
+	for _, r := range m.layoutItems(p, w, 0, len(p.items), newDay, head, nil, m.clock()).rows {
 		if r.preview() && r.file.key == k {
 			n++
 		}

@@ -1662,7 +1662,7 @@ func TestPreviewGoneAboveTopRow(t *testing.T) {
 				if len(m.previews) != tt.open {
 					t.Fatalf("%d open", len(m.previews))
 				}
-				if got := screenRows(m)[0]; !strings.Contains(got, tt.want+"]") {
+				if got := screenRows(m)[0]; !strings.Contains(got, tt.want+"  x") {
 					t.Errorf("top %q to %q, want %s:\n%s", top, got, tt.want, plainScreen(m))
 				}
 			})

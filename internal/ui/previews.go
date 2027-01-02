@@ -39,7 +39,7 @@ const (
 var defaultCell = image.Pt(10, 20)
 
 // previewKey names the preview of one file: its room, its message or
-// notice, and its embed_id, or the file's place among the message's cards
+// notice, and its embed_id, or the file's place among the message's files
 // where the embed_id is missing or repeated (place is -1 with an id).
 type previewKey struct {
 	ref   roomRef
@@ -53,7 +53,7 @@ type previewKey struct {
 // serverHasPreview says whether it may be asked for.
 type previewFile struct {
 	key  previewKey
-	card int // its index among the message's cards
+	card int // its index among all the message's cards
 	url  string
 	size image.Point // as the server states it, zero for none (N205)
 	// listed: the server had a preview at url when filesOf read the files.
@@ -196,27 +196,35 @@ func (m *Shell) filesOf(p *paneData, it *item) []previewFile {
 }
 
 // eachFile calls do for each finished file of item it, in the embeds' order,
-// with its key, its index among the cards and its og.image URL.
+// with its key, its index among all the message's cards and its og.image
+// URL.
 func eachFile(p *paneData, it *item, do func(previewFile)) {
 	all := embeds(it.m.Body)
 	ids := map[string]int{}
 	for _, e := range all {
 		ids[e.id]++
 	}
-	card := 0
+	// card counts the cards, as embedRows makes them (M4.6a, B15), and place
+	// the files alone, which tells two without their own id apart (N204).
+	card, place := 0, 0
 	for _, e := range all {
+		if !e.hasCard() {
+			continue
+		}
 		if e.kind != "upload" {
+			card++
 			continue
 		}
 		if _, finished := e.link(); finished {
 			k := previewKey{ref: p.ref, item: it.key, id: e.id, place: -1}
 			// N204: an id that is missing or not the file's alone names no file.
 			if e.id == "" || ids[e.id] > 1 {
-				k.id, k.place = "", card
+				k.id, k.place = "", place
 			}
 			do(previewFile{key: k, card: card, url: e.image, size: e.size})
 		}
 		card++
+		place++
 	}
 }
 
@@ -366,14 +374,6 @@ type underRows struct {
 
 func (u underRows) card(j int) *fileRow { return u.cards[j] }
 func (u underRows) after(j int) []prow  { return u.under[j] }
-
-func (u underRows) count() int {
-	n := 0
-	for _, r := range u.under {
-		n += len(r)
-	}
-	return n
-}
 
 // cardRows is underRows for item it at width w, whose body shows its first
 // shown rows: a card past the fold is hidden with its preview (B5).

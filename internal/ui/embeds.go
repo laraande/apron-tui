@@ -23,6 +23,9 @@ type embed struct {
 	// ogTitle and desc are og.title and og.description; media is the type
 	// of og.video, else og.audio, or that word where it names none (B3).
 	ogTitle, desc, media string
+	// siteName is og.site_name, the second row of a card that is no file's
+	// where og.description gives none (M4.6a, B9).
+	siteName string
 	// image is og.image.url, the server's preview, and id embed_id
 	// (M3.12c2). N205: the image's alt and type are not read.
 	image, id string
@@ -38,6 +41,7 @@ func readEmbed(raw jsontext.Value) embed {
 	var og struct {
 		Title jsontext.Value `json:"title"`
 		Desc  jsontext.Value `json:"description"`
+		Site  jsontext.Value `json:"site_name"`
 		Video jsontext.Value `json:"video"`
 		Audio jsontext.Value `json:"audio"`
 		Image jsontext.Value `json:"image"`
@@ -58,7 +62,7 @@ func readEmbed(raw jsontext.Value) embed {
 		size: statedSize(img.Width, img.Height),
 		kind: p.Kind, title: p.Title, url: p.URL,
 		ogTitle: proto.StringOf(og.Title), desc: proto.StringOf(og.Desc),
-		media: mediaType(og.Video, og.Audio),
+		media: mediaType(og.Video, og.Audio), siteName: proto.StringOf(og.Site),
 	}
 }
 
@@ -119,13 +123,11 @@ func embeds(b *proto.Body) []embed {
 	return out
 }
 
-// label names an embed that is not drawn: `kind: title` (§3.5.2: a
-// labelled fallback; the other embeds are M4).
+// label names an embed in one line: `kind: title` (§3.5.2: a labelled
+// fallback). The pane draws it for an `append` only, until its text is
+// drawn (M4.6a, B2).
 func (e embed) label() sanitize.Safe {
-	label := sanitize.Ident(e.kind).String()
-	if label == "" {
-		label = "embed"
-	}
+	label := sanitize.Ident(e.rawKind()).String()
 	if t := sanitize.Ident(e.title).String(); t != "" {
 		label += ": " + t
 	}
@@ -142,23 +144,53 @@ func embedLabels(b *proto.Body) []sanitize.Safe {
 	return out
 }
 
+// hasCard reports whether the pane draws e as a card: every embed but an
+// `append` (M4.6a, B2).
+func (e embed) hasCard() bool { return e.kind != "append" }
+
 // embedRows is a body's embeds as the message pane draws them: a card for
-// each shared file, a label for each other (M3.12a, B7).
+// each, and a label for an `append` (M3.12a, B7; M4.6a, B2).
 func embedRows(b *proto.Body) (labels []sanitize.Safe, cards []render.Card) {
 	for _, e := range embeds(b) {
-		if e.kind != "upload" {
+		if !e.hasCard() {
 			labels = append(labels, e.label())
 			continue
 		}
-		c := e.card()
+		var c render.Card
+		if e.kind == "upload" {
+			c = e.card()
+		} else {
+			c = e.otherCard()
+		}
 		c.After = len(labels)
 		cards = append(cards, c)
 	}
 	return labels, cards
 }
 
-// rawName is the string sent that names a shared file: title, else
-// og.title, the first that shows something (M3.12a, B2); "" for neither.
+// rawKind is the kind sent, or `embed` for one that shows nothing (M4.6a,
+// B2): a label names it so (B14), a card only as cardKind.
+func (e embed) rawKind() string {
+	if sanitize.Visible(sanitize.Ident(e.kind).String()) {
+		return e.kind
+	}
+	return "embed"
+}
+
+// cardKind is the kind as a card names it: as sent where it is a plain word,
+// ASCII letters, digits, `-` and `_`, else `embed`, so that none reads as the
+// card's host (N209; M4.6a, B3).
+func (e embed) cardKind() string {
+	for _, c := range []byte(e.kind) {
+		if (c|0x20 < 'a' || c|0x20 > 'z') && (c < '0' || c > '9') && c != '-' && c != '_' {
+			return "embed"
+		}
+	}
+	return e.rawKind()
+}
+
+// rawName is the string sent that names an embed: title, else og.title, the
+// first that shows something (M3.12a, B2); "" for neither.
 // N200: title wins where the two differ.
 func (e embed) rawName() string {
 	for _, s := range []string{e.title, e.ogTitle} {
@@ -172,9 +204,9 @@ func (e embed) rawName() string {
 // name is rawName as it is shown; the zero Safe for none (B13).
 func (e embed) name() sanitize.Safe { return sanitize.Ident(e.rawName()) }
 
-// link is a shared file's address as `o` lists it, and whether there is
-// one. N194: an address of white space only is none, as a pending
-// upload's (§4.8.4). The card's hint and the `o` view both ask here (B4).
+// link is an embed's address as `o` lists it, and whether there is one. N194:
+// an address of white space only is none, as a pending upload's (§4.8.4). The
+// card's hint and the `o` view both ask here (B4).
 func (e embed) link() (sanitize.Link, bool) {
 	if e.url == "" {
 		return sanitize.Link{}, false
@@ -198,4 +230,60 @@ func (e embed) card() render.Card {
 	_, finished := e.link()
 	c.Pending = !finished // N200: og may be there already
 	return c
+}
+
+// otherCard is e, an embed that is no file and no `append`, as a card
+// (M4.6a, §3.5.2, design §8.10): nothing of it is fetched (§4.8.1), and no
+// command of an `actions` embed is read (C.3, B13). N209: a kind is named only
+// where it is a plain word. N210: a `terminal` that waits for its writer says
+// nothing of it.
+func (e embed) otherCard() render.Card {
+	kind := sanitize.Ident(e.cardKind())
+	// B3; N200: title wins over og.title.
+	raw := e.rawName()
+	if raw == "" {
+		raw = e.cardKind()
+	}
+	title := sanitize.Ident(raw)
+	c := render.Card{Title: title, Other: true, Kind: kind}
+	// B5: the kind's name is left out where it is the title already, or
+	// where og names or describes what this is; `terminal` and `actions`
+	// keep it for the latter, and have no host (B6), whatever the server's
+	// capabilities are (N209).
+	plain := e.kind == "terminal" || e.kind == "actions"
+	described := sanitize.Visible(sanitize.Ident(e.ogTitle).String()) ||
+		sanitize.Visible(sanitize.LineCells(e.desc, maxFileDesc).String())
+	if title == kind || !plain && described {
+		c.Kind = sanitize.Safe{}
+	}
+	if l, ok := e.link(); ok {
+		c.Link = true // B8: exactly where `o` lists the address
+		if !plain {
+			// Empty for an address that is no http or https one with a host
+			// that can be read.
+			c.Host = l.Host()
+		}
+	}
+	// B9: the first that shows something and does not say what the title says.
+	for _, s := range []string{e.desc, e.siteName} {
+		d := sanitize.LineCells(s, maxFileDesc)
+		if sanitize.Visible(d.String()) && sanitize.IdentCells(s, maxFileDesc) != sanitize.IdentCells(raw, maxFileDesc) {
+			c.Desc = d
+			break
+		}
+	}
+	return c
+}
+
+// standInTitle is t, the title of a card that is no file's, as a terminal
+// without Unicode mode 2027 is to draw it: with the stand-ins that
+// line.styled would put in, and the blanks that pad them collapsed with the
+// title's own. So no title is drawn with two blanks in a row, after which a
+// host would stand (M4.6a, B4).
+func standInTitle(t sanitize.Safe) sanitize.Safe {
+	s := sanitize.StandIns(t, wcAlike)
+	if s == t {
+		return t
+	}
+	return sanitize.Ident(s.String())
 }

@@ -281,7 +281,7 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N167 | How a composer fills a command's mentions for users outside the room or unknown to the client (§4.1) | upstream | M3 | `TestN167_CommandSendsEveryToken` | open, interim (the user's OK, 2026-12-19); found in the M3.3a1 spec review, 2026-12-19; interim: a command carries every A.3 token, not `@&`, not in a URL; aprond's `/webhook remove @bot` acts on the caller without a mention |
 | N168 | A complete user object with no `name` field: the name cleared, or absent so the sender's `from` name shows (§3.3.1) | upstream | M3 | `TestN168_CompleteObjectWithoutNameFallsBack`, `TestN168_YourAbsentNameStaysCleared`, `TestN168_AbsentUserHasNoPeopleName`, `TestN168_AbsentCarriedByRenameAndOldIDs`, `TestN168_MergeNamesAbsentUser`, `TestSessionFixtures`, `TestN168_TypingNameStandsIn`, `TestN168_QuotedAuthorAbsentName`, `TestN168_MemberListRecordedName`, `TestN168_MemberAnswerName`, `TestN86_KeptNameBeforeRecorded`, `TestN168_NotifySenderAbsentName` | open, interim; answered by the user, 2026-12-20 (M3.3a3, B10): follow §3.3.1 and `users.json`, for another user's message the pane shows the recorded name when the kept name is absent; you, the people index and room titles take none, but for a sender the index knows only by their messages (N86); a cleared name (`""`, a merge) does not; found by M3.3a3 when `users.json` first ran, 2026-12-19; `TestSessionFixtures` leaves out only `users.dana` (N150, N87); a banner's sender falls back the same (M4.5a) |
 | N169 | A reply whose target was deleted while it was written: sent as is, or refused (§3.5.4: `reply_to.message_id` MUST refer to an existing message; is a tombstone one?) | upstream | M3 | `TestN169_ReplyToDeletedStillSends`, `TestN169_TryAgainReplyToDeletedStillSends`, `TestN169_AttachedReplyToDeletedStillSends` | open, interim; the user, 2026-12-20 (M3.4a1, B14): the reply is sent as is, a refusal fails the row with the server's message (DESIGN §5.4) and `e` brings it back with its reply; a failed upload's `Try again` sends the first message's reply the same way (M4.2a9); not yet seen on apron-go/11 or the demo; a reply with an attached file is sent as is too (M4.2b1) |
-| N170 | A folded message hides its file cards, embed labels and `(edited)` past its tenth body line (§3.5.2; N7) | ours | M3 | `TestN170_FoldHidesLabelsAndEdited`, `TestN170_CardFolds` | open, interim; found in the M3.4a2 spec review, 2026-12-20; interim: hidden until unfolded or shown as text (`Read as plain text` in the menu, or `v` where the message has no picture to show; M4.1e3), the marker counts them; decided by the user, 2026-12-20: kept, the marker names nothing more |
+| N170 | A folded message hides its cards, an `append`'s label and `(edited)` past its tenth body line (§3.5.2; N7) | ours | M3 | `TestN170_FoldHidesLabelsAndEdited`, `TestN170_CardFolds`, `TestN170_OtherCardFolds` | open, interim; found in the M3.4a2 spec review, 2026-12-20; interim: hidden until unfolded or shown as text (`Read as plain text` in the menu, or `v` where the message has no picture to show; M4.1e3), the marker counts them; decided by the user, 2026-12-20: kept, the marker names nothing more |
 | N171 | An edit or a move of a message that is a tombstone: a save on one may bring it back (§4.13); the client refuses | ours | M3 | `TestN171_SaveOfDeletedFailsChanged`, `TestN171_ReactionOfDeletedFailsChanged`, `TestEditFailureRows`, `TestDeleteRefusals`, `TestDeleteRechecks`, `TestDeleteYes`, `TestDeleteBlocksEdit`, `TestMoveRefusals`, `TestMoveRechecks`, `TestMoveFailureRows` | open, interim; the user, 2026-12-20 (M3.5a1, B4): the save fails `changed meanwhile` and is not sent; a delete of a tombstone holds; M3.5a3: `d` on a tombstone, and `y` after one arrived, say `already deleted` and send nothing, and `e` waits out a pending delete (`still deleting this message`) and refuses after a failed one that may have been written (`may be deleted already — d on the row under it discards the delete`); M3.5a4: the menu's move on a tombstone, and Enter in the picker after one arrived, say `can't move a deleted message` and send nothing, and a move that failed `changed meanwhile` is `failed: deleted meanwhile` with `d discard` only; M3.6a1 (B5): a reaction to a tombstone fails `changed meanwhile`, not sent; such a move or reaction ends with a box unless it may have run (fix-refused-actions-end) |
 | N172 | A top-level member of a snapshot that the client does not know, in a save: client field or not (§4.4, §4.13) | upstream | M3 | `TestN172_UnknownTopLevelKeyNotSent` | open, interim; the user, 2026-12-20 (M3.5a1, B8): not sent, as the wire README's exact save params require (PROTOCOL.md does not say); a save carries `message_id`, `room_id`, `body`, a bare `reply_to` and `deleted` only; not yet seen on apron-go/11 or the demo |
 | N173 | An escape spelled with control references in a code span, code block (kept as written by CommonMark), autolink or bare URL (kept by goldmark): drawn as written or taken out as one `␛` (§3.5.2, §5.4, A.3) | ours | M3 | `TestN173_ReferenceEscapeTakenOutInCode` | open, interim; the user, 2026-12-20 (fix-charref-escape-markdown, F3): taken out there too, except after a backslash; what the web client draws is not observed |
@@ -305,13 +305,13 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N191 | A client's `typing` while its user's chosen status is `invisible` (§4.5.1, §4.6) | upstream | M3 | `TestN191_InvisibleSendsNoTyping` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9b2, B5): none is sent, and a told room gets a `0`; aprond (`3b08304`) relays it without looking at the status (read from its code, not observed) |
 | N192 | A `typing` for the default room without a `room_id`, on a server without `rooms` (§3.5.1, §4.6) | upstream | M3 | `TestN192_ServersOwnRowSendsNoTyping` | open, interim; clarification needed; the user's choice, 2026-12-22 (M3.9b2, B12): nothing is sent |
 | N193 | Which addresses are an Apron link's `https` form (A.4, §5.4) | upstream | M3 | `TestN193_AnyAddressOnTheApronHostIsOnlyCopied`, `TestN193_OnlyTheSpecFormIsFollowed`, `TestN193_EnvBrowserNeverGetsTheApronHost` | open, interim; the user's choices: no `http` or `https` address whose host is `link.apron.chat` is opened in a browser (2026-12-22, M3.10a2), nor through `$BROWSER` (M3.10c); only the spec's form is followed (2026-12-23, M3.10a3) |
-| N194 | An `upload` embed's `url` that is on another origin, or relative (§4.8, §4.8.4) | upstream | M3 | `TestN194_UploadAddressListedAsSent`, `TestCardHintMatchesLinks` | open, interim (M3.10a2, B5): `o` lists it, whatever its origin, not resolved (B16: in one that is no web address, what the terminal can't draw as sent is percent-encoded, and a host outside ASCII is shown in ASCII); a relative one is only copied; aprond (`b9ca7aa`) sends an absolute one (read from its code, not observed) |
+| N194 | An `upload` embed's `url`, or any other embed's that is no `append`, that is on another origin, or relative (§4.8, §4.8.4) | upstream | M3 | `TestN194_UploadAddressListedAsSent`, `TestCardHintMatchesLinks`, `TestOtherCardHintWhereListed`, `TestLinksOtherEmbeds` | open, interim (M3.10a2, B5; since M4.6a for every embed with a card): `o` lists it, whatever its origin, not resolved (B16: in one that is no web address, what the terminal can't draw as sent is percent-encoded, and a host outside ASCII is shown in ASCII); a relative one is only copied; aprond (`b9ca7aa`) sends an absolute one (read from its code, not observed) |
 | N195 | An Apron link whose keys don't decode, whose first `server` is no address, or whose first `room` is no `room_id` or holds U+2800 (A.4, §2.4, §5.4) | upstream | M3 | `TestN195_UnreadableLinkIsNotFollowed`, `TestLabelWhereALinkLeads` | open, interim (M3.10a3, B5; the `room` part is the user's choice, 2026-12-23): not followed, only copied, and said to be unreadable; no later `server` or `room` is tried; so a real room whose ID holds U+2800, which §2.4 allows, can't be followed; an ID without blanks is still shown as a name; in a message such a link keeps its address, with no short label (M3.10f) |
 | N196 | How often a client may send `typing`, and how a server says that it was too often (§1.1, §4.6) | upstream | M3 | `TestN196_TypingUpdatesAreCappedPerSession` | open, interim; clarification needed; the user's choice, 2026-12-23 (docs/briefs/fix-typing-send-limit.md, F1 to F4): `typing: 15`, again after 12 s, and at most 8 updates in 60 s for each session; observed: a private notice in the room, "Typing updates are limited to 10 per minute, so others may not see you typing for a moment.", the public demo, 2026-12-23; aprond (`b9ca7aa`) drops what is over its own limit without a word (read from its code, not observed) |
 | N197 | Which rooms not joined are "known", and for how long (A.3, §4.2.1, §4.2.3) | upstream | M3 | `TestN197_KnownRoomStays`, `TestN197_AskOrders`, `TestN197_AskAnswerOlder`, `TestN197_EnterAskKnows` | open, interim (M3.10d, B2, the user's choice, 2026-12-23, and B5; M3.10e): one that any list of rooms or threads not joined named since the sign-in, or the server answered an ask about, up to 500 of earlier ones, with its last title, also after it was deleted or made private; `updated` gives a known room its new title (the user, 2026-12-23) and teaches no other; an ask's answer older than a record held does not undo it (§2.3; the user, 2026-12-23), a list's still counts as it arrives |
 | N198 | Two frames with one `id` on one connection: one reply or two (§1.1, §1.2) | upstream | M3 | `TestN198_ErrorThenOtherReply`, `TestN198_OddReplyThenOtherReply`, `TestN145_OpenWriteOddReplies`, `TestN198_ActionEndsAtFirstError` | open, interim; clarification needed; a result is final, and after an error one more reply is awaited, never more than frames written (the user, 2026-12-23), but a move, a deletion or a reaction ends at its first error and a late result is dropped (fix-refused-actions-end); observe: what aprond answers to a retry of a stalled write (not observed yet) |
 | N199 | Whether `history` answers for a visible room that is not joined (§4.3, §4.2.1, §5.3) | upstream | M3 | `TestN199_HistoryOfRoomNotJoined`, `TestN199_ReadRefusedOrUnanswered`, `TestN199_ReadRoomEditIsNotNewer`, `TestOpenToReadFailed`, `TestApronOpenTable`, `TestApronOpenWaitTable`, `TestApronOpenOrders`, `TestApronOpenFakeserver`, `TestPostJoinsFirst`, `TestN199_OddJoinAnswerFailsTheWrite`, `TestChangeJoinsFirst`, `TestThreadJoinsFirst`, `TestJoinChangeAsks` | open, interim (M3.10h): asked (by the UI since M3.10i, which shows the message, and by an Apron link since M3.10j1), and any refusal fails the read with the server's message apart; `nothing new` means that no newer message came, also when an edit changed the pane (the user, 2026-12-24); observed: aprond (2026-12-24) answers for a room and a thread not joined, and refuses an unknown room with `Unknown room "<id>"`; the public demo (2026-12-24) answers for both too |
-| N200 | What a file card shows of an `upload` that has `og`: which title, whose media type, and whether it is still pending (§4.8.1, §4.8.4) | upstream | M3 | `TestN200_CardTitle`, `TestN200_CardType`, `TestN200_CardPending` | open, interim; the brief's decisions, 2026-12-26 (M3.12a, B2 to B4): `title` before `og.title`; the type of `og.video`, else `og.audio`, as the file's; pending until `url`, also with `og`; not observed on aprond or the demo |
+| N200 | What a file card shows of an `upload` that has `og`: which title, whose media type, and whether it is still pending (§4.8.1, §4.8.4) | upstream | M3 | `TestN200_CardTitle`, `TestN200_CardType`, `TestN200_CardPending`, `TestN200_OtherCardTitle` | open, interim; the brief's decisions, 2026-12-26 (M3.12a, B2 to B4): `title` before `og.title` (for every embed's card, M4.6a); the type of `og.video`, else `og.audio`, as the file's; pending until `url`, also with `og`; not observed on aprond or the demo |
 | N201 | Which origin a client that is no web page may load `og` media from, and a relative `og.image.url` (§4.8.1, §5.5) | upstream | M3 | `TestN201_PreviewOnlyFromTheServersOwnOrigin`, `TestN201_PreviewFromAListedOrigin`, `TestOriginEntries`, `TestLoopbackEntries`, `TestServerMediaOrigins`, `TestMediaListOfASession`, `TestHasPreview`, `TestPreviewNoneTakesNoPlace`; with nobody asking: `TestN201_ListedAddressesLoadByThemselvesButYourOwnNetwork`, `TestOwnNetworkRanges`, `TestOwnNetworkJudgesWhatItDials`, `TestOwnNetworkNotTheServersOwn` | open, interim (M3.12b, B2; M3.12d): that of the server's WebSocket address, `https` for `wss` and `http` for `ws`, and with `ext:media` those of `ext.media.origins`, an entry with anything after the port (even `/`) ignored, a loopback entry counted only from a loopback server, an entry on `0.0.0.0`, `::`, or the IPv4-mapped form of those or of `127.0.0.0/8` never counted (confirmed by the user, 2026-12-27), and the last list kept through a reconnect; a relative one is not resolved; otherwise there is no preview, and no failure is said; a picture that nobody asked for (M4.3a2, `auto_pictures`) is loaded from these too, but a listed one on your own network waits for `p`; aprond (`b9ca7aa`) sends its base address and a path, so an absolute one (read from its code, not observed); observed: the demo (2026-12-27) sends absolute ones on `media.apron.chat`, which its `ext.media.origins` lists |
 | N202 | An `@id` that apron-tui draws inside a removed escape sequence: is it a mention (§3.5.5, A.3) | ours | M3 | `TestN202_HiddenMentionNotSent`, `TestN202_PickedHiddenMentionNotSent`, `TestN202_EditHiddenMentionNotSent`, `TestN202_PlainEditKeepsEveryMention`, `TestN202_EditFollowsFormatChange`, `TestN202_DeletedEditKeepsItsFormat`, `TestN202_SentTextDecidesMarkdown`, `TestN202_CommandKeepsEveryMention`, `TestN202_LinkTitleMentionSent` | open, interim: no, so it is not in `body.mentions` (the user, 2026-12-26) |
 | N203 | A name, a role and a status with no length limit, roles with no number (§3.3.1, §5.6) | upstream | M3 | `TestN203_KeptNameCut`, `TestN203_YourNameIsToldCut`, `TestN203_KeptRolesAndStatusCut`, `TestN203_ListedRoleAndStatusCut` | open, interim: a name is kept up to 4 096 bytes (the user, 2026-12-26: fix-kept-users-byte-cap's F2); a role and a status up to 256 bytes, and 16 roles of a user (M4.4a1, B7); the member list shows 16 cells of a role and of an unknown status, and on a narrow row fewer roles or none (M4.4a3, B8, B9) |
@@ -320,6 +320,8 @@ the test that pins the interim behavior (`TestNxx_...`), filled in when written.
 | N206 | What the answer to a write means: a 2xx before the whole file is sent, a reason with no `text/plain`, a 3xx or 101 (§4.8.3) | upstream | M4 | `TestN206_EarlySuccess`, `TestN206_PutAnswers`, `TestPutRedirectNotFollowed` | open, interim (M4.2a1): any 2xx is a success whenever it comes, a reason counts only as `text/plain`, a 3xx is an error and is not followed, a 101 is a refusal; not observed |
 | N207 | An emptied file from the draft's editor whose place is gone | ours | M4 | `TestN207_EmptiedTextNowhereToGo` | open, interim (M4.1d2): nothing is said, and `Ctrl+Y` keeps what it held |
 | N208 | Who an edit's banner names: the snapshot does not say who saved it (§4.4) | upstream | M4 | `TestN208_EditBannerNamesTheAuthor` | open, interim (M4.5a, B12): the message's author |
+| N209 | What a card says of an embed the client does not draw: a kind's name that reads like a host, when that name may go, what of `og` is shown, and the host of a `terminal` or `actions` (§3.5.2, §4.8, §4.8.1, §4.8.2, C.3) | ours | M4 | `TestN209_OtherCardKindAndHost`, `TestOtherCardWidthProperty`, `TestOtherCardSecondRow`, `TestOtherCardViewRows`, `TestOtherCardViewSecondRowIndent` | open, interim (M4.6a): the name where it is a plain word (ASCII letters, digits, `-`, `_`), else `embed` (the planner, 2027-01-02), before the host; it goes first in a short row; of `og` the title, the description and the site's name; no host for those two on any server |
+| N210 | A `terminal` embed that waits for its writer, in a client that does not draw terminals (§3.5.2, §4.8.5, §4.8.6) | ours | M4 | `TestN210_TerminalCardSaysNoState` | open, interim (M4.6a, B8): a card with no word on its state, until terminals are built; not observed |
 | N9, N14, N16, N132 | — | — | — | — | closed (see Closed) |
 
 Status values: `open, interim` → `observed: <what, where, date>` (evidence
@@ -4843,9 +4845,11 @@ return cr|lf` or `/add-server` can never be reached from this client.
   `/upload`, `/notify`). It goes to the
   server as a `command` request, where it reaches the server's own
   command of that name, or as the spec request it matches (`/join`,
-  `/leave`, ...), as C.3 says (design §8.7; M2.3f, 2026-12-10). No
-  code handles `actions` embeds yet (M3/M4), so nothing pins this until
-  then.
+  `/leave`, ...), as C.3 says (design §8.7; M2.3f, 2026-12-10). Since
+  slice M4.6a an `actions` embed is a card without buttons: its
+  `commands` are not read, and nothing is sent
+  (`TestOtherCardActionsSendNothing`). So nothing pins the rule on
+  buttons until there are some.
   A link's `server=` (A.4) must ask before it adds a server: the client
   neither adds nor connects to a server you have not used because of a
   link, until you say yes to a question that names the server, also for
@@ -6705,7 +6709,9 @@ Open, interim. Not seen on a real server; found by reading.
   mode 2027 can't draw as sent is percent-encoded (brief B16), and each host
   outside ASCII, with its userinfo, is listed and copied in ASCII, not as sent
   (fix-unopenable-url-host; docs/DESIGN.md §9.3, step 1). An empty
-  `url`, or one of white space only, counts as a pending upload's.
+  `url`, or one of white space only, counts as a pending upload's. Since
+  slice M4.6a (B8, B12) the same holds for the `url` of every embed with a
+  card, so of every kind but `append`; an empty or blank one is no address.
 - Read from aprond's code (`b9ca7aa`, `fileURL`), not observed: its `url`
   is its base address and a path, so absolute.
 - What would settle it: the spec saying that `url` is absolute, or what it
@@ -6713,9 +6719,10 @@ Open, interim. Not seen on a real server; found by reading.
 - Related: N23, the same for `write_url`.
 - Code and tests: `linksOf` in `internal/ui/links.go`, and `embed.link` in
   `internal/ui/embeds.go`, which decides what counts as an address for the
-  view and for the file card's hint (M3.12a);
+  view and for the cards' hint (M3.12a, M4.6a);
   `TestN194_UploadAddressListedAsSent`; the blank one in `TestLinksNone` and
-  `TestCardHintMatchesLinks`.
+  `TestCardHintMatchesLinks`; the other kinds in
+  `TestOtherCardHintWhereListed` and `TestLinksOtherEmbeds`.
 
 ### N195. An Apron link whose keys, `server` or `room` can't be read (A.4, §2.4, §5.4)
 
@@ -6944,15 +6951,19 @@ link to `url`. It does not say what a card shows with `og`.
   - Is an upload that has `og` but no `url` still pending? §4.8.4 makes one
     pending while `url` is absent, and does not mention `og` there.
 - Interim (M3.12a, docs/briefs/M3.12a.md, B2 to B4): `title`, else
-  `og.title`, else `file`; the type of `og.video`, else of `og.audio`, is
-  shown as the file's, and `og.image`'s, which is the preview's, never is; a
-  file without a `url` says `uploading…` whatever its `og` holds.
+  `og.title`, else `file` (the card of any other embed but an `append`,
+  slice M4.6a, docs/briefs/M4.6a.md, B3: `title`, else `og.title`, else the
+  kind's name, so the answer on the title holds for every kind); the type of
+  `og.video`, else of `og.audio`, is shown as the file's, and `og.image`'s,
+  which is the preview's, never is; a file without a `url` says `uploading…`
+  whatever its `og` holds.
 - Cost: on a server that converts what it plays, the card names the type of
   the converted copy, not of the file that `o` lists.
 - What would settle it: the spec saying what a card shows with `og` (the
   user raises it).
-- Code and tests: `internal/ui/embeds.go` (`rawName`, `mediaType`, `card`);
-  `TestN200_CardTitle`, `TestN200_CardType`, `TestN200_CardPending`.
+- Code and tests: `internal/ui/embeds.go` (`rawName`, `mediaType`, `card`,
+  `otherCard`); `TestN200_CardTitle`, `TestN200_CardType`,
+  `TestN200_CardPending`, `TestN200_OtherCardTitle`.
 
 ### N201. The origin of `og` media, and a relative `og.image.url` (§4.8.1, §5.5)
 
@@ -7226,6 +7237,55 @@ not say who saved it, and whose messages a client may save is open (N175).
 - Code: `bannerBody` in `internal/ui/banner.go`, `liveApply` in
   `internal/client/bell.go`.
 - Test: `TestN208_EditBannerNamesTheAuthor`.
+
+### N209. What a card says of an embed the client does not draw (§3.5.2, §4.8.1)
+
+§3.5.2 has clients render an embed of unknown `kind` from its `og`, if it has
+one, else as a labeled card: the kind name, its `title` and a link to its
+`url`. §4.8 leaves `kind` a free string, and a server may store it as
+received (§4.8.2).
+
+- Question (ours), in four parts:
+  - a kind such as `chat.example` can pass for the card's host, in the same
+    dim style one place before it, or alone where the address has no host
+    that can be read. Is such a name shown?
+  - may the kind's name go where the row is short?
+  - what does "from its `og`" ask of a client that fetches nothing for such a
+    card?
+  - a server that does not have `embed:terminal`, or that does not know
+    `actions`, stores the `url` a sender gave. Does the card then show its
+    host?
+- Interim (slice M4.6a, docs/briefs/M4.6a.md): a card names a kind only where
+  it is a plain word (ASCII letters, digits, `-` and `_`), else as `embed`,
+  also as its title (B3; the planner, 2027-01-02), while the one-line labels
+  keep it as sent (B14); it is the first piece to go in a short row (B7), and
+  the text view still has it, with the host on rows indented 4 cells where the
+  card wraps, further in than any row of the description (B11); `og.title`,
+  and `og.description` or else `og.site_name`, are shown, and no media, nor a
+  word that there is some (B3, B9); `terminal` and `actions` show no host,
+  whatever the server's capabilities (B6).
+- Cost: a card does not name a kind such as `x.poll` or one in other letters;
+  the one-line labels do. Where a card shows no host, `o` shows the address.
+- Code: `cardKind` and `otherCard` in `internal/ui/embeds.go`, `otherLines` and
+  `fitOther` in `internal/render/card.go`.
+- Tests: `TestN209_OtherCardKindAndHost`, `TestOtherCardWidthProperty`,
+  `TestOtherCardSecondRow`, `TestOtherCardViewRows`,
+  `TestOtherCardViewSecondRowIndent`.
+
+### N210. A `terminal` that waits for its writer (§3.5.2, §4.8.5, §4.8.6)
+
+§4.8.6 gives a `terminal` the live-text rules of §4.8.5: it has no `url` until
+its write starts, and "until then, clients show that the embed waits for its
+writer". §3.5.2 gives an embed of a kind the client does not support a plain
+card.
+
+- Question (ours): does a client that draws no terminals say that one waits?
+- Interim (slice M4.6a, B8): no. The card of one that waits, and of one that
+  ended with its `output` kept, has the title and the kind's name, and no
+  `o: link`, as there is no address. It is a card only until terminals are
+  built.
+- Code: `otherCard` in `internal/ui/embeds.go`.
+- Test: `TestN210_TerminalCardSaysNoState`.
 
 ## Closed
 
@@ -7610,14 +7670,15 @@ be sent in good faith and refused.
   `TestN169_TryAgainReplyToDeletedStillSends`; `internal/ui/attach.go`
   (`postAttached`), `TestN169_AttachedReplyToDeletedStillSends`.
 
-### N170. A folded message hides its embed labels and "(edited)" (§3.5.2; N7)
+### N170. A folded message hides its cards, labels and "(edited)" (§3.5.2; N7)
 
 Slice M3.4a2 folds a message whose body is over 30 lines as drawn: the pane
 shows its first 10 body lines and `… N more lines · Enter`. `render.Body`
-puts the embed labels after the text and the `(edited)` mark on the last
+puts the embeds after the text and the `(edited)` mark on the last
 line, so a folded message whose text is 10 lines or more shows neither. A
-shared file's card (slice M3.12a) is counted and hidden the same way, its
-rows as labels are (the brief's B8). §3.5.2 says clients MUST render an
+card, a shared file's (slice M3.12a) or any other embed's but an `append`'s
+(slice M4.6a), is counted and hidden with all its rows, as an `append`'s
+label is (M3.12a, B8; M4.6a, B10). §3.5.2 says clients MUST render an
 embed (from its `og`, or a labeled fallback card), and N7's interim answer
 marks an edited message in the pane. The spec does not say whether a client
 may collapse a message so that its embeds are drawn only when the user asks.
@@ -7639,8 +7700,8 @@ may collapse a message so that its embeds are drawn only when the user asks.
   `(edited)`. It stays open only for the spec: whether an embed may be
   collapsed.
 - Code and tests: `internal/ui/fold.go` (`foldBody`), DESIGN §8.5 "Long
-  messages"; `TestN170_FoldHidesLabelsAndEdited`, and `TestN170_CardFolds`
-  for the file cards.
+  messages"; `TestN170_FoldHidesLabelsAndEdited`, `TestN170_CardFolds` for
+  the file cards and `TestN170_OtherCardFolds` for the others.
 
 ### N171. A save of a message that was deleted meanwhile (§4.4, §4.13)
 
