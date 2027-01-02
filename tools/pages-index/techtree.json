@@ -381,8 +381,7 @@
    "lane": "reading",
    "icon": "stream",
    "benefit": "Watch a message grow while a bot or a build is still writing it.",
-   "covers": ["M4.x"],
-   "feature": "append embeds",
+   "covers": ["M4.6"],
    "stated": {"notifications": "PLAN.md \"Two lanes\": notifications come first"},
    "inferred": ["pane"]
   },

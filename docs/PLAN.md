@@ -79,7 +79,8 @@ merged. This order, not the tables', is the build order:
 - **Files:** M4.2a2, M4.2a4, M4.2a6, M4.2a7, M4.2a3, M4.2a8, M4.2a9, M4.2b1,
   M4.2b4, M4.2b2, M4.2b3, M4.2b5.
   Then, in the same lane (the user, 2026-12-31), **Notifications**:
-  M4.5a, M4.5b, M4.5c. Then **Append embeds**.
+  M4.5a, M4.5b, M4.5c. Then, in the same lane (the user, 2027-01-01),
+  **Append embeds**: M4.6a, M4.6b, M4.6c, M4.6d.
 - **Members and release:** M4.1c, M4.1d1, M4.1d2, M4.2a5.
   Then, in the same lane, **Pictures:** M4.3a, M4.3a2, M4.3b.
   Then, in the same lane (the user, 2026-12-31), **Member list**, the lane's
@@ -87,9 +88,6 @@ merged. This order, not the tables', is the build order:
   Then **First release**: the release workflow with the first release
   candidate, and on in the order that "Next" gives at "The first release".
   The candidate waits for notifications too, in the other lane.
-
-Append embeds are a part of M4.x: they are sliced, and the slices agreed,
-before they start.
 
 M4.3a needs nothing from M4.2b and is built beside it. M4.3b is never in
 progress at the same time as the part of M4.2b that puts several files on
@@ -132,8 +130,8 @@ of it that has no row), and a row still `in review` whose pull requests are
 all merged is done.
 
 M4.4's rows are under a "Planned" heading, with their Status kept there, while
-M4.5's are under "Now": the site's plan page shows one increment's slices, and
-its tech tree says that M4.5 is built first, since neither knows the lanes:
+M4.6's are under "Now": the site's plan page shows one increment's slices, and
+its tech tree says that M4.6 is built first, since neither knows the lanes:
 this section holds.
 
 ## Increments
@@ -172,8 +170,9 @@ and adds something the user can run or check.
 | **M4.2** | Sending files: `/upload`, then a picture dropped or pasted into the terminal — sliced | Drop a screenshot on the terminal, type a caption, press `Enter` | done |
 | **M4.3** | Pictures without a key: shared pictures downloaded, or shown in the room, by themselves; a setting, off by default — sliced | Turn it on, and a picture a friend shares shows in the room by itself | done |
 | **M4.4** | The member list, with status and roles, and a room's topic: `/topic` shows it, and so does joining — sliced | `/members` shows who is in the room and who is around | in progress |
-| **M4.5** | Notifications on the desktop: a banner that says who wrote, where and why, while you are away from apron-tui; a setting, off by default — sliced | Turn it on, go to another app, and a mention shows as a banner | in progress |
-| **M4.x** | In this order: append embeds, with `actions` embeds; VT pre-filter + terminal embeds — sliced | Each feature as it lands | next |
+| **M4.5** | Notifications on the desktop: a banner that says who wrote, where and why, while you are away from apron-tui; a setting, off by default — sliced | Turn it on, go to another app, and a mention shows as a banner | done |
+| **M4.6** | Text that grows while it is written, such as a bot's answer (append embeds), and a card for every other embed that is not a file, `actions` among them — sliced | A bot's answer grows in the room as it is written | next |
+| **M4.x** | VT pre-filter + terminal embeds — sliced | Each feature as it lands | next |
 | **M5** | `pipe`; `send`; `login --qr`; the server panel's row for the server's section of `config.toml` (DESIGN §8.13, moved from M2.4e3), with `write_origins`, its first key, for `pipe`, `send` and `/upload` (the last moved from M4.2a3, the user, 2026-12-30; a server reached by `ws://` from another machine takes no file, also with an `https` origin listed) | Stream a command into a room; post a message or a file from a script | next |
 | **M6** | Hostile server: a load mode for the test server that runs against the real binary (16 MiB records, many room ids, capabilities switched on and off, long command names), and every DESIGN §9.10 row closed (see Next) — sliced | Point `apron-tui` at the load server; keys stay quick and memory stays inside the DESIGN §4.6 budgets | next |
 | **M7** | Pi performance and compatibility: M5's owed Pi checks moved here, and the time budgets measured on the Pi 5 in rex, driven by M6's load mode (see Next) — sliced | Run the load scenarios on the Pi; each budget's number is in its PR | next |
@@ -984,6 +983,17 @@ What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
 | **a2** your own network | Right after a and before b, a slice of its own, split off by a's brief's size stop (agreed, the user, 2026-12-30). Pictures at the other addresses that a server lists load by themselves too, but for those on your own network, which are not contacted, wait for `p` and say `your network` on the card: decision 8, and B1 to B11 of `docs/briefs/M4.3a2.md`. It takes the sentence `For now only pictures at the chat server's own address.` out of the setting's text again (the user, 2026-12-30), and the guides say what loads | the rest of item 21's change under `download` | done; brief `docs/briefs/M4.3a2.md`; closes item 21's change for listed addresses | #799 |
 | **b** `show` | After a, never beside the part of M4.2b that puts several files on screen. Pictures that open by themselves, the ones you closed, and the rows kept free. The same mockup, decisions 6 and 7 | changes M3's item 21: a picture opens without `p` | done; brief `docs/briefs/M4.3b.md`; closes item 21's change for pictures that open without `p` | #803 |
 
+### M4.5: notifications
+
+What was decided is under "Next", at M4.5. "Two lanes" says when each is built.
+The mockup for all of them is `docs/mockups/m4.5-notifications.html`.
+
+| Slice | Scope | §12 criteria | Status | PR |
+|---|---|---|---|---|
+| **a** the banner | `"desktop"` in `notify`, off by default, and its row in the Preferences: the sequence that the terminal takes (`"osc9"` and `"osc777"` force one), what the banner says, and only while the terminal is not attended. A pause, `dnd` and mutes silence it. At most one for a room in 10 s and one a second in all, as the bell but with a limit of its own; what comes in between, also from another room in the same second, is dropped until c. The event of the session gets the sender, and whether it is a join's first load. By hand, owed: Rex on the Mac, also connected to Rex on another machine, and with another tab in front. Decisions 1 to 4 | item 8, but for the sums, the test and tmux [S-L7]; item 14's `status.json/mute`; item 15 on the Mac (by hand) | done; brief `docs/briefs/M4.5a.md`; two checks by hand went to b | #826 |
+| **b** the test, tmux and the phone | After a. `/notify test` sends what `notify` has on, a banner and the bell, 5 s after `Enter`, counts down, and says what it sent, until the first key, paste, click or wheel that sees it; with nothing to send it says so at once. In tmux the banner is wrapped without a setting (`allow-passthrough all`); the guide says how a phone is told, by the server's push through the web client. By hand, owed before the first release: (1) C19: `"osc9"`, `"osc777"` and the bell alone in Rex on the Mac, by `/notify test`; (2) C20: `"desktop"` with the Mac connected to Rex on another machine, once the user has one; (3) C22: tmux in Rex on the Mac. The check on the phone (C21) is dropped (the user, 2027-01-01). Decisions 6 and 7 | item 8's test and tmux [UX-22]; item 15 on the phone, and what a left of it on the Mac (by hand) | done; brief `docs/briefs/M4.5b.md`; three checks by hand owed | #835 |
+| **c** many at once | After b. While you are away each message sends a banner of its own, and grouping them is left to the system, as most chat clients do: no sums and no shared banner (the user, 2027-01-01, in place of decision 5). For a flood, at most five banners in any 10 s over all rooms; what comes past that is dropped. They take the place of one for a room in 10 s and one a second. What a recovery brought is one banner for its room, with counts, for which the event gets them. 1 000 mentions in a minute under test, for the banner and, in the UI, for the bell | the rest of item 8 [S-L7] | done; brief `docs/briefs/M4.5c.md`; closes the rest of item 8 [S-L7] | #837 |
+
 ### Other work
 
 | PR | What landed |
@@ -1015,16 +1025,17 @@ What was decided is under "Next", at M4.3. "Two lanes" says when each is built.
 | #58 | Breadcrumbs on the Pages site's pages, and a bar on each mockup's site copy linking the site and the mockups list |
 | #361 | The M2 review, agreed 2026-12-05, done 2026-12-16: the 2026-12-15 repo health review, the design review (`docs/reviews/design-m2.md`), the refactors #324, #325, #328, #331 and #332, the code review's fixes (#340 to #357), and design decision 1 (#361); its chore "The outbox takes every write" merged as #365 |
 
-## Now: M4.5, notifications
+## Now: M4.6, text that grows, and cards
 
-What was decided is under "Next", at M4.5. "Two lanes" says when each is built.
-The mockup for all of them is `docs/mockups/m4.5-notifications.html`.
+What was decided is under "Next", at M4.6. "Two lanes" says when each is built.
+The mockup for all of them is `docs/mockups/m4.6-append-embeds.html`.
 
 | Slice | Scope | §12 criteria | Status | PR |
 |---|---|---|---|---|
-| **a** the banner | `"desktop"` in `notify`, off by default, and its row in the Preferences: the sequence that the terminal takes (`"osc9"` and `"osc777"` force one), what the banner says, and only while the terminal is not attended. A pause, `dnd` and mutes silence it. At most one for a room in 10 s and one a second in all, as the bell but with a limit of its own; what comes in between, also from another room in the same second, is dropped until c. The event of the session gets the sender, and whether it is a join's first load. By hand, owed: Rex on the Mac, also connected to Rex on another machine, and with another tab in front. Decisions 1 to 4 | item 8, but for the sums, the test and tmux [S-L7]; item 14's `status.json/mute`; item 15 on the Mac (by hand) | done; brief `docs/briefs/M4.5a.md`; two checks by hand went to b | #826 |
-| **b** the test, tmux and the phone | After a. `/notify test` sends what `notify` has on, a banner and the bell, 5 s after `Enter`, counts down, and says what it sent, until the first key, paste, click or wheel that sees it; with nothing to send it says so at once. In tmux the banner is wrapped without a setting (`allow-passthrough all`); the guide says how a phone is told, by the server's push through the web client. By hand, owed before the first release: (1) C19: `"osc9"`, `"osc777"` and the bell alone in Rex on the Mac, by `/notify test`; (2) C20: `"desktop"` with the Mac connected to Rex on another machine, once the user has one; (3) C22: tmux in Rex on the Mac. The check on the phone (C21) is dropped (the user, 2027-01-01). Decisions 6 and 7 | item 8's test and tmux [UX-22]; item 15 on the phone, and what a left of it on the Mac (by hand) | done; brief `docs/briefs/M4.5b.md`; three checks by hand owed | #835 |
-| **c** many at once | After b. While you are away each message sends a banner of its own, and grouping them is left to the system, as most chat clients do: no sums and no shared banner (the user, 2027-01-01, in place of decision 5). For a flood, at most five banners in any 10 s over all rooms; what comes past that is dropped. They take the place of one for a room in 10 s and one a second. What a recovery brought is one banner for its room, with counts, for which the event gets them. 1 000 mentions in a minute under test, for the banner and, in the UI, for the bell | the rest of item 8 [S-L7] | in review; brief `docs/briefs/M4.5c.md`; closes the rest of item 8 [S-L7] | #837 |
+| **a** cards for other embeds | Its first commit makes an item's rows once (`docs/health/2026-12-28-m3.md`, #5), with a test that bounds the items laid out in a room with 5 000 messages. Then every embed that is neither a file nor an `append` gets a card in place of its label: web pages, `actions`, unknown kinds, and terminals until they are built. `o` lists its address. Nothing is fetched and no command of a server is sent. Decision 2 | item 6, item 13 | next | |
+| **b** fetching live text | After a. `internal/livetext` *(planned)*, and nothing new shows: one streaming GET, from the server's own origin only, over `https` (or loopback), without credentials or redirects; decoded as the spec says, backspace and form feed applied, at most 256 KiB kept; errors that hold no address. Fuzz tests, and a test against a local aprond | item 7 (the GET of live text), M1's item 16 (a failed GET) [S-M7] | planned | |
+| **c** the text grows | After b. The text in the message pane as it comes: the row under it, the view that follows only at the bottom, no fold while it grows, the cut, a stream that breaks, and the finished message in its place. At most four streams, for messages in view only. Decisions 3 to 6 | item 5, its `append` half [UX-17, S-M9]; item 11, the limit on live text | planned | |
+| **d** the rest of the message | After c. `v`, `y` and `o` use the text shown so far; no `(edited)` on a text that this run saw being written (N7); `[still writing]` in the one-line places. Decisions 7 and 8 | extends item 5 | planned | |
 
 ## Planned: M4.4, the member list and the topic
 
@@ -1044,9 +1055,9 @@ The mockup for all of them is `docs/mockups/m4.4-members.html`.
 
 ## Next
 
-- **M4.5**, notifications, is in "Now" above; M4.1, M4.2 and M4.3 are done. The
-  order of the slices is in "Two lanes", which builds the member list beside
-  M4.5. The card of an upload is M3.12a.
+- **M4.6**, text that grows, is in "Now" above; M4.1, M4.2, M4.3 and M4.5 are
+  done. The order of the slices is in "Two lanes", which builds the member list
+  beside M4.6. The card of an upload is M3.12a.
 - **The first release**, 0.1.0, comes once all of M4 is done. Release
   candidates, `v0.1.0-rc.1` and on, start before that: once the member list
   and notifications are merged (the user, 2026-12-31). docs/BACKLOG.md, "Before
@@ -1062,7 +1073,7 @@ The mockup for all of them is `docs/mockups/m4.4-members.html`.
   3. the line that says a newer version is out; it never announces a
      candidate;
   4. our glyphs with `RUNEWIDTH_EASTASIAN`;
-  5. the rest of M4: append embeds, in the other lane right after
+  5. the rest of M4: append embeds (M4.6), in the other lane right after
      notifications, then terminal embeds;
   6. the tag `v0.1.0`, the Homebrew formula, an install on the Mac and the
      Pi, and the README, which says how to install it once that works. Before
@@ -1154,11 +1165,33 @@ The mockup for all of them is `docs/mockups/m4.4-members.html`.
 
   Three slices, agreed the same day, built in the order **a**, **b**, **c**,
   above.
-- **M4.x** Append embeds, with `actions` embeds; VT pre-filter and terminal
-  embeds. They are built in this order (the user, 2026-12-31;
-  "The first release", above), dealt to the lanes as "Two lanes" says.
-  The append embeds slice opens with a refactor: an item's rows made once
-  (`docs/health/2026-12-28-m3.md`, #5).
+- **M4.6** Text that grows while it is written (append embeds), and cards for
+  the other embeds. A part of M4.x until its slices were agreed (the user,
+  2027-01-01). The mockup, `docs/mockups/m4.6-append-embeds.html`, has eight
+  decisions, agreed the same day:
+  - a mockup first, for the words on screen;
+  - a card as a file's: title, what it is, the description in a dim second
+    row; a web page shows the host of its address; `actions` has no buttons;
+  - the text is fetched by itself, with no setting: it is a message's text,
+    from the server you are connected to;
+  - one dim row under it: `waiting for text…`, `still writing…`, `connection
+    lost, trying again…`, or `the text shows here when it is finished`;
+  - a long text does not fold while it grows, and stays open afterwards if you
+    watched it;
+  - the view follows the text only at the bottom;
+  - no `(edited)` on a text that this run saw being written; loaded later from
+    the history it still says so (N7);
+  - `[still writing]` in place of `[append]` in the one-line places; `tail`
+    keeps its labels.
+
+  Two rules of DESIGN changed with them: past 256 KiB the end is cut, not the
+  start, since the server keeps the first part (spec 4.8.5); and markdown is
+  parsed whole on each redraw, since it is drawn up to 8 KiB only, with at most
+  four redraws a second. Four slices, built in the order **a**, **b**, **c**,
+  **d**, above.
+- **M4.x** VT pre-filter and terminal embeds, built after M4.6 (the user,
+  2026-12-31; "The first release", above), dealt to the lanes as "Two lanes"
+  says. Until then a terminal embed is a card (M4.6a).
 - **M5** `pipe`, `send` and `login --qr`.
   With it, the phone hand checks owed from M2.2, M2.3 and M2.4, moved
   here from the M2 review on 2026-12-14 (the user): the whole UI on the
@@ -1263,7 +1296,8 @@ places lists each part.
 13. `config.toml` checks [V-S-7]; `PR_GET_DUMPABLE` 0 [S-L5]: done #11.
 14. `cmd/` writes only through `out`; hostile fakeserver for `tail` and `login` [V-S-5]: done #11, #13, #20.
 15. `ping: 0.01` and `retry_after: 0` [S-L6]: done #12.
-16. `--debug` log test [S-M7]: done #11. A failed GET or PUT error holds no URL path or query: open (M4, `livetext`).
+16. `--debug` log test [S-M7]: done #11. A failed GET or PUT error holds no
+    URL path or query: open for the GET of live text (M4.6b).
 17. A request without a reply for 30 s: read fails, write's late result resolves [P-m3]: done (reconstructed): `TestCallTimeoutForgets`, `TestStartWaitTimeoutKeepsCall` (#5), and `TestPm3_TimeoutAndErrorFailRetryFromC` (#31) with the 30 s `ReadTimeout` on a fake clock.
 18. `tail` format and `--json` [UX-27]: done #13. Proven on the demo as a
     guest: done #13. Proven on the user's server with a passkey: done by
@@ -1450,16 +1484,17 @@ Items 13–19 added 2026-12-11 at the user's request, from a spec-architect pass
 ### M4
 
 Item 6a is done, and the PUT's part of item 7 and of [S-M7]. The rest is
-open, for the M4.4, M4.5 and M4.x PRs:
+open, for the M4.4, M4.6 and M4.x PRs:
 
 1. `terminal.json` with the pre-filter.
 2. Pre-filter bounds [S-H1, V-S-1].
 3. Out-of-view renders cancelled [V-S-2].
 4. OSC 0–2, 52, 10–12 change nothing [S-L11].
-5. Live terminal and `append` embeds [UX-17, S-M9].
+5. Live terminal and `append` embeds [UX-17, S-M9]. (`append`: M4.6c, d; the
+   terminal: M4.x)
 6. Unknown kinds show `og` or the card. A web link's card shows the host
    from the address itself, since the title is only what the server says
-   (the user, 2026-12-26).
+   (the user, 2026-12-26). (M4.6a)
 6a. `/upload` (D§8.7) [D3]. The upload card is M3's item 21 (M3.12a).
     Where the server gives `ext.media.upload` (`ext:media`), a file over its
     `max_bytes`, or of a type it does not accept, is refused before the
@@ -1471,7 +1506,7 @@ open, for the M4.4, M4.5 and M4.x PRs:
     A dropped or pasted path attaches one file to the message being
     written (M4.2b1, added 2026-12-30).
 7. No fetch to an origin D§9.5 does not allow, or over `http`. (M4.2a1 the
-   PUT of a file, done, #757)
+   PUT of a file, done, #757; M4.6b the GET of live text)
 8. Bell and OSC 9/777 rules [S-L7, UX-22]. (M4.5a, done, #826: the banner
    and its rules; M4.5b, done, #835: the test and tmux; M4.5c, #837: the
    limit for a flood, and counts, which closes the item)
@@ -1480,10 +1515,12 @@ open, for the M4.4, M4.5 and M4.x PRs:
    for the people of a room not joined, done, #824; M4.4a3 the list on
    screen, #830; M4.4a6, a2)
 10. `tail` sends `status {idle: 0}` (D§8.9).
-11. Memory limits under load [S-M9, V-S-6].
+11. Memory limits under load [S-M9, V-S-6]. (M4.6c, the limit on live text; the
+    rest: M4.x)
 12. Room descriptions (spec 4.2) in the view that `/topic` opens, no longer
     in the member list (the user, 2026-12-31). (M4.4b1, b2)
-13. `actions` embeds render as any unknown kind, `og` or the card; their `commands` are never sent (spec C.3, 3.5.2).
+13. `actions` embeds render as any unknown kind, `og` or the card; their
+    `commands` are never sent (spec C.3, 3.5.2). (M4.6a)
 14. The session fixtures D§6.8 holds until M4. (Status, `seen` and roles:
     M4.4a1, done, #813; `status.json/mute`: M4.5a, done, #826; `avatar` stays
     out until something draws one.)
