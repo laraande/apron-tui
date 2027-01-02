@@ -171,6 +171,9 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 	r := msg.r
 	created := m.prefsCreated
 	m.prefsCreated = false
+	// The marks of an apply, kept only when the file is as it was (an
+	// editor's exit has cleared them already).
+	applied := m.prefsApplied
 	m.prefsApplied = nil
 	m.prefsChange = PrefsChange{}
 	// A recheck still in flight compares with the file as it was: its
@@ -194,10 +197,11 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 	m.prefsMade = false
 	was := m.opts.Prefs
 	cmd := m.applyOptions(r.Opts)
-	now := m.when(m.clock())
+	read := m.clock()
 	if p := m.opts.Prefs; p != nil && !p.ReadAt.IsZero() {
-		now = m.when(p.ReadAt)
+		read = p.ReadAt
 	}
+	now := m.when(read)
 	changed := prefsDiff(was, m.opts.Prefs)
 	quick := func() prefsNotice {
 		return prefsNotice{kind: noticeWarn, text: m.editorName() + ` returned at once. If it opens a window, set $VISUAL to a command that waits for it, such as "code -w".`}
@@ -210,8 +214,13 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 			m.prefsNotices = append(m.prefsNotices, quick())
 		}
 	case created:
-		m.prefsApplied = changed
+		m.prefsApplied, m.prefsAt = changed, read
 		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Created at " + now + " and applied: " + strings.Join(changed, ", ") + "."}}
+	case r.Same && len(applied) > 0:
+		// The edit is in effect: "nothing has changed" would read as if
+		// it were lost.
+		m.prefsApplied = applied
+		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Already applied at " + m.when(m.prefsAt) + ": " + strings.Join(applied, ", ") + "."}}
 	case r.Same && msg.quick:
 		m.prefsNotices = []prefsNotice{
 			{kind: noticeOK, text: "Read again at " + now + ": nothing has changed."},
@@ -222,7 +231,7 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 	case len(changed) == 0:
 		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Read again at " + now + ": no setting changed."}}
 	default:
-		m.prefsApplied = changed
+		m.prefsApplied, m.prefsAt = changed, read
 		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Applied at " + now + ": " + strings.Join(changed, ", ") + "."}}
 	}
 	return cmd

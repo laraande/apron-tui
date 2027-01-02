@@ -683,13 +683,15 @@ type Shell struct {
 
 	// The Preferences (prefs.go): their scroll, how often they were
 	// opened, and what the recheck of config.toml found; what the last
-	// reload or edit said, and the settings it changed (reload.go).
+	// reload or edit said, the settings the last apply changed, while their
+	// marks show, and when it applied them (reload.go).
 	prefsScroll  int
 	prefsOpen    int
 	prefsChange  PrefsChange
 	prefsNotices []prefsNotice
 	prefsApplied []string
-	prefsReloads int // counts the reloads asked for (reload.go)
+	prefsAt      time.Time // of prefsApplied; unread when that is empty
+	prefsReloads int       // counts the reloads asked for (reload.go)
 	// The server panel (serverpanel.go, slice M2.4e1): the server it
 	// shows, and where it is scrolled.
 	panelSrv int

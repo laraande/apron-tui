@@ -1429,9 +1429,9 @@ computer fetch and decode a file.
   was held back as `large`, or found to be on your own network, does not: its
   card says so again, and it waits for `p`.
 
-`r` in the Preferences turns it on or off at once. Turned off, the fetch that
-runs by itself is cancelled, what was loaded is freed and what you closed is
-forgotten; pictures you opened stay.
+`e` or `r` in the Preferences turns it on or off at once. Turned off, the
+fetch that runs by itself is cancelled, what was loaded is freed and what you
+closed is forgotten; pictures you opened stay.
 Where pictures can't be shown (no colors, ASCII mode), or from a `ws://`
 server on another machine, nothing loads.
 
@@ -1477,7 +1477,7 @@ key. What is above about `"download"` holds but where this says otherwise.
   is told by its address, so it then opens). The last 1,000 are remembered, in
   memory only. A sign-out, another account (a guest the server gave no token
   is one at each reconnect) and `"off"` forget them.
-- `r` in the Preferences applies a change at once: to `"download"` the
+- `e` or `r` in the Preferences applies a change at once: to `"download"` the
   pictures opened by themselves close and `p` draws those in memory at once; to
   `"off"` they are closed and freed.
 
@@ -3590,7 +3590,9 @@ init`](COMMANDS.md#apron-tui-config) does); a `config.toml` that is not a
 regular file (a named pipe, a device, a socket, a directory, or a link to one)
 starts no editor, and the notice says why; `r` reads the file again and
 applies it, after you edit it somewhere else. The settings that changed are
-marked with ✓.
+marked with ✓. While the marks show, `r` on the same file keeps them and says
+when it was applied, such as `Already applied at 16:13: auto_pictures.`
+Opening the Preferences again, or another `e`, clears them.
 
 A file that does not load changes nothing, and it says why. An editor that
 exits with an error (`:cq` in vim) applies nothing.

@@ -84,7 +84,7 @@ func Template(version string) []byte {
 	}
 	comment("apron-tui settings.")
 	b.WriteString("#\n")
-	comment(`Every setting below is commented out, so it has its default. To change one, remove the "# " before it and edit the value. In apron-tui, F2 shows each setting in effect; e there edits this file, and r applies it.`)
+	comment(`Every setting below is commented out, so it has its default. To change one, remove the "# " before it and edit the value. In apron-tui, F2 shows each setting in effect; e there edits this file and applies it when the editor exits, and r applies an edit made somewhere else.`)
 	b.WriteString("#\n")
 	comment("Each setting, explained: " + SettingsURL)
 	b.WriteString("#\n")

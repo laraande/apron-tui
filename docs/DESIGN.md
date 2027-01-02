@@ -4378,8 +4378,8 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
     nothing after it`. The toggle lasts until apron-tui quits and is never
     written to config.toml; a reload that changes `mouse` replaces it.
     Terminal links (`terminal_links`, D§9.3) do not depend on `mouse`,
-    color or ASCII mode, and `r` in the Preferences applies a change at
-    once (slice M3.10l, `docs/briefs/M3.10l.md`).
+    color or ASCII mode, and `e` or `r` in the Preferences applies a change
+    at once (slice M3.10l, `docs/briefs/M3.10l.md`).
     The hint ends the mode's
     longest hint in WRITE, MESSAGES and ROOMS, so a narrow bar drops it
     first (B5).
@@ -6989,10 +6989,15 @@ it (D§7.1).
   need a restart; the overlay says so. The overlay stays open and marks
   each setting that changed with a green `✓` (`*` in ASCII), with `✓
   Applied at 14:32: notify, ascii.` at the top, until it opens again
-  (decision 3A). The file as before: `Read again at 14:32: nothing has
-  changed.`; only comments changed: `no setting changed`. A file that
-  does not load: `! Not applied: ... In effect: as read at 14:02. e
-  edits it again.`, in red, and every setting stays.
+  (decision 3A), an `e` ends, or a reload finds the file changed or not
+  loading. The file as before: `Read again at 14:32: nothing has
+  changed.`; while the marks of an apply show, they stay, and the line
+  says `✓ Already applied at 14:32: notify, ascii.`, with the time and
+  the settings of that apply (`e` applies on the editor's exit, which
+  clears the marks first, so an `e` that leaves the file as it was says
+  `nothing has changed`). Only comments changed: `no setting changed`. A
+  file that does not load: `! Not applied: ... In effect: as read at
+  14:02. e edits it again.`, in red, and every setting stays.
 - **Edit, `e`** (slice h2): runs `$VISUAL`, else `$EDITOR`, else `vi`
   (decision 2A; as git), through `/bin/sh -c '<editor> "$1"' sh <path>`,
   so `EDITOR="code -w"` works and the path is never part of the shell's
