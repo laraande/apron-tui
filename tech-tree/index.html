@@ -204,15 +204,15 @@ header{display:block}h1{margin:10px 0 8px}
 <dl class="facts">
 <div><dt>Current age</dt><dd><a href="#age-4" id="now">Age of Heralds (M4)</a></dd></div>
 <div><dt>Researched</dt><dd>40 of 56 techs</dd></div>
-<div><dt>Researching now</dt><dd>Member list</dd></div>
+<div><dt>Researching now</dt><dd>Cards for everything else, Member list</dd></div>
 </dl>
 </header>
 <div class="tools">
 <input type="search" id="q" placeholder="Search techs" aria-label="Search techs" autocomplete="off">
 <div class="grp" role="group" aria-label="Show only one state">
 <button type="button" data-state="researched" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researched"/></svg>Researched 40</button>
-<button type="button" data-state="researching" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researching"/></svg>Researching 1</button>
-<button type="button" data-state="available" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-available"/></svg>Available 3</button>
+<button type="button" data-state="researching" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-researching"/></svg>Researching 2</button>
+<button type="button" data-state="available" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-available"/></svg>Available 2</button>
 <button type="button" data-state="locked" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-locked"/></svg>Locked 11</button>
 <button type="button" data-state="deferred" aria-pressed="false"><svg class="i" width="14" height="14" stroke-width="2.5" aria-hidden="true"><use href="#s-deferred"/></svg>Deferred 1</button>
 </div>
@@ -510,9 +510,9 @@ header{display:block}h1{margin:10px 0 8px}
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-picture"/></svg></span>
 <span><b>Pictures by themselves</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researched"/></svg>Researched</span></span>
 </button>
-<button type="button" class="card available" id="n-embed-cards" style="left:3379px;top:521px" tabindex="-1" aria-haspopup="dialog" data-id="embed-cards" data-state="available" data-needs="links file-card" data-unlocks="live-text" data-find="cards for everything else see what a web page, a poll or any other attachment is, and open its link. reading age of heralds m4.6a cards for other embeds">
+<button type="button" class="card researching" id="n-embed-cards" style="left:3379px;top:521px" tabindex="-1" aria-haspopup="dialog" data-id="embed-cards" data-state="researching" data-needs="links file-card" data-unlocks="live-text" data-find="cards for everything else see what a web page, a poll or any other attachment is, and open its link. reading age of heralds m4.6a cards for other embeds">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-letter"/></svg></span>
-<span><b>Cards for everything else</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-available"/></svg>Available</span></span>
+<span><b>Cards for everything else</b><span class="ln">Reading</span><span class="st"><svg class="i" aria-hidden="true"><use href="#s-researching"/></svg>Researching 0 of 1</span></span><span class="pb" aria-hidden="true"><span style="width:0%"></span></span>
 </button>
 <button type="button" class="card locked" id="n-live-text" style="left:3644px;top:521px" tabindex="-1" aria-haspopup="dialog" data-id="live-text" data-state="locked" data-needs="pane embed-cards notifications" data-unlocks="live-terminal release" data-find="live text watch a bot&#39;s answer grow in the room while it is still writing it. reading age of heralds m4.6b fetching live text m4.6c the text grows m4.6d the rest of the message">
 <span class="ic"><svg class="i" aria-hidden="true"><use href="#i-stream"/></svg></span>
@@ -967,7 +967,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="send">Write and send</button> <span class="s">(researched)</span><small>PLAN.md M3.10a1: y on an unsent row, from M2.3b2</small></li><li><button type="button" class="go" data-go="server-panel">Server panel</button> <span class="s">(researched)</span><small>PLAN.md M3.10b: /log opens the server panel</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="title">Unread in the title</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="file-card">File cards</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="embed-cards">Cards for everything else</button> <span class="s">(available)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="title">Unread in the title</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="file-card">File cards</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="embed-cards">Cards for everything else</button> <span class="s">(researching)</span></li></ul>
 </template>
 <template id="t-title">
 <h2 id="ptitle">Unread in the title</h2>
@@ -989,7 +989,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researched)</span><small>PLAN.md M3.12: its hint names the o view of M3.10a2</small></li></ul>
 <h3>Unlocks</h3>
-<ul><li><button type="button" class="go" data-go="previews">Image previews</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="embed-cards">Cards for everything else</button> <span class="s">(available)</span></li></ul>
+<ul><li><button type="button" class="go" data-go="previews">Image previews</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="upload">Send files</button> <span class="s">(researched)</span></li><li><button type="button" class="go" data-go="embed-cards">Cards for everything else</button> <span class="s">(researching)</span></li></ul>
 </template>
 <template id="t-previews">
 <h2 id="ptitle">Image previews</h2>
@@ -1037,11 +1037,10 @@ header{display:block}h1{margin:10px 0 8px}
 </template>
 <template id="t-embed-cards">
 <h2 id="ptitle">Cards for everything else</h2>
-<p class="where"><b>Available</b>, 0 of 1 part done · Age of Heralds (M4) · Reading</p>
+<p class="where"><b>Researching</b>, 0 of 1 part done · Age of Heralds (M4) · Reading</p>
 <p class="say">See what a web page, a poll or any other attachment is, and open its link.</p>
-<p>The plan builds M4.4 first.</p>
 <h3>Parts</h3>
-<ul><li><b>M4.6a</b> cards for other embeds <span class="s">(next)</span></li></ul>
+<ul><li><b>M4.6a</b> cards for other embeds <span class="s">(in review)</span> <a href="https://github.com/laraande/apron-tui/pull/842">#842</a></li></ul>
 <h3>Needs</h3>
 <ul><li><button type="button" class="go" data-go="links">Copy and links</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="file-card">File cards</button> <span class="s">(researched)</span><small>PLAN.md &#34;Next&#34;, M4.6: a card as a file&#39;s</small></li></ul>
 <h3>Unlocks</h3>
@@ -1055,7 +1054,7 @@ header{display:block}h1{margin:10px 0 8px}
 <h3>Parts</h3>
 <ul><li><b>M4.6b</b> fetching live text <span class="s">(planned)</span></li><li><b>M4.6c</b> the text grows <span class="s">(planned)</span></li><li><b>M4.6d</b> the rest of the message <span class="s">(planned)</span></li></ul>
 <h3>Needs</h3>
-<ul><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="embed-cards">Cards for everything else</button> <span class="s">(available)</span><small>PLAN.md M4.6b: after M4.6a</small></li><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(researched)</span><small>PLAN.md &#34;Two lanes&#34;: notifications come first</small></li></ul>
+<ul><li><button type="button" class="go" data-go="pane">Message pane</button> <span class="s">(researched)</span><small>Inferred: our reading of the plan</small></li><li><button type="button" class="go" data-go="embed-cards">Cards for everything else</button> <span class="s">(researching)</span><small>PLAN.md M4.6b: after M4.6a</small></li><li><button type="button" class="go" data-go="notifications">Desktop notifications</button> <span class="s">(researched)</span><small>PLAN.md &#34;Two lanes&#34;: notifications come first</small></li></ul>
 <h3>Unlocks</h3>
 <ul><li><button type="button" class="go" data-go="live-terminal">Live terminals</button> <span class="s">(locked)</span></li><li><button type="button" class="go" data-go="release">Release 0.1.0</button> <span class="s">(locked)</span></li></ul>
 </template>
