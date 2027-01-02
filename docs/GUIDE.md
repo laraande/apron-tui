@@ -73,6 +73,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Unread in Rex's panels](#unread-in-rexs-panels)
   - [Unread in the window title](#unread-in-the-window-title)
   - [The bell](#the-bell)
+  - [Banners](#banners)
   - [Pausing and muting](#pausing-and-muting)
   - [Your status: `/status`](#your-status-status)
 - [Panels](#panels)
@@ -3470,6 +3471,53 @@ added to, ring once. It rings at most once a room in 10 seconds, and once a
 second overall. Pausing notifications, `dnd`, and mutes silence it as they do
 the record.
 
+### Banners
+
+A banner is your desktop's notification: it says who wrote, where and why,
+while you are away from apron-tui. It is off by default. Turn it on in
+`config.toml` (`e` in the Preferences, or any editor):
+
+```toml
+notify = ["status", "desktop"]
+```
+
+A banner has a title, `apron-tui · #ops`, with ` · <server>` after it when
+apron-tui lists more than one server, and one line: `Ada mentioned you`,
+`Ada replied to you`, `Private message from Ada` or `New message from Ada`.
+It never holds the text of a message. Someone is named as in the message pane:
+by their name, or as `Ada (@mallory)` when another user has the same name, or
+when it starts with `~`, `@` or `#` or could pass for something of apron-tui's.
+Someone whose name shows nothing is `@user_id`, the server itself is `~server`
+or `~room`, and a message that names no sender is from `someone`. `;`, `<` and
+`&` are left out of all names, so `R&D` shows as `RD`, and counts as the same
+name as `RD`. A `[≈]` (`[~=]` with `--ascii`) after a person's or a room's ID
+says that the ID is not quite what it seems: it looks like another person's, or
+it holds characters that are not shown.
+
+What arrived while you were disconnected says `New messages while
+disconnected`, with no name. The first messages of a room that you join or are
+added to say `New messages`, also when you were added while disconnected.
+
+It comes for what [rings the bell](#the-bell), by `notify_about`, pauses,
+`dnd` and mutes, whether or not `notify` has `"bell"`, and only while you are
+away: the terminal lost focus, or you have not used a key or the mouse for
+`idle_after`. While you use apron-tui there is none, also not for a room that
+is not on screen. A terminal that reports no focus counts as in use until
+`idle_after` has passed. None is sent while your editor or a sign-in has the
+terminal, and none for those messages afterwards, unless the terminal then
+loses focus again before apron-tui handles them. At most one goes for a room
+in 10 seconds, and one a second overall; what these limits hold back is
+dropped.
+
+`"desktop"` works in Rex, Ghostty, WezTerm and foot (OSC 777), iTerm2
+(OSC 9) and Kitty (OSC 99). apron-tui knows the terminal by its environment
+(`TERM_PROGRAM` and the like), and else, as over SSH, asks it for its name
+once. For a terminal it does not know, `"osc777"` or `"osc9"` in `notify`
+sends that sequence anyway. The Preferences' `banner` row says what is in
+use, or why it is off. A terminal may show no banner for the pane in front,
+and your system's notification settings decide whether you see one at all. In
+tmux no banner gets out yet.
+
 ### Pausing and muting
 
 These are the server's settings, not `config.toml`'s, so they follow you to
@@ -3482,8 +3530,8 @@ that connects later is not paused. While a pause is on, the status bar says
 In the sidebar cursor (`Left` in selection mode, 60 columns or wider), `m`
 mutes the room under the cursor for 1, 2 or 8 hours or until you unmute it, or
 unmutes it; a muted room shows `🔕` (ASCII `[m]`) and is dim, and only mentions
-ring there. Muting a room mutes its threads; `m` on such a thread offers to
-unmute the room.
+ring or send a banner there. Muting a room mutes its threads; `m` on such a
+thread offers to unmute the room.
 
 Nothing changes on the screen until the server confirms it, and if it refuses
 (too many requests, too many muted rooms) the status bar says so and that
@@ -3531,8 +3579,8 @@ shown or applied either), and otherwise it says `<server> has no status.`
 `config.toml` with the value in effect, where it comes from (`config.toml`,
 `default`, the locale, `NO_COLOR`, or `/set` or `/mouse` until
 quit), what it does and the values it takes; whether the record in Rex's
-panels is on; and, for each server, what it holds: your status, notifications
-paused, muted rooms.
+panels is on, and which banner is sent; and, for each server, what it holds:
+your status, notifications paused, muted rooms.
 
 In it, `e` opens `config.toml` in your editor (`$VISUAL`, else `$EDITOR`, else
 `vi`) and applies it when the editor exits (a `Ctrl+C` there goes to the

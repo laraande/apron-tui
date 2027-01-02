@@ -192,7 +192,7 @@ renderer: feed each case whole and one byte at a time; screens must match).
 - `internal/sanitize` — the only producer of screen-safe text. `internal/render` — markdown → styled lines.
 - `internal/vtembed` *(planned)* — VT emulator wrapper.
   `internal/livetext` *(planned)* — append/terminal live URLs.
-  `internal/notify` — bell, OSC 52 copy; OSC 9/777 *(planned)*.
+  `internal/notify` — bell, OSC 52 copy, the desktop's banner (OSC 9, 99, 777).
 - `internal/ui` — Bubble Tea models only; talks to client via messages/channels.
 - `internal/testutil/fakeserver` — scripted in-process server (tests only).
 - `cmd/apron-tui` — `login`, `logout`, `tail`, `keys`, `check`, `servers`,

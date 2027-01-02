@@ -988,7 +988,7 @@ func (st *sessionState) missed(emit func(Event)) {
 		switch {
 		case rs.joinRing:
 			rs.joinRing = false
-			st.ringMissed(room, rs, 0, 0, emit)
+			st.ringMissed(room, rs, 0, 0, true, emit)
 		case t == nil || t.phase == PhaseLive || t.phase == PhaseFailed:
 			if rs.recovering {
 				rs.recovering = false
@@ -997,7 +997,7 @@ func (st *sessionState) missed(emit func(Event)) {
 					// rings nothing, and ends the case once it is live.
 					rs.savedRetry = t == nil || t.phase != PhaseLive
 				} else {
-					st.ringMissed(room, rs, rs.recMentions, rs.recCount, emit)
+					st.ringMissed(room, rs, rs.recMentions, rs.recCount, false, emit)
 				}
 			}
 		case !rs.recovering:
@@ -1009,9 +1009,10 @@ func (st *sessionState) missed(emit func(Event)) {
 }
 
 // ringMissed rings once for what came in the room beyond mentions and
-// count: mentions, and new messages, in a private room or not.
-func (st *sessionState) ringMissed(room string, rs *readState, mentions, count int, emit func(Event)) {
-	n := Notify{RoomID: room, Missed: true}
+// count: mentions, and new messages, in a private room or not. firstLoad:
+// it is the first load of a room joined while running.
+func (st *sessionState) ringMissed(room string, rs *readState, mentions, count int, firstLoad bool, emit func(Event)) {
+	n := Notify{RoomID: room, Missed: true, FirstLoad: firstLoad}
 	if rs.mentions > mentions {
 		n.Why |= WhyMention
 	}

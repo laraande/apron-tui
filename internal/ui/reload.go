@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -226,10 +225,6 @@ func (m *Shell) prefsReloaded(msg prefsReloadMsg) tea.Cmd {
 		m.prefsApplied = changed
 		m.prefsNotices = []prefsNotice{{kind: noticeOK, text: "Applied at " + now + ": " + strings.Join(changed, ", ") + "."}}
 	}
-	if n := m.opts.Note; n != "" && m.opts.Prefs != nil && (was == nil || !slices.Equal(was.Notify, m.opts.Prefs.Notify)) {
-		// What notify asks for that this build cannot do yet (osc9, osc777).
-		m.prefsNotices = append(m.prefsNotices, prefsNotice{kind: noticeWarn, text: n})
-	}
 	return cmd
 }
 
@@ -246,7 +241,8 @@ func (m *Shell) editAgain() string {
 // attended times, the outputs and what rings, title_unread, return_key, mouse, and the
 // input history's limit; the environment's
 // (NO_COLOR) stays. The status record goes when notify leaves "status"
-// out, and the terminal is asked again when it is put back. The timers
+// out, and the terminal is asked again when it is put back; its name, for
+// the banner, is asked once in a run (bannerQuery). The timers
 // and the counts follow on their own: the update that ends here sets the
 // attended tick from the new times, and the record counts again under the
 // new notify_about.
@@ -262,7 +258,7 @@ func (m *Shell) applyOptions(n Options) tea.Cmd {
 	})
 	m.opts.AwayAfter, m.opts.IdleAfter = n.AwayAfter, n.IdleAfter
 	m.opts.Bell, m.opts.Status, m.opts.NotifyAbout = n.Bell, n.Status, n.NotifyAbout
-	m.opts.Note, m.opts.Prefs = n.Note, n.Prefs
+	m.opts.Banner, m.opts.Prefs = n.Banner, n.Prefs
 	m.opts.TitleUnread = n.TitleUnread // M3.11a, B8: at once
 	if n.TitleUnread != was.TitleUnread {
 		// On: the count that ends this update shows at once. Off: the plain
@@ -301,9 +297,9 @@ func (m *Shell) applyOptions(n Options) tea.Cmd {
 		}
 		st.answer, st.shownCounts = statusNo, statusCounts{}
 	case !was.Status && n.Status:
-		return m.statusQuery()
+		return tea.Batch(m.statusQuery(), m.bannerQuery())
 	}
-	return nil
+	return m.bannerQuery()
 }
 
 // prefsDiff names the settings of config.toml that differ between a and

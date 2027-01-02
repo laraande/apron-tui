@@ -8,13 +8,16 @@
 [2m6 [m[2m ↳ [mpager r│ [1mNotifications[m                                                            │            
 [2m7 [m[2m🔕 #random[m│   notify         ["status"]                                      [2mdefault[m │            
             │     [2mHow you are told: "status", a mark on the terminal's tab (where the[m  │            
-[1mHome Lab[m    │     [2mterminal keeps one, such as Rex); "bell". [] for none.[m               │            
-[2mhome.example[m│   notify_about   mentions, replies, private                      [2mdefault[m │            
-[2m8 [m#rm-1a07d4│     [2mWhat for, one or more of: "mentions", "replies" (to you), "private"[m  │            
-[2m9 [m#rm-4f2a91│     [2m(rooms), "joined" (every room you joined).[m                           │            
-[2m  [m#rm-8c11e0│   status record  [33moff[m                                                     │            
-[2m  [m#rm-c07e3b│     [2mnotify leaves out "status".[m                                          │            
-[2m  [m#rm-f3d2a6│   title_unread   false                                           [2mdefault[m │            
+[1mHome Lab[m    │     [2mterminal keeps one, such as Rex); "bell"; "desktop", a banner that[m   │            
+[2mhome.example[m│     [2mnames who wrote and where, while you are away. [] for none.[m          │            
+[2m8 [m#rm-1a07d4│   notify_about   mentions, replies, private                      [2mdefault[m │            
+[2m9 [m#rm-4f2a91│     [2mWhat for, one or more of: "mentions", "replies" (to you), "private"[m  │            
+[2m  [m#rm-8c11e0│     [2m(rooms), "joined" (every room you joined).[m                           │            
+[2m  [m#rm-c07e3b│   status record  [33moff[m                                                     │            
+[2m  [m#rm-f3d2a6│     [2mnotify leaves out "status".[m                                          │            
+            │   banner         [33moff[m                                                     │            
+            │     [2mnotify leaves out "desktop".[m                                         │            
+            │   title_unread   false                                           [2mdefault[m │            
             │     [2mtrue: the terminal's title counts what is unread for you, such as[m    │            
             │     [2mapron-tui (3). false: it is always apron-tui.[m                        │            
             │                                                                          │            
@@ -31,9 +34,6 @@
             │   return_key     cr                                              [2mdefault[m │            
             │     [2mWhat Return does: "cr" sends, and Ctrl+J makes a new line. "lf" is[m   │            
             │     [2mfor a terminal that sends Ctrl+J's byte for Return (some phone[m       │            
-            │     [2mkeyboards): it sends too. /set return lf changes it until apron-tui[m  │            
-            │     [2mquits.[m                                                               │            
-            │   input_history_mib 5                                            [2mdefault[m │            
             │ [2mp pause[m[2m · [m[2mj/k scroll[m[2m · [m[2mEsc or q close[m                                    │            
 [2m────────────[m└──────────────────────────────────────────────────────────────────────────┘[2m────────────[m
 [2m› [m                                                                                                  

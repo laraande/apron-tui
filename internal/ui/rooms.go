@@ -76,6 +76,11 @@ func (r *room) name() sanitize.Safe {
 	return sanitize.Ident(r.id)
 }
 
+// byPeople reports whether the room is named after its people (name).
+func (r *room) byPeople() bool {
+	return r.people != nil && sanitize.Ident(r.title).Width() == 0
+}
+
 // peopleName is the name of a room named after its people (N85), the web
 // client's rule: the names of the members other than you, sorted and
 // joined with ", "; "You" when no one else is left; "Private room" while
@@ -91,28 +96,47 @@ func (r *room) name() sanitize.Safe {
 // whole as any name. Without owners, only the room's own members are
 // compared.
 func peopleName(p *client.People, owners map[string]map[string]bool) sanitize.Safe {
-	if !p.Known {
-		return sanitize.Ident("Private room")
-	}
-	if len(p.Others) == 0 && p.More == 0 {
-		return sanitize.Ident("You")
-	}
 	if owners == nil {
 		owners = map[string]map[string]bool{}
 		addOwners(owners, p.Others...)
 	}
+	return joinPeople(p, func(o client.Person) string {
+		n := sanitize.Name(o.Name, o.UserID)
+		if memberIDFollows(n, o.UserID, owners) {
+			n = nameAndID(n, o.UserID)
+		}
+		return n.String()
+	})
+}
+
+// memberIDFollows reports whether the user_id follows the shown name n of
+// the member id in a room's name (peopleName).
+func memberIDFollows(n sanitize.Safe, id string, owners map[string]map[string]bool) bool {
+	k := sanitize.Key(n.String())
+	twin := len(owners[k]) > 1
+	if twin && isOwnID(n, id) {
+		twin = sharesShown(owners[k])
+	}
+	return twin || strings.IndexAny(k, "@#~") == 0
+}
+
+// joinPeople is peopleName with each member named by name.
+func joinPeople(p *client.People, name func(client.Person) string) sanitize.Safe {
+	return sanitize.Ident(strings.Join(peopleParts(p, name), ", "))
+}
+
+// peopleParts are the parts of a room's name that joinPeople joins, one at
+// the least.
+func peopleParts(p *client.People, name func(client.Person) string) []string {
+	if !p.Known {
+		return []string{"Private room"}
+	}
+	if len(p.Others) == 0 && p.More == 0 {
+		return []string{"You"}
+	}
 	shown := make([]string, len(p.Others))
 	for i, o := range p.Others {
-		n := sanitize.Name(o.Name, o.UserID)
-		shown[i] = n.String()
-		k := sanitize.Key(shown[i])
-		twin := len(owners[k]) > 1
-		if twin && isOwnID(n, o.UserID) {
-			twin = sharesShown(owners[k])
-		}
-		if twin || strings.IndexAny(k, "@#~") == 0 {
-			shown[i] = nameAndID(n, o.UserID).String()
-		}
+		shown[i] = name(o)
 	}
 	slices.SortFunc(shown, func(a, b string) int {
 		return cmp.Or(strings.Compare(strings.ToLower(a), strings.ToLower(b)), strings.Compare(a, b))
@@ -120,19 +144,22 @@ func peopleName(p *client.People, owners map[string]map[string]bool) sanitize.Sa
 	if p.More > 0 {
 		shown = append(shown, "+"+strconv.Itoa(p.More))
 	}
-	return sanitize.Ident(strings.Join(shown, ", "))
+	return shown
 }
 
 // sharesShown reports whether two or more of a key's owners (addOwners) are
-// shown by it.
+// shown by it. It stops at the second: every member shown by one key asks
+// this of the same owners.
 func sharesShown(ids map[string]bool) bool {
 	n := 0
 	for _, shown := range ids {
 		if shown {
-			n++
+			if n++; n > 1 {
+				return true
+			}
 		}
 	}
-	return n > 1
+	return false
 }
 
 // addOwners notes each user_id under the collision keys of its shown name
@@ -172,7 +199,7 @@ func (s *server) namePeople() {
 	owners := map[string]map[string]bool{}
 	var named []*room
 	for _, r := range s.rooms {
-		if r.people != nil && sanitize.Ident(r.title).Width() == 0 {
+		if r.byPeople() {
 			addOwners(owners, r.people.Others...)
 			named = append(named, r)
 		}
@@ -215,6 +242,15 @@ func (r *room) label(g glyphs, thread bool) sanitize.Safe {
 		return r.name()
 	}
 	return sanitize.Ident("#" + r.name().String())
+}
+
+// labelIsID reports whether label shows the room_id: for want of a name, or
+// of one with more than the marks that label takes away.
+func (r *room) labelIsID(thread bool) bool {
+	if r.people == nil && sanitize.Ident(r.title).Width() == 0 {
+		return true
+	}
+	return (r.private || thread) && unprefixed(r.name().String()) == ""
 }
 
 // unlocked is name without the locks and spaces at its start: the lock
@@ -620,9 +656,15 @@ const minParentW = 24
 // room's label of very many bytes in few cells can still push the thread
 // out: Ident's byte bound cuts the end (a known gap: docs/DESIGN.md §9.10).
 func threadUnder(g glyphs, parent, thread sanitize.Safe) sanitize.Safe {
-	room := sanitize.MaxIdentWidth - sanitize.StringWidth(g.sub) - thread.Width()
-	parent = cutCells(parent, max(room, minParentW), g.ell)
+	parent = cutCells(parent, parentCells(g, thread.Width(), sanitize.MaxIdentWidth, minParentW), g.ell)
 	return sanitize.Ident(parent.String() + g.sub + thread.String())
+}
+
+// parentCells is the cells of the room's part before a thread's part of
+// thread cells, where both with their separator share cells: what the
+// thread leaves, least at the least.
+func parentCells(g glyphs, thread, cells, least int) int {
+	return max(cells-sanitize.StringWidth(g.sub)-thread, least)
 }
 
 // rowOfRef is the order's row of ref, and whether it is there.

@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -93,14 +92,6 @@ func TestBellOff(t *testing.T) {
 	m, _ := unreadShell(t, 100, 24, 3, 3, &now)
 	if got := rawOf(feed(m, ring("o"))); got != "" || m.rang != 0 {
 		t.Errorf("the bell rang while off: %q", got)
-	}
-}
-
-// A note about the configuration shows once, in the first room.
-func TestConfigNote(t *testing.T) {
-	m := paneShell(Options{Note: "osc9 in notify comes in a later version"}, 100, 24, rec{id: at(0, 8, 0), from: "bob", text: "hi"})
-	if s := plainScreen(m); strings.Count(s, "osc9 in notify comes in a later version") != 1 {
-		t.Errorf("note:\n%s", s)
 	}
 }
 

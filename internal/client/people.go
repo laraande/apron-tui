@@ -37,6 +37,11 @@ type PeopleIndex struct {
 	twins map[string]int
 	// ids counts them by their user_id's collision key (taken).
 	ids map[string]int
+	// banner counts, of those users, the names and the user_ids that hold a
+	// character that a banner leaves out, by the collision key of each as a
+	// banner shows it (NameTakenInBanner, slice M4.5a); nil when there is
+	// none.
+	banner map[string]int
 	// rooms are the members of each room visited, for the mentions of the
 	// input (slice M3.3a1, B1, B2); nil when none.
 	rooms map[string]*roomSet
@@ -189,6 +194,42 @@ func (x *PeopleIndex) NameTaken(name, uid string) bool {
 		return false
 	}
 	return x.taken(sanitize.NameKey(name, uid), uid)
+}
+
+// NameTakenInBanner is NameTaken for a banner, where every name and user_id
+// is without sanitize.BannerReserved: name is the name as the banner shows
+// it for uid, and another user's name and ID count as a banner would show
+// them (M4.5a, B15).
+func (x *PeopleIndex) NameTakenInBanner(name, uid string) bool {
+	if x == nil {
+		return false
+	}
+	k := sanitize.NameKey(name, uid)
+	n := x.banner[k]
+	if n > 0 && x.Holds(uid) {
+		for _, own := range bannerKeys(x.nameOf(uid), uid) {
+			if own == k {
+				n--
+			}
+		}
+	}
+	return n > 0 || x.taken(k, uid)
+}
+
+// bannerKeys are the collision keys of a user's name and user_id as a banner
+// shows them: of each that holds a character a banner leaves out, and of
+// which something is left. The others are in twins and ids.
+func bannerKeys(name, uid string) []string {
+	var keys []string
+	for _, s := range [...]string{name, uid} {
+		if !strings.ContainsAny(s, sanitize.BannerReserved) {
+			continue
+		}
+		if b := sanitize.IdentBanner(s).String(); sanitize.Visible(b) {
+			keys = append(keys, sanitize.Key(b))
+		}
+	}
+	return keys
 }
 
 // taken reports whether a user of the index other than uid, a person or one
@@ -514,15 +555,24 @@ func buildPeopleIn(src peopleSrc, maxPeople, maxVisits int) *PeopleIndex {
 		}
 		return k
 	}
+	count := func(name, uid string) {
+		x.twins[sanitize.NameKey(name, uid)]++
+		for _, k := range bannerKeys(name, uid) {
+			if x.banner == nil {
+				x.banner = map[string]int{}
+			}
+			x.banner[k]++
+		}
+	}
 	for _, e := range x.p {
-		x.twins[sanitize.NameKey(e.Name, e.UserID)]++
+		count(e.Name, e.UserID)
 		x.ids[note(e.UserID)]++
 	}
 	// N86: a user beside the people counts as one of them does, by name and
 	// by user_id; one who is a person too was counted above.
 	for uid, name := range extra {
 		if _, ok := x.ByID(uid); !ok {
-			x.twins[sanitize.NameKey(name, uid)]++
+			count(name, uid)
 			x.ids[note(uid)]++
 		}
 	}
