@@ -40,6 +40,7 @@ help:
 	@echo "    DIR=<dir>             another directory for it"
 	@echo "make worktree-done BRANCH=fix/x  in the main checkout: remove fix/x's worktree and branch once its PR has merged and nothing is left in it"
 	@echo "make worktree-prune       in the main checkout: offer, one by one, each branch worktree worktree-done would remove,"
+	@echo "                          a lock left by a session that is gone aside,"
 	@echo "                          then (in rex) each hand-check window whose PRs merged or closed, to close"
 	@echo "make docs                 the package comments as web pages, for a browser on this machine: how internal/ui and internal/client work; DOCS_PORT=<port> if 6060 is taken"
 	@echo "make roi                  the maintainer's machine: measure the last 28 days for the site's tooling ROI page and push the numbers to gh-pages"
@@ -124,7 +125,8 @@ worktree:
 
 # Remove a branch's worktree and the branch once its pull request has
 # merged, after the checks .claude/scripts/worktree.py lists (done), or offer
-# each such worktree (prune). Run in the main checkout: worktree.py refuses
+# each such worktree, and each that only the lock of a session that is gone
+# keeps (prune). Run in the main checkout: worktree.py refuses
 # a linked worktree, whose copy of it is a branch's, and a submodule. Only
 # the make command line sets BRANCH, which reaches the script through the
 # environment. gh runs without GH_TOKEN, so it uses the keyring's sign-in
