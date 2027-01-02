@@ -563,6 +563,20 @@ class ReportTest(unittest.TestCase):
         self.assertNotIn("/w/b", six)
         self.assertIn("1 other branch worktree(s) kept", six)
 
+    def test_a_gone_sessions_worktree_prune_would_offer_is_listed_once(self):
+        got = [{"path": "/w/a", "branch": "chore/a", "reasons": [], "pr": 7, "ignored": [], "lock": "gone"},
+               {"path": "/w/b", "branch": "fix/b", "reasons": ["gh pr: HTTP 401", "also locked"], "pr": None,
+                "ignored": [], "lock": "gone"},
+               {"path": "/w/c", "branch": "fix/c", "reasons": ["locked: y"], "pr": None, "ignored": [], "lock": "live"}]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            maintain.report(self.fake, self.snap, NOW, 3, lambda: got)
+        six = out.getvalue().split("6. Worktrees")[1].split("7. PLAN")[0]
+        self.assertIn("/w/a: chore/a, #7 merged, locked by a session that is gone", six)
+        self.assertEqual(six.count("/w/a"), 1)
+        self.assertEqual(six.count("/w/b"), 1)
+        self.assertIn("1 other branch worktree(s) kept", six)
+
     def test_worktrees_failing_is_incomplete(self):
         for got in (None, [{"path": "/w/a", "branch": "chore/a", "reasons": ["gh pr: HTTP 401"], "pr": None,
                             "ignored": []}]):

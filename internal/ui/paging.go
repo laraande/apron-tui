@@ -196,7 +196,9 @@ func (m *Shell) askPage(l *localRow, side client.Side) {
 // rows the pane follows them as before, unless a gap or older row is
 // selected: its page's rows come in where the user reads. A page's view
 // (paneView.paged) keeps its top row where the page fills the gap row: a day
-// separator that the next message gets does not scroll it.
+// separator that the next message gets does not scroll it. With a row below
+// every message selected, it keeps its top row too where messages come
+// (keepBottomRow), but not under that row's menu, which would close.
 func (m *Shell) keepSel(p *paneData, v *client.RoomView) {
 	apply := func() { p.view, p.dirty = v, true }
 	w, n := m.paneSize()
@@ -214,6 +216,10 @@ func (m *Shell) keepSel(p *paneData, v *client.RoomView) {
 	hadHead, wasByRow := m.selHeader()
 	if keep {
 		off = c.first[k] - m.paneTop(c, n)
+	}
+	if pg := m.pv.paged; keep && pg.ok && pg.sel == m.pv.sel && pg.sel.n >= postBase && m.msgMenu == nil {
+		m.keepBottomRow(apply)
+		return
 	}
 	var gapTo store.LogID
 	if row && it.local.kind == store.RowGap {
@@ -252,6 +258,58 @@ func (m *Shell) keepSel(p *paneData, v *client.RoomView) {
 		if now := m.items(); len(now) > 0 && now[index(now, m.pv.sel)].key != m.pv.sel {
 			m.pv.anchor, m.pv.delta = items[k-1].key, c.first[k]-at-c.first[k-1]
 		}
+	}
+}
+
+// keepBottomRow applies apply to a page's view whose selected row stands below
+// every message, and keeps the pane's top row (docs/DESIGN.md §8.6), a sent
+// post's with its message: what comes pushes the selected row down. Where the
+// top item goes, as a message that left the room, the selected row keeps its
+// place instead. Where that row, or the one that took its place, has no mark in
+// view, the selection goes where a page to this view would put it, by itself.
+// The view still moves where, for example, the top message grows or shrinks (a
+// reaction, an edit), and later for a link quote (holdQuotes) or a picture that
+// opens or closes (holdRows).
+func (m *Shell) keepBottomRow(apply func()) {
+	// As settle places the view, also where the help hides a refusal's box.
+	w, n := m.paneSettled()
+	items, was := m.items(), m.pv.sel
+	c := m.viewLayout(w, n)
+	top := m.paneTop(c, n)
+	off := c.first[index(items, was)] - top
+	kept := m.holdUploadRows(apply)
+	if items = m.items(); len(items) == 0 {
+		return
+	}
+	if !kept && items[index(items, was)].key == was {
+		m.pv.anchor, m.pv.delta = was, -off
+	}
+	// Not viewLayout, which moves the view to a selected row outside it.
+	c = m.layoutAtAnchor(w, n, items)
+	if len(c.first) != len(items) {
+		return
+	}
+	top = m.paneTop(c, n)
+	k := index(items, was)
+	var marked bool
+	if items[k].key == was {
+		// A mark that the newer row covers counts: settle moves a row down.
+		marked = m.hasMark(c, k, top, n, false)
+	} else {
+		k = stopAt(items, k)
+		marked = m.marksIn(c, items, k, top, n)
+	}
+	if !marked {
+		if j := m.pageSel(c, items, top, n); j >= 0 {
+			k = j
+		} else if j := itemFrom(c, top); j >= 0 {
+			k = stopAt(items, j)
+		}
+	}
+	m.pv.sel = items[k].key
+	m.pv.paged.sel = m.pv.sel
+	if m.pv.sel != was {
+		m.cameSel, m.cameAt = m.pv.sel, m.clock() // M4.1a1, B20
 	}
 }
 

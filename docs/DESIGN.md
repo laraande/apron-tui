@@ -5250,6 +5250,23 @@ tall command echo or a failed upload's row of several lines, or in a pane of a
 few rows), it moves the page without a `▶` in view. A running or failed
 upload's row counts as a message here (slice M4.2a3). At the pane's bottom
 `Space` selects the newest row, and the pane follows.
+Where a page left the view off the bottom with a row below every message
+selected (such as a running or failed upload's whose message is not loaded, or
+an unsent post's or command's), messages that come push that row down, and the
+pane's top row stays; a sent post's row there gives its place to its message,
+with the same line of text on top, but where the message folds and hides that
+line, the fold's row is on top, and where the room's end comes into view, the
+pane fills from it and the text moves down. Where the top row is itself a row
+below every message, they go above the view. Once the selected row has no `▶`
+in view, the selection goes to the message that a page to this view would
+select; where the upload's own message came and took the row under it, to the
+next upload's or unsent row, if that has a `▶` in view. It so came by itself:
+on another upload's or unsent row there, a `d` or a retrying `Enter` does
+nothing for a second. The selected row keeps its place on the screen instead
+while its menu is open, and where the item at the pane's top goes, such as a
+message that left the room. The view can still move for other reasons, such as
+the message at the pane's top changing its height (a reaction, an edit), link
+quotes that arrive later, or a picture that opens or closes.
 Entering selection mode selects the newest message; a room opened in
 selection mode selects its first unread message instead (D§8.4, slice
 M2.4h), or the message that the Apron link followed there names (D§4.5).

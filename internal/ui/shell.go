@@ -770,9 +770,10 @@ type Shell struct {
 	// or a d (discardWait) just after was meant for it (M4.1a1, B22).
 	closedAt time.Time
 	// cameSel is the row the selection came to by itself, the one it was on
-	// or its room gone, and cameAt when, or when a d last did nothing on it
-	// (deleteKey): d leaves it alone for discardWait. A key or a tap that
-	// moves it ends that, but not closedAt's wait (M4.1a1, B20).
+	// or its room gone, or that one pushed out of view (keepBottomRow), and
+	// cameAt when, or when a d last did nothing on it (deleteKey): d leaves it
+	// alone for discardWait. A key or a tap that moves it ends that, but not
+	// closedAt's wait (M4.1a1, B20).
 	cameSel itemKey
 	cameAt  time.Time
 	// handovers: how many editors and sign-ins were started whose return
