@@ -21,7 +21,8 @@ The commands you type inside the chat UI, such as `/join`, are in
 `/`, to run one and keep the draft; while you reply, `Shift+↑`, then `/`, since
 `Esc` would cancel the reply. In the list of commands one `Enter` runs
 `/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`,
-`/unmute`, `/read` and `/read all`; on another command it only puts the name in.
+`/unmute`, `/read`, `/read all` and `/members`; on another command it only puts
+the name in.
 
 ## Server addresses
 

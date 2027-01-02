@@ -392,6 +392,7 @@ func (m *Shell) connect(i int, srv Server) tea.Cmd {
 	s.state, s.conn = client.Idle, connWords{}
 	// The new session is told the room in view afresh (watchCurrent).
 	s.watching, s.keep, s.up = "", 0, false
+	s.membersNamed = ""
 	if s.saved == nil {
 		s.saved = srv.State
 	}

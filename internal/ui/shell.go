@@ -163,12 +163,13 @@ const (
 	modeServer                // SERVER: the server panel (serverpanel.go, slice M2.4e1)
 	modeView                  // VIEW: the view overlay (viewoverlay.go, slice M2.4f2)
 	modeReact                 // REACT: the reaction picker, over selection mode (react.go, slice M3.6a2)
+	modeMembers               // MEMBERS: the people of the room in view (members.go, slice M4.4a3)
 )
 
 func (m mode) badge() string {
 	// Confirm shows the badge of the mode below it (docs/DESIGN.md §8.2;
 	// statusbar.go).
-	return [...]string{"WRITE", "MESSAGES", "HELP", "SWITCH", "ROOMS", "PREFS", "", "HISTORY", "SERVER", "VIEW", "REACT"}[m]
+	return [...]string{"WRITE", "MESSAGES", "HELP", "SWITCH", "ROOMS", "PREFS", "", "HISTORY", "SERVER", "VIEW", "REACT", "MEMBERS"}[m]
 }
 
 // serverMsg is an event of server i's session.
@@ -284,6 +285,10 @@ type server struct {
 	// idle is what its session was last handed of the terminal
 	// (unread.go, slice M3.9a); nil before.
 	idle *idleHanded
+
+	// membersNamed is the room whose people its session was last handed
+	// (members.go).
+	membersNamed string
 
 	// The joined rooms (rooms.go).
 	rooms    map[string]*room
@@ -967,6 +972,11 @@ type Shell struct {
 	// insecureYes: the new addresses /add-server had a yes to the N79
 	// question for, this run, by normalized address (B4; signin.go).
 	insecureYes map[string]bool
+	// members is the member list while modeMembers is on the stack, and
+	// showMembers stands in for the session's ShowMembers in tests
+	// (members.go, slice M4.4a3).
+	members     membersView
+	showMembers func(i int, room string)
 }
 
 // NewShell returns the shell for servers; with none, it opens on the
@@ -1033,6 +1043,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd = tea.Batch(cmd, m.settleAsk()) // M3.10j2: an asked room that is known opens
 	m.syncPeek()                        // before the sidebar's cursor and window settle
 	m.settleRooms()
+	m.settleMembers()                          // M4.4a3, B11
 	cmd = tea.Batch(cmd, m.settleSlash(input)) // M4.1a2: before the drafts swap
 	cmd = tea.Batch(cmd, m.dropPaste())
 	cmd = tea.Batch(cmd, m.moveFile()) // M4.2b1, B11: before the drafts swap
@@ -1082,6 +1093,7 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd = tea.Batch(cmd, m.settleUpload()) // M4.2a4: after the popup, which holds it
 	m.handRooms()                          // the unknown `#room_id`s now on screen (M3.10e)
 	m.handQuotes()                         // the linked messages of what is laid out (M3.10m)
+	m.handMembers()                        // M4.4a3, B16
 	m.reportIdle()
 	m.reportTyping()
 	cmd = tea.Batch(cmd, m.sayEditor()) // M4.1d2: after settleUpload, whose words it waits for
@@ -1102,6 +1114,10 @@ func (m *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	if t := m.connTick(); t != nil {
 		// The current server's wait counts down in the status bar.
+		cmd = tea.Batch(cmd, t)
+	}
+	if t := m.membersTick(); t != nil {
+		// A retry_after's wait counts down in the member list.
 		cmd = tea.Batch(cmd, t)
 	}
 	if t := m.syncStatus(); t != nil {
@@ -1235,6 +1251,10 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		m.outTicking = false // Update asks for the next
 	case loadTickMsg:
 		m.loadTicking = false // Update asks for the next
+	case memberTickMsg:
+		if msg.at.Equal(m.members.due) {
+			m.members.due = time.Time{} // Update asks for the next
+		}
 	case connTickMsg:
 		if msg.at.Equal(m.connDue) {
 			m.connDue = time.Time{} // Update asks for the next

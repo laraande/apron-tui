@@ -311,6 +311,7 @@ func init() {
 		actPrefs:         (*Shell).prefsLine,
 		actQuit:          (*Shell).quitLine,
 		actUpload:        (*Shell).uploadLine,
+		actMembers:       (*Shell).membersLine,
 		actNick:          (*Shell).nickLine,
 		actJoin:          (*Shell).joinLine,
 		actCreate:        (*Shell).createLine,
@@ -372,7 +373,6 @@ var bindings = []row{
 	{act: actNextUnread, name: "Next unread room", keys: []binding{always("n", inSelection), always("n", inRooms), extra("alt+a", anywhere)}, works: true},
 	{act: actRoomByNumber, name: "Room by number", keys: digits(), works: true},
 	// Ctrl+U was its key; it deletes to the start of the line (M4.1d1, B20).
-	{act: actMembers, name: "Member list", commands: []string{"/members"}},
 	{act: actSelect, name: "Selection mode", keys: []binding{always("esc", inInput), always("up", emptyInput)}, works: true, help: "To the messages"},
 	{act: actBack, name: "Back to the input", keys: []binding{always("esc", inSelection), always("i", inSelection), always("esc", inRooms), always("i", inRooms)}, works: true},
 	// The command line, the draft set aside (slice M4.1a2, B1).
@@ -472,6 +472,9 @@ var bindings = []row{
 	// rooms, N116.
 	{act: actInvite, name: "Add someone", commands: []string{"/invite"}, works: true, help: "Add someone to this room: /invite @user", fallback: falls(fallRooms, "/invite")},
 	{act: actRemove, name: "Remove someone", commands: []string{"/remove"}, works: true, help: "Remove someone from this room: /remove @user (a server's own /kick may do the same)", fallback: falls(fallRooms, "/remove")},
+	// The people of the room in view (slice M4.4a3, B1): local on every
+	// server (N116).
+	{act: actMembers, name: "Member list", commands: []string{"/members"}, atOnce: []string{"/members"}, works: true, help: "Who is in this room", fallback: falls(fallNone, "/members")},
 	// Send a file (slice M4.2a4, B1): always here, never sent as a command
 	// (N116).
 	{act: actUpload, name: "Send a file", commands: []string{"/upload"}, works: true, help: "Send a file: /upload <path> [caption]", fallback: falls(fallNone, "/upload")},

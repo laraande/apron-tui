@@ -107,6 +107,9 @@ const (
 	stNoticeText // a notice in the log and the status bar: the notice color
 	// The input's mentions (slice M3.3a1).
 	stPing // a mention the draft will send: bold, cyan
+	// The member list (slice M4.4a3).
+	stRole // a person's roles and the dnd mark: magenta
+	stYou  // `you` beside the roles: bold, magenta
 )
 
 // seg is a run of text in one style. Its text is sanitize.Safe text or one
@@ -293,6 +296,14 @@ func styleOf(st style, noColor bool) ansi.Style {
 			return a
 		}
 		return a.ForegroundColor(ansi.Green)
+	case stRole, stYou:
+		if st == stYou {
+			a = a.Bold()
+		}
+		if noColor {
+			return a
+		}
+		return a.ForegroundColor(ansi.Magenta)
 	case stNoticeText:
 		if noColor {
 			return a

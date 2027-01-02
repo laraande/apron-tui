@@ -15,10 +15,10 @@ import (
 // docs/briefs/M2.4g.md): capture is on by default (config.toml's mouse),
 // and /mouse turns it off and on until apron-tui quits, so that the
 // terminal's own text selection works. The welcome screen, which has no
-// commands, leaves it to the terminal (M4.1d1, B19). The view overlay and
-// the server panel turn it off while they are open: they hold text worth
-// copying. The view's picture takes it back while it has something to move
-// over (M3.12e2, docs/briefs/M3.12e2.md, B8).
+// commands, leaves it to the terminal (M4.1d1, B19). The view overlay, the
+// server panel and the member list turn it off while they are open: they hold
+// text worth copying. The view's picture takes it back while it has something
+// to move over (M3.12e2, docs/briefs/M3.12e2.md, B8).
 //
 // The wheel (B1) acts as k or j in selection mode, wherever the pointer is;
 // with a message's menu open it moves the choice, and a tap is the menu's
@@ -537,10 +537,11 @@ func (m *Shell) loadingPane() bool {
 
 // capturing reports whether the View asks for mouse events: the session's
 // setting, unless the welcome screen is up, which has no /mouse (M4.1d1,
-// B19), the server panel is on the stack, or the view overlay with anything
+// B19), the server panel or the member list is on the stack, or the view overlay with anything
 // but a shown picture that moves (M3.12e2, B8).
 func (m *Shell) capturing() bool {
 	return !m.mouseOff && !m.welcome && !slices.Contains(m.stack, modeServer) &&
+		!slices.Contains(m.stack, modeMembers) &&
 		(!slices.Contains(m.stack, modeView) || m.pictureMoves())
 }
 

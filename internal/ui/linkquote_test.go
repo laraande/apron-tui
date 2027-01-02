@@ -159,34 +159,86 @@ func TestN86_NameWithAQuoteMark(t *testing.T) {
 		{"^\u00a0x", true}, {">\u2800x", true}, {"^", true}, {">", true}, {" ^ ", true},
 		{"^_^", false}, {">x", false}, {"⬈ x", false}, {"a ↗ b", false},
 	} {
-		for _, o := range []Options{{}, {ASCII: true}} {
-			u := &proto.User{UserID: "eve", Name: proto.Some(tc.name)}
-			_, _, add := shownAuthor(u, false)
-			if add != tc.add {
-				t.Errorf("%q: add %v", tc.name, add)
-				continue
+		checkNameWithID(t, tc.name, tc.add)
+	}
+}
+
+// docs/DESIGN.md §4.3 (M4.4a3, B8): a name that could pass for a name with
+// its ID, or with the look-alike mark, gets the ID too, but not one that is
+// the user's own ID.
+func TestN86_NameThatHoldsAnID(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		add  bool
+	}{
+		{"alice (@alice)", true}, {"alice [≈]", true}, {"alice [~=]", true}, {"@alice", true},
+		{"alice @alice", true}, {"alice|@alice", true}, {"alice (@\u0301alice)", true},
+		{"alice (\uff20alice)", true}, {"alice (\ufe6balice)", true}, {"\uff20alice", true},
+		{"alice (\u200d@alice)", true}, {"alice\u3164@alice)", false}, {"alice \u3164@alice)", true},
+		{"alice [\uff5e\uff1d]", true}, {"alice [~\u200d=]", true},
+		{"alice", false}, {"a@lice", false}, {"7@lice", false}, {"é@x", false}, {"e\u0301@x", false},
+		{"漢@x", false}, {"a\uff20lice", false}, {"alice (alice)", false}, {"a ~ b = c", false},
+	} {
+		checkNameWithID(t, tc.name, tc.add)
+	}
+	for _, id := range []string{"a:@b", "x~=y", "x≈"} {
+		for _, name := range []string{"", id} {
+			if n, _, add := shownAuthor(&proto.User{UserID: id, Name: proto.Some(name)}, true); add || n.String() != id {
+				t.Errorf("%q of %q: %q, add %v", name, id, n, add)
 			}
-			want := sanitize.Name(tc.name, "eve").String() + " (@eve)"
-			// A header, a reply's quote, the view overlay and /invite.
-			m, _ := quoteShell(o, 100, 30, []rec{
-				genRec(1, "eve", tc.name, "hi"),
-				{id: at(0, 9, 2), from: "ada", name: "Ada", text: "re",
-					extra: map[string]any{"reply_to": map[string]any{"message_id": fmt.Sprint(at(0, 9, 1))}}},
-			})
-			screens := []string{quotePane(m)}
-			keys(m, "esc", "k", "v")
-			screens = append(screens, plainScreen(m))
-			for k, s := range screens {
-				if got := strings.Count(s, want); tc.add && got < []int{2, 1}[k] || !tc.add && got != 0 {
-					t.Errorf("%q %+v screen %d: %d times:\n%s", tc.name, o, k, got, s)
-				}
+		}
+	}
+	// An ID that is drawn as another name with its ID: U+2800 shows as a
+	// space. It is no own ID to leave out, with the name or without one.
+	const fake = "alice\u2800(@alice)"
+	if !proto.ValidOpaqueID(fake) {
+		t.Fatalf("%q is no ID", fake)
+	}
+	for _, name := range []proto.Opt[string]{{}, proto.Some(""), proto.Some("alice (@alice)"), proto.Some(fake)} {
+		u := &proto.User{UserID: fake, Name: name}
+		if got, want := authorName(u, false).String(), "alice (@alice) (@alice (@alice))"; got != want {
+			t.Errorf("%+v: %q, want %q", name, got, want)
+		}
+	}
+}
+
+// checkNameWithID checks that eve's name is followed by the ID, or is not,
+// everywhere that shownAuthor names an author.
+func checkNameWithID(t *testing.T, name string, add bool) {
+	t.Helper()
+	for _, o := range []Options{{}, {ASCII: true}} {
+		u := &proto.User{UserID: "eve", Name: proto.Some(name)}
+		if _, _, got := shownAuthor(u, false); got != add {
+			t.Errorf("%q: add %v", name, got)
+			continue
+		}
+		want := sanitize.Name(name, "eve").String() + " (@eve)"
+		// A header, a reply's quote, the view overlay, the message's menu,
+		// a link's quote and /invite.
+		m, _ := quoteShell(o, 100, 30, []rec{
+			genRec(1, "eve", name, "hi"),
+			{id: at(0, 9, 2), from: "ada", name: "Ada", text: "re",
+				extra: map[string]any{"reply_to": map[string]any{"message_id": fmt.Sprint(at(0, 9, 1))}}},
+		})
+		screens := []string{quotePane(m)}
+		keys(m, "esc", "k", "v")
+		screens = append(screens, plainScreen(m))
+		keys(m, "esc", "enter")
+		screens = append(screens, plainScreen(m))
+		want3 := []int{2, 1, 3}
+		q, _ := quoteShell(o, 100, 30, []rec{genRec(1, "ada", "Ada", "see "+linkTo("ops", at(0, 8, 2)))}, chat(rrow("general", "General"), rrow("ops", "ops")))
+		tell(q, 0, qm("ops", at(0, 8, 2), "eve", name, "x"))
+		screens, want3 = append(screens, quotePane(q)), append(want3, 1)
+		for k, s := range screens {
+			if got := strings.Count(s, want); add && got < want3[k] || !add && got != 0 {
+				t.Errorf("%q %+v screen %d: %d times:\n%s", name, o, k, got, s)
 			}
-			p, rec, _ := peopleShell(client.Person{UserID: "eve", Name: tc.name})
-			p.opts.ASCII = o.ASCII
-			runYes(p, "/invite @eve")
-			if said := noteText(p); strings.Contains(said, want) != tc.add {
-				t.Errorf("%q: /invite says %q (writes %v)", tc.name, said, rec.rec)
-			}
+		}
+		p, rec, _ := peopleShell(client.Person{UserID: "eve", Name: name})
+		p.opts.ASCII = o.ASCII
+		runYes(p, "/invite @eve")
+		if said := noteText(p); strings.Contains(said, want) != add {
+			t.Errorf("%q: /invite says %q (writes %v)", name, said, rec.rec)
 		}
 	}
 }
@@ -1388,6 +1440,7 @@ func TestLinkQuoteHostile(t *testing.T) {
 func FuzzLinkQuoteRows(f *testing.F) {
 	f.Add("text", "name", "room", "uid", 40)
 	f.Add("a\nb", "↗ x", "#ops", "~x", 8)
+	f.Add("text", "alice (@alice)", "ops", "eve", 60)
 	f.Add(hostile.All, hostile.All, hostile.All, hostile.All, 33)
 	f.Add("漢字漢字漢字漢字", "漢字漢字漢字漢字", "漢字漢字漢字漢字", "漢字漢字", 20)
 	// The rows' own styles.

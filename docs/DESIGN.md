@@ -557,9 +557,9 @@ Each field is read on its own: one of the wrong type is as if left out.
 - Keeping them changes no name shown, and a change of them builds no people
   index and sends no room again.
 
-The member list (slice M4.4a4, `docs/briefs/M4.4a4.md`; nothing draws it
-yet): the screen names one room (`client.Session.ShowMembers`), and the
-session's loop tells its people as a finished list (`client.MemberList`), at
+The member list (slice M4.4a4, `docs/briefs/M4.4a4.md`; drawn by slice
+M4.4a3, D§8.9): the screen names one room (`client.Session.ShowMembers`), and
+the session's loop tells its people as a finished list (`client.MemberList`), at
 once and after each change.
 
 - The people are the members of a joined room whose list is held, as
@@ -830,6 +830,18 @@ How a name is shown (§3.3.1, §5.3; decision 8; S-M1, S-M2):
   or `↪`, or with `^` or `>` and a blank, or that is only `^` or `>`, gets the
   ID too, in either glyph mode and wherever the rule above adds one (slice
   M3.10m, `docs/briefs/M3.10m.md`, B2; D§9.2; NOTES N86).
+- A name that could pass for a name with its ID gets the ID too (slice M4.4a3,
+  `docs/briefs/M4.4a3.md`, B8; NOTES N86): one with an `@`, also a wide or small
+  one, that follows no letter or digit, or with the look-alike mark (`≈` or
+  `~=`), as in `alice (@alice)` and `alice [≈]`; `a@lice` is none, and a name
+  that is the user's own ID gets no second one, unless the ID holds a character
+  that shows as a space or as nothing: `alice⟨U+2800⟩(@alice)` is a valid ID
+  that would be drawn as alice with hers. It holds wherever a person is named as
+  an author is, such as in a reaction's list in the view overlay, the texts of
+  `/invite` and `/remove` and the answer to `/nick`, and in the member list
+  (`passesForOther`), not in the name of a room named after its people, the
+  typing part or the name after a mention. Not covered: other characters that
+  only look like `@`, a parenthesis or `≈`.
 - In the first row of a link quote alone (slice M3.10m, B18; D§8.5), so that no
   part of it reads as another, the ID also follows an author's name, and the
   room's ID a room's title, a thread's or its room's, that holds the row's
@@ -4216,6 +4228,11 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   outbox count, `dnd`, a pause): nothing on the left makes way for it.
   `j/k · Enter actual size · q close` needs 41 columns, so under that the
   bar of a full-width picture that moves shows at most `q close`.
+  In the member list (slice M4.4a3, `docs/briefs/M4.4a3.md`, B10) its keys
+  (`j/k scroll · Esc close`, `r try again · Esc close`) likewise push out the
+  guest mark and the title, never `live`, on a server that is fine; `Esc
+  close` alone, and the words shown while you are idle or away, push out
+  nothing.
   Only the badge has a background, in the mode's color (`WRITE` blue,
   `MESSAGES` yellow; `INSERT` and `SELECT` until slice M4.1a1); without color
   it is reverse video. While notifications are
@@ -4308,9 +4325,9 @@ Sidebar (left) | message pane | input (bottom) | status bar (last row).
   edit, a title or the command line is open) it says nothing while
   capture is on and `mouse off` while it is off. The welcome screen leaves
   the mouse to the terminal, whatever `mouse` says, a question or menu
-  over it too. The view overlays (`v`, `o`) and the server panel turn capture
-  off while they are open; the `v` view's picture takes it back while it
-  has something to move over (D§8.10; slice M3.12e2,
+  over it too. The view overlays (`v`, `o`), the server panel and the member
+  list turn capture off while they are open; the `v` view's picture takes it
+  back while it has something to move over (D§8.10; slice M3.12e2,
   `docs/briefs/M3.12e2.md`).
 
   As built in slice M2.4g (docs/briefs/M2.4g.md):
@@ -4420,7 +4437,7 @@ UX-4. The UI is a **stack of modes**. The top one receives the keys.
 | Switcher | `SWITCH` | `Ctrl+O`; `Ctrl+K` with no text after the cursor, or outside the input | `Esc`, Enter | Enter switches and keeps the mode below: over the input, the input; over selection mode or the sidebar cursor (or by `Left` under 60 columns), selection mode in the new room (M2.4h) |
 | Input history | `HISTORY` | `Ctrl+R` in the input | `Esc` (the draft stays), Enter (the text replaces the draft), `Ctrl+O` or `Ctrl+K` (the draft stays; the switcher opens in its place) | The switcher's box, D§8.3 |
 | Command line | `COMMANDS` | `/` in selection mode or the sidebar cursor; `Alt+/` in the input, as `Esc` then `/` | `Esc`, its text emptied (`Backspace`, `Ctrl+U`, `Ctrl+K`, or a deletion of slice M4.1b, whose key held down then does nothing more), a command that ran, the view going to another room | Input mode holding one command over the draft (slice M4.1a2, `docs/briefs/M4.1a2.md`): the draft, its cursor, its reply and the popup's state are set aside and come back; the command list is above the input, and a bar says `command in #general (Esc cancels)` (`command for <server> (Esc cancels)` with no room), at every height. It never sends a message (`a command starts with one /`), sends no `reply_to` (a command that answers a message is typed in the input after `r`) and no typing notice, and acts on the room in view. It returns to the mode, row or cursor it was opened from (selection mode when there is no sidebar or a follow is under way; the input after a `/join` of a joined room, which moves the view). The view going elsewhere drops it (`your command in #general ended, not run` when it moved by itself and more than `/` was typed, unless that is a `/join` or `/add-server` that ran and still waits, or a command whose question is still open: those go on), the draft staying with its room. Selection mode over it (scroll, wheel, tap) keeps it; `r`, `e`, `t` then say `finish or Esc the command first`. An edit or a title refuses it |
-| Member list *(planned)* | `MEMBERS` | `/members`; where the header is drawn (under 60 columns, from 8 rows) also a tap on the room's name in it | `Esc`, `q`, `× close` | `/` filters; `Enter` opens a person's menu (D§8.9) |
+| Member list | `MEMBERS` | `/members` (slice M4.4a3, `docs/briefs/M4.4a3.md`); *(planned, M4.4a2)* where the header is drawn (under 60 columns, from 8 rows) also a tap on the room's name in it | `Esc`, `q`; *(planned, M4.4a6)* `× close` | The list of the room in view (D§8.9), over the screen under 60 columns or with too few rows for a box, else a box as tall as there is space for. Closes by itself when another room or none is in view, the server is signed out, or its session ends. Takes no mouse until M4.4a6, which adds the cursor, taps and the wheel; *(planned, M4.4a2)* `/` filters and `Enter` opens a person's menu |
 | Topic *(planned)* | `TOPIC` | `/topic` with no text | `Esc`, `q`, `× close` | The room's `description`, whole (D§8.9) |
 | Help | `HELP` | `F1`, `Ctrl+/`, `?` in selection, `/keys` | `Esc`, `q`, `?`, `Ctrl+/` | `/` filters; the scroll keys (`PgUp`/`PgDn`, `Shift+Up`/`Down`) do nothing under it, whichever mode opened it |
 | Preferences | `PREFS` | `F2`, `,` in selection and the sidebar cursor, `/prefs` | `Esc`, `q` | `e` edits `config.toml`, `r` reloads it (D§8.14) |
@@ -4449,8 +4466,10 @@ it has the keys first.
 
 `Esc` never discards typed text, except the text of the edit or the thread
 title it cancels (rule 2) or of the command line it ends. Every overlay shows
-its exit key in its frame (`Esc close`), but the view overlay, which has no
-frame: its exit key is the status bar's hint, `q close` (View, above). In a
+its exit key in its frame (`Esc close`), but two: the view overlay, which has
+no frame (its exit key is the status bar's hint, `q close`; View, above), and
+the member list, which has no row of keys (`Esc close` is in the bar's hint,
+which a notice or the words shown while you are idle or away can replace). In a
 short terminal two others may leave it out: a menu, whose keys row is cut, or
 left out in its short form (D§8.14), and the completion popup's short form,
 where the position does not fit beside it (D§8.1); `Esc` closes both all the
@@ -4518,7 +4537,7 @@ menu alone. `Delete` counts as a key that every terminal sends.
 | Next / previous room | `Ctrl+N` / `Ctrl+P` | `Alt+Down` / `Alt+Up` (slice M4.1a1) |
 | Next unread room | `n` in selection mode and in the sidebar cursor (slice M4.1a1, `docs/briefs/M4.1a1.md`) | `Alt+A` |
 | Room by number | `1`–`9` in selection mode and in the sidebar cursor | `Alt+1`–`Alt+9` |
-| Member list *(planned)* | `/members` | - |
+| Member list | `/members` | - |
 | Selection mode | `Esc`; `Up` in an empty input (unless `up_edits_last`, D§8.3) | - |
 | Commands, keeping your draft | `/` in selection mode and in the sidebar cursor: the command line (D§8.2; slice M4.1a2, `docs/briefs/M4.1a2.md`) | `Alt+/` in the input, as `Esc` then `/` |
 | Scroll the pane | `j`/`k`, `g`/`G`, `Space`/`b` in selection mode; mouse wheel | `PgUp`/`PgDn`, `Shift+Up`/`Shift+Down` |
@@ -4550,7 +4569,7 @@ menu alone. `Delete` counts as a key that every terminal sends.
 | All you can do with it; retry a failed one | `Enter` in selection mode, on a selected failed row or failure row: tries again at once (D§8.6 "The menu on the other rows"; slice M4.1e4, `docs/briefs/M4.1e4.md`); on every other row, a gap or older row among them: the menu; on a selected message or server notice: the message menu (D§8.6 "The message menu"; slice M4.1e2, `docs/briefs/M4.1e2.md`), whose first row unfolds or folds one over 30 drawn lines (D§8.5 "Long messages"; slice M3.4a2) | - |
 | Mark read past unloaded messages | `/read`, `/read all` (D§4.5; slice M2.4b); on a selected gap, failure or older row also `Mark read past them` in the menu (the key `m` went in slice M4.1e3) | - |
 | Input history | `Ctrl+R` (a search popup, as in a shell) | - |
-| Complete | `Tab` opens the popup on a word it completes (slice M3.1c1), or in the path of `/upload` (slice M4.2a5, D§8.8); while it is open, `Up`/`Down`, `Ctrl+P`/`Ctrl+N`, `Tab` move, `Enter` chooses (puts the name and a space in the draft, sends nothing; sends when the text is the name; on most commands that take no words, data in the binding table (`/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`, `/unmute`, `/read`, `/read all`), it runs it at once with nothing after the cursor, after which `Enter` does nothing for 500 ms, slice M4.1a2, `docs/briefs/M4.1a2.md`; the hint says `Enter run` then; a choice past the draft's limit is not put in and the popup stays open, D§4.6), `Esc` closes it and keeps the text | `Shift+Tab` moves up |
+| Complete | `Tab` opens the popup on a word it completes (slice M3.1c1), or in the path of `/upload` (slice M4.2a5, D§8.8); while it is open, `Up`/`Down`, `Ctrl+P`/`Ctrl+N`, `Tab` move, `Enter` chooses (puts the name and a space in the draft, sends nothing; sends when the text is the name; on most commands that take no words, data in the binding table (`/keys`, `/help`, `/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`, `/unmute`, `/read`, `/read all`, `/members`), it runs it at once with nothing after the cursor, after which `Enter` does nothing for 500 ms, slice M4.1a2, `docs/briefs/M4.1a2.md`; the hint says `Enter run` then; a choice past the draft's limit is not put in and the popup stays open, D§4.6), `Esc` closes it and keeps the text | `Shift+Tab` moves up |
 | Delete backward (in the input) | `Backspace`, `Ctrl+H` (some terminals send `^H` for Backspace); at the start of the text it takes the last attached file off (D§8.7, slices M4.2b1 and M4.2b5) | - |
 | Edit the input | `Left`, `Right`; `Up`, `Down` by the rows on screen in a draft that holds text (slice M4.1c, `docs/briefs/M4.1c.md`); `Ctrl+K`, `Ctrl+U`, `Ctrl+Y`, `Ctrl+Z` ("Deleting and undo", D§8.3; slice M4.1d1, `docs/briefs/M4.1d1.md`) | - |
 | Start, end of the line | `Ctrl+A`, `Ctrl+E` (slice M4.1b, `docs/briefs/M4.1b.md`) | - |
@@ -4723,14 +4742,12 @@ menu alone. `Delete` counts as a key that every terminal sends.
   mode, and with a thread's title open, `Up` is as before.
 - **Input history** (slice M2.3e, its brief's decisions; no mockup). What
   Enter accepted in this run is saved, as typed: a post handed to the
-  outbox (`//topic` as `//topic`), `/set return cr|lf`, `/read
-  [all]`, `/reconnect`, `/refresh` and `/mouse` when they ran, and
-  `/add-server <address>` when it succeeded (D§7.1, slice M2.3f).
-  A command is saved when it is queued (slice M3.1b2, B2). A thread's
-  title (D§8.2) is saved as `/thread <title>`, and such a line recalled
-  into an open title comes in as `<title>` alone, the history keeping the
-  whole line; recalled anywhere else it is unchanged (slice M3.7a2, B5,
-  B8). A line Enter
+  outbox (`//topic` as `//topic`), a local command that ran (D§8.7), and
+  `/add-server <address>` only when it succeeded (D§7.1, slice M2.3f). A command
+  that is sent is saved when it is queued (slice M3.1b2, B2). A thread's title
+  (D§8.2) is saved as `/thread <title>`, and such a line recalled into an open
+  title comes in as `<title>` alone, the history keeping the whole line;
+  recalled anywhere else it is unchanged (slice M3.7a2, B5, B8). A line Enter
   refused (a server without commands, too long, no room, not
   signed in) is not; a post that later fails, or is discarded with `d`,
   stays. One history per room, keyed by the server's normalized address
@@ -4937,7 +4954,8 @@ each deliver a line break as `\r`, `\n`, or `\r\n`.
   M2.3c hand check in rex). It holds in every screen and popup, wherever
   the `\r` lands (the welcome screen, the input, selection mode, the
   sidebar cursor, a question, the switcher, the history popup, a menu,
-  help, the Preferences, the server panel, the view overlay), not only
+  help, the Preferences, the server panel, the member list, the view
+  overlay), not only
   where the `\r` sends: the `\n` is dropped and does nothing. Alt+Enter (a real
   one, or Esc then Return, 8.2) holds a `\r` too, and on the welcome
   screen signs in as Return does (Esc does nothing there). A `\n` that
@@ -5476,15 +5494,17 @@ so does every state but live; a message then asks the table too, as it is
 queued. The words of each refusal stay with its row below. Not in the table,
 each deciding for itself: `/join`'s lookup of a name (it asks for the listing
 outside Live by its own rules, in its row below), `Ctrl+T` and `/reconnect`
-(Backoff only), the sign-in (`Enter` on a signed-out row, `/add-server`) and
+(Backoff only), `/members` (its row below), the sign-in (`Enter` on a
+signed-out row, `/add-server`) and
 the loads of a page (D§6.4: a session ends `Closed` only before its first
 sign-in, when it has no room in view, so no page can be asked of it).
 
-How a lost, ended or replaced session, or a change of its account, ends nine
+How a lost, ended or replaced session, or a change of its account, ends ten
 waits of the UI is one list in `internal/ui/sessionwaits.go`: for each wait
 (the `/join` lines, the follow of a `/join` or a create, the create checks, the
 command list, the status and mute asks, the sign-in's follow, the holds for a
-late command answer, N145, the ask about a room not known, D§9.3, and the look
+late command answer, N145, the member list, D§8.9, the ask about a room not
+known, D§9.3, and the look
 at the file of an `/upload`, D§8.7) it says what each cause does, `kept`
 included: the look is kept by each, and what changed is looked at when it would
 ask. Other events end some of them too, in steps of their own, such as a server
@@ -5517,7 +5537,8 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 | `/status <value>` | `me {status}`, on the `s` menu's path: `online`, `dnd`, `invisible` or `none`, in any case, and only what the server takes (§4.5.1). Words as the menu's (`setting your status on <server>…`); a value not taken: `<server> does not take Do not disturb: nothing sent.`; the status in effect: `<server>: already Online; nothing sent.`, the line saved; anything else: `/status online, dnd, invisible or none` (only what the server takes), the draft kept (slice M3.1b3, B6). | `status` | Known to lack `status` in its `server` frame: sent as a `command` as typed, with its line breaks (slice M3.1b2's rule); without `command` too: `<server> has no status.`, the draft kept (B10). Not live: `<server> is not connected: nothing sent.`, never queued (D§5.4's exceptions). |
 | `/thread <title>` | `room_set {parent_room_id, title}` (§4.2.4): a thread of the room in view on its server, through the outbox, in the parent's queue behind its unsent posts, and written when the connection is live (D§5.4; slice M3.7a1, brief docs/briefs/M3.7a1.md, B1 to B12; D§8.15). The title is the rest of the line, spaces at either end dropped, sent as typed after `sanitize.Outgoing`; a leading `#` stays; no check for a thread of that title already. The parent: the room in view when it has none; with a thread in view its parent room, so the new thread is its sibling (N80), going up past a thread of a thread to the first room with no parent, stopping at a parent not held (not joined), whose ID is sent for the server to judge, and where the parents make a cycle the direct parent of the thread in view. `private: true` is sent when the room in view, or any held room on the way up to the parent, is private; else `private` is left out and the server gives the parent's value (spec 4.2.4). The gates, first match wins, as `/rename`'s: the frame is known to lack `rooms` and has `command` or may: sent as a `command`, as typed, line breaks too (N116); a line break inside, `/thread takes one line`; the frame is known to lack both: `<server> has no rooms`; no title, or one that draws as nothing in a thread's name (only lock or muted marks, or only invisible characters), the synopsis `/thread <title>` as a warning, the draft kept and not saved; no server or no room in view, `no room to start a thread in`, a warning, the draft kept; signed out or a session that ended before any sign-in, `<server> is not signed in: nothing sent`. Otherwise queued, also offline, the line saved and the draft cleared; a refusal by `CreateRoom` says `not sent: <error>`, the draft kept. Queued, it is `/create`'s: the bar says `creating <name>…`, it counts in `N unsent`, quitting asks about it, and it has a row only while it waits (D§5.4, "Where it shows"); it also waits while the parent is recovering or its failed post is not dealt with, and holds the posts typed in the parent after it. `<name>` is the thread's as the sidebar's full name draws it, `#general › Deploy`, or `🔒 ops › Deploy` under a private room, without a lock on the thread itself; a parent not held shows its ID; where the whole passes 64 cells the parent's part is cut first, with `…`, to 24 cells at the least, so the title still shows, in the sidebar's full name too (D§8.4; a hostile room title of very many bytes can still hide it: D§9.10). The thread opens through `/join`'s follow (D§8.7, slice M3.1d4), and ends as `/create`'s does: opened, no text; the follow ended first, or a result with no valid `room_id`, `created <name>`; the server's error, its parent's join refused or unanswered, or a third `retry_after` shows the box of a refusal (D§5.4); the client's own error of a frame without `rooms` says `could not create <name>: <server> has no rooms`; another failure of the outbox's kinds `/thread <title> failed: <words>; it is in the input history`, the title cut to 40 cells ending in `…`, as `/rename`'s (a lost reply says `it may have been created already: <reason>`, as `/create`'s, last too on a server without `rooms`); for `unsupported`, never retried, the box says `<server> cannot create threads: nothing created`, or when `private: true` was sent `<server> cannot create a private thread here: nothing created`. A thread asked for as private whose row lacks `private: true` is not opened and warns `<name> was created public on <server>; not opened: open it and /leave`, as `/create-private`'s (N124); one asked for without `private` opens whatever its row says. | `rooms` | Sent as `command` if the server has `command`, else `<server> has no rooms` |
 | `/mute [time]`, `/unmute` | `status {room_id, mute}` (§4.5.3) for the room or thread in view, on the `m` menu's path (slice M3.1b3, B7-B9): `muting #general on <server>…`. The time is a positive whole number of seconds (`90`) or of hours and minutes (`30m`, `2h`, `1h30m`); none mutes until unmuted; anything else says `/mute [30m, 2h or seconds]`, the draft kept. In a thread muted with its room (N104) `/unmute` unmutes the room, and `/mute` says `<thread> is muted with <room>: /unmute unmutes the room`, nothing sent. `/unmute` of a room that is not muted says `<room> is not muted; nothing sent`, the line saved. With no room in the pane: `no room here: p in Preferences pauses every server`. | `status` | As `/status` (B10). A request of the same kind that waits: `<server>: asking…`, nothing sent, the draft kept and not saved (B11). |
-| `/members`, `/set return cr\|lf` | Local; `/set return` is local, and every other `/set` line goes to the server as a `command` (N116; slice M3.1b2, B12). Its usage warning is `/set return cr\|lf`. | - | - |
+| `/members` | Local: opens the member list of the room or thread in view (D§8.9; slice M4.4a3, brief docs/briefs/M4.4a3.md, B1, B2), joined or open to read, also while the server connects or waits to. Saved to the input history, the draft cleared. With anything after it, `/members takes nothing after it`; with no session or signed out, the signed-out words; with no room in view, `no room here`: the draft is kept each time. | - | **Never sent as a `command`**, whatever the server's capabilities (N116); a server's own `/members` cannot be reached from the input; `//members` sends a message. |
+| `/set return cr\|lf` | Local; every other `/set` line goes to the server as a `command` (N116; slice M3.1b2, B12). Its usage warning is `/set return cr\|lf`. | - | - |
 | `/keys` | Local: opens the help overlay (D§8.2; slice M3.1b2, B11). Saved to the input history, the draft cleared. With anything after it, `/keys takes nothing after it`, the draft kept. | - | **Never sent as a `command`**: so a server's own `/keys` cannot be reached from the input; `//keys` sends a message. |
 | `/log` | Local: opens the server panel on the current room's server, else the first, as `F3` does (D§8.13; slice M3.10b, brief docs/briefs/M3.10b.md, B8 to B10). Saved to the input history, the draft cleared; `Esc` goes back to the input. With anything after it, `/log takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, whatever the server's capabilities (N116): so a server's own `/log` cannot be reached from the input; `//log` sends a message. `/server` stays the server's (D§8.15). |
 | `/quit` | Local: what `Ctrl+C` does, with its question when entries wait (D§5.4; slice M3.1b2, B11) or a file is being written (D§8.7; slice M4.2a4). Saved, the draft cleared. With anything after it, `/quit takes nothing after it`, the draft kept. | - | **Never sent as a `command`**, as `/keys`. |
@@ -5534,8 +5555,8 @@ Commands handled locally (§4.1 "Clients MAY handle a command themselves"):
 The commands the client runs itself in this table, so far `/read`,
 `/set return`, `/mouse`, `/reconnect`, `/refresh`, `/add-server`, `/keys`,
 `/quit`, `/log`,
-`/prefs`, `/nick`, `/upload`, and `/status`, `/mute` and `/unmute` unless
-the server's
+`/prefs`, `/nick`, `/upload`, `/members`, and `/status`, `/mute` and
+`/unmute` unless the server's
 frame is known to lack `status` and the server has `command` (B10),
 and `/leave`, `/join`, `/create`, `/create-private`, `/rename`,
 `/topic`, `/invite`, `/remove` and `/thread` unless the frame is known
@@ -5550,9 +5571,7 @@ kept and not saved to the history; line breaks and spaces at the end do
 not count (slice M3.1b1, brief docs/briefs/M3.1b1.md). A line sent to
 the server as a `command` is not checked this way: it keeps its line
 breaks, and loses only the spaces and line breaks at its end (slice
-M3.1b2, B4; N144). The names of the table's other rows go to the server
-as a `command` until their slices make them local:
-`/members` (B14). `/log` is local from slice M3.10b and opens the server panel
+M3.1b2, B4; N144). `/log` is local from slice M3.10b and opens the server panel
 (D§8.13); it is never sent, `/log` with anything after it says `/log takes
 nothing after it` and keeps the draft, and `//log` sends a message
 (`/server` stays the server's, D§8.15;
@@ -6138,7 +6157,7 @@ Mentions (§3.5.5, A.3; decision 8):
 | Show typing | Built in slice M3.9b1 (docs/briefs/M3.9b1.md). Incoming `activity` with `typing > 0`, **not from me** (another connection of mine echoes it): kept for that many seconds, at most 30 (D§9.8), or until a new message from that user arrives there; `0` stops (§4.6). Only for the room or thread in view, last on the left of the status bar: `Ada is typing…`, `Ada and Bob are typing…`, `4 people are typing…`, a name cut to 16 cells, the ID in place of a shared, empty or `~`, `@`, `#` name. Shared: another user of the people index (a person, or one it knows only as a sender or a member past its cap) or another typist has its collision key, as their name or their `user_id` (`NameTaken`), or one of the pane's authors, as their name or their `user_id` (`nameOwned`, as for a mention). The ID is marked `[≈]` where a mention's is, and also where the typist is not in the index and the ID looks like that of a user it holds or of the other typist (D§4.3). Where it does not fit beside the hint: `Ada typing…`, `2 typing…`, `typing…`, then nothing. The hint may be short or gone already; where any other part is shortened, cut or dropped, nothing. A shared name as the ID alone: N187. | `activity` | Not shown |
 | Read cursor | D§4.5 | `activity`, and not `read_cursors: false` | Local only |
 | Idle | Built in slice M3.9a (docs/briefs/M3.9a.md). After `idle_after` (5 minutes) without input: `status {idle: <seconds since last input>}`; on the next input: `status {idle: false}` (§4.5.3). The same timer ends "attended" (D§4.5); losing focus alone is not reported. A new connection starts attended: one that signs in while nobody attends (focus out, or idle) is told right after the sign-in, before the listing. One request at a time per server, the latest state; refused with `retry_after` it is sent after the wait (five refusals in a row stop it until the state changes), and another error or no answer in 30 s is not asked again. An editor or a sign-in that holds the terminal sends no new idle report, and its return is input. `tail` (M4) and `pipe` (M5) send `status {idle: 0}` after sign-in: nobody attends them. | `status` | Nothing sent |
-| Member list *(planned: the screen, slice M4.4a3, then the search and the menu, M4.4a2; built below them, slice M4.4a1, `docs/briefs/M4.4a1.md`: the status, roles and `seen` of others are kept (D§4.3), and both numbers of a cut list follow later joins and leaves (N35); slice M4.4a4, `docs/briefs/M4.4a4.md`: the session's list of one room's people, in order, marked and kept up to date (D§4.3); slice M4.4a5, `docs/briefs/M4.4a5.md`: the people of a room not joined, asked for once (D§4.3); the mockup `docs/mockups/m4.4-members.html`, agreed 2026-12-31)* | People only, in groups by status, then by name: here now (`online`, `idle`, `dnd`), other, `offline`. Other holds an unknown value (`unknown: away`), an empty one (`no status`) and a user without a status (no word). Your own row shows your chosen status, also `invisible`, among those here now. One row for a person: name, `(@user_id)` where it fits and always for a shared name or a look-alike, then at the right the roles and the status. `/` filters by name and ID; `Enter`, or a tap on the selected person, opens a menu: mention, copy the ID, remove (asks first, and the question never cuts the `[≈]`; not in a room you have not joined, nor where the server has no `rooms`). In a room open to read, not joined, the people are asked for as the list opens (`room_list {room_id, members: true}`), and later changes are not followed. Members from `members` plus memberships (§4.2.2); status from kept user objects: `seen` only while `offline` (§4.5.2); roles as badges (§3.3.4). When the list is cut, by the server (`member_count`) or by the client's own limit (D§4.6), the title says `200 of 3214` and the last row how many are missing; each later join or leave moves both numbers, but a leave of someone the list did not name lowers the total alone, and a membership dropped past the limit (N37) moves neither | `rooms`; status needs `status` | Senders seen in the room; no status |
+| Member list (the screen, `/members`: slice M4.4a3, `docs/briefs/M4.4a3.md`; *(planned)* the cursor, taps and `× close`, M4.4a6, then the search and the menu, M4.4a2; built below them, slice M4.4a1, `docs/briefs/M4.4a1.md`: the status, roles and `seen` of others are kept (D§4.3), and both numbers of a cut list follow later joins and leaves (N35); slice M4.4a4, `docs/briefs/M4.4a4.md`: the session's list of one room's people, in order, marked and kept up to date (D§4.3); slice M4.4a5, `docs/briefs/M4.4a5.md`: the people of a room not joined, asked for once (D§4.3); the mockup `docs/mockups/m4.4-members.html`, agreed 2026-12-31) | People only, in groups by status, then by name: here now (`online`, `idle`, `dnd`), other, `offline`. Other holds an unknown value (`unknown: away`), an empty one (`no status`) and a user without a status (no word). Your own row shows your chosen status, also `invisible`, among those here now. One row for a person: name, `(@user_id)` where it fits and always for a shared name, a look-alike, a name that D§4.3 adds the ID to whoever else there is (`passesForOther`), or a system identity, then at the right `you` on your own row, in bold, which no role is, also without color, so that a role whose text is `you` does not pass for it; the roles, as written; and the status. *(M4.4a2)* `/` filters by name and ID; `Enter`, or a tap on the selected person, opens a menu: mention, copy the ID, remove (asks first, and the question never cuts the `[≈]`; not in a room you have not joined, nor where the server has no `rooms`). Where the server sends no list of people, or asking for it failed, the screen shows those who wrote under the reason, and `r` asks again after a failure, not during a wait (M4.4a3, B12 to B15). In a room open to read, not joined, the people are asked for as the list opens (`room_list {room_id, members: true}`), and later changes are not followed. Members from `members` plus memberships (§4.2.2); status from kept user objects: `seen` only while `offline` (§4.5.2); roles as badges (§3.3.4). When the list is cut, by the server (`member_count`) or by the client's own limit (D§4.6), the title says `200 of 3214` and the last row how many are missing; each later join or leave moves both numbers, but a leave of someone the list did not name lowers the total alone, and a membership dropped past the limit (N37) moves neither | `rooms`; status needs `status` | Senders seen in the room; no status |
 | Topic *(planned: slices M4.4b1 and M4.4b2; the same mockup)* | The room's `description` (spec 4.2) in a view of its own, opened by `/topic` with no text, which until then clears it; `/topic -delete` clears it (D§8.15). On a join that this client makes (`/join`, or a write in a room open to read), a local line under the messages says `You joined #ops · 12 people`, with at most three rows of the description under it, one in the compact layout; it does not change later | `rooms` | As the `/topic` row says: sent as a `command` if the server has `command`, else `<server> has no rooms` |
 
 ### 8.10 Embeds
@@ -6722,7 +6741,7 @@ mockup; this is what it must cover.
   `SERVER`, its badge on white as `PREFS`, in the Preferences' box (D§8.14,
   full width under 60 columns). `F3` opens it anywhere but over another
   overlay or popup (the help, the Preferences, the switcher, the input
-  history), a y/N question or a menu. It
+  history, the member list), a y/N question or a menu. It
   shows the server of the sidebar cursor's row (a heading or a room),
   else the current room's, else the first server; with no server it opens
   nothing. A fixed first row names the server (its title, or its address
@@ -6856,11 +6875,12 @@ mockup; this is what it must cover.
   status-bar result (10 s) or the held hint takes its place while they
   show, and it comes back after them within its minute. It shows in
   `WRITE`, `MESSAGES` and `ROOMS` only: under the help, the Preferences,
-  the panel, the switcher, the input history, a menu or a question the
-  bar is as before. Its hint replaces the mode's, longest form first:
-  `F3 log · Esc messages` or `F3 log` in `WRITE`; in `MESSAGES` `F3 log · i
-  write` or `F3 log`, and on a row with a message menu (D§8.6) `Enter actions ·
-  F3 log · i write`, `Enter actions · F3 log` or `F3 log`; in `ROOMS` on a room
+  the panel, the switcher, the input history, the member list, a menu or a
+  question the bar is as before. Its hint replaces the mode's, longest form
+  first: `F3 log · Esc messages` or `F3 log` in `WRITE`; in `MESSAGES`
+  `F3 log · i write` or `F3 log`, and on a row with a message menu (D§8.6)
+  `Enter actions · F3 log · i write`, `Enter actions · F3 log` or
+  `F3 log`; in `ROOMS` on a room
   of the notice's server `F3 log · Enter go` or `F3 log`, on its heading `F3 log
   · i write` or `F3 log`, and on another server's row the usual hint. The away
   hint, `Return made a new line?`, the outbox's `↑ retry or discard`, a menu's
@@ -7196,9 +7216,10 @@ and the outbox checks it when its turn comes (D§8.7).
   command says so, the draft kept. The texts name a person found by ID or by
   name as the pane names an author (D§4.3): the kept name, or `Name (@user_id)`
   when another user of the index has the same collision key, as their name or
-  their `user_id`, or the name starts with `~`, `@` or `#`, or as a quote does
-  (D§4.3); the ID as typed when the index holds no name for it. The name is cut
-  to 40 cells, ending in `…` (ASCII `...`), and an ID after it is not counted
+  their `user_id`, or the name could pass for something else, as one that starts
+  with `~`, `@` or `#` (D§4.3); the ID as typed when the index holds no name for
+  it. The name is cut to 40 cells, ending in `…` (ASCII `...`), and an ID after
+  it is not counted
   among them: it is cut to 20 cells, with ` [≈]` after one that `sanitize.Ident`
   would change or cut, or that holds an ellipsis of its own. A person found by
   name, whose `user_id` is not exactly the argument, is named `Name (@user_id)`

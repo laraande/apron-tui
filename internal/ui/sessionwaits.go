@@ -6,11 +6,11 @@ import (
 	"github.com/laraande/apron-tui/internal/client"
 )
 
-// Nine waits of the UI that a change of a server's session ends
+// Ten waits of the UI that a change of a server's session ends
 // (docs/briefs/fix-session-state-ends.md), in one list: each says what
 // every cause does to it. What each state allows is gate.go's table.
 // What is none of the causes is not listed, also where it ends one of the
-// nine. Among the steps of (*Shell).event that do:
+// ten. Among the steps of (*Shell).event that do:
 //   - at Live, the waiting /join lines' lookup and the ends of the two
 //     follows (joinsState, joinState, followState);
 //   - in AwaitServer, SigningIn and Listing, a relist's too, the command
@@ -168,6 +168,16 @@ func sessionWaits() []sessionWait {
 			causeAnotherAccount: linesEnd((*Shell).endForLive),   // fix-join-leave-signed-out, F4
 			causeRenamed:        keptWait,                        // fix-join-leave-signed-out, F4: an N70 rename keeps the wait
 			causeReplaced:       linesEnd(noText((*Shell).forgetJoins)),
+		}},
+		// M4.4a3, B11: the member list closes with its server's session, and
+		// stays over the other changes.
+		{"member list", [endCauses]waitEnd{
+			causeLost:           keptWait,
+			causeSignedOut:      noText((*Shell).endMembers),
+			causeClosed:         noText((*Shell).endMembers),
+			causeAnotherAccount: keptWait,
+			causeRenamed:        keptWait,
+			causeReplaced:       noText((*Shell).endMembers),
 		}},
 		// M3.10j2, B8, B9: the ask ends with the session's part; a wait a
 		// retry_after asked for goes with a sign-out or another account.
