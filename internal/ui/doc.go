@@ -114,17 +114,17 @@
 // Shell.stack is the modes that are open (mode, shell.go), the top one with
 // the keys and its badge in the status bar. WRITE is always at the bottom;
 // MESSAGES goes over it; the sidebar cursor (ROOMS) and the reaction picker
-// (REACT) go over MESSAGES. HELP, SWITCH, HISTORY, PREFS, SERVER and VIEW are
-// overlays over the mode they were opened from, and closing one returns to
-// it. VIEW is shared: the links of a message, its text and who reacted, and
-// its picture; SWITCH also picks the room a message moves to. A question
-// (modeConfirm, opened with ask, paste.go) goes over any of them, and shows
-// the badge of the mode below. push and pop change the stack, but closeReact
-// (react.go) and settleRooms (cursor.go) take their mode out wherever it
-// stands. escape (keymap.go) says what Esc does in WRITE, MESSAGES, ROOMS and
-// HELP; the other modes and a menu take it in their own key function
-// (switchKey, viewKey, reactKey, confirmKey, menuKey, msgMenuKey, ...),
-// and the welcome screen has no Esc.
+// (REACT) go over MESSAGES. HELP, SWITCH, HISTORY, PREFS, SERVER, VIEW and
+// MEMBERS are overlays over the mode they were opened from, and closing one
+// returns to it. VIEW is shared: the links of a message, its text and who
+// reacted, and its picture; SWITCH also picks the room a message moves to. A
+// question (modeConfirm, opened with ask, paste.go) goes over any of them,
+// and shows the badge of the mode below. push and pop change the stack, but
+// closeReact (react.go), settleRooms (cursor.go) and closeMembers
+// (members.go) take their mode out wherever it stands. escape (keymap.go)
+// says what Esc does in WRITE, MESSAGES, ROOMS and HELP; the other modes and
+// a menu take it in their own key function (switchKey, viewKey, reactKey,
+// confirmKey, menuKey, msgMenuKey, ...), and the welcome screen has no Esc.
 //
 // A menu (Shell.menu, and a message's, Shell.msgMenu), the completion popup
 // (Shell.comp), an edit, a reply, a thread's title and the command line
@@ -210,6 +210,8 @@
 //   - prefs.go, reload.go: the Preferences overlay; editing config.toml and
 //     reading it again.
 //   - serverpanel.go, serverlog.go: the server panel, and the log it shows.
+//   - members.go: the member list that /members opens: its rows, keys and
+//     drawing, and the room named to the session.
 //
 // The message pane:
 //

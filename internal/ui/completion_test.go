@@ -64,7 +64,7 @@ func compNames(m *Shell) ([]string, string) {
 }
 
 // helpOrder is the commands apron-tui runs itself, in the help's order.
-var helpOrder = []string{"/keys", "/help", "/prefs", "/mute", "/unmute", "/status", "/notify test", "/log", "/nick", "/join", "/create", "/create-private", "/thread", "/leave", "/rename", "/topic", "/invite", "/remove", "/upload", "/reconnect", "/refresh", "/mouse", "/read", "/read all", "/set return", "/add-server", "/quit"}
+var helpOrder = []string{"/keys", "/help", "/prefs", "/mute", "/unmute", "/status", "/notify test", "/log", "/nick", "/join", "/create", "/create-private", "/thread", "/leave", "/rename", "/topic", "/invite", "/remove", "/members", "/upload", "/reconnect", "/refresh", "/mouse", "/read", "/read all", "/set return", "/add-server", "/quit"}
 
 // C1 (B1, B2, B13): `/` as the first character shows the popup with the
 // help's commands in its order, the badge stays WRITE and the status
@@ -87,11 +87,6 @@ func TestCompletionRows(t *testing.T) {
 	// The ▶ is on /keys, which Enter runs (M4.1a2, B18).
 	if bar := statusBar(m); !strings.HasPrefix(bar, " WRITE ") || !strings.HasSuffix(strings.TrimRight(bar, " "), "↑↓ move · Enter run · Esc close") {
 		t.Errorf("status bar %q", bar)
-	}
-	for _, n := range []string{"/members"} {
-		if slices.Contains(names, n) {
-			t.Errorf("%s is listed", n)
-		}
 	}
 	// Each row has the help's text for its command.
 	_, rows, _ := m.compState()

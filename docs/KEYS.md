@@ -139,6 +139,7 @@ directly or in the menu that `Enter` opens.
 | Out of the room list | `→` or `l`; `Esc` or `i` to write | now | |
 | Go to the selected room | `Enter` | now | |
 | Mute the selected room | `m`; `/mute` | now | The only meaning of `m` |
+| Who is in the room | `/members` | now | Rare |
 | Copy a link to the selected room or server | `c` | now | `c` copies, as on a message |
 | Your status, on a server's name | `s`; `/status` | now | |
 
@@ -146,7 +147,7 @@ directly or in the menu that `Enter` opens.
 
 | Where | Keys | Built |
 |---|---|---|
-| Anywhere with a list | `↑` `↓` move, `Enter` chooses, `Esc` closes | now |
+| Anywhere with a list | `↑` `↓` move, `Enter` chooses (not in the member list), `Esc` closes | now |
 | Switcher, sent messages, completion | also `Ctrl+P`, `Ctrl+N` to move, and type to filter | now |
 | Help | `/` filters, `q` closes | now |
 | Menus | also `1`–`9` | now |
@@ -155,6 +156,7 @@ directly or in the menu that `Enter` opens.
 | Text view | `Space`, `b`, `g`, `G` scroll, `p` the picture, `q` or `v` closes | now |
 | Picture view | the arrows move over it, `Tab` the next file, `Shift+Tab` the one before, `Enter` the next size, `p` the text, `q` or `v` closes | now |
 | Preferences | `e` edits the file, `r` reloads it, `p` pauses notifications, `q` closes | now |
+| Member list | `r` asks again after a failed ask, `q` closes; `Enter` does nothing yet | now |
 | Server panel | `Tab` the next server, `Shift+Tab` the one before, `q` closes | now |
 | Long lists and views | also `j`, `k`, `Space`, `b`, `g`, `G`, `PgUp`, `PgDn`, where there is something to scroll | now |
 | A yes or no question | `y` yes, `n` or `Esc` no | now |
@@ -181,7 +183,7 @@ All of M4.1's key changes land before the first release, so nobody has to learn
 a key twice.
 
 `Ctrl+U` was also to open a member list in an empty input. That was never
-built, and is dropped: the list, once built, is `/members`.
+built, and is dropped: the list is `/members`.
 
 ## Choices that were close
 

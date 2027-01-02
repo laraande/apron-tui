@@ -109,6 +109,9 @@ func (m *Shell) lines() ([]line, *tea.Cursor) {
 		cur = nil
 	case modeReact:
 		cur = m.overlayReact(out, w, h)
+	case modeMembers:
+		m.overlayMembers(out, w, h)
+		cur = nil
 	}
 	if m.boxDrawn() {
 		m.overlayRefusal(out, w) // under the completion list

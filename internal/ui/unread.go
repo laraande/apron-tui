@@ -131,7 +131,8 @@ func (m *Shell) inView() bool {
 	return m.roomOf(m.cur) != nil && m.chosen && m.attended() && m.draftJob == nil &&
 		!slices.Contains(m.stack, modeSwitch) && !slices.Contains(m.stack, modeHelp) &&
 		!slices.Contains(m.stack, modePrefs) && !slices.Contains(m.stack, modeHistory) &&
-		!slices.Contains(m.stack, modeServer) && !slices.Contains(m.stack, modeView)
+		!slices.Contains(m.stack, modeServer) && !slices.Contains(m.stack, modeView) &&
+		!slices.Contains(m.stack, modeMembers)
 }
 
 // away is what the status bar says while the terminal is not attended

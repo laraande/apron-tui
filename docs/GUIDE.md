@@ -35,6 +35,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [A thread from a message: `t`](#a-thread-from-a-message-t)
   - [Name and topic: `/rename`, `/topic`](#name-and-topic-rename-topic)
   - [People: `/invite`, `/remove`](#people-invite-remove)
+  - [Who is in a room: `/members`](#who-is-in-a-room-members)
   - [Leaving a room: `/leave`](#leaving-a-room-leave)
 - [Reading](#reading)
   - [Unread messages](#unread-messages)
@@ -246,9 +247,9 @@ The line takes only the room the rest leaves, in shorter words where it must
 (`Ada typing…`, `2 typing…`, `typing…`), then goes. On a narrow screen the key
 hint may be gone already, or be in its short form, while it shows; it is not
 shown where any other part had to be shortened, cut or dropped. It is hidden
-under the help, the Preferences, the server panel, a message shown as text,
-the room switcher, the move picker, the input history and a question; menus,
-the completion list and the reaction picker keep it.
+under the help, the Preferences, the server panel, the member list, a message
+shown as text, the room switcher, the move picker, the input history and a
+question; menus, the completion list and the reaction picker keep it.
 
 While you write a message or a reply, apron-tui tells the server, where it
 takes this, so others in the room may see that you are typing. It stops when
@@ -266,7 +267,8 @@ messages once they are there), `MENU` ([a message's menu](#the-message-menu)),
 `ROOMS` (the sidebar cursor), `COMMANDS` (the line for one command: see [A
 command with a draft in the input](#a-command-with-a-draft-in-the-input)),
 `SWITCH` (the room switcher), and the overlays `HELP`, `PREFS`, `SERVER` (the
-server panel) and `VIEW` (a message as text, or its links). `EDIT` (editing your
+server panel), `VIEW` (a message as text, or its links) and `MEMBERS` ([who
+is in a room](#who-is-in-a-room-members)). `EDIT` (editing your
 message: see [Editing](#editing)), `REACT` (the reaction picker: see
 [Reactions](#reactions)) and `THREAD` (typing a new thread's title: see [A
 thread from a message](#a-thread-from-a-message-t)). `Esc` switches between them
@@ -368,9 +370,9 @@ line](#a-command-with-a-draft-in-the-input) (in `WRITE` with text in the
 draft, and in `MESSAGES` or `ROOMS` while an edit, a title or the command
 line is open) the hint says nothing about the mouse while it is on, and
 `mouse off` while it is off. The welcome screen, which has no commands,
-leaves the mouse to the terminal, whatever `mouse` says. The views (`v`, `o`)
-and the server panel give the mouse to the terminal while they are open (but
-while there is a
+leaves the mouse to the terminal, whatever `mouse` says. The views (`v`, `o`),
+the server panel and the member list give the mouse to the terminal while they
+are open (but while there is a
 [picture to move over](#the-picture-over-the-whole-screen)).
 
 With the mouse off, some terminals send the wheel as arrow keys. Those act as
@@ -841,7 +843,8 @@ person who joined within the last second, or past the first 50 000 people, may
 not be found by name yet. The bar names the person as messages do (`Carol`, or
 `Carol (@u_17)` when another person has the same name, or has it as their ID,
 or the name starts with `~`, `@`, `#` or a [quote's
-mark](#the-quote-under-a-link-to-a-message)). A long name is cut short,
+mark](#the-quote-under-a-link-to-a-message), or looks like [a name with its
+ID](#who-is-in-a-room-members)). A long name is cut short,
 so that the ID after it still shows; the ID itself takes at most 20 cells.
 
 A person found by a name that is not their user ID is asked about first, in
@@ -904,6 +907,88 @@ line waits and is sent). The client does not check the room's members: the
 server answers. On a server without rooms the line goes to the server as a
 command (a server's own `/kick` may do the same), or the bar says `<server>
 has no rooms`. `//invite` and `//remove` send messages.
+
+### Who is in a room: `/members`
+
+`/members` lists the people of the room or thread in view, also one you are
+reading without having joined it. It runs in apron-tui and is never sent. The
+bar's badge says `MEMBERS`. On a terminal under 60 columns the list takes the
+screen above the status bar, and so it does where there are too few rows for a
+box; elsewhere it is a box over the panes, as tall as there is space for.
+
+The first row names the room and says how many are in it (`#ops · 12
+people`, `1 person`, or `200 of 3214` where only a part of the list is held;
+no number while the list is not here yet, or when it shows those who wrote,
+below), and `↓ more`, `↑ more` or `↑↓ more` where rows are out of view.
+
+People are in three groups, `Here now` (online, idle, do not disturb, and
+yourself when you are `invisible`), `Other` and `Offline`, each with its
+number; a group with no one is left out, and there are no headings where no
+one's status is known. A last row counts those not in the list (`3014 more are
+not in this list`), and a room with no one says `nobody is in this room`.
+
+A person's row has a mark, the name, and at the right `you` for yourself, the
+roles and the status (under `Wrote here`, below, no mark and no status). `you`
+is bold, a role never is: a role can have any text, also `you`.
+
+| Mark | With `--ascii` | Status |
+|---|---|---|
+| `●` | `+` | `online` |
+| `◐` | `~` | `idle` |
+| `■` | `!` | `dnd` |
+| `○` | `-` | `offline`, or when they were last seen; your `invisible` |
+| `·` | `.` | `no status`, one the client does not know (`unknown: away`), or none |
+
+Someone offline shows `seen 14:20` for a time today, `seen Dec 28` for
+another day of this year and `seen Dec 28 2025` before that, in your time
+zone. The ID follows the name, as `(@alice)`, where there is room for it. It is
+needed, and always shown, where another person has the same name or an ID that
+looks alike, where the ID starts with `~` (the server's own), and where the name
+could pass for something else: one that starts with `~`, `@` or `#` or as a
+quote does, is `apron-tui`, or looks like a name with its ID, as `alice
+(@alice)` and `alice [≈]` do (an `@` after no letter or digit, or the mark).
+Messages add the ID to such a name too. `[≈]` (`[~=]`) marks an ID that is easy
+to take for another. Someone with no name to show is listed by `@id`.
+
+Where a row is too narrow for all of it, a needed ID stays longest: the roles
+(and `you`) go first, then the status word (the mark stays), then the name is
+cut, then the ID. A row whose ID is not needed loses the ID first, then shows
+the first role and how many more (`admin +2`), then cuts the name, then loses
+the roles (and `you`), and last the status word.
+
+| Key | Does |
+|---|---|
+| `j`/`k`, `↓`/`↑`, `Shift+↓`/`Shift+↑` | scroll by a row |
+| `Space`/`b`, `PgDn`/`PgUp` | scroll by a page |
+| `g`/`G` | the first rows, the last |
+| `r` | ask again, after a failed ask |
+| `Esc`, `q` | close |
+
+`Ctrl+O` and `Ctrl+K` open the room switcher in its place, `Ctrl+C`, `Ctrl+L`
+and `Ctrl+T` do what they do elsewhere, and every other key does nothing. The
+list has no cursor yet and takes no mouse: while it is open the mouse is the
+terminal's. It closes by itself when another room comes into view or none is,
+when the server is signed out, and when its session ends. Opening it marks
+nothing read and sends no typing notice.
+
+While the people of a room are not here yet, the list says `asking for the
+people here…`, or, until the server is live (also while it signs in or lists its
+rooms), `not connected: asks once it is`. Where the server sends no list of
+people, or asking for one failed, the list shows instead those who wrote in the
+room (`Wrote here · 4`), under a line that says why:
+
+- `This server sent no list of people.`
+- `No list: ` and then the server's refusal in its own words; `the server asks
+  to wait 45s`, counting down, and then `the server asked to wait`; `no
+  answer`; `the server's answer can't be read`; `the server doesn't list this
+  room`; `the server left out the people`; or `the connection was lost twice`.
+
+After a failure `r` asks again, except during a wait (`· r tries again` says
+when). Nothing is asked again by itself.
+
+`/members` with a word after it says `/members takes nothing after it`; with
+no room in view, `no room here`; and on a server that is not signed in, that
+nothing was sent. The line stays in each case.
 
 ### Leaving a room: `/leave`
 
@@ -1401,11 +1486,11 @@ computer fetch and decode a file.
   A card under a fold is not on screen.
 - One starts only while the room counts as being read: not while the terminal
   has lost focus or you are idle; not under the help, the switcher, the
-  Preferences, the input history, the server panel or the `v` view; not while
-  an editor is open on your text; and not before your next key in a room that
-  became current without one (at the start, or when the room you were in
-  went), or after your editor or a sign-in returned. Nor while the server's
-  connection is down. One that has started finishes.
+  Preferences, the input history, the server panel, the member list or the `v`
+  view; not while an editor is open on your text; and not before your next key
+  in a room that became current without one (at the start, or when the room you
+  were in went), or after your editor or a sign-in returned. Nor while the
+  server's connection is down. One that has started finishes.
 - Yours come first: `p` or `v` on another picture cancels the one that loads
   by itself, which loads again later. `p` on the one that loads makes it
   yours.
@@ -2762,7 +2847,8 @@ name](#your-name-nick)), `/status`, `/mute` and
 whose server frame lists no `status` but that takes commands, these three go to
 the server as commands instead, and a mute or status it sends back is not shown
 or applied), `/join`, `/leave`, `/create`, `/create-private`, `/thread`,
-`/rename`, `/topic`, `/invite` and `/remove` ([Rooms](#rooms)), `/upload`
+`/rename`, `/topic`, `/invite` and `/remove` ([Rooms](#rooms)), `/members`
+([Who is in a room](#who-is-in-a-room-members)), `/upload`
 ([Sending a file](#sending-a-file-upload)), and `/set return lf` (and `/set
 return cr`), for a terminal where Return makes a new line instead of sending
 (some phone keyboards send `Ctrl+J`'s byte for Return; the status bar then says
@@ -3263,16 +3349,15 @@ ends (`Ctrl+N` and `Ctrl+P` switch no room while the list is open), and
 ends the line).
 
 `Enter` runs these commands, which take no words, at once: `/keys`, `/help`,
-`/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`, `/unmute`, `/read`,
-`/read all` and `/notify test`. For half a second after that, `Enter` does
-nothing, so that a second press does no harm. With text after the cursor
-nothing is run. On any other command, `/leave` and `/quit` too, `Enter` puts
-the chosen name in the draft, followed by a space, and sends nothing; the list
-stays closed after the choice, so the next `Enter` sends what you chose. The
-bar says `Enter run` or
-`Enter choose` accordingly. With the whole name typed (`/quit`), `Enter` sends
-the line as it does with no list. Once closed with `Esc`, it stays closed while
-you go on typing that word; `Tab` opens it again on a word it completes;
+`/prefs`, `/log`, `/mouse`, `/reconnect`, `/refresh`, `/unmute`, `/read`, `/read
+all`, `/members` and `/notify test`. For half a second after that, `Enter` does
+nothing, so that a second press does no harm. With text after the cursor nothing
+is run. On any other command, `/leave` and `/quit` too, `Enter` puts the chosen
+name in the draft, followed by a space, and sends nothing; the list stays closed
+after the choice, so the next `Enter` sends what you chose. The bar says `Enter
+run` or `Enter choose` accordingly. With the whole name typed (`/quit`), `Enter`
+sends the line as it does with no list. Once closed with `Esc`, it stays closed
+while you go on typing that word; `Tab` opens it again on a word it completes;
 elsewhere it does nothing, but in the path of an
 [`/upload`](#sending-a-file-upload).
 
@@ -3320,12 +3405,12 @@ line as typed). In a short terminal, a list with room for one row leaves the
 
 A server command whose first word is one apron-tui always runs itself (`/keys`,
 `/prefs`, `/log`, `/quit`, `/mouse`, `/reconnect`, `/refresh`, `/read`,
-`/add-server`, `/nick`, `/upload`, `/notify`) or `/set return` is not listed;
-`/help`, `/status`, `/mute`, `/unmute`, `/join`, `/create`, `/create-private`,
-`/thread`, `/leave`, `/rename`, `/topic`, `/invite` and `/remove` show once, as
-apron-tui's; other forms, such as `/set` and `/help topics`, are listed. A name
-with characters that cannot be typed safely is marked `[≈]` (`[~=]` with
-`--ascii`) and `Enter` on it inserts nothing.
+`/add-server`, `/nick`, `/members`, `/upload`, `/notify`) or `/set return` is
+not listed; `/help`, `/status`, `/mute`, `/unmute`, `/join`, `/create`,
+`/create-private`, `/thread`, `/leave`, `/rename`, `/topic`, `/invite` and
+`/remove` show once, as apron-tui's; other forms, such as `/set` and
+`/help topics`, are listed. A name with characters that cannot be typed safely
+is marked `[≈]` (`[~=]` with `--ascii`) and `Enter` on it inserts nothing.
 
 `Enter` on the start of a listed name (`/emb`) puts the whole name in the
 draft and sends nothing; the name in full sends it, unless it also starts one
@@ -3469,8 +3554,8 @@ rings the terminal's bell for the same messages, unless that room is on screen
 while you use the terminal. It rings for the room on screen too:
 
 - while you are away or idle;
-- while the help, the Preferences, the server panel, the room switcher, the
-  input history or a message viewed as text (`v`) is open;
+- while the help, the Preferences, the server panel, the member list, the room
+  switcher, the input history or a message viewed as text (`v`) is open;
 - when that room became current without a key, or you came back from a sign-in
   inside apron-tui (also one that failed or that you cancelled), until you
   press a key, use the mouse or come back to the window.
@@ -3681,7 +3766,8 @@ a restart. `Esc` or `q` closes it.
 ### Server panel: `F3`
 
 `F3` (not over the help, the
-Preferences, the switcher, the input history, a y/N question or a menu) shows
+Preferences, the switcher, the input history, the member list, a y/N question or
+a menu) shows
 one server (`/log` in the input opens it too, on the current room's server;
 `Esc` goes back to typing; `/log` with anything after it is refused, and is
 never sent to the server, while `/server` goes to the server as before): its
