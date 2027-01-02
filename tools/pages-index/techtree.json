@@ -376,14 +376,23 @@
    "inferred": ["preferences"]
   },
   {
+   "id": "embed-cards",
+   "name": "Cards for everything else",
+   "lane": "reading",
+   "icon": "letter",
+   "benefit": "See what a web page, a poll or any other attachment is, and open its link.",
+   "covers": ["M4.6a"],
+   "stated": {"file-card": "PLAN.md \"Next\", M4.6: a card as a file's"},
+   "inferred": ["links"]
+  },
+  {
    "id": "live-text",
    "name": "Live text",
    "lane": "reading",
    "icon": "stream",
-   "benefit": "Watch a message grow while a bot or a build is still writing it.",
-   "covers": ["M4.x"],
-   "feature": "append embeds",
-   "stated": {"notifications": "PLAN.md \"Two lanes\": notifications come first"},
+   "benefit": "Watch a bot's answer grow in the room while it is still writing it.",
+   "covers": ["M4.6"],
+   "stated": {"notifications": "PLAN.md \"Two lanes\": notifications come first", "embed-cards": "PLAN.md M4.6b: after M4.6a"},
    "inferred": ["pane"]
   },
   {
@@ -393,8 +402,7 @@
    "icon": "screen",
    "benefit": "Watch someone's terminal output, in color, inside a message.",
    "covers": ["M4.x"],
-   "feature": "terminal embeds",
-   "inferred": ["live-text"]
+   "stated": {"live-text": "PLAN.md \"Next\", M4.x: built after M4.6"}
   },
   {
    "id": "notifications",
