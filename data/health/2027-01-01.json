@@ -1,27 +1,27 @@
 {
  "date": "2027-01-01",
- "commit": "f628859a7104ea455be09a17273695e93475e688",
+ "commit": "b6c1d934fb637bd4e3f09bab20437cf2ea7e2433",
  "lines": {
   "ci": 1622,
-  "docs": 85112,
+  "docs": 85492,
   "integration": 2461,
-  "production": 72258,
-  "testdata": 28787,
+  "production": 72809,
+  "testdata": 28808,
   "testinfra": 3288,
-  "tests": 211499,
+  "tests": 212700,
   "tooling": 23077,
   "website": 23847
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 34952,
-   "tests": 106690
+   "code": 35340,
+   "tests": 107549
   },
   {
    "path": "internal/client",
-   "code": 16334,
-   "tests": 57315
+   "code": 16387,
+   "tests": 57457
   },
   {
    "path": "internal/render",
@@ -30,8 +30,8 @@
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3365,
-   "tests": 16538
+   "code": 3369,
+   "tests": 16542
   },
   {
    "path": "internal/store",
@@ -45,8 +45,8 @@
   },
   {
    "path": "internal/sanitize",
-   "code": 1347,
-   "tests": 1675
+   "code": 1359,
+   "tests": 1697
   },
   {
    "path": "internal/sendfile",
@@ -76,7 +76,7 @@
   {
    "path": "internal/config",
    "code": 617,
-   "tests": 1525
+   "tests": 1530
   },
   {
    "path": "cmd/apron-conform-adapter",
@@ -104,14 +104,14 @@
    "tests": 230
   },
   {
+   "path": "internal/notify",
+   "code": 147,
+   "tests": 256
+  },
+  {
    "path": "internal/safeopen",
    "code": 144,
    "tests": 214
-  },
-  {
-   "path": "internal/notify",
-   "code": 53,
-   "tests": 87
   },
   {
    "path": "internal/preview/exif",
@@ -146,14 +146,14 @@
    "internal/ui/previews.go:781,787"
   ]
  ],
- "funcs": 4238,
- "avg_cyclo": 5.35,
+ "funcs": 4281,
+ "avg_cyclo": 5.34,
  "hot": [
   {
    "score": 109,
    "pkg": "ui",
    "func": "(*Shell).prefsRows",
-   "at": "internal/ui/prefs.go:264"
+   "at": "internal/ui/prefs.go:265"
   },
   {
    "score": 86,
@@ -166,6 +166,12 @@
    "pkg": "client",
    "func": "(*Session).sendCursors",
    "at": "internal/client/cursorsend.go:384"
+  },
+  {
+   "score": 69,
+   "pkg": "client",
+   "func": "buildPeopleIn",
+   "at": "internal/client/people.go:446"
   },
   {
    "score": 69,
@@ -184,12 +190,6 @@
    "pkg": "ui",
    "func": "(*Shell).layoutItems",
    "at": "internal/ui/pane.go:774"
-  },
-  {
-   "score": 64,
-   "pkg": "client",
-   "func": "buildPeopleIn",
-   "at": "internal/client/people.go:405"
   },
   {
    "score": 62,
@@ -243,7 +243,7 @@
    "score": 55,
    "pkg": "ui",
    "func": "(*Shell).update",
-   "at": "internal/ui/shell.go:1122"
+   "at": "internal/ui/shell.go:1125"
   },
   {
    "score": 49,
@@ -349,7 +349,7 @@
   },
   {
    "file": "internal/ui/shell.go",
-   "lines": 1331
+   "lines": 1334
   },
   {
    "file": "internal/client/outbox.go",
