@@ -367,6 +367,23 @@ func validate(s step) error {
 		default:
 			return fmt.Errorf("share USER ROOM TITLE [type TYPE | picture | pending]")
 		}
+	case "embed":
+		hasURL := len(a) == 6 && a[4] == "url"
+		switch {
+		case len(a) != 4 && !hasURL:
+			return fmt.Errorf("embed USER ROOM KIND TITLE [url ADDRESS] (\"\" for no TITLE)")
+		case a[2] == "":
+			return fmt.Errorf("no KIND, such as iframe or poll")
+		case a[2] == "upload":
+			return fmt.Errorf("a file is posted with share USER ROOM TITLE")
+		case a[2] == "append":
+			return fmt.Errorf("append is not supported: nothing here writes its text")
+		case hasURL && a[5] == "":
+			return fmt.Errorf("no ADDRESS after url (leave url out for an embed without one)")
+		case hasURL && a[2] == "terminal":
+			// The server owns it (spec 4.8.2): aprond drops a sender's.
+			return fmt.Errorf("a terminal takes no url: the server gives it one when its output starts")
+		}
 	case "read":
 		if len(a) != 2 && (len(a) != 4 || a[2] != "to") {
 			return fmt.Errorf("read USER ROOM [to TEXT]")

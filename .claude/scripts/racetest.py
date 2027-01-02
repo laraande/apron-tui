@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Runs every Go test with the race detector, internal/ui's in parts side by
-side (make check).
+side (make check), or only the parts named (CI).
+
+Usage: racetest.py [<part> ...]
+Part 0 is every package but internal/ui; 1 and up are internal/ui's parts, in
+the order of ui_flags. With none named, all run. CI's test job (ci.yml) spreads
+them over several runners for each Linux system (on macOS one runs them all): in
+one go, internal/ui's tests passed 20 minutes there (2027-01-01).
 
 internal/ui's tests run one after another, and with -race they took about 400 s
 where no other package took 180 (2026-12-30). So go test runs once for the other
@@ -21,8 +27,8 @@ smaller machine, but at least two. The output of each comes when it ends, and
 the last line names those that failed. A run that is stopped (Ctrl+C, SIGTERM,
 SIGHUP), or that can't print, stops them.
 
-Exit 0 when all passed, 1 when a test failed or go could not list the
-packages, 2 on a usage error, 130 when stopped. Standard library only.
+Exit 0 when all passed, 1 when a test failed, go could not list the packages or
+a part has none, 2 on a usage error, 130 when stopped. Standard library only.
 """
 
 import concurrent.futures
@@ -35,7 +41,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import hooktest
 
-GO_TEST = ["go", "test", "-race", "-timeout=11m"]
+# The limit is for each package's tests, so for each of internal/ui's parts: CI's
+# runners take several times as long as a Mac, and ci.yml's test job has a limit
+# above it.
+GO_TEST = ["go", "test", "-race", "-timeout=20m"]
 UI = "/internal/ui"
 # Endings of test names, balanced by time: measured 2026-12-30 with -race,
 # TestViewPiecesBound took 103 s and TestCommandLogAnswerBounded 49, the names
@@ -66,12 +75,21 @@ def packages():
     return r.stdout.decode().split(), ""
 
 
-def commands(pkgs):
-    """(name, argv) of each go test to run."""
+def commands(pkgs, parts=()):
+    """(name, argv) of each go test to run: of the parts named, or of all."""
     ui = [p for p in pkgs if p.endswith(UI)]
     others = [p for p in pkgs if p not in ui]
-    out = [("the other packages", GO_TEST + others)] if others else []
-    return out + [("internal/ui %s '%s'" % tuple(f), GO_TEST + f + ui) for f in ui_flags()]
+    out = [("the other packages", GO_TEST + others) if others else None]
+    out += [("internal/ui %s '%s'" % tuple(f), GO_TEST + f + ui) for f in ui_flags()]
+    return [c for n, c in enumerate(out) if c and (not parts or n in parts)]
+
+
+def part_numbers(args):
+    """The parts that args name, or None when one is no part or comes twice."""
+    known = [str(n) for n in range(len(UI_PARTS) + 2)]
+    if len(set(args)) < len(args) or not set(args) <= set(known):
+        return None
+    return [int(a) for a in args]
 
 
 def run_one(name, argv, running):
@@ -91,13 +109,16 @@ def run_one(name, argv, running):
 
 
 def main(argv):
-    if len(argv) > 1:
-        print("usage: racetest.py", file=sys.stderr)
+    parts = part_numbers(argv[1:])
+    if parts is None:
+        print("usage: racetest.py [<part> ...]  (0 to %d, each once)" % (len(UI_PARTS) + 1), file=sys.stderr)
         return 2
     os.environ["TZ"] = "UTC"
     pkgs, why = packages()
     if not why and not any(p.endswith(UI) for p in pkgs):
         why = "no internal/ui among the packages"
+    if not why and 0 in parts and all(p.endswith(UI) for p in pkgs):
+        why = "no package but internal/ui"
     if why:
         print("FAIL: race tests: %s" % why, flush=True)
         return 1
@@ -106,7 +127,7 @@ def main(argv):
     running = hooktest.Files()
     pool = concurrent.futures.ThreadPoolExecutor(jobs())
     try:
-        for done in concurrent.futures.as_completed([pool.submit(run_one, n, a, running) for n, a in commands(pkgs)]):
+        for done in concurrent.futures.as_completed([pool.submit(run_one, n, a, running) for n, a in commands(pkgs, parts)]):
             name, code, out, took = done.result()
             if code:
                 failed.append(name)

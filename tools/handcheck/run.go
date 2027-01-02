@@ -63,7 +63,7 @@ type runner struct {
 	meKind    string
 	meID      string
 
-	secrets    []string // every sign-in code and token (a shared file's write token too) the run handled: never published
+	secrets    []string // every sign-in code and token (the write token of a shared file or a terminal embed too) the run handled: never published
 	serverRepo string
 }
 
@@ -394,6 +394,8 @@ func (r *runner) do(s step) error {
 		return r.doPost(s.args)
 	case "share":
 		return r.doShare(s.args)
+	case "embed":
+		return r.doEmbed(s.args)
 	case "read":
 		return r.doRead(s.args)
 	case "cursor":
@@ -734,6 +736,27 @@ func (r *runner) doShare(a []string) error {
 		content = nil
 	}
 	return act.share(id, a[2], mediaType, content)
+}
+
+// doEmbed posts an embed of any kind but a file's or an append's, as a user
+// or as me. Nothing writes to it: a terminal stays waiting for its output.
+func (r *runner) doEmbed(a []string) error {
+	act, id, err := r.poster(a[0], a[1])
+	if err != nil {
+		return err
+	}
+	embed := map[string]any{"kind": a[2]}
+	if a[3] != "" {
+		embed["title"] = a[3]
+	}
+	if len(a) == 6 { // url ADDRESS
+		embed["url"] = a[5]
+	}
+	u, err := act.embed(id, embed)
+	if err == nil && u == nil && a[2] == "terminal" {
+		return fmt.Errorf("%s: the server gave no write_url for the terminal", a[0])
+	}
+	return err
 }
 
 // doPost posts as a user or as me, the text ending in a link to another

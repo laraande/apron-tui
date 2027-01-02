@@ -36,8 +36,8 @@ jobs:
   # docs-coupled.txt gives the commands of the tests that read it) runs the
   # docs job alone; everything else runs test, lint, hooktest, vulncheck and
   # build. The ruleset requires ci-ok, which passes when every job of the
-  # chosen path passed: a matrix job skipped by its `if` reports its
-  # unexpanded name (`test (${{ matrix.os }})`), so the named jobs cannot be
+  # chosen path passed: a matrix job skipped by its `if` reports its name
+  # unexpanded, with `${{ matrix.os }}` in it, so the named jobs cannot be
   # required.
   changes:
     runs-on: ubuntu-latest
@@ -164,7 +164,7 @@ jobs:
           done
 
   test:
-    name: test (${{ matrix.os }})
+    name: test (${{ matrix.os }}${{ matrix.parts && format(', race {0}', matrix.parts) || '' }})
     needs: changes
     # A failed changes job leaves docs_only empty: test anyway (ci-ok
     # fails on the changes job itself).
@@ -178,13 +178,19 @@ jobs:
         # marks the whole run as failed. macOS runs nightly and by hand
         # instead; the local `go test -race` before each PR runs on a Mac
         # (CLAUDE.md).
-        os: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && fromJSON('["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest"]') || fromJSON('["ubuntu-latest", "ubuntu-24.04-arm"]') }}
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+        # The parts of racetest.py that the job runs with -race; none on a
+        # pull request. Together the Linux jobs run each part once
+        # (test_racetest.py checks it). macOS runners are few, so one runs all.
+        parts: ${{ github.event_name == 'pull_request' && fromJSON('[""]') || fromJSON('["0", "1 2", "3 4 5"]') }}
+        include: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && fromJSON('[{"os":"macos-latest","parts":"0 1 2 3 4 5"}]') || fromJSON('[]') }}
     runs-on: ${{ matrix.os }}
-    # Above go test's -timeout below, which starts with each package's tests,
-    # so that Go normally stops a hung test first and prints where it hung.
-    # With -race the job takes up to 20 minutes on Linux and 26 on macOS; on
-    # a pull request, under 4.
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 45 }}
+    # Above go test's -timeout (below; with -race, in racetest.py), which
+    # starts with each package's tests, so that Go normally stops a hung test
+    # first and prints where it hung. Not always on macOS: its one job runs six
+    # go test commands two at a time, so hung tests in several of them can
+    # reach this limit. On a pull request the job takes under 4 minutes.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 60 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -193,28 +199,39 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      # gofmt, tidy and vet run once for each system: in the job without
+      # parts, or with part 0.
       - name: gofmt
+        if: matrix.parts == '' || startsWith(matrix.parts, '0')
         run: |
           unformatted=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
           if [ -n "$unformatted" ]; then echo "Not gofmt'ed:"; echo "$unformatted"; exit 1; fi
       - name: go mod tidy
+        if: matrix.parts == '' || startsWith(matrix.parts, '0')
         run: |
           go mod tidy
           if [ -n "$(git status --porcelain go.mod go.sum)" ]; then
             echo "go mod tidy changed go.mod/go.sum:"; git status --porcelain go.mod go.sum; git diff go.mod go.sum; exit 1
           fi
-      - run: go vet ./...
-      - name: go test (with -race except on a pull request)
+      - name: go vet
+        if: matrix.parts == '' || startsWith(matrix.parts, '0')
+        run: go vet ./...
+      - name: go test (without -race, on a pull request)
         # A pull request runs every test without the race detector, which
         # makes the run several times longer (internal/ui and internal/client
         # took over 6 minutes each with it). Pushes to main, the nightly run
         # and a hand-started run use it. So does `make check`, but only on
         # the machine it runs on: a race that shows only on Linux is found
         # by main's run, or by a hand-started run of the branch.
-        # Go stops a package's tests after 10 minutes by default. With -race,
-        # internal/client takes 6 to 9.5 on most runners and was stopped at
-        # 10 on a slow one (#683).
-        run: go test ${{ github.event_name != 'pull_request' && '-race' || '' }} -timeout=20m ./...
+        if: matrix.parts == ''
+        run: go test -timeout=20m ./...
+      - name: go test -race, the job's parts
+        # racetest.py gives each package's tests 20 minutes, where Go's default
+        # is 10: internal/client takes 6 to 9.5 on most runners and was stopped
+        # at 10 on a slow one (#683). internal/ui in one go passed 20 on
+        # 2027-01-01, so on Linux its parts run on two runners.
+        if: matrix.parts != ''
+        run: python3 -I -B .claude/scripts/racetest.py ${{ matrix.parts }}
 
   lint:
     needs: changes

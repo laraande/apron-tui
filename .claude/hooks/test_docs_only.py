@@ -6,6 +6,7 @@ real docs-coupled.txt) on it. The mark-ready cases put fake `make` and
 `go` first on PATH and check which of them it ran.
 """
 
+import json
 import os
 import re
 import shlex
@@ -350,6 +351,15 @@ class JobTimeLimitTest(unittest.TestCase):
         jobs = workflow_jobs("ci.yml")
         go = int(re.search(r"^        run: go test .*-timeout=(\d+)m ", jobs["test"], re.M).group(1))
         self.assertGreaterEqual(min(self.limits(jobs["test"]), default=0), go + 10)
+        # With -race (not on a pull request: the second limit), racetest.py
+        # runs two or more go test commands at a time, and a part may start only
+        # after the ones before it were stopped at their limit. Only the Linux
+        # jobs: the macOS one runs every part, and its rounds fill the limit.
+        m = re.search(r"^        parts: .* \|\| fromJSON\('(\[.*\])'\) \}\}$", jobs["test"], re.M)
+        rounds = (max(len(p.split()) for p in json.loads(m.group(1))) + 1) // 2
+        self.assertIn("timeout-minutes: ${{ github.event_name == 'pull_request' && ", jobs["test"])
+        race = int(re.search(r'"-timeout=(\d+)m"', read(os.path.join(REPO, ".claude", "scripts", "racetest.py"))).group(1))
+        self.assertGreaterEqual(self.limits(jobs["test"])[1], rounds * race + 10)
         self.assertGreaterEqual(min(self.limits(jobs["docs"]), default=0), 10 + 5)
 
     def test_reading_a_limit(self):
