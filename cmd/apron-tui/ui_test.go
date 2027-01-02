@@ -391,6 +391,23 @@ func TestUIOptions(t *testing.T) {
 		{"notify = [\"osc9\", \"osc777\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Banner: ui.BannerOptions{Forced: notify.OSC777}}},
 		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "rex"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777}}},
 		{"notify = [\"desktop\", \"osc9\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "Apple_Terminal"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Forced: notify.OSC9, NoAsk: true}}},
+		// M4.5b, C12: $TMUX set wraps the banners; empty, as unset, not.
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "tmux", "TERM": "tmux-256color", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Tmux: true}}},
+		{"notify = [\"osc777\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM": "screen", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Forced: notify.OSC777, Tmux: true}}},
+		// B9: a terminal known by TERM_PROGRAM that was started from tmux only
+		// inherited $TMUX, unless TERM is tmux's or screen's.
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "rex", "TERM": "xterm-256color", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777}}},
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "ghostty", "TERM": "xterm-ghostty", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777}}},
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "WezTerm", "TERM": "xterm-256color", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777}}},
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "iTerm.app", "TERM": "xterm-256color", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC9}}},
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "rex", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777}}},
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "rex", "TERM": "tmux-256color", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777, Tmux: true}}},
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "rex", "TERM": "screen-256color", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777, Tmux: true}}},
+		// Kitty and foot set no TERM_PROGRAM; Apple's is not one known by it.
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM": "xterm-kitty", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC99, Tmux: true}}},
+		{"notify = [\"desktop\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM": "foot", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Desktop: true, Env: notify.OSC777, Tmux: true}}},
+		{"notify = [\"osc9\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TERM_PROGRAM": "Apple_Terminal", "TERM": "xterm-256color", "TMUX": "/tmp/tmux-1000/default,1,0"}, ui.Options{Banner: ui.BannerOptions{Forced: notify.OSC9, NoAsk: true, Tmux: true}}},
+		{"notify = [\"osc9\"]\n", map[string]string{"LANG": "en_US.UTF-8", "TMUX": ""}, ui.Options{Banner: ui.BannerOptions{Forced: notify.OSC9}}},
 		// notify_about (as the web client's "Notify me about").
 		{"notify_about = [\"joined\", \"mentions\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Status: true, NotifyAbout: client.WhyJoined | client.WhyMention}},
 		{"notify = [\"bell\", \"osc9\"]\n", map[string]string{"LANG": "en_US.UTF-8"}, ui.Options{Bell: true, Banner: ui.BannerOptions{Forced: notify.OSC9}}},

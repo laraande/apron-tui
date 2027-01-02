@@ -112,8 +112,7 @@ type compRow struct {
 
 // compCommands are the rows of `/`: one for each slash command of a
 // working row of the binding table that apron-tui runs itself, in the
-// help's order, each with the help's text (B2). /members does not work,
-// and /notify has no row (M4).
+// help's order, each with the help's text (B2). /members does not work.
 func compCommands() []compRow {
 	var out []compRow
 	for _, r := range bindings {

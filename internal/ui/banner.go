@@ -32,6 +32,9 @@ type BannerOptions struct {
 	Env notify.Protocol
 	// NoAsk: the terminal is not asked for its name.
 	NoAsk bool
+	// Tmux: apron-tui runs in tmux (notify.InTmux), so banners are wrapped
+	// for it to pass them on (slice M4.5b).
+	Tmux bool
 }
 
 const (
@@ -131,10 +134,21 @@ func (m *Shell) bannerEvent(i int, ev client.Notify) {
 	if why == 0 || !m.banners.limiter.Allow(strconv.Itoa(i)+"\x00"+ev.RoomID, now) {
 		return
 	}
-	m.banners.sent++
+	m.writeBanner(p, m.bannerTitle(i, ev.RoomID), m.bannerBody(i, ev, why))
+}
+
+// writeBanner adds a banner to what this update owes the terminal, wrapped
+// for tmux where it is there (slice M4.5b). Every banner goes through here,
+// a message's and the test's.
+func (m *Shell) writeBanner(p notify.Protocol, title, body string) {
 	// The id tells OSC 99 banners apart, over runs too.
-	id := "apron-tui-" + strconv.FormatInt(now.UnixNano(), 36)
-	m.banners.owed += notify.Banner(p, m.bannerTitle(i, ev.RoomID), m.bannerBody(i, ev, why), id)
+	id := "apron-tui-" + strconv.FormatInt(m.clock().UnixNano(), 36)
+	s := notify.Banner(p, title, body, id)
+	if m.opts.Banner.Tmux {
+		s = notify.TmuxPassthrough(s)
+	}
+	m.banners.sent++
+	m.banners.owed += s
 }
 
 // banner is what this update owes to the terminal, if anything.

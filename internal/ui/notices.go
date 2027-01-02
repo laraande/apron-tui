@@ -183,11 +183,12 @@ func (m *Shell) linkAnswer(i int, msg proto.Message) bool {
 // barNote is the notice the status bar shows (B6, B7): the current
 // server's within its minute, in the input, selection and ROOMS modes
 // with no menu open; nil otherwise, and while a status-bar result
-// (Shell.notice) or the held hint covers it. The minute runs on under
+// (Shell.notice), the test's countdown or result (M4.5b, B4) or the held
+// hint covers it. The minute runs on under
 // what covers it.
 func (m *Shell) barNote(top mode) *barNote {
 	s := m.current()
-	if s == nil || s.latest == nil || m.clock().Sub(s.latest.at) >= noteFor || m.notice != nil || m.menuOpen() {
+	if s == nil || s.latest == nil || m.clock().Sub(s.latest.at) >= noteFor || m.notice != nil || m.test.state != testNone || m.menuOpen() {
 		return nil
 	}
 	switch top {

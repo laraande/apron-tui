@@ -448,7 +448,8 @@ func uiOptions(env uiEnv, dir string, cfg config.Config) ui.Options {
 // and "osc9" force one, the first of them before the other.
 func bannerOptions(getenv func(string) string, outputs []string) ui.BannerOptions {
 	b := ui.BannerOptions{Desktop: slices.Contains(outputs, "desktop"),
-		Env: notify.EnvProtocol(getenv), NoAsk: !notify.MayAsk(getenv)}
+		Env: notify.EnvProtocol(getenv), NoAsk: !notify.MayAsk(getenv),
+		Tmux: notify.InTmux(getenv)}
 	switch {
 	case slices.Contains(outputs, "osc777"):
 		b.Forced = notify.OSC777

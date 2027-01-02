@@ -778,6 +778,13 @@ type Shell struct {
 	// closedAt's wait (M4.1a1, B20).
 	cameSel itemKey
 	cameAt  time.Time
+	// focusBackAt is when focus last came back: a FocusIn, an input while it
+	// was out, or the return of an editor or a sign-in (M4.5b, B6).
+	focusBackAt time.Time
+	// test is /notify test's countdown or result (notifytest.go); resultSeen
+	// that the bar showed the result when the key now handled came.
+	test       notifyTest
+	resultSeen bool
 	// handovers: how many editors and sign-ins were started whose return
 	// was not handled yet (a fast double e queues two editors, which run
 	// one after the other); above 0, nothing is handed to the sessions'
@@ -1152,7 +1159,10 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		m.wheelHeld = false // M3.12e2, B15
 		m.inputs++
 		away := !m.inMessages()
+		// M4.5b, B6: before the key ends a notice over the result.
+		m.resultSeen = m.resultShown()
 		cmd := m.key(msg)
+		m.resultSeen = false
 		if away && m.inMessages() && m.isReturn(msg.String()) {
 			// M4.1e2, B10: held down, it opens no menu there.
 			m.goEnter = m.clock()
@@ -1164,6 +1174,10 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 			m.inputs++ // M4.1c, B6
 			if mo := msg.(tea.MouseMsg).Mouse(); mo.Button != tea.MouseLeft || m.tapTarget(mo.X, mo.Y).region != "refusal" {
 				// But for a press on a refusal's box, as its keys.
+				// M4.5b, B6: not as it brings focus back, nor just after.
+				if m.resultShown() && !m.within(m.focusBackAt, time.Second) {
+					m.endTest()
+				}
 				m.inputAfterLink("") // M3.10a3, B11
 			}
 			m.goEnter = time.Time{}    // M3.10a3, B12
@@ -1177,6 +1191,9 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 	case browserEnded:
 		return m.browserFailed(msg)
 	case tea.PasteMsg:
+		if m.resultShown() {
+			m.endTest() // M4.5b, B6: as a key
+		}
 		m.inputs++                 // M4.1c, B6
 		m.inputAfterLink("")       // M3.10a3, B11
 		m.menuEnter = time.Time{}  // M4.1e2, B10: as another key
@@ -1255,6 +1272,8 @@ func (m *Shell) update(msg tea.Msg) tea.Cmd {
 		if msg.at.Equal(m.noteDue) {
 			m.noteDue = time.Time{} // Update asks for the next
 		}
+	case notifyTickMsg:
+		return m.notifyTicked(msg.n)
 	case muteTick:
 		if msg.at.Equal(m.muteAt) {
 			m.muteAt = time.Time{}

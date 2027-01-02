@@ -398,11 +398,10 @@ func TestOpenToReadWorks(t *testing.T) {
 	if len(m.draft) != 0 {
 		t.Errorf("/create: bar %q", noteText(m))
 	}
-	for _, line := range []string{"/notify"} {
-		joinLineRun(m, line)
-		if !strings.Contains(noteText(m), "comes with M4") {
-			t.Errorf("%q: bar %q", line, noteText(m))
-		}
+	// /notify is local (M4.5b, B2): alone it says /notify test.
+	joinLineRun(m, "/notify")
+	if noteText(m) != "/notify test" {
+		t.Errorf("/notify: bar %q", noteText(m))
 	}
 	m.draft = nil
 	joinLineRun(m, "/help")

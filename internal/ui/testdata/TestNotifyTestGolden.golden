@@ -1,0 +1,78 @@
+[1mExample Chat[m            [2m│[m [2m─────────────────────────────────[m[1m Today [m[2m──────────────────────────────────[m
+[2mchat.example[m            [2m│[m [1;31mbob[m  [2m08:00[m                                                                
+[7m1 [m[7m#general[m[7m             [m [2m│[m [2m▏ [mmessage a                                                               
+[2m2 [m#ops                  [2m│[m                                                                           
+                        [2m│[m [1;33mcarol[m  [2m08:01[m                                                              
+[1mhome.example:8443/ws[m    [2m│[m [2m▏ [mmessage b                                                               
+[2msigned out[m              [2m│[m                                                                           
+                        [2m│[m [1;31mbob[m  [2m08:02[m                                                                
+                        [2m│[m [2m▏ [mmessage c                                                               
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[1m› [m                                                                                                  
+[1;44;30m WRITE [m test in 5 s: switch to another app          [2mEsc messages · Ctrl+O rooms · /mouse select text[m
+-- cursor 2,10
+[1mExample Chat[m            [2m│[m [2m─────────────────────────────────[m[1m Today [m[2m──────────────────────────────────[m
+[2mchat.example[m            [2m│[m [1;31mbob[m  [2m08:00[m                                                                
+[7m1 [m[7m#general[m[7m             [m [2m│[m [2m▏ [mmessage a                                                               
+[2m2 [m#ops                  [2m│[m                                                                           
+                        [2m│[m [1;33mcarol[m  [2m08:01[m                                                              
+[1mhome.example:8443/ws[m    [2m│[m [2m▏ [mmessage b                                                               
+[2msigned out[m              [2m│[m                                                                           
+                        [2m│[m [1;31mbob[m  [2m08:02[m                                                                
+                        [2m│[m [2m▏ [mmessage c                                                               
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[1m› [m                                                                                                  
+[1;44;30m WRITE [m test sent: banner (OSC 777) and bell        [2mEsc messages · Ctrl+O rooms · /mouse select text[m
+-- cursor 2,10
+[1mExample Chat[m            [2m│[m [2m─────────────────────────────────[m[1m Today [m[2m──────────────────────────────────[m
+[2mchat.example[m            [2m│[m [1;31mbob[m  [2m08:00[m                                                                
+[7m1 [m[7m#general[m[7m             [m [2m│[m [2m▏ [mmessage a                                                               
+[2m2 [m#ops                  [2m│[m                                                                           
+                        [2m│[m [1;33mcarol[m  [2m08:01[m                                                              
+[1mhome.example:8443/ws[m    [2m│[m [2m▏ [mmessage b                                                               
+[2msigned out[m              [2m│[m                                                                           
+                        [2m│[m [1;31mbob[m  [2m08:02[m                                                                
+                        [2m│[m [2m▏ [mmessage c                                                               
+[2m────────────────────────┴───────────────────────────────────────────────────────────────────────────[m
+[1m› [m                                                                                                  
+[1;44;30m WRITE [m [33mtest not sent: this terminal is not known; "osc777" or "osc9" in notify forces one[m          
+-- cursor 2,10
+[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+O rooms[m      
+[1;31mbob[m  [2m08:00[m                                  
+[2m▏ [mmessage a                                 
+                                            
+[1;33mcarol[m  [2m08:01[m                                
+[2m▏ [mmessage b                                 
+                                            
+[1;31mbob[m  [2m08:02[m                                  
+[2m▏ [mmessage c                                 
+[2m────────────────────────────────────────────[m
+[1m› [m                                          
+[1;44;30m WRITE [m test in 5 s: switch to another app  
+-- cursor 2,10
+[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+O rooms[m      
+[1;31mbob[m  [2m08:00[m                                  
+[2m▏ [mmessage a                                 
+                                            
+[1;33mcarol[m  [2m08:01[m                                
+[2m▏ [mmessage b                                 
+                                            
+[1;31mbob[m  [2m08:02[m                                  
+[2m▏ [mmessage c                                 
+[2m────────────────────────────────────────────[m
+[1m› [m                                          
+[1;44;30m WRITE [m test sent: banner (OSC 777) and bell
+-- cursor 2,10
+[1m#general[m[2m · [m[2mExample Chat[m[2m · Ctrl+O rooms[m      
+[1;31mbob[m  [2m08:00[m                                  
+[2m▏ [mmessage a                                 
+                                            
+[1;33mcarol[m  [2m08:01[m                                
+[2m▏ [mmessage b                                 
+                                            
+[1;31mbob[m  [2m08:02[m                                  
+[2m▏ [mmessage c                                 
+[2m────────────────────────────────────────────[m
+[1m› [m                                          
+[1;44;30m WRITE [m [33mtest not sent: terminal not known[m   
+-- cursor 2,10

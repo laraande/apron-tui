@@ -253,7 +253,7 @@ func TestCommandLineSendsNoMessage(t *testing.T) {
 
 // C7 (B6): which rows run with one Enter.
 func TestListEnterRunsOrChooses(t *testing.T) {
-	want := []string{"/keys", "/help", "/prefs", "/log", "/mouse", "/reconnect", "/refresh", "/unmute", "/read", "/read all"}
+	want := []string{"/keys", "/help", "/prefs", "/notify test", "/log", "/mouse", "/reconnect", "/refresh", "/unmute", "/read", "/read all"}
 	var got []string
 	for _, r := range compCommands() {
 		if r.atOnce {

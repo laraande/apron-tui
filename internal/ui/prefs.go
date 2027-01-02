@@ -608,6 +608,13 @@ func (m *Shell) bannerRow() (line, string) {
 		if o.Forced != notify.NoProtocol {
 			does = "notify forces it, in any terminal."
 		}
+		if o.Tmux {
+			// M4.5b, B10.
+			if o.Forced == notify.NoProtocol {
+				does = "Sent while you are away."
+			}
+			does += " tmux needs allow-passthrough all."
+		}
 		return line{glyph("on, "+p.String(), stPlain)}, does
 	case !o.Desktop:
 		return line{glyph("off", stWarn)}, `notify leaves out "desktop".`

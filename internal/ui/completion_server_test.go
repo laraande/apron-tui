@@ -202,13 +202,13 @@ func TestCompletionServerHiddenFollowsLocalRow(t *testing.T) {
 			}
 		}
 	}
-	// /upload is hidden by its local row, /notify as a name kept back.
+	// /upload and /notify are hidden by their local rows (M4.5b, B3).
 	if !hiddenCommand("upload ./a.png") {
 		t.Error("upload not hidden")
 	}
 	for _, w := range []string{"notify", "notify on"} {
-		if !hiddenCommand(w) || !keptBack("/"+strings.Fields(w)[0]) {
-			t.Errorf("%s not kept back", w)
+		if !hiddenCommand(w) || maySend("/"+strings.Fields(w)[0]) {
+			t.Errorf("%s not hidden", w)
 		}
 	}
 }
@@ -239,7 +239,7 @@ func TestCompletionServerEntries(t *testing.T) {
 		t.Error("the popup closed on a refused row")
 	}
 	// A plain row inserts, and its hint and description are one line.
-	typeFresh(m, "/no")
+	typeFresh(m, "/note") // "/no" is also /notify test's start (M4.5b)
 	_, rows, _ := m.compState()
 	if len(rows) != 1 || rows[0].hint != "a b c" || rows[0].desc != "line one line two" {
 		t.Errorf("rows %+v", rows)
