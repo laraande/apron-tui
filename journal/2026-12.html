@@ -198,7 +198,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/759">#759</a></p><ul><li><b>Code review:</b> sixteen findings, all fixed: guide, design and notes text that named the letters or gave the old words, test gaps, comments, and one field nothing read any more.</li><li><b>Security review:</b> no findings.</li><li><b>Spec review:</b> no must-fix; two should-fix, both fixed: entries in NOTES.md that still named <code>R</code>.</li><li><b>Check against the plan&#39;s checklist:</b> five items with gaps in tests or docs, all filled.</li><li><b>Re-check of the fixes:</b> one, fixed: comments that still named the letters.</li><li><b>Second code review:</b> eleven findings, ten fixed.</li><li><b>Last re-check:</b> five findings, all low or minor, four fixed: a test that still pressed <code>M</code> and so checked nothing (it now chooses the move, and fails when the move is wrongly offered), two comments, and one exception missing in the guide…</li><li><b>Read by hand:</b> <code>docs/KEYS.md</code> lists <code>v</code> as built, and only what is still to move under &#34;What changes in M4.1&#34;.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/763">#763</a></p><ul><li><b>Checklist against the brief:</b> four items lacked a test case (a discard after the limits changed; a result for a message whose fate is unknown; a write that runs across a drop and ends after the next sign-in; a session closed for good).</li><li><b>Code review</b>, 10 findings:</li><li><b>Security review:</b> no findings.</li><li><b>Spec review</b>, 2 findings: a write has no limit on its whole time (a known gap, below); two fields did not say that a file&#39;s name is not safe to draw (fixed).</li><li><b>Re-check of those fixes</b>, 1 finding: the unchanged case, a message without a file sent to a session whose outbox is gone, had no test.</li><li><b>Second code review</b>, 11 findings:</li><li><b>Last re-check</b>, of the fixes to those, 2 findings, both wording: two texts said &#34;never&#34; and &#34;lost&#34; where a later slice or a rare order of calls could differ.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>83 runs: 78 passed, <span class="bad">2 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52658415209">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/52601418709">main</a>), 3 cancelled · median 3 min</dd>
+  <dt>CI</dt><dd>84 runs: 78 passed, <span class="bad">2 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52658415209">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/52601418709">main</a>), 4 cancelled · median 3 min</dd>
   <dt>CodeQL</dt><dd>82 runs: 82 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>5 runs: 5 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 1 h 12 min, longest 8 h 33 min (<a href="https://github.com/laraande/apron-tui/pull/742">#742</a>)</dd>
@@ -227,7 +227,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/741">#741</a></p><ul><li><b>Code review</b>, 8 findings, all fixed:</li><li><b>Security review</b>: no findings.</li><li><b>Re-check of the fixes</b>: no findings.</li><li><b>Second code review</b>, 5 findings, all fixed:</li><li><b>Last re-check</b>, 1 finding, fixed: a third test failed with that flag.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>120 runs: 106 passed, <span class="bad">2 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/52431186767">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/52372444291">fix/forced-kitty-graphics</a>), 12 cancelled · median 3 min</dd>
-  <dt>CodeQL</dt><dd>120 runs: 120 passed · median 2 min</dd>
+  <dt>CodeQL</dt><dd>121 runs: 121 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>24 runs: 24 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 48 min, longest 10 h 59 min (<a href="https://github.com/laraande/apron-tui/pull/705">#705</a>)</dd>
  </dl>
@@ -324,7 +324,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/645">#645</a></p><ul><li><b>Code review:</b> 8 findings, all fixed.</li><li><b>Security review:</b> no findings.</li><li><b>Spec review:</b> no must-fix or should-fix findings.</li><li><b>Checklist pass:</b> one gap, the same as the code review&#39;s older-page finding; fixed.</li><li><b>Re-check and second code review:</b> not needed, since the fixes changed only tests, docs and comments.</li><li><b>After the reviews:</b> one sentence in the guide on how <code>Ctrl+K</code> leads back was unclear, now fixed; <code>make check</code> ran again.</li><li><b>Rebase:</b> clean, no conflict.</li></ul>
   </details></dd>
   <dt>CI</dt><dd>63 runs: 50 passed, <span class="bad">4 failed</span> (test (ubuntu-latest), ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51680034729">main</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/51676969771">fix/quick-mutes-hand-check</a>, <a href="https://github.com/laraande/apron-tui/actions/runs/51652240516">main</a>; ci-ok on <a href="https://github.com/laraande/apron-tui/actions/runs/51634201190">main</a>), 9 cancelled · median 8 min</dd>
-  <dt>CodeQL</dt><dd>62 runs: 62 passed · median 2 min</dd>
+  <dt>CodeQL</dt><dd>63 runs: 63 passed · median 2 min</dd>
   <dt>Conformance</dt><dd>13 runs: 13 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 55 min, longest 10 h 23 min (<a href="https://github.com/laraande/apron-tui/pull/623">#623</a>)</dd>
  </dl>
@@ -720,9 +720,9 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/144">#144</a></p><ul><li><b>Security review</b>: one finding, fixed.</li><li><b>Code review</b> (<code>high</code>): 5 findings.</li><li><b>Re-check of the fixes</b>: no important findings; 5 nits.</li><li><b>Short review of the SHA check and the re-check&#39;s fixes</b>: no important findings; 3 nits, all fixed (the fixer is told a <code>fixed</code> SHA must be a <code>fixup! </code> commit, <code>--</code> after the SHA in <code>git log</code>, a NotebookEdit case in the scratch test).</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/145">#145</a></p><ul><li><b>Code review</b> (<code>high</code>), 6 findings:</li><li><b>Security review:</b> no findings.</li><li><b>Spec review:</b> no must-fix.</li><li><b>Re-check of the fixes:</b> two findings, both fixed.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>64 runs: 61 passed, 3 cancelled · median 2 min</dd>
-  <dt>CodeQL</dt><dd>63 runs: 63 passed · median 1 min</dd>
-  <dt>Conformance</dt><dd>8 runs: 7 passed, 1 cancelled · median 1 min</dd>
+  <dt>CI</dt><dd>65 runs: 62 passed, 3 cancelled · median 2 min</dd>
+  <dt>CodeQL</dt><dd>64 runs: 64 passed · median 1 min</dd>
+  <dt>Conformance</dt><dd>7 runs: 6 passed, 1 cancelled · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 5 min, longest 15 h 53 min (<a href="https://github.com/laraande/apron-tui/pull/118">#118</a>)</dd>
  </dl>
 </article>
@@ -783,7 +783,7 @@ td.miss{padding:5px 8px}
    <p><a href="https://github.com/laraande/apron-tui/pull/98">#98</a></p><ul><li><b>Code review</b> (<code>/code-review high</code>): 1 bug, 2 nits, all fixed.</li><li><b>Security review</b>: no findings.</li></ul>
    <p><a href="https://github.com/laraande/apron-tui/pull/99">#99</a></p><ul><li><b>Code review</b> (<code>/code-review</code> high): 4 important, 3 nits, all fixed:</li><li><b>Security review</b> (<code>/security-review</code>): no High or Medium; 3 Low, all fixed:</li><li><b>Re-check of the fixes</b>: everything above addressed.</li></ul>
   </details></dd>
-  <dt>CI</dt><dd>67 runs: 62 passed, 5 cancelled · median 2 min</dd>
+  <dt>CI</dt><dd>66 runs: 61 passed, 5 cancelled · median 2 min</dd>
   <dt>CodeQL</dt><dd>65 runs: 65 passed · median 1 min</dd>
   <dt>PRs</dt><dd>open to merge: median 36 min, longest 16 h 0 min (<a href="https://github.com/laraande/apron-tui/pull/80">#80</a>)</dd>
  </dl>
