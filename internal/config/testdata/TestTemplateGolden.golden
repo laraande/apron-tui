@@ -3,7 +3,8 @@
 # Every setting below is commented out, so it has its default.
 # To change one, remove the "# " before it and edit the value.
 # In apron-tui, F2 shows each setting in effect; e there edits
-# this file, and r applies it.
+# this file and applies it when the editor exits, and r applies
+# an edit made somewhere else.
 #
 # Each setting, explained:
 # https://github.com/laraande/apron-tui/blob/main/docs/CONFIGURATION.md#settings

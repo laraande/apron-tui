@@ -367,7 +367,8 @@ func (m *Shell) prefsRows(w int) []line {
 		}
 		lead := line{glyph("  "+col, stPlain)}
 		if slices.Contains(m.prefsApplied, name) {
-			// Changed by the last reload (decision 3A).
+			// Changed by the last apply (decision 3A), whose marks an r on
+			// the same file keeps.
 			lead = line{glyph(m.glyphs().applied, stApplied), glyph(col, stApplied)}
 		}
 		valW := max(w-lead.width(), 1)

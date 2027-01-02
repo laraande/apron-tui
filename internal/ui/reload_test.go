@@ -365,6 +365,178 @@ func TestPrefsReloadNothingChanged(t *testing.T) {
 	}
 }
 
+// r on the file that was just applied says when it was applied and what,
+// and keeps the marks: after e, and after r, however often it is pressed.
+func TestPrefsReloadAfterApplied(t *testing.T) {
+	for _, first := range []string{"e", "r"} {
+		t.Run(first, func(t *testing.T) {
+			reads := 0
+			m := prefsShell(reloadable(func() PrefsReload {
+				// The first read applies, at 09:55; the later ones, at
+				// 10:05 and 10:15, find the file as it was.
+				o := edited()
+				p := *o.Prefs
+				p.ReadAt = p.ReadAt.Add(time.Duration(reads) * 10 * time.Minute)
+				o.Prefs = &p
+				reads++
+				return PrefsReload{Opts: o, Same: reads > 1}
+			}), 100, 30)
+			fakeExec(m, nil, 5*time.Second)
+			keys(m, "f2")
+			run(m, keys(m, first))
+			if s := prose(m); !strings.Contains(s, "* Applied at 09:55: notify, ascii.") {
+				t.Fatalf("not applied first:\n%s", s)
+			}
+			for i := range 2 {
+				run(m, keys(m, "r"))
+				if reads != i+2 {
+					t.Fatalf("read %d times, want %d", reads, i+2)
+				}
+				s := prose(m)
+				if !strings.Contains(s, "* Already applied at 09:55: notify, ascii.") || strings.Contains(s, "nothing has changed") {
+					t.Errorf("r number %d:\n%s", i+1, s)
+				}
+				if !slices.Equal(m.prefsApplied, []string{"notify", "ascii"}) {
+					t.Errorf("r number %d: marked %q", i+1, m.prefsApplied)
+				}
+			}
+		})
+	}
+}
+
+// applies answers the first read with o, read at 09:55, each read in
+// between with then, and the later ones with the same file, read 10
+// minutes after the one before.
+func applies(o func() Options, then ...PrefsReload) Options {
+	reads := 0
+	return reloadable(func() PrefsReload {
+		n := o()
+		p := *n.Prefs
+		p.ReadAt = paneNow.Add(5*time.Minute + time.Duration(reads)*10*time.Minute)
+		n.Prefs = &p
+		i := reads
+		reads++
+		switch {
+		case i == 0:
+			return PrefsReload{Opts: n}
+		case i <= len(then):
+			return then[i-1]
+		}
+		return PrefsReload{Opts: n, Same: true}
+	})
+}
+
+// An e that created the starter file and applied a setting from it leaves
+// marks that r keeps (F2 of fix-preferences-r-after-e).
+func TestPrefsReloadAfterCreated(t *testing.T) {
+	o := applies(edited)
+	o.Prefs.Edit = func() (*exec.Cmd, bool, error) { return exec.Command("true"), true, nil }
+	m := prefsShell(o, 100, 30)
+	fakeExec(m, nil, 5*time.Second)
+	run(m, keys(m, "f2", "e"))
+	if s := prose(m); !strings.Contains(s, "* Created at 09:55 and applied: notify, ascii.") {
+		t.Fatalf("not created and applied:\n%s", s)
+	}
+	run(m, keys(m, "r"))
+	if s := prose(m); !strings.Contains(s, "* Already applied at 09:55: notify, ascii.") {
+		t.Errorf("no line:\n%s", s)
+	}
+	if !slices.Equal(m.prefsApplied, []string{"notify", "ascii"}) {
+		t.Errorf("marked %q", m.prefsApplied)
+	}
+}
+
+// With no marks showing, r on the file as it was says nothing has
+// changed: in an overlay opened again, after an answer that cleared them,
+// and after an e that applied nothing.
+func TestPrefsReloadSameWithoutMarks(t *testing.T) {
+	comments := edited()
+	for _, tc := range []struct {
+		name string
+		then []PrefsReload
+		keys []string
+		edit error  // of Edit: the editor did not start
+		exit error  // of the editor
+		says string // after keys, before the last r
+	}{
+		{name: "reopened", keys: []string{"esc", "f2"}},
+		{name: "notloaded", then: []PrefsReload{{Err: "line 2: expected a value"}}, keys: []string{"r"}, says: "Not applied"},
+		{name: "comments", then: []PrefsReload{{Opts: comments}}, keys: []string{"r"}, says: "no setting changed"},
+		{name: "editorfailed", keys: []string{"e"}, exit: errors.New("no terminal"), says: "Nothing applied"},
+		{name: "editornotstarted", keys: []string{"e"}, edit: errors.New("mkdir: permission denied"), says: "The editor did not run"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o := applies(edited, tc.then...)
+			o.Prefs.Edit = func() (*exec.Cmd, bool, error) { return exec.Command("true"), false, tc.edit }
+			m := prefsShell(o, 100, 30)
+			fakeExec(m, tc.exit, 5*time.Second)
+			run(m, keys(m, "f2", "r"))
+			if len(m.prefsApplied) == 0 {
+				t.Fatal("not applied first")
+			}
+			for _, k := range tc.keys {
+				run(m, keys(m, k))
+			}
+			if s := prose(m); !strings.Contains(s, tc.says) {
+				t.Fatalf("no %q:\n%s", tc.says, s)
+			}
+			run(m, keys(m, "r"))
+			s := prose(m)
+			if !strings.Contains(s, "nothing has changed.") || strings.Contains(s, "Already applied") {
+				t.Errorf("line:\n%s", s)
+			}
+			if m.prefsApplied != nil {
+				t.Errorf("marked %q", m.prefsApplied)
+			}
+		})
+	}
+}
+
+// An e that leaves the applied file as it was says nothing has changed,
+// without marks; one back within a second adds the hint (F4 of
+// fix-preferences-r-after-e).
+func TestPrefsEditAfterApplied(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		d     time.Duration
+		quick bool
+	}{{"slow", 5 * time.Second, false}, {"quick", 200 * time.Millisecond, true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := prefsShell(applies(edited), 100, 30)
+			fakeExec(m, nil, tc.d)
+			run(m, keys(m, "f2", "r"))
+			if len(m.prefsApplied) == 0 {
+				t.Fatal("not applied first")
+			}
+			run(m, keys(m, "e"))
+			s := prose(m)
+			if !strings.Contains(s, "nothing has changed.") || strings.Contains(s, "Already applied") {
+				t.Errorf("line:\n%s", s)
+			}
+			if got := strings.Contains(s, "returned at once"); got != tc.quick {
+				t.Errorf("hint %v:\n%s", got, s)
+			}
+			if m.prefsApplied != nil {
+				t.Errorf("marked %q", m.prefsApplied)
+			}
+		})
+	}
+}
+
+// The line on the phone's width, wrapped, with the marks of three
+// settings.
+func TestPrefsReloadAppliedGolden(t *testing.T) {
+	m := prefsShell(applies(func() Options {
+		p, o := samplePrefs()
+		p.Notify, p.IdleAfter, p.AutoPictures = []string{"status", "bell"}, 5*time.Minute, "download"
+		o.Bell, o.IdleAfter, o.AutoDownload = true, 5*time.Minute, true
+		return o
+	}), 44, 116)
+	run(m, keys(m, "f2", "r"))
+	run(m, keys(m, "r"))
+	golden.RequireEqual(t, screen(m))
+}
+
 // The unknown-keys notice names at most five.
 func TestUnknownKeys(t *testing.T) {
 	for _, tc := range []struct {
