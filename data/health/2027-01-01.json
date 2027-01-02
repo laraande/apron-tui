@@ -1,22 +1,22 @@
 {
  "date": "2027-01-01",
- "commit": "f2438811067dcc94101b3cdc5d62fdbdedf0e325",
+ "commit": "83e0573197c0c439414197930f4c01575238f28c",
  "lines": {
   "ci": 1622,
-  "docs": 85698,
+  "docs": 86041,
   "integration": 2461,
-  "production": 72815,
-  "testdata": 28926,
+  "production": 73002,
+  "testdata": 29012,
   "testinfra": 3288,
-  "tests": 212849,
+  "tests": 213621,
   "tooling": 23077,
   "website": 23847
  },
  "packages": [
   {
    "path": "internal/ui",
-   "code": 35346,
-   "tests": 107698
+   "code": 35515,
+   "tests": 108442
   },
   {
    "path": "internal/client",
@@ -30,8 +30,8 @@
   },
   {
    "path": "cmd/apron-tui",
-   "code": 3369,
-   "tests": 16542
+   "code": 3370,
+   "tests": 16555
   },
   {
    "path": "internal/store",
@@ -99,14 +99,14 @@
    "tests": 237
   },
   {
+   "path": "internal/notify",
+   "code": 164,
+   "tests": 271
+  },
+  {
    "path": "internal/out",
    "code": 156,
    "tests": 230
-  },
-  {
-   "path": "internal/notify",
-   "code": 147,
-   "tests": 256
   },
   {
    "path": "internal/safeopen",
@@ -146,7 +146,7 @@
    "internal/ui/previews.go:781,787"
   ]
  ],
- "funcs": 4281,
+ "funcs": 4294,
  "avg_cyclo": 5.34,
  "hot": [
   {
@@ -162,6 +162,12 @@
    "at": "internal/ui/select.go:334"
   },
   {
+   "score": 71,
+   "pkg": "ui",
+   "func": "(*Shell).key",
+   "at": "internal/ui/keymap.go:18"
+  },
+  {
    "score": 69,
    "pkg": "client",
    "func": "(*Session).sendCursors",
@@ -172,12 +178,6 @@
    "pkg": "client",
    "func": "buildPeopleIn",
    "at": "internal/client/people.go:446"
-  },
-  {
-   "score": 69,
-   "pkg": "ui",
-   "func": "(*Shell).key",
-   "at": "internal/ui/keymap.go:18"
   },
   {
    "score": 67,
@@ -195,7 +195,13 @@
    "score": 62,
    "pkg": "ui",
    "func": "measuredLayout",
-   "at": "internal/ui/input.go:962"
+   "at": "internal/ui/input.go:954"
+  },
+  {
+   "score": 62,
+   "pkg": "ui",
+   "func": "(*Shell).update",
+   "at": "internal/ui/shell.go:1134"
   },
   {
    "score": 60,
@@ -238,12 +244,6 @@
    "pkg": "client",
    "func": "(*loop).liveRoomUpdate",
    "at": "internal/client/live.go:362"
-  },
-  {
-   "score": 55,
-   "pkg": "ui",
-   "func": "(*Shell).update",
-   "at": "internal/ui/shell.go:1127"
   },
   {
    "score": 49,
@@ -315,7 +315,7 @@
    "score": 44,
    "pkg": "ui",
    "func": "(*Shell).compKey",
-   "at": "internal/ui/completion.go:650"
+   "at": "internal/ui/completion.go:649"
   },
   {
    "score": 43,
@@ -340,12 +340,12 @@
    "lines": 1433
   },
   {
-   "file": "internal/ui/input.go",
-   "lines": 1361
+   "file": "internal/ui/shell.go",
+   "lines": 1355
   },
   {
-   "file": "internal/ui/shell.go",
-   "lines": 1336
+   "file": "internal/ui/input.go",
+   "lines": 1353
   },
   {
    "file": "internal/ui/outbox.go",
