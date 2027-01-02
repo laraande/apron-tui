@@ -84,7 +84,8 @@ merged. This order, not the tables', is the build order:
 - **Members and release:** M4.1c, M4.1d1, M4.1d2, M4.2a5.
   Then, in the same lane, **Pictures:** M4.3a, M4.3a2, M4.3b.
   Then, in the same lane (the user, 2026-12-31), **Member list**, the lane's
-  next work: M4.4a1, M4.4a4, M4.4a5, M4.4a3, M4.4a6, M4.4a2, M4.4b1, M4.4b2.
+  next work: M4.4a1, M4.4a4, M4.4a5, M4.4a3, M4.4a6, M4.4a2, M4.4b1, M4.4b2,
+  M4.4c.
   Then **First release**: the release workflow with the first release
   candidate, and on in the order that "Next" gives at "The first release".
   The candidate waits for notifications too, in the other lane.
@@ -1052,6 +1053,7 @@ The mockup for all of them is `docs/mockups/m4.4-members.html`.
 | **M4.4a2** using the list | After a6. `/` finds a person; `Enter` or a second tap opens a menu: mention, copy the ID, remove from the room, which asks first; where the top line is drawn (under 60 columns, from 8 rows) a tap on the room's name in it opens the list. Decisions 3, 4 and 5 | extends item 9 | planned | |
 | **M4.4b1** `/topic` | After a2. `/topic` alone shows the room's topic, all of it, in a view of its own; `/topic -delete` clears it, which `/topic` alone did until then (a breaking change); `/topic <text>` sets it, as before | item 12 (the room's description) | planned | |
 | **M4.4b2** the topic on joining | After b1. When you join from this apron-tui, a line under the messages says so, with the number of people and at most three rows of the topic. Decision 6 | extends item 12 | planned | |
+| **M4.4c** `tail` says you are idle | After b2. `tail` sends `status {idle: 0}` once signed in, where the server has `status` (D§8.9), so that a `tail` left running does not show you as online. Found without a slice while M4.6 was planned (the user, 2027-01-01) | item 10 | planned | |
 
 ## Next
 
@@ -1144,7 +1146,8 @@ The mockup for all of them is `docs/mockups/m4.4-members.html`.
   size: it keeps the list, and the request went on to **a5** (the user,
   2027-01-01). a3 was split the same day, for its size: the cursor, the taps
   and the wheel went on to **a6**. They are built in the order a1, a4, a5, a3,
-  a6, a2, b1, b2.
+  a6, a2, b1, b2. **c**, `tail`'s idle status, was added after them on
+  2027-01-01 (the user).
 - **M4.5** Notifications on the desktop. A part of M4.x until its slices were
   agreed (the user, 2027-01-01). The mockup,
   `docs/mockups/m4.5-notifications.html`, has seven decisions, agreed the same
@@ -1517,7 +1520,7 @@ is open, for the M4.4, M4.6 and M4.x PRs; item 15 is owed by hand from M4.5:
    `docs/KEYS.md`]. (`/members`: M4.4a4 the list, done, #818; M4.4a5 asking
    for the people of a room not joined, done, #824; M4.4a3 the list on
    screen, #830; M4.4a6, a2)
-10. `tail` sends `status {idle: 0}` (D§8.9).
+10. `tail` sends `status {idle: 0}` (D§8.9). (M4.4c)
 11. Memory limits under load [S-M9, V-S-6]. (M4.6b, the limits of one live
     text; M4.6c, of all together; the rest: M4.x)
 12. Room descriptions (spec 4.2) in the view that `/topic` opens, no longer
