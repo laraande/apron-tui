@@ -250,6 +250,8 @@
 //   - offers.go: what the selected row offers, one list for the keys, the
 //     message menu and the status bar's selection hints.
 //   - msgmenu.go: the message menu that Enter opens on a message or notice.
+//   - menubox.go: the box of that menu and of a person's in the member list:
+//     its place, drawing and cells.
 //   - rowmenu.go: Enter on the rows that are no message: the retry it starts
 //     and what their menu holds.
 //   - waitrow.go: what waits behind another write: its holder, the words
