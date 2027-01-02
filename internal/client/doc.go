@@ -116,8 +116,8 @@
 //   - typing.go: the others who type, per room, and the Typing event.
 //   - typingsend.go: your own typing, as the server is told it.
 //   - members.go: the people of the one room the screen names (ShowMembers,
-//     MemberList): their sources, the order, the marks, and how often a
-//     change is told.
+//     MemberList): their sources, the ask for a room not joined, the order,
+//     the marks, and how often a change is told.
 //   - userstate.go: the status, roles and seen kept of users beside their
 //     names (users.go).
 //   - unread.go, view.go, bell.go, identity.go, users.go, mute.go,
