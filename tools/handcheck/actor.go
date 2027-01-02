@@ -324,6 +324,42 @@ func (a *actor) post(room, text string, mentions ...string) error {
 	return err
 }
 
+// embed posts a message with one embed and no text. The address the server
+// gives for the embed's content, if any (spec 4.8.3), is writeURL, else
+// nil. It is a credential: no error shows it, and the token of each one in
+// the answer is kept off published pages.
+func (a *actor) embed(room string, embed map[string]any) (writeURL *url.URL, err error) {
+	res, err := a.call("message", map[string]any{"room_id": room, "body": map[string]any{"text": "", "embeds": []any{embed}}})
+	if err != nil {
+		return nil, err
+	}
+	var r struct {
+		Embeds []struct {
+			WriteURL string `json:"write_url"`
+		} `json:"embeds"`
+	}
+	if err := json.Unmarshal(res, &r); err != nil {
+		return nil, fmt.Errorf("%s: message: %w", a.name, err)
+	}
+	for _, e := range r.Embeds {
+		if e.WriteURL == "" {
+			continue
+		}
+		u, err := url.Parse(e.WriteURL)
+		if err != nil {
+			return nil, fmt.Errorf("%s: the embed's write_url is not a URL", a.name)
+		}
+		if a.secret != nil {
+			a.secret(u.Path[strings.LastIndexByte(u.Path, '/')+1:])
+		}
+		writeURL = u
+	}
+	if len(r.Embeds) > 1 {
+		return nil, fmt.Errorf("%s: the server answered one embed with %d", a.name, len(r.Embeds))
+	}
+	return writeURL, nil
+}
+
 // share posts a message with one file (an upload embed, spec 4.8.4) and no
 // text, and writes content as the file; nil leaves it pending. The server
 // answers the write once the file is finished and the message sent again.
@@ -333,28 +369,12 @@ func (a *actor) share(room, title, mediaType string, content []byte) error {
 	if title != "" {
 		embed["title"] = title
 	}
-	res, err := a.call("message", map[string]any{"room_id": room, "body": map[string]any{"text": "", "embeds": []any{embed}}})
+	u, err := a.embed(room, embed)
 	if err != nil {
 		return err
 	}
-	var r struct {
-		Embeds []struct {
-			WriteURL string `json:"write_url"`
-		} `json:"embeds"`
-	}
-	if err := json.Unmarshal(res, &r); err != nil {
-		return fmt.Errorf("%s: message: %w", a.name, err)
-	}
-	if len(r.Embeds) != 1 || r.Embeds[0].WriteURL == "" {
+	if u == nil {
 		return fmt.Errorf("%s: the server gave no write_url for the file", a.name)
-	}
-	// write_url is a credential (spec 4.8.3): no error below shows it.
-	u, err := url.Parse(r.Embeds[0].WriteURL)
-	if err != nil {
-		return fmt.Errorf("%s: the file's write_url is not a URL", a.name)
-	}
-	if a.secret != nil {
-		a.secret(u.Path[strings.LastIndexByte(u.Path, '/')+1:])
 	}
 	if content == nil {
 		return nil
