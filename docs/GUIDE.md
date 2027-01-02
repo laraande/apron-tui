@@ -43,6 +43,7 @@ The other commands (`login`, `tail`, `check`, ...) are in
   - [Earlier messages and gaps](#earlier-messages-and-gaps)
   - [Long messages](#long-messages)
   - [Shared files](#shared-files)
+  - [Other cards](#other-cards)
   - [Image previews](#image-previews)
   - [The picture over the whole screen](#the-picture-over-the-whole-screen)
   - [Rooms named in text](#rooms-named-in-text)
@@ -1312,9 +1313,10 @@ folded: it shows its first 10 lines and a dim row `… 42 more lines · Enter`
 (ASCII `... 42 more lines - Enter`). The [quotes of linked
 messages](#the-quote-under-a-link-to-a-message) don't count towards the 30
 lines, and show under that row too. The rows of a [picture](#image-previews)
-you opened don't count either. The rows of a [shared file](#shared-files)'s
-card do, and they, embed labels and `(edited)` past those lines show once it
-is unfolded. In selection mode, `Unfold` is the first row of its
+you opened don't count either. The rows of a card do, a [shared
+file](#shared-files)'s or [another](#other-cards), and they, an `[append]` label
+and `(edited)` past those lines show once it is unfolded. In selection mode,
+`Unfold` is the first row of its
 [menu](#the-message-menu): press `Enter` twice, or tap it twice (header, text
 or marker row) and tap `Unfold` (a tap on its reply quote, its reactions row
 or a card's [`p` hint](#image-previews) keeps its own action). `Fold` is there
@@ -1366,9 +1368,59 @@ apron-tui fetches nothing for a card until you ask for its picture, with `p`,
 [Pictures that open by themselves](#pictures-that-open-by-themselves)).
 What it fetches then is the picture that
 the server names as the preview, which may be the shared file itself; a file
-without a preview is never fetched. Other embeds are shown by their kind and
-title, as `[image: cat.png]`, and so is a file in the one-line places: the
-status bar, the server's log, a command's answer and `tail`.
+without a preview is never fetched. In the one-line places (a link's quote, the
+status bar, the server's log, a command's answer and `tail`) a file is named by
+its kind and title, as `[upload: cat.png]`.
+
+### Other cards
+
+A web page, a poll, an image and whatever else a message carries that is no
+file is drawn as a card too, among the file cards, in the order of the
+message's embeds:
+
+```text
+▏ ▤ Deploys, last 24 h  status.chat.example  o: link
+▏   Twelve deploys, one rolled back
+▏ ▤ Lunch on Friday?  poll  vote.example  o: link
+▏ ▤ make test  terminal  o: link
+▏   Terminal output. Open it to watch.
+```
+
+The first row has, each after two blanks:
+
+- the title: the one it was sent with, else the one the server gives it, else
+  the name of its kind;
+- the name of its kind, such as `iframe` or `poll`, or `embed` where it has none
+  or one that is no plain word (ASCII letters, digits, `-` and `_`), so that it
+  can't pass for the host. It is left out where the title already says it, and
+  where the server gives the card a title or a description; a `terminal` and an
+  `actions` card keep it then;
+- the host of its address, read from the address itself and never from the
+  title (a name in other letters shows as `xn--…`, and a user name before the
+  host is not shown). A `terminal`, an `actions` card, and an address that
+  is no `http` or `https` one or whose host can't be read show none; `o` shows
+  the address;
+- `o: link`, where it has an address: select the message and press
+  [`o`](#the-links-of-a-message-o).
+
+A title or a kind's name over 64 cells is cut with `…`. A card that does not
+fit loses the kind's name first, then the title is cut to no fewer than 4
+cells, then `o: link` goes, then the host loses its port, and then it is cut at
+its start, `…` and its end, since the end says whose it is; where even that has
+no room, the title stands alone. In ASCII mode the card starts with `[card]`. A
+second, dim row is the description the server gives, else the site's name,
+unless it only repeats the title.
+
+`v` and `Read as plain text` wrap the card, without `o: link`, and show the
+second row up to 1024 cells. Where the first row does not fit there, the kind's
+name and the host are on a row of their own under the title, indented twice as
+far as the description, so that a description can't pass for the host. Nothing
+is fetched for such a card, and an `actions` card has no buttons: apron-tui
+sends none of its commands. A program's output is a card only for now. The kind
+`append`, a text still being written, is shown as `[append: title]`. In the
+one-line places (a link's quote, the status bar, the server's log, a command's
+answer and `tail`) each embed is its kind and title, as `[iframe: Deploys]`,
+and `y` copies no card.
 
 ### Image previews
 
@@ -1786,15 +1838,16 @@ nothing else. An Apron link has its address there, not its
 time (`Bob  Today 14:02`). Where `v` shows [the
 picture](#the-picture-over-the-whole-screen) first, `p` there shows this text.
 
-A [shared file](#shared-files)'s card is wrapped there instead of cut to a
-row, without `o: link`, since `o` does nothing in this view, and without a
-`p` hint, which the status bar has instead; `uploading…` stays. A name over 64
-cells and a description over 1024 are still cut.
+A card, a [shared file](#shared-files)'s or [another](#other-cards), is
+wrapped there instead of cut to a row, without `o: link`, since `o` does
+nothing in this view, and without a `p` hint, which the status bar has
+instead; `uploading…` stays. A name over 64 cells and a description over 1024
+are still cut.
 
 Characters that apron-tui removes from a message's text to keep your terminal
 safe show as placeholders in reverse video, `⟨U+202E⟩` and `⟨ESC⟩` (ASCII
 `<U+202E>`), so a message that hides something can be told; names, the reply
-quote, the file cards and the embed labels show without them.
+quote, the cards and an `[append]` label show without them.
 
 Under the message is who reacted, `🎉 bob, sam · 👀 carol`. It follows edits,
 deletes, reactions and renames while open, and keeps the last copy if the
@@ -1808,7 +1861,7 @@ about the room (a gap, earlier messages, a failure).
 
 In selection mode, `y` or `c` puts the selected message's or notice's text on
 your clipboard, as the pane draws it: without the author, the time, the reply
-quote, the file cards, the embed labels, `(edited)` or the reactions. A folded
+quote, the cards, an `[append]` label, `(edited)` or the reactions. A folded
 message is copied whole. Only the text's own line breaks count: a line the
 pane wraps is one line. An Apron link that the pane draws as a [short
 label](#apron-links) is copied as its address, and a room drawn by its
@@ -1946,16 +1999,18 @@ or a tap too. The host line of the selected link is in reverse video.
 It lists the web addresses in the message's text, also those in code, and each
 [`#room_id` drawn as a room](#rooms-named-in-text) (not one in code or in the
 quote above a reply), each once and in the order they are drawn, then the
-address of each shared file, with the file's name on the host line. A link that
-isn't a web address says `not a web link`, except an [Apron
+address of each [card](#shared-files), a shared file's or [another
+embed](#other-cards)'s, with its title, if it was given one, on the host line.
+A link that isn't a web address says `not a web link`, except an [Apron
 link](#apron-links), and one with a user name in it
 (`https://chat.example@evil.example/`) is marked `[suspicious link]`. In an
 address that isn't a web address, what your terminal can't draw as sent (flags,
 joined emoji, some Hindi or Thai letters) may show as `%F0%9F…`: it is copied
 that way too. Email addresses, the quoted message's links, files still
-uploading, a `www.` address used as another link's text and an address on the
-line that opens a code block are not listed. With nothing to list, the bar says
-`no links in this message`.
+uploading, the address of a text still being written (`[append]`), a `www.`
+address used as another link's text and an address on the line that opens a
+code block are not listed. With nothing to list, the bar says `no links in this
+message`.
 
 A `#room_id` is listed with the [Apron link](#apron-links) to the room as its
 address, the form `c` copies, without the server address's `?…`. Its host line

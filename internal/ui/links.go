@@ -49,7 +49,7 @@ type linksState struct {
 }
 
 // linkItem is one link, its address as drawn and copied (addressOf) and, for
-// a shared file's, its name (B5, B6).
+// an embed's, its name (B5, B6; M4.6a, B12).
 type linkItem struct {
 	link    sanitize.Link
 	address sanitize.Safe
@@ -108,9 +108,9 @@ func (m *Shell) openLinks() tea.Cmd {
 	return nil
 }
 
-// linksOf is the links of item it: the text's, in the order drawn, then
-// each shared file's address, once each; a file whose address the text has
-// keeps the text's place and gives it its name (B2 to B5).
+// linksOf is the links of item it: the text's, in the order drawn, then the
+// address of each embed with a card, once each; one whose address the text
+// has keeps the text's place and gives it its name (B2 to B5; M4.6a, B12).
 func (m *Shell) linksOf(it *item) []linkItem {
 	rm := m.renderMessage(m.panes[m.cur], it)
 	if rm.Deleted {
@@ -143,7 +143,7 @@ func (m *Shell) linksOf(it *item) []linkItem {
 		at[text] = len(list)
 		list = append(list, linkItem{link: f.Link, address: m.addressOf(f.Link)})
 	}
-	for _, f := range uploads(it.m.Body) {
+	for _, f := range addressed(it.m.Body) {
 		// N194: listed as sent, whatever its origin.
 		l, _ := f.link()
 		text := l.Text().String()
@@ -234,12 +234,15 @@ func (m *Shell) addressOf(l sanitize.Link) sanitize.Safe {
 	return sanitize.Block(b.String())
 }
 
-// uploads are a body's shared files that have an address; a pending upload
-// has none yet (B5).
-func uploads(b *proto.Body) []embed {
+// addressed are a body's embeds that have a card and an address; a pending
+// upload has none yet (B5), and an `append`'s, which lets anyone read the
+// text, is never listed (M4.6a, B12). A `terminal`'s lets anyone read its
+// output just so (§4.8.5), and is listed all the same: until terminals are
+// built it is a fallback card, which §3.5.2 gives a link.
+func addressed(b *proto.Body) []embed {
 	var out []embed
 	for _, e := range embeds(b) {
-		if _, ok := e.link(); ok && e.kind == "upload" {
+		if _, ok := e.link(); ok && e.hasCard() {
 			out = append(out, e)
 		}
 	}

@@ -187,18 +187,30 @@ func TestCardDescription(t *testing.T) {
 }
 
 // C7 (B7): cards and labels keep the embeds' order, after the text; an
-// edited message with a file shows no (edited), with labels only it does.
+// edited message with a file shows no (edited), with other embeds only it
+// does (M4.6a, B10): at the end of a card's last row where it fits, else on
+// a row of its own.
 func TestCardOrderAndEdited(t *testing.T) {
 	r := embedRec("the text",
 		upl("one", "https://f.example/1", nil),
 		map[string]any{"kind": "image", "title": "pic"},
+		map[string]any{"kind": "append"},
 		upl("two", "", nil))
 	r.log = r.id + 1
 	wantRows(t, "mixed", cardRows(t, Options{}, 100, r),
-		"▏ the text", "▏ ▤ one  o: link", "▏ [image: pic]", "▏ ▤ two  uploading…")
-	labels := embedRec("the text", map[string]any{"kind": "image", "title": "pic"})
-	labels.log = labels.id + 1
-	wantRows(t, "labels", cardRows(t, Options{}, 100, labels), "▏ the text", "▏ [image: pic] (edited)")
+		"▏ the text", "▏ ▤ one  o: link", "▏ ▤ pic  image", "▏ [append]", "▏ ▤ two  uploading…")
+	wantRows(t, "blank text", cardRows(t, Options{}, 100, embedRec(" \n", map[string]any{"kind": "image", "title": "pic"},
+		map[string]any{"kind": "append"})), "▏ ▤ pic  image", "▏ [append]")
+	other := embedRec("the text", map[string]any{"kind": "image", "title": "pic"})
+	other.log = other.id + 1
+	wantRows(t, "after a card", cardRows(t, Options{}, 100, other), "▏ the text", "▏ ▤ pic  image (edited)")
+	full := strings.Repeat("d", 200)
+	long := embedRec("the text", map[string]any{"kind": "image", "title": "pic", "og": map[string]any{"site_name": full}})
+	long.log = long.id + 1
+	rows := cardRows(t, Options{}, 100, long)
+	if len(rows) != 4 || rows[3] != "▏ (edited)" {
+		t.Errorf("where it does not fit: %q", rows)
+	}
 
 	// N29: a repeated kind takes its last value, for the card and for
 	// (edited) alike, whatever the type of the first.
@@ -455,21 +467,26 @@ func TestCardHostile(t *testing.T) {
 // a second draw of the same snapshot renders none again.
 func TestCardWorkBounds(t *testing.T) {
 	long := strings.Repeat("long words ", 5000)
-	e := upl(long, "https://f.example/"+long, og(map[string]any{"description": "about " + long, "video": map[string]any{"type": long}}))
-	m := paneShell(Options{}, 100, 30, embedRec("", e))
-	plainScreen(m)
-	p := m.panes[m.cur]
-	if len(p.bodies) != 1 {
-		t.Fatalf("%d bodies", len(p.bodies))
-	}
-	for k, b := range p.bodies {
-		if len(b.lines) != 2 {
-			t.Errorf("%d rows", len(b.lines))
-		}
-		first := &b.lines[0]
+	// M4.6a, C20: a card that is no file's too.
+	for _, e := range []map[string]any{
+		upl(long, "https://f.example/"+long, og(map[string]any{"description": "about " + long, "video": map[string]any{"type": long}})),
+		emb(long, long, "https://"+strings.Repeat("h.", 5000)+"example/"+long, og(map[string]any{"site_name": "about " + long})),
+	} {
+		m := paneShell(Options{}, 100, 30, embedRec("", e))
 		plainScreen(m)
-		if again := p.bodies[k]; &again.lines[0] != first {
-			t.Error("rendered again")
+		p := m.panes[m.cur]
+		if len(p.bodies) != 1 {
+			t.Fatalf("%d bodies", len(p.bodies))
+		}
+		for k, b := range p.bodies {
+			if len(b.lines) != 2 {
+				t.Errorf("%d rows", len(b.lines))
+			}
+			first := &b.lines[0]
+			plainScreen(m)
+			if again := p.bodies[k]; &again.lines[0] != first {
+				t.Error("rendered again")
+			}
 		}
 	}
 }
@@ -589,6 +606,9 @@ func FuzzReadEmbed(f *testing.F) {
 			}
 		}
 		c := e.card()
+		if e.kind != "upload" {
+			c = e.otherCard()
+		}
 		o := render.Options{Width: width % 200}
 		lines := render.Body(render.Message{Cards: []render.Card{c}}, o)
 		if len(lines) < 1 || len(lines) > 2 {
@@ -602,7 +622,7 @@ func FuzzReadEmbed(f *testing.F) {
 		if e.kind != "upload" {
 			return
 		}
-		listed := len(uploads(&proto.Body{Embeds: proto.Some([]jsontext.Value{raw})})) == 1
+		listed := len(addressed(&proto.Body{Embeds: proto.Some([]jsontext.Value{raw})})) == 1
 		row := render.Body(render.Message{Cards: []render.Card{c}}, render.Options{Width: 200})[0].Text()
 		if hint, pending := strings.HasSuffix(row, "  o: link"), strings.HasSuffix(row, "  uploading…"); hint != listed || pending == listed {
 			t.Fatalf("listed %v: %q", listed, row)

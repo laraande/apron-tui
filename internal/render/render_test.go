@@ -62,6 +62,7 @@ var goldenCases = []struct {
 	}}, []int{44, 100}},
 	{"cards-labels-notice", Message{Notice: true, Labels: []sanitize.Safe{sanitize.Ident("image: cat.png"), sanitize.Ident("embed")},
 		Cards: []Card{{Title: sanitize.Ident("a.bin"), After: 1}, {Title: sanitize.Ident("b.bin"), Pending: true, After: 2}}}, []int{40}},
+	{"cards-other", Message{Text: "cards for the rest", Cards: otherMockup}, []int{44, 72}},
 	{"notice", Message{Markdown: true, Notice: true, Text: "Maintenance at **22:30**, see https://status.example/ and `ops`"}, []int{40}},
 	{"hostile", Message{Markdown: true, Text: "12:04 alice  ship it\n" +
 		"↪ bob: a forged reply line\n" +

@@ -229,7 +229,8 @@ type paneBody struct {
 	// quotes are the linked messages the text draws with a label, the
 	// first three (M3.10m, B5).
 	quotes []quoteRef
-	// cards are the file cards' rows in lines (M3.12c2).
+	// cards are the rows in lines of every card, a file's or another embed's
+	// (M3.12c2; M4.6a, B15).
 	cards []render.CardSpan
 }
 
@@ -243,6 +244,7 @@ type bodyKey struct {
 	width    int
 	ascii    bool
 	noColor  bool
+	grapheme bool        // Shell.grapheme: cards' titles (standInTitle)
 	reply    store.LogID // the target's log_id; 0 for none held
 	replyDel bool
 	// replyAuthor is the quote's author as shown: a rename, or a name
@@ -652,7 +654,7 @@ const (
 	partDay                   // a day separator: a tap does nothing
 	partHeader                // the author and time
 	partQuote                 // a reply's ↪ quote line
-	partBody                  // the text, file cards, labels, "(edited)", link quotes
+	partBody                  // the text, cards, labels, "(edited)", link quotes
 	partReactions             // the reactions row
 	partNewer                 // "↓ N newer messages · G": acts as G
 	partLocal                 // a state row (states.go)
@@ -686,7 +688,10 @@ type paneLayout struct {
 	width int
 	day   string // today's date: the day separators name it
 	opts  Options
-	need  int // the rows it was asked for; -1 for a window (layoutAround)
+	// grapheme is Shell.grapheme, which the titles of cards depend on
+	// (standInTitle).
+	grapheme bool
+	need     int // the rows it was asked for; -1 for a window (layoutAround)
 	// start and end are the window: the items from start up to end.
 	start, end int
 	rows       []prow
@@ -700,7 +705,7 @@ type paneLayout struct {
 // latest items.
 func (m *Shell) fresh(c *paneLayout, p *paneData, w int) bool {
 	return c != nil && c.ref == m.cur && c.p == p && c.rev == p.rev && c.width == w &&
-		c.day == m.clock().In(m.zone()).Format(time.DateOnly) && c.opts == m.opts
+		c.day == m.clock().In(m.zone()).Format(time.DateOnly) && c.opts == m.opts && c.grapheme == m.grapheme
 }
 
 // layoutPane is the current room's pane, built from its latest view; nil
@@ -782,7 +787,7 @@ func (m *Shell) layoutAround(w, k, above, below int) *paneLayout {
 // before the first of them was made: a layout that runs across midnight then
 // counts as the old day's, and is made again (fresh).
 func (m *Shell) layoutItems(p *paneData, w, start, end int, newDay, head []bool, made [][]prow, now time.Time) *paneLayout {
-	c := &paneLayout{ref: m.cur, p: p, rev: p.rev, width: w, day: now.In(m.zone()).Format(time.DateOnly), opts: m.opts, start: start, end: end}
+	c := &paneLayout{ref: m.cur, p: p, rev: p.rev, width: w, day: now.In(m.zone()).Format(time.DateOnly), opts: m.opts, grapheme: m.grapheme, start: start, end: end}
 	m.lay = c
 	c.first, c.last = make([]int, len(p.items)), make([]int, len(p.items))
 	for k := range p.items {
@@ -1020,7 +1025,7 @@ func (m *Shell) body(p *paneData, it *item, w int) []render.Line {
 
 // bodyKey is what an item's body at width w depends on.
 func (m *Shell) bodyKey(p *paneData, it *item, w int) bodyKey {
-	key := bodyKey{log: it.log, deleted: it.row.Msg.Deleted, width: w, ascii: m.opts.ASCII, noColor: m.opts.NoColor}
+	key := bodyKey{log: it.log, deleted: it.row.Msg.Deleted, width: w, ascii: m.opts.ASCII, noColor: m.opts.NoColor, grapheme: m.grapheme}
 	if r := it.row.Reply; r != nil {
 		key.reply, key.replyDel = r.Log, r.Deleted
 		if it.target != nil {
@@ -1046,13 +1051,20 @@ func (m *Shell) bodyKey(p *paneData, it *item, w int) bodyKey {
 
 // renderMessage is what render needs of an item: the text and its format
 // (N76: markdown only for "markdown"), the reply target, "(edited)" (N7),
-// a tombstone, the notice style, and the embeds' labels and file cards.
+// a tombstone, the notice style, and the embeds' labels and cards.
 func (m *Shell) renderMessage(p *paneData, it *item) render.Message {
 	m.messageBuilds++
 	rm := render.Message{Notice: it.sys, Deleted: it.row.Msg.Deleted}
 	if it.notice || !rm.Deleted {
 		rm.Text, rm.Markdown = bodyText(it.m.Body)
 		rm.Labels, rm.Cards = embedRows(it.m.Body)
+		if !m.grapheme {
+			for i := range rm.Cards {
+				if c := &rm.Cards[i]; c.Other {
+					c.Title = standInTitle(c.Title)
+				}
+			}
+		}
 		rm.Mentions = m.textMentions(p, it)
 		rm.Edited = !it.notice && client.Edited(it.m)
 	}

@@ -82,8 +82,9 @@ func (m *Shell) foldShown(it *item, n int) int {
 // foldBody is the body rows the pane draws for an item at width w, and how
 // many body lines the marker row stands for (0: none hidden). The cached
 // body is sliced, never rendered again (B1).
-// N170: the lines past the tenth are hidden with all they hold, file
-// cards, embed labels and an `(edited)` line among them, and the marker counts them.
+// N170: the lines past the tenth are hidden with all they hold, cards,
+// an `append`'s label and an `(edited)` line among them, and the marker
+// counts them.
 func (m *Shell) foldBody(p *paneData, it *item, w int) ([]render.Line, int) {
 	lines := m.body(p, it, w)
 	n := m.foldShown(it, len(lines))

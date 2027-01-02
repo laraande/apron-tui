@@ -19,7 +19,7 @@ type Options struct {
 	// a lone \r as one rather than a line end (the view overlay, design
 	// §8.6; slice M2.4f2, brief docs/briefs/M2.4f2.md, B3, B4), also in a
 	// fenced code block's info string and in a URL drawn as text. The reply
-	// quote, the file cards and the embeds' labels do not show them.
+	// quote, the cards and the embeds' labels do not show them.
 	Placeholders bool
 	// Addresses, when not nil, takes each URL Body draws, but for one that is
 	// the text of a link with a target, and Addresses.Of then tells which of
@@ -80,6 +80,7 @@ type glyphs struct {
 	ellipsis   string // a reply quote cut to its line
 	alike      string // before a look-alike ID (design §4.3, V-S-3)
 	file       string // before a file card's title (design §8.10)
+	card       string // before the title of any other embed's card (M4.6a, B4)
 	cardSep    string // between a card's title and its media type
 	uploading  string // on the card of a file with no address yet
 }
@@ -97,6 +98,7 @@ var unicodeGlyphs = glyphs{
 	ellipsis:   "…",
 	alike:      "[≈]",
 	file:       "▤ ",
+	card:       "▤ ",
 	cardSep:    " · ",
 	uploading:  "uploading…",
 }
@@ -117,6 +119,7 @@ var asciiGlyphs = glyphs{
 	ellipsis:   "...",
 	alike:      "[~=]",
 	file:       "[file] ",
+	card:       "[card] ",
 	cardSep:    " - ",
 	uploading:  "uploading...",
 }

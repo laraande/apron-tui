@@ -118,7 +118,7 @@ func TestCopyOnlyText(t *testing.T) {
 	m, _ := copyShell(Options{}, 100, 30, adaRec, r)
 	keys(m, "up")
 	screen := plainScreen(m)
-	for _, w := range []string{"↪", "[image: cat]", "(edited)", "🎉"} {
+	for _, w := range []string{"↪", "▤ cat  image", "(edited)", "🎉"} {
 		if !strings.Contains(screen, w) {
 			t.Fatalf("the pane lacks %q:\n%s", w, screen)
 		}
