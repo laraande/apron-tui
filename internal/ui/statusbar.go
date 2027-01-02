@@ -79,7 +79,7 @@ func badgeStyle(top mode) style {
 		return badgeSwitch
 	case modeRooms:
 		return badgeRooms
-	case modePrefs, modeServer, modeView:
+	case modePrefs, modeServer, modeView, modeMembers:
 		// The panel's badge is on white as the Preferences' (slice
 		// M2.4e1, B3), and so is the view overlay's (slice M2.4f2, B9).
 		return badgePrefs
@@ -295,6 +295,8 @@ func (m *Shell) modeHints(top mode, note bool) []string {
 		return m.viewHints(g) // slices M2.4f2, B9 and M3.12e1, B8
 	case modeReact:
 		return m.reactHints(g)
+	case modeMembers:
+		return m.membersHints() // M4.4a3, B10
 	}
 	if top == modeInput && m.compShown() {
 		// The completion popup (slice M3.1c1, B13): the badge stays WRITE;
@@ -567,6 +569,9 @@ func (h barHint) width() int { return sanitize.Line(h.text).Width() }
 // gives way. On a picture in the view, where the server is fine
 // (serverFine), the forms that name the move and Enter (pictureNames;
 // M3.12e2, B17) may push out the guest mark, the name and then `live`.
+// In the member list, likewise, its keys may push out the guest mark and
+// the name, but not `Esc close` alone (M4.4a3, B10), nor what stands in
+// the keys' place while you are idle or away.
 func (m *Shell) barHints(top mode, left statusParts, hints []string) []barHint {
 	out := make([]barHint, len(hints))
 	for i, h := range hints {
@@ -579,6 +584,11 @@ func (m *Shell) barHints(top mode, left statusParts, hints []string) []barHint {
 	if serverFine(left) {
 		for i := range m.pictureNames(top, hints) {
 			out[i].push = len(left.items)
+		}
+	}
+	if top == modeMembers && serverFine(left) && slices.Equal(hints, m.membersHints()) {
+		for i := range len(out) - 1 {
+			out[i].push = len(left.items) - 1
 		}
 	}
 	return out

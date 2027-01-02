@@ -223,7 +223,8 @@ const anywhereTitle = "Anywhere"
 
 // anywhereNote is the dim note under the Anywhere group: which of its keys
 // need Esc first, out of a menu, the switcher, the input history or
-// another overlay (the help, the Preferences, the server panel, the view),
+// another overlay (the help, the Preferences, the server panel, the view,
+// the member list),
 // and the two more the view ignores (its agreed keys, slice M2.4f2 B8).
 func anywhereNote(ascii bool) string {
 	dash := "–"
@@ -355,7 +356,7 @@ func (m *Shell) helpRows(w int) []line {
 			// The Anywhere keys that a menu, the switcher, the input
 			// history and the other overlays ignore, or give another
 			// use (helpKey, menuKey, historyKey, switchKey, prefsKey,
-			// serverKey, viewKey): the help lists only what works
+			// serverKey, viewKey, membersKey): the help lists only what works
 			// (fix-help-keys-anywhere-screens).
 			for _, s := range wrapWords(anywhereNote(ascii), max(w-2, 1)) {
 				out = append(out, line{glyph("  "+s, stFaint)})

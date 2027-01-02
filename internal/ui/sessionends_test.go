@@ -110,6 +110,20 @@ func endsWaits() []endsWait {
 	ask := func(m *Shell) string { return fmt.Sprintf("asking %v, bar %q", m.roomAsk != nil, noteText(m)) }
 	gone := func(why string) string { return fmt.Sprintf("asking false, bar %q", "can't open #nope: "+why) }
 	return []endsWait{
+		// M4.4a3, B11: the member list.
+		{"member list", "the list open", 0, func(t *testing.T) *Shell {
+			m, _, _ := joinShell(Options{}, 100, 30)
+			hookMembers(m)
+			m.membersLine("/members", []string{"/members"})
+			if !m.membersOpen() {
+				t.Fatalf("not open: %q", noteText(m))
+			}
+			return m
+		}, func(m *Shell) string { return fmt.Sprintf("open %v", m.membersOpen()) }, endsWant("open true", map[string]string{
+			"signed out": "open false",
+			"closed":     "open false",
+			"replaced":   "open false",
+		})},
 		{"room ask", "ask about a room", 0, func(t *testing.T) *Shell {
 			m, _, _ := joinShell(Options{}, 100, 30)
 			takesAsks(m)

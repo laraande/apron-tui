@@ -170,6 +170,8 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		return m.viewKey(msg, k)
 	case modeReact:
 		return m.reactKey(msg, k)
+	case modeMembers:
+		return m.membersKey(msg, k)
 	}
 	if m.top() == modeSelection {
 		switch {
@@ -326,9 +328,10 @@ func (m *Shell) do(a action, k string, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		m.deleteKeyed(a, k)
 	case actCommandLine:
 		return m.openSlash(), true
-	case actSetReturn, actAddServer, actNick, actJoin, actRefresh, actCreate, actCreatePrivate, actThread, actLeave, actRename, actTopic, actInvite, actRemove, actUpload, actNotifyTest:
+	case actSetReturn, actAddServer, actNick, actJoin, actRefresh, actCreate, actCreatePrivate, actThread, actLeave, actRename, actTopic, actInvite, actRemove, actUpload, actNotifyTest, actMembers:
 		// A command (/set return, /add-server, /nick, /join, /refresh, /create,
-		// /create-private, /thread, /leave, /rename, /topic, /invite, /remove, /upload), run from the input
+		// /create-private, /thread, /leave, /rename, /topic, /invite, /remove, /upload,
+		// /members), run from the input
 		// (input.go).
 	case actComplete:
 		return m.compTab(), true
@@ -509,7 +512,8 @@ func (m *Shell) doRow(a action) (tea.Cmd, bool) {
 //     filter is cleared first; the Preferences (M2.2h1); the switcher, at once, also with text typed
 //     (agreed on the M2.2c mockup); the input history's popup, the draft
 //     as it was (M2.3e); the server panel (M2.4e1); confirm, as its no
-//     (slice M2.3c); the view overlay (M2.4f2);
+//     (slice M2.3c); the view overlay (M2.4f2); the
+//     member list (M4.4a3);
 //  2. otherwise cancel a reply, an edit or a thread's title and restore
 //     the draft (M3);
 //  3. otherwise, from the input, enter selection mode;
@@ -527,7 +531,7 @@ func (m *Shell) escape() {
 		} else {
 			m.pop()
 		}
-	case modeSwitch, modePrefs, modeHistory, modeServer, modeView:
+	case modeSwitch, modePrefs, modeHistory, modeServer, modeView, modeMembers:
 		m.pop()
 	case modeConfirm:
 		m.answer(false)

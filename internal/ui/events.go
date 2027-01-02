@@ -45,10 +45,10 @@ import (
 // waits for it. RoomsNamed adds to and renames the learned rooms
 // (roomtitles.go). RoomAsked is the outcome of Enter's ask about a room not
 // known (apronask.go), which settleAsk applies after the update.
-// An event without a case (CheckpointMoved, UserRemoved, RoomRestarted,
-// MemberList) changes nothing on screen: a restarted room's saved cursor is
-// its session's to forget (D-M1), and its view and Unread follow. Nothing
-// draws the member list yet, nor names its room (slice M4.4a4).
+// An event without a case (CheckpointMoved, UserRemoved, RoomRestarted)
+// changes nothing on screen: a restarted room's saved cursor is its
+// session's to forget (D-M1), and its view and Unread follow. MemberList
+// goes to the open member list (members.go).
 //
 // The sidebar's rooms are the session's RoomList, whole (roomsList), with
 // the marks of each RoomMarks since (roomsMarks): each comes just before
@@ -225,6 +225,8 @@ func (m *Shell) event(msg serverMsg) tea.Cmd {
 		return m.notJoinedEvent(i, ev)
 	case client.RoomThreads:
 		m.threadsEvent(i, ev)
+	case client.MemberList:
+		m.membersTold(i, ev) // M4.4a3
 	case client.RoomsNamed:
 		m.learnTold(i, ev) // M3.10e B5, B12
 	case client.Quotes:

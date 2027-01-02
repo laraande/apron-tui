@@ -1165,12 +1165,11 @@ func (p *paneData) you() string {
 }
 
 // authorName is how an author is shown (docs/DESIGN.md §4.3): the name, or
-// the user_id when the name shows nothing. What starts with ~, @, or #, or
-// as a quote does (startsLikeQuote), is followed by (@user_id), so that a
-// user named "~server" cannot pass for a notice; a system identity shows its
-// ID. The two share MaxIdentWidth cells:
-// the ID gets up to authorIDCells of them, the name the rest, so that a long
-// name never pushes the ID out (N86).
+// the user_id when the name shows nothing. A name that could pass for
+// something else (passesForOther) is followed by (@user_id), so that a user
+// named "~server" cannot pass for a notice; a system identity shows its ID.
+// The two share MaxIdentWidth cells: the ID gets up to authorIDCells of them,
+// the name the rest, so that a long name never pushes the ID out (N86).
 func authorName(u *proto.User, twin bool) sanitize.Safe {
 	n, id, add := shownAuthor(u, twin)
 	if !add {
@@ -1243,13 +1242,51 @@ func shownAuthor(u *proto.User, twin bool) (n sanitize.Safe, id string, add bool
 		return sanitize.Ident(id), id, false
 	}
 	n = sanitize.Name(name, id)
-	// A user named apron-tui would pass for the client's own notices
-	// (states.go, docs/DESIGN.md §9.2): the user_id follows it too.
 	// Another user's name or ID (twin) adds nothing to a name that is u's ID
 	// already (N86).
-	add = twin && !isOwnID(n, id) || strings.IndexAny(n.String(), "~@#") == 0 || sanitize.Key(n.String()) == sanitize.Key(ownName) ||
-		startsLikeQuote(n.String())
+	add = twin && !isOwnID(n, id) || passesForOther(n, id)
 	return n, id, add
+}
+
+// passesForOther reports a shown name of the user id that the ID follows
+// whoever else there is (docs/DESIGN.md §4.3): one that starts as an ID or a
+// room does, or as a quote, or that is apron-tui, which would pass for the
+// client's own notices (states.go, docs/DESIGN.md §9.2); and one that could
+// pass for a name with its ID (holdsID), unless it is the ID itself, drawn as
+// it is: an ID with a character that shows as a space, or as nothing, can be
+// drawn as another user's name with their ID.
+func passesForOther(n sanitize.Safe, id string) bool {
+	key := sanitize.Key(n.String())
+	return strings.IndexAny(n.String(), "~@#") == 0 || key == sanitize.Key(ownName) ||
+		startsLikeQuote(n.String()) || holdsID(n.String(), key) && !(isOwnID(n, id) && sanitize.IdentUnchanged(id))
+}
+
+// holdsID reports a shown name, key its collision key, that has the look of
+// a name with its ID, as `alice (@alice)` and `alice [≈]` have: an @ that
+// follows no letter or digit, or the look-alike mark of either glyph mode
+// (M4.4a3, B8). An @ counts in each form that the key folds to one (＠, ﹫),
+// and marks and joiners before it are passed over.
+func holdsID(n, key string) bool {
+	if strings.Contains(key, "≈") || strings.Contains(key, "~=") {
+		return true
+	}
+	if !strings.Contains(key, "@") {
+		return false
+	}
+	word := false // the last character was a letter or a digit
+	for _, r := range n {
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			word = true
+		case unicode.IsMark(r) || unicode.Is(unicode.Cf, r):
+		default:
+			if !word && sanitize.Key(string(r)) == "@" {
+				return true
+			}
+			word = false
+		}
+	}
+	return false
 }
 
 // startsLikeQuote reports a name that would read as the first row of a

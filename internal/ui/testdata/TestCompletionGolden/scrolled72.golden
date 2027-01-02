@@ -19,7 +19,7 @@
               [2m│[m [2m│[m  [1m/log[m             [2mServer panel[m                       [2m│[m
               [2m│[m [2m│[m  [1m/nick[m            [2mSet your name: /nick <name>[m        [2m│[m
               [2m│[m [2m│[m[7m▶ [m[7m/join[m[7m          [m[7m  [m[7mJoin a room by its name: /join <na…[m[2m│[m
-[2m──────────────┴─[m[2m└───────────────────────────────────────── 3–10 of 27 ─┘[m
+[2m──────────────┴─[m[2m└───────────────────────────────────────── 3–10 of 28 ─┘[m
 [1m› [m/                                                                     
 [1;44;30m WRITE [m live[2m · [mExample Chat           [2m↑↓ move · Enter choose · Esc close[m
 -- cursor 3,22

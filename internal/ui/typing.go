@@ -40,7 +40,7 @@ func (m *Shell) typingForms() []sanitize.Safe {
 	}
 	for _, md := range m.stack {
 		switch md {
-		case modeHelp, modePrefs, modeSwitch, modeHistory, modeServer, modeView:
+		case modeHelp, modePrefs, modeSwitch, modeHistory, modeServer, modeView, modeMembers:
 			return nil
 		}
 	}
