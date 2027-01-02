@@ -2,7 +2,6 @@ package ui
 
 import (
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -340,25 +339,13 @@ func (m *Shell) msgMenuPlace(w, h int) (b box, top, k int) {
 	} else if !m.compact() {
 		py = 1 // under the room header
 	}
-	b = box{x: px + 2, bw: max(min(msgMenuWidth, pw-4), 0)}
-	rows := len(mn.rows)
-	avail := max(h-1, 0) // above the status bar
-	k = rows
-	bh := rows + 2
-	switch {
-	case bh <= n:
-		b.y = py + m.msgMenuBelow(pw, n, bh)
-	case bh <= avail:
-		b.y = avail - bh
-	case rows+1 <= avail:
-		b.y = avail - rows - 1
-	default:
-		k = max(avail-1, 0)
-		b.y = 0
-		top = max(mn.sel-k+1, 0)
-	}
-	b.bh = k + 2
-	return b, top, k
+	return menuBox(px+2, max(min(msgMenuWidth, pw-4), 0), len(mn.rows), mn.sel, max(h-1, 0),
+		func(bh int) (int, bool) {
+			if bh > n {
+				return 0, false
+			}
+			return py + m.msgMenuBelow(pw, n, bh), true
+		})
 }
 
 // msgMenuBelow is the pane row where a box bh rows high goes in a pane of
@@ -431,32 +418,10 @@ func (m *Shell) msgMenuTitle(room int) sanitize.Safe {
 // overlayMsgMenu draws the menu over the screen (B12, B13).
 func (m *Shell) overlayMsgMenu(out []line, w, h int) {
 	mn := m.msgMenu
-	g := m.glyphs()
 	b, top, k := m.msgMenuPlace(w, h)
-	inner := b.bw - 2
-	if inner < 1 {
-		return
-	}
-	f := boxFrame{st: stPlain}
-	if k < len(mn.rows) {
-		dash := "–"
-		if m.opts.ASCII {
-			dash = "-"
-		}
-		f.right = " " + strconv.Itoa(top+1) + dash + strconv.Itoa(top+k) + " of " + strconv.Itoa(len(mn.rows)) + " "
-	}
-	f.title = " " + m.msgMenuTitle(max(b.bw-6-sanitize.StringWidth(f.right), 0)).String() + " "
-	for _, s := range []string{" Enter or its letter" + g.sep + "Esc ", " Enter" + g.sep + "Esc "} {
-		if sanitize.StringWidth(s) <= b.bw-3 {
-			f.footer = s
-			break
-		}
-	}
-	var rows []line
-	for i := top; i < top+k && i < len(mn.rows); i++ {
-		rows = append(rows, m.msgMenuLine(mn.rows[i], i == mn.sel, inner))
-	}
-	m.drawBox(out[:min(max(h-1, 0), len(out))], w, b, f, rows)
+	m.drawMenu(out, w, h, b, top, k, len(mn.rows), m.msgMenuTitle, func(i, inner int) line {
+		return m.msgMenuLine(mn.rows[i], i == mn.sel, inner)
+	})
 }
 
 // msgMenuLine is row r, inner cells wide: the mark on the choice, the
@@ -486,17 +451,11 @@ func (m *Shell) msgMenuLine(r msgRow, chosen bool, inner int) line {
 func (m *Shell) msgMenuTarget(x, y int) tapTarget {
 	b, top, k := m.msgMenuPlace(m.width, m.height)
 	t := tapTarget{region: "menuout", menu: m.msgMenu}
-	avail := m.height - 1
-	switch {
-	case x < b.x || x >= b.x+b.bw || y < b.y || y >= b.y+b.bh || y >= avail:
-	case x == b.x || x == b.x+b.bw-1 || y == b.y || y > b.y+k:
+	switch i := boxCell(b, top, k, len(m.msgMenu.rows), m.height-1, x, y); i {
+	case menuOutside:
+	case menuBorder:
 		t.region = "menuborder"
 	default:
-		i := top + y - b.y - 1
-		if i >= len(m.msgMenu.rows) {
-			t.region = "menuborder"
-			break
-		}
 		t.region, t.row, t.act = "menurow", i, m.msgMenu.rows[i].act
 		// Its words too: a row whose words changed under the finger is
 		// another thing.

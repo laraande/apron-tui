@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/laraande/apron-tui/internal/client"
@@ -101,6 +102,15 @@ func (m *Shell) memberOf(i int, room string) func(string) bool {
 	return func(uid string) bool { return idx.IsMember(room, uid) }
 }
 
+// mentioned is the test of whom the input's text mentions, for the list sent
+// and the highlight alike: the room's members (memberOf), and those you
+// picked into the text, whatever the index holds (§3.5.5: the composer adds
+// whom the user picks; M4.4a2, B23).
+func (m *Shell) mentioned(i int, room string) func(string) bool {
+	member, picks := m.memberOf(i, room), m.picks
+	return func(id string) bool { return slices.Contains(picks, id) || member(id) }
+}
+
 // hiddenFrom are the ranges of rs, a message's text, that the pane draws as
 // one ␛ each, and from which no one is mentioned (N202). The line ends at
 // rs's end are not sent (postDraft, postEdit), so they do not count towards
@@ -115,8 +125,9 @@ func hiddenFrom(rs []rune, markdown bool) [][2]int {
 // message's format.
 func (m *Shell) draftMarkdown() bool { return !m.editing() || m.editMarkdown() }
 
-// sentMentions is body.mentions of a message's text, as it is sent, in room
-// of server i (B6): the members' tokens outside every escape sequence that
+// sentMentions is body.mentions of a message's text, the input's or a part of
+// it, as it is sent, in room of server i (B6): the tokens of those it
+// mentions (mentioned) outside every escape sequence that
 // the pane draws as one ␛ (N202; markdown is whether the body's format is
 // markdown); none for a line with no room. A token in other text the pane
 // leaves out, such as a link's title, counts.
@@ -125,7 +136,7 @@ func (m *Shell) sentMentions(i int, room, text string, markdown bool) []string {
 		return nil
 	}
 	rs := []rune(text)
-	ids, _ := scanOutside(rs, hiddenFrom(rs, markdown), m.memberOf(i, room), true, nil)
+	ids, _ := scanOutside(rs, hiddenFrom(rs, markdown), m.mentioned(i, room), true, nil)
 	return ids
 }
 
@@ -141,13 +152,13 @@ func commandMentions(room, text string) []string {
 }
 
 // mentionCache is the input's mention spans as last scanned (B8): the
-// draft, the room in view, the people index published, and whether it is an
-// edit and markdown are what it was scanned for. A draw scans nothing; scans
+// draft, those picked into it, the room in view, the people index published,
+// and whether it is an edit and markdown are what it was scanned for. A draw scans nothing; scans
 // counts the scans for the tests.
 type mentionCache struct {
 	key   mentionKey
 	set   bool
-	spans []runSpan // a message's tokens: the members' shown ones (N202), in runes of the draft
+	spans []runSpan // a message's tokens: the shown ones that mention (N202), in runes of the draft
 	all   []runSpan // a command's tokens: every one (N167)
 	// name and f2 are the draft's first two words, so that a draw can ask
 	// again whether the line is a local command without scanning it.
@@ -159,6 +170,7 @@ type mentionCache struct {
 type mentionKey struct {
 	draft *rune
 	runes int
+	picks int // how many: to one text they are only added (M4.4a2, B23)
 	ref   roomRef
 	idx   *client.PeopleIndex
 	edit  bool // an edit's text is a message's, whatever it starts with (M3.5a2, B9)
@@ -167,8 +179,8 @@ type mentionKey struct {
 
 // mentionSpans are the runs of the draft d the input draws as mentions
 // (B7): the tokens B3 to B6 would send. d is the draft as shown (a paste
-// that waits included); it is scanned again only when it, the room in view,
-// the published index, or whether it is an edit or markdown changed.
+// that waits included); it is scanned again only when it, those picked into
+// it, the room in view, the published index, or whether it is an edit or markdown changed.
 func (m *Shell) mentionSpans(d []rune) []runSpan {
 	c := &m.mentions
 	if len(d) == 0 || m.welcome || m.titling() { // M3.7a2, B6: a title has no mentions
@@ -184,7 +196,7 @@ func (m *Shell) mentionSpans(d []rune) []runSpan {
 	}
 	edit := m.editing()
 	md := m.draftMarkdown()
-	k := mentionKey{first(d), len(d), ref, idx, edit, md}
+	k := mentionKey{first(d), len(d), len(m.picks), ref, idx, edit, md}
 	if !c.set || c.key != k {
 		c.scans++
 		*c = mentionCache{key: k, set: true, scans: c.scans}
@@ -200,7 +212,7 @@ func (m *Shell) mentionSpans(d []rune) []runSpan {
 			c.name = ""
 			if at := captionAt(text); at < len(text) {
 				caption := text[at:]
-				_, c.spans = scanOutside(caption, hiddenFrom(caption, true), m.memberOf(ref.srv, ref.id), false, nil)
+				_, c.spans = scanOutside(caption, hiddenFrom(caption, true), m.mentioned(ref.srv, ref.id), false, nil)
 				for i := range c.spans {
 					c.spans[i].from += at
 					c.spans[i].to += at
@@ -209,7 +221,7 @@ func (m *Shell) mentionSpans(d []rune) []runSpan {
 		} else if c.name != "" {
 			c.all = spansOf(text, nil) // N167: a command hides none
 		} else {
-			_, c.spans = scanOutside(text, hiddenFrom(text, md), m.memberOf(ref.srv, ref.id), false, nil)
+			_, c.spans = scanOutside(text, hiddenFrom(text, md), m.mentioned(ref.srv, ref.id), false, nil)
 		}
 		if off > 0 {
 			for i := range c.spans {

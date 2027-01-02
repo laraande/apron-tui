@@ -1,0 +1,31 @@
+[1mExample Chat[m            [2m│[m                                                                           
+[2mchat.example[m     ┌────────────────────────────────────────────────────────────────┐                 
+[2m1 [m🔒 ada, bob    │ [1m#general[m[2m · 5 people[m                                    [2m× close[m │                 
+[2m2 [m#design-reviews│   [1mHere now · 4[m                                                 │                 
+[7m3 [m[7m#general[m[7m       [m│   ● Bo[2m ([m[2m@bo[m[2m)[m                                            [2monline[m │                 
+[2m4 [m#ops           │   ● alice[2m ([m[2m@aIice[m[2m [≈])[m                                  [2monline[m │                 
+[2m5 [m[2m ↳ [mdeploy frida│ [7m▶ [m[7m●[m[7m [m[7mEli[m[7m ([m[7m@eli[m[7m)[m[7m                                          [m[7monline[m │                 
+[2m6 [m[2m ↳ [mpager rota  │ ┌─ Eli (@eli) ─────────────────────────────┐      [1myou[m[2m · [m[2monline[m │                 
+[2m7 [m#random        │ │[7m ▶ [m[7mMention in your message[m[7m               [m[7m [m│                   │                 
+                 │ │   Copy @eli                            [2mc[m │                   │                 
+[1mHome Lab[m         │ └────────────── Enter or its letter · Esc ─┘                   │                 
+[2mhome.example[m     │                                                                │                 
+[2m8 [m#rm-1a07d4     │                                                                │                 
+[2m9 [m#rm-4f2a91     │                                                                │                 
+[2m  [m#rm-8c11e0     │                                                                │                 
+[2m  [m#rm-c07e3b     │                                                                │                 
+[2m  [m#rm-f3d2a6     │                                                                │                 
+                 │                                                                │                 
+                 │                                                                │                 
+                 │                                                                │                 
+                 │                                                                │                 
+                 │                                                                │[2m─────────────────[m
+                 │                                                                │                 
+                 │                                                                │                 
+                 │                                                                │                 
+                 │                                                                │                 
+                 │                                                                │                 
+[2m─────────────────[m└────────────────────────────────────────────────────────────────┘[2m─────────────────[m
+[2m› [m                                                                                                  
+[1;7m MENU [m live[2m · [mExample Chat                                                     [2m↑↓ move · Enter · Esc[m
+-- no cursor

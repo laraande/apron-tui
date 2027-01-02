@@ -60,9 +60,15 @@ type membersView struct {
 	at      []int
 	built   bool
 	compact bool
-	due     time.Time // the countdown's tick on its way (B14)
-	// cleaned counts the people drawn and sought the passes that look for
-	// the cursor's person, for the test that bounds the work.
+	due     time.Time   // the countdown's tick on its way (B14)
+	menu    *memberMenu // of a person, while it is open (membermenu.go)
+	// held is the Enter that ran /members, or one since that did no more
+	// than bring a person into view: another within enterAgain does
+	// nothing (M4.4a2, B3).
+	held time.Time
+	// cleaned counts the people drawn, the menu's title too, and sought the
+	// passes that look for the cursor's person, for the test that bounds the
+	// work.
 	cleaned, sought int
 }
 
@@ -167,8 +173,9 @@ func (m *Shell) membersLine(text string, f []string) tea.Cmd {
 	m.remember(text)
 	m.clearText()
 	m.inTop = 0
-	m.members = membersView{ref: m.cur, open: true, row: memberRowNone} // B16: no list yet
-	m.pressed = nil                                                     // M4.4a6, B15
+	// B16: no list yet.
+	m.members = membersView{ref: m.cur, open: true, row: memberRowNone, held: m.clock()}
+	m.pressed = nil // M4.4a6, B15
 	m.push(modeMembers)
 	return nil
 }
@@ -183,14 +190,14 @@ func (m *Shell) closeMembers() {
 // out, closed or replaced.
 func (m *Shell) endMembers(i int) {
 	if m.members.ref.srv == i {
-		m.closeMembers()
+		m.listGone()
 	}
 }
 
 // settleMembers closes the list once another room is in view, or none (B11).
 func (m *Shell) settleMembers() {
 	if m.membersOpen() && (m.cur != m.members.ref || m.viewRoom(m.cur) == nil) {
-		m.closeMembers()
+		m.listGone()
 	}
 }
 
@@ -241,6 +248,10 @@ func (m *Shell) membersTold(i int, ev client.MemberList) {
 	}
 	v.list, v.built = &ev, false
 	v.follow()
+	// M4.4a2, B10: the menu's person is not in the list.
+	if p := v.people(); v.menu != nil && (len(p) == 0 || p[v.cur].UserID != v.menu.p.UserID) {
+		m.dropMemberMenu()
+	}
 }
 
 // membersContent is the list as laid out on a screen: the rows before the
@@ -620,9 +631,22 @@ func (m *Shell) selectMember(who string) {
 }
 
 // membersKey handles a key while the list is open (B10): the cursor's keys
-// (M4.4a6, B4), r, q and Esc; Ctrl+O and Ctrl+K swap it for the switcher; Ctrl+C, Ctrl+L
-// and Ctrl+T work as anywhere; every other key does nothing.
+// (M4.4a6, B4), Enter and c (M4.4a2, B1, B15), r, q and Esc; Ctrl+O and
+// Ctrl+K swap it for the switcher; Ctrl+C, Ctrl+L and Ctrl+T work as
+// anywhere; every other key does nothing. With a person's menu open the
+// keys are the menu's (memberMenuKey).
 func (m *Shell) membersKey(msg tea.KeyPressMsg, k string) tea.Cmd {
+	enter := m.isReturn(k)
+	if enter && m.within(m.members.held, enterAgain) {
+		m.members.held = m.clock() // M4.4a2, B3: a held Enter
+		return nil
+	}
+	if m.members.menu != nil {
+		return m.memberMenuKey(msg, k) // M4.4a2, B8
+	}
+	if enter || k == "c" {
+		return m.actOnMember(enter) // M4.4a2, B1, B15
+	}
 	c := m.membersLayout(m.width, m.height)
 	page := max(c.page(), 1)
 	rows, end := 0, false
@@ -672,8 +696,9 @@ func (m *Shell) membersHints() []string {
 	if m.retryMembers() {
 		return []string{"r try again" + g.sep + closing, closing}
 	}
-	if len(m.members.people()) > 1 {
-		return []string{"j/k move" + g.sep + closing, closing}
+	if len(m.members.people()) > 0 {
+		// M4.4a2, B16.
+		return []string{"Enter menu" + g.sep + "c copy ID" + g.sep + closing, "Enter menu" + g.sep + closing, closing}
 	}
 	if c := m.membersLayout(m.width, m.height); c.maxTop() > 0 {
 		return []string{"j/k scroll" + g.sep + closing, closing}
@@ -928,11 +953,7 @@ func (m *Shell) rosterLine(p *client.ListedMember, wrote bool, w int) line {
 		mark = " "
 	}
 	name := sanitize.Ident(p.Name)
-	id := sanitize.Ident(p.UserID).String()
-	if id == "" {
-		id = "?"
-	}
-	at := sanitize.Line("@" + id)
+	at := sanitize.Line("@" + memberID(p).String())
 	idMark := ""
 	if p.LookAlike {
 		idMark = m.idMark()
@@ -999,9 +1020,7 @@ func (m *Shell) rosterLine(p *client.ListedMember, wrote bool, w int) line {
 		}
 		cut := cutCells(at, avail-sanitize.StringWidth(idMark), ell)
 		return row(line{sp(cut, nameSt), glyph(idMark, stFaint)}, none)
-	case p.NameShared || p.LookAlike || passesForOther(name, p.UserID) || strings.HasPrefix(p.UserID, "~"):
-		// B9: the ID is needed; also for a name that could pass for
-		// something else, and a system identity's (shownAuthor).
+	case needsID(p, name): // B9
 		tail := idPart(at)
 		left := line{sp(name, nameSt)}.cat(tail)
 		for _, r := range []line{full, noRoles, none} {

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -193,7 +194,11 @@ func (m *Shell) useHistory(text string) {
 		text = recalledTitle(text) // M3.7a2, B5
 	}
 	recalled := []rune(text)
-	m.change(undoOwn, 0, len(m.draft), recalled[:min(len(recalled), maxDraft)])
+	recalled = recalled[:min(len(recalled), maxDraft)]
+	if !slices.Equal(m.draft, recalled) {
+		m.change(undoOwn, 0, len(m.draft), recalled)
+		m.picks = nil // M4.4a2, B23: the draft's, back with it at Ctrl+Z
+	}
 	m.setPos(len(m.draft)) // also where the text was the draft's
 	m.inTop = 0
 	m.compUntyped()

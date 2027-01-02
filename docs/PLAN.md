@@ -84,8 +84,8 @@ merged. This order, not the tables', is the build order:
 - **Members and release:** M4.1c, M4.1d1, M4.1d2, M4.2a5.
   Then, in the same lane, **Pictures:** M4.3a, M4.3a2, M4.3b.
   Then, in the same lane (the user, 2026-12-31), **Member list**, the lane's
-  next work: M4.4a1, M4.4a4, M4.4a5, M4.4a3, M4.4a6, M4.4a2, M4.4b1, M4.4b2,
-  M4.4c.
+  next work: M4.4a1, M4.4a4, M4.4a5, M4.4a3, M4.4a6, M4.4a2, M4.4a8,
+  M4.4a7, M4.4b1, M4.4b2, M4.4c.
   Then **First release**: the release workflow with the first release
   candidate, and on in the order that "Next" gives at "The first release".
   The candidate waits for notifications too, in the other lane.
@@ -1049,9 +1049,11 @@ The mockup for all of them is `docs/mockups/m4.4-members.html`.
 | **M4.4a4** the list, below the screen | After a1, before a5. The list of one room is made for the screen, in order, marked and kept up to date, nothing new shown: the people of a joined room, and elsewhere those who wrote. Split in two before the build, for its size (the user, 2027-01-01): this slice and a5. From a1's brief, `docs/briefs/M4.4a1.md`, it has B11 to B14 and B18; of B19 what is not about an ask; the telling half of B5 (statuses are told only while the frame lists `status`); and C12 to C15, C20, and C22 to C24 and C26 without the ask | none of its own; builds the list of item 9 | done; brief `docs/briefs/M4.4a4.md`; closes no criterion | #818 |
 | **M4.4a5** the people of a room not joined | After a4, before a3. The people of a room you have not joined are asked for, once, and told as a list that stays as it came, but for a removed account and a new `user_id`, which the entry takes, and its two marks, which stay current (the user, 2027-01-01); a failed ask is told as its reason with those who wrote, and nothing is asked again by itself; nothing new shown. From a1's brief it has B15 to B17, the rest of B19, the rows of its tables about the ask, C16 to C19, C21, the rest of C22 to C24 and C26, and the limit on the people of an answer in DESIGN 4.6 (C27). Its code is in commit 0721f360d, on the local branch `m4/member-list-list`, which stays until this slice has merged | item 9, asking for the people of a room not joined | done; brief `docs/briefs/M4.4a5.md`; closes item 9's asking | #824 |
 | **M4.4a3** the list on screen | Right after a5, before a6. `/members` opens the people of the room in view, to read and scroll with keys: by status, then by name; one row for a person, with roles, status and when they were last seen; look-alike IDs marked; `200 of 3214` where the server cut the list; those who wrote in the room where it sends none, and, under the reason, where asking for the people of a room you have not joined failed (the user, 2026-12-31), where `r` asks again. Split in two before the build, for its size (the user, 2027-01-01): this slice and a6. Built whole, about 710 lines without tests, past the brief's stop at 650, after which B12 to B16 were to be a slice of their own: B16 names the room to the session, so B1 to B11 alone would show no list (the user, 2027-01-01). Decisions 1 (its order), 2 and 7 | item 9 (`/members`); M3's item 6 (the member list's look-alike mark) [V-S-3] | done; brief `docs/briefs/M4.4a3.md`; closes item 9's `/members` on screen and M3's item 6 for the member list | #830 |
-| **M4.4a6** the cursor in the list | Right after a3, before a2. A cursor on a person that stays with them, on the same row of the screen where there is room, when the list changes; a tap selects a person, the wheel scrolls, and a tap on `× close` closes the list. Decision 1 (the cursor goes with the person) and the mockup's rule on `× close`. Until the cursor is moved it stays on the first person, with the list at its top (the user, 2027-01-01). Known gap: another person whose account gets a new `user_id` counts as gone. The mouse is built here too: after the cursor, with its tests, 277 lines were added without tests, under the brief's stop at 350, and the whole is under its 550 | extends item 9 | in review; brief `docs/briefs/M4.4a6.md`; closes no criterion of its own, and extends item 9's `/members` | #838 |
-| **M4.4a2** using the list | After a6. `/` finds a person; `Enter` or a second tap opens a menu: mention, copy the ID, remove from the room, which asks first; where the top line is drawn (under 60 columns, from 8 rows) a tap on the room's name in it opens the list. Decisions 3, 4 and 5 | extends item 9 | planned | |
-| **M4.4b1** `/topic` | After a2. `/topic` alone shows the room's topic, all of it, in a view of its own; `/topic -delete` clears it, which `/topic` alone did until then (a breaking change); `/topic <text>` sets it, as before | item 12 (the room's description) | planned | |
+| **M4.4a6** the cursor in the list | Right after a3, before a2. A cursor on a person that stays with them, on the same row of the screen where there is room, when the list changes; a tap selects a person, the wheel scrolls, and a tap on `× close` closes the list. Decision 1 (the cursor goes with the person) and the mockup's rule on `× close`. Until the cursor is moved it stays on the first person, with the list at its top (the user, 2027-01-01). Known gap: another person whose account gets a new `user_id` counts as gone. The mouse is built here too: after the cursor, with its tests, 277 lines were added without tests, under the brief's stop at 350, and the whole is under its 550 | extends item 9 | done; brief `docs/briefs/M4.4a6.md`; closes no criterion of its own, and extends item 9's `/members` | #838 |
+| **M4.4a2** using the list: the menu | After a6, before a8. `Enter` on a person, or a second tap, opens a menu: mention in your message (not for you, a system identity, or, where the list is not a joined room's own, someone not known to be in the room) and copy the ID; `c` in the list copies the ID. Split in two before the build, for its size (the user, 2027-01-01): this slice and a7. The brief's size stop fired (480 lines added without tests once the menu was built), so removing is M4.4a8. Decision 4 | extends item 9 | in review; brief `docs/briefs/M4.4a2.md`; closes no criterion of its own, and extends item 9's `/members` | #845 |
+| **M4.4a8** removing from the menu | Right after a2, before a7. The menu's `Remove from #ops`, which asks first; the brief's B18 to B22, split off at its size stop (the user, 2027-01-01) | extends item 9 | planned | |
+| **M4.4a7** finding a person | Right after a8, before b1. `/` finds a person in the list by name or ID; where the top line is drawn (under 60 columns, from 8 rows) a tap on the room's name in it opens the list. Whether the cursor stays on the person found when the search is cleared is asked at its start. Decisions 3 and 5 | extends item 9 | planned | |
+| **M4.4b1** `/topic` | After a7. `/topic` alone shows the room's topic, all of it, in a view of its own; `/topic -delete` clears it, which `/topic` alone did until then (a breaking change); `/topic <text>` sets it, as before | item 12 (the room's description) | planned | |
 | **M4.4b2** the topic on joining | After b1. When you join from this apron-tui, a line under the messages says so, with the number of people and at most three rows of the topic. Decision 6 | extends item 12 | planned | |
 | **M4.4c** `tail` says you are idle | After b2. `tail` sends `status {idle: 0}` once signed in, where the server has `status` (D§8.9), so that a `tail` left running does not show you as online. Found without a slice while M4.6 was planned (the user, 2027-01-01) | item 10 | planned | |
 
@@ -1145,9 +1147,11 @@ The mockup for all of them is `docs/mockups/m4.4-members.html`.
   request, which a3 draws, to **a4**. a4 was split before its build, for its
   size: it keeps the list, and the request went on to **a5** (the user,
   2027-01-01). a3 was split the same day, for its size: the cursor, the taps
-  and the wheel went on to **a6**. They are built in the order a1, a4, a5, a3,
-  a6, a2, b1, b2. **c**, `tail`'s idle status, was added after them on
-  2027-01-01 (the user).
+  and the wheel went on to **a6**. a2 was split the same day too, for its size:
+  the menu stays in it, and the search and the tap on the room's name went on
+  to **a7**; at its brief's size stop, removing from the menu went on to
+  **a8**. They are built in the order a1, a4, a5, a3, a6, a2, a8, a7, b1, b2.
+  **c**, `tail`'s idle status, was added after them on 2027-01-01 (the user).
 - **M4.5** Notifications on the desktop. A part of M4.x until its slices were
   agreed (the user, 2027-01-01). The mockup,
   `docs/mockups/m4.5-notifications.html`, has seven decisions, agreed the same
@@ -1519,7 +1523,9 @@ is open, for the M4.4, M4.6 and M4.x PRs; item 15 is owed by hand from M4.5:
 9. `/members`; `Ctrl+U` only deletes [decision 9, changed in the key review,
    `docs/KEYS.md`]. (`/members`: M4.4a4 the list, done, #818; M4.4a5 asking
    for the people of a room not joined, done, #824; M4.4a3 the list on
-   screen, done, #830; M4.4a6 the cursor, taps and the wheel in it, #838; a2)
+   screen, done, #830; M4.4a6 the cursor, taps and the wheel in it, done,
+   #838; M4.4a2 the menu, in review, #845; a8 removing from it; a7 the
+   search)
 10. `tail` sends `status {idle: 0}` (D§8.9). (M4.4c)
 11. Memory limits under load [S-M9, V-S-6]. (M4.6b, the limits of one live
     text; M4.6c, of all together; the rest: M4.x)

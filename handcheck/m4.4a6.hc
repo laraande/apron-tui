@@ -16,7 +16,7 @@ check "the list opens with the cursor on the first person"
   see   "MEMBERS"
   see   "#design · 3 people"
   see   "▶ ● Bob"
-  see   "j/k move"
+  see   "Enter menu"
 
 check "j moves the cursor"
   key   j

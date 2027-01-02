@@ -42,6 +42,8 @@ type undoStep struct {
 	del  []rune
 	pos  int // the cursor before the step
 	kind undoKind
+	// picks are the text's before the step (M4.4a2, B23).
+	picks []string
 }
 
 // removed is the runes the step took away, in their order in the text.
@@ -168,6 +170,7 @@ func (m *Shell) kill(a, b int, back bool) {
 		m.yank = append(m.yank, cut...)
 	}
 	m.yankLeft, m.yankAt = m.draft, m.pos()
+	m.yankPicks, m.yankRef = m.picks, m.cur
 	m.wrote = true
 	m.userEmptiedSlash() // B15
 }
@@ -241,6 +244,10 @@ func (m *Shell) putBack() tea.Cmd {
 	n := len(m.draft)
 	cmd := m.put(add, undoOwn)
 	if len(m.draft) != n {
+		if m.cur == m.yankRef { // M4.4a2, B23: those picked come back too
+			ids, _ := mentionsOf(add, func(id string) bool { return slices.Contains(m.yankPicks, id) })
+			m.pick(ids...)
+		}
 		m.compPasted() // B14
 	}
 	return cmd

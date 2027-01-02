@@ -34,6 +34,7 @@
 //  2. Whatever is on top takes the key first: a question (confirmKey), the
 //     welcome screen (welcomeKey), a menu (menuKey; a message's, msgMenuKey),
 //     then the overlay of the mode on top (helpKey, switchKey, historyKey,
+//     membersKey, which hands a person's menu its keys,
 //     prefsKey, serverKey, viewKey, reactKey), and over the input the
 //     completion popup (compKey), which may leave the key to the input.
 //  3. Else lookup (bindings.go) finds the key's action in the binding table
@@ -128,7 +129,8 @@
 // a menu take it in their own key function (switchKey, viewKey, reactKey,
 // confirmKey, menuKey, msgMenuKey, ...), and the welcome screen has no Esc.
 //
-// A menu (Shell.menu, and a message's, Shell.msgMenu), the completion popup
+// A menu (Shell.menu, a message's, Shell.msgMenu, and a person's,
+// membersView.menu), the completion popup
 // (Shell.comp), an edit, a reply, a thread's title and the command line
 // (Shell.slash) are not modes: they are fields of their own, which the steps
 // above look at beside the stack.
@@ -251,7 +253,11 @@
 //
 //   - offers.go: what the selected row offers, one list for the keys, the
 //     message menu and the status bar's selection hints.
+//   - membermenu.go: the menu of a person in the member list, and what its
+//     rows do.
 //   - msgmenu.go: the message menu that Enter opens on a message or notice.
+//   - menubox.go: the box of that menu and of a person's in the member list:
+//     its place, drawing and cells.
 //   - rowmenu.go: Enter on the rows that are no message: the retry it starts
 //     and what their menu holds.
 //   - waitrow.go: what waits behind another write: its holder, the words

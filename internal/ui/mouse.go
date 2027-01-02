@@ -67,7 +67,8 @@ type mousePress struct {
 type tapTarget struct {
 	// region is "input", "room", "head", "pane", "newer", or "" for nothing;
 	// with a message's menu open "menurow", "menuborder" or "menuout", what
-	// is outside its box; in the member list "member" or "close".
+	// is outside its box; in the member list "member" or "close", and with
+	// a person's menu open "memberrow", "memberborder" or "memberout".
 	region string
 	who    string  // member: the person's user_id, never drawn
 	srv    int     // room, head: the server
@@ -83,8 +84,10 @@ type tapTarget struct {
 	// menu, row and act: with a message's menu open, the menu and its row
 	// (M4.1e2, B11).
 	menu *msgMenu
-	row  int
-	act  action
+	// mmenu: a person's menu, with row (M4.4a2, B9).
+	mmenu *memberMenu
+	row   int
+	act   action
 	// input: the draft, its room, the text's width, the first row and the
 	// number of rows in view, and the rune of the draft the cell stands for
 	// (M4.1c, B7, B8). pane holds the room.
@@ -107,6 +110,9 @@ func (m *Shell) tapTarget(x, y int) tapTarget {
 		return m.msgMenuTarget(x, y)
 	}
 	if m.top() == modeMembers {
+		if m.members.menu != nil {
+			return m.memberMenuTarget(x, y)
+		}
 		return m.membersTarget(x, y)
 	}
 	if _, n := m.paneRoom(); m.boxHeight(n) > 0 {
@@ -232,6 +238,9 @@ func (m *Shell) mouse(msg tea.MouseMsg) tea.Cmd {
 			if m.menuJustGone() && (t.region == "pane" || t.region == "newer") {
 				break // M4.1e2, B4: meant for a row of the menu
 			}
+			if m.within(m.memberGone, settleTime) && t.region != "close" {
+				break // M4.4a2, B10: so too
+			}
 			m.pressed = &mousePress{x: mo.X, y: mo.Y, what: t, noPlace: m.menuJustGone(), early: m.boxEarly()}
 		}
 	case tea.MouseMotionMsg:
@@ -336,10 +345,11 @@ func (m *Shell) paneIdle() bool {
 }
 
 // wheel is one wheel event (B1): in a message's menu it moves the choice,
-// in the member list it scrolls (membersWheel); else a in selection mode,
-// with all that a key does there; from the input it enters selection mode
-// on the newest message and moves no further, as Shift+Up does; from the
-// sidebar cursor it leaves the cursor for selection mode, then moves.
+// so in a person's menu; in the member list it scrolls (membersWheel);
+// else a in selection mode, with all that a key does there; from the input
+// it enters selection mode on the newest message and moves no further, as
+// Shift+Up does; from the sidebar cursor it leaves the cursor for selection
+// mode, then moves.
 // Leaving the cursor is the user moving, as its Right is: a server
 // /add-server added no longer takes the view (B8 of M2.3f; do). On a pane
 // with no room or still loading (B7) it does nothing; in a loaded room with
@@ -352,6 +362,15 @@ func (m *Shell) wheel(a action) {
 			mn.sel = max(mn.sel-1, 0)
 		} else {
 			mn.sel = min(mn.sel+1, len(mn.rows)-1)
+		}
+		return
+	}
+	if mm := m.members.menu; mm != nil && m.top() == modeMembers {
+		// M4.4a2, B9: the wheel moves the choice, a row a step.
+		if a == actScrollUp {
+			mm.sel = max(mm.sel-1, 0)
+		} else {
+			mm.sel = min(mm.sel+1, len(mm.rows)-1)
 		}
 		return
 	}
@@ -380,8 +399,9 @@ func (m *Shell) wheel(a action) {
 // tap acts on what the tapped cell holds (B8; tapTarget): the input's
 // rows go back to the input and place the cursor (tapInput); a sidebar room and heading and a pane row as
 // tapSide and tapPane say; a message's menu as tapMenu; a refusal's box
-// closes; in the member list a person is selected (selectMember) and
-// `× close` closes it; anything else does nothing.
+// closes; in the member list a person is selected (selectMember), the
+// cursor's gets their menu, and `× close` closes it; a person's menu as
+// tapMemberMenu; anything else does nothing.
 func (m *Shell) tap(t tapTarget) tea.Cmd {
 	switch t.region {
 	case "input":
@@ -396,7 +416,14 @@ func (m *Shell) tap(t tapTarget) tea.Cmd {
 	case "refusal":
 		m.closeBox()
 	case "member":
+		// M4.4a2, B1: a tap on the cursor's person opens their menu.
+		again := t.who == m.members.who
 		m.selectMember(t.who)
+		if again {
+			m.openMemberMenu()
+		}
+	case "memberrow", "memberborder", "memberout":
+		return m.tapMemberMenu(t)
 	case "close":
 		m.pop()
 	}

@@ -745,7 +745,7 @@ func TestMembersKeys(t *testing.T) {
 	}
 	keys(m, "j")
 	cur, stack := m.cur, badges(m)
-	for _, k := range []string{"f1", "f2", "f3", "ctrl+n", "ctrl+p", "alt+down", "alt+up", "alt+a", "alt+1", "x", "1", "/", "?", ",", "n", "enter", "tab", "i"} {
+	for _, k := range []string{"f1", "f2", "f3", "ctrl+n", "ctrl+p", "alt+down", "alt+up", "alt+a", "alt+1", "x", "1", "/", "?", ",", "n", "tab", "i"} {
 		keys(m, k)
 		if m.cur != cur || badges(m) != stack || m.members.cur != 1 || len(m.draft) != 0 {
 			t.Fatalf("%s: room %v, stack %s, on %d", k, m.cur, badges(m), m.members.cur)
@@ -806,6 +806,12 @@ func TestMembersKeys(t *testing.T) {
 			t.Errorf("%s: %s", k, badges(m))
 		}
 	}
+	// M4.4a2, B1: Enter opens the menu on the cursor's person.
+	m = menuList(Options{}, 44, 20, bo(), cy())
+	keys(m, "j", "enter")
+	if mm := m.members.menu; mm == nil || mm.p.UserID != "cy" {
+		t.Errorf("enter: menu %+v", mm)
+	}
 }
 
 // C15, B3, B10.
@@ -817,29 +823,42 @@ func TestMembersBar(t *testing.T) {
 		if s := bar(); !strings.HasPrefix(s, " MEMBERS ") || !strings.HasSuffix(s, "Esc close") || strings.Contains(s, "scroll") {
 			t.Errorf("%d: %q", w, s)
 		}
+		// M4.4a2, B16: with a person in the list, the menu's and c.
+		hint := "Enter menu · Esc close"
+		if w == 100 {
+			hint = "Enter menu · c copy ID · Esc close"
+		}
 		tellList(m, manyList(m, 40))
-		if s := bar(); !strings.HasSuffix(s, "j/k move · Esc close") {
+		if s := bar(); !strings.HasSuffix(s, hint) {
 			t.Errorf("%d: %q", w, s)
 		}
 		tellList(m, manyList(m, 2))
-		if s := bar(); !strings.HasSuffix(s, "j/k move · Esc close") {
+		if s := bar(); !strings.HasSuffix(s, hint) {
 			t.Errorf("%d, two: %q", w, s)
 		}
-		// Fewer than two, and it scrolls.
-		l := wroteHere(m, client.MembersRefused, numberedWrote(1)...)
-		l.Err = tooLong()
-		tellList(m, l)
-		resize(m, w, 8)
-		l = listOf(m, numbered(1)...)
+		// One, also one that scrolls.
+		l := listOf(m, numbered(1)...)
 		l.Total = 5
 		tellList(m, l)
 		resize(m, w, 4)
-		if s := bar(); !strings.HasSuffix(s, "j/k scroll · Esc close") {
+		if s := bar(); !strings.HasSuffix(s, hint) {
 			t.Errorf("%d, one that scrolls: %q", w, s)
 		}
 		resize(m, w, 20)
-		if s := bar(); !strings.HasSuffix(s, "Esc close") || strings.Contains(s, "j/k") {
+		if s := bar(); !strings.HasSuffix(s, hint) {
 			t.Errorf("%d, one: %q", w, s)
+		}
+		// Nobody, and it scrolls.
+		l = wroteHere(m, client.MembersWait)
+		l.Err, l.RetryAt = tooLong(), m.clock().Add(time.Hour)
+		tellList(m, l)
+		resize(m, 38, 4)
+		if s := bar(); !strings.HasSuffix(s, "j/k scroll · Esc close") {
+			t.Errorf("%d, nobody, scrolls: %q\n%s", w, s, listText(m))
+		}
+		resize(m, w, 20)
+		if s := bar(); !strings.HasSuffix(s, "Esc close") || strings.Contains(s, "j/k") || strings.Contains(s, "Enter") {
+			t.Errorf("%d, nobody: %q", w, s)
 		}
 		tellList(m, wroteHere(m, client.MembersNoAnswer))
 		if s := bar(); !strings.HasSuffix(s, "r try again · Esc close") {
@@ -854,7 +873,7 @@ func TestMembersBarIdleKeepsTheName(t *testing.T) {
 	m, _, _ := memberShell(Options{}, 44, 20)
 	openList(m)
 	tellList(m, manyList(m, 40))
-	if s := statusBar(m); strings.Contains(s, "Example Chat") || !strings.Contains(s, "j/k move") {
+	if s := statusBar(m); strings.Contains(s, "Example Chat") || !strings.Contains(s, "Enter menu") {
 		t.Errorf("attended: %q", s)
 	}
 	now := m.clock().Add(time.Hour)
@@ -1274,6 +1293,33 @@ func TestMembersWorkBound(t *testing.T) {
 	tellList(m, manyList(m, 10_000))
 	if n := m.members.cleaned; n > page || m.members.sought != 1 {
 		t.Errorf("told: cleaned %d, sought %d", n, m.members.sought)
+	}
+	// With the menu (M4.4a2, C27): opening it, a key, a draw and the wheel
+	// look for nobody, and a list told looks once.
+	step(m, time.Second)
+	m.members.cleaned, m.members.sought = 0, 0
+	keys(m, "enter", "j")
+	feed(m, wheelAt(tea.MouseWheelDown, 1, 1))
+	m.View()
+	if n := m.members.cleaned; m.members.menu == nil || n > 5*page || m.members.sought != 0 {
+		t.Errorf("the menu: cleaned %d, sought %d", n, m.members.sought)
+	}
+	// The menu adds one clean to a draw, its title's, of a person of the
+	// page (docs/DESIGN.md §9.10).
+	m.members.cleaned = 0
+	m.View()
+	with := m.members.cleaned
+	mm := m.members.menu
+	m.members.menu, m.members.cleaned = nil, 0
+	m.View()
+	if n := m.members.cleaned; with != n+1 {
+		t.Errorf("a draw cleaned %d with the menu, %d without", with, n)
+	}
+	m.members.menu = mm
+	m.members.cleaned = 0
+	tellList(m, manyList(m, 10_000))
+	if n := m.members.cleaned; m.members.menu == nil || n > page || m.members.sought != 1 {
+		t.Errorf("told under the menu: cleaned %d, sought %d", n, m.members.sought)
 	}
 }
 

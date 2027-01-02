@@ -433,7 +433,7 @@ func (m *Shell) saveToDraft(e client.OutboxEntry) tea.Cmd {
 		return nil
 	}
 	m.dropOut(i, e.Key)
-	m.replaceText(join)
+	m.restoreDraft(m.with(join))
 	m.inTop = 0
 	m.setPos(len(back))
 	m.toInput()

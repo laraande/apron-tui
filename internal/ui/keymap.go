@@ -70,6 +70,10 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		}
 		m.killedAt = time.Time{}
 	}
+	// M4.4a2, B3: any other key ends the member list's wait on Enter.
+	if !m.isReturn(k) && k != "alt+enter" {
+		m.members.held = time.Time{}
+	}
 	// M4.1e2, B10: another Enter within enterAgain of one that chose a menu
 	// row does nothing, wherever it lands; any other key, a paste, a click
 	// or the wheel ends that.
@@ -94,6 +98,14 @@ func (m *Shell) key(msg tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	m.menuGone = time.Time{}
+	// M4.4a2, B10: so too for a person's menu, in the list or the room
+	// under it; a question on top has its keys all the same.
+	if m.within(m.memberGone, settleTime) && m.top() != modeConfirm {
+		if meantForMenu(k) {
+			return nil
+		}
+		m.memberGone = time.Time{}
+	}
 	// M4.1a2, B8: a Return just after a command ran, or the line ended,
 	// does nothing where it would open, unfold, send or sign in.
 	if (k == "enter" || k == "ctrl+j" && !m.enhanced) && m.within(m.ranAt, settleTime) && m.enterWaits() {

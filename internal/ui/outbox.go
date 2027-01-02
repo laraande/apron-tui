@@ -1125,7 +1125,7 @@ func (m *Shell) editRow(o *outRow) tea.Cmd {
 	m.logEnded(m.cur.srv, e, m.glyphs().dash+end)
 	m.holdLink(m.cur.srv, e)
 	m.dropOut(m.cur.srv, e.Key)
-	m.replaceText(join)
+	m.restoreDraft(m.with(join))
 	m.inTop = 0
 	m.setPos(len(back))
 	m.replyFromEntry(o.e) // B12: the draft replies to it again
@@ -1296,7 +1296,9 @@ func (m *Shell) quit() tea.Cmd {
 		// The paste that waits stays in the input, so the pane does not
 		// move (found in the code review).
 		q.paste, q.room, q.pasteOf = prev.paste, prev.room, prev
+		q.fromList = prev.fromList
 	}
+	q.fromList = q.fromList || m.membersOpen()
 	if prev != nil && m.top() == modeConfirm {
 		m.confirm = q
 		return nil
