@@ -68,8 +68,6 @@ func numbered(n int) []client.ListedMember {
 	return online(ids...)
 }
 
-func resizeTo(m *Shell, w, h int) { feed(m, tea.WindowSizeMsg{Width: w, Height: h}) }
-
 // cursorShell is a list of people open on a w × h screen.
 func cursorShell(o Options, w, h int, people []client.ListedMember) *Shell {
 	m, _, _ := memberShell(o, w, h)
@@ -605,6 +603,7 @@ func TestMembersCursorStates(t *testing.T) {
 		l.Err = tooLong()
 		tellList(m, l)
 		keys(m, "j", "k")
+		feed(m, wheelAt(tea.MouseWheelDown, 1, 1))
 		resize(m, 44, 10)
 		m.confirm = &confirmState{question: "q"}
 		m.push(modeConfirm)

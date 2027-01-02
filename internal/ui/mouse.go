@@ -15,10 +15,12 @@ import (
 // docs/briefs/M2.4g.md): capture is on by default (config.toml's mouse),
 // and /mouse turns it off and on until apron-tui quits, so that the
 // terminal's own text selection works. The welcome screen, which has no
-// commands, leaves it to the terminal (M4.1d1, B19). The view overlay, the
-// server panel and the member list turn it off while they are open: they hold
-// text worth copying. The view's picture takes it back while it has something
-// to move over (M3.12e2, docs/briefs/M3.12e2.md, B8).
+// commands, leaves it to the terminal (M4.1d1, B19). The view overlay and
+// the server panel turn it off while they are open: they hold text worth
+// copying. The view's picture takes it back while it has something to move
+// over (M3.12e2, docs/briefs/M3.12e2.md, B8). The member list keeps it, as
+// the room does (M4.4a6, docs/briefs/M4.4a6.md, B11): a tap there selects a
+// person or, on `× close`, closes it, and the wheel scrolls it (B12 to B16).
 //
 // The wheel (B1) acts as k or j in selection mode, wherever the pointer is;
 // with a message's menu open it moves the choice, and a tap is the menu's
@@ -65,8 +67,9 @@ type mousePress struct {
 type tapTarget struct {
 	// region is "input", "room", "head", "pane", "newer", or "" for nothing;
 	// with a message's menu open "menurow", "menuborder" or "menuout", what
-	// is outside its box.
+	// is outside its box; in the member list "member" or "close".
 	region string
+	who    string  // member: the person's user_id, never drawn
 	srv    int     // room, head: the server
 	room   string  // room: the room's id
 	pane   roomRef // pane, newer: the room in view
@@ -102,6 +105,9 @@ func (m *Shell) tapTarget(x, y int) tapTarget {
 	}
 	if m.msgMenu != nil {
 		return m.msgMenuTarget(x, y)
+	}
+	if m.top() == modeMembers {
+		return m.membersTarget(x, y)
 	}
 	if _, n := m.paneRoom(); m.boxHeight(n) > 0 {
 		if b := m.boxAt(m.boxHeight(n) - 2); x >= b.x && x < b.x+b.bw && y >= b.y && y < b.y+b.bh {
@@ -290,7 +296,8 @@ const wheelRest = 300 * time.Millisecond
 
 // holdWheel has the room drop wheel events until wheelRest passed with none,
 // or a key or a click came: what is left of a trackpad's swing over a
-// picture does not move the room's selection (M3.12e2, B15).
+// picture (M3.12e2, B15) or the member list (M4.4a6, B16), closed since, does
+// not move the room's selection.
 func (m *Shell) holdWheel() { m.wheelHeld, m.wheelAt = true, m.clock() }
 
 // dropsWheel reports whether holdWheel still holds for a wheel event now.
@@ -308,7 +315,7 @@ func (m *Shell) dropsWheel() bool {
 // on the welcome screen, a terminal too small to draw, while a question
 // is open, or while an overlay or a mute, pause or status menu is open;
 // only in WRITE, MESSAGES and ROOMS, where a message's menu takes them
-// (M4.1e2, B11). On a pane with no room or still loading, only the pane
+// (M4.1e2, B11), and in the member list (M4.4a6, B11). On a pane with no room or still loading, only the pane
 // ignores them (wheel, tap): taps on the sidebar and the input work.
 // Nor while the completion popup is shown (slice M3.1c1, B11).
 func (m *Shell) mouseTakes() bool {
@@ -316,7 +323,7 @@ func (m *Shell) mouseTakes() bool {
 		return false
 	}
 	switch m.top() {
-	case modeInput, modeSelection, modeRooms:
+	case modeInput, modeSelection, modeRooms, modeMembers:
 		return true
 	}
 	return false
@@ -328,14 +335,15 @@ func (m *Shell) paneIdle() bool {
 	return !m.hasPane() || m.loadingPane()
 }
 
-// wheel is one wheel event (B1): a in selection mode, with all that a
-// key does there; from the input it enters selection mode on the newest
-// message and moves no further, as Shift+Up does; from the sidebar cursor
-// it leaves the cursor for selection mode, then moves. Leaving the cursor
-// is the user moving, as its Right is: a server /add-server added no
-// longer takes the view (B8 of M2.3f; do). On a pane with no room or
-// still loading (B7) it does nothing; in a loaded room with no rows it
-// still enters selection mode, as Shift+Up does.
+// wheel is one wheel event (B1): in a message's menu it moves the choice,
+// in the member list it scrolls (membersWheel); else a in selection mode,
+// with all that a key does there; from the input it enters selection mode
+// on the newest message and moves no further, as Shift+Up does; from the
+// sidebar cursor it leaves the cursor for selection mode, then moves.
+// Leaving the cursor is the user moving, as its Right is: a server
+// /add-server added no longer takes the view (B8 of M2.3f; do). On a pane
+// with no room or still loading (B7) it does nothing; in a loaded room with
+// no rows it still enters selection mode, as Shift+Up does.
 func (m *Shell) wheel(a action) {
 	if mn := m.msgMenu; mn != nil {
 		// M4.1e2, B11: the wheel moves the choice, a row a step.
@@ -345,6 +353,14 @@ func (m *Shell) wheel(a action) {
 		} else {
 			mn.sel = min(mn.sel+1, len(mn.rows)-1)
 		}
+		return
+	}
+	if m.top() == modeMembers {
+		rows := 2 // M4.4a6, B12
+		if a == actScrollUp {
+			rows = -2
+		}
+		m.membersWheel(rows)
 		return
 	}
 	if m.paneIdle() {
@@ -363,7 +379,9 @@ func (m *Shell) wheel(a action) {
 
 // tap acts on what the tapped cell holds (B8; tapTarget): the input's
 // rows go back to the input and place the cursor (tapInput); a sidebar room and heading and a pane row as
-// tapSide and tapPane say; anything else does nothing.
+// tapSide and tapPane say; a message's menu as tapMenu; a refusal's box
+// closes; in the member list a person is selected (selectMember) and
+// `× close` closes it; anything else does nothing.
 func (m *Shell) tap(t tapTarget) tea.Cmd {
 	switch t.region {
 	case "input":
@@ -377,6 +395,10 @@ func (m *Shell) tap(t tapTarget) tea.Cmd {
 		return m.tapMenu(t)
 	case "refusal":
 		m.closeBox()
+	case "member":
+		m.selectMember(t.who)
+	case "close":
+		m.pop()
 	}
 	return nil
 }
@@ -537,11 +559,10 @@ func (m *Shell) loadingPane() bool {
 
 // capturing reports whether the View asks for mouse events: the session's
 // setting, unless the welcome screen is up, which has no /mouse (M4.1d1,
-// B19), the server panel or the member list is on the stack, or the view overlay with anything
+// B19), the server panel is on the stack, or the view overlay with anything
 // but a shown picture that moves (M3.12e2, B8).
 func (m *Shell) capturing() bool {
 	return !m.mouseOff && !m.welcome && !slices.Contains(m.stack, modeServer) &&
-		!slices.Contains(m.stack, modeMembers) &&
 		(!slices.Contains(m.stack, modeView) || m.pictureMoves())
 }
 

@@ -17,7 +17,8 @@ import (
 // on the stack that shows the people of the room in view, which /members
 // opens. The session makes the list (client.MemberList); here it is named
 // the room, drawn and scrolled, with a cursor on a person that stays with
-// them when the list changes (slice M4.4a6, docs/briefs/M4.4a6.md).
+// them when the list changes, and it takes taps and the wheel (slice
+// M4.4a6, docs/briefs/M4.4a6.md).
 
 const (
 	membersBoxMax = 66      // B3: the box is at most this wide
@@ -38,6 +39,7 @@ const (
 // membersView is the member list while it is open.
 type membersView struct {
 	ref  roomRef
+	open bool               // it was opened, until it is let go
 	list *client.MemberList // nil until one is told (B16)
 	top  int                // the first row shown (B10)
 	// The cursor (M4.4a6): cur is its number among the people, who its
@@ -165,7 +167,8 @@ func (m *Shell) membersLine(text string, f []string) tea.Cmd {
 	m.remember(text)
 	m.clearText()
 	m.inTop = 0
-	m.members = membersView{ref: m.cur, row: memberRowNone} // B16: no list yet
+	m.members = membersView{ref: m.cur, open: true, row: memberRowNone} // B16: no list yet
+	m.pressed = nil                                                     // M4.4a6, B15
 	m.push(modeMembers)
 	return nil
 }
@@ -208,6 +211,12 @@ func (m *Shell) nameMembers(i int, room string) {
 func (m *Shell) handMembers() {
 	open := m.membersOpen()
 	if !open {
+		if m.members.open {
+			// M4.4a6, B15, B16: however it closed, a press made on it ends
+			// no tap, and the rest of a wheel's swing is dropped.
+			m.pressed = nil
+			m.holdWheel()
+		}
 		m.members = membersView{}
 	}
 	for i := range m.servers {
@@ -525,6 +534,91 @@ func (m *Shell) moveMembers(c membersContent, rows int, end bool) {
 	m.setMembersTop(c, top)
 }
 
+// membersWheel is a wheel event of rows rows (M4.4a6, B12): the cursor
+// stays on its person while they are in view, else it goes to the nearest
+// one in view, and with none to the first when the page is before the
+// people, the last when it is after.
+func (m *Shell) membersWheel(rows int) {
+	c := m.membersLayout(m.width, m.height)
+	v := &m.members
+	top, n := c.clampTop(m.membersTop(c)+rows), len(v.people())
+	if n > 0 {
+		v.moved = true // B3
+		i, end := v.cur, top+c.page()
+		for i < n-1 && c.rowOf(i) < top {
+			i++
+		}
+		for i > 0 && c.rowOf(i) >= end {
+			i--
+		}
+		switch r := c.rowOf(i); {
+		case r >= top && r < end:
+			v.setCursor(i)
+		case end <= c.rowOf(0):
+			v.setCursor(0)
+		case top > c.rowOf(n-1):
+			v.setCursor(n - 1)
+		}
+	}
+	m.setMembersTop(c, top)
+}
+
+// memberAt is the person in row row of layout c, if that row is one's.
+func (c membersContent) memberAt(row int) (int, bool) {
+	i := row - len(c.head)
+	if i < 0 || i >= len(c.body) || c.body[i].kind != memberPerson {
+		return 0, false
+	}
+	return c.body[i].person, true
+}
+
+// membersTarget is what cell x, y of the open list holds (M4.4a6, B13, B14):
+// a person's row, any cell of it inside the box; `× close` or the cell at
+// either side of it; or nothing, also while the mouse is off, so that a
+// press made then ends no tap once it is on (B11, B15).
+func (m *Shell) membersTarget(x, y int) tapTarget {
+	if m.mouseOff {
+		return tapTarget{}
+	}
+	c := m.membersLayout(m.width, m.height)
+	g := c.g
+	left, right := 0, m.width
+	if g.framed {
+		left, right = g.x+1, g.x+g.bw-1
+	}
+	if x < left || x >= right {
+		return tapTarget{}
+	}
+	switch {
+	case y == g.row0:
+		end := g.col + g.inner // the cell after the title
+		if x >= end-sanitize.StringWidth(m.closeLabel())-1 && x <= end {
+			return tapTarget{region: "close"}
+		}
+	case y > g.row0 && y < g.row0+g.rows:
+		if i, ok := c.memberAt(m.membersTop(c) + y - g.row0 - 1); ok {
+			return tapTarget{region: "member", who: m.members.people()[i].UserID}
+		}
+	}
+	return tapTarget{}
+}
+
+// selectMember is a tap on the row of who (M4.4a6, B13): the cursor goes
+// there, and the list does not scroll.
+func (m *Shell) selectMember(who string) {
+	c := m.membersLayout(m.width, m.height)
+	v := &m.members
+	top := m.membersTop(c)
+	for row := top; row < top+c.page(); row++ {
+		if i, ok := c.memberAt(row); ok && v.people()[i].UserID == who {
+			v.setCursor(i)
+			v.moved = true // B3
+			m.setMembersTop(c, top)
+			return
+		}
+	}
+}
+
 // membersKey handles a key while the list is open (B10): the cursor's keys
 // (M4.4a6, B4), r, q and Esc; Ctrl+O and Ctrl+K swap it for the switcher; Ctrl+C, Ctrl+L
 // and Ctrl+T work as anywhere; every other key does nothing.
@@ -659,27 +753,34 @@ func (m *Shell) cursorLine(l line) line {
 	return l
 }
 
+// closeLabel is what closes the list at a tap (M4.4a6, B14).
+func (m *Shell) closeLabel() string {
+	if m.opts.ASCII {
+		return "x close"
+	}
+	return "× close"
+}
+
 // membersTitle is the first row (B4): the room's name and how many people
-// it has, and on the right whether there is more above or below.
+// it has, and on the right whether there is more above or below, then,
+// while apron-tui has the mouse, `× close`.
 func (m *Shell) membersTitle(w, top, maxTop int) line {
 	up, down := "↑", "↓"
 	if m.opts.ASCII {
 		up, down = "^", "v"
 	}
-	var more string
-	switch {
-	case top > 0 && top < maxTop:
-		more = up + down + " more"
-	case top > 0:
-		more = up + " more"
-	case top < maxTop:
-		more = down + " more"
+	var arrows string
+	if top > 0 {
+		arrows = up
+	}
+	if top < maxTop {
+		arrows += down
 	}
 	row := sideRow{ref: m.members.ref}
 	if k := m.index(row.ref); k >= 0 {
 		row = m.order[k]
 	}
-	var count line
+	var count string
 	if l := m.members.list; l != nil && !l.Asking && l.Source != client.MembersWrote {
 		n := strconv.Itoa(l.Held) + " people"
 		switch {
@@ -688,19 +789,55 @@ func (m *Shell) membersTitle(w, top, maxTop int) line {
 		case l.Held == 1:
 			n = "1 person"
 		}
-		count = line{glyph(m.glyphs().sep+n, stFaint)}
+		count = m.glyphs().sep + n
 	}
-	right := sanitize.Line(more)
-	room := w
-	if more != "" {
-		room -= right.Width() + 1
+	name, ell := m.fullName(row), m.glyphs().ell
+	num := sanitize.Line(count)
+	var more string
+	if arrows != "" {
+		more = arrows + " more"
 	}
-	name := cutCells(m.fullName(row), max(room-count.width(), 1), m.glyphs().ell)
-	head := append(line{sp(name, stBold)}, count...)
-	if more == "" {
+	right := more
+	// room is what the name and the number have beside r.
+	room := func(r string) int {
+		if r == "" {
+			return w
+		}
+		return w - sanitize.StringWidth(r) - 1
+	}
+	if !m.mouseOff {
+		// M4.4a6, B14: `× close` is whole. For it the name is cut, then the
+		// word `more` goes, then the name to 1 cell, then the arrows, then
+		// the number is cut.
+		closer := m.closeLabel()
+		with := func(s string) string {
+			if s == "" {
+				return closer
+			}
+			return s + "  " + closer
+		}
+		least := num.Width() + min(memberNameMin, name.Width())
+		switch {
+		case room(with(more)) >= least:
+			right = with(more)
+		case room(with(arrows)) > num.Width():
+			right = with(arrows)
+		default:
+			right = closer
+		}
+	}
+	name = cutCells(name, max(room(right)-num.Width(), 1), ell)
+	if !m.mouseOff {
+		num = cutCells(num, max(room(right)-name.Width(), 0), ell)
+	}
+	head := line{sp(name, stBold)}
+	if count != "" {
+		head = append(head, sp(num, stFaint))
+	}
+	if right == "" {
 		return head.fit(w)
 	}
-	return append(head.fit(max(room, 0)), glyph(" ", stPlain), sp(right, stFaint)).fit(w)
+	return append(head.fit(max(room(right), 0)), glyph(" ", stPlain), glyph(right, stFaint)).fit(w)
 }
 
 // memberRowLine is a row of the index at width w.

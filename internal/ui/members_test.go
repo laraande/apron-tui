@@ -111,9 +111,15 @@ func listRows(m *Shell) []string {
 
 func listText(m *Shell) string { return strings.Join(listRows(m), "\n") }
 
+// noClose is the title without `× close`, which TestMembersTitle pins.
+func noClose(title string) string {
+	return strings.TrimRight(strings.TrimSuffix(title, "× close"), " ")
+}
+
 func wantText(t *testing.T, m *Shell, want ...string) {
 	t.Helper()
 	got := listRows(m)
+	got[0] = noClose(got[0])
 	for len(got) > 0 && got[len(got)-1] == "" {
 		got = got[:len(got)-1]
 	}
@@ -268,9 +274,11 @@ func TestMembersBox(t *testing.T) {
 func TestMembersTitle(t *testing.T) {
 	m, _, _ := memberShell(Options{}, 44, 30)
 	openList(m)
-	title := func() string { return listRows(m)[0] }
-	if title() != "#general" {
-		t.Errorf("no list: %q", title())
+	closed := func() string { return listRows(m)[0] }
+	title := func() string { return noClose(closed()) }
+	// `× close` ends the title, also with nothing told yet (M4.4a6, B14).
+	if got := closed(); title() != "#general" || !strings.HasSuffix(got, " × close") || sanitize.StringWidth(got) != 42 {
+		t.Errorf("no list: %q", got)
 	}
 	for _, tc := range []struct {
 		name string
@@ -300,7 +308,7 @@ func TestMembersTitle(t *testing.T) {
 	l := listOf(m, people...)
 	l.Total = 3214
 	tellList(m, l)
-	if got := title(); !strings.Contains(got, "… · 200 of 3214") || !strings.HasSuffix(got, "↓ more") || sanitize.StringWidth(got) != 42 {
+	if got := title(); !strings.Contains(got, "… · 200 of 3214") || !strings.HasSuffix(got, "↓ more") || sanitize.StringWidth(closed()) != 42 {
 		t.Errorf("long name: %q", got)
 	}
 	keys(m, "space", "space")
@@ -800,22 +808,6 @@ func TestMembersKeys(t *testing.T) {
 	}
 }
 
-// C14, B10.
-func TestMembersMouse(t *testing.T) {
-	m, _, _ := memberShell(Options{}, 100, 30)
-	if m.View().MouseMode == tea.MouseModeNone {
-		t.Fatal("no capture before")
-	}
-	openList(m)
-	if got := m.View().MouseMode; got != tea.MouseModeNone {
-		t.Errorf("open: %v", got)
-	}
-	keys(m, "esc")
-	if m.View().MouseMode == tea.MouseModeNone {
-		t.Error("closed: no capture")
-	}
-}
-
 // C15, B3, B10.
 func TestMembersBar(t *testing.T) {
 	for _, w := range []int{44, 100} {
@@ -1031,7 +1023,8 @@ func TestMembersFailures(t *testing.T) {
 	m.now = func() time.Time { return now }
 	openList(m)
 	why := func() string {
-		return strings.Join(strings.Fields(strings.Split(listText(m), "Wrote here")[0]), " ")
+		s := strings.Replace(listText(m), "× close", "", 1)
+		return strings.Join(strings.Fields(strings.Split(s, "Wrote here")[0]), " ")
 	}
 	for _, tc := range []struct {
 		l    client.MemberFailure
@@ -1270,6 +1263,12 @@ func TestMembersWorkBound(t *testing.T) {
 	m.View()
 	if n := m.members.cleaned; n > 5*page || m.members.sought != 0 {
 		t.Errorf("keys: cleaned %d, sought %d", n, m.members.sought)
+	}
+	m.members.cleaned = 0
+	feed(m, wheelAt(tea.MouseWheelDown, 1, 1))
+	m.View()
+	if n := m.members.cleaned; n > page || m.members.sought != 0 {
+		t.Errorf("the wheel: cleaned %d, sought %d", n, m.members.sought)
 	}
 	m.members.cleaned = 0
 	tellList(m, manyList(m, 10_000))

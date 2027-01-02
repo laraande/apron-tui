@@ -938,7 +938,8 @@ type Shell struct {
 	// enlarged picture is one cut-out (M3.12e2, B13).
 	imagesOver bool
 	// wheelHeld: the room drops wheel events, the last one at wheelAt, after
-	// an enlarged picture closed (M3.12e2, B15).
+	// an enlarged picture (M3.12e2, B15) or the member list (M4.4a6, B16)
+	// closed.
 	wheelHeld bool
 	wheelAt   time.Time
 	// hasPreview and fetchPreview stand in for the sessions in tests.

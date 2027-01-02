@@ -210,8 +210,8 @@
 //   - prefs.go, reload.go: the Preferences overlay; editing config.toml and
 //     reading it again.
 //   - serverpanel.go, serverlog.go: the server panel, and the log it shows.
-//   - members.go: the member list that /members opens: its rows, keys and
-//     drawing, and the room named to the session.
+//   - members.go: the member list that /members opens: its rows, cursor, keys,
+//     taps and drawing, and the room named to the session.
 //
 // The message pane:
 //
