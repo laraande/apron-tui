@@ -7,10 +7,10 @@ are not part of apron-tui.
   `.github/workflows/pages.yml`): the project journal, from GitHub's pull
   requests and workflow runs and the notes in `docs/journal` (the front
   page links the site's reports first, then has the two lanes of
-  `docs/PLAN.md` with what each builds now and next, today, a line for each
-  of the last days that opens, and a line a month for the older ones; a
-  page a month under `journal/` keeps every day in full); the plan,
-  from `docs/PLAN.md` (what is in progress, next and done, a line an
+  `docs/PLAN.md` side by side, with what each builds now and next, today, a
+  line for each of the last days that opens, and a line a month for the
+  older ones; a page a month under `journal/` keeps every day in full); the
+  plan, from `docs/PLAN.md` (what is in progress, next and done, a line an
   increment that opens); the tech tree (`tech-tree/`), the same plan as a
   map of what a user can do and what each part needs: its states, slices
   and pull requests come from `docs/PLAN.md`, and what the plan lacks (a

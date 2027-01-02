@@ -44,23 +44,40 @@
 <a href="journal/{{.File}}.html"><span>Archive</span><b>{{len .Days}} day{{if ne (len .Days) 1}}s{{end}}</b><small>{{.Name}}, in full</small></a>
 {{- end}}{{end}}{{end}}
 </nav>
+{{- $lanes := false}}
+{{- with .Plan}}{{with .Lanes}}{{$lanes = true}}
+<section class="dev">
+<h2>In development</h2>
+<div class="lanes">
+{{- $of := len .}}
+{{- range $i, $lane := .}}
+<div class="lane{{if not .View.Now}} idle{{end}}">
+ <p class="nth">Lane {{inc $i}} of {{$of}}</p>
+ <h3>{{.Name}}{{with .Slices}} <small>{{$lane.Done}} of {{.}} slices done</small>{{end}}</h3>
+ {{- with .View}}
+ <ul class="steps">
+ {{- range .Now}}{{template "laneitem" .}}{{else}}<li><span class="st">Nothing in progress</span></li>{{end}}
+ {{- with .Next}}{{template "laneitem" .}}{{else}}<li><span>Next</span><span class="st">nothing dealt yet</span></li>{{end}}</ul>
+ {{- with .More}}
+ <details><summary>{{len .}} more</summary><ul class="steps">{{range .}}{{template "laneitem" .}}{{end}}</ul></details>
+ {{- end}}{{end}}
+</div>
+{{- end}}
+</div>
+{{- with $.Plan.NoLane}}
+<p>In no lane: {{range $i, $id := .}}{{if $i}}, {{end}}{{$id.ID}}{{if eq (class .Status) "now"}} ({{.Status}}{{with .Open}}, <a href="{{prurl .}}">#{{.}}</a>{{end}}){{end}}{{end}}</p>
+{{- end}}
+</section>
+{{- end}}{{end}}
 <div class="cols">
 <aside>
 {{- $now := .Current}}
-{{- if or $now .Previews .Plan}}
-<section>
- {{- if and .Plan .Plan.Lanes}}
- <h2>Now</h2>
- {{- range $lane := .Plan.Lanes}}
- <h3>{{.Name}}{{with .Slices}} <small>{{$lane.Done}} of {{.}} slices done</small>{{end}}</h3>
- <ul class="steps">
- {{- range .Open}}<li><span>{{with .ID}}<b>{{.}}</b> {{end}}{{inline .Name}}{{with .Open}} <a href="{{prurl .}}">#{{.}}</a>{{end}}</span><span class="st {{class .Status}}">{{.Status}}</span></li>{{end}}
- {{- if not .Waiting}}<li><span>Next</span><span class="st">nothing dealt yet</span></li>{{end}}</ul>
- {{- end}}
- {{- with .Plan.NoLane}}
- <p>In no lane: {{range $i, $id := .}}{{if $i}}, {{end}}{{$id.ID}}{{if eq (class .Status) "now"}} ({{.Status}}{{with .Open}}, <a href="{{prurl .}}">#{{.}}</a>{{end}}){{end}}{{end}}</p>
- {{- end}}
- {{- else}}{{with $now}}
+{{- $next := false}}{{with .Plan}}{{if .Upcoming}}{{$next = true}}{{end}}{{end}}
+{{- if or .Previews $next (and (not $lanes) (or $now .Plan))}}
+<section{{if and $lanes (not .Previews)}} class="next"{{end}}>
+ {{- if $lanes}}{{if .Previews}}
+ <h2>Previews</h2>
+ {{- end}}{{else}}{{with $now}}
  <h2>Now: {{.ID}} <small>{{inline .Short}}</small></h2>
  {{- if .Slices}}
  <ul class="steps">
@@ -120,6 +137,8 @@
 </div>
 </body>
 </html>
+{{- /* A LaneItem. */}}
+{{- define "laneitem"}}<li><span>{{with .ID}}<b>{{.}}</b> {{end}}{{inline .Name}}{{with .Open}} <a href="{{prurl .}}">#{{.}}</a>{{end}}</span><span class="st {{class .Status}}">{{.Status}}</span></li>{{end}}
 {{- define "pr"}}<li{{if .Unplanned}} class="off"{{end}} title="{{.Title}}"><a href="{{prurl .Num}}">#{{.Num}}</a>{{if .Inc}} <span class="id">{{.Inc}}</span>{{end}} {{.What}}</li>{{end}}
 {{- define "day"}}
  <dl>
